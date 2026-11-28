@@ -1,0 +1,639 @@
+"use server";
+
+import { revalidatePath } from "next/cache";
+import { z } from "zod";
+import { writeAdminAuditLog } from "@/lib/admin/audit";
+import { AuthorizationError, requirePermission } from "@/lib/auth/guards";
+import { tryCreateClient } from "@/lib/supabase/server";
+import type { Json } from "@/lib/supabase/types";
+import { mapRpcErrorToVietnamese } from "@/lib/utils/errors";
+import {
+  categoryUpsertSchema,
+  importKeysSchema,
+  parseRawKeysList,
+  productUpsertSchema,
+  type CategoryUpsertInput,
+  type ImportKeysInput,
+  type ProductUpsertInput,
+} from "@/lib/validation/admin";
+
+export interface AdminProductActionResult {
+  ok: boolean;
+  message: string;
+  summary?: {
+    submitted: number;
+    inserted: number;
+    skipped: number;
+  };
+}
+
+function maskKeyForAudit(keyValue: string): string {
+  const trimmed = keyValue.trim();
+  if (trimmed.length <= 4) return "****";
+  return `****-${trimmed.slice(-4)}`;
+}
+
+export async function upsertProductAction(
+  input: ProductUpsertInput
+): Promise<AdminProductActionResult> {
+  try {
+    const ctx = await requirePermission("manage_products");
+    const parsed = productUpsertSchema.safeParse(input);
+    if (!parsed.success) {
+      return {
+        ok: false,
+        message:
+          parsed.error.issues[0]?.message ?? "Thông tin sản phẩm không hợp lệ.",
+      };
+    }
+
+    const supabase = await tryCreateClient();
+    if (!supabase) {
+      return { ok: false, message: "Chưa cấu hình kết nối Supabase." };
+    }
+
+    const { id, ...fields } = parsed.data;
+
+    if (id) {
+      const { data: oldRow, error: findErr } = await supabase
+        .from("products")
+        .select("*")
+        .eq("id", id)
+        .maybeSingle();
+
+      if (findErr || !oldRow) {
+        return { ok: false, message: "Không tìm thấy sản phẩm cần cập nhật." };
+      }
+
+      const { data: updated, error: updateErr } = await supabase
+        .from("products")
+        .update({
+          ...fields,
+          gallery_urls: fields.gallery_urls as unknown as Json,
+        })
+        .eq("id", id)
+        .select("*")
+        .single();
+
+      if (updateErr || !updated) {
+        if (updateErr?.code === "23505") {
+          return {
+            ok: false,
+            message: "Slug sản phẩm đã tồn tại. Vui lòng chọn slug khác.",
+          };
+        }
+        return {
+          ok: false,
+          message: "Không thể cập nhật sản phẩm. Vui lòng thử lại.",
+        };
+      }
+
+      await writeAdminAuditLog(supabase, {
+        actorId: ctx.userId,
+        action: "admin_update_product",
+        targetType: "product",
+        targetId: updated.id,
+        oldData: oldRow as unknown as Json,
+        newData: updated as unknown as Json,
+      });
+
+      revalidatePath("/admin/products");
+      revalidatePath("/admin");
+      revalidatePath("/store");
+      revalidatePath("/");
+      revalidatePath(`/store/${oldRow.slug}`);
+      revalidatePath(`/store/${updated.slug}`);
+
+      return { ok: true, message: "Đã cập nhật sản phẩm thành công." };
+    }
+
+    const { data: inserted, error: insertErr } = await supabase
+      .from("products")
+      .insert({
+        ...fields,
+        gallery_urls: fields.gallery_urls as unknown as Json,
+      })
+      .select("*")
+      .single();
+
+    if (insertErr || !inserted) {
+      if (insertErr?.code === "23505") {
+        return {
+          ok: false,
+          message: "Slug sản phẩm đã tồn tại. Vui lòng chọn slug khác.",
+        };
+      }
+      return {
+        ok: false,
+        message: "Không thể tạo sản phẩm mới. Vui lòng thử lại.",
+      };
+    }
+
+    await writeAdminAuditLog(supabase, {
+      actorId: ctx.userId,
+      action: "admin_create_product",
+      targetType: "product",
+      targetId: inserted.id,
+      oldData: null,
+      newData: inserted as unknown as Json,
+    });
+
+    revalidatePath("/admin/products");
+    revalidatePath("/admin");
+    revalidatePath("/store");
+    revalidatePath("/");
+
+    return { ok: true, message: "Đã tạo sản phẩm mới thành công." };
+  } catch (err) {
+    if (err instanceof AuthorizationError) {
+      return { ok: false, message: err.message };
+    }
+    return {
+      ok: false,
+      message: "Đã xảy ra lỗi hệ thống khi lưu sản phẩm.",
+    };
+  }
+}
+
+export async function deleteProductAction(
+  productId: string
+): Promise<AdminProductActionResult> {
+  try {
+    const ctx = await requirePermission("manage_products");
+    const validId = z.string().uuid("Mã sản phẩm không hợp lệ.").safeParse(productId);
+    if (!validId.success) {
+      return { ok: false, message: validId.error.issues[0]?.message ?? "Mã sản phẩm không hợp lệ." };
+    }
+
+    const supabase = await tryCreateClient();
+    if (!supabase) {
+      return { ok: false, message: "Chưa cấu hình kết nối Supabase." };
+    }
+
+    const { data: oldRow } = await supabase
+      .from("products")
+      .select("*")
+      .eq("id", validId.data)
+      .maybeSingle();
+
+    if (!oldRow) {
+      return { ok: false, message: "Không tìm thấy sản phẩm." };
+    }
+
+    const { error } = await supabase
+      .from("products")
+      .delete()
+      .eq("id", validId.data);
+
+    if (error) {
+      if (error.code === "23503") {
+        return {
+          ok: false,
+          message:
+            "Không thể xóa sản phẩm đã có đơn hàng. Hãy tắt hiển thị hoặc ngừng bán.",
+        };
+      }
+      return { ok: false, message: "Không thể xóa sản phẩm." };
+    }
+
+    await writeAdminAuditLog(supabase, {
+      actorId: ctx.userId,
+      action: "admin_delete_product",
+      targetType: "product",
+      targetId: validId.data,
+      oldData: oldRow as unknown as Json,
+      newData: null,
+    });
+
+    revalidatePath("/admin/products");
+    revalidatePath("/admin");
+    revalidatePath("/store");
+    revalidatePath("/");
+
+    return { ok: true, message: "Đã xóa sản phẩm." };
+  } catch (err) {
+    if (err instanceof AuthorizationError) {
+      return { ok: false, message: err.message };
+    }
+    return { ok: false, message: "Lỗi hệ thống khi xóa sản phẩm." };
+  }
+}
+
+export async function upsertCategoryAction(
+  input: CategoryUpsertInput
+): Promise<AdminProductActionResult> {
+  try {
+    const ctx = await requirePermission("manage_products");
+    const parsed = categoryUpsertSchema.safeParse(input);
+    if (!parsed.success) {
+      return {
+        ok: false,
+        message:
+          parsed.error.issues[0]?.message ?? "Thông tin danh mục không hợp lệ.",
+      };
+    }
+
+    const supabase = await tryCreateClient();
+    if (!supabase) {
+      return { ok: false, message: "Chưa cấu hình kết nối Supabase." };
+    }
+
+    const { id, ...fields } = parsed.data;
+
+    if (id) {
+      const { data: oldRow } = await supabase
+        .from("categories")
+        .select("*")
+        .eq("id", id)
+        .maybeSingle();
+
+      if (!oldRow) {
+        return { ok: false, message: "Không tìm thấy danh mục cần cập nhật." };
+      }
+
+      const { data: updated, error } = await supabase
+        .from("categories")
+        .update(fields)
+        .eq("id", id)
+        .select("*")
+        .single();
+
+      if (error || !updated) {
+        if (error?.code === "23505") {
+          return {
+            ok: false,
+            message: "Slug danh mục đã tồn tại. Vui lòng chọn slug khác.",
+          };
+        }
+        return { ok: false, message: "Không thể cập nhật danh mục." };
+      }
+
+      await writeAdminAuditLog(supabase, {
+        actorId: ctx.userId,
+        action: "admin_update_category",
+        targetType: "category",
+        targetId: updated.id,
+        oldData: oldRow as unknown as Json,
+        newData: updated as unknown as Json,
+      });
+
+      revalidatePath("/admin/products");
+      revalidatePath("/store");
+      revalidatePath("/");
+
+      return { ok: true, message: "Đã cập nhật danh mục thành công." };
+    }
+
+    const { data: inserted, error } = await supabase
+      .from("categories")
+      .insert(fields)
+      .select("*")
+      .single();
+
+    if (error || !inserted) {
+      if (error?.code === "23505") {
+        return {
+          ok: false,
+          message: "Slug danh mục đã tồn tại. Vui lòng chọn slug khác.",
+        };
+      }
+      return { ok: false, message: "Không thể tạo danh mục mới." };
+    }
+
+    await writeAdminAuditLog(supabase, {
+      actorId: ctx.userId,
+      action: "admin_create_category",
+      targetType: "category",
+      targetId: inserted.id,
+      oldData: null,
+      newData: inserted as unknown as Json,
+    });
+
+    revalidatePath("/admin/products");
+    revalidatePath("/store");
+    revalidatePath("/");
+
+    return { ok: true, message: "Đã tạo danh mục mới thành công." };
+  } catch (err) {
+    if (err instanceof AuthorizationError) {
+      return { ok: false, message: err.message };
+    }
+    return { ok: false, message: "Lỗi hệ thống khi lưu danh mục." };
+  }
+}
+
+export async function deleteCategoryAction(
+  categoryId: string
+): Promise<AdminProductActionResult> {
+  try {
+    const ctx = await requirePermission("manage_products");
+    const validId = z.string().uuid("Mã danh mục không hợp lệ.").safeParse(categoryId);
+    if (!validId.success) {
+      return { ok: false, message: "Mã danh mục không hợp lệ." };
+    }
+
+    const supabase = await tryCreateClient();
+    if (!supabase) {
+      return { ok: false, message: "Chưa cấu hình kết nối Supabase." };
+    }
+
+    const { data: oldRow } = await supabase
+      .from("categories")
+      .select("*")
+      .eq("id", validId.data)
+      .maybeSingle();
+
+    if (!oldRow) {
+      return { ok: false, message: "Không tìm thấy danh mục." };
+    }
+
+    const { error } = await supabase
+      .from("categories")
+      .delete()
+      .eq("id", validId.data);
+
+    if (error) {
+      return { ok: false, message: "Không thể xóa danh mục." };
+    }
+
+    await writeAdminAuditLog(supabase, {
+      actorId: ctx.userId,
+      action: "admin_delete_category",
+      targetType: "category",
+      targetId: validId.data,
+      oldData: oldRow as unknown as Json,
+      newData: null,
+    });
+
+    revalidatePath("/admin/products");
+    revalidatePath("/store");
+    revalidatePath("/");
+
+    return { ok: true, message: "Đã xóa danh mục." };
+  } catch (err) {
+    if (err instanceof AuthorizationError) {
+      return { ok: false, message: err.message };
+    }
+    return { ok: false, message: "Lỗi hệ thống khi xóa danh mục." };
+  }
+}
+
+export async function importProductKeysAction(
+  input: ImportKeysInput
+): Promise<AdminProductActionResult> {
+  try {
+    await requirePermission("manage_keys");
+    const parsed = importKeysSchema.safeParse(input);
+    if (!parsed.success) {
+      return {
+        ok: false,
+        message: parsed.error.issues[0]?.message ?? "Dữ liệu import key không hợp lệ.",
+      };
+    }
+
+    const keys = parseRawKeysList(parsed.data.rawKeys);
+    if (keys.length === 0) {
+      return {
+        ok: false,
+        message: "Danh sách license key không được để trống.",
+      };
+    }
+    if (keys.length > 5000) {
+      return {
+        ok: false,
+        message: "Mỗi lần nhập tối đa 5.000 license key.",
+      };
+    }
+
+    const supabase = await tryCreateClient();
+    if (!supabase) {
+      return { ok: false, message: "Chưa cấu hình kết nối Supabase." };
+    }
+
+    const { data, error } = await supabase.rpc("admin_import_keys", {
+      p_product_id: parsed.data.productId,
+      p_keys: keys,
+    });
+
+    if (error) {
+      return { ok: false, message: mapRpcErrorToVietnamese(error) };
+    }
+
+    const payload = (data ?? {}) as {
+      submitted?: number;
+      inserted?: number;
+      skipped?: number;
+    };
+    const submitted = Number(payload.submitted ?? keys.length);
+    const inserted = Number(payload.inserted ?? 0);
+    const skipped = Number(payload.skipped ?? Math.max(0, submitted - inserted));
+
+    revalidatePath("/admin/products");
+    revalidatePath("/admin");
+    revalidatePath("/store");
+    revalidatePath("/");
+
+    return {
+      ok: true,
+      message: `Đã nhập ${inserted}/${submitted} key hợp lệ (bỏ qua ${skipped} key trùng).`,
+      summary: { submitted, inserted, skipped },
+    };
+  } catch (err) {
+    if (err instanceof AuthorizationError) {
+      return { ok: false, message: err.message };
+    }
+    return { ok: false, message: "Lỗi hệ thống khi nhập kho key." };
+  }
+}
+
+export async function deleteAvailableKeyAction(
+  keyId: string
+): Promise<AdminProductActionResult> {
+  try {
+    const ctx = await requirePermission("manage_keys");
+    const validId = z.string().uuid("Mã key không hợp lệ.").safeParse(keyId);
+    if (!validId.success) {
+      return { ok: false, message: "Mã key không hợp lệ." };
+    }
+
+    const supabase = await tryCreateClient();
+    if (!supabase) {
+      return { ok: false, message: "Chưa cấu hình kết nối Supabase." };
+    }
+
+    const { data: existing } = await supabase
+      .from("product_keys")
+      .select("id, product_id, key_value, status")
+      .eq("id", validId.data)
+      .maybeSingle();
+
+    if (!existing) {
+      return { ok: false, message: "Không tìm thấy license key." };
+    }
+
+    if (existing.status !== "available") {
+      return {
+        ok: false,
+        message: "Chỉ có thể xóa license key đang ở trạng thái khả dụng (available).",
+      };
+    }
+
+    const { error } = await supabase
+      .from("product_keys")
+      .delete()
+      .eq("id", validId.data)
+      .eq("status", "available");
+
+    if (error) {
+      return { ok: false, message: "Không thể xóa license key." };
+    }
+
+    await writeAdminAuditLog(supabase, {
+      actorId: ctx.userId,
+      action: "admin_delete_available_key",
+      targetType: "product_key",
+      targetId: validId.data,
+      oldData: {
+        product_id: existing.product_id,
+        status: existing.status,
+        masked_key: maskKeyForAudit(existing.key_value),
+      },
+      newData: null,
+    });
+
+    revalidatePath("/admin/products");
+    revalidatePath("/store");
+    revalidatePath("/");
+
+    return { ok: true, message: "Đã xóa license key khỏi kho." };
+  } catch (err) {
+    if (err instanceof AuthorizationError) {
+      return { ok: false, message: err.message };
+    }
+    return { ok: false, message: "Lỗi hệ thống khi xóa key." };
+  }
+}
+
+export async function toggleReviewVisibilityAction(input: {
+  reviewId: string;
+  isVisible: boolean;
+}): Promise<AdminProductActionResult> {
+  try {
+    const ctx = await requirePermission("manage_reviews");
+    const parsed = z
+      .object({
+        reviewId: z.string().uuid("Mã đánh giá không hợp lệ."),
+        isVisible: z.boolean(),
+      })
+      .safeParse(input);
+
+    if (!parsed.success) {
+      return { ok: false, message: "Dữ liệu đánh giá không hợp lệ." };
+    }
+
+    const supabase = await tryCreateClient();
+    if (!supabase) {
+      return { ok: false, message: "Chưa cấu hình kết nối Supabase." };
+    }
+
+    const { data: oldRow } = await supabase
+      .from("reviews")
+      .select("*")
+      .eq("id", parsed.data.reviewId)
+      .maybeSingle();
+
+    if (!oldRow) {
+      return { ok: false, message: "Không tìm thấy đánh giá." };
+    }
+
+    const { data: updated, error } = await supabase
+      .from("reviews")
+      .update({ is_visible: parsed.data.isVisible })
+      .eq("id", parsed.data.reviewId)
+      .select("*")
+      .single();
+
+    if (error || !updated) {
+      return { ok: false, message: "Không thể cập nhật trạng thái đánh giá." };
+    }
+
+    await writeAdminAuditLog(supabase, {
+      actorId: ctx.userId,
+      action: "admin_toggle_review_visibility",
+      targetType: "review",
+      targetId: updated.id,
+      oldData: { is_visible: oldRow.is_visible, product_id: oldRow.product_id },
+      newData: { is_visible: updated.is_visible, product_id: updated.product_id },
+    });
+
+    revalidatePath("/admin/products");
+    revalidatePath("/store");
+
+    return {
+      ok: true,
+      message: updated.is_visible
+        ? "Đã duyệt hiển thị đánh giá."
+        : "Đã ẩn đánh giá khỏi cửa hàng.",
+    };
+  } catch (err) {
+    if (err instanceof AuthorizationError) {
+      return { ok: false, message: err.message };
+    }
+    return { ok: false, message: "Lỗi hệ thống khi kiểm duyệt đánh giá." };
+  }
+}
+
+export async function deleteReviewAction(
+  reviewId: string
+): Promise<AdminProductActionResult> {
+  try {
+    const ctx = await requirePermission("manage_reviews");
+    const validId = z.string().uuid("Mã đánh giá không hợp lệ.").safeParse(reviewId);
+    if (!validId.success) {
+      return { ok: false, message: "Mã đánh giá không hợp lệ." };
+    }
+
+    const supabase = await tryCreateClient();
+    if (!supabase) {
+      return { ok: false, message: "Chưa cấu hình kết nối Supabase." };
+    }
+
+    const { data: oldRow } = await supabase
+      .from("reviews")
+      .select("*")
+      .eq("id", validId.data)
+      .maybeSingle();
+
+    if (!oldRow) {
+      return { ok: false, message: "Không tìm thấy đánh giá." };
+    }
+
+    const { error } = await supabase
+      .from("reviews")
+      .delete()
+      .eq("id", validId.data);
+
+    if (error) {
+      return { ok: false, message: "Không thể xóa đánh giá." };
+    }
+
+    await writeAdminAuditLog(supabase, {
+      actorId: ctx.userId,
+      action: "admin_delete_review",
+      targetType: "review",
+      targetId: validId.data,
+      oldData: oldRow as unknown as Json,
+      newData: null,
+    });
+
+    revalidatePath("/admin/products");
+    revalidatePath("/store");
+
+    return { ok: true, message: "Đã xóa đánh giá." };
+  } catch (err) {
+    if (err instanceof AuthorizationError) {
+      return { ok: false, message: err.message };
+    }
+    return { ok: false, message: "Lỗi hệ thống khi xóa đánh giá." };
+  }
+}

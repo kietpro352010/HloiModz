@@ -1,0 +1,269 @@
+import "server-only";
+import { Ratelimit } from "@upstash/ratelimit";
+import { Redis } from "@upstash/redis";
+import { headers } from "next/headers";
+import { tryCreateAdminClient } from "@/lib/supabase/admin";
+
+export type RateLimitPresetName = "auth" | "deposit" | "purchase" | "status";
+
+export interface RateLimitPreset {
+  limit: number;
+  windowSeconds: number;
+}
+
+export const RATE_LIMIT_PRESETS: Record<RateLimitPresetName, RateLimitPreset> = {
+  auth: { limit: 5, windowSeconds: 60 },
+  deposit: { limit: 5, windowSeconds: 60 },
+  purchase: { limit: 10, windowSeconds: 60 },
+  status: { limit: 30, windowSeconds: 60 },
+};
+
+export interface RateLimitResult {
+  allowed: boolean;
+  remaining: number;
+  resetAt: Date;
+  source: "upstash" | "postgres" | "unconfigured";
+}
+
+export interface RateLimitStoreRow {
+  key: string;
+  window_start: string;
+  count: number;
+}
+
+export interface PostgresRateLimitAdapter {
+  getRow(key: string): Promise<RateLimitStoreRow | null>;
+  insertRow(key: string, windowStartIso: string, count: number): Promise<boolean>;
+  resetWindow(
+    key: string,
+    previousWindowStartIso: string,
+    newWindowStartIso: string
+  ): Promise<boolean>;
+  incrementCount(
+    key: string,
+    expectedWindowStartIso: string,
+    expectedCount: number
+  ): Promise<boolean>;
+}
+
+let cachedRedis: Redis | null = null;
+const cachedLimiters = new Map<string, Ratelimit>();
+
+function isUpstashConfigured(): boolean {
+  return Boolean(
+    process.env.UPSTASH_REDIS_REST_URL &&
+      process.env.UPSTASH_REDIS_REST_TOKEN
+  );
+}
+
+function getUpstashLimiter(preset: RateLimitPreset): Ratelimit {
+  const cacheKey = `${preset.limit}:${preset.windowSeconds}`;
+  const existing = cachedLimiters.get(cacheKey);
+  if (existing) {
+    return existing;
+  }
+
+  if (!cachedRedis) {
+    cachedRedis = new Redis({
+      url: process.env.UPSTASH_REDIS_REST_URL!,
+      token: process.env.UPSTASH_REDIS_REST_TOKEN!,
+    });
+  }
+
+  const limiter = new Ratelimit({
+    redis: cachedRedis,
+    limiter: Ratelimit.slidingWindow(preset.limit, `${preset.windowSeconds} s`),
+    prefix: "hloi:rl",
+  });
+
+  cachedLimiters.set(cacheKey, limiter);
+  return limiter;
+}
+
+function createSupabaseRateLimitAdapter(): PostgresRateLimitAdapter | null {
+  const admin = tryCreateAdminClient();
+  if (!admin) return null;
+
+  return {
+    async getRow(key) {
+      const { data, error } = await admin
+        .from("rate_limits")
+        .select("key, window_start, count")
+        .eq("key", key)
+        .maybeSingle();
+
+      if (error || !data) return null;
+      return data;
+    },
+    async insertRow(key, windowStartIso, count) {
+      const { error } = await admin.from("rate_limits").insert({
+        key,
+        window_start: windowStartIso,
+        count,
+      });
+      return !error;
+    },
+    async resetWindow(key, previousWindowStartIso, newWindowStartIso) {
+      const { data, error } = await admin
+        .from("rate_limits")
+        .update({
+          window_start: newWindowStartIso,
+          count: 1,
+        })
+        .eq("key", key)
+        .eq("window_start", previousWindowStartIso)
+        .select("key");
+
+      return !error && Array.isArray(data) && data.length > 0;
+    },
+    async incrementCount(key, expectedWindowStartIso, expectedCount) {
+      const { data, error } = await admin
+        .from("rate_limits")
+        .update({
+          count: expectedCount + 1,
+        })
+        .eq("key", key)
+        .eq("window_start", expectedWindowStartIso)
+        .eq("count", expectedCount)
+        .select("key");
+
+      return !error && Array.isArray(data) && data.length > 0;
+    },
+  };
+}
+
+export async function checkPostgresRateLimit(
+  adapter: PostgresRateLimitAdapter,
+  key: string,
+  preset: RateLimitPreset,
+  now = new Date()
+): Promise<RateLimitResult> {
+  const windowMs = preset.windowSeconds * 1000;
+  const nowIso = now.toISOString();
+
+  for (let attempt = 0; attempt < 3; attempt += 1) {
+    const row = await adapter.getRow(key);
+
+    if (!row) {
+      const inserted = await adapter.insertRow(key, nowIso, 1);
+      if (inserted) {
+        return {
+          allowed: true,
+          remaining: Math.max(0, preset.limit - 1),
+          resetAt: new Date(now.getTime() + windowMs),
+          source: "postgres",
+        };
+      }
+      continue;
+    }
+
+    const windowStartMs = new Date(row.window_start).getTime();
+    if (!Number.isFinite(windowStartMs) || now.getTime() - windowStartMs >= windowMs) {
+      const resetOk = await adapter.resetWindow(key, row.window_start, nowIso);
+      if (resetOk) {
+        return {
+          allowed: true,
+          remaining: Math.max(0, preset.limit - 1),
+          resetAt: new Date(now.getTime() + windowMs),
+          source: "postgres",
+        };
+      }
+      continue;
+    }
+
+    const resetAt = new Date(windowStartMs + windowMs);
+    if (row.count >= preset.limit) {
+      return {
+        allowed: false,
+        remaining: 0,
+        resetAt,
+        source: "postgres",
+      };
+    }
+
+    const incremented = await adapter.incrementCount(
+      key,
+      row.window_start,
+      row.count
+    );
+    if (incremented) {
+      return {
+        allowed: true,
+        remaining: Math.max(0, preset.limit - (row.count + 1)),
+        resetAt,
+        source: "postgres",
+      };
+    }
+  }
+
+  return {
+    allowed: false,
+    remaining: 0,
+    resetAt: new Date(now.getTime() + windowMs),
+    source: "postgres",
+  };
+}
+
+export async function checkRateLimit(
+  presetName: RateLimitPresetName,
+  identifier: string
+): Promise<RateLimitResult> {
+  const preset = RATE_LIMIT_PRESETS[presetName];
+  const scopedKey = `${presetName}:${identifier}`;
+  const fallbackReset = new Date(Date.now() + preset.windowSeconds * 1000);
+
+  if (isUpstashConfigured()) {
+    try {
+      const limiter = getUpstashLimiter(preset);
+      const res = await limiter.limit(scopedKey);
+      return {
+        allowed: res.success,
+        remaining: res.remaining,
+        resetAt: new Date(res.reset),
+        source: "upstash",
+      };
+    } catch {
+      // Fall through to Postgres fallback if Upstash is temporarily unavailable
+    }
+  }
+
+  const pgAdapter = createSupabaseRateLimitAdapter();
+  if (pgAdapter) {
+    try {
+      return await checkPostgresRateLimit(pgAdapter, scopedKey, preset);
+    } catch {
+      return {
+        allowed: true,
+        remaining: preset.limit,
+        resetAt: fallbackReset,
+        source: "unconfigured",
+      };
+    }
+  }
+
+  return {
+    allowed: true,
+    remaining: preset.limit,
+    resetAt: fallbackReset,
+    source: "unconfigured",
+  };
+}
+
+export async function getClientIp(): Promise<string> {
+  try {
+    const headerStore = await headers();
+    const xff = headerStore.get("x-forwarded-for");
+    if (xff) {
+      const firstIp = xff.split(",")[0]?.trim();
+      if (firstIp) return firstIp;
+    }
+    const realIp = headerStore.get("x-real-ip")?.trim();
+    if (realIp) return realIp;
+
+    const cfIp = headerStore.get("cf-connecting-ip")?.trim();
+    if (cfIp) return cfIp;
+  } catch {
+    // Called outside a Next.js request context
+  }
+  return "unknown";
+}

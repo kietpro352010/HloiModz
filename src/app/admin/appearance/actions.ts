@@ -1,0 +1,201 @@
+"use server";
+
+import { revalidatePath, updateTag } from "next/cache";
+import { z } from "zod";
+import {
+  updateSiteSettingsSection,
+  writeAdminAuditLog,
+} from "@/lib/admin/audit";
+import { AuthorizationError, requirePermission } from "@/lib/auth/guards";
+import { tryCreateClient } from "@/lib/supabase/server";
+import type { Json } from "@/lib/supabase/types";
+import {
+  appearanceSettingsSchema,
+  musicTrackUpsertSchema,
+  type AppearanceSettingsInput,
+  type MusicTrackUpsertInput,
+} from "@/lib/validation/admin";
+
+export async function saveAppearanceSettingsAction(
+  input: AppearanceSettingsInput
+): Promise<{ ok: boolean; message: string }> {
+  try {
+    const ctx = await requirePermission("manage_theme");
+    const parsed = appearanceSettingsSchema.safeParse(input);
+    if (!parsed.success) {
+      return {
+        ok: false,
+        message:
+          parsed.error.issues[0]?.message ?? "Cấu hình giao diện không hợp lệ.",
+      };
+    }
+
+    const res = await updateSiteSettingsSection(ctx, {
+      action: "admin_update_appearance_settings",
+      patch: parsed.data,
+      reason: "Cập nhật giao diện, Hero showcase, hỗ trợ và bật/tắt nhạc",
+    });
+
+    if (!res.ok) {
+      return { ok: false, message: res.error };
+    }
+
+    return {
+      ok: true,
+      message: "Đã lưu cấu hình giao diện và làm mới bộ nhớ đệm.",
+    };
+  } catch (err) {
+    if (err instanceof AuthorizationError) {
+      return { ok: false, message: err.message };
+    }
+    return {
+      ok: false,
+      message: "Lỗi hệ thống khi lưu cấu hình giao diện.",
+    };
+  }
+}
+
+export async function upsertMusicTrackAction(
+  input: MusicTrackUpsertInput
+): Promise<{ ok: boolean; message: string }> {
+  try {
+    const ctx = await requirePermission("manage_music");
+    const parsed = musicTrackUpsertSchema.safeParse(input);
+    if (!parsed.success) {
+      return {
+        ok: false,
+        message: parsed.error.issues[0]?.message ?? "Thông tin bài hát không hợp lệ.",
+      };
+    }
+
+    const supabase = await tryCreateClient();
+    if (!supabase) {
+      return { ok: false, message: "Chưa cấu hình kết nối Supabase." };
+    }
+
+    const { id, ...fields } = parsed.data;
+
+    if (id) {
+      const { data: oldRow } = await supabase
+        .from("music_tracks")
+        .select("*")
+        .eq("id", id)
+        .maybeSingle();
+
+      if (!oldRow) {
+        return { ok: false, message: "Không tìm thấy bài hát cần cập nhật." };
+      }
+
+      const { data: updated, error } = await supabase
+        .from("music_tracks")
+        .update(fields)
+        .eq("id", id)
+        .select("*")
+        .single();
+
+      if (error || !updated) {
+        return { ok: false, message: "Không thể cập nhật bài hát." };
+      }
+
+      await writeAdminAuditLog(supabase, {
+        actorId: ctx.userId,
+        action: "admin_update_music_track",
+        targetType: "music_track",
+        targetId: updated.id,
+        oldData: oldRow as unknown as Json,
+        newData: updated as unknown as Json,
+      });
+    } else {
+      const { data: inserted, error } = await supabase
+        .from("music_tracks")
+        .insert(fields)
+        .select("*")
+        .single();
+
+      if (error || !inserted) {
+        return { ok: false, message: "Không thể thêm bài hát mới." };
+      }
+
+      await writeAdminAuditLog(supabase, {
+        actorId: ctx.userId,
+        action: "admin_create_music_track",
+        targetType: "music_track",
+        targetId: inserted.id,
+        oldData: null,
+        newData: inserted as unknown as Json,
+      });
+    }
+
+    updateTag("music-tracks");
+    revalidatePath("/");
+    revalidatePath("/store");
+    revalidatePath("/admin/appearance");
+
+    return {
+      ok: true,
+      message: id ? "Đã cập nhật bài hát." : "Đã thêm bài hát mới.",
+    };
+  } catch (err) {
+    if (err instanceof AuthorizationError) {
+      return { ok: false, message: err.message };
+    }
+    return { ok: false, message: "Lỗi hệ thống khi lưu bài hát." };
+  }
+}
+
+export async function deleteMusicTrackAction(
+  trackId: string
+): Promise<{ ok: boolean; message: string }> {
+  try {
+    const ctx = await requirePermission("manage_music");
+    const validId = z.string().uuid("Mã bài hát không hợp lệ.").safeParse(trackId);
+    if (!validId.success) {
+      return { ok: false, message: "Mã bài hát không hợp lệ." };
+    }
+
+    const supabase = await tryCreateClient();
+    if (!supabase) {
+      return { ok: false, message: "Chưa cấu hình kết nối Supabase." };
+    }
+
+    const { data: oldRow } = await supabase
+      .from("music_tracks")
+      .select("*")
+      .eq("id", validId.data)
+      .maybeSingle();
+
+    if (!oldRow) {
+      return { ok: false, message: "Không tìm thấy bài hát." };
+    }
+
+    const { error } = await supabase
+      .from("music_tracks")
+      .delete()
+      .eq("id", validId.data);
+
+    if (error) {
+      return { ok: false, message: "Không thể xóa bài hát." };
+    }
+
+    await writeAdminAuditLog(supabase, {
+      actorId: ctx.userId,
+      action: "admin_delete_music_track",
+      targetType: "music_track",
+      targetId: validId.data,
+      oldData: oldRow as unknown as Json,
+      newData: null,
+    });
+
+    updateTag("music-tracks");
+    revalidatePath("/");
+    revalidatePath("/store");
+    revalidatePath("/admin/appearance");
+
+    return { ok: true, message: "Đã xóa bài hát khỏi danh sách phát." };
+  } catch (err) {
+    if (err instanceof AuthorizationError) {
+      return { ok: false, message: err.message };
+    }
+    return { ok: false, message: "Lỗi hệ thống khi xóa bài hát." };
+  }
+}

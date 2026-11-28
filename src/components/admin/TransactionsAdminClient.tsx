@@ -1,0 +1,584 @@
+"use client";
+
+import {
+  CheckCircle2,
+  FileText,
+  History,
+  RefreshCw,
+  Search,
+  Wallet,
+  X,
+} from "lucide-react";
+import Link from "next/link";
+import { useRouter } from "next/navigation";
+import { useState, useTransition } from "react";
+import { reconcileSingleDepositAdminAction } from "@/app/admin/transactions/actions";
+import { PaginationBar } from "@/components/shared/PaginationBar";
+import type {
+  AdminAuditLog,
+  Deposit,
+  DepositStatus,
+  WalletTransaction,
+  WalletTransactionType,
+} from "@/lib/supabase/types";
+import { DEFAULT_PAGE_SIZE } from "@/lib/utils/pagination";
+import {
+  DEPOSIT_STATUS_LABELS,
+  WALLET_TRANSACTION_TYPES,
+  WALLET_TRANSACTION_TYPE_LABELS,
+} from "@/lib/validation/payment";
+
+export type TransactionsAdminTab = "deposits" | "ledger" | "audit";
+
+export interface AdminDepositItem extends Deposit {
+  userEmail: string;
+}
+
+export interface AdminLedgerItem extends WalletTransaction {
+  userEmail: string;
+  actorEmail: string | null;
+}
+
+export interface AdminAuditItem extends AdminAuditLog {
+  actorEmail: string | null;
+}
+
+interface TransactionsAdminClientProps {
+  activeTab: TransactionsAdminTab;
+  searchQuery: string;
+  statusFilter: string;
+  txTypeFilter: string;
+  currentPage: number;
+  totalPages: number;
+  totalItems: number;
+  permissions: {
+    canDeposits: boolean;
+    canLedger: boolean;
+    canAudit: boolean;
+  };
+  deposits: AdminDepositItem[];
+  ledger: AdminLedgerItem[];
+  auditLogs: AdminAuditItem[];
+}
+
+const DEPOSIT_STATUSES: readonly DepositStatus[] = [
+  "pending",
+  "paid",
+  "expired",
+  "failed",
+  "cancelled",
+];
+
+export function TransactionsAdminClient({
+  activeTab,
+  searchQuery,
+  statusFilter,
+  txTypeFilter,
+  currentPage,
+  totalPages,
+  totalItems,
+  permissions,
+  deposits,
+  ledger,
+  auditLogs,
+}: TransactionsAdminClientProps) {
+  const router = useRouter();
+  const [isPending, startTransition] = useTransition();
+  const [reconcilingId, setReconcilingId] = useState<string | null>(null);
+  const [searchInput, setSearchInput] = useState(searchQuery);
+  const [statusSelect, setStatusSelect] = useState(statusFilter);
+  const [typeSelect, setTypeSelect] = useState(txTypeFilter);
+  const [feedback, setFeedback] = useState<{
+    type: "success" | "error";
+    text: string;
+  } | null>(null);
+
+  const pushFilters = (overrides?: {
+    tab?: TransactionsAdminTab;
+    q?: string;
+    status?: string;
+    type?: string;
+  }) => {
+    const params = new URLSearchParams();
+    const tabVal = overrides?.tab ?? activeTab;
+    const qVal = (overrides?.q ?? searchInput).trim();
+    const statusVal = overrides?.status ?? statusSelect;
+    const typeVal = overrides?.type ?? typeSelect;
+
+    params.set("tab", tabVal);
+    if (qVal) params.set("q", qVal);
+    if (tabVal === "deposits" && statusVal) params.set("status", statusVal);
+    if (tabVal === "ledger" && typeVal) params.set("type", typeVal);
+    router.push(`/admin/transactions?${params.toString()}`);
+  };
+
+  const handleReconcileNow = (deposit: AdminDepositItem) => {
+    setFeedback(null);
+    setReconcilingId(deposit.id);
+    startTransition(async () => {
+      try {
+        const res = await reconcileSingleDepositAdminAction(deposit.id);
+        setFeedback({ type: res.ok ? "success" : "error", text: res.message });
+        if (res.ok) {
+          router.refresh();
+        }
+      } finally {
+        setReconcilingId(null);
+      }
+    });
+  };
+
+  const tabs: {
+    id: TransactionsAdminTab;
+    label: string;
+    icon: typeof Wallet;
+    allowed: boolean;
+  }[] = [
+    {
+      id: "deposits",
+      label: "Nạp ví ZaloPay",
+      icon: Wallet,
+      allowed: permissions.canDeposits,
+    },
+    {
+      id: "ledger",
+      label: "Sổ cái ví",
+      icon: History,
+      allowed: permissions.canLedger,
+    },
+    {
+      id: "audit",
+      label: "Nhật ký Audit",
+      icon: FileText,
+      allowed: permissions.canAudit,
+    },
+  ];
+
+  const baseQueryParams: Record<string, string | undefined> = {
+    tab: activeTab,
+    q: searchQuery || undefined,
+    status: activeTab === "deposits" && statusFilter ? statusFilter : undefined,
+    type: activeTab === "ledger" && txTypeFilter ? txTypeFilter : undefined,
+  };
+
+  return (
+    <div className="space-y-6">
+      <div>
+        <h1 className="text-2xl font-bold text-[#F8FAFC]">
+          Giao dịch Nạp ví, Sổ cái &amp; Audit Log
+        </h1>
+        <p className="text-xs text-slate-400">
+          Theo dõi nạp tiền ZaloPay, đối soát thủ công, sổ cái bất biến và nhật ký quản trị.
+        </p>
+      </div>
+
+      <div className="flex flex-wrap items-center gap-2 border-b border-white/10 pb-3">
+        {tabs
+          .filter((t) => t.allowed)
+          .map((t) => {
+            const Icon = t.icon;
+            const isActive = activeTab === t.id;
+            return (
+              <Link
+                key={t.id}
+                href={`/admin/transactions?tab=${t.id}`}
+                className={`inline-flex items-center gap-1.5 rounded-xl border px-3.5 py-2 text-xs font-medium transition ${
+                  isActive
+                    ? "border-[#A855F7] bg-[#A855F7]/20 text-white"
+                    : "border-white/10 bg-[#0F0B1A] text-slate-300 hover:border-white/25"
+                }`}
+              >
+                <Icon className="h-3.5 w-3.5" />
+                <span>{t.label}</span>
+              </Link>
+            );
+          })}
+      </div>
+
+      {feedback && (
+        <div
+          role={feedback.type === "error" ? "alert" : "status"}
+          className={`flex items-center justify-between gap-3 rounded-xl border px-4 py-3 text-sm ${
+            feedback.type === "error"
+              ? "border-red-500/30 bg-red-500/10 text-red-200"
+              : "border-emerald-500/30 bg-emerald-500/10 text-emerald-200"
+          }`}
+        >
+          <span className="flex items-center gap-2">
+            <CheckCircle2 className="h-4 w-4 shrink-0" />
+            <span>{feedback.text}</span>
+          </span>
+          <button
+            type="button"
+            onClick={() => setFeedback(null)}
+            className="text-xs opacity-70 hover:opacity-100"
+          >
+            <X className="h-4 w-4" />
+          </button>
+        </div>
+      )}
+
+      {/* Search & Filters */}
+      <form
+        onSubmit={(e) => {
+          e.preventDefault();
+          pushFilters();
+        }}
+        className="flex flex-wrap items-center gap-3 rounded-2xl border border-white/10 bg-[#0F0B1A] p-4"
+      >
+        <div className="relative min-w-[200px] flex-1">
+          <Search className="pointer-events-none absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 text-slate-400" />
+          <input
+            type="search"
+            value={searchInput}
+            onChange={(e) => setSearchInput(e.target.value)}
+            placeholder={
+              activeTab === "deposits"
+                ? "Tìm theo app_trans_id hoặc zp_trans_id..."
+                : activeTab === "ledger"
+                  ? "Tìm theo ghi chú giao dịch..."
+                  : "Tìm theo action, target_type hoặc lý do..."
+            }
+            className="w-full rounded-xl border border-white/10 bg-[#06060A] py-2 pr-3 pl-9 text-xs text-[#F8FAFC] placeholder:text-slate-500"
+          />
+        </div>
+
+        {activeTab === "deposits" && (
+          <select
+            aria-label="Lọc trạng thái nạp ví"
+            value={statusSelect}
+            onChange={(e) => {
+              setStatusSelect(e.target.value);
+              pushFilters({ status: e.target.value });
+            }}
+            className="rounded-xl border border-white/10 bg-[#06060A] px-3 py-2 text-xs text-[#F8FAFC]"
+          >
+            <option value="">Tất cả trạng thái</option>
+            {DEPOSIT_STATUSES.map((st) => (
+              <option key={st} value={st}>
+                {DEPOSIT_STATUS_LABELS[st]} ({st})
+              </option>
+            ))}
+          </select>
+        )}
+
+        {activeTab === "ledger" && (
+          <select
+            aria-label="Lọc loại giao dịch sổ cái"
+            value={typeSelect}
+            onChange={(e) => {
+              setTypeSelect(e.target.value);
+              pushFilters({ type: e.target.value });
+            }}
+            className="rounded-xl border border-white/10 bg-[#06060A] px-3 py-2 text-xs text-[#F8FAFC]"
+          >
+            <option value="">Tất cả loại giao dịch</option>
+            {WALLET_TRANSACTION_TYPES.map((t: WalletTransactionType) => (
+              <option key={t} value={t}>
+                {WALLET_TRANSACTION_TYPE_LABELS[t]}
+              </option>
+            ))}
+          </select>
+        )}
+
+        <button
+          type="submit"
+          className="rounded-xl border border-[#A855F7]/40 bg-[#A855F7]/20 px-4 py-2 text-xs font-semibold text-white"
+        >
+          Lọc
+        </button>
+
+        {(searchQuery || statusFilter || txTypeFilter) && (
+          <Link
+            href={`/admin/transactions?tab=${activeTab}`}
+            onClick={() => {
+              setSearchInput("");
+              setStatusSelect("");
+              setTypeSelect("");
+            }}
+            className="rounded-xl border border-white/10 bg-[#06060A] px-3 py-2 text-xs text-slate-300"
+          >
+            Đặt lại
+          </Link>
+        )}
+      </form>
+
+      <section className="rounded-2xl border border-white/10 bg-[#0F0B1A] p-4 sm:p-6">
+        {activeTab === "deposits" && (
+          <>
+            {deposits.length === 0 ? (
+              <p className="py-8 text-center text-sm text-slate-400">
+                Chưa có giao dịch nạp ví nào phù hợp.
+              </p>
+            ) : (
+              <>
+                <div className="space-y-3 md:hidden">
+                  {deposits.map((dep) => (
+                    <div
+                      key={dep.id}
+                      className="space-y-2 rounded-xl border border-white/10 bg-[#06060A] p-3.5 text-xs"
+                    >
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="truncate font-mono font-semibold text-[#F8FAFC]">
+                          {dep.app_trans_id}
+                        </span>
+                        <span className="shrink-0 rounded-full border border-white/15 px-2 py-0.5 text-[11px]">
+                          {DEPOSIT_STATUS_LABELS[dep.status]}
+                        </span>
+                      </div>
+                      <p className="font-mono text-[11px] text-slate-400">
+                        {dep.userEmail} · {dep.amount.toLocaleString("vi-VN")} ₫
+                      </p>
+                      {dep.status === "pending" && (
+                        <button
+                          type="button"
+                          disabled={isPending && reconcilingId === dep.id}
+                          onClick={() => handleReconcileNow(dep)}
+                          className="inline-flex w-full items-center justify-center gap-1.5 rounded-lg border border-[#A855F7]/40 bg-[#A855F7]/20 py-1.5 font-medium text-white"
+                        >
+                          <RefreshCw
+                            className={`h-3.5 w-3.5 ${
+                              isPending && reconcilingId === dep.id
+                                ? "animate-spin"
+                                : ""
+                            }`}
+                          />
+                          <span>Đối soát ngay</span>
+                        </button>
+                      )}
+                    </div>
+                  ))}
+                </div>
+
+                <div className="hidden overflow-x-auto md:block">
+                  <table className="w-full border-collapse text-left text-xs">
+                    <thead>
+                      <tr className="border-b border-white/10 uppercase text-slate-400">
+                        <th className="py-2.5 pr-4 font-medium">Mã giao dịch</th>
+                        <th className="py-2.5 pr-4 font-medium">Người dùng</th>
+                        <th className="py-2.5 pr-4 font-medium">Số tiền</th>
+                        <th className="py-2.5 pr-4 font-medium">Trạng thái</th>
+                        <th className="py-2.5 pr-4 font-medium">Thời gian</th>
+                        <th className="py-2.5 text-right font-medium">Thao tác</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-white/5">
+                      {deposits.map((dep) => (
+                        <tr key={dep.id} className="text-slate-200">
+                          <td className="py-3 pr-4">
+                            <div className="font-mono font-semibold text-[#F8FAFC]">
+                              {dep.app_trans_id}
+                            </div>
+                            {dep.zp_trans_id && (
+                              <div className="font-mono text-[11px] text-slate-400">
+                                ZP: {dep.zp_trans_id}
+                              </div>
+                            )}
+                          </td>
+                          <td className="py-3 pr-4 font-mono text-[11px] text-slate-300">
+                            {dep.userEmail}
+                          </td>
+                          <td className="py-3 pr-4 font-mono font-semibold text-[#c084fc] tabular-nums">
+                            {dep.amount.toLocaleString("vi-VN")} ₫
+                          </td>
+                          <td className="py-3 pr-4">
+                            <span
+                              className={`rounded-full border px-2.5 py-0.5 text-[11px] ${
+                                dep.status === "paid"
+                                  ? "border-emerald-500/30 bg-emerald-500/10 text-emerald-300"
+                                  : dep.status === "pending"
+                                    ? "border-amber-500/30 bg-amber-500/10 text-amber-200"
+                                    : "border-slate-500/30 bg-slate-500/10 text-slate-300"
+                              }`}
+                            >
+                              {DEPOSIT_STATUS_LABELS[dep.status]}
+                            </span>
+                          </td>
+                          <td className="py-3 pr-4 text-slate-400">
+                            {new Intl.DateTimeFormat("vi-VN", {
+                              dateStyle: "short",
+                              timeStyle: "short",
+                              timeZone: "Asia/Ho_Chi_Minh",
+                            }).format(new Date(dep.created_at))}
+                          </td>
+                          <td className="py-3 text-right">
+                            {dep.status === "pending" ? (
+                              <button
+                                type="button"
+                                disabled={isPending && reconcilingId === dep.id}
+                                onClick={() => handleReconcileNow(dep)}
+                                className="inline-flex items-center gap-1.5 rounded-lg border border-[#A855F7]/40 bg-[#A855F7]/20 px-3 py-1.5 font-medium text-white hover:bg-[#A855F7]/30 disabled:opacity-50"
+                              >
+                                <RefreshCw
+                                  className={`h-3.5 w-3.5 ${
+                                    isPending && reconcilingId === dep.id
+                                      ? "animate-spin"
+                                      : ""
+                                  }`}
+                                />
+                                <span>Đối soát ngay</span>
+                              </button>
+                            ) : (
+                              <span className="text-[11px] text-slate-500">
+                                Đã chốt
+                              </span>
+                            )}
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              </>
+            )}
+          </>
+        )}
+
+        {activeTab === "ledger" && (
+          <>
+            {ledger.length === 0 ? (
+              <p className="py-8 text-center text-sm text-slate-400">
+                Chưa có biến động sổ cái ví nào phù hợp.
+              </p>
+            ) : (
+              <div className="overflow-x-auto">
+                <table className="w-full border-collapse text-left text-xs">
+                  <thead>
+                    <tr className="border-b border-white/10 uppercase text-slate-400">
+                      <th className="py-2.5 pr-4 font-medium">#Seq</th>
+                      <th className="py-2.5 pr-4 font-medium">Người dùng</th>
+                      <th className="py-2.5 pr-4 font-medium">Loại</th>
+                      <th className="py-2.5 pr-4 font-medium">Biến động</th>
+                      <th className="py-2.5 pr-4 font-medium">Trước → Sau</th>
+                      <th className="py-2.5 pr-4 font-medium">Ghi chú</th>
+                      <th className="py-2.5 text-right font-medium">Thời gian</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-white/5">
+                    {ledger.map((tx) => {
+                      const pos = tx.amount >= 0;
+                      return (
+                        <tr key={tx.id} className="text-slate-200">
+                          <td className="py-3 pr-4 font-mono text-slate-400">
+                            {tx.seq}
+                          </td>
+                          <td className="py-3 pr-4 font-mono text-[11px]">
+                            {tx.userEmail}
+                          </td>
+                          <td className="py-3 pr-4">
+                            <span className="rounded-full border border-white/15 bg-white/5 px-2 py-0.5 text-[11px]">
+                              {WALLET_TRANSACTION_TYPE_LABELS[tx.type]}
+                            </span>
+                          </td>
+                          <td
+                            className={`py-3 pr-4 font-mono font-bold tabular-nums ${
+                              pos ? "text-emerald-400" : "text-red-400"
+                            }`}
+                          >
+                            {pos ? "+" : ""}
+                            {tx.amount.toLocaleString("vi-VN")} ₫
+                          </td>
+                          <td className="py-3 pr-4 font-mono text-[11px] text-slate-300 tabular-nums">
+                            {tx.balance_before.toLocaleString("vi-VN")} →{" "}
+                            {tx.balance_after.toLocaleString("vi-VN")} ₫
+                          </td>
+                          <td className="max-w-xs py-3 pr-4 text-slate-300">
+                            {tx.note || "—"}
+                          </td>
+                          <td className="py-3 text-right text-slate-400">
+                            {new Intl.DateTimeFormat("vi-VN", {
+                              dateStyle: "short",
+                              timeStyle: "short",
+                              timeZone: "Asia/Ho_Chi_Minh",
+                            }).format(new Date(tx.created_at))}
+                          </td>
+                        </tr>
+                      );
+                    })}
+                  </tbody>
+                </table>
+              </div>
+            )}
+          </>
+        )}
+
+        {activeTab === "audit" && (
+          <>
+            {auditLogs.length === 0 ? (
+              <p className="py-8 text-center text-sm text-slate-400">
+                Chưa có bản ghi Audit Log nào phù hợp.
+              </p>
+            ) : (
+              <div className="space-y-3">
+                {auditLogs.map((log) => (
+                  <div
+                    key={log.id}
+                    className="space-y-2 rounded-xl border border-white/10 bg-[#06060A] p-4 text-xs"
+                  >
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <div className="flex flex-wrap items-center gap-2">
+                        <span className="rounded-lg border border-[#A855F7]/30 bg-[#A855F7]/15 px-2 py-0.5 font-mono font-semibold text-purple-200">
+                          {log.action}
+                        </span>
+                        <span className="font-mono text-slate-300">
+                          {log.target_type}
+                          {log.target_id ? `:${log.target_id}` : ""}
+                        </span>
+                        {log.actorEmail && (
+                          <span className="text-slate-400">
+                            bởi{" "}
+                            <span className="font-mono text-slate-200">
+                              {log.actorEmail}
+                            </span>
+                          </span>
+                        )}
+                      </div>
+                      <span className="text-[11px] text-slate-400">
+                        {new Intl.DateTimeFormat("vi-VN", {
+                          dateStyle: "short",
+                          timeStyle: "medium",
+                          timeZone: "Asia/Ho_Chi_Minh",
+                        }).format(new Date(log.created_at))}
+                      </span>
+                    </div>
+
+                    {log.reason && (
+                      <p className="text-slate-300">
+                        <span className="text-slate-400">Lý do:</span> {log.reason}
+                      </p>
+                    )}
+
+                    {(log.old_data || log.new_data) && (
+                      <details className="rounded-lg border border-white/5 bg-[#0F0B1A] p-2">
+                        <summary className="cursor-pointer text-[11px] text-slate-400 hover:text-slate-200">
+                          Xem dữ liệu thay đổi (old_data / new_data)
+                        </summary>
+                        <div className="mt-2 grid gap-2 sm:grid-cols-2">
+                          <pre className="overflow-x-auto rounded bg-[#06060A] p-2 font-mono text-[10px] text-slate-300">
+                            {JSON.stringify(log.old_data, null, 2)}
+                          </pre>
+                          <pre className="overflow-x-auto rounded bg-[#06060A] p-2 font-mono text-[10px] text-slate-300">
+                            {JSON.stringify(log.new_data, null, 2)}
+                          </pre>
+                        </div>
+                      </details>
+                    )}
+                  </div>
+                ))}
+              </div>
+            )}
+          </>
+        )}
+
+        <PaginationBar
+          currentPage={currentPage}
+          totalPages={totalPages}
+          totalItems={totalItems}
+          pageSize={DEFAULT_PAGE_SIZE}
+          basePath="/admin/transactions"
+          queryParams={baseQueryParams}
+        />
+      </section>
+    </div>
+  );
+}

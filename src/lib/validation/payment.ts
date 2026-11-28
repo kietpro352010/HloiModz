@@ -1,0 +1,96 @@
+import { z } from "zod";
+import type { DepositStatus, WalletTransactionType } from "@/lib/supabase/types";
+
+export const DEPOSIT_TTL_MINUTES = 15;
+export const DEPOSIT_EXPIRY_GRACE_MINUTES = 5;
+export const MAX_PENDING_DEPOSITS_PER_USER = 3;
+
+export const WALLET_TRANSACTION_TYPES = [
+  "deposit",
+  "purchase",
+  "refund",
+  "admin_credit",
+  "admin_debit",
+] as const satisfies readonly WalletTransactionType[];
+
+export const WALLET_TRANSACTION_TYPE_LABELS: Record<
+  WalletTransactionType,
+  string
+> = {
+  deposit: "Nạp ví ZaloPay",
+  purchase: "Mua sản phẩm",
+  refund: "Hoàn tiền",
+  admin_credit: "Admin cộng tiền",
+  admin_debit: "Admin trừ tiền",
+};
+
+export const DEPOSIT_STATUS_LABELS: Record<DepositStatus, string> = {
+  pending: "Chờ thanh toán",
+  paid: "Đã thanh toán",
+  expired: "Đã hết hạn",
+  failed: "Thất bại",
+  cancelled: "Đã hủy",
+};
+
+export function createDepositAmountSchema(minVnd: number, maxVnd: number) {
+  const safeMin = Math.max(1000, Math.floor(minVnd));
+  const safeMax = Math.max(safeMin, Math.floor(maxVnd));
+
+  return z
+    .number({
+      error: "Vui lòng nhập số tiền hợp lệ.",
+    })
+    .int("Số tiền nạp phải là số nguyên VND.")
+    .min(
+      safeMin,
+      `Số tiền nạp tối thiểu là ${safeMin.toLocaleString("vi-VN")} ₫.`
+    )
+    .max(
+      safeMax,
+      `Số tiền nạp tối đa là ${safeMax.toLocaleString("vi-VN")} ₫.`
+    );
+}
+
+export function createDepositRequestSchema(minVnd: number, maxVnd: number) {
+  return z.object({
+    amount: createDepositAmountSchema(minVnd, maxVnd),
+  });
+}
+
+export const depositStatusQuerySchema = z.object({
+  depositId: z.string().trim().uuid("Mã giao dịch nạp tiền không hợp lệ."),
+});
+
+function isSafeHttpsUrlOrNull(value: string | null): boolean {
+  if (value === null || value === "") return true;
+  if (/[\u0000-\u001F\u007F\\]/.test(value)) return false;
+
+  try {
+    const parsed = new URL(value);
+    return parsed.protocol === "https:";
+  } catch {
+    return false;
+  }
+}
+
+export const profileUpdateSchema = z.object({
+  full_name: z
+    .string()
+    .trim()
+    .min(1, "Vui lòng nhập họ và tên.")
+    .max(100, "Họ và tên tối đa 100 ký tự."),
+  avatar_url: z
+    .string()
+    .trim()
+    .max(500, "URL ảnh đại diện tối đa 500 ký tự.")
+    .nullable()
+    .optional()
+    .transform((val) => (!val || val.length === 0 ? null : val))
+    .refine(
+      isSafeHttpsUrlOrNull,
+      "URL ảnh đại diện phải bắt đầu bằng https:// hợp lệ."
+    ),
+});
+
+export type ProfileUpdateInput = z.input<typeof profileUpdateSchema>;
+export type ProfileUpdateOutput = z.output<typeof profileUpdateSchema>;

@@ -1,0 +1,159 @@
+import type { Components } from "react-markdown";
+import Markdown from "react-markdown";
+import { cn } from "@/lib/utils/cn";
+
+interface MarkdownContentProps {
+  content: string;
+  className?: string;
+}
+
+export function sanitizeMarkdownHref(href: string | undefined): string | null {
+  if (!href) return null;
+  const trimmed = href.trim();
+  if (!trimmed) return null;
+
+  if (trimmed.startsWith("/") && !trimmed.startsWith("//")) {
+    return trimmed;
+  }
+  if (trimmed.startsWith("#")) {
+    return trimmed;
+  }
+
+  try {
+    const parsed = new URL(trimmed);
+    if (
+      parsed.protocol === "https:" ||
+      parsed.protocol === "http:" ||
+      parsed.protocol === "mailto:"
+    ) {
+      return parsed.toString();
+    }
+    return null;
+  } catch {
+    return null;
+  }
+}
+
+export function sanitizeMarkdownImageSrc(src: unknown): string | null {
+  if (typeof src !== "string") return null;
+  const trimmed = src.trim();
+  if (!trimmed) return null;
+
+  if (trimmed.startsWith("/") && !trimmed.startsWith("//")) {
+    return trimmed;
+  }
+
+  try {
+    const parsed = new URL(trimmed);
+    if (parsed.protocol === "https:" || parsed.protocol === "http:") {
+      return parsed.toString();
+    }
+    return null;
+  } catch {
+    return null;
+  }
+}
+
+const markdownComponents: Components = {
+  h1: ({ children }) => (
+    <h1 className="mt-6 mb-3 text-2xl font-bold tracking-tight text-[var(--text-primary)] first:mt-0">
+      {children}
+    </h1>
+  ),
+  h2: ({ children }) => (
+    <h2 className="mt-6 mb-2.5 text-xl font-bold tracking-tight text-[var(--text-primary)] first:mt-0">
+      {children}
+    </h2>
+  ),
+  h3: ({ children }) => (
+    <h3 className="mt-5 mb-2 text-base font-semibold text-[var(--text-primary)] first:mt-0">
+      {children}
+    </h3>
+  ),
+  p: ({ children }) => (
+    <p className="mb-3 text-sm leading-relaxed text-slate-300 last:mb-0">
+      {children}
+    </p>
+  ),
+  ul: ({ children }) => (
+    <ul className="mb-4 list-disc space-y-1.5 pl-5 text-sm text-slate-300">
+      {children}
+    </ul>
+  ),
+  ol: ({ children }) => (
+    <ol className="mb-4 list-decimal space-y-1.5 pl-5 text-sm text-slate-300">
+      {children}
+    </ol>
+  ),
+  li: ({ children }) => <li className="leading-relaxed">{children}</li>,
+  strong: ({ children }) => (
+    <strong className="font-semibold text-[var(--text-primary)]">{children}</strong>
+  ),
+  em: ({ children }) => <em className="italic text-slate-200">{children}</em>,
+  blockquote: ({ children }) => (
+    <blockquote className="my-4 border-l-2 border-[var(--accent-primary)] bg-white/[0.03] py-2 pr-3 pl-4 text-sm text-slate-300">
+      {children}
+    </blockquote>
+  ),
+  hr: () => <hr className="my-6 border-white/10" />,
+  code: ({ className: codeClassName, children }) => {
+    const isBlock = Boolean(codeClassName?.includes("language-"));
+    if (isBlock) {
+      return (
+        <code className="block overflow-x-auto rounded-xl border border-white/10 bg-[#06060A] p-3.5 font-mono text-xs text-slate-200">
+          {children}
+        </code>
+      );
+    }
+    return (
+      <code className="rounded bg-white/10 px-1.5 py-0.5 font-mono text-xs text-[var(--accent-primary)]">
+        {children}
+      </code>
+    );
+  },
+  pre: ({ children }) => <pre className="my-4 overflow-x-auto">{children}</pre>,
+  a: ({ href, children }) => {
+    const safeHref = sanitizeMarkdownHref(href);
+    if (!safeHref) {
+      return <span className="text-slate-400 underline">{children}</span>;
+    }
+    const isExternal =
+      safeHref.startsWith("https://") || safeHref.startsWith("http://");
+    return (
+      <a
+        href={safeHref}
+        target={isExternal ? "_blank" : undefined}
+        rel={isExternal ? "noopener noreferrer" : undefined}
+        className="font-medium text-[var(--accent-primary)] underline underline-offset-4 transition-colors hover:text-[var(--accent-secondary)]"
+      >
+        {children}
+      </a>
+    );
+  },
+  img: ({ src, alt }) => {
+    const safeSrc = sanitizeMarkdownImageSrc(src);
+    if (!safeSrc) {
+      return alt ? (
+        <span className="text-xs text-slate-400">[{alt}]</span>
+      ) : null;
+    }
+    return (
+      // eslint-disable-next-line @next/next/no-img-element
+      <img
+        src={safeSrc}
+        alt={typeof alt === "string" ? alt : ""}
+        loading="lazy"
+        className="my-3 max-w-full rounded-xl border border-white/10"
+      />
+    );
+  },
+};
+
+export function MarkdownContent({ content, className }: MarkdownContentProps) {
+  return (
+    <div className={cn("min-w-0 break-words", className)}>
+      {/* Strict Markdown only: rehype-raw is intentionally NOT enabled to prevent raw HTML/XSS */}
+      <Markdown components={markdownComponents}>{content}</Markdown>
+    </div>
+  );
+}

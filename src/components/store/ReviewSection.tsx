@@ -1,0 +1,243 @@
+"use client";
+
+import { CheckCircle2, MessageSquarePlus, Star } from "lucide-react";
+import { useState, useTransition } from "react";
+import { submitReviewAction } from "@/app/(store)/store/[slug]/actions";
+
+export interface PublicReviewItem {
+  id: string;
+  rating: number;
+  comment: string;
+  created_at: string;
+  reviewerLabel: string;
+}
+
+interface ReviewSectionProps {
+  productId: string;
+  productSlug: string;
+  reviews: PublicReviewItem[];
+  eligibleOrderId: string | null;
+  hasAlreadyReviewed: boolean;
+  isAuthenticated: boolean;
+}
+
+export function ReviewSection({
+  productId,
+  productSlug,
+  reviews,
+  eligibleOrderId,
+  hasAlreadyReviewed,
+  isAuthenticated,
+}: ReviewSectionProps) {
+  const [rating, setRating] = useState(5);
+  const [comment, setComment] = useState("");
+  const [errorMsg, setErrorMsg] = useState<string | null>(null);
+  const [successMsg, setSuccessMsg] = useState<string | null>(null);
+  const [isPending, startTransition] = useTransition();
+
+  const avgRating =
+    reviews.length > 0
+      ? (reviews.reduce((sum, r) => sum + r.rating, 0) / reviews.length).toFixed(1)
+      : null;
+
+  const handleSubmit = (e: React.FormEvent<HTMLFormElement>) => {
+    e.preventDefault();
+    if (!eligibleOrderId) return;
+    setErrorMsg(null);
+    setSuccessMsg(null);
+
+    startTransition(async () => {
+      const res = await submitReviewAction({
+        productId,
+        productSlug,
+        orderId: eligibleOrderId,
+        rating,
+        comment,
+      });
+
+      if (!res.ok) {
+        setErrorMsg(res.error);
+      } else {
+        setSuccessMsg(res.message);
+        setComment("");
+      }
+    });
+  };
+
+  return (
+    <section
+      aria-labelledby="reviews-heading"
+      className="space-y-6 rounded-2xl border border-white/10 bg-[var(--bg-secondary)] p-5 sm:p-6"
+    >
+      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-white/10 pb-4">
+        <div>
+          <h2
+            id="reviews-heading"
+            className="text-lg font-bold text-[var(--text-primary)]"
+          >
+            Đánh giá từ khách hàng
+          </h2>
+          <p className="text-xs text-slate-400">
+            Chỉ người dùng đã mua thành công mới được gửi đánh giá và hiển thị sau khi duyệt.
+          </p>
+        </div>
+
+        <div className="flex items-center gap-2 rounded-xl border border-white/10 bg-[var(--bg-primary)] px-3.5 py-2">
+          <Star className="h-4 w-4 fill-amber-400 text-amber-400" aria-hidden="true" />
+          <span className="font-mono text-sm font-bold text-[var(--text-primary)] tabular-nums">
+            {avgRating ?? "—"}
+          </span>
+          <span className="text-xs text-slate-400 tabular-nums">
+            ({reviews.length} đánh giá)
+          </span>
+        </div>
+      </div>
+
+      {eligibleOrderId && !hasAlreadyReviewed && !successMsg && (
+        <form
+          onSubmit={handleSubmit}
+          className="space-y-4 rounded-xl border border-[var(--accent-primary)]/30 bg-[var(--bg-primary)] p-4"
+        >
+          <div className="flex items-center gap-2 text-sm font-semibold text-[var(--text-primary)]">
+            <MessageSquarePlus
+              className="h-4 w-4 text-[var(--accent-primary)]"
+              aria-hidden="true"
+            />
+            <span>Gửi đánh giá của bạn</span>
+          </div>
+
+          <div>
+            <span className="mb-1.5 block text-xs font-medium text-slate-300">
+              Chọn số sao
+            </span>
+            <div className="flex items-center gap-1.5" role="radiogroup" aria-label="Đánh giá sao">
+              {[1, 2, 3, 4, 5].map((star) => (
+                <button
+                  key={star}
+                  type="button"
+                  role="radio"
+                  aria-checked={rating === star}
+                  aria-label={`${star} sao`}
+                  onClick={() => setRating(star)}
+                  className="inline-flex h-9 w-9 items-center justify-center rounded-lg border border-white/10 bg-[var(--bg-secondary)] transition-colors hover:border-[var(--accent-primary)]/50"
+                >
+                  <Star
+                    className={`h-4 w-4 ${
+                      star <= rating
+                        ? "fill-amber-400 text-amber-400"
+                        : "text-slate-600"
+                    }`}
+                    aria-hidden="true"
+                  />
+                </button>
+              ))}
+            </div>
+          </div>
+
+          <div>
+            <label
+              htmlFor="review-comment"
+              className="mb-1.5 block text-xs font-medium text-slate-300"
+            >
+              Nhận xét trải nghiệm (tối thiểu 5 ký tự)
+            </label>
+            <textarea
+              id="review-comment"
+              rows={3}
+              required
+              minLength={5}
+              maxLength={1000}
+              value={comment}
+              onChange={(e) => setComment(e.target.value)}
+              placeholder="Chia sẻ trải nghiệm kích hoạt key và tốc độ xử lý..."
+              className="w-full rounded-xl border border-white/10 bg-[var(--bg-secondary)] px-3 py-2 text-sm text-[var(--text-primary)] placeholder:text-slate-500"
+            />
+          </div>
+
+          {errorMsg && (
+            <p role="alert" className="text-xs font-medium text-rose-400">
+              {errorMsg}
+            </p>
+          )}
+
+          <button
+            type="submit"
+            disabled={isPending}
+            className="inline-flex min-h-10 items-center rounded-xl bg-gradient-to-r from-[var(--accent-primary)] to-[var(--accent-secondary)] px-4 py-2 text-xs font-semibold text-white transition-opacity hover:opacity-95 disabled:opacity-60"
+          >
+            {isPending ? "Đang gửi..." : "Gửi đánh giá"}
+          </button>
+        </form>
+      )}
+
+      {successMsg && (
+        <div
+          role="status"
+          className="flex items-center gap-2 rounded-xl border border-emerald-500/30 bg-emerald-500/10 p-3.5 text-xs font-medium text-emerald-300"
+        >
+          <CheckCircle2 className="h-4 w-4 shrink-0" aria-hidden="true" />
+          <span>{successMsg}</span>
+        </div>
+      )}
+
+      {!eligibleOrderId && !successMsg && (
+        <p className="rounded-xl border border-white/10 bg-[var(--bg-primary)]/60 px-4 py-3 text-xs text-slate-400">
+          {hasAlreadyReviewed
+            ? "Bạn đã gửi đánh giá cho sản phẩm này."
+            : isAuthenticated
+              ? "Bạn cần hoàn tất ít nhất 1 đơn hàng sản phẩm này để gửi đánh giá."
+              : "Đăng nhập và mua sản phẩm thành công để gửi đánh giá xác thực."}
+        </p>
+      )}
+
+      {reviews.length === 0 ? (
+        <p className="py-4 text-center text-sm text-slate-400">
+          Chưa có đánh giá nào được hiển thị cho sản phẩm này.
+        </p>
+      ) : (
+        <ul className="space-y-3">
+          {reviews.map((review) => (
+            <li
+              key={review.id}
+              className="rounded-xl border border-white/10 bg-[var(--bg-primary)]/80 p-4"
+            >
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div className="flex items-center gap-2">
+                  <span className="text-xs font-semibold text-[var(--text-primary)]">
+                    {review.reviewerLabel}
+                  </span>
+                  <div className="flex items-center gap-0.5" aria-label={`${review.rating} trên 5 sao`}>
+                    {Array.from({ length: 5 }, (_, idx) => (
+                      <Star
+                        key={idx}
+                        className={`h-3.5 w-3.5 ${
+                          idx < review.rating
+                            ? "fill-amber-400 text-amber-400"
+                            : "text-slate-700"
+                        }`}
+                        aria-hidden="true"
+                      />
+                    ))}
+                  </div>
+                </div>
+
+                <time
+                  dateTime={review.created_at}
+                  className="font-mono text-[11px] text-slate-500"
+                >
+                  {new Intl.DateTimeFormat("vi-VN", {
+                    dateStyle: "medium",
+                    timeZone: "Asia/Ho_Chi_Minh",
+                  }).format(new Date(review.created_at))}
+                </time>
+              </div>
+              <p className="mt-2 text-sm leading-relaxed text-slate-300">
+                {review.comment}
+              </p>
+            </li>
+          ))}
+        </ul>
+      )}
+    </section>
+  );
+}

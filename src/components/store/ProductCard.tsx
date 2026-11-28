@@ -1,0 +1,135 @@
+import { ArrowUpRight, KeyRound, Package } from "lucide-react";
+import Image from "next/image";
+import Link from "next/link";
+import type { ProductPublic } from "@/lib/supabase/types";
+
+interface ProductCardProps {
+  product: ProductPublic;
+  categoryName?: string | null;
+}
+
+export function isSafeProductImageUrl(url: string | null): url is string {
+  if (!url) return false;
+  if (url.startsWith("/") && !url.startsWith("//")) return true;
+  try {
+    const parsed = new URL(url);
+    return parsed.protocol === "https:";
+  } catch {
+    return false;
+  }
+}
+
+export function ProductCard({ product, categoryName }: ProductCardProps) {
+  const isAvailable = product.is_on_sale && product.available_keys >= 1;
+  const hasDiscount =
+    typeof product.original_price === "number" &&
+    product.original_price > product.price;
+  const discountPercent = hasDiscount && product.original_price
+    ? Math.round(
+        ((product.original_price - product.price) / product.original_price) * 100
+      )
+    : 0;
+
+  return (
+    <article className="group flex min-w-0 flex-col overflow-hidden rounded-2xl border border-white/10 bg-[var(--bg-secondary)] transition-[border-color,transform] duration-200 hover:-translate-y-0.5 hover:border-[var(--accent-primary)]/50">
+      <Link
+        href={`/store/${product.slug}`}
+        className="relative block aspect-[16/10] w-full overflow-hidden border-b border-white/10 bg-[#06060A]"
+      >
+        {isSafeProductImageUrl(product.thumbnail_url) ? (
+          <Image
+            src={product.thumbnail_url}
+            alt={product.name}
+            fill
+            sizes="(max-width: 640px) 100vw, (max-width: 1024px) 50vw, 33vw"
+            className="object-cover transition-transform duration-300 group-hover:scale-105"
+          />
+        ) : (
+          <div className="flex h-full w-full items-center justify-center bg-[radial-gradient(circle_at_top,rgba(168,85,247,0.22),transparent_65%),radial-gradient(circle_at_bottom_right,rgba(59,130,246,0.16),transparent_60%)]">
+            <Package className="h-10 w-10 text-[var(--accent-primary)]/80" aria-hidden="true" />
+          </div>
+        )}
+
+        <div className="absolute top-3 left-3 flex flex-wrap gap-1.5">
+          {product.badge_text && (
+            <span className="rounded-lg border border-[var(--accent-primary)]/40 bg-[#06060A]/85 px-2 py-0.5 font-mono text-[11px] font-semibold uppercase text-purple-200 backdrop-blur-sm">
+              {product.badge_text}
+            </span>
+          )}
+          {product.is_demo && (
+            <span className="rounded-lg border border-amber-400/30 bg-amber-500/20 px-2 py-0.5 font-mono text-[11px] font-semibold uppercase text-amber-200 backdrop-blur-sm">
+              DEMO
+            </span>
+          )}
+        </div>
+
+        {hasDiscount && discountPercent > 0 && (
+          <span className="absolute top-3 right-3 rounded-lg bg-rose-500/90 px-2 py-0.5 font-mono text-[11px] font-bold text-white tabular-nums">
+            -{discountPercent}%
+          </span>
+        )}
+      </Link>
+
+      <div className="flex flex-1 flex-col justify-between gap-4 p-4">
+        <div className="space-y-2">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            {categoryName ? (
+              <span className="truncate text-[11px] font-medium text-slate-400">
+                {categoryName}
+              </span>
+            ) : (
+              <span className="text-[11px] font-medium text-slate-500">
+                Sản phẩm số
+              </span>
+            )}
+
+            <span
+              className={
+                isAvailable
+                  ? "inline-flex items-center gap-1 rounded-full border border-emerald-500/30 bg-emerald-500/10 px-2 py-0.5 text-[11px] font-medium text-emerald-300 tabular-nums"
+                  : "inline-flex items-center gap-1 rounded-full border border-rose-500/30 bg-rose-500/10 px-2 py-0.5 text-[11px] font-medium text-rose-300"
+              }
+            >
+              <KeyRound className="h-3 w-3" aria-hidden="true" />
+              {isAvailable ? `Còn ${product.available_keys} key` : "Hết hàng"}
+            </span>
+          </div>
+
+          <h3 className="line-clamp-2 text-base font-bold tracking-tight text-[var(--text-primary)]">
+            <Link
+              href={`/store/${product.slug}`}
+              className="transition-colors hover:text-[var(--accent-primary)]"
+            >
+              {product.name}
+            </Link>
+          </h3>
+
+          <p className="line-clamp-2 text-xs leading-relaxed text-slate-400">
+            {product.short_description || "License Key chính hãng, giao tự động ngay sau thanh toán."}
+          </p>
+        </div>
+
+        <div className="flex items-end justify-between gap-3 border-t border-white/10 pt-3">
+          <div className="min-w-0">
+            <p className="font-mono text-lg font-bold text-[var(--text-primary)] tabular-nums">
+              {product.price.toLocaleString("vi-VN")} ₫
+            </p>
+            {hasDiscount && product.original_price && (
+              <p className="font-mono text-xs text-slate-500 line-through tabular-nums">
+                {product.original_price.toLocaleString("vi-VN")} ₫
+              </p>
+            )}
+          </div>
+
+          <Link
+            href={`/store/${product.slug}`}
+            className="inline-flex shrink-0 items-center gap-1.5 rounded-xl bg-gradient-to-r from-[var(--accent-primary)] to-[var(--accent-secondary)] px-3.5 py-2 text-xs font-semibold text-white transition-opacity hover:opacity-95"
+          >
+            <span>Chi tiết</span>
+            <ArrowUpRight className="h-3.5 w-3.5" aria-hidden="true" />
+          </Link>
+        </div>
+      </div>
+    </article>
+  );
+}

@@ -1,0 +1,162 @@
+import { ShieldAlert } from "lucide-react";
+import Link from "next/link";
+import { Suspense } from "react";
+import Loading from "@/app/loading";
+import {
+  OrdersAdminClient,
+  type AdminOrderListItem,
+} from "@/components/admin/OrdersAdminClient";
+import { ErrorState } from "@/components/shared/ErrorState";
+import { getAdminPageAccessOrRedirect } from "@/lib/auth/guards";
+import { tryCreateClient } from "@/lib/supabase/server";
+import type { OrderStatus } from "@/lib/supabase/types";
+import { DEFAULT_PAGE_SIZE, getPaginationRange } from "@/lib/utils/pagination";
+import { escapeIlikePattern } from "@/lib/utils/store-search";
+
+type RawSearchParams = Record<string, string | string[] | undefined>;
+
+function readParam(params: RawSearchParams, key: string): string {
+  const val = params[key];
+  if (typeof val === "string") return val.trim();
+  if (Array.isArray(val) && typeof val[0] === "string") return val[0].trim();
+  return "";
+}
+
+async function OrdersAdminContent({
+  searchParamsPromise,
+}: {
+  searchParamsPromise: Promise<RawSearchParams>;
+}) {
+  const access = await getAdminPageAccessOrRedirect("manage_orders");
+  if (!access.allowed) {
+    return (
+      <div
+        role="alert"
+        className="mx-auto max-w-lg space-y-4 rounded-2xl border border-red-500/30 bg-[#0F0B1A] p-6 text-center"
+      >
+        <ShieldAlert className="mx-auto h-8 w-8 text-red-400" />
+        <p className="font-mono text-xs uppercase tracking-widest text-red-400">
+          403 · Forbidden
+        </p>
+        <h1 className="text-lg font-bold text-[#F8FAFC]">
+          Không có quyền quản lý đơn hàng
+        </h1>
+        <Link
+          href="/admin"
+          className="inline-block rounded-xl border border-white/10 bg-[#06060A] px-4 py-2 text-xs text-slate-200"
+        >
+          Về tổng quan quản trị
+        </Link>
+      </div>
+    );
+  }
+
+  const supabase = await tryCreateClient();
+  if (!supabase) {
+    return (
+      <ErrorState
+        title="Chưa cấu hình cơ sở dữ liệu"
+        message="Không thể tải danh sách đơn hàng do thiếu cấu hình Supabase."
+      />
+    );
+  }
+
+  const params = await searchParamsPromise;
+  const q = readParam(params, "q").slice(0, 100);
+  const rawStatus = readParam(params, "status");
+  const statusFilter: OrderStatus | "" =
+    rawStatus === "completed" || rawStatus === "refunded" ? rawStatus : "";
+  const pageParam = readParam(params, "page");
+
+  const initialPage = getPaginationRange(pageParam, DEFAULT_PAGE_SIZE);
+
+  let query = supabase
+    .from("orders")
+    .select("*", { count: "exact" })
+    .order("created_at", { ascending: false });
+
+  if (q) {
+    query = query.ilike("order_code", `%${escapeIlikePattern(q)}%`);
+  }
+  if (statusFilter) {
+    query = query.eq("status", statusFilter);
+  }
+
+  const { data, count, error } = await query.range(
+    initialPage.from,
+    initialPage.to
+  );
+
+  if (error) {
+    return (
+      <ErrorState
+        title="Lỗi truy vấn đơn hàng"
+        message="Không thể tải danh sách đơn hàng lúc này."
+      />
+    );
+  }
+
+  const rows = data ?? [];
+  const totalCount = count ?? 0;
+  const clamped = getPaginationRange(pageParam, DEFAULT_PAGE_SIZE, totalCount);
+
+  const userIds = Array.from(new Set(rows.map((r) => r.user_id)));
+  const productIds = Array.from(new Set(rows.map((r) => r.product_id)));
+
+  const [profilesRes, productsRes] = await Promise.all([
+    userIds.length > 0
+      ? supabase.from("profiles").select("id, email").in("id", userIds)
+      : Promise.resolve({ data: [] }),
+    productIds.length > 0
+      ? supabase.from("products").select("id, name").in("id", productIds)
+      : Promise.resolve({ data: [] }),
+  ]);
+
+  const emailMap = new Map(
+    (profilesRes.data ?? []).map((p) => [p.id, p.email])
+  );
+  const productMap = new Map(
+    (productsRes.data ?? []).map((p) => [p.id, p.name])
+  );
+
+  const orders: AdminOrderListItem[] = rows.map((row) => {
+    const snapName =
+      row.product_snapshot &&
+      typeof row.product_snapshot === "object" &&
+      !Array.isArray(row.product_snapshot) &&
+      typeof (row.product_snapshot as Record<string, unknown>).name === "string"
+        ? ((row.product_snapshot as Record<string, unknown>).name as string)
+        : null;
+
+    return {
+      ...row,
+      buyerEmail: emailMap.get(row.user_id) ?? row.user_id,
+      productName:
+        productMap.get(row.product_id) ?? snapName ?? row.product_id,
+    };
+  });
+
+  return (
+    <OrdersAdminClient
+      key={`${q}|${statusFilter}|${clamped.page}`}
+      orders={orders}
+      searchQuery={q}
+      statusFilter={statusFilter}
+      currentPage={clamped.page}
+      totalPages={clamped.totalPages ?? 1}
+      totalItems={totalCount}
+    />
+  );
+}
+
+export default function AdminOrdersPage({
+  searchParams,
+}: {
+  searchParams: Promise<RawSearchParams>;
+}) {
+  return (
+    <Suspense fallback={<Loading />}>
+      <OrdersAdminContent searchParamsPromise={searchParams} />
+    </Suspense>
+  );
+}

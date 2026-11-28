@@ -1,0 +1,179 @@
+"use client";
+
+import { ExternalLink, Mail, Music2, ShieldCheck } from "lucide-react";
+import Link from "next/link";
+
+interface StoreFooterProps {
+  storeName: string;
+  storeTagline: string;
+  supportEmail: string;
+  discordUrl: string;
+  telegramUrl: string;
+  hasActiveMusicTracks?: boolean;
+  musicWidgetEnabled?: boolean;
+}
+
+function isSafeExternalLink(href: string): boolean {
+  if (!href) return false;
+  try {
+    const u = new URL(href);
+    return u.protocol === "https:" || u.protocol === "http:";
+  } catch {
+    return false;
+  }
+}
+
+export function StoreFooter({
+  storeName,
+  storeTagline,
+  supportEmail,
+  discordUrl,
+  telegramUrl,
+  hasActiveMusicTracks = false,
+  musicWidgetEnabled = false,
+}: StoreFooterProps) {
+  function handleEnableMusic() {
+    if (typeof window === "undefined") return;
+    window.dispatchEvent(new CustomEvent("hloi:music-enable"));
+  }
+
+  return (
+    <footer className="border-t border-white/10 bg-[var(--bg-secondary)]/80 text-slate-300 print:hidden">
+      <div className="mx-auto max-w-6xl px-4 py-10 sm:px-6">
+        <div className="grid gap-8 sm:grid-cols-2 lg:grid-cols-4">
+          <div className="space-y-3">
+            <Link
+              href="/"
+              className="inline-flex items-center gap-2 text-sm font-bold text-[var(--text-primary)]"
+            >
+              <ShieldCheck className="h-4 w-4 text-[var(--accent-primary)]" aria-hidden="true" />
+              <span>{storeName}</span>
+            </Link>
+            <p className="text-xs leading-relaxed text-slate-400">{storeTagline}</p>
+            {musicWidgetEnabled && hasActiveMusicTracks && (
+              <button
+                type="button"
+                onClick={handleEnableMusic}
+                className="inline-flex items-center gap-1.5 rounded-xl border border-white/10 bg-[var(--bg-primary)] px-3 py-1.5 text-xs font-medium text-slate-300 transition-colors hover:border-[var(--accent-primary)]/50 hover:text-white"
+              >
+                <Music2 className="h-3.5 w-3.5 text-[var(--accent-primary)]" aria-hidden="true" />
+                <span>Mở trình phát nhạc</span>
+              </button>
+            )}
+          </div>
+
+          <div className="space-y-2.5">
+            <h2 className="text-xs font-semibold uppercase tracking-wider text-slate-200">
+              Cửa hàng &amp; Ví
+            </h2>
+            <ul className="space-y-2 text-xs text-slate-400">
+              <li>
+                <Link href="/store" className="transition-colors hover:text-white">
+                  Danh mục License Key
+                </Link>
+              </li>
+              <li>
+                <Link href="/deposit" className="transition-colors hover:text-white">
+                  Nạp ví ZaloPay
+                </Link>
+              </li>
+              <li>
+                <Link href="/orders" className="transition-colors hover:text-white">
+                  Lịch sử đơn hàng
+                </Link>
+              </li>
+              <li>
+                <Link href="/account" className="transition-colors hover:text-white">
+                  Tài khoản thành viên
+                </Link>
+              </li>
+            </ul>
+          </div>
+
+          <div className="space-y-2.5">
+            <h2 className="text-xs font-semibold uppercase tracking-wider text-slate-200">
+              Chính sách &amp; Pháp lý
+            </h2>
+            <ul className="space-y-2 text-xs text-slate-400">
+              <li>
+                <Link href="/support" className="transition-colors hover:text-white">
+                  Trung tâm hỗ trợ
+                </Link>
+              </li>
+              <li>
+                <Link href="/terms" className="transition-colors hover:text-white">
+                  Điều khoản sử dụng
+                </Link>
+              </li>
+              <li>
+                <Link href="/privacy" className="transition-colors hover:text-white">
+                  Chính sách bảo mật
+                </Link>
+              </li>
+              <li>
+                <Link href="/refund-policy" className="transition-colors hover:text-white">
+                  Chính sách hoàn tiền
+                </Link>
+              </li>
+            </ul>
+          </div>
+
+          <div className="space-y-2.5">
+            <h2 className="text-xs font-semibold uppercase tracking-wider text-slate-200">
+              Liên hệ hỗ trợ
+            </h2>
+            <ul className="space-y-2 text-xs text-slate-400">
+              {supportEmail && (
+                <li>
+                  <a
+                    href={`mailto:${supportEmail}`}
+                    className="inline-flex items-center gap-1.5 transition-colors hover:text-white"
+                  >
+                    <Mail className="h-3.5 w-3.5 text-[var(--accent-primary)]" aria-hidden="true" />
+                    <span className="break-all">{supportEmail}</span>
+                  </a>
+                </li>
+              )}
+              {isSafeExternalLink(discordUrl) && (
+                <li>
+                  <a
+                    href={discordUrl}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="inline-flex items-center gap-1.5 transition-colors hover:text-white"
+                  >
+                    <ExternalLink className="h-3.5 w-3.5 text-[var(--accent-secondary)]" aria-hidden="true" />
+                    <span>Discord cộng đồng</span>
+                  </a>
+                </li>
+              )}
+              {isSafeExternalLink(telegramUrl) && (
+                <li>
+                  <a
+                    href={telegramUrl}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="inline-flex items-center gap-1.5 transition-colors hover:text-white"
+                  >
+                    <ExternalLink className="h-3.5 w-3.5 text-[var(--accent-secondary)]" aria-hidden="true" />
+                    <span>Telegram hỗ trợ</span>
+                  </a>
+                </li>
+              )}
+              <li>
+                <Link href="/login" className="transition-colors hover:text-white">
+                  Đăng nhập / Đăng ký
+                </Link>
+              </li>
+            </ul>
+          </div>
+        </div>
+
+        <div className="mt-8 flex flex-col items-start justify-between gap-2 border-t border-white/10 pt-6 text-xs text-slate-500 sm:flex-row sm:items-center">
+          <p>© 2026 {storeName}. Giao License Key tự động 24/7.</p>
+          <p>Tuân thủ bảo vệ dữ liệu cá nhân theo Nghị định 13/2023/NĐ-CP.</p>
+        </div>
+      </div>
+    </footer>
+  );
+}

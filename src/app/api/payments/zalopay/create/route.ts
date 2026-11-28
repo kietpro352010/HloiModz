@@ -1,0 +1,202 @@
+import { NextResponse, type NextRequest } from "next/server";
+import { AuthorizationError, requireUser } from "@/lib/auth/guards";
+import {
+  ZALOPAY_DEPOSIT_TTL_MS,
+  ZALOPAY_EXPIRE_GRACE_MS,
+  ZaloPayProvider,
+  generateAppTransId,
+  getZaloPayCallbackUrl,
+} from "@/lib/payments/zalopay";
+import { getSiteSettings } from "@/lib/settings/site-settings";
+import { tryCreateAdminClient } from "@/lib/supabase/admin";
+import { checkRateLimit } from "@/lib/utils/rate-limit";
+import {
+  MAX_PENDING_DEPOSITS_PER_USER,
+  createDepositRequestSchema,
+} from "@/lib/validation/payment";
+
+function getSiteOrigin(): string {
+  const configured = process.env.NEXT_PUBLIC_SITE_URL?.trim();
+  if (configured) {
+    return configured.replace(/\/+$/, "");
+  }
+  return "http://localhost:3000";
+}
+
+export async function POST(request: NextRequest) {
+  try {
+    const ctx = await requireUser();
+
+    const rl = await checkRateLimit("deposit", ctx.userId);
+    if (!rl.allowed) {
+      return NextResponse.json(
+        { error: "Bạn thao tác quá nhanh. Vui lòng thử lại sau 1 phút." },
+        { status: 429 }
+      );
+    }
+
+    if (!ZaloPayProvider.isConfigured()) {
+      return NextResponse.json(
+        {
+          error: "Chưa cấu hình khóa ZaloPay API",
+          configured: false,
+        },
+        { status: 503 }
+      );
+    }
+
+    const admin = tryCreateAdminClient();
+    if (!admin) {
+      return NextResponse.json(
+        { error: "Chưa cấu hình kết nối máy chủ cơ sở dữ liệu." },
+        { status: 503 }
+      );
+    }
+
+    let rawBody: unknown;
+    try {
+      rawBody = await request.json();
+    } catch {
+      return NextResponse.json(
+        { error: "Dữ liệu yêu cầu không hợp lệ." },
+        { status: 400 }
+      );
+    }
+
+    const settings = await getSiteSettings();
+    const schema = createDepositRequestSchema(
+      settings.deposit_min_vnd,
+      settings.deposit_max_vnd
+    );
+    const parsed = schema.safeParse(rawBody);
+    if (!parsed.success) {
+      const firstIssue = parsed.error.issues[0]?.message ?? "Số tiền nạp không hợp lệ.";
+      return NextResponse.json({ error: firstIssue }, { status: 400 });
+    }
+
+    const staleCutoffIso = new Date(
+      Date.now() - ZALOPAY_EXPIRE_GRACE_MS
+    ).toISOString();
+
+    await admin
+      .from("deposits")
+      .update({ status: "expired" })
+      .eq("user_id", ctx.userId)
+      .eq("status", "pending")
+      .lt("expires_at", staleCutoffIso);
+
+    const { count: pendingCount, error: countError } = await admin
+      .from("deposits")
+      .select("id", { count: "exact", head: true })
+      .eq("user_id", ctx.userId)
+      .eq("status", "pending")
+      .gte("expires_at", staleCutoffIso);
+
+    if (countError) {
+      return NextResponse.json(
+        { error: "Không thể kiểm tra giao dịch nạp tiền hiện có." },
+        { status: 500 }
+      );
+    }
+
+    if ((pendingCount ?? 0) >= MAX_PENDING_DEPOSITS_PER_USER) {
+      return NextResponse.json(
+        {
+          error: `Bạn chỉ được giữ tối đa ${MAX_PENDING_DEPOSITS_PER_USER} giao dịch nạp tiền đang chờ thanh toán.`,
+        },
+        { status: 400 }
+      );
+    }
+
+    const amount = parsed.data.amount;
+    const appTransId = generateAppTransId();
+    const expiresAt = new Date(Date.now() + ZALOPAY_DEPOSIT_TTL_MS).toISOString();
+
+    const { data: insertedDeposit, error: insertError } = await admin
+      .from("deposits")
+      .insert({
+        user_id: ctx.userId,
+        provider: ZaloPayProvider.providerId,
+        amount,
+        status: "pending",
+        app_trans_id: appTransId,
+        expires_at: expiresAt,
+      })
+      .select("*")
+      .single();
+
+    if (insertError || !insertedDeposit) {
+      return NextResponse.json(
+        { error: "Không thể tạo bản ghi giao dịch nạp tiền." },
+        { status: 500 }
+      );
+    }
+
+    const siteOrigin = getSiteOrigin();
+    const providerResult = await ZaloPayProvider.createDeposit({
+      depositId: insertedDeposit.id,
+      userId: ctx.userId,
+      userEmail: ctx.email,
+      appTransId,
+      amount,
+      description: `HLoi Mods - Nap vi ${amount.toLocaleString("vi-VN")} VND`,
+      callbackUrl: getZaloPayCallbackUrl(),
+      redirectUrl: `${siteOrigin}/deposit`,
+    });
+
+    if (!providerResult.ok) {
+      await admin
+        .from("deposits")
+        .update({
+          status: "failed",
+          error_note: providerResult.returnMessage.slice(0, 500),
+        })
+        .eq("id", insertedDeposit.id);
+
+      return NextResponse.json(
+        {
+          error:
+            providerResult.returnMessage ||
+            "Không thể khởi tạo giao dịch thanh toán ZaloPay.",
+        },
+        { status: 502 }
+      );
+    }
+
+    const { data: updatedDeposit, error: updateError } = await admin
+      .from("deposits")
+      .update({
+        order_url: providerResult.orderUrl,
+        qr_code: providerResult.qrCode,
+      })
+      .eq("id", insertedDeposit.id)
+      .select("*")
+      .single();
+
+    if (updateError || !updatedDeposit) {
+      return NextResponse.json(
+        {
+          deposit: {
+            ...insertedDeposit,
+            order_url: providerResult.orderUrl,
+            qr_code: providerResult.qrCode,
+          },
+        },
+        { status: 201 }
+      );
+    }
+
+    return NextResponse.json({ deposit: updatedDeposit }, { status: 201 });
+  } catch (err) {
+    if (err instanceof AuthorizationError) {
+      return NextResponse.json(
+        { error: err.message, code: err.code },
+        { status: err.status }
+      );
+    }
+    return NextResponse.json(
+      { error: "Đã xảy ra lỗi hệ thống khi tạo giao dịch nạp tiền." },
+      { status: 500 }
+    );
+  }
+}

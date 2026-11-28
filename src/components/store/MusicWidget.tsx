@@ -1,0 +1,403 @@
+"use client";
+
+import {
+  Disc3,
+  Pause,
+  Play,
+  SkipBack,
+  SkipForward,
+  Volume2,
+  VolumeX,
+  X,
+} from "lucide-react";
+import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
+
+export const MUSIC_PREFS_STORAGE_KEY = "hloi_music_prefs_v1";
+const MUSIC_PREFS_CHANGE_EVENT = "hloi:music-prefs-change";
+const MUSIC_ENABLE_EVENT = "hloi:music-enable";
+
+export interface PublicMusicTrack {
+  id: string;
+  title: string;
+  artist: string;
+  audio_url: string;
+  cover_url: string | null;
+}
+
+export interface MusicPrefs {
+  enabled: boolean;
+  volume: number;
+  trackIndex: number;
+}
+
+export function clampTrackIndex(index: number, trackCount: number): number {
+  if (trackCount <= 0 || !Number.isFinite(index)) return 0;
+  const normalized = Math.floor(index) % trackCount;
+  return normalized < 0 ? normalized + trackCount : normalized;
+}
+
+export function clampVolume(volume: number): number {
+  if (!Number.isFinite(volume)) return 0.5;
+  return Math.min(1, Math.max(0, Number(volume.toFixed(2))));
+}
+
+export function readMusicPrefs(
+  defaultEnabled: boolean,
+  trackCount: number
+): MusicPrefs {
+  const fallback: MusicPrefs = {
+    enabled: defaultEnabled,
+    volume: 0.5,
+    trackIndex: 0,
+  };
+
+  if (typeof window === "undefined" || !window.localStorage) {
+    return fallback;
+  }
+
+  try {
+    const raw = window.localStorage.getItem(MUSIC_PREFS_STORAGE_KEY);
+    if (!raw) return fallback;
+    const parsed = JSON.parse(raw) as Partial<MusicPrefs>;
+    return {
+      enabled: typeof parsed.enabled === "boolean" ? parsed.enabled : defaultEnabled,
+      volume: typeof parsed.volume === "number" ? clampVolume(parsed.volume) : 0.5,
+      trackIndex:
+        typeof parsed.trackIndex === "number"
+          ? clampTrackIndex(parsed.trackIndex, trackCount)
+          : 0,
+    };
+  } catch {
+    return fallback;
+  }
+}
+
+export function writeMusicPrefs(prefs: MusicPrefs): void {
+  if (typeof window === "undefined" || !window.localStorage) {
+    return;
+  }
+  try {
+    window.localStorage.setItem(MUSIC_PREFS_STORAGE_KEY, JSON.stringify(prefs));
+  } catch {
+    // Ignore storage quota or private-mode failures
+  }
+}
+
+export function isSafeAudioUrl(url: string): boolean {
+  if (!url) return false;
+  if (url.startsWith("/") && !url.startsWith("//")) return true;
+  try {
+    const parsed = new URL(url);
+    return parsed.protocol === "https:";
+  } catch {
+    return false;
+  }
+}
+
+export function resolveAudioSrc(
+  tracks: readonly PublicMusicTrack[],
+  trackIndex: number,
+  hasUserClickedPlay: boolean
+): string | undefined {
+  if (!hasUserClickedPlay || tracks.length === 0) {
+    return undefined;
+  }
+  const safeIndex = clampTrackIndex(trackIndex, tracks.length);
+  const track = tracks[safeIndex];
+  if (!track || !isSafeAudioUrl(track.audio_url)) {
+    return undefined;
+  }
+  return track.audio_url;
+}
+
+function subscribeMusicStorage(onStoreChange: () => void): () => void {
+  if (typeof window === "undefined") {
+    return () => {};
+  }
+  const handleStorage = (e: StorageEvent) => {
+    if (e.key === null || e.key === MUSIC_PREFS_STORAGE_KEY) {
+      onStoreChange();
+    }
+  };
+  const handleCustom = () => onStoreChange();
+
+  window.addEventListener("storage", handleStorage);
+  window.addEventListener(MUSIC_PREFS_CHANGE_EVENT, handleCustom);
+  return () => {
+    window.removeEventListener("storage", handleStorage);
+    window.removeEventListener(MUSIC_PREFS_CHANGE_EVENT, handleCustom);
+  };
+}
+
+function getSerializedPrefsSnapshot(defaultEnabled: boolean): string {
+  if (typeof window === "undefined" || !window.localStorage) {
+    return JSON.stringify({ enabled: defaultEnabled, volume: 0.5, trackIndex: 0 });
+  }
+  try {
+    return (
+      window.localStorage.getItem(MUSIC_PREFS_STORAGE_KEY) ??
+      JSON.stringify({ enabled: defaultEnabled, volume: 0.5, trackIndex: 0 })
+    );
+  } catch {
+    return JSON.stringify({ enabled: defaultEnabled, volume: 0.5, trackIndex: 0 });
+  }
+}
+
+function parseSerializedPrefs(
+  raw: string,
+  defaultEnabled: boolean,
+  trackCount: number
+): MusicPrefs {
+  try {
+    const parsed = JSON.parse(raw) as Partial<MusicPrefs>;
+    return {
+      enabled: typeof parsed.enabled === "boolean" ? parsed.enabled : defaultEnabled,
+      volume: typeof parsed.volume === "number" ? clampVolume(parsed.volume) : 0.5,
+      trackIndex:
+        typeof parsed.trackIndex === "number"
+          ? clampTrackIndex(parsed.trackIndex, trackCount)
+          : 0,
+    };
+  } catch {
+    return { enabled: defaultEnabled, volume: 0.5, trackIndex: 0 };
+  }
+}
+
+interface MusicWidgetProps {
+  tracks: PublicMusicTrack[];
+  settingsEnabled: boolean;
+}
+
+export function MusicWidget({ tracks, settingsEnabled }: MusicWidgetProps) {
+  const audioRef = useRef<HTMLAudioElement | null>(null);
+  const [hasUserClickedPlay, setHasUserClickedPlay] = useState(false);
+  const [isPlaying, setIsPlaying] = useState(false);
+
+  const rawPrefs = useSyncExternalStore(
+    subscribeMusicStorage,
+    () => getSerializedPrefsSnapshot(settingsEnabled),
+    () => JSON.stringify({ enabled: settingsEnabled, volume: 0.5, trackIndex: 0 })
+  );
+
+  const prefs = parseSerializedPrefs(rawPrefs, settingsEnabled, tracks.length);
+
+  const updatePrefs = useCallback(
+    (updater: (prev: MusicPrefs) => MusicPrefs) => {
+      const current = readMusicPrefs(settingsEnabled, tracks.length);
+      const next = updater(current);
+      writeMusicPrefs(next);
+      if (typeof window !== "undefined") {
+        window.dispatchEvent(new CustomEvent(MUSIC_PREFS_CHANGE_EVENT));
+      }
+    },
+    [settingsEnabled, tracks.length]
+  );
+
+  useEffect(() => {
+    const handleReEnable = () => {
+      updatePrefs((prev) => ({ ...prev, enabled: true }));
+    };
+    window.addEventListener(MUSIC_ENABLE_EVENT, handleReEnable);
+    return () => window.removeEventListener(MUSIC_ENABLE_EVENT, handleReEnable);
+  }, [updatePrefs]);
+
+  useEffect(() => {
+    const el = audioRef.current;
+    if (!el) return;
+    el.volume = prefs.volume;
+  }, [prefs.volume, hasUserClickedPlay]);
+
+  if (!settingsEnabled || tracks.length === 0 || !prefs.enabled) {
+    return null;
+  }
+
+  const activeIndex = clampTrackIndex(prefs.trackIndex, tracks.length);
+  const currentTrack = tracks[activeIndex];
+  if (!currentTrack) {
+    return null;
+  }
+
+  const audioSrc = resolveAudioSrc(tracks, activeIndex, hasUserClickedPlay);
+
+  const handleTogglePlay = async () => {
+    const el = audioRef.current;
+    if (!el) return;
+
+    if (!hasUserClickedPlay) {
+      const nextSrc = resolveAudioSrc(tracks, activeIndex, true);
+      if (!nextSrc) return;
+      setHasUserClickedPlay(true);
+      el.src = nextSrc;
+      el.volume = prefs.volume;
+      try {
+        await el.play();
+        setIsPlaying(true);
+      } catch {
+        setIsPlaying(false);
+      }
+      return;
+    }
+
+    if (isPlaying) {
+      el.pause();
+      setIsPlaying(false);
+    } else {
+      try {
+        await el.play();
+        setIsPlaying(true);
+      } catch {
+        setIsPlaying(false);
+      }
+    }
+  };
+
+  const handleStepTrack = async (delta: number) => {
+    if (tracks.length <= 1) return;
+    const nextIndex = clampTrackIndex(activeIndex + delta, tracks.length);
+    updatePrefs((prev) => ({ ...prev, trackIndex: nextIndex }));
+
+    const el = audioRef.current;
+    if (!el || !hasUserClickedPlay) return;
+
+    const nextSrc = resolveAudioSrc(tracks, nextIndex, true);
+    if (!nextSrc) return;
+    el.src = nextSrc;
+    if (isPlaying) {
+      try {
+        await el.play();
+      } catch {
+        setIsPlaying(false);
+      }
+    }
+  };
+
+  const handleDisable = () => {
+    const el = audioRef.current;
+    if (el) {
+      el.pause();
+    }
+    setIsPlaying(false);
+    updatePrefs((prev) => ({ ...prev, enabled: false }));
+  };
+
+  const handleToggleMute = () => {
+    updatePrefs((prev) => ({
+      ...prev,
+      volume: prev.volume > 0 ? 0 : 0.5,
+    }));
+  };
+
+  return (
+    <aside
+      aria-label="Trình phát nhạc nền"
+      data-testid="music-widget"
+      className="fixed right-4 bottom-4 z-40 w-[300px] max-w-[calc(100vw-2rem)] rounded-2xl border border-white/15 bg-[var(--bg-secondary)]/95 p-3 text-[var(--text-primary)] shadow-2xl shadow-black/60 backdrop-blur-md print:hidden"
+    >
+      <audio
+        ref={audioRef}
+        preload="none"
+        src={audioSrc}
+        onEnded={() => void handleStepTrack(1)}
+        onPause={() => setIsPlaying(false)}
+        onPlay={() => setIsPlaying(true)}
+      />
+
+      <div className="flex items-center justify-between gap-2">
+        <div className="flex min-w-0 items-center gap-2.5">
+          <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-[var(--accent-primary)]/40 bg-[var(--accent-primary)]/15">
+            <Disc3
+              className={`h-4 w-4 text-[var(--accent-primary)] ${
+                isPlaying ? "motion-safe:animate-spin" : ""
+              }`}
+              aria-hidden="true"
+            />
+          </span>
+          <div className="min-w-0">
+            <p className="truncate text-xs font-semibold text-[var(--text-primary)]">
+              {currentTrack.title}
+            </p>
+            <p className="truncate text-[11px] text-slate-400">
+              {currentTrack.artist || "HLoi Audio"}
+            </p>
+          </div>
+        </div>
+
+        <button
+          type="button"
+          onClick={handleDisable}
+          aria-label="Ẩn trình phát nhạc"
+          className="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-lg text-slate-400 transition-colors hover:bg-white/10 hover:text-white"
+        >
+          <X className="h-3.5 w-3.5" aria-hidden="true" />
+        </button>
+      </div>
+
+      <div className="mt-3 flex items-center justify-between gap-2">
+        <div className="flex items-center gap-1">
+          <button
+            type="button"
+            onClick={() => void handleStepTrack(-1)}
+            disabled={tracks.length <= 1}
+            aria-label="Bài trước"
+            className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-white/10 bg-[var(--bg-primary)] text-slate-300 transition-colors hover:border-white/25 hover:text-white disabled:cursor-not-allowed disabled:opacity-40"
+          >
+            <SkipBack className="h-3.5 w-3.5" aria-hidden="true" />
+          </button>
+
+          <button
+            type="button"
+            onClick={() => void handleTogglePlay()}
+            aria-label={isPlaying ? "Tạm dừng nhạc" : "Phát nhạc"}
+            className="inline-flex h-8 w-8 items-center justify-center rounded-lg bg-gradient-to-r from-[var(--accent-primary)] to-[var(--accent-secondary)] text-white transition-opacity hover:opacity-95"
+          >
+            {isPlaying ? (
+              <Pause className="h-3.5 w-3.5" aria-hidden="true" />
+            ) : (
+              <Play className="h-3.5 w-3.5" aria-hidden="true" />
+            )}
+          </button>
+
+          <button
+            type="button"
+            onClick={() => void handleStepTrack(1)}
+            disabled={tracks.length <= 1}
+            aria-label="Bài tiếp theo"
+            className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-white/10 bg-[var(--bg-primary)] text-slate-300 transition-colors hover:border-white/25 hover:text-white disabled:cursor-not-allowed disabled:opacity-40"
+          >
+            <SkipForward className="h-3.5 w-3.5" aria-hidden="true" />
+          </button>
+        </div>
+
+        <div className="flex items-center gap-1.5">
+          <button
+            type="button"
+            onClick={handleToggleMute}
+            aria-label={prefs.volume === 0 ? "Bật âm thanh" : "Tắt tiếng"}
+            className="inline-flex h-7 w-7 items-center justify-center rounded-lg text-slate-400 transition-colors hover:bg-white/10 hover:text-white"
+          >
+            {prefs.volume === 0 ? (
+              <VolumeX className="h-3.5 w-3.5" aria-hidden="true" />
+            ) : (
+              <Volume2 className="h-3.5 w-3.5" aria-hidden="true" />
+            )}
+          </button>
+          <input
+            type="range"
+            min={0}
+            max={1}
+            step={0.05}
+            value={prefs.volume}
+            aria-label="Âm lượng nhạc nền"
+            onChange={(e) =>
+              updatePrefs((prev) => ({
+                ...prev,
+                volume: clampVolume(Number.parseFloat(e.target.value)),
+              }))
+            }
+            className="h-1.5 w-20 cursor-pointer accent-[var(--accent-primary)]"
+          />
+        </div>
+      </div>
+    </aside>
+  );
+}

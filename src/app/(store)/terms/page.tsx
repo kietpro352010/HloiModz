@@ -1,0 +1,51 @@
+import { FileText } from "lucide-react";
+import type { Metadata } from "next";
+import Link from "next/link";
+import { MarkdownContent } from "@/components/shared/MarkdownContent";
+import { getSiteSettings } from "@/lib/settings/site-settings";
+
+export const metadata: Metadata = {
+  title: "Điều khoản sử dụng",
+  description: "Quy định sử dụng tài khoản, ví điện tử và License Key tại HLoi Mods.",
+};
+
+export default async function TermsPage() {
+  const settings = await getSiteSettings();
+
+  return (
+    <div className="mx-auto max-w-4xl space-y-6 px-4 py-10 sm:px-6">
+      <div className="flex items-center gap-3 border-b border-white/10 pb-6">
+        <div className="flex h-11 w-11 items-center justify-center rounded-2xl border border-[var(--accent-primary)]/40 bg-[var(--accent-primary)]/15">
+          <FileText className="h-5 w-5 text-[var(--accent-primary)]" aria-hidden="true" />
+        </div>
+        <div>
+          <h1 className="text-2xl font-bold tracking-tight text-[var(--text-primary)]">
+            Điều khoản sử dụng
+          </h1>
+          <p className="text-xs text-slate-400">
+            Áp dụng cho toàn bộ dịch vụ phân phối sản phẩm số tại {settings.store_name}.
+          </p>
+        </div>
+      </div>
+
+      <article className="rounded-2xl border border-white/10 bg-[var(--bg-secondary)] p-6 sm:p-8">
+        <MarkdownContent content={settings.policies.terms_md} />
+      </article>
+
+      <div className="flex flex-wrap gap-3 text-xs">
+        <Link
+          href="/privacy"
+          className="rounded-xl border border-white/10 bg-[var(--bg-secondary)] px-4 py-2 font-medium text-slate-200 transition-colors hover:border-[var(--accent-primary)]/50"
+        >
+          Chính sách bảo mật
+        </Link>
+        <Link
+          href="/refund-policy"
+          className="rounded-xl border border-white/10 bg-[var(--bg-secondary)] px-4 py-2 font-medium text-slate-200 transition-colors hover:border-[var(--accent-primary)]/50"
+        >
+          Chính sách hoàn tiền
+        </Link>
+      </div>
+    </div>
+  );
+}

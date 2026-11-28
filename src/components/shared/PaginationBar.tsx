@@ -1,0 +1,150 @@
+import { ChevronLeft, ChevronRight } from "lucide-react";
+import Link from "next/link";
+import { cn } from "@/lib/utils/cn";
+
+interface PaginationBarProps {
+  currentPage: number;
+  totalPages: number;
+  totalItems: number;
+  pageSize?: number;
+  basePath: string;
+  queryParams?: Record<string, string | undefined>;
+}
+
+function buildHref(
+  basePath: string,
+  page: number,
+  queryParams?: Record<string, string | undefined>
+): string {
+  const params = new URLSearchParams();
+  if (queryParams) {
+    for (const [key, val] of Object.entries(queryParams)) {
+      if (val && val.trim().length > 0 && key !== "page") {
+        params.set(key, val);
+      }
+    }
+  }
+  if (page > 1) {
+    params.set("page", String(page));
+  }
+  const qs = params.toString();
+  return qs ? `${basePath}?${qs}` : basePath;
+}
+
+function getVisiblePages(currentPage: number, totalPages: number): (number | "ellipsis")[] {
+  if (totalPages <= 7) {
+    return Array.from({ length: totalPages }, (_, i) => i + 1);
+  }
+
+  const pages: (number | "ellipsis")[] = [1];
+  const start = Math.max(2, currentPage - 1);
+  const end = Math.min(totalPages - 1, currentPage + 1);
+
+  if (start > 2) {
+    pages.push("ellipsis");
+  }
+
+  for (let p = start; p <= end; p += 1) {
+    pages.push(p);
+  }
+
+  if (end < totalPages - 1) {
+    pages.push("ellipsis");
+  }
+
+  pages.push(totalPages);
+  return pages;
+}
+
+export function PaginationBar({
+  currentPage,
+  totalPages,
+  totalItems,
+  pageSize = 20,
+  basePath,
+  queryParams,
+}: PaginationBarProps) {
+  if (totalItems === 0 || totalPages <= 1) {
+    return null;
+  }
+
+  const startItem = (currentPage - 1) * pageSize + 1;
+  const endItem = Math.min(currentPage * pageSize, totalItems);
+  const pages = getVisiblePages(currentPage, totalPages);
+
+  return (
+    <div className="flex flex-col items-center justify-between gap-4 border-t border-white/10 pt-6 sm:flex-row">
+      <p className="text-xs text-slate-400 tabular-nums">
+        Hiển thị <span className="font-medium text-slate-200">{startItem}</span>–
+        <span className="font-medium text-slate-200">{endItem}</span> trên{" "}
+        <span className="font-medium text-slate-200">{totalItems}</span> kết quả
+      </p>
+
+      <nav aria-label="Phân trang" className="flex flex-wrap items-center gap-1.5">
+        {currentPage > 1 ? (
+          <Link
+            href={buildHref(basePath, currentPage - 1, queryParams)}
+            aria-label="Trang trước"
+            className="inline-flex min-h-9 min-w-9 items-center justify-center rounded-xl border border-white/10 bg-[var(--bg-secondary)] px-2.5 text-xs font-medium text-slate-200 transition-colors hover:border-[var(--accent-primary)]/50 hover:text-white"
+          >
+            <ChevronLeft className="h-4 w-4" aria-hidden="true" />
+            <span className="sr-only sm:not-sr-only sm:ml-1">Trước</span>
+          </Link>
+        ) : (
+          <span
+            aria-disabled="true"
+            className="inline-flex min-h-9 min-w-9 cursor-not-allowed items-center justify-center rounded-xl border border-white/5 bg-white/[0.02] px-2.5 text-xs text-slate-500"
+          >
+            <ChevronLeft className="h-4 w-4" aria-hidden="true" />
+            <span className="sr-only sm:not-sr-only sm:ml-1">Trước</span>
+          </span>
+        )}
+
+        {pages.map((entry, idx) =>
+          entry === "ellipsis" ? (
+            <span
+              key={`ellipsis-${idx}`}
+              aria-hidden="true"
+              className="px-2 text-xs text-slate-500"
+            >
+              …
+            </span>
+          ) : (
+            <Link
+              key={entry}
+              href={buildHref(basePath, entry, queryParams)}
+              aria-current={entry === currentPage ? "page" : undefined}
+              className={cn(
+                "inline-flex min-h-9 min-w-9 items-center justify-center rounded-xl border px-3 text-xs font-medium tabular-nums transition-colors",
+                entry === currentPage
+                  ? "border-[var(--accent-primary)] bg-[var(--accent-primary)]/20 text-white"
+                  : "border-white/10 bg-[var(--bg-secondary)] text-slate-300 hover:border-white/25 hover:text-white"
+              )}
+            >
+              {entry}
+            </Link>
+          )
+        )}
+
+        {currentPage < totalPages ? (
+          <Link
+            href={buildHref(basePath, currentPage + 1, queryParams)}
+            aria-label="Trang sau"
+            className="inline-flex min-h-9 min-w-9 items-center justify-center rounded-xl border border-white/10 bg-[var(--bg-secondary)] px-2.5 text-xs font-medium text-slate-200 transition-colors hover:border-[var(--accent-primary)]/50 hover:text-white"
+          >
+            <span className="sr-only sm:not-sr-only sm:mr-1">Sau</span>
+            <ChevronRight className="h-4 w-4" aria-hidden="true" />
+          </Link>
+        ) : (
+          <span
+            aria-disabled="true"
+            className="inline-flex min-h-9 min-w-9 cursor-not-allowed items-center justify-center rounded-xl border border-white/5 bg-white/[0.02] px-2.5 text-xs text-slate-500"
+          >
+            <span className="sr-only sm:not-sr-only sm:mr-1">Sau</span>
+            <ChevronRight className="h-4 w-4" aria-hidden="true" />
+          </span>
+        )}
+      </nav>
+    </div>
+  );
+}

@@ -1,0 +1,29 @@
+export const PROTECTED_ROUTE_PREFIXES = [
+  "/account",
+  "/deposit",
+  "/transactions",
+  "/orders",
+  "/admin",
+] as const;
+
+export const PROXY_BYPASS_PREFIXES = [
+  "/api/payments/zalopay/callback",
+  "/api/cron/reconcile-deposits",
+  "/api/health",
+] as const;
+
+export function matchesRoutePrefix(pathname: string, prefix: string): boolean {
+  return pathname === prefix || pathname.startsWith(`${prefix}/`);
+}
+
+export function isBypassedProxyPath(pathname: string): boolean {
+  return PROXY_BYPASS_PREFIXES.some((prefix) =>
+    matchesRoutePrefix(pathname, prefix)
+  );
+}
+
+export function isProtectedProxyPath(pathname: string): boolean {
+  return PROTECTED_ROUTE_PREFIXES.some((prefix) =>
+    matchesRoutePrefix(pathname, prefix)
+  );
+}

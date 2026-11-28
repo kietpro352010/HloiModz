@@ -1,0 +1,258 @@
+import { ShieldAlert } from "lucide-react";
+import Link from "next/link";
+import { Suspense } from "react";
+import Loading from "@/app/loading";
+import {
+  TransactionsAdminClient,
+  type AdminAuditItem,
+  type AdminDepositItem,
+  type AdminLedgerItem,
+  type TransactionsAdminTab,
+} from "@/components/admin/TransactionsAdminClient";
+import { ErrorState } from "@/components/shared/ErrorState";
+import { evaluateStaffAccess, getAdminPageAccessOrRedirect } from "@/lib/auth/guards";
+import { tryCreateClient } from "@/lib/supabase/server";
+import type { DepositStatus, WalletTransactionType } from "@/lib/supabase/types";
+import { DEFAULT_PAGE_SIZE, getPaginationRange } from "@/lib/utils/pagination";
+import { escapeIlikePattern } from "@/lib/utils/store-search";
+import { WALLET_TRANSACTION_TYPES } from "@/lib/validation/payment";
+
+type RawSearchParams = Record<string, string | string[] | undefined>;
+
+function readParam(params: RawSearchParams, key: string): string {
+  const val = params[key];
+  if (typeof val === "string") return val.trim();
+  if (Array.isArray(val) && typeof val[0] === "string") return val[0].trim();
+  return "";
+}
+
+const VALID_DEPOSIT_STATUSES: readonly DepositStatus[] = [
+  "pending",
+  "paid",
+  "expired",
+  "failed",
+  "cancelled",
+];
+
+async function TransactionsAdminContent({
+  searchParamsPromise,
+}: {
+  searchParamsPromise: Promise<RawSearchParams>;
+}) {
+  const access = await getAdminPageAccessOrRedirect();
+  if (!access.allowed) {
+    return null;
+  }
+
+  const canDeposits = evaluateStaffAccess(
+    access.ctx.profile,
+    "manage_deposits"
+  ).ok;
+  const canUsers = evaluateStaffAccess(access.ctx.profile, "manage_users").ok;
+  const canLedger = canDeposits || canUsers;
+  const canAudit = true;
+
+  const params = await searchParamsPromise;
+  const rawTab = readParam(params, "tab");
+
+  if (
+    (rawTab === "deposits" && !canDeposits) ||
+    (rawTab === "ledger" && !canLedger)
+  ) {
+    return (
+      <div
+        role="alert"
+        className="mx-auto max-w-lg space-y-4 rounded-2xl border border-red-500/30 bg-[#0F0B1A] p-6 text-center"
+      >
+        <ShieldAlert className="mx-auto h-8 w-8 text-red-400" />
+        <p className="font-mono text-xs uppercase tracking-widest text-red-400">
+          403 · Forbidden
+        </p>
+        <h1 className="text-lg font-bold text-[#F8FAFC]">
+          Không có quyền truy cập mục giao dịch này
+        </h1>
+        <Link
+          href="/admin/transactions?tab=audit"
+          className="inline-block rounded-xl border border-white/10 bg-[#06060A] px-4 py-2 text-xs text-slate-200"
+        >
+          Xem nhật ký Audit
+        </Link>
+      </div>
+    );
+  }
+
+  const activeTab: TransactionsAdminTab =
+    rawTab === "deposits" && canDeposits
+      ? "deposits"
+      : rawTab === "ledger" && canLedger
+        ? "ledger"
+        : rawTab === "audit"
+          ? "audit"
+          : canDeposits
+            ? "deposits"
+            : canLedger
+              ? "ledger"
+              : "audit";
+
+  const supabase = await tryCreateClient();
+  if (!supabase) {
+    return (
+      <ErrorState
+        title="Chưa cấu hình cơ sở dữ liệu"
+        message="Không thể tải dữ liệu giao dịch do thiếu cấu hình Supabase."
+      />
+    );
+  }
+
+  const q = readParam(params, "q").slice(0, 100);
+  const rawStatus = readParam(params, "status");
+  const statusFilter: DepositStatus | "" = (
+    VALID_DEPOSIT_STATUSES as readonly string[]
+  ).includes(rawStatus)
+    ? (rawStatus as DepositStatus)
+    : "";
+  const rawType = readParam(params, "type");
+  const txTypeFilter: WalletTransactionType | "" = (
+    WALLET_TRANSACTION_TYPES as readonly string[]
+  ).includes(rawType)
+    ? (rawType as WalletTransactionType)
+    : "";
+  const pageParam = readParam(params, "page");
+  const initialPage = getPaginationRange(pageParam, DEFAULT_PAGE_SIZE);
+
+  let deposits: AdminDepositItem[] = [];
+  let ledger: AdminLedgerItem[] = [];
+  let auditLogs: AdminAuditItem[] = [];
+  let totalCount = 0;
+
+  if (activeTab === "deposits") {
+    let query = supabase
+      .from("deposits")
+      .select("*", { count: "exact" })
+      .order("created_at", { ascending: false });
+
+    if (q) {
+      const escaped = `"%${escapeIlikePattern(q)}%"`;
+      query = query.or(
+        `app_trans_id.ilike.${escaped},zp_trans_id.ilike.${escaped}`
+      );
+    }
+    if (statusFilter) {
+      query = query.eq("status", statusFilter);
+    }
+
+    const { data, count } = await query.range(initialPage.from, initialPage.to);
+    const rows = data ?? [];
+    totalCount = count ?? 0;
+
+    const userIds = Array.from(new Set(rows.map((r) => r.user_id)));
+    const { data: profs } =
+      userIds.length > 0
+        ? await supabase.from("profiles").select("id, email").in("id", userIds)
+        : { data: [] };
+    const emailMap = new Map((profs ?? []).map((p) => [p.id, p.email]));
+    deposits = rows.map((row) => ({
+      ...row,
+      userEmail: emailMap.get(row.user_id) ?? row.user_id,
+    }));
+  } else if (activeTab === "ledger") {
+    let query = supabase
+      .from("wallet_transactions")
+      .select("*", { count: "exact" })
+      .order("seq", { ascending: false });
+
+    if (q) {
+      query = query.ilike("note", `%${escapeIlikePattern(q)}%`);
+    }
+    if (txTypeFilter) {
+      query = query.eq("type", txTypeFilter);
+    }
+
+    const { data, count } = await query.range(initialPage.from, initialPage.to);
+    const rows = data ?? [];
+    totalCount = count ?? 0;
+
+    const ids = Array.from(
+      new Set(
+        rows
+          .flatMap((r) => [r.user_id, r.actor_id])
+          .filter((id): id is string => Boolean(id))
+      )
+    );
+    const { data: profs } =
+      ids.length > 0
+        ? await supabase.from("profiles").select("id, email").in("id", ids)
+        : { data: [] };
+    const emailMap = new Map((profs ?? []).map((p) => [p.id, p.email]));
+    ledger = rows.map((row) => ({
+      ...row,
+      userEmail: emailMap.get(row.user_id) ?? row.user_id,
+      actorEmail: row.actor_id ? emailMap.get(row.actor_id) ?? row.actor_id : null,
+    }));
+  } else {
+    let query = supabase
+      .from("admin_audit_logs")
+      .select("*", { count: "exact" })
+      .order("created_at", { ascending: false });
+
+    if (q) {
+      const escaped = `"%${escapeIlikePattern(q)}%"`;
+      query = query.or(
+        `action.ilike.${escaped},target_type.ilike.${escaped},reason.ilike.${escaped}`
+      );
+    }
+
+    const { data, count } = await query.range(initialPage.from, initialPage.to);
+    const rows = data ?? [];
+    totalCount = count ?? 0;
+
+    const actorIds = Array.from(
+      new Set(
+        rows
+          .map((r) => r.actor_id)
+          .filter((id): id is string => Boolean(id))
+      )
+    );
+    const { data: profs } =
+      actorIds.length > 0
+        ? await supabase.from("profiles").select("id, email").in("id", actorIds)
+        : { data: [] };
+    const emailMap = new Map((profs ?? []).map((p) => [p.id, p.email]));
+    auditLogs = rows.map((row) => ({
+      ...row,
+      actorEmail: row.actor_id ? emailMap.get(row.actor_id) ?? row.actor_id : null,
+    }));
+  }
+
+  const clamped = getPaginationRange(pageParam, DEFAULT_PAGE_SIZE, totalCount);
+  const clientKey = `${activeTab}|${q}|${statusFilter}|${txTypeFilter}|${clamped.page}`;
+
+  return (
+    <TransactionsAdminClient
+      key={clientKey}
+      activeTab={activeTab}
+      searchQuery={q}
+      statusFilter={statusFilter}
+      txTypeFilter={txTypeFilter}
+      currentPage={clamped.page}
+      totalPages={clamped.totalPages ?? 1}
+      totalItems={totalCount}
+      permissions={{ canDeposits, canLedger, canAudit }}
+      deposits={deposits}
+      ledger={ledger}
+      auditLogs={auditLogs}
+    />
+  );
+}
+
+export default function AdminTransactionsPage({
+  searchParams,
+}: {
+  searchParams: Promise<RawSearchParams>;
+}) {
+  return (
+    <Suspense fallback={<Loading />}>
+      <TransactionsAdminContent searchParamsPromise={searchParams} />
+    </Suspense>
+  );
+}

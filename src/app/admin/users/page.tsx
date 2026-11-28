@@ -1,0 +1,137 @@
+import { ShieldAlert } from "lucide-react";
+import Link from "next/link";
+import { Suspense } from "react";
+import Loading from "@/app/loading";
+import { UsersAdminClient } from "@/components/admin/UsersAdminClient";
+import { ErrorState } from "@/components/shared/ErrorState";
+import { getAdminPageAccessOrRedirect } from "@/lib/auth/guards";
+import { tryCreateClient } from "@/lib/supabase/server";
+import type { UserRole } from "@/lib/supabase/types";
+import { DEFAULT_PAGE_SIZE, getPaginationRange } from "@/lib/utils/pagination";
+import { escapeIlikePattern } from "@/lib/utils/store-search";
+
+type RawSearchParams = Record<string, string | string[] | undefined>;
+
+function readParam(params: RawSearchParams, key: string): string {
+  const val = params[key];
+  if (typeof val === "string") return val.trim();
+  if (Array.isArray(val) && typeof val[0] === "string") return val[0].trim();
+  return "";
+}
+
+async function UsersAdminContent({
+  searchParamsPromise,
+}: {
+  searchParamsPromise: Promise<RawSearchParams>;
+}) {
+  const access = await getAdminPageAccessOrRedirect("manage_users");
+  if (!access.allowed) {
+    return (
+      <div
+        role="alert"
+        className="mx-auto max-w-lg space-y-4 rounded-2xl border border-red-500/30 bg-[#0F0B1A] p-6 text-center"
+      >
+        <ShieldAlert className="mx-auto h-8 w-8 text-red-400" />
+        <p className="font-mono text-xs uppercase tracking-widest text-red-400">
+          403 · Forbidden
+        </p>
+        <h1 className="text-lg font-bold text-[#F8FAFC]">
+          Không có quyền quản lý người dùng
+        </h1>
+        <Link
+          href="/admin"
+          className="inline-block rounded-xl border border-white/10 bg-[#06060A] px-4 py-2 text-xs text-slate-200"
+        >
+          Về tổng quan quản trị
+        </Link>
+      </div>
+    );
+  }
+
+  const supabase = await tryCreateClient();
+  if (!supabase) {
+    return (
+      <ErrorState
+        title="Chưa cấu hình cơ sở dữ liệu"
+        message="Không thể tải danh sách người dùng do thiếu cấu hình Supabase."
+      />
+    );
+  }
+
+  const params = await searchParamsPromise;
+  const q = readParam(params, "q").slice(0, 100);
+  const rawRole = readParam(params, "role");
+  const roleFilter: UserRole | "" =
+    rawRole === "member" || rawRole === "staff" || rawRole === "admin"
+      ? rawRole
+      : "";
+  const rawBanned = readParam(params, "banned");
+  const bannedFilter =
+    rawBanned === "true" || rawBanned === "false" ? rawBanned : "";
+  const pageParam = readParam(params, "page");
+
+  const initialPage = getPaginationRange(pageParam, DEFAULT_PAGE_SIZE);
+
+  let query = supabase
+    .from("profiles")
+    .select("*", { count: "exact" })
+    .order("created_at", { ascending: false });
+
+  if (q) {
+    const escaped = `"%${escapeIlikePattern(q)}%"`;
+    query = query.or(`email.ilike.${escaped},full_name.ilike.${escaped}`);
+  }
+  if (roleFilter) {
+    query = query.eq("role", roleFilter);
+  }
+  if (bannedFilter === "true") {
+    query = query.eq("is_banned", true);
+  } else if (bannedFilter === "false") {
+    query = query.eq("is_banned", false);
+  }
+
+  const { data, count, error } = await query.range(
+    initialPage.from,
+    initialPage.to
+  );
+
+  if (error) {
+    return (
+      <ErrorState
+        title="Lỗi truy vấn người dùng"
+        message="Không thể tải danh sách thành viên lúc này."
+      />
+    );
+  }
+
+  const totalCount = count ?? 0;
+  const clamped = getPaginationRange(pageParam, DEFAULT_PAGE_SIZE, totalCount);
+  const clientKey = `${q}|${roleFilter}|${bannedFilter}|${clamped.page}`;
+
+  return (
+    <UsersAdminClient
+      key={clientKey}
+      users={data ?? []}
+      currentUserId={access.ctx.userId}
+      isAdmin={access.ctx.profile.role === "admin"}
+      searchQuery={q}
+      roleFilter={roleFilter}
+      bannedFilter={bannedFilter}
+      currentPage={clamped.page}
+      totalPages={clamped.totalPages ?? 1}
+      totalItems={totalCount}
+    />
+  );
+}
+
+export default function AdminUsersPage({
+  searchParams,
+}: {
+  searchParams: Promise<RawSearchParams>;
+}) {
+  return (
+    <Suspense fallback={<Loading />}>
+      <UsersAdminContent searchParamsPromise={searchParams} />
+    </Suspense>
+  );
+}

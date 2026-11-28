@@ -1,0 +1,749 @@
+import "server-only";
+import crypto from "node:crypto";
+import type { SupabaseClient } from "@supabase/supabase-js";
+import { tryCreateAdminClient } from "@/lib/supabase/admin";
+import type { Database, Deposit, Json } from "@/lib/supabase/types";
+import type {
+  CreateDepositInput,
+  CreateDepositResult,
+  PaymentProvider,
+  QueryDepositResult,
+  VerifyCallbackResult,
+} from "./types";
+
+export const ZALOPAY_QUERY_THROTTLE_MS = 10_000;
+export const ZALOPAY_DEPOSIT_TTL_MS = 15 * 60 * 1000;
+export const ZALOPAY_EXPIRE_GRACE_MS = 5 * 60 * 1000;
+const ZALOPAY_HTTP_TIMEOUT_MS = 10_000;
+
+export interface ZaloPayConfig {
+  appId: number;
+  key1: string;
+  key2: string;
+  endpoint: string;
+  callbackUrl: string;
+}
+
+export interface ZaloPayCreateMacParams {
+  app_id: number;
+  app_trans_id: string;
+  app_user: string;
+  amount: number;
+  app_time: number;
+  embed_data: string;
+  item: string;
+}
+
+interface ZaloPayApiCreateResponse {
+  return_code?: number;
+  return_message?: string;
+  sub_return_code?: number;
+  sub_return_message?: string;
+  order_url?: string;
+  qr_code?: string;
+  zp_trans_token?: string;
+}
+
+interface ZaloPayApiQueryResponse {
+  return_code?: number;
+  return_message?: string;
+  sub_return_code?: number;
+  sub_return_message?: string;
+  is_processing?: boolean;
+  amount?: number;
+  zp_trans_id?: string | number;
+}
+
+function isValidHttpsEndpoint(value: string): boolean {
+  try {
+    const url = new URL(value);
+    return url.protocol === "https:";
+  } catch {
+    return false;
+  }
+}
+
+export function getZaloPayCallbackUrl(): string {
+  const explicit = process.env.ZALOPAY_CALLBACK_URL?.trim();
+  if (explicit) {
+    return explicit;
+  }
+  const siteUrl =
+    process.env.NEXT_PUBLIC_SITE_URL?.trim().replace(/\/+$/, "") ||
+    "http://localhost:3000";
+  return `${siteUrl}/api/payments/zalopay/callback`;
+}
+
+export function getZaloPayConfig(): ZaloPayConfig | null {
+  const rawAppId = process.env.ZALOPAY_APP_ID?.trim() ?? "";
+  const key1 = process.env.ZALOPAY_KEY1?.trim() ?? "";
+  const key2 = process.env.ZALOPAY_KEY2?.trim() ?? "";
+  const endpoint = process.env.ZALOPAY_ENDPOINT?.trim().replace(/\/+$/, "") ?? "";
+
+  if (!rawAppId || !key1 || !key2 || !endpoint) {
+    return null;
+  }
+
+  const appId = Number.parseInt(rawAppId, 10);
+  if (!Number.isSafeInteger(appId) || appId <= 0 || String(appId) !== rawAppId) {
+    return null;
+  }
+
+  if (!isValidHttpsEndpoint(endpoint)) {
+    return null;
+  }
+
+  return {
+    appId,
+    key1,
+    key2,
+    endpoint,
+    callbackUrl: getZaloPayCallbackUrl(),
+  };
+}
+
+export function isZaloPayConfigured(): boolean {
+  return getZaloPayConfig() !== null;
+}
+
+export function formatVnDatePrefix(now = new Date()): string {
+  const parts = new Intl.DateTimeFormat("en-GB", {
+    timeZone: "Asia/Ho_Chi_Minh",
+    year: "2-digit",
+    month: "2-digit",
+    day: "2-digit",
+  }).formatToParts(now);
+
+  const yy = parts.find((p) => p.type === "year")?.value ?? "00";
+  const mm = parts.find((p) => p.type === "month")?.value ?? "01";
+  const dd = parts.find((p) => p.type === "day")?.value ?? "01";
+  return `${yy}${mm}${dd}`;
+}
+
+export function generateAppTransId(now = new Date()): string {
+  const datePrefix = formatVnDatePrefix(now);
+  const randomHex = crypto.randomBytes(10).toString("hex");
+  const candidate = `${datePrefix}_${randomHex}`;
+  return candidate.slice(0, 40);
+}
+
+export function computeCreateMac(
+  key1: string,
+  params: ZaloPayCreateMacParams
+): string {
+  const macInput = [
+    params.app_id,
+    params.app_trans_id,
+    params.app_user,
+    params.amount,
+    params.app_time,
+    params.embed_data,
+    params.item,
+  ].join("|");
+
+  return crypto.createHmac("sha256", key1).update(macInput, "utf8").digest("hex");
+}
+
+export function computeQueryMac(
+  key1: string,
+  appId: number,
+  appTransId: string
+): string {
+  const macInput = `${appId}|${appTransId}|${key1}`;
+  return crypto.createHmac("sha256", key1).update(macInput, "utf8").digest("hex");
+}
+
+export function verifyCallbackMac(
+  key2: string,
+  data: string,
+  mac: string
+): boolean {
+  if (!key2 || typeof data !== "string" || typeof mac !== "string") {
+    return false;
+  }
+
+  const normalizedMac = mac.trim().toLowerCase();
+  if (!/^[0-9a-f]{64}$/.test(normalizedMac)) {
+    return false;
+  }
+
+  const expectedHex = crypto
+    .createHmac("sha256", key2)
+    .update(data, "utf8")
+    .digest("hex");
+
+  const expectedBuf = Buffer.from(expectedHex, "utf8");
+  const actualBuf = Buffer.from(normalizedMac, "utf8");
+
+  if (expectedBuf.length !== actualBuf.length) {
+    return false;
+  }
+
+  return crypto.timingSafeEqual(expectedBuf, actualBuf);
+}
+
+export function verifyCallbackPayload(
+  payload: unknown,
+  key2 = process.env.ZALOPAY_KEY2?.trim() ?? ""
+): VerifyCallbackResult {
+  if (!key2) {
+    return { valid: false, reason: "missing_key2" };
+  }
+
+  if (!payload || typeof payload !== "object" || Array.isArray(payload)) {
+    return { valid: false, reason: "invalid_payload" };
+  }
+
+  const record = payload as Record<string, unknown>;
+  const dataStr = record.data;
+  const macStr = record.mac;
+
+  if (typeof dataStr !== "string" || typeof macStr !== "string") {
+    return { valid: false, reason: "missing_data_or_mac" };
+  }
+
+  if (!verifyCallbackMac(key2, dataStr, macStr)) {
+    return { valid: false, reason: "mac_mismatch" };
+  }
+
+  let parsedData: unknown;
+  try {
+    parsedData = JSON.parse(dataStr);
+  } catch {
+    return { valid: false, reason: "invalid_data_json" };
+  }
+
+  if (!parsedData || typeof parsedData !== "object" || Array.isArray(parsedData)) {
+    return { valid: false, reason: "invalid_data_object" };
+  }
+
+  const rawData = parsedData as Record<string, unknown>;
+  const appTransId =
+    typeof rawData.app_trans_id === "string" ? rawData.app_trans_id.trim() : "";
+  const rawZpTransId = rawData.zp_trans_id;
+  const zpTransId =
+    typeof rawZpTransId === "string"
+      ? rawZpTransId.trim()
+      : typeof rawZpTransId === "number" && Number.isFinite(rawZpTransId)
+        ? String(rawZpTransId)
+        : "";
+  const amount =
+    typeof rawData.amount === "number" ? rawData.amount : Number(rawData.amount);
+  const appId =
+    typeof rawData.app_id === "number" ? rawData.app_id : Number(rawData.app_id);
+
+  if (!appTransId || !Number.isSafeInteger(amount) || amount <= 0) {
+    return { valid: false, reason: "invalid_transaction_fields" };
+  }
+
+  return {
+    valid: true,
+    data: {
+      appTransId,
+      zpTransId,
+      amount,
+      appId: Number.isFinite(appId) ? appId : 0,
+      serverTime:
+        typeof rawData.server_time === "number" ? rawData.server_time : undefined,
+      channel:
+        typeof rawData.channel === "number" ? rawData.channel : undefined,
+      merchantUserId:
+        typeof rawData.merchant_user_id === "string"
+          ? rawData.merchant_user_id
+          : undefined,
+      appUser:
+        typeof rawData.app_user === "string" ? rawData.app_user : undefined,
+      rawData,
+    },
+  };
+}
+
+export class ZaloPayAdapter implements PaymentProvider {
+  readonly providerId = "zalopay" as const;
+
+  isConfigured(): boolean {
+    return isZaloPayConfigured();
+  }
+
+  async createDeposit(input: CreateDepositInput): Promise<CreateDepositResult> {
+    const config = getZaloPayConfig();
+    if (!config) {
+      return {
+        ok: false,
+        appTransId: input.appTransId,
+        orderUrl: null,
+        qrCode: null,
+        returnCode: -1,
+        returnMessage: "Chưa cấu hình khóa ZaloPay API",
+      };
+    }
+
+    const appTime = Date.now();
+    const appUser = (input.userEmail || input.userId).slice(0, 50);
+
+    // Serialize once so the exact strings signed in MAC are transmitted to ZaloPay.
+    const embedDataJson = JSON.stringify({
+      redirecturl: input.redirectUrl,
+      deposit_id: input.depositId,
+      ...(input.embedData ?? {}),
+    });
+
+    const itemJson = JSON.stringify([
+      {
+        itemid: "wallet_topup",
+        itemname: "Nap vi HLoi Mods",
+        itemprice: input.amount,
+        itemquantity: 1,
+      },
+    ]);
+
+    const mac = computeCreateMac(config.key1, {
+      app_id: config.appId,
+      app_trans_id: input.appTransId,
+      app_user: appUser,
+      amount: input.amount,
+      app_time: appTime,
+      embed_data: embedDataJson,
+      item: itemJson,
+    });
+
+    const requestBody = {
+      app_id: config.appId,
+      app_user: appUser,
+      app_trans_id: input.appTransId,
+      app_time: appTime,
+      amount: input.amount,
+      item: itemJson,
+      description: input.description,
+      embed_data: embedDataJson,
+      bank_code: "",
+      callback_url: input.callbackUrl || config.callbackUrl,
+      mac,
+    };
+
+    try {
+      const response = await fetch(`${config.endpoint}/create`, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify(requestBody),
+        signal: AbortSignal.timeout(ZALOPAY_HTTP_TIMEOUT_MS),
+      });
+
+      const data = (await response.json()) as ZaloPayApiCreateResponse;
+      const returnCode = typeof data.return_code === "number" ? data.return_code : -1;
+      const returnMessage =
+        typeof data.return_message === "string"
+          ? data.return_message
+          : "Không nhận được phản hồi hợp lệ từ ZaloPay";
+
+      if (!response.ok || returnCode !== 1) {
+        return {
+          ok: false,
+          appTransId: input.appTransId,
+          orderUrl: null,
+          qrCode: null,
+          zpTransToken: null,
+          returnCode,
+          returnMessage,
+          raw: data,
+        };
+      }
+
+      return {
+        ok: true,
+        appTransId: input.appTransId,
+        orderUrl: typeof data.order_url === "string" ? data.order_url : null,
+        qrCode: typeof data.qr_code === "string" ? data.qr_code : null,
+        zpTransToken:
+          typeof data.zp_trans_token === "string" ? data.zp_trans_token : null,
+        returnCode,
+        returnMessage,
+        raw: data,
+      };
+    } catch {
+      return {
+        ok: false,
+        appTransId: input.appTransId,
+        orderUrl: null,
+        qrCode: null,
+        returnCode: -1,
+        returnMessage: "Lỗi kết nối đến cổng thanh toán ZaloPay.",
+      };
+    }
+  }
+
+  verifyCallback(payload: unknown): VerifyCallbackResult {
+    return verifyCallbackPayload(payload);
+  }
+
+  async queryDeposit(appTransId: string): Promise<QueryDepositResult> {
+    const config = getZaloPayConfig();
+    if (!config) {
+      return {
+        ok: false,
+        status: "pending",
+        returnCode: -1,
+        returnMessage: "Chưa cấu hình khóa ZaloPay API",
+      };
+    }
+
+    const mac = computeQueryMac(config.key1, config.appId, appTransId);
+
+    try {
+      const response = await fetch(`${config.endpoint}/query`, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({
+          app_id: config.appId,
+          app_trans_id: appTransId,
+          mac,
+        }),
+        signal: AbortSignal.timeout(ZALOPAY_HTTP_TIMEOUT_MS),
+      });
+
+      const data = (await response.json()) as ZaloPayApiQueryResponse;
+      const returnCode = typeof data.return_code === "number" ? data.return_code : 3;
+      const subReturnCode =
+        typeof data.sub_return_code === "number" ? data.sub_return_code : undefined;
+      const returnMessage =
+        typeof data.return_message === "string" ? data.return_message : "";
+      const zpTransId =
+        typeof data.zp_trans_id === "string"
+          ? data.zp_trans_id
+          : typeof data.zp_trans_id === "number" && Number.isFinite(data.zp_trans_id)
+            ? String(data.zp_trans_id)
+            : null;
+      const amount =
+        typeof data.amount === "number" && Number.isFinite(data.amount)
+          ? data.amount
+          : undefined;
+
+      if (!response.ok) {
+        return {
+          ok: false,
+          status: "pending",
+          returnCode,
+          subReturnCode,
+          returnMessage: returnMessage || `HTTP ${response.status}`,
+          raw: data,
+        };
+      }
+
+      if (returnCode === 1) {
+        return {
+          ok: true,
+          status: "paid",
+          returnCode,
+          subReturnCode,
+          returnMessage,
+          zpTransId,
+          amount,
+          raw: data,
+        };
+      }
+
+      if (returnCode === 2) {
+        return {
+          ok: true,
+          status: "failed",
+          returnCode,
+          subReturnCode,
+          returnMessage,
+          zpTransId,
+          amount,
+          raw: data,
+        };
+      }
+
+      return {
+        ok: true,
+        status: "pending",
+        returnCode,
+        subReturnCode,
+        returnMessage,
+        zpTransId,
+        amount,
+        raw: data,
+      };
+    } catch {
+      return {
+        ok: false,
+        status: "pending",
+        returnCode: -1,
+        returnMessage: "Lỗi kết nối khi truy vấn giao dịch ZaloPay.",
+      };
+    }
+  }
+}
+
+export const ZaloPayProvider = new ZaloPayAdapter();
+
+export interface ReconcileDepositOptions {
+  admin?: SupabaseClient<Database>;
+  provider?: PaymentProvider;
+  now?: Date;
+  throttleMs?: number;
+}
+
+export interface ReconcileDepositOutcome {
+  deposit: Deposit;
+  action: "unchanged" | "credited" | "expired" | "failed" | "pending";
+  queried: boolean;
+  credited: boolean;
+}
+
+function isPastExpiryGrace(expiresAt: string, now: Date): boolean {
+  const expiresMs = new Date(expiresAt).getTime();
+  if (!Number.isFinite(expiresMs)) return false;
+  return now.getTime() > expiresMs + ZALOPAY_EXPIRE_GRACE_MS;
+}
+
+function isQueryThrottled(
+  lastQueriedAt: string | null,
+  now: Date,
+  throttleMs: number
+): boolean {
+  if (!lastQueriedAt) return false;
+  const lastMs = new Date(lastQueriedAt).getTime();
+  if (!Number.isFinite(lastMs)) return false;
+  return now.getTime() - lastMs < throttleMs;
+}
+
+export async function reconcileDepositRecord(
+  deposit: Deposit,
+  options: ReconcileDepositOptions = {}
+): Promise<ReconcileDepositOutcome> {
+  if (deposit.status !== "pending") {
+    return {
+      deposit,
+      action: "unchanged",
+      queried: false,
+      credited: false,
+    };
+  }
+
+  const admin = options.admin ?? tryCreateAdminClient();
+  const provider = options.provider ?? ZaloPayProvider;
+  const now = options.now ?? new Date();
+  const throttleMs = options.throttleMs ?? ZALOPAY_QUERY_THROTTLE_MS;
+
+  if (!admin) {
+    return {
+      deposit,
+      action: "pending",
+      queried: false,
+      credited: false,
+    };
+  }
+
+  let currentDeposit = deposit;
+  let queried = false;
+
+  if (
+    provider.isConfigured() &&
+    !isQueryThrottled(currentDeposit.last_queried_at, now, throttleMs)
+  ) {
+    const nowIso = now.toISOString();
+    const cutoffIso = new Date(now.getTime() - throttleMs).toISOString();
+    const { data: touched } = await admin
+      .from("deposits")
+      .update({ last_queried_at: nowIso })
+      .eq("id", currentDeposit.id)
+      .eq("status", "pending")
+      .or(`last_queried_at.is.null,last_queried_at.lte.${cutoffIso}`)
+      .select("*")
+      .maybeSingle();
+
+    if (!touched) {
+      const { data: latestRow } = await admin
+        .from("deposits")
+        .select("*")
+        .eq("id", currentDeposit.id)
+        .maybeSingle();
+
+      if (latestRow) {
+        if (latestRow.status !== "pending") {
+          return {
+            deposit: latestRow,
+            action: latestRow.status === "paid" ? "credited" : "unchanged",
+            queried: false,
+            credited: latestRow.status === "paid",
+          };
+        }
+        currentDeposit = latestRow;
+      }
+    } else {
+      currentDeposit = touched;
+      queried = true;
+      const queryResult = await provider.queryDeposit(currentDeposit.app_trans_id);
+
+      if (queryResult.status === "paid") {
+        const creditAmount = queryResult.amount ?? currentDeposit.amount;
+        const { error: creditError } = await admin.rpc(
+          "credit_wallet_from_zalopay",
+          {
+            p_app_trans_id: currentDeposit.app_trans_id,
+            p_zp_trans_id: queryResult.zpTransId ?? "",
+            p_amount: creditAmount,
+            p_raw_callback: (queryResult.raw ?? {}) as Json,
+          }
+        );
+
+        if (!creditError) {
+          const { data: paidRow } = await admin
+            .from("deposits")
+            .select("*")
+            .eq("id", currentDeposit.id)
+            .maybeSingle();
+
+          return {
+            deposit: paidRow ?? { ...currentDeposit, status: "paid" },
+            action: "credited",
+            queried: true,
+            credited: true,
+          };
+        }
+      }
+
+      if (queryResult.ok && queryResult.status === "failed") {
+        const targetStatus = isPastExpiryGrace(currentDeposit.expires_at, now)
+          ? "expired"
+          : "failed";
+        const { data: updated } = await admin
+          .from("deposits")
+          .update({
+            status: targetStatus,
+            error_note: queryResult.returnMessage || null,
+          })
+          .eq("id", currentDeposit.id)
+          .eq("status", "pending")
+          .select("*")
+          .maybeSingle();
+
+        if (updated) {
+          return {
+            deposit: updated,
+            action: targetStatus,
+            queried: true,
+            credited: false,
+          };
+        }
+      }
+    }
+  }
+
+  if (isPastExpiryGrace(currentDeposit.expires_at, now)) {
+    const { data: expiredRow } = await admin
+      .from("deposits")
+      .update({ status: "expired" })
+      .eq("id", currentDeposit.id)
+      .eq("status", "pending")
+      .select("*")
+      .maybeSingle();
+
+    if (expiredRow) {
+      return {
+        deposit: expiredRow,
+        action: "expired",
+        queried,
+        credited: false,
+      };
+    }
+
+    const { data: latestRow } = await admin
+      .from("deposits")
+      .select("*")
+      .eq("id", currentDeposit.id)
+      .maybeSingle();
+
+    if (latestRow) {
+      return {
+        deposit: latestRow,
+        action: latestRow.status === "paid" ? "credited" : "unchanged",
+        queried,
+        credited: latestRow.status === "paid",
+      };
+    }
+  }
+
+  return {
+    deposit: currentDeposit,
+    action: "pending",
+    queried,
+    credited: false,
+  };
+}
+
+export interface ReconcileBatchSummary {
+  scanned: number;
+  credited: number;
+  expired: number;
+  failed: number;
+  stillPending: number;
+  errors: number;
+}
+
+export async function reconcilePendingDeposits(
+  options: ReconcileDepositOptions & { limit?: number } = {}
+): Promise<ReconcileBatchSummary> {
+  const admin = options.admin ?? tryCreateAdminClient();
+  if (!admin) {
+    return {
+      scanned: 0,
+      credited: 0,
+      expired: 0,
+      failed: 0,
+      stillPending: 0,
+      errors: 0,
+    };
+  }
+
+  const limit = Math.min(200, Math.max(1, options.limit ?? 50));
+  const { data: pendingRows, error } = await admin
+    .from("deposits")
+    .select("*")
+    .eq("status", "pending")
+    .order("created_at", { ascending: true })
+    .limit(limit);
+
+  if (error || !pendingRows) {
+    return {
+      scanned: 0,
+      credited: 0,
+      expired: 0,
+      failed: 0,
+      stillPending: 0,
+      errors: 1,
+    };
+  }
+
+  const summary: ReconcileBatchSummary = {
+    scanned: pendingRows.length,
+    credited: 0,
+    expired: 0,
+    failed: 0,
+    stillPending: 0,
+    errors: 0,
+  };
+
+  for (const row of pendingRows) {
+    try {
+      const res = await reconcileDepositRecord(row, {
+        ...options,
+        admin,
+      });
+      if (res.action === "credited") summary.credited += 1;
+      else if (res.action === "expired") summary.expired += 1;
+      else if (res.action === "failed") summary.failed += 1;
+      else if (res.action === "pending") summary.stillPending += 1;
+    } catch {
+      summary.errors += 1;
+    }
+  }
+
+  return summary;
+}

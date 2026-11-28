@@ -1,0 +1,62 @@
+import { LockKeyhole } from "lucide-react";
+import type { Metadata } from "next";
+import Link from "next/link";
+import { MarkdownContent } from "@/components/shared/MarkdownContent";
+import { getSiteSettings } from "@/lib/settings/site-settings";
+
+export const metadata: Metadata = {
+  title: "Chính sách bảo mật",
+  description:
+    "Cam kết bảo vệ dữ liệu cá nhân theo Nghị định 13/2023/NĐ-CP tại HLoi Mods.",
+};
+
+export default async function PrivacyPage() {
+  const settings = await getSiteSettings();
+
+  return (
+    <div className="mx-auto max-w-4xl space-y-6 px-4 py-10 sm:px-6">
+      <div className="flex items-center gap-3 border-b border-white/10 pb-6">
+        <div className="flex h-11 w-11 items-center justify-center rounded-2xl border border-[var(--accent-primary)]/40 bg-[var(--accent-primary)]/15">
+          <LockKeyhole className="h-5 w-5 text-[var(--accent-primary)]" aria-hidden="true" />
+        </div>
+        <div>
+          <h1 className="text-2xl font-bold tracking-tight text-[var(--text-primary)]">
+            Chính sách bảo mật
+          </h1>
+          <p className="text-xs text-slate-400">
+            Tuân thủ Nghị định 13/2023/NĐ-CP về bảo vệ dữ liệu cá nhân.
+          </p>
+        </div>
+      </div>
+
+      <article className="rounded-2xl border border-white/10 bg-[var(--bg-secondary)] p-6 sm:p-8">
+        <MarkdownContent content={settings.policies.privacy_md} />
+
+        <div className="mt-6 rounded-xl border border-white/10 bg-[var(--bg-primary)]/80 p-4 text-xs leading-relaxed text-slate-300">
+          <p className="font-semibold text-[var(--text-primary)]">
+            Quyền của chủ thể dữ liệu (Nghị định 13/2023/NĐ-CP)
+          </p>
+          <p className="mt-1 text-slate-400">
+            Bạn có quyền truy cập, chỉnh sửa thông tin hồ sơ cá nhân tại trang Tài khoản,
+            cũng như yêu cầu giải đáp hoặc xử lý dữ liệu qua kênh Hỗ trợ chính thức.
+          </p>
+        </div>
+      </article>
+
+      <div className="flex flex-wrap gap-3 text-xs">
+        <Link
+          href="/terms"
+          className="rounded-xl border border-white/10 bg-[var(--bg-secondary)] px-4 py-2 font-medium text-slate-200 transition-colors hover:border-[var(--accent-primary)]/50"
+        >
+          Điều khoản sử dụng
+        </Link>
+        <Link
+          href="/support"
+          className="rounded-xl border border-white/10 bg-[var(--bg-secondary)] px-4 py-2 font-medium text-slate-200 transition-colors hover:border-[var(--accent-primary)]/50"
+        >
+          Liên hệ hỗ trợ
+        </Link>
+      </div>
+    </div>
+  );
+}
