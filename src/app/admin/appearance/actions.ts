@@ -33,7 +33,8 @@ export async function saveAppearanceSettingsAction(
     const res = await updateSiteSettingsSection(ctx, {
       action: "admin_update_appearance_settings",
       patch: parsed.data,
-      reason: "Cập nhật giao diện, Hero showcase, hỗ trợ và bật/tắt nhạc",
+      reason:
+        "Cập nhật giao diện, thông báo, Hero showcase, FAQ, hỗ trợ và bật/tắt nhạc",
     });
 
     if (!res.ok) {

@@ -71,6 +71,8 @@ const SAMPLE_PRODUCT: ProductPublic = {
   in_stock: true,
   created_at: "2026-11-28T00:00:00Z",
   updated_at: "2026-11-28T00:00:00Z",
+  avg_rating: 5,
+  review_count: 2,
 };
 
 describe("Stage 3 — Theme Engine, Music Widget & Storefront Components", () => {

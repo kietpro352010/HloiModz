@@ -21,6 +21,15 @@ export type SubmitReviewResult =
   | { ok: true; message: string }
   | { ok: false; error: string };
 
+async function safeInvalidateCatalogCache(): Promise<void> {
+  try {
+    const { invalidateCatalogCache } = await import("@/lib/catalog/store-catalog");
+    invalidateCatalogCache();
+  } catch {
+    // Ignore outside Next.js cache context
+  }
+}
+
 export async function submitReviewAction(
   input: z.input<typeof SubmitReviewSchema>
 ): Promise<SubmitReviewResult> {
@@ -93,7 +102,12 @@ export async function submitReviewAction(
     };
   }
 
-  revalidatePath(`/store/${productSlug}`);
+  await safeInvalidateCatalogCache();
+  try {
+    revalidatePath(`/store/${productSlug}`);
+  } catch {
+    // Ignore outside Next.js request context
+  }
 
   return {
     ok: true,

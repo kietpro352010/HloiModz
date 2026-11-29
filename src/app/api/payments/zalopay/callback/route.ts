@@ -1,5 +1,8 @@
 import { NextResponse, type NextRequest } from "next/server";
-import { ZaloPayProvider } from "@/lib/payments/zalopay";
+import {
+  ZaloPayProvider,
+  isZaloPayAmountMismatchError,
+} from "@/lib/payments/zalopay";
 import { tryCreateAdminClient } from "@/lib/supabase/admin";
 import type { Json } from "@/lib/supabase/types";
 
@@ -63,6 +66,22 @@ export async function POST(request: NextRequest) {
     });
 
     if (error) {
+      if (isZaloPayAmountMismatchError(error)) {
+        try {
+          await admin
+            .from("deposits")
+            .update({
+              error_note:
+                "Sai lệch số tiền callback/query so với giao dịch gốc (AMOUNT_MISMATCH)",
+              raw_callback: verified.data.rawData as Json,
+            })
+            .eq("app_trans_id", verified.data.appTransId)
+            .eq("status", "pending");
+        } catch {
+          // Không làm gián đoạn mã phản hồi chuẩn ZaloPay khi cập nhật ghi chú
+        }
+      }
+
       if (isDeterministicRpcError(error)) {
         return NextResponse.json({
           return_code: -1,

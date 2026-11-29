@@ -4,6 +4,7 @@ import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { writeAdminAuditLog } from "@/lib/admin/audit";
 import { AuthorizationError, requirePermission } from "@/lib/auth/guards";
+import { invalidateCatalogCache } from "@/lib/catalog/store-catalog";
 import { tryCreateClient } from "@/lib/supabase/server";
 import type { Json } from "@/lib/supabase/types";
 import { mapRpcErrorToVietnamese } from "@/lib/utils/errors";
@@ -97,6 +98,7 @@ export async function upsertProductAction(
         newData: updated as unknown as Json,
       });
 
+      invalidateCatalogCache();
       revalidatePath("/admin/products");
       revalidatePath("/admin");
       revalidatePath("/store");
@@ -138,6 +140,7 @@ export async function upsertProductAction(
       newData: inserted as unknown as Json,
     });
 
+    invalidateCatalogCache();
     revalidatePath("/admin/products");
     revalidatePath("/admin");
     revalidatePath("/store");
@@ -205,6 +208,7 @@ export async function deleteProductAction(
       newData: null,
     });
 
+    invalidateCatalogCache();
     revalidatePath("/admin/products");
     revalidatePath("/admin");
     revalidatePath("/store");
@@ -277,6 +281,7 @@ export async function upsertCategoryAction(
         newData: updated as unknown as Json,
       });
 
+      invalidateCatalogCache();
       revalidatePath("/admin/products");
       revalidatePath("/store");
       revalidatePath("/");
@@ -309,6 +314,7 @@ export async function upsertCategoryAction(
       newData: inserted as unknown as Json,
     });
 
+    invalidateCatalogCache();
     revalidatePath("/admin/products");
     revalidatePath("/store");
     revalidatePath("/");
@@ -365,6 +371,7 @@ export async function deleteCategoryAction(
       newData: null,
     });
 
+    invalidateCatalogCache();
     revalidatePath("/admin/products");
     revalidatePath("/store");
     revalidatePath("/");
@@ -428,6 +435,7 @@ export async function importProductKeysAction(
     const inserted = Number(payload.inserted ?? 0);
     const skipped = Number(payload.skipped ?? Math.max(0, submitted - inserted));
 
+    invalidateCatalogCache();
     revalidatePath("/admin/products");
     revalidatePath("/admin");
     revalidatePath("/store");
@@ -501,6 +509,7 @@ export async function deleteAvailableKeyAction(
       newData: null,
     });
 
+    invalidateCatalogCache();
     revalidatePath("/admin/products");
     revalidatePath("/store");
     revalidatePath("/");
@@ -566,8 +575,10 @@ export async function toggleReviewVisibilityAction(input: {
       newData: { is_visible: updated.is_visible, product_id: updated.product_id },
     });
 
+    invalidateCatalogCache();
     revalidatePath("/admin/products");
     revalidatePath("/store");
+    revalidatePath("/");
 
     return {
       ok: true,
@@ -626,8 +637,10 @@ export async function deleteReviewAction(
       newData: null,
     });
 
+    invalidateCatalogCache();
     revalidatePath("/admin/products");
     revalidatePath("/store");
+    revalidatePath("/");
 
     return { ok: true, message: "Đã xóa đánh giá." };
   } catch (err) {

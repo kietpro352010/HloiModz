@@ -2,7 +2,9 @@ import "server-only";
 import { Ratelimit } from "@upstash/ratelimit";
 import { Redis } from "@upstash/redis";
 import { headers } from "next/headers";
+import type { SupabaseClient } from "@supabase/supabase-js";
 import { tryCreateAdminClient } from "@/lib/supabase/admin";
+import type { Database } from "@/lib/supabase/types";
 
 export type RateLimitPresetName = "auth" | "deposit" | "purchase" | "status";
 
@@ -80,8 +82,10 @@ function getUpstashLimiter(preset: RateLimitPreset): Ratelimit {
   return limiter;
 }
 
-function createSupabaseRateLimitAdapter(): PostgresRateLimitAdapter | null {
-  const admin = tryCreateAdminClient();
+function createSupabaseRateLimitAdapter(
+  existingAdmin?: SupabaseClient<Database> | null
+): PostgresRateLimitAdapter | null {
+  const admin = existingAdmin ?? tryCreateAdminClient();
   if (!admin) return null;
 
   return {
@@ -227,17 +231,57 @@ export async function checkRateLimit(
     }
   }
 
-  const pgAdapter = createSupabaseRateLimitAdapter();
-  if (pgAdapter) {
+  const admin = tryCreateAdminClient();
+  if (admin) {
     try {
-      return await checkPostgresRateLimit(pgAdapter, scopedKey, preset);
+      const { data, error } = await admin.rpc("consume_rate_limit", {
+        p_key: scopedKey,
+        p_limit: preset.limit,
+        p_window_seconds: preset.windowSeconds,
+      });
+
+      if (!error && data && typeof data === "object" && !Array.isArray(data)) {
+        const record = data as Record<string, unknown>;
+        if (typeof record.allowed === "boolean") {
+          const remaining =
+            typeof record.remaining === "number" &&
+            Number.isFinite(record.remaining)
+              ? Math.max(0, Math.floor(record.remaining))
+              : record.allowed
+                ? Math.max(0, preset.limit - 1)
+                : 0;
+          const parsedReset =
+            typeof record.reset_at === "string"
+              ? new Date(record.reset_at)
+              : fallbackReset;
+          const resetAt = Number.isFinite(parsedReset.getTime())
+            ? parsedReset
+            : fallbackReset;
+
+          return {
+            allowed: record.allowed,
+            remaining,
+            resetAt,
+            source: "postgres",
+          };
+        }
+      }
     } catch {
-      return {
-        allowed: true,
-        remaining: preset.limit,
-        resetAt: fallbackReset,
-        source: "unconfigured",
-      };
+      // Fallback to multi-query adapter if RPC is unavailable
+    }
+
+    const pgAdapter = createSupabaseRateLimitAdapter(admin);
+    if (pgAdapter) {
+      try {
+        return await checkPostgresRateLimit(pgAdapter, scopedKey, preset);
+      } catch {
+        return {
+          allowed: true,
+          remaining: preset.limit,
+          resetAt: fallbackReset,
+          source: "unconfigured",
+        };
+      }
     }
   }
 

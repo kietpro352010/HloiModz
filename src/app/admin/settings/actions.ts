@@ -24,7 +24,8 @@ export async function saveGeneralSettingsAction(
     const res = await updateSiteSettingsSection(ctx, {
       action: "admin_update_general_settings",
       patch: parsed.data,
-      reason: "Cập nhật thông tin cửa hàng, hạn mức nạp, bảo trì và chính sách",
+      reason:
+        "Cập nhật thông tin cửa hàng, logo, hạn mức nạp, bảo trì, ngân hàng tham khảo và chính sách",
     });
 
     if (!res.ok) {

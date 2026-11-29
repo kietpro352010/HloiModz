@@ -3,6 +3,9 @@ import { cacheTag } from "next/cache";
 import { Suspense, type ReactNode } from "react";
 import { connection } from "next/server";
 import Loading from "@/app/loading";
+import { AdminQuickBar } from "@/components/shared/AdminQuickBar";
+import { AnnouncementBar } from "@/components/shared/AnnouncementBar";
+import { CommandPalette } from "@/components/shared/CommandPalette";
 import { MaintenanceView } from "@/components/shared/MaintenanceView";
 import { StoreFooter } from "@/components/shared/StoreFooter";
 import { StoreHeader } from "@/components/shared/StoreHeader";
@@ -59,8 +62,16 @@ async function StoreShell({ children }: { children: ReactNode }) {
 
   return (
     <div style={themeVars} className="min-h-screen flex flex-col bg-[var(--bg-primary)] text-[var(--text-primary)]">
+      <AnnouncementBar
+        enabled={settings.announcement.enabled}
+        badge={settings.announcement.badge}
+        text={settings.announcement.text}
+        href={settings.announcement.href}
+      />
+
       <StoreHeader
         storeName={settings.store_name}
+        logoUrl={settings.logo_url}
         isAuthenticated={Boolean(ctx)}
         userEmail={ctx?.email ?? null}
         balance={ctx?.profile.balance ?? null}
@@ -74,12 +85,24 @@ async function StoreShell({ children }: { children: ReactNode }) {
       <StoreFooter
         storeName={settings.store_name}
         storeTagline={settings.store_tagline}
+        logoUrl={settings.logo_url}
         supportEmail={settings.support.email}
         discordUrl={settings.support.discord_url}
         telegramUrl={settings.support.telegram_url}
+        facebookUrl={settings.support.facebook_url}
+        youtubeUrl={settings.support.youtube_url}
+        zaloUrl={settings.support.zalo_url}
         hasActiveMusicTracks={activeTracks.length > 0}
         musicWidgetEnabled={settings.music_widget_enabled}
       />
+
+      <CommandPalette
+        storeName={settings.store_name}
+        isAuthenticated={Boolean(ctx)}
+        isStaff={isStaff}
+      />
+
+      {isStaff && <AdminQuickBar isStaff={isStaff} />}
 
       <MusicWidget
         tracks={activeTracks}

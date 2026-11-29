@@ -2,6 +2,7 @@ import "server-only";
 import { cache } from "react";
 import { redirect } from "next/navigation";
 import { connection } from "next/server";
+import { tryCreateAdminClient } from "@/lib/supabase/admin";
 import { tryCreateClient } from "@/lib/supabase/server";
 import type { Profile, StaffPermissionKey } from "@/lib/supabase/types";
 import { sanitizeNextPath } from "@/lib/utils/redirect";
@@ -91,14 +92,46 @@ export const getAuthContext = cache(async (): Promise<AuthContext | null> => {
     return null;
   }
 
-  const { data: profile, error: profileError } = await supabase
+  const { data: profileRow, error: profileError } = await supabase
     .from("profiles")
     .select("*")
     .eq("id", user.id)
     .maybeSingle();
 
-  if (profileError || !profile) {
+  if (profileError || !profileRow) {
     return null;
+  }
+
+  let profile = profileRow;
+  const bootstrapEmail = process.env.INITIAL_ADMIN_EMAIL?.trim().toLowerCase();
+  const effectiveEmail = (user.email ?? profile.email).trim().toLowerCase();
+
+  if (
+    profile.role === "member" &&
+    !profile.is_banned &&
+    bootstrapEmail &&
+    bootstrapEmail === effectiveEmail
+  ) {
+    try {
+      const admin = tryCreateAdminClient();
+      if (admin) {
+        const { data } = await admin.rpc("bootstrap_initial_admin", {
+          p_user_id: user.id,
+          p_expected_email: bootstrapEmail,
+        });
+
+        if (
+          data &&
+          typeof data === "object" &&
+          !Array.isArray(data) &&
+          (data as Record<string, unknown>).promoted === true
+        ) {
+          profile = { ...profile, role: "admin" };
+        }
+      }
+    } catch {
+      // Bỏ qua an toàn nếu RPC chưa tồn tại hoặc xảy ra lỗi tạm thời
+    }
   }
 
   return {

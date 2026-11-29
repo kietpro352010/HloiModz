@@ -1,0 +1,158 @@
+"use client";
+
+import { ArrowRight, Sparkles, X } from "lucide-react";
+import Link from "next/link";
+import { useCallback, useSyncExternalStore } from "react";
+
+export interface AnnouncementBarProps {
+  enabled: boolean;
+  badge: string;
+  text: string;
+  href?: string;
+}
+
+const DISMISS_STORAGE_KEY = "hloi_announcement_dismissed_v1";
+const DISMISS_CHANGE_EVENT = "hloi:announcement-dismiss-change";
+
+function isSafeAnnouncementHref(href: string | undefined): string | null {
+  if (!href) return null;
+  const trimmed = href.trim();
+  if (!trimmed || /[\u0000-\u001F\u007F\\]/.test(trimmed)) return null;
+  if (trimmed.startsWith("/")) {
+    return trimmed.startsWith("//") ? null : trimmed;
+  }
+  try {
+    const parsed = new URL(trimmed);
+    return parsed.protocol === "https:" || parsed.protocol === "http:"
+      ? parsed.toString()
+      : null;
+  } catch {
+    return null;
+  }
+}
+
+function subscribeDismissStorage(onStoreChange: () => void): () => void {
+  if (typeof window === "undefined") {
+    return () => {};
+  }
+  const handler = () => onStoreChange();
+  window.addEventListener("storage", handler);
+  window.addEventListener(DISMISS_CHANGE_EVENT, handler);
+  return () => {
+    window.removeEventListener("storage", handler);
+    window.removeEventListener(DISMISS_CHANGE_EVENT, handler);
+  };
+}
+
+function readDismissedSignature(): string {
+  if (typeof window === "undefined" || !window.sessionStorage) {
+    return "";
+  }
+  try {
+    return window.sessionStorage.getItem(DISMISS_STORAGE_KEY) ?? "";
+  } catch {
+    return "";
+  }
+}
+
+function getEmptyServerSnapshot(): string {
+  return "";
+}
+
+export function AnnouncementBar({
+  enabled,
+  badge,
+  text,
+  href,
+}: AnnouncementBarProps) {
+  const trimmedText = text.trim();
+  const trimmedBadge = badge.trim();
+  const signature = `${trimmedBadge}|${trimmedText}`;
+
+  const dismissedSignature = useSyncExternalStore(
+    subscribeDismissStorage,
+    readDismissedSignature,
+    getEmptyServerSnapshot
+  );
+
+  const handleDismiss = useCallback(() => {
+    if (typeof window === "undefined" || !window.sessionStorage) return;
+    try {
+      window.sessionStorage.setItem(DISMISS_STORAGE_KEY, signature);
+      window.dispatchEvent(new CustomEvent(DISMISS_CHANGE_EVENT));
+    } catch {
+      // Ignore private-mode storage failures
+    }
+  }, [signature]);
+
+  if (!enabled || !trimmedText || dismissedSignature === signature) {
+    return null;
+  }
+
+  const safeHref = isSafeAnnouncementHref(href);
+  const isExternal =
+    safeHref !== null &&
+    (safeHref.startsWith("https://") || safeHref.startsWith("http://"));
+
+  return (
+    <div
+      role="region"
+      aria-label="Thông báo cửa hàng"
+      className="relative z-40 border-b border-white/10 bg-[var(--bg-secondary)]/95 text-xs text-slate-200 print:hidden"
+    >
+      <div
+        aria-hidden="true"
+        className="pointer-events-none absolute inset-0 bg-gradient-to-r from-[var(--accent-primary)]/12 via-transparent to-[var(--accent-secondary)]/12"
+      />
+      <div className="relative mx-auto flex max-w-6xl items-center justify-between gap-3 px-4 py-2 sm:px-6">
+        <div className="flex min-w-0 flex-1 items-center gap-2.5 sm:justify-center">
+          {trimmedBadge && (
+            <span className="inline-flex shrink-0 items-center gap-1 rounded-md border border-[var(--accent-primary)]/40 bg-[var(--accent-primary)]/20 px-2 py-0.5 font-mono text-[10px] font-semibold uppercase tracking-wider text-purple-100">
+              <Sparkles className="h-3 w-3 text-[var(--accent-primary)]" aria-hidden="true" />
+              <span>{trimmedBadge}</span>
+            </span>
+          )}
+
+          {safeHref ? (
+            isExternal ? (
+              <a
+                href={safeHref}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="group inline-flex min-w-0 items-center gap-1.5 font-medium text-slate-100 transition-colors hover:text-white"
+              >
+                <span className="truncate">{trimmedText}</span>
+                <ArrowRight
+                  className="h-3.5 w-3.5 shrink-0 text-[var(--accent-primary)] transition-transform group-hover:translate-x-0.5"
+                  aria-hidden="true"
+                />
+              </a>
+            ) : (
+              <Link
+                href={safeHref}
+                className="group inline-flex min-w-0 items-center gap-1.5 font-medium text-slate-100 transition-colors hover:text-white"
+              >
+                <span className="truncate">{trimmedText}</span>
+                <ArrowRight
+                  className="h-3.5 w-3.5 shrink-0 text-[var(--accent-primary)] transition-transform group-hover:translate-x-0.5"
+                  aria-hidden="true"
+                />
+              </Link>
+            )
+          ) : (
+            <p className="truncate font-medium text-slate-100">{trimmedText}</p>
+          )}
+        </div>
+
+        <button
+          type="button"
+          onClick={handleDismiss}
+          aria-label="Đóng thanh thông báo"
+          className="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-lg text-slate-400 transition-colors hover:bg-white/10 hover:text-white"
+        >
+          <X className="h-3.5 w-3.5" aria-hidden="true" />
+        </button>
+      </div>
+    </div>
+  );
+}

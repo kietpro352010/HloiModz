@@ -1,7 +1,11 @@
 import {
   AlertTriangle,
+  ArrowRight,
   CheckCircle2,
+  Clock,
   Package,
+  Palette,
+  Settings,
   ShieldCheck,
   ShoppingBag,
   TrendingUp,
@@ -19,6 +23,20 @@ import { tryCreateClient } from "@/lib/supabase/server";
 import type { Database } from "@/lib/supabase/types";
 import type { SupabaseClient } from "@supabase/supabase-js";
 
+interface AdminDashboardMetrics {
+  totalRevenue: number;
+  completedOrdersCount: number;
+  refundedOrdersCount: number;
+  totalDepositsPaid: number;
+  pendingDepositsCount: number;
+  failedDepositsCount: number;
+  activeProductsCount: number;
+  outOfStockProductsCount: number;
+  registeredUsersCount: number;
+  bannedUsersCount: number;
+  series: DailyRevenuePoint[];
+}
+
 function getVnDateKey(date: Date): string {
   return new Intl.DateTimeFormat("en-CA", {
     timeZone: "Asia/Ho_Chi_Minh",
@@ -28,109 +46,110 @@ function getVnDateKey(date: Date): string {
   }).format(date);
 }
 
-function buildLast14DaysSeries(
-  orders: { total_amount: number; created_at: string }[],
-  deposits: { amount: number; created_at: string }[],
-  nowMs: number
-): DailyRevenuePoint[] {
+function buildEmptyLast14DaysSeries(nowMs: number): DailyRevenuePoint[] {
   const points: DailyRevenuePoint[] = [];
-  const byKey = new Map<string, DailyRevenuePoint>();
 
   for (let offset = 13; offset >= 0; offset -= 1) {
     const dayDate = new Date(nowMs - offset * 24 * 60 * 60 * 1000);
     const dateKey = getVnDateKey(dayDate);
     const [, mm = "01", dd = "01"] = dateKey.split("-");
-    const point: DailyRevenuePoint = {
+    points.push({
       dateKey,
       label: `${dd}/${mm}`,
       revenue: 0,
       deposits: 0,
-    };
-    points.push(point);
-    byKey.set(dateKey, point);
-  }
-
-  for (const order of orders) {
-    const key = getVnDateKey(new Date(order.created_at));
-    const target = byKey.get(key);
-    if (target) {
-      target.revenue += order.total_amount;
-    }
-  }
-
-  for (const dep of deposits) {
-    const key = getVnDateKey(new Date(dep.created_at));
-    const target = byKey.get(key);
-    if (target) {
-      target.deposits += dep.amount;
-    }
+    });
   }
 
   return points;
 }
 
+function toSafeInt(value: unknown): number {
+  const num = typeof value === "number" ? value : Number(value);
+  return Number.isFinite(num) ? Math.max(0, Math.trunc(num)) : 0;
+}
+
+function parseDailySeries(
+  rawSeries: unknown,
+  fallbackNowMs: number
+): DailyRevenuePoint[] {
+  if (!Array.isArray(rawSeries) || rawSeries.length === 0) {
+    return buildEmptyLast14DaysSeries(fallbackNowMs);
+  }
+
+  const parsed: DailyRevenuePoint[] = [];
+  for (const entry of rawSeries) {
+    if (!entry || typeof entry !== "object" || Array.isArray(entry)) {
+      return buildEmptyLast14DaysSeries(fallbackNowMs);
+    }
+    const rec = entry as Record<string, unknown>;
+    if (typeof rec.dateKey !== "string" || typeof rec.label !== "string") {
+      return buildEmptyLast14DaysSeries(fallbackNowMs);
+    }
+    parsed.push({
+      dateKey: rec.dateKey,
+      label: rec.label,
+      revenue: toSafeInt(rec.revenue),
+      deposits: toSafeInt(rec.deposits),
+    });
+  }
+
+  return parsed;
+}
+
+function parseDashboardMetrics(
+  raw: unknown,
+  nowMs: number
+): AdminDashboardMetrics {
+  if (!raw || typeof raw !== "object" || Array.isArray(raw)) {
+    return {
+      totalRevenue: 0,
+      completedOrdersCount: 0,
+      refundedOrdersCount: 0,
+      totalDepositsPaid: 0,
+      pendingDepositsCount: 0,
+      failedDepositsCount: 0,
+      activeProductsCount: 0,
+      outOfStockProductsCount: 0,
+      registeredUsersCount: 0,
+      bannedUsersCount: 0,
+      series: buildEmptyLast14DaysSeries(nowMs),
+    };
+  }
+
+  const rec = raw as Record<string, unknown>;
+  return {
+    totalRevenue: toSafeInt(rec.total_revenue),
+    completedOrdersCount: toSafeInt(rec.completed_orders_count),
+    refundedOrdersCount: toSafeInt(rec.refunded_orders_count),
+    totalDepositsPaid: toSafeInt(rec.total_deposits_paid),
+    pendingDepositsCount: toSafeInt(rec.pending_deposits_count),
+    failedDepositsCount: toSafeInt(rec.failed_deposits_count),
+    activeProductsCount: toSafeInt(rec.active_products_count),
+    outOfStockProductsCount: toSafeInt(rec.out_of_stock_products_count),
+    registeredUsersCount: toSafeInt(rec.registered_users_count),
+    bannedUsersCount: toSafeInt(rec.banned_users_count),
+    series: parseDailySeries(rec.daily_series, nowMs),
+  };
+}
+
 async function fetchDashboardSnapshot(supabase: SupabaseClient<Database>) {
   const nowMs = Date.now();
-  const fourteenDaysAgoIso = new Date(
-    nowMs - 15 * 24 * 60 * 60 * 1000
-  ).toISOString();
-
-  const [
-    integrityRes,
-    completedOrdersRes,
-    paidDepositsRes,
-    activeProductsRes,
-    usersCountRes,
-  ] = await Promise.all([
+  const [integrityRes, metricsRes] = await Promise.all([
     supabase.from("wallet_integrity").select("*"),
-    supabase
-      .from("orders")
-      .select("total_amount, created_at")
-      .eq("status", "completed"),
-    supabase
-      .from("deposits")
-      .select("amount, created_at")
-      .eq("status", "paid"),
-    supabase
-      .from("products")
-      .select("id", { count: "exact", head: true })
-      .eq("is_visible", true)
-      .eq("is_on_sale", true),
-    supabase.from("profiles").select("id", { count: "exact", head: true }),
+    supabase.rpc("get_admin_dashboard_metrics"),
   ]);
 
   const discrepancies = integrityRes.data ?? [];
-  const completedOrders = completedOrdersRes.data ?? [];
-  const paidDeposits = paidDepositsRes.data ?? [];
-
-  const totalRevenue = completedOrders.reduce(
-    (sum, row) => sum + row.total_amount,
-    0
+  const metrics = parseDashboardMetrics(
+    metricsRes.error ? null : metricsRes.data,
+    nowMs
   );
-  const completedOrdersCount = completedOrders.length;
-  const totalDepositsPaid = paidDeposits.reduce(
-    (sum, row) => sum + row.amount,
-    0
-  );
-  const activeProductsCount = activeProductsRes.count ?? 0;
-  const registeredUsersCount = usersCountRes.count ?? 0;
-
-  const recentOrders = completedOrders.filter(
-    (o) => o.created_at >= fourteenDaysAgoIso
-  );
-  const recentDeposits = paidDeposits.filter(
-    (d) => d.created_at >= fourteenDaysAgoIso
-  );
-  const series = buildLast14DaysSeries(recentOrders, recentDeposits, nowMs);
 
   return {
     discrepancies,
-    totalRevenue,
-    completedOrdersCount,
-    totalDepositsPaid,
-    activeProductsCount,
-    registeredUsersCount,
-    series,
+    metricsError: Boolean(metricsRes.error),
+    ...metrics,
   };
 }
 
@@ -152,11 +171,16 @@ async function AdminDashboardContent() {
 
   const {
     discrepancies,
+    metricsError,
     totalRevenue,
     completedOrdersCount,
+    refundedOrdersCount,
     totalDepositsPaid,
+    pendingDepositsCount,
     activeProductsCount,
+    outOfStockProductsCount,
     registeredUsersCount,
+    bannedUsersCount,
     series,
   } = await fetchDashboardSnapshot(supabase);
 
@@ -248,6 +272,112 @@ async function AdminDashboardContent() {
         </div>
       )}
 
+      {/* Operational Alerts (Out-of-stock / Pending Deposits / RPC fallback) */}
+      {(metricsError ||
+        outOfStockProductsCount > 0 ||
+        pendingDepositsCount > 0) && (
+        <section
+          aria-label="Cảnh báo vận hành"
+          className="grid gap-3 sm:grid-cols-2"
+        >
+          {outOfStockProductsCount > 0 && (
+            <Link
+              href="/admin/products"
+              className="flex items-center justify-between gap-3 rounded-2xl border border-amber-500/35 bg-amber-500/10 p-4 text-xs text-amber-100 transition hover:border-amber-400/60"
+            >
+              <div className="flex items-start gap-2.5">
+                <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-amber-400" />
+                <div>
+                  <p className="font-semibold text-amber-200">
+                    {outOfStockProductsCount.toLocaleString("vi-VN")} sản phẩm
+                    đang bán đã hết kho key
+                  </p>
+                  <p className="mt-0.5 text-amber-200/80">
+                    Nhập thêm License Key để khách hàng có thể tiếp tục mua tự
+                    động.
+                  </p>
+                </div>
+              </div>
+              <ArrowRight className="h-4 w-4 shrink-0 text-amber-300" />
+            </Link>
+          )}
+
+          {pendingDepositsCount > 0 && (
+            <Link
+              href="/admin/transactions"
+              className="flex items-center justify-between gap-3 rounded-2xl border border-blue-500/35 bg-blue-500/10 p-4 text-xs text-blue-100 transition hover:border-blue-400/60"
+            >
+              <div className="flex items-start gap-2.5">
+                <Clock className="mt-0.5 h-4 w-4 shrink-0 text-blue-400" />
+                <div>
+                  <p className="font-semibold text-blue-200">
+                    {pendingDepositsCount.toLocaleString("vi-VN")} giao dịch nạp
+                    ZaloPay đang chờ xử lý
+                  </p>
+                  <p className="mt-0.5 text-blue-200/80">
+                    Kiểm tra hoặc đối soát thủ công tại mục Giao dịch &amp;
+                    Audit.
+                  </p>
+                </div>
+              </div>
+              <ArrowRight className="h-4 w-4 shrink-0 text-blue-300" />
+            </Link>
+          )}
+
+          {metricsError && (
+            <div className="rounded-2xl border border-red-500/30 bg-red-500/10 p-4 text-xs text-red-200 sm:col-span-2">
+              Không thể tải đầy đủ thống kê tổng hợp (get_admin_dashboard_metrics).
+              Đang hiển thị số liệu dự phòng.
+            </div>
+          )}
+        </section>
+      )}
+
+      {/* Quick Admin Shortcuts */}
+      <section
+        aria-label="Lối tắt quản trị nhanh"
+        className="grid gap-3 sm:grid-cols-3"
+      >
+        <Link
+          href="/admin/appearance"
+          className="flex items-center justify-between gap-3 rounded-2xl border border-white/10 bg-[#0F0B1A] px-4 py-3.5 text-xs transition hover:border-[#A855F7]/50"
+        >
+          <div className="flex items-center gap-2.5">
+            <Palette className="h-4 w-4 text-[#A855F7]" />
+            <span className="font-semibold text-[#F8FAFC]">
+              Tùy chỉnh giao diện Web
+            </span>
+          </div>
+          <ArrowRight className="h-4 w-4 text-slate-400" />
+        </Link>
+
+        <Link
+          href="/admin/products"
+          className="flex items-center justify-between gap-3 rounded-2xl border border-white/10 bg-[#0F0B1A] px-4 py-3.5 text-xs transition hover:border-[#A855F7]/50"
+        >
+          <div className="flex items-center gap-2.5">
+            <Package className="h-4 w-4 text-amber-400" />
+            <span className="font-semibold text-[#F8FAFC]">
+              Sản phẩm &amp; Key
+            </span>
+          </div>
+          <ArrowRight className="h-4 w-4 text-slate-400" />
+        </Link>
+
+        <Link
+          href="/admin/settings"
+          className="flex items-center justify-between gap-3 rounded-2xl border border-white/10 bg-[#0F0B1A] px-4 py-3.5 text-xs transition hover:border-[#A855F7]/50"
+        >
+          <div className="flex items-center gap-2.5">
+            <Settings className="h-4 w-4 text-[#3B82F6]" />
+            <span className="font-semibold text-[#F8FAFC]">
+              Cài đặt &amp; ZaloPay
+            </span>
+          </div>
+          <ArrowRight className="h-4 w-4 text-slate-400" />
+        </Link>
+      </section>
+
       {/* KPI Summary Cards */}
       <section className="grid gap-4 sm:grid-cols-2 lg:grid-cols-5">
         <div className="rounded-2xl border border-white/10 bg-[#0F0B1A] p-4">
@@ -268,6 +398,11 @@ async function AdminDashboardContent() {
           <p className="mt-2 font-mono text-xl font-bold text-[#F8FAFC] tabular-nums">
             {completedOrdersCount.toLocaleString("vi-VN")}
           </p>
+          {refundedOrdersCount > 0 && (
+            <p className="mt-1 text-[11px] text-slate-400">
+              Đã hoàn tiền: {refundedOrdersCount.toLocaleString("vi-VN")}
+            </p>
+          )}
         </div>
 
         <div className="rounded-2xl border border-white/10 bg-[#0F0B1A] p-4">
@@ -288,6 +423,11 @@ async function AdminDashboardContent() {
           <p className="mt-2 font-mono text-xl font-bold text-[#F8FAFC] tabular-nums">
             {activeProductsCount.toLocaleString("vi-VN")}
           </p>
+          {outOfStockProductsCount > 0 && (
+            <p className="mt-1 text-[11px] text-amber-300">
+              Hết key: {outOfStockProductsCount.toLocaleString("vi-VN")}
+            </p>
+          )}
         </div>
 
         <div className="rounded-2xl border border-white/10 bg-[#0F0B1A] p-4">
@@ -298,6 +438,11 @@ async function AdminDashboardContent() {
           <p className="mt-2 font-mono text-xl font-bold text-[#F8FAFC] tabular-nums">
             {registeredUsersCount.toLocaleString("vi-VN")}
           </p>
+          {bannedUsersCount > 0 && (
+            <p className="mt-1 text-[11px] text-red-300">
+              Đang khóa: {bannedUsersCount.toLocaleString("vi-VN")}
+            </p>
+          )}
         </div>
       </section>
 

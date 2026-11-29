@@ -2,12 +2,16 @@
 
 import {
   CheckCircle2,
+  Eye,
+  HelpCircle,
   Loader2,
+  Megaphone,
   Music,
   Palette,
   Pencil,
   Plus,
   Save,
+  Sparkles,
   Trash2,
   Upload,
   X,
@@ -27,7 +31,11 @@ import {
   validateMusicAudioFile,
   validateProductImageFile,
 } from "@/lib/validation/admin";
-import type { SiteSettings } from "@/lib/validation/settings";
+import {
+  HEX_COLOR_REGEX,
+  type SiteSettings,
+  type ThemeSettings,
+} from "@/lib/validation/settings";
 
 interface AppearanceAdminClientProps {
   initialSettings: SiteSettings;
@@ -68,6 +76,72 @@ const THEME_COLOR_FIELDS: {
   { key: "text_primary", label: "Màu chữ chính (--text-primary)" },
 ];
 
+const THEME_PRESETS: {
+  id: string;
+  name: string;
+  colors: ThemeSettings;
+}[] = [
+  {
+    id: "neon-purple",
+    name: "Tím Neon HLoi",
+    colors: {
+      bg_primary: "#06060A",
+      bg_secondary: "#0F0B1A",
+      accent_primary: "#A855F7",
+      accent_secondary: "#3B82F6",
+      text_primary: "#F8FAFC",
+    },
+  },
+  {
+    id: "crimson-seal",
+    name: "Đỏ Huyết Ấn",
+    colors: {
+      bg_primary: "#0A0507",
+      bg_secondary: "#190B10",
+      accent_primary: "#EF4444",
+      accent_secondary: "#F97316",
+      text_primary: "#FFF1F2",
+    },
+  },
+  {
+    id: "tactical-blue",
+    name: "Xanh Chiến Thuật",
+    colors: {
+      bg_primary: "#040914",
+      bg_secondary: "#0B1528",
+      accent_primary: "#06B6D4",
+      accent_secondary: "#3B82F6",
+      text_primary: "#F0F9FF",
+    },
+  },
+  {
+    id: "emerald-matrix",
+    name: "Lục Bảo Matrix",
+    colors: {
+      bg_primary: "#040B08",
+      bg_secondary: "#091912",
+      accent_primary: "#10B981",
+      accent_secondary: "#14B8A6",
+      text_primary: "#ECFDF5",
+    },
+  },
+  {
+    id: "imperial-gold",
+    name: "Vàng Hoàng Kim",
+    colors: {
+      bg_primary: "#090804",
+      bg_secondary: "#181308",
+      accent_primary: "#F59E0B",
+      accent_secondary: "#EAB308",
+      text_primary: "#FEFCE8",
+    },
+  },
+];
+
+function safePreviewHex(candidate: string, fallback: string): string {
+  return HEX_COLOR_REGEX.test(candidate.trim()) ? candidate.trim() : fallback;
+}
+
 const SLOT_KEYS: readonly SlotKey[] = ["gojo", "sukuna", "leon"];
 
 export function AppearanceAdminClient({
@@ -79,6 +153,9 @@ export function AppearanceAdminClient({
   const router = useRouter();
   const [isPending, startTransition] = useTransition();
   const [uploadingSlot, setUploadingSlot] = useState<string | null>(null);
+  const [uploadingPosterSlot, setUploadingPosterSlot] = useState<string | null>(
+    null
+  );
   const [uploadingAudio, setUploadingAudio] = useState(false);
 
   const [feedback, setFeedback] = useState<{
@@ -88,10 +165,14 @@ export function AppearanceAdminClient({
 
   // Appearance state
   const [theme, setTheme] = useState(initialSettings.theme);
+  const [announcement, setAnnouncement] = useState(
+    initialSettings.announcement
+  );
   const [hero, setHero] = useState(initialSettings.hero);
   const [slots, setSlots] = useState(initialSettings.character_slots);
   const [sections, setSections] = useState(initialSettings.homepage_sections);
   const [support, setSupport] = useState(initialSettings.support);
+  const [faqItems, setFaqItems] = useState(initialSettings.faq_items);
   const [musicWidgetEnabled, setMusicWidgetEnabled] = useState(
     initialSettings.music_widget_enabled
   );
@@ -106,10 +187,12 @@ export function AppearanceAdminClient({
     startTransition(async () => {
       const res = await saveAppearanceSettingsAction({
         theme,
+        announcement,
         hero,
         character_slots: slots,
         homepage_sections: sections,
         support,
+        faq_items: faqItems,
         music_widget_enabled: musicWidgetEnabled,
       });
       setFeedback({ type: res.ok ? "success" : "error", text: res.message });
@@ -181,6 +264,68 @@ export function AppearanceAdminClient({
       });
     } finally {
       setUploadingSlot(null);
+    }
+  };
+
+  const handleUploadSlotPoster = async (
+    slotKey: SlotKey,
+    file: File | undefined
+  ) => {
+    if (!file) return;
+    const validation = validateProductImageFile(file);
+    if (!validation.ok) {
+      setFeedback({ type: "error", text: validation.error });
+      return;
+    }
+
+    const supabase = tryCreateClient();
+    if (!supabase) {
+      setFeedback({
+        type: "error",
+        text: "Chưa cấu hình Supabase Storage trên trình duyệt.",
+      });
+      return;
+    }
+
+    setUploadingPosterSlot(slotKey);
+    setFeedback(null);
+    try {
+      const storagePath = buildSafeStoragePath(
+        `hero/${slotKey}/poster`,
+        file.name
+      );
+      const { error } = await supabase.storage
+        .from("public-media")
+        .upload(storagePath, file, {
+          contentType: validation.contentType,
+          upsert: false,
+        });
+
+      if (error) {
+        setFeedback({
+          type: "error",
+          text: `Tải ảnh poster thất bại: ${error.message}`,
+        });
+        return;
+      }
+
+      const {
+        data: { publicUrl },
+      } = supabase.storage.from("public-media").getPublicUrl(storagePath);
+
+      setSlots((prev) => ({
+        ...prev,
+        [slotKey]: {
+          ...prev[slotKey],
+          poster_url: publicUrl,
+        },
+      }));
+      setFeedback({
+        type: "success",
+        text: `Đã tải ảnh poster dự phòng cho slot ${slotKey}. Nhớ bấm Lưu giao diện để áp dụng.`,
+      });
+    } finally {
+      setUploadingPosterSlot(null);
     }
   };
 
@@ -345,13 +490,71 @@ export function AppearanceAdminClient({
 
       {canTheme && (
         <form onSubmit={handleSaveAppearance} className="space-y-6">
-          {/* Theme Colors */}
-          <section className="space-y-4 rounded-2xl border border-white/10 bg-[#0F0B1A] p-5 sm:p-6">
-            <div className="flex items-center gap-2 border-b border-white/10 pb-3">
-              <Palette className="h-5 w-5 text-[#A855F7]" />
-              <h2 className="text-base font-bold text-[#F8FAFC]">
-                Bảng màu Theme (Hex #RRGGBB)
-              </h2>
+          {/* Theme Colors + Presets + Live Mini-Preview */}
+          <section className="space-y-5 rounded-2xl border border-white/10 bg-[#0F0B1A] p-5 sm:p-6">
+            <div className="flex flex-wrap items-center justify-between gap-2 border-b border-white/10 pb-3">
+              <div className="flex items-center gap-2">
+                <Palette className="h-5 w-5 text-[#A855F7]" />
+                <h2 className="text-base font-bold text-[#F8FAFC]">
+                  Bảng màu Theme (Hex #RRGGBB)
+                </h2>
+              </div>
+              <span className="inline-flex items-center gap-1 text-[11px] text-slate-400">
+                <Sparkles className="h-3.5 w-3.5 text-[#A855F7]" />
+                <span>Chọn nhanh Preset hoặc tinh chỉnh từng mã màu</span>
+              </span>
+            </div>
+
+            <div className="space-y-2 text-xs">
+              <p className="font-medium text-slate-300">
+                Theme Preset thương mại (1-click)
+              </p>
+              <div className="flex flex-wrap gap-2">
+                {THEME_PRESETS.map((preset) => {
+                  const isActive =
+                    theme.bg_primary.toUpperCase() ===
+                      preset.colors.bg_primary &&
+                    theme.bg_secondary.toUpperCase() ===
+                      preset.colors.bg_secondary &&
+                    theme.accent_primary.toUpperCase() ===
+                      preset.colors.accent_primary &&
+                    theme.accent_secondary.toUpperCase() ===
+                      preset.colors.accent_secondary;
+
+                  return (
+                    <button
+                      key={preset.id}
+                      type="button"
+                      onClick={() => setTheme({ ...preset.colors })}
+                      className={`inline-flex items-center gap-2 rounded-xl border px-3 py-2 font-medium transition ${
+                        isActive
+                          ? "border-[#A855F7] bg-[#A855F7]/20 text-white"
+                          : "border-white/10 bg-[#06060A] text-slate-200 hover:border-white/25"
+                      }`}
+                    >
+                      <span className="inline-flex items-center -space-x-1">
+                        <span
+                          className="h-3.5 w-3.5 rounded-full border border-white/25"
+                          style={{ backgroundColor: preset.colors.bg_primary }}
+                        />
+                        <span
+                          className="h-3.5 w-3.5 rounded-full border border-white/25"
+                          style={{
+                            backgroundColor: preset.colors.accent_primary,
+                          }}
+                        />
+                        <span
+                          className="h-3.5 w-3.5 rounded-full border border-white/25"
+                          style={{
+                            backgroundColor: preset.colors.accent_secondary,
+                          }}
+                        />
+                      </span>
+                      <span>{preset.name}</span>
+                    </button>
+                  );
+                })}
+              </div>
             </div>
 
             <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
@@ -389,6 +592,193 @@ export function AppearanceAdminClient({
                   </div>
                 </div>
               ))}
+            </div>
+
+            {/* Live Mini-Preview */}
+            <div className="space-y-2 pt-1 text-xs">
+              <div className="flex items-center gap-1.5 font-medium text-slate-300">
+                <Eye className="h-3.5 w-3.5 text-[#A855F7]" />
+                <span>Xem trước trực tiếp (Live Mini-Preview)</span>
+              </div>
+              <div
+                data-testid="theme-live-preview"
+                style={{
+                  backgroundColor: safePreviewHex(theme.bg_primary, "#06060A"),
+                  color: safePreviewHex(theme.text_primary, "#F8FAFC"),
+                }}
+                className="space-y-3 rounded-2xl border border-white/15 p-4 transition-colors"
+              >
+                {announcement.enabled && (
+                  <div
+                    style={{
+                      backgroundColor: safePreviewHex(
+                        theme.bg_secondary,
+                        "#0F0B1A"
+                      ),
+                      borderColor: `${safePreviewHex(
+                        theme.accent_primary,
+                        "#A855F7"
+                      )}55`,
+                    }}
+                    className="flex flex-wrap items-center gap-2 rounded-xl border px-3 py-1.5 text-[11px]"
+                  >
+                    <span
+                      style={{
+                        backgroundColor: safePreviewHex(
+                          theme.accent_primary,
+                          "#A855F7"
+                        ),
+                      }}
+                      className="rounded-md px-2 py-0.5 font-bold text-white"
+                    >
+                      {announcement.badge || "THÔNG BÁO"}
+                    </span>
+                    <span className="truncate opacity-90">
+                      {announcement.text || "Nội dung thanh thông báo đầu trang"}
+                    </span>
+                  </div>
+                )}
+
+                <div
+                  style={{
+                    backgroundColor: safePreviewHex(
+                      theme.bg_secondary,
+                      "#0F0B1A"
+                    ),
+                  }}
+                  className="flex flex-wrap items-center justify-between gap-4 rounded-xl border border-white/10 p-4"
+                >
+                  <div className="space-y-1">
+                    <div className="flex items-center gap-2">
+                      <span
+                        style={{
+                          backgroundColor: `${safePreviewHex(
+                            theme.accent_secondary,
+                            "#3B82F6"
+                          )}28`,
+                          color: safePreviewHex(
+                            theme.accent_secondary,
+                            "#3B82F6"
+                          ),
+                          borderColor: `${safePreviewHex(
+                            theme.accent_secondary,
+                            "#3B82F6"
+                          )}66`,
+                        }}
+                        className="rounded-full border px-2 py-0.5 text-[10px] font-semibold"
+                      >
+                        Còn 12 key
+                      </span>
+                      <span className="text-sm font-bold">
+                        HLoi Mod Pro — 30 Ngày
+                      </span>
+                    </div>
+                    <p
+                      style={{
+                        color: safePreviewHex(theme.accent_primary, "#A855F7"),
+                      }}
+                      className="font-mono text-base font-bold"
+                    >
+                      150.000 ₫
+                    </p>
+                  </div>
+
+                  <button
+                    type="button"
+                    style={{
+                      backgroundImage: `linear-gradient(to right, ${safePreviewHex(
+                        theme.accent_primary,
+                        "#A855F7"
+                      )}, ${safePreviewHex(theme.accent_secondary, "#3B82F6")})`,
+                    }}
+                    className="rounded-xl px-4 py-2 text-xs font-semibold text-white shadow-sm"
+                  >
+                    Mua ngay bằng ví
+                  </button>
+                </div>
+              </div>
+            </div>
+          </section>
+
+          {/* Top Announcement Bar */}
+          <section className="space-y-4 rounded-2xl border border-white/10 bg-[#0F0B1A] p-5 sm:p-6 text-xs">
+            <div className="flex items-center gap-2 border-b border-white/10 pb-3">
+              <Megaphone className="h-5 w-5 text-[#3B82F6]" />
+              <h2 className="text-base font-bold text-[#F8FAFC]">
+                Thanh thông báo đầu trang (Announcement)
+              </h2>
+            </div>
+
+            <label className="flex items-center gap-2 rounded-xl border border-white/10 bg-[#06060A] p-3 font-medium text-slate-200">
+              <input
+                type="checkbox"
+                checked={announcement.enabled}
+                onChange={(e) =>
+                  setAnnouncement((prev) => ({
+                    ...prev,
+                    enabled: e.target.checked,
+                  }))
+                }
+              />
+              <span>Bật thanh thông báo đầu trang</span>
+            </label>
+
+            <div className="grid gap-4 sm:grid-cols-2">
+              <div className="space-y-1">
+                <label className="block font-medium text-slate-200">
+                  Nhãn badge
+                </label>
+                <input
+                  type="text"
+                  maxLength={40}
+                  value={announcement.badge}
+                  onChange={(e) =>
+                    setAnnouncement((prev) => ({
+                      ...prev,
+                      badge: e.target.value,
+                    }))
+                  }
+                  placeholder="TỰ ĐỘNG 24/7"
+                  className="w-full rounded-xl border border-white/10 bg-[#06060A] px-3 py-2 text-[#F8FAFC]"
+                />
+              </div>
+              <div className="space-y-1">
+                <label className="block font-medium text-slate-200">
+                  Đường dẫn khi bấm
+                </label>
+                <input
+                  type="text"
+                  maxLength={500}
+                  value={announcement.href}
+                  onChange={(e) =>
+                    setAnnouncement((prev) => ({
+                      ...prev,
+                      href: e.target.value,
+                    }))
+                  }
+                  placeholder="/store"
+                  className="w-full rounded-xl border border-white/10 bg-[#06060A] px-3 py-2 font-mono text-[#F8FAFC]"
+                />
+              </div>
+            </div>
+
+            <div className="space-y-1">
+              <label className="block font-medium text-slate-200">
+                Nội dung thanh thông báo
+              </label>
+              <input
+                type="text"
+                maxLength={240}
+                value={announcement.text}
+                onChange={(e) =>
+                  setAnnouncement((prev) => ({
+                    ...prev,
+                    text: e.target.value,
+                  }))
+                }
+                placeholder="Nạp ví ZaloPay xác thực HMAC tức thì..."
+                className="w-full rounded-xl border border-white/10 bg-[#06060A] px-3 py-2 text-[#F8FAFC]"
+              />
             </div>
           </section>
 
@@ -591,6 +981,45 @@ export function AppearanceAdminClient({
                         }}
                       />
                     </label>
+                    <div className="space-y-1 pt-1 border-t border-white/10">
+                      <label className="block text-slate-300">
+                        Poster dự phòng (poster_url cho Video/Lottie)
+                      </label>
+                      <input
+                        type="text"
+                        value={slot.poster_url ?? ""}
+                        onChange={(e) =>
+                          setSlots((prev) => ({
+                            ...prev,
+                            [slotKey]: {
+                              ...prev[slotKey],
+                              poster_url: e.target.value || null,
+                            },
+                          }))
+                        }
+                        placeholder="https://... hoặc để trống"
+                        className="w-full rounded-xl border border-white/10 bg-[#0F0B1A] px-3 py-2 font-mono text-[#F8FAFC]"
+                      />
+                    </div>
+                    <label className="inline-flex w-full cursor-pointer items-center justify-center gap-1.5 rounded-xl border border-white/15 bg-[#0F0B1A] px-3 py-2 font-medium text-slate-200 hover:border-white/30">
+                      {uploadingPosterSlot === slotKey ? (
+                        <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                      ) : (
+                        <Upload className="h-3.5 w-3.5" />
+                      )}
+                      <span>Tải ảnh Poster dự phòng</span>
+                      <input
+                        type="file"
+                        accept="image/jpeg,image/png,image/webp,image/gif"
+                        className="hidden"
+                        disabled={uploadingPosterSlot === slotKey}
+                        onChange={(e) => {
+                          const f = e.target.files?.[0];
+                          void handleUploadSlotPoster(slotKey, f);
+                          e.target.value = "";
+                        }}
+                      />
+                    </label>
                   </div>
                 );
               })}
@@ -615,8 +1044,20 @@ export function AppearanceAdminClient({
                   label: "Hiện Sản phẩm nổi bật",
                 },
                 {
+                  key: "show_newest_products" as const,
+                  label: "Hiện Sản phẩm mới nhất",
+                },
+                {
                   key: "show_how_it_works" as const,
                   label: "Hiện Quy trình 3 bước",
+                },
+                {
+                  key: "show_recent_reviews" as const,
+                  label: "Hiện Đánh giá gần đây",
+                },
+                {
+                  key: "show_faq" as const,
+                  label: "Hiện Câu hỏi thường gặp (FAQ)",
                 },
                 { key: "show_trust_bar" as const, label: "Hiện Thanh ưu điểm" },
               ].map((item) => (
@@ -648,7 +1089,7 @@ export function AppearanceAdminClient({
               </label>
             </div>
 
-            <div className="grid gap-4 pt-2 sm:grid-cols-3">
+            <div className="grid gap-4 pt-2 sm:grid-cols-2 lg:grid-cols-3">
               <div className="space-y-1">
                 <label className="block font-medium text-slate-200">
                   Discord URL
@@ -685,6 +1126,57 @@ export function AppearanceAdminClient({
               </div>
               <div className="space-y-1">
                 <label className="block font-medium text-slate-200">
+                  Facebook URL
+                </label>
+                <input
+                  type="text"
+                  value={support.facebook_url}
+                  onChange={(e) =>
+                    setSupport((prev) => ({
+                      ...prev,
+                      facebook_url: e.target.value,
+                    }))
+                  }
+                  placeholder="https://facebook.com/..."
+                  className="w-full rounded-xl border border-white/10 bg-[#06060A] px-3 py-2 text-[#F8FAFC]"
+                />
+              </div>
+              <div className="space-y-1">
+                <label className="block font-medium text-slate-200">
+                  YouTube URL
+                </label>
+                <input
+                  type="text"
+                  value={support.youtube_url}
+                  onChange={(e) =>
+                    setSupport((prev) => ({
+                      ...prev,
+                      youtube_url: e.target.value,
+                    }))
+                  }
+                  placeholder="https://youtube.com/@..."
+                  className="w-full rounded-xl border border-white/10 bg-[#06060A] px-3 py-2 text-[#F8FAFC]"
+                />
+              </div>
+              <div className="space-y-1">
+                <label className="block font-medium text-slate-200">
+                  Zalo URL
+                </label>
+                <input
+                  type="text"
+                  value={support.zalo_url}
+                  onChange={(e) =>
+                    setSupport((prev) => ({
+                      ...prev,
+                      zalo_url: e.target.value,
+                    }))
+                  }
+                  placeholder="https://zalo.me/..."
+                  className="w-full rounded-xl border border-white/10 bg-[#06060A] px-3 py-2 text-[#F8FAFC]"
+                />
+              </div>
+              <div className="space-y-1">
+                <label className="block font-medium text-slate-200">
                   Email hỗ trợ
                 </label>
                 <input
@@ -710,6 +1202,102 @@ export function AppearanceAdminClient({
                 }
                 className="w-full rounded-xl border border-white/10 bg-[#06060A] px-3 py-2 font-mono text-[#F8FAFC]"
               />
+            </div>
+
+            {/* FAQ Manager */}
+            <div className="space-y-3 rounded-xl border border-white/10 bg-[#06060A] p-4">
+              <div className="flex flex-wrap items-center justify-between gap-2 border-b border-white/10 pb-3">
+                <div className="flex items-center gap-2">
+                  <HelpCircle className="h-4 w-4 text-[#A855F7]" />
+                  <div>
+                    <h3 className="text-sm font-bold text-[#F8FAFC]">
+                      Câu hỏi thường gặp (faq_items)
+                    </h3>
+                    <p className="text-[11px] text-slate-400">
+                      Tối đa 20 câu hỏi hiển thị trên trang chủ.
+                    </p>
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  disabled={faqItems.length >= 20}
+                  onClick={() =>
+                    setFaqItems((prev) => [
+                      ...prev,
+                      { question: "", answer: "" },
+                    ])
+                  }
+                  className="inline-flex items-center gap-1.5 rounded-xl border border-[#A855F7]/40 bg-[#A855F7]/15 px-3 py-1.5 font-semibold text-purple-200 hover:bg-[#A855F7]/25 disabled:opacity-50"
+                >
+                  <Plus className="h-3.5 w-3.5" />
+                  <span>Thêm câu hỏi</span>
+                </button>
+              </div>
+
+              {faqItems.length === 0 ? (
+                <p className="py-3 text-center text-slate-400">
+                  Chưa có câu hỏi FAQ nào. Bấm &ldquo;Thêm câu hỏi&rdquo; để tạo mới.
+                </p>
+              ) : (
+                <div className="space-y-3">
+                  {faqItems.map((item, idx) => (
+                    <div
+                      key={idx}
+                      className="space-y-2 rounded-xl border border-white/10 bg-[#0F0B1A] p-3"
+                    >
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="font-mono text-[11px] font-semibold text-[#c084fc]">
+                          FAQ #{idx + 1}
+                        </span>
+                        <button
+                          type="button"
+                          onClick={() =>
+                            setFaqItems((prev) =>
+                              prev.filter((_, i) => i !== idx)
+                            )
+                          }
+                          className="inline-flex items-center gap-1 rounded-lg border border-red-500/30 bg-red-500/10 px-2 py-1 text-[11px] text-red-300 hover:bg-red-500/20"
+                        >
+                          <Trash2 className="h-3 w-3" />
+                          <span>Xóa</span>
+                        </button>
+                      </div>
+                      <input
+                        type="text"
+                        required
+                        maxLength={200}
+                        value={item.question}
+                        onChange={(e) => {
+                          const nextVal = e.target.value;
+                          setFaqItems((prev) =>
+                            prev.map((row, i) =>
+                              i === idx ? { ...row, question: nextVal } : row
+                            )
+                          );
+                        }}
+                        placeholder="Nhập câu hỏi..."
+                        className="w-full rounded-xl border border-white/10 bg-[#06060A] px-3 py-2 text-[#F8FAFC]"
+                      />
+                      <textarea
+                        rows={2}
+                        required
+                        maxLength={1500}
+                        value={item.answer}
+                        onChange={(e) => {
+                          const nextVal = e.target.value;
+                          setFaqItems((prev) =>
+                            prev.map((row, i) =>
+                              i === idx ? { ...row, answer: nextVal } : row
+                            )
+                          );
+                        }}
+                        placeholder="Nhập câu trả lời..."
+                        className="w-full rounded-xl border border-white/10 bg-[#06060A] px-3 py-2 text-[#F8FAFC]"
+                      />
+                    </div>
+                  ))}
+                </div>
+              )}
             </div>
 
             <div className="flex justify-end pt-2">

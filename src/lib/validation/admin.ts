@@ -4,13 +4,16 @@ import {
   type StaffPermissionKey,
 } from "@/lib/supabase/types";
 import {
+  AnnouncementSettingsSchema,
+  BankInfoSettingsSchema,
+  CharacterSlotSchema,
+  FaqItemSchema,
   HeroSettingsSchema,
   HomepageSectionsSchema,
   PoliciesSettingsSchema,
   SafeMediaUrlSchema,
   SupportSettingsSchema,
   ThemeSettingsSchema,
-  CharacterSlotSchema,
 } from "@/lib/validation/settings";
 
 export const KEBAB_SLUG_REGEX = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
@@ -267,6 +270,7 @@ export const musicTrackUpsertSchema = z.object({
 
 export const appearanceSettingsSchema = z.object({
   theme: ThemeSettingsSchema,
+  announcement: AnnouncementSettingsSchema.optional(),
   hero: HeroSettingsSchema,
   character_slots: z.object({
     gojo: CharacterSlotSchema,
@@ -275,6 +279,10 @@ export const appearanceSettingsSchema = z.object({
   }),
   homepage_sections: HomepageSectionsSchema,
   support: SupportSettingsSchema,
+  faq_items: z
+    .array(FaqItemSchema)
+    .max(20, "Tối đa 20 câu hỏi FAQ.")
+    .optional(),
   music_widget_enabled: z.boolean(),
 });
 
@@ -290,6 +298,7 @@ export const generalSettingsSchema = z
       .trim()
       .min(1, "Khẩu hiệu cửa hàng không được để trống.")
       .max(200, "Khẩu hiệu tối đa 200 ký tự."),
+    logo_url: SafeMediaUrlSchema.optional(),
     deposit_min_vnd: z
       .number({ error: "Hạn mức nạp tối thiểu phải là số nguyên VND." })
       .int("Hạn mức nạp tối thiểu phải là số nguyên VND.")
@@ -306,6 +315,7 @@ export const generalSettingsSchema = z
       .trim()
       .min(1, "Thông báo bảo trì không được để trống.")
       .max(500, "Thông báo bảo trì tối đa 500 ký tự."),
+    bank_info: BankInfoSettingsSchema.optional(),
     policies: PoliciesSettingsSchema,
   })
   .refine((data) => data.deposit_max_vnd >= data.deposit_min_vnd, {

@@ -5,17 +5,20 @@ import {
   LayoutDashboard,
   Menu,
   PackageCheck,
+  Search,
   ShieldCheck,
   Store,
   User,
   Wallet,
   X,
 } from "lucide-react";
+import Image from "next/image";
 import Link from "next/link";
 import { useState } from "react";
 
 export interface StoreHeaderProps {
   storeName: string;
+  logoUrl?: string | null;
   isAuthenticated?: boolean;
   userEmail?: string | null;
   balance?: number | null;
@@ -30,14 +33,32 @@ const PRIMARY_NAV_LINKS = [
   { href: "/support", label: "Hỗ trợ", icon: HelpCircle },
 ] as const;
 
+function isSafeLogoUrl(url: string | null | undefined): url is string {
+  if (!url) return false;
+  if (url.startsWith("/") && !url.startsWith("//")) return true;
+  try {
+    const parsed = new URL(url);
+    return parsed.protocol === "https:";
+  } catch {
+    return false;
+  }
+}
+
 export function StoreHeader({
   storeName,
+  logoUrl = null,
   isAuthenticated = false,
   userEmail = null,
   balance = null,
   isStaff = false,
 }: StoreHeaderProps) {
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const safeLogoUrl = isSafeLogoUrl(logoUrl) ? logoUrl : null;
+
+  function handleOpenCommandPalette() {
+    if (typeof window === "undefined") return;
+    window.dispatchEvent(new Event("hloi:open-command-palette"));
+  }
 
   return (
     <header className="sticky top-0 z-30 border-b border-white/10 bg-[var(--bg-primary)]/85 backdrop-blur-md print:hidden">
@@ -48,14 +69,26 @@ export function StoreHeader({
         Chuyển tới nội dung chính
       </a>
 
-      <div className="mx-auto flex max-w-6xl items-center justify-between gap-3 px-4 py-3 sm:px-6">
+      <div className="mx-auto flex max-w-6xl items-center justify-between gap-2.5 px-4 py-3 sm:gap-3 sm:px-6">
         <Link
           href="/"
           className="inline-flex min-w-0 items-center gap-2.5 rounded-xl px-1.5 py-1 text-sm font-bold tracking-tight text-[var(--text-primary)] transition-colors hover:text-white"
         >
-          <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-[var(--accent-primary)]/40 bg-gradient-to-br from-[var(--accent-primary)]/25 to-[var(--accent-secondary)]/20 shadow-inner">
-            <ShieldCheck className="h-5 w-5 text-[var(--accent-primary)]" aria-hidden="true" />
-          </span>
+          {safeLogoUrl ? (
+            <span className="relative flex h-9 w-9 shrink-0 overflow-hidden rounded-xl border border-white/15 bg-[var(--bg-secondary)]">
+              <Image
+                src={safeLogoUrl}
+                alt={storeName}
+                fill
+                sizes="36px"
+                className="object-cover"
+              />
+            </span>
+          ) : (
+            <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-[var(--accent-primary)]/40 bg-gradient-to-br from-[var(--accent-primary)]/25 to-[var(--accent-secondary)]/20 shadow-inner">
+              <ShieldCheck className="h-5 w-5 text-[var(--accent-primary)]" aria-hidden="true" />
+            </span>
+          )}
           <span className="truncate text-base">{storeName}</span>
         </Link>
 
@@ -64,7 +97,7 @@ export function StoreHeader({
             <Link
               key={item.href}
               href={item.href}
-              className="inline-flex items-center gap-1.5 rounded-xl px-3 py-2 text-xs font-medium text-slate-300 transition-colors hover:bg-white/5 hover:text-white"
+              className="inline-flex items-center gap-1.5 rounded-xl px-2.5 py-2 text-xs font-medium text-slate-300 transition-colors hover:bg-white/5 hover:text-white lg:px-3"
             >
               <item.icon className="h-3.5 w-3.5 text-slate-400" aria-hidden="true" />
               <span>{item.label}</span>
@@ -73,6 +106,19 @@ export function StoreHeader({
         </nav>
 
         <div className="flex items-center gap-2">
+          <button
+            type="button"
+            onClick={handleOpenCommandPalette}
+            aria-label="Tìm kiếm nhanh (Ctrl+K)"
+            className="inline-flex min-h-9 items-center gap-2 rounded-xl border border-white/10 bg-[var(--bg-secondary)] px-2.5 py-1.5 text-xs font-medium text-slate-300 transition-colors hover:border-[var(--accent-primary)]/50 hover:text-white"
+          >
+            <Search className="h-3.5 w-3.5 text-[var(--accent-primary)]" aria-hidden="true" />
+            <span className="hidden sm:inline">Tìm nhanh...</span>
+            <kbd className="hidden rounded border border-white/15 bg-[var(--bg-primary)] px-1.5 py-0.5 font-mono text-[10px] text-slate-400 lg:inline">
+              Ctrl K
+            </kbd>
+          </button>
+
           {isStaff && (
             <Link
               href="/admin"

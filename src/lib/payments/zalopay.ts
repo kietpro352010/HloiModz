@@ -496,6 +496,13 @@ export interface ReconcileDepositOutcome {
   credited: boolean;
 }
 
+export function isZaloPayAmountMismatchError(err: unknown): boolean {
+  if (!err || typeof err !== "object") return false;
+  const record = err as Record<string, unknown>;
+  const text = `${String(record.message ?? "")} ${String(record.details ?? "")}`;
+  return text.includes("AMOUNT_MISMATCH");
+}
+
 function isPastExpiryGrace(expiresAt: string, now: Date): boolean {
   const expiresMs = new Date(expiresAt).getTime();
   if (!Number.isFinite(expiresMs)) return false;
@@ -606,6 +613,31 @@ export async function reconcileDepositRecord(
             queried: true,
             credited: true,
           };
+        }
+
+        if (isZaloPayAmountMismatchError(creditError)) {
+          const mismatchNote =
+            "Sai lệch số tiền callback/query so với giao dịch gốc (AMOUNT_MISMATCH)";
+          try {
+            const { data: notedRow } = await admin
+              .from("deposits")
+              .update({
+                error_note: mismatchNote,
+                raw_callback: (queryResult.raw ?? {}) as Json,
+              })
+              .eq("id", currentDeposit.id)
+              .eq("status", "pending")
+              .select("*")
+              .maybeSingle();
+
+            if (notedRow) {
+              currentDeposit = notedRow;
+            } else {
+              currentDeposit = { ...currentDeposit, error_note: mismatchNote };
+            }
+          } catch {
+            currentDeposit = { ...currentDeposit, error_note: mismatchNote };
+          }
         }
       }
 

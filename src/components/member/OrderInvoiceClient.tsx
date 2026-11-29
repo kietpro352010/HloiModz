@@ -5,6 +5,9 @@ import {
   ArrowLeft,
   Check,
   Copy,
+  Download,
+  Eye,
+  EyeOff,
   KeyRound,
   Printer,
   RotateCcw,
@@ -36,6 +39,22 @@ function formatVnDateTime(iso: string | null): string {
   }).format(date);
 }
 
+function maskKeyMiddle(keyValue: string): string {
+  const len = keyValue.length;
+  if (len <= 4) {
+    return "•".repeat(len);
+  }
+  const visibleEdge = len <= 10 ? 2 : 4;
+  return Array.from(keyValue)
+    .map((ch, idx) => {
+      if (idx < visibleEdge || idx >= len - visibleEdge || ch === "-") {
+        return ch;
+      }
+      return "•";
+    })
+    .join("");
+}
+
 export function OrderInvoiceClient({
   order,
   buyerEmail,
@@ -44,6 +63,7 @@ export function OrderInvoiceClient({
 }: OrderInvoiceClientProps) {
   const [copiedId, setCopiedId] = useState<string | null>(null);
   const [copyError, setCopyError] = useState<string | null>(null);
+  const [maskKeys, setMaskKeys] = useState(false);
   const copyTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   const snapshot = parseProductSnapshot(order.product_snapshot);
@@ -75,6 +95,32 @@ export function OrderInvoiceClient({
     }
   }
 
+  function handleDownloadKeysTxt() {
+    if (keys.length === 0) return;
+    const lines = [
+      `HÓA ĐƠN ĐIỆN TỬ: ${order.order_code}`,
+      `Sản phẩm: ${snapshot.name}`,
+      `Số lượng: ${order.quantity}`,
+      `Ngày mua (GMT+7): ${formatVnDateTime(order.created_at)}`,
+      `Khách hàng: ${buyerEmail}`,
+      "",
+      "--- DANH SÁCH LICENSE KEY ---",
+      ...keys.map((k, idx) => `${idx + 1}. ${k.key_value}`),
+    ];
+
+    const blob = new Blob([lines.join("\n")], {
+      type: "text/plain;charset=utf-8",
+    });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement("a");
+    link.href = url;
+    link.download = `${order.order_code}-keys.txt`;
+    document.body.appendChild(link);
+    link.click();
+    link.remove();
+    URL.revokeObjectURL(url);
+  }
+
   return (
     <div className="space-y-5">
       <div className="flex flex-wrap items-center justify-between gap-3 print:hidden">
@@ -94,6 +140,16 @@ export function OrderInvoiceClient({
             >
               Xem trang sản phẩm
             </Link>
+          )}
+          {!isRefunded && keys.length > 0 && !keysError && (
+            <button
+              type="button"
+              onClick={handleDownloadKeysTxt}
+              className="inline-flex min-h-10 items-center gap-2 rounded-xl border border-white/10 bg-[var(--bg-secondary)] px-3.5 py-2 text-xs font-medium text-slate-200 transition hover:border-[var(--accent-primary)]/50 hover:text-white"
+            >
+              <Download className="h-4 w-4 text-[var(--accent-primary)]" aria-hidden="true" />
+              <span>Tải file .TXT</span>
+            </button>
           )}
           <button
             type="button"
@@ -152,7 +208,10 @@ export function OrderInvoiceClient({
               <span>{ORDER_STATUS_LABELS[order.status]}</span>
             </span>
             <p className="text-xs text-slate-400 print:text-slate-600">
-              Khách hàng: <span className="font-medium text-slate-200 print:text-slate-950">{buyerEmail}</span>
+              Khách hàng:{" "}
+              <span className="font-medium text-slate-200 print:text-slate-950">
+                {buyerEmail}
+              </span>
             </p>
           </div>
         </header>
@@ -251,28 +310,49 @@ export function OrderInvoiceClient({
               </div>
 
               {keys.length > 0 && (
-                <button
-                  type="button"
-                  onClick={() =>
-                    void copyText(
-                      keys.map((item) => item.key_value).join("\n"),
-                      "all-keys"
-                    )
-                  }
-                  className="inline-flex min-h-9 items-center gap-1.5 rounded-xl border border-[var(--accent-primary)]/40 bg-[var(--accent-primary)]/15 px-3 py-1.5 text-xs font-semibold text-purple-100 transition hover:bg-[var(--accent-primary)]/25 print:hidden"
-                >
-                  {copiedId === "all-keys" ? (
-                    <>
-                      <Check className="h-3.5 w-3.5 text-emerald-400" aria-hidden="true" />
-                      <span>Đã sao chép tất cả</span>
-                    </>
-                  ) : (
-                    <>
-                      <Copy className="h-3.5 w-3.5" aria-hidden="true" />
-                      <span>Copy tất cả key</span>
-                    </>
-                  )}
-                </button>
+                <div className="flex flex-wrap items-center gap-2 print:hidden">
+                  <button
+                    type="button"
+                    aria-pressed={maskKeys}
+                    onClick={() => setMaskKeys((prev) => !prev)}
+                    className="inline-flex min-h-9 items-center gap-1.5 rounded-xl border border-white/10 bg-[var(--bg-primary)] px-3 py-1.5 text-xs font-medium text-slate-200 transition hover:border-white/25 hover:text-white"
+                  >
+                    {maskKeys ? (
+                      <>
+                        <Eye className="h-3.5 w-3.5 text-[var(--accent-primary)]" aria-hidden="true" />
+                        <span>Hiện key</span>
+                      </>
+                    ) : (
+                      <>
+                        <EyeOff className="h-3.5 w-3.5 text-slate-400" aria-hidden="true" />
+                        <span>Ẩn key</span>
+                      </>
+                    )}
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={() =>
+                      void copyText(
+                        keys.map((item) => item.key_value).join("\n"),
+                        "all-keys"
+                      )
+                    }
+                    className="inline-flex min-h-9 items-center gap-1.5 rounded-xl border border-[var(--accent-primary)]/40 bg-[var(--accent-primary)]/15 px-3 py-1.5 text-xs font-semibold text-purple-100 transition hover:bg-[var(--accent-primary)]/25"
+                  >
+                    {copiedId === "all-keys" ? (
+                      <>
+                        <Check className="h-3.5 w-3.5 text-emerald-400" aria-hidden="true" />
+                        <span>Đã sao chép tất cả</span>
+                      </>
+                    ) : (
+                      <>
+                        <Copy className="h-3.5 w-3.5" aria-hidden="true" />
+                        <span>Copy tất cả key</span>
+                      </>
+                    )}
+                  </button>
+                </div>
               )}
             </div>
 
@@ -315,7 +395,10 @@ export function OrderInvoiceClient({
                         )}
                       </div>
                       <p className="select-all break-all font-mono text-sm font-semibold text-emerald-300 print:text-slate-950">
-                        {item.key_value}
+                        <span className="print:hidden">
+                          {maskKeys ? maskKeyMiddle(item.key_value) : item.key_value}
+                        </span>
+                        <span className="hidden print:inline">{item.key_value}</span>
                       </p>
                     </div>
 

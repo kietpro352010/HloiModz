@@ -1,4 +1,3 @@
-import { createClient } from "@supabase/supabase-js";
 import type { Metadata } from "next";
 import { Database as DatabaseIcon, SearchX, Store } from "lucide-react";
 import { Suspense } from "react";
@@ -8,9 +7,8 @@ import { ErrorState } from "@/components/shared/ErrorState";
 import { PaginationBar } from "@/components/shared/PaginationBar";
 import { ProductCard } from "@/components/store/ProductCard";
 import { StoreFilterBar } from "@/components/store/StoreFilterBar";
-import type { Category, Database, ProductPublic } from "@/lib/supabase/types";
-import { DEFAULT_PAGE_SIZE, getPaginationRange } from "@/lib/utils/pagination";
-import { buildStoreSearchOrFilter } from "@/lib/utils/store-search";
+import { getFilteredStoreCatalog } from "@/lib/catalog/store-catalog";
+import { DEFAULT_PAGE_SIZE } from "@/lib/utils/pagination";
 
 export const metadata: Metadata = {
   title: "Cửa hàng License Key",
@@ -27,6 +25,15 @@ function readSingleParam(params: RawSearchParams, key: string): string {
   return "";
 }
 
+function parsePriceParam(raw: string): number | null {
+  if (!raw || !/^\d+$/.test(raw)) return null;
+  const parsed = Number.parseInt(raw, 10);
+  if (!Number.isFinite(parsed) || parsed < 0 || parsed > 1_000_000_000) {
+    return null;
+  }
+  return parsed;
+}
+
 const ALLOWED_SORTS = new Set([
   "featured",
   "newest",
@@ -34,193 +41,6 @@ const ALLOWED_SORTS = new Set([
   "price_asc",
   "price_desc",
 ]);
-
-interface StoreCatalogResult {
-  configured: boolean;
-  errorTitle: string | null;
-  errorMessage: string | null;
-  notFoundCategory: boolean;
-  categories: Category[];
-  products: ProductPublic[];
-  totalCount: number;
-  page: number;
-  totalPages: number;
-}
-
-async function fetchStoreCatalog(filters: {
-  q: string;
-  categorySlug: string;
-  sort: string;
-  inStockOnly: boolean;
-  pageParam: string;
-}): Promise<StoreCatalogResult> {
-  const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
-  const anonKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
-
-  if (!url || !anonKey) {
-    return {
-      configured: false,
-      errorTitle: null,
-      errorMessage: null,
-      notFoundCategory: false,
-      categories: [],
-      products: [],
-      totalCount: 0,
-      page: 1,
-      totalPages: 1,
-    };
-  }
-
-  try {
-    const supabase = createClient<Database>(url, anonKey, {
-      auth: { autoRefreshToken: false, persistSession: false },
-    });
-
-    const { data: categoriesData, error: catError } = await supabase
-      .from("categories")
-      .select("*")
-      .eq("is_visible", true)
-      .order("sort_order", { ascending: true });
-
-    if (catError) {
-      return {
-        configured: true,
-        errorTitle: "Không tải được danh mục",
-        errorMessage: "Đã xảy ra lỗi khi truy vấn danh mục sản phẩm.",
-        notFoundCategory: false,
-        categories: [],
-        products: [],
-        totalCount: 0,
-        page: 1,
-        totalPages: 1,
-      };
-    }
-
-    const categories: Category[] = categoriesData ?? [];
-    const matchedCategory = filters.categorySlug
-      ? categories.find((c) => c.slug === filters.categorySlug)
-      : undefined;
-
-    if (filters.categorySlug && !matchedCategory) {
-      return {
-        configured: true,
-        errorTitle: null,
-        errorMessage: null,
-        notFoundCategory: true,
-        categories,
-        products: [],
-        totalCount: 0,
-        page: 1,
-        totalPages: 1,
-      };
-    }
-
-    const paginationInitial = getPaginationRange(
-      filters.pageParam,
-      DEFAULT_PAGE_SIZE
-    );
-
-    const buildFilteredQuery = (includeCount: boolean) => {
-      let query = supabase
-        .from("products_public")
-        .select("*", includeCount ? { count: "exact" } : undefined)
-        .eq("is_visible", true);
-
-      if (matchedCategory) {
-        query = query.eq("category_id", matchedCategory.id);
-      }
-      if (filters.inStockOnly) {
-        query = query.eq("in_stock", true);
-      }
-      const searchOrFilter = buildStoreSearchOrFilter(filters.q);
-      if (searchOrFilter) {
-        query = query.or(searchOrFilter);
-      }
-
-      switch (filters.sort) {
-        case "price_asc":
-          return query.order("price", { ascending: true });
-        case "price_desc":
-          return query.order("price", { ascending: false });
-        case "newest":
-          return query.order("created_at", { ascending: false });
-        case "best_selling":
-          return query
-            .order("sold_count", { ascending: false })
-            .order("created_at", { ascending: false });
-        case "featured":
-        default:
-          return query
-            .order("is_featured", { ascending: false })
-            .order("sort_order", { ascending: true })
-            .order("created_at", { ascending: false });
-      }
-    };
-
-    const { data: rows, count, error } = await buildFilteredQuery(true).range(
-      paginationInitial.from,
-      paginationInitial.to
-    );
-
-    if (error) {
-      return {
-        configured: true,
-        errorTitle: "Không tải được danh sách sản phẩm",
-        errorMessage: "Truy vấn sản phẩm thất bại. Vui lòng thử lại sau.",
-        notFoundCategory: false,
-        categories,
-        products: [],
-        totalCount: 0,
-        page: 1,
-        totalPages: 1,
-      };
-    }
-
-    const totalCount = count ?? 0;
-    const clamped = getPaginationRange(
-      filters.pageParam,
-      DEFAULT_PAGE_SIZE,
-      totalCount
-    );
-    let products: ProductPublic[] = rows ?? [];
-
-    if (
-      totalCount > 0 &&
-      clamped.page !== paginationInitial.page &&
-      products.length === 0
-    ) {
-      const { data: clampedRows } = await buildFilteredQuery(false).range(
-        clamped.from,
-        clamped.to
-      );
-      products = clampedRows ?? [];
-    }
-
-    return {
-      configured: true,
-      errorTitle: null,
-      errorMessage: null,
-      notFoundCategory: false,
-      categories,
-      products,
-      totalCount,
-      page: clamped.page,
-      totalPages: clamped.totalPages ?? 1,
-    };
-  } catch {
-    return {
-      configured: true,
-      errorTitle: "Lỗi kết nối cơ sở dữ liệu",
-      errorMessage: "Không thể tải danh sách sản phẩm lúc này.",
-      notFoundCategory: false,
-      categories: [],
-      products: [],
-      totalCount: 0,
-      page: 1,
-      totalPages: 1,
-    };
-  }
-}
 
 async function StoreCatalogContent({
   searchParamsPromise,
@@ -236,13 +56,19 @@ async function StoreCatalogContent({
   const sort = ALLOWED_SORTS.has(rawSort) ? rawSort : "featured";
   const inStockParam = readSingleParam(params, "in_stock");
   const inStockOnly = inStockParam === "1" || inStockParam === "true";
+  const minPrice = parsePriceParam(readSingleParam(params, "min_price"));
+  const maxPrice = parsePriceParam(readSingleParam(params, "max_price"));
+  const minPriceStr = minPrice !== null ? String(minPrice) : "";
+  const maxPriceStr = maxPrice !== null ? String(maxPrice) : "";
   const pageParam = readSingleParam(params, "page");
 
-  const result = await fetchStoreCatalog({
+  const result = await getFilteredStoreCatalog({
     q,
     categorySlug,
     sort,
     inStockOnly,
+    minPrice,
+    maxPrice,
     pageParam,
   });
 
@@ -252,7 +78,7 @@ async function StoreCatalogContent({
     slug: c.slug,
   }));
   const categoryMap = new Map(result.categories.map((c) => [c.id, c.name]));
-  const filterKey = `${q}|${categorySlug}|${sort}|${inStockOnly ? "1" : "0"}`;
+  const filterKey = `${q}|${categorySlug}|${sort}|${inStockOnly ? "1" : "0"}|${minPriceStr}|${maxPriceStr}`;
 
   if (!result.configured) {
     return (
@@ -264,6 +90,8 @@ async function StoreCatalogContent({
           initialCategory={categorySlug}
           initialSort={sort}
           initialInStock={inStockOnly}
+          initialMinPrice={minPriceStr}
+          initialMaxPrice={maxPriceStr}
         />
         <EmptyState
           icon={DatabaseIcon}
@@ -286,6 +114,8 @@ async function StoreCatalogContent({
           initialCategory={categorySlug}
           initialSort={sort}
           initialInStock={inStockOnly}
+          initialMinPrice={minPriceStr}
+          initialMaxPrice={maxPriceStr}
         />
         <ErrorState title={result.errorTitle} message={result.errorMessage} />
       </div>
@@ -302,6 +132,8 @@ async function StoreCatalogContent({
           initialCategory={categorySlug}
           initialSort={sort}
           initialInStock={inStockOnly}
+          initialMinPrice={minPriceStr}
+          initialMaxPrice={maxPriceStr}
         />
         <EmptyState
           icon={SearchX}
@@ -323,6 +155,8 @@ async function StoreCatalogContent({
         initialCategory={categorySlug}
         initialSort={sort}
         initialInStock={inStockOnly}
+        initialMinPrice={minPriceStr}
+        initialMaxPrice={maxPriceStr}
       />
 
       <div className="flex items-center justify-between text-xs text-slate-400">
@@ -337,7 +171,7 @@ async function StoreCatalogContent({
         <EmptyState
           icon={SearchX}
           title="Không có sản phẩm phù hợp"
-          description="Thử thay đổi từ khóa tìm kiếm hoặc đặt lại bộ lọc danh mục để xem thêm."
+          description="Thử thay đổi từ khóa tìm kiếm, khoảng giá hoặc đặt lại bộ lọc danh mục để xem thêm."
           actionLabel="Xem tất cả sản phẩm"
           actionHref="/store"
         />
@@ -368,6 +202,8 @@ async function StoreCatalogContent({
               category: categorySlug || undefined,
               sort: sort !== "featured" ? sort : undefined,
               in_stock: inStockOnly ? "1" : undefined,
+              min_price: minPriceStr || undefined,
+              max_price: maxPriceStr || undefined,
             }}
           />
         </>
@@ -393,7 +229,7 @@ export default function StoreCatalogPage({
               Cửa hàng License Key
             </h1>
             <p className="text-xs text-slate-400">
-              Lọc theo danh mục, trạng thái tồn kho và sắp xếp theo nhu cầu.
+              Lọc theo danh mục, khoảng giá, trạng thái tồn kho và sắp xếp theo nhu cầu.
             </p>
           </div>
         </div>

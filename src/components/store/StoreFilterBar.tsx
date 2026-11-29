@@ -1,6 +1,6 @@
 "use client";
 
-import { Loader2, RotateCcw, Search, SlidersHorizontal } from "lucide-react";
+import { Loader2, RotateCcw, Search, SlidersHorizontal, X } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
 
@@ -16,6 +16,30 @@ interface StoreFilterBarProps {
   initialCategory: string;
   initialSort: string;
   initialInStock: boolean;
+  initialMinPrice?: string;
+  initialMaxPrice?: string;
+}
+
+const SORT_LABELS: Record<string, string> = {
+  featured: "Nổi bật",
+  newest: "Mới nhất",
+  best_selling: "Bán chạy",
+  price_asc: "Giá tăng dần",
+  price_desc: "Giá giảm dần",
+};
+
+const PRICE_PRESETS = [
+  { label: "Dưới 100k", min: "", max: "100000" },
+  { label: "100k – 300k", min: "100000", max: "300000" },
+  { label: "Trên 300k", min: "300000", max: "" },
+] as const;
+
+function normalizePriceValue(raw: string): string {
+  const digits = raw.replace(/[^\d]/g, "");
+  if (!digits) return "";
+  const num = Number.parseInt(digits, 10);
+  if (!Number.isFinite(num) || num < 0) return "";
+  return String(num);
 }
 
 export function StoreFilterBar({
@@ -24,6 +48,8 @@ export function StoreFilterBar({
   initialCategory,
   initialSort,
   initialInStock,
+  initialMinPrice = "",
+  initialMaxPrice = "",
 }: StoreFilterBarProps) {
   const router = useRouter();
   const [isPending, startTransition] = useTransition();
@@ -31,18 +57,27 @@ export function StoreFilterBar({
   const [category, setCategory] = useState(initialCategory);
   const [sort, setSort] = useState(initialSort);
   const [inStock, setInStock] = useState(initialInStock);
+  const [minPrice, setMinPrice] = useState(initialMinPrice);
+  const [maxPrice, setMaxPrice] = useState(initialMaxPrice);
 
   const navigateWithFilters = (next: {
     q: string;
     category: string;
     sort: string;
     inStock: boolean;
+    minPrice: string;
+    maxPrice: string;
   }) => {
     const params = new URLSearchParams();
     if (next.q.trim()) params.set("q", next.q.trim());
     if (next.category) params.set("category", next.category);
     if (next.sort && next.sort !== "featured") params.set("sort", next.sort);
     if (next.inStock) params.set("in_stock", "1");
+
+    const cleanMin = normalizePriceValue(next.minPrice);
+    const cleanMax = normalizePriceValue(next.maxPrice);
+    if (cleanMin) params.set("min_price", cleanMin);
+    if (cleanMax) params.set("max_price", cleanMax);
 
     const qs = params.toString();
     startTransition(() => {
@@ -52,7 +87,14 @@ export function StoreFilterBar({
 
   const handleSubmit = (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();
-    navigateWithFilters({ q: query, category, sort, inStock });
+    navigateWithFilters({
+      q: query,
+      category,
+      sort,
+      inStock,
+      minPrice,
+      maxPrice,
+    });
   };
 
   const handleReset = () => {
@@ -60,22 +102,32 @@ export function StoreFilterBar({
     setCategory("");
     setSort("featured");
     setInStock(false);
+    setMinPrice("");
+    setMaxPrice("");
     startTransition(() => {
       router.push("/store");
     });
   };
 
+  const cleanMin = normalizePriceValue(minPrice);
+  const cleanMax = normalizePriceValue(maxPrice);
+
   const hasActiveFilters =
     Boolean(query.trim()) ||
     Boolean(category) ||
     sort !== "featured" ||
-    inStock;
+    inStock ||
+    Boolean(cleanMin) ||
+    Boolean(cleanMax);
+
+  const activeCategoryName =
+    categories.find((c) => c.slug === category)?.name ?? category;
 
   return (
     <form
       onSubmit={handleSubmit}
       aria-label="Bộ lọc sản phẩm"
-      className="rounded-2xl border border-white/10 bg-[var(--bg-secondary)] p-4"
+      className="space-y-3 rounded-2xl border border-white/10 bg-[var(--bg-secondary)] p-4"
     >
       <div className="grid gap-3 md:grid-cols-12 md:items-end">
         <div className="md:col-span-5">
@@ -116,7 +168,14 @@ export function StoreFilterBar({
             onChange={(e) => {
               const nextCat = e.target.value;
               setCategory(nextCat);
-              navigateWithFilters({ q: query, category: nextCat, sort, inStock });
+              navigateWithFilters({
+                q: query,
+                category: nextCat,
+                sort,
+                inStock,
+                minPrice,
+                maxPrice,
+              });
             }}
             className="w-full rounded-xl border border-white/10 bg-[var(--bg-primary)] px-3 py-2 text-sm text-[var(--text-primary)]"
           >
@@ -143,7 +202,14 @@ export function StoreFilterBar({
             onChange={(e) => {
               const nextSort = e.target.value;
               setSort(nextSort);
-              navigateWithFilters({ q: query, category, sort: nextSort, inStock });
+              navigateWithFilters({
+                q: query,
+                category,
+                sort: nextSort,
+                inStock,
+                minPrice,
+                maxPrice,
+              });
             }}
             className="w-full rounded-xl border border-white/10 bg-[var(--bg-primary)] px-3 py-2 text-sm text-[var(--text-primary)]"
           >
@@ -172,7 +238,90 @@ export function StoreFilterBar({
         </div>
       </div>
 
-      <div className="mt-3 flex flex-wrap items-center justify-between gap-3 border-t border-white/10 pt-3">
+      {/* Price range & quick chips */}
+      <div className="grid gap-3 border-t border-white/10 pt-3 md:grid-cols-12 md:items-end">
+        <div className="grid grid-cols-2 gap-2.5 md:col-span-5">
+          <div>
+            <label
+              htmlFor="store-min-price"
+              className="mb-1 block text-[11px] font-medium text-slate-400"
+            >
+              Giá từ (₫)
+            </label>
+            <input
+              id="store-min-price"
+              name="min_price"
+              type="number"
+              min={0}
+              step={1000}
+              inputMode="numeric"
+              value={minPrice}
+              onChange={(e) => setMinPrice(e.target.value)}
+              placeholder="0"
+              className="w-full rounded-xl border border-white/10 bg-[var(--bg-primary)] px-3 py-1.5 font-mono text-xs text-[var(--text-primary)] tabular-nums placeholder:text-slate-600"
+            />
+          </div>
+
+          <div>
+            <label
+              htmlFor="store-max-price"
+              className="mb-1 block text-[11px] font-medium text-slate-400"
+            >
+              Đến (₫)
+            </label>
+            <input
+              id="store-max-price"
+              name="max_price"
+              type="number"
+              min={0}
+              step={1000}
+              inputMode="numeric"
+              value={maxPrice}
+              onChange={(e) => setMaxPrice(e.target.value)}
+              placeholder="Không giới hạn"
+              className="w-full rounded-xl border border-white/10 bg-[var(--bg-primary)] px-3 py-1.5 font-mono text-xs text-[var(--text-primary)] tabular-nums placeholder:text-slate-600"
+            />
+          </div>
+        </div>
+
+        <div className="flex flex-wrap items-center gap-1.5 md:col-span-7 md:justify-end">
+          <span className="mr-1 text-[11px] text-slate-400">Khoảng giá nhanh:</span>
+          {PRICE_PRESETS.map((preset) => {
+            const isSelected = cleanMin === preset.min && cleanMax === preset.max;
+            return (
+              <button
+                key={preset.label}
+                type="button"
+                aria-pressed={isSelected}
+                onClick={() => {
+                  const nextMin = isSelected ? "" : preset.min;
+                  const nextMax = isSelected ? "" : preset.max;
+                  setMinPrice(nextMin);
+                  setMaxPrice(nextMax);
+                  navigateWithFilters({
+                    q: query,
+                    category,
+                    sort,
+                    inStock,
+                    minPrice: nextMin,
+                    maxPrice: nextMax,
+                  });
+                }}
+                className={`rounded-full border px-3 py-1 text-[11px] font-medium transition-colors ${
+                  isSelected
+                    ? "border-[var(--accent-primary)] bg-[var(--accent-primary)]/20 text-white"
+                    : "border-white/10 bg-[var(--bg-primary)] text-slate-300 hover:border-white/25 hover:text-white"
+                }`}
+              >
+                {preset.label}
+              </button>
+            );
+          })}
+        </div>
+      </div>
+
+      {/* In-stock toggle & Reset */}
+      <div className="flex flex-wrap items-center justify-between gap-3 border-t border-white/10 pt-3">
         <label className="inline-flex cursor-pointer items-center gap-2 text-xs text-slate-300">
           <input
             type="checkbox"
@@ -185,6 +334,8 @@ export function StoreFilterBar({
                 category,
                 sort,
                 inStock: nextInStock,
+                minPrice,
+                maxPrice,
               });
             }}
             className="h-4 w-4 rounded border-white/20 bg-[var(--bg-primary)] accent-[var(--accent-primary)]"
@@ -203,6 +354,133 @@ export function StoreFilterBar({
           </button>
         )}
       </div>
+
+      {/* Active Filter Chips */}
+      {hasActiveFilters && (
+        <div className="flex flex-wrap items-center gap-2 border-t border-white/10 pt-3">
+          <span className="text-[11px] text-slate-500">Đang lọc:</span>
+
+          {query.trim() && (
+            <button
+              type="button"
+              onClick={() => {
+                setQuery("");
+                navigateWithFilters({
+                  q: "",
+                  category,
+                  sort,
+                  inStock,
+                  minPrice,
+                  maxPrice,
+                });
+              }}
+              aria-label={`Xóa từ khóa ${query.trim()}`}
+              className="inline-flex items-center gap-1.5 rounded-full border border-[var(--accent-primary)]/40 bg-[var(--accent-primary)]/15 px-2.5 py-1 text-[11px] text-purple-100 transition-colors hover:bg-[var(--accent-primary)]/25"
+            >
+              <span>Từ khóa: {query.trim()}</span>
+              <X className="h-3 w-3" aria-hidden="true" />
+            </button>
+          )}
+
+          {category && (
+            <button
+              type="button"
+              onClick={() => {
+                setCategory("");
+                navigateWithFilters({
+                  q: query,
+                  category: "",
+                  sort,
+                  inStock,
+                  minPrice,
+                  maxPrice,
+                });
+              }}
+              aria-label={`Xóa danh mục ${activeCategoryName}`}
+              className="inline-flex items-center gap-1.5 rounded-full border border-[var(--accent-primary)]/40 bg-[var(--accent-primary)]/15 px-2.5 py-1 text-[11px] text-purple-100 transition-colors hover:bg-[var(--accent-primary)]/25"
+            >
+              <span>Danh mục: {activeCategoryName}</span>
+              <X className="h-3 w-3" aria-hidden="true" />
+            </button>
+          )}
+
+          {sort !== "featured" && (
+            <button
+              type="button"
+              onClick={() => {
+                setSort("featured");
+                navigateWithFilters({
+                  q: query,
+                  category,
+                  sort: "featured",
+                  inStock,
+                  minPrice,
+                  maxPrice,
+                });
+              }}
+              aria-label="Xóa tùy chọn sắp xếp"
+              className="inline-flex items-center gap-1.5 rounded-full border border-white/15 bg-[var(--bg-primary)] px-2.5 py-1 text-[11px] text-slate-200 transition-colors hover:border-white/30"
+            >
+              <span>Sắp xếp: {SORT_LABELS[sort] ?? sort}</span>
+              <X className="h-3 w-3" aria-hidden="true" />
+            </button>
+          )}
+
+          {inStock && (
+            <button
+              type="button"
+              onClick={() => {
+                setInStock(false);
+                navigateWithFilters({
+                  q: query,
+                  category,
+                  sort,
+                  inStock: false,
+                  minPrice,
+                  maxPrice,
+                });
+              }}
+              aria-label="Xóa điều kiện còn hàng"
+              className="inline-flex items-center gap-1.5 rounded-full border border-emerald-500/35 bg-emerald-500/15 px-2.5 py-1 text-[11px] text-emerald-200 transition-colors hover:bg-emerald-500/25"
+            >
+              <span>Còn hàng</span>
+              <X className="h-3 w-3" aria-hidden="true" />
+            </button>
+          )}
+
+          {(cleanMin || cleanMax) && (
+            <button
+              type="button"
+              onClick={() => {
+                setMinPrice("");
+                setMaxPrice("");
+                navigateWithFilters({
+                  q: query,
+                  category,
+                  sort,
+                  inStock,
+                  minPrice: "",
+                  maxPrice: "",
+                });
+              }}
+              aria-label="Xóa khoảng giá"
+              className="inline-flex items-center gap-1.5 rounded-full border border-[var(--accent-secondary)]/40 bg-[var(--accent-secondary)]/15 px-2.5 py-1 text-[11px] text-blue-100 transition-colors hover:bg-[var(--accent-secondary)]/25 tabular-nums"
+            >
+              <span>
+                Giá:{" "}
+                {cleanMin
+                  ? `${Number(cleanMin).toLocaleString("vi-VN")}₫`
+                  : "0₫"}{" "}
+                –{" "}
+                {cleanMax
+                  ? `${Number(cleanMax).toLocaleString("vi-VN")}₫`
+                  : "∞"}
+              </span>
+              <X className="h-3 w-3" aria-hidden="true" />
+            </button>
+          )}
+        </div>
+      )}
     </form>
   );
 }

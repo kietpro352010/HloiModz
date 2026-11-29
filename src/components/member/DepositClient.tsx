@@ -2,6 +2,7 @@
 
 import {
   AlertCircle,
+  Ban,
   CheckCircle2,
   Clock,
   ExternalLink,
@@ -13,6 +14,7 @@ import {
 import Image from "next/image";
 import QRCode from "qrcode";
 import { useCallback, useEffect, useMemo, useState } from "react";
+import { cancelPendingDepositAction } from "@/app/(member)/deposit/actions";
 import type { Deposit, DepositStatus } from "@/lib/supabase/types";
 import {
   DEPOSIT_STATUS_LABELS,
@@ -28,7 +30,7 @@ interface DepositClientProps {
   initialDeposits: Deposit[];
 }
 
-const PRESET_AMOUNTS = [20_000, 50_000, 100_000, 200_000, 500_000, 1_000_000];
+const PRESET_AMOUNTS = [20_000, 50_000, 100_000, 200_000, 500_000];
 const POLL_INTERVAL_MS = 4_000;
 
 function isSafeHttpsUrl(value: string | null): value is string {
@@ -77,6 +79,9 @@ export function DepositClient({
   );
   const [submitting, setSubmitting] = useState(false);
   const [checkingStatus, setCheckingStatus] = useState(false);
+  const [cancellingDepositId, setCancellingDepositId] = useState<string | null>(
+    null
+  );
   const [formError, setFormError] = useState<string | null>(null);
   const [statusNotice, setStatusNotice] = useState<{
     type: "success" | "info" | "error";
@@ -166,6 +171,13 @@ export function DepositClient({
                 payload.deposit.error_note ||
                 "Giao dịch nạp tiền không thành công.",
             });
+          } else if (payload.deposit.status === "cancelled") {
+            setStatusNotice({
+              type: "info",
+              text:
+                payload.deposit.error_note ||
+                "Giao dịch nạp tiền đang chờ đã được hủy.",
+            });
           } else if (manual) {
             setStatusNotice({
               type: "info",
@@ -241,6 +253,51 @@ export function DepositClient({
       clearInterval(pollTimer);
     };
   }, [activeDepositIdForPoll, activeDepositStatusForPoll, pollDepositStatus]);
+
+  async function handleCancelPendingDeposit(depositId: string) {
+    setFormError(null);
+    setStatusNotice(null);
+    setCancellingDepositId(depositId);
+
+    try {
+      const res = await cancelPendingDepositAction(depositId);
+      if (!res.ok) {
+        setStatusNotice({
+          type: "error",
+          text: res.message,
+        });
+        return;
+      }
+
+      setDeposits((prev) =>
+        prev.map((d) =>
+          d.id === depositId
+            ? {
+                ...d,
+                status: "cancelled",
+                error_note: "Người dùng chủ động hủy giao dịch chờ",
+              }
+            : d
+        )
+      );
+
+      if (activeDepositId === depositId) {
+        setQrDataUrl(null);
+      }
+
+      setStatusNotice({
+        type: "info",
+        text: res.message,
+      });
+    } catch {
+      setStatusNotice({
+        type: "error",
+        text: "Lỗi kết nối khi hủy giao dịch chờ.",
+      });
+    } finally {
+      setCancellingDepositId(null);
+    }
+  }
 
   async function handleCreateDeposit(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
@@ -415,24 +472,29 @@ export function DepositClient({
             </div>
 
             {presetOptions.length > 0 && (
-              <div className="grid grid-cols-3 gap-2">
-                {presetOptions.map((preset) => {
-                  const selected = Number(amountInput) === preset;
-                  return (
-                    <button
-                      key={preset}
-                      type="button"
-                      onClick={() => setAmountInput(String(preset))}
-                      className={`rounded-xl border px-2.5 py-2 font-mono text-xs font-medium transition ${
-                        selected
-                          ? "border-[var(--accent-primary)] bg-[var(--accent-primary)]/20 text-white"
-                          : "border-white/10 bg-[var(--bg-primary)] text-slate-300 hover:border-white/25"
-                      }`}
-                    >
-                      {preset.toLocaleString("vi-VN")} ₫
-                    </button>
-                  );
-                })}
+              <div className="space-y-1.5">
+                <p className="text-xs font-medium text-slate-300">
+                  Chọn nhanh mệnh giá
+                </p>
+                <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
+                  {presetOptions.map((preset) => {
+                    const selected = Number(amountInput) === preset;
+                    return (
+                      <button
+                        key={preset}
+                        type="button"
+                        onClick={() => setAmountInput(String(preset))}
+                        className={`rounded-xl border px-2.5 py-2 font-mono text-xs font-medium transition ${
+                          selected
+                            ? "border-[var(--accent-primary)] bg-[var(--accent-primary)]/20 text-white"
+                            : "border-white/10 bg-[var(--bg-primary)] text-slate-300 hover:border-white/25"
+                        }`}
+                      >
+                        {preset.toLocaleString("vi-VN")} ₫
+                      </button>
+                    );
+                  })}
+                </div>
               </div>
             )}
 
@@ -559,6 +621,25 @@ export function DepositClient({
                       />
                       <span>Kiểm tra trạng thái</span>
                     </button>
+                    <button
+                      type="button"
+                      disabled={cancellingDepositId === activeDeposit.id}
+                      onClick={() =>
+                        void handleCancelPendingDeposit(activeDeposit.id)
+                      }
+                      className="inline-flex items-center justify-center gap-1.5 rounded-xl border border-red-500/30 bg-red-500/10 px-4 py-2.5 text-xs font-medium text-red-200 transition hover:bg-red-500/20 disabled:opacity-50"
+                    >
+                      {cancellingDepositId === activeDeposit.id ? (
+                        <Loader2 className="h-4 w-4 animate-spin" />
+                      ) : (
+                        <Ban className="h-4 w-4" />
+                      )}
+                      <span>
+                        {cancellingDepositId === activeDeposit.id
+                          ? "Đang hủy..."
+                          : "Hủy giao dịch chờ"}
+                      </span>
+                    </button>
                   </div>
 
                   <p className="text-center text-xs text-slate-400">
@@ -627,16 +708,28 @@ export function DepositClient({
                     </span>
                   </div>
                   {dep.status === "pending" && (
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setQrDataUrl(null);
-                        setActiveDepositId(dep.id);
-                      }}
-                      className="w-full rounded-lg border border-[var(--accent-primary)]/30 bg-[var(--accent-primary)]/15 py-1.5 text-center font-medium text-[var(--text-primary)]"
-                    >
-                      Xem QR thanh toán
-                    </button>
+                    <div className="grid grid-cols-2 gap-2">
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setQrDataUrl(null);
+                          setActiveDepositId(dep.id);
+                        }}
+                        className="rounded-lg border border-[var(--accent-primary)]/30 bg-[var(--accent-primary)]/15 py-1.5 text-center font-medium text-[var(--text-primary)]"
+                      >
+                        Xem QR thanh toán
+                      </button>
+                      <button
+                        type="button"
+                        disabled={cancellingDepositId === dep.id}
+                        onClick={() => void handleCancelPendingDeposit(dep.id)}
+                        className="rounded-lg border border-red-500/30 bg-red-500/10 py-1.5 text-center font-medium text-red-200 disabled:opacity-50"
+                      >
+                        {cancellingDepositId === dep.id
+                          ? "Đang hủy..."
+                          : "Hủy giao dịch chờ"}
+                      </button>
+                    </div>
                   )}
                 </div>
               ))}
@@ -678,16 +771,32 @@ export function DepositClient({
                         }).format(new Date(dep.created_at))}
                       </td>
                       <td className="py-3 text-right">
-                        <button
-                          type="button"
-                          onClick={() => {
-                            setQrDataUrl(null);
-                            setActiveDepositId(dep.id);
-                          }}
-                          className="rounded-lg border border-white/10 bg-[var(--bg-primary)] px-3 py-1 text-xs font-medium text-slate-200 transition hover:border-[var(--accent-primary)]/50"
-                        >
-                          {dep.status === "pending" ? "Mở QR" : "Chi tiết"}
-                        </button>
+                        <div className="inline-flex items-center justify-end gap-2">
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setQrDataUrl(null);
+                              setActiveDepositId(dep.id);
+                            }}
+                            className="rounded-lg border border-white/10 bg-[var(--bg-primary)] px-3 py-1 text-xs font-medium text-slate-200 transition hover:border-[var(--accent-primary)]/50"
+                          >
+                            {dep.status === "pending" ? "Mở QR" : "Chi tiết"}
+                          </button>
+                          {dep.status === "pending" && (
+                            <button
+                              type="button"
+                              disabled={cancellingDepositId === dep.id}
+                              onClick={() =>
+                                void handleCancelPendingDeposit(dep.id)
+                              }
+                              className="rounded-lg border border-red-500/30 bg-red-500/10 px-3 py-1 text-xs font-medium text-red-200 transition hover:bg-red-500/20 disabled:opacity-50"
+                            >
+                              {cancellingDepositId === dep.id
+                                ? "Đang hủy..."
+                                : "Hủy giao dịch chờ"}
+                            </button>
+                          )}
+                        </div>
                       </td>
                     </tr>
                   ))}

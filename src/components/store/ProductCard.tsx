@@ -1,4 +1,4 @@
-import { ArrowUpRight, KeyRound, Package } from "lucide-react";
+import { ArrowUpRight, KeyRound, Package, ShoppingBag, Star } from "lucide-react";
 import Image from "next/image";
 import Link from "next/link";
 import type { ProductPublic } from "@/lib/supabase/types";
@@ -24,14 +24,17 @@ export function ProductCard({ product, categoryName }: ProductCardProps) {
   const hasDiscount =
     typeof product.original_price === "number" &&
     product.original_price > product.price;
-  const discountPercent = hasDiscount && product.original_price
-    ? Math.round(
-        ((product.original_price - product.price) / product.original_price) * 100
-      )
-    : 0;
+  const discountPercent =
+    hasDiscount && product.original_price
+      ? Math.round(
+          ((product.original_price - product.price) / product.original_price) * 100
+        )
+      : 0;
+  const hasReviews = product.review_count > 0;
+  const hasSales = product.sold_count > 0;
 
   return (
-    <article className="group flex min-w-0 flex-col overflow-hidden rounded-2xl border border-white/10 bg-[var(--bg-secondary)] transition-[border-color,transform] duration-200 hover:-translate-y-0.5 hover:border-[var(--accent-primary)]/50">
+    <article className="group commercial-card-glow flex min-w-0 flex-col overflow-hidden rounded-2xl border border-white/10 bg-[var(--bg-secondary)] hover:-translate-y-0.5">
       <Link
         href={`/store/${product.slug}`}
         className="relative block aspect-[16/10] w-full overflow-hidden border-b border-white/10 bg-[#06060A]"
@@ -64,14 +67,14 @@ export function ProductCard({ product, categoryName }: ProductCardProps) {
         </div>
 
         {hasDiscount && discountPercent > 0 && (
-          <span className="absolute top-3 right-3 rounded-lg bg-rose-500/90 px-2 py-0.5 font-mono text-[11px] font-bold text-white tabular-nums">
+          <span className="absolute top-3 right-3 rounded-lg bg-rose-500/90 px-2 py-0.5 font-mono text-[11px] font-bold text-white tabular-nums shadow-sm">
             -{discountPercent}%
           </span>
         )}
       </Link>
 
       <div className="flex flex-1 flex-col justify-between gap-4 p-4">
-        <div className="space-y-2">
+        <div className="space-y-2.5">
           <div className="flex flex-wrap items-center justify-between gap-2">
             {categoryName ? (
               <span className="truncate text-[11px] font-medium text-slate-400">
@@ -105,8 +108,29 @@ export function ProductCard({ product, categoryName }: ProductCardProps) {
           </h3>
 
           <p className="line-clamp-2 text-xs leading-relaxed text-slate-400">
-            {product.short_description || "License Key chính hãng, giao tự động ngay sau thanh toán."}
+            {product.short_description ||
+              "License Key chính hãng, giao tự động ngay sau thanh toán."}
           </p>
+
+          {(hasReviews || hasSales) && (
+            <div className="flex flex-wrap items-center gap-3 pt-0.5 text-[11px] text-slate-400 tabular-nums">
+              {hasReviews && (
+                <span className="inline-flex items-center gap-1 text-amber-300">
+                  <Star className="h-3.5 w-3.5 fill-amber-400 text-amber-400" aria-hidden="true" />
+                  <span className="font-mono font-semibold text-slate-200">
+                    {Number(product.avg_rating).toFixed(1)}
+                  </span>
+                  <span className="text-slate-400">({product.review_count})</span>
+                </span>
+              )}
+              {hasSales && (
+                <span className="inline-flex items-center gap-1 text-slate-400">
+                  <ShoppingBag className="h-3 w-3 text-[var(--accent-secondary)]" aria-hidden="true" />
+                  <span>Đã giao {product.sold_count}</span>
+                </span>
+              )}
+            </div>
+          )}
         </div>
 
         <div className="flex items-end justify-between gap-3 border-t border-white/10 pt-3">

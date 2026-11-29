@@ -1,19 +1,24 @@
 "use client";
 
 import { ExternalLink, Mail, Music2, ShieldCheck } from "lucide-react";
+import Image from "next/image";
 import Link from "next/link";
 
-interface StoreFooterProps {
+export interface StoreFooterProps {
   storeName: string;
   storeTagline: string;
+  logoUrl?: string | null;
   supportEmail: string;
   discordUrl: string;
   telegramUrl: string;
+  facebookUrl?: string;
+  youtubeUrl?: string;
+  zaloUrl?: string;
   hasActiveMusicTracks?: boolean;
   musicWidgetEnabled?: boolean;
 }
 
-function isSafeExternalLink(href: string): boolean {
+function isSafeExternalLink(href: string | undefined): href is string {
   if (!href) return false;
   try {
     const u = new URL(href);
@@ -23,15 +28,32 @@ function isSafeExternalLink(href: string): boolean {
   }
 }
 
+function isSafeLogoUrl(url: string | null | undefined): url is string {
+  if (!url) return false;
+  if (url.startsWith("/") && !url.startsWith("//")) return true;
+  try {
+    const u = new URL(url);
+    return u.protocol === "https:";
+  } catch {
+    return false;
+  }
+}
+
 export function StoreFooter({
   storeName,
   storeTagline,
+  logoUrl = null,
   supportEmail,
   discordUrl,
   telegramUrl,
+  facebookUrl = "",
+  youtubeUrl = "",
+  zaloUrl = "",
   hasActiveMusicTracks = false,
   musicWidgetEnabled = false,
 }: StoreFooterProps) {
+  const safeLogoUrl = isSafeLogoUrl(logoUrl) ? logoUrl : null;
+
   function handleEnableMusic() {
     if (typeof window === "undefined") return;
     window.dispatchEvent(new CustomEvent("hloi:music-enable"));
@@ -44,9 +66,21 @@ export function StoreFooter({
           <div className="space-y-3">
             <Link
               href="/"
-              className="inline-flex items-center gap-2 text-sm font-bold text-[var(--text-primary)]"
+              className="inline-flex items-center gap-2.5 text-sm font-bold text-[var(--text-primary)]"
             >
-              <ShieldCheck className="h-4 w-4 text-[var(--accent-primary)]" aria-hidden="true" />
+              {safeLogoUrl ? (
+                <span className="relative flex h-7 w-7 shrink-0 overflow-hidden rounded-lg border border-white/15 bg-[var(--bg-primary)]">
+                  <Image
+                    src={safeLogoUrl}
+                    alt={storeName}
+                    fill
+                    sizes="28px"
+                    className="object-cover"
+                  />
+                </span>
+              ) : (
+                <ShieldCheck className="h-4 w-4 text-[var(--accent-primary)]" aria-hidden="true" />
+              )}
               <span>{storeName}</span>
             </Link>
             <p className="text-xs leading-relaxed text-slate-400">{storeTagline}</p>
@@ -157,6 +191,45 @@ export function StoreFooter({
                   >
                     <ExternalLink className="h-3.5 w-3.5 text-[var(--accent-secondary)]" aria-hidden="true" />
                     <span>Telegram hỗ trợ</span>
+                  </a>
+                </li>
+              )}
+              {isSafeExternalLink(facebookUrl) && (
+                <li>
+                  <a
+                    href={facebookUrl}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="inline-flex items-center gap-1.5 transition-colors hover:text-white"
+                  >
+                    <ExternalLink className="h-3.5 w-3.5 text-[var(--accent-secondary)]" aria-hidden="true" />
+                    <span>Facebook</span>
+                  </a>
+                </li>
+              )}
+              {isSafeExternalLink(youtubeUrl) && (
+                <li>
+                  <a
+                    href={youtubeUrl}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="inline-flex items-center gap-1.5 transition-colors hover:text-white"
+                  >
+                    <ExternalLink className="h-3.5 w-3.5 text-[var(--accent-secondary)]" aria-hidden="true" />
+                    <span>YouTube</span>
+                  </a>
+                </li>
+              )}
+              {isSafeExternalLink(zaloUrl) && (
+                <li>
+                  <a
+                    href={zaloUrl}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="inline-flex items-center gap-1.5 transition-colors hover:text-white"
+                  >
+                    <ExternalLink className="h-3.5 w-3.5 text-[var(--accent-secondary)]" aria-hidden="true" />
+                    <span>Zalo</span>
                   </a>
                 </li>
               )}

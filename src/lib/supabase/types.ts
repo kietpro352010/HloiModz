@@ -630,6 +630,8 @@ export type Database = {
           in_stock: boolean;
           created_at: string;
           updated_at: string;
+          avg_rating: number;
+          review_count: number;
         };
         Relationships: [
           {
@@ -734,6 +736,36 @@ export type Database = {
         Args: {
           p_product_id: string;
           p_keys: string[];
+        };
+        Returns: Json;
+      };
+      get_product_rating_summary: {
+        Args: { p_product_id: string };
+        Returns: {
+          avg_rating: number;
+          review_count: number;
+        }[];
+      };
+      consume_rate_limit: {
+        Args: {
+          p_key: string;
+          p_limit: number;
+          p_window_seconds: number;
+        };
+        Returns: Json;
+      };
+      get_admin_dashboard_metrics: {
+        Args: Record<string, never>;
+        Returns: Json;
+      };
+      cancel_my_pending_deposit: {
+        Args: { p_deposit_id: string };
+        Returns: Json;
+      };
+      bootstrap_initial_admin: {
+        Args: {
+          p_user_id: string;
+          p_expected_email: string;
         };
         Returns: Json;
       };

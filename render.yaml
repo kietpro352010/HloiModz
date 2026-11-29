@@ -26,6 +26,8 @@ services:
         sync: false
       - key: SUPABASE_SERVICE_ROLE_KEY
         sync: false
+      - key: INITIAL_ADMIN_EMAIL
+        sync: false
       - key: ZALOPAY_APP_ID
         sync: false
       - key: ZALOPAY_KEY1

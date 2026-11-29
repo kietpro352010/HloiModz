@@ -1,16 +1,14 @@
-import { createClient } from "@supabase/supabase-js";
 import {
   ArrowLeft,
   CheckCircle2,
   Database as DatabaseIcon,
   KeyRound,
-  Package,
   ShieldCheck,
   ShoppingBag,
+  Star,
   Wallet,
 } from "lucide-react";
 import type { Metadata } from "next";
-import Image from "next/image";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
@@ -19,11 +17,12 @@ import { EmptyState } from "@/components/shared/EmptyState";
 import { ErrorState } from "@/components/shared/ErrorState";
 import { MarkdownContent } from "@/components/shared/MarkdownContent";
 import { isSafeProductImageUrl } from "@/components/store/ProductCard";
+import { ProductGallery } from "@/components/store/ProductGallery";
 import { PurchaseModal } from "@/components/store/PurchaseModal";
 import { ReviewSection, type PublicReviewItem } from "@/components/store/ReviewSection";
 import { getAuthContext } from "@/lib/auth/guards";
+import { getProductDetailBySlug } from "@/lib/catalog/store-catalog";
 import { tryCreateClient } from "@/lib/supabase/server";
-import type { Database } from "@/lib/supabase/types";
 
 export const metadata: Metadata = {
   title: "Chi tiết sản phẩm",
@@ -57,10 +56,12 @@ async function ProductDetailContent({
   await connection();
   const { slug } = await paramsPromise;
 
-  const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
-  const anonKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
+  const [snapshot, ctx] = await Promise.all([
+    getProductDetailBySlug(slug),
+    getAuthContext(),
+  ]);
 
-  if (!url || !anonKey) {
+  if (!snapshot.configured) {
     return (
       <EmptyState
         icon={DatabaseIcon}
@@ -72,56 +73,22 @@ async function ProductDetailContent({
     );
   }
 
-  const publicSupabase = createClient<Database>(url, anonKey, {
-    auth: { autoRefreshToken: false, persistSession: false },
-  });
-
-  const { data: product, error: productError } = await publicSupabase
-    .from("products_public")
-    .select("*")
-    .eq("slug", slug)
-    .eq("is_visible", true)
-    .maybeSingle();
-
-  if (productError) {
+  if (snapshot.error) {
     return (
       <ErrorState
         title="Không tải được sản phẩm"
-        message="Đã xảy ra lỗi khi truy vấn thông tin sản phẩm."
+        message={snapshot.error}
       />
     );
   }
 
-  if (!product) {
+  if (!snapshot.product) {
     notFound();
   }
 
-  const [categoryRes, reviewsRes, ctx] = await Promise.all([
-    product.category_id
-      ? publicSupabase
-          .from("categories")
-          .select("name, slug")
-          .eq("id", product.category_id)
-          .eq("is_visible", true)
-          .maybeSingle()
-      : Promise.resolve({ data: null, error: null }),
-    publicSupabase
-      .from("reviews")
-      .select("id, rating, comment, created_at, user_id")
-      .eq("product_id", product.id)
-      .eq("is_visible", true)
-      .order("created_at", { ascending: false })
-      .limit(20),
-    getAuthContext(),
-  ]);
-
-  const publicReviews: PublicReviewItem[] = (reviewsRes.data ?? []).map((r) => ({
-    id: r.id,
-    rating: r.rating,
-    comment: r.comment,
-    created_at: r.created_at,
-    reviewerLabel: `Thành viên #${r.user_id.slice(0, 6).toUpperCase()}`,
-  }));
+  const product = snapshot.product;
+  const category = snapshot.category;
+  const publicReviews: PublicReviewItem[] = snapshot.reviews;
 
   let eligibleOrderId: string | null = null;
   let hasAlreadyReviewed = false;
@@ -159,8 +126,42 @@ async function ProductDetailContent({
     product.original_price > product.price;
   const balanceSufficient = ctx ? ctx.profile.balance >= product.price : false;
 
+  const productJsonLd = {
+    "@context": "https://schema.org",
+    "@type": "Product",
+    name: product.name,
+    description: product.short_description || product.name,
+    sku: product.slug,
+    ...(gallery.length > 0 ? { image: gallery } : {}),
+    ...(category ? { category: category.name } : {}),
+    offers: {
+      "@type": "Offer",
+      priceCurrency: "VND",
+      price: product.price,
+      availability: isAvailable
+        ? "https://schema.org/InStock"
+        : "https://schema.org/OutOfStock",
+    },
+    ...(product.review_count > 0
+      ? {
+          aggregateRating: {
+            "@type": "AggregateRating",
+            ratingValue: Number(product.avg_rating),
+            reviewCount: product.review_count,
+          },
+        }
+      : {}),
+  };
+
   return (
     <div className="space-y-10">
+      <script
+        type="application/ld+json"
+        dangerouslySetInnerHTML={{
+          __html: JSON.stringify(productJsonLd).replace(/</g, "\\u003c"),
+        }}
+      />
+
       <div className="flex flex-wrap items-center gap-2 text-xs text-slate-400">
         <Link
           href="/store"
@@ -169,62 +170,26 @@ async function ProductDetailContent({
           <ArrowLeft className="h-3.5 w-3.5" aria-hidden="true" />
           <span>Cửa hàng</span>
         </Link>
-        {categoryRes.data && (
+        {category && (
           <>
             <span aria-hidden="true">/</span>
             <Link
-              href={`/store?category=${encodeURIComponent(categoryRes.data.slug)}`}
+              href={`/store?category=${encodeURIComponent(category.slug)}`}
               className="hover:text-white"
             >
-              {categoryRes.data.name}
+              {category.name}
             </Link>
           </>
         )}
       </div>
 
       <div className="grid gap-8 lg:grid-cols-12">
-        <div className="space-y-3 lg:col-span-6">
-          <div className="relative aspect-[16/10] w-full overflow-hidden rounded-2xl border border-white/10 bg-[var(--bg-secondary)]">
-            {gallery[0] ? (
-              <Image
-                src={gallery[0]}
-                alt={product.name}
-                fill
-                priority
-                sizes="(max-width: 1024px) 100vw, 50vw"
-                className="object-cover"
-              />
-            ) : (
-              <div className="flex h-full w-full flex-col items-center justify-center gap-3 bg-[radial-gradient(circle_at_top,rgba(168,85,247,0.22),transparent_65%),radial-gradient(circle_at_bottom_right,rgba(59,130,246,0.16),transparent_60%)]">
-                <Package
-                  className="h-14 w-14 text-[var(--accent-primary)]/80"
-                  aria-hidden="true"
-                />
-                <span className="text-xs text-slate-400">
-                  Chưa có ảnh xem trước
-                </span>
-              </div>
-            )}
-          </div>
-
-          {gallery.length > 1 && (
-            <div className="grid grid-cols-3 gap-3 sm:grid-cols-4">
-              {gallery.slice(1).map((imgUrl, index) => (
-                <div
-                  key={imgUrl}
-                  className="relative aspect-[16/10] overflow-hidden rounded-xl border border-white/10 bg-[var(--bg-secondary)]"
-                >
-                  <Image
-                    src={imgUrl}
-                    alt={`${product.name} ảnh ${index + 2}`}
-                    fill
-                    sizes="(max-width: 640px) 33vw, 150px"
-                    className="object-cover"
-                  />
-                </div>
-              ))}
-            </div>
-          )}
+        <div className="lg:col-span-6">
+          <ProductGallery
+            productName={product.name}
+            gallery={gallery}
+            slug={product.slug}
+          />
         </div>
 
         <div className="space-y-6 lg:col-span-6">
@@ -254,6 +219,13 @@ async function ProductDetailContent({
                     ? "Tạm hết hàng"
                     : "Ngừng kinh doanh"}
               </span>
+              {product.review_count > 0 && (
+                <span className="inline-flex items-center gap-1 rounded-full border border-amber-400/30 bg-amber-500/10 px-2.5 py-0.5 text-xs font-medium text-amber-200 tabular-nums">
+                  <Star className="h-3.5 w-3.5 fill-amber-400 text-amber-400" aria-hidden="true" />
+                  <span>{Number(product.avg_rating).toFixed(1)}</span>
+                  <span className="text-slate-400">({product.review_count})</span>
+                </span>
+              )}
             </div>
 
             <h1 className="text-2xl font-bold tracking-tight text-[var(--text-primary)] sm:text-3xl">
@@ -266,7 +238,7 @@ async function ProductDetailContent({
             </p>
           </div>
 
-          <div className="rounded-2xl border border-white/10 bg-[var(--bg-secondary)] p-5 space-y-4">
+          <div className="space-y-4 rounded-2xl border border-white/10 bg-[var(--bg-secondary)] p-5">
             <div className="flex flex-wrap items-baseline justify-between gap-3">
               <div>
                 <p className="text-xs text-slate-400">Giá bán</p>

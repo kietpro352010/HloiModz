@@ -3,6 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { AuthorizationError, requirePermission } from "@/lib/auth/guards";
+import { invalidateCatalogCache } from "@/lib/catalog/store-catalog";
 import { tryCreateClient } from "@/lib/supabase/server";
 import type { OrderKeyRow } from "@/lib/supabase/types";
 import { mapRpcErrorToVietnamese } from "@/lib/utils/errors";
@@ -81,11 +82,14 @@ export async function adminRefundOrderAction(
       return { ok: false, message: mapRpcErrorToVietnamese(error) };
     }
 
+    invalidateCatalogCache();
     revalidatePath("/admin/orders");
     revalidatePath("/admin");
     revalidatePath("/admin/users");
     revalidatePath("/admin/transactions");
     revalidatePath("/admin/products");
+    revalidatePath("/store");
+    revalidatePath("/");
 
     return {
       ok: true,

@@ -24,6 +24,15 @@ function safeRevalidatePath(targetPath: string): void {
   }
 }
 
+async function safeInvalidateCatalogCache(): Promise<void> {
+  try {
+    const { invalidateCatalogCache } = await import("@/lib/catalog/store-catalog");
+    invalidateCatalogCache();
+  } catch {
+    // Ignore outside Next.js cache context (e.g. unit test execution with partial next/cache mock)
+  }
+}
+
 export async function purchaseProductAction(
   input: PurchaseProductActionInput
 ): Promise<PurchaseActionResult> {
@@ -85,6 +94,7 @@ export async function purchaseProductAction(
     };
   }
 
+  await safeInvalidateCatalogCache();
   safeRevalidatePath("/orders");
   safeRevalidatePath("/store");
   safeRevalidatePath("/transactions");

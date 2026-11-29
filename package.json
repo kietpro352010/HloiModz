@@ -13,7 +13,9 @@
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
     "test:watch": "vitest",
-    "check:secrets": "node scripts/check-secrets.mjs --require-build"
+    "check:secrets": "node scripts/check-secrets.mjs --require-build",
+    "db:bundle": "node scripts/build-supabase-bundle.mjs",
+    "bootstrap:admin": "node scripts/bootstrap-admin.mjs"
   },
   "dependencies": {
     "@hookform/resolvers": "7.0.9",

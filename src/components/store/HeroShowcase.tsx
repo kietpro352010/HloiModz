@@ -1,12 +1,21 @@
 "use client";
 
+import { Sparkles } from "lucide-react";
 import { MotionConfig, motion } from "motion/react";
 import Image from "next/image";
 import { useSyncExternalStore } from "react";
-import type { CharacterSlot, SiteSettings } from "@/lib/validation/settings";
+import type { CharacterSlot } from "@/lib/validation/settings";
+
+export type CharacterSlotInput = Omit<CharacterSlot, "poster_url"> & {
+  poster_url?: string | null;
+};
 
 interface HeroShowcaseProps {
-  slots: SiteSettings["character_slots"];
+  slots: {
+    gojo: CharacterSlotInput;
+    sukuna: CharacterSlotInput;
+    leon: CharacterSlotInput;
+  };
 }
 
 type SlotKey = "gojo" | "sukuna" | "leon";
@@ -17,6 +26,7 @@ interface SlotThemeConfig {
   accentFrom: string;
   accentTo: string;
   ringColor: string;
+  secondaryColor: string;
 }
 
 const SLOT_CONFIGS: readonly SlotThemeConfig[] = [
@@ -26,6 +36,7 @@ const SLOT_CONFIGS: readonly SlotThemeConfig[] = [
     accentFrom: "from-purple-500/25",
     accentTo: "to-blue-500/15",
     ringColor: "#A855F7",
+    secondaryColor: "#3B82F6",
   },
   {
     key: "sukuna",
@@ -33,6 +44,7 @@ const SLOT_CONFIGS: readonly SlotThemeConfig[] = [
     accentFrom: "from-rose-500/25",
     accentTo: "to-purple-600/15",
     ringColor: "#F43F5E",
+    secondaryColor: "#A855F7",
   },
   {
     key: "leon",
@@ -40,10 +52,11 @@ const SLOT_CONFIGS: readonly SlotThemeConfig[] = [
     accentFrom: "from-blue-500/25",
     accentTo: "to-cyan-500/15",
     ringColor: "#3B82F6",
+    secondaryColor: "#22D3EE",
   },
 ] as const;
 
-export function isSafeSlotImageUrl(url: string | null): url is string {
+export function isSafeSlotImageUrl(url: string | null | undefined): url is string {
   if (!url) return false;
   if (url.startsWith("/") && !url.startsWith("//")) return true;
   try {
@@ -93,9 +106,13 @@ function getFalseServerSnapshot(): boolean {
 function FallbackSlotArtwork({
   slotKey,
   ringColor,
+  secondaryColor,
+  isLottiePreview = false,
 }: {
   slotKey: SlotKey;
   ringColor: string;
+  secondaryColor: string;
+  isLottiePreview?: boolean;
 }) {
   return (
     <div
@@ -104,66 +121,96 @@ function FallbackSlotArtwork({
     >
       <div
         aria-hidden="true"
-        className="absolute inset-0 opacity-60"
+        className="absolute inset-0 opacity-75"
         style={{
-          backgroundImage: `radial-gradient(circle at 50% 45%, ${ringColor}33 0%, transparent 65%)`,
+          backgroundImage: `radial-gradient(circle at 50% 45%, ${ringColor}38 0%, transparent 62%), radial-gradient(circle at 80% 80%, ${secondaryColor}24 0%, transparent 55%)`,
         }}
       />
+
+      {/* Precision vector coordinate grid */}
+      <svg
+        aria-hidden="true"
+        viewBox="0 0 320 200"
+        className="pointer-events-none absolute inset-0 h-full w-full opacity-25"
+        fill="none"
+      >
+        <path d="M0 50H320M0 100H320M0 150H320" stroke="white" strokeOpacity="0.16" strokeWidth="0.75" />
+        <path d="M80 0V200M160 0V200M240 0V200" stroke="white" strokeOpacity="0.16" strokeWidth="0.75" />
+        <path d="M16 24V14H26M304 24V14H294M16 176V186H26M304 176V186H294" stroke={ringColor} strokeOpacity="0.6" strokeWidth="1.2" />
+      </svg>
 
       {slotKey === "gojo" && (
         <svg
           aria-hidden="true"
-          viewBox="0 0 160 120"
-          className="relative h-28 w-36"
+          viewBox="0 0 180 130"
+          className="relative h-32 w-44"
           fill="none"
         >
-          <circle cx="80" cy="60" r="38" stroke={ringColor} strokeWidth="1.5" strokeOpacity="0.6" />
-          <circle cx="80" cy="60" r="24" stroke="#3B82F6" strokeWidth="1.5" strokeDasharray="6 4" />
-          <circle cx="80" cy="60" r="8" fill={ringColor} fillOpacity="0.85" />
-          <path d="M24 60H136" stroke="white" strokeOpacity="0.18" strokeWidth="1" />
+          <circle cx="90" cy="65" r="46" stroke={ringColor} strokeOpacity="0.32" strokeWidth="1" />
+          <circle cx="90" cy="65" r="36" stroke={ringColor} strokeWidth="1.5" strokeOpacity="0.75" />
+          <circle cx="90" cy="65" r="24" stroke={secondaryColor} strokeWidth="1.5" strokeDasharray="6 4" />
+          <circle cx="90" cy="65" r="14" stroke="white" strokeOpacity="0.45" strokeWidth="1" />
+          <circle cx="90" cy="65" r="6" fill={ringColor} />
+          <path d="M22 65H158M90 14V116" stroke="white" strokeOpacity="0.2" strokeWidth="1" />
         </svg>
       )}
 
       {slotKey === "sukuna" && (
         <svg
           aria-hidden="true"
-          viewBox="0 0 160 120"
-          className="relative h-28 w-36"
+          viewBox="0 0 180 130"
+          className="relative h-32 w-44"
           fill="none"
         >
+          <circle cx="90" cy="65" r="44" stroke={ringColor} strokeOpacity="0.25" strokeDasharray="3 5" strokeWidth="1" />
           <polygon
-            points="80,16 122,94 38,94"
+            points="90,14 136,98 44,98"
             stroke={ringColor}
-            strokeWidth="1.5"
-            strokeOpacity="0.7"
+            strokeWidth="1.6"
+            strokeOpacity="0.85"
           />
           <polygon
-            points="80,32 108,84 52,84"
-            stroke="#A855F7"
-            strokeWidth="1.25"
-            strokeDasharray="4 4"
+            points="90,32 120,88 60,88"
+            stroke={secondaryColor}
+            strokeWidth="1.3"
+            strokeDasharray="5 4"
           />
-          <line x1="40" y1="30" x2="120" y2="90" stroke="white" strokeOpacity="0.22" strokeWidth="1" />
-          <line x1="120" y1="30" x2="40" y2="90" stroke="white" strokeOpacity="0.22" strokeWidth="1" />
+          <line x1="42" y1="28" x2="138" y2="102" stroke="white" strokeOpacity="0.24" strokeWidth="1" />
+          <line x1="138" y1="28" x2="42" y2="102" stroke="white" strokeOpacity="0.24" strokeWidth="1" />
+          <circle cx="90" cy="68" r="4.5" fill={ringColor} />
         </svg>
       )}
 
       {slotKey === "leon" && (
         <svg
           aria-hidden="true"
-          viewBox="0 0 160 120"
-          className="relative h-28 w-36"
+          viewBox="0 0 180 130"
+          className="relative h-32 w-44"
           fill="none"
         >
           <polygon
-            points="80,14 118,36 118,84 80,106 42,84 42,36"
+            points="90,14 132,38 132,92 90,116 48,92 48,38"
             stroke={ringColor}
-            strokeWidth="1.5"
-            strokeOpacity="0.75"
+            strokeWidth="1.6"
+            strokeOpacity="0.82"
           />
-          <circle cx="80" cy="60" r="20" stroke="#94A3B8" strokeWidth="1.25" strokeDasharray="3 3" />
-          <path d="M80 34V86M54 60H106" stroke="white" strokeOpacity="0.25" strokeWidth="1" />
+          <polygon
+            points="90,26 120,44 120,86 90,104 60,86 60,44"
+            stroke={secondaryColor}
+            strokeWidth="1.1"
+            strokeOpacity="0.55"
+          />
+          <circle cx="90" cy="65" r="18" stroke="#94A3B8" strokeWidth="1.25" strokeDasharray="3 3" />
+          <path d="M90 32V98M56 65H124" stroke="white" strokeOpacity="0.26" strokeWidth="1" />
+          <circle cx="90" cy="65" r="4" fill={secondaryColor} />
         </svg>
+      )}
+
+      {isLottiePreview && (
+        <span className="absolute right-3 bottom-3 inline-flex items-center gap-1 rounded-lg border border-[var(--accent-primary)]/40 bg-[#06060A]/85 px-2 py-0.5 font-mono text-[10px] font-semibold uppercase text-purple-200">
+          <Sparkles className="h-3 w-3 text-[var(--accent-primary)]" aria-hidden="true" />
+          <span>Lottie</span>
+        </span>
       )}
     </div>
   );
@@ -173,16 +220,19 @@ function SlotMedia({
   slotKey,
   slot,
   ringColor,
+  secondaryColor,
   isDesktop,
   reducedMotion,
 }: {
   slotKey: SlotKey;
-  slot: CharacterSlot;
+  slot: CharacterSlotInput;
   ringColor: string;
+  secondaryColor: string;
   isDesktop: boolean;
   reducedMotion: boolean;
 }) {
   const safeUrl = isSafeSlotImageUrl(slot.media_url) ? slot.media_url : null;
+  const safePosterUrl = isSafeSlotImageUrl(slot.poster_url) ? slot.poster_url : null;
 
   if (slot.media_type === "image" && safeUrl) {
     return (
@@ -191,7 +241,7 @@ function SlotMedia({
         alt={slot.label}
         fill
         sizes="(max-width: 768px) 100vw, 33vw"
-        className="object-cover"
+        className="object-cover transition-transform duration-300 group-hover:scale-[1.03]"
       />
     );
   }
@@ -200,6 +250,7 @@ function SlotMedia({
     return (
       <video
         src={safeUrl}
+        poster={safePosterUrl ?? undefined}
         autoPlay
         muted
         playsInline
@@ -211,7 +262,14 @@ function SlotMedia({
     );
   }
 
-  return <FallbackSlotArtwork slotKey={slotKey} ringColor={ringColor} />;
+  return (
+    <FallbackSlotArtwork
+      slotKey={slotKey}
+      ringColor={ringColor}
+      secondaryColor={secondaryColor}
+      isLottiePreview={slot.media_type === "lottie" && Boolean(safeUrl) && isDesktop}
+    />
+  );
 }
 
 export function HeroShowcase({ slots }: HeroShowcaseProps) {
@@ -250,22 +308,21 @@ export function HeroShowcase({ slots }: HeroShowcaseProps) {
         </div>
 
         <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-          {SLOT_CONFIGS.map((cfg, index) => {
+          {SLOT_CONFIGS.map((cfg) => {
             const slot = slots[cfg.key];
             return (
               <motion.article
                 key={cfg.key}
-                initial={{ opacity: 0, y: 12 }}
-                whileInView={{ opacity: 1, y: 0 }}
-                viewport={{ once: true, amount: 0.2 }}
-                transition={{ duration: 0.28, delay: index * 0.05, ease: [0.23, 1, 0.32, 1] }}
-                className="group overflow-hidden rounded-2xl border border-white/10 bg-[var(--bg-secondary)] transition-colors hover:border-[var(--accent-primary)]/40"
+                whileHover={{ y: -2 }}
+                transition={{ duration: 0.18, ease: [0.23, 1, 0.32, 1] }}
+                className="group commercial-card-glow overflow-hidden rounded-2xl border border-white/10 bg-[var(--bg-secondary)]"
               >
                 <div className="relative aspect-[16/10] w-full overflow-hidden border-b border-white/10">
                   <SlotMedia
                     slotKey={cfg.key}
                     slot={slot}
                     ringColor={cfg.ringColor}
+                    secondaryColor={cfg.secondaryColor}
                     isDesktop={isDesktop}
                     reducedMotion={reducedMotion}
                   />

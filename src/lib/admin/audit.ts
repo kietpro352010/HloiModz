@@ -135,32 +135,72 @@ export async function updateSiteSettingsSection(
 
   const currentSettings = parseSiteSettingsWithFallback(currentRow?.data);
 
+  const definedPatch: Partial<SiteSettings> = {};
+  for (const [key, value] of Object.entries(input.patch) as [
+    keyof SiteSettings,
+    SiteSettings[keyof SiteSettings] | undefined,
+  ][]) {
+    if (value !== undefined) {
+      (definedPatch as Record<string, unknown>)[key] = value;
+    }
+  }
+
   const mergedCandidate: SiteSettings = {
     ...currentSettings,
-    ...input.patch,
-    theme: input.patch.theme
-      ? { ...currentSettings.theme, ...input.patch.theme }
+    ...definedPatch,
+    logo_url:
+      definedPatch.logo_url !== undefined
+        ? definedPatch.logo_url
+        : currentSettings.logo_url,
+    theme: definedPatch.theme
+      ? { ...currentSettings.theme, ...definedPatch.theme }
       : currentSettings.theme,
-    hero: input.patch.hero
-      ? { ...currentSettings.hero, ...input.patch.hero }
+    announcement: definedPatch.announcement
+      ? { ...currentSettings.announcement, ...definedPatch.announcement }
+      : currentSettings.announcement,
+    hero: definedPatch.hero
+      ? { ...currentSettings.hero, ...definedPatch.hero }
       : currentSettings.hero,
-    character_slots: input.patch.character_slots
+    character_slots: definedPatch.character_slots
       ? {
-          ...currentSettings.character_slots,
-          ...input.patch.character_slots,
+          gojo: definedPatch.character_slots.gojo
+            ? {
+                ...currentSettings.character_slots.gojo,
+                ...definedPatch.character_slots.gojo,
+              }
+            : currentSettings.character_slots.gojo,
+          sukuna: definedPatch.character_slots.sukuna
+            ? {
+                ...currentSettings.character_slots.sukuna,
+                ...definedPatch.character_slots.sukuna,
+              }
+            : currentSettings.character_slots.sukuna,
+          leon: definedPatch.character_slots.leon
+            ? {
+                ...currentSettings.character_slots.leon,
+                ...definedPatch.character_slots.leon,
+              }
+            : currentSettings.character_slots.leon,
         }
       : currentSettings.character_slots,
-    homepage_sections: input.patch.homepage_sections
+    homepage_sections: definedPatch.homepage_sections
       ? {
           ...currentSettings.homepage_sections,
-          ...input.patch.homepage_sections,
+          ...definedPatch.homepage_sections,
         }
       : currentSettings.homepage_sections,
-    support: input.patch.support
-      ? { ...currentSettings.support, ...input.patch.support }
+    support: definedPatch.support
+      ? { ...currentSettings.support, ...definedPatch.support }
       : currentSettings.support,
-    policies: input.patch.policies
-      ? { ...currentSettings.policies, ...input.patch.policies }
+    bank_info: definedPatch.bank_info
+      ? { ...currentSettings.bank_info, ...definedPatch.bank_info }
+      : currentSettings.bank_info,
+    faq_items:
+      definedPatch.faq_items !== undefined
+        ? definedPatch.faq_items
+        : currentSettings.faq_items,
+    policies: definedPatch.policies
+      ? { ...currentSettings.policies, ...definedPatch.policies }
       : currentSettings.policies,
   };
 
