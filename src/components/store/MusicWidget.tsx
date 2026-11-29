@@ -309,7 +309,7 @@ export function MusicWidget({ tracks, settingsEnabled }: MusicWidgetProps) {
       />
 
       {isMinimized ? (
-        <div className="flex items-center gap-2 rounded-full border border-white/15 bg-[var(--bg-secondary)]/95 py-1.5 pr-2 pl-2.5 shadow-2xl shadow-black/60 backdrop-blur-md">
+        <div className="flex items-center gap-2 rounded-full border border-white/15 bg-[var(--bg-secondary)]/95 py-1.5 pr-2 pl-2.5 shadow-2xl shadow-black/60">
           <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full border border-[var(--accent-primary)]/40 bg-[var(--accent-primary)]/15">
             <Disc3
               className={`h-3.5 w-3.5 text-[var(--accent-primary)] ${
@@ -355,7 +355,7 @@ export function MusicWidget({ tracks, settingsEnabled }: MusicWidgetProps) {
           </button>
         </div>
       ) : (
-        <div className="rounded-2xl border border-white/15 bg-[var(--bg-secondary)]/95 p-3 shadow-2xl shadow-black/60 backdrop-blur-md">
+        <div className="rounded-2xl border border-white/15 bg-[var(--bg-secondary)]/95 p-3 shadow-2xl shadow-black/60">
           <div className="flex items-center justify-between gap-2">
             <div className="flex min-w-0 items-center gap-2.5">
               <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-[var(--accent-primary)]/40 bg-[var(--accent-primary)]/15">

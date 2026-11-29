@@ -301,51 +301,21 @@ export async function getFilteredStoreCatalog(
   }
 
   try {
-    const { data: categoriesData, error: catError } = await supabase
+    const categoriesPromise = supabase
       .from("categories")
       .select("*")
       .eq("is_visible", true)
       .order("sort_order", { ascending: true });
-
-    if (catError) {
-      return {
-        configured: true,
-        errorTitle: "Không tải được danh mục",
-        errorMessage: "Đã xảy ra lỗi khi truy vấn danh mục sản phẩm.",
-        notFoundCategory: false,
-        categories: [],
-        products: [],
-        totalCount: 0,
-        page: 1,
-        totalPages: 1,
-      };
-    }
-
-    const categories: Category[] = categoriesData ?? [];
-    const matchedCategory = filters.categorySlug
-      ? categories.find((c) => c.slug === filters.categorySlug)
-      : undefined;
-
-    if (filters.categorySlug && !matchedCategory) {
-      return {
-        configured: true,
-        errorTitle: null,
-        errorMessage: null,
-        notFoundCategory: true,
-        categories,
-        products: [],
-        totalCount: 0,
-        page: 1,
-        totalPages: 1,
-      };
-    }
 
     const paginationInitial = getPaginationRange(
       filters.pageParam,
       DEFAULT_PAGE_SIZE
     );
 
-    const buildFilteredQuery = (includeCount: boolean) => {
+    const buildFilteredQuery = (
+      includeCount: boolean,
+      matchedCategory?: Category
+    ) => {
       let query = supabase
         .from("products_public")
         .select(PRODUCT_CARD_SELECT, includeCount ? { count: "exact" } : undefined)
@@ -402,10 +372,79 @@ export async function getFilteredStoreCatalog(
       }
     };
 
-    const { data: rows, count, error } = await buildFilteredQuery(true).range(
-      paginationInitial.from,
-      paginationInitial.to
-    );
+    let categories: Category[] = [];
+    let matchedCategory: Category | undefined;
+    let rows: ProductCardRow[] | null = null;
+    let count: number | null = null;
+    let error: unknown = null;
+
+    if (filters.categorySlug) {
+      const { data: categoriesData, error: catError } = await categoriesPromise;
+      if (catError) {
+        return {
+          configured: true,
+          errorTitle: "Không tải được danh mục",
+          errorMessage: "Đã xảy ra lỗi khi truy vấn danh mục sản phẩm.",
+          notFoundCategory: false,
+          categories: [],
+          products: [],
+          totalCount: 0,
+          page: 1,
+          totalPages: 1,
+        };
+      }
+
+      categories = categoriesData ?? [];
+      matchedCategory = categories.find((c) => c.slug === filters.categorySlug);
+      if (!matchedCategory) {
+        return {
+          configured: true,
+          errorTitle: null,
+          errorMessage: null,
+          notFoundCategory: true,
+          categories,
+          products: [],
+          totalCount: 0,
+          page: 1,
+          totalPages: 1,
+        };
+      }
+
+      const listRes = await buildFilteredQuery(true, matchedCategory).range(
+        paginationInitial.from,
+        paginationInitial.to
+      );
+      rows = listRes.data;
+      count = listRes.count;
+      error = listRes.error;
+    } else {
+      const [catRes, listRes] = await Promise.all([
+        categoriesPromise,
+        buildFilteredQuery(true).range(
+          paginationInitial.from,
+          paginationInitial.to
+        ),
+      ]);
+
+      if (catRes.error) {
+        return {
+          configured: true,
+          errorTitle: "Không tải được danh mục",
+          errorMessage: "Đã xảy ra lỗi khi truy vấn danh mục sản phẩm.",
+          notFoundCategory: false,
+          categories: [],
+          products: [],
+          totalCount: 0,
+          page: 1,
+          totalPages: 1,
+        };
+      }
+
+      categories = catRes.data ?? [];
+      rows = listRes.data;
+      count = listRes.count;
+      error = listRes.error;
+    }
 
     if (error) {
       return {
@@ -434,10 +473,10 @@ export async function getFilteredStoreCatalog(
       clamped.page !== paginationInitial.page &&
       products.length === 0
     ) {
-      const { data: clampedRows } = await buildFilteredQuery(false).range(
-        clamped.from,
-        clamped.to
-      );
+      const { data: clampedRows } = await buildFilteredQuery(
+        false,
+        matchedCategory
+      ).range(clamped.from, clamped.to);
       products = (clampedRows ?? []).map(toCardProductPublic);
     }
 

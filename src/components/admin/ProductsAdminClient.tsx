@@ -27,7 +27,7 @@ import {
 import Image from "next/image";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useState, useTransition } from "react";
+import { useCallback, useMemo, useState, useTransition } from "react";
 import {
   deleteAvailableKeyAction,
   deleteCategoryAction,
@@ -274,7 +274,10 @@ export function ProductsAdminClient({
   );
   const [rawKeysText, setRawKeysText] = useState("");
 
-  const categoryNameMap = new Map(allCategories.map((c) => [c.id, c.name]));
+  const categoryNameMap = useMemo(
+    () => new Map(allCategories.map((c) => [c.id, c.name])),
+    [allCategories]
+  );
 
   const navigateWithParams = (updates: Record<string, string | undefined>) => {
     const params = new URLSearchParams();
@@ -290,23 +293,28 @@ export function ProductsAdminClient({
     if (tab === "keys" && productId.trim()) params.set("productId", productId.trim());
     if (updates.page && updates.page !== "1") params.set("page", updates.page);
 
-    router.push(`/admin/products?${params.toString()}`);
-  };
-
-  const handleToggleVisibility = (product: ProductPublic) => {
-    setFeedback(null);
-    startTransition(async () => {
-      const res = await toggleProductQuickFlagAction({
-        id: product.id,
-        field: "is_visible",
-        value: !product.is_visible,
-      });
-      setFeedback({ type: res.ok ? "success" : "error", text: res.message });
-      if (res.ok) router.refresh();
+    startTransition(() => {
+      router.push(`/admin/products?${params.toString()}`, { scroll: false });
     });
   };
 
-  const handleCopyRowFreeUrl = (slug: string) => {
+  const handleToggleVisibility = useCallback(
+    (product: ProductPublic) => {
+      setFeedback(null);
+      startTransition(async () => {
+        const res = await toggleProductQuickFlagAction({
+          id: product.id,
+          field: "is_visible",
+          value: !product.is_visible,
+        });
+        setFeedback({ type: res.ok ? "success" : "error", text: res.message });
+        if (res.ok) router.refresh();
+      });
+    },
+    [router]
+  );
+
+  const handleCopyRowFreeUrl = useCallback((slug: string) => {
     const pathUrl = `/free/${slug}`;
     const fullUrl =
       typeof window !== "undefined" ? `${window.location.origin}${pathUrl}` : pathUrl;
@@ -315,7 +323,7 @@ export function ProductsAdminClient({
     setTimeout(() => {
       setCopiedRowSlug((prev) => (prev === slug ? null : prev));
     }, 1800);
-  };
+  }, []);
 
   const handleSearchSubmit = (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();
@@ -333,7 +341,7 @@ export function ProductsAdminClient({
     setProductModalOpen(true);
   };
 
-  const openEditProduct = (product: ProductPublic) => {
+  const openEditProduct = useCallback((product: ProductPublic) => {
     setFeedback(null);
     setCopiedFreeUrl(false);
     const mode = product.product_mode ?? "paid_auto";
@@ -388,7 +396,7 @@ export function ProductsAdminClient({
     } else {
       setLoadingFreeCode(false);
     }
-  };
+  }, []);
 
   const handleUploadProductImage = async (
     file: File | undefined,
@@ -504,15 +512,18 @@ export function ProductsAdminClient({
     });
   };
 
-  const handleDeleteProduct = (product: ProductPublic) => {
-    if (!window.confirm(`Xóa sản phẩm "${product.name}"?`)) return;
-    setFeedback(null);
-    startTransition(async () => {
-      const res = await deleteProductAction(product.id);
-      setFeedback({ type: res.ok ? "success" : "error", text: res.message });
-      if (res.ok) router.refresh();
-    });
-  };
+  const handleDeleteProduct = useCallback(
+    (product: ProductPublic) => {
+      if (!window.confirm(`Xóa sản phẩm "${product.name}"?`)) return;
+      setFeedback(null);
+      startTransition(async () => {
+        const res = await deleteProductAction(product.id);
+        setFeedback({ type: res.ok ? "success" : "error", text: res.message });
+        if (res.ok) router.refresh();
+      });
+    },
+    [router]
+  );
 
   const openCreateCategory = () => {
     setFeedback(null);
@@ -520,7 +531,7 @@ export function ProductsAdminClient({
     setCategoryModalOpen(true);
   };
 
-  const openEditCategory = (cat: Category) => {
+  const openEditCategory = useCallback((cat: Category) => {
     setFeedback(null);
     setCategoryForm({
       id: cat.id,
@@ -531,7 +542,7 @@ export function ProductsAdminClient({
       is_visible: cat.is_visible,
     });
     setCategoryModalOpen(true);
-  };
+  }, []);
 
   const handleSaveCategory = (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();
@@ -555,24 +566,30 @@ export function ProductsAdminClient({
     });
   };
 
-  const handleDeleteCategory = (cat: Category) => {
-    if (!window.confirm(`Xóa danh mục "${cat.name}"?`)) return;
-    setFeedback(null);
-    startTransition(async () => {
-      const res = await deleteCategoryAction(cat.id);
-      setFeedback({ type: res.ok ? "success" : "error", text: res.message });
-      if (res.ok) router.refresh();
-    });
-  };
+  const handleDeleteCategory = useCallback(
+    (cat: Category) => {
+      if (!window.confirm(`Xóa danh mục "${cat.name}"?`)) return;
+      setFeedback(null);
+      startTransition(async () => {
+        const res = await deleteCategoryAction(cat.id);
+        setFeedback({ type: res.ok ? "success" : "error", text: res.message });
+        if (res.ok) router.refresh();
+      });
+    },
+    [router]
+  );
 
-  const openImportKeysModal = (productId?: string) => {
-    setFeedback(null);
-    setImportProductId(
-      productId || selectedProductId || productOptions[0]?.id || ""
-    );
-    setRawKeysText("");
-    setKeyModalOpen(true);
-  };
+  const openImportKeysModal = useCallback(
+    (productId?: string) => {
+      setFeedback(null);
+      setImportProductId(
+        productId || selectedProductId || productOptions[0]?.id || ""
+      );
+      setRawKeysText("");
+      setKeyModalOpen(true);
+    },
+    [selectedProductId, productOptions]
+  );
 
   const handleImportKeys = (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();
@@ -591,37 +608,46 @@ export function ProductsAdminClient({
     });
   };
 
-  const handleDeleteAvailableKey = (keyRow: AdminKeyListItem) => {
-    if (!window.confirm("Xóa license key khả dụng này khỏi kho?")) return;
-    setFeedback(null);
-    startTransition(async () => {
-      const res = await deleteAvailableKeyAction(keyRow.id);
-      setFeedback({ type: res.ok ? "success" : "error", text: res.message });
-      if (res.ok) router.refresh();
-    });
-  };
-
-  const handleToggleReview = (review: AdminReviewListItem) => {
-    setFeedback(null);
-    startTransition(async () => {
-      const res = await toggleReviewVisibilityAction({
-        reviewId: review.id,
-        isVisible: !review.is_visible,
+  const handleDeleteAvailableKey = useCallback(
+    (keyRow: AdminKeyListItem) => {
+      if (!window.confirm("Xóa license key khả dụng này khỏi kho?")) return;
+      setFeedback(null);
+      startTransition(async () => {
+        const res = await deleteAvailableKeyAction(keyRow.id);
+        setFeedback({ type: res.ok ? "success" : "error", text: res.message });
+        if (res.ok) router.refresh();
       });
-      setFeedback({ type: res.ok ? "success" : "error", text: res.message });
-      if (res.ok) router.refresh();
-    });
-  };
+    },
+    [router]
+  );
 
-  const handleDeleteReview = (review: AdminReviewListItem) => {
-    if (!window.confirm("Xóa vĩnh viễn đánh giá này?")) return;
-    setFeedback(null);
-    startTransition(async () => {
-      const res = await deleteReviewAction(review.id);
-      setFeedback({ type: res.ok ? "success" : "error", text: res.message });
-      if (res.ok) router.refresh();
-    });
-  };
+  const handleToggleReview = useCallback(
+    (review: AdminReviewListItem) => {
+      setFeedback(null);
+      startTransition(async () => {
+        const res = await toggleReviewVisibilityAction({
+          reviewId: review.id,
+          isVisible: !review.is_visible,
+        });
+        setFeedback({ type: res.ok ? "success" : "error", text: res.message });
+        if (res.ok) router.refresh();
+      });
+    },
+    [router]
+  );
+
+  const handleDeleteReview = useCallback(
+    (review: AdminReviewListItem) => {
+      if (!window.confirm("Xóa vĩnh viễn đánh giá này?")) return;
+      setFeedback(null);
+      startTransition(async () => {
+        const res = await deleteReviewAction(review.id);
+        setFeedback({ type: res.ok ? "success" : "error", text: res.message });
+        if (res.ok) router.refresh();
+      });
+    },
+    [router]
+  );
 
   const tabs: {
     id: ProductsAdminTab;
@@ -655,196 +681,21 @@ export function ProductsAdminClient({
     },
   ];
 
-  const baseQueryParams: Record<string, string | undefined> = {
-    tab: activeTab,
-    q: searchQuery || undefined,
-    mode: activeTab === "products" && modeFilter ? modeFilter : undefined,
-    productId:
-      activeTab === "keys" && selectedProductId ? selectedProductId : undefined,
-  };
+  const baseQueryParams = useMemo<Record<string, string | undefined>>(
+    () => ({
+      tab: activeTab,
+      q: searchQuery || undefined,
+      mode: activeTab === "products" && modeFilter ? modeFilter : undefined,
+      productId:
+        activeTab === "keys" && selectedProductId
+          ? selectedProductId
+          : undefined,
+    }),
+    [activeTab, searchQuery, modeFilter, selectedProductId]
+  );
 
-  return (
-    <div className="space-y-6">
-      <div className="flex flex-wrap items-center justify-between gap-4">
-        <div>
-          <h1 className="text-2xl font-bold text-[#F8FAFC]">
-            Quản lý Sản phẩm, Danh mục, Key &amp; Đánh giá
-          </h1>
-          <p className="text-xs text-slate-400">
-            Mỗi thao tác ghi đều tạo bản ghi Audit Log và kiểm tra phân quyền chi tiết.
-          </p>
-        </div>
-
-        <div className="flex flex-wrap items-center gap-2">
-          {permissions.canProducts && activeTab === "products" && (
-            <button
-              type="button"
-              onClick={openCreateProduct}
-              className="inline-flex items-center gap-1.5 rounded-xl bg-gradient-to-r from-[#A855F7] to-[#3B82F6] px-4 py-2 text-xs font-semibold text-white transition hover:opacity-95"
-            >
-              <Plus className="h-4 w-4" />
-              <span>Thêm sản phẩm</span>
-            </button>
-          )}
-          {permissions.canProducts && activeTab === "categories" && (
-            <button
-              type="button"
-              onClick={openCreateCategory}
-              className="inline-flex items-center gap-1.5 rounded-xl bg-gradient-to-r from-[#A855F7] to-[#3B82F6] px-4 py-2 text-xs font-semibold text-white transition hover:opacity-95"
-            >
-              <Plus className="h-4 w-4" />
-              <span>Thêm danh mục</span>
-            </button>
-          )}
-          {permissions.canKeys && activeTab === "keys" && (
-            <button
-              type="button"
-              onClick={() => openImportKeysModal()}
-              className="inline-flex items-center gap-1.5 rounded-xl bg-gradient-to-r from-[#A855F7] to-[#3B82F6] px-4 py-2 text-xs font-semibold text-white transition hover:opacity-95"
-            >
-              <Plus className="h-4 w-4" />
-              <span>Nhập kho Key</span>
-            </button>
-          )}
-        </div>
-      </div>
-
-      {/* Tabs */}
-      <div className="flex flex-wrap items-center gap-2 border-b border-white/10 pb-3">
-        {tabs
-          .filter((tab) => tab.allowed)
-          .map((tab) => {
-            const Icon = tab.icon;
-            const isActive = activeTab === tab.id;
-            return (
-              <Link
-                key={tab.id}
-                href={`/admin/products?tab=${tab.id}`}
-                className={`inline-flex items-center gap-1.5 rounded-xl border px-3.5 py-2 text-xs font-medium transition ${
-                  isActive
-                    ? "border-[#A855F7] bg-[#A855F7]/20 text-white"
-                    : "border-white/10 bg-[#0F0B1A] text-slate-300 hover:border-white/25"
-                }`}
-              >
-                <Icon className="h-3.5 w-3.5" />
-                <span>{tab.label}</span>
-              </Link>
-            );
-          })}
-      </div>
-
-      {feedback && (
-        <div
-          role={feedback.type === "error" ? "alert" : "status"}
-          className={`flex items-center justify-between gap-3 rounded-xl border px-4 py-3 text-sm ${
-            feedback.type === "error"
-              ? "border-red-500/30 bg-red-500/10 text-red-200"
-              : "border-emerald-500/30 bg-emerald-500/10 text-emerald-200"
-          }`}
-        >
-          <span className="flex items-center gap-2">
-            <CheckCircle2 className="h-4 w-4 shrink-0" />
-            <span>{feedback.text}</span>
-          </span>
-          <button
-            type="button"
-            onClick={() => setFeedback(null)}
-            aria-label="Đóng thông báo"
-            className="text-xs opacity-70 hover:opacity-100"
-          >
-            <X className="h-4 w-4" />
-          </button>
-        </div>
-      )}
-
-      {/* Search & Filter Bar */}
-      <form
-        onSubmit={handleSearchSubmit}
-        className="flex flex-wrap items-center gap-3 rounded-2xl border border-white/10 bg-[#0F0B1A] p-4"
-      >
-        <div className="relative min-w-[200px] flex-1">
-          <Search className="pointer-events-none absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 text-slate-400" />
-          <input
-            type="search"
-            value={searchInput}
-            onChange={(e) => setSearchInput(e.target.value)}
-            placeholder={
-              activeTab === "products"
-                ? "Tìm theo tên hoặc mô tả sản phẩm..."
-                : activeTab === "categories"
-                  ? "Tìm danh mục theo tên hoặc slug..."
-                  : activeTab === "keys"
-                    ? "Tìm theo chuỗi license key..."
-                    : "Tìm theo nội dung bình luận..."
-            }
-            className="w-full rounded-xl border border-white/10 bg-[#06060A] py-2 pr-3 pl-9 text-xs text-[#F8FAFC] placeholder:text-slate-500 focus:border-[#A855F7] focus:outline-none"
-          />
-        </div>
-
-        {activeTab === "products" && (
-          <select
-            aria-label="Lọc theo loại sản phẩm"
-            value={modeSelect}
-            onChange={(e) => {
-              const nextMode = e.target.value;
-              setModeSelect(nextMode);
-              navigateWithParams({ tab: "products", mode: nextMode, page: "1" });
-            }}
-            className="rounded-xl border border-white/10 bg-[#06060A] px-3 py-2 text-xs text-[#F8FAFC]"
-          >
-            <option value="">Tất cả loại mặt hàng</option>
-            <option value="paid_manual">Trả phí · Duyệt tay</option>
-            <option value="paid_auto">Trả phí · Tự động</option>
-            <option value="free_link">Miễn phí · Vượt link</option>
-            <option value="free_direct">Miễn phí · Nhận ngay</option>
-          </select>
-        )}
-
-        {activeTab === "keys" && (
-          <select
-            aria-label="Lọc theo sản phẩm"
-            value={keyProductFilter}
-            onChange={(e) => {
-              const nextPid = e.target.value;
-              setKeyProductFilter(nextPid);
-              navigateWithParams({ tab: "keys", productId: nextPid, page: "1" });
-            }}
-            className="rounded-xl border border-white/10 bg-[#06060A] px-3 py-2 text-xs text-[#F8FAFC]"
-          >
-            <option value="">Tất cả sản phẩm</option>
-            {productOptions.map((opt) => (
-              <option key={opt.id} value={opt.id}>
-                {opt.name}
-              </option>
-            ))}
-          </select>
-        )}
-
-        <button
-          type="submit"
-          className="rounded-xl border border-[#A855F7]/40 bg-[#A855F7]/20 px-4 py-2 text-xs font-semibold text-white transition hover:bg-[#A855F7]/30"
-        >
-          Lọc
-        </button>
-
-        {(searchQuery ||
-          (activeTab === "products" && modeFilter) ||
-          (activeTab === "keys" && selectedProductId)) && (
-          <Link
-            href={`/admin/products?tab=${activeTab}`}
-            onClick={() => {
-              setSearchInput("");
-              setModeSelect("");
-              setKeyProductFilter("");
-            }}
-            className="rounded-xl border border-white/10 bg-[#06060A] px-3 py-2 text-xs text-slate-300 hover:border-white/25"
-          >
-            Đặt lại
-          </Link>
-        )}
-      </form>
-
-      {/* Tab Content */}
+  const tabContentSection = useMemo(
+    () => (
       <section className="rounded-2xl border border-white/10 bg-[#0F0B1A] p-4 sm:p-6">
         {activeTab === "products" && (
           <>
@@ -1421,6 +1272,217 @@ export function ProductsAdminClient({
           queryParams={baseQueryParams}
         />
       </section>
+    ),
+    [
+      activeTab,
+      products,
+      categories,
+      keys,
+      reviews,
+      categoryNameMap,
+      isPending,
+      copiedRowSlug,
+      permissions.canKeys,
+      currentPage,
+      totalPages,
+      totalItems,
+      baseQueryParams,
+      openEditProduct,
+      handleToggleVisibility,
+      handleCopyRowFreeUrl,
+      openImportKeysModal,
+      handleDeleteProduct,
+      openEditCategory,
+      handleDeleteCategory,
+      handleDeleteAvailableKey,
+      handleToggleReview,
+      handleDeleteReview,
+    ]
+  );
+
+  return (
+    <div className="space-y-6">
+      <div className="flex flex-wrap items-center justify-between gap-4">
+        <div>
+          <h1 className="text-2xl font-bold text-[#F8FAFC]">
+            Quản lý Sản phẩm, Danh mục, Key &amp; Đánh giá
+          </h1>
+          <p className="text-xs text-slate-400">
+            Mỗi thao tác ghi đều tạo bản ghi Audit Log và kiểm tra phân quyền chi tiết.
+          </p>
+        </div>
+
+        <div className="flex flex-wrap items-center gap-2">
+          {permissions.canProducts && activeTab === "products" && (
+            <button
+              type="button"
+              onClick={openCreateProduct}
+              className="inline-flex items-center gap-1.5 rounded-xl bg-gradient-to-r from-[#A855F7] to-[#3B82F6] px-4 py-2 text-xs font-semibold text-white transition hover:opacity-95"
+            >
+              <Plus className="h-4 w-4" />
+              <span>Thêm sản phẩm</span>
+            </button>
+          )}
+          {permissions.canProducts && activeTab === "categories" && (
+            <button
+              type="button"
+              onClick={openCreateCategory}
+              className="inline-flex items-center gap-1.5 rounded-xl bg-gradient-to-r from-[#A855F7] to-[#3B82F6] px-4 py-2 text-xs font-semibold text-white transition hover:opacity-95"
+            >
+              <Plus className="h-4 w-4" />
+              <span>Thêm danh mục</span>
+            </button>
+          )}
+          {permissions.canKeys && activeTab === "keys" && (
+            <button
+              type="button"
+              onClick={() => openImportKeysModal()}
+              className="inline-flex items-center gap-1.5 rounded-xl bg-gradient-to-r from-[#A855F7] to-[#3B82F6] px-4 py-2 text-xs font-semibold text-white transition hover:opacity-95"
+            >
+              <Plus className="h-4 w-4" />
+              <span>Nhập kho Key</span>
+            </button>
+          )}
+        </div>
+      </div>
+
+      {/* Tabs */}
+      <div className="flex flex-wrap items-center gap-2 border-b border-white/10 pb-3">
+        {tabs
+          .filter((tab) => tab.allowed)
+          .map((tab) => {
+            const Icon = tab.icon;
+            const isActive = activeTab === tab.id;
+            return (
+              <Link
+                key={tab.id}
+                href={`/admin/products?tab=${tab.id}`}
+                className={`inline-flex items-center gap-1.5 rounded-xl border px-3.5 py-2 text-xs font-medium transition ${
+                  isActive
+                    ? "border-[#A855F7] bg-[#A855F7]/20 text-white"
+                    : "border-white/10 bg-[#0F0B1A] text-slate-300 hover:border-white/25"
+                }`}
+              >
+                <Icon className="h-3.5 w-3.5" />
+                <span>{tab.label}</span>
+              </Link>
+            );
+          })}
+      </div>
+
+      {feedback && (
+        <div
+          role={feedback.type === "error" ? "alert" : "status"}
+          className={`flex items-center justify-between gap-3 rounded-xl border px-4 py-3 text-sm ${
+            feedback.type === "error"
+              ? "border-red-500/30 bg-red-500/10 text-red-200"
+              : "border-emerald-500/30 bg-emerald-500/10 text-emerald-200"
+          }`}
+        >
+          <span className="flex items-center gap-2">
+            <CheckCircle2 className="h-4 w-4 shrink-0" />
+            <span>{feedback.text}</span>
+          </span>
+          <button
+            type="button"
+            onClick={() => setFeedback(null)}
+            aria-label="Đóng thông báo"
+            className="text-xs opacity-70 hover:opacity-100"
+          >
+            <X className="h-4 w-4" />
+          </button>
+        </div>
+      )}
+
+      {/* Search & Filter Bar */}
+      <form
+        onSubmit={handleSearchSubmit}
+        className="flex flex-wrap items-center gap-3 rounded-2xl border border-white/10 bg-[#0F0B1A] p-4"
+      >
+        <div className="relative min-w-[200px] flex-1">
+          <Search className="pointer-events-none absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 text-slate-400" />
+          <input
+            type="search"
+            value={searchInput}
+            onChange={(e) => setSearchInput(e.target.value)}
+            placeholder={
+              activeTab === "products"
+                ? "Tìm theo tên hoặc mô tả sản phẩm..."
+                : activeTab === "categories"
+                  ? "Tìm danh mục theo tên hoặc slug..."
+                  : activeTab === "keys"
+                    ? "Tìm theo chuỗi license key..."
+                    : "Tìm theo nội dung bình luận..."
+            }
+            className="w-full rounded-xl border border-white/10 bg-[#06060A] py-2 pr-3 pl-9 text-xs text-[#F8FAFC] placeholder:text-slate-500 focus:border-[#A855F7] focus:outline-none"
+          />
+        </div>
+
+        {activeTab === "products" && (
+          <select
+            aria-label="Lọc theo loại sản phẩm"
+            value={modeSelect}
+            onChange={(e) => {
+              const nextMode = e.target.value;
+              setModeSelect(nextMode);
+              navigateWithParams({ tab: "products", mode: nextMode, page: "1" });
+            }}
+            className="rounded-xl border border-white/10 bg-[#06060A] px-3 py-2 text-xs text-[#F8FAFC]"
+          >
+            <option value="">Tất cả loại mặt hàng</option>
+            <option value="paid_manual">Trả phí · Duyệt tay</option>
+            <option value="paid_auto">Trả phí · Tự động</option>
+            <option value="free_link">Miễn phí · Vượt link</option>
+            <option value="free_direct">Miễn phí · Nhận ngay</option>
+          </select>
+        )}
+
+        {activeTab === "keys" && (
+          <select
+            aria-label="Lọc theo sản phẩm"
+            value={keyProductFilter}
+            onChange={(e) => {
+              const nextPid = e.target.value;
+              setKeyProductFilter(nextPid);
+              navigateWithParams({ tab: "keys", productId: nextPid, page: "1" });
+            }}
+            className="rounded-xl border border-white/10 bg-[#06060A] px-3 py-2 text-xs text-[#F8FAFC]"
+          >
+            <option value="">Tất cả sản phẩm</option>
+            {productOptions.map((opt) => (
+              <option key={opt.id} value={opt.id}>
+                {opt.name}
+              </option>
+            ))}
+          </select>
+        )}
+
+        <button
+          type="submit"
+          className="rounded-xl border border-[#A855F7]/40 bg-[#A855F7]/20 px-4 py-2 text-xs font-semibold text-white transition hover:bg-[#A855F7]/30"
+        >
+          Lọc
+        </button>
+
+        {(searchQuery ||
+          (activeTab === "products" && modeFilter) ||
+          (activeTab === "keys" && selectedProductId)) && (
+          <Link
+            href={`/admin/products?tab=${activeTab}`}
+            onClick={() => {
+              setSearchInput("");
+              setModeSelect("");
+              setKeyProductFilter("");
+            }}
+            className="rounded-xl border border-white/10 bg-[#06060A] px-3 py-2 text-xs text-slate-300 hover:border-white/25"
+          >
+            Đặt lại
+          </Link>
+        )}
+      </form>
+
+      {/* Tab Content */}
+      {tabContentSection}
 
       {/* Product Modal */}
       {productModalOpen && (

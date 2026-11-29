@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { Suspense } from "react";
-import Loading from "@/app/loading";
+import { PageSectionSkeleton } from "@/components/shared/PageSectionSkeleton";
 import { DepositClient } from "@/components/member/DepositClient";
 import { ErrorState } from "@/components/shared/ErrorState";
 import { requireUserOrRedirect } from "@/lib/auth/guards";
@@ -9,11 +9,12 @@ import { getSiteSettings } from "@/lib/settings/site-settings";
 import { tryCreateClient } from "@/lib/supabase/server";
 
 async function DepositContent() {
-  const ctx = await requireUserOrRedirect("/deposit");
-  const settings = await getSiteSettings();
+  const [ctx, settings, supabase] = await Promise.all([
+    requireUserOrRedirect("/deposit"),
+    getSiteSettings(),
+    tryCreateClient(),
+  ]);
   const zalopayConfigured = isZaloPayConfigured();
-
-  const supabase = await tryCreateClient();
   if (!supabase) {
     return (
       <main className="mx-auto max-w-5xl px-4 py-10">
@@ -107,7 +108,11 @@ async function DepositContent() {
 
 export default function DepositPage() {
   return (
-    <Suspense fallback={<Loading />}>
+    <Suspense
+      fallback={
+        <PageSectionSkeleton className="mx-auto max-w-5xl px-4 py-8 sm:py-12" />
+      }
+    >
       <DepositContent />
     </Suspense>
   );

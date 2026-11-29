@@ -24,7 +24,7 @@ import { isSafeProductImageUrl } from "@/components/store/ProductCard";
 import { ProductGallery } from "@/components/store/ProductGallery";
 import { PurchaseModal } from "@/components/store/PurchaseModal";
 import { ReviewSection, type PublicReviewItem } from "@/components/store/ReviewSection";
-import { getAuthContext } from "@/lib/auth/guards";
+import { getOptionalAuthContextFast } from "@/lib/auth/optional-auth";
 import { getProductDetailBySlug } from "@/lib/catalog/store-catalog";
 import { tryCreateClient } from "@/lib/supabase/server";
 
@@ -62,7 +62,7 @@ async function ProductDetailContent({
 
   const [snapshot, ctx] = await Promise.all([
     getProductDetailBySlug(slug),
-    getAuthContext(),
+    getOptionalAuthContextFast(),
   ]);
 
   if (!snapshot.configured) {

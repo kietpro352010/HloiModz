@@ -93,11 +93,12 @@ dialog::backdrop {
   backdrop-filter: blur(6px);
 }
 
-@media (prefers-reduced-motion: no-preference) {
-  html {
-    scroll-behavior: smooth;
-  }
+.cv-section {
+  content-visibility: auto;
+  contain-intrinsic-size: auto 480px;
+}
 
+@media (prefers-reduced-motion: no-preference) {
   details::details-content {
     interpolate-size: allow-keywords;
     overflow: clip;

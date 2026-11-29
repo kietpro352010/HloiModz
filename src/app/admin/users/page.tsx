@@ -1,7 +1,7 @@
 import { ShieldAlert } from "lucide-react";
 import Link from "next/link";
 import { Suspense } from "react";
-import Loading from "@/app/loading";
+import { PageSectionSkeleton } from "@/components/shared/PageSectionSkeleton";
 import { UsersAdminClient } from "@/components/admin/UsersAdminClient";
 import { ErrorState } from "@/components/shared/ErrorState";
 import { getAdminPageAccessOrRedirect } from "@/lib/auth/guards";
@@ -24,7 +24,11 @@ async function UsersAdminContent({
 }: {
   searchParamsPromise: Promise<RawSearchParams>;
 }) {
-  const access = await getAdminPageAccessOrRedirect("manage_users");
+  const [access, supabase, params] = await Promise.all([
+    getAdminPageAccessOrRedirect("manage_users"),
+    tryCreateClient(),
+    searchParamsPromise,
+  ]);
   if (!access.allowed) {
     return (
       <div
@@ -48,7 +52,6 @@ async function UsersAdminContent({
     );
   }
 
-  const supabase = await tryCreateClient();
   if (!supabase) {
     return (
       <ErrorState
@@ -58,7 +61,6 @@ async function UsersAdminContent({
     );
   }
 
-  const params = await searchParamsPromise;
   const q = readParam(params, "q").slice(0, 100);
   const rawRole = readParam(params, "role");
   const roleFilter: UserRole | "" =
@@ -132,7 +134,7 @@ export default function AdminUsersPage({
   searchParams: Promise<RawSearchParams>;
 }) {
   return (
-    <Suspense fallback={<Loading />}>
+    <Suspense fallback={<PageSectionSkeleton />}>
       <UsersAdminContent searchParamsPromise={searchParams} />
     </Suspense>
   );

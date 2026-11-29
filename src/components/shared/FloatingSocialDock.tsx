@@ -150,7 +150,7 @@ export function FloatingSocialDock({
       {!collapsed && (
         <nav
           aria-label="Kênh tham gia nhanh Discord, Zalo, TikTok"
-          className="flex flex-col gap-1.5 rounded-2xl border border-white/12 bg-[#0B0B14]/92 p-1.5 shadow-[0_14px_34px_rgba(0,0,0,0.65)] backdrop-blur-md"
+          className="flex flex-col gap-1.5 rounded-2xl border border-white/12 bg-[#0B0B14]/95 p-1.5 shadow-[0_14px_34px_rgba(0,0,0,0.65)]"
         >
           {channels.map((ch) => {
             const sharedClass = `group inline-flex min-h-9 items-center gap-2 rounded-xl border bg-[#06060A]/90 px-2.5 py-1.5 text-xs font-semibold text-slate-100 transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent-primary)] ${ch.accentClass}`;
@@ -203,7 +203,7 @@ export function FloatingSocialDock({
         aria-label={
           collapsed ? "Mở thanh liên kết Discord, Zalo, TikTok" : "Thu gọn thanh liên kết"
         }
-        className="inline-flex h-8 items-center gap-1.5 rounded-full border border-white/15 bg-[#0B0B14]/92 px-3 text-[11px] font-semibold text-slate-200 shadow-lg shadow-black/50 backdrop-blur-md transition-colors hover:border-[var(--accent-primary)]/60 hover:text-white"
+        className="inline-flex h-8 items-center gap-1.5 rounded-full border border-white/15 bg-[#0B0B14]/95 px-3 text-[11px] font-semibold text-slate-200 shadow-lg shadow-black/50 transition-colors hover:border-[var(--accent-primary)]/60 hover:text-white"
       >
         <Share2 className="h-3.5 w-3.5 text-[var(--accent-primary)]" aria-hidden="true" />
         <span>{collapsed ? "Cộng đồng" : "Thu gọn"}</span>

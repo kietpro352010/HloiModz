@@ -11,7 +11,7 @@ import Image from "next/image";
 import Link from "next/link";
 import { Suspense } from "react";
 import { logoutAction } from "@/app/(auth)/actions";
-import Loading from "@/app/loading";
+import { PageSectionSkeleton } from "@/components/shared/PageSectionSkeleton";
 import { AccountProfileForm } from "@/components/member/AccountProfileForm";
 import { ChangePasswordForm } from "@/components/member/ChangePasswordForm";
 import { evaluateStaffAccess, requireUserOrRedirect } from "@/lib/auth/guards";
@@ -232,7 +232,11 @@ async function AccountContent() {
 
 export default function AccountPage() {
   return (
-    <Suspense fallback={<Loading />}>
+    <Suspense
+      fallback={
+        <PageSectionSkeleton className="mx-auto max-w-4xl px-4 py-8 sm:py-12" />
+      }
+    >
       <AccountContent />
     </Suspense>
   );

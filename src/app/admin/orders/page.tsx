@@ -1,7 +1,7 @@
 import { ShieldAlert } from "lucide-react";
 import Link from "next/link";
 import { Suspense } from "react";
-import Loading from "@/app/loading";
+import { PageSectionSkeleton } from "@/components/shared/PageSectionSkeleton";
 import {
   OrdersAdminClient,
   type AdminOrderListItem,
@@ -28,7 +28,11 @@ async function OrdersAdminContent({
 }: {
   searchParamsPromise: Promise<RawSearchParams>;
 }) {
-  const access = await getAdminPageAccessOrRedirect("manage_orders");
+  const [access, supabase, params] = await Promise.all([
+    getAdminPageAccessOrRedirect("manage_orders"),
+    tryCreateClient(),
+    searchParamsPromise,
+  ]);
   if (!access.allowed) {
     return (
       <div
@@ -52,7 +56,6 @@ async function OrdersAdminContent({
     );
   }
 
-  const supabase = await tryCreateClient();
   if (!supabase) {
     return (
       <ErrorState
@@ -62,7 +65,6 @@ async function OrdersAdminContent({
     );
   }
 
-  const params = await searchParamsPromise;
   const q = readParam(params, "q").slice(0, 100);
   const rawStatus = readParam(params, "status");
   const statusFilter: OrderStatus | "" =
@@ -175,7 +177,7 @@ export default function AdminOrdersPage({
   searchParams: Promise<RawSearchParams>;
 }) {
   return (
-    <Suspense fallback={<Loading />}>
+    <Suspense fallback={<PageSectionSkeleton />}>
       <OrdersAdminContent searchParamsPromise={searchParams} />
     </Suspense>
   );

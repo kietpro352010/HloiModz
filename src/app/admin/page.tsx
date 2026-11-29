@@ -16,7 +16,7 @@ import {
 } from "lucide-react";
 import Link from "next/link";
 import { Suspense } from "react";
-import Loading from "@/app/loading";
+import { PageSectionSkeleton } from "@/components/shared/PageSectionSkeleton";
 import type { DailyRevenuePoint } from "@/components/admin/RevenueChart";
 import { RevenueChartLoader } from "@/components/admin/RevenueChartLoader";
 import { ErrorState } from "@/components/shared/ErrorState";
@@ -159,12 +159,14 @@ async function fetchDashboardSnapshot(supabase: SupabaseClient<Database>) {
 }
 
 async function AdminDashboardContent() {
-  const access = await getAdminPageAccessOrRedirect();
+  const [access, supabase] = await Promise.all([
+    getAdminPageAccessOrRedirect(),
+    tryCreateClient(),
+  ]);
   if (!access.allowed) {
     return null;
   }
 
-  const supabase = await tryCreateClient();
   if (!supabase) {
     return (
       <ErrorState
@@ -575,7 +577,7 @@ async function AdminDashboardContent() {
 
 export default function AdminHomePage() {
   return (
-    <Suspense fallback={<Loading />}>
+    <Suspense fallback={<PageSectionSkeleton />}>
       <AdminDashboardContent />
     </Suspense>
   );

@@ -6,8 +6,10 @@ import { evaluateStaffAccess, requireUserOrRedirect } from "@/lib/auth/guards";
 import { getSiteSettings } from "@/lib/settings/site-settings";
 
 async function MemberGate({ children }: { children: ReactNode }) {
-  const ctx = await requireUserOrRedirect("/account");
-  const settings = await getSiteSettings();
+  const [ctx, settings] = await Promise.all([
+    requireUserOrRedirect("/account"),
+    getSiteSettings(),
+  ]);
 
   if (settings.maintenance_mode && !evaluateStaffAccess(ctx.profile).ok) {
     return <MaintenanceView settings={settings} />;

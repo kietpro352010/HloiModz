@@ -1,14 +1,17 @@
 import { ShieldAlert } from "lucide-react";
 import Link from "next/link";
 import { Suspense } from "react";
-import Loading from "@/app/loading";
+import { PageSectionSkeleton } from "@/components/shared/PageSectionSkeleton";
 import { SettingsAdminClient } from "@/components/admin/SettingsAdminClient";
 import { getMaskedZaloPayStatus } from "@/lib/admin/audit";
 import { getAdminPageAccessOrRedirect } from "@/lib/auth/guards";
 import { getSiteSettings } from "@/lib/settings/site-settings";
 
 async function SettingsAdminContent() {
-  const access = await getAdminPageAccessOrRedirect("manage_settings");
+  const [access, settings] = await Promise.all([
+    getAdminPageAccessOrRedirect("manage_settings"),
+    getSiteSettings(),
+  ]);
   if (!access.allowed) {
     return (
       <div
@@ -32,7 +35,6 @@ async function SettingsAdminContent() {
     );
   }
 
-  const settings = await getSiteSettings();
   const zalopayStatus = getMaskedZaloPayStatus();
 
   return (
@@ -45,7 +47,7 @@ async function SettingsAdminContent() {
 
 export default function AdminSettingsPage() {
   return (
-    <Suspense fallback={<Loading />}>
+    <Suspense fallback={<PageSectionSkeleton />}>
       <SettingsAdminContent />
     </Suspense>
   );

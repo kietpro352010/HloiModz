@@ -126,7 +126,11 @@ export function TransactionsAdminClient({
     if (qVal) params.set("q", qVal);
     if (tabVal === "deposits" && statusVal) params.set("status", statusVal);
     if (tabVal === "ledger" && typeVal) params.set("type", typeVal);
-    router.push(`/admin/transactions?${params.toString()}`);
+    startTransition(() => {
+      router.push(`/admin/transactions?${params.toString()}`, {
+        scroll: false,
+      });
+    });
   };
 
   const handleReconcileNow = (deposit: AdminDepositItem) => {

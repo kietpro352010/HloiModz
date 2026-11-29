@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
-import Loading from "@/app/loading";
+import { PageSectionSkeleton } from "@/components/shared/PageSectionSkeleton";
 import { OrderInvoiceClient } from "@/components/member/OrderInvoiceClient";
 import { ErrorState } from "@/components/shared/ErrorState";
 import { requireUserOrRedirect } from "@/lib/auth/guards";
@@ -31,15 +31,15 @@ async function OrderDetailContent({
   } catch {
     notFound();
   }
-  const ctx = await requireUserOrRedirect(
-    `/orders/${encodeURIComponent(orderCode)}`
-  );
+  const [ctx, supabase] = await Promise.all([
+    requireUserOrRedirect(`/orders/${encodeURIComponent(orderCode)}`),
+    tryCreateClient(),
+  ]);
 
   if (!orderCode) {
     notFound();
   }
 
-  const supabase = await tryCreateClient();
   if (!supabase) {
     return (
       <main className="mx-auto max-w-4xl px-4 py-10">
@@ -141,7 +141,11 @@ async function OrderDetailContent({
 
 export default function OrderDetailPage(props: OrderDetailPageProps) {
   return (
-    <Suspense fallback={<Loading />}>
+    <Suspense
+      fallback={
+        <PageSectionSkeleton className="mx-auto max-w-4xl px-4 py-8 sm:py-12" />
+      }
+    >
       <OrderDetailContent paramsPromise={props.params} />
     </Suspense>
   );

@@ -184,7 +184,9 @@ Nếu bạn nhấn **New + → Web Service** (chế độ tạo thủ công khô
 ### Cách 3: Docker Container ([`Dockerfile`](./Dockerfile) — tối ưu Render Free 512 MB RAM / 5 GB băng thông)
 
 - Repo đi kèm `Dockerfile` multi-stage chạy bằng `node:24-alpine` với user non-root `nextjs`, cổng `10000`, khởi chạy qua [`index.js`](./index.js) với `--max-old-space-size=384`, `UV_THREADPOOL_SIZE=4`, `RAYON_NUM_THREADS=2` và `experimental.cpus: 2`. Khi build image, nhớ nhập `NEXT_PUBLIC_SUPABASE_URL` đúng định dạng `https://<project-id>.supabase.co` (nếu thiếu/sai tạm thời, hệ thống vẫn không sập build và kiểm tra nhanh qua `/api/health` → `"supabaseUrlValid"`).
-- Tối ưu **5 GB/tháng** Render & Supabase Free: tắt `/_next/image` proxy trên Render (`images.unoptimized: true`), nén ảnh upload thành WebP ngay trên trình duyệt Admin kèm `cacheControl: "31536000"` (`1` năm), cache Server `site_settings`/`music_tracks` theo `days`, danh mục `catalog` theo `hours` với `PRODUCT_CARD_SELECT` gọn nhẹ, và bỏ qua Supabase Auth RPC ở `proxy.ts` khi khách chưa đăng nhập (`sb-*` cookie).
+- Tối ưu **5 GB/tháng** Render & Supabase Free + **Chống khựng lag (v4.5)**:
+  - Băng thông & Ảnh: tắt `/_next/image` proxy trên Render (`images.unoptimized: true`), nén ảnh upload thành WebP ngay trên trình duyệt Admin kèm `cacheControl: "31536000"` (`1` năm), cache Server `site_settings`/`music_tracks` theo `days` và `catalog` theo `hours` với `PRODUCT_CARD_SELECT`.
+  - Tốc độ điều hướng & Tương tác (INP / Smooth UX): bỏ `<Suspense fallback={<Loading />}>` bọc toàn trang Storefront bằng `getOptionalAuthContextFast()` (`sb-*` cookie check 0ms cho khách vãng lai + `desktopAuthSlot`/`mobileAuthSlot` stream độc lập), song song hóa truy vấn `Promise.all` và gộp count+list 1-query ở trang Thành viên & Admin, dùng `PageSectionSkeleton` ổn định bố cục, `{ scroll: false }` + `AdminNav` optimistic tab highlight, cô lập render các phân khu form Admin CMS bằng `useMemo`/`useCallback`, `.cv-section` (`content-visibility: auto`) dưới màn hình đầu và bỏ `backdrop-blur-md` chồng lớp trên các widget phụ.
 
 ---
 
@@ -228,15 +230,14 @@ npx.cmd playwright test
 
 > Lưu ý: Tắt dev server (`npm.cmd run dev`) trước khi chạy `npm.cmd run build` và `npx.cmd playwright test` trên Windows để tránh khóa thư mục `.next` và đụng cổng `3000`.
 
-### Trạng thái kiểm thử cục bộ (Bản v4.4 mới nhất)
+### Trạng thái kiểm thử cục bộ (Bản v4.5 mới nhất)
 
 | Lệnh (`$env:CI="true"`) | Kết quả | Chi tiết thực tế |
 |---|---|---|
-| `npm.cmd run db:bundle` | PASS (exit code 0) | Gộp 8 migrations (`0001` → `0008`) -> `supabase\full-setup.sql` |
 | `npm.cmd run typecheck` | PASS (exit code 0) | `tsc --noEmit` (`strict: true`, `noUncheckedIndexedAccess: true`), 0 lỗi |
 | `npm.cmd run lint` | PASS (exit code 0) | `eslint`, 0 lỗi / 0 cảnh báo |
-| `npm.cmd run test` | PASS (exit code 0) | **10 test files, 108/108 tests passed** (`render-entrypoint.test.ts` + URL sanitizer/proxy skip, CMS v4.3, Username Auth, `free_public_code`, PGlite WASM & concurrency race) |
-| `npm.cmd run build` *(kèm giả lập URL Supabase sai)* | PASS (exit code 0) | Không crash khi `NEXT_PUBLIC_SUPABASE_URL` sai định dạng; `next build` chuẩn (Next.js 16.4.6, `cpus: 2`), **35/35 routes** |
+| `npm.cmd run test` | PASS (exit code 0) | **11 test files, 112/112 tests passed** (`v4-5-performance.test.ts` + `render-entrypoint.test.ts`, CMS v4.3, Username Auth, `free_public_code`, PGlite WASM & concurrency race) |
+| `npm.cmd run build` | PASS (exit code 0) | `next build` chuẩn (Next.js 16.4.6, Partial Prerender + Cache Components, `cpus: 2`), **35/35 routes** |
 | `npm.cmd run check:secrets` | PASS (exit code 0) | `[check-secrets] Clean (51 files scanned in .next/static).` |
 | `npx.cmd playwright test` | PASS (exit code 0) | **18/18 E2E tests passed** tại viewport `375x812` & `1440x900` |
 | Quét `TODO` / `FIXME` & Cô lập bundle | PASS | `TODO_FIXME_COUNT=0`, `RECHARTS_IN_STORE=0`, `ADMIN_PW_IN_STATIC=0` |

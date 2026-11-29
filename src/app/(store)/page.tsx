@@ -251,7 +251,7 @@ async function HomeCatalogSections({
       {showFree && data.freeProducts.length > 0 && (
         <section
           aria-labelledby="free-products-heading"
-          className="mx-auto max-w-6xl px-4 py-12 sm:px-6"
+          className="cv-section mx-auto max-w-6xl px-4 py-12 sm:px-6"
         >
           <div className="mb-6 flex flex-wrap items-end justify-between gap-4">
             <div>
@@ -302,7 +302,7 @@ async function HomeCatalogSections({
       {showNewest && data.newestProducts.length > 0 && (
         <section
           aria-labelledby="newest-products-heading"
-          className="mx-auto max-w-6xl px-4 py-12 sm:px-6"
+          className="cv-section mx-auto max-w-6xl px-4 py-12 sm:px-6"
         >
           <div className="mb-6 flex flex-wrap items-end justify-between gap-4">
             <div>
@@ -347,7 +347,7 @@ async function HomeCatalogSections({
       {showRecentReviews && data.recentReviews.length > 0 && (
         <section
           aria-labelledby="recent-reviews-heading"
-          className="mx-auto max-w-6xl px-4 py-12 sm:px-6"
+          className="cv-section mx-auto max-w-6xl px-4 py-12 sm:px-6"
         >
           <div className="mb-6 flex flex-wrap items-end justify-between gap-4">
             <div>
@@ -668,7 +668,7 @@ export default async function HomePage() {
       {sections.show_how_it_works && content.how_it_works_steps.length > 0 && (
         <section
           aria-labelledby="how-it-works-heading"
-          className="mx-auto max-w-6xl px-4 py-12 sm:px-6"
+          className="cv-section mx-auto max-w-6xl px-4 py-12 sm:px-6"
         >
           <div className="rounded-2xl border border-white/10 bg-[var(--bg-secondary)] p-6 sm:p-8">
             <div className="mb-8 max-w-xl">
@@ -721,20 +721,22 @@ export default async function HomePage() {
       )}
 
       {sections.show_faq && (
-        <CommercialFaqSection
-          items={settings.faq_items}
-          supportEmail={settings.support.email}
-          discordUrl={settings.support.discord_url}
-          eyebrow={content.faq_eyebrow}
-          title={content.faq_title}
-          description={content.faq_description}
-        />
+        <div className="cv-section">
+          <CommercialFaqSection
+            items={settings.faq_items}
+            supportEmail={settings.support.email}
+            discordUrl={settings.support.discord_url}
+            eyebrow={content.faq_eyebrow}
+            title={content.faq_title}
+            description={content.faq_description}
+          />
+        </div>
       )}
 
       {sections.show_bottom_cta && (
         <section
           aria-labelledby="bottom-cta-heading"
-          className="mx-auto max-w-6xl px-4 pt-4 sm:px-6"
+          className="cv-section mx-auto max-w-6xl px-4 pt-4 sm:px-6"
         >
           <div className="relative overflow-hidden rounded-2xl border border-[var(--accent-primary)]/35 bg-[var(--bg-secondary)] p-6 sm:p-8">
             <div

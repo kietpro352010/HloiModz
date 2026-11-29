@@ -63,7 +63,7 @@ export function HeroLivePreview() {
   }
 
   return (
-    <div className="relative overflow-hidden rounded-2xl border border-white/15 bg-[var(--bg-secondary)]/95 shadow-2xl shadow-black/60 backdrop-blur-md">
+    <div className="relative overflow-hidden rounded-2xl border border-white/15 bg-[var(--bg-secondary)]/95 shadow-2xl shadow-black/60">
       <div
         aria-hidden="true"
         className="pointer-events-none absolute inset-x-0 top-0 h-px bg-gradient-to-r from-transparent via-[var(--accent-primary)]/70 to-transparent"

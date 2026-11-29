@@ -1,7 +1,7 @@
 import { ShieldAlert } from "lucide-react";
 import Link from "next/link";
 import { Suspense } from "react";
-import Loading from "@/app/loading";
+import { PageSectionSkeleton } from "@/components/shared/PageSectionSkeleton";
 import { AppearanceAdminClient } from "@/components/admin/AppearanceAdminClient";
 import { ErrorState } from "@/components/shared/ErrorState";
 import { evaluateStaffAccess, getAdminPageAccessOrRedirect } from "@/lib/auth/guards";
@@ -9,7 +9,11 @@ import { getSiteSettings } from "@/lib/settings/site-settings";
 import { tryCreateClient } from "@/lib/supabase/server";
 
 async function AppearanceAdminContent() {
-  const access = await getAdminPageAccessOrRedirect();
+  const [access, settings, supabase] = await Promise.all([
+    getAdminPageAccessOrRedirect(),
+    getSiteSettings(),
+    tryCreateClient(),
+  ]);
   if (!access.allowed) {
     return null;
   }
@@ -40,7 +44,6 @@ async function AppearanceAdminContent() {
     );
   }
 
-  const supabase = await tryCreateClient();
   if (!supabase) {
     return (
       <ErrorState
@@ -50,16 +53,13 @@ async function AppearanceAdminContent() {
     );
   }
 
-  const [settings, tracksRes] = await Promise.all([
-    getSiteSettings(),
-    canMusic
-      ? supabase
-          .from("music_tracks")
-          .select("*")
-          .order("sort_order", { ascending: true })
-          .order("created_at", { ascending: false })
-      : Promise.resolve({ data: [] }),
-  ]);
+  const tracksRes = canMusic
+    ? await supabase
+        .from("music_tracks")
+        .select("*")
+        .order("sort_order", { ascending: true })
+        .order("created_at", { ascending: false })
+    : { data: [] };
 
   return (
     <AppearanceAdminClient
@@ -73,7 +73,7 @@ async function AppearanceAdminContent() {
 
 export default function AdminAppearancePage() {
   return (
-    <Suspense fallback={<Loading />}>
+    <Suspense fallback={<PageSectionSkeleton />}>
       <AppearanceAdminContent />
     </Suspense>
   );

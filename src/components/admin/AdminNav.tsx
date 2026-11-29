@@ -4,6 +4,7 @@ import {
   ArrowLeft,
   History,
   LayoutDashboard,
+  Loader2,
   Package,
   Palette,
   Settings,
@@ -11,7 +12,8 @@ import {
   Users,
 } from "lucide-react";
 import Link from "next/link";
-import { usePathname } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
+import { useState, useTransition } from "react";
 import type { UserRole } from "@/lib/supabase/types";
 import { cn } from "@/lib/utils/cn";
 
@@ -32,18 +34,25 @@ const ADMIN_NAV_ITEMS = [
 
 export function AdminNav({ role, email }: AdminNavProps) {
   const pathname = usePathname();
+  const router = useRouter();
+  const [isPending, startTransition] = useTransition();
+  const [optimisticHref, setOptimisticHref] = useState<string | null>(null);
+  const effectivePath = isPending && optimisticHref ? optimisticHref : pathname;
 
   return (
     <div className="border-b border-white/10 bg-[#0F0B1A]/75">
       <div className="mx-auto flex max-w-7xl flex-col gap-3 px-4 py-3 sm:px-6 lg:flex-row lg:items-center lg:justify-between">
         <nav
           aria-label="Điều hướng quản trị"
+          aria-busy={isPending}
           className="flex flex-wrap items-center gap-1.5"
         >
           {ADMIN_NAV_ITEMS.map((item) => {
             const isActive = item.exact
-              ? pathname === item.href
-              : pathname === item.href || pathname.startsWith(`${item.href}/`);
+              ? effectivePath === item.href
+              : effectivePath === item.href ||
+                effectivePath.startsWith(`${item.href}/`);
+            const isLoadingTab = isPending && optimisticHref === item.href;
             const Icon = item.icon;
 
             return (
@@ -51,6 +60,23 @@ export function AdminNav({ role, email }: AdminNavProps) {
                 key={item.href}
                 href={item.href}
                 aria-current={isActive ? "page" : undefined}
+                onClick={(e) => {
+                  if (
+                    e.metaKey ||
+                    e.ctrlKey ||
+                    e.shiftKey ||
+                    e.altKey ||
+                    e.button !== 0
+                  ) {
+                    return;
+                  }
+                  if (pathname === item.href) return;
+                  e.preventDefault();
+                  setOptimisticHref(item.href);
+                  startTransition(() => {
+                    router.push(item.href);
+                  });
+                }}
                 className={cn(
                   "inline-flex items-center gap-1.5 rounded-xl border px-3 py-1.5 text-xs font-medium transition-colors",
                   isActive
@@ -58,13 +84,20 @@ export function AdminNav({ role, email }: AdminNavProps) {
                     : "border-white/10 bg-[#06060A]/60 text-slate-300 hover:border-white/25 hover:text-white"
                 )}
               >
-                <Icon
-                  className={cn(
-                    "h-3.5 w-3.5",
-                    isActive ? "text-[#c084fc]" : "text-slate-400"
-                  )}
-                  aria-hidden="true"
-                />
+                {isLoadingTab ? (
+                  <Loader2
+                    className="h-3.5 w-3.5 animate-spin text-[#c084fc]"
+                    aria-hidden="true"
+                  />
+                ) : (
+                  <Icon
+                    className={cn(
+                      "h-3.5 w-3.5",
+                      isActive ? "text-[#c084fc]" : "text-slate-400"
+                    )}
+                    aria-hidden="true"
+                  />
+                )}
                 <span>{item.label}</span>
               </Link>
             );

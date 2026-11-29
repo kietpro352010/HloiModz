@@ -25,7 +25,7 @@ import {
 } from "lucide-react";
 import Image from "next/image";
 import { useRouter } from "next/navigation";
-import { useState, useTransition } from "react";
+import { useCallback, useMemo, useState, useTransition } from "react";
 import {
   deleteMusicTrackAction,
   saveAppearanceSettingsAction,
@@ -243,7 +243,7 @@ export function AppearanceAdminClient({
     });
   };
 
-  const handleUploadHeroBanner = async (file: File | undefined) => {
+  const handleUploadHeroBanner = useCallback(async (file: File | undefined) => {
     if (!file) return;
     const validation = validateProductImageFile(file);
     if (!validation.ok) {
@@ -300,146 +300,146 @@ export function AppearanceAdminClient({
     } finally {
       setUploadingHeroBanner(false);
     }
-  };
+  }, []);
 
-  const handleUploadSlotMedia = async (
-    slotKey: SlotKey,
-    file: File | undefined
-  ) => {
-    if (!file) return;
-    const validation = validateHeroMediaFile(file);
-    if (!validation.ok) {
-      setFeedback({ type: "error", text: validation.error });
-      return;
-    }
+  const handleUploadSlotMedia = useCallback(
+    async (slotKey: SlotKey, file: File | undefined) => {
+      if (!file) return;
+      const validation = validateHeroMediaFile(file);
+      if (!validation.ok) {
+        setFeedback({ type: "error", text: validation.error });
+        return;
+      }
 
-    const supabase = tryCreateClient();
-    if (!supabase) {
-      setFeedback({
-        type: "error",
-        text: "Chưa cấu hình Supabase Storage trên trình duyệt.",
-      });
-      return;
-    }
-
-    setUploadingSlot(slotKey);
-    setFeedback(null);
-    try {
-      const prepared =
-        validation.detectedKind === "image"
-          ? await optimizeImageForUpload(file, "banner")
-          : { file, contentType: validation.contentType };
-      const storagePath = buildSafeStoragePath(
-        `hero/${slotKey}`,
-        prepared.file.name
-      );
-      const { error } = await supabase.storage
-        .from("public-media")
-        .upload(storagePath, prepared.file, {
-          contentType: prepared.contentType,
-          cacheControl: "31536000",
-          upsert: false,
-        });
-
-      if (error) {
+      const supabase = tryCreateClient();
+      if (!supabase) {
         setFeedback({
           type: "error",
-          text: `Tải media thất bại: ${error.message}`,
+          text: "Chưa cấu hình Supabase Storage trên trình duyệt.",
         });
         return;
       }
 
-      const {
-        data: { publicUrl },
-      } = supabase.storage.from("public-media").getPublicUrl(storagePath);
+      setUploadingSlot(slotKey);
+      setFeedback(null);
+      try {
+        const prepared =
+          validation.detectedKind === "image"
+            ? await optimizeImageForUpload(file, "banner")
+            : { file, contentType: validation.contentType };
+        const storagePath = buildSafeStoragePath(
+          `hero/${slotKey}`,
+          prepared.file.name
+        );
+        const { error } = await supabase.storage
+          .from("public-media")
+          .upload(storagePath, prepared.file, {
+            contentType: prepared.contentType,
+            cacheControl: "31536000",
+            upsert: false,
+          });
 
-      const detectedType =
-        validation.detectedKind === "video"
-          ? "video"
-          : validation.detectedKind === "lottie"
-            ? "lottie"
-            : "image";
+        if (error) {
+          setFeedback({
+            type: "error",
+            text: `Tải media thất bại: ${error.message}`,
+          });
+          return;
+        }
 
-      setSlots((prev) => ({
-        ...prev,
-        [slotKey]: {
-          ...prev[slotKey],
-          media_url: publicUrl,
-          media_type: detectedType,
-        },
-      }));
-      setFeedback({
-        type: "success",
-        text: `Đã tải media cho slot ${slotKey} lên Storage (public-media). Nhớ bấm Lưu giao diện để áp dụng.`,
-      });
-    } finally {
-      setUploadingSlot(null);
-    }
-  };
+        const {
+          data: { publicUrl },
+        } = supabase.storage.from("public-media").getPublicUrl(storagePath);
 
-  const handleUploadSlotPoster = async (
-    slotKey: SlotKey,
-    file: File | undefined
-  ) => {
-    if (!file) return;
-    const validation = validateProductImageFile(file);
-    if (!validation.ok) {
-      setFeedback({ type: "error", text: validation.error });
-      return;
-    }
+        const detectedType =
+          validation.detectedKind === "video"
+            ? "video"
+            : validation.detectedKind === "lottie"
+              ? "lottie"
+              : "image";
 
-    const supabase = tryCreateClient();
-    if (!supabase) {
-      setFeedback({
-        type: "error",
-        text: "Chưa cấu hình Supabase Storage trên trình duyệt.",
-      });
-      return;
-    }
-
-    setUploadingPosterSlot(slotKey);
-    setFeedback(null);
-    try {
-      const optimized = await optimizeImageForUpload(file, "banner");
-      const storagePath = buildSafeStoragePath(
-        `hero/${slotKey}/poster`,
-        optimized.file.name
-      );
-      const { error } = await supabase.storage
-        .from("public-media")
-        .upload(storagePath, optimized.file, {
-          contentType: optimized.contentType,
-          cacheControl: "31536000",
-          upsert: false,
+        setSlots((prev) => ({
+          ...prev,
+          [slotKey]: {
+            ...prev[slotKey],
+            media_url: publicUrl,
+            media_type: detectedType,
+          },
+        }));
+        setFeedback({
+          type: "success",
+          text: `Đã tải media cho slot ${slotKey} lên Storage (public-media). Nhớ bấm Lưu giao diện để áp dụng.`,
         });
+      } finally {
+        setUploadingSlot(null);
+      }
+    },
+    []
+  );
 
-      if (error) {
+  const handleUploadSlotPoster = useCallback(
+    async (slotKey: SlotKey, file: File | undefined) => {
+      if (!file) return;
+      const validation = validateProductImageFile(file);
+      if (!validation.ok) {
+        setFeedback({ type: "error", text: validation.error });
+        return;
+      }
+
+      const supabase = tryCreateClient();
+      if (!supabase) {
         setFeedback({
           type: "error",
-          text: `Tải ảnh poster thất bại: ${error.message}`,
+          text: "Chưa cấu hình Supabase Storage trên trình duyệt.",
         });
         return;
       }
 
-      const {
-        data: { publicUrl },
-      } = supabase.storage.from("public-media").getPublicUrl(storagePath);
+      setUploadingPosterSlot(slotKey);
+      setFeedback(null);
+      try {
+        const optimized = await optimizeImageForUpload(file, "banner");
+        const storagePath = buildSafeStoragePath(
+          `hero/${slotKey}/poster`,
+          optimized.file.name
+        );
+        const { error } = await supabase.storage
+          .from("public-media")
+          .upload(storagePath, optimized.file, {
+            contentType: optimized.contentType,
+            cacheControl: "31536000",
+            upsert: false,
+          });
 
-      setSlots((prev) => ({
-        ...prev,
-        [slotKey]: {
-          ...prev[slotKey],
-          poster_url: publicUrl,
-        },
-      }));
-      setFeedback({
-        type: "success",
-        text: `Đã tải ảnh poster dự phòng cho slot ${slotKey}. Nhớ bấm Lưu giao diện để áp dụng.`,
-      });
-    } finally {
-      setUploadingPosterSlot(null);
-    }
-  };
+        if (error) {
+          setFeedback({
+            type: "error",
+            text: `Tải ảnh poster thất bại: ${error.message}`,
+          });
+          return;
+        }
+
+        const {
+          data: { publicUrl },
+        } = supabase.storage.from("public-media").getPublicUrl(storagePath);
+
+        setSlots((prev) => ({
+          ...prev,
+          [slotKey]: {
+            ...prev[slotKey],
+            poster_url: publicUrl,
+          },
+        }));
+        setFeedback({
+          type: "success",
+          text: `Đã tải ảnh poster dự phòng cho slot ${slotKey}. Nhớ bấm Lưu giao diện để áp dụng.`,
+        });
+      } finally {
+        setUploadingPosterSlot(null);
+      }
+    },
+    []
+  );
 
   const handleUploadAudio = async (file: File | undefined) => {
     if (!file) return;
@@ -562,108 +562,21 @@ export function AppearanceAdminClient({
     });
   };
 
-  const handleDeleteTrack = (track: MusicTrack) => {
-    if (!window.confirm(`Xóa bài hát "${track.title}"?`)) return;
-    setFeedback(null);
-    startTransition(async () => {
-      const res = await deleteMusicTrackAction(track.id);
-      setFeedback({ type: res.ok ? "success" : "error", text: res.message });
-      if (res.ok) router.refresh();
-    });
-  };
+  const handleDeleteTrack = useCallback(
+    (track: MusicTrack) => {
+      if (!window.confirm(`Xóa bài hát "${track.title}"?`)) return;
+      setFeedback(null);
+      startTransition(async () => {
+        const res = await deleteMusicTrackAction(track.id);
+        setFeedback({ type: res.ok ? "success" : "error", text: res.message });
+        if (res.ok) router.refresh();
+      });
+    },
+    [router]
+  );
 
-  return (
-    <div className="space-y-8">
-      <div>
-        <h1 className="text-2xl font-bold text-[#F8FAFC]">
-          Tùy biến Giao diện, Hero &amp; Nhạc nền
-        </h1>
-        <p className="text-xs text-slate-400">
-          Chỉnh màu CSS theme, nội dung Hero, 3 slot nhân vật Gojo/Sukuna/Leon, hỗ trợ và danh sách nhạc nền.
-        </p>
-      </div>
-
-      {feedback && (
-        <div
-          role={feedback.type === "error" ? "alert" : "status"}
-          className={`flex items-center justify-between gap-3 rounded-xl border px-4 py-3 text-sm ${
-            feedback.type === "error"
-              ? "border-red-500/30 bg-red-500/10 text-red-200"
-              : "border-emerald-500/30 bg-emerald-500/10 text-emerald-200"
-          }`}
-        >
-          <span className="flex items-center gap-2">
-            <CheckCircle2 className="h-4 w-4 shrink-0" />
-            <span>{feedback.text}</span>
-          </span>
-          <button
-            type="button"
-            onClick={() => setFeedback(null)}
-            className="text-xs opacity-70 hover:opacity-100"
-          >
-            <X className="h-4 w-4" />
-          </button>
-        </div>
-      )}
-
-      {canTheme && (
-        <form onSubmit={handleSaveAppearance} className="space-y-6">
-          {/* Sticky Quick-Jump & Immediate Save Bar */}
-          <div className="sticky top-2 z-20 flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-[#A855F7]/30 bg-[#0B0814]/95 px-4 py-2.5 text-xs shadow-lg shadow-black/40 backdrop-blur-md">
-            <nav
-              aria-label="Chuyển nhanh mục tùy biến"
-              className="flex flex-wrap items-center gap-1.5"
-            >
-              {[
-                { href: "#theme-colors", label: "Bảng màu" },
-                { href: "#announcement-bars", label: "Thanh thông báo" },
-                { href: "#global-broadcast", label: "Thông báo tổng" },
-                { href: "#hero-content", label: "Tiêu đề & Nội dung" },
-                { href: "#character-media", label: "Ảnh Showcase" },
-                { href: "#social-support", label: "Zalo · TikTok · Discord" },
-                { href: "#faq-manager", label: "FAQ" },
-                { href: "#storefront-copy", label: "Văn bản & Menu" },
-              ].map((item) => (
-                <a
-                  key={item.href}
-                  href={item.href}
-                  className="rounded-lg border border-white/10 bg-[#06060A] px-2.5 py-1 text-[11px] font-medium text-slate-200 transition hover:border-[#A855F7]/50 hover:text-white"
-                >
-                  {item.label}
-                </a>
-              ))}
-              {canMusic && (
-                <a
-                  href="#music-manager"
-                  className="rounded-lg border border-white/10 bg-[#06060A] px-2.5 py-1 text-[11px] font-medium text-slate-200 transition hover:border-[#A855F7]/50 hover:text-white"
-                >
-                  Nhạc nền
-                </a>
-              )}
-            </nav>
-
-            <div className="flex items-center gap-2">
-              <a
-                href="/"
-                target="_blank"
-                rel="noopener noreferrer"
-                className="inline-flex items-center gap-1 rounded-xl border border-white/10 bg-[#06060A] px-3 py-1.5 font-medium text-slate-200 hover:border-white/25"
-              >
-                <ExternalLink className="h-3.5 w-3.5" />
-                <span>Xem trang chủ</span>
-              </a>
-              <button
-                type="submit"
-                disabled={isPending}
-                className="inline-flex items-center gap-1.5 rounded-xl bg-gradient-to-r from-[#A855F7] to-[#3B82F6] px-3.5 py-1.5 font-semibold text-white disabled:opacity-50"
-              >
-                <Save className="h-3.5 w-3.5" />
-                <span>{isPending ? "Đang lưu..." : "Lưu cấu hình"}</span>
-              </button>
-            </div>
-          </div>
-
-          {/* Theme Colors + Presets + Live Mini-Preview */}
+  const themeColorsSection = useMemo(
+    () => (
           <section
             id="theme-colors"
             className="scroll-mt-24 space-y-5 rounded-2xl border border-white/10 bg-[#0F0B1A] p-5 sm:p-6"
@@ -875,8 +788,12 @@ export function AppearanceAdminClient({
               </div>
             </div>
           </section>
+    ),
+    [theme, announcement.enabled, announcement.badge, announcement.text]
+  );
 
-          {/* Top Announcement Bar */}
+  const announcementBarsSection = useMemo(
+    () => (
           <section
             id="announcement-bars"
             className="scroll-mt-24 space-y-4 rounded-2xl border border-white/10 bg-[#0F0B1A] p-5 sm:p-6 text-xs"
@@ -960,8 +877,12 @@ export function AppearanceAdminClient({
               />
             </div>
           </section>
+    ),
+    [announcement]
+  );
 
-          {/* Global Broadcast Announcement */}
+  const globalBroadcastSection = useMemo(
+    () => (
           <section
             id="global-broadcast"
             className="scroll-mt-6 space-y-4 rounded-2xl border border-white/10 bg-[#0F0B1A] p-5 sm:p-6 text-xs"
@@ -1141,8 +1062,12 @@ export function AppearanceAdminClient({
               </div>
             </div>
           </section>
+    ),
+    [globalAnnouncement, isPending]
+  );
 
-          {/* Hero Section */}
+  const heroContentSection = useMemo(
+    () => (
           <section
             id="hero-content"
             className="scroll-mt-24 space-y-4 rounded-2xl border border-white/10 bg-[#0F0B1A] p-5 sm:p-6 text-xs"
@@ -1445,8 +1370,12 @@ export function AppearanceAdminClient({
               )}
             </div>
           </section>
+    ),
+    [hero, uploadingHeroBanner, handleUploadHeroBanner]
+  );
 
-          {/* Character Slots */}
+  const characterMediaSection = useMemo(
+    () => (
           <section
             id="character-media"
             className="scroll-mt-24 space-y-4 rounded-2xl border border-white/10 bg-[#0F0B1A] p-5 sm:p-6 text-xs"
@@ -1673,8 +1602,18 @@ export function AppearanceAdminClient({
               })}
             </div>
           </section>
+    ),
+    [
+      slots,
+      uploadingSlot,
+      uploadingPosterSlot,
+      handleUploadSlotMedia,
+      handleUploadSlotPoster,
+    ]
+  );
 
-          {/* Homepage Sections & Music Widget Toggle & Support */}
+  const socialSupportSection = useMemo(
+    () => (
           <section
             id="social-support"
             className="scroll-mt-24 space-y-4 rounded-2xl border border-white/10 bg-[#0F0B1A] p-5 sm:p-6 text-xs"
@@ -2091,8 +2030,12 @@ export function AppearanceAdminClient({
               </button>
             </div>
           </section>
+    ),
+    [sections, musicWidgetEnabled, support, faqItems, isPending]
+  );
 
-          {/* Storefront Copy, Nav Menu, Trust Bar, Steps & Bottom CTA */}
+  const storefrontCopySection = useMemo(
+    () => (
           <section
             id="storefront-copy"
             className="scroll-mt-24 space-y-5 rounded-2xl border border-white/10 bg-[#0F0B1A] p-5 sm:p-6 text-xs"
@@ -2718,11 +2661,12 @@ export function AppearanceAdminClient({
               </button>
             </div>
           </section>
-        </form>
-      )}
+    ),
+    [storefrontContent, isPending]
+  );
 
-      {/* Music Tracks CRUD */}
-      {canMusic && (
+  const musicManagerSection = useMemo(
+    () => (
         <section
           id="music-manager"
           className="scroll-mt-24 space-y-4 rounded-2xl border border-white/10 bg-[#0F0B1A] p-5 sm:p-6"
@@ -2818,7 +2762,112 @@ export function AppearanceAdminClient({
             </div>
           )}
         </section>
+    ),
+    [tracks, isPending, handleDeleteTrack]
+  );
+
+  return (
+    <div className="space-y-8">
+      <div>
+        <h1 className="text-2xl font-bold text-[#F8FAFC]">
+          Tùy biến Giao diện, Hero &amp; Nhạc nền
+        </h1>
+        <p className="text-xs text-slate-400">
+          Chỉnh màu CSS theme, nội dung Hero, 3 slot nhân vật Gojo/Sukuna/Leon, hỗ trợ và danh sách nhạc nền.
+        </p>
+      </div>
+
+      {feedback && (
+        <div
+          role={feedback.type === "error" ? "alert" : "status"}
+          className={`flex items-center justify-between gap-3 rounded-xl border px-4 py-3 text-sm ${
+            feedback.type === "error"
+              ? "border-red-500/30 bg-red-500/10 text-red-200"
+              : "border-emerald-500/30 bg-emerald-500/10 text-emerald-200"
+          }`}
+        >
+          <span className="flex items-center gap-2">
+            <CheckCircle2 className="h-4 w-4 shrink-0" />
+            <span>{feedback.text}</span>
+          </span>
+          <button
+            type="button"
+            onClick={() => setFeedback(null)}
+            className="text-xs opacity-70 hover:opacity-100"
+          >
+            <X className="h-4 w-4" />
+          </button>
+        </div>
       )}
+
+      {canTheme && (
+        <form onSubmit={handleSaveAppearance} className="space-y-6">
+          {/* Sticky Quick-Jump & Immediate Save Bar */}
+          <div className="sticky top-2 z-20 flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-[#A855F7]/30 bg-[#0B0814]/95 px-4 py-2.5 text-xs shadow-lg shadow-black/40">
+            <nav
+              aria-label="Chuyển nhanh mục tùy biến"
+              className="flex flex-wrap items-center gap-1.5"
+            >
+              {[
+                { href: "#theme-colors", label: "Bảng màu" },
+                { href: "#announcement-bars", label: "Thanh thông báo" },
+                { href: "#global-broadcast", label: "Thông báo tổng" },
+                { href: "#hero-content", label: "Tiêu đề & Nội dung" },
+                { href: "#character-media", label: "Ảnh Showcase" },
+                { href: "#social-support", label: "Zalo · TikTok · Discord" },
+                { href: "#faq-manager", label: "FAQ" },
+                { href: "#storefront-copy", label: "Văn bản & Menu" },
+              ].map((item) => (
+                <a
+                  key={item.href}
+                  href={item.href}
+                  className="rounded-lg border border-white/10 bg-[#06060A] px-2.5 py-1 text-[11px] font-medium text-slate-200 transition hover:border-[#A855F7]/50 hover:text-white"
+                >
+                  {item.label}
+                </a>
+              ))}
+              {canMusic && (
+                <a
+                  href="#music-manager"
+                  className="rounded-lg border border-white/10 bg-[#06060A] px-2.5 py-1 text-[11px] font-medium text-slate-200 transition hover:border-[#A855F7]/50 hover:text-white"
+                >
+                  Nhạc nền
+                </a>
+              )}
+            </nav>
+
+            <div className="flex items-center gap-2">
+              <a
+                href="/"
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex items-center gap-1 rounded-xl border border-white/10 bg-[#06060A] px-3 py-1.5 font-medium text-slate-200 hover:border-white/25"
+              >
+                <ExternalLink className="h-3.5 w-3.5" />
+                <span>Xem trang chủ</span>
+              </a>
+              <button
+                type="submit"
+                disabled={isPending}
+                className="inline-flex items-center gap-1.5 rounded-xl bg-gradient-to-r from-[#A855F7] to-[#3B82F6] px-3.5 py-1.5 font-semibold text-white disabled:opacity-50"
+              >
+                <Save className="h-3.5 w-3.5" />
+                <span>{isPending ? "Đang lưu..." : "Lưu cấu hình"}</span>
+              </button>
+            </div>
+          </div>
+
+          {themeColorsSection}
+          {announcementBarsSection}
+          {globalBroadcastSection}
+          {heroContentSection}
+          {characterMediaSection}
+          {socialSupportSection}
+          {storefrontCopySection}
+        </form>
+      )}
+
+      {canMusic && musicManagerSection}
 
       {/* Music Track Modal */}
       {trackModalOpen && (

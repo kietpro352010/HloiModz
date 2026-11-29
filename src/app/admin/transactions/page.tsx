@@ -1,7 +1,7 @@
 import { ShieldAlert } from "lucide-react";
 import Link from "next/link";
 import { Suspense } from "react";
-import Loading from "@/app/loading";
+import { PageSectionSkeleton } from "@/components/shared/PageSectionSkeleton";
 import {
   TransactionsAdminClient,
   type AdminAuditItem,
@@ -40,7 +40,11 @@ async function TransactionsAdminContent({
 }: {
   searchParamsPromise: Promise<RawSearchParams>;
 }) {
-  const access = await getAdminPageAccessOrRedirect();
+  const [access, supabase, params] = await Promise.all([
+    getAdminPageAccessOrRedirect(),
+    tryCreateClient(),
+    searchParamsPromise,
+  ]);
   if (!access.allowed) {
     return null;
   }
@@ -53,7 +57,6 @@ async function TransactionsAdminContent({
   const canLedger = canDeposits || canUsers;
   const canAudit = true;
 
-  const params = await searchParamsPromise;
   const rawTab = readParam(params, "tab");
 
   if (
@@ -95,7 +98,6 @@ async function TransactionsAdminContent({
               ? "ledger"
               : "audit";
 
-  const supabase = await tryCreateClient();
   if (!supabase) {
     return (
       <ErrorState
@@ -258,7 +260,7 @@ export default function AdminTransactionsPage({
   searchParams: Promise<RawSearchParams>;
 }) {
   return (
-    <Suspense fallback={<Loading />}>
+    <Suspense fallback={<PageSectionSkeleton />}>
       <TransactionsAdminContent searchParamsPromise={searchParams} />
     </Suspense>
   );

@@ -94,7 +94,7 @@ export function StoreFilterBar({
 
     const qs = params.toString();
     startTransition(() => {
-      router.push(qs ? `/store?${qs}` : "/store");
+      router.push(qs ? `/store?${qs}` : "/store", { scroll: false });
     });
   };
 
@@ -120,7 +120,7 @@ export function StoreFilterBar({
     setMinPrice("");
     setMaxPrice("");
     startTransition(() => {
-      router.push("/store");
+      router.push("/store", { scroll: false });
     });
   };
 
@@ -143,8 +143,15 @@ export function StoreFilterBar({
     <form
       onSubmit={handleSubmit}
       aria-label="Bộ lọc sản phẩm"
-      className="space-y-3 rounded-2xl border border-white/10 bg-[var(--bg-secondary)] p-4"
+      aria-busy={isPending}
+      className="relative overflow-hidden space-y-3 rounded-2xl border border-white/10 bg-[var(--bg-secondary)] p-4"
     >
+      {isPending && (
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute inset-x-0 top-0 h-0.5 animate-pulse bg-gradient-to-r from-[var(--accent-primary)] via-[var(--accent-secondary)] to-[var(--accent-primary)]"
+        />
+      )}
       <div
         role="group"
         aria-label="Phân loại sản phẩm"

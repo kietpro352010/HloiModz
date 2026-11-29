@@ -106,7 +106,11 @@ export function OrdersAdminClient({
     if (qVal) params.set("q", qVal);
     if (stVal) params.set("status", stVal);
     const qs = params.toString();
-    router.push(qs ? `/admin/orders?${qs}` : "/admin/orders");
+    startTransition(() => {
+      router.push(qs ? `/admin/orders?${qs}` : "/admin/orders", {
+        scroll: false,
+      });
+    });
   };
 
   const openApproveModal = (order: AdminOrderListItem) => {

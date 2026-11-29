@@ -15,7 +15,8 @@ import {
 } from "lucide-react";
 import Image from "next/image";
 import Link from "next/link";
-import { useState } from "react";
+import { usePathname } from "next/navigation";
+import { useState, type ReactNode } from "react";
 
 export interface StoreHeaderProps {
   storeName: string;
@@ -26,6 +27,8 @@ export interface StoreHeaderProps {
   balance?: number | null;
   isStaff?: boolean;
   hasGlobalBroadcast?: boolean;
+  desktopAuthSlot?: ReactNode;
+  mobileAuthSlot?: ReactNode;
 }
 
 const PRIMARY_NAV_LINKS = [
@@ -65,9 +68,18 @@ export function StoreHeader({
   balance = null,
   isStaff = false,
   hasGlobalBroadcast = false,
+  desktopAuthSlot,
+  mobileAuthSlot,
 }: StoreHeaderProps) {
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const pathname = usePathname();
   const safeLogoUrl = isSafeLogoUrl(logoUrl) ? logoUrl : null;
+
+  const isNavItemActive = (href: string) => {
+    if (!pathname) return false;
+    if (href === "/") return pathname === "/";
+    return pathname === href || pathname.startsWith(`${href}/`);
+  };
 
   function handleOpenCommandPalette() {
     if (typeof window === "undefined") return;
@@ -112,16 +124,27 @@ export function StoreHeader({
         </Link>
 
         <nav aria-label="Điều hướng chính" className="hidden items-center gap-1 md:flex">
-          {PRIMARY_NAV_LINKS.map((item) => (
-            <Link
-              key={item.href}
-              href={item.href}
-              className="inline-flex items-center gap-1.5 rounded-xl px-2.5 py-2 text-xs font-medium text-slate-300 transition-colors hover:bg-white/5 hover:text-white lg:px-3"
-            >
-              <item.icon className="h-3.5 w-3.5 text-slate-400" aria-hidden="true" />
-              <span>{item.label}</span>
-            </Link>
-          ))}
+          {PRIMARY_NAV_LINKS.map((item) => {
+            const isActive = isNavItemActive(item.href);
+            return (
+              <Link
+                key={item.href}
+                href={item.href}
+                aria-current={isActive ? "page" : undefined}
+                className={`inline-flex items-center gap-1.5 rounded-xl border px-2.5 py-2 text-xs font-medium transition-colors lg:px-3 ${
+                  isActive
+                    ? "border-[var(--accent-primary)]/40 bg-[var(--accent-primary)]/15 text-white"
+                    : "border-transparent text-slate-300 hover:bg-white/5 hover:text-white"
+                }`}
+              >
+                <item.icon
+                  className={`h-3.5 w-3.5 ${isActive ? "text-[var(--accent-primary)]" : "text-slate-400"}`}
+                  aria-hidden="true"
+                />
+                <span>{item.label}</span>
+              </Link>
+            );
+          })}
           {customNavLinks.map((item, idx) =>
             isExternalNavHref(item.href) ? (
               <a
@@ -175,46 +198,52 @@ export function StoreHeader({
             </button>
           )}
 
-          {isStaff && (
-            <Link
-              href="/admin"
-              className="hidden items-center gap-1.5 rounded-xl border border-[var(--accent-primary)]/40 bg-[var(--accent-primary)]/15 px-3 py-2 text-xs font-semibold text-purple-200 transition-colors hover:bg-[var(--accent-primary)]/25 sm:inline-flex"
-            >
-              <LayoutDashboard className="h-3.5 w-3.5" aria-hidden="true" />
-              <span>Quản trị</span>
-            </Link>
-          )}
-
-          {isAuthenticated ? (
-            <Link
-              href="/account"
-              className="inline-flex min-h-9 items-center gap-2 rounded-xl border border-white/10 bg-[var(--bg-secondary)] px-3 py-1.5 text-xs font-medium text-slate-200 transition-colors hover:border-[var(--accent-primary)]/50"
-            >
-              <User className="h-3.5 w-3.5 text-[var(--accent-primary)]" aria-hidden="true" />
-              <span className="hidden max-w-[140px] truncate sm:inline">
-                {userEmail || "Tài khoản"}
-              </span>
-              {typeof balance === "number" && (
-                <span className="rounded-lg bg-[var(--accent-primary)]/20 px-2 py-0.5 font-mono text-[11px] font-semibold text-purple-200 tabular-nums">
-                  {balance.toLocaleString("vi-VN")} ₫
-                </span>
-              )}
-            </Link>
+          {desktopAuthSlot !== undefined ? (
+            desktopAuthSlot
           ) : (
-            <div className="hidden items-center gap-2 sm:flex">
-              <Link
-                href="/login"
-                className="inline-flex min-h-9 items-center rounded-xl border border-white/10 bg-[var(--bg-secondary)] px-3.5 py-1.5 text-xs font-medium text-slate-200 transition-colors hover:border-white/25"
-              >
-                Đăng nhập
-              </Link>
-              <Link
-                href="/register"
-                className="inline-flex min-h-9 items-center rounded-xl bg-gradient-to-r from-[var(--accent-primary)] to-[var(--accent-secondary)] px-3.5 py-1.5 text-xs font-semibold text-white transition-opacity hover:opacity-95"
-              >
-                Đăng ký
-              </Link>
-            </div>
+            <>
+              {isStaff && (
+                <Link
+                  href="/admin"
+                  className="hidden items-center gap-1.5 rounded-xl border border-[var(--accent-primary)]/40 bg-[var(--accent-primary)]/15 px-3 py-2 text-xs font-semibold text-purple-200 transition-colors hover:bg-[var(--accent-primary)]/25 sm:inline-flex"
+                >
+                  <LayoutDashboard className="h-3.5 w-3.5" aria-hidden="true" />
+                  <span>Quản trị</span>
+                </Link>
+              )}
+
+              {isAuthenticated ? (
+                <Link
+                  href="/account"
+                  className="inline-flex min-h-9 items-center gap-2 rounded-xl border border-white/10 bg-[var(--bg-secondary)] px-3 py-1.5 text-xs font-medium text-slate-200 transition-colors hover:border-[var(--accent-primary)]/50"
+                >
+                  <User className="h-3.5 w-3.5 text-[var(--accent-primary)]" aria-hidden="true" />
+                  <span className="hidden max-w-[140px] truncate sm:inline">
+                    {userEmail || "Tài khoản"}
+                  </span>
+                  {typeof balance === "number" && (
+                    <span className="rounded-lg bg-[var(--accent-primary)]/20 px-2 py-0.5 font-mono text-[11px] font-semibold text-purple-200 tabular-nums">
+                      {balance.toLocaleString("vi-VN")} ₫
+                    </span>
+                  )}
+                </Link>
+              ) : (
+                <div className="hidden items-center gap-2 sm:flex">
+                  <Link
+                    href="/login"
+                    className="inline-flex min-h-9 items-center rounded-xl border border-white/10 bg-[var(--bg-secondary)] px-3.5 py-1.5 text-xs font-medium text-slate-200 transition-colors hover:border-white/25"
+                  >
+                    Đăng nhập
+                  </Link>
+                  <Link
+                    href="/register"
+                    className="inline-flex min-h-9 items-center rounded-xl bg-gradient-to-r from-[var(--accent-primary)] to-[var(--accent-secondary)] px-3.5 py-1.5 text-xs font-semibold text-white transition-opacity hover:opacity-95"
+                  >
+                    Đăng ký
+                  </Link>
+                </div>
+              )}
+            </>
           )}
 
           <button
@@ -276,7 +305,7 @@ export function StoreHeader({
                 )}
               </li>
             ))}
-            {isStaff && (
+            {mobileAuthSlot === undefined && isStaff && (
               <li>
                 <Link
                   href="/admin"
@@ -290,23 +319,35 @@ export function StoreHeader({
             )}
           </ul>
 
-          {!isAuthenticated && (
-            <div className="mt-3 grid grid-cols-2 gap-2 border-t border-white/10 pt-3">
-              <Link
-                href="/login"
-                onClick={() => setMobileMenuOpen(false)}
-                className="flex min-h-10 items-center justify-center rounded-xl border border-white/10 bg-[var(--bg-primary)] px-3 py-2 text-xs font-medium text-slate-200"
-              >
-                Đăng nhập
-              </Link>
-              <Link
-                href="/register"
-                onClick={() => setMobileMenuOpen(false)}
-                className="flex min-h-10 items-center justify-center rounded-xl bg-gradient-to-r from-[var(--accent-primary)] to-[var(--accent-secondary)] px-3 py-2 text-xs font-semibold text-white"
-              >
-                Đăng ký
-              </Link>
+          {mobileAuthSlot !== undefined ? (
+            <div
+              onClick={(e) => {
+                if ((e.target as HTMLElement).closest("a")) {
+                  setMobileMenuOpen(false);
+                }
+              }}
+            >
+              {mobileAuthSlot}
             </div>
+          ) : (
+            !isAuthenticated && (
+              <div className="mt-3 grid grid-cols-2 gap-2 border-t border-white/10 pt-3">
+                <Link
+                  href="/login"
+                  onClick={() => setMobileMenuOpen(false)}
+                  className="flex min-h-10 items-center justify-center rounded-xl border border-white/10 bg-[var(--bg-primary)] px-3 py-2 text-xs font-medium text-slate-200"
+                >
+                  Đăng nhập
+                </Link>
+                <Link
+                  href="/register"
+                  onClick={() => setMobileMenuOpen(false)}
+                  className="flex min-h-10 items-center justify-center rounded-xl bg-gradient-to-r from-[var(--accent-primary)] to-[var(--accent-secondary)] px-3 py-2 text-xs font-semibold text-white"
+                >
+                  Đăng ký
+                </Link>
+              </div>
+            )
           )}
         </nav>
       )}

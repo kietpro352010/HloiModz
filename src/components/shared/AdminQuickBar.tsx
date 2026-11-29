@@ -46,7 +46,7 @@ export function AdminQuickBar({ isStaff }: AdminQuickBarProps) {
       {mobileExpanded && (
         <nav
           aria-label="Lối tắt quản trị di động"
-          className="mb-2 grid grid-cols-2 gap-1.5 rounded-2xl border border-[var(--accent-primary)]/35 bg-[var(--bg-secondary)]/95 p-2 shadow-2xl backdrop-blur-md sm:hidden"
+          className="mb-2 grid grid-cols-2 gap-1.5 rounded-2xl border border-[var(--accent-primary)]/35 bg-[var(--bg-secondary)]/95 p-2 shadow-2xl sm:hidden"
         >
           {ADMIN_SHORTCUTS.map((item) => (
             <Link
@@ -62,7 +62,7 @@ export function AdminQuickBar({ isStaff }: AdminQuickBarProps) {
         </nav>
       )}
 
-      <div className="inline-flex flex-wrap items-center gap-1.5 rounded-2xl border border-[var(--accent-primary)]/40 bg-[var(--bg-secondary)]/95 p-1.5 shadow-2xl shadow-black/60 backdrop-blur-md">
+      <div className="inline-flex flex-wrap items-center gap-1.5 rounded-2xl border border-[var(--accent-primary)]/40 bg-[var(--bg-secondary)]/95 p-1.5 shadow-2xl shadow-black/60">
         <span className="inline-flex items-center gap-1.5 rounded-xl bg-[var(--accent-primary)]/20 px-2.5 py-1.5 text-[11px] font-semibold text-purple-100">
           <ShieldCheck className="h-3.5 w-3.5 text-[var(--accent-primary)]" aria-hidden="true" />
           <span>Admin Mode</span>

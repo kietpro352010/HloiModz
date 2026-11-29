@@ -7,7 +7,7 @@ import {
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Suspense } from "react";
-import Loading from "@/app/loading";
+import { PageSectionSkeleton } from "@/components/shared/PageSectionSkeleton";
 import { EmptyState } from "@/components/shared/EmptyState";
 import { ErrorState } from "@/components/shared/ErrorState";
 import { PaginationBar } from "@/components/shared/PaginationBar";
@@ -72,12 +72,14 @@ function getOrderStatusBadgeClass(status: OrderStatus): string {
 }
 
 async function OrdersContent({ searchParams }: OrdersPageProps) {
-  const ctx = await requireUserOrRedirect("/orders");
-  const resolvedParams = await searchParams;
+  const [ctx, resolvedParams, supabase] = await Promise.all([
+    requireUserOrRedirect("/orders"),
+    searchParams,
+    tryCreateClient(),
+  ]);
   const activeStatus = parseOrderStatusFilter(resolvedParams.status);
   const searchQuery = (resolvedParams.q ?? "").trim().slice(0, 64);
 
-  const supabase = await tryCreateClient();
   if (!supabase) {
     return (
       <main className="mx-auto max-w-5xl px-4 py-10">
@@ -89,28 +91,41 @@ async function OrdersContent({ searchParams }: OrdersPageProps) {
     );
   }
 
-  let countQuery = supabase
-    .from("orders")
-    .select("id", { count: "exact", head: true })
-    .eq("user_id", ctx.userId);
+  const initialPagination = getPaginationRange(
+    resolvedParams.page,
+    DEFAULT_PAGE_SIZE
+  );
 
-  if (activeStatus) {
-    countQuery = countQuery.eq("status", activeStatus);
-  }
-  if (searchQuery) {
-    countQuery = countQuery.ilike(
-      "order_code",
-      `%${escapeLikeLiteral(searchQuery)}%`
-    );
-  }
+  const buildListQuery = (includeCount: boolean) => {
+    let query = supabase
+      .from("orders")
+      .select("*", includeCount ? { count: "exact" } : undefined)
+      .eq("user_id", ctx.userId)
+      .order("created_at", { ascending: false });
 
-  const { count, error: countError } = await countQuery;
-  if (countError) {
+    if (activeStatus) {
+      query = query.eq("status", activeStatus);
+    }
+    if (searchQuery) {
+      query = query.ilike(
+        "order_code",
+        `%${escapeLikeLiteral(searchQuery)}%`
+      );
+    }
+    return query;
+  };
+
+  const { data: rows, count, error: listError } = await buildListQuery(true).range(
+    initialPagination.from,
+    initialPagination.to
+  );
+
+  if (listError) {
     return (
       <main className="mx-auto max-w-5xl px-4 py-10">
         <ErrorState
-          title="Không thể tải đơn hàng"
-          message="Đã xảy ra lỗi khi truy vấn danh sách đơn hàng. Vui lòng thử lại sau."
+          title="Không thể tải danh sách đơn hàng"
+          message="Đã xảy ra lỗi khi đọc dữ liệu đơn hàng của bạn. Vui lòng thử lại sau."
         />
       </main>
     );
@@ -123,36 +138,19 @@ async function OrdersContent({ searchParams }: OrdersPageProps) {
     totalCount
   );
 
-  let listQuery = supabase
-    .from("orders")
-    .select("*")
-    .eq("user_id", ctx.userId)
-    .order("created_at", { ascending: false })
-    .range(pagination.from, pagination.to);
-
-  if (activeStatus) {
-    listQuery = listQuery.eq("status", activeStatus);
-  }
-  if (searchQuery) {
-    listQuery = listQuery.ilike(
-      "order_code",
-      `%${escapeLikeLiteral(searchQuery)}%`
+  let orders = rows ?? [];
+  if (
+    totalCount > 0 &&
+    orders.length === 0 &&
+    pagination.page !== initialPagination.page
+  ) {
+    const { data: clampedRows } = await buildListQuery(false).range(
+      pagination.from,
+      pagination.to
     );
+    orders = clampedRows ?? [];
   }
 
-  const { data: rows, error: listError } = await listQuery;
-  if (listError) {
-    return (
-      <main className="mx-auto max-w-5xl px-4 py-10">
-        <ErrorState
-          title="Không thể tải danh sách đơn hàng"
-          message="Đã xảy ra lỗi khi đọc dữ liệu đơn hàng của bạn. Vui lòng thử lại sau."
-        />
-      </main>
-    );
-  }
-
-  const orders = rows ?? [];
   const totalPages = pagination.totalPages ?? 1;
   const hasActiveFilters = Boolean(activeStatus || searchQuery);
 
@@ -477,7 +475,11 @@ async function OrdersContent({ searchParams }: OrdersPageProps) {
 
 export default function OrdersPage(props: OrdersPageProps) {
   return (
-    <Suspense fallback={<Loading />}>
+    <Suspense
+      fallback={
+        <PageSectionSkeleton className="mx-auto max-w-5xl px-4 py-8 sm:py-12" />
+      }
+    >
       <OrdersContent searchParams={props.searchParams} />
     </Suspense>
   );

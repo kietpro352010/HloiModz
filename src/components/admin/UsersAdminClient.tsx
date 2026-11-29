@@ -117,7 +117,11 @@ export function UsersAdminClient({
     if (roleVal) params.set("role", roleVal);
     if (bannedVal) params.set("banned", bannedVal);
     const qs = params.toString();
-    router.push(qs ? `/admin/users?${qs}` : "/admin/users");
+    startTransition(() => {
+      router.push(qs ? `/admin/users?${qs}` : "/admin/users", {
+        scroll: false,
+      });
+    });
   };
 
   const handleBanSubmit = (e: React.FormEvent<HTMLFormElement>) => {

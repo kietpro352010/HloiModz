@@ -1,7 +1,7 @@
 import { ArrowLeft, ArrowRight, History } from "lucide-react";
 import Link from "next/link";
 import { Suspense } from "react";
-import Loading from "@/app/loading";
+import { PageSectionSkeleton } from "@/components/shared/PageSectionSkeleton";
 import { EmptyState } from "@/components/shared/EmptyState";
 import { ErrorState } from "@/components/shared/ErrorState";
 import { requireUserOrRedirect } from "@/lib/auth/guards";
@@ -57,11 +57,13 @@ function getTypeBadgeClass(type: WalletTransactionType): string {
 }
 
 async function TransactionsContent({ searchParams }: TransactionsPageProps) {
-  const ctx = await requireUserOrRedirect("/transactions");
-  const resolvedParams = await searchParams;
+  const [ctx, resolvedParams, supabase] = await Promise.all([
+    requireUserOrRedirect("/transactions"),
+    searchParams,
+    tryCreateClient(),
+  ]);
   const activeType = parseTransactionTypeFilter(resolvedParams.type);
 
-  const supabase = await tryCreateClient();
   if (!supabase) {
     return (
       <main className="mx-auto max-w-5xl px-4 py-10">
@@ -73,22 +75,35 @@ async function TransactionsContent({ searchParams }: TransactionsPageProps) {
     );
   }
 
-  let countQuery = supabase
-    .from("wallet_transactions")
-    .select("id", { count: "exact", head: true })
-    .eq("user_id", ctx.userId);
+  const initialPagination = getPaginationRange(
+    resolvedParams.page,
+    DEFAULT_PAGE_SIZE
+  );
 
-  if (activeType) {
-    countQuery = countQuery.eq("type", activeType);
-  }
+  const buildListQuery = (includeCount: boolean) => {
+    let query = supabase
+      .from("wallet_transactions")
+      .select("*", includeCount ? { count: "exact" } : undefined)
+      .eq("user_id", ctx.userId)
+      .order("seq", { ascending: false });
 
-  const { count, error: countError } = await countQuery;
-  if (countError) {
+    if (activeType) {
+      query = query.eq("type", activeType);
+    }
+    return query;
+  };
+
+  const { data: rows, count, error: listError } = await buildListQuery(true).range(
+    initialPagination.from,
+    initialPagination.to
+  );
+
+  if (listError) {
     return (
       <main className="mx-auto max-w-5xl px-4 py-10">
         <ErrorState
-          title="Không thể tải lịch sử giao dịch"
-          message="Đã xảy ra lỗi khi truy vấn dữ liệu ví. Vui lòng thử lại sau."
+          title="Không thể tải danh sách giao dịch"
+          message="Đã xảy ra lỗi khi đọc sổ cái ví của bạn. Vui lòng thử lại sau."
         />
       </main>
     );
@@ -101,30 +116,19 @@ async function TransactionsContent({ searchParams }: TransactionsPageProps) {
     totalCount
   );
 
-  let listQuery = supabase
-    .from("wallet_transactions")
-    .select("*")
-    .eq("user_id", ctx.userId)
-    .order("seq", { ascending: false })
-    .range(pagination.from, pagination.to);
-
-  if (activeType) {
-    listQuery = listQuery.eq("type", activeType);
-  }
-
-  const { data: rows, error: listError } = await listQuery;
-  if (listError) {
-    return (
-      <main className="mx-auto max-w-5xl px-4 py-10">
-        <ErrorState
-          title="Không thể tải danh sách giao dịch"
-          message="Đã xảy ra lỗi khi đọc sổ cái ví của bạn. Vui lòng thử lại sau."
-        />
-      </main>
+  let transactions = rows ?? [];
+  if (
+    totalCount > 0 &&
+    transactions.length === 0 &&
+    pagination.page !== initialPagination.page
+  ) {
+    const { data: clampedRows } = await buildListQuery(false).range(
+      pagination.from,
+      pagination.to
     );
+    transactions = clampedRows ?? [];
   }
 
-  const transactions = rows ?? [];
   const totalPages = pagination.totalPages ?? 1;
 
   return (
@@ -382,7 +386,11 @@ async function TransactionsContent({ searchParams }: TransactionsPageProps) {
 
 export default function TransactionsPage(props: TransactionsPageProps) {
   return (
-    <Suspense fallback={<Loading />}>
+    <Suspense
+      fallback={
+        <PageSectionSkeleton className="mx-auto max-w-5xl px-4 py-8 sm:py-12" />
+      }
+    >
       <TransactionsContent searchParams={props.searchParams} />
     </Suspense>
   );
