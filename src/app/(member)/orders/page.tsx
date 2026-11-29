@@ -82,10 +82,10 @@ async function OrdersContent({ searchParams }: OrdersPageProps) {
 
   if (!supabase) {
     return (
-      <main className="mx-auto max-w-5xl px-4 py-10">
+      <main className="space-y-6">
         <ErrorState
-          title="Chưa cấu hình cơ sở dữ liệu"
-          message="Không thể tải danh sách đơn hàng do thiếu cấu hình Supabase."
+          title="Hệ thống tạm thời gián đoạn"
+          message="Không thể tải danh sách đơn hàng lúc này. Vui lòng thử lại sau."
         />
       </main>
     );
@@ -122,7 +122,7 @@ async function OrdersContent({ searchParams }: OrdersPageProps) {
 
   if (listError) {
     return (
-      <main className="mx-auto max-w-5xl px-4 py-10">
+      <main className="space-y-6">
         <ErrorState
           title="Không thể tải danh sách đơn hàng"
           message="Đã xảy ra lỗi khi đọc dữ liệu đơn hàng của bạn. Vui lòng thử lại sau."
@@ -155,56 +155,20 @@ async function OrdersContent({ searchParams }: OrdersPageProps) {
   const hasActiveFilters = Boolean(activeStatus || searchQuery);
 
   return (
-    <main className="mx-auto max-w-5xl px-4 py-8 sm:py-12">
+    <main className="space-y-6">
       <div className="space-y-6">
-        <nav
-          aria-label="Điều hướng thành viên"
-          className="flex flex-wrap items-center gap-2 text-xs font-medium"
-        >
-          <Link
-            href="/account"
-            className="rounded-xl border border-white/10 bg-[var(--bg-secondary)] px-3.5 py-2 text-slate-300 transition hover:border-white/25 hover:text-white"
-          >
-            Tài khoản
-          </Link>
-          <Link
-            href="/deposit"
-            className="rounded-xl border border-white/10 bg-[var(--bg-secondary)] px-3.5 py-2 text-slate-300 transition hover:border-white/25 hover:text-white"
-          >
-            Nạp tiền
-          </Link>
-          <Link
-            href="/transactions"
-            className="rounded-xl border border-white/10 bg-[var(--bg-secondary)] px-3.5 py-2 text-slate-300 transition hover:border-white/25 hover:text-white"
-          >
-            Lịch sử ví
-          </Link>
-          <Link
-            href="/orders"
-            className="rounded-xl border border-[var(--accent-primary)]/40 bg-[var(--accent-primary)]/15 px-3.5 py-2 text-[var(--text-primary)]"
-          >
-            Đơn hàng
-          </Link>
-          <Link
-            href="/store"
-            className="rounded-xl border border-white/10 bg-[var(--bg-secondary)] px-3.5 py-2 text-slate-300 transition hover:border-white/25 hover:text-white"
-          >
-            Cửa hàng
-          </Link>
-        </nav>
-
         <div className="flex flex-wrap items-end justify-between gap-4">
           <div>
             <h1 className="text-2xl font-bold text-[var(--text-primary)]">
               Đơn hàng của tôi
             </h1>
-            <p className="mt-1 text-sm text-slate-400">
+            <p className="mt-1 text-sm text-zinc-400">
               Theo dõi hóa đơn và nhận License Key đã mua · Hiển thị{" "}
               {DEFAULT_PAGE_SIZE} đơn/trang
             </p>
           </div>
-          <div className="rounded-xl border border-white/10 bg-[var(--bg-secondary)] px-4 py-2.5 text-right">
-            <p className="text-[11px] uppercase tracking-wider text-slate-400">
+          <div className="rounded-xl border border-white/[0.08] bg-[var(--bg-secondary)] px-4 py-2.5 text-right">
+            <p className="text-[11px] uppercase tracking-wider text-zinc-400">
               Số dư hiện tại
             </p>
             <p className="font-mono text-base font-bold text-[var(--accent-primary)] tabular-nums">
@@ -213,7 +177,7 @@ async function OrdersContent({ searchParams }: OrdersPageProps) {
           </div>
         </div>
 
-        <section className="space-y-4 rounded-2xl border border-white/10 bg-[var(--bg-secondary)] p-4 sm:p-5">
+        <section className="space-y-4 rounded-2xl border border-white/[0.08] bg-[var(--bg-secondary)] p-4 sm:p-5">
           <form
             method="GET"
             action="/orders"
@@ -224,7 +188,7 @@ async function OrdersContent({ searchParams }: OrdersPageProps) {
             )}
             <div className="relative flex-1">
               <Search
-                className="pointer-events-none absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 text-slate-400"
+                className="pointer-events-none absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 text-zinc-400"
                 aria-hidden="true"
               />
               <input
@@ -234,13 +198,13 @@ async function OrdersContent({ searchParams }: OrdersPageProps) {
                 maxLength={64}
                 aria-label="Tìm kiếm theo mã đơn hàng"
                 placeholder="Tìm theo mã đơn hàng (VD: HLOI-20261128-...)"
-                className="min-h-10 w-full rounded-xl border border-white/10 bg-[var(--bg-primary)] pr-3 pl-9 font-mono text-xs text-[var(--text-primary)] placeholder:font-sans placeholder:text-slate-500"
+                className="min-h-10 w-full rounded-xl border border-white/[0.08] bg-[var(--bg-primary)] pr-3 pl-9 font-mono text-xs text-[var(--text-primary)] placeholder:font-sans placeholder:text-zinc-500"
               />
             </div>
             <div className="flex items-center gap-2">
               <button
                 type="submit"
-                className="inline-flex min-h-10 items-center justify-center rounded-xl bg-gradient-to-r from-[var(--accent-primary)] to-[var(--accent-secondary)] px-4 py-2 text-xs font-semibold text-white transition-opacity hover:opacity-95"
+                className="inline-flex min-h-10 items-center justify-center rounded-lg bg-[var(--accent-primary)] px-4 py-2 text-xs font-semibold text-white transition hover:brightness-110"
               >
                 Tìm kiếm
               </button>

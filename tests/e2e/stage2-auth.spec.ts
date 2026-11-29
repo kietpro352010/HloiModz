@@ -47,12 +47,8 @@ test.describe("Stage 2 — Auth Routes, Proxy Gating & System Pages", () => {
     await expect(
       page.getByRole("heading", { name: "Đăng nhập tài khoản" })
     ).toBeVisible();
-    await expect(page.getByTestId("turnstile-unconfigured")).toContainText(
-      "Chưa cấu hình Cloudflare Turnstile"
-    );
-    await expect(page.getByTestId("supabase-unconfigured")).toContainText(
-      "Chưa cấu hình Supabase Auth"
-    );
+    await expect(page.getByTestId("turnstile-unconfigured")).toHaveCount(0);
+    await expect(page.getByTestId("supabase-unconfigured")).toHaveCount(0);
 
     // Client Zod validation on invalid username
     await page.getByLabel("Tên đăng nhập").fill("!!invalid");

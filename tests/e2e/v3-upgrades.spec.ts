@@ -64,13 +64,13 @@ test.describe("v3 Upgrades — Storefront Commercial UI, Command Palette, Filter
 
       await expect(tabZaloPay).toHaveAttribute("aria-selected", "true");
       await expect(page.getByRole("tabpanel")).toContainText(
-        "Xác thực chữ ký HMAC-SHA256"
+        "Nạp số dư ví nhanh chóng"
       );
 
       await tabAtomic.click();
       await expect(tabAtomic).toHaveAttribute("aria-selected", "true");
       await expect(page.getByRole("tabpanel")).toContainText(
-        "Khóa dòng ví người mua (FOR UPDATE)"
+        "Thanh toán 1 chạm bằng số dư ví"
       );
 
       await tabInvoice.click();
@@ -87,7 +87,9 @@ test.describe("v3 Upgrades — Storefront Commercial UI, Command Palette, Filter
       await expect(firstFaq).toHaveJSProperty("open", false);
       await firstFaq.locator("summary").click();
       await expect(firstFaq).toHaveJSProperty("open", true);
-      await expect(firstFaq).toContainText("SKIP LOCKED");
+      await expect(firstFaq).toContainText(
+        "Ngay lập tức đối với sản phẩm giao tự động"
+      );
 
       // Kiểm tra không tràn ngang trên trang chủ
       const homeOverflow = await page.evaluate(() => ({

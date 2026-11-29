@@ -31,7 +31,7 @@ const ADMIN_SHORTCUTS = [
 
 export function AdminQuickBar({ isStaff }: AdminQuickBarProps) {
   const [mobileExpanded, setMobileExpanded] = useState(false);
-  const [desktopCollapsed, setDesktopCollapsed] = useState(false);
+  const [desktopCollapsed, setDesktopCollapsed] = useState(true);
 
   if (!isStaff) {
     return null;
@@ -46,14 +46,14 @@ export function AdminQuickBar({ isStaff }: AdminQuickBarProps) {
       {mobileExpanded && (
         <nav
           aria-label="Lối tắt quản trị di động"
-          className="mb-2 grid grid-cols-2 gap-1.5 rounded-2xl border border-[var(--accent-primary)]/35 bg-[var(--bg-secondary)]/95 p-2 shadow-2xl sm:hidden"
+          className="mb-2 grid grid-cols-2 gap-1.5 rounded-2xl border border-white/[0.1] bg-[var(--bg-secondary)]/95 p-2 shadow-2xl sm:hidden"
         >
           {ADMIN_SHORTCUTS.map((item) => (
             <Link
               key={item.href}
               href={item.href}
               onClick={() => setMobileExpanded(false)}
-              className="inline-flex min-h-9 items-center gap-1.5 rounded-xl border border-white/10 bg-[var(--bg-primary)] px-2.5 py-1.5 text-xs font-medium text-slate-200 transition-colors hover:border-[var(--accent-primary)]/50 hover:text-white"
+              className="inline-flex min-h-9 items-center gap-1.5 rounded-xl border border-white/[0.08] bg-[var(--bg-primary)] px-2.5 py-1.5 text-xs font-medium text-zinc-200 transition-colors hover:border-[var(--accent-primary)]/50 hover:text-white"
             >
               <item.icon className="h-3.5 w-3.5 shrink-0 text-[var(--accent-primary)]" aria-hidden="true" />
               <span className="truncate">{item.label}</span>
@@ -62,11 +62,14 @@ export function AdminQuickBar({ isStaff }: AdminQuickBarProps) {
         </nav>
       )}
 
-      <div className="inline-flex flex-wrap items-center gap-1.5 rounded-2xl border border-[var(--accent-primary)]/40 bg-[var(--bg-secondary)]/95 p-1.5 shadow-2xl shadow-black/60">
-        <span className="inline-flex items-center gap-1.5 rounded-xl bg-[var(--accent-primary)]/20 px-2.5 py-1.5 text-[11px] font-semibold text-purple-100">
+      <div className="inline-flex flex-wrap items-center gap-1.5 rounded-full border border-white/[0.12] bg-[var(--bg-secondary)]/95 p-1 shadow-xl shadow-black/60">
+        <Link
+          href="/admin"
+          className="inline-flex h-7 items-center gap-1.5 rounded-full bg-[var(--accent-primary)]/15 px-2.5 text-[11px] font-semibold text-violet-200 transition hover:bg-[var(--accent-primary)]/25"
+        >
           <ShieldCheck className="h-3.5 w-3.5 text-[var(--accent-primary)]" aria-hidden="true" />
-          <span>Admin Mode</span>
-        </span>
+          <span>Quản trị</span>
+        </Link>
 
         {/* Desktop shortcuts (collapsible) */}
         {!desktopCollapsed && (
@@ -75,9 +78,9 @@ export function AdminQuickBar({ isStaff }: AdminQuickBarProps) {
               <Link
                 key={item.href}
                 href={item.href}
-                className="inline-flex min-h-8 items-center gap-1.5 rounded-xl border border-white/10 bg-[var(--bg-primary)]/90 px-2.5 py-1 text-xs font-medium text-slate-200 transition-colors hover:border-[var(--accent-primary)]/50 hover:text-white"
+                className="inline-flex h-7 items-center gap-1.5 rounded-full border border-white/[0.08] bg-[var(--bg-primary)]/90 px-2.5 text-[11px] font-medium text-zinc-200 transition-colors hover:border-[var(--accent-primary)]/50 hover:text-white"
               >
-                <item.icon className="h-3.5 w-3.5 text-[var(--accent-primary)]" aria-hidden="true" />
+                <item.icon className="h-3 w-3 text-[var(--accent-primary)]" aria-hidden="true" />
                 <span>{item.label}</span>
               </Link>
             ))}
@@ -90,7 +93,7 @@ export function AdminQuickBar({ isStaff }: AdminQuickBarProps) {
           onClick={() => setMobileExpanded((prev) => !prev)}
           aria-expanded={mobileExpanded}
           aria-label={mobileExpanded ? "Thu gọn lối tắt quản trị" : "Mở rộng lối tắt quản trị"}
-          className="inline-flex h-8 items-center gap-1 rounded-xl border border-white/10 bg-[var(--bg-primary)] px-2 text-xs font-medium text-slate-300 transition-colors hover:text-white sm:hidden"
+          className="inline-flex h-7 items-center gap-1 rounded-full border border-white/[0.08] bg-[var(--bg-primary)] px-2 text-xs font-medium text-zinc-300 transition-colors hover:text-white sm:hidden"
         >
           {mobileExpanded ? (
             <ChevronDown className="h-3.5 w-3.5" aria-hidden="true" />
@@ -105,15 +108,15 @@ export function AdminQuickBar({ isStaff }: AdminQuickBarProps) {
           onClick={() => setDesktopCollapsed((prev) => !prev)}
           aria-expanded={!desktopCollapsed}
           aria-label={desktopCollapsed ? "Mở rộng thanh quản trị" : "Thu gọn thanh quản trị"}
-          className="hidden h-8 items-center gap-1 rounded-xl border border-white/10 bg-[var(--bg-primary)] px-2 text-xs font-medium text-slate-300 transition-colors hover:border-white/25 hover:text-white sm:inline-flex"
+          className="hidden h-7 items-center gap-1 rounded-full border border-white/[0.08] bg-[var(--bg-primary)] px-2 text-[11px] font-medium text-zinc-300 transition-colors hover:border-white/25 hover:text-white sm:inline-flex"
         >
           {desktopCollapsed ? (
             <>
-              <ChevronUp className="h-3.5 w-3.5" aria-hidden="true" />
-              <span>Mở</span>
+              <ChevronUp className="h-3 w-3" aria-hidden="true" />
+              <span>Lối tắt</span>
             </>
           ) : (
-            <ChevronDown className="h-3.5 w-3.5" aria-hidden="true" />
+            <ChevronDown className="h-3 w-3" aria-hidden="true" />
           )}
         </button>
       </div>

@@ -150,10 +150,10 @@ export function FloatingSocialDock({
       {!collapsed && (
         <nav
           aria-label="Kênh tham gia nhanh Discord, Zalo, TikTok"
-          className="flex flex-col gap-1.5 rounded-2xl border border-white/12 bg-[#0B0B14]/95 p-1.5 shadow-[0_14px_34px_rgba(0,0,0,0.65)]"
+          className="flex flex-col gap-1 rounded-2xl border border-white/[0.08] bg-[var(--bg-secondary)]/95 p-1.5 shadow-[0_14px_34px_rgba(0,0,0,0.65)]"
         >
           {channels.map((ch) => {
-            const sharedClass = `group inline-flex min-h-9 items-center gap-2 rounded-xl border bg-[#06060A]/90 px-2.5 py-1.5 text-xs font-semibold text-slate-100 transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent-primary)] ${ch.accentClass}`;
+            const sharedClass = `group inline-flex min-h-8 items-center gap-2 rounded-xl border border-white/[0.06] bg-[var(--bg-primary)]/90 px-2.5 py-1 text-xs font-medium text-zinc-200 transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent-primary)] ${ch.accentClass}`;
 
             if (ch.isExternal) {
               return (

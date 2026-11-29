@@ -16,34 +16,34 @@ VALUES (
     "deposit_min_vnd": 10000,
     "deposit_max_vnd": 10000000,
     "theme": {
-      "bg_primary": "#06060A",
-      "bg_secondary": "#0F0B1A",
-      "accent_primary": "#A855F7",
-      "accent_secondary": "#3B82F6",
-      "text_primary": "#F8FAFC"
+      "bg_primary": "#09090B",
+      "bg_secondary": "#121217",
+      "accent_primary": "#8B5CF6",
+      "accent_secondary": "#6366F1",
+      "text_primary": "#FAFAFA"
     },
     "hero": {
       "badge": "Giao Key Tự Động 24/7",
       "title": "Nền Tảng License Key & Công Cụ Số Cao Cấp",
-      "subtitle": "Nạp ví ZaloPay tức thì, thanh toán an toàn bằng số dư ví, nhận key ngay sau 1 giây.",
+      "subtitle": "Nạp ví nhanh chóng qua QR Ngân hàng hoặc ZaloPay, thanh toán bằng số dư ví và nhận key ngay sau 1 giây.",
       "primary_cta_label": "Khám phá cửa hàng",
       "primary_cta_href": "/store",
-      "secondary_cta_label": "Nạp ví ZaloPay",
+      "secondary_cta_label": "Nạp ví ngay",
       "secondary_cta_href": "/deposit"
     },
     "character_slots": {
       "gojo": {
-        "label": "Gojo Slot (Sample Fallback)",
+        "label": "Bộ sưu tập nổi bật 01",
         "media_url": null,
         "media_type": "fallback"
       },
       "sukuna": {
-        "label": "Sukuna Slot (Sample Fallback)",
+        "label": "Bộ sưu tập nổi bật 02",
         "media_url": null,
         "media_type": "fallback"
       },
       "leon": {
-        "label": "Leon Slot (Sample Fallback)",
+        "label": "Bộ sưu tập nổi bật 03",
         "media_url": null,
         "media_type": "fallback"
       }

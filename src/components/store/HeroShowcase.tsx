@@ -62,26 +62,26 @@ interface SlotThemeConfig {
 const SLOT_CONFIGS: readonly SlotThemeConfig[] = [
   {
     key: "gojo",
-    subtitle: "Vô Hạn · Aura Lam Tím",
-    accentFrom: "from-purple-500/25",
-    accentTo: "to-blue-500/15",
-    ringColor: "#A855F7",
-    secondaryColor: "#3B82F6",
+    subtitle: "Hiệu năng cao · Giao ngay 1s",
+    accentFrom: "from-violet-500/20",
+    accentTo: "to-indigo-500/10",
+    ringColor: "#8B5CF6",
+    secondaryColor: "#6366F1",
   },
   {
     key: "sukuna",
-    subtitle: "Huyết Ấn · Aura Đỏ Tím",
-    accentFrom: "from-rose-500/25",
-    accentTo: "to-purple-600/15",
+    subtitle: "Chuyên dụng · Bản quyền chính chủ",
+    accentFrom: "from-rose-500/20",
+    accentTo: "to-violet-600/10",
     ringColor: "#F43F5E",
-    secondaryColor: "#A855F7",
+    secondaryColor: "#8B5CF6",
   },
   {
     key: "leon",
-    subtitle: "Chiến Thuật · Aura Bạc Lam",
-    accentFrom: "from-blue-500/25",
-    accentTo: "to-cyan-500/15",
-    ringColor: "#3B82F6",
+    subtitle: "Cộng đồng · Key Free & Vượt link",
+    accentFrom: "from-indigo-500/20",
+    accentTo: "to-cyan-500/10",
+    ringColor: "#6366F1",
     secondaryColor: "#22D3EE",
   },
 ] as const;
@@ -147,7 +147,7 @@ function FallbackSlotArtwork({
   return (
     <div
       data-testid={`slot-fallback-${slotKey}`}
-      className="relative flex h-full w-full items-center justify-center overflow-hidden bg-[#06060A]"
+      className="relative flex h-full w-full items-center justify-center overflow-hidden bg-[var(--bg-primary)]"
     >
       <div
         aria-hidden="true"
@@ -304,9 +304,9 @@ function SlotMedia({
 
 export function HeroShowcase({
   slots,
-  eyebrow = "Showcase Slots",
-  title = "Không Gian Trưng Bày Chủ Đề",
-  description = "Tùy chỉnh trực tiếp hình ảnh/video hoặc giữ nguyên đồ họa vector mặc định từ trang quản trị.",
+  eyebrow = "Bộ sưu tập nổi bật",
+  title = "Danh Mục Chủ Đề Chuyên Dụng",
+  description = "Khám phá các dòng License Key và công cụ tối ưu phổ biến nhất tại cửa hàng.",
 }: HeroShowcaseProps) {
   const isDesktop = useSyncExternalStore(
     subscribeDesktopViewport,
@@ -323,7 +323,7 @@ export function HeroShowcase({
     <MotionConfig reducedMotion="user">
       <section
         aria-labelledby="showcase-heading"
-        className="mx-auto max-w-6xl px-4 py-12 sm:px-6"
+        className="mx-auto max-w-7xl px-4 py-10 sm:px-6"
       >
         <div className="mb-6 flex flex-col gap-2 sm:flex-row sm:items-end sm:justify-between">
           <div>
@@ -368,10 +368,10 @@ export function HeroShowcase({
                     <h3 className="truncate text-sm font-semibold text-[var(--text-primary)]">
                       {slot.label}
                     </h3>
-                    <p className="truncate text-xs text-slate-400">{subtitle}</p>
+                    <p className="mt-0.5 truncate text-xs text-zinc-400">{subtitle}</p>
                   </div>
-                  <span className="shrink-0 rounded-lg border border-white/10 bg-[var(--bg-primary)] px-2 py-0.5 font-mono text-[11px] uppercase text-slate-300">
-                    {slot.media_type}
+                  <span className="shrink-0 rounded-lg border border-white/[0.08] bg-[var(--bg-primary)] px-2.5 py-1 text-[11px] font-medium text-zinc-300">
+                    Khám phá
                   </span>
                 </div>
               </>

@@ -79,9 +79,9 @@ export const ThemeSettingsSchema = z.object({
 });
 
 export const DEFAULT_HERO_HIGHLIGHTS: string[] = [
-  "Trả phí tự động & Duyệt tay",
+  "Giao key tự động 24/7",
   "Kho Key Free vượt link",
-  "Ví ZaloPay & Sổ cái minh bạch",
+  "Thanh toán ví minh bạch",
 ];
 
 export const HeroSettingsSchema = z.object({
@@ -164,40 +164,40 @@ export const DEFAULT_TRUST_ITEMS: z.infer<typeof TrustItemSchema>[] = [
   {
     title: "Giao Key Trong 1 Giây",
     description:
-      "Hệ thống RPC nguyên tử cấp phát key ngay khi thanh toán ví thành công.",
+      "Nhận ngay mã kích hoạt ngay sau khi thanh toán bằng số dư ví thành công.",
   },
   {
-    title: "Nạp Ví ZaloPay 24/7",
+    title: "Nạp Ví Linh Hoạt 24/7",
     description:
-      "Xác thực chữ ký HMAC-SHA256 và đối soát chủ động chống cộng tiền trùng.",
+      "Hỗ trợ chuyển khoản VietQR ngân hàng và cổng ZaloPay tiện lợi, minh bạch.",
   },
   {
-    title: "Bảo Mật 3 Lớp",
+    title: "Bảo Mật Tài Khoản",
     description:
-      "Proxy session, Server Guard theo quyền chi tiết và Row-Level Security.",
+      "Đăng nhập bằng tên tài khoản riêng, theo dõi lịch sử chi tiêu rõ ràng từng giao dịch.",
   },
   {
     title: "Hỗ Trợ Nhanh Chóng",
     description:
-      "Theo dõi hóa đơn, nhật ký giao dịch minh bạch và hỗ trợ kỹ thuật trực tiếp.",
+      "Quản lý hóa đơn tập trung, tải lại key dễ dàng và hỗ trợ bảo hành trực tiếp.",
   },
 ];
 
 export const DEFAULT_HOW_IT_WORKS_STEPS: z.infer<typeof HowItWorksStepSchema>[] = [
   {
-    title: "Đăng ký & Nạp ví ZaloPay",
+    title: "Đăng ký & Nạp số dư ví",
     description:
-      "Tạo tài khoản và quét mã QR ZaloPay để nạp số dư ví nhanh chóng, cập nhật tự động.",
+      "Tạo tài khoản nhanh chỉ với tên đăng nhập, nạp tiền qua QR Ngân hàng hoặc ZaloPay.",
   },
   {
     title: "Chọn gói License Key",
     description:
-      "Tìm kiếm theo danh mục, kiểm tra tồn kho key thực tế và thông số chi tiết trước khi mua.",
+      "Tìm kiếm theo danh mục, kiểm tra số lượng key còn sẵn và thông số chi tiết trước khi mua.",
   },
   {
     title: "Nhận key tức thì tại hóa đơn",
     description:
-      "Sao chép key, xem hướng dẫn kích hoạt hoặc tải tệp .txt bất cứ lúc nào trong lịch sử đơn hàng.",
+      "Sao chép key, xem hướng dẫn cài đặt hoặc tải tệp .txt bất cứ lúc nào trong lịch sử đơn hàng.",
   },
 ];
 
@@ -214,26 +214,26 @@ export const DEFAULT_BOTTOM_CTA: z.infer<typeof BottomCtaSchema> = {
 
 export const DEFAULT_STOREFRONT_CONTENT = {
   trust_items: DEFAULT_TRUST_ITEMS,
-  showcase_eyebrow: "Showcase Slots",
-  showcase_title: "Không Gian Trưng Bày Chủ Đề",
+  showcase_eyebrow: "Bộ sưu tập nổi bật",
+  showcase_title: "Danh Mục Chủ Đề Chuyên Dụng",
   showcase_description:
-    "Tùy chỉnh trực tiếp hình ảnh/video hoặc giữ nguyên đồ họa vector mặc định từ trang quản trị.",
+    "Khám phá các dòng License Key và công cụ tối ưu phổ biến nhất tại cửa hàng.",
   featured_eyebrow: "Sản phẩm nổi bật",
   featured_title: "License Key Được Quan Tâm Nhất",
   free_eyebrow: "Miễn phí · Không cần đăng nhập",
   free_title: "Kho Key Miễn Phí & Vượt Link",
-  free_subtitle: "Không cần đăng nhập · Không lưu lịch sử",
+  free_subtitle: "Nhận mã nhanh · Không cần đăng nhập",
   newest_eyebrow: "Mới cập nhật",
   newest_title: "Sản Phẩm Mới Cập Nhật",
   reviews_eyebrow: "Phản hồi thực tế",
-  reviews_title: "Đánh Giá Từ Người Mua Đã Xác Thực",
+  reviews_title: "Đánh Giá Từ Khách Hàng Đã Mua",
   how_it_works_eyebrow: "Quy trình tự động",
   how_it_works_title: "Mua & Nhận License Key Trong 3 Bước",
   how_it_works_steps: DEFAULT_HOW_IT_WORKS_STEPS,
   faq_eyebrow: "Giải đáp & Cam kết",
   faq_title: "Câu Hỏi Thường Gặp Về Giao Key & Bảo Hành",
   faq_description:
-    "Thông tin minh bạch về tốc độ xử lý giao dịch, đối soát ZaloPay và quyền lợi hoàn tiền vào số dư ví.",
+    "Thông tin minh bạch về tốc độ xử lý giao dịch, nạp ví và quyền lợi bảo hành hoàn tiền.",
   store_title: "Cửa hàng License Key",
   store_subtitle:
     "Lọc theo danh mục, khoảng giá, trạng thái tồn kho và sắp xếp theo nhu cầu.",
@@ -247,19 +247,19 @@ export const StorefrontContentSchema = z.object({
     .min(1, "Cần ít nhất 1 mục ưu điểm.")
     .max(4, "Tối đa 4 mục ưu điểm.")
     .default(DEFAULT_TRUST_ITEMS),
-  showcase_eyebrow: z.string().trim().max(60).default("Showcase Slots"),
+  showcase_eyebrow: z.string().trim().max(60).default("Bộ sưu tập nổi bật"),
   showcase_title: z
     .string()
     .trim()
     .min(1, "Tiêu đề Showcase không được trống.")
     .max(120)
-    .default("Không Gian Trưng Bày Chủ Đề"),
+    .default("Danh Mục Chủ Đề Chuyên Dụng"),
   showcase_description: z
     .string()
     .trim()
     .max(240)
     .default(
-      "Tùy chỉnh trực tiếp hình ảnh/video hoặc giữ nguyên đồ họa vector mặc định từ trang quản trị."
+      "Khám phá các dòng License Key và công cụ tối ưu phổ biến nhất tại cửa hàng."
     ),
   featured_eyebrow: z.string().trim().max(60).default("Sản phẩm nổi bật"),
   featured_title: z
@@ -283,7 +283,7 @@ export const StorefrontContentSchema = z.object({
     .string()
     .trim()
     .max(160)
-    .default("Không cần đăng nhập · Không lưu lịch sử"),
+    .default("Nhận mã nhanh · Không cần đăng nhập"),
   newest_eyebrow: z.string().trim().max(60).default("Mới cập nhật"),
   newest_title: z
     .string()
@@ -297,7 +297,7 @@ export const StorefrontContentSchema = z.object({
     .trim()
     .min(1, "Tiêu đề Đánh giá không được trống.")
     .max(120)
-    .default("Đánh Giá Từ Người Mua Đã Xác Thực"),
+    .default("Đánh Giá Từ Khách Hàng Đã Mua"),
   how_it_works_eyebrow: z.string().trim().max(60).default("Quy trình tự động"),
   how_it_works_title: z
     .string()
@@ -322,7 +322,7 @@ export const StorefrontContentSchema = z.object({
     .trim()
     .max(260)
     .default(
-      "Thông tin minh bạch về tốc độ xử lý giao dịch, đối soát ZaloPay và quyền lợi hoàn tiền vào số dư ví."
+      "Thông tin minh bạch về tốc độ xử lý giao dịch, nạp ví và quyền lợi bảo hành hoàn tiền."
     ),
   store_title: z
     .string()
@@ -378,7 +378,7 @@ export const AnnouncementSettingsSchema = z.object({
     .trim()
     .max(240)
     .default(
-      "Nạp ví ZaloPay xác thực HMAC tức thì — Mua & nhận License Key tự động ngay trong hóa đơn"
+      "Nạp ví nhanh qua VietQR / ZaloPay — Mua & nhận License Key tự động ngay trong hóa đơn"
     ),
   href: SafeHrefSchema.default("/store"),
 });
@@ -440,7 +440,7 @@ export const PoliciesSettingsSchema = z.object({
 export const DEFAULT_ANNOUNCEMENT_SETTINGS = {
   enabled: true,
   badge: "TỰ ĐỘNG 24/7",
-  text: "Nạp ví ZaloPay xác thực HMAC tức thì — Mua & nhận License Key tự động ngay trong hóa đơn",
+  text: "Nạp ví nhanh qua VietQR / ZaloPay — Mua & nhận License Key tự động ngay trong hóa đơn",
   href: "/store",
 };
 
@@ -466,17 +466,17 @@ export const DEFAULT_FAQ_ITEMS: z.infer<typeof FaqItemSchema>[] = [
   {
     question: "Sau khi thanh toán bằng ví, bao lâu tôi nhận được License Key?",
     answer:
-      "Ngay lập tức. Giao dịch mua chạy nguyên tử trong PostgreSQL (khóa kho key SKIP LOCKED), hoàn tất trong tích tắc và hiển thị thẳng danh sách key trên trang Hóa đơn đơn hàng.",
+      "Ngay lập tức đối với sản phẩm giao tự động. Mã kích hoạt hiển thị trực tiếp trên trang Hóa đơn ngay khi giao dịch hoàn tất; với gói duyệt tay, quản trị viên sẽ xử lý trong thời gian sớm nhất.",
   },
   {
-    question: "Nạp ví qua ZaloPay mất bao lâu để số dư được cộng?",
+    question: "Nạp ví mất bao lâu để số dư được cộng?",
     answer:
-      "Thường từ 1 đến 5 giây sau khi xác nhận thanh toán trên ứng dụng ZaloPay nhờ cơ chế callback xác thực HMAC-SHA256 kèm tác vụ đối soát chủ động /v2/query.",
+      "Giao dịch qua cổng ZaloPay thường được cộng tự động sau vài giây. Với chuyển khoản ngân hàng VietQR duyệt tay, hệ thống tiếp nhận ngay và cộng số dư ngay sau khi quản trị viên đối soát thành công.",
   },
   {
     question: "Nếu gặp key lỗi kỹ thuật thì chính sách bảo hành thế nào?",
     answer:
-      "Bạn chỉ cần gửi mã đơn hàng (HLOI-YYYYMMDD-XXXXXX) qua trang Hỗ trợ. Quản trị viên kiểm tra và hoàn tiền trực tiếp vào số dư ví theo đúng chính sách công khai.",
+      "Bạn chỉ cần gửi mã đơn hàng (HLOI-YYYYMMDD-XXXXXX) qua trang Hỗ trợ. Đội ngũ kỹ thuật sẽ kiểm tra và đổi mã mới hoặc hoàn tiền trực tiếp vào số dư ví theo đúng chính sách công khai.",
   },
   {
     question: "Tôi có thể xem lại hoặc tải xuống key đã mua trước đó không?",
@@ -486,7 +486,7 @@ export const DEFAULT_FAQ_ITEMS: z.infer<typeof FaqItemSchema>[] = [
   {
     question: "Dữ liệu tài khoản và giao dịch của tôi được bảo mật ra sao?",
     answer:
-      "Mọi truy cập được kiểm soát qua Supabase Auth kết hợp Row-Level Security ở tầng cơ sở dữ liệu và sổ cái ví chỉ thêm (append-only ledger) đối chiếu toàn vẹn 100%.",
+      "Tài khoản được bảo vệ chặt chẽ theo quyền riêng tư từng người dùng, kèm lịch sử biến động số dư minh bạch cho mọi giao dịch nạp tiền và mua hàng.",
   },
 ];
 
@@ -553,11 +553,11 @@ export const DEFAULT_SITE_SETTINGS: SiteSettings = {
   deposit_min_vnd: 10000,
   deposit_max_vnd: 10000000,
   theme: {
-    bg_primary: "#06060A",
-    bg_secondary: "#0F0B1A",
-    accent_primary: "#A855F7",
-    accent_secondary: "#3B82F6",
-    text_primary: "#F8FAFC",
+    bg_primary: "#09090B",
+    bg_secondary: "#121217",
+    accent_primary: "#8B5CF6",
+    accent_secondary: "#6366F1",
+    text_primary: "#FAFAFA",
   },
   announcement: DEFAULT_ANNOUNCEMENT_SETTINGS,
   global_announcement: DEFAULT_GLOBAL_ANNOUNCEMENT_SETTINGS,
@@ -565,10 +565,10 @@ export const DEFAULT_SITE_SETTINGS: SiteSettings = {
     badge: "Giao Key Tự Động 24/7",
     title: "Nền Tảng License Key & Công Cụ Số Cao Cấp",
     subtitle:
-      "Nạp ví ZaloPay tức thì, thanh toán an toàn bằng số dư ví, nhận key ngay sau 1 giây.",
+      "Nạp ví nhanh chóng qua QR Ngân hàng hoặc ZaloPay, thanh toán bằng số dư ví và nhận key ngay sau 1 giây.",
     primary_cta_label: "Khám phá cửa hàng",
     primary_cta_href: "/store",
-    secondary_cta_label: "Nạp ví ZaloPay",
+    secondary_cta_label: "Nạp ví ngay",
     secondary_cta_href: "/deposit",
     highlights: DEFAULT_HERO_HIGHLIGHTS,
     right_panel_mode: "live_preview",
@@ -578,25 +578,25 @@ export const DEFAULT_SITE_SETTINGS: SiteSettings = {
   },
   character_slots: {
     gojo: {
-      label: "Gojo Slot (Fallback)",
-      subtitle: "Vô Hạn · Aura Lam Tím",
-      href: "",
+      label: "Bộ sưu tập nổi bật 01",
+      subtitle: "Tối ưu hiệu năng & Trải nghiệm",
+      href: "/store",
       media_url: null,
       media_type: "fallback",
       poster_url: null,
     },
     sukuna: {
-      label: "Sukuna Slot (Fallback)",
-      subtitle: "Huyết Ấn · Aura Đỏ Tím",
-      href: "",
+      label: "Bộ sưu tập nổi bật 02",
+      subtitle: "Công cụ hỗ trợ & Tiện ích",
+      href: "/store?mode=paid",
       media_url: null,
       media_type: "fallback",
       poster_url: null,
     },
     leon: {
-      label: "Leon Slot (Fallback)",
-      subtitle: "Chiến Thuật · Aura Bạc Lam",
-      href: "",
+      label: "Bộ sưu tập nổi bật 03",
+      subtitle: "Kho Key Free & Vượt link",
+      href: "/store?mode=free",
       media_url: null,
       media_type: "fallback",
       poster_url: null,
@@ -613,7 +613,7 @@ export const DEFAULT_SITE_SETTINGS: SiteSettings = {
     show_recent_reviews: true,
     show_faq: true,
     show_bottom_cta: true,
-    show_neon_particles: true,
+    show_neon_particles: false,
     show_floating_social_dock: true,
   },
   storefront_content: DEFAULT_STOREFRONT_CONTENT,

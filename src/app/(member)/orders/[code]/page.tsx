@@ -1,5 +1,4 @@
 import type { Metadata } from "next";
-import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
 import { PageSectionSkeleton } from "@/components/shared/PageSectionSkeleton";
@@ -42,10 +41,10 @@ async function OrderDetailContent({
 
   if (!supabase) {
     return (
-      <main className="mx-auto max-w-4xl px-4 py-10">
+      <main className="space-y-6">
         <ErrorState
-          title="Chưa cấu hình cơ sở dữ liệu"
-          message="Không thể tải chi tiết đơn hàng do thiếu cấu hình Supabase."
+          title="Hệ thống tạm thời gián đoạn"
+          message="Không thể tải chi tiết đơn hàng lúc này. Vui lòng thử lại sau."
         />
       </main>
     );
@@ -60,7 +59,7 @@ async function OrderDetailContent({
 
   if (orderError) {
     return (
-      <main className="mx-auto max-w-4xl px-4 py-10">
+      <main className="space-y-6">
         <ErrorState
           title="Không thể tải hóa đơn"
           message="Đã xảy ra lỗi khi truy vấn thông tin đơn hàng. Vui lòng thử lại sau."
@@ -90,62 +89,20 @@ async function OrderDetailContent({
   }
 
   return (
-    <main className="mx-auto max-w-4xl px-4 py-8 sm:py-12 print:max-w-none print:p-0">
-      <div className="space-y-6">
-        <nav
-          aria-label="Điều hướng thành viên"
-          className="flex flex-wrap items-center gap-2 text-xs font-medium print:hidden"
-        >
-          <Link
-            href="/account"
-            className="rounded-xl border border-white/10 bg-[var(--bg-secondary)] px-3.5 py-2 text-slate-300 transition hover:border-white/25 hover:text-white"
-          >
-            Tài khoản
-          </Link>
-          <Link
-            href="/deposit"
-            className="rounded-xl border border-white/10 bg-[var(--bg-secondary)] px-3.5 py-2 text-slate-300 transition hover:border-white/25 hover:text-white"
-          >
-            Nạp tiền
-          </Link>
-          <Link
-            href="/transactions"
-            className="rounded-xl border border-white/10 bg-[var(--bg-secondary)] px-3.5 py-2 text-slate-300 transition hover:border-white/25 hover:text-white"
-          >
-            Lịch sử ví
-          </Link>
-          <Link
-            href="/orders"
-            className="rounded-xl border border-[var(--accent-primary)]/40 bg-[var(--accent-primary)]/15 px-3.5 py-2 text-[var(--text-primary)]"
-          >
-            Đơn hàng
-          </Link>
-          <Link
-            href="/store"
-            className="rounded-xl border border-white/10 bg-[var(--bg-secondary)] px-3.5 py-2 text-slate-300 transition hover:border-white/25 hover:text-white"
-          >
-            Cửa hàng
-          </Link>
-        </nav>
-
-        <OrderInvoiceClient
-          order={order}
-          buyerEmail={ctx.email}
-          keys={keys}
-          keysError={keysError}
-        />
-      </div>
+    <main className="print:max-w-none print:p-0">
+      <OrderInvoiceClient
+        order={order}
+        buyerEmail={ctx.email}
+        keys={keys}
+        keysError={keysError}
+      />
     </main>
   );
 }
 
 export default function OrderDetailPage(props: OrderDetailPageProps) {
   return (
-    <Suspense
-      fallback={
-        <PageSectionSkeleton className="mx-auto max-w-4xl px-4 py-8 sm:py-12" />
-      }
-    >
+    <Suspense fallback={<PageSectionSkeleton />}>
       <OrderDetailContent paramsPromise={props.params} />
     </Suspense>
   );

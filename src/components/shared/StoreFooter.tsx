@@ -74,8 +74,8 @@ export function StoreFooter({
   }
 
   return (
-    <footer className="border-t border-white/10 bg-[var(--bg-secondary)]/80 text-slate-300 print:hidden">
-      <div className="mx-auto max-w-6xl px-4 py-10 sm:px-6">
+    <footer className="border-t border-white/[0.08] bg-[var(--bg-secondary)]/70 text-zinc-300 print:hidden">
+      <div className="mx-auto max-w-7xl px-4 py-10 sm:px-6">
         <div className="grid gap-8 sm:grid-cols-2 lg:grid-cols-4">
           <div className="space-y-3">
             <Link
@@ -122,7 +122,7 @@ export function StoreFooter({
               </li>
               <li>
                 <Link href="/deposit" className="transition-colors hover:text-white">
-                  Nạp ví ZaloPay
+                  Nạp tiền vào ví
                 </Link>
               </li>
               <li>

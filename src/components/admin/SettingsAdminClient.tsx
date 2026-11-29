@@ -94,6 +94,9 @@ export function SettingsAdminClient({
   const [bankInfo, setBankInfo] = useState(initialSettings.bank_info);
   const [footer, setFooter] = useState(initialSettings.footer);
   const [policies, setPolicies] = useState(initialSettings.policies);
+  const [activeTab, setActiveTab] = useState<
+    "general" | "payment" | "footer" | "policies"
+  >("general");
 
   const uploadBrandImage = async (
     assetKind: "logo" | "qr" | "favicon" | "og",
@@ -182,14 +185,21 @@ export function SettingsAdminClient({
     });
   };
 
+  const SETTINGS_TABS = [
+    { key: "general", label: "1. Thương hiệu & Chung" },
+    { key: "payment", label: "2. Thanh toán & Hạn mức" },
+    { key: "footer", label: "3. Chân trang (Footer)" },
+    { key: "policies", label: "4. Điều khoản & Chính sách" },
+  ] as const;
+
   return (
     <div className="space-y-6">
       <div>
-        <h1 className="text-2xl font-bold text-[#F8FAFC]">
-          Cài đặt Hệ thống, Chính sách &amp; Cổng ZaloPay
+        <h1 className="text-2xl font-bold tracking-tight text-[#FAFAFA]">
+          Cài đặt Hệ thống, Thanh toán &amp; Chính sách
         </h1>
-        <p className="text-xs text-slate-400">
-          Quản lý thông tin cửa hàng, hạn mức nạp ví, chế độ bảo trì, chính sách và trạng thái kết nối ZaloPay.
+        <p className="text-xs text-zinc-400">
+          Quản lý thương hiệu, tài khoản ngân hàng &amp; QR, hạn mức nạp ví, chân trang và các chính sách công khai.
         </p>
       </div>
 
@@ -216,82 +226,53 @@ export function SettingsAdminClient({
         </div>
       )}
 
-      {/* Read-only Masked ZaloPay API Status Card */}
-      <section
-        aria-label="Trạng thái kết nối ZaloPay API"
-        className="space-y-4 rounded-2xl border border-white/10 bg-[#0F0B1A] p-5 sm:p-6"
-      >
-        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-white/10 pb-3">
-          <div className="flex items-center gap-2">
-            <Lock className="h-5 w-5 text-[#3B82F6]" />
-            <div>
-              <h2 className="text-base font-bold text-[#F8FAFC]">
-                ZaloPay API Status (Chỉ đọc · Đã che khóa bí mật)
-              </h2>
-              <p className="text-xs text-slate-400">
-                Các khóa ký HMAC chỉ tồn tại ở môi trường máy chủ và không bao giờ gửi xuống trình duyệt.
-              </p>
-            </div>
-          </div>
-
-          <span
-            className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-xs font-semibold ${
-              zalopayStatus.configured
-                ? "border-emerald-500/30 bg-emerald-500/10 text-emerald-300"
-                : "border-amber-500/30 bg-amber-500/10 text-amber-200"
-            }`}
-          >
-            {zalopayStatus.configured ? (
-              <ShieldCheck className="h-3.5 w-3.5" />
-            ) : (
-              <AlertTriangle className="h-3.5 w-3.5" />
-            )}
-            <span>
-              {zalopayStatus.configured ? "Đã cấu hình" : "Chưa cấu hình"}
-            </span>
-          </span>
-        </div>
-
-        <div className="grid gap-3 text-xs sm:grid-cols-3">
-          <div className="rounded-xl border border-white/10 bg-[#06060A] p-3">
-            <p className="text-slate-400">Môi trường</p>
-            <p className="mt-1 font-mono font-semibold uppercase text-[#F8FAFC]">
-              {zalopayStatus.environment}
-            </p>
-          </div>
-          <div className="rounded-xl border border-white/10 bg-[#06060A] p-3">
-            <p className="text-slate-400">App ID (đã che)</p>
-            <p className="mt-1 font-mono font-semibold text-[#c084fc]">
-              {zalopayStatus.maskedAppId ?? "Chưa thiết lập"}
-            </p>
-          </div>
-          <div className="rounded-xl border border-white/10 bg-[#06060A] p-3">
-            <p className="text-slate-400">Callback URL</p>
-            <p className="mt-1 truncate font-mono text-slate-200">
-              {zalopayStatus.callbackUrl}
-            </p>
-          </div>
-        </div>
-
-        {zalopayStatus.missingVars.length > 0 && (
-          <p className="rounded-xl border border-amber-500/25 bg-amber-500/10 px-3 py-2 text-xs text-amber-200">
-            Biến môi trường đang thiếu:{" "}
-            <span className="font-mono">
-              {zalopayStatus.missingVars.join(", ")}
-            </span>
-          </p>
-        )}
-      </section>
-
       {/* General Settings & Policies Form */}
       <form onSubmit={handleSubmit} className="space-y-6 text-xs">
-        <section className="space-y-4 rounded-2xl border border-white/10 bg-[#0F0B1A] p-5 sm:p-6">
-          <div className="flex items-center gap-2 border-b border-white/10 pb-3">
-            <Settings className="h-5 w-5 text-[#A855F7]" />
-            <h2 className="text-base font-bold text-[#F8FAFC]">
-              Thông tin cửa hàng &amp; Hạn mức nạp ví
-            </h2>
+        <div className="sticky top-14 z-20 flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-white/[0.08] bg-[#121217]/95 px-3.5 py-2.5 shadow-lg shadow-black/40 backdrop-blur-md">
+          <div
+            role="tablist"
+            aria-label="Khu vực cài đặt hệ thống"
+            className="flex flex-wrap items-center gap-1"
+          >
+            {SETTINGS_TABS.map((tab) => {
+              const isSelected = activeTab === tab.key;
+              return (
+                <button
+                  key={tab.key}
+                  type="button"
+                  role="tab"
+                  aria-selected={isSelected}
+                  onClick={() => setActiveTab(tab.key)}
+                  className={`rounded-lg px-3 py-1.5 text-[11px] font-semibold transition ${
+                    isSelected
+                      ? "bg-[#8B5CF6]/20 text-white ring-1 ring-inset ring-[#8B5CF6]/45"
+                      : "text-zinc-400 hover:bg-white/[0.05] hover:text-zinc-100"
+                  }`}
+                >
+                  {tab.label}
+                </button>
+              );
+            })}
           </div>
+
+          <button
+            type="submit"
+            disabled={isPending}
+            className="inline-flex h-8 items-center gap-1.5 rounded-lg bg-[#8B5CF6] px-4 font-semibold text-white transition hover:brightness-110 disabled:opacity-50"
+          >
+            <Save className="h-3.5 w-3.5" />
+            <span>{isPending ? "Đang lưu..." : "Lưu cài đặt hệ thống"}</span>
+          </button>
+        </div>
+
+        {activeTab === "general" && (
+          <section className="space-y-4 rounded-2xl border border-white/[0.08] bg-[#121217] p-5 sm:p-6">
+            <div className="flex items-center gap-2 border-b border-white/[0.08] pb-3">
+              <Settings className="h-5 w-5 text-[#8B5CF6]" />
+              <h2 className="text-base font-bold text-[#FAFAFA]">
+                Thông tin thương hiệu &amp; Chế độ bảo trì
+              </h2>
+            </div>
 
           <div className="space-y-3 rounded-xl border border-white/10 bg-[#06060A] p-4">
             <div className="flex flex-wrap items-center justify-between gap-2">
@@ -543,35 +524,6 @@ export function SettingsAdminClient({
             </div>
           </div>
 
-          <div className="grid gap-4 sm:grid-cols-2">
-            <div className="space-y-1">
-              <label className="block font-medium text-slate-200">
-                Hạn mức nạp tối thiểu (VND)
-              </label>
-              <input
-                type="number"
-                min={1000}
-                required
-                value={depositMin}
-                onChange={(e) => setDepositMin(e.target.value)}
-                className="w-full rounded-xl border border-white/10 bg-[#06060A] px-3 py-2 font-mono text-[#F8FAFC]"
-              />
-            </div>
-            <div className="space-y-1">
-              <label className="block font-medium text-slate-200">
-                Hạn mức nạp tối đa (VND)
-              </label>
-              <input
-                type="number"
-                min={1000}
-                required
-                value={depositMax}
-                onChange={(e) => setDepositMax(e.target.value)}
-                className="w-full rounded-xl border border-white/10 bg-[#06060A] px-3 py-2 font-mono text-[#F8FAFC]"
-              />
-            </div>
-          </div>
-
           <div className="space-y-3 rounded-xl border border-white/10 bg-[#06060A] p-4">
             <label className="flex items-center gap-2 font-medium text-slate-200">
               <input
@@ -594,22 +546,119 @@ export function SettingsAdminClient({
               />
             </div>
           </div>
-        </section>
+          </section>
+        )}
 
-        <section className="space-y-4 rounded-2xl border border-white/10 bg-[#0F0B1A] p-5 sm:p-6">
-          <div className="flex items-center gap-2 border-b border-white/10 pb-3">
-            <Building2 className="h-5 w-5 text-[#3B82F6]" />
-            <div>
-              <h2 className="text-base font-bold text-[#F8FAFC]">
-                Thông tin ngân hàng &amp; Nạp tiền duyệt tay (bank_info)
-              </h2>
-              <p className="text-[11px] text-slate-400">
-                Thông tin tài khoản và mã QR dùng cho kênh Nạp tiền Chuyển
-                khoản duyệt tay tại trang /deposit (và hiển thị tham khảo tại
-                /support). Admin xác nhận cộng tiền thủ công trong mục Giao dịch.
-              </p>
-            </div>
-          </div>
+        {activeTab === "payment" && (
+          <div className="space-y-6">
+            {/* Read-only Masked ZaloPay API Status Card */}
+            <section
+              aria-label="Trạng thái kết nối ZaloPay API"
+              className="space-y-4 rounded-2xl border border-white/[0.08] bg-[#121217] p-5 sm:p-6"
+            >
+              <div className="flex flex-wrap items-center justify-between gap-3 border-b border-white/[0.08] pb-3">
+                <div className="flex items-center gap-2">
+                  <Lock className="h-5 w-5 text-indigo-400" />
+                  <div>
+                    <h2 className="text-base font-bold text-[#FAFAFA]">
+                      ZaloPay API Status (Chỉ đọc · Đã che khóa bí mật)
+                    </h2>
+                    <p className="text-xs text-zinc-400">
+                      Các khóa ký HMAC chỉ tồn tại ở môi trường máy chủ và không bao giờ gửi xuống trình duyệt.
+                    </p>
+                  </div>
+                </div>
+
+                <span
+                  className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-xs font-semibold ${
+                    zalopayStatus.configured
+                      ? "border-emerald-500/30 bg-emerald-500/10 text-emerald-300"
+                      : "border-amber-500/30 bg-amber-500/10 text-amber-200"
+                  }`}
+                >
+                  {zalopayStatus.configured ? (
+                    <ShieldCheck className="h-3.5 w-3.5" />
+                  ) : (
+                    <AlertTriangle className="h-3.5 w-3.5" />
+                  )}
+                  <span>
+                    {zalopayStatus.configured ? "Đã cấu hình" : "Chưa cấu hình"}
+                  </span>
+                </span>
+              </div>
+
+              <div className="grid gap-3 text-xs sm:grid-cols-3">
+                <div className="rounded-xl border border-white/[0.08] bg-[#09090B] p-3">
+                  <p className="text-zinc-400">Môi trường</p>
+                  <p className="mt-1 font-mono font-semibold uppercase text-[#FAFAFA]">
+                    {zalopayStatus.environment}
+                  </p>
+                </div>
+                <div className="rounded-xl border border-white/[0.08] bg-[#09090B] p-3">
+                  <p className="text-zinc-400">App ID (đã che)</p>
+                  <p className="mt-1 font-mono font-semibold text-violet-300">
+                    {zalopayStatus.maskedAppId ?? "Chưa thiết lập"}
+                  </p>
+                </div>
+                <div className="rounded-xl border border-white/[0.08] bg-[#09090B] p-3">
+                  <p className="text-zinc-400">Callback URL</p>
+                  <p className="mt-1 truncate font-mono text-zinc-200">
+                    {zalopayStatus.callbackUrl}
+                  </p>
+                </div>
+              </div>
+
+              {zalopayStatus.missingVars.length > 0 && (
+                <p className="rounded-xl border border-amber-500/25 bg-amber-500/10 px-3 py-2 text-xs text-amber-200">
+                  Biến môi trường đang thiếu:{" "}
+                  <span className="font-mono">
+                    {zalopayStatus.missingVars.join(", ")}
+                  </span>
+                </p>
+              )}
+            </section>
+
+            <section className="space-y-4 rounded-2xl border border-white/[0.08] bg-[#121217] p-5 sm:p-6">
+              <div className="flex items-center gap-2 border-b border-white/[0.08] pb-3">
+                <Building2 className="h-5 w-5 text-indigo-400" />
+                <div>
+                  <h2 className="text-base font-bold text-[#FAFAFA]">
+                    Hạn mức nạp ví, Ngân hàng &amp; Mã QR (bank_info)
+                  </h2>
+                  <p className="text-[11px] text-zinc-400">
+                    Thiết lập hạn mức nạp ví tối thiểu/tối đa, tài khoản ngân hàng và mã QR cho kênh chuyển khoản tại /deposit.
+                  </p>
+                </div>
+              </div>
+
+              <div className="grid gap-4 sm:grid-cols-2">
+                <div className="space-y-1">
+                  <label className="block font-medium text-zinc-200">
+                    Hạn mức nạp tối thiểu (VND)
+                  </label>
+                  <input
+                    type="number"
+                    min={1000}
+                    required
+                    value={depositMin}
+                    onChange={(e) => setDepositMin(e.target.value)}
+                    className="w-full rounded-xl border border-white/[0.08] bg-[#09090B] px-3 py-2 font-mono text-[#FAFAFA]"
+                  />
+                </div>
+                <div className="space-y-1">
+                  <label className="block font-medium text-zinc-200">
+                    Hạn mức nạp tối đa (VND)
+                  </label>
+                  <input
+                    type="number"
+                    min={1000}
+                    required
+                    value={depositMax}
+                    onChange={(e) => setDepositMax(e.target.value)}
+                    className="w-full rounded-xl border border-white/[0.08] bg-[#09090B] px-3 py-2 font-mono text-[#FAFAFA]"
+                  />
+                </div>
+              </div>
 
           <label className="flex items-center gap-2 rounded-xl border border-white/10 bg-[#06060A] p-3 font-medium text-slate-200">
             <input
@@ -785,20 +834,23 @@ export function SettingsAdminClient({
               className="w-full rounded-xl border border-white/10 bg-[#06060A] px-3 py-2 text-[#F8FAFC]"
             />
           </div>
-        </section>
-
-        <section className="space-y-4 rounded-2xl border border-white/10 bg-[#0F0B1A] p-5 sm:p-6">
-          <div className="flex items-center gap-2 border-b border-white/10 pb-3">
-            <Link2 className="h-5 w-5 text-[#A855F7]" />
-            <div>
-              <h2 className="text-base font-bold text-[#F8FAFC]">
-                Tùy chỉnh Chân trang &amp; Liên kết phụ (footer)
-              </h2>
-              <p className="text-[11px] text-slate-400">
-                Chỉnh sửa dòng bản quyền cuối trang, ghi chú tuân thủ pháp lý và thêm tối đa 6 liên kết riêng.
-              </p>
-            </div>
+            </section>
           </div>
+        )}
+
+        {activeTab === "footer" && (
+          <section className="space-y-4 rounded-2xl border border-white/[0.08] bg-[#121217] p-5 sm:p-6">
+            <div className="flex items-center gap-2 border-b border-white/[0.08] pb-3">
+              <Link2 className="h-5 w-5 text-[#8B5CF6]" />
+              <div>
+                <h2 className="text-base font-bold text-[#FAFAFA]">
+                  Tùy chỉnh Chân trang &amp; Liên kết phụ (footer)
+                </h2>
+                <p className="text-[11px] text-zinc-400">
+                  Chỉnh sửa dòng bản quyền cuối trang, ghi chú tuân thủ pháp lý và thêm tối đa 6 liên kết riêng.
+                </p>
+              </div>
+            </div>
 
           <div className="grid gap-4 sm:grid-cols-2">
             <div className="space-y-1">
@@ -928,12 +980,14 @@ export function SettingsAdminClient({
               </div>
             )}
           </div>
-        </section>
+          </section>
+        )}
 
-        <section className="space-y-4 rounded-2xl border border-white/10 bg-[#0F0B1A] p-5 sm:p-6">
-          <h2 className="border-b border-white/10 pb-3 text-base font-bold text-[#F8FAFC]">
-            Chính sách (Markdown)
-          </h2>
+        {activeTab === "policies" && (
+          <section className="space-y-4 rounded-2xl border border-white/[0.08] bg-[#121217] p-5 sm:p-6">
+            <h2 className="border-b border-white/[0.08] pb-3 text-base font-bold text-[#FAFAFA]">
+              Chính sách (Markdown)
+            </h2>
 
           <div className="space-y-1">
             <label className="block font-medium text-slate-200">
@@ -981,13 +1035,14 @@ export function SettingsAdminClient({
             <button
               type="submit"
               disabled={isPending}
-              className="inline-flex items-center gap-2 rounded-xl bg-gradient-to-r from-[#A855F7] to-[#3B82F6] px-5 py-2.5 text-sm font-semibold text-white disabled:opacity-50"
+              className="inline-flex items-center gap-2 rounded-lg bg-[#8B5CF6] px-5 py-2.5 text-sm font-semibold text-white transition hover:brightness-110 disabled:opacity-50"
             >
               <Save className="h-4 w-4" />
               <span>{isPending ? "Đang lưu..." : "Lưu cài đặt hệ thống"}</span>
             </button>
           </div>
-        </section>
+          </section>
+        )}
       </form>
     </div>
   );

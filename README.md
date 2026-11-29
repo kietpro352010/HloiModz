@@ -230,15 +230,15 @@ npx.cmd playwright test
 
 > Lưu ý: Tắt dev server (`npm.cmd run dev`) trước khi chạy `npm.cmd run build` và `npx.cmd playwright test` trên Windows để tránh khóa thư mục `.next` và đụng cổng `3000`.
 
-### Trạng thái kiểm thử cục bộ (Bản v4.5 mới nhất)
+### Trạng thái kiểm thử cục bộ (Bản v5.0 mới nhất)
 
 | Lệnh (`$env:CI="true"`) | Kết quả | Chi tiết thực tế |
 |---|---|---|
 | `npm.cmd run typecheck` | PASS (exit code 0) | `tsc --noEmit` (`strict: true`, `noUncheckedIndexedAccess: true`), 0 lỗi |
 | `npm.cmd run lint` | PASS (exit code 0) | `eslint`, 0 lỗi / 0 cảnh báo |
-| `npm.cmd run test` | PASS (exit code 0) | **11 test files, 112/112 tests passed** (`v4-5-performance.test.ts` + `render-entrypoint.test.ts`, CMS v4.3, Username Auth, `free_public_code`, PGlite WASM & concurrency race) |
+| `npm.cmd run test` | PASS (exit code 0) | **12 test files, 117/117 tests passed** (`v5-commercial-layout.test.ts` + `v4-5-performance.test.ts`, `render-entrypoint.test.ts`, CMS v4.3, Username Auth, `free_public_code`, PGlite WASM & concurrency race) |
 | `npm.cmd run build` | PASS (exit code 0) | `next build` chuẩn (Next.js 16.4.6, Partial Prerender + Cache Components, `cpus: 2`), **35/35 routes** |
-| `npm.cmd run check:secrets` | PASS (exit code 0) | `[check-secrets] Clean (51 files scanned in .next/static).` |
+| `npm.cmd run check:secrets` | PASS (exit code 0) | `[check-secrets] Clean (53 files scanned in .next/static).` |
 | `npx.cmd playwright test` | PASS (exit code 0) | **18/18 E2E tests passed** tại viewport `375x812` & `1440x900` |
 | Quét `TODO` / `FIXME` & Cô lập bundle | PASS | `TODO_FIXME_COUNT=0`, `RECHARTS_IN_STORE=0`, `ADMIN_PW_IN_STATIC=0` |
 

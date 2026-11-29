@@ -88,11 +88,11 @@ describe("Stage 3 — Theme Engine, Music Widget & Storefront Components", () =>
   describe("Theme Engine (getSafeThemeCssVars)", () => {
     it("emits exact default theme hex CSS variables and safely accepts valid overrides", () => {
       expect(getSafeThemeCssVars(DEFAULT_SITE_SETTINGS)).toEqual({
-        "--bg-primary": "#06060A",
-        "--bg-secondary": "#0F0B1A",
-        "--accent-primary": "#A855F7",
-        "--accent-secondary": "#3B82F6",
-        "--text-primary": "#F8FAFC",
+        "--bg-primary": "#09090B",
+        "--bg-secondary": "#121217",
+        "--accent-primary": "#8B5CF6",
+        "--accent-secondary": "#6366F1",
+        "--text-primary": "#FAFAFA",
       });
 
       const custom = {
@@ -118,11 +118,11 @@ describe("Stage 3 — Theme Engine, Music Widget & Storefront Components", () =>
       };
 
       expect(getSafeThemeCssVars(injected)).toEqual({
-        "--bg-primary": "#06060A",
-        "--bg-secondary": "#0F0B1A",
-        "--accent-primary": "#A855F7",
-        "--accent-secondary": "#3B82F6",
-        "--text-primary": "#F8FAFC",
+        "--bg-primary": "#09090B",
+        "--bg-secondary": "#121217",
+        "--accent-primary": "#8B5CF6",
+        "--accent-secondary": "#6366F1",
+        "--text-primary": "#FAFAFA",
       });
     });
   });

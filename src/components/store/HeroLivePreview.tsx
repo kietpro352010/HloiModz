@@ -13,7 +13,7 @@ import {
 } from "lucide-react";
 import { useEffect, useId, useRef, useState } from "react";
 
-type PreviewTabKey = "zalopay" | "atomic" | "invoice";
+type PreviewTabKey = "topup" | "delivery" | "invoice";
 
 const PREVIEW_TABS: readonly {
   key: PreviewTabKey;
@@ -21,24 +21,24 @@ const PREVIEW_TABS: readonly {
   shortLabel: string;
 }[] = [
   {
-    key: "zalopay",
-    label: "01 · Quét QR ZaloPay",
-    shortLabel: "01 · QR ZaloPay",
+    key: "topup",
+    label: "01 · Nạp ví nhanh",
+    shortLabel: "01 · Nạp ví",
   },
   {
-    key: "atomic",
-    label: "02 · Cấp phát SKIP LOCKED",
-    shortLabel: "02 · SKIP LOCKED",
+    key: "delivery",
+    label: "02 · Nhận Key 1s",
+    shortLabel: "02 · Nhận Key",
   },
   {
     key: "invoice",
-    label: "03 · Hóa đơn & Key",
+    label: "03 · Hóa đơn & Bảo hành",
     shortLabel: "03 · Hóa đơn",
   },
 ] as const;
 
 export function HeroLivePreview() {
-  const [activeTab, setActiveTab] = useState<PreviewTabKey>("zalopay");
+  const [activeTab, setActiveTab] = useState<PreviewTabKey>("topup");
   const [copiedDemo, setCopiedDemo] = useState(false);
   const timerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const baseId = useId();
@@ -63,27 +63,22 @@ export function HeroLivePreview() {
   }
 
   return (
-    <div className="relative overflow-hidden rounded-2xl border border-white/15 bg-[var(--bg-secondary)]/95 shadow-2xl shadow-black/60">
-      <div
-        aria-hidden="true"
-        className="pointer-events-none absolute inset-x-0 top-0 h-px bg-gradient-to-r from-transparent via-[var(--accent-primary)]/70 to-transparent"
-      />
-
-      {/* Window Chrome */}
-      <div className="flex items-center justify-between gap-2 border-b border-white/10 bg-[var(--bg-primary)]/80 px-4 py-3">
-        <div className="flex items-center gap-2 min-w-0">
+    <div className="relative overflow-hidden rounded-2xl border border-white/[0.1] bg-[var(--bg-secondary)] shadow-2xl shadow-black/50">
+      {/* Header Bar */}
+      <div className="flex items-center justify-between gap-2 border-b border-white/[0.08] bg-[var(--bg-primary)]/90 px-4 py-3">
+        <div className="flex min-w-0 items-center gap-2">
           <div className="flex items-center gap-1.5" aria-hidden="true">
-            <span className="h-2.5 w-2.5 rounded-full bg-rose-400/75" />
-            <span className="h-2.5 w-2.5 rounded-full bg-amber-400/75" />
-            <span className="h-2.5 w-2.5 rounded-full bg-emerald-400/75" />
+            <span className="h-2.5 w-2.5 rounded-full bg-zinc-600" />
+            <span className="h-2.5 w-2.5 rounded-full bg-zinc-600" />
+            <span className="h-2.5 w-2.5 rounded-full bg-zinc-600" />
           </div>
-          <p className="truncate font-mono text-[11px] font-medium text-slate-300">
-            Hệ thống cấp phát Key tự động
+          <p className="truncate text-xs font-medium text-zinc-300">
+            Trải nghiệm mua &amp; nhận License Key
           </p>
         </div>
 
-        <span className="shrink-0 rounded-md border border-[var(--accent-primary)]/35 bg-[var(--accent-primary)]/15 px-2 py-0.5 font-mono text-[10px] font-semibold uppercase tracking-wider text-purple-200">
-          Minh họa quy trình
+        <span className="shrink-0 rounded-md border border-[var(--accent-primary)]/30 bg-[var(--accent-primary)]/15 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wider text-violet-200">
+          24/7 Tự động
         </span>
       </div>
 
@@ -91,7 +86,7 @@ export function HeroLivePreview() {
       <div
         role="tablist"
         aria-label="Các bước quy trình cấp phát Key"
-        className="grid grid-cols-3 gap-1 border-b border-white/10 bg-[var(--bg-primary)]/50 p-1.5"
+        className="grid grid-cols-3 gap-1 border-b border-white/[0.08] bg-[var(--bg-primary)]/60 p-1.5"
       >
         {PREVIEW_TABS.map((tab) => {
           const isSelected = activeTab === tab.key;
@@ -104,10 +99,10 @@ export function HeroLivePreview() {
               aria-selected={isSelected}
               aria-controls={`${baseId}-panel-${tab.key}`}
               onClick={() => setActiveTab(tab.key)}
-              className={`min-w-0 rounded-xl px-2 py-2 text-center font-mono text-[11px] font-semibold transition-colors ${
+              className={`min-w-0 rounded-xl px-2 py-2 text-center text-[11px] font-semibold transition-colors ${
                 isSelected
-                  ? "border border-[var(--accent-primary)]/45 bg-[var(--accent-primary)]/20 text-white"
-                  : "border border-transparent text-slate-400 hover:bg-white/5 hover:text-slate-200"
+                  ? "border border-[var(--accent-primary)]/45 bg-[var(--accent-primary)]/15 text-white"
+                  : "border border-transparent text-zinc-400 hover:bg-white/[0.04] hover:text-zinc-200"
               }`}
             >
               <span className="hidden sm:inline">{tab.label}</span>
@@ -119,22 +114,21 @@ export function HeroLivePreview() {
 
       {/* Tab Panels */}
       <div className="p-4 sm:p-5">
-        {activeTab === "zalopay" && (
+        {activeTab === "topup" && (
           <div
-            id={`${baseId}-panel-zalopay`}
+            id={`${baseId}-panel-topup`}
             role="tabpanel"
-            aria-labelledby={`${baseId}-tab-zalopay`}
+            aria-labelledby={`${baseId}-tab-topup`}
             className="space-y-4"
           >
-            <div className="flex flex-col items-center gap-4 rounded-xl border border-white/10 bg-[var(--bg-primary)]/85 p-4 sm:flex-row">
-              <div className="flex h-28 w-28 shrink-0 items-center justify-center rounded-xl border border-white/15 bg-white p-2.5 text-slate-950 shadow-inner">
+            <div className="flex flex-col items-center gap-4 rounded-xl border border-white/[0.08] bg-[var(--bg-primary)]/85 p-4 sm:flex-row">
+              <div className="flex h-24 w-24 shrink-0 items-center justify-center rounded-xl border border-white/15 bg-white p-2 text-slate-950">
                 <svg
                   viewBox="0 0 100 100"
                   className="h-full w-full"
                   fill="currentColor"
                   aria-hidden="true"
                 >
-                  {/* Geometric QR finder squares & matrix */}
                   <path d="M6 6h28v28H6V6zm6 6v16h16V12H12zm6 6h4v4h-4v-4z" />
                   <path d="M66 6h28v28H66V6zm6 6v16h16V12H72zm6 6h4v4h-4v-4z" />
                   <path d="M6 66h28v28H6V66zm6 6v16h16V72H12zm6 6h4v4h-4v-4z" />
@@ -159,98 +153,94 @@ export function HeroLivePreview() {
                 </svg>
               </div>
 
-              <div className="min-w-0 flex-1 space-y-2.5 text-center sm:text-left">
+              <div className="min-w-0 flex-1 space-y-2 text-center sm:text-left">
                 <div className="inline-flex items-center gap-1.5 rounded-full border border-emerald-500/30 bg-emerald-500/10 px-2.5 py-0.5 text-[11px] font-semibold text-emerald-300">
                   <QrCode className="h-3 w-3" aria-hidden="true" />
-                  <span>Cổng thanh toán ZaloPay v2</span>
+                  <span>VietQR &amp; ZaloPay tiện lợi</span>
                 </div>
                 <p className="text-sm font-semibold text-[var(--text-primary)]">
-                  Xác thực chữ ký HMAC-SHA256
+                  Nạp số dư ví nhanh chóng, 0₫ phụ phí
                 </p>
-                <p className="text-xs leading-relaxed text-slate-400">
-                  Callback từ ZaloPay được kiểm tra MAC bằng key2 và đối soát qua{" "}
-                  <code className="rounded bg-white/10 px-1 py-0.5 font-mono text-[11px] text-slate-200">
-                    /v2/query
-                  </code>{" "}
-                  chống cộng tiền trùng.
+                <p className="text-xs leading-relaxed text-zinc-400">
+                  Quét mã QR hoặc chuyển khoản theo nội dung gợi ý để nạp ví và sử dụng ngay trên toàn hệ thống.
                 </p>
               </div>
             </div>
 
             <div className="grid gap-2 sm:grid-cols-2">
-              <div className="flex items-center gap-2 rounded-xl border border-white/10 bg-[var(--bg-primary)]/60 px-3 py-2 text-xs text-slate-300">
+              <div className="flex items-center gap-2 rounded-xl border border-white/[0.08] bg-[var(--bg-primary)]/60 px-3 py-2 text-xs text-zinc-300">
                 <ShieldCheck className="h-4 w-4 shrink-0 text-[var(--accent-primary)]" aria-hidden="true" />
-                <span>Chữ ký HMAC hợp lệ</span>
+                <span>Đối soát giao dịch chính xác</span>
               </div>
-              <div className="flex items-center gap-2 rounded-xl border border-white/10 bg-[var(--bg-primary)]/60 px-3 py-2 text-xs text-slate-300">
-                <RefreshCw className="h-4 w-4 shrink-0 text-[var(--accent-secondary)]" aria-hidden="true" />
-                <span>Cộng ví tự động 24/7</span>
+              <div className="flex items-center gap-2 rounded-xl border border-white/[0.08] bg-[var(--bg-primary)]/60 px-3 py-2 text-xs text-zinc-300">
+                <RefreshCw className="h-4 w-4 shrink-0 text-emerald-400" aria-hidden="true" />
+                <span>Cập nhật số dư 24/7</span>
               </div>
             </div>
           </div>
         )}
 
-        {activeTab === "atomic" && (
+        {activeTab === "delivery" && (
           <div
-            id={`${baseId}-panel-atomic`}
+            id={`${baseId}-panel-delivery`}
             role="tabpanel"
-            aria-labelledby={`${baseId}-tab-atomic`}
+            aria-labelledby={`${baseId}-tab-delivery`}
             className="space-y-2.5"
           >
-            <div className="flex items-center justify-between gap-3 rounded-xl border border-white/10 bg-[var(--bg-primary)]/85 px-3.5 py-3">
+            <div className="flex items-center justify-between gap-3 rounded-xl border border-white/[0.08] bg-[var(--bg-primary)]/85 px-3.5 py-3">
               <div className="flex min-w-0 items-center gap-2.5">
                 <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-[var(--accent-primary)]/35 bg-[var(--accent-primary)]/15 text-[var(--accent-primary)]">
                   <Lock className="h-4 w-4" aria-hidden="true" />
                 </span>
                 <div className="min-w-0">
                   <p className="truncate text-xs font-semibold text-[var(--text-primary)]">
-                    1. Khóa dòng ví người mua (FOR UPDATE)
+                    1. Thanh toán 1 chạm bằng số dư ví
                   </p>
-                  <p className="truncate text-[11px] text-slate-400">
-                    Ngăn trừ âm số dư khi gửi nhiều yêu cầu đồng thời
+                  <p className="truncate text-[11px] text-zinc-400">
+                    Kiểm tra số dư và giữ đúng gói bạn đã chọn trước khi xác nhận
                   </p>
                 </div>
               </div>
-              <span className="shrink-0 rounded-md border border-emerald-500/30 bg-emerald-500/10 px-2 py-0.5 font-mono text-[10px] font-semibold text-emerald-300">
-                ATOMIC
+              <span className="shrink-0 rounded-md border border-emerald-500/30 bg-emerald-500/10 px-2 py-0.5 text-[10px] font-semibold text-emerald-300">
+                An toàn
               </span>
             </div>
 
-            <div className="flex items-center justify-between gap-3 rounded-xl border border-white/10 bg-[var(--bg-primary)]/85 px-3.5 py-3">
+            <div className="flex items-center justify-between gap-3 rounded-xl border border-white/[0.08] bg-[var(--bg-primary)]/85 px-3.5 py-3">
               <div className="flex min-w-0 items-center gap-2.5">
-                <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-[var(--accent-secondary)]/35 bg-[var(--accent-secondary)]/15 text-[var(--accent-secondary)]">
+                <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-indigo-400/35 bg-indigo-500/15 text-indigo-300">
                   <KeyRound className="h-4 w-4" aria-hidden="true" />
                 </span>
                 <div className="min-w-0">
                   <p className="truncate text-xs font-semibold text-[var(--text-primary)]">
-                    2. Chọn key FIFO (FOR UPDATE SKIP LOCKED)
+                    2. Giao License Key độc quyền trong 1 giây
                   </p>
-                  <p className="truncate text-[11px] text-slate-400">
-                    Mỗi License Key chỉ bàn giao cho duy nhất một đơn hàng
+                  <p className="truncate text-[11px] text-zinc-400">
+                    Mỗi License Key chỉ bàn giao riêng cho duy nhất một đơn hàng
                   </p>
                 </div>
               </div>
-              <span className="shrink-0 rounded-md border border-blue-500/30 bg-blue-500/10 px-2 py-0.5 font-mono text-[10px] font-semibold text-blue-300">
-                NO RACE
+              <span className="shrink-0 rounded-md border border-indigo-500/30 bg-indigo-500/10 px-2 py-0.5 text-[10px] font-semibold text-indigo-300">
+                Chính chủ
               </span>
             </div>
 
-            <div className="flex items-center justify-between gap-3 rounded-xl border border-white/10 bg-[var(--bg-primary)]/85 px-3.5 py-3">
+            <div className="flex items-center justify-between gap-3 rounded-xl border border-white/[0.08] bg-[var(--bg-primary)]/85 px-3.5 py-3">
               <div className="flex min-w-0 items-center gap-2.5">
-                <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-purple-400/35 bg-purple-500/15 text-purple-300">
+                <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-violet-400/35 bg-violet-500/15 text-violet-300">
                   <FileCheck2 className="h-4 w-4" aria-hidden="true" />
                 </span>
                 <div className="min-w-0">
                   <p className="truncate text-xs font-semibold text-[var(--text-primary)]">
-                    3. Ghi sổ cái ví (Append-only Ledger)
+                    3. Lưu lịch sử giao dịch &amp; hóa đơn trọn đời
                   </p>
-                  <p className="truncate text-[11px] text-slate-400">
-                    Lưu vết balance_before / balance_after &amp; idempotency_key
+                  <p className="truncate text-[11px] text-zinc-400">
+                    Xem lại key, hướng dẫn cài đặt và biến động số dư bất cứ lúc nào
                   </p>
                 </div>
               </div>
-              <span className="shrink-0 rounded-md border border-purple-500/30 bg-purple-500/10 px-2 py-0.5 font-mono text-[10px] font-semibold text-purple-200">
-                VERIFIED
+              <span className="shrink-0 rounded-md border border-violet-500/30 bg-violet-500/10 px-2 py-0.5 text-[10px] font-semibold text-violet-200">
+                Minh bạch
               </span>
             </div>
           </div>
@@ -263,10 +253,10 @@ export function HeroLivePreview() {
             aria-labelledby={`${baseId}-tab-invoice`}
             className="space-y-3"
           >
-            <div className="rounded-xl border border-white/10 bg-[var(--bg-primary)]/85 p-3.5 space-y-3">
-              <div className="flex flex-wrap items-center justify-between gap-2 border-b border-white/10 pb-2.5">
+            <div className="space-y-3 rounded-xl border border-white/[0.08] bg-[var(--bg-primary)]/85 p-3.5">
+              <div className="flex flex-wrap items-center justify-between gap-2 border-b border-white/[0.08] pb-2.5">
                 <div>
-                  <p className="font-mono text-[10px] uppercase tracking-wider text-amber-300">
+                  <p className="text-[10px] font-semibold uppercase tracking-wider text-amber-300">
                     Hóa đơn mẫu minh họa
                   </p>
                   <p className="font-mono text-sm font-bold text-[var(--text-primary)]">
@@ -279,9 +269,9 @@ export function HeroLivePreview() {
                 </span>
               </div>
 
-              <div className="flex items-center justify-between gap-2 rounded-lg border border-white/10 bg-[var(--bg-secondary)] px-3 py-2.5">
+              <div className="flex items-center justify-between gap-2 rounded-lg border border-white/[0.08] bg-[var(--bg-secondary)] px-3 py-2.5">
                 <div className="min-w-0">
-                  <p className="text-[10px] uppercase tracking-wider text-slate-400">
+                  <p className="text-[10px] uppercase tracking-wider text-zinc-400">
                     License Key minh họa
                   </p>
                   <p className="truncate font-mono text-xs font-semibold text-emerald-300 sm:text-sm">
@@ -292,7 +282,7 @@ export function HeroLivePreview() {
                 <button
                   type="button"
                   onClick={() => void handleCopySampleKey()}
-                  className="inline-flex shrink-0 items-center gap-1.5 rounded-lg border border-white/10 bg-[var(--bg-primary)] px-2.5 py-1.5 text-[11px] font-medium text-slate-200 transition-colors hover:border-[var(--accent-primary)]/50 hover:text-white"
+                  className="inline-flex shrink-0 items-center gap-1.5 rounded-lg border border-white/10 bg-[var(--bg-primary)] px-2.5 py-1.5 text-[11px] font-medium text-zinc-200 transition-colors hover:border-[var(--accent-primary)]/50 hover:text-white"
                 >
                   {copiedDemo ? (
                     <>
@@ -308,8 +298,8 @@ export function HeroLivePreview() {
                 </button>
               </div>
 
-              <p className="text-[11px] text-slate-400">
-                Mẫu minh họa định dạng hóa đơn thực tế sau khi mua hàng thành công — key thật chỉ hiển thị cho chủ đơn hàng.
+              <p className="text-[11px] text-zinc-400">
+                Mẫu hiển thị hóa đơn điện tử sau khi mua thành công — bạn có thể sao chép hoặc tải file .txt ngay trong tài khoản.
               </p>
             </div>
           </div>

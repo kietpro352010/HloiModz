@@ -25,7 +25,7 @@ import {
 } from "lucide-react";
 import Image from "next/image";
 import { useRouter } from "next/navigation";
-import { useCallback, useMemo, useState, useTransition } from "react";
+import { useCallback, useEffect, useMemo, useState, useTransition } from "react";
 import {
   deleteMusicTrackAction,
   saveAppearanceSettingsAction,
@@ -91,6 +91,17 @@ const THEME_PRESETS: {
   name: string;
   colors: ThemeSettings;
 }[] = [
+  {
+    id: "quiet-dark",
+    name: "Tối Tinh Gọn (Mặc định)",
+    colors: {
+      bg_primary: "#09090B",
+      bg_secondary: "#121217",
+      accent_primary: "#8B5CF6",
+      accent_secondary: "#6366F1",
+      text_primary: "#FAFAFA",
+    },
+  },
   {
     id: "neon-purple",
     name: "Tím Neon HLoi",
@@ -221,6 +232,43 @@ export function AppearanceAdminClient({
   // Track modal state
   const [trackModalOpen, setTrackModalOpen] = useState(false);
   const [trackForm, setTrackForm] = useState<TrackFormState>(EMPTY_TRACK_FORM);
+
+  type AppearanceTabKey = "theme" | "hero" | "alerts" | "content" | "music";
+  const [activeTab, setActiveTab] = useState<AppearanceTabKey>(
+    canTheme ? "theme" : "music"
+  );
+
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+
+    const syncTabFromHash = () => {
+      const hash = window.location.hash;
+      if (!canTheme) {
+        if (canMusic) setActiveTab("music");
+        return;
+      }
+      if (hash === "#hero-content" || hash === "#character-media") {
+        setActiveTab("hero");
+      } else if (hash === "#announcement-bars" || hash === "#global-broadcast") {
+        setActiveTab("alerts");
+      } else if (
+        hash === "#social-support" ||
+        hash === "#faq-manager" ||
+        hash === "#storefront-copy"
+      ) {
+        setActiveTab("content");
+      } else if (hash === "#music-manager" && canMusic) {
+        setActiveTab("music");
+      }
+    };
+
+    const frame = window.requestAnimationFrame(syncTabFromHash);
+    window.addEventListener("hashchange", syncTabFromHash);
+    return () => {
+      window.cancelAnimationFrame(frame);
+      window.removeEventListener("hashchange", syncTabFromHash);
+    };
+  }, [canTheme, canMusic]);
 
   const handleSaveAppearance = (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();
@@ -2766,14 +2814,31 @@ export function AppearanceAdminClient({
     [tracks, isPending, handleDeleteTrack]
   );
 
+  const appearanceTabs: { key: AppearanceTabKey; label: string }[] = [
+    ...(canTheme
+      ? ([
+          { key: "theme", label: "1. Bảng màu & Preset" },
+          { key: "hero", label: "2. Hero & Showcase" },
+          { key: "alerts", label: "3. Thông báo & Chuông" },
+          { key: "content", label: "4. Văn bản, MXH & FAQ" },
+        ] satisfies { key: AppearanceTabKey; label: string }[])
+      : []),
+    ...(canMusic
+      ? ([{ key: "music", label: canTheme ? "5. Nhạc nền" : "Nhạc nền" }] satisfies {
+          key: AppearanceTabKey;
+          label: string;
+        }[])
+      : []),
+  ];
+
   return (
-    <div className="space-y-8">
+    <div className="space-y-6">
       <div>
-        <h1 className="text-2xl font-bold text-[#F8FAFC]">
-          Tùy biến Giao diện, Hero &amp; Nhạc nền
+        <h1 className="text-2xl font-bold tracking-tight text-[#FAFAFA]">
+          Tùy biến Giao diện, Nội dung &amp; Nhạc nền
         </h1>
-        <p className="text-xs text-slate-400">
-          Chỉnh màu CSS theme, nội dung Hero, 3 slot nhân vật Gojo/Sukuna/Leon, hỗ trợ và danh sách nhạc nền.
+        <p className="text-xs text-zinc-400">
+          Chuyển từng tab để tinh chỉnh bảng màu, Hero, thông báo, văn bản cửa hàng, MXH/FAQ hoặc nhạc nền.
         </p>
       </div>
 
@@ -2801,47 +2866,41 @@ export function AppearanceAdminClient({
       )}
 
       {canTheme && (
-        <form onSubmit={handleSaveAppearance} className="space-y-6">
-          {/* Sticky Quick-Jump & Immediate Save Bar */}
-          <div className="sticky top-2 z-20 flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-[#A855F7]/30 bg-[#0B0814]/95 px-4 py-2.5 text-xs shadow-lg shadow-black/40">
-            <nav
-              aria-label="Chuyển nhanh mục tùy biến"
-              className="flex flex-wrap items-center gap-1.5"
+        <form id="appearance-settings-form" onSubmit={handleSaveAppearance} className="space-y-6">
+          {/* Sticky Tab Switcher & Save Bar */}
+          <div className="sticky top-14 z-20 flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-white/[0.08] bg-[#121217]/95 px-3.5 py-2.5 text-xs shadow-lg shadow-black/40 backdrop-blur-md">
+            <div
+              role="tablist"
+              aria-label="Khu vực tùy biến giao diện"
+              className="flex flex-wrap items-center gap-1"
             >
-              {[
-                { href: "#theme-colors", label: "Bảng màu" },
-                { href: "#announcement-bars", label: "Thanh thông báo" },
-                { href: "#global-broadcast", label: "Thông báo tổng" },
-                { href: "#hero-content", label: "Tiêu đề & Nội dung" },
-                { href: "#character-media", label: "Ảnh Showcase" },
-                { href: "#social-support", label: "Zalo · TikTok · Discord" },
-                { href: "#faq-manager", label: "FAQ" },
-                { href: "#storefront-copy", label: "Văn bản & Menu" },
-              ].map((item) => (
-                <a
-                  key={item.href}
-                  href={item.href}
-                  className="rounded-lg border border-white/10 bg-[#06060A] px-2.5 py-1 text-[11px] font-medium text-slate-200 transition hover:border-[#A855F7]/50 hover:text-white"
-                >
-                  {item.label}
-                </a>
-              ))}
-              {canMusic && (
-                <a
-                  href="#music-manager"
-                  className="rounded-lg border border-white/10 bg-[#06060A] px-2.5 py-1 text-[11px] font-medium text-slate-200 transition hover:border-[#A855F7]/50 hover:text-white"
-                >
-                  Nhạc nền
-                </a>
-              )}
-            </nav>
+              {appearanceTabs.map((tab) => {
+                const isSelected = activeTab === tab.key;
+                return (
+                  <button
+                    key={tab.key}
+                    type="button"
+                    role="tab"
+                    aria-selected={isSelected}
+                    onClick={() => setActiveTab(tab.key)}
+                    className={`rounded-lg px-3 py-1.5 text-[11px] font-semibold transition ${
+                      isSelected
+                        ? "bg-[#8B5CF6]/20 text-white ring-1 ring-inset ring-[#8B5CF6]/45"
+                        : "text-zinc-400 hover:bg-white/[0.05] hover:text-zinc-100"
+                    }`}
+                  >
+                    {tab.label}
+                  </button>
+                );
+              })}
+            </div>
 
             <div className="flex items-center gap-2">
               <a
                 href="/"
                 target="_blank"
                 rel="noopener noreferrer"
-                className="inline-flex items-center gap-1 rounded-xl border border-white/10 bg-[#06060A] px-3 py-1.5 font-medium text-slate-200 hover:border-white/25"
+                className="inline-flex h-8 items-center gap-1 rounded-lg border border-white/[0.08] bg-[#09090B] px-3 font-medium text-zinc-200 hover:border-white/25"
               >
                 <ExternalLink className="h-3.5 w-3.5" />
                 <span>Xem trang chủ</span>
@@ -2849,7 +2908,7 @@ export function AppearanceAdminClient({
               <button
                 type="submit"
                 disabled={isPending}
-                className="inline-flex items-center gap-1.5 rounded-xl bg-gradient-to-r from-[#A855F7] to-[#3B82F6] px-3.5 py-1.5 font-semibold text-white disabled:opacity-50"
+                className="inline-flex h-8 items-center gap-1.5 rounded-lg bg-[#8B5CF6] px-3.5 font-semibold text-white transition hover:brightness-110 disabled:opacity-50"
               >
                 <Save className="h-3.5 w-3.5" />
                 <span>{isPending ? "Đang lưu..." : "Lưu cấu hình"}</span>
@@ -2857,17 +2916,29 @@ export function AppearanceAdminClient({
             </div>
           </div>
 
-          {themeColorsSection}
-          {announcementBarsSection}
-          {globalBroadcastSection}
-          {heroContentSection}
-          {characterMediaSection}
-          {socialSupportSection}
-          {storefrontCopySection}
+          {activeTab === "theme" && themeColorsSection}
+          {activeTab === "hero" && (
+            <div className="space-y-6">
+              {heroContentSection}
+              {characterMediaSection}
+            </div>
+          )}
+          {activeTab === "alerts" && (
+            <div className="space-y-6">
+              {announcementBarsSection}
+              {globalBroadcastSection}
+            </div>
+          )}
+          {activeTab === "content" && (
+            <div className="space-y-6">
+              {storefrontCopySection}
+              {socialSupportSection}
+            </div>
+          )}
         </form>
       )}
 
-      {canMusic && musicManagerSection}
+      {canMusic && (activeTab === "music" || !canTheme) && musicManagerSection}
 
       {/* Music Track Modal */}
       {trackModalOpen && (

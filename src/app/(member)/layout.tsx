@@ -1,28 +1,86 @@
 import { Suspense, type ReactNode } from "react";
 import Loading from "@/app/loading";
+import { MemberSidebar } from "@/components/member/MemberSidebar";
+import { CommandPalette } from "@/components/shared/CommandPalette";
 import { FloatingSocialDock } from "@/components/shared/FloatingSocialDock";
 import { MaintenanceView } from "@/components/shared/MaintenanceView";
+import { StoreFooter } from "@/components/shared/StoreFooter";
+import { StoreHeader } from "@/components/shared/StoreHeader";
 import { evaluateStaffAccess, requireUserOrRedirect } from "@/lib/auth/guards";
-import { getSiteSettings } from "@/lib/settings/site-settings";
+import { getActiveMusicTracks } from "@/lib/catalog/music-tracks";
+import { getSafeThemeCssVars, getSiteSettings } from "@/lib/settings/site-settings";
 
 async function MemberGate({ children }: { children: ReactNode }) {
-  const [ctx, settings] = await Promise.all([
+  const [ctx, settings, activeTracks] = await Promise.all([
     requireUserOrRedirect("/account"),
     getSiteSettings(),
+    getActiveMusicTracks(),
   ]);
+  const isStaff = evaluateStaffAccess(ctx.profile).ok;
 
-  if (settings.maintenance_mode && !evaluateStaffAccess(ctx.profile).ok) {
+  if (settings.maintenance_mode && !isStaff) {
     return <MaintenanceView settings={settings} />;
   }
 
+  const themeVars = getSafeThemeCssVars(settings);
+
   return (
-    <div className="min-h-screen bg-[var(--bg-primary)] text-[var(--text-primary)]">
-      {children}
-      <FloatingSocialDock
+    <div
+      style={themeVars}
+      className="flex min-h-screen flex-col bg-[var(--bg-primary)] text-[var(--text-primary)] print:block print:bg-white print:text-slate-900"
+    >
+      <StoreHeader
+        storeName={settings.store_name}
+        logoUrl={settings.logo_url}
+        customNavLinks={settings.storefront_content.custom_nav_links}
+        isAuthenticated
+        userEmail={ctx.username ? `@${ctx.username}` : "Tài khoản"}
+        balance={ctx.profile.balance}
+        isStaff={isStaff}
+      />
+
+      <div className="mx-auto w-full max-w-7xl flex-1 px-4 py-6 sm:px-6 lg:py-8 print:max-w-none print:p-0">
+        <div className="grid gap-6 lg:grid-cols-[256px_minmax(0,1fr)] lg:items-start lg:gap-8 print:block">
+          <MemberSidebar
+            username={ctx.username}
+            fullName={ctx.profile.full_name}
+            role={ctx.profile.role}
+            balance={ctx.profile.balance}
+            isStaff={isStaff}
+          />
+          <div className="min-w-0">{children}</div>
+        </div>
+      </div>
+
+      <StoreFooter
+        storeName={settings.store_name}
+        storeTagline={settings.store_tagline}
+        logoUrl={settings.logo_url}
+        supportEmail={settings.support.email}
         discordUrl={settings.support.discord_url}
+        telegramUrl={settings.support.telegram_url}
+        facebookUrl={settings.support.facebook_url}
+        youtubeUrl={settings.support.youtube_url}
         zaloUrl={settings.support.zalo_url}
         tiktokUrl={settings.support.tiktok_url}
+        footerSettings={settings.footer}
+        hasActiveMusicTracks={activeTracks.length > 0}
+        musicWidgetEnabled={settings.music_widget_enabled}
       />
+
+      <CommandPalette
+        storeName={settings.store_name}
+        isAuthenticated
+        isStaff={isStaff}
+      />
+
+      {settings.homepage_sections.show_floating_social_dock && (
+        <FloatingSocialDock
+          discordUrl={settings.support.discord_url}
+          zaloUrl={settings.support.zalo_url}
+          tiktokUrl={settings.support.tiktok_url}
+        />
+      )}
     </div>
   );
 }

@@ -14,7 +14,7 @@ import { logoutAction } from "@/app/(auth)/actions";
 import { PageSectionSkeleton } from "@/components/shared/PageSectionSkeleton";
 import { AccountProfileForm } from "@/components/member/AccountProfileForm";
 import { ChangePasswordForm } from "@/components/member/ChangePasswordForm";
-import { evaluateStaffAccess, requireUserOrRedirect } from "@/lib/auth/guards";
+import { requireUserOrRedirect } from "@/lib/auth/guards";
 
 const ROLE_LABELS: Record<string, string> = {
   member: "Thành viên",
@@ -33,59 +33,13 @@ function isSafeHttpsUrl(value: string | null): value is string {
 
 async function AccountContent() {
   const ctx = await requireUserOrRedirect("/account");
-  const isStaff = evaluateStaffAccess(ctx.profile).ok;
   const safeAvatarUrl = isSafeHttpsUrl(ctx.profile.avatar_url)
     ? ctx.profile.avatar_url
     : null;
 
   return (
-    <main className="mx-auto max-w-4xl px-4 py-8 sm:py-12">
-      <div className="space-y-6">
-        <nav
-          aria-label="Điều hướng thành viên"
-          className="flex flex-wrap items-center gap-2 text-xs font-medium"
-        >
-          <Link
-            href="/account"
-            className="rounded-xl border border-[var(--accent-primary)]/40 bg-[var(--accent-primary)]/15 px-3.5 py-2 text-[var(--text-primary)]"
-          >
-            Tài khoản
-          </Link>
-          <Link
-            href="/deposit"
-            className="rounded-xl border border-white/10 bg-[var(--bg-secondary)] px-3.5 py-2 text-slate-300 transition hover:border-white/25 hover:text-white"
-          >
-            Nạp tiền
-          </Link>
-          <Link
-            href="/transactions"
-            className="rounded-xl border border-white/10 bg-[var(--bg-secondary)] px-3.5 py-2 text-slate-300 transition hover:border-white/25 hover:text-white"
-          >
-            Lịch sử ví
-          </Link>
-          <Link
-            href="/orders"
-            className="rounded-xl border border-white/10 bg-[var(--bg-secondary)] px-3.5 py-2 text-slate-300 transition hover:border-white/25 hover:text-white"
-          >
-            Đơn hàng
-          </Link>
-          <Link
-            href="/store"
-            className="rounded-xl border border-white/10 bg-[var(--bg-secondary)] px-3.5 py-2 text-slate-300 transition hover:border-white/25 hover:text-white"
-          >
-            Cửa hàng
-          </Link>
-          {isStaff && (
-            <Link
-              href="/admin"
-              className="rounded-xl border border-blue-500/30 bg-blue-500/10 px-3.5 py-2 text-blue-200 transition hover:border-blue-400/60"
-            >
-              Admin CMS
-            </Link>
-          )}
-        </nav>
-
-        <section className="rounded-2xl border border-white/10 bg-[var(--bg-secondary)] p-6 sm:p-8">
+    <main className="space-y-6">
+        <section className="rounded-2xl border border-white/[0.08] bg-[var(--bg-secondary)] p-6 sm:p-8">
           <div className="flex flex-wrap items-center justify-between gap-4 border-b border-white/10 pb-6">
             <div className="flex items-center gap-4">
               {safeAvatarUrl ? (
@@ -225,18 +179,13 @@ async function AccountContent() {
 
           <ChangePasswordForm />
         </section>
-      </div>
     </main>
   );
 }
 
 export default function AccountPage() {
   return (
-    <Suspense
-      fallback={
-        <PageSectionSkeleton className="mx-auto max-w-4xl px-4 py-8 sm:py-12" />
-      }
-    >
+    <Suspense fallback={<PageSectionSkeleton />}>
       <AccountContent />
     </Suspense>
   );

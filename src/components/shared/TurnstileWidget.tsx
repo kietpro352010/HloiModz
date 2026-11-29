@@ -1,7 +1,6 @@
 "use client";
 
 import { useEffect, useRef } from "react";
-import { ShieldAlert } from "lucide-react";
 
 declare global {
   interface Window {
@@ -93,19 +92,11 @@ export function TurnstileWidget({ onTokenChange }: TurnstileWidgetProps) {
   }, [siteKey]);
 
   if (!siteKey) {
-    return (
-      <div
-        data-testid="turnstile-unconfigured"
-        className="flex items-center gap-2.5 rounded-xl border border-amber-500/25 bg-amber-500/5 px-3.5 py-2.5 text-xs text-amber-200/90"
-      >
-        <ShieldAlert className="h-4 w-4 shrink-0 text-amber-400" />
-        <span>Chưa cấu hình Cloudflare Turnstile</span>
-      </div>
-    );
+    return null;
   }
 
   return (
-    <div className="min-h-[66px] rounded-xl border border-white/10 bg-[#06060A]/60 p-2">
+    <div className="min-h-[66px] rounded-xl border border-white/[0.08] bg-[var(--bg-primary)]/70 p-2">
       <div ref={containerRef} />
     </div>
   );
