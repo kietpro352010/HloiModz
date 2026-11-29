@@ -852,6 +852,14 @@ export type Database = {
         };
         Returns: Json;
       };
+      get_public_direct_code: {
+        Args: { p_product_id: string };
+        Returns: string | null;
+      };
+      admin_get_product_free_code: {
+        Args: { p_product_id: string };
+        Returns: string | null;
+      };
     };
     Enums: Record<string, never>;
     CompositeTypes: Record<string, never>;

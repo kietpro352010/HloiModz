@@ -8,6 +8,9 @@ import {
   Palette,
   Settings,
   ShieldCheck,
+  ShoppingBag,
+  Users,
+  Wallet,
 } from "lucide-react";
 import Link from "next/link";
 import { useState } from "react";
@@ -17,9 +20,12 @@ export interface AdminQuickBarProps {
 }
 
 const ADMIN_SHORTCUTS = [
-  { href: "/admin/appearance", label: "Sửa Giao diện", icon: Palette },
-  { href: "/admin/products", label: "Sản phẩm & Key", icon: Package },
-  { href: "/admin/settings", label: "Cài đặt", icon: Settings },
+  { href: "/admin/appearance", label: "Giao diện & MXH", icon: Palette },
+  { href: "/admin/products", label: "Sản phẩm & Vượt link", icon: Package },
+  { href: "/admin/orders", label: "Đơn hàng", icon: ShoppingBag },
+  { href: "/admin/users", label: "Quản lý User", icon: Users },
+  { href: "/admin/transactions", label: "Duyệt nạp", icon: Wallet },
+  { href: "/admin/settings", label: "Logo & Cài đặt", icon: Settings },
   { href: "/admin", label: "Dashboard", icon: LayoutDashboard },
 ] as const;
 

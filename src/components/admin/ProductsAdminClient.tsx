@@ -4,6 +4,7 @@ import {
   Check,
   CheckCircle2,
   Copy,
+  ExternalLink,
   Eye,
   EyeOff,
   FolderTree,
@@ -33,6 +34,7 @@ import {
   deleteProductAction,
   deleteReviewAction,
   importProductKeysAction,
+  toggleProductQuickFlagAction,
   toggleReviewVisibilityAction,
   upsertCategoryAction,
   upsertProductAction,
@@ -67,6 +69,7 @@ export interface AdminReviewListItem extends Review {
 interface ProductsAdminClientProps {
   activeTab: ProductsAdminTab;
   searchQuery: string;
+  modeFilter?: string;
   selectedProductId: string;
   currentPage: number;
   totalPages: number;
@@ -213,9 +216,22 @@ const EMPTY_CATEGORY_FORM: CategoryFormState = {
   is_visible: true,
 };
 
+function isSafeHttpUrl(href: string | null | undefined): href is string {
+  if (!href) return false;
+  const trimmed = href.trim();
+  if (!trimmed) return false;
+  try {
+    const parsed = new URL(trimmed);
+    return parsed.protocol === "https:" || parsed.protocol === "http:";
+  } catch {
+    return false;
+  }
+}
+
 export function ProductsAdminClient({
   activeTab,
   searchQuery,
+  modeFilter = "",
   selectedProductId,
   currentPage,
   totalPages,
@@ -231,6 +247,7 @@ export function ProductsAdminClient({
   const router = useRouter();
   const [isPending, startTransition] = useTransition();
   const [searchInput, setSearchInput] = useState(searchQuery);
+  const [modeSelect, setModeSelect] = useState(modeFilter);
   const [keyProductFilter, setKeyProductFilter] = useState(selectedProductId);
   const [feedback, setFeedback] = useState<{
     type: "success" | "error";
@@ -243,6 +260,7 @@ export function ProductsAdminClient({
   const [uploadingImage, setUploadingImage] = useState(false);
   const [loadingFreeCode, setLoadingFreeCode] = useState(false);
   const [copiedFreeUrl, setCopiedFreeUrl] = useState(false);
+  const [copiedRowSlug, setCopiedRowSlug] = useState<string | null>(null);
 
   // Category modal state
   const [categoryModalOpen, setCategoryModalOpen] = useState(false);
@@ -261,20 +279,46 @@ export function ProductsAdminClient({
     const params = new URLSearchParams();
     const tab = updates.tab ?? activeTab;
     const q = updates.q !== undefined ? updates.q : searchInput;
+    const mode = updates.mode !== undefined ? updates.mode : modeSelect;
     const productId =
       updates.productId !== undefined ? updates.productId : keyProductFilter;
 
     params.set("tab", tab);
     if (q.trim()) params.set("q", q.trim());
+    if (tab === "products" && mode.trim()) params.set("mode", mode.trim());
     if (tab === "keys" && productId.trim()) params.set("productId", productId.trim());
     if (updates.page && updates.page !== "1") params.set("page", updates.page);
 
     router.push(`/admin/products?${params.toString()}`);
   };
 
+  const handleToggleVisibility = (product: ProductPublic) => {
+    setFeedback(null);
+    startTransition(async () => {
+      const res = await toggleProductQuickFlagAction({
+        id: product.id,
+        field: "is_visible",
+        value: !product.is_visible,
+      });
+      setFeedback({ type: res.ok ? "success" : "error", text: res.message });
+      if (res.ok) router.refresh();
+    });
+  };
+
+  const handleCopyRowFreeUrl = (slug: string) => {
+    const pathUrl = `/free/${slug}`;
+    const fullUrl =
+      typeof window !== "undefined" ? `${window.location.origin}${pathUrl}` : pathUrl;
+    void navigator.clipboard?.writeText(fullUrl);
+    setCopiedRowSlug(slug);
+    setTimeout(() => {
+      setCopiedRowSlug((prev) => (prev === slug ? null : prev));
+    }, 1800);
+  };
+
   const handleSearchSubmit = (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();
-    navigateWithParams({ q: searchInput, page: "1" });
+    navigateWithParams({ q: searchInput, mode: modeSelect, page: "1" });
   };
 
   const openCreateProduct = () => {
@@ -323,17 +367,15 @@ export function ProductsAdminClient({
       if (supabase) {
         setLoadingFreeCode(true);
         void Promise.resolve(
-          supabase
-            .from("products")
-            .select("free_public_code")
-            .eq("id", product.id)
-            .maybeSingle()
+          supabase.rpc("admin_get_product_free_code", {
+            p_product_id: product.id,
+          })
         )
           .then(({ data }) => {
-            if (data) {
+            if (typeof data === "string") {
               setProductForm((prev) =>
                 prev.id === product.id
-                  ? { ...prev, free_public_code: data.free_public_code ?? "" }
+                  ? { ...prev, free_public_code: data }
                   : prev
               );
             }
@@ -613,6 +655,7 @@ export function ProductsAdminClient({
   const baseQueryParams: Record<string, string | undefined> = {
     tab: activeTab,
     q: searchQuery || undefined,
+    mode: activeTab === "products" && modeFilter ? modeFilter : undefined,
     productId:
       activeTab === "keys" && selectedProductId ? selectedProductId : undefined,
   };
@@ -735,6 +778,25 @@ export function ProductsAdminClient({
           />
         </div>
 
+        {activeTab === "products" && (
+          <select
+            aria-label="Lọc theo loại sản phẩm"
+            value={modeSelect}
+            onChange={(e) => {
+              const nextMode = e.target.value;
+              setModeSelect(nextMode);
+              navigateWithParams({ tab: "products", mode: nextMode, page: "1" });
+            }}
+            className="rounded-xl border border-white/10 bg-[#06060A] px-3 py-2 text-xs text-[#F8FAFC]"
+          >
+            <option value="">Tất cả loại mặt hàng</option>
+            <option value="paid_manual">Trả phí · Duyệt tay</option>
+            <option value="paid_auto">Trả phí · Tự động</option>
+            <option value="free_link">Miễn phí · Vượt link</option>
+            <option value="free_direct">Miễn phí · Nhận ngay</option>
+          </select>
+        )}
+
         {activeTab === "keys" && (
           <select
             aria-label="Lọc theo sản phẩm"
@@ -762,11 +824,14 @@ export function ProductsAdminClient({
           Lọc
         </button>
 
-        {(searchQuery || (activeTab === "keys" && selectedProductId)) && (
+        {(searchQuery ||
+          (activeTab === "products" && modeFilter) ||
+          (activeTab === "keys" && selectedProductId)) && (
           <Link
             href={`/admin/products?tab=${activeTab}`}
             onClick={() => {
               setSearchInput("");
+              setModeSelect("");
               setKeyProductFilter("");
             }}
             className="rounded-xl border border-white/10 bg-[#06060A] px-3 py-2 text-xs text-slate-300 hover:border-white/25"
@@ -850,6 +915,57 @@ export function ProductsAdminClient({
                           >
                             Sửa
                           </button>
+                          <button
+                            type="button"
+                            disabled={isPending}
+                            onClick={() => handleToggleVisibility(p)}
+                            className="inline-flex items-center gap-1 rounded-lg border border-white/10 px-2.5 py-1 text-slate-200 hover:border-white/25"
+                          >
+                            {p.is_visible ? (
+                              <EyeOff className="h-3 w-3 text-slate-400" />
+                            ) : (
+                              <Eye className="h-3 w-3 text-emerald-400" />
+                            )}
+                            <span>{p.is_visible ? "Ẩn" : "Hiện"}</span>
+                          </button>
+                          <a
+                            href={`/store/${p.slug}`}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="inline-flex items-center gap-1 rounded-lg border border-white/10 px-2.5 py-1 text-slate-200 hover:border-white/25"
+                          >
+                            <ExternalLink className="h-3 w-3" />
+                            <span>Xem</span>
+                          </a>
+                          {isFree && (
+                            <button
+                              type="button"
+                              onClick={() => handleCopyRowFreeUrl(p.slug)}
+                              className="inline-flex items-center gap-1 rounded-lg border border-cyan-500/30 bg-cyan-500/10 px-2.5 py-1 text-cyan-200"
+                            >
+                              {copiedRowSlug === p.slug ? (
+                                <Check className="h-3 w-3" />
+                              ) : (
+                                <Copy className="h-3 w-3" />
+                              )}
+                              <span>
+                                {copiedRowSlug === p.slug
+                                  ? "Đã chép"
+                                  : "Link /free"}
+                              </span>
+                            </button>
+                          )}
+                          {mode === "free_link" && isSafeHttpUrl(p.bypass_url) && (
+                            <a
+                              href={p.bypass_url}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              className="inline-flex items-center gap-1 rounded-lg border border-white/10 px-2.5 py-1 text-cyan-200"
+                            >
+                              <Link2 className="h-3 w-3" />
+                              <span>Mở vượt link</span>
+                            </a>
+                          )}
                           {permissions.canKeys && !isFree && (
                             <button
                               type="button"
@@ -981,7 +1097,7 @@ export function ProductsAdminClient({
                               </div>
                             </td>
                             <td className="py-3 text-right">
-                              <div className="inline-flex items-center gap-1.5">
+                              <div className="inline-flex flex-wrap justify-end items-center gap-1.5">
                                 <button
                                   type="button"
                                   onClick={() => openEditProduct(p)}
@@ -990,6 +1106,63 @@ export function ProductsAdminClient({
                                   <Pencil className="h-3.5 w-3.5" />
                                   <span>Sửa</span>
                                 </button>
+                                <button
+                                  type="button"
+                                  disabled={isPending}
+                                  onClick={() => handleToggleVisibility(p)}
+                                  title={
+                                    p.is_visible
+                                      ? "Ẩn sản phẩm khỏi cửa hàng"
+                                      : "Hiển thị sản phẩm trên cửa hàng"
+                                  }
+                                  className="inline-flex items-center gap-1 rounded-lg border border-white/10 bg-[#06060A] px-2.5 py-1.5 text-slate-200 hover:border-white/25"
+                                >
+                                  {p.is_visible ? (
+                                    <EyeOff className="h-3.5 w-3.5 text-slate-400" />
+                                  ) : (
+                                    <Eye className="h-3.5 w-3.5 text-emerald-400" />
+                                  )}
+                                  <span>{p.is_visible ? "Ẩn" : "Hiện"}</span>
+                                </button>
+                                <a
+                                  href={`/store/${p.slug}`}
+                                  target="_blank"
+                                  rel="noopener noreferrer"
+                                  className="inline-flex items-center gap-1 rounded-lg border border-white/10 bg-[#06060A] px-2.5 py-1.5 text-slate-200 hover:border-white/25"
+                                >
+                                  <ExternalLink className="h-3.5 w-3.5" />
+                                  <span>Xem</span>
+                                </a>
+                                {isFree && (
+                                  <button
+                                    type="button"
+                                    onClick={() => handleCopyRowFreeUrl(p.slug)}
+                                    className="inline-flex items-center gap-1 rounded-lg border border-cyan-500/30 bg-cyan-500/10 px-2.5 py-1.5 text-cyan-200 hover:bg-cyan-500/20"
+                                  >
+                                    {copiedRowSlug === p.slug ? (
+                                      <Check className="h-3.5 w-3.5" />
+                                    ) : (
+                                      <Copy className="h-3.5 w-3.5" />
+                                    )}
+                                    <span>
+                                      {copiedRowSlug === p.slug
+                                        ? "Đã chép"
+                                        : "Link /free"}
+                                    </span>
+                                  </button>
+                                )}
+                                {mode === "free_link" &&
+                                  isSafeHttpUrl(p.bypass_url) && (
+                                    <a
+                                      href={p.bypass_url}
+                                      target="_blank"
+                                      rel="noopener noreferrer"
+                                      className="inline-flex items-center gap-1 rounded-lg border border-white/10 bg-[#06060A] px-2.5 py-1.5 text-cyan-200 hover:border-cyan-400/50"
+                                    >
+                                      <Link2 className="h-3.5 w-3.5" />
+                                      <span>Vượt link</span>
+                                    </a>
+                                  )}
                                 {permissions.canKeys && !isFree && (
                                   <button
                                     type="button"
@@ -1724,6 +1897,45 @@ export function ProductsAdminClient({
                   placeholder="Mỗi dòng 1 URL ảnh HTTPS..."
                   className="w-full rounded-xl border border-white/10 bg-[#0F0B1A] px-3 py-2 font-mono text-[11px] text-[#F8FAFC]"
                 />
+                {productForm.gallery_urls.length > 0 && (
+                  <div className="flex flex-wrap gap-2 pt-1">
+                    {productForm.gallery_urls.map((url, idx) => (
+                      <div
+                        key={`${url}-${idx}`}
+                        className="group relative h-16 w-24 overflow-hidden rounded-lg border border-white/10 bg-[#0F0B1A]"
+                      >
+                        {isSafeHttpUrl(url) ? (
+                          <Image
+                            src={url.trim()}
+                            alt={`Ảnh thư viện ${idx + 1}`}
+                            fill
+                            unoptimized
+                            className="object-cover"
+                          />
+                        ) : (
+                          <div className="flex h-full w-full items-center justify-center px-1 text-center font-mono text-[9px] text-amber-300">
+                            URL không hợp lệ
+                          </div>
+                        )}
+                        <button
+                          type="button"
+                          onClick={() =>
+                            setProductForm((prev) => ({
+                              ...prev,
+                              gallery_urls: prev.gallery_urls.filter(
+                                (_, i) => i !== idx
+                              ),
+                            }))
+                          }
+                          aria-label={`Xóa ảnh thư viện ${idx + 1}`}
+                          className="absolute top-1 right-1 inline-flex h-5 w-5 items-center justify-center rounded-full border border-white/20 bg-black/75 text-white hover:bg-red-500"
+                        >
+                          <X className="h-3 w-3" />
+                        </button>
+                      </div>
+                    ))}
+                  </div>
+                )}
               </div>
 
               <div className="space-y-1">

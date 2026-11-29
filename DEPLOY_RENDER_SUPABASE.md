@@ -8,7 +8,7 @@ Hướng dẫn từng bước dành cho chủ shop **HLoi Mods** để đưa c�
 
 - **Ứng dụng web (`hloi-mods-web`):** Next.js 16 (App Router, Cache Components, Proxy), chạy trên Render (`render.yaml`, cổng `10000`, healthcheck `/api/health`). Có sẵn `Dockerfile` nếu muốn triển khai dạng container.
 - **Tác vụ đối soát định kỳ (`hloi-mods-reconcile-deposits`):** Render Cron Job tự động chạy mỗi 5 phút (`*/5 * * * *`), gọi `POST /api/cron/reconcile-deposits` để kiểm tra lại các giao dịch nạp ví ZaloPay đang ở trạng thái chờ (`pending`) phòng trường hợp rớt webhook callback.
-- **Cơ sở dữ liệu & Bảo mật (`supabase/full-setup.sql`):** File gộp sẵn toàn bộ migration (`0001` → `0006`, bao gồm cả chế độ đơn duyệt tay, sản phẩm miễn phí/vượt link và nạp tiền ngân hàng duyệt tay trong `202611290006_v4_manual_and_free_modes.sql`), tạo đủ 12 bảng, views (`products_public`, `wallet_integrity`), RLS trên 100% bảng, 2 bucket Storage (`public-media`, `music`) và các hàm RPC giao dịch nguyên tử.
+- **Cơ sở dữ liệu & Bảo mật (`supabase/full-setup.sql`):** File gộp sẵn toàn bộ migration (`0001` → `0007`, bao gồm chế độ đơn duyệt tay, sản phẩm miễn phí/vượt link, bảo mật cột `free_public_code` ở `202611290007_v4_1_security_and_admin_ux.sql` và nạp tiền ngân hàng duyệt tay trong `202611290006_v4_manual_and_free_modes.sql`), tạo đủ 12 bảng, views (`products_public`, `wallet_integrity`), RLS trên 100% bảng, 2 bucket Storage (`public-media`, `music`) và các hàm RPC giao dịch nguyên tử.
 
 ---
 
@@ -47,6 +47,8 @@ Hướng dẫn từng bước dành cho chủ shop **HLoi Mods** để đưa c�
    - **Cron Job:** `hloi-mods-reconcile-deposits` (chạy mỗi 5 phút `*/5 * * * *` bằng `node scripts/trigger-reconcile.mjs`, tự động dùng chung `CRON_SECRET` từ web service).
 4. Nhấn **Apply** để Render tạo hạ tầng. *(Lưu ý: Lần build đầu có thể cần điền đủ biến môi trường ở Bước 3 rồi chọn Deploy lại sạch cache).*
 
+> **Tùy chọn chạy Web Service thủ công (`node index.js`):** Nếu tạo Web Service thủ công trên Render không qua Blueprint, repo đã có sẵn [`index.js`](./index.js) ở gốc (`"main": "index.js"`). Render chỉ cần chạy Start Command `node index.js` (tự nhận `PORT` hoặc mặc định `10000`, và tự chạy `next build` trước nếu chưa có `.next/BUILD_ID`).
+>
 > **Tùy chọn triển khai bằng Docker:** Repository đã đi kèm [`Dockerfile`](./Dockerfile) (multi-stage trên `node:24-alpine`, user non-root `nextjs`, cổng `10000`) và [`.dockerignore`](./.dockerignore) nếu bạn muốn chạy container trên Render Docker hoặc VPS cá nhân. Lưu ý truyền đầy đủ `--build-arg NEXT_PUBLIC_*` khi build Docker image vì Next.js đóng gói các biến `NEXT_PUBLIC_*` vào lúc build.
 
 ---

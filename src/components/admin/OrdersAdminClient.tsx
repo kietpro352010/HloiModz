@@ -1,6 +1,7 @@
 "use client";
 
 import {
+  Check,
   CheckCircle2,
   Clock,
   Copy,
@@ -67,10 +68,19 @@ export function OrdersAdminClient({
   const [isPending, startTransition] = useTransition();
   const [searchInput, setSearchInput] = useState(searchQuery);
   const [statusSelect, setStatusSelect] = useState(statusFilter);
+  const [copiedOrderCode, setCopiedOrderCode] = useState<string | null>(null);
   const [feedback, setFeedback] = useState<{
     type: "success" | "error";
     text: string;
   } | null>(null);
+
+  const handleCopyOrderCode = (orderCode: string) => {
+    void navigator.clipboard?.writeText(orderCode);
+    setCopiedOrderCode(orderCode);
+    setTimeout(() => {
+      setCopiedOrderCode((prev) => (prev === orderCode ? null : prev));
+    }, 1800);
+  };
 
   // Inspect Keys Modal
   const [inspectOrder, setInspectOrder] = useState<AdminOrderListItem | null>(null);
@@ -193,6 +203,35 @@ export function OrdersAdminClient({
         </div>
       )}
 
+      {/* Quick Status Tabs */}
+      <div className="flex flex-wrap items-center gap-2">
+        {[
+          { value: "", label: "Tất cả" },
+          { value: "pending_approval", label: "Chờ Admin duyệt" },
+          { value: "completed", label: "Hoàn tất" },
+          { value: "refunded", label: "Đã hoàn tiền" },
+        ].map((tab) => {
+          const active = statusSelect === tab.value;
+          return (
+            <button
+              key={tab.value || "all"}
+              type="button"
+              onClick={() => {
+                setStatusSelect(tab.value);
+                pushFilters({ status: tab.value });
+              }}
+              className={`rounded-xl border px-3 py-1.5 text-xs font-medium transition ${
+                active
+                  ? "border-[#A855F7] bg-[#A855F7]/20 text-white"
+                  : "border-white/10 bg-[#0F0B1A] text-slate-300 hover:border-white/25"
+              }`}
+            >
+              {tab.label}
+            </button>
+          );
+        })}
+      </div>
+
       {/* Filter bar */}
       <form
         onSubmit={(e) => {
@@ -207,7 +246,7 @@ export function OrdersAdminClient({
             type="search"
             value={searchInput}
             onChange={(e) => setSearchInput(e.target.value)}
-            placeholder="Tìm theo mã đơn hàng (HLOI-...)..."
+            placeholder="Tìm theo mã đơn (HLOI-...), email khách hoặc ghi chú..."
             className="w-full rounded-xl border border-white/10 bg-[#06060A] py-2 pr-3 pl-9 font-mono text-xs text-[#F8FAFC] placeholder:text-slate-500"
           />
         </div>
@@ -267,11 +306,25 @@ export function OrdersAdminClient({
                     className="space-y-2 rounded-xl border border-white/10 bg-[#06060A] p-3.5 text-xs"
                   >
                     <div className="flex items-center justify-between gap-2">
-                      <span className="font-mono font-semibold text-[#F8FAFC]">
-                        {order.order_code}
-                      </span>
+                      <div className="flex items-center gap-1.5 min-w-0">
+                        <span className="truncate font-mono font-semibold text-[#F8FAFC]">
+                          {order.order_code}
+                        </span>
+                        <button
+                          type="button"
+                          onClick={() => handleCopyOrderCode(order.order_code)}
+                          aria-label={`Sao chép mã đơn ${order.order_code}`}
+                          className="inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-md border border-white/10 bg-[#0F0B1A] text-slate-300 hover:border-[#A855F7]/50"
+                        >
+                          {copiedOrderCode === order.order_code ? (
+                            <Check className="h-3 w-3 text-emerald-400" />
+                          ) : (
+                            <Copy className="h-3 w-3" />
+                          )}
+                        </button>
+                      </div>
                       <span
-                        className={`rounded-full border px-2 py-0.5 text-[11px] ${statusMeta.badgeClass}`}
+                        className={`shrink-0 rounded-full border px-2 py-0.5 text-[11px] ${statusMeta.badgeClass}`}
                       >
                         {statusMeta.label}
                       </span>
@@ -376,8 +429,24 @@ export function OrdersAdminClient({
                     return (
                       <tr key={order.id} className="text-slate-200">
                         <td className="py-3 pr-4 align-top">
-                          <div className="font-mono font-semibold text-[#F8FAFC]">
-                            {order.order_code}
+                          <div className="flex items-center gap-1.5">
+                            <span className="font-mono font-semibold text-[#F8FAFC]">
+                              {order.order_code}
+                            </span>
+                            <button
+                              type="button"
+                              onClick={() =>
+                                handleCopyOrderCode(order.order_code)
+                              }
+                              aria-label={`Sao chép mã đơn ${order.order_code}`}
+                              className="inline-flex h-5 w-5 items-center justify-center rounded border border-white/10 bg-[#06060A] text-slate-300 hover:border-[#A855F7]/50"
+                            >
+                              {copiedOrderCode === order.order_code ? (
+                                <Check className="h-3 w-3 text-emerald-400" />
+                              ) : (
+                                <Copy className="h-3 w-3" />
+                              )}
+                            </button>
                           </div>
                           <div className="text-[11px] text-slate-400">
                             {new Intl.DateTimeFormat("vi-VN", {

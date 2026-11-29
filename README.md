@@ -88,7 +88,8 @@ Chủ shop linh hoạt thiết lập từng mặt hàng ngay trong `/admin/produ
 - `src/app/(member)/` — Khu vực bắt buộc đăng nhập: `/account` (Hồ sơ & đổi mật khẩu), `/deposit` (Nạp tiền ZaloPay QR & Chuyển khoản duyệt tay), `/orders` & `/orders/[code]` (Lịch sử mua & hóa đơn key), `/transactions` (Lịch sử nạp tiền & sổ cái ví).
 - `src/app/admin/` — Khu vực Quản trị CMS & Vận hành: `/admin` (KPI & kiểm tra `wallet_integrity`), `/admin/appearance`, `/admin/settings`, `/admin/products` (4 chế độ sản phẩm + nhập key hàng loạt), `/admin/orders` (Duyệt tay / Hoàn tiền), `/admin/transactions` (Duyệt nạp ngân hàng / Đối soát ZaloPay / Điều chỉnh số dư), `/admin/users` (RBAC).
 - `src/app/api/` — `/api/health`, `/api/payments/zalopay/callback`, `/api/cron/reconcile-deposits`.
-- `supabase/migrations/` — 6 file migration SQL (`0001` → `0006`) + file gộp sẵn [`supabase/full-setup.sql`](./supabase/full-setup.sql) + [`supabase/seed.sql`](./supabase/seed.sql).
+- `index.js` & `package.json` — Root entrypoint chuẩn cho Render Web Service (`node index.js`, tự nhận `PORT` / mặc định `10000`, tự build nếu thiếu `.next/BUILD_ID`).
+- `supabase/migrations/` — 7 file migration SQL (`0001` → `0007`) + file gộp sẵn [`supabase/full-setup.sql`](./supabase/full-setup.sql) + [`supabase/seed.sql`](./supabase/seed.sql).
 - `scripts/` — `build-supabase-bundle.mjs`, `bootstrap-admin.mjs`, `check-secrets.mjs`, `trigger-reconcile.mjs`.
 
 ---
@@ -167,14 +168,14 @@ Mã nguồn **không gắn cứng tài khoản/mật khẩu demo** để tránh 
 
 ---
 
-## 7. Bước D: Triển khai Production lên Render (Blueprint / Dockerfile)
+## 7. Bước D: Triển khai Production lên Render (Blueprint / `node index.js` / Docker)
 
 ### Cách 1: Render Blueprint với [`render.yaml`](./render.yaml) (Khuyến nghị)
 
 1. Push repo lên GitHub (nên để Private nếu vận hành thương mại riêng).
 2. Vào [Render Dashboard](https://dashboard.render.com/) → **New + → Blueprint** → chọn repository `HloiModz`.
 3. Render tự tạo 2 dịch vụ:
-   - **`hloi-mods-web`** (Web Service Node 24, plan `starter`, `npm ci && npm run build`, `npm run start`, healthcheck `/api/health`).
+   - **`hloi-mods-web`** (Web Service Node 24, plan `starter`, Build `npm ci && npm run build`, Start `npm run start`, healthcheck `/api/health`).
    - **`hloi-mods-reconcile-deposits`** (Cron Job chạy `*/5 * * * *` gọi `node scripts/trigger-reconcile.mjs`, tự sinh & đồng bộ `CRON_SECRET`).
 4. Vào phần **Environment** của **`hloi-mods-web`** điền đủ các biến từ [`.env.example`](./.env.example):
    - **Bắt buộc:** `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_ANON_KEY`, `SUPABASE_SERVICE_ROLE_KEY`, `INITIAL_ADMIN_EMAIL`, `NEXT_PUBLIC_SITE_URL`, `APP_URL`, `RENDER=true`.
@@ -183,35 +184,39 @@ Mã nguồn **không gắn cứng tài khoản/mật khẩu demo** để tránh 
 5. **Quan trọng với biến `NEXT_PUBLIC_*`:** Next.js nhúng cứng giá trị `NEXT_PUBLIC_*` vào client bundle tại lúc build. Sau khi thêm hoặc đổi bất kỳ biến `NEXT_PUBLIC_*` nào, chạy **Manual Deploy → Clear build cache & deploy**.
 6. Kiểm tra sức khỏe dịch vụ: mở `https://<domain-cua-ban>/api/health` trả HTTP `200`, `"status": "ok"`, `"supabaseConfigured": true`.
 
-### Cách 2: Docker Container ([`Dockerfile`](./Dockerfile))
+### Cách 2: Tạo Web Service thủ công trên Render (`node index.js`)
+
+Nếu bạn nhấn **New + → Web Service** (chế độ tạo thủ công không qua `render.yaml`) và Render mặc định chạy **`node index.js`**:
+- Repo đã tích hợp sẵn file [`index.js`](./index.js) ở thư mục gốc (`"main": "index.js"` trong `package.json`).
+- **Build Command khuyến nghị:** `npm ci && npm run build` (hoặc kể cả nếu để mặc định `npm install` mà chưa có thư mục `.next/BUILD_ID`, `index.js` sẽ **tự động chạy `next build`** trước khi bật server).
+- **Start Command:** `node index.js` hoặc `npm run start` (`index.js` tự đọc biến `PORT` của Render hoặc fallback `10000` và lắng nghe `0.0.0.0`).
+- **Health Check Path:** `/api/health`.
+
+### Cách 3: Docker Container ([`Dockerfile`](./Dockerfile))
 
 Repo đi kèm `Dockerfile` multi-stage chạy bằng `node:24-alpine` với user non-root `nextjs`, cổng `10000`. Khi build image, truyền đầy đủ `--build-arg` cho toàn bộ biến `NEXT_PUBLIC_*`.
 
 ---
 
-## 8. Bước E: Hướng dẫn vận hành & Tùy biến Admin CMS hàng ngày
+## 8. Bước E: Hướng dẫn vận hành & Bảng tổng hợp nút tính năng Admin CMS
 
-Sau khi đăng nhập bằng tài khoản `admin` (hoặc `staff` được cấp quyền):
+Sau khi đăng nhập bằng tài khoản `admin` (hoặc `staff` được cấp quyền), bạn thấy nút **Quản trị** trên Header, thanh nổi **Admin Mode** góc dưới trái màn hình (`AdminQuickBar`), và **8 thẻ lối tắt nhanh** ngay trên `/admin`:
 
-1. **Giao diện, Thông báo tổng & Nút nổi Discord / Zalo / TikTok (`/admin/appearance`):**
-   - Chọn **Theme Preset** (hoặc chỉnh 5 mã màu hex tùy biến).
-   - Bật **Thông báo tổng (`global_announcement`)** khi có khuyến mãi, bảo trì hoặc thông báo quan trọng toàn shop.
-   - Nhập link **Discord**, **Zalo**, **TikTok** (cùng Telegram, Facebook, YouTube, Email) trong mục **Hỗ trợ & Cộng đồng**: các nút rút gọn tham gia **Discord, Zalo, TikTok** sẽ tự động cập nhật ở thanh nổi góc phải bên dưới (`FloatingSocialDock`), Footer và `/support`.
-   - Upload media cho 3 Character Showcase (`public-media`), chỉnh sửa FAQ và quản lý nhạc nền (`music` bucket).
-2. **Ngân hàng duyệt tay, Logo & Chính sách (`/admin/settings`):**
-   - Upload Logo shop, đặt hạn mức nạp tối thiểu/tối đa, bật/tắt chế độ bảo trì (`maintenance_mode`).
-   - Bật **Thông tin Ngân hàng / QR duyệt tay (`bank_info`)**: nhập tên ngân hàng, STK, chủ TK, upload/dán URL ảnh QR và hướng dẫn để khách nạp tay tại `/deposit`.
-3. **Sản phẩm & Nhập kho Key (`/admin/products`):**
-   - Tạo danh mục và sản phẩm theo 1 trong 4 chế độ (`paid_manual`, `paid_auto`, `free_link`, `free_direct`).
-   - Với `free_link`, dán link vượt (`bypass_url`), hướng dẫn, và `free_public_code`; cài đặt dịch vụ rút gọn link trỏ về `https://<domain-cua-ban>/free/<slug-san-pham>`.
-   - Với `paid_auto`, dán danh sách License Key (mỗi dòng 1 key) để hệ thống tự phát theo thứ tự FIFO.
-4. **Duyệt đơn hàng & Nạp tiền (`/admin/orders`, `/admin/transactions`):**
-   - Lọc đơn **`pending_approval`** tại `/admin/orders`, nhập key/ghi chú bàn giao và xác nhận hoàn tất (hoặc hoàn tiền vào ví).
-   - Lọc giao dịch nạp chờ duyệt tại `/admin/transactions`, đối chiếu mã `transfer_note` (`HLOI XXXXXX`) với sao kê ngân hàng rồi bấm Duyệt cộng tiền hoặc Từ chối.
-   - Theo dõi khung **Toàn vẹn Sổ cái Ví (`wallet_integrity`)** trên `/admin`.
-5. **Quản lý nhân viên (`/admin/users`) & Sao lưu định kỳ:**
-   - Cấp quyền `staff` chi tiết theo từng mảng (`manage_products`, `manage_orders`, `manage_transactions`, `manage_theme`, `manage_music`, `manage_settings`).
-   - Duy trì bật **PITR / Daily Backups** trên Supabase Pro và định kỳ export bản sao dự phòng danh sách đơn hàng/key chưa bán.
+### Bảng tổng hợp tính năng Admin từ A–Z
+
+| Nhu cầu quản trị | Đường dẫn CMS | Nút & Công cụ có sẵn |
+|---|---|---|
+| **Logo, Favicon/Brand, Hạn mức nạp, Bảo trì & Chính sách** | `/admin/settings` | Upload ảnh Logo lên `public-media`, chỉnh Tên/Tagline, Hạn mức nạp, Bật/Tắt bảo trì, Sửa Markdown Điều khoản / Bảo mật / Hoàn tiền |
+| **Ngân hàng & Mã QR Nạp tiền Duyệt tay** | `/admin/settings` | Bật/Tắt kênh ngân hàng, nhập Tên ngân hàng / STK / Chủ TK, Upload ảnh **Mã QR** (`public-media`) & Ghi chú |
+| **Ảnh Showcase (Gojo/Sukuna/Leon), Tiêu đề, Nội dung & FAQ** | `/admin/appearance` | Thanh **Quick-Jump & Lưu ngay** dính đầu trang; chọn 5 Theme Preset + Hex color; sửa **Tiêu đề / Mô tả Hero & CTA**; upload ảnh/video/Lottie + **Xem trước & Đặt về mặc định** cho 3 slot; bật/tắt 8 phân khu; quản lý FAQ & Nhạc nền |
+| **Link Zalo, TikTok, Discord & Nút nổi góc phải** | `/admin/appearance#social-support` | Nhập Discord / Zalo / TikTok (có nhãn `Nút nổi góc phải` + nút **`Mở thử`** kiểm tra link trực tiếp), tự cập nhật [`FloatingSocialDock`](./src/components/shared/FloatingSocialDock.tsx), Footer và `/support` |
+| **Thông báo tổng toàn shop (Global Broadcast)** | `/admin/appearance#global-broadcast` | Bật/Tắt hộp thông báo nổi toàn cửa hàng, chọn mức `info`/`promo`/`warning`, nội dung Markdown & nút CTA |
+| **Sản phẩm, Kho Key, Ảnh & Link Vượt Link** | `/admin/products` | Lọc theo **4 loại mặt hàng**, thêm/sửa sản phẩm với upload Thumbnail & **Gallery có xem trước + xóa từng ảnh**; bật/tắt **Ẩn / Hiện 1-click** ngay trên bảng; tạo & sao chép **Link Đích `/free/<slug>`** + nút **Mở vượt link** cho sản phẩm `free_link`; nhập kho key hàng loạt & quản lý Đánh giá |
+| **Quản lý Đơn hàng & Duyệt Key Tay** | `/admin/orders` | Tabs lọc nhanh trạng thái; tìm kiếm theo **Mã đơn / Email khách / Ghi chú**; nút **Sao chép mã đơn**; **Duyệt & Giao Key** (dán key hoặc rút tự động từ kho); **Hoàn tiền về ví** |
+| **Quản lý User, Khóa TK, Cộng/Trừ Ví & Phân quyền** | `/admin/users` | Tìm theo email/tên; lối tắt xem nhanh **Đơn hàng** & **Giao dịch** của user đó; **Khóa / Mở khóa**; modal **Điều chỉnh số dư ví** có nút chọn nhanh `+20.000` → `+500.000` / `-50.000`; phân 9 quyền cho `staff` |
+| **Duyệt Nạp Chuyển khoản & Sổ cái / Audit** | `/admin/transactions` | Đối chiếu mã `transfer_note` (`HLOI XXXXXX`), **Duyệt cộng tiền** / **Từ chối**, đối soát ZaloPay thủ công, xem sổ cái bất biến `wallet_transactions` & `admin_audit_logs` |
+
+- Theo dõi khung **Toàn vẹn Sổ cái Ví (`wallet_integrity`)** trên `/admin` và duy trì **PITR / Daily Backups** trên Supabase Pro khi chạy thương mại thật.
 
 ---
 
@@ -232,16 +237,16 @@ npx.cmd playwright test
 
 > Lưu ý: Tắt dev server (`npm.cmd run dev`) trước khi chạy `npm.cmd run build` và `npx.cmd playwright test` trên Windows để tránh khóa thư mục `.next` và đụng cổng `3000`.
 
-### Trạng thái kiểm thử cục bộ (Bản v4 mới nhất)
+### Trạng thái kiểm thử cục bộ (Bản v4.1 mới nhất)
 
 | Lệnh (`$env:CI="true"`) | Kết quả | Chi tiết thực tế |
 |---|---|---|
-| `npm.cmd run db:bundle` | PASS (exit code 0) | Gộp 6 migrations (`0001` → `0006`) -> `supabase\full-setup.sql` |
+| `npm.cmd run db:bundle` | PASS (exit code 0) | Gộp 7 migrations (`0001` → `0007`) -> `supabase\full-setup.sql` |
 | `npm.cmd run typecheck` | PASS (exit code 0) | `tsc --noEmit` (`strict: true`, `noUncheckedIndexedAccess: true`), 0 lỗi |
 | `npm.cmd run lint` | PASS (exit code 0) | `eslint`, 0 lỗi / 0 cảnh báo |
-| `npm.cmd run test` | PASS (exit code 0) | **9 test files, 100/100 tests passed** (PGlite WASM real Postgres + concurrency race + v3/v4 workflows) |
+| `npm.cmd run test` | PASS (exit code 0) | **10 test files, 103/103 tests passed** (`render-entrypoint.test.ts`, bảo mật cột `free_public_code`, PGlite WASM & concurrency race) |
 | `npm.cmd run build` | PASS (exit code 0) | `next build` (Next.js 16.4.6 Turbopack, Cache Components), **35/35 routes** |
-| `npm.cmd run check:secrets` | PASS (exit code 0) | `[check-secrets] Clean (50 files scanned in .next/static).` |
+| `npm.cmd run check:secrets` | PASS (exit code 0) | `[check-secrets] Clean (49 files scanned in .next/static).` |
 | `npx.cmd playwright test` | PASS (exit code 0) | **18/18 E2E tests passed** tại viewport `375x812` & `1440x900` |
 | Quét `TODO` / `FIXME` & Cô lập bundle | PASS | `TODO_FIXME_COUNT=0`, `RECHARTS_IN_STORE=0` |
 

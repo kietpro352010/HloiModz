@@ -89,6 +89,14 @@ async function ProductsAdminContent({
   else if (rawTab === "reviews" && canReviews) activeTab = "reviews";
 
   const q = readParam(params, "q").slice(0, 100);
+  const rawMode = readParam(params, "mode");
+  const modeFilter =
+    rawMode === "paid_manual" ||
+    rawMode === "paid_auto" ||
+    rawMode === "free_link" ||
+    rawMode === "free_direct"
+      ? rawMode
+      : "";
   const pageParam = readParam(params, "page");
   const selectedProductId = readParam(params, "productId");
 
@@ -125,6 +133,9 @@ async function ProductsAdminContent({
     const orFilter = buildStoreSearchOrFilter(q);
     if (orFilter) {
       query = query.or(orFilter);
+    }
+    if (modeFilter) {
+      query = query.eq("product_mode", modeFilter);
     }
 
     const { data, count } = await query.range(initialPage.from, initialPage.to);
@@ -209,13 +220,14 @@ async function ProductsAdminContent({
   }
 
   const clamped = getPaginationRange(pageParam, DEFAULT_PAGE_SIZE, totalCount);
-  const clientKey = `${activeTab}|${q}|${selectedProductId}|${clamped.page}`;
+  const clientKey = `${activeTab}|${q}|${modeFilter}|${selectedProductId}|${clamped.page}`;
 
   return (
     <ProductsAdminClient
       key={clientKey}
       activeTab={activeTab}
       searchQuery={q}
+      modeFilter={modeFilter}
       selectedProductId={selectedProductId}
       currentPage={clamped.page}
       totalPages={clamped.totalPages ?? 1}

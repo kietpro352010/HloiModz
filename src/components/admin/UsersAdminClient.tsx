@@ -322,6 +322,18 @@ export function UsersAdminClient({
                       </span>
                     </div>
                     <div className="flex flex-wrap gap-2 pt-1">
+                      <Link
+                        href={`/admin/orders?q=${encodeURIComponent(u.email)}`}
+                        className="rounded-lg border border-white/10 bg-[#0F0B1A] px-2.5 py-1 text-slate-200 hover:border-white/25"
+                      >
+                        Đơn hàng
+                      </Link>
+                      <Link
+                        href={`/admin/transactions?q=${encodeURIComponent(u.email)}`}
+                        className="rounded-lg border border-white/10 bg-[#0F0B1A] px-2.5 py-1 text-slate-200 hover:border-white/25"
+                      >
+                        Giao dịch
+                      </Link>
                       <button
                         type="button"
                         disabled={isSelf}
@@ -419,7 +431,19 @@ export function UsersAdminClient({
                           </span>
                         </td>
                         <td className="py-3 text-right">
-                          <div className="inline-flex items-center gap-1.5">
+                          <div className="inline-flex flex-wrap justify-end items-center gap-1.5">
+                            <Link
+                              href={`/admin/orders?q=${encodeURIComponent(u.email)}`}
+                              className="inline-flex items-center gap-1 rounded-lg border border-white/10 bg-[#06060A] px-2 py-1.5 text-slate-300 hover:border-white/25 hover:text-white"
+                            >
+                              <span>Đơn hàng</span>
+                            </Link>
+                            <Link
+                              href={`/admin/transactions?q=${encodeURIComponent(u.email)}`}
+                              className="inline-flex items-center gap-1 rounded-lg border border-white/10 bg-[#06060A] px-2 py-1.5 text-slate-300 hover:border-white/25 hover:text-white"
+                            >
+                              <span>Giao dịch</span>
+                            </Link>
                             <button
                               type="button"
                               disabled={isSelf}
@@ -586,10 +610,35 @@ export function UsersAdminClient({
                   </span>
                 </p>
               </div>
-              <div className="space-y-1">
+              <div className="space-y-1.5">
                 <label className="block font-medium text-slate-200">
                   Số tiền điều chỉnh (+ cộng / - trừ VND)
                 </label>
+                <div className="flex flex-wrap gap-1.5">
+                  {[
+                    { label: "+20.000", value: 20000 },
+                    { label: "+50.000", value: 50000 },
+                    { label: "+100.000", value: 100000 },
+                    { label: "+200.000", value: 200000 },
+                    { label: "+500.000", value: 500000 },
+                    { label: "-50.000", value: -50000 },
+                  ].map((preset) => (
+                    <button
+                      key={preset.value}
+                      type="button"
+                      onClick={() => setBalanceDelta(String(preset.value))}
+                      className={`rounded-lg border px-2 py-1 font-mono text-[11px] font-medium transition ${
+                        balanceDelta === String(preset.value)
+                          ? "border-[#A855F7] bg-[#A855F7]/20 text-white"
+                          : preset.value < 0
+                            ? "border-red-500/25 bg-red-500/10 text-red-200 hover:border-red-400/50"
+                            : "border-white/10 bg-[#06060A] text-slate-200 hover:border-[#A855F7]/50"
+                      }`}
+                    >
+                      {preset.label}
+                    </button>
+                  ))}
+                </div>
                 <input
                   type="number"
                   required

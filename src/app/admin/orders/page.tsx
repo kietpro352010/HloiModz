@@ -80,7 +80,22 @@ async function OrdersAdminContent({
     .order("created_at", { ascending: false });
 
   if (q) {
-    query = query.ilike("order_code", `%${escapeIlikePattern(q)}%`);
+    const escaped = `"%${escapeIlikePattern(q)}%"`;
+    const { data: matchingProfiles } = await supabase
+      .from("profiles")
+      .select("id")
+      .ilike("email", `%${escapeIlikePattern(q)}%`)
+      .limit(50);
+
+    const matchingUserIds = (matchingProfiles ?? []).map((p) => p.id);
+    const orParts = [
+      `order_code.ilike.${escaped}`,
+      `customer_note.ilike.${escaped}`,
+    ];
+    if (matchingUserIds.length > 0) {
+      orParts.push(`user_id.in.(${matchingUserIds.join(",")})`);
+    }
+    query = query.or(orParts.join(","));
   }
   if (statusFilter) {
     query = query.eq("status", statusFilter);

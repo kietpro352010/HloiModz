@@ -49,6 +49,7 @@ const MIGRATION_FILES = [
   "supabase/migrations/202611280004_stage5_stage6_rpcs.sql",
   "supabase/migrations/202611290005_v3_optimizations.sql",
   "supabase/migrations/202611290006_v4_manual_and_free_modes.sql",
+  "supabase/migrations/202611290007_v4_1_security_and_admin_ux.sql",
 ];
 
 const ADMIN_ID = "11111111-1111-4111-8111-111111111401";
@@ -1075,6 +1076,74 @@ describe("v4 Workflows — Manual Orders, Manual Bank Deposits, Free/Bypass Mode
         `SELECT * FROM public.wallet_integrity`
       );
       expect(integrityRes.rows).toHaveLength(0);
+    });
+
+    it("blocks direct anon/authenticated SELECT on products.free_public_code and restricts admin_get_product_free_code to manage_products", async () => {
+      // Direct column read of free_public_code must fail for anon & regular buyer
+      await expect(
+        asRole(db, "anon", null, () =>
+          db.query(
+            `SELECT free_public_code FROM public.products WHERE id = $1`,
+            [FREE_LINK_PROD_ID]
+          )
+        )
+      ).rejects.toThrow(/permission denied/i);
+
+      await expect(
+        asRole(db, "authenticated", BUYER_ID, () =>
+          db.query(
+            `SELECT free_public_code FROM public.products WHERE id = $1`,
+            [FREE_LINK_PROD_ID]
+          )
+        )
+      ).rejects.toThrow(/permission denied/i);
+
+      // Non-secret columns remain readable by anon via RLS when is_visible = true
+      const safeCols = await asRole(db, "anon", null, () =>
+        db.query<{ id: string; slug: string; bypass_url: string | null }>(
+          `SELECT id, slug, bypass_url FROM public.products WHERE id = $1`,
+          [FREE_LINK_PROD_ID]
+        )
+      );
+      expect(safeCols.rows[0]?.slug).toBe("free-bypass-tool");
+
+      // Staff without manage_products is rejected by admin_get_product_free_code
+      await expect(
+        asRole(db, "authenticated", STAFF_DEPOSITS_ID, () =>
+          db.query(`SELECT public.admin_get_product_free_code($1)`, [
+            FREE_LINK_PROD_ID,
+          ])
+        )
+      ).rejects.toThrow(/FORBIDDEN/);
+
+      // Admin can insert/update free_public_code returning safe columns and read via RPC
+      const colSecProdId = "33333333-3333-4333-8333-333333333498";
+      const inserted = await asRole(db, "authenticated", ADMIN_ID, () =>
+        db.query<{ id: string; slug: string }>(
+          `INSERT INTO public.products (
+            id, category_id, name, slug, short_description, price, is_visible, is_on_sale, product_mode, bypass_url, free_public_code
+          ) VALUES ($1, $2, 'Sec Bypass', 'sec-bypass', 'Desc', 0, true, true, 'free_link', 'https://link4m.com/sec', 'SECRET-CODE-V41')
+          RETURNING id, slug`,
+          [colSecProdId, CAT_ID]
+        )
+      );
+      expect(inserted.rows[0]?.id).toBe(colSecProdId);
+
+      const updated = await asRole(db, "authenticated", ADMIN_ID, () =>
+        db.query<{ id: string }>(
+          `UPDATE public.products SET free_public_code = 'SECRET-CODE-V41-NEW' WHERE id = $1 RETURNING id`,
+          [colSecProdId]
+        )
+      );
+      expect(updated.rows[0]?.id).toBe(colSecProdId);
+
+      const rpcCode = await asRole(db, "authenticated", ADMIN_ID, () =>
+        db.query<{ code: string | null }>(
+          `SELECT public.admin_get_product_free_code($1) AS code`,
+          [colSecProdId]
+        )
+      );
+      expect(rpcCode.rows[0]?.code).toBe("SECRET-CODE-V41-NEW");
     });
   });
 });

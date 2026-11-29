@@ -7,6 +7,7 @@ import {
   Package,
   Palette,
   Settings,
+  Share2,
   ShieldCheck,
   ShoppingBag,
   TrendingUp,
@@ -366,13 +367,26 @@ async function AdminDashboardContent() {
         className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4"
       >
         <Link
-          href="/admin/appearance"
+          href="/admin/appearance#hero-content"
           className="flex items-center justify-between gap-3 rounded-2xl border border-white/10 bg-[#0F0B1A] px-4 py-3.5 text-xs transition hover:border-[#A855F7]/50"
         >
           <div className="flex items-center gap-2.5">
             <Palette className="h-4 w-4 text-[#A855F7]" />
             <span className="font-semibold text-[#F8FAFC]">
-              Tùy chỉnh giao diện Web
+              Ảnh, Tiêu đề &amp; Nội dung Hero
+            </span>
+          </div>
+          <ArrowRight className="h-4 w-4 text-slate-400" />
+        </Link>
+
+        <Link
+          href="/admin/appearance#social-support"
+          className="flex items-center justify-between gap-3 rounded-2xl border border-white/10 bg-[#0F0B1A] px-4 py-3.5 text-xs transition hover:border-[#A855F7]/50"
+        >
+          <div className="flex items-center gap-2.5">
+            <Share2 className="h-4 w-4 text-cyan-400" />
+            <span className="font-semibold text-[#F8FAFC]">
+              Zalo · TikTok · Discord &amp; Hỗ trợ
             </span>
           </div>
           <ArrowRight className="h-4 w-4 text-slate-400" />
@@ -385,7 +399,7 @@ async function AdminDashboardContent() {
           <div className="flex items-center gap-2.5">
             <Megaphone className="h-4 w-4 text-emerald-400" />
             <span className="font-semibold text-[#F8FAFC]">
-              Thông báo tổng
+              Thông báo tổng (Broadcast)
             </span>
           </div>
           <ArrowRight className="h-4 w-4 text-slate-400" />
@@ -398,7 +412,46 @@ async function AdminDashboardContent() {
           <div className="flex items-center gap-2.5">
             <Package className="h-4 w-4 text-amber-400" />
             <span className="font-semibold text-[#F8FAFC]">
-              Sản phẩm &amp; Key
+              Sản phẩm, Kho Key &amp; Vượt link
+            </span>
+          </div>
+          <ArrowRight className="h-4 w-4 text-slate-400" />
+        </Link>
+
+        <Link
+          href="/admin/orders"
+          className="flex items-center justify-between gap-3 rounded-2xl border border-white/10 bg-[#0F0B1A] px-4 py-3.5 text-xs transition hover:border-[#A855F7]/50"
+        >
+          <div className="flex items-center gap-2.5">
+            <ShoppingBag className="h-4 w-4 text-purple-300" />
+            <span className="font-semibold text-[#F8FAFC]">
+              Quản lý Đơn hàng &amp; Duyệt Key
+            </span>
+          </div>
+          <ArrowRight className="h-4 w-4 text-slate-400" />
+        </Link>
+
+        <Link
+          href="/admin/users"
+          className="flex items-center justify-between gap-3 rounded-2xl border border-white/10 bg-[#0F0B1A] px-4 py-3.5 text-xs transition hover:border-[#A855F7]/50"
+        >
+          <div className="flex items-center gap-2.5">
+            <Users className="h-4 w-4 text-sky-400" />
+            <span className="font-semibold text-[#F8FAFC]">
+              Quản lý User, Khóa &amp; Cộng/Trừ Ví
+            </span>
+          </div>
+          <ArrowRight className="h-4 w-4 text-slate-400" />
+        </Link>
+
+        <Link
+          href="/admin/transactions"
+          className="flex items-center justify-between gap-3 rounded-2xl border border-white/10 bg-[#0F0B1A] px-4 py-3.5 text-xs transition hover:border-[#A855F7]/50"
+        >
+          <div className="flex items-center gap-2.5">
+            <Wallet className="h-4 w-4 text-emerald-300" />
+            <span className="font-semibold text-[#F8FAFC]">
+              Duyệt Nạp Ngân hàng &amp; Sổ cái
             </span>
           </div>
           <ArrowRight className="h-4 w-4 text-slate-400" />
@@ -411,7 +464,7 @@ async function AdminDashboardContent() {
           <div className="flex items-center gap-2.5">
             <Settings className="h-4 w-4 text-[#3B82F6]" />
             <span className="font-semibold text-[#F8FAFC]">
-              Cài đặt &amp; Thanh toán
+              Logo, QR Ngân hàng &amp; Chính sách
             </span>
           </div>
           <ArrowRight className="h-4 w-4 text-slate-400" />

@@ -28,6 +28,9 @@ export interface AdminProductActionResult {
   };
 }
 
+const PRODUCT_ADMIN_SELECT =
+  "id, category_id, name, slug, short_description, description, price, original_price, thumbnail_url, gallery_urls, badge_text, is_featured, is_visible, is_on_sale, is_demo, sort_order, sold_count, created_at, updated_at, product_mode, bypass_url, free_instruction" as const;
+
 function maskKeyForAudit(keyValue: string): string {
   const trimmed = keyValue.trim();
   if (trimmed.length <= 4) return "****";
@@ -71,7 +74,7 @@ export async function upsertProductAction(
     if (id) {
       const { data: oldRow, error: findErr } = await supabase
         .from("products")
-        .select("*")
+        .select(PRODUCT_ADMIN_SELECT)
         .eq("id", id)
         .maybeSingle();
 
@@ -86,7 +89,7 @@ export async function upsertProductAction(
           gallery_urls: fields.gallery_urls as unknown as Json,
         })
         .eq("id", id)
-        .select("*")
+        .select(PRODUCT_ADMIN_SELECT)
         .single();
 
       if (updateErr || !updated) {
@@ -130,7 +133,7 @@ export async function upsertProductAction(
         ...fields,
         gallery_urls: fields.gallery_urls as unknown as Json,
       })
-      .select("*")
+      .select(PRODUCT_ADMIN_SELECT)
       .single();
 
     if (insertErr || !inserted) {
@@ -192,7 +195,7 @@ export async function deleteProductAction(
 
     const { data: oldRow } = await supabase
       .from("products")
-      .select("*")
+      .select(PRODUCT_ADMIN_SELECT)
       .eq("id", validId.data)
       .maybeSingle();
 
@@ -667,5 +670,96 @@ export async function deleteReviewAction(
       return { ok: false, message: err.message };
     }
     return { ok: false, message: "Lỗi hệ thống khi xóa đánh giá." };
+  }
+}
+
+const quickFlagSchema = z.object({
+  id: z.string().uuid("Mã sản phẩm không hợp lệ."),
+  field: z.enum(["is_visible", "is_on_sale", "is_featured"]),
+  value: z.boolean(),
+});
+
+export async function toggleProductQuickFlagAction(input: {
+  id: string;
+  field: "is_visible" | "is_on_sale" | "is_featured";
+  value: boolean;
+}): Promise<AdminProductActionResult> {
+  try {
+    const ctx = await requirePermission("manage_products");
+    const parsed = quickFlagSchema.safeParse(input);
+    if (!parsed.success) {
+      return {
+        ok: false,
+        message: parsed.error.issues[0]?.message ?? "Tham số không hợp lệ.",
+      };
+    }
+
+    const supabase = await tryCreateClient();
+    if (!supabase) {
+      return { ok: false, message: "Chưa cấu hình kết nối Supabase." };
+    }
+
+    const { data: oldRow, error: findErr } = await supabase
+      .from("products")
+      .select(PRODUCT_ADMIN_SELECT)
+      .eq("id", parsed.data.id)
+      .maybeSingle();
+
+    if (findErr || !oldRow) {
+      return { ok: false, message: "Không tìm thấy sản phẩm." };
+    }
+
+    const patch = {
+      [parsed.data.field]: parsed.data.value,
+    } as Record<"is_visible" | "is_on_sale" | "is_featured", boolean>;
+
+    const { data: updated, error: updateErr } = await supabase
+      .from("products")
+      .update(patch)
+      .eq("id", parsed.data.id)
+      .select(PRODUCT_ADMIN_SELECT)
+      .single();
+
+    if (updateErr || !updated) {
+      return { ok: false, message: "Không thể cập nhật trạng thái sản phẩm." };
+    }
+
+    await writeAdminAuditLog(supabase, {
+      actorId: ctx.userId,
+      action: "admin_toggle_product_flag",
+      targetType: "product",
+      targetId: updated.id,
+      oldData: oldRow as unknown as Json,
+      newData: updated as unknown as Json,
+    });
+
+    invalidateCatalogCache();
+    revalidatePath("/admin/products");
+    revalidatePath("/admin");
+    revalidatePath("/store");
+    revalidatePath("/");
+    revalidatePath(`/store/${updated.slug}`);
+    revalidatePath(`/free/${updated.slug}`);
+
+    return {
+      ok: true,
+      message:
+        parsed.data.field === "is_visible"
+          ? parsed.data.value
+            ? "Đã bật hiển thị sản phẩm trên cửa hàng."
+            : "Đã ẩn sản phẩm khỏi cửa hàng."
+          : parsed.data.field === "is_on_sale"
+            ? parsed.data.value
+              ? "Đã mở bán lại sản phẩm."
+              : "Đã tạm ngừng bán sản phẩm."
+            : parsed.data.value
+              ? "Đã ghim sản phẩm nổi bật."
+              : "Đã bỏ ghim nổi bật.",
+    };
+  } catch (err) {
+    if (err instanceof AuthorizationError) {
+      return { ok: false, message: err.message };
+    }
+    return { ok: false, message: "Lỗi hệ thống khi cập nhật sản phẩm." };
   }
 }

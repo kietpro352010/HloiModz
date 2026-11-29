@@ -4,8 +4,10 @@ import {
   AlertTriangle,
   Bell,
   CheckCircle2,
+  ExternalLink,
   Eye,
   HelpCircle,
+  Image as ImageIcon,
   Info,
   Loader2,
   Megaphone,
@@ -13,12 +15,14 @@ import {
   Palette,
   Pencil,
   Plus,
+  RotateCcw,
   Save,
   Sparkles,
   Trash2,
   Upload,
   X,
 } from "lucide-react";
+import Image from "next/image";
 import { useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
 import {
@@ -143,6 +147,30 @@ const THEME_PRESETS: {
 
 function safePreviewHex(candidate: string, fallback: string): string {
   return HEX_COLOR_REGEX.test(candidate.trim()) ? candidate.trim() : fallback;
+}
+
+function isSafeMediaPreviewUrl(value: string | null | undefined): value is string {
+  if (!value) return false;
+  const trimmed = value.trim();
+  if (!trimmed) return false;
+  if (trimmed.startsWith("/")) return !trimmed.startsWith("//");
+  try {
+    return new URL(trimmed).protocol === "https:";
+  } catch {
+    return false;
+  }
+}
+
+function isSafeHttpUrl(value: string | null | undefined): value is string {
+  if (!value) return false;
+  const trimmed = value.trim();
+  if (!trimmed) return false;
+  try {
+    const parsed = new URL(trimmed);
+    return parsed.protocol === "https:" || parsed.protocol === "http:";
+  } catch {
+    return false;
+  }
 }
 
 const SLOT_KEYS: readonly SlotKey[] = ["gojo", "sukuna", "leon"];
@@ -497,8 +525,65 @@ export function AppearanceAdminClient({
 
       {canTheme && (
         <form onSubmit={handleSaveAppearance} className="space-y-6">
+          {/* Sticky Quick-Jump & Immediate Save Bar */}
+          <div className="sticky top-2 z-20 flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-[#A855F7]/30 bg-[#0B0814]/95 px-4 py-2.5 text-xs shadow-lg shadow-black/40 backdrop-blur-md">
+            <nav
+              aria-label="Chuyển nhanh mục tùy biến"
+              className="flex flex-wrap items-center gap-1.5"
+            >
+              {[
+                { href: "#theme-colors", label: "Bảng màu" },
+                { href: "#announcement-bars", label: "Thanh thông báo" },
+                { href: "#global-broadcast", label: "Thông báo tổng" },
+                { href: "#hero-content", label: "Tiêu đề & Nội dung" },
+                { href: "#character-media", label: "Ảnh Showcase" },
+                { href: "#social-support", label: "Zalo · TikTok · Discord" },
+                { href: "#faq-manager", label: "FAQ" },
+              ].map((item) => (
+                <a
+                  key={item.href}
+                  href={item.href}
+                  className="rounded-lg border border-white/10 bg-[#06060A] px-2.5 py-1 text-[11px] font-medium text-slate-200 transition hover:border-[#A855F7]/50 hover:text-white"
+                >
+                  {item.label}
+                </a>
+              ))}
+              {canMusic && (
+                <a
+                  href="#music-manager"
+                  className="rounded-lg border border-white/10 bg-[#06060A] px-2.5 py-1 text-[11px] font-medium text-slate-200 transition hover:border-[#A855F7]/50 hover:text-white"
+                >
+                  Nhạc nền
+                </a>
+              )}
+            </nav>
+
+            <div className="flex items-center gap-2">
+              <a
+                href="/"
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex items-center gap-1 rounded-xl border border-white/10 bg-[#06060A] px-3 py-1.5 font-medium text-slate-200 hover:border-white/25"
+              >
+                <ExternalLink className="h-3.5 w-3.5" />
+                <span>Xem trang chủ</span>
+              </a>
+              <button
+                type="submit"
+                disabled={isPending}
+                className="inline-flex items-center gap-1.5 rounded-xl bg-gradient-to-r from-[#A855F7] to-[#3B82F6] px-3.5 py-1.5 font-semibold text-white disabled:opacity-50"
+              >
+                <Save className="h-3.5 w-3.5" />
+                <span>{isPending ? "Đang lưu..." : "Lưu cấu hình"}</span>
+              </button>
+            </div>
+          </div>
+
           {/* Theme Colors + Presets + Live Mini-Preview */}
-          <section className="space-y-5 rounded-2xl border border-white/10 bg-[#0F0B1A] p-5 sm:p-6">
+          <section
+            id="theme-colors"
+            className="scroll-mt-24 space-y-5 rounded-2xl border border-white/10 bg-[#0F0B1A] p-5 sm:p-6"
+          >
             <div className="flex flex-wrap items-center justify-between gap-2 border-b border-white/10 pb-3">
               <div className="flex items-center gap-2">
                 <Palette className="h-5 w-5 text-[#A855F7]" />
@@ -708,7 +793,10 @@ export function AppearanceAdminClient({
           </section>
 
           {/* Top Announcement Bar */}
-          <section className="space-y-4 rounded-2xl border border-white/10 bg-[#0F0B1A] p-5 sm:p-6 text-xs">
+          <section
+            id="announcement-bars"
+            className="scroll-mt-24 space-y-4 rounded-2xl border border-white/10 bg-[#0F0B1A] p-5 sm:p-6 text-xs"
+          >
             <div className="flex items-center gap-2 border-b border-white/10 pb-3">
               <Megaphone className="h-5 w-5 text-[#3B82F6]" />
               <h2 className="text-base font-bold text-[#F8FAFC]">
@@ -971,9 +1059,12 @@ export function AppearanceAdminClient({
           </section>
 
           {/* Hero Section */}
-          <section className="space-y-4 rounded-2xl border border-white/10 bg-[#0F0B1A] p-5 sm:p-6 text-xs">
+          <section
+            id="hero-content"
+            className="scroll-mt-24 space-y-4 rounded-2xl border border-white/10 bg-[#0F0B1A] p-5 sm:p-6 text-xs"
+          >
             <h2 className="border-b border-white/10 pb-3 text-base font-bold text-[#F8FAFC]">
-              Nội dung Hero &amp; Nút hành động (CTA)
+              Tiêu đề, Nội dung Hero &amp; Nút hành động (CTA)
             </h2>
             <div className="grid gap-4 sm:grid-cols-2">
               <div className="space-y-1">
@@ -1074,9 +1165,12 @@ export function AppearanceAdminClient({
           </section>
 
           {/* Character Slots */}
-          <section className="space-y-4 rounded-2xl border border-white/10 bg-[#0F0B1A] p-5 sm:p-6 text-xs">
+          <section
+            id="character-media"
+            className="scroll-mt-24 space-y-4 rounded-2xl border border-white/10 bg-[#0F0B1A] p-5 sm:p-6 text-xs"
+          >
             <h2 className="border-b border-white/10 pb-3 text-base font-bold text-[#F8FAFC]">
-              Character Slots (Gojo / Sukuna / Leon)
+              Ảnh &amp; Media Character Showcase (Gojo / Sukuna / Leon)
             </h2>
             <p className="text-slate-400">
               Hỗ trợ ảnh (&le; 5MB) hoặc video MP4/WebM &amp; Lottie JSON (&le; 15MB) tải lên bucket public-media.
@@ -1089,9 +1183,54 @@ export function AppearanceAdminClient({
                     key={slotKey}
                     className="space-y-3 rounded-xl border border-white/10 bg-[#06060A] p-4"
                   >
-                    <p className="font-mono text-sm font-bold uppercase text-[#c084fc]">
-                      {slotKey}
-                    </p>
+                    <div className="flex items-center justify-between gap-2">
+                      <p className="font-mono text-sm font-bold uppercase text-[#c084fc]">
+                        {slotKey}
+                      </p>
+                      {(slot.media_type !== "fallback" ||
+                        Boolean(slot.media_url) ||
+                        Boolean(slot.poster_url)) && (
+                        <button
+                          type="button"
+                          onClick={() =>
+                            setSlots((prev) => ({
+                              ...prev,
+                              [slotKey]: {
+                                ...prev[slotKey],
+                                media_type: "fallback",
+                                media_url: null,
+                                poster_url: null,
+                              },
+                            }))
+                          }
+                          className="inline-flex items-center gap-1 rounded-lg border border-white/10 bg-[#0F0B1A] px-2 py-1 text-[11px] text-slate-300 hover:border-white/25 hover:text-white"
+                        >
+                          <RotateCcw className="h-3 w-3" />
+                          <span>Đặt về mặc định</span>
+                        </button>
+                      )}
+                    </div>
+                    {slot.media_type === "image" &&
+                    isSafeMediaPreviewUrl(slot.media_url) ? (
+                      <div className="relative h-28 w-full overflow-hidden rounded-xl border border-white/10 bg-[#0F0B1A]">
+                        <Image
+                          src={slot.media_url.trim()}
+                          alt={`Xem trước ${slot.label}`}
+                          fill
+                          unoptimized
+                          className="object-cover"
+                        />
+                      </div>
+                    ) : (
+                      <div className="flex h-16 items-center justify-center gap-2 rounded-xl border border-dashed border-white/10 bg-[#0F0B1A]/60 text-[11px] text-slate-400">
+                        <ImageIcon className="h-4 w-4 text-slate-500" />
+                        <span>
+                          {slot.media_type === "fallback"
+                            ? "Đang dùng vector mặc định"
+                            : `Media loại ${slot.media_type}`}
+                        </span>
+                      </div>
+                    )}
                     <div className="space-y-1">
                       <label className="block text-slate-300">Nhãn hiển thị</label>
                       <input
@@ -1215,9 +1354,12 @@ export function AppearanceAdminClient({
           </section>
 
           {/* Homepage Sections & Music Widget Toggle & Support */}
-          <section className="space-y-4 rounded-2xl border border-white/10 bg-[#0F0B1A] p-5 sm:p-6 text-xs">
+          <section
+            id="social-support"
+            className="scroll-mt-24 space-y-4 rounded-2xl border border-white/10 bg-[#0F0B1A] p-5 sm:p-6 text-xs"
+          >
             <h2 className="border-b border-white/10 pb-3 text-base font-bold text-[#F8FAFC]">
-              Hiển thị Trang chủ, Widget nhạc &amp; Hỗ trợ
+              Hiển thị Trang chủ, Widget nhạc &amp; Zalo · TikTok · Discord
             </h2>
 
             <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
@@ -1279,9 +1421,27 @@ export function AppearanceAdminClient({
 
             <div className="grid gap-4 pt-2 sm:grid-cols-2 lg:grid-cols-3">
               <div className="space-y-1">
-                <label className="block font-medium text-slate-200">
-                  Discord URL
-                </label>
+                <div className="flex items-center justify-between gap-2">
+                  <div className="flex items-center gap-1.5">
+                    <label className="font-medium text-slate-200">
+                      Discord URL
+                    </label>
+                    <span className="rounded-full border border-[#5865F2]/40 bg-[#5865F2]/15 px-2 py-0.5 text-[10px] text-[#9EA8FF]">
+                      Nút nổi góc phải
+                    </span>
+                  </div>
+                  {isSafeHttpUrl(support.discord_url) && (
+                    <a
+                      href={support.discord_url.trim()}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="inline-flex items-center gap-1 text-[11px] font-medium text-[#9EA8FF] hover:underline"
+                    >
+                      <ExternalLink className="h-3 w-3" />
+                      <span>Mở thử</span>
+                    </a>
+                  )}
+                </div>
                 <input
                   type="text"
                   value={support.discord_url}
@@ -1296,60 +1456,27 @@ export function AppearanceAdminClient({
                 />
               </div>
               <div className="space-y-1">
-                <label className="block font-medium text-slate-200">
-                  Telegram URL
-                </label>
-                <input
-                  type="text"
-                  value={support.telegram_url}
-                  onChange={(e) =>
-                    setSupport((prev) => ({
-                      ...prev,
-                      telegram_url: e.target.value,
-                    }))
-                  }
-                  placeholder="https://t.me/..."
-                  className="w-full rounded-xl border border-white/10 bg-[#06060A] px-3 py-2 text-[#F8FAFC]"
-                />
-              </div>
-              <div className="space-y-1">
-                <label className="block font-medium text-slate-200">
-                  Facebook URL
-                </label>
-                <input
-                  type="text"
-                  value={support.facebook_url}
-                  onChange={(e) =>
-                    setSupport((prev) => ({
-                      ...prev,
-                      facebook_url: e.target.value,
-                    }))
-                  }
-                  placeholder="https://facebook.com/..."
-                  className="w-full rounded-xl border border-white/10 bg-[#06060A] px-3 py-2 text-[#F8FAFC]"
-                />
-              </div>
-              <div className="space-y-1">
-                <label className="block font-medium text-slate-200">
-                  YouTube URL
-                </label>
-                <input
-                  type="text"
-                  value={support.youtube_url}
-                  onChange={(e) =>
-                    setSupport((prev) => ({
-                      ...prev,
-                      youtube_url: e.target.value,
-                    }))
-                  }
-                  placeholder="https://youtube.com/@..."
-                  className="w-full rounded-xl border border-white/10 bg-[#06060A] px-3 py-2 text-[#F8FAFC]"
-                />
-              </div>
-              <div className="space-y-1">
-                <label className="block font-medium text-slate-200">
-                  Zalo URL
-                </label>
+                <div className="flex items-center justify-between gap-2">
+                  <div className="flex items-center gap-1.5">
+                    <label className="font-medium text-slate-200">
+                      Zalo URL
+                    </label>
+                    <span className="rounded-full border border-cyan-500/40 bg-cyan-500/15 px-2 py-0.5 text-[10px] text-cyan-200">
+                      Nút nổi góc phải
+                    </span>
+                  </div>
+                  {isSafeHttpUrl(support.zalo_url) && (
+                    <a
+                      href={support.zalo_url.trim()}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="inline-flex items-center gap-1 text-[11px] font-medium text-cyan-300 hover:underline"
+                    >
+                      <ExternalLink className="h-3 w-3" />
+                      <span>Mở thử</span>
+                    </a>
+                  )}
+                </div>
                 <input
                   type="text"
                   value={support.zalo_url}
@@ -1364,9 +1491,27 @@ export function AppearanceAdminClient({
                 />
               </div>
               <div className="space-y-1">
-                <label className="block font-medium text-slate-200">
-                  TikTok URL
-                </label>
+                <div className="flex items-center justify-between gap-2">
+                  <div className="flex items-center gap-1.5">
+                    <label className="font-medium text-slate-200">
+                      TikTok URL
+                    </label>
+                    <span className="rounded-full border border-rose-500/40 bg-rose-500/15 px-2 py-0.5 text-[10px] text-rose-200">
+                      Nút nổi góc phải
+                    </span>
+                  </div>
+                  {isSafeHttpUrl(support.tiktok_url) && (
+                    <a
+                      href={support.tiktok_url.trim()}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="inline-flex items-center gap-1 text-[11px] font-medium text-rose-300 hover:underline"
+                    >
+                      <ExternalLink className="h-3 w-3" />
+                      <span>Mở thử</span>
+                    </a>
+                  )}
+                </div>
                 <input
                   type="text"
                   value={support.tiktok_url}
@@ -1381,6 +1526,96 @@ export function AppearanceAdminClient({
                 />
               </div>
               <div className="space-y-1">
+                <div className="flex items-center justify-between gap-2">
+                  <label className="block font-medium text-slate-200">
+                    Telegram URL
+                  </label>
+                  {isSafeHttpUrl(support.telegram_url) && (
+                    <a
+                      href={support.telegram_url.trim()}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="inline-flex items-center gap-1 text-[11px] font-medium text-slate-300 hover:underline"
+                    >
+                      <ExternalLink className="h-3 w-3" />
+                      <span>Mở thử</span>
+                    </a>
+                  )}
+                </div>
+                <input
+                  type="text"
+                  value={support.telegram_url}
+                  onChange={(e) =>
+                    setSupport((prev) => ({
+                      ...prev,
+                      telegram_url: e.target.value,
+                    }))
+                  }
+                  placeholder="https://t.me/..."
+                  className="w-full rounded-xl border border-white/10 bg-[#06060A] px-3 py-2 text-[#F8FAFC]"
+                />
+              </div>
+              <div className="space-y-1">
+                <div className="flex items-center justify-between gap-2">
+                  <label className="block font-medium text-slate-200">
+                    Facebook URL
+                  </label>
+                  {isSafeHttpUrl(support.facebook_url) && (
+                    <a
+                      href={support.facebook_url.trim()}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="inline-flex items-center gap-1 text-[11px] font-medium text-slate-300 hover:underline"
+                    >
+                      <ExternalLink className="h-3 w-3" />
+                      <span>Mở thử</span>
+                    </a>
+                  )}
+                </div>
+                <input
+                  type="text"
+                  value={support.facebook_url}
+                  onChange={(e) =>
+                    setSupport((prev) => ({
+                      ...prev,
+                      facebook_url: e.target.value,
+                    }))
+                  }
+                  placeholder="https://facebook.com/..."
+                  className="w-full rounded-xl border border-white/10 bg-[#06060A] px-3 py-2 text-[#F8FAFC]"
+                />
+              </div>
+              <div className="space-y-1">
+                <div className="flex items-center justify-between gap-2">
+                  <label className="block font-medium text-slate-200">
+                    YouTube URL
+                  </label>
+                  {isSafeHttpUrl(support.youtube_url) && (
+                    <a
+                      href={support.youtube_url.trim()}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="inline-flex items-center gap-1 text-[11px] font-medium text-slate-300 hover:underline"
+                    >
+                      <ExternalLink className="h-3 w-3" />
+                      <span>Mở thử</span>
+                    </a>
+                  )}
+                </div>
+                <input
+                  type="text"
+                  value={support.youtube_url}
+                  onChange={(e) =>
+                    setSupport((prev) => ({
+                      ...prev,
+                      youtube_url: e.target.value,
+                    }))
+                  }
+                  placeholder="https://youtube.com/@..."
+                  className="w-full rounded-xl border border-white/10 bg-[#06060A] px-3 py-2 text-[#F8FAFC]"
+                />
+              </div>
+              <div className="space-y-1 sm:col-span-2 lg:col-span-3">
                 <label className="block font-medium text-slate-200">
                   Email hỗ trợ
                 </label>
@@ -1410,7 +1645,10 @@ export function AppearanceAdminClient({
             </div>
 
             {/* FAQ Manager */}
-            <div className="space-y-3 rounded-xl border border-white/10 bg-[#06060A] p-4">
+            <div
+              id="faq-manager"
+              className="scroll-mt-24 space-y-3 rounded-xl border border-white/10 bg-[#06060A] p-4"
+            >
               <div className="flex flex-wrap items-center justify-between gap-2 border-b border-white/10 pb-3">
                 <div className="flex items-center gap-2">
                   <HelpCircle className="h-4 w-4 text-[#A855F7]" />
@@ -1521,7 +1759,10 @@ export function AppearanceAdminClient({
 
       {/* Music Tracks CRUD */}
       {canMusic && (
-        <section className="space-y-4 rounded-2xl border border-white/10 bg-[#0F0B1A] p-5 sm:p-6">
+        <section
+          id="music-manager"
+          className="scroll-mt-24 space-y-4 rounded-2xl border border-white/10 bg-[#0F0B1A] p-5 sm:p-6"
+        >
           <div className="flex flex-wrap items-center justify-between gap-3 border-b border-white/10 pb-3">
             <div className="flex items-center gap-2">
               <Music className="h-5 w-5 text-[#3B82F6]" />
