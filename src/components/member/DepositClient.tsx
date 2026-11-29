@@ -45,7 +45,7 @@ interface DepositClientProps {
 }
 
 const PRESET_AMOUNTS = [20_000, 50_000, 100_000, 200_000, 500_000];
-const POLL_INTERVAL_MS = 4_000;
+const POLL_INTERVAL_MS = 8_000;
 
 function isSafeHttpsUrl(value: string | null): value is string {
   if (!value) return false;
@@ -356,7 +356,9 @@ export function DepositClient({
     let pollTimer: ReturnType<typeof setInterval> | null = null;
     if (activeDepositProviderForPoll === "zalopay") {
       pollTimer = setInterval(() => {
-        void pollDepositStatus(activeDepositIdForPoll, false);
+        if (typeof document === "undefined" || !document.hidden) {
+          void pollDepositStatus(activeDepositIdForPoll, false);
+        }
       }, POLL_INTERVAL_MS);
     }
 

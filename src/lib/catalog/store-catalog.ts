@@ -1,10 +1,51 @@
 import { createClient } from "@supabase/supabase-js";
-import { cacheTag, updateTag } from "next/cache";
+import { cacheLife, cacheTag, updateTag } from "next/cache";
 import type { Category, Database, ProductPublic } from "@/lib/supabase/types";
+import { getPublicSupabaseEnv } from "@/lib/supabase/url";
 import { DEFAULT_PAGE_SIZE, getPaginationRange } from "@/lib/utils/pagination";
 import { buildStoreSearchOrFilter } from "@/lib/utils/store-search";
 
 export const CATALOG_CACHE_TAG = "catalog";
+
+const PRODUCT_CARD_SELECT =
+  "id, category_id, name, slug, short_description, price, original_price, thumbnail_url, badge_text, is_featured, is_visible, is_on_sale, is_demo, sort_order, sold_count, available_keys, in_stock, created_at, updated_at, avg_rating, review_count, product_mode, bypass_url" as const;
+
+type ProductCardRow = Pick<
+  ProductPublic,
+  | "id"
+  | "category_id"
+  | "name"
+  | "slug"
+  | "short_description"
+  | "price"
+  | "original_price"
+  | "thumbnail_url"
+  | "badge_text"
+  | "is_featured"
+  | "is_visible"
+  | "is_on_sale"
+  | "is_demo"
+  | "sort_order"
+  | "sold_count"
+  | "available_keys"
+  | "in_stock"
+  | "created_at"
+  | "updated_at"
+  | "avg_rating"
+  | "review_count"
+  | "product_mode"
+  | "bypass_url"
+>;
+
+function toCardProductPublic(row: ProductCardRow): ProductPublic {
+  return {
+    ...row,
+    description: "",
+    gallery_urls: [],
+    free_instruction: "",
+    free_direct_code: null,
+  };
+}
 
 export interface HomeRecentReview {
   id: string;
@@ -70,13 +111,16 @@ export interface ProductDetailSnapshot {
 }
 
 function getAnonSupabase() {
-  const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
-  const anonKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
-  if (!url || !anonKey) return null;
+  const env = getPublicSupabaseEnv();
+  if (!env) return null;
 
-  return createClient<Database>(url, anonKey, {
-    auth: { autoRefreshToken: false, persistSession: false },
-  });
+  try {
+    return createClient<Database>(env.url, env.anonKey, {
+      auth: { autoRefreshToken: false, persistSession: false },
+    });
+  } catch {
+    return null;
+  }
 }
 
 export function invalidateCatalogCache(): void {
@@ -86,6 +130,7 @@ export function invalidateCatalogCache(): void {
 export async function getHomeCatalogSnapshot(): Promise<HomeCatalogSnapshot> {
   "use cache";
   cacheTag(CATALOG_CACHE_TAG);
+  cacheLife("hours");
 
   const supabase = getAnonSupabase();
   if (!supabase) {
@@ -117,7 +162,7 @@ export async function getHomeCatalogSnapshot(): Promise<HomeCatalogSnapshot> {
         .order("sort_order", { ascending: true }),
       supabase
         .from("products_public")
-        .select("*")
+        .select(PRODUCT_CARD_SELECT)
         .eq("is_visible", true)
         .order("is_featured", { ascending: false })
         .order("sort_order", { ascending: true })
@@ -125,13 +170,13 @@ export async function getHomeCatalogSnapshot(): Promise<HomeCatalogSnapshot> {
         .limit(6),
       supabase
         .from("products_public")
-        .select("*")
+        .select(PRODUCT_CARD_SELECT)
         .eq("is_visible", true)
         .order("created_at", { ascending: false })
         .limit(6),
       supabase
         .from("products_public")
-        .select("*")
+        .select(PRODUCT_CARD_SELECT)
         .eq("is_visible", true)
         .eq("is_on_sale", true)
         .in("product_mode", ["free_link", "free_direct"])
@@ -163,9 +208,9 @@ export async function getHomeCatalogSnapshot(): Promise<HomeCatalogSnapshot> {
       };
     }
 
-    const featuredProducts = featuredRes.data ?? [];
-    const newestProducts = newestRes.data ?? [];
-    const freeProducts = freeRes.data ?? [];
+    const featuredProducts = (featuredRes.data ?? []).map(toCardProductPublic);
+    const newestProducts = (newestRes.data ?? []).map(toCardProductPublic);
+    const freeProducts = (freeRes.data ?? []).map(toCardProductPublic);
     const productMetaById = new Map<string, { name: string; slug: string }>();
 
     for (const p of [...featuredProducts, ...newestProducts]) {
@@ -238,6 +283,7 @@ export async function getFilteredStoreCatalog(
 ): Promise<FilteredStoreCatalogResult> {
   "use cache";
   cacheTag(CATALOG_CACHE_TAG);
+  cacheLife("hours");
 
   const supabase = getAnonSupabase();
   if (!supabase) {
@@ -302,7 +348,7 @@ export async function getFilteredStoreCatalog(
     const buildFilteredQuery = (includeCount: boolean) => {
       let query = supabase
         .from("products_public")
-        .select("*", includeCount ? { count: "exact" } : undefined)
+        .select(PRODUCT_CARD_SELECT, includeCount ? { count: "exact" } : undefined)
         .eq("is_visible", true);
 
       if (matchedCategory) {
@@ -381,7 +427,7 @@ export async function getFilteredStoreCatalog(
       DEFAULT_PAGE_SIZE,
       totalCount
     );
-    let products: ProductPublic[] = rows ?? [];
+    let products: ProductPublic[] = (rows ?? []).map(toCardProductPublic);
 
     if (
       totalCount > 0 &&
@@ -392,7 +438,7 @@ export async function getFilteredStoreCatalog(
         clamped.from,
         clamped.to
       );
-      products = clampedRows ?? [];
+      products = (clampedRows ?? []).map(toCardProductPublic);
     }
 
     return {
@@ -426,6 +472,7 @@ export async function getProductDetailBySlug(
 ): Promise<ProductDetailSnapshot> {
   "use cache";
   cacheTag(CATALOG_CACHE_TAG);
+  cacheLife("hours");
 
   const supabase = getAnonSupabase();
   if (!supabase) {

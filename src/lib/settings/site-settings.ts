@@ -1,6 +1,7 @@
 import { createClient } from "@supabase/supabase-js";
-import { cacheTag, updateTag } from "next/cache";
+import { cacheLife, cacheTag, updateTag } from "next/cache";
 import type { Database } from "@/lib/supabase/types";
+import { getPublicSupabaseEnv } from "@/lib/supabase/url";
 import {
   DEFAULT_SITE_SETTINGS,
   HexColorSchema,
@@ -13,17 +14,17 @@ export const SITE_SETTINGS_CACHE_TAG = "site-settings";
 export async function getSiteSettings(): Promise<SiteSettings> {
   "use cache";
   cacheTag(SITE_SETTINGS_CACHE_TAG);
+  cacheLife("days");
 
-  const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
-  const anonKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
+  const env = getPublicSupabaseEnv();
 
-  if (!url || !anonKey) {
+  if (!env) {
     return DEFAULT_SITE_SETTINGS;
   }
 
   try {
     // Cookie-free public client: safe inside 'use cache' without touching cookies().
-    const supabase = createClient<Database>(url, anonKey, {
+    const supabase = createClient<Database>(env.url, env.anonKey, {
       auth: {
         autoRefreshToken: false,
         persistSession: false,

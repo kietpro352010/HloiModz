@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { isZaloPayConfigured } from "@/lib/payments/zalopay";
 import { isSupabaseConfigured } from "@/lib/supabase/client";
+import { normalizeSupabaseUrl } from "@/lib/supabase/url";
 
 export async function GET(): Promise<NextResponse> {
   return NextResponse.json(
@@ -8,6 +9,8 @@ export async function GET(): Promise<NextResponse> {
       status: "ok",
       service: "hloi-mods",
       supabaseConfigured: isSupabaseConfigured(),
+      supabaseUrlValid:
+        normalizeSupabaseUrl(process.env.NEXT_PUBLIC_SUPABASE_URL) !== null,
       zalopayConfigured: isZaloPayConfigured(),
       timestamp: new Date().toISOString(),
     },

@@ -33,6 +33,7 @@ import {
 } from "@/app/admin/appearance/actions";
 import { tryCreateClient } from "@/lib/supabase/client";
 import type { MusicTrack } from "@/lib/supabase/types";
+import { optimizeImageForUpload } from "@/lib/utils/client-image";
 import {
   buildSafeStoragePath,
   validateHeroMediaFile,
@@ -262,11 +263,16 @@ export function AppearanceAdminClient({
     setUploadingHeroBanner(true);
     setFeedback(null);
     try {
-      const storagePath = buildSafeStoragePath("hero/banner", file.name);
+      const optimized = await optimizeImageForUpload(file, "banner");
+      const storagePath = buildSafeStoragePath(
+        "hero/banner",
+        optimized.file.name
+      );
       const { error } = await supabase.storage
         .from("public-media")
-        .upload(storagePath, file, {
-          contentType: validation.contentType,
+        .upload(storagePath, optimized.file, {
+          contentType: optimized.contentType,
+          cacheControl: "31536000",
           upsert: false,
         });
 
@@ -319,11 +325,19 @@ export function AppearanceAdminClient({
     setUploadingSlot(slotKey);
     setFeedback(null);
     try {
-      const storagePath = buildSafeStoragePath(`hero/${slotKey}`, file.name);
+      const prepared =
+        validation.detectedKind === "image"
+          ? await optimizeImageForUpload(file, "banner")
+          : { file, contentType: validation.contentType };
+      const storagePath = buildSafeStoragePath(
+        `hero/${slotKey}`,
+        prepared.file.name
+      );
       const { error } = await supabase.storage
         .from("public-media")
-        .upload(storagePath, file, {
-          contentType: validation.contentType,
+        .upload(storagePath, prepared.file, {
+          contentType: prepared.contentType,
+          cacheControl: "31536000",
           upsert: false,
         });
 
@@ -386,14 +400,16 @@ export function AppearanceAdminClient({
     setUploadingPosterSlot(slotKey);
     setFeedback(null);
     try {
+      const optimized = await optimizeImageForUpload(file, "banner");
       const storagePath = buildSafeStoragePath(
         `hero/${slotKey}/poster`,
-        file.name
+        optimized.file.name
       );
       const { error } = await supabase.storage
         .from("public-media")
-        .upload(storagePath, file, {
-          contentType: validation.contentType,
+        .upload(storagePath, optimized.file, {
+          contentType: optimized.contentType,
+          cacheControl: "31536000",
           upsert: false,
         });
 
@@ -450,6 +466,7 @@ export function AppearanceAdminClient({
         .from("music")
         .upload(storagePath, file, {
           contentType: validation.contentType,
+          cacheControl: "31536000",
           upsert: false,
         });
 
@@ -497,11 +514,16 @@ export function AppearanceAdminClient({
 
     setUploadingAudio(true);
     try {
-      const storagePath = buildSafeStoragePath("music-covers", file.name);
+      const optimized = await optimizeImageForUpload(file, "card");
+      const storagePath = buildSafeStoragePath(
+        "music-covers",
+        optimized.file.name
+      );
       const { error } = await supabase.storage
         .from("public-media")
-        .upload(storagePath, file, {
-          contentType: validation.contentType,
+        .upload(storagePath, optimized.file, {
+          contentType: optimized.contentType,
+          cacheControl: "31536000",
           upsert: false,
         });
       if (error) {

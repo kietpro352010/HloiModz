@@ -1,9 +1,9 @@
 # HLoi Mods — Tiến độ Dự án (PROGRESS.md)
 
 ## Giai đoạn hiện tại
-- **Hoàn thành bản nâng cấp thương mại v4.3 — Omni-Customizable Admin CMS (Admin tùy biến gần như toàn bộ trang web: Banner Hero, chip nổi bật, tiêu đề mọi phân khu Trang chủ & `/store`, 4 thẻ Ưu điểm, Quy trình 3–4 bước, Menu Header, Chân trang + liên kết phụ, Favicon/OpenGraph, 12 công tắc bật/tắt, phụ đề & link Showcase), đã kiểm thử 100% và sẵn sàng push lên GitHub / deploy Render.**
+- **Hoàn thành bản nâng cấp thương mại v4.4 — Vá lỗi deploy Render `Invalid supabaseUrl` khi prerender + Tối ưu băng thông 5 GB/tháng (Render Free & Supabase Free), CPU và giới hạn RAM 512 MB, đã kiểm thử 100% và sẵn sàng push / auto-deploy.**
 
-## Tóm tắt đã hoàn thành theo 6 giai đoạn gốc + Nâng cấp v3, v4, v4.1, v4.2 & v4.3
+## Tóm tắt đã hoàn thành theo 6 giai đoạn gốc + Nâng cấp v3, v4, v4.1, v4.2, v4.3 & v4.4
 1. **GĐ 1 → GĐ 6 (Nền tảng Production v2 — commit `ec229da`):**
    - 4 migrations (`0001`..`0004`): 12 bảng, views (`products_public`, `wallet_integrity`), RBAC 3 lớp (`src/proxy.ts` + Server Guards + RLS + `SECURITY DEFINER` RPCs), ZaloPay v2 Adapter (`HMAC-SHA256`, `timingSafeEqual`, `/v2/query`, Cron 5 phút), Atomic Purchase (`1..10`, `SKIP LOCKED`, 20x concurrency race test), 7 trang Admin CMS + Recharts cô lập chunk `/admin`, và Render Blueprint (`render.yaml`).
 2. **Nâng cấp v3 (commit `43356dd`) — Backend, Theme & Storefront Thương mại:**
@@ -25,16 +25,20 @@
    - **Schema & Audit Deep-Merge ([`settings.ts`](./src/lib/validation/settings.ts), [`admin.ts`](./src/lib/validation/admin.ts), [`audit.ts`](./src/lib/admin/audit.ts)):** Bổ sung `favicon_url`, `og_image_url`, `hero.highlights`, `hero.right_panel_mode` (`live_preview` / `custom_banner` / `hidden`), `hero.banner_image_url` / `banner_caption` / `banner_href`, `character_slots.*.subtitle` & `href`, 4 công tắc mới (`show_free_products`, `show_bottom_cta`, `show_neon_particles`, `show_floating_social_dock`), `storefront_content` (Menu Header tùy chỉnh `custom_nav_links`, 1–4 thẻ `trust_items`, 1–4 bước `how_it_works_steps`, toàn bộ tiêu đề phân khu Trang chủ, Showcase, FAQ, `/store` & `bottom_cta`), và `footer` (`copyright_text`, `compliance_note`, `custom_links` tối đa 6 mục). Tương thích ngược 100% với `site_settings` JSONB cũ và `supabase/seed.sql`.
    - **Storefront & SEO động ([`layout.tsx`](./src/app/layout.tsx), [`StoreHeader.tsx`](./src/components/shared/StoreHeader.tsx), [`StoreFooter.tsx`](./src/components/shared/StoreFooter.tsx), [`HeroShowcase.tsx`](./src/components/store/HeroShowcase.tsx), [`CommercialFaqSection.tsx`](./src/components/store/CommercialFaqSection.tsx), [`(store)/page.tsx`](./src/app/(store)/page.tsx), [`store/page.tsx`](./src/app/(store)/store/page.tsx)):** Render toàn bộ cấu hình CMS mới bao gồm `icons`/OpenGraph metadata, Header/Footer custom links, Banner Hero upload hoặc 3-tab preview, link clickable trên Showcase, và tiêu đề trang `/store`.
    - **Admin UI ([`AppearanceAdminClient.tsx`](./src/components/admin/AppearanceAdminClient.tsx), [`SettingsAdminClient.tsx`](./src/components/admin/SettingsAdminClient.tsx)):** Bổ sung trình chỉnh sửa Banner Hero, Chip nổi bật, Subtitle/Link cho Showcase, phân khu `#storefront-copy` (kèm nút *Khôi phục văn bản mặc định*), upload **Favicon** & **Ảnh OpenGraph**, và trình chỉnh sửa Chân trang & Liên kết phụ.
+7. **Nâng cấp v4.4 — Vá lỗi Docker/Render Build (`Invalid supabaseUrl`) & Tối ưu Băng thông Free Tier (5 GB/tháng, 512 MB RAM):**
+   - **Sanitizer Supabase URL/Key ([`url.ts`](./src/lib/supabase/url.ts)):** Chuẩn hóa `NEXT_PUBLIC_SUPABASE_URL` / key trên toàn bộ 11 điểm gọi (`client.ts`, `server.ts`, `admin.ts`, `store-catalog.ts`, `site-settings.ts`, `(store)/layout.tsx`, `free/[slug]/page.tsx`, `account/actions.ts`, `sitemap.ts`, `proxy.ts`, `/api/health`); tự sửa domain thiếu `https://`, loại bỏ chuỗi sai/placeholder để `next build` và SSR không bao giờ crash.
+   - **Render Free 512 MB RAM & Image Egress ([`Dockerfile`](./Dockerfile), [`index.js`](./index.js), [`next.config.ts`](./next.config.ts)):** Truyền `ENV` cho `NEXT_PUBLIC_*`, giới hạn `RAYON_NUM_THREADS=2`, `experimental.cpus: 2`, `UV_THREADPOOL_SIZE=4`, `--max-old-space-size=384`, bật `compress: true`, `poweredByHeader: false`, và `images.unoptimized: true` (tránh tải/nén lại ảnh Supabase qua Render `/_next/image`).
+   - **Supabase Egress & Client CPU ([`client-image.ts`](./src/lib/utils/client-image.ts), [`store-catalog.ts`](./src/lib/catalog/store-catalog.ts), [`proxy.ts`](./src/proxy.ts), [`NeonParticles.tsx`](./src/components/store/NeonParticles.tsx), [`DepositClient.tsx`](./src/components/member/DepositClient.tsx)):** Tự động resize & nén WebP ảnh Admin trước khi upload kèm `cacheControl: "31536000"` (`1` năm), cache Server `cacheLife("days")` / `cacheLife("hours")` kết hợp `PRODUCT_CARD_SELECT`, bỏ qua Supabase Auth RPC trong `proxy.ts` với request không có `sb-*` cookie, giới hạn Canvas Hero ~30 FPS / DPR ≤ 1.5 và nâng chu kỳ poll ZaloPay lên 8s (dừng khi ẩn tab).
 
-## Lệnh Verify đã chạy & Kết quả thực tế (Nghiệm thu v4.3)
+## Lệnh Verify đã chạy & Kết quả thực tế (Nghiệm thu v4.4)
 | Lệnh (`$env:CI="true"`) | Kết quả | Chi tiết thực tế |
 |---|---|---|
 | `npm.cmd run db:bundle` | PASS (exit code 0) | Gộp 8 migrations (`0001` → `0008`) -> `supabase\full-setup.sql` |
 | `npm.cmd run typecheck` | PASS (exit code 0) | `tsc --noEmit` (`strict: true`, `noUncheckedIndexedAccess: true`), 0 lỗi |
 | `npm.cmd run lint` | PASS (exit code 0) | `eslint`, 0 lỗi / 0 cảnh báo |
-| `npm.cmd run test` | PASS (exit code 0) | **10 test files, 106/106 tests passed** (`render-entrypoint.test.ts`, CMS v4.3 hydration & deep-merge, Username Auth & `bootstrap_default_admin_account`, bảo mật `free_public_code`, PGlite WASM & concurrency race) |
-| `npm.cmd run build` | PASS (exit code 0) | `next build` (Next.js 16.4.6 Turbopack, Cache Components), **35/35 routes** |
-| `npm.cmd run check:secrets` | PASS (exit code 0) | `[check-secrets] Clean (50 files scanned in .next/static).` |
+| `npm.cmd run test` | PASS (exit code 0) | **10 test files, 108/108 tests passed** (`render-entrypoint.test.ts` + URL sanitizer/proxy skip, CMS v4.3, Username Auth, `free_public_code`, PGlite WASM & concurrency race) |
+| `npm.cmd run build` *(kèm test `NEXT_PUBLIC_SUPABASE_URL` sai)* | PASS (exit code 0) | `INVALID_URL_BUILD_EXIT=0` & `next build` chuẩn (Next.js 16.4.6, `cpus: 2`), **35/35 routes** |
+| `npm.cmd run check:secrets` | PASS (exit code 0) | `[check-secrets] Clean (51 files scanned in .next/static).` |
 | Quét `TODO` / `FIXME`, bundle & secret client | PASS | `TODO_FIXME_COUNT=0`, `RECHARTS_IN_STORE=0`, `ADMIN_PW_IN_STATIC=0` |
 | `npx.cmd playwright test` | PASS (exit code 0) | **18/18 E2E tests passed** (`stage2-auth`, `stage3-storefront`, `stage5-6-final`, `v3-upgrades`, `v4-store-workflows`) tại `375x812` & `1440x900` |
 

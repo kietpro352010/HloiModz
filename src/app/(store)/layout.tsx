@@ -1,5 +1,5 @@
 import { createClient } from "@supabase/supabase-js";
-import { cacheTag } from "next/cache";
+import { cacheLife, cacheTag } from "next/cache";
 import { Suspense, type ReactNode } from "react";
 import { connection } from "next/server";
 import Loading from "@/app/loading";
@@ -15,19 +15,20 @@ import { MusicWidget, type PublicMusicTrack } from "@/components/store/MusicWidg
 import { evaluateStaffAccess, getAuthContext } from "@/lib/auth/guards";
 import { getSafeThemeCssVars, getSiteSettings } from "@/lib/settings/site-settings";
 import type { Database } from "@/lib/supabase/types";
+import { getPublicSupabaseEnv } from "@/lib/supabase/url";
 
 async function getActiveMusicTracks(): Promise<PublicMusicTrack[]> {
   "use cache";
   cacheTag("music-tracks");
+  cacheLife("days");
 
-  const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
-  const anonKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
-  if (!url || !anonKey) {
+  const env = getPublicSupabaseEnv();
+  if (!env) {
     return [];
   }
 
   try {
-    const supabase = createClient<Database>(url, anonKey, {
+    const supabase = createClient<Database>(env.url, env.anonKey, {
       auth: { autoRefreshToken: false, persistSession: false },
     });
     const { data, error } = await supabase

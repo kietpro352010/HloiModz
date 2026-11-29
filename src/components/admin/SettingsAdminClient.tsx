@@ -23,6 +23,7 @@ import { useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
 import { saveGeneralSettingsAction } from "@/app/admin/settings/actions";
 import { tryCreateClient } from "@/lib/supabase/client";
+import { optimizeImageForUpload } from "@/lib/utils/client-image";
 import {
   buildSafeStoragePath,
   validateProductImageFile,
@@ -120,11 +121,15 @@ export function SettingsAdminClient({
     setUploadingAsset(assetKind);
     setFeedback(null);
     try {
-      const storagePath = buildSafeStoragePath(prefix, file.name);
+      const preset =
+        assetKind === "og" ? "banner" : assetKind === "qr" ? "card" : "icon";
+      const optimized = await optimizeImageForUpload(file, preset);
+      const storagePath = buildSafeStoragePath(prefix, optimized.file.name);
       const { error } = await supabase.storage
         .from("public-media")
-        .upload(storagePath, file, {
-          contentType: validation.contentType,
+        .upload(storagePath, optimized.file, {
+          contentType: optimized.contentType,
+          cacheControl: "31536000",
           upsert: false,
         });
 

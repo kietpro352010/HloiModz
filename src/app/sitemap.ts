@@ -2,6 +2,7 @@ import { createClient } from "@supabase/supabase-js";
 import type { MetadataRoute } from "next";
 import { cacheLife, cacheTag } from "next/cache";
 import type { Database } from "@/lib/supabase/types";
+import { getPublicSupabaseEnv } from "@/lib/supabase/url";
 
 interface SitemapProductRow {
   slug: string;
@@ -46,15 +47,14 @@ async function getPublicProductSitemapRows(): Promise<SitemapProductRow[]> {
   cacheTag("catalog");
   cacheLife("hours");
 
-  const url = process.env.NEXT_PUBLIC_SUPABASE_URL?.trim();
-  const anonKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY?.trim();
+  const env = getPublicSupabaseEnv();
 
-  if (!url || !anonKey) {
+  if (!env) {
     return [];
   }
 
   try {
-    const supabase = createClient<Database>(url, anonKey, {
+    const supabase = createClient<Database>(env.url, env.anonKey, {
       auth: {
         autoRefreshToken: false,
         persistSession: false,

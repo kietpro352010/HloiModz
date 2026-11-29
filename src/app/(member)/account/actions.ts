@@ -6,6 +6,7 @@ import { z } from "zod";
 import { AuthorizationError, requireUser } from "@/lib/auth/guards";
 import { tryCreateClient } from "@/lib/supabase/server";
 import type { Database } from "@/lib/supabase/types";
+import { getPublicSupabaseEnv } from "@/lib/supabase/url";
 import { checkRateLimit } from "@/lib/utils/rate-limit";
 import {
   profileUpdateSchema,
@@ -172,16 +173,15 @@ export async function changePasswordAction(
       };
     }
 
-    const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
-    const anonKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
-    if (!url || !anonKey) {
+    const env = getPublicSupabaseEnv();
+    if (!env) {
       return {
         ok: false,
         message: "Chưa cấu hình kết nối Supabase.",
       };
     }
 
-    const verifierClient = createSupabaseJsClient<Database>(url, anonKey, {
+    const verifierClient = createSupabaseJsClient<Database>(env.url, env.anonKey, {
       auth: {
         autoRefreshToken: false,
         persistSession: false,

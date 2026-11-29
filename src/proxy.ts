@@ -2,6 +2,10 @@ import { createServerClient } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
 import { isBypassedProxyPath, isProtectedProxyPath } from "@/lib/auth/routes";
 import type { Database } from "@/lib/supabase/types";
+import {
+  getPublicSupabaseEnv,
+  hasSupabaseAuthCookie,
+} from "@/lib/supabase/url";
 
 export async function proxy(request: NextRequest): Promise<NextResponse> {
   const { pathname, search } = request.nextUrl;
@@ -13,11 +17,12 @@ export async function proxy(request: NextRequest): Promise<NextResponse> {
   let supabaseResponse = NextResponse.next({ request });
   let isAuthenticated = false;
 
-  const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
-  const anonKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
+  const env = getPublicSupabaseEnv();
+  const hasAuthCookie = hasSupabaseAuthCookie(request.cookies.getAll());
 
-  if (url && anonKey) {
-    const supabase = createServerClient<Database>(url, anonKey, {
+  // Bỏ qua Supabase Auth RPC ở các request ẩn danh không có cookie phiên để tiết kiệm egress/CPU
+  if (env && hasAuthCookie) {
+    const supabase = createServerClient<Database>(env.url, env.anonKey, {
       cookies: {
         getAll() {
           return request.cookies.getAll();

@@ -18,6 +18,7 @@ import { ErrorState } from "@/components/shared/ErrorState";
 import { MarkdownContent } from "@/components/shared/MarkdownContent";
 import { FreeCodeCopyBox } from "@/components/store/FreeProductClaimBox";
 import type { Database } from "@/lib/supabase/types";
+import { getPublicSupabaseEnv } from "@/lib/supabase/url";
 
 export const metadata: Metadata = {
   title: "Nhận Mã Miễn Phí",
@@ -56,10 +57,9 @@ async function FreeDestinationContent({
   const { slug: rawSlug } = await paramsPromise;
   const slug = decodeSlugParam(rawSlug);
 
-  const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
-  const anonKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
+  const env = getPublicSupabaseEnv();
 
-  if (!url || !anonKey) {
+  if (!env) {
     return (
       <EmptyState
         icon={DatabaseIcon}
@@ -83,7 +83,7 @@ async function FreeDestinationContent({
     );
   }
 
-  const publicSupabase = createClient<Database>(url, anonKey, {
+  const publicSupabase = createClient<Database>(env.url, env.anonKey, {
     auth: {
       autoRefreshToken: false,
       persistSession: false,

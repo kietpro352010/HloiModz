@@ -35,9 +35,28 @@ function resolveRenderRuntimeConfig(env = process.env, rootDir = __dirname) {
   };
 }
 
+function buildRuntimeEnv(baseEnv = process.env) {
+  const existingOptions =
+    typeof baseEnv.NODE_OPTIONS === "string" ? baseEnv.NODE_OPTIONS.trim() : "";
+  const nodeOptions = existingOptions.includes("--max-old-space-size")
+    ? existingOptions
+    : [existingOptions, "--max-old-space-size=384"].filter(Boolean).join(" ");
+
+  return {
+    ...baseEnv,
+    NODE_OPTIONS: nodeOptions,
+    UV_THREADPOOL_SIZE:
+      typeof baseEnv.UV_THREADPOOL_SIZE === "string" &&
+      baseEnv.UV_THREADPOOL_SIZE.trim().length > 0
+        ? baseEnv.UV_THREADPOOL_SIZE
+        : "4",
+  };
+}
+
 function startServer() {
   const rootDir = __dirname;
   const config = resolveRenderRuntimeConfig(process.env, rootDir);
+  const runtimeEnv = buildRuntimeEnv(process.env);
 
   if (!fs.existsSync(config.nextBin)) {
     console.error(
@@ -56,7 +75,7 @@ function startServer() {
       {
         cwd: rootDir,
         stdio: "inherit",
-        env: process.env,
+        env: runtimeEnv,
       }
     );
 
@@ -78,7 +97,7 @@ function startServer() {
     {
       cwd: rootDir,
       stdio: "inherit",
-      env: process.env,
+      env: runtimeEnv,
     }
   );
 

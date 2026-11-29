@@ -48,6 +48,7 @@ import type {
   ProductPublic,
   Review,
 } from "@/lib/supabase/types";
+import { optimizeImageForUpload } from "@/lib/utils/client-image";
 import { DEFAULT_PAGE_SIZE } from "@/lib/utils/pagination";
 import {
   buildSafeStoragePath,
@@ -412,11 +413,13 @@ export function ProductsAdminClient({
     setUploadingImage(true);
     setFeedback(null);
     try {
-      const storagePath = buildSafeStoragePath("products", file.name);
+      const optimized = await optimizeImageForUpload(file, "card");
+      const storagePath = buildSafeStoragePath("products", optimized.file.name);
       const { error } = await supabase.storage
         .from("public-media")
-        .upload(storagePath, file, {
-          contentType: validation.contentType,
+        .upload(storagePath, optimized.file, {
+          contentType: optimized.contentType,
+          cacheControl: "31536000",
           upsert: false,
         });
 

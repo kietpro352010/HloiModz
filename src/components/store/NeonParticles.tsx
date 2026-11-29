@@ -73,6 +73,9 @@ export function NeonParticles() {
     let particles: Particle[] = [];
     let width = 0;
     let height = 0;
+    let lastFrameTime = 0;
+    const FRAME_INTERVAL_MS = 1000 / 30;
+    let cachedThemeColors = { primary: "#A855F7", secondary: "#3B82F6" };
 
     const readThemeColors = () => {
       const styles = getComputedStyle(container);
@@ -87,12 +90,13 @@ export function NeonParticles() {
       const rect = container.getBoundingClientRect();
       width = Math.max(1, Math.floor(rect.width));
       height = Math.max(1, Math.floor(rect.height));
-      const dpr = Math.min(window.devicePixelRatio || 1, 2);
+      const dpr = Math.min(window.devicePixelRatio || 1, 1.5);
       canvas.width = Math.floor(width * dpr);
       canvas.height = Math.floor(height * dpr);
       canvas.style.width = `${width}px`;
       canvas.style.height = `${height}px`;
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      cachedThemeColors = readThemeColors();
 
       const count = getParticleCountForWidth(window.innerWidth, false);
       particles = Array.from({ length: count }, (_, idx) => ({
@@ -111,15 +115,22 @@ export function NeonParticles() {
         cancelAnimationFrame(rafId);
         rafId = null;
       }
+      lastFrameTime = 0;
     };
 
-    const drawFrame = () => {
+    const drawFrame = (now: number) => {
       if (!isVisible || isDocumentHidden || reducedMotion) {
         rafId = null;
         return;
       }
 
-      const { primary, secondary } = readThemeColors();
+      if (lastFrameTime !== 0 && now - lastFrameTime < FRAME_INTERVAL_MS) {
+        rafId = requestAnimationFrame(drawFrame);
+        return;
+      }
+      lastFrameTime = now;
+
+      const { primary, secondary } = cachedThemeColors;
       ctx.clearRect(0, 0, width, height);
 
       for (const p of particles) {
