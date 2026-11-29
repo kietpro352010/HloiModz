@@ -8,12 +8,14 @@ import {
   BankInfoSettingsSchema,
   CharacterSlotSchema,
   FaqItemSchema,
+  FooterSettingsSchema,
   GlobalAnnouncementSchema,
   HeroSettingsSchema,
   HomepageSectionsSchema,
   PoliciesSettingsSchema,
   SafeHrefSchema,
   SafeMediaUrlSchema,
+  StorefrontContentSchema,
   SupportSettingsSchema,
   ThemeSettingsSchema,
 } from "@/lib/validation/settings";
@@ -377,6 +379,7 @@ export const appearanceSettingsSchema = z.object({
     leon: CharacterSlotSchema,
   }),
   homepage_sections: HomepageSectionsSchema,
+  storefront_content: StorefrontContentSchema.optional(),
   support: SupportSettingsSchema,
   faq_items: z
     .array(FaqItemSchema)
@@ -398,6 +401,8 @@ export const generalSettingsSchema = z
       .min(1, "Khẩu hiệu cửa hàng không được để trống.")
       .max(200, "Khẩu hiệu tối đa 200 ký tự."),
     logo_url: SafeMediaUrlSchema.optional(),
+    favicon_url: SafeMediaUrlSchema.optional(),
+    og_image_url: SafeMediaUrlSchema.optional(),
     deposit_min_vnd: z
       .number({ error: "Hạn mức nạp tối thiểu phải là số nguyên VND." })
       .int("Hạn mức nạp tối thiểu phải là số nguyên VND.")
@@ -415,6 +420,7 @@ export const generalSettingsSchema = z
       .min(1, "Thông báo bảo trì không được để trống.")
       .max(500, "Thông báo bảo trì tối đa 500 ký tự."),
     bank_info: BankInfoSettingsSchema.optional(),
+    footer: FooterSettingsSchema.optional(),
     policies: PoliciesSettingsSchema,
   })
   .refine((data) => data.deposit_max_vnd >= data.deposit_min_vnd, {

@@ -19,6 +19,7 @@ import {
   Save,
   Sparkles,
   Trash2,
+  Type,
   Upload,
   X,
 } from "lucide-react";
@@ -39,6 +40,7 @@ import {
   validateProductImageFile,
 } from "@/lib/validation/admin";
 import {
+  DEFAULT_STOREFRONT_CONTENT,
   HEX_COLOR_REGEX,
   type SiteSettings,
   type ThemeSettings,
@@ -187,6 +189,7 @@ export function AppearanceAdminClient({
   const [uploadingPosterSlot, setUploadingPosterSlot] = useState<string | null>(
     null
   );
+  const [uploadingHeroBanner, setUploadingHeroBanner] = useState(false);
   const [uploadingAudio, setUploadingAudio] = useState(false);
 
   const [feedback, setFeedback] = useState<{
@@ -205,6 +208,9 @@ export function AppearanceAdminClient({
   const [hero, setHero] = useState(initialSettings.hero);
   const [slots, setSlots] = useState(initialSettings.character_slots);
   const [sections, setSections] = useState(initialSettings.homepage_sections);
+  const [storefrontContent, setStorefrontContent] = useState(
+    initialSettings.storefront_content
+  );
   const [support, setSupport] = useState(initialSettings.support);
   const [faqItems, setFaqItems] = useState(initialSettings.faq_items);
   const [musicWidgetEnabled, setMusicWidgetEnabled] = useState(
@@ -226,6 +232,7 @@ export function AppearanceAdminClient({
         hero,
         character_slots: slots,
         homepage_sections: sections,
+        storefront_content: storefrontContent,
         support,
         faq_items: faqItems,
         music_widget_enabled: musicWidgetEnabled,
@@ -233,6 +240,60 @@ export function AppearanceAdminClient({
       setFeedback({ type: res.ok ? "success" : "error", text: res.message });
       if (res.ok) router.refresh();
     });
+  };
+
+  const handleUploadHeroBanner = async (file: File | undefined) => {
+    if (!file) return;
+    const validation = validateProductImageFile(file);
+    if (!validation.ok) {
+      setFeedback({ type: "error", text: validation.error });
+      return;
+    }
+
+    const supabase = tryCreateClient();
+    if (!supabase) {
+      setFeedback({
+        type: "error",
+        text: "Chưa cấu hình Supabase Storage trên trình duyệt.",
+      });
+      return;
+    }
+
+    setUploadingHeroBanner(true);
+    setFeedback(null);
+    try {
+      const storagePath = buildSafeStoragePath("hero/banner", file.name);
+      const { error } = await supabase.storage
+        .from("public-media")
+        .upload(storagePath, file, {
+          contentType: validation.contentType,
+          upsert: false,
+        });
+
+      if (error) {
+        setFeedback({
+          type: "error",
+          text: `Tải ảnh Banner Hero thất bại: ${error.message}`,
+        });
+        return;
+      }
+
+      const {
+        data: { publicUrl },
+      } = supabase.storage.from("public-media").getPublicUrl(storagePath);
+
+      setHero((prev) => ({
+        ...prev,
+        right_panel_mode: "custom_banner",
+        banner_image_url: publicUrl,
+      }));
+      setFeedback({
+        type: "success",
+        text: "Đã tải ảnh Banner Hero lên bucket public-media. Nhớ bấm Lưu cấu hình để áp dụng.",
+      });
+    } finally {
+      setUploadingHeroBanner(false);
+    }
   };
 
   const handleUploadSlotMedia = async (
@@ -539,6 +600,7 @@ export function AppearanceAdminClient({
                 { href: "#character-media", label: "Ảnh Showcase" },
                 { href: "#social-support", label: "Zalo · TikTok · Discord" },
                 { href: "#faq-manager", label: "FAQ" },
+                { href: "#storefront-copy", label: "Văn bản & Menu" },
               ].map((item) => (
                 <a
                   key={item.href}
@@ -1162,6 +1224,204 @@ export function AppearanceAdminClient({
                 />
               </div>
             </div>
+
+            {/* Hero Right Panel Mode & Custom Banner */}
+            <div className="space-y-3 rounded-xl border border-white/10 bg-[#06060A] p-4">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <p className="font-semibold text-slate-200">
+                  Khung bên phải Hero (right_panel_mode)
+                </p>
+                {Boolean(hero.banner_image_url) && (
+                  <button
+                    type="button"
+                    onClick={() =>
+                      setHero((prev) => ({ ...prev, banner_image_url: null }))
+                    }
+                    className="inline-flex items-center gap-1 rounded-lg border border-red-500/30 bg-red-500/10 px-2.5 py-1 text-[11px] text-red-200 hover:bg-red-500/20"
+                  >
+                    <Trash2 className="h-3 w-3" />
+                    <span>Xóa ảnh banner</span>
+                  </button>
+                )}
+              </div>
+
+              <div className="grid gap-3 sm:grid-cols-2">
+                <div className="space-y-1">
+                  <label className="block text-slate-300">Chế độ hiển thị</label>
+                  <select
+                    value={hero.right_panel_mode}
+                    onChange={(e) =>
+                      setHero((prev) => ({
+                        ...prev,
+                        right_panel_mode: e.target.value as
+                          | "live_preview"
+                          | "custom_banner"
+                          | "hidden",
+                      }))
+                    }
+                    className="w-full rounded-xl border border-white/10 bg-[#0F0B1A] px-3 py-2 text-[#F8FAFC]"
+                  >
+                    <option value="live_preview">
+                      live_preview (Bảng minh họa quy trình 3 tab mặc định)
+                    </option>
+                    <option value="custom_banner">
+                      custom_banner (Ảnh Banner quảng bá tùy chỉnh)
+                    </option>
+                    <option value="hidden">
+                      hidden (Ẩn khung bên phải, mở rộng nội dung Hero)
+                    </option>
+                  </select>
+                </div>
+                <div className="space-y-1">
+                  <label className="block text-slate-300">
+                    Đường dẫn khi bấm Banner (tùy chọn)
+                  </label>
+                  <input
+                    type="text"
+                    maxLength={500}
+                    value={hero.banner_href}
+                    onChange={(e) =>
+                      setHero((prev) => ({
+                        ...prev,
+                        banner_href: e.target.value,
+                      }))
+                    }
+                    placeholder="/store hoặc https://..."
+                    className="w-full rounded-xl border border-white/10 bg-[#0F0B1A] px-3 py-2 font-mono text-[#F8FAFC]"
+                  />
+                </div>
+              </div>
+
+              <div className="grid gap-3 sm:grid-cols-[120px_1fr] sm:items-center">
+                <div className="relative flex h-20 w-full items-center justify-center overflow-hidden rounded-xl border border-white/10 bg-[#0F0B1A]">
+                  {isSafeMediaPreviewUrl(hero.banner_image_url) ? (
+                    <Image
+                      src={hero.banner_image_url.trim()}
+                      alt="Xem trước Banner Hero"
+                      fill
+                      unoptimized
+                      className="object-cover"
+                    />
+                  ) : (
+                    <ImageIcon className="h-6 w-6 text-slate-500" />
+                  )}
+                </div>
+                <div className="space-y-2">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <input
+                      type="text"
+                      value={hero.banner_image_url ?? ""}
+                      onChange={(e) =>
+                        setHero((prev) => ({
+                          ...prev,
+                          banner_image_url: e.target.value || null,
+                        }))
+                      }
+                      placeholder="https://... (Ảnh Banner Hero tỷ lệ 16:10)"
+                      className="min-w-[180px] flex-1 rounded-xl border border-white/10 bg-[#0F0B1A] px-3 py-2 font-mono text-[#F8FAFC]"
+                    />
+                    <label className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl border border-[#A855F7]/40 bg-[#A855F7]/15 px-3 py-2 font-medium text-purple-200 hover:bg-[#A855F7]/25">
+                      {uploadingHeroBanner ? (
+                        <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                      ) : (
+                        <Upload className="h-3.5 w-3.5" />
+                      )}
+                      <span>Tải ảnh Banner</span>
+                      <input
+                        type="file"
+                        accept="image/jpeg,image/png,image/webp,image/gif"
+                        className="hidden"
+                        disabled={uploadingHeroBanner}
+                        onChange={(e) => {
+                          const f = e.target.files?.[0];
+                          void handleUploadHeroBanner(f);
+                          e.target.value = "";
+                        }}
+                      />
+                    </label>
+                  </div>
+                  <input
+                    type="text"
+                    maxLength={120}
+                    value={hero.banner_caption}
+                    onChange={(e) =>
+                      setHero((prev) => ({
+                        ...prev,
+                        banner_caption: e.target.value,
+                      }))
+                    }
+                    placeholder="Chú thích dưới Banner Hero (tùy chọn)"
+                    className="w-full rounded-xl border border-white/10 bg-[#0F0B1A] px-3 py-1.5 text-[#F8FAFC]"
+                  />
+                </div>
+              </div>
+            </div>
+
+            {/* Hero Highlights Chips */}
+            <div className="space-y-2.5 rounded-xl border border-white/10 bg-[#06060A] p-4">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <p className="font-semibold text-slate-200">
+                  Chip nổi bật dưới Hero ({hero.highlights.length}/4)
+                </p>
+                <button
+                  type="button"
+                  disabled={hero.highlights.length >= 4}
+                  onClick={() =>
+                    setHero((prev) => ({
+                      ...prev,
+                      highlights: [...prev.highlights, "Tính năng mới"],
+                    }))
+                  }
+                  className="inline-flex items-center gap-1 rounded-xl border border-[#A855F7]/40 bg-[#A855F7]/15 px-3 py-1.5 font-medium text-purple-200 hover:bg-[#A855F7]/25 disabled:opacity-50"
+                >
+                  <Plus className="h-3.5 w-3.5" />
+                  <span>Thêm chip</span>
+                </button>
+              </div>
+              {hero.highlights.length === 0 ? (
+                <p className="text-[11px] text-slate-400">
+                  Đã ẩn toàn bộ chip nổi bật. Bấm &ldquo;Thêm chip&rdquo; để hiển thị lại.
+                </p>
+              ) : (
+                <div className="grid gap-2 sm:grid-cols-2">
+                  {hero.highlights.map((chip, idx) => (
+                    <div key={idx} className="flex items-center gap-2">
+                      <input
+                        type="text"
+                        required
+                        maxLength={60}
+                        value={chip}
+                        onChange={(e) => {
+                          const val = e.target.value;
+                          setHero((prev) => ({
+                            ...prev,
+                            highlights: prev.highlights.map((row, i) =>
+                              i === idx ? val : row
+                            ),
+                          }));
+                        }}
+                        className="flex-1 rounded-xl border border-white/10 bg-[#0F0B1A] px-3 py-1.5 text-[#F8FAFC]"
+                      />
+                      <button
+                        type="button"
+                        onClick={() =>
+                          setHero((prev) => ({
+                            ...prev,
+                            highlights: prev.highlights.filter(
+                              (_, i) => i !== idx
+                            ),
+                          }))
+                        }
+                        className="rounded-xl border border-red-500/30 bg-red-500/10 p-1.5 text-red-300 hover:bg-red-500/20"
+                        aria-label={`Xóa chip nổi bật ${idx + 1}`}
+                      >
+                        <Trash2 className="h-3.5 w-3.5" />
+                      </button>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
           </section>
 
           {/* Character Slots */}
@@ -1244,6 +1504,45 @@ export function AppearanceAdminClient({
                           }))
                         }
                         className="w-full rounded-xl border border-white/10 bg-[#0F0B1A] px-3 py-2 text-[#F8FAFC]"
+                      />
+                    </div>
+                    <div className="space-y-1">
+                      <label className="block text-slate-300">
+                        Mô tả phụ (subtitle)
+                      </label>
+                      <input
+                        type="text"
+                        maxLength={120}
+                        value={slot.subtitle}
+                        onChange={(e) =>
+                          setSlots((prev) => ({
+                            ...prev,
+                            [slotKey]: {
+                              ...prev[slotKey],
+                              subtitle: e.target.value,
+                            },
+                          }))
+                        }
+                        placeholder="Để trống nếu dùng mô tả mặc định"
+                        className="w-full rounded-xl border border-white/10 bg-[#0F0B1A] px-3 py-2 text-[#F8FAFC]"
+                      />
+                    </div>
+                    <div className="space-y-1">
+                      <label className="block text-slate-300">
+                        Đường dẫn khi bấm thẻ (href)
+                      </label>
+                      <input
+                        type="text"
+                        maxLength={500}
+                        value={slot.href}
+                        onChange={(e) =>
+                          setSlots((prev) => ({
+                            ...prev,
+                            [slotKey]: { ...prev[slotKey], href: e.target.value },
+                          }))
+                        }
+                        placeholder="/store hoặc https://... (tùy chọn)"
+                        className="w-full rounded-xl border border-white/10 bg-[#0F0B1A] px-3 py-2 font-mono text-[#F8FAFC]"
                       />
                     </div>
                     <div className="space-y-1">
@@ -1374,6 +1673,10 @@ export function AppearanceAdminClient({
                   label: "Hiện Sản phẩm nổi bật",
                 },
                 {
+                  key: "show_free_products" as const,
+                  label: "Hiện Kho Key Miễn Phí",
+                },
+                {
                   key: "show_newest_products" as const,
                   label: "Hiện Sản phẩm mới nhất",
                 },
@@ -1390,6 +1693,18 @@ export function AppearanceAdminClient({
                   label: "Hiện Câu hỏi thường gặp (FAQ)",
                 },
                 { key: "show_trust_bar" as const, label: "Hiện Thanh ưu điểm" },
+                {
+                  key: "show_bottom_cta" as const,
+                  label: "Hiện Băng rôn CTA cuối trang",
+                },
+                {
+                  key: "show_neon_particles" as const,
+                  label: "Hiện hiệu ứng hạt Neon Hero",
+                },
+                {
+                  key: "show_floating_social_dock" as const,
+                  label: "Hiện nút nổi Discord · Zalo · TikTok",
+                },
               ].map((item) => (
                 <label
                   key={item.key}
@@ -1751,6 +2066,633 @@ export function AppearanceAdminClient({
               >
                 <Save className="h-4 w-4" />
                 <span>{isPending ? "Đang lưu..." : "Lưu cấu hình giao diện"}</span>
+              </button>
+            </div>
+          </section>
+
+          {/* Storefront Copy, Nav Menu, Trust Bar, Steps & Bottom CTA */}
+          <section
+            id="storefront-copy"
+            className="scroll-mt-24 space-y-5 rounded-2xl border border-white/10 bg-[#0F0B1A] p-5 sm:p-6 text-xs"
+          >
+            <div className="flex flex-wrap items-center justify-between gap-3 border-b border-white/10 pb-3">
+              <div className="flex items-center gap-2">
+                <Type className="h-5 w-5 text-[#A855F7]" />
+                <div>
+                  <h2 className="text-base font-bold text-[#F8FAFC]">
+                    Tùy biến Toàn bộ Tiêu đề, Khối Ưu điểm, Quy trình, Cửa hàng &amp; Menu
+                  </h2>
+                  <p className="text-[11px] text-slate-400">
+                    Thay đổi toàn bộ nội dung chữ hiển thị trên Trang chủ, Header Menu, trang Cửa hàng (/store) và Băng rôn CTA cuối trang.
+                  </p>
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={() => setStorefrontContent(DEFAULT_STOREFRONT_CONTENT)}
+                className="inline-flex items-center gap-1.5 rounded-xl border border-white/15 bg-[#06060A] px-3 py-1.5 font-medium text-slate-200 hover:border-[#A855F7]/50 hover:text-white"
+              >
+                <RotateCcw className="h-3.5 w-3.5" />
+                <span>Khôi phục văn bản mặc định</span>
+              </button>
+            </div>
+
+            {/* Custom Header Navigation Links */}
+            <div className="space-y-3 rounded-xl border border-white/10 bg-[#06060A] p-4">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div>
+                  <h3 className="text-sm font-bold text-[#F8FAFC]">
+                    Menu điều hướng Header tùy chỉnh (custom_nav_links)
+                  </h3>
+                  <p className="text-[11px] text-slate-400">
+                    Thêm tối đa 4 nút liên kết riêng trên thanh Header &amp; Menu di động.
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  disabled={storefrontContent.custom_nav_links.length >= 4}
+                  onClick={() =>
+                    setStorefrontContent((prev) => ({
+                      ...prev,
+                      custom_nav_links: [
+                        ...prev.custom_nav_links,
+                        { label: "", href: "" },
+                      ],
+                    }))
+                  }
+                  className="inline-flex items-center gap-1 rounded-xl border border-[#A855F7]/40 bg-[#A855F7]/15 px-3 py-1.5 font-semibold text-purple-200 hover:bg-[#A855F7]/25 disabled:opacity-50"
+                >
+                  <Plus className="h-3.5 w-3.5" />
+                  <span>Thêm liên kết Menu ({storefrontContent.custom_nav_links.length}/4)</span>
+                </button>
+              </div>
+              {storefrontContent.custom_nav_links.length === 0 ? (
+                <p className="text-[11px] text-slate-400">
+                  Chưa có mục Menu riêng nào (vẫn giữ 5 mục mặc định: Trang chủ, Cửa hàng, Nạp ví, Đơn hàng, Hỗ trợ).
+                </p>
+              ) : (
+                <div className="space-y-2">
+                  {storefrontContent.custom_nav_links.map((item, idx) => (
+                    <div
+                      key={idx}
+                      className="grid gap-2 sm:grid-cols-[1fr_1.4fr_auto] sm:items-center"
+                    >
+                      <input
+                        type="text"
+                        required
+                        maxLength={40}
+                        value={item.label}
+                        onChange={(e) => {
+                          const label = e.target.value;
+                          setStorefrontContent((prev) => ({
+                            ...prev,
+                            custom_nav_links: prev.custom_nav_links.map((row, i) =>
+                              i === idx ? { ...row, label } : row
+                            ),
+                          }));
+                        }}
+                        placeholder="Nhãn Menu (VD: Tool Free / Group Zalo)"
+                        className="rounded-xl border border-white/10 bg-[#0F0B1A] px-3 py-2 text-[#F8FAFC]"
+                      />
+                      <input
+                        type="text"
+                        required
+                        maxLength={500}
+                        value={item.href}
+                        onChange={(e) => {
+                          const href = e.target.value;
+                          setStorefrontContent((prev) => ({
+                            ...prev,
+                            custom_nav_links: prev.custom_nav_links.map((row, i) =>
+                              i === idx ? { ...row, href } : row
+                            ),
+                          }));
+                        }}
+                        placeholder="/store?mode=free hoặc https://..."
+                        className="rounded-xl border border-white/10 bg-[#0F0B1A] px-3 py-2 font-mono text-[#F8FAFC]"
+                      />
+                      <button
+                        type="button"
+                        onClick={() =>
+                          setStorefrontContent((prev) => ({
+                            ...prev,
+                            custom_nav_links: prev.custom_nav_links.filter(
+                              (_, i) => i !== idx
+                            ),
+                          }))
+                        }
+                        className="inline-flex items-center justify-center rounded-xl border border-red-500/30 bg-red-500/10 p-2 text-red-300 hover:bg-red-500/20"
+                        aria-label={`Xóa liên kết menu ${idx + 1}`}
+                      >
+                        <Trash2 className="h-4 w-4" />
+                      </button>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
+
+            {/* Trust Bar Items (1..4) */}
+            <div className="space-y-3 rounded-xl border border-white/10 bg-[#06060A] p-4">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div>
+                  <h3 className="text-sm font-bold text-[#F8FAFC]">
+                    Thanh Ưu điểm Nền tảng (trust_items · {storefrontContent.trust_items.length}/4)
+                  </h3>
+                  <p className="text-[11px] text-slate-400">
+                    Hiển thị tối đa 4 thẻ ưu điểm ngay dưới khối Hero.
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  disabled={storefrontContent.trust_items.length >= 4}
+                  onClick={() =>
+                    setStorefrontContent((prev) => ({
+                      ...prev,
+                      trust_items: [
+                        ...prev.trust_items,
+                        { title: "Ưu điểm mới", description: "Mô tả ngắn..." },
+                      ],
+                    }))
+                  }
+                  className="inline-flex items-center gap-1 rounded-xl border border-[#A855F7]/40 bg-[#A855F7]/15 px-3 py-1.5 font-semibold text-purple-200 hover:bg-[#A855F7]/25 disabled:opacity-50"
+                >
+                  <Plus className="h-3.5 w-3.5" />
+                  <span>Thêm ưu điểm</span>
+                </button>
+              </div>
+              <div className="grid gap-3 sm:grid-cols-2">
+                {storefrontContent.trust_items.map((item, idx) => (
+                  <div
+                    key={idx}
+                    className="space-y-2 rounded-xl border border-white/10 bg-[#0F0B1A] p-3"
+                  >
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="font-mono text-[11px] font-semibold text-[#c084fc]">
+                        Thẻ #{idx + 1}
+                      </span>
+                      <button
+                        type="button"
+                        disabled={storefrontContent.trust_items.length <= 1}
+                        onClick={() =>
+                          setStorefrontContent((prev) => ({
+                            ...prev,
+                            trust_items: prev.trust_items.filter(
+                              (_, i) => i !== idx
+                            ),
+                          }))
+                        }
+                        className="inline-flex items-center gap-1 rounded-lg border border-red-500/30 bg-red-500/10 px-2 py-0.5 text-[11px] text-red-300 hover:bg-red-500/20 disabled:opacity-40"
+                      >
+                        <Trash2 className="h-3 w-3" />
+                        <span>Xóa</span>
+                      </button>
+                    </div>
+                    <input
+                      type="text"
+                      required
+                      maxLength={80}
+                      value={item.title}
+                      onChange={(e) => {
+                        const title = e.target.value;
+                        setStorefrontContent((prev) => ({
+                          ...prev,
+                          trust_items: prev.trust_items.map((row, i) =>
+                            i === idx ? { ...row, title } : row
+                          ),
+                        }));
+                      }}
+                      placeholder="Tiêu đề ưu điểm..."
+                      className="w-full rounded-xl border border-white/10 bg-[#06060A] px-3 py-2 text-[#F8FAFC]"
+                    />
+                    <textarea
+                      rows={2}
+                      required
+                      maxLength={220}
+                      value={item.description}
+                      onChange={(e) => {
+                        const description = e.target.value;
+                        setStorefrontContent((prev) => ({
+                          ...prev,
+                          trust_items: prev.trust_items.map((row, i) =>
+                            i === idx ? { ...row, description } : row
+                          ),
+                        }));
+                      }}
+                      placeholder="Mô tả chi tiết..."
+                      className="w-full rounded-xl border border-white/10 bg-[#06060A] px-3 py-2 text-[#F8FAFC]"
+                    />
+                  </div>
+                ))}
+              </div>
+            </div>
+
+            {/* Section Headings */}
+            <div className="space-y-3 rounded-xl border border-white/10 bg-[#06060A] p-4">
+              <h3 className="text-sm font-bold text-[#F8FAFC]">
+                Tiêu đề các mục trên Trang chủ &amp; Trang Cửa hàng (/store)
+              </h3>
+              <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+                {[
+                  {
+                    field: "showcase_eyebrow" as const,
+                    label: "Nhãn trên Showcase",
+                    required: false,
+                    max: 60,
+                  },
+                  {
+                    field: "showcase_title" as const,
+                    label: "Tiêu đề Showcase",
+                    required: true,
+                    max: 120,
+                  },
+                  {
+                    field: "showcase_description" as const,
+                    label: "Mô tả phụ Showcase",
+                    required: false,
+                    max: 240,
+                  },
+                  {
+                    field: "featured_eyebrow" as const,
+                    label: "Nhãn trên Sản phẩm nổi bật",
+                    required: false,
+                    max: 60,
+                  },
+                  {
+                    field: "featured_title" as const,
+                    label: "Tiêu đề Sản phẩm nổi bật",
+                    required: true,
+                    max: 120,
+                  },
+                  {
+                    field: "free_eyebrow" as const,
+                    label: "Nhãn trên Kho Key Free",
+                    required: false,
+                    max: 60,
+                  },
+                  {
+                    field: "free_title" as const,
+                    label: "Tiêu đề Kho Key Free",
+                    required: true,
+                    max: 120,
+                  },
+                  {
+                    field: "free_subtitle" as const,
+                    label: "Mô tả phụ Kho Key Free",
+                    required: false,
+                    max: 160,
+                  },
+                  {
+                    field: "newest_eyebrow" as const,
+                    label: "Nhãn trên Sản phẩm mới",
+                    required: false,
+                    max: 60,
+                  },
+                  {
+                    field: "newest_title" as const,
+                    label: "Tiêu đề Sản phẩm mới",
+                    required: true,
+                    max: 120,
+                  },
+                  {
+                    field: "reviews_eyebrow" as const,
+                    label: "Nhãn trên Đánh giá gần đây",
+                    required: false,
+                    max: 60,
+                  },
+                  {
+                    field: "reviews_title" as const,
+                    label: "Tiêu đề Đánh giá gần đây",
+                    required: true,
+                    max: 120,
+                  },
+                  {
+                    field: "faq_eyebrow" as const,
+                    label: "Nhãn trên Khối FAQ",
+                    required: false,
+                    max: 60,
+                  },
+                  {
+                    field: "faq_title" as const,
+                    label: "Tiêu đề Khối FAQ",
+                    required: true,
+                    max: 120,
+                  },
+                  {
+                    field: "faq_description" as const,
+                    label: "Mô tả Khối FAQ",
+                    required: false,
+                    max: 260,
+                  },
+                  {
+                    field: "store_title" as const,
+                    label: "Tiêu đề trang /store",
+                    required: true,
+                    max: 100,
+                  },
+                  {
+                    field: "store_subtitle" as const,
+                    label: "Mô tả trang /store",
+                    required: false,
+                    max: 240,
+                  },
+                ].map((cfg) => (
+                  <div key={cfg.field} className="space-y-1">
+                    <label className="block font-medium text-slate-300">
+                      {cfg.label}
+                    </label>
+                    <input
+                      type="text"
+                      required={cfg.required}
+                      maxLength={cfg.max}
+                      value={storefrontContent[cfg.field]}
+                      onChange={(e) => {
+                        const val = e.target.value;
+                        setStorefrontContent((prev) => ({
+                          ...prev,
+                          [cfg.field]: val,
+                        }));
+                      }}
+                      className="w-full rounded-xl border border-white/10 bg-[#0F0B1A] px-3 py-2 text-[#F8FAFC]"
+                    />
+                  </div>
+                ))}
+              </div>
+            </div>
+
+            {/* How It Works Steps */}
+            <div className="space-y-3 rounded-xl border border-white/10 bg-[#06060A] p-4">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <h3 className="text-sm font-bold text-[#F8FAFC]">
+                  Khối Quy trình mua &amp; nhận Key ({storefrontContent.how_it_works_steps.length}/4 bước)
+                </h3>
+                <button
+                  type="button"
+                  disabled={storefrontContent.how_it_works_steps.length >= 4}
+                  onClick={() =>
+                    setStorefrontContent((prev) => ({
+                      ...prev,
+                      how_it_works_steps: [
+                        ...prev.how_it_works_steps,
+                        { title: "Bước mới", description: "Mô tả bước..." },
+                      ],
+                    }))
+                  }
+                  className="inline-flex items-center gap-1 rounded-xl border border-[#A855F7]/40 bg-[#A855F7]/15 px-3 py-1.5 font-semibold text-purple-200 hover:bg-[#A855F7]/25 disabled:opacity-50"
+                >
+                  <Plus className="h-3.5 w-3.5" />
+                  <span>Thêm bước</span>
+                </button>
+              </div>
+              <div className="grid gap-3 sm:grid-cols-2">
+                <div className="space-y-1">
+                  <label className="block text-slate-300">Nhãn trên quy trình</label>
+                  <input
+                    type="text"
+                    maxLength={60}
+                    value={storefrontContent.how_it_works_eyebrow}
+                    onChange={(e) =>
+                      setStorefrontContent((prev) => ({
+                        ...prev,
+                        how_it_works_eyebrow: e.target.value,
+                      }))
+                    }
+                    className="w-full rounded-xl border border-white/10 bg-[#0F0B1A] px-3 py-2 text-[#F8FAFC]"
+                  />
+                </div>
+                <div className="space-y-1">
+                  <label className="block text-slate-300">Tiêu đề khối quy trình</label>
+                  <input
+                    type="text"
+                    required
+                    maxLength={120}
+                    value={storefrontContent.how_it_works_title}
+                    onChange={(e) =>
+                      setStorefrontContent((prev) => ({
+                        ...prev,
+                        how_it_works_title: e.target.value,
+                      }))
+                    }
+                    className="w-full rounded-xl border border-white/10 bg-[#0F0B1A] px-3 py-2 text-[#F8FAFC]"
+                  />
+                </div>
+              </div>
+              <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+                {storefrontContent.how_it_works_steps.map((step, idx) => (
+                  <div
+                    key={idx}
+                    className="space-y-2 rounded-xl border border-white/10 bg-[#0F0B1A] p-3"
+                  >
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="font-mono text-[11px] font-semibold text-[#3B82F6]">
+                        BƯỚC 0{idx + 1}
+                      </span>
+                      <button
+                        type="button"
+                        disabled={
+                          storefrontContent.how_it_works_steps.length <= 1
+                        }
+                        onClick={() =>
+                          setStorefrontContent((prev) => ({
+                            ...prev,
+                            how_it_works_steps:
+                              prev.how_it_works_steps.filter(
+                                (_, i) => i !== idx
+                              ),
+                          }))
+                        }
+                        className="inline-flex items-center gap-1 rounded-lg border border-red-500/30 bg-red-500/10 px-2 py-0.5 text-[11px] text-red-300 hover:bg-red-500/20 disabled:opacity-40"
+                      >
+                        <Trash2 className="h-3 w-3" />
+                        <span>Xóa</span>
+                      </button>
+                    </div>
+                    <input
+                      type="text"
+                      required
+                      maxLength={100}
+                      value={step.title}
+                      onChange={(e) => {
+                        const title = e.target.value;
+                        setStorefrontContent((prev) => ({
+                          ...prev,
+                          how_it_works_steps: prev.how_it_works_steps.map(
+                            (row, i) => (i === idx ? { ...row, title } : row)
+                          ),
+                        }));
+                      }}
+                      className="w-full rounded-xl border border-white/10 bg-[#06060A] px-3 py-2 text-[#F8FAFC]"
+                    />
+                    <textarea
+                      rows={2}
+                      required
+                      maxLength={260}
+                      value={step.description}
+                      onChange={(e) => {
+                        const description = e.target.value;
+                        setStorefrontContent((prev) => ({
+                          ...prev,
+                          how_it_works_steps: prev.how_it_works_steps.map(
+                            (row, i) =>
+                              i === idx ? { ...row, description } : row
+                          ),
+                        }));
+                      }}
+                      className="w-full rounded-xl border border-white/10 bg-[#06060A] px-3 py-2 text-[#F8FAFC]"
+                    />
+                  </div>
+                ))}
+              </div>
+            </div>
+
+            {/* Bottom CTA Banner */}
+            <div className="space-y-3 rounded-xl border border-white/10 bg-[#06060A] p-4">
+              <h3 className="text-sm font-bold text-[#F8FAFC]">
+                Băng rôn CTA cuối Trang chủ (bottom_cta)
+              </h3>
+              <div className="grid gap-3 sm:grid-cols-2">
+                <div className="space-y-1">
+                  <label className="block text-slate-300">Nhãn nhỏ trên (eyebrow)</label>
+                  <input
+                    type="text"
+                    maxLength={60}
+                    value={storefrontContent.bottom_cta.eyebrow}
+                    onChange={(e) =>
+                      setStorefrontContent((prev) => ({
+                        ...prev,
+                        bottom_cta: {
+                          ...prev.bottom_cta,
+                          eyebrow: e.target.value,
+                        },
+                      }))
+                    }
+                    className="w-full rounded-xl border border-white/10 bg-[#0F0B1A] px-3 py-2 text-[#F8FAFC]"
+                  />
+                </div>
+                <div className="space-y-1">
+                  <label className="block text-slate-300">Tiêu đề chính CTA cuối</label>
+                  <input
+                    type="text"
+                    required
+                    maxLength={160}
+                    value={storefrontContent.bottom_cta.title}
+                    onChange={(e) =>
+                      setStorefrontContent((prev) => ({
+                        ...prev,
+                        bottom_cta: {
+                          ...prev.bottom_cta,
+                          title: e.target.value,
+                        },
+                      }))
+                    }
+                    className="w-full rounded-xl border border-white/10 bg-[#0F0B1A] px-3 py-2 text-[#F8FAFC]"
+                  />
+                </div>
+              </div>
+              <div className="space-y-1">
+                <label className="block text-slate-300">Mô tả CTA cuối</label>
+                <textarea
+                  rows={2}
+                  maxLength={320}
+                  value={storefrontContent.bottom_cta.description}
+                  onChange={(e) =>
+                    setStorefrontContent((prev) => ({
+                      ...prev,
+                      bottom_cta: {
+                        ...prev.bottom_cta,
+                        description: e.target.value,
+                      },
+                    }))
+                  }
+                  className="w-full rounded-xl border border-white/10 bg-[#0F0B1A] px-3 py-2 text-[#F8FAFC]"
+                />
+              </div>
+              <div className="grid gap-3 sm:grid-cols-2">
+                <div className="grid gap-2">
+                  <label className="font-semibold text-slate-300">
+                    Nút chính (nhãn + đường dẫn)
+                  </label>
+                  <input
+                    type="text"
+                    required
+                    maxLength={60}
+                    value={storefrontContent.bottom_cta.primary_cta_label}
+                    onChange={(e) =>
+                      setStorefrontContent((prev) => ({
+                        ...prev,
+                        bottom_cta: {
+                          ...prev.bottom_cta,
+                          primary_cta_label: e.target.value,
+                        },
+                      }))
+                    }
+                    className="w-full rounded-xl border border-white/10 bg-[#0F0B1A] px-3 py-2 text-[#F8FAFC]"
+                  />
+                  <input
+                    type="text"
+                    maxLength={500}
+                    value={storefrontContent.bottom_cta.primary_cta_href}
+                    onChange={(e) =>
+                      setStorefrontContent((prev) => ({
+                        ...prev,
+                        bottom_cta: {
+                          ...prev.bottom_cta,
+                          primary_cta_href: e.target.value,
+                        },
+                      }))
+                    }
+                    className="w-full rounded-xl border border-white/10 bg-[#0F0B1A] px-3 py-2 font-mono text-[#F8FAFC]"
+                  />
+                </div>
+                <div className="grid gap-2">
+                  <label className="font-semibold text-slate-300">
+                    Nút phụ (nhãn + đường dẫn)
+                  </label>
+                  <input
+                    type="text"
+                    required
+                    maxLength={60}
+                    value={storefrontContent.bottom_cta.secondary_cta_label}
+                    onChange={(e) =>
+                      setStorefrontContent((prev) => ({
+                        ...prev,
+                        bottom_cta: {
+                          ...prev.bottom_cta,
+                          secondary_cta_label: e.target.value,
+                        },
+                      }))
+                    }
+                    className="w-full rounded-xl border border-white/10 bg-[#0F0B1A] px-3 py-2 text-[#F8FAFC]"
+                  />
+                  <input
+                    type="text"
+                    maxLength={500}
+                    value={storefrontContent.bottom_cta.secondary_cta_href}
+                    onChange={(e) =>
+                      setStorefrontContent((prev) => ({
+                        ...prev,
+                        bottom_cta: {
+                          ...prev.bottom_cta,
+                          secondary_cta_href: e.target.value,
+                        },
+                      }))
+                    }
+                    className="w-full rounded-xl border border-white/10 bg-[#0F0B1A] px-3 py-2 font-mono text-[#F8FAFC]"
+                  />
+                </div>
+              </div>
+            </div>
+
+            <div className="flex justify-end pt-2">
+              <button
+                type="submit"
+                disabled={isPending}
+                className="inline-flex items-center gap-2 rounded-xl bg-gradient-to-r from-[#A855F7] to-[#3B82F6] px-5 py-2.5 text-sm font-semibold text-white disabled:opacity-50"
+              >
+                <Save className="h-4 w-4" />
+                <span>
+                  {isPending ? "Đang lưu..." : "Lưu toàn bộ giao diện & nội dung"}
+                </span>
               </button>
             </div>
           </section>

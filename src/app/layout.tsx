@@ -20,12 +20,31 @@ const jetbrainsMono = JetBrains_Mono({
 
 export async function generateMetadata(): Promise<Metadata> {
   const settings = await getSiteSettings();
+  const titleDefault = `${settings.store_name} — ${settings.store_tagline}`;
   return {
     title: {
-      default: `${settings.store_name} — ${settings.store_tagline}`,
+      default: titleDefault,
       template: `%s | ${settings.store_name}`,
     },
     description: settings.store_tagline,
+    icons: settings.favicon_url
+      ? {
+          icon: settings.favicon_url,
+          shortcut: settings.favicon_url,
+          apple: settings.favicon_url,
+        }
+      : undefined,
+    openGraph: {
+      title: titleDefault,
+      description: settings.store_tagline,
+      images: settings.og_image_url ? [{ url: settings.og_image_url }] : undefined,
+    },
+    twitter: {
+      card: settings.og_image_url ? "summary_large_image" : "summary",
+      title: titleDefault,
+      description: settings.store_tagline,
+      images: settings.og_image_url ? [settings.og_image_url] : undefined,
+    },
   };
 }
 

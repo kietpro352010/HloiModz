@@ -14,8 +14,9 @@ import {
   Wallet,
   Zap,
 } from "lucide-react";
+import Image from "next/image";
 import Link from "next/link";
-import { Suspense } from "react";
+import { Suspense, type ReactNode } from "react";
 import { EmptyState } from "@/components/shared/EmptyState";
 import { ErrorState } from "@/components/shared/ErrorState";
 import { CommercialFaqSection } from "@/components/store/CommercialFaqSection";
@@ -25,6 +26,7 @@ import { NeonParticles } from "@/components/store/NeonParticles";
 import { ProductCard } from "@/components/store/ProductCard";
 import { getHomeCatalogSnapshot } from "@/lib/catalog/store-catalog";
 import { getSiteSettings } from "@/lib/settings/site-settings";
+import type { StorefrontContent } from "@/lib/validation/settings";
 
 function formatReviewDate(iso: string): string {
   const date = new Date(iso);
@@ -37,18 +39,22 @@ function formatReviewDate(iso: string): string {
 
 async function HomeCatalogSections({
   showFeatured,
+  showFree,
   showNewest,
   showRecentReviews,
+  content,
 }: {
   showFeatured: boolean;
+  showFree: boolean;
   showNewest: boolean;
   showRecentReviews: boolean;
+  content: StorefrontContent;
 }) {
   const data = await getHomeCatalogSnapshot();
   const categoryMap = new Map(data.categories.map((c) => [c.id, c.name]));
 
   if (!data.configured) {
-    if (!showFeatured && !showNewest) {
+    if (!showFeatured && !showFree && !showNewest) {
       return null;
     }
 
@@ -178,14 +184,16 @@ async function HomeCatalogSections({
         >
           <div className="mb-6 flex flex-wrap items-end justify-between gap-4">
             <div>
-              <p className="font-mono text-xs uppercase tracking-widest text-[var(--accent-primary)]">
-                Sản phẩm nổi bật
-              </p>
+              {content.featured_eyebrow && (
+                <p className="font-mono text-xs uppercase tracking-widest text-[var(--accent-primary)]">
+                  {content.featured_eyebrow}
+                </p>
+              )}
               <h2
                 id="featured-products-heading"
                 className="mt-1 text-xl font-bold tracking-tight text-[var(--text-primary)] sm:text-2xl"
               >
-                License Key Được Quan Tâm Nhất
+                {content.featured_title}
               </h2>
             </div>
 
@@ -240,26 +248,30 @@ async function HomeCatalogSections({
         </section>
       )}
 
-      {data.freeProducts.length > 0 && (
+      {showFree && data.freeProducts.length > 0 && (
         <section
           aria-labelledby="free-products-heading"
           className="mx-auto max-w-6xl px-4 py-12 sm:px-6"
         >
           <div className="mb-6 flex flex-wrap items-end justify-between gap-4">
             <div>
-              <p className="inline-flex items-center gap-1.5 font-mono text-xs uppercase tracking-widest text-emerald-400">
-                <Gift className="h-3.5 w-3.5" aria-hidden="true" />
-                <span>Miễn phí · Không cần đăng nhập</span>
-              </p>
+              {content.free_eyebrow && (
+                <p className="inline-flex items-center gap-1.5 font-mono text-xs uppercase tracking-widest text-emerald-400">
+                  <Gift className="h-3.5 w-3.5" aria-hidden="true" />
+                  <span>{content.free_eyebrow}</span>
+                </p>
+              )}
               <h2
                 id="free-products-heading"
                 className="mt-1 text-xl font-bold tracking-tight text-[var(--text-primary)] sm:text-2xl"
               >
-                Kho Key Miễn Phí &amp; Vượt Link
+                {content.free_title}
               </h2>
-              <p className="mt-1 text-xs text-slate-400">
-                Không cần đăng nhập · Không lưu lịch sử
-              </p>
+              {content.free_subtitle && (
+                <p className="mt-1 text-xs text-slate-400">
+                  {content.free_subtitle}
+                </p>
+              )}
             </div>
 
             <Link
@@ -294,14 +306,16 @@ async function HomeCatalogSections({
         >
           <div className="mb-6 flex flex-wrap items-end justify-between gap-4">
             <div>
-              <p className="font-mono text-xs uppercase tracking-widest text-[var(--accent-secondary)]">
-                Mới cập nhật
-              </p>
+              {content.newest_eyebrow && (
+                <p className="font-mono text-xs uppercase tracking-widest text-[var(--accent-secondary)]">
+                  {content.newest_eyebrow}
+                </p>
+              )}
               <h2
                 id="newest-products-heading"
                 className="mt-1 text-xl font-bold tracking-tight text-[var(--text-primary)] sm:text-2xl"
               >
-                Sản Phẩm Mới Cập Nhật
+                {content.newest_title}
               </h2>
             </div>
 
@@ -337,14 +351,16 @@ async function HomeCatalogSections({
         >
           <div className="mb-6 flex flex-wrap items-end justify-between gap-4">
             <div>
-              <p className="font-mono text-xs uppercase tracking-widest text-amber-400">
-                Phản hồi thực tế
-              </p>
+              {content.reviews_eyebrow && (
+                <p className="font-mono text-xs uppercase tracking-widest text-amber-400">
+                  {content.reviews_eyebrow}
+                </p>
+              )}
               <h2
                 id="recent-reviews-heading"
                 className="mt-1 text-xl font-bold tracking-tight text-[var(--text-primary)] sm:text-2xl"
               >
-                Đánh Giá Từ Người Mua Đã Xác Thực
+                {content.reviews_title}
               </h2>
             </div>
           </div>
@@ -406,65 +422,77 @@ async function HomeCatalogSections({
   );
 }
 
-const TRUST_HIGHLIGHTS = [
-  {
-    icon: Zap,
-    title: "Giao Key Trong 1 Giây",
-    description: "Hệ thống RPC nguyên tử cấp phát key ngay khi thanh toán ví thành công.",
-  },
-  {
-    icon: Wallet,
-    title: "Nạp Ví ZaloPay 24/7",
-    description: "Xác thực chữ ký HMAC-SHA256 và đối soát chủ động chống cộng tiền trùng.",
-  },
-  {
-    icon: ShieldCheck,
-    title: "Bảo Mật 3 Lớp",
-    description: "Proxy session, Server Guard theo quyền chi tiết và Row-Level Security.",
-  },
-  {
-    icon: Headphones,
-    title: "Hỗ Trợ Nhanh Chóng",
-    description: "Theo dõi hóa đơn, nhật ký giao dịch minh bạch và hỗ trợ kỹ thuật trực tiếp.",
-  },
-] as const;
+const TRUST_ICONS = [Zap, Wallet, ShieldCheck, Headphones] as const;
+const HOW_IT_WORKS_ICONS = [Wallet, KeyRound, CheckCircle2, Sparkles] as const;
+const HERO_HIGHLIGHT_ICONS = [KeyRound, Link2, ShieldCheck, Sparkles] as const;
 
-const HOW_IT_WORKS_STEPS = [
-  {
-    step: "01",
-    icon: Wallet,
-    title: "Đăng ký & Nạp ví ZaloPay",
-    description:
-      "Tạo tài khoản và quét mã QR ZaloPay để nạp số dư ví nhanh chóng, cập nhật tự động.",
-  },
-  {
-    step: "02",
-    icon: KeyRound,
-    title: "Chọn gói License Key",
-    description:
-      "Tìm kiếm theo danh mục, kiểm tra tồn kho key thực tế và thông số chi tiết trước khi mua.",
-  },
-  {
-    step: "03",
-    icon: CheckCircle2,
-    title: "Nhận key tức thì tại hóa đơn",
-    description:
-      "Sao chép key, xem hướng dẫn kích hoạt hoặc tải tệp .txt bất cứ lúc nào trong lịch sử đơn hàng.",
-  },
-] as const;
+function isSafeMediaSrc(url: string | null | undefined): url is string {
+  if (!url) return false;
+  const trimmed = url.trim();
+  if (!trimmed) return false;
+  if (trimmed.startsWith("/") && !trimmed.startsWith("//")) return true;
+  try {
+    return new URL(trimmed).protocol === "https:";
+  } catch {
+    return false;
+  }
+}
+
+function wrapWithOptionalLink(
+  rawHref: string | undefined,
+  content: ReactNode
+): ReactNode {
+  const trimmed = rawHref?.trim() ?? "";
+  if (!trimmed) return content;
+  if (trimmed.startsWith("/") && !trimmed.startsWith("//")) {
+    return (
+      <Link href={trimmed} className="block">
+        {content}
+      </Link>
+    );
+  }
+  try {
+    const parsed = new URL(trimmed);
+    if (parsed.protocol === "https:" || parsed.protocol === "http:") {
+      return (
+        <a
+          href={trimmed}
+          target="_blank"
+          rel="noopener noreferrer"
+          className="block"
+        >
+          {content}
+        </a>
+      );
+    }
+  } catch {
+    return content;
+  }
+  return content;
+}
 
 export default async function HomePage() {
   const settings = await getSiteSettings();
   const sections = settings.homepage_sections;
+  const content = settings.storefront_content;
+  const rightPanelMode = settings.hero.right_panel_mode ?? "live_preview";
+  const safeBannerUrl = isSafeMediaSrc(settings.hero.banner_image_url)
+    ? settings.hero.banner_image_url
+    : null;
+  const showRightPanel = rightPanelMode !== "hidden";
 
   return (
     <div className="pb-12">
       {sections.show_hero && (
         <section className="commercial-grid-bg relative overflow-hidden border-b border-white/10">
-          <NeonParticles />
+          {sections.show_neon_particles && <NeonParticles />}
 
           <div className="relative z-10 mx-auto grid max-w-6xl items-center gap-10 px-4 py-12 sm:px-6 sm:py-16 lg:grid-cols-12 lg:py-20">
-            <div className="min-w-0 space-y-6 lg:col-span-7">
+            <div
+              className={`min-w-0 space-y-6 ${
+                showRightPanel ? "lg:col-span-7" : "lg:col-span-10"
+              }`}
+            >
               <div className="inline-flex items-center gap-2 rounded-full border border-[var(--accent-primary)]/40 bg-[var(--bg-secondary)]/85 px-3.5 py-1.5 text-xs font-medium text-purple-200 backdrop-blur-sm">
                 <Sparkles
                   className="h-3.5 w-3.5 text-[var(--accent-primary)]"
@@ -499,65 +527,118 @@ export default async function HomePage() {
                 </Link>
               </div>
 
-              <div className="flex flex-wrap items-center gap-2 pt-2">
-                <span className="inline-flex items-center gap-1.5 rounded-full border border-white/10 bg-[var(--bg-secondary)]/80 px-3 py-1 text-[11px] font-medium text-slate-300">
-                  <KeyRound className="h-3.5 w-3.5 text-[var(--accent-primary)]" aria-hidden="true" />
-                  <span>Trả phí tự động &amp; Duyệt tay</span>
-                </span>
-                <span className="inline-flex items-center gap-1.5 rounded-full border border-emerald-500/25 bg-emerald-500/10 px-3 py-1 text-[11px] font-medium text-emerald-200">
-                  <Link2 className="h-3.5 w-3.5 text-emerald-400" aria-hidden="true" />
-                  <span>Kho Key Free vượt link</span>
-                </span>
-                <span className="inline-flex items-center gap-1.5 rounded-full border border-white/10 bg-[var(--bg-secondary)]/80 px-3 py-1 text-[11px] font-medium text-slate-300">
-                  <ShieldCheck className="h-3.5 w-3.5 text-[var(--accent-secondary)]" aria-hidden="true" />
-                  <span>Ví ZaloPay &amp; Sổ cái minh bạch</span>
-                </span>
-              </div>
+              {settings.hero.highlights.length > 0 && (
+                <div className="flex flex-wrap items-center gap-2 pt-2">
+                  {settings.hero.highlights.map((chip, idx) => {
+                    const HighlightIcon =
+                      HERO_HIGHLIGHT_ICONS[idx % HERO_HIGHLIGHT_ICONS.length]!;
+                    const isFreeChip = idx === 1;
+                    return (
+                      <span
+                        key={`${idx}-${chip}`}
+                        className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-[11px] font-medium ${
+                          isFreeChip
+                            ? "border-emerald-500/25 bg-emerald-500/10 text-emerald-200"
+                            : "border-white/10 bg-[var(--bg-secondary)]/80 text-slate-300"
+                        }`}
+                      >
+                        <HighlightIcon
+                          className={`h-3.5 w-3.5 ${
+                            isFreeChip
+                              ? "text-emerald-400"
+                              : idx === 2
+                                ? "text-[var(--accent-secondary)]"
+                                : "text-[var(--accent-primary)]"
+                          }`}
+                          aria-hidden="true"
+                        />
+                        <span>{chip}</span>
+                      </span>
+                    );
+                  })}
+                </div>
+              )}
             </div>
 
-            <div className="min-w-0 lg:col-span-5">
-              <HeroLivePreview />
-            </div>
+            {showRightPanel && (
+              <div className="min-w-0 lg:col-span-5">
+                {rightPanelMode === "custom_banner" && safeBannerUrl ? (
+                  wrapWithOptionalLink(
+                    settings.hero.banner_href,
+                    <div className="group overflow-hidden rounded-2xl border border-white/15 bg-[var(--bg-secondary)]/95 shadow-2xl shadow-black/60">
+                      <div className="relative aspect-[16/10] w-full overflow-hidden">
+                        <Image
+                          src={safeBannerUrl}
+                          alt={
+                            settings.hero.banner_caption || settings.hero.title
+                          }
+                          fill
+                          unoptimized
+                          sizes="(max-width: 1024px) 100vw, 42vw"
+                          className="object-cover transition-transform duration-300 group-hover:scale-[1.02]"
+                        />
+                      </div>
+                      {settings.hero.banner_caption && (
+                        <div className="border-t border-white/10 bg-[var(--bg-primary)]/85 px-4 py-3 text-xs font-medium text-slate-200">
+                          {settings.hero.banner_caption}
+                        </div>
+                      )}
+                    </div>
+                  )
+                ) : (
+                  <HeroLivePreview />
+                )}
+              </div>
+            )}
           </div>
         </section>
       )}
 
-      {sections.show_trust_bar && (
+      {sections.show_trust_bar && content.trust_items.length > 0 && (
         <section
           aria-label="Ưu điểm nền tảng"
           className="border-b border-white/10 bg-[var(--bg-secondary)]/50"
         >
           <div className="mx-auto grid max-w-6xl gap-4 px-4 py-8 sm:grid-cols-2 sm:px-6 lg:grid-cols-4">
-            {TRUST_HIGHLIGHTS.map((item) => (
-              <div
-                key={item.title}
-                className="commercial-card-glow flex items-start gap-3 rounded-2xl border border-white/10 bg-[var(--bg-primary)]/75 p-4"
-              >
-                <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-[var(--accent-primary)]/30 bg-[var(--accent-primary)]/15">
-                  <item.icon
-                    className="h-5 w-5 text-[var(--accent-primary)]"
-                    aria-hidden="true"
-                  />
+            {content.trust_items.map((item, idx) => {
+              const TrustIcon = TRUST_ICONS[idx % TRUST_ICONS.length]!;
+              return (
+                <div
+                  key={`${idx}-${item.title}`}
+                  className="commercial-card-glow flex items-start gap-3 rounded-2xl border border-white/10 bg-[var(--bg-primary)]/75 p-4"
+                >
+                  <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-[var(--accent-primary)]/30 bg-[var(--accent-primary)]/15">
+                    <TrustIcon
+                      className="h-5 w-5 text-[var(--accent-primary)]"
+                      aria-hidden="true"
+                    />
+                  </div>
+                  <div className="min-w-0">
+                    <h2 className="text-sm font-semibold text-[var(--text-primary)]">
+                      {item.title}
+                    </h2>
+                    <p className="mt-1 text-xs leading-relaxed text-slate-400">
+                      {item.description}
+                    </p>
+                  </div>
                 </div>
-                <div className="min-w-0">
-                  <h2 className="text-sm font-semibold text-[var(--text-primary)]">
-                    {item.title}
-                  </h2>
-                  <p className="mt-1 text-xs leading-relaxed text-slate-400">
-                    {item.description}
-                  </p>
-                </div>
-              </div>
-            ))}
+              );
+            })}
           </div>
         </section>
       )}
 
       {sections.show_character_showcase && (
-        <HeroShowcase slots={settings.character_slots} />
+        <HeroShowcase
+          slots={settings.character_slots}
+          eyebrow={content.showcase_eyebrow}
+          title={content.showcase_title}
+          description={content.showcase_description}
+        />
       )}
 
       {(sections.show_featured_products ||
+        sections.show_free_products ||
         sections.show_newest_products ||
         sections.show_recent_reviews) && (
         <Suspense
@@ -576,55 +657,64 @@ export default async function HomePage() {
         >
           <HomeCatalogSections
             showFeatured={sections.show_featured_products}
+            showFree={sections.show_free_products}
             showNewest={sections.show_newest_products}
             showRecentReviews={sections.show_recent_reviews}
+            content={content}
           />
         </Suspense>
       )}
 
-      {sections.show_how_it_works && (
+      {sections.show_how_it_works && content.how_it_works_steps.length > 0 && (
         <section
           aria-labelledby="how-it-works-heading"
           className="mx-auto max-w-6xl px-4 py-12 sm:px-6"
         >
           <div className="rounded-2xl border border-white/10 bg-[var(--bg-secondary)] p-6 sm:p-8">
             <div className="mb-8 max-w-xl">
-              <p className="font-mono text-xs uppercase tracking-widest text-[var(--accent-secondary)]">
-                Quy trình tự động
-              </p>
+              {content.how_it_works_eyebrow && (
+                <p className="font-mono text-xs uppercase tracking-widest text-[var(--accent-secondary)]">
+                  {content.how_it_works_eyebrow}
+                </p>
+              )}
               <h2
                 id="how-it-works-heading"
                 className="mt-1 text-xl font-bold tracking-tight text-[var(--text-primary)] sm:text-2xl"
               >
-                Mua &amp; Nhận License Key Trong 3 Bước
+                {content.how_it_works_title}
               </h2>
             </div>
 
             <div className="grid gap-5 md:grid-cols-3">
-              {HOW_IT_WORKS_STEPS.map((item) => (
-                <div
-                  key={item.step}
-                  className="commercial-card-glow rounded-2xl border border-white/10 bg-[var(--bg-primary)]/80 p-5"
-                >
-                  <div className="mb-4 flex items-center justify-between">
-                    <span className="flex h-10 w-10 items-center justify-center rounded-xl border border-[var(--accent-primary)]/30 bg-[var(--accent-primary)]/15">
-                      <item.icon
-                        className="h-5 w-5 text-[var(--accent-primary)]"
-                        aria-hidden="true"
-                      />
-                    </span>
-                    <span className="font-mono text-xs font-bold text-slate-500">
-                      BƯỚC {item.step}
-                    </span>
+              {content.how_it_works_steps.map((item, idx) => {
+                const StepIcon =
+                  HOW_IT_WORKS_ICONS[idx % HOW_IT_WORKS_ICONS.length]!;
+                const stepNum = `0${idx + 1}`;
+                return (
+                  <div
+                    key={`${stepNum}-${item.title}`}
+                    className="commercial-card-glow rounded-2xl border border-white/10 bg-[var(--bg-primary)]/80 p-5"
+                  >
+                    <div className="mb-4 flex items-center justify-between">
+                      <span className="flex h-10 w-10 items-center justify-center rounded-xl border border-[var(--accent-primary)]/30 bg-[var(--accent-primary)]/15">
+                        <StepIcon
+                          className="h-5 w-5 text-[var(--accent-primary)]"
+                          aria-hidden="true"
+                        />
+                      </span>
+                      <span className="font-mono text-xs font-bold text-slate-500">
+                        BƯỚC {stepNum}
+                      </span>
+                    </div>
+                    <h3 className="text-base font-semibold text-[var(--text-primary)]">
+                      {item.title}
+                    </h3>
+                    <p className="mt-2 text-xs leading-relaxed text-slate-400">
+                      {item.description}
+                    </p>
                   </div>
-                  <h3 className="text-base font-semibold text-[var(--text-primary)]">
-                    {item.title}
-                  </h3>
-                  <p className="mt-2 text-xs leading-relaxed text-slate-400">
-                    {item.description}
-                  </p>
-                </div>
-              ))}
+                );
+              })}
             </div>
           </div>
         </section>
@@ -635,53 +725,62 @@ export default async function HomePage() {
           items={settings.faq_items}
           supportEmail={settings.support.email}
           discordUrl={settings.support.discord_url}
+          eyebrow={content.faq_eyebrow}
+          title={content.faq_title}
+          description={content.faq_description}
         />
       )}
 
-      <section
-        aria-labelledby="bottom-cta-heading"
-        className="mx-auto max-w-6xl px-4 pt-4 sm:px-6"
-      >
-        <div className="relative overflow-hidden rounded-2xl border border-[var(--accent-primary)]/35 bg-[var(--bg-secondary)] p-6 sm:p-8">
-          <div
-            aria-hidden="true"
-            className="pointer-events-none absolute inset-0 bg-gradient-to-r from-[var(--accent-primary)]/15 via-transparent to-[var(--accent-secondary)]/15"
-          />
-          <div className="relative flex flex-col items-start justify-between gap-6 md:flex-row md:items-center">
-            <div className="max-w-2xl space-y-2">
-              <p className="font-mono text-xs uppercase tracking-widest text-[var(--accent-primary)]">
-                Sẵn sàng kích hoạt
-              </p>
-              <h2
-                id="bottom-cta-heading"
-                className="text-xl font-bold tracking-tight text-[var(--text-primary)] sm:text-2xl"
-              >
-                Chọn Gói License Key Phù Hợp &amp; Nhận Mã Ngay Trong Hóa Đơn
-              </h2>
-              <p className="text-xs leading-relaxed text-slate-300 sm:text-sm">
-                Kiểm tra tồn kho key theo thời gian thực, thanh toán bằng số dư ví an toàn và quản lý toàn bộ hóa đơn tập trung.
-              </p>
-            </div>
+      {sections.show_bottom_cta && (
+        <section
+          aria-labelledby="bottom-cta-heading"
+          className="mx-auto max-w-6xl px-4 pt-4 sm:px-6"
+        >
+          <div className="relative overflow-hidden rounded-2xl border border-[var(--accent-primary)]/35 bg-[var(--bg-secondary)] p-6 sm:p-8">
+            <div
+              aria-hidden="true"
+              className="pointer-events-none absolute inset-0 bg-gradient-to-r from-[var(--accent-primary)]/15 via-transparent to-[var(--accent-secondary)]/15"
+            />
+            <div className="relative flex flex-col items-start justify-between gap-6 md:flex-row md:items-center">
+              <div className="max-w-2xl space-y-2">
+                {content.bottom_cta.eyebrow && (
+                  <p className="font-mono text-xs uppercase tracking-widest text-[var(--accent-primary)]">
+                    {content.bottom_cta.eyebrow}
+                  </p>
+                )}
+                <h2
+                  id="bottom-cta-heading"
+                  className="text-xl font-bold tracking-tight text-[var(--text-primary)] sm:text-2xl"
+                >
+                  {content.bottom_cta.title}
+                </h2>
+                {content.bottom_cta.description && (
+                  <p className="text-xs leading-relaxed text-slate-300 sm:text-sm">
+                    {content.bottom_cta.description}
+                  </p>
+                )}
+              </div>
 
-            <div className="flex flex-wrap items-center gap-3">
-              <Link
-                href="/store"
-                className="inline-flex min-h-11 items-center gap-2 rounded-xl bg-gradient-to-r from-[var(--accent-primary)] to-[var(--accent-secondary)] px-5 py-2.5 text-sm font-semibold text-white transition-opacity hover:opacity-95"
-              >
-                <span>Khám phá cửa hàng</span>
-                <ArrowRight className="h-4 w-4" aria-hidden="true" />
-              </Link>
-              <Link
-                href="/deposit"
-                className="inline-flex min-h-11 items-center gap-2 rounded-xl border border-white/15 bg-[var(--bg-primary)]/85 px-5 py-2.5 text-sm font-medium text-slate-100 transition-colors hover:border-[var(--accent-primary)]/50"
-              >
-                <Wallet className="h-4 w-4 text-[var(--accent-primary)]" aria-hidden="true" />
-                <span>Nạp ví ZaloPay</span>
-              </Link>
+              <div className="flex flex-wrap items-center gap-3">
+                <Link
+                  href={content.bottom_cta.primary_cta_href || "/store"}
+                  className="inline-flex min-h-11 items-center gap-2 rounded-xl bg-gradient-to-r from-[var(--accent-primary)] to-[var(--accent-secondary)] px-5 py-2.5 text-sm font-semibold text-white transition-opacity hover:opacity-95"
+                >
+                  <span>{content.bottom_cta.primary_cta_label}</span>
+                  <ArrowRight className="h-4 w-4" aria-hidden="true" />
+                </Link>
+                <Link
+                  href={content.bottom_cta.secondary_cta_href || "/deposit"}
+                  className="inline-flex min-h-11 items-center gap-2 rounded-xl border border-white/15 bg-[var(--bg-primary)]/85 px-5 py-2.5 text-sm font-medium text-slate-100 transition-colors hover:border-[var(--accent-primary)]/50"
+                >
+                  <Wallet className="h-4 w-4 text-[var(--accent-primary)]" aria-hidden="true" />
+                  <span>{content.bottom_cta.secondary_cta_label}</span>
+                </Link>
+              </div>
             </div>
           </div>
-        </div>
-      </section>
+        </section>
+      )}
     </div>
   );
 }

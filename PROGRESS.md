@@ -1,9 +1,9 @@
 # HLoi Mods — Tiến độ Dự án (PROGRESS.md)
 
 ## Giai đoạn hiện tại
-- **Hoàn thành bản nâng cấp thương mại v4.2 (Đăng nhập & đăng ký chỉ bằng Tên đăng nhập duy nhất — không cần Gmail, tài khoản Admin mặc định `admin` / `@Admin123`, đổi mật khẩu thành viên & Admin cấp lại mật khẩu cho user), đã kiểm thử 100% và sẵn sàng push lên GitHub / deploy Render.**
+- **Hoàn thành bản nâng cấp thương mại v4.3 — Omni-Customizable Admin CMS (Admin tùy biến gần như toàn bộ trang web: Banner Hero, chip nổi bật, tiêu đề mọi phân khu Trang chủ & `/store`, 4 thẻ Ưu điểm, Quy trình 3–4 bước, Menu Header, Chân trang + liên kết phụ, Favicon/OpenGraph, 12 công tắc bật/tắt, phụ đề & link Showcase), đã kiểm thử 100% và sẵn sàng push lên GitHub / deploy Render.**
 
-## Tóm tắt đã hoàn thành theo 6 giai đoạn gốc + Nâng cấp v3, v4 & v4.1
+## Tóm tắt đã hoàn thành theo 6 giai đoạn gốc + Nâng cấp v3, v4, v4.1, v4.2 & v4.3
 1. **GĐ 1 → GĐ 6 (Nền tảng Production v2 — commit `ec229da`):**
    - 4 migrations (`0001`..`0004`): 12 bảng, views (`products_public`, `wallet_integrity`), RBAC 3 lớp (`src/proxy.ts` + Server Guards + RLS + `SECURITY DEFINER` RPCs), ZaloPay v2 Adapter (`HMAC-SHA256`, `timingSafeEqual`, `/v2/query`, Cron 5 phút), Atomic Purchase (`1..10`, `SKIP LOCKED`, 20x concurrency race test), 7 trang Admin CMS + Recharts cô lập chunk `/admin`, và Render Blueprint (`render.yaml`).
 2. **Nâng cấp v3 (commit `43356dd`) — Backend, Theme & Storefront Thương mại:**
@@ -21,16 +21,20 @@
    - **Migration [`202611290008_v4_2_username_auth_and_default_admin.sql`](./supabase/migrations/202611290008_v4_2_username_auth_and_default_admin.sql):** Thêm cột `public.profiles.username` (`NOT NULL`, `chk_profiles_username_format` `^[a-z0-9_]{3,32}$`, unique index không phân biệt hoa/thường `idx_profiles_username_lower_unique`), cập nhật trigger `handle_new_user()` và `protect_profile_sensitive_columns()`, bổ sung RPC `bootstrap_default_admin_account(uuid)` chỉ cho `service_role`.
    - **Username Auth & Admin mặc định ([`username.ts`](./src/lib/auth/username.ts), [`actions.ts`](./src/app/(auth)/actions.ts), [`LoginForm.tsx`](./src/app/(auth)/_components/LoginForm.tsx), [`RegisterForm.tsx`](./src/app/(auth)/_components/RegisterForm.tsx), [`ForgotPasswordForm.tsx`](./src/app/(auth)/_components/ForgotPasswordForm.tsx)):** Đăng ký và đăng nhập bằng `username` duy nhất ánh xạ nội bộ `<username>@users.hloimods.local` (`email_confirm: true` qua `service_role`, không cần Gmail hay SMTP). Lần đăng nhập đầu tiên với `admin` / `@Admin123` trên DB mới tự tạo & thăng quyền Admin; các lần sau giữ nguyên mật khẩu mới sau khi đổi tại `/account#change-password`.
    - **Quản trị đổi / cấp lại mật khẩu ([`UsersAdminClient.tsx`](./src/components/admin/UsersAdminClient.tsx), [`admin/users/actions.ts`](./src/app/admin/users/actions.ts), [`bootstrap-admin.mjs`](./scripts/bootstrap-admin.mjs)):** Hiển thị `@username` thống nhất, thêm lối tắt `Đổi MK` trong `/admin` và modal Admin cấp lại mật khẩu user (`adminResetUserPasswordAction` + audit log), cập nhật `bootstrap-admin.mjs` mặc định `admin` / `@Admin123`.
+6. **Nâng cấp v4.3 — Omni-Customizable Admin CMS (Tùy biến gần như toàn bộ web):**
+   - **Schema & Audit Deep-Merge ([`settings.ts`](./src/lib/validation/settings.ts), [`admin.ts`](./src/lib/validation/admin.ts), [`audit.ts`](./src/lib/admin/audit.ts)):** Bổ sung `favicon_url`, `og_image_url`, `hero.highlights`, `hero.right_panel_mode` (`live_preview` / `custom_banner` / `hidden`), `hero.banner_image_url` / `banner_caption` / `banner_href`, `character_slots.*.subtitle` & `href`, 4 công tắc mới (`show_free_products`, `show_bottom_cta`, `show_neon_particles`, `show_floating_social_dock`), `storefront_content` (Menu Header tùy chỉnh `custom_nav_links`, 1–4 thẻ `trust_items`, 1–4 bước `how_it_works_steps`, toàn bộ tiêu đề phân khu Trang chủ, Showcase, FAQ, `/store` & `bottom_cta`), và `footer` (`copyright_text`, `compliance_note`, `custom_links` tối đa 6 mục). Tương thích ngược 100% với `site_settings` JSONB cũ và `supabase/seed.sql`.
+   - **Storefront & SEO động ([`layout.tsx`](./src/app/layout.tsx), [`StoreHeader.tsx`](./src/components/shared/StoreHeader.tsx), [`StoreFooter.tsx`](./src/components/shared/StoreFooter.tsx), [`HeroShowcase.tsx`](./src/components/store/HeroShowcase.tsx), [`CommercialFaqSection.tsx`](./src/components/store/CommercialFaqSection.tsx), [`(store)/page.tsx`](./src/app/(store)/page.tsx), [`store/page.tsx`](./src/app/(store)/store/page.tsx)):** Render toàn bộ cấu hình CMS mới bao gồm `icons`/OpenGraph metadata, Header/Footer custom links, Banner Hero upload hoặc 3-tab preview, link clickable trên Showcase, và tiêu đề trang `/store`.
+   - **Admin UI ([`AppearanceAdminClient.tsx`](./src/components/admin/AppearanceAdminClient.tsx), [`SettingsAdminClient.tsx`](./src/components/admin/SettingsAdminClient.tsx)):** Bổ sung trình chỉnh sửa Banner Hero, Chip nổi bật, Subtitle/Link cho Showcase, phân khu `#storefront-copy` (kèm nút *Khôi phục văn bản mặc định*), upload **Favicon** & **Ảnh OpenGraph**, và trình chỉnh sửa Chân trang & Liên kết phụ.
 
-## Lệnh Verify đã chạy & Kết quả thực tế (Nghiệm thu v4.2)
+## Lệnh Verify đã chạy & Kết quả thực tế (Nghiệm thu v4.3)
 | Lệnh (`$env:CI="true"`) | Kết quả | Chi tiết thực tế |
 |---|---|---|
 | `npm.cmd run db:bundle` | PASS (exit code 0) | Gộp 8 migrations (`0001` → `0008`) -> `supabase\full-setup.sql` |
 | `npm.cmd run typecheck` | PASS (exit code 0) | `tsc --noEmit` (`strict: true`, `noUncheckedIndexedAccess: true`), 0 lỗi |
 | `npm.cmd run lint` | PASS (exit code 0) | `eslint`, 0 lỗi / 0 cảnh báo |
-| `npm.cmd run test` | PASS (exit code 0) | **10 test files, 104/104 tests passed** (`render-entrypoint.test.ts`, Username Auth & `bootstrap_default_admin_account`, bảo mật `free_public_code`, PGlite WASM & concurrency race) |
+| `npm.cmd run test` | PASS (exit code 0) | **10 test files, 106/106 tests passed** (`render-entrypoint.test.ts`, CMS v4.3 hydration & deep-merge, Username Auth & `bootstrap_default_admin_account`, bảo mật `free_public_code`, PGlite WASM & concurrency race) |
 | `npm.cmd run build` | PASS (exit code 0) | `next build` (Next.js 16.4.6 Turbopack, Cache Components), **35/35 routes** |
-| `npm.cmd run check:secrets` | PASS (exit code 0) | `[check-secrets] Clean (49 files scanned in .next/static).` |
+| `npm.cmd run check:secrets` | PASS (exit code 0) | `[check-secrets] Clean (50 files scanned in .next/static).` |
 | Quét `TODO` / `FIXME`, bundle & secret client | PASS | `TODO_FIXME_COUNT=0`, `RECHARTS_IN_STORE=0`, `ADMIN_PW_IN_STATIC=0` |
 | `npx.cmd playwright test` | PASS (exit code 0) | **18/18 E2E tests passed** (`stage2-auth`, `stage3-storefront`, `stage5-6-final`, `v3-upgrades`, `v4-store-workflows`) tại `375x812` & `1440x900` |
 

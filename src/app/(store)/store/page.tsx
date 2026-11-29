@@ -8,13 +8,16 @@ import { PaginationBar } from "@/components/shared/PaginationBar";
 import { ProductCard } from "@/components/store/ProductCard";
 import { StoreFilterBar } from "@/components/store/StoreFilterBar";
 import { getFilteredStoreCatalog } from "@/lib/catalog/store-catalog";
+import { getSiteSettings } from "@/lib/settings/site-settings";
 import { DEFAULT_PAGE_SIZE } from "@/lib/utils/pagination";
 
-export const metadata: Metadata = {
-  title: "Cửa hàng License Key",
-  description:
-    "Tìm kiếm và lọc danh mục License Key, phần mềm và sản phẩm số giao tự động.",
-};
+export async function generateMetadata(): Promise<Metadata> {
+  const settings = await getSiteSettings();
+  return {
+    title: settings.storefront_content.store_title,
+    description: settings.storefront_content.store_subtitle,
+  };
+}
 
 type RawSearchParams = Record<string, string | string[] | undefined>;
 
@@ -220,11 +223,14 @@ async function StoreCatalogContent({
   );
 }
 
-export default function StoreCatalogPage({
+export default async function StoreCatalogPage({
   searchParams,
 }: {
   searchParams: Promise<RawSearchParams>;
 }) {
+  const settings = await getSiteSettings();
+  const { store_title, store_subtitle } = settings.storefront_content;
+
   return (
     <div className="mx-auto max-w-6xl space-y-6 px-4 py-10 sm:px-6">
       <div className="flex flex-wrap items-center justify-between gap-4 border-b border-white/10 pb-6">
@@ -234,11 +240,11 @@ export default function StoreCatalogPage({
           </div>
           <div>
             <h1 className="text-2xl font-bold tracking-tight text-[var(--text-primary)]">
-              Cửa hàng License Key
+              {store_title}
             </h1>
-            <p className="text-xs text-slate-400">
-              Lọc theo danh mục, khoảng giá, trạng thái tồn kho và sắp xếp theo nhu cầu.
-            </p>
+            {store_subtitle && (
+              <p className="text-xs text-slate-400">{store_subtitle}</p>
+            )}
           </div>
         </div>
       </div>

@@ -79,6 +79,7 @@ async function StoreShell({ children }: { children: ReactNode }) {
       <StoreHeader
         storeName={settings.store_name}
         logoUrl={settings.logo_url}
+        customNavLinks={settings.storefront_content.custom_nav_links}
         isAuthenticated={Boolean(ctx)}
         userEmail={ctx ? `@${ctx.username}` : null}
         balance={ctx?.profile.balance ?? null}
@@ -101,6 +102,7 @@ async function StoreShell({ children }: { children: ReactNode }) {
         youtubeUrl={settings.support.youtube_url}
         zaloUrl={settings.support.zalo_url}
         tiktokUrl={settings.support.tiktok_url}
+        footerSettings={settings.footer}
         hasActiveMusicTracks={activeTracks.length > 0}
         musicWidgetEnabled={settings.music_widget_enabled}
       />
@@ -115,11 +117,13 @@ async function StoreShell({ children }: { children: ReactNode }) {
 
       {isStaff && <AdminQuickBar isStaff={isStaff} />}
 
-      <FloatingSocialDock
-        discordUrl={settings.support.discord_url}
-        zaloUrl={settings.support.zalo_url}
-        tiktokUrl={settings.support.tiktok_url}
-      />
+      {settings.homepage_sections.show_floating_social_dock && (
+        <FloatingSocialDock
+          discordUrl={settings.support.discord_url}
+          zaloUrl={settings.support.zalo_url}
+          tiktokUrl={settings.support.tiktok_url}
+        />
+      )}
 
       <MusicWidget
         tracks={activeTracks}

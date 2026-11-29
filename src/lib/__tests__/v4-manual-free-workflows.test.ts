@@ -32,13 +32,17 @@ import {
   appearanceSettingsSchema,
   approveManualDepositSchema,
   approveManualOrderSchema,
+  generalSettingsSchema,
   productUpsertSchema,
   rejectManualDepositSchema,
 } from "@/lib/validation/admin";
 import {
   BankInfoSettingsSchema,
+  DEFAULT_FOOTER_SETTINGS,
   DEFAULT_SITE_SETTINGS,
+  DEFAULT_STOREFRONT_CONTENT,
   GlobalAnnouncementSchema,
+  parseSiteSettingsWithFallback,
 } from "@/lib/validation/settings";
 
 const ROOT = process.cwd();
@@ -447,6 +451,189 @@ describe("v4 Workflows — Manual Orders, Manual Bank Deposits, Free/Bypass Mode
           "https://cdn.example.com/bank-qr.png"
         );
         expect(res.settings.bank_info.bank_name).toBe("Vietcombank");
+      }
+    });
+
+    it("hydrates v4.3 storefront_content, footer, favicon/og and hero banner defaults from legacy seed JSON and validates new Admin schemas", () => {
+      const legacySeedLike = {
+        store_name: "HLoi Legacy",
+        store_tagline: "Tagline cũ",
+        maintenance_mode: false,
+        maintenance_message: "Bảo trì",
+        deposit_min_vnd: 10000,
+        deposit_max_vnd: 5000000,
+        theme: DEFAULT_SITE_SETTINGS.theme,
+        hero: {
+          badge: "Badge",
+          title: "Title",
+          subtitle: "Subtitle",
+          primary_cta_label: "CTA 1",
+          primary_cta_href: "/store",
+          secondary_cta_label: "CTA 2",
+          secondary_cta_href: "/deposit",
+        },
+        character_slots: {
+          gojo: { label: "Gojo", media_url: null, media_type: "fallback" },
+          sukuna: { label: "Sukuna", media_url: null, media_type: "fallback" },
+          leon: { label: "Leon", media_url: null, media_type: "fallback" },
+        },
+        homepage_sections: {
+          show_hero: true,
+          show_character_showcase: true,
+          show_featured_products: true,
+          show_how_it_works: true,
+          show_trust_bar: true,
+        },
+        music_widget_enabled: false,
+        support: {
+          discord_url: "",
+          telegram_url: "",
+          email: "support@hloimods.example",
+          content_md: "Support",
+        },
+        policies: DEFAULT_SITE_SETTINGS.policies,
+      };
+
+      const hydrated = parseSiteSettingsWithFallback(legacySeedLike);
+      expect(hydrated.store_name).toBe("HLoi Legacy");
+      expect(hydrated.favicon_url).toBeNull();
+      expect(hydrated.og_image_url).toBeNull();
+      expect(hydrated.hero.right_panel_mode).toBe("live_preview");
+      expect(hydrated.homepage_sections.show_free_products).toBe(true);
+      expect(hydrated.homepage_sections.show_floating_social_dock).toBe(true);
+      expect(hydrated.storefront_content).toEqual(DEFAULT_STOREFRONT_CONTENT);
+      expect(hydrated.footer).toEqual(DEFAULT_FOOTER_SETTINGS);
+
+      expect(
+        appearanceSettingsSchema.safeParse({
+          theme: DEFAULT_SITE_SETTINGS.theme,
+          hero: {
+            ...DEFAULT_SITE_SETTINGS.hero,
+            right_panel_mode: "custom_banner",
+            banner_image_url: "https://cdn.example.com/hero-banner.webp",
+            banner_caption: "Banner Khuyến Mãi",
+            banner_href: "/store?mode=paid",
+            highlights: ["Chip 1", "Chip 2"],
+          },
+          character_slots: DEFAULT_SITE_SETTINGS.character_slots,
+          homepage_sections: {
+            ...DEFAULT_SITE_SETTINGS.homepage_sections,
+            show_free_products: false,
+            show_bottom_cta: false,
+            show_neon_particles: false,
+            show_floating_social_dock: false,
+          },
+          storefront_content: {
+            ...DEFAULT_STOREFRONT_CONTENT,
+            custom_nav_links: [{ label: "Tool Free", href: "/store?mode=free" }],
+            trust_items: [{ title: "Siêu tốc", description: "Trong 1s" }],
+            bottom_cta: {
+              ...DEFAULT_STOREFRONT_CONTENT.bottom_cta,
+              title: "CTA Mới",
+            },
+          },
+          support: DEFAULT_SITE_SETTINGS.support,
+          music_widget_enabled: true,
+        }).success
+      ).toBe(true);
+
+      expect(
+        generalSettingsSchema.safeParse({
+          store_name: "HLoi Custom",
+          store_tagline: "Tagline mới",
+          logo_url: "https://cdn.example.com/logo.png",
+          favicon_url: "https://cdn.example.com/favicon.png",
+          og_image_url: "https://cdn.example.com/og.png",
+          deposit_min_vnd: 10000,
+          deposit_max_vnd: 10000000,
+          maintenance_mode: false,
+          maintenance_message: "Đang bảo trì",
+          footer: {
+            copyright_text: "Bản quyền HLoi.",
+            compliance_note: "Bảo vệ dữ liệu cá nhân.",
+            custom_links: [{ label: "Hướng dẫn", href: "/support" }],
+          },
+          policies: DEFAULT_SITE_SETTINGS.policies,
+        }).success
+      ).toBe(true);
+    });
+
+    it("deep-merges storefront_content and footer in updateSiteSettingsSection without clobbering sibling fields", async () => {
+      vi.spyOn(siteSettingsModule, "invalidateSiteSettings").mockImplementation(
+        () => {}
+      );
+
+      let storedSettings = {
+        ...DEFAULT_SITE_SETTINGS,
+        favicon_url: "https://cdn.example.com/favicon.png",
+        footer: {
+          copyright_text: "Footer giữ nguyên",
+          compliance_note: "Compliance giữ nguyên",
+          custom_links: [{ label: "Link Footer", href: "/support" }],
+        },
+        storefront_content: {
+          ...DEFAULT_STOREFRONT_CONTENT,
+          store_title: "Tiêu đề Store giữ nguyên",
+          custom_nav_links: [{ label: "Nav Cũ", href: "/store" }],
+        },
+      };
+
+      const fakeSupabase = {
+        from: vi.fn((table: string) => {
+          if (table === "site_settings") {
+            return {
+              select: vi.fn().mockReturnValue({
+                eq: vi.fn().mockReturnValue({
+                  maybeSingle: vi.fn().mockResolvedValue({
+                    data: { data: storedSettings },
+                    error: null,
+                  }),
+                }),
+              }),
+              upsert: vi.fn(async (row: { data: typeof storedSettings }) => {
+                storedSettings = row.data;
+                return { error: null };
+              }),
+            };
+          }
+          if (table === "admin_audit_logs") {
+            return {
+              insert: vi.fn().mockResolvedValue({ error: null }),
+            };
+          }
+          throw new Error(`Unexpected table: ${table}`);
+        }),
+      };
+
+      const res = await updateSiteSettingsSection(
+        { userId: ADMIN_ID },
+        {
+          action: "admin_update_appearance_settings",
+          patch: {
+            storefront_content: {
+              ...storedSettings.storefront_content,
+              bottom_cta: {
+                ...DEFAULT_STOREFRONT_CONTENT.bottom_cta,
+                title: "Băng rôn CTA mới",
+              },
+            },
+          },
+          supabase: fakeSupabase as never,
+        }
+      );
+
+      expect(res.ok).toBe(true);
+      if (res.ok) {
+        expect(res.settings.storefront_content.bottom_cta.title).toBe(
+          "Băng rôn CTA mới"
+        );
+        expect(res.settings.storefront_content.custom_nav_links).toEqual([
+          { label: "Nav Cũ", href: "/store" },
+        ]);
+        expect(res.settings.footer.copyright_text).toBe("Footer giữ nguyên");
+        expect(res.settings.favicon_url).toBe(
+          "https://cdn.example.com/favicon.png"
+        );
       }
     });
   });

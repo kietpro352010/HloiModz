@@ -4,9 +4,12 @@ import {
   AlertTriangle,
   Building2,
   CheckCircle2,
+  Globe,
   Image as ImageIcon,
+  Link2,
   Loader2,
   Lock,
+  Plus,
   QrCode,
   Save,
   Settings,
@@ -56,8 +59,9 @@ export function SettingsAdminClient({
 }: SettingsAdminClientProps) {
   const router = useRouter();
   const [isPending, startTransition] = useTransition();
-  const [uploadingLogo, setUploadingLogo] = useState(false);
-  const [uploadingQr, setUploadingQr] = useState(false);
+  const [uploadingAsset, setUploadingAsset] = useState<
+    "logo" | "qr" | "favicon" | "og" | null
+  >(null);
   const [feedback, setFeedback] = useState<{
     type: "success" | "error";
     text: string;
@@ -68,6 +72,12 @@ export function SettingsAdminClient({
     initialSettings.store_tagline
   );
   const [logoUrl, setLogoUrl] = useState(initialSettings.logo_url ?? "");
+  const [faviconUrl, setFaviconUrl] = useState(
+    initialSettings.favicon_url ?? ""
+  );
+  const [ogImageUrl, setOgImageUrl] = useState(
+    initialSettings.og_image_url ?? ""
+  );
   const [depositMin, setDepositMin] = useState(
     String(initialSettings.deposit_min_vnd)
   );
@@ -81,9 +91,16 @@ export function SettingsAdminClient({
     initialSettings.maintenance_message
   );
   const [bankInfo, setBankInfo] = useState(initialSettings.bank_info);
+  const [footer, setFooter] = useState(initialSettings.footer);
   const [policies, setPolicies] = useState(initialSettings.policies);
 
-  const handleUploadLogo = async (file: File | undefined) => {
+  const uploadBrandImage = async (
+    assetKind: "logo" | "qr" | "favicon" | "og",
+    prefix: string,
+    file: File | undefined,
+    successMessage: string,
+    onSuccess: (publicUrl: string) => void
+  ) => {
     if (!file) return;
     const validation = validateProductImageFile(file);
     if (!validation.ok) {
@@ -100,10 +117,10 @@ export function SettingsAdminClient({
       return;
     }
 
-    setUploadingLogo(true);
+    setUploadingAsset(assetKind);
     setFeedback(null);
     try {
-      const storagePath = buildSafeStoragePath("brand", file.name);
+      const storagePath = buildSafeStoragePath(prefix, file.name);
       const { error } = await supabase.storage
         .from("public-media")
         .upload(storagePath, file, {
@@ -114,7 +131,7 @@ export function SettingsAdminClient({
       if (error) {
         setFeedback({
           type: "error",
-          text: `Tải logo thất bại: ${error.message}`,
+          text: `Tải ảnh thất bại: ${error.message}`,
         });
         return;
       }
@@ -123,63 +140,10 @@ export function SettingsAdminClient({
         data: { publicUrl },
       } = supabase.storage.from("public-media").getPublicUrl(storagePath);
 
-      setLogoUrl(publicUrl);
-      setFeedback({
-        type: "success",
-        text: "Đã tải logo lên bucket public-media. Nhớ bấm Lưu cài đặt hệ thống để áp dụng.",
-      });
+      onSuccess(publicUrl);
+      setFeedback({ type: "success", text: successMessage });
     } finally {
-      setUploadingLogo(false);
-    }
-  };
-
-  const handleUploadBankQr = async (file: File | undefined) => {
-    if (!file) return;
-    const validation = validateProductImageFile(file);
-    if (!validation.ok) {
-      setFeedback({ type: "error", text: validation.error });
-      return;
-    }
-
-    const supabase = tryCreateClient();
-    if (!supabase) {
-      setFeedback({
-        type: "error",
-        text: "Chưa cấu hình Supabase Storage trên trình duyệt.",
-      });
-      return;
-    }
-
-    setUploadingQr(true);
-    setFeedback(null);
-    try {
-      const storagePath = buildSafeStoragePath("bank-qr", file.name);
-      const { error } = await supabase.storage
-        .from("public-media")
-        .upload(storagePath, file, {
-          contentType: validation.contentType,
-          upsert: false,
-        });
-
-      if (error) {
-        setFeedback({
-          type: "error",
-          text: `Tải ảnh mã QR thất bại: ${error.message}`,
-        });
-        return;
-      }
-
-      const {
-        data: { publicUrl },
-      } = supabase.storage.from("public-media").getPublicUrl(storagePath);
-
-      setBankInfo((prev) => ({ ...prev, qr_image_url: publicUrl }));
-      setFeedback({
-        type: "success",
-        text: "Đã tải ảnh mã QR ngân hàng lên bucket public-media. Nhớ bấm Lưu cài đặt hệ thống để áp dụng.",
-      });
-    } finally {
-      setUploadingQr(false);
+      setUploadingAsset(null);
     }
   };
 
@@ -195,6 +159,8 @@ export function SettingsAdminClient({
         store_name: storeName,
         store_tagline: storeTagline,
         logo_url: logoUrl.trim() || null,
+        favicon_url: faviconUrl.trim() || null,
+        og_image_url: ogImageUrl.trim() || null,
         deposit_min_vnd: Number.isFinite(parsedMin) ? parsedMin : 0,
         deposit_max_vnd: Number.isFinite(parsedMax) ? parsedMax : 0,
         maintenance_mode: maintenanceMode,
@@ -203,6 +169,7 @@ export function SettingsAdminClient({
           ...bankInfo,
           qr_image_url: bankInfo.qr_image_url?.trim() || null,
         },
+        footer,
         policies,
       });
       setFeedback({ type: res.ok ? "success" : "error", text: res.message });
@@ -367,7 +334,7 @@ export function SettingsAdminClient({
                     className="min-w-[200px] flex-1 rounded-xl border border-white/10 bg-[#0F0B1A] px-3 py-2 font-mono text-[#F8FAFC]"
                   />
                   <label className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl border border-[#A855F7]/40 bg-[#A855F7]/15 px-3 py-2 font-medium text-purple-200 hover:bg-[#A855F7]/25">
-                    {uploadingLogo ? (
+                    {uploadingAsset === "logo" ? (
                       <Loader2 className="h-3.5 w-3.5 animate-spin" />
                     ) : (
                       <Upload className="h-3.5 w-3.5" />
@@ -377,10 +344,16 @@ export function SettingsAdminClient({
                       type="file"
                       accept="image/jpeg,image/png,image/webp,image/gif"
                       className="hidden"
-                      disabled={uploadingLogo}
+                      disabled={uploadingAsset !== null}
                       onChange={(e) => {
                         const f = e.target.files?.[0];
-                        void handleUploadLogo(f);
+                        void uploadBrandImage(
+                          "logo",
+                          "brand",
+                          f,
+                          "Đã tải logo lên bucket public-media. Nhớ bấm Lưu cài đặt hệ thống để áp dụng.",
+                          (publicUrl) => setLogoUrl(publicUrl)
+                        );
                         e.target.value = "";
                       }}
                     />
@@ -390,6 +363,150 @@ export function SettingsAdminClient({
                   Hỗ trợ ảnh JPEG, PNG, WebP hoặc GIF &le; 5 MB tải lên bucket{" "}
                   <span className="font-mono">public-media</span>.
                 </p>
+              </div>
+            </div>
+          </div>
+
+          <div className="grid gap-4 sm:grid-cols-2">
+            <div className="space-y-2.5 rounded-xl border border-white/10 bg-[#06060A] p-4">
+              <div className="flex items-center justify-between gap-2">
+                <div className="flex items-center gap-2">
+                  <Globe className="h-4 w-4 text-[#A855F7]" />
+                  <span className="font-semibold text-slate-200">
+                    Favicon trình duyệt (favicon_url)
+                  </span>
+                </div>
+                {faviconUrl.trim() !== "" && (
+                  <button
+                    type="button"
+                    onClick={() => setFaviconUrl("")}
+                    className="inline-flex items-center gap-1 rounded-lg border border-red-500/30 bg-red-500/10 px-2 py-0.5 text-[11px] text-red-200 hover:bg-red-500/20"
+                  >
+                    <Trash2 className="h-3 w-3" />
+                    <span>Xóa</span>
+                  </button>
+                )}
+              </div>
+              <div className="flex items-center gap-3">
+                <div className="flex h-11 w-11 shrink-0 items-center justify-center overflow-hidden rounded-xl border border-white/10 bg-[#0F0B1A]">
+                  {isSafePreviewUrl(faviconUrl) ? (
+                    <Image
+                      src={faviconUrl.trim()}
+                      alt="Xem trước favicon"
+                      width={44}
+                      height={44}
+                      unoptimized
+                      className="h-full w-full object-contain"
+                    />
+                  ) : (
+                    <Globe className="h-5 w-5 text-slate-500" />
+                  )}
+                </div>
+                <div className="min-w-0 flex-1 space-y-2">
+                  <input
+                    type="text"
+                    value={faviconUrl}
+                    onChange={(e) => setFaviconUrl(e.target.value)}
+                    placeholder="https://... hoặc /favicon.ico"
+                    className="w-full rounded-xl border border-white/10 bg-[#0F0B1A] px-3 py-1.5 font-mono text-[#F8FAFC]"
+                  />
+                  <label className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl border border-white/15 bg-[#0F0B1A] px-2.5 py-1.5 text-[11px] font-medium text-slate-200 hover:border-[#A855F7]/50">
+                    {uploadingAsset === "favicon" ? (
+                      <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                    ) : (
+                      <Upload className="h-3.5 w-3.5" />
+                    )}
+                    <span>Tải Favicon</span>
+                    <input
+                      type="file"
+                      accept="image/jpeg,image/png,image/webp,image/gif"
+                      className="hidden"
+                      disabled={uploadingAsset !== null}
+                      onChange={(e) => {
+                        const f = e.target.files?.[0];
+                        void uploadBrandImage(
+                          "favicon",
+                          "brand/favicon",
+                          f,
+                          "Đã tải Favicon lên bucket public-media. Nhớ bấm Lưu cài đặt hệ thống để áp dụng.",
+                          (publicUrl) => setFaviconUrl(publicUrl)
+                        );
+                        e.target.value = "";
+                      }}
+                    />
+                  </label>
+                </div>
+              </div>
+            </div>
+
+            <div className="space-y-2.5 rounded-xl border border-white/10 bg-[#06060A] p-4">
+              <div className="flex items-center justify-between gap-2">
+                <div className="flex items-center gap-2">
+                  <ImageIcon className="h-4 w-4 text-[#3B82F6]" />
+                  <span className="font-semibold text-slate-200">
+                    Ảnh chia sẻ MXH / OpenGraph (og_image_url)
+                  </span>
+                </div>
+                {ogImageUrl.trim() !== "" && (
+                  <button
+                    type="button"
+                    onClick={() => setOgImageUrl("")}
+                    className="inline-flex items-center gap-1 rounded-lg border border-red-500/30 bg-red-500/10 px-2 py-0.5 text-[11px] text-red-200 hover:bg-red-500/20"
+                  >
+                    <Trash2 className="h-3 w-3" />
+                    <span>Xóa</span>
+                  </button>
+                )}
+              </div>
+              <div className="flex items-center gap-3">
+                <div className="flex h-11 w-16 shrink-0 items-center justify-center overflow-hidden rounded-xl border border-white/10 bg-[#0F0B1A]">
+                  {isSafePreviewUrl(ogImageUrl) ? (
+                    <Image
+                      src={ogImageUrl.trim()}
+                      alt="Xem trước ảnh chia sẻ MXH"
+                      width={64}
+                      height={44}
+                      unoptimized
+                      className="h-full w-full object-cover"
+                    />
+                  ) : (
+                    <ImageIcon className="h-5 w-5 text-slate-500" />
+                  )}
+                </div>
+                <div className="min-w-0 flex-1 space-y-2">
+                  <input
+                    type="text"
+                    value={ogImageUrl}
+                    onChange={(e) => setOgImageUrl(e.target.value)}
+                    placeholder="https://... (ảnh thumbnail 1200×630 khi gửi link)"
+                    className="w-full rounded-xl border border-white/10 bg-[#0F0B1A] px-3 py-1.5 font-mono text-[#F8FAFC]"
+                  />
+                  <label className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl border border-white/15 bg-[#0F0B1A] px-2.5 py-1.5 text-[11px] font-medium text-slate-200 hover:border-[#3B82F6]/50">
+                    {uploadingAsset === "og" ? (
+                      <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                    ) : (
+                      <Upload className="h-3.5 w-3.5" />
+                    )}
+                    <span>Tải ảnh OpenGraph</span>
+                    <input
+                      type="file"
+                      accept="image/jpeg,image/png,image/webp,image/gif"
+                      className="hidden"
+                      disabled={uploadingAsset !== null}
+                      onChange={(e) => {
+                        const f = e.target.files?.[0];
+                        void uploadBrandImage(
+                          "og",
+                          "brand/og",
+                          f,
+                          "Đã tải ảnh OpenGraph lên bucket public-media. Nhớ bấm Lưu cài đặt hệ thống để áp dụng.",
+                          (publicUrl) => setOgImageUrl(publicUrl)
+                        );
+                        e.target.value = "";
+                      }}
+                    />
+                  </label>
+                </div>
               </div>
             </div>
           </div>
@@ -610,7 +727,7 @@ export function SettingsAdminClient({
                     className="min-w-[200px] flex-1 rounded-xl border border-white/10 bg-[#0F0B1A] px-3 py-2 font-mono text-[#F8FAFC]"
                   />
                   <label className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl border border-[#3B82F6]/40 bg-[#3B82F6]/15 px-3 py-2 font-medium text-blue-200 hover:bg-[#3B82F6]/25">
-                    {uploadingQr ? (
+                    {uploadingAsset === "qr" ? (
                       <Loader2 className="h-3.5 w-3.5 animate-spin" />
                     ) : (
                       <Upload className="h-3.5 w-3.5" />
@@ -620,10 +737,20 @@ export function SettingsAdminClient({
                       type="file"
                       accept="image/jpeg,image/png,image/webp,image/gif"
                       className="hidden"
-                      disabled={uploadingQr}
+                      disabled={uploadingAsset !== null}
                       onChange={(e) => {
                         const f = e.target.files?.[0];
-                        void handleUploadBankQr(f);
+                        void uploadBrandImage(
+                          "qr",
+                          "bank-qr",
+                          f,
+                          "Đã tải ảnh mã QR ngân hàng lên bucket public-media. Nhớ bấm Lưu cài đặt hệ thống để áp dụng.",
+                          (publicUrl) =>
+                            setBankInfo((prev) => ({
+                              ...prev,
+                              qr_image_url: publicUrl,
+                            }))
+                        );
                         e.target.value = "";
                       }}
                     />
@@ -652,6 +779,149 @@ export function SettingsAdminClient({
               }
               className="w-full rounded-xl border border-white/10 bg-[#06060A] px-3 py-2 text-[#F8FAFC]"
             />
+          </div>
+        </section>
+
+        <section className="space-y-4 rounded-2xl border border-white/10 bg-[#0F0B1A] p-5 sm:p-6">
+          <div className="flex items-center gap-2 border-b border-white/10 pb-3">
+            <Link2 className="h-5 w-5 text-[#A855F7]" />
+            <div>
+              <h2 className="text-base font-bold text-[#F8FAFC]">
+                Tùy chỉnh Chân trang &amp; Liên kết phụ (footer)
+              </h2>
+              <p className="text-[11px] text-slate-400">
+                Chỉnh sửa dòng bản quyền cuối trang, ghi chú tuân thủ pháp lý và thêm tối đa 6 liên kết riêng.
+              </p>
+            </div>
+          </div>
+
+          <div className="grid gap-4 sm:grid-cols-2">
+            <div className="space-y-1">
+              <label className="block font-medium text-slate-200">
+                Dòng bản quyền (copyright_text)
+              </label>
+              <input
+                type="text"
+                maxLength={160}
+                value={footer.copyright_text}
+                onChange={(e) =>
+                  setFooter((prev) => ({
+                    ...prev,
+                    copyright_text: e.target.value,
+                  }))
+                }
+                placeholder="Giao License Key tự động 24/7."
+                className="w-full rounded-xl border border-white/10 bg-[#06060A] px-3 py-2 text-[#F8FAFC]"
+              />
+            </div>
+            <div className="space-y-1">
+              <label className="block font-medium text-slate-200">
+                Ghi chú tuân thủ / phụ đề góc phải (compliance_note)
+              </label>
+              <input
+                type="text"
+                maxLength={200}
+                value={footer.compliance_note}
+                onChange={(e) =>
+                  setFooter((prev) => ({
+                    ...prev,
+                    compliance_note: e.target.value,
+                  }))
+                }
+                placeholder="Tuân thủ bảo vệ dữ liệu cá nhân theo Nghị định 13/2023/NĐ-CP."
+                className="w-full rounded-xl border border-white/10 bg-[#06060A] px-3 py-2 text-[#F8FAFC]"
+              />
+            </div>
+          </div>
+
+          <div className="space-y-3 rounded-xl border border-white/10 bg-[#06060A] p-4">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <p className="font-semibold text-slate-200">
+                Liên kết chân trang tùy chỉnh ({footer.custom_links.length}/6)
+              </p>
+              <button
+                type="button"
+                disabled={footer.custom_links.length >= 6}
+                onClick={() =>
+                  setFooter((prev) => ({
+                    ...prev,
+                    custom_links: [
+                      ...prev.custom_links,
+                      { label: "", href: "" },
+                    ],
+                  }))
+                }
+                className="inline-flex items-center gap-1 rounded-xl border border-[#A855F7]/40 bg-[#A855F7]/15 px-3 py-1.5 font-medium text-purple-200 hover:bg-[#A855F7]/25 disabled:opacity-50"
+              >
+                <Plus className="h-3.5 w-3.5" />
+                <span>Thêm liên kết chân trang</span>
+              </button>
+            </div>
+
+            {footer.custom_links.length === 0 ? (
+              <p className="text-[11px] text-slate-400">
+                Chưa có liên kết chân trang riêng nào. Bạn có thể thêm link nhóm cộng đồng, hướng dẫn cài đặt hoặc đối tác.
+              </p>
+            ) : (
+              <div className="space-y-2.5">
+                {footer.custom_links.map((item, idx) => (
+                  <div
+                    key={idx}
+                    className="grid gap-2 sm:grid-cols-[1fr_1.4fr_auto] sm:items-center"
+                  >
+                    <input
+                      type="text"
+                      required
+                      maxLength={40}
+                      value={item.label}
+                      onChange={(e) => {
+                        const label = e.target.value;
+                        setFooter((prev) => ({
+                          ...prev,
+                          custom_links: prev.custom_links.map((row, i) =>
+                            i === idx ? { ...row, label } : row
+                          ),
+                        }));
+                      }}
+                      placeholder="Nhãn hiển thị (VD: Hướng dẫn cài đặt)"
+                      className="rounded-xl border border-white/10 bg-[#0F0B1A] px-3 py-2 text-[#F8FAFC]"
+                    />
+                    <input
+                      type="text"
+                      required
+                      maxLength={500}
+                      value={item.href}
+                      onChange={(e) => {
+                        const href = e.target.value;
+                        setFooter((prev) => ({
+                          ...prev,
+                          custom_links: prev.custom_links.map((row, i) =>
+                            i === idx ? { ...row, href } : row
+                          ),
+                        }));
+                      }}
+                      placeholder="/huong-dan hoặc https://..."
+                      className="rounded-xl border border-white/10 bg-[#0F0B1A] px-3 py-2 font-mono text-[#F8FAFC]"
+                    />
+                    <button
+                      type="button"
+                      onClick={() =>
+                        setFooter((prev) => ({
+                          ...prev,
+                          custom_links: prev.custom_links.filter(
+                            (_, i) => i !== idx
+                          ),
+                        }))
+                      }
+                      className="inline-flex items-center justify-center rounded-xl border border-red-500/30 bg-red-500/10 p-2 text-red-300 hover:bg-red-500/20"
+                      aria-label={`Xóa liên kết chân trang ${idx + 1}`}
+                    >
+                      <Trash2 className="h-4 w-4" />
+                    </button>
+                  </div>
+                ))}
+              </div>
+            )}
           </div>
         </section>
 

@@ -15,6 +15,11 @@ export interface StoreFooterProps {
   youtubeUrl?: string;
   zaloUrl?: string;
   tiktokUrl?: string;
+  footerSettings?: {
+    copyright_text?: string;
+    compliance_note?: string;
+    custom_links?: readonly { label: string; href: string }[];
+  };
   hasActiveMusicTracks?: boolean;
   musicWidgetEnabled?: boolean;
 }
@@ -51,10 +56,17 @@ export function StoreFooter({
   youtubeUrl = "",
   zaloUrl = "",
   tiktokUrl = "",
+  footerSettings,
   hasActiveMusicTracks = false,
   musicWidgetEnabled = false,
 }: StoreFooterProps) {
   const safeLogoUrl = isSafeLogoUrl(logoUrl) ? logoUrl : null;
+  const customFooterLinks = footerSettings?.custom_links ?? [];
+  const copyrightText =
+    footerSettings?.copyright_text?.trim() || "Giao License Key tự động 24/7.";
+  const complianceNote =
+    footerSettings?.compliance_note?.trim() ||
+    "Tuân thủ bảo vệ dữ liệu cá nhân theo Nghị định 13/2023/NĐ-CP.";
 
   function handleEnableMusic() {
     if (typeof window === "undefined") return;
@@ -151,6 +163,25 @@ export function StoreFooter({
                   Chính sách hoàn tiền
                 </Link>
               </li>
+              {customFooterLinks.map((item, idx) => (
+                <li key={`footer-link-${item.href}-${idx}`}>
+                  {isSafeExternalLink(item.href) ? (
+                    <a
+                      href={item.href}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="inline-flex items-center gap-1 transition-colors hover:text-white"
+                    >
+                      <span>{item.label}</span>
+                      <ExternalLink className="h-3 w-3 opacity-70" aria-hidden="true" />
+                    </a>
+                  ) : (
+                    <Link href={item.href} className="transition-colors hover:text-white">
+                      {item.label}
+                    </Link>
+                  )}
+                </li>
+              ))}
             </ul>
           </div>
 
@@ -258,8 +289,10 @@ export function StoreFooter({
         </div>
 
         <div className="mt-8 flex flex-col items-start justify-between gap-2 border-t border-white/10 pt-6 text-xs text-slate-500 sm:flex-row sm:items-center">
-          <p>© 2026 {storeName}. Giao License Key tự động 24/7.</p>
-          <p>Tuân thủ bảo vệ dữ liệu cá nhân theo Nghị định 13/2023/NĐ-CP.</p>
+          <p>
+            © 2026 {storeName}. {copyrightText}
+          </p>
+          <p>{complianceNote}</p>
         </div>
       </div>
     </footer>

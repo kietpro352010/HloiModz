@@ -20,6 +20,7 @@ import { useState } from "react";
 export interface StoreHeaderProps {
   storeName: string;
   logoUrl?: string | null;
+  customNavLinks?: readonly { label: string; href: string }[];
   isAuthenticated?: boolean;
   userEmail?: string | null;
   balance?: number | null;
@@ -35,6 +36,15 @@ const PRIMARY_NAV_LINKS = [
   { href: "/support", label: "Hỗ trợ", icon: HelpCircle },
 ] as const;
 
+function isExternalNavHref(href: string): boolean {
+  try {
+    const parsed = new URL(href);
+    return parsed.protocol === "https:" || parsed.protocol === "http:";
+  } catch {
+    return false;
+  }
+}
+
 function isSafeLogoUrl(url: string | null | undefined): url is string {
   if (!url) return false;
   if (url.startsWith("/") && !url.startsWith("//")) return true;
@@ -49,6 +59,7 @@ function isSafeLogoUrl(url: string | null | undefined): url is string {
 export function StoreHeader({
   storeName,
   logoUrl = null,
+  customNavLinks = [],
   isAuthenticated = false,
   userEmail = null,
   balance = null,
@@ -111,6 +122,27 @@ export function StoreHeader({
               <span>{item.label}</span>
             </Link>
           ))}
+          {customNavLinks.map((item, idx) =>
+            isExternalNavHref(item.href) ? (
+              <a
+                key={`${item.href}-${idx}`}
+                href={item.href}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex items-center gap-1.5 rounded-xl px-2.5 py-2 text-xs font-medium text-purple-200 transition-colors hover:bg-white/5 hover:text-white lg:px-3"
+              >
+                <span>{item.label}</span>
+              </a>
+            ) : (
+              <Link
+                key={`${item.href}-${idx}`}
+                href={item.href}
+                className="inline-flex items-center gap-1.5 rounded-xl px-2.5 py-2 text-xs font-medium text-purple-200 transition-colors hover:bg-white/5 hover:text-white lg:px-3"
+              >
+                <span>{item.label}</span>
+              </Link>
+            )
+          )}
         </nav>
 
         <div className="flex items-center gap-2">
@@ -219,6 +251,29 @@ export function StoreHeader({
                   <item.icon className="h-4 w-4 text-[var(--accent-primary)]" aria-hidden="true" />
                   <span>{item.label}</span>
                 </Link>
+              </li>
+            ))}
+            {customNavLinks.map((item, idx) => (
+              <li key={`mobile-${item.href}-${idx}`}>
+                {isExternalNavHref(item.href) ? (
+                  <a
+                    href={item.href}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    onClick={() => setMobileMenuOpen(false)}
+                    className="flex min-h-10 items-center gap-2.5 rounded-xl px-3 py-2 text-sm font-medium text-purple-200 transition-colors hover:bg-white/5"
+                  >
+                    <span>{item.label}</span>
+                  </a>
+                ) : (
+                  <Link
+                    href={item.href}
+                    onClick={() => setMobileMenuOpen(false)}
+                    className="flex min-h-10 items-center gap-2.5 rounded-xl px-3 py-2 text-sm font-medium text-purple-200 transition-colors hover:bg-white/5"
+                  >
+                    <span>{item.label}</span>
+                  </Link>
+                )}
               </li>
             ))}
             {isStaff && (

@@ -152,6 +152,14 @@ export async function updateSiteSettingsSection(
       definedPatch.logo_url !== undefined
         ? definedPatch.logo_url
         : currentSettings.logo_url,
+    favicon_url:
+      definedPatch.favicon_url !== undefined
+        ? definedPatch.favicon_url
+        : currentSettings.favicon_url,
+    og_image_url:
+      definedPatch.og_image_url !== undefined
+        ? definedPatch.og_image_url
+        : currentSettings.og_image_url,
     theme: definedPatch.theme
       ? { ...currentSettings.theme, ...definedPatch.theme }
       : currentSettings.theme,
@@ -195,6 +203,21 @@ export async function updateSiteSettingsSection(
           ...definedPatch.homepage_sections,
         }
       : currentSettings.homepage_sections,
+    storefront_content: definedPatch.storefront_content
+      ? {
+          ...currentSettings.storefront_content,
+          ...definedPatch.storefront_content,
+          bottom_cta: definedPatch.storefront_content.bottom_cta
+            ? {
+                ...currentSettings.storefront_content.bottom_cta,
+                ...definedPatch.storefront_content.bottom_cta,
+              }
+            : currentSettings.storefront_content.bottom_cta,
+        }
+      : currentSettings.storefront_content,
+    footer: definedPatch.footer
+      ? { ...currentSettings.footer, ...definedPatch.footer }
+      : currentSettings.footer,
     support: definedPatch.support
       ? { ...currentSettings.support, ...definedPatch.support }
       : currentSettings.support,

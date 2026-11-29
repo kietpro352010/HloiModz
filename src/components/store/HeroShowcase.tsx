@@ -3,11 +3,17 @@
 import { Sparkles } from "lucide-react";
 import { MotionConfig, motion } from "motion/react";
 import Image from "next/image";
-import { useSyncExternalStore } from "react";
+import Link from "next/link";
+import { useSyncExternalStore, type ReactNode } from "react";
 import type { CharacterSlot } from "@/lib/validation/settings";
 
-export type CharacterSlotInput = Omit<CharacterSlot, "poster_url"> & {
+export type CharacterSlotInput = Omit<
+  CharacterSlot,
+  "poster_url" | "subtitle" | "href"
+> & {
   poster_url?: string | null;
+  subtitle?: string;
+  href?: string;
 };
 
 interface HeroShowcaseProps {
@@ -16,6 +22,30 @@ interface HeroShowcaseProps {
     sukuna: CharacterSlotInput;
     leon: CharacterSlotInput;
   };
+  eyebrow?: string;
+  title?: string;
+  description?: string;
+}
+
+function resolveSlotHref(raw: string | undefined): {
+  href: string;
+  external: boolean;
+} | null {
+  if (!raw) return null;
+  const trimmed = raw.trim();
+  if (!trimmed) return null;
+  if (trimmed.startsWith("/") && !trimmed.startsWith("//")) {
+    return { href: trimmed, external: false };
+  }
+  try {
+    const parsed = new URL(trimmed);
+    if (parsed.protocol === "https:" || parsed.protocol === "http:") {
+      return { href: trimmed, external: true };
+    }
+  } catch {
+    return null;
+  }
+  return null;
 }
 
 type SlotKey = "gojo" | "sukuna" | "leon";
@@ -272,7 +302,12 @@ function SlotMedia({
   );
 }
 
-export function HeroShowcase({ slots }: HeroShowcaseProps) {
+export function HeroShowcase({
+  slots,
+  eyebrow = "Showcase Slots",
+  title = "Không Gian Trưng Bày Chủ Đề",
+  description = "Tùy chỉnh trực tiếp hình ảnh/video hoặc giữ nguyên đồ họa vector mặc định từ trang quản trị.",
+}: HeroShowcaseProps) {
   const isDesktop = useSyncExternalStore(
     subscribeDesktopViewport,
     getDesktopSnapshot,
@@ -293,30 +328,27 @@ export function HeroShowcase({ slots }: HeroShowcaseProps) {
         <div className="mb-6 flex flex-col gap-2 sm:flex-row sm:items-end sm:justify-between">
           <div>
             <p className="font-mono text-xs uppercase tracking-widest text-[var(--accent-primary)]">
-              Showcase Slots
+              {eyebrow}
             </p>
             <h2
               id="showcase-heading"
               className="mt-1 text-xl font-bold tracking-tight text-[var(--text-primary)] sm:text-2xl"
             >
-              Không Gian Trưng Bày Chủ Đề
+              {title}
             </h2>
           </div>
-          <p className="text-xs text-slate-400">
-            Tùy chỉnh trực tiếp hình ảnh/video hoặc giữ nguyên đồ họa vector mặc định từ trang quản trị.
-          </p>
+          {description && (
+            <p className="text-xs text-slate-400">{description}</p>
+          )}
         </div>
 
         <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
           {SLOT_CONFIGS.map((cfg) => {
             const slot = slots[cfg.key];
-            return (
-              <motion.article
-                key={cfg.key}
-                whileHover={{ y: -2 }}
-                transition={{ duration: 0.18, ease: [0.23, 1, 0.32, 1] }}
-                className="group commercial-card-glow overflow-hidden rounded-2xl border border-white/10 bg-[var(--bg-secondary)]"
-              >
+            const subtitle = slot.subtitle?.trim() || cfg.subtitle;
+            const linkTarget = resolveSlotHref(slot.href);
+            const cardBody: ReactNode = (
+              <>
                 <div className="relative aspect-[16/10] w-full overflow-hidden border-b border-white/10">
                   <SlotMedia
                     slotKey={cfg.key}
@@ -336,12 +368,43 @@ export function HeroShowcase({ slots }: HeroShowcaseProps) {
                     <h3 className="truncate text-sm font-semibold text-[var(--text-primary)]">
                       {slot.label}
                     </h3>
-                    <p className="truncate text-xs text-slate-400">{cfg.subtitle}</p>
+                    <p className="truncate text-xs text-slate-400">{subtitle}</p>
                   </div>
                   <span className="shrink-0 rounded-lg border border-white/10 bg-[var(--bg-primary)] px-2 py-0.5 font-mono text-[11px] uppercase text-slate-300">
                     {slot.media_type}
                   </span>
                 </div>
+              </>
+            );
+
+            return (
+              <motion.article
+                key={cfg.key}
+                whileHover={{ y: -2 }}
+                transition={{ duration: 0.18, ease: [0.23, 1, 0.32, 1] }}
+                className="group commercial-card-glow overflow-hidden rounded-2xl border border-white/10 bg-[var(--bg-secondary)]"
+              >
+                {linkTarget ? (
+                  linkTarget.external ? (
+                    <a
+                      href={linkTarget.href}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="block focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent-primary)]"
+                    >
+                      {cardBody}
+                    </a>
+                  ) : (
+                    <Link
+                      href={linkTarget.href}
+                      className="block focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent-primary)]"
+                    >
+                      {cardBody}
+                    </Link>
+                  )
+                ) : (
+                  cardBody
+                )}
               </motion.article>
             );
           })}

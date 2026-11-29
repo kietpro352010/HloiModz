@@ -6,12 +6,18 @@ export interface CommercialFaqSectionProps {
   items: FaqItem[];
   supportEmail?: string;
   discordUrl?: string;
+  eyebrow?: string;
+  title?: string;
+  description?: string;
 }
 
 export function CommercialFaqSection({
   items,
   supportEmail = "",
   discordUrl = "",
+  eyebrow = "Giải đáp & Cam kết",
+  title = "Câu Hỏi Thường Gặp Về Giao Key & Bảo Hành",
+  description = "Thông tin minh bạch về tốc độ xử lý giao dịch, đối soát ZaloPay và quyền lợi hoàn tiền vào số dư ví.",
 }: CommercialFaqSectionProps) {
   if (items.length === 0) {
     return null;
@@ -35,18 +41,19 @@ export function CommercialFaqSection({
       <div className="grid gap-8 rounded-2xl border border-white/10 bg-[var(--bg-secondary)]/85 p-6 sm:p-8 lg:grid-cols-12">
         <div className="space-y-4 lg:col-span-5">
           <p className="font-mono text-xs uppercase tracking-widest text-[var(--accent-primary)]">
-            Giải đáp &amp; Cam kết
+            {eyebrow}
           </p>
           <h2
             id="faq-heading"
             className="text-xl font-bold tracking-tight text-[var(--text-primary)] sm:text-2xl"
           >
-            Câu Hỏi Thường Gặp Về Giao Key &amp; Bảo Hành
+            {title}
           </h2>
-          <p className="text-xs leading-relaxed text-slate-400 sm:text-sm">
-            Thông tin minh bạch về tốc độ xử lý giao dịch, đối soát ZaloPay và
-            quyền lợi hoàn tiền vào số dư ví.
-          </p>
+          {description && (
+            <p className="text-xs leading-relaxed text-slate-400 sm:text-sm">
+              {description}
+            </p>
+          )}
 
           <div className="space-y-2 rounded-xl border border-white/10 bg-[var(--bg-primary)]/80 p-4 text-xs">
             <div className="flex items-center gap-2 font-semibold text-[var(--text-primary)]">
