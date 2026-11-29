@@ -2,6 +2,7 @@ import "server-only";
 import { cache } from "react";
 import { redirect } from "next/navigation";
 import { connection } from "next/server";
+import { formatAccountHandle } from "@/lib/auth/username";
 import { tryCreateAdminClient } from "@/lib/supabase/admin";
 import { tryCreateClient } from "@/lib/supabase/server";
 import type { Profile, StaffPermissionKey } from "@/lib/supabase/types";
@@ -33,6 +34,7 @@ export class AuthorizationError extends Error {
 
 export interface AuthContext {
   userId: string;
+  username: string;
   email: string;
   profile: Profile;
 }
@@ -104,13 +106,13 @@ export const getAuthContext = cache(async (): Promise<AuthContext | null> => {
 
   let profile = profileRow;
   const bootstrapEmail = process.env.INITIAL_ADMIN_EMAIL?.trim().toLowerCase();
-  const effectiveEmail = (user.email ?? profile.email).trim().toLowerCase();
+  const normalizedEmail = (user.email ?? profile.email).trim().toLowerCase();
 
   if (
     profile.role === "member" &&
     !profile.is_banned &&
     bootstrapEmail &&
-    bootstrapEmail === effectiveEmail
+    bootstrapEmail === normalizedEmail
   ) {
     try {
       const admin = tryCreateAdminClient();
@@ -134,9 +136,15 @@ export const getAuthContext = cache(async (): Promise<AuthContext | null> => {
     }
   }
 
+  const effectiveEmail = user.email ?? profile.email;
+
   return {
     userId: user.id,
-    email: user.email ?? profile.email,
+    username: formatAccountHandle({
+      username: profile.username,
+      email: effectiveEmail,
+    }),
+    email: effectiveEmail,
     profile,
   };
 });

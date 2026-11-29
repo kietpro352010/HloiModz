@@ -54,6 +54,7 @@ export type Database = {
       profiles: {
         Row: {
           id: string;
+          username: string;
           email: string;
           full_name: string;
           avatar_url: string | null;
@@ -67,6 +68,7 @@ export type Database = {
         };
         Insert: {
           id: string;
+          username?: string;
           email: string;
           full_name?: string;
           avatar_url?: string | null;
@@ -80,6 +82,7 @@ export type Database = {
         };
         Update: {
           id?: string;
+          username?: string;
           email?: string;
           full_name?: string;
           avatar_url?: string | null;
@@ -859,6 +862,10 @@ export type Database = {
       admin_get_product_free_code: {
         Args: { p_product_id: string };
         Returns: string | null;
+      };
+      bootstrap_default_admin_account: {
+        Args: { p_user_id: string };
+        Returns: Json;
       };
     };
     Enums: Record<string, never>;

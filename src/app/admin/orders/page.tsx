@@ -8,6 +8,7 @@ import {
 } from "@/components/admin/OrdersAdminClient";
 import { ErrorState } from "@/components/shared/ErrorState";
 import { getAdminPageAccessOrRedirect } from "@/lib/auth/guards";
+import { formatAccountHandle } from "@/lib/auth/username";
 import { tryCreateClient } from "@/lib/supabase/server";
 import type { OrderStatus } from "@/lib/supabase/types";
 import { DEFAULT_PAGE_SIZE, getPaginationRange } from "@/lib/utils/pagination";
@@ -84,7 +85,7 @@ async function OrdersAdminContent({
     const { data: matchingProfiles } = await supabase
       .from("profiles")
       .select("id")
-      .ilike("email", `%${escapeIlikePattern(q)}%`)
+      .or(`username.ilike.${escaped},email.ilike.${escaped}`)
       .limit(50);
 
     const matchingUserIds = (matchingProfiles ?? []).map((p) => p.id);
@@ -124,7 +125,7 @@ async function OrdersAdminContent({
 
   const [profilesRes, productsRes] = await Promise.all([
     userIds.length > 0
-      ? supabase.from("profiles").select("id, email").in("id", userIds)
+      ? supabase.from("profiles").select("id, username, email").in("id", userIds)
       : Promise.resolve({ data: [] }),
     productIds.length > 0
       ? supabase.from("products").select("id, name").in("id", productIds)
@@ -132,7 +133,7 @@ async function OrdersAdminContent({
   ]);
 
   const emailMap = new Map(
-    (profilesRes.data ?? []).map((p) => [p.id, p.email])
+    (profilesRes.data ?? []).map((p) => [p.id, `@${formatAccountHandle(p)}`])
   );
   const productMap = new Map(
     (productsRes.data ?? []).map((p) => [p.id, p.name])

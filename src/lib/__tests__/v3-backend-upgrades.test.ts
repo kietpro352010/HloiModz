@@ -36,6 +36,7 @@ const MIGRATION_FILES = [
   "supabase/migrations/202611290005_v3_optimizations.sql",
   "supabase/migrations/202611290006_v4_manual_and_free_modes.sql",
   "supabase/migrations/202611290007_v4_1_security_and_admin_ux.sql",
+  "supabase/migrations/202611290008_v4_2_username_auth_and_default_admin.sql",
 ];
 
 const USER_1_ID = "10000000-0000-4000-8000-000000000001";
@@ -128,6 +129,7 @@ async function asRole<T>(
 function makeProfile(overrides: Partial<Profile> = {}): Profile {
   return {
     id: USER_1_ID,
+    username: "owner",
     email: "owner@hloimods.vn",
     full_name: "Owner",
     avatar_url: null,

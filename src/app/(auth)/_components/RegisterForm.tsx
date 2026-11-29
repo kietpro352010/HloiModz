@@ -4,9 +4,9 @@ import { zodResolver } from "@hookform/resolvers/zod";
 import {
   AlertCircle,
   ArrowRight,
+  AtSign,
   CheckCircle2,
   Lock,
-  Mail,
   User,
 } from "lucide-react";
 import Link from "next/link";
@@ -31,8 +31,8 @@ export function RegisterForm() {
   } = useForm<RegisterInput>({
     resolver: zodResolver(registerSchema),
     defaultValues: {
+      username: "",
       fullName: "",
-      email: "",
       password: "",
       confirmPassword: "",
     },
@@ -49,7 +49,7 @@ export function RegisterForm() {
       if (!result) return;
       if (result.ok) {
         setSuccessMessage(
-          result.message ?? "Đăng ký thành công! Vui lòng kiểm tra email."
+          result.message ?? "Đăng ký thành công! Bạn có thể đăng nhập ngay."
         );
       } else {
         setServerError(result.message ?? "Không thể hoàn tất đăng ký.");
@@ -64,7 +64,7 @@ export function RegisterForm() {
           Tạo tài khoản mới
         </h1>
         <p className="text-sm text-slate-400">
-          Nhận key tự động và theo dõi lịch sử giao dịch an toàn
+          Chỉ cần Tên đăng nhập duy nhất &amp; mật khẩu — không cần Gmail
         </p>
       </div>
 
@@ -101,10 +101,33 @@ export function RegisterForm() {
       <form onSubmit={handleSubmit(onSubmit)} className="space-y-4" noValidate>
         <div className="space-y-1.5">
           <label
+            htmlFor="register-username"
+            className="block text-sm font-medium text-slate-200"
+          >
+            Tên đăng nhập
+          </label>
+          <div className="relative">
+            <AtSign className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
+            <input
+              id="register-username"
+              type="text"
+              autoComplete="username"
+              placeholder="VD: hloi_user01 (chữ thường, số, _)"
+              className="w-full rounded-xl border border-white/10 bg-[#06060A] py-2.5 pl-10 pr-3.5 text-sm text-[#F8FAFC] placeholder:text-slate-500 focus:border-[#A855F7] focus:outline-none focus:ring-1 focus:ring-[#A855F7]"
+              {...register("username")}
+            />
+          </div>
+          {errors.username && (
+            <p className="text-xs text-red-400">{errors.username.message}</p>
+          )}
+        </div>
+
+        <div className="space-y-1.5">
+          <label
             htmlFor="register-fullname"
             className="block text-sm font-medium text-slate-200"
           >
-            Họ và tên
+            Tên hiển thị (tùy chọn)
           </label>
           <div className="relative">
             <User className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
@@ -112,36 +135,13 @@ export function RegisterForm() {
               id="register-fullname"
               type="text"
               autoComplete="name"
-              placeholder="Nguyễn Văn A"
+              placeholder="Bỏ trống sẽ lấy theo tên đăng nhập"
               className="w-full rounded-xl border border-white/10 bg-[#06060A] py-2.5 pl-10 pr-3.5 text-sm text-[#F8FAFC] placeholder:text-slate-500 focus:border-[#A855F7] focus:outline-none focus:ring-1 focus:ring-[#A855F7]"
               {...register("fullName")}
             />
           </div>
           {errors.fullName && (
             <p className="text-xs text-red-400">{errors.fullName.message}</p>
-          )}
-        </div>
-
-        <div className="space-y-1.5">
-          <label
-            htmlFor="register-email"
-            className="block text-sm font-medium text-slate-200"
-          >
-            Email
-          </label>
-          <div className="relative">
-            <Mail className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
-            <input
-              id="register-email"
-              type="email"
-              autoComplete="email"
-              placeholder="ban@example.com"
-              className="w-full rounded-xl border border-white/10 bg-[#06060A] py-2.5 pl-10 pr-3.5 text-sm text-[#F8FAFC] placeholder:text-slate-500 focus:border-[#A855F7] focus:outline-none focus:ring-1 focus:ring-[#A855F7]"
-              {...register("email")}
-            />
-          </div>
-          {errors.email && (
-            <p className="text-xs text-red-400">{errors.email.message}</p>
           )}
         </div>
 

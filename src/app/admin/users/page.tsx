@@ -79,7 +79,9 @@ async function UsersAdminContent({
 
   if (q) {
     const escaped = `"%${escapeIlikePattern(q)}%"`;
-    query = query.or(`email.ilike.${escaped},full_name.ilike.${escaped}`);
+    query = query.or(
+      `username.ilike.${escaped},full_name.ilike.${escaped},email.ilike.${escaped}`
+    );
   }
   if (roleFilter) {
     query = query.eq("role", roleFilter);

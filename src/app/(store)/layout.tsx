@@ -80,7 +80,7 @@ async function StoreShell({ children }: { children: ReactNode }) {
         storeName={settings.store_name}
         logoUrl={settings.logo_url}
         isAuthenticated={Boolean(ctx)}
-        userEmail={ctx?.email ?? null}
+        userEmail={ctx ? `@${ctx.username}` : null}
         balance={ctx?.profile.balance ?? null}
         isStaff={isStaff}
         hasGlobalBroadcast={hasGlobalBroadcast}

@@ -4,6 +4,7 @@ import {
   Ban,
   CheckCircle2,
   Coins,
+  KeyRound,
   Search,
   Shield,
   Unlock,
@@ -14,10 +15,12 @@ import { useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
 import {
   adminAdjustBalanceAction,
+  adminResetUserPasswordAction,
   adminSetUserBanAction,
   adminUpdateUserRoleAction,
 } from "@/app/admin/users/actions";
 import { PaginationBar } from "@/components/shared/PaginationBar";
+import { formatAccountHandle } from "@/lib/auth/username";
 import {
   STAFF_PERMISSION_KEYS,
   type Profile,
@@ -94,6 +97,11 @@ export function UsersAdminClient({
     buildEmptyPermissions
   );
   const [roleReason, setRoleReason] = useState("");
+
+  // Reset Password Modal
+  const [pwTarget, setPwTarget] = useState<Profile | null>(null);
+  const [pwNewValue, setPwNewValue] = useState("");
+  const [pwReason, setPwReason] = useState("");
 
   const pushFilters = (overrides?: {
     q?: string;
@@ -174,6 +182,27 @@ export function UsersAdminClient({
     });
   };
 
+  const handleResetPasswordSubmit = (e: React.FormEvent<HTMLFormElement>) => {
+    e.preventDefault();
+    if (!pwTarget) return;
+    setFeedback(null);
+
+    startTransition(async () => {
+      const res = await adminResetUserPasswordAction({
+        targetUserId: pwTarget.id,
+        newPassword: pwNewValue,
+        reason: pwReason,
+      });
+      setFeedback({ type: res.ok ? "success" : "error", text: res.message });
+      if (res.ok) {
+        setPwTarget(null);
+        setPwNewValue("");
+        setPwReason("");
+        router.refresh();
+      }
+    });
+  };
+
   return (
     <div className="space-y-6">
       <div>
@@ -181,7 +210,7 @@ export function UsersAdminClient({
           Quản lý Người dùng &amp; Phân quyền
         </h1>
         <p className="text-xs text-slate-400">
-          Tìm kiếm thành viên, khóa/mở khóa tài khoản, điều chỉnh số dư và cấp 9 quyền nhân viên (Admin).
+          Tìm kiếm thành viên theo tên đăng nhập, khóa/mở khóa, đặt lại mật khẩu, điều chỉnh số dư và phân quyền nhân viên (Admin).
         </p>
       </div>
 
@@ -222,7 +251,7 @@ export function UsersAdminClient({
             type="search"
             value={searchInput}
             onChange={(e) => setSearchInput(e.target.value)}
-            placeholder="Tìm theo email hoặc họ tên..."
+            placeholder="Tìm theo tên đăng nhập hoặc tên hiển thị..."
             className="w-full rounded-xl border border-white/10 bg-[#06060A] py-2 pr-3 pl-9 text-xs text-[#F8FAFC] placeholder:text-slate-500"
           />
         </div>
@@ -289,6 +318,7 @@ export function UsersAdminClient({
             <div className="space-y-3 md:hidden">
               {users.map((u) => {
                 const isSelf = u.id === currentUserId;
+                const handle = formatAccountHandle(u);
                 return (
                   <div
                     key={u.id}
@@ -297,10 +327,10 @@ export function UsersAdminClient({
                     <div className="flex items-start justify-between gap-2">
                       <div className="min-w-0">
                         <p className="truncate font-semibold text-[#F8FAFC]">
-                          {u.full_name || "Chưa đặt tên"}
+                          {u.full_name || `@${handle}`}
                         </p>
                         <p className="truncate font-mono text-[11px] text-slate-400">
-                          {u.email}
+                          @{handle}
                         </p>
                       </div>
                       <span className="shrink-0 font-mono font-bold text-[#c084fc]">
@@ -323,13 +353,13 @@ export function UsersAdminClient({
                     </div>
                     <div className="flex flex-wrap gap-2 pt-1">
                       <Link
-                        href={`/admin/orders?q=${encodeURIComponent(u.email)}`}
+                        href={`/admin/orders?q=${encodeURIComponent(handle)}`}
                         className="rounded-lg border border-white/10 bg-[#0F0B1A] px-2.5 py-1 text-slate-200 hover:border-white/25"
                       >
                         Đơn hàng
                       </Link>
                       <Link
-                        href={`/admin/transactions?q=${encodeURIComponent(u.email)}`}
+                        href={`/admin/transactions?q=${encodeURIComponent(handle)}`}
                         className="rounded-lg border border-white/10 bg-[#0F0B1A] px-2.5 py-1 text-slate-200 hover:border-white/25"
                       >
                         Giao dịch
@@ -357,6 +387,17 @@ export function UsersAdminClient({
                             className="rounded-lg border border-blue-500/30 bg-blue-500/10 px-2.5 py-1 text-blue-200"
                           >
                             Điều chỉnh ví
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setPwTarget(u);
+                              setPwNewValue("");
+                              setPwReason("");
+                            }}
+                            className="rounded-lg border border-amber-500/30 bg-amber-500/10 px-2.5 py-1 text-amber-200"
+                          >
+                            Đổi MK
                           </button>
                           <button
                             type="button"
@@ -396,11 +437,12 @@ export function UsersAdminClient({
                 <tbody className="divide-y divide-white/5">
                   {users.map((u) => {
                     const isSelf = u.id === currentUserId;
+                    const handle = formatAccountHandle(u);
                     return (
                       <tr key={u.id} className="text-slate-200">
                         <td className="py-3 pr-4">
                           <div className="font-semibold text-[#F8FAFC]">
-                            {u.full_name || "Chưa đặt tên"}
+                            {u.full_name || `@${handle}`}
                             {isSelf && (
                               <span className="ml-2 rounded bg-white/10 px-1.5 py-0.5 text-[10px] text-slate-300">
                                 Bạn
@@ -408,7 +450,7 @@ export function UsersAdminClient({
                             )}
                           </div>
                           <div className="font-mono text-[11px] text-slate-400">
-                            {u.email}
+                            @{handle}
                           </div>
                         </td>
                         <td className="py-3 pr-4">
@@ -433,13 +475,13 @@ export function UsersAdminClient({
                         <td className="py-3 text-right">
                           <div className="inline-flex flex-wrap justify-end items-center gap-1.5">
                             <Link
-                              href={`/admin/orders?q=${encodeURIComponent(u.email)}`}
+                              href={`/admin/orders?q=${encodeURIComponent(handle)}`}
                               className="inline-flex items-center gap-1 rounded-lg border border-white/10 bg-[#06060A] px-2 py-1.5 text-slate-300 hover:border-white/25 hover:text-white"
                             >
                               <span>Đơn hàng</span>
                             </Link>
                             <Link
-                              href={`/admin/transactions?q=${encodeURIComponent(u.email)}`}
+                              href={`/admin/transactions?q=${encodeURIComponent(handle)}`}
                               className="inline-flex items-center gap-1 rounded-lg border border-white/10 bg-[#06060A] px-2 py-1.5 text-slate-300 hover:border-white/25 hover:text-white"
                             >
                               <span>Giao dịch</span>
@@ -474,6 +516,18 @@ export function UsersAdminClient({
                                 >
                                   <Coins className="h-3.5 w-3.5" />
                                   <span>Số dư</span>
+                                </button>
+                                <button
+                                  type="button"
+                                  onClick={() => {
+                                    setPwTarget(u);
+                                    setPwNewValue("");
+                                    setPwReason("");
+                                  }}
+                                  className="inline-flex items-center gap-1 rounded-lg border border-amber-500/30 bg-amber-500/10 px-2.5 py-1.5 text-amber-200 hover:bg-amber-500/20"
+                                >
+                                  <KeyRound className="h-3.5 w-3.5" />
+                                  <span>Đổi MK</span>
                                 </button>
                                 <button
                                   type="button"
@@ -789,6 +843,87 @@ export function UsersAdminClient({
                   className="rounded-xl bg-gradient-to-r from-[#A855F7] to-[#3B82F6] px-4 py-2 font-semibold text-white"
                 >
                   {isPending ? "Đang lưu..." : "Lưu phân quyền"}
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+
+      {/* Reset User Password Modal */}
+      {pwTarget && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-label="Đặt lại mật khẩu tài khoản"
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-4 backdrop-blur-sm"
+        >
+          <div className="w-full max-w-md rounded-2xl border border-white/15 bg-[#0F0B1A] p-6">
+            <div className="mb-4 flex items-center justify-between border-b border-white/10 pb-3">
+              <h2 className="text-base font-bold text-[#F8FAFC]">
+                Đặt lại mật khẩu (Admin)
+              </h2>
+              <button
+                type="button"
+                onClick={() => setPwTarget(null)}
+                className="rounded-lg p-1 text-slate-400 hover:bg-white/10"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+            <form onSubmit={handleResetPasswordSubmit} className="space-y-4 text-xs">
+              <div className="rounded-xl border border-white/10 bg-[#06060A] p-3">
+                <p className="font-semibold text-[#F8FAFC]">
+                  {pwTarget.full_name || `@${formatAccountHandle(pwTarget)}`}
+                </p>
+                <p className="mt-0.5 font-mono text-slate-400">
+                  @{formatAccountHandle(pwTarget)}
+                </p>
+              </div>
+              <div className="space-y-1">
+                <label className="block font-medium text-slate-200">
+                  Mật khẩu mới (tối thiểu 8 ký tự)
+                </label>
+                <input
+                  type="password"
+                  required
+                  minLength={8}
+                  maxLength={128}
+                  value={pwNewValue}
+                  onChange={(e) => setPwNewValue(e.target.value)}
+                  placeholder="Nhập mật khẩu mới..."
+                  className="w-full rounded-xl border border-white/10 bg-[#06060A] px-3 py-2 text-[#F8FAFC]"
+                />
+              </div>
+              <div className="space-y-1">
+                <label className="block font-medium text-slate-200">
+                  Lý do đặt lại (tối thiểu 5 ký tự)
+                </label>
+                <textarea
+                  rows={2}
+                  required
+                  minLength={5}
+                  maxLength={500}
+                  value={pwReason}
+                  onChange={(e) => setPwReason(e.target.value)}
+                  placeholder="Ví dụ: Khách quên mật khẩu, cấp lại theo yêu cầu..."
+                  className="w-full rounded-xl border border-white/10 bg-[#06060A] px-3 py-2 text-[#F8FAFC]"
+                />
+              </div>
+              <div className="flex justify-end gap-2 pt-2">
+                <button
+                  type="button"
+                  onClick={() => setPwTarget(null)}
+                  className="rounded-xl border border-white/10 px-4 py-2 text-slate-300"
+                >
+                  Hủy
+                </button>
+                <button
+                  type="submit"
+                  disabled={isPending}
+                  className="rounded-xl bg-gradient-to-r from-[#A855F7] to-[#3B82F6] px-4 py-2 font-semibold text-white"
+                >
+                  {isPending ? "Đang cập nhật..." : "Lưu mật khẩu mới"}
                 </button>
               </div>
             </form>

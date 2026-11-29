@@ -1,4 +1,4 @@
-import { LogOut, ShieldAlert, ShieldCheck } from "lucide-react";
+import { KeyRound, LogOut, ShieldAlert, ShieldCheck } from "lucide-react";
 import Link from "next/link";
 import { Suspense, type ReactNode } from "react";
 import { logoutAction } from "@/app/(auth)/actions";
@@ -65,9 +65,16 @@ async function AdminGate({ children }: { children: ReactNode }) {
             </span>
           </Link>
           <div className="flex items-center gap-3">
-            <span className="hidden text-xs text-slate-400 sm:inline">
-              {access.ctx.email}
+            <span className="hidden font-mono text-xs text-slate-300 sm:inline">
+              @{access.ctx.username}
             </span>
+            <Link
+              href="/account#change-password"
+              className="inline-flex items-center gap-1 rounded-lg border border-white/10 px-2.5 py-1.5 text-xs text-slate-300 hover:border-[#A855F7]/40 hover:text-white"
+            >
+              <KeyRound className="h-3.5 w-3.5 text-[#A855F7]" />
+              <span>Đổi MK</span>
+            </Link>
             <Link
               href="/"
               className="rounded-lg border border-white/10 px-3 py-1.5 text-xs text-slate-300 hover:border-white/25"
@@ -87,7 +94,10 @@ async function AdminGate({ children }: { children: ReactNode }) {
         </div>
       </header>
 
-      <AdminNav role={access.ctx.profile.role} email={access.ctx.email} />
+      <AdminNav
+        role={access.ctx.profile.role}
+        email={`@${access.ctx.username}`}
+      />
 
       <div className="mx-auto max-w-7xl px-4 py-8 sm:px-6">{children}</div>
     </div>

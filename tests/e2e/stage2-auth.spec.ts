@@ -54,11 +54,15 @@ test.describe("Stage 2 — Auth Routes, Proxy Gating & System Pages", () => {
       "Chưa cấu hình Supabase Auth"
     );
 
-    // Client Zod validation on invalid email
-    await page.getByLabel("Email").fill("not-an-email");
+    // Client Zod validation on invalid username
+    await page.getByLabel("Tên đăng nhập").fill("!!invalid");
     await page.getByLabel("Mật khẩu").fill("secret123");
     await page.getByRole("button", { name: "Đăng nhập" }).click();
-    await expect(page.getByText("Email không hợp lệ.")).toBeVisible();
+    await expect(
+      page.getByText(
+        "Tên đăng nhập chỉ gồm chữ thường, số và dấu gạch dưới (a-z, 0-9, _)."
+      )
+    ).toBeVisible();
 
     await page.goto("/register");
     await expect(

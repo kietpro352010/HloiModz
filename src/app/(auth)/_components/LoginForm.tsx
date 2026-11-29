@@ -1,7 +1,7 @@
 "use client";
 
 import { zodResolver } from "@hookform/resolvers/zod";
-import { AlertCircle, ArrowRight, Lock, Mail } from "lucide-react";
+import { AlertCircle, ArrowRight, Lock, User } from "lucide-react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { useState, useTransition } from "react";
@@ -37,7 +37,7 @@ export function LoginForm() {
   } = useForm<LoginInput>({
     resolver: zodResolver(loginSchema),
     defaultValues: {
-      email: "",
+      username: "",
       password: "",
       next: nextPath,
     },
@@ -64,7 +64,7 @@ export function LoginForm() {
           Đăng nhập tài khoản
         </h1>
         <p className="text-sm text-slate-400">
-          Quản lý ví ZaloPay, đơn hàng và License Key của bạn
+          Đăng nhập bằng tên đăng nhập (không cần Gmail) để nạp ví &amp; mua key
         </p>
       </div>
 
@@ -91,24 +91,24 @@ export function LoginForm() {
       <form onSubmit={handleSubmit(onSubmit)} className="space-y-4" noValidate>
         <div className="space-y-1.5">
           <label
-            htmlFor="login-email"
+            htmlFor="login-username"
             className="block text-sm font-medium text-slate-200"
           >
-            Email
+            Tên đăng nhập
           </label>
           <div className="relative">
-            <Mail className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
+            <User className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
             <input
-              id="login-email"
-              type="email"
-              autoComplete="email"
-              placeholder="ban@example.com"
+              id="login-username"
+              type="text"
+              autoComplete="username"
+              placeholder="Nhập tên đăng nhập (VD: hloi_user01)"
               className="w-full rounded-xl border border-white/10 bg-[#06060A] py-2.5 pl-10 pr-3.5 text-sm text-[#F8FAFC] placeholder:text-slate-500 focus:border-[#A855F7] focus:outline-none focus:ring-1 focus:ring-[#A855F7]"
-              {...register("email")}
+              {...register("username")}
             />
           </div>
-          {errors.email && (
-            <p className="text-xs text-red-400">{errors.email.message}</p>
+          {errors.username && (
+            <p className="text-xs text-red-400">{errors.username.message}</p>
           )}
         </div>
 

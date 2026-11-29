@@ -12,6 +12,10 @@ import {
   requirePermission,
   requireStaff,
 } from "@/lib/auth/guards";
+import {
+  formatAccountHandle,
+  usernameToInternalEmail,
+} from "@/lib/auth/username";
 import { isBypassedProxyPath, isProtectedProxyPath } from "@/lib/auth/routes";
 import {
   isTurnstileConfigured,
@@ -43,6 +47,7 @@ import { proxy } from "@/proxy";
 function makeProfile(overrides: Partial<Profile> = {}): Profile {
   return {
     id: "11111111-1111-4111-8111-111111111111",
+    username: "test_user",
     email: "user@hloimods.test",
     full_name: "Test User",
     avatar_url: null,
@@ -63,33 +68,56 @@ describe("Stage 2 — Validation, Security Guards, Proxy & Rate Limiter", () => 
     vi.unstubAllEnvs();
   });
 
-  describe("Zod Auth Schemas", () => {
-    it("trims and lowercases email on loginSchema and rejects whitespace password", () => {
+  describe("Zod Auth Schemas (Username Auth)", () => {
+    it("trims and lowercases username on loginSchema and rejects invalid characters or blank password", () => {
       const valid = loginSchema.safeParse({
-        email: "  USER@Example.COM ",
+        username: "  HLoi_User01 ",
         password: "  Secret123! ",
       });
       expect(valid.success).toBe(true);
       if (valid.success) {
-        expect(valid.data.email).toBe("user@example.com");
+        expect(valid.data.username).toBe("hloi_user01");
         expect(valid.data.password).toBe("Secret123!");
+        expect(usernameToInternalEmail(valid.data.username)).toBe(
+          "hloi_user01@users.hloimods.local"
+        );
       }
 
+      const badChars = loginSchema.safeParse({
+        username: "user@gmail.com",
+        password: "Secret123!",
+      });
+      expect(badChars.success).toBe(false);
+
       const blankPw = loginSchema.safeParse({
-        email: "user@example.com",
+        username: "valid_user",
         password: "   ",
       });
       expect(blankPw.success).toBe(false);
     });
 
-    it("validates password confirmation and length on registerSchema & resetPasswordSchema", () => {
+    it("blocks reserved 'admin' username on registerSchema, validates password confirmation, and formats handles", () => {
+      const reservedAdmin = registerSchema.safeParse({
+        username: "ADMIN",
+        password: "Password123",
+        confirmPassword: "Password123",
+      });
+      expect(reservedAdmin.success).toBe(false);
+
       const mismatch = registerSchema.safeParse({
+        username: "member_01",
         fullName: "  Nguyen Van A ",
-        email: "a@example.com",
         password: "Password123",
         confirmPassword: "Password456",
       });
       expect(mismatch.success).toBe(false);
+
+      const validReg = registerSchema.safeParse({
+        username: "Member_02",
+        password: "Password123",
+        confirmPassword: "Password123",
+      });
+      expect(validReg.success).toBe(true);
 
       const shortReset = resetPasswordSchema.safeParse({
         password: "123",
@@ -98,12 +126,22 @@ describe("Stage 2 — Validation, Security Guards, Proxy & Rate Limiter", () => 
       expect(shortReset.success).toBe(false);
 
       const validForgot = forgotPasswordSchema.safeParse({
-        email: "  ADMIN@HLOIMODS.VN ",
+        username: "  Member_03 ",
       });
       expect(validForgot.success).toBe(true);
       if (validForgot.success) {
-        expect(validForgot.data.email).toBe("admin@hloimods.vn");
+        expect(validForgot.data.username).toBe("member_03");
       }
+
+      expect(
+        formatAccountHandle({ email: "admin@users.hloimods.local" })
+      ).toBe("admin");
+      expect(
+        formatAccountHandle({
+          username: "hloi_vip",
+          email: "hloi_vip@users.hloimods.local",
+        })
+      ).toBe("hloi_vip");
     });
   });
 

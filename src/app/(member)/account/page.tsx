@@ -105,9 +105,11 @@ async function AccountContent() {
 
               <div>
                 <h1 className="text-xl font-bold text-[var(--text-primary)]">
-                  {ctx.profile.full_name || "Tài khoản của tôi"}
+                  {ctx.profile.full_name || `@${ctx.username}`}
                 </h1>
-                <p className="text-sm text-slate-400">{ctx.email}</p>
+                <p className="font-mono text-sm text-[var(--accent-primary)]">
+                  @{ctx.username}
+                </p>
               </div>
             </div>
 
@@ -196,8 +198,8 @@ async function AccountContent() {
               Chỉnh sửa hồ sơ
             </h2>
             <p className="mt-1 text-xs text-slate-400">
-              Bạn chỉ có thể cập nhật họ tên hiển thị và ảnh đại diện. Email,
-              vai trò và số dư ví được bảo vệ ở cấp độ máy chủ.
+              Bạn chỉ có thể cập nhật tên hiển thị và ảnh đại diện. Tên đăng
+              nhập, vai trò và số dư ví được bảo vệ ở cấp độ máy chủ.
             </p>
           </div>
 
@@ -207,7 +209,10 @@ async function AccountContent() {
           />
         </section>
 
-        <section className="rounded-2xl border border-white/10 bg-[var(--bg-secondary)] p-6 sm:p-8">
+        <section
+          id="change-password"
+          className="scroll-mt-8 rounded-2xl border border-white/10 bg-[var(--bg-secondary)] p-6 sm:p-8"
+        >
           <div className="mb-5">
             <h2 className="text-lg font-bold text-[var(--text-primary)]">
               Đổi mật khẩu tài khoản

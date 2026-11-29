@@ -38,6 +38,7 @@ const TEST_DEPOSIT_ID = "22222222-2222-4222-8222-222222222222";
 function makeProfile(overrides: Partial<Profile> = {}): Profile {
   return {
     id: TEST_USER_ID,
+    username: "test_member",
     email: "member@hloimods.test",
     full_name: "Test Member",
     avatar_url: null,
@@ -139,6 +140,7 @@ async function setupPGliteSchema(): Promise<PGlite> {
     "supabase/migrations/202611290005_v3_optimizations.sql",
     "supabase/migrations/202611290006_v4_manual_and_free_modes.sql",
     "supabase/migrations/202611290007_v4_1_security_and_admin_ux.sql",
+    "supabase/migrations/202611290008_v4_2_username_auth_and_default_admin.sql",
   ]) {
     const sql = fs.readFileSync(path.join(process.cwd(), relPath), "utf8");
     await db.exec(sql);
@@ -544,6 +546,7 @@ describe("Stage 4 — PaymentProvider, ZaloPay v2, API Routes, Cron & Wallet Int
 
       vi.spyOn(authGuards, "requireUser").mockResolvedValue({
         userId: TEST_USER_ID,
+        username: "member_user",
         email: "member@hloimods.test",
         profile: makeProfile(),
       });
@@ -571,6 +574,7 @@ describe("Stage 4 — PaymentProvider, ZaloPay v2, API Routes, Cron & Wallet Int
       stubZaloPayEnv();
       vi.spyOn(authGuards, "requireUser").mockResolvedValue({
         userId: TEST_USER_ID,
+        username: "member_user",
         email: "member@hloimods.test",
         profile: makeProfile(),
       });
@@ -642,6 +646,7 @@ describe("Stage 4 — PaymentProvider, ZaloPay v2, API Routes, Cron & Wallet Int
       stubZaloPayEnv();
       vi.spyOn(authGuards, "requireUser").mockResolvedValue({
         userId: TEST_USER_ID,
+        username: "member_user",
         email: "member@hloimods.test",
         profile: makeProfile(),
       });
@@ -764,6 +769,7 @@ describe("Stage 4 — PaymentProvider, ZaloPay v2, API Routes, Cron & Wallet Int
       stubZaloPayEnv();
       vi.spyOn(authGuards, "requireUser").mockResolvedValue({
         userId: TEST_USER_ID,
+        username: "member_user",
         email: "member@hloimods.test",
         profile: makeProfile({ balance: 0 }),
       });
@@ -828,6 +834,7 @@ describe("Stage 4 — PaymentProvider, ZaloPay v2, API Routes, Cron & Wallet Int
       stubZaloPayEnv();
       vi.spyOn(authGuards, "requireUser").mockResolvedValue({
         userId: TEST_USER_ID,
+        username: "member_user",
         email: "member@hloimods.test",
         profile: makeProfile({ balance: 0 }),
       });
@@ -923,6 +930,7 @@ describe("Stage 4 — PaymentProvider, ZaloPay v2, API Routes, Cron & Wallet Int
       stubZaloPayEnv();
       vi.spyOn(authGuards, "requireUser").mockResolvedValue({
         userId: TEST_USER_ID,
+        username: "member_user",
         email: "member@hloimods.test",
         profile: makeProfile({ balance: 0 }),
       });

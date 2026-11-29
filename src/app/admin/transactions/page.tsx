@@ -11,6 +11,7 @@ import {
 } from "@/components/admin/TransactionsAdminClient";
 import { ErrorState } from "@/components/shared/ErrorState";
 import { evaluateStaffAccess, getAdminPageAccessOrRedirect } from "@/lib/auth/guards";
+import { formatAccountHandle } from "@/lib/auth/username";
 import { tryCreateClient } from "@/lib/supabase/server";
 import type { DepositStatus, WalletTransactionType } from "@/lib/supabase/types";
 import { DEFAULT_PAGE_SIZE, getPaginationRange } from "@/lib/utils/pagination";
@@ -148,9 +149,11 @@ async function TransactionsAdminContent({
     const userIds = Array.from(new Set(rows.map((r) => r.user_id)));
     const { data: profs } =
       userIds.length > 0
-        ? await supabase.from("profiles").select("id, email").in("id", userIds)
+        ? await supabase.from("profiles").select("id, username, email").in("id", userIds)
         : { data: [] };
-    const emailMap = new Map((profs ?? []).map((p) => [p.id, p.email]));
+    const emailMap = new Map(
+      (profs ?? []).map((p) => [p.id, `@${formatAccountHandle(p)}`])
+    );
     deposits = rows.map((row) => ({
       ...row,
       userEmail: emailMap.get(row.user_id) ?? row.user_id,
@@ -181,9 +184,11 @@ async function TransactionsAdminContent({
     );
     const { data: profs } =
       ids.length > 0
-        ? await supabase.from("profiles").select("id, email").in("id", ids)
+        ? await supabase.from("profiles").select("id, username, email").in("id", ids)
         : { data: [] };
-    const emailMap = new Map((profs ?? []).map((p) => [p.id, p.email]));
+    const emailMap = new Map(
+      (profs ?? []).map((p) => [p.id, `@${formatAccountHandle(p)}`])
+    );
     ledger = rows.map((row) => ({
       ...row,
       userEmail: emailMap.get(row.user_id) ?? row.user_id,
@@ -215,9 +220,11 @@ async function TransactionsAdminContent({
     );
     const { data: profs } =
       actorIds.length > 0
-        ? await supabase.from("profiles").select("id, email").in("id", actorIds)
+        ? await supabase.from("profiles").select("id, username, email").in("id", actorIds)
         : { data: [] };
-    const emailMap = new Map((profs ?? []).map((p) => [p.id, p.email]));
+    const emailMap = new Map(
+      (profs ?? []).map((p) => [p.id, `@${formatAccountHandle(p)}`])
+    );
     auditLogs = rows.map((row) => ({
       ...row,
       actorEmail: row.actor_id ? emailMap.get(row.actor_id) ?? row.actor_id : null,

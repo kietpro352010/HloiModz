@@ -10,6 +10,7 @@ import {
 } from "@/components/admin/ProductsAdminClient";
 import { ErrorState } from "@/components/shared/ErrorState";
 import { evaluateStaffAccess, getAdminPageAccessOrRedirect } from "@/lib/auth/guards";
+import { formatAccountHandle } from "@/lib/auth/username";
 import { tryCreateClient } from "@/lib/supabase/server";
 import type { Category, ProductPublic } from "@/lib/supabase/types";
 import { DEFAULT_PAGE_SIZE, getPaginationRange } from "@/lib/utils/pagination";
@@ -194,7 +195,7 @@ async function ProductsAdminContent({
 
     const [profilesRes, revProductsRes] = await Promise.all([
       userIds.length > 0
-        ? supabase.from("profiles").select("id, email").in("id", userIds)
+        ? supabase.from("profiles").select("id, username, email").in("id", userIds)
         : Promise.resolve({ data: [] }),
       productIds.length > 0
         ? supabase.from("products").select("id, name, slug").in("id", productIds)
@@ -202,7 +203,7 @@ async function ProductsAdminContent({
     ]);
 
     const emailMap = new Map(
-      (profilesRes.data ?? []).map((p) => [p.id, p.email])
+      (profilesRes.data ?? []).map((p) => [p.id, `@${formatAccountHandle(p)}`])
     );
     const prodMap = new Map(
       (revProductsRes.data ?? []).map((p) => [p.id, p])

@@ -334,6 +334,20 @@ export const updateUserRoleSchema = z.object({
     .max(500, "Lý do tối đa 500 ký tự."),
 });
 
+export const resetUserPasswordSchema = z.object({
+  targetUserId: z.string().uuid("Mã người dùng không hợp lệ."),
+  newPassword: z
+    .string()
+    .trim()
+    .min(8, "Mật khẩu mới tối thiểu 8 ký tự.")
+    .max(128, "Mật khẩu mới tối đa 128 ký tự."),
+  reason: z
+    .string()
+    .trim()
+    .min(5, "Lý do đặt lại mật khẩu tối thiểu 5 ký tự.")
+    .max(500, "Lý do tối đa 500 ký tự."),
+});
+
 export const musicTrackUpsertSchema = z.object({
   id: z.string().uuid("Mã bài hát không hợp lệ.").optional(),
   title: z
@@ -533,6 +547,7 @@ export type RejectManualDepositInput = z.input<typeof rejectManualDepositSchema>
 export type AdjustBalanceInput = z.input<typeof adjustBalanceSchema>;
 export type SetUserBanInput = z.input<typeof setUserBanSchema>;
 export type UpdateUserRoleInput = z.input<typeof updateUserRoleSchema>;
+export type ResetUserPasswordInput = z.input<typeof resetUserPasswordSchema>;
 export type MusicTrackUpsertInput = z.input<typeof musicTrackUpsertSchema>;
 export type AppearanceSettingsInput = z.input<typeof appearanceSettingsSchema>;
 export type GeneralSettingsInput = z.input<typeof generalSettingsSchema>;

@@ -16,21 +16,16 @@ Hướng dẫn từng bước dành cho chủ shop **HLoi Mods** để đưa c�
 
 1. Đăng nhập [Supabase Dashboard](https://supabase.com/dashboard) và chọn **New project** (khuyến nghị gói **Supabase Pro** khi chạy thương mại thật để có backup tự động PITR và tránh project tự tạm dừng sau 7 ngày không truy cập).
 2. Chờ project khởi tạo xong, vào menu **SQL Editor → New query**.
-3. Mở file [`supabase/full-setup.sql`](./supabase/full-setup.sql) trong mã nguồn, **sao chép toàn bộ nội dung** (`Ctrl+A` → `Ctrl+C`), dán vào SQL Editor và nhấn **Run** (chạy 1 lần duy nhất). Nếu repo có migration mới chưa gộp, chạy thêm file trong `supabase/migrations/` (như `202611290006_v4_manual_and_free_modes.sql`) hoặc chạy `npm.cmd run db:bundle` trước.
+3. Mở file [`supabase/full-setup.sql`](./supabase/full-setup.sql) trong mã nguồn, **sao chép toàn bộ nội dung** (`Ctrl+A` → `Ctrl+C`), dán vào SQL Editor và nhấn **Run** (chạy 1 lần duy nhất). File này đã gộp sẵn toàn bộ migration `0001` → `0008` (gồm cả `202611290008_v4_2_username_auth_and_default_admin.sql`). Nếu repo có migration mới sau này, chạy `npm.cmd run db:bundle` trước.
    > Mẹo: Nếu sau này có thêm file migration mới trong `supabase/migrations/`, chạy lệnh `npm.cmd run db:bundle` (hoặc `node scripts/build-supabase-bundle.mjs`) để tái tạo lại `supabase/full-setup.sql`.
 4. *(Tùy chọn tạo dữ liệu mẫu để kiểm thử giao diện)*: Mở file [`supabase/seed.sql`](./supabase/seed.sql), dán vào một Query mới trong SQL Editor và nhấn **Run**. Thao tác này tạo sẵn cấu hình mặc định và 2 sản phẩm mẫu gắn nhãn `[Sample]` (`is_demo = true`). **Nhớ xóa hoặc ẩn sản phẩm mẫu trước khi mở bán thật.**
-5. **Bật Email Auth & cấu hình Redirect URL:**
-   - Vào **Authentication → Providers → Email**: đảm bảo **Enable Email provider** đang bật. (Tùy nhu cầu, nếu chưa cấu hình SMTP riêng khi thử nghiệm, có thể tạm điều chỉnh xác nhận email hoặc dùng Custom SMTP).
+5. **Cấu hình Auth theo Username (không cần Gmail / SMTP):**
+   - Vào **Authentication → Providers → Email**: đảm bảo **Enable Email provider** đang bật. Hệ thống tự ánh xạ `username` thành định danh nội bộ và xác nhận ngay qua `SUPABASE_SERVICE_ROLE_KEY`, nên **không cần người dùng nhập Gmail**, không cần link xác nhận email và **không bắt buộc cấu hình Custom SMTP**.
    - Vào **Authentication → URL Configuration**:
      - **Site URL:** Điền domain Render hoặc domain riêng của bạn, ví dụ: `https://hloi-mods-web.onrender.com` (không có dấu `/` ở cuối).
-     - **Redirect URLs:** Thêm đầy đủ các đường dẫn sau:
-       - `https://<ten-service>.onrender.com/auth/callback`
-       - `https://<domain-rieng-neu-co>/auth/callback`
-       - `https://<domain-rieng-neu-co>/reset-password`
-       - `http://localhost:3000/auth/callback` *(nếu có chạy thử trên máy cá nhân)*
-   - *(Khuyến nghị khi chạy thật)*:
-     - Vào **Authentication → SMTP Settings**: cấu hình **Custom SMTP** (Resend, Brevo, Postmark hoặc Amazon SES) vì SMTP mặc định của Supabase bị giới hạn vài email/giờ.
-     - Vào **Authentication → Bot and Abuse Protection**: bật **Cloudflare Turnstile** để chống spam đăng ký / đăng nhập.
+     - **Redirect URLs:** Không bắt buộc cho đăng nhập Username thông thường (chỉ tùy chọn nếu dùng callback thử nghiệm như `http://localhost:3000/auth/callback`).
+   - *(Tùy chọn nâng cao)*:
+     - Vào **Authentication → Bot and Abuse Protection**: bật **Cloudflare Turnstile** để chống spam đăng ký / đăng nhập nếu điền kèm biến `NEXT_PUBLIC_TURNSTILE_SITE_KEY` và `TURNSTILE_SECRET_KEY`.
 6. **Lấy 3 khóa kết nối Supabase:** Vào **Project Settings → API** và sao chép sẵn:
    - `Project URL` → dùng cho `NEXT_PUBLIC_SUPABASE_URL`
    - `anon` `public` key → dùng cho `NEXT_PUBLIC_SUPABASE_ANON_KEY`
@@ -57,17 +52,18 @@ Hướng dẫn từng bước dành cho chủ shop **HLoi Mods** để đưa c�
 
 Trên Render Dashboard, vào **hloi-mods-web → Environment** và khai báo các biến theo danh sách từ [`.env.example`](./.env.example):
 
-### Nhóm bắt buộc để website & đăng nhập hoạt động
+### Nhóm bắt buộc để website, đăng ký Username & Admin mặc định hoạt động
+
+> Với cơ chế đăng nhập **bằng Username duy nhất (không cần Gmail)** và tài khoản Admin mặc định (**`admin` / `@Admin123`**), bạn **chỉ cần điền 3 khóa Supabase** bên dưới trên Render (kèm `NEXT_PUBLIC_SITE_URL` nếu muốn gắn domain chuẩn cho SEO/sitemap):
 
 | Biến môi trường | Giá trị cần điền | Ghi chú bảo mật |
 |---|---|---|
 | `NEXT_PUBLIC_SUPABASE_URL` | `https://<project-ref>.supabase.co` | Public URL của Supabase Project |
 | `NEXT_PUBLIC_SUPABASE_ANON_KEY` | Khóa `anon public` từ Supabase | Khóa công khai dùng ở trình duyệt & server |
-| `SUPABASE_SERVICE_ROLE_KEY` | Khóa `service_role` từ Supabase | **Chỉ ở server — tuyệt đối giữ bí mật** |
-| `INITIAL_ADMIN_EMAIL` | `email-chu-shop@gmail.com` | Tự cấp quyền `admin` ngay khi email này đăng nhập lần đầu nếu DB chưa có admin nào |
-| `NEXT_PUBLIC_SITE_URL` | `https://<domain-render-hoac-domain-rieng>` | Không có `/` cuối (ví dụ `https://hloi-mods-web.onrender.com`) |
-| `APP_URL` | Giống `NEXT_PUBLIC_SITE_URL` | **Nhớ điền biến này cho cả dịch vụ Cron `hloi-mods-reconcile-deposits`** |
-| `RENDER` | `true` | Bật header `upgrade-insecure-requests` trong CSP |
+| `SUPABASE_SERVICE_ROLE_KEY` | Khóa `service_role` từ Supabase | **Chỉ ở server — tuyệt đối giữ bí mật** (cần cho đăng ký Username & khởi tạo `admin`) |
+| `NEXT_PUBLIC_SITE_URL` | `https://<domain-render-hoac-domain-rieng>` | *(Khuyến nghị)* Không có `/` cuối (ví dụ `https://hloi-mods-web.onrender.com`) |
+| `APP_URL` | Giống `NEXT_PUBLIC_SITE_URL` | *(Chỉ bắt buộc nếu bật Cron đối soát ZaloPay)* |
+| `RENDER` | `true` | *(Tùy chọn, Render tự nhận)* Bật header `upgrade-insecure-requests` |
 
 ### Nhóm ZaloPay v2 (tùy chọn — chỉ cần nếu bật Nạp tiền ZaloPay QR tự động)
 
@@ -95,20 +91,15 @@ Trên Render Dashboard, vào **hloi-mods-web → Environment** và khai báo cá
 
 ---
 
-## Bước 4: Nhận tài khoản Admin đầu tiên & Tùy biến toàn bộ website
+## Bước 4: Đăng nhập tài khoản Admin mặc định (`admin` / `@Admin123`) & Tùy biến Website
 
-### Cách nhận quyền Admin đầu tiên (chọn 1 trong 2 cách)
+### Tài khoản Admin mặc định (không cần Gmail)
 
-1. **Cách 1 — Tự động qua `INITIAL_ADMIN_EMAIL` (nhanh nhất):**
-   - Đảm bảo bạn đã điền đúng email của mình vào biến `INITIAL_ADMIN_EMAIL` trên Render.
-   - Mở website, vào `/register` để đăng ký đúng email đó (xác nhận email nếu bật Confirm Email), sau đó đăng nhập tại `/login`.
-   - Khi đăng nhập lần đầu mà trong `public.profiles` chưa có bất kỳ `admin` nào, hệ thống tự động gọi RPC `bootstrap_initial_admin` nâng tài khoản của bạn lên `admin` và ghi nhật ký vào `admin_audit_logs`.
-2. **Cách 2 — Dùng CLI `bootstrap:admin` (dự phòng hoặc khi đã có user):**
-   - Chạy từ máy đã cài repo (có `.env.local`) hoặc trong **Render Shell**:
-     ```powershell
-     node scripts/bootstrap-admin.mjs chu-shop@domain.com "MatKhauManh>=8KyTu"
-     ```
-   - Nếu tài khoản đã đăng ký trước đó, không cần truyền mật khẩu: `node scripts/bootstrap-admin.mjs chu-shop@domain.com`.
+- **Tên đăng nhập:** `admin`
+- **Mật khẩu mặc định:** `@Admin123`
+- Mở trang `/login`, nhập `admin` và `@Admin123`: lần đầu đăng nhập khi hệ thống chưa có Admin nào, server tự tạo tài khoản nội bộ và cấp quyền `admin`.
+- **Đổi mật khẩu bất kỳ lúc nào:** vào nút **Đổi MK** trên thanh Admin header hoặc `/account#change-password`. Sau khi đã khởi tạo xong, chỉ mật khẩu mới của bạn mới đăng nhập được.
+- *(Dự phòng qua CLI)*: chạy `npm.cmd run bootstrap:admin` (hoặc `node scripts/bootstrap-admin.mjs admin "MatKhauMoi>=8KyTu"`).
 
 ### Tùy biến toàn bộ cửa hàng không cần đụng code
 

@@ -27,27 +27,27 @@ services:
       - key: SUPABASE_SERVICE_ROLE_KEY
         sync: false
       - key: INITIAL_ADMIN_EMAIL
-        sync: false
+        value: ""
       - key: ZALOPAY_APP_ID
-        sync: false
+        value: ""
       - key: ZALOPAY_KEY1
-        sync: false
+        value: ""
       - key: ZALOPAY_KEY2
-        sync: false
+        value: ""
       - key: ZALOPAY_ENDPOINT
         value: https://sb-openapi.zalopay.vn/v2
       - key: ZALOPAY_CALLBACK_URL
-        sync: false
+        value: ""
       - key: CRON_SECRET
         generateValue: true
       - key: NEXT_PUBLIC_TURNSTILE_SITE_KEY
-        sync: false
+        value: ""
       - key: TURNSTILE_SECRET_KEY
-        sync: false
+        value: ""
       - key: UPSTASH_REDIS_REST_URL
-        sync: false
+        value: ""
       - key: UPSTASH_REDIS_REST_TOKEN
-        sync: false
+        value: ""
 
   - type: cron
     name: hloi-mods-reconcile-deposits

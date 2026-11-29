@@ -1,11 +1,19 @@
 import { z } from "zod";
+import { RESERVED_ADMIN_USERNAME, USERNAME_REGEX } from "@/lib/auth/username";
+
+export const usernameFieldSchema = z
+  .string()
+  .trim()
+  .toLowerCase()
+  .min(3, "Tên đăng nhập phải có ít nhất 3 ký tự.")
+  .max(32, "Tên đăng nhập tối đa 32 ký tự.")
+  .regex(
+    USERNAME_REGEX,
+    "Tên đăng nhập chỉ gồm chữ thường, số và dấu gạch dưới (a-z, 0-9, _)."
+  );
 
 export const loginSchema = z.object({
-  email: z
-    .string()
-    .trim()
-    .toLowerCase()
-    .email("Email không hợp lệ."),
+  username: usernameFieldSchema,
   password: z
     .string()
     .trim()
@@ -17,16 +25,17 @@ export const loginSchema = z.object({
 
 export const registerSchema = z
   .object({
+    username: usernameFieldSchema.refine(
+      (val) => val !== RESERVED_ADMIN_USERNAME,
+      {
+        message: "Tên đăng nhập 'admin' đã được hệ thống sử dụng.",
+      }
+    ),
     fullName: z
       .string()
       .trim()
-      .min(2, "Họ tên phải có ít nhất 2 ký tự.")
-      .max(80, "Họ tên tối đa 80 ký tự."),
-    email: z
-      .string()
-      .trim()
-      .toLowerCase()
-      .email("Email không hợp lệ."),
+      .max(80, "Tên hiển thị tối đa 80 ký tự.")
+      .optional(),
     password: z
       .string()
       .trim()
@@ -44,11 +53,7 @@ export const registerSchema = z
   });
 
 export const forgotPasswordSchema = z.object({
-  email: z
-    .string()
-    .trim()
-    .toLowerCase()
-    .email("Email không hợp lệ."),
+  username: usernameFieldSchema,
   turnstileToken: z.string().trim().optional(),
 });
 

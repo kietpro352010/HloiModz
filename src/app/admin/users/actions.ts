@@ -1,15 +1,19 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
+import { writeAdminAuditLog } from "@/lib/admin/audit";
 import { AuthorizationError, requirePermission } from "@/lib/auth/guards";
+import { tryCreateAdminClient } from "@/lib/supabase/admin";
 import { tryCreateClient } from "@/lib/supabase/server";
 import type { Json } from "@/lib/supabase/types";
 import { mapRpcErrorToVietnamese } from "@/lib/utils/errors";
 import {
   adjustBalanceSchema,
+  resetUserPasswordSchema,
   setUserBanSchema,
   updateUserRoleSchema,
   type AdjustBalanceInput,
+  type ResetUserPasswordInput,
   type SetUserBanInput,
   type UpdateUserRoleInput,
 } from "@/lib/validation/admin";
@@ -183,5 +187,82 @@ export async function adminUpdateUserRoleAction(
       return { ok: false, message: err.message };
     }
     return { ok: false, message: "Lỗi hệ thống khi cập nhật phân quyền." };
+  }
+}
+
+export async function adminResetUserPasswordAction(
+  input: ResetUserPasswordInput
+): Promise<AdminUserActionResult> {
+  try {
+    const ctx = await requirePermission("manage_users");
+    if (ctx.profile.role !== "admin") {
+      return {
+        ok: false,
+        message: "Chỉ quản trị viên (Admin) mới có quyền đặt lại mật khẩu tài khoản.",
+      };
+    }
+
+    const parsed = resetUserPasswordSchema.safeParse(input);
+    if (!parsed.success) {
+      return {
+        ok: false,
+        message:
+          parsed.error.issues[0]?.message ?? "Thông tin đặt lại mật khẩu không hợp lệ.",
+      };
+    }
+
+    const adminClient = tryCreateAdminClient();
+    const supabase = await tryCreateClient();
+    if (!adminClient || !supabase) {
+      return {
+        ok: false,
+        message: "Chưa cấu hình đầy đủ Supabase Admin (SUPABASE_SERVICE_ROLE_KEY).",
+      };
+    }
+
+    const { data: targetProfile } = await supabase
+      .from("profiles")
+      .select("id, username, email")
+      .eq("id", parsed.data.targetUserId)
+      .maybeSingle();
+
+    if (!targetProfile) {
+      return { ok: false, message: "Không tìm thấy người dùng cần đặt lại mật khẩu." };
+    }
+
+    const { error: updateErr } = await adminClient.auth.admin.updateUserById(
+      parsed.data.targetUserId,
+      { password: parsed.data.newPassword }
+    );
+
+    if (updateErr) {
+      return {
+        ok: false,
+        message: `Không thể đặt lại mật khẩu: ${updateErr.message}`,
+      };
+    }
+
+    await writeAdminAuditLog(supabase, {
+      actorId: ctx.userId,
+      action: "admin_reset_user_password",
+      targetType: "profile",
+      targetId: parsed.data.targetUserId,
+      oldData: { username: targetProfile.username },
+      newData: { username: targetProfile.username, password_reset: true },
+      reason: parsed.data.reason,
+    });
+
+    revalidatePath("/admin/users");
+    revalidatePath("/admin/transactions");
+
+    return {
+      ok: true,
+      message: `Đã đặt lại mật khẩu mới cho @${targetProfile.username}.`,
+    };
+  } catch (err) {
+    if (err instanceof AuthorizationError) {
+      return { ok: false, message: err.message };
+    }
+    return { ok: false, message: "Lỗi hệ thống khi đặt lại mật khẩu." };
   }
 }

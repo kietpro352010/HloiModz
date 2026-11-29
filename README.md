@@ -14,10 +14,10 @@ Tài liệu này hướng dẫn đầy đủ từ **A đến Z**: hiểu nghiệ
 2. [Ràng buộc thực tế & Pháp lý khi chạy thương mại (BẮT BUỘC ĐỌC)](#2-ràng-buộc-thực-tế--pháp-lý-khi-chạy-thương-mại-bắt-buộc-đọc)
 3. [Cấu trúc thư mục & Tuyến trang chính](#3-cấu-trúc-thư-mục--tuyến-trang-chính)
 4. [Bước A: Chuẩn bị môi trường & chạy thử Local](#4-bước-a-chuẩn-bị-môi-trường--chạy-thử-local)
-5. [Bước B: Thiết lập Supabase từ A–Z (`full-setup.sql` + Auth + Storage)](#5-bước-b-thiết-lập-supabase-từ-az-full-setupsql--auth--storage)
-6. [Bước C: Khởi tạo tài khoản Admin đầu tiên (3 cách)](#6-bước-c-khởi-tạo-tài-khoản-admin-đầu-tiên-3-cách)
-7. [Bước D: Triển khai Production lên Render (Blueprint / Dockerfile)](#7-bước-d-triển-khai-production-lên-render-blueprint--dockerfile)
-8. [Bước E: Hướng dẫn vận hành & Tùy biến Admin CMS hàng ngày](#8-bước-e-hướng-dẫn-vận-hành--tùy-biến-admin-cms-hàng-ngày)
+5. [Bước B: Thiết lập Supabase từ A–Z (`full-setup.sql` + Storage)](#5-bước-b-thiết-lập-supabase-từ-az-full-setupsql--storage)
+6. [Bước C: Tài khoản Admin mặc định & Đổi mật khẩu](#6-bước-c-tài-khoản-admin-mặc-định--đổi-mật-khẩu)
+7. [Bước D: Triển khai Production lên Render (Blueprint / `node index.js` / Docker)](#7-bước-d-triển-khai-production-lên-render-blueprint--node-indexjs--docker)
+8. [Bước E: Hướng dẫn vận hành & Bảng tổng hợp nút tính năng Admin CMS](#8-bước-e-hướng-dẫn-vận-hành--bảng-tổng-hợp-nút-tính-năng-admin-cms)
 9. [Kiểm thử chất lượng & Bảo mật](#9-kiểm-thử-chất-lượng--bảo-mật)
 
 ---
@@ -89,7 +89,7 @@ Chủ shop linh hoạt thiết lập từng mặt hàng ngay trong `/admin/produ
 - `src/app/admin/` — Khu vực Quản trị CMS & Vận hành: `/admin` (KPI & kiểm tra `wallet_integrity`), `/admin/appearance`, `/admin/settings`, `/admin/products` (4 chế độ sản phẩm + nhập key hàng loạt), `/admin/orders` (Duyệt tay / Hoàn tiền), `/admin/transactions` (Duyệt nạp ngân hàng / Đối soát ZaloPay / Điều chỉnh số dư), `/admin/users` (RBAC).
 - `src/app/api/` — `/api/health`, `/api/payments/zalopay/callback`, `/api/cron/reconcile-deposits`.
 - `index.js` & `package.json` — Root entrypoint chuẩn cho Render Web Service (`node index.js`, tự nhận `PORT` / mặc định `10000`, tự build nếu thiếu `.next/BUILD_ID`).
-- `supabase/migrations/` — 7 file migration SQL (`0001` → `0007`) + file gộp sẵn [`supabase/full-setup.sql`](./supabase/full-setup.sql) + [`supabase/seed.sql`](./supabase/seed.sql).
+- `supabase/migrations/` — 8 file migration SQL (`0001` → `0008`) + file gộp sẵn [`supabase/full-setup.sql`](./supabase/full-setup.sql) + [`supabase/seed.sql`](./supabase/seed.sql).
 - `scripts/` — `build-supabase-bundle.mjs`, `bootstrap-admin.mjs`, `check-secrets.mjs`, `trigger-reconcile.mjs`.
 
 ---
@@ -110,7 +110,7 @@ Chủ shop linh hoạt thiết lập từng mặt hàng ngay trong `/admin/produ
    Copy-Item .env.example .env.local
    ```
    - Khi mới xem thử giao diện công khai chưa nối Supabase, app vẫn khởi động bình thường với dữ liệu mặc định an toàn.
-   - Để dùng đăng nhập, nạp tiền, mua hàng, lưu Admin CMS ở local: điền `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_ANON_KEY`, `SUPABASE_SERVICE_ROLE_KEY`, và `INITIAL_ADMIN_EMAIL` vào `.env.local` (**tuyệt đối không commit `.env.local`**).
+   - Để dùng đăng nhập bằng Username, tạo tài khoản, nạp tiền, mua hàng, lưu Admin CMS ở local: điền `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_ANON_KEY`, và `SUPABASE_SERVICE_ROLE_KEY` vào `.env.local` (**tuyệt đối không commit `.env.local`**).
 3. **Chạy development server:**
    ```powershell
    npm.cmd run dev
@@ -119,52 +119,40 @@ Chủ shop linh hoạt thiết lập từng mặt hàng ngay trong `/admin/produ
 
 ---
 
-## 5. Bước B: Thiết lập Supabase từ A–Z (`full-setup.sql` + Auth + Storage)
+## 5. Bước B: Thiết lập Supabase từ A–Z (`full-setup.sql` + Storage)
 
 1. Vào [Supabase Dashboard](https://supabase.com/dashboard) → **New project**, đặt mật khẩu Database mạnh và chọn Region gần Việt Nam nhất (như Singapore).
 2. **Chạy SQL khởi tạo schema (1 lần duy nhất):**
    - *(Khuyến nghị cập nhật bundle nếu vừa thêm migration)*: `npm.cmd run db:bundle`
    - Vào **SQL Editor → New query**, sao chép toàn bộ [`supabase/full-setup.sql`](./supabase/full-setup.sql) dán vào và nhấn **Run**.
-   - File này tạo đủ **12 bảng**, views (`products_public`, `wallet_integrity`), **RLS 100% bảng**, **2 bucket Storage** (`public-media`, `music`) và các hàm **RPC nguyên tử**.
+   - File này tạo đủ **12 bảng**, cột `username` duy nhất không trùng, views (`products_public`, `wallet_integrity`), **RLS 100% bảng**, **2 bucket Storage** (`public-media`, `music`) và các hàm **RPC nguyên tử**.
 3. **(Tùy chọn) Nạp dữ liệu mẫu kiểm thử:**
    - Mở một Query mới trong SQL Editor, dán [`supabase/seed.sql`](./supabase/seed.sql) và nhấn **Run** (sinh cấu hình `site_settings` mặc định + 2 sản phẩm `[Sample]` đánh dấu `is_demo = true`). **Xóa hoặc ẩn hàng mẫu trước khi bán thật.**
-4. **Cấu hình Authentication:**
-   - **Authentication → Providers → Email:** Bật **Enable Email provider**.
-   - **Authentication → URL Configuration:**
-     - **Site URL:** `https://<domain-cua-ban>` (không có `/` cuối).
-     - **Redirect URLs:** thêm đầy đủ:
-       - `http://localhost:3000/auth/callback`
-       - `https://<ten-service>.onrender.com/auth/callback`
-       - `https://<domain-cua-ban>/auth/callback`
-       - `https://<domain-cua-ban>/reset-password`
-   - **Authentication → SMTP Settings:** Nhập thông tin Custom SMTP (Resend / Brevo / SES / Postmark).
-   - **Authentication → Bot and Abuse Protection:** Bật **Cloudflare Turnstile** và lấy cặp khóa cho `NEXT_PUBLIC_TURNSTILE_SITE_KEY` / `TURNSTILE_SECRET_KEY`.
-5. **Lấy bộ 3 khóa API tại Project Settings → API:**
+4. **Cấu hình Authentication (Không cần Gmail / Không cần SMTP):**
+   - **Authentication → Providers → Email:** Bật **Enable Email provider** (mặc định đã bật). Do đăng ký tài khoản sử dụng `service_role` với `email_confirm: true` qua Tên đăng nhập duy nhất, **không cần cài đặt Custom SMTP hay xác nhận Gmail**.
+   - **Authentication → URL Configuration:** Đặt **Site URL** là link web Render hoặc domain riêng (ví dụ `https://hloimodz.onrender.com`).
+   - *(Tùy chọn chống bot)*: **Authentication → Bot and Abuse Protection** → bật **Cloudflare Turnstile**.
+5. **Lấy bộ 3 khóa API tại Project Settings → API (BẮT BUỘC cho Render):**
    - `Project URL` → `NEXT_PUBLIC_SUPABASE_URL`
    - `anon` `public` key → `NEXT_PUBLIC_SUPABASE_ANON_KEY`
-   - `service_role` `secret` key → `SUPABASE_SERVICE_ROLE_KEY` *(chỉ đặt phía server, KHÔNG gắn `NEXT_PUBLIC_`)*.
+   - `service_role` `secret` key → `SUPABASE_SERVICE_ROLE_KEY` *(chỉ đặt phía server, KHÔNG gắn `NEXT_PUBLIC_`; bắt buộc để tạo tài khoản bằng Tên đăng nhập và tự khởi tạo tài khoản `admin` mặc định)*.
 
 ---
 
-## 6. Bước C: Khởi tạo tài khoản Admin đầu tiên (3 cách)
+## 6. Bước C: Tài khoản Admin mặc định & Đổi mật khẩu
 
-Mã nguồn **không gắn cứng tài khoản/mật khẩu demo** để tránh lỗ hổng bảo mật trên production. Chọn 1 trong 3 cách sau để cấp quyền `admin`:
-
-1. **Cách 1 — Tự động qua biến môi trường `INITIAL_ADMIN_EMAIL` (nhanh nhất trên Render):**
-   - Khai báo `INITIAL_ADMIN_EMAIL=chu-shop@domain.com` trên Render (hoặc `.env.local`).
-   - Vào `/register` đăng ký đúng email đó (xác nhận email nếu bật Confirm Email) rồi đăng nhập tại `/login`.
-   - Khi hệ thống chưa có `admin` nào, `getAuthContext()` tự gọi RPC `bootstrap_initial_admin` nâng tài khoản đó lên `admin` và ghi `admin_audit_logs`.
-2. **Cách 2 — CLI `bootstrap:admin` (chạy local hoặc trong Render Shell):**
-   ```powershell
-   npm.cmd run bootstrap:admin -- admin@domain.com "MatKhauManh>=8KyTu"
-   ```
-   Nếu tài khoản đã tồn tại sẵn trong Supabase Auth, chỉ cần truyền email: `npm.cmd run bootstrap:admin -- admin@domain.com`.
-3. **Cách 3 — SQL trực tiếp trong Supabase SQL Editor (nếu user đã đăng ký xong):**
-   ```sql
-   UPDATE public.profiles
-   SET role = 'admin', staff_permissions = '{}'::jsonb
-   WHERE email = 'admin@domain.com';
-   ```
+- **Tài khoản Admin mặc định khi đăng nhập lần đầu:**
+  - **Tên đăng nhập:** `admin`
+  - **Mật khẩu ban đầu:** `@Admin123`
+- **Cơ chế an toàn:**
+  1. Ở lần đăng nhập đầu tiên bằng `admin` / `@Admin123` khi trong `public.profiles` chưa có tài khoản `admin`, hệ thống tự động tạo tài khoản hệ thống (`admin@users.hloimods.local`) và gọi RPC `bootstrap_default_admin_account` cấp quyền `admin`.
+  2. **Đổi mật khẩu Admin ngay sau lần đăng nhập đầu tiên:** bấm nút **Đổi MK** trên thanh Admin header (hoặc vào **`/account#change-password`** / **`/admin/users`**) để đổi sang mật khẩu riêng. Một khi tài khoản `admin` đã tồn tại, `@Admin123` sẽ không còn ghi đè hay hoạt động lại nữa.
+  3. Tên đăng nhập `admin` được khóa không cho khách đăng ký trùng ở trang `/register`.
+- **Cách chạy thủ công qua CLI (nếu muốn tạo/cấp quyền qua terminal):**
+  ```powershell
+  npm.cmd run bootstrap:admin
+  ```
+  Hoặc chỉ định tên đăng nhập & mật khẩu riêng: `npm.cmd run bootstrap:admin -- ten_admin "MatKhauMoi>=8KyTu"`.
 
 ---
 
@@ -177,10 +165,11 @@ Mã nguồn **không gắn cứng tài khoản/mật khẩu demo** để tránh 
 3. Render tự tạo 2 dịch vụ:
    - **`hloi-mods-web`** (Web Service Node 24, plan `starter`, Build `npm ci && npm run build`, Start `npm run start`, healthcheck `/api/health`).
    - **`hloi-mods-reconcile-deposits`** (Cron Job chạy `*/5 * * * *` gọi `node scripts/trigger-reconcile.mjs`, tự sinh & đồng bộ `CRON_SECRET`).
-4. Vào phần **Environment** của **`hloi-mods-web`** điền đủ các biến từ [`.env.example`](./.env.example):
-   - **Bắt buộc:** `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_ANON_KEY`, `SUPABASE_SERVICE_ROLE_KEY`, `INITIAL_ADMIN_EMAIL`, `NEXT_PUBLIC_SITE_URL`, `APP_URL`, `RENDER=true`.
+4. Vào phần **Environment** của **`hloi-mods-web`** điền các biến từ [`.env.example`](./.env.example):
+   - **Chỉ 3 biến BẮT BUỘC để web + đăng nhập Username + Admin mặc định hoạt động:** `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_ANON_KEY`, `SUPABASE_SERVICE_ROLE_KEY`.
+   - **Khuyến nghị thêm:** `NEXT_PUBLIC_SITE_URL=https://<domain-render-cua-ban>` (cho SEO/sitemap).
    - **ZaloPay v2 (tùy chọn — bỏ trống nếu chỉ dùng Chuyển khoản Duyệt tay):** `ZALOPAY_APP_ID`, `ZALOPAY_KEY1`, `ZALOPAY_KEY2`, `ZALOPAY_ENDPOINT`, `ZALOPAY_CALLBACK_URL=https://<domain-cua-ban>/api/payments/zalopay/callback`.
-   - **Cron & Bảo mật:** đảm bảo `APP_URL` (trùng URL thật của web service) và `CRON_SECRET` khớp nhau giữa **`hloi-mods-web`** và **`hloi-mods-reconcile-deposits`**. Khuyến nghị thêm Turnstile (`NEXT_PUBLIC_TURNSTILE_SITE_KEY`, `TURNSTILE_SECRET_KEY`) và Upstash Redis.
+   - **Cron & Bảo mật (tùy chọn):** `APP_URL`, `CRON_SECRET`, Turnstile (`NEXT_PUBLIC_TURNSTILE_SITE_KEY`, `TURNSTILE_SECRET_KEY`), Upstash Redis.
 5. **Quan trọng với biến `NEXT_PUBLIC_*`:** Next.js nhúng cứng giá trị `NEXT_PUBLIC_*` vào client bundle tại lúc build. Sau khi thêm hoặc đổi bất kỳ biến `NEXT_PUBLIC_*` nào, chạy **Manual Deploy → Clear build cache & deploy**.
 6. Kiểm tra sức khỏe dịch vụ: mở `https://<domain-cua-ban>/api/health` trả HTTP `200`, `"status": "ok"`, `"supabaseConfigured": true`.
 
@@ -200,7 +189,7 @@ Repo đi kèm `Dockerfile` multi-stage chạy bằng `node:24-alpine` với user
 
 ## 8. Bước E: Hướng dẫn vận hành & Bảng tổng hợp nút tính năng Admin CMS
 
-Sau khi đăng nhập bằng tài khoản `admin` (hoặc `staff` được cấp quyền), bạn thấy nút **Quản trị** trên Header, thanh nổi **Admin Mode** góc dưới trái màn hình (`AdminQuickBar`), và **8 thẻ lối tắt nhanh** ngay trên `/admin`:
+Sau khi đăng nhập bằng tài khoản `admin` (hoặc `staff` được cấp quyền), bạn thấy nút **Quản trị** trên Header, nút **Đổi MK** ngay trên thanh Admin header, thanh nổi **Admin Mode** góc dưới trái màn hình (`AdminQuickBar`), và **8 thẻ lối tắt nhanh** ngay trên `/admin`:
 
 ### Bảng tổng hợp tính năng Admin từ A–Z
 
@@ -212,8 +201,8 @@ Sau khi đăng nhập bằng tài khoản `admin` (hoặc `staff` được cấp
 | **Link Zalo, TikTok, Discord & Nút nổi góc phải** | `/admin/appearance#social-support` | Nhập Discord / Zalo / TikTok (có nhãn `Nút nổi góc phải` + nút **`Mở thử`** kiểm tra link trực tiếp), tự cập nhật [`FloatingSocialDock`](./src/components/shared/FloatingSocialDock.tsx), Footer và `/support` |
 | **Thông báo tổng toàn shop (Global Broadcast)** | `/admin/appearance#global-broadcast` | Bật/Tắt hộp thông báo nổi toàn cửa hàng, chọn mức `info`/`promo`/`warning`, nội dung Markdown & nút CTA |
 | **Sản phẩm, Kho Key, Ảnh & Link Vượt Link** | `/admin/products` | Lọc theo **4 loại mặt hàng**, thêm/sửa sản phẩm với upload Thumbnail & **Gallery có xem trước + xóa từng ảnh**; bật/tắt **Ẩn / Hiện 1-click** ngay trên bảng; tạo & sao chép **Link Đích `/free/<slug>`** + nút **Mở vượt link** cho sản phẩm `free_link`; nhập kho key hàng loạt & quản lý Đánh giá |
-| **Quản lý Đơn hàng & Duyệt Key Tay** | `/admin/orders` | Tabs lọc nhanh trạng thái; tìm kiếm theo **Mã đơn / Email khách / Ghi chú**; nút **Sao chép mã đơn**; **Duyệt & Giao Key** (dán key hoặc rút tự động từ kho); **Hoàn tiền về ví** |
-| **Quản lý User, Khóa TK, Cộng/Trừ Ví & Phân quyền** | `/admin/users` | Tìm theo email/tên; lối tắt xem nhanh **Đơn hàng** & **Giao dịch** của user đó; **Khóa / Mở khóa**; modal **Điều chỉnh số dư ví** có nút chọn nhanh `+20.000` → `+500.000` / `-50.000`; phân 9 quyền cho `staff` |
+| **Quản lý Đơn hàng & Duyệt Key Tay** | `/admin/orders` | Tabs lọc nhanh trạng thái; tìm kiếm theo **Mã đơn / Tên đăng nhập / Ghi chú**; nút **Sao chép mã đơn**; **Duyệt & Giao Key** (dán key hoặc rút tự động từ kho); **Hoàn tiền về ví** |
+| **Quản lý User, Đổi MK, Khóa TK, Cộng/Trừ Ví & Phân quyền** | `/admin/users` | Tìm theo tên đăng nhập/tên hiển thị; lối tắt xem nhanh **Đơn hàng** & **Giao dịch** của user đó; nút **Đổi MK** (Admin cấp lại mật khẩu mới cho user hoặc chính Admin); **Khóa / Mở khóa**; modal **Điều chỉnh số dư ví** có nút chọn nhanh `+20.000` → `+500.000` / `-50.000`; phân 9 quyền cho `staff` |
 | **Duyệt Nạp Chuyển khoản & Sổ cái / Audit** | `/admin/transactions` | Đối chiếu mã `transfer_note` (`HLOI XXXXXX`), **Duyệt cộng tiền** / **Từ chối**, đối soát ZaloPay thủ công, xem sổ cái bất biến `wallet_transactions` & `admin_audit_logs` |
 
 - Theo dõi khung **Toàn vẹn Sổ cái Ví (`wallet_integrity`)** trên `/admin` và duy trì **PITR / Daily Backups** trên Supabase Pro khi chạy thương mại thật.
@@ -237,18 +226,18 @@ npx.cmd playwright test
 
 > Lưu ý: Tắt dev server (`npm.cmd run dev`) trước khi chạy `npm.cmd run build` và `npx.cmd playwright test` trên Windows để tránh khóa thư mục `.next` và đụng cổng `3000`.
 
-### Trạng thái kiểm thử cục bộ (Bản v4.1 mới nhất)
+### Trạng thái kiểm thử cục bộ (Bản v4.2 mới nhất)
 
 | Lệnh (`$env:CI="true"`) | Kết quả | Chi tiết thực tế |
 |---|---|---|
-| `npm.cmd run db:bundle` | PASS (exit code 0) | Gộp 7 migrations (`0001` → `0007`) -> `supabase\full-setup.sql` |
+| `npm.cmd run db:bundle` | PASS (exit code 0) | Gộp 8 migrations (`0001` → `0008`) -> `supabase\full-setup.sql` |
 | `npm.cmd run typecheck` | PASS (exit code 0) | `tsc --noEmit` (`strict: true`, `noUncheckedIndexedAccess: true`), 0 lỗi |
 | `npm.cmd run lint` | PASS (exit code 0) | `eslint`, 0 lỗi / 0 cảnh báo |
-| `npm.cmd run test` | PASS (exit code 0) | **10 test files, 103/103 tests passed** (`render-entrypoint.test.ts`, bảo mật cột `free_public_code`, PGlite WASM & concurrency race) |
+| `npm.cmd run test` | PASS (exit code 0) | **10 test files, 104/104 tests passed** (`render-entrypoint.test.ts`, Username Auth, bảo mật `free_public_code`, PGlite WASM & concurrency race) |
 | `npm.cmd run build` | PASS (exit code 0) | `next build` (Next.js 16.4.6 Turbopack, Cache Components), **35/35 routes** |
 | `npm.cmd run check:secrets` | PASS (exit code 0) | `[check-secrets] Clean (49 files scanned in .next/static).` |
 | `npx.cmd playwright test` | PASS (exit code 0) | **18/18 E2E tests passed** tại viewport `375x812` & `1440x900` |
-| Quét `TODO` / `FIXME` & Cô lập bundle | PASS | `TODO_FIXME_COUNT=0`, `RECHARTS_IN_STORE=0` |
+| Quét `TODO` / `FIXME` & Cô lập bundle | PASS | `TODO_FIXME_COUNT=0`, `RECHARTS_IN_STORE=0`, `ADMIN_PW_IN_STATIC=0` |
 
 **Chưa kiểm chứng (`NOT RUN` ở môi trường offline hiện tại):**
 - `supabase db reset` / `supabase test db` trên Docker Desktop (máy dev chưa cài Docker; logic SQL/RLS/RPC đã kiểm chứng qua PGlite WASM).

@@ -2,6 +2,11 @@
 
 import { redirect } from "next/navigation";
 import { verifyTurnstileToken } from "@/lib/auth/turnstile";
+import {
+  RESERVED_ADMIN_USERNAME,
+  usernameToInternalEmail,
+} from "@/lib/auth/username";
+import { tryCreateAdminClient } from "@/lib/supabase/admin";
 import { tryCreateClient } from "@/lib/supabase/server";
 import { checkRateLimit, getClientIp } from "@/lib/utils/rate-limit";
 import { sanitizeNextPath } from "@/lib/utils/redirect";
@@ -16,19 +21,13 @@ import {
   type ResetPasswordInput,
 } from "@/lib/validation/auth";
 
+const DEFAULT_ADMIN_INITIAL_PASSWORD = "@Admin123";
+
 export interface AuthActionResult {
   ok: boolean;
   message?: string;
   fieldErrors?: Record<string, string[]>;
   configured?: boolean;
-}
-
-function getSiteOrigin(): string {
-  const configured = process.env.NEXT_PUBLIC_SITE_URL?.trim();
-  if (configured) {
-    return configured.replace(/\/+$/, "");
-  }
-  return "http://localhost:3000";
 }
 
 function mapZodIssues(
@@ -42,6 +41,31 @@ function mapZodIssues(
     fieldErrors[key] = list;
   }
   return fieldErrors;
+}
+
+async function findAuthUserIdByEmail(
+  adminClient: NonNullable<ReturnType<typeof tryCreateAdminClient>>,
+  email: string
+): Promise<string | null> {
+  let page = 1;
+  const perPage = 200;
+  const target = email.trim().toLowerCase();
+
+  while (true) {
+    const { data, error } = await adminClient.auth.admin.listUsers({
+      page,
+      perPage,
+    });
+    if (error) return null;
+
+    const users = data?.users ?? [];
+    const match = users.find(
+      (u) => (u.email ?? "").trim().toLowerCase() === target
+    );
+    if (match) return match.id;
+    if (users.length < perPage) return null;
+    page += 1;
+  }
 }
 
 export async function loginAction(
@@ -60,7 +84,7 @@ export async function loginAction(
   if (!parsed.success) {
     return {
       ok: false,
-      message: "Vui lòng kiểm tra lại thông tin đăng nhập.",
+      message: "Vui lòng kiểm tra lại tên đăng nhập và mật khẩu.",
       fieldErrors: mapZodIssues(parsed.error.issues),
     };
   }
@@ -83,22 +107,86 @@ export async function loginAction(
     };
   }
 
-  const { data, error } = await supabase.auth.signInWithPassword({
-    email: parsed.data.email,
+  const internalEmail = usernameToInternalEmail(parsed.data.username);
+  let signInResult = await supabase.auth.signInWithPassword({
+    email: internalEmail,
     password: parsed.data.password,
   });
 
-  if (error || !data.user) {
+  // Auto-bootstrap default admin/Admin123 ONLY on a fresh database with no existing admin row.
+  if (signInResult.error || !signInResult.data.user) {
+    const adminClient = tryCreateAdminClient();
+
+    if (
+      adminClient &&
+      parsed.data.username === RESERVED_ADMIN_USERNAME &&
+      parsed.data.password === DEFAULT_ADMIN_INITIAL_PASSWORD
+    ) {
+      const { data: existingAdmin } = await adminClient
+        .from("profiles")
+        .select("id, role")
+        .or(`username.eq.${RESERVED_ADMIN_USERNAME},email.eq.${internalEmail}`)
+        .maybeSingle();
+
+      if (!existingAdmin) {
+        const { data: created, error: createErr } =
+          await adminClient.auth.admin.createUser({
+            email: internalEmail,
+            password: DEFAULT_ADMIN_INITIAL_PASSWORD,
+            email_confirm: true,
+            user_metadata: {
+              username: RESERVED_ADMIN_USERNAME,
+              full_name: "Administrator",
+            },
+          });
+
+        const targetUserId =
+          created?.user?.id ??
+          (createErr
+            ? await findAuthUserIdByEmail(adminClient, internalEmail)
+            : null);
+
+        if (targetUserId) {
+          await adminClient.rpc("bootstrap_default_admin_account", {
+            p_user_id: targetUserId,
+          });
+
+          signInResult = await supabase.auth.signInWithPassword({
+            email: internalEmail,
+            password: parsed.data.password,
+          });
+        }
+      }
+    }
+
+    if ((signInResult.error || !signInResult.data.user) && adminClient) {
+      // Fallback for legacy pre-v4.2 migrated users whose auth.users email was not @users.hloimods.local
+      const { data: legacyProfile } = await adminClient
+        .from("profiles")
+        .select("email")
+        .eq("username", parsed.data.username)
+        .maybeSingle();
+
+      if (legacyProfile?.email && legacyProfile.email !== internalEmail) {
+        signInResult = await supabase.auth.signInWithPassword({
+          email: legacyProfile.email,
+          password: parsed.data.password,
+        });
+      }
+    }
+  }
+
+  if (signInResult.error || !signInResult.data.user) {
     return {
       ok: false,
-      message: "Email hoặc mật khẩu không chính xác.",
+      message: "Tên đăng nhập hoặc mật khẩu không chính xác.",
     };
   }
 
   const { data: profile } = await supabase
     .from("profiles")
-    .select("is_banned")
-    .eq("id", data.user.id)
+    .select("role, is_banned")
+    .eq("id", signInResult.data.user.id)
     .maybeSingle();
 
   if (profile?.is_banned) {
@@ -109,7 +197,14 @@ export async function loginAction(
     };
   }
 
-  const nextPath = sanitizeNextPath(parsed.data.next, "/account");
+  const isStaffOrAdmin = profile?.role === "admin" || profile?.role === "staff";
+  const defaultTarget = isStaffOrAdmin ? "/admin" : "/account";
+  const requestedNext = parsed.data.next?.trim();
+  const nextPath =
+    !requestedNext || (requestedNext === "/account" && isStaffOrAdmin)
+      ? defaultTarget
+      : sanitizeNextPath(requestedNext, defaultTarget);
+
   redirect(nextPath);
 }
 
@@ -129,7 +224,9 @@ export async function registerAction(
   if (!parsed.success) {
     return {
       ok: false,
-      message: "Vui lòng kiểm tra lại thông tin đăng ký.",
+      message:
+        parsed.error.issues[0]?.message ??
+        "Vui lòng kiểm tra lại thông tin đăng ký.",
       fieldErrors: mapZodIssues(parsed.error.issues),
     };
   }
@@ -143,43 +240,69 @@ export async function registerAction(
   }
 
   const supabase = await tryCreateClient();
-  if (!supabase) {
+  const adminClient = tryCreateAdminClient();
+  if (!supabase || !adminClient) {
     return {
       ok: false,
       configured: false,
       message:
-        "Chưa cấu hình Supabase Auth (thiếu NEXT_PUBLIC_SUPABASE_URL hoặc NEXT_PUBLIC_SUPABASE_ANON_KEY).",
+        "Chưa cấu hình đầy đủ Supabase trên máy chủ (cần NEXT_PUBLIC_SUPABASE_URL, NEXT_PUBLIC_SUPABASE_ANON_KEY và SUPABASE_SERVICE_ROLE_KEY).",
     };
   }
 
-  const siteOrigin = getSiteOrigin();
-  const { data, error } = await supabase.auth.signUp({
-    email: parsed.data.email,
-    password: parsed.data.password,
-    options: {
-      data: {
-        full_name: parsed.data.fullName,
-      },
-      emailRedirectTo: `${siteOrigin}/auth/callback?next=/account`,
-    },
-  });
+  const { data: existingProfile } = await adminClient
+    .from("profiles")
+    .select("id")
+    .eq("username", parsed.data.username)
+    .maybeSingle();
 
-  if (error) {
+  if (existingProfile) {
     return {
       ok: false,
-      message:
-        "Không thể hoàn tất đăng ký. Vui lòng kiểm tra thông tin hoặc thử đăng nhập.",
+      message: "Tên đăng nhập này đã tồn tại. Vui lòng chọn tên khác.",
+      fieldErrors: {
+        username: ["Tên đăng nhập này đã tồn tại."],
+      },
     };
   }
 
-  if (data.session) {
+  const internalEmail = usernameToInternalEmail(parsed.data.username);
+  const displayName = (parsed.data.fullName ?? "").trim() || parsed.data.username;
+
+  const { data: createdData, error: createError } =
+    await adminClient.auth.admin.createUser({
+      email: internalEmail,
+      password: parsed.data.password,
+      email_confirm: true,
+      user_metadata: {
+        username: parsed.data.username,
+        full_name: displayName,
+      },
+    });
+
+  if (createError || !createdData.user) {
+    return {
+      ok: false,
+      message: "Tên đăng nhập này đã tồn tại hoặc không hợp lệ. Vui lòng thử tên khác.",
+      fieldErrors: {
+        username: ["Tên đăng nhập không khả dụng."],
+      },
+    };
+  }
+
+  const { error: signInError } = await supabase.auth.signInWithPassword({
+    email: internalEmail,
+    password: parsed.data.password,
+  });
+
+  if (!signInError) {
     redirect("/account");
   }
 
   return {
     ok: true,
     message:
-      "Đăng ký thành công! Vui lòng kiểm tra email để xác nhận tài khoản.",
+      "Đăng ký thành công! Bạn có thể đăng nhập ngay bằng tên đăng nhập vừa tạo.",
   };
 }
 
@@ -199,38 +322,15 @@ export async function forgotPasswordAction(
   if (!parsed.success) {
     return {
       ok: false,
-      message: "Email không hợp lệ.",
+      message: "Tên đăng nhập không hợp lệ.",
       fieldErrors: mapZodIssues(parsed.error.issues),
     };
   }
 
-  const turnstile = await verifyTurnstileToken(parsed.data.turnstileToken, ip);
-  if (!turnstile.success) {
-    return {
-      ok: false,
-      message: turnstile.errorMessage ?? "Xác minh bảo mật thất bại.",
-    };
-  }
-
-  const supabase = await tryCreateClient();
-  if (!supabase) {
-    return {
-      ok: false,
-      configured: false,
-      message:
-        "Chưa cấu hình Supabase Auth (thiếu NEXT_PUBLIC_SUPABASE_URL hoặc NEXT_PUBLIC_SUPABASE_ANON_KEY).",
-    };
-  }
-
-  const siteOrigin = getSiteOrigin();
-  await supabase.auth.resetPasswordForEmail(parsed.data.email, {
-    redirectTo: `${siteOrigin}/auth/callback?next=/reset-password`,
-  });
-
   return {
-    ok: true,
+    ok: false,
     message:
-      "Nếu email tồn tại trong hệ thống, liên kết đặt lại mật khẩu đã được gửi.",
+      "Hệ thống sử dụng Tên đăng nhập (không dùng Gmail). Vui lòng liên hệ Admin tại trang Hỗ trợ để được cấp lại mật khẩu.",
   };
 }
 
@@ -274,7 +374,7 @@ export async function resetPasswordAction(
     return {
       ok: false,
       message:
-        "Liên kết đặt lại mật khẩu đã hết hạn hoặc không hợp lệ. Vui lòng yêu cầu lại.",
+        "Phiên đổi mật khẩu đã hết hạn hoặc bạn chưa đăng nhập. Vui lòng đăng nhập để đổi mật khẩu trong Tài khoản.",
     };
   }
 

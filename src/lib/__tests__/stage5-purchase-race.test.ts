@@ -47,6 +47,7 @@ interface PurchaseRpcJson {
 function makeProfile(overrides: Partial<Profile> = {}): Profile {
   return {
     id: USER_A_ID,
+    username: "buyer_test",
     email: "buyer@hloimods.test",
     full_name: "Buyer Test",
     avatar_url: null,
@@ -111,6 +112,7 @@ async function setupPGliteSchema(): Promise<PGlite> {
     "supabase/migrations/202611290005_v3_optimizations.sql",
     "supabase/migrations/202611290006_v4_manual_and_free_modes.sql",
     "supabase/migrations/202611290007_v4_1_security_and_admin_ux.sql",
+    "supabase/migrations/202611290008_v4_2_username_auth_and_default_admin.sql",
   ]) {
     const sql = fs.readFileSync(path.join(process.cwd(), relPath), "utf8");
     await db.exec(sql);
@@ -678,6 +680,7 @@ describe("Stage 5 — Atomic Purchase RPC, 20x Concurrency Race & Server Action"
 
       vi.spyOn(authGuards, "requireUser").mockResolvedValue({
         userId: USER_A_ID,
+        username: "buyer_user",
         email: "buyer@hloimods.test",
         profile: makeProfile(),
       });

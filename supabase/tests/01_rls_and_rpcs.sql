@@ -4,7 +4,7 @@
 
 BEGIN;
 
-SELECT plan(32);
+SELECT plan(34);
 
 -- 1. All 12 tables have RLS enabled
 SELECT is(
@@ -57,6 +57,8 @@ SELECT has_function('public', 'create_manual_deposit_request', ARRAY['bigint', '
 SELECT has_function('public', 'admin_approve_manual_deposit', ARRAY['uuid', 'text'], 'admin_approve_manual_deposit RPC exists');
 SELECT has_function('public', 'get_public_direct_code', ARRAY['uuid'], 'get_public_direct_code RPC exists');
 SELECT has_function('public', 'admin_get_product_free_code', ARRAY['uuid'], 'admin_get_product_free_code RPC exists');
+SELECT has_column('public', 'profiles', 'username', 'profiles table has username column');
+SELECT has_function('public', 'bootstrap_default_admin_account', ARRAY['uuid'], 'bootstrap_default_admin_account RPC exists');
 
 -- 6. Wallet integrity is clean initially & wallet_transactions has monotonic seq
 SELECT has_column('public', 'wallet_transactions', 'seq', 'wallet_transactions has seq identity column');

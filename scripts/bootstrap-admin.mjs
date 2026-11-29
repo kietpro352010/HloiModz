@@ -7,11 +7,8 @@ const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 const ROOT_DIR = path.resolve(__dirname, "..");
 const ENV_LOCAL_PATH = path.join(ROOT_DIR, ".env.local");
+const INTERNAL_AUTH_EMAIL_DOMAIN = "users.hloimods.local";
 
-/**
- * Nạp biến môi trường từ .env.local nếu biến chưa được khai báo trong process.env.
- * Không sử dụng thư viện ngoài để script chạy độc lập ngay sau khi cài package của app.
- */
 function loadDotEnvLocal() {
   if (!fs.existsSync(ENV_LOCAL_PATH)) {
     return;
@@ -32,7 +29,6 @@ function loadDotEnvLocal() {
     const key = normalizedLine.slice(0, eqIndex).trim();
     if (!/^[A-Za-z_][A-Za-z0-9_]*$/.test(key)) continue;
 
-    // Ưu tiên biến môi trường hệ thống nếu đã được truyền sẵn
     if (process.env[key] && process.env[key].trim().length > 0) {
       continue;
     }
@@ -44,7 +40,6 @@ function loadDotEnvLocal() {
     ) {
       value = value.slice(1, -1);
     } else {
-      // Loại bỏ chú thích nội dòng nếu giá trị không bọc trong dấu ngoặc kép/đơn
       const inlineCommentIndex = value.search(/\s+#/);
       if (inlineCommentIndex !== -1) {
         value = value.slice(0, inlineCommentIndex).trim();
@@ -59,20 +54,17 @@ function printUsage() {
   console.error(
     [
       "Cách dùng:",
-      "  node scripts/bootstrap-admin.mjs <email> [password]",
-      "  hoặc: npm.cmd run bootstrap:admin -- <email> [password]",
+      "  npm.cmd run bootstrap:admin",
+      "    (Mặc định khởi tạo tài khoản username 'admin' với mật khẩu '@Admin123')",
+      "  npm.cmd run bootstrap:admin -- <username_hoac_email> [password]",
       "",
       "Tham số:",
-      "  <email>     Email tài khoản cần cấp quyền Quản trị viên (admin).",
-      "  [password]  (Tùy chọn, >= 8 ký tự) Nếu tài khoản chưa tồn tại trong Supabase Auth,",
-      "              script sẽ tự tạo tài khoản đã xác nhận email với mật khẩu này.",
+      "  <username>  Tên đăng nhập (a-z, 0-9, _) hoặc email cần cấp quyền Admin.",
+      "  [password]  (Tùy chọn, >= 8 ký tự) Mật khẩu tạo mới nếu chưa có tài khoản.",
     ].join("\n")
   );
 }
 
-/**
- * Thoát ký tự đặc biệt của SQL LIKE/ILIKE để so khớp chính xác email có dấu gạch dưới.
- */
 function escapeLikePattern(value) {
   return value.replace(/[\\%_]/g, "\\$&");
 }
@@ -87,7 +79,12 @@ function isAlreadyExistsError(error) {
   );
 }
 
-async function ensureAuthUserIfPasswordProvided(supabase, normalizedEmail, password) {
+async function ensureAuthUserIfPasswordProvided(
+  supabase,
+  normalizedEmail,
+  username,
+  password
+) {
   let page = 1;
   const perPage = 200;
 
@@ -120,6 +117,10 @@ async function ensureAuthUserIfPasswordProvided(supabase, normalizedEmail, passw
       email: normalizedEmail,
       password,
       email_confirm: true,
+      user_metadata: {
+        username,
+        full_name: username === "admin" ? "Administrator" : username,
+      },
     });
 
   if (createError) {
@@ -138,16 +139,31 @@ async function main() {
   const rawArgs = process.argv.slice(2);
   const args = rawArgs[0] === "--" ? rawArgs.slice(1) : rawArgs;
 
-  if (args.length === 0 || args.includes("--help") || args.includes("-h")) {
+  if (args.includes("--help") || args.includes("-h")) {
     printUsage();
-    process.exit(1);
+    process.exit(0);
   }
 
-  const rawEmail = args[0]?.trim() ?? "";
-  const password = args[1];
+  const rawIdentifier = (args[0]?.trim() ?? "admin").toLowerCase();
+  const isEmailInput = rawIdentifier.includes("@");
+  const username = isEmailInput
+    ? rawIdentifier.split("@")[0].replace(/[^a-z0-9_]/g, "") || "admin"
+    : rawIdentifier;
+  const normalizedEmail = isEmailInput
+    ? rawIdentifier
+    : `${username}@${INTERNAL_AUTH_EMAIL_DOMAIN}`;
 
-  if (!rawEmail || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(rawEmail)) {
-    console.error("[bootstrap:admin] Email không hợp lệ hoặc bị thiếu.\n");
+  const password =
+    args[1] !== undefined
+      ? args[1]
+      : args.length === 0
+        ? "@Admin123"
+        : undefined;
+
+  if (!isEmailInput && !/^[a-z0-9_]{3,32}$/.test(username)) {
+    console.error(
+      "[bootstrap:admin] Tên đăng nhập chỉ gồm 3-32 ký tự chữ thường, số hoặc '_'.\n"
+    );
     printUsage();
     process.exit(1);
   }
@@ -170,13 +186,9 @@ async function main() {
     console.error(
       `[bootstrap:admin] Thiếu biến môi trường bắt buộc: ${missingVars.join(", ")}.`
     );
-    console.error(
-      "Vui lòng thiết lập trong môi trường shell hoặc file .env.local trước khi chạy lệnh này."
-    );
     process.exit(1);
   }
 
-  const normalizedEmail = rawEmail.toLowerCase();
   const supabase = createClient(supabaseUrl, serviceRoleKey, {
     auth: {
       autoRefreshToken: false,
@@ -188,20 +200,22 @@ async function main() {
     const authResult = await ensureAuthUserIfPasswordProvided(
       supabase,
       normalizedEmail,
+      username,
       password
     );
     if (authResult.created) {
       console.log(
-        `[bootstrap:admin] Đã tạo tài khoản Auth mới cho ${normalizedEmail} (đã xác nhận email).`
+        `[bootstrap:admin] Đã tạo tài khoản Auth mới cho @${username}.`
       );
     }
   }
 
-  // Truy vấn hồ sơ không phân biệt hoa thường trên bảng public.profiles
   const { data: candidates, error: profileError } = await supabase
     .from("profiles")
-    .select("id, email, role, is_banned")
-    .ilike("email", escapeLikePattern(normalizedEmail))
+    .select("id, username, email, role, is_banned")
+    .or(
+      `username.eq.${escapeLikePattern(username)},email.ilike.${escapeLikePattern(normalizedEmail)}`
+    )
     .limit(10);
 
   if (profileError) {
@@ -212,15 +226,14 @@ async function main() {
   }
 
   const profile = (candidates ?? []).find(
-    (row) => row.email.trim().toLowerCase() === normalizedEmail
+    (row) =>
+      row.username?.trim().toLowerCase() === username ||
+      row.email.trim().toLowerCase() === normalizedEmail
   );
 
   if (!profile) {
     console.error(
-      `[bootstrap:admin] Không tìm thấy hồ sơ cho email "${rawEmail}" trong bảng public.profiles.`
-    );
-    console.error(
-      'Người dùng cần đăng ký tài khoản tại /register trước, hoặc chạy lại lệnh kèm [password] (>= 8 ký tự) để tự tạo trước: node scripts/bootstrap-admin.mjs <email> "<mat_khau_tu_8_ky_tu>"'
+      `[bootstrap:admin] Không tìm thấy hồ sơ cho "@${username}" trong bảng public.profiles.`
     );
     process.exit(1);
   }
@@ -232,7 +245,7 @@ async function main() {
       is_banned: false,
     })
     .eq("id", profile.id)
-    .select("id, email, role, is_banned")
+    .select("id, username, email, role, is_banned")
     .single();
 
   if (updateError || !updatedProfile) {
@@ -266,7 +279,7 @@ async function main() {
   }
 
   console.log(
-    `[bootstrap:admin] Thành công! Tài khoản ${updatedProfile.email} (ID: ${updatedProfile.id}) đã được cấp quyền admin (is_banned = false) và đã ghi nhật ký kiểm toán.`
+    `[bootstrap:admin] Thành công! Tài khoản @${updatedProfile.username} (ID: ${updatedProfile.id}) đã có quyền admin.`
   );
 }
 

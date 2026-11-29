@@ -50,6 +50,7 @@ const MIGRATION_FILES = [
   "supabase/migrations/202611290005_v3_optimizations.sql",
   "supabase/migrations/202611290006_v4_manual_and_free_modes.sql",
   "supabase/migrations/202611290007_v4_1_security_and_admin_ux.sql",
+  "supabase/migrations/202611290008_v4_2_username_auth_and_default_admin.sql",
 ];
 
 const ADMIN_ID = "11111111-1111-4111-8111-111111111401";
@@ -550,7 +551,7 @@ describe("v4 Workflows — Manual Orders, Manual Bank Deposits, Free/Bypass Mode
     });
   });
 
-  describe("PGlite End-to-End v4 Database Workflows (Migrations 0001..0006)", () => {
+  describe("PGlite End-to-End v4 Database Workflows (Migrations 0001..0008)", () => {
     let db: PGlite;
 
     beforeAll(async () => {
@@ -558,7 +559,7 @@ describe("v4 Workflows — Manual Orders, Manual Bank Deposits, Free/Bypass Mode
 
       await db.query(
         `INSERT INTO auth.users (id, email, raw_user_meta_data) VALUES
-          ($1, 'admin@hloimods.test', '{"full_name": "Admin"}'::jsonb),
+          ($1, 'suite.admin@hloimods.test', '{"full_name": "Admin"}'::jsonb),
           ($2, 'staff.deposits@hloimods.test', '{"full_name": "Staff Deposits"}'::jsonb),
           ($3, 'buyer@hloimods.test', '{"full_name": "Buyer"}'::jsonb)`,
         [ADMIN_ID, STAFF_DEPOSITS_ID, BUYER_ID]
@@ -1144,6 +1145,94 @@ describe("v4 Workflows — Manual Orders, Manual Bank Deposits, Free/Bypass Mode
         )
       );
       expect(rpcCode.rows[0]?.code).toBe("SECRET-CODE-V41-NEW");
+    });
+
+    it("enforces unique case-insensitive username, blocks profile username tampering, and promotes default admin via bootstrap_default_admin_account", async () => {
+      const USER_A = "77777777-7777-4777-8777-777777777701";
+      const USER_B = "77777777-7777-4777-8777-777777777702";
+      const DEF_ADMIN = "77777777-7777-4777-8777-777777777703";
+
+      await db.query(
+        `INSERT INTO auth.users (id, email, raw_user_meta_data)
+         VALUES ($1, 'khach_vip@users.hloimods.local', '{"username":"khach_vip","full_name":"Khach VIP"}'::jsonb)`,
+        [USER_A]
+      );
+
+      const profA = await db.query<{ username: string; role: string }>(
+        `SELECT username, role FROM public.profiles WHERE id = $1`,
+        [USER_A]
+      );
+      expect(profA.rows[0]).toEqual({ username: "khach_vip", role: "member" });
+
+      // Duplicate case-insensitive username on profiles directly fails UNIQUE index
+      await db.query(
+        `INSERT INTO auth.users (id, email, raw_user_meta_data)
+         VALUES ($1, 'khach_other@users.hloimods.local', '{"username":"khach_other"}'::jsonb)`,
+        [USER_B]
+      );
+      await expect(
+        db.query(`UPDATE public.profiles SET username = 'KHACH_VIP' WHERE id = $1`, [
+          USER_B,
+        ])
+      ).rejects.toThrow();
+
+      // Authenticated user cannot mutate own username column
+      await expect(
+        asRole(db, "authenticated", USER_A, () =>
+          db.query(
+            `UPDATE public.profiles SET username = 'hacked_name' WHERE id = $1`,
+            [USER_A]
+          )
+        )
+      ).rejects.toThrow(/FORBIDDEN_PROFILE_COLUMN_UPDATE|permission denied/i);
+
+      // Non-service role cannot call bootstrap_default_admin_account
+      await expect(
+        asRole(db, "authenticated", USER_A, () =>
+          db.query(`SELECT public.bootstrap_default_admin_account($1)`, [USER_A])
+        )
+      ).rejects.toThrow(/permission denied/i);
+
+      // bootstrap_default_admin_account rejects non-'admin' username
+      await expect(
+        db.query(`SELECT public.bootstrap_default_admin_account($1)`, [USER_A])
+      ).rejects.toThrow(/INVALID_DEFAULT_ADMIN/);
+
+      // Insert 'admin' user and promote via bootstrap_default_admin_account
+      await db.query(
+        `INSERT INTO auth.users (id, email, raw_user_meta_data)
+         VALUES ($1, 'admin@users.hloimods.local', '{"username":"admin","full_name":"Administrator"}'::jsonb)`,
+        [DEF_ADMIN]
+      );
+
+      const promoRes = await db.query<{
+        result: { promoted: boolean; user_id: string };
+      }>(
+        `SELECT public.bootstrap_default_admin_account($1) AS result`,
+        [DEF_ADMIN]
+      );
+      expect(promoRes.rows[0]?.result).toMatchObject({
+        promoted: true,
+        user_id: DEF_ADMIN,
+      });
+
+      const adminCheck = await db.query<{ username: string; role: string }>(
+        `SELECT username, role FROM public.profiles WHERE id = $1`,
+        [DEF_ADMIN]
+      );
+      expect(adminCheck.rows[0]).toEqual({ username: "admin", role: "admin" });
+
+      // Idempotent second call returns promoted: false, already_admin: true
+      const secondRes = await db.query<{
+        result: { promoted: boolean; already_admin: boolean };
+      }>(
+        `SELECT public.bootstrap_default_admin_account($1) AS result`,
+        [DEF_ADMIN]
+      );
+      expect(secondRes.rows[0]?.result).toMatchObject({
+        promoted: false,
+        already_admin: true,
+      });
     });
   });
 });
