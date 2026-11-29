@@ -6,6 +6,8 @@ import Loading from "@/app/loading";
 import { AdminQuickBar } from "@/components/shared/AdminQuickBar";
 import { AnnouncementBar } from "@/components/shared/AnnouncementBar";
 import { CommandPalette } from "@/components/shared/CommandPalette";
+import { FloatingSocialDock } from "@/components/shared/FloatingSocialDock";
+import { GlobalBroadcastModal } from "@/components/shared/GlobalBroadcastModal";
 import { MaintenanceView } from "@/components/shared/MaintenanceView";
 import { StoreFooter } from "@/components/shared/StoreFooter";
 import { StoreHeader } from "@/components/shared/StoreHeader";
@@ -60,6 +62,11 @@ async function StoreShell({ children }: { children: ReactNode }) {
     return <MaintenanceView settings={settings} />;
   }
 
+  const hasGlobalBroadcast =
+    settings.global_announcement.enabled &&
+    (Boolean(settings.global_announcement.content_md.trim()) ||
+      Boolean(settings.global_announcement.title.trim()));
+
   return (
     <div style={themeVars} className="min-h-screen flex flex-col bg-[var(--bg-primary)] text-[var(--text-primary)]">
       <AnnouncementBar
@@ -76,6 +83,7 @@ async function StoreShell({ children }: { children: ReactNode }) {
         userEmail={ctx?.email ?? null}
         balance={ctx?.profile.balance ?? null}
         isStaff={isStaff}
+        hasGlobalBroadcast={hasGlobalBroadcast}
       />
 
       <main id="main-content" className="flex-1 min-w-0">
@@ -92,6 +100,7 @@ async function StoreShell({ children }: { children: ReactNode }) {
         facebookUrl={settings.support.facebook_url}
         youtubeUrl={settings.support.youtube_url}
         zaloUrl={settings.support.zalo_url}
+        tiktokUrl={settings.support.tiktok_url}
         hasActiveMusicTracks={activeTracks.length > 0}
         musicWidgetEnabled={settings.music_widget_enabled}
       />
@@ -102,7 +111,15 @@ async function StoreShell({ children }: { children: ReactNode }) {
         isStaff={isStaff}
       />
 
+      <GlobalBroadcastModal announcement={settings.global_announcement} />
+
       {isStaff && <AdminQuickBar isStaff={isStaff} />}
+
+      <FloatingSocialDock
+        discordUrl={settings.support.discord_url}
+        zaloUrl={settings.support.zalo_url}
+        tiktokUrl={settings.support.tiktok_url}
+      />
 
       <MusicWidget
         tracks={activeTracks}

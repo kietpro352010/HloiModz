@@ -24,6 +24,7 @@ export interface PurchaseModalProps {
   availableKeys: number;
   currentBalance: number;
   maxPerOrder?: number;
+  productMode?: "paid_manual" | "paid_auto";
 }
 
 function createIdempotencyKey(): string {
@@ -38,13 +39,16 @@ export function PurchaseModal({
   availableKeys,
   currentBalance,
   maxPerOrder = MAX_PURCHASE_QUANTITY,
+  productMode = "paid_auto",
 }: PurchaseModalProps) {
   const router = useRouter();
   const titleId = useId();
   const descriptionId = useId();
+  const noteId = useId();
 
   const [isOpen, setIsOpen] = useState(false);
   const [quantity, setQuantity] = useState(1);
+  const [customerNote, setCustomerNote] = useState("");
   const [idempotencyKey, setIdempotencyKey] = useState("");
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [isPending, startTransition] = useTransition();
@@ -53,10 +57,10 @@ export function PurchaseModal({
   const dialogRef = useRef<HTMLDivElement | null>(null);
   const submitLockRef = useRef(false);
 
-  const effectiveMax = Math.max(
-    0,
-    Math.min(maxPerOrder, availableKeys, MAX_PURCHASE_QUANTITY)
-  );
+  const isManualMode = productMode === "paid_manual";
+  const effectiveMax = isManualMode
+    ? Math.max(0, Math.min(maxPerOrder, MAX_PURCHASE_QUANTITY))
+    : Math.max(0, Math.min(maxPerOrder, availableKeys, MAX_PURCHASE_QUANTITY));
   const clampedQuantity =
     effectiveMax > 0 ? Math.min(Math.max(1, quantity), effectiveMax) : 1;
   const totalAmount = unitPrice * clampedQuantity;
@@ -65,6 +69,7 @@ export function PurchaseModal({
 
   const openModal = () => {
     setQuantity(1);
+    setCustomerNote("");
     setErrorMsg(null);
     setIdempotencyKey(createIdempotencyKey());
     setIsOpen(true);
@@ -164,11 +169,13 @@ export function PurchaseModal({
 
     startTransition(async () => {
       try {
+        const trimmedNote = customerNote.trim();
         const result = await purchaseProductAction({
           productId,
           productSlug,
           quantity: clampedQuantity,
           idempotencyKey: activeKey,
+          ...(isManualMode && trimmedNote ? { customerNote: trimmedNote } : {}),
         });
 
         if (!result.ok) {
@@ -217,15 +224,17 @@ export function PurchaseModal({
             aria-labelledby={titleId}
             aria-describedby={descriptionId}
             tabIndex={-1}
-            className="w-full max-w-md rounded-2xl border border-white/15 bg-[var(--bg-secondary)] p-5 text-[var(--text-primary)] shadow-2xl outline-none sm:p-6"
+            className="max-h-[90vh] w-full max-w-md overflow-y-auto rounded-2xl border border-white/15 bg-[var(--bg-secondary)] p-5 text-[var(--text-primary)] shadow-2xl outline-none sm:p-6"
           >
             <div className="flex items-start justify-between gap-3 border-b border-white/10 pb-4">
               <div>
                 <h2 id={titleId} className="text-lg font-bold text-[var(--text-primary)]">
-                  Xác nhận mua License Key
+                  {isManualMode ? "Xác nhận đặt mua (Duyệt tay)" : "Xác nhận mua License Key"}
                 </h2>
                 <p id={descriptionId} className="mt-1 text-xs text-slate-400">
-                  Thanh toán trực tiếp bằng số dư ví, bàn giao key ngay lập tức.
+                  {isManualMode
+                    ? "Thanh toán bằng số dư ví, Admin sẽ kiểm tra và cấp mã thủ công."
+                    : "Thanh toán trực tiếp bằng số dư ví, bàn giao key ngay lập tức."}
                 </p>
               </div>
               <button
@@ -259,7 +268,9 @@ export function PurchaseModal({
                       Số lượng mua
                     </span>
                     <span className="text-[11px] text-slate-400 tabular-nums">
-                      Tối đa {effectiveMax} key/lần (còn {availableKeys} key)
+                      {isManualMode
+                        ? `Tối đa ${effectiveMax} gói/lần (Admin duyệt thủ công)`
+                        : `Tối đa ${effectiveMax} key/lần (còn ${availableKeys} key)`}
                     </span>
                   </div>
                   <div className="flex items-center gap-2">
@@ -291,6 +302,41 @@ export function PurchaseModal({
                   </div>
                 </div>
               </div>
+
+              {isManualMode && (
+                <>
+                  <div className="flex items-start gap-2 rounded-xl border border-sky-500/30 bg-sky-500/10 p-3.5 text-xs leading-relaxed text-sky-200">
+                    <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-sky-400" aria-hidden="true" />
+                    <p>
+                      Đơn hàng sẽ ở trạng thái <strong>Chờ Admin duyệt</strong> sau khi trừ số dư ví. Admin sẽ cấp mã hoặc hoàn tiền 100% nếu hết suất.
+                    </p>
+                  </div>
+
+                  <div className="space-y-1.5">
+                    <div className="flex items-center justify-between gap-2">
+                      <label
+                        htmlFor={noteId}
+                        className="text-xs font-medium text-slate-200"
+                      >
+                        Ghi chú cho Admin / Thông tin tài khoản kích hoạt
+                      </label>
+                      <span className="font-mono text-[10px] text-slate-400 tabular-nums">
+                        {customerNote.length}/500
+                      </span>
+                    </div>
+                    <textarea
+                      id={noteId}
+                      rows={3}
+                      maxLength={500}
+                      disabled={isPending}
+                      value={customerNote}
+                      onChange={(e) => setCustomerNote(e.target.value)}
+                      placeholder="Nhập UID, email tài khoản kích hoạt hoặc yêu cầu riêng (không bắt buộc)..."
+                      className="w-full rounded-xl border border-white/10 bg-[var(--bg-primary)] px-3 py-2 text-xs text-[var(--text-primary)] placeholder:text-slate-500 disabled:opacity-60"
+                    />
+                  </div>
+                </>
+              )}
 
               <div className="space-y-2 rounded-xl border border-white/10 bg-[var(--bg-primary)] p-3.5 text-xs">
                 <div className="flex items-center justify-between">

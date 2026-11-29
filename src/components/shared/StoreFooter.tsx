@@ -14,6 +14,7 @@ export interface StoreFooterProps {
   facebookUrl?: string;
   youtubeUrl?: string;
   zaloUrl?: string;
+  tiktokUrl?: string;
   hasActiveMusicTracks?: boolean;
   musicWidgetEnabled?: boolean;
 }
@@ -49,6 +50,7 @@ export function StoreFooter({
   facebookUrl = "",
   youtubeUrl = "",
   zaloUrl = "",
+  tiktokUrl = "",
   hasActiveMusicTracks = false,
   musicWidgetEnabled = false,
 }: StoreFooterProps) {
@@ -230,6 +232,19 @@ export function StoreFooter({
                   >
                     <ExternalLink className="h-3.5 w-3.5 text-[var(--accent-secondary)]" aria-hidden="true" />
                     <span>Zalo</span>
+                  </a>
+                </li>
+              )}
+              {isSafeExternalLink(tiktokUrl) && (
+                <li>
+                  <a
+                    href={tiktokUrl}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="inline-flex items-center gap-1.5 transition-colors hover:text-white"
+                  >
+                    <ExternalLink className="h-3.5 w-3.5 text-[var(--accent-secondary)]" aria-hidden="true" />
+                    <span>TikTok</span>
                   </a>
                 </li>
               )}

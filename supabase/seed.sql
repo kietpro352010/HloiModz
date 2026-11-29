@@ -166,3 +166,67 @@ VALUES
     false
   )
 ON CONFLICT (id) DO NOTHING;
+
+-- 6. Sample Manual-Approval & Free Bypass-Link Products (is_demo = true)
+INSERT INTO public.products (
+  id,
+  category_id,
+  name,
+  slug,
+  short_description,
+  description,
+  price,
+  original_price,
+  badge_text,
+  is_featured,
+  is_visible,
+  is_on_sale,
+  is_demo,
+  sort_order,
+  product_mode,
+  bypass_url,
+  free_instruction,
+  free_public_code
+)
+VALUES
+  (
+    '22222222-2222-4222-8222-222222222203',
+    '11111111-1111-4111-8111-111111111101',
+    '[Sample] Gói VIP Kèm Hỗ Trợ Cài Đặt (Duyệt Tay)',
+    'sample-vip-manual-approval',
+    'Đơn hàng tạo bằng số dư ví và được Admin kiểm duyệt, cấp mã & ghi chú bàn giao.',
+    E'### Quy trình duyệt tay\n\n- Sau khi thanh toán bằng số dư ví, đơn chuyển sang trạng thái **Chờ Admin duyệt**.\n- Quản trị viên sẽ kiểm tra và gửi License Key trực tiếp vào hóa đơn.',
+    299000,
+    350000,
+    'DUYỆT TAY',
+    true,
+    true,
+    true,
+    true,
+    3,
+    'paid_manual',
+    NULL,
+    '',
+    NULL
+  ),
+  (
+    '22222222-2222-4222-8222-222222222204',
+    '11111111-1111-4111-8111-111111111102',
+    '[Sample] Key Dùng Thử 24H (Miễn Phí · Vượt Link)',
+    'sample-free-trial-link',
+    'Miễn phí 100%, không cần đăng nhập và không lưu lịch sử tài khoản.',
+    E'### Hướng dẫn nhận Key Miễn phí\n\n- Bấm nút **Vượt link nhận mã** bên trên.\n- Hoàn tất bước xác nhận trên liên kết do Admin cấu hình để nhận mã dùng thử.',
+    0,
+    NULL,
+    'FREE',
+    true,
+    true,
+    true,
+    true,
+    4,
+    'free_link',
+    '/free/sample-free-trial-link',
+    'Bấm nút bên dưới để mở liên kết vượt link do Admin cấu hình. Không cần đăng nhập.',
+    'FREE-HLOI-SAMPLE-24H'
+  )
+ON CONFLICT (slug) DO NOTHING;

@@ -1,9 +1,12 @@
 "use client";
 
 import {
+  AlertTriangle,
+  Bell,
   CheckCircle2,
   Eye,
   HelpCircle,
+  Info,
   Loader2,
   Megaphone,
   Music,
@@ -168,6 +171,9 @@ export function AppearanceAdminClient({
   const [announcement, setAnnouncement] = useState(
     initialSettings.announcement
   );
+  const [globalAnnouncement, setGlobalAnnouncement] = useState(
+    initialSettings.global_announcement
+  );
   const [hero, setHero] = useState(initialSettings.hero);
   const [slots, setSlots] = useState(initialSettings.character_slots);
   const [sections, setSections] = useState(initialSettings.homepage_sections);
@@ -188,6 +194,7 @@ export function AppearanceAdminClient({
       const res = await saveAppearanceSettingsAction({
         theme,
         announcement,
+        global_announcement: globalAnnouncement,
         hero,
         character_slots: slots,
         homepage_sections: sections,
@@ -782,6 +789,187 @@ export function AppearanceAdminClient({
             </div>
           </section>
 
+          {/* Global Broadcast Announcement */}
+          <section
+            id="global-broadcast"
+            className="scroll-mt-6 space-y-4 rounded-2xl border border-white/10 bg-[#0F0B1A] p-5 sm:p-6 text-xs"
+          >
+            <div className="flex flex-wrap items-center justify-between gap-2 border-b border-white/10 pb-3">
+              <div className="flex items-center gap-2">
+                <Bell className="h-5 w-5 text-[#A855F7]" />
+                <div>
+                  <h2 className="text-base font-bold text-[#F8FAFC]">
+                    Thông báo tổng toàn trang (Global Broadcast)
+                  </h2>
+                  <p className="text-[11px] text-slate-400">
+                    Hiển thị hộp thông báo nổi bật trên toàn hệ thống cho tất cả
+                    khách truy cập (có hỗ trợ Markdown &amp; nút CTA).
+                  </p>
+                </div>
+              </div>
+              <button
+                type="submit"
+                disabled={isPending}
+                className="inline-flex items-center gap-1.5 rounded-xl bg-gradient-to-r from-[#A855F7] to-[#3B82F6] px-3.5 py-1.5 font-semibold text-white disabled:opacity-50"
+              >
+                <Save className="h-3.5 w-3.5" />
+                <span>{isPending ? "Đang lưu..." : "Lưu thông báo"}</span>
+              </button>
+            </div>
+
+            <label className="flex items-center gap-2 rounded-xl border border-white/10 bg-[#06060A] p-3 font-medium text-slate-200">
+              <input
+                type="checkbox"
+                checked={globalAnnouncement.enabled}
+                onChange={(e) =>
+                  setGlobalAnnouncement((prev) => ({
+                    ...prev,
+                    enabled: e.target.checked,
+                  }))
+                }
+              />
+              <span>Bật Thông báo tổng toàn trang</span>
+            </label>
+
+            <div className="grid gap-4 sm:grid-cols-2">
+              <div className="space-y-1">
+                <label className="block font-medium text-slate-200">
+                  Mức độ hiển thị
+                </label>
+                <select
+                  value={globalAnnouncement.level}
+                  onChange={(e) =>
+                    setGlobalAnnouncement((prev) => ({
+                      ...prev,
+                      level: e.target.value as "info" | "promo" | "warning",
+                    }))
+                  }
+                  className="w-full rounded-xl border border-white/10 bg-[#06060A] px-3 py-2 text-[#F8FAFC]"
+                >
+                  <option value="info">info (Thông tin chung)</option>
+                  <option value="promo">promo (Khuyến mãi / Sự kiện)</option>
+                  <option value="warning">warning (Lưu ý / Cảnh báo)</option>
+                </select>
+              </div>
+              <div className="space-y-1">
+                <label className="block font-medium text-slate-200">
+                  Tiêu đề thông báo
+                </label>
+                <input
+                  type="text"
+                  maxLength={120}
+                  value={globalAnnouncement.title}
+                  onChange={(e) =>
+                    setGlobalAnnouncement((prev) => ({
+                      ...prev,
+                      title: e.target.value,
+                    }))
+                  }
+                  placeholder="Thông báo từ Ban Quản Trị"
+                  className="w-full rounded-xl border border-white/10 bg-[#06060A] px-3 py-2 text-[#F8FAFC]"
+                />
+              </div>
+            </div>
+
+            <div className="space-y-1">
+              <label className="block font-medium text-slate-200">
+                Nội dung thông báo (Markdown)
+              </label>
+              <textarea
+                rows={4}
+                maxLength={5000}
+                value={globalAnnouncement.content_md}
+                onChange={(e) =>
+                  setGlobalAnnouncement((prev) => ({
+                    ...prev,
+                    content_md: e.target.value,
+                  }))
+                }
+                placeholder="Nhập nội dung thông báo chi tiết (hỗ trợ **in đậm**, danh sách, liên kết...)"
+                className="w-full rounded-xl border border-white/10 bg-[#06060A] px-3 py-2 font-mono text-[#F8FAFC]"
+              />
+            </div>
+
+            <div className="grid gap-4 sm:grid-cols-2">
+              <div className="space-y-1">
+                <label className="block font-medium text-slate-200">
+                  Nhãn nút CTA (tùy chọn)
+                </label>
+                <input
+                  type="text"
+                  maxLength={60}
+                  value={globalAnnouncement.cta_label}
+                  onChange={(e) =>
+                    setGlobalAnnouncement((prev) => ({
+                      ...prev,
+                      cta_label: e.target.value,
+                    }))
+                  }
+                  placeholder="VD: Xem cửa hàng"
+                  className="w-full rounded-xl border border-white/10 bg-[#06060A] px-3 py-2 text-[#F8FAFC]"
+                />
+              </div>
+              <div className="space-y-1">
+                <label className="block font-medium text-slate-200">
+                  Đường dẫn nút CTA (tùy chọn)
+                </label>
+                <input
+                  type="text"
+                  maxLength={500}
+                  value={globalAnnouncement.cta_href}
+                  onChange={(e) =>
+                    setGlobalAnnouncement((prev) => ({
+                      ...prev,
+                      cta_href: e.target.value,
+                    }))
+                  }
+                  placeholder="VD: /store hoặc https://..."
+                  className="w-full rounded-xl border border-white/10 bg-[#06060A] px-3 py-2 font-mono text-[#F8FAFC]"
+                />
+              </div>
+            </div>
+
+            {/* Live Preview */}
+            <div
+              className={`rounded-xl border p-3.5 ${
+                globalAnnouncement.level === "warning"
+                  ? "border-amber-500/35 bg-amber-500/10 text-amber-100"
+                  : globalAnnouncement.level === "promo"
+                    ? "border-[#A855F7]/40 bg-[#A855F7]/15 text-purple-100"
+                    : "border-blue-500/35 bg-blue-500/10 text-blue-100"
+              }`}
+            >
+              <div className="flex items-start gap-2.5">
+                {globalAnnouncement.level === "warning" ? (
+                  <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-amber-300" />
+                ) : globalAnnouncement.level === "promo" ? (
+                  <Sparkles className="mt-0.5 h-4 w-4 shrink-0 text-[#c084fc]" />
+                ) : (
+                  <Info className="mt-0.5 h-4 w-4 shrink-0 text-blue-300" />
+                )}
+                <div className="min-w-0 flex-1 space-y-1">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <p className="font-bold">
+                      {globalAnnouncement.title || "Thông báo từ Ban Quản Trị"}
+                    </p>
+                    <span className="rounded-full border border-white/15 px-2 py-0.5 text-[10px]">
+                      {globalAnnouncement.enabled ? "Đang bật" : "Đang tắt"}
+                    </span>
+                  </div>
+                  <p className="whitespace-pre-wrap text-[11px] opacity-90">
+                    {globalAnnouncement.content_md ||
+                      "(Chưa nhập nội dung thông báo tổng)"}
+                  </p>
+                  {globalAnnouncement.cta_label && (
+                    <span className="mt-1 inline-block rounded-lg border border-white/20 bg-white/10 px-2.5 py-1 text-[11px] font-semibold">
+                      {globalAnnouncement.cta_label}
+                    </span>
+                  )}
+                </div>
+              </div>
+            </div>
+          </section>
+
           {/* Hero Section */}
           <section className="space-y-4 rounded-2xl border border-white/10 bg-[#0F0B1A] p-5 sm:p-6 text-xs">
             <h2 className="border-b border-white/10 pb-3 text-base font-bold text-[#F8FAFC]">
@@ -1172,6 +1360,23 @@ export function AppearanceAdminClient({
                     }))
                   }
                   placeholder="https://zalo.me/..."
+                  className="w-full rounded-xl border border-white/10 bg-[#06060A] px-3 py-2 text-[#F8FAFC]"
+                />
+              </div>
+              <div className="space-y-1">
+                <label className="block font-medium text-slate-200">
+                  TikTok URL
+                </label>
+                <input
+                  type="text"
+                  value={support.tiktok_url}
+                  onChange={(e) =>
+                    setSupport((prev) => ({
+                      ...prev,
+                      tiktok_url: e.target.value,
+                    }))
+                  }
+                  placeholder="https://tiktok.com/@..."
                   className="w-full rounded-xl border border-white/10 bg-[#06060A] px-3 py-2 text-[#F8FAFC]"
                 />
               </div>

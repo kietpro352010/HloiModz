@@ -134,7 +134,7 @@ async function TransactionsAdminContent({
     if (q) {
       const escaped = `"%${escapeIlikePattern(q)}%"`;
       query = query.or(
-        `app_trans_id.ilike.${escaped},zp_trans_id.ilike.${escaped}`
+        `app_trans_id.ilike.${escaped},zp_trans_id.ilike.${escaped},transfer_note.ilike.${escaped}`
       );
     }
     if (statusFilter) {

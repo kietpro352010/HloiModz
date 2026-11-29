@@ -18,6 +18,11 @@ const RPC_ERROR_MESSAGES: Record<string, string> = {
   INVALID_PRODUCT: "Sản phẩm không tồn tại.",
   INVALID_KEYS: "Danh sách license key không hợp lệ hoặc trống.",
   USER_NOT_FOUND: "Không tìm thấy tài khoản người dùng.",
+  FREE_PRODUCT_NO_ORDER: "Sản phẩm miễn phí không cần thanh toán qua ví.",
+  ORDER_NOT_PENDING: "Đơn hàng này không ở trạng thái chờ duyệt.",
+  EMPTY_DELIVERY_CONTENT: "Vui lòng nhập ít nhất 1 mã key hoặc ghi chú bàn giao (hoặc chuẩn bị sẵn key trong kho).",
+  DUPLICATE_KEY_ALREADY_USED: "Có mã key đã từng được giao cho đơn hàng khác.",
+  TOO_MANY_PENDING_DEPOSITS: "Bạn đang có quá nhiều yêu cầu nạp tiền chờ duyệt (tối đa 3). Vui lòng hoàn tất hoặc hủy bớt yêu cầu cũ.",
 };
 
 function extractErrorCandidates(err: unknown): string[] {

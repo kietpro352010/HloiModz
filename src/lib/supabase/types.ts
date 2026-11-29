@@ -24,8 +24,14 @@ export type StaffPermissionKey = (typeof STAFF_PERMISSION_KEYS)[number];
 
 export type StaffPermissions = Partial<Record<StaffPermissionKey, boolean>>;
 
+export type ProductMode =
+  | "paid_manual"
+  | "paid_auto"
+  | "free_link"
+  | "free_direct";
+export type OrderFulfillmentMode = "manual" | "auto";
 export type ProductKeyStatus = "available" | "sold" | "revoked";
-export type OrderStatus = "completed" | "refunded";
+export type OrderStatus = "pending_approval" | "completed" | "refunded";
 export type DepositStatus =
   | "pending"
   | "paid"
@@ -139,6 +145,10 @@ export type Database = {
           is_demo: boolean;
           sort_order: number;
           sold_count: number;
+          product_mode: ProductMode;
+          bypass_url: string | null;
+          free_instruction: string;
+          free_public_code: string | null;
           created_at: string;
           updated_at: string;
         };
@@ -160,6 +170,10 @@ export type Database = {
           is_demo?: boolean;
           sort_order?: number;
           sold_count?: number;
+          product_mode?: ProductMode;
+          bypass_url?: string | null;
+          free_instruction?: string;
+          free_public_code?: string | null;
           created_at?: string;
           updated_at?: string;
         };
@@ -181,6 +195,10 @@ export type Database = {
           is_demo?: boolean;
           sort_order?: number;
           sold_count?: number;
+          product_mode?: ProductMode;
+          bypass_url?: string | null;
+          free_instruction?: string;
+          free_public_code?: string | null;
           created_at?: string;
           updated_at?: string;
         };
@@ -261,6 +279,11 @@ export type Database = {
           unit_price: number;
           total_amount: number;
           status: OrderStatus;
+          fulfillment_mode: OrderFulfillmentMode;
+          customer_note: string;
+          admin_delivery_note: string | null;
+          approved_at: string | null;
+          approved_by: string | null;
           idempotency_key: string;
           product_snapshot: Json;
           refund_reason: string | null;
@@ -278,6 +301,11 @@ export type Database = {
           unit_price: number;
           total_amount: number;
           status?: OrderStatus;
+          fulfillment_mode?: OrderFulfillmentMode;
+          customer_note?: string;
+          admin_delivery_note?: string | null;
+          approved_at?: string | null;
+          approved_by?: string | null;
           idempotency_key: string;
           product_snapshot?: Json;
           refund_reason?: string | null;
@@ -295,6 +323,11 @@ export type Database = {
           unit_price?: number;
           total_amount?: number;
           status?: OrderStatus;
+          fulfillment_mode?: OrderFulfillmentMode;
+          customer_note?: string;
+          admin_delivery_note?: string | null;
+          approved_at?: string | null;
+          approved_by?: string | null;
           idempotency_key?: string;
           product_snapshot?: Json;
           refund_reason?: string | null;
@@ -333,6 +366,10 @@ export type Database = {
           qr_code: string | null;
           raw_callback: Json | null;
           error_note: string | null;
+          transfer_note: string | null;
+          user_note: string | null;
+          reviewed_by: string | null;
+          reviewed_at: string | null;
           expires_at: string;
           paid_at: string | null;
           last_queried_at: string | null;
@@ -351,6 +388,10 @@ export type Database = {
           qr_code?: string | null;
           raw_callback?: Json | null;
           error_note?: string | null;
+          transfer_note?: string | null;
+          user_note?: string | null;
+          reviewed_by?: string | null;
+          reviewed_at?: string | null;
           expires_at: string;
           paid_at?: string | null;
           last_queried_at?: string | null;
@@ -369,6 +410,10 @@ export type Database = {
           qr_code?: string | null;
           raw_callback?: Json | null;
           error_note?: string | null;
+          transfer_note?: string | null;
+          user_note?: string | null;
+          reviewed_by?: string | null;
+          reviewed_at?: string | null;
           expires_at?: string;
           paid_at?: string | null;
           last_queried_at?: string | null;
@@ -632,6 +677,10 @@ export type Database = {
           updated_at: string;
           avg_rating: number;
           review_count: number;
+          product_mode: ProductMode;
+          bypass_url: string | null;
+          free_instruction: string;
+          free_direct_code: string | null;
         };
         Relationships: [
           {
@@ -677,6 +726,7 @@ export type Database = {
           p_product_id: string;
           p_quantity: number;
           p_idempotency_key: string;
+          p_customer_note?: string;
         };
         Returns: Json;
       };
@@ -766,6 +816,39 @@ export type Database = {
         Args: {
           p_user_id: string;
           p_expected_email: string;
+        };
+        Returns: Json;
+      };
+      get_free_destination_code: {
+        Args: { p_slug: string };
+        Returns: Json;
+      };
+      admin_approve_manual_order: {
+        Args: {
+          p_order_id: string;
+          p_delivered_keys: string[];
+          p_delivery_note: string;
+        };
+        Returns: Json;
+      };
+      create_manual_deposit_request: {
+        Args: {
+          p_amount: number;
+          p_user_note: string;
+        };
+        Returns: Json;
+      };
+      admin_approve_manual_deposit: {
+        Args: {
+          p_deposit_id: string;
+          p_note: string;
+        };
+        Returns: Json;
+      };
+      admin_reject_manual_deposit: {
+        Args: {
+          p_deposit_id: string;
+          p_reason: string;
         };
         Returns: Json;
       };

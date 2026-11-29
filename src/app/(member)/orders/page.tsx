@@ -62,6 +62,8 @@ function buildOrdersHref(
 
 function getOrderStatusBadgeClass(status: OrderStatus): string {
   switch (status) {
+    case "pending_approval":
+      return "border-amber-500/30 bg-amber-500/15 text-amber-200";
     case "completed":
       return "border-emerald-500/30 bg-emerald-500/15 text-emerald-300";
     case "refunded":
@@ -171,7 +173,7 @@ async function OrdersContent({ searchParams }: OrdersPageProps) {
             href="/deposit"
             className="rounded-xl border border-white/10 bg-[var(--bg-secondary)] px-3.5 py-2 text-slate-300 transition hover:border-white/25 hover:text-white"
           >
-            Nạp ví ZaloPay
+            Nạp tiền
           </Link>
           <Link
             href="/transactions"
@@ -359,7 +361,9 @@ async function OrdersContent({ searchParams }: OrdersPageProps) {
                         <span>
                           {order.status === "completed"
                             ? "Xem hóa đơn & key"
-                            : "Xem hóa đơn"}
+                            : order.status === "pending_approval"
+                              ? "Đang chờ duyệt"
+                              : "Xem hóa đơn"}
                         </span>
                       </Link>
                     </div>
@@ -438,7 +442,9 @@ async function OrdersContent({ searchParams }: OrdersPageProps) {
                             <span>
                               {order.status === "completed"
                                 ? "Xem key"
-                                : "Chi tiết"}
+                                : order.status === "pending_approval"
+                                  ? "Đang chờ duyệt"
+                                  : "Chi tiết"}
                             </span>
                           </Link>
                         </td>

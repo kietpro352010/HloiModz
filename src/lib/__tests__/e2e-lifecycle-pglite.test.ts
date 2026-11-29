@@ -15,6 +15,7 @@ const MIGRATION_FILES = [
   "supabase/migrations/202611280003_rls_and_storage.sql",
   "supabase/migrations/202611280004_stage5_stage6_rpcs.sql",
   "supabase/migrations/202611290005_v3_optimizations.sql",
+  "supabase/migrations/202611290006_v4_manual_and_free_modes.sql",
 ];
 
 const BUYER_ID = "10101010-1010-4010-8010-101010101001";

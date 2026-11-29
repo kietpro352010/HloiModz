@@ -72,11 +72,20 @@ export async function purchaseProductAction(
     };
   }
 
-  const { data, error } = await supabase.rpc("purchase_product", {
-    p_product_id: parsed.data.productId,
-    p_quantity: parsed.data.quantity,
-    p_idempotency_key: parsed.data.idempotencyKey,
-  });
+  const rpcArgs = parsed.data.customerNote
+    ? {
+        p_product_id: parsed.data.productId,
+        p_quantity: parsed.data.quantity,
+        p_idempotency_key: parsed.data.idempotencyKey,
+        p_customer_note: parsed.data.customerNote,
+      }
+    : {
+        p_product_id: parsed.data.productId,
+        p_quantity: parsed.data.quantity,
+        p_idempotency_key: parsed.data.idempotencyKey,
+      };
+
+  const { data, error } = await supabase.rpc("purchase_product", rpcArgs);
 
   if (error) {
     return {

@@ -8,9 +8,11 @@ import {
   BankInfoSettingsSchema,
   CharacterSlotSchema,
   FaqItemSchema,
+  GlobalAnnouncementSchema,
   HeroSettingsSchema,
   HomepageSectionsSchema,
   PoliciesSettingsSchema,
+  SafeHrefSchema,
   SafeMediaUrlSchema,
   SupportSettingsSchema,
   ThemeSettingsSchema,
@@ -113,67 +115,114 @@ export const categoryUpsertSchema = z.object({
   is_visible: z.boolean(),
 });
 
-export const productUpsertSchema = z.object({
-  id: z.string().uuid("Mã sản phẩm không hợp lệ.").optional(),
-  category_id: z
-    .union([z.string().uuid("Danh mục không hợp lệ."), z.literal(""), z.null()])
-    .optional()
-    .transform((v) => (!v || v === "" ? null : v)),
-  name: z
-    .string()
-    .trim()
-    .min(1, "Tên sản phẩm không được để trống.")
-    .max(160, "Tên sản phẩm tối đa 160 ký tự."),
-  slug: z
-    .string()
-    .trim()
-    .min(1, "Slug sản phẩm không được để trống.")
-    .max(160, "Slug tối đa 160 ký tự.")
-    .regex(
-      KEBAB_SLUG_REGEX,
-      "Slug phải theo định dạng kebab-case (chữ thường, số, dấu gạch ngang)."
-    ),
-  short_description: z
-    .string()
-    .trim()
-    .max(300, "Mô tả ngắn tối đa 300 ký tự."),
-  description: z
-    .string()
-    .trim()
-    .max(20_000, "Mô tả chi tiết tối đa 20.000 ký tự."),
-  price: z
-    .number({ error: "Giá bán phải là số nguyên VND." })
-    .int("Giá bán phải là số nguyên VND.")
-    .min(0, "Giá bán không được âm.")
-    .max(1_000_000_000, "Giá bán vượt quá giới hạn."),
-  original_price: z
-    .number({ error: "Giá gốc phải là số nguyên VND." })
-    .int("Giá gốc phải là số nguyên VND.")
-    .min(0, "Giá gốc không được âm.")
-    .max(1_000_000_000, "Giá gốc vượt quá giới hạn.")
-    .nullable()
-    .optional()
-    .transform((v) => (v === undefined ? null : v)),
-  thumbnail_url: SafeMediaUrlSchema,
-  gallery_urls: z
-    .array(SafeRequiredMediaUrlSchema)
-    .max(12, "Tối đa 12 ảnh trong thư viện."),
-  badge_text: z
-    .string()
-    .trim()
-    .max(40, "Nhãn badge tối đa 40 ký tự.")
-    .nullable()
-    .optional()
-    .transform((v) => (!v || v.length === 0 ? null : v)),
-  is_featured: z.boolean(),
-  is_visible: z.boolean(),
-  is_on_sale: z.boolean(),
-  sort_order: z
-    .number({ error: "Thứ tự sắp xếp phải là số nguyên." })
-    .int("Thứ tự sắp xếp phải là số nguyên.")
-    .min(0, "Thứ tự tối thiểu là 0.")
-    .max(100_000, "Thứ tự tối đa 100.000."),
-});
+export const PRODUCT_MODE_VALUES = [
+  "paid_manual",
+  "paid_auto",
+  "free_link",
+  "free_direct",
+] as const;
+
+export const productUpsertSchema = z
+  .object({
+    id: z.string().uuid("Mã sản phẩm không hợp lệ.").optional(),
+    category_id: z
+      .union([z.string().uuid("Danh mục không hợp lệ."), z.literal(""), z.null()])
+      .optional()
+      .transform((v) => (!v || v === "" ? null : v)),
+    name: z
+      .string()
+      .trim()
+      .min(1, "Tên sản phẩm không được để trống.")
+      .max(160, "Tên sản phẩm tối đa 160 ký tự."),
+    slug: z
+      .string()
+      .trim()
+      .min(1, "Slug sản phẩm không được để trống.")
+      .max(160, "Slug tối đa 160 ký tự.")
+      .regex(
+        KEBAB_SLUG_REGEX,
+        "Slug phải theo định dạng kebab-case (chữ thường, số, dấu gạch ngang)."
+      ),
+    short_description: z
+      .string()
+      .trim()
+      .max(300, "Mô tả ngắn tối đa 300 ký tự."),
+    description: z
+      .string()
+      .trim()
+      .max(20_000, "Mô tả chi tiết tối đa 20.000 ký tự."),
+    product_mode: z
+      .enum(PRODUCT_MODE_VALUES, {
+        error: "Loại mặt hàng không hợp lệ.",
+      })
+      .optional()
+      .default("paid_auto"),
+    bypass_url: SafeHrefSchema.nullable()
+      .optional()
+      .transform((v) => (!v || v === "" ? null : v)),
+    free_instruction: z
+      .string()
+      .trim()
+      .max(2000, "Hướng dẫn nhận miễn phí tối đa 2000 ký tự.")
+      .optional()
+      .default(""),
+    free_public_code: z
+      .string()
+      .trim()
+      .max(500, "Mã code miễn phí tối đa 500 ký tự.")
+      .nullable()
+      .optional()
+      .transform((v) => (!v || v === "" ? null : v)),
+    price: z
+      .number({ error: "Giá bán phải là số nguyên VND." })
+      .int("Giá bán phải là số nguyên VND.")
+      .min(0, "Giá bán không được âm.")
+      .max(1_000_000_000, "Giá bán vượt quá giới hạn."),
+    original_price: z
+      .number({ error: "Giá gốc phải là số nguyên VND." })
+      .int("Giá gốc phải là số nguyên VND.")
+      .min(0, "Giá gốc không được âm.")
+      .max(1_000_000_000, "Giá gốc vượt quá giới hạn.")
+      .nullable()
+      .optional()
+      .transform((v) => (v === undefined ? null : v)),
+    thumbnail_url: SafeMediaUrlSchema,
+    gallery_urls: z
+      .array(SafeRequiredMediaUrlSchema)
+      .max(12, "Tối đa 12 ảnh trong thư viện."),
+    badge_text: z
+      .string()
+      .trim()
+      .max(40, "Nhãn badge tối đa 40 ký tự.")
+      .nullable()
+      .optional()
+      .transform((v) => (!v || v.length === 0 ? null : v)),
+    is_featured: z.boolean(),
+    is_visible: z.boolean(),
+    is_on_sale: z.boolean(),
+    sort_order: z
+      .number({ error: "Thứ tự sắp xếp phải là số nguyên." })
+      .int("Thứ tự sắp xếp phải là số nguyên.")
+      .min(0, "Thứ tự tối thiểu là 0.")
+      .max(100_000, "Thứ tự tối đa 100.000."),
+  })
+  .superRefine((data, ctx) => {
+    if (data.product_mode === "free_link" && !data.bypass_url) {
+      ctx.addIssue({
+        code: "custom",
+        path: ["bypass_url"],
+        message:
+          "Vui lòng nhập đường dẫn vượt link cho sản phẩm Miễn phí Vượt link.",
+      });
+    }
+    if (data.product_mode === "free_direct" && !data.free_public_code) {
+      ctx.addIssue({
+        code: "custom",
+        path: ["free_public_code"],
+        message: "Vui lòng nhập mã code miễn phí hiển thị cho khách.",
+      });
+    }
+  });
 
 export const importKeysSchema = z.object({
   productId: z.string().uuid("Mã sản phẩm không hợp lệ."),
@@ -199,6 +248,41 @@ export const refundOrderSchema = z.object({
     .min(5, "Lý do hoàn tiền tối thiểu 5 ký tự.")
     .max(500, "Lý do hoàn tiền tối đa 500 ký tự."),
   revokeKeys: z.boolean(),
+});
+
+export const approveManualOrderSchema = z.object({
+  orderId: z.string().uuid("Mã đơn hàng không hợp lệ."),
+  rawKeys: z
+    .string()
+    .trim()
+    .max(100_000, "Danh sách key quá lớn.")
+    .optional()
+    .default(""),
+  deliveryNote: z
+    .string()
+    .trim()
+    .max(1000, "Ghi chú bàn giao tối đa 1000 ký tự.")
+    .optional()
+    .default(""),
+});
+
+export const approveManualDepositSchema = z.object({
+  depositId: z.string().uuid("Mã giao dịch nạp tiền không hợp lệ."),
+  note: z
+    .string()
+    .trim()
+    .max(500, "Ghi chú duyệt tối đa 500 ký tự.")
+    .optional()
+    .default(""),
+});
+
+export const rejectManualDepositSchema = z.object({
+  depositId: z.string().uuid("Mã giao dịch nạp tiền không hợp lệ."),
+  reason: z
+    .string()
+    .trim()
+    .min(5, "Lý do từ chối tối thiểu 5 ký tự.")
+    .max(500, "Lý do từ chối tối đa 500 ký tự."),
 });
 
 export const adjustBalanceSchema = z.object({
@@ -271,6 +355,7 @@ export const musicTrackUpsertSchema = z.object({
 export const appearanceSettingsSchema = z.object({
   theme: ThemeSettingsSchema,
   announcement: AnnouncementSettingsSchema.optional(),
+  global_announcement: GlobalAnnouncementSchema.optional(),
   hero: HeroSettingsSchema,
   character_slots: z.object({
     gojo: CharacterSlotSchema,
@@ -442,6 +527,9 @@ export type CategoryUpsertInput = z.input<typeof categoryUpsertSchema>;
 export type ProductUpsertInput = z.input<typeof productUpsertSchema>;
 export type ImportKeysInput = z.input<typeof importKeysSchema>;
 export type RefundOrderInput = z.input<typeof refundOrderSchema>;
+export type ApproveManualOrderInput = z.input<typeof approveManualOrderSchema>;
+export type ApproveManualDepositInput = z.input<typeof approveManualDepositSchema>;
+export type RejectManualDepositInput = z.input<typeof rejectManualDepositSchema>;
 export type AdjustBalanceInput = z.input<typeof adjustBalanceSchema>;
 export type SetUserBanInput = z.input<typeof setUserBanSchema>;
 export type UpdateUserRoleInput = z.input<typeof updateUserRoleSchema>;

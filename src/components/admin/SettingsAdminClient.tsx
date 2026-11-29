@@ -7,6 +7,7 @@ import {
   Image as ImageIcon,
   Loader2,
   Lock,
+  QrCode,
   Save,
   Settings,
   ShieldCheck,
@@ -56,6 +57,7 @@ export function SettingsAdminClient({
   const router = useRouter();
   const [isPending, startTransition] = useTransition();
   const [uploadingLogo, setUploadingLogo] = useState(false);
+  const [uploadingQr, setUploadingQr] = useState(false);
   const [feedback, setFeedback] = useState<{
     type: "success" | "error";
     text: string;
@@ -131,6 +133,56 @@ export function SettingsAdminClient({
     }
   };
 
+  const handleUploadBankQr = async (file: File | undefined) => {
+    if (!file) return;
+    const validation = validateProductImageFile(file);
+    if (!validation.ok) {
+      setFeedback({ type: "error", text: validation.error });
+      return;
+    }
+
+    const supabase = tryCreateClient();
+    if (!supabase) {
+      setFeedback({
+        type: "error",
+        text: "Chưa cấu hình Supabase Storage trên trình duyệt.",
+      });
+      return;
+    }
+
+    setUploadingQr(true);
+    setFeedback(null);
+    try {
+      const storagePath = buildSafeStoragePath("bank-qr", file.name);
+      const { error } = await supabase.storage
+        .from("public-media")
+        .upload(storagePath, file, {
+          contentType: validation.contentType,
+          upsert: false,
+        });
+
+      if (error) {
+        setFeedback({
+          type: "error",
+          text: `Tải ảnh mã QR thất bại: ${error.message}`,
+        });
+        return;
+      }
+
+      const {
+        data: { publicUrl },
+      } = supabase.storage.from("public-media").getPublicUrl(storagePath);
+
+      setBankInfo((prev) => ({ ...prev, qr_image_url: publicUrl }));
+      setFeedback({
+        type: "success",
+        text: "Đã tải ảnh mã QR ngân hàng lên bucket public-media. Nhớ bấm Lưu cài đặt hệ thống để áp dụng.",
+      });
+    } finally {
+      setUploadingQr(false);
+    }
+  };
+
   const handleSubmit = (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();
     setFeedback(null);
@@ -147,7 +199,10 @@ export function SettingsAdminClient({
         deposit_max_vnd: Number.isFinite(parsedMax) ? parsedMax : 0,
         maintenance_mode: maintenanceMode,
         maintenance_message: maintenanceMessage,
-        bank_info: bankInfo,
+        bank_info: {
+          ...bankInfo,
+          qr_image_url: bankInfo.qr_image_url?.trim() || null,
+        },
         policies,
       });
       setFeedback({ type: res.ok ? "success" : "error", text: res.message });
@@ -424,10 +479,12 @@ export function SettingsAdminClient({
             <Building2 className="h-5 w-5 text-[#3B82F6]" />
             <div>
               <h2 className="text-base font-bold text-[#F8FAFC]">
-                Thông tin ngân hàng tham khảo (bank_info)
+                Thông tin ngân hàng &amp; Nạp tiền duyệt tay (bank_info)
               </h2>
               <p className="text-[11px] text-slate-400">
-                Lưu ý: Chỉ dùng để hiển thị thông tin đối chiếu tại trang Hỗ trợ (/support). Nạp tiền tự động vào ví vẫn thực hiện duy nhất qua cổng ZaloPay.
+                Thông tin tài khoản và mã QR dùng cho kênh Nạp tiền Chuyển
+                khoản duyệt tay tại trang /deposit (và hiển thị tham khảo tại
+                /support). Admin xác nhận cộng tiền thủ công trong mục Giao dịch.
               </p>
             </div>
           </div>
@@ -440,7 +497,10 @@ export function SettingsAdminClient({
                 setBankInfo((prev) => ({ ...prev, enabled: e.target.checked }))
               }
             />
-            <span>Hiển thị thông tin ngân hàng tham khảo tại trang Hỗ trợ</span>
+            <span>
+              Bật hiển thị Chuyển khoản ngân hàng duyệt tay tại /deposit &amp;
+              /support
+            </span>
           </label>
 
           <div className="grid gap-4 sm:grid-cols-3">
@@ -494,6 +554,88 @@ export function SettingsAdminClient({
                 placeholder="VD: NGUYEN VAN A"
                 className="w-full rounded-xl border border-white/10 bg-[#06060A] px-3 py-2 text-[#F8FAFC]"
               />
+            </div>
+          </div>
+
+          <div className="space-y-3 rounded-xl border border-white/10 bg-[#06060A] p-4">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className="flex items-center gap-2">
+                <QrCode className="h-4 w-4 text-[#3B82F6]" />
+                <span className="font-semibold text-slate-200">
+                  Ảnh mã QR Chuyển khoản Ngân hàng (qr_image_url)
+                </span>
+              </div>
+              {Boolean(bankInfo.qr_image_url?.trim()) && (
+                <button
+                  type="button"
+                  onClick={() =>
+                    setBankInfo((prev) => ({ ...prev, qr_image_url: null }))
+                  }
+                  className="inline-flex items-center gap-1 rounded-lg border border-red-500/30 bg-red-500/10 px-2.5 py-1 text-[11px] font-medium text-red-200 hover:bg-red-500/20"
+                >
+                  <Trash2 className="h-3 w-3" />
+                  <span>Xóa ảnh QR</span>
+                </button>
+              )}
+            </div>
+
+            <div className="flex flex-wrap items-center gap-4">
+              <div className="flex h-24 w-24 shrink-0 items-center justify-center overflow-hidden rounded-xl border border-white/10 bg-[#0F0B1A]">
+                {isSafePreviewUrl(bankInfo.qr_image_url ?? "") ? (
+                  <Image
+                    src={(bankInfo.qr_image_url ?? "").trim()}
+                    alt="Xem trước mã QR chuyển khoản ngân hàng"
+                    width={96}
+                    height={96}
+                    unoptimized
+                    className="h-full w-full object-contain"
+                  />
+                ) : (
+                  <QrCode className="h-8 w-8 text-slate-500" />
+                )}
+              </div>
+
+              <div className="min-w-[220px] flex-1 space-y-2">
+                <div className="flex flex-wrap items-center gap-2">
+                  <input
+                    type="text"
+                    value={bankInfo.qr_image_url ?? ""}
+                    onChange={(e) =>
+                      setBankInfo((prev) => ({
+                        ...prev,
+                        qr_image_url: e.target.value || null,
+                      }))
+                    }
+                    placeholder="https://... (URL ảnh VietQR / QR ngân hàng)"
+                    className="min-w-[200px] flex-1 rounded-xl border border-white/10 bg-[#0F0B1A] px-3 py-2 font-mono text-[#F8FAFC]"
+                  />
+                  <label className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl border border-[#3B82F6]/40 bg-[#3B82F6]/15 px-3 py-2 font-medium text-blue-200 hover:bg-[#3B82F6]/25">
+                    {uploadingQr ? (
+                      <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                    ) : (
+                      <Upload className="h-3.5 w-3.5" />
+                    )}
+                    <span>Tải ảnh QR</span>
+                    <input
+                      type="file"
+                      accept="image/jpeg,image/png,image/webp,image/gif"
+                      className="hidden"
+                      disabled={uploadingQr}
+                      onChange={(e) => {
+                        const f = e.target.files?.[0];
+                        void handleUploadBankQr(f);
+                        e.target.value = "";
+                      }}
+                    />
+                  </label>
+                </div>
+                <p className="text-[11px] text-slate-400">
+                  Ảnh QR hiển thị trực tiếp cho khách quét khi tạo yêu cầu nạp
+                  tiền chuyển khoản tại <span className="font-mono">/deposit</span>.
+                  Hỗ trợ JPEG, PNG, WebP, GIF &le; 5 MB tải lên bucket{" "}
+                  <span className="font-mono">public-media</span>.
+                </p>
+              </div>
             </div>
           </div>
 

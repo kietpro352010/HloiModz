@@ -8,7 +8,10 @@ import { tryCreateClient } from "@/lib/supabase/server";
 import type { OrderKeyRow } from "@/lib/supabase/types";
 import { mapRpcErrorToVietnamese } from "@/lib/utils/errors";
 import {
+  approveManualOrderSchema,
+  parseRawKeysList,
   refundOrderSchema,
+  type ApproveManualOrderInput,
   type RefundOrderInput,
 } from "@/lib/validation/admin";
 
@@ -50,6 +53,67 @@ export async function inspectOrderKeysAction(
       ok: false,
       message: "Lỗi hệ thống khi đọc danh sách key của đơn hàng.",
       keys: [],
+    };
+  }
+}
+
+export async function adminApproveManualOrderAction(
+  input: ApproveManualOrderInput
+): Promise<{ ok: boolean; message: string }> {
+  try {
+    await requirePermission("manage_orders");
+    const parsed = approveManualOrderSchema.safeParse(input);
+    if (!parsed.success) {
+      return {
+        ok: false,
+        message:
+          parsed.error.issues[0]?.message ?? "Dữ liệu duyệt đơn không hợp lệ.",
+      };
+    }
+
+    const keys = parseRawKeysList(parsed.data.rawKeys);
+    const deliveryNote = parsed.data.deliveryNote;
+
+    const supabase = await tryCreateClient();
+    if (!supabase) {
+      return { ok: false, message: "Chưa cấu hình kết nối Supabase." };
+    }
+
+    const { data, error } = await supabase.rpc("admin_approve_manual_order", {
+      p_order_id: parsed.data.orderId,
+      p_delivered_keys: keys,
+      p_delivery_note: deliveryNote,
+    });
+
+    if (error) {
+      return { ok: false, message: mapRpcErrorToVietnamese(error) };
+    }
+
+    const payload = (data ?? {}) as { delivered_keys_count?: number };
+    const deliveredCount = Number(payload.delivered_keys_count ?? 0);
+
+    invalidateCatalogCache();
+    revalidatePath("/admin/orders");
+    revalidatePath("/admin");
+    revalidatePath("/orders");
+    revalidatePath("/admin/products");
+    revalidatePath("/store");
+    revalidatePath("/");
+
+    return {
+      ok: true,
+      message:
+        deliveredCount > 0
+          ? `Đã duyệt đơn hàng và bàn giao ${deliveredCount} license key.`
+          : "Đã duyệt đơn hàng và gửi ghi chú bàn giao cho khách hàng.",
+    };
+  } catch (err) {
+    if (err instanceof AuthorizationError) {
+      return { ok: false, message: err.message };
+    }
+    return {
+      ok: false,
+      message: "Lỗi hệ thống khi duyệt đơn hàng thủ công.",
     };
   }
 }

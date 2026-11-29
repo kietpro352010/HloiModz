@@ -53,7 +53,20 @@ export async function upsertProductAction(
       return { ok: false, message: "Chưa cấu hình kết nối Supabase." };
     }
 
-    const { id, ...fields } = parsed.data;
+    const { id, ...rawFields } = parsed.data;
+    const isFreeMode =
+      rawFields.product_mode === "free_link" ||
+      rawFields.product_mode === "free_direct";
+
+    const fields = {
+      ...rawFields,
+      price: isFreeMode ? 0 : rawFields.price,
+      original_price: isFreeMode ? null : rawFields.original_price,
+      bypass_url:
+        rawFields.product_mode === "free_link" ? rawFields.bypass_url : null,
+      free_instruction: isFreeMode ? rawFields.free_instruction : "",
+      free_public_code: isFreeMode ? rawFields.free_public_code : null,
+    };
 
     if (id) {
       const { data: oldRow, error: findErr } = await supabase
@@ -105,6 +118,8 @@ export async function upsertProductAction(
       revalidatePath("/");
       revalidatePath(`/store/${oldRow.slug}`);
       revalidatePath(`/store/${updated.slug}`);
+      revalidatePath(`/free/${oldRow.slug}`);
+      revalidatePath(`/free/${updated.slug}`);
 
       return { ok: true, message: "Đã cập nhật sản phẩm thành công." };
     }
@@ -145,6 +160,8 @@ export async function upsertProductAction(
     revalidatePath("/admin");
     revalidatePath("/store");
     revalidatePath("/");
+    revalidatePath(`/store/${inserted.slug}`);
+    revalidatePath(`/free/${inserted.slug}`);
 
     return { ok: true, message: "Đã tạo sản phẩm mới thành công." };
   } catch (err) {
@@ -213,6 +230,8 @@ export async function deleteProductAction(
     revalidatePath("/admin");
     revalidatePath("/store");
     revalidatePath("/");
+    revalidatePath(`/store/${oldRow.slug}`);
+    revalidatePath(`/free/${oldRow.slug}`);
 
     return { ok: true, message: "Đã xóa sản phẩm." };
   } catch (err) {

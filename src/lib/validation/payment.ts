@@ -17,7 +17,7 @@ export const WALLET_TRANSACTION_TYPE_LABELS: Record<
   WalletTransactionType,
   string
 > = {
-  deposit: "Nạp ví ZaloPay",
+  deposit: "Nạp tiền vào ví",
   purchase: "Mua sản phẩm",
   refund: "Hoàn tiền",
   admin_credit: "Admin cộng tiền",

@@ -7,6 +7,13 @@ import { AuthorizationError, requirePermission } from "@/lib/auth/guards";
 import { reconcileDepositRecord } from "@/lib/payments/zalopay";
 import { tryCreateAdminClient } from "@/lib/supabase/admin";
 import { tryCreateClient } from "@/lib/supabase/server";
+import { mapRpcErrorToVietnamese } from "@/lib/utils/errors";
+import {
+  approveManualDepositSchema,
+  rejectManualDepositSchema,
+  type ApproveManualDepositInput,
+  type RejectManualDepositInput,
+} from "@/lib/validation/admin";
 
 export interface ReconcileDepositAdminResult {
   ok: boolean;
@@ -40,6 +47,14 @@ export async function reconcileSingleDepositAdminAction(
 
     if (fetchError || !deposit) {
       return { ok: false, message: "Không tìm thấy giao dịch nạp tiền." };
+    }
+
+    if (deposit.provider !== "zalopay") {
+      return {
+        ok: false,
+        message:
+          "Giao dịch chuyển khoản duyệt tay không sử dụng đối soát ZaloPay tự động.",
+      };
     }
 
     const outcome = await reconcileDepositRecord(deposit, {
@@ -96,6 +111,118 @@ export async function reconcileSingleDepositAdminAction(
     return {
       ok: false,
       message: "Lỗi hệ thống khi đối soát giao dịch nạp tiền.",
+    };
+  }
+}
+
+export async function adminApproveManualDepositAction(
+  input: ApproveManualDepositInput
+): Promise<{ ok: boolean; message: string }> {
+  try {
+    await requirePermission("manage_deposits");
+    const parsed = approveManualDepositSchema.safeParse(input);
+    if (!parsed.success) {
+      return {
+        ok: false,
+        message:
+          parsed.error.issues[0]?.message ??
+          "Dữ liệu duyệt nạp tiền không hợp lệ.",
+      };
+    }
+
+    const supabase = await tryCreateClient();
+    if (!supabase) {
+      return { ok: false, message: "Chưa cấu hình kết nối Supabase." };
+    }
+
+    const { data, error } = await supabase.rpc(
+      "admin_approve_manual_deposit",
+      {
+        p_deposit_id: parsed.data.depositId,
+        p_note: parsed.data.note,
+      }
+    );
+
+    if (error) {
+      return { ok: false, message: mapRpcErrorToVietnamese(error) };
+    }
+
+    const payload = (data ?? {}) as {
+      already_paid?: boolean;
+      amount?: number;
+    };
+    const alreadyPaid = Boolean(payload.already_paid);
+    const amount = Number(payload.amount ?? 0);
+
+    revalidatePath("/admin/transactions");
+    revalidatePath("/admin");
+    revalidatePath("/admin/users");
+    revalidatePath("/deposit");
+    revalidatePath("/transactions");
+
+    return {
+      ok: true,
+      message: alreadyPaid
+        ? "Giao dịch nạp tiền này đã được xác nhận trước đó."
+        : `Đã duyệt nạp tiền và cộng ${amount.toLocaleString("vi-VN")} ₫ vào ví thành viên.`,
+    };
+  } catch (err) {
+    if (err instanceof AuthorizationError) {
+      return { ok: false, message: err.message };
+    }
+    return {
+      ok: false,
+      message: "Lỗi hệ thống khi duyệt yêu cầu nạp tiền.",
+    };
+  }
+}
+
+export async function adminRejectManualDepositAction(
+  input: RejectManualDepositInput
+): Promise<{ ok: boolean; message: string }> {
+  try {
+    await requirePermission("manage_deposits");
+    const parsed = rejectManualDepositSchema.safeParse(input);
+    if (!parsed.success) {
+      return {
+        ok: false,
+        message:
+          parsed.error.issues[0]?.message ??
+          "Dữ liệu từ chối nạp tiền không hợp lệ.",
+      };
+    }
+
+    const supabase = await tryCreateClient();
+    if (!supabase) {
+      return { ok: false, message: "Chưa cấu hình kết nối Supabase." };
+    }
+
+    const { error } = await supabase.rpc("admin_reject_manual_deposit", {
+      p_deposit_id: parsed.data.depositId,
+      p_reason: parsed.data.reason,
+    });
+
+    if (error) {
+      return { ok: false, message: mapRpcErrorToVietnamese(error) };
+    }
+
+    revalidatePath("/admin/transactions");
+    revalidatePath("/admin");
+    revalidatePath("/admin/users");
+    revalidatePath("/deposit");
+    revalidatePath("/transactions");
+
+    return {
+      ok: true,
+      message: "Đã từ chối yêu cầu nạp tiền chuyển khoản.",
+    };
+  } catch (err) {
+    if (err instanceof AuthorizationError) {
+      return { ok: false, message: err.message };
+    }
+    return {
+      ok: false,
+      message: "Lỗi hệ thống khi từ chối yêu cầu nạp tiền.",
     };
   }
 }

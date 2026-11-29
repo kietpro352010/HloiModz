@@ -1,8 +1,11 @@
 import {
   ArrowLeft,
   CheckCircle2,
+  ClipboardCheck,
   Database as DatabaseIcon,
+  Gift,
   KeyRound,
+  Link2,
   ShieldCheck,
   ShoppingBag,
   Star,
@@ -16,6 +19,7 @@ import { connection } from "next/server";
 import { EmptyState } from "@/components/shared/EmptyState";
 import { ErrorState } from "@/components/shared/ErrorState";
 import { MarkdownContent } from "@/components/shared/MarkdownContent";
+import { FreeProductClaimBox } from "@/components/store/FreeProductClaimBox";
 import { isSafeProductImageUrl } from "@/components/store/ProductCard";
 import { ProductGallery } from "@/components/store/ProductGallery";
 import { PurchaseModal } from "@/components/store/PurchaseModal";
@@ -89,11 +93,16 @@ async function ProductDetailContent({
   const product = snapshot.product;
   const category = snapshot.category;
   const publicReviews: PublicReviewItem[] = snapshot.reviews;
+  const productMode = product.product_mode ?? "paid_auto";
+  const isFreeLink = productMode === "free_link";
+  const isFreeDirect = productMode === "free_direct";
+  const isFreeMode = isFreeLink || isFreeDirect;
+  const isManualMode = productMode === "paid_manual";
 
   let eligibleOrderId: string | null = null;
   let hasAlreadyReviewed = false;
 
-  if (ctx) {
+  if (ctx && !isFreeMode) {
     const authSupabase = await tryCreateClient();
     if (authSupabase) {
       const [ownReviewRes, ownOrderRes] = await Promise.all([
@@ -120,8 +129,12 @@ async function ProductDetailContent({
   }
 
   const gallery = parseGalleryUrls(product.gallery_urls, product.thumbnail_url);
-  const isAvailable = product.is_on_sale && product.available_keys >= 1;
+  const isAvailable =
+    productMode === "paid_auto"
+      ? product.is_on_sale && product.available_keys >= 1
+      : product.is_on_sale;
   const hasDiscount =
+    !isFreeMode &&
     typeof product.original_price === "number" &&
     product.original_price > product.price;
   const balanceSufficient = ctx ? ctx.profile.balance >= product.price : false;
@@ -137,7 +150,7 @@ async function ProductDetailContent({
     offers: {
       "@type": "Offer",
       priceCurrency: "VND",
-      price: product.price,
+      price: isFreeMode ? 0 : product.price,
       availability: isAvailable
         ? "https://schema.org/InStock"
         : "https://schema.org/OutOfStock",
@@ -205,20 +218,54 @@ async function ProductDetailContent({
                   SAMPLE / DEMO
                 </span>
               )}
-              <span
-                className={
-                  isAvailable
-                    ? "inline-flex items-center gap-1 rounded-full border border-emerald-500/30 bg-emerald-500/10 px-2.5 py-0.5 text-xs font-medium text-emerald-300 tabular-nums"
-                    : "inline-flex items-center gap-1 rounded-full border border-rose-500/30 bg-rose-500/10 px-2.5 py-0.5 text-xs font-medium text-rose-300"
-                }
-              >
-                <KeyRound className="h-3.5 w-3.5" aria-hidden="true" />
-                {isAvailable
-                  ? `Còn hàng (${product.available_keys} key)`
-                  : product.is_on_sale
-                    ? "Tạm hết hàng"
+              {isFreeMode ? (
+                <span
+                  className={
+                    product.is_on_sale
+                      ? "inline-flex items-center gap-1 rounded-full border border-emerald-500/35 bg-emerald-500/10 px-2.5 py-0.5 text-xs font-medium text-emerald-300"
+                      : "inline-flex items-center gap-1 rounded-full border border-rose-500/30 bg-rose-500/10 px-2.5 py-0.5 text-xs font-medium text-rose-300"
+                  }
+                >
+                  {isFreeLink ? (
+                    <Link2 className="h-3.5 w-3.5" aria-hidden="true" />
+                  ) : (
+                    <Gift className="h-3.5 w-3.5" aria-hidden="true" />
+                  )}
+                  {!product.is_on_sale
+                    ? "Tạm ngưng"
+                    : isFreeLink
+                      ? "Miễn phí · Vượt link"
+                      : "Miễn phí · Nhận ngay"}
+                </span>
+              ) : isManualMode ? (
+                <span
+                  className={
+                    product.is_on_sale
+                      ? "inline-flex items-center gap-1 rounded-full border border-sky-500/35 bg-sky-500/10 px-2.5 py-0.5 text-xs font-medium text-sky-300"
+                      : "inline-flex items-center gap-1 rounded-full border border-rose-500/30 bg-rose-500/10 px-2.5 py-0.5 text-xs font-medium text-rose-300"
+                  }
+                >
+                  <ClipboardCheck className="h-3.5 w-3.5" aria-hidden="true" />
+                  {product.is_on_sale
+                    ? "Mở nhận đơn (Admin duyệt tay)"
                     : "Ngừng kinh doanh"}
-              </span>
+                </span>
+              ) : (
+                <span
+                  className={
+                    isAvailable
+                      ? "inline-flex items-center gap-1 rounded-full border border-emerald-500/30 bg-emerald-500/10 px-2.5 py-0.5 text-xs font-medium text-emerald-300 tabular-nums"
+                      : "inline-flex items-center gap-1 rounded-full border border-rose-500/30 bg-rose-500/10 px-2.5 py-0.5 text-xs font-medium text-rose-300"
+                  }
+                >
+                  <KeyRound className="h-3.5 w-3.5" aria-hidden="true" />
+                  {isAvailable
+                    ? `Còn hàng (${product.available_keys} key)`
+                    : product.is_on_sale
+                      ? "Tạm hết hàng"
+                      : "Ngừng kinh doanh"}
+                </span>
+              )}
               {product.review_count > 0 && (
                 <span className="inline-flex items-center gap-1 rounded-full border border-amber-400/30 bg-amber-500/10 px-2.5 py-0.5 text-xs font-medium text-amber-200 tabular-nums">
                   <Star className="h-3.5 w-3.5 fill-amber-400 text-amber-400" aria-hidden="true" />
@@ -234,98 +281,142 @@ async function ProductDetailContent({
 
             <p className="text-sm leading-relaxed text-slate-300">
               {product.short_description ||
-                "License Key kỹ thuật số, bàn giao tự động ngay sau khi thanh toán bằng số dư ví."}
+                (isFreeMode
+                  ? "Gói miễn phí công khai, không yêu cầu đăng nhập tài khoản."
+                  : isManualMode
+                    ? "Sản phẩm duyệt thủ công, Admin kiểm tra và bàn giao vào hóa đơn sau khi thanh toán bằng số dư ví."
+                    : "License Key kỹ thuật số, bàn giao tự động ngay sau khi thanh toán bằng số dư ví.")}
             </p>
           </div>
 
-          <div className="space-y-4 rounded-2xl border border-white/10 bg-[var(--bg-secondary)] p-5">
-            <div className="flex flex-wrap items-baseline justify-between gap-3">
-              <div>
-                <p className="text-xs text-slate-400">Giá bán</p>
-                <div className="mt-1 flex items-baseline gap-2.5">
-                  <span className="font-mono text-2xl font-bold text-[var(--text-primary)] tabular-nums">
-                    {product.price.toLocaleString("vi-VN")} ₫
-                  </span>
-                  {hasDiscount && product.original_price && (
-                    <span className="font-mono text-sm text-slate-500 line-through tabular-nums">
-                      {product.original_price.toLocaleString("vi-VN")} ₫
+          {isFreeMode ? (
+            <div className="space-y-4 rounded-2xl border border-emerald-500/25 bg-[var(--bg-secondary)] p-5">
+              <div className="flex flex-wrap items-baseline justify-between gap-3">
+                <div>
+                  <p className="text-xs text-slate-400">Chi phí truy cập</p>
+                  <div className="mt-1 flex items-baseline gap-2.5">
+                    <span className="font-mono text-2xl font-bold tracking-wide text-emerald-300">
+                      MIỄN PHÍ
                     </span>
-                  )}
+                    <span className="text-xs text-slate-400">
+                      Không cần đăng nhập
+                    </span>
+                  </div>
                 </div>
               </div>
 
-              <div className="text-right">
-                <p className="text-xs text-slate-400">Đã giao</p>
-                <p className="mt-1 font-mono text-sm font-semibold text-slate-200 tabular-nums">
-                  {product.sold_count} lượt
-                </p>
-              </div>
+              <FreeProductClaimBox
+                productName={product.name}
+                productMode={isFreeLink ? "free_link" : "free_direct"}
+                isOnSale={product.is_on_sale}
+                bypassUrl={product.bypass_url}
+                freeDirectCode={product.free_direct_code}
+                freeInstruction={product.free_instruction}
+              />
             </div>
+          ) : (
+            <div className="space-y-4 rounded-2xl border border-white/10 bg-[var(--bg-secondary)] p-5">
+              <div className="flex flex-wrap items-baseline justify-between gap-3">
+                <div>
+                  <p className="text-xs text-slate-400">Giá bán</p>
+                  <div className="mt-1 flex items-baseline gap-2.5">
+                    <span className="font-mono text-2xl font-bold text-[var(--text-primary)] tabular-nums">
+                      {product.price.toLocaleString("vi-VN")} ₫
+                    </span>
+                    {hasDiscount && product.original_price && (
+                      <span className="font-mono text-sm text-slate-500 line-through tabular-nums">
+                        {product.original_price.toLocaleString("vi-VN")} ₫
+                      </span>
+                    )}
+                  </div>
+                </div>
 
-            {ctx && (
-              <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-white/10 bg-[var(--bg-primary)] px-3.5 py-2.5 text-xs">
-                <span className="inline-flex items-center gap-1.5 text-slate-300">
-                  <Wallet className="h-3.5 w-3.5 text-[var(--accent-primary)]" aria-hidden="true" />
-                  Số dư ví hiện tại:
-                </span>
-                <span className="font-mono font-semibold text-[var(--text-primary)] tabular-nums">
-                  {ctx.profile.balance.toLocaleString("vi-VN")} ₫
-                </span>
+                <div className="text-right">
+                  <p className="text-xs text-slate-400">Đã giao</p>
+                  <p className="mt-1 font-mono text-sm font-semibold text-slate-200 tabular-nums">
+                    {product.sold_count} lượt
+                  </p>
+                </div>
               </div>
-            )}
 
-            <div data-testid="purchase-cta" className="space-y-2.5">
-              {!isAvailable ? (
-                <button
-                  type="button"
-                  disabled
-                  className="flex min-h-11 w-full cursor-not-allowed items-center justify-center gap-2 rounded-xl border border-white/10 bg-white/5 px-4 py-2.5 text-sm font-semibold text-slate-400"
-                >
-                  <ShoppingBag className="h-4 w-4" aria-hidden="true" />
-                  <span>{product.is_on_sale ? "Tạm hết hàng" : "Ngừng kinh doanh"}</span>
-                </button>
-              ) : !ctx ? (
-                <Link
-                  href={`/login?next=${encodeURIComponent(`/store/${product.slug}`)}`}
-                  className="flex min-h-11 w-full items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-[var(--accent-primary)] to-[var(--accent-secondary)] px-4 py-2.5 text-sm font-semibold text-white transition-opacity hover:opacity-95"
-                >
-                  <ShoppingBag className="h-4 w-4" aria-hidden="true" />
-                  <span>Đăng nhập để mua</span>
-                </Link>
-              ) : (
-                <>
-                  <PurchaseModal
-                    productId={product.id}
-                    productName={product.name}
-                    productSlug={product.slug}
-                    unitPrice={product.price}
-                    availableKeys={product.available_keys}
-                    currentBalance={ctx.profile.balance}
-                  />
-                  {!balanceSufficient && (
-                    <Link
-                      href="/deposit"
-                      className="flex min-h-10 w-full items-center justify-center gap-2 rounded-xl border border-[var(--accent-primary)]/40 bg-[var(--accent-primary)]/15 px-4 py-2 text-xs font-semibold text-purple-200 transition-colors hover:bg-[var(--accent-primary)]/25"
-                    >
-                      <Wallet className="h-3.5 w-3.5" aria-hidden="true" />
-                      <span>Số dư chưa đủ — Nạp ví ZaloPay</span>
-                    </Link>
-                  )}
-                </>
+              {ctx && (
+                <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-white/10 bg-[var(--bg-primary)] px-3.5 py-2.5 text-xs">
+                  <span className="inline-flex items-center gap-1.5 text-slate-300">
+                    <Wallet className="h-3.5 w-3.5 text-[var(--accent-primary)]" aria-hidden="true" />
+                    Số dư ví hiện tại:
+                  </span>
+                  <span className="font-mono font-semibold text-[var(--text-primary)] tabular-nums">
+                    {ctx.profile.balance.toLocaleString("vi-VN")} ₫
+                  </span>
+                </div>
               )}
-            </div>
 
-            <ul className="space-y-1.5 border-t border-white/10 pt-3 text-xs text-slate-400">
-              <li className="flex items-center gap-2">
-                <CheckCircle2 className="h-3.5 w-3.5 shrink-0 text-emerald-400" aria-hidden="true" />
-                <span>Giao key tự động ngay vào hóa đơn sau khi thanh toán.</span>
-              </li>
-              <li className="flex items-center gap-2">
-                <ShieldCheck className="h-3.5 w-3.5 shrink-0 text-[var(--accent-primary)]" aria-hidden="true" />
-                <span>Hỗ trợ hoàn tiền vào ví nếu key lỗi kỹ thuật theo chính sách.</span>
-              </li>
-            </ul>
-          </div>
+              <div data-testid="purchase-cta" className="space-y-2.5">
+                {!isAvailable ? (
+                  <button
+                    type="button"
+                    disabled
+                    className="flex min-h-11 w-full cursor-not-allowed items-center justify-center gap-2 rounded-xl border border-white/10 bg-white/5 px-4 py-2.5 text-sm font-semibold text-slate-400"
+                  >
+                    <ShoppingBag className="h-4 w-4" aria-hidden="true" />
+                    <span>
+                      {product.is_on_sale && !isManualMode
+                        ? "Tạm hết hàng"
+                        : "Ngừng kinh doanh"}
+                    </span>
+                  </button>
+                ) : !ctx ? (
+                  <Link
+                    href={`/login?next=${encodeURIComponent(`/store/${product.slug}`)}`}
+                    className="flex min-h-11 w-full items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-[var(--accent-primary)] to-[var(--accent-secondary)] px-4 py-2.5 text-sm font-semibold text-white transition-opacity hover:opacity-95"
+                  >
+                    <ShoppingBag className="h-4 w-4" aria-hidden="true" />
+                    <span>Đăng nhập để mua</span>
+                  </Link>
+                ) : (
+                  <>
+                    <PurchaseModal
+                      productId={product.id}
+                      productName={product.name}
+                      productSlug={product.slug}
+                      unitPrice={product.price}
+                      availableKeys={product.available_keys}
+                      currentBalance={ctx.profile.balance}
+                      productMode={isManualMode ? "paid_manual" : "paid_auto"}
+                    />
+                    {!balanceSufficient && (
+                      <Link
+                        href="/deposit"
+                        className="flex min-h-10 w-full items-center justify-center gap-2 rounded-xl border border-[var(--accent-primary)]/40 bg-[var(--accent-primary)]/15 px-4 py-2 text-xs font-semibold text-purple-200 transition-colors hover:bg-[var(--accent-primary)]/25"
+                      >
+                        <Wallet className="h-3.5 w-3.5" aria-hidden="true" />
+                        <span>Số dư chưa đủ — Nạp ví ZaloPay</span>
+                      </Link>
+                    )}
+                  </>
+                )}
+              </div>
+
+              <ul className="space-y-1.5 border-t border-white/10 pt-3 text-xs text-slate-400">
+                <li className="flex items-center gap-2">
+                  <CheckCircle2 className="h-3.5 w-3.5 shrink-0 text-emerald-400" aria-hidden="true" />
+                  <span>
+                    {isManualMode
+                      ? "Đơn hàng ở trạng thái Chờ Admin duyệt sau khi trừ ví, cấp mã trực tiếp vào hóa đơn."
+                      : "Giao key tự động ngay vào hóa đơn sau khi thanh toán."}
+                  </span>
+                </li>
+                <li className="flex items-center gap-2">
+                  <ShieldCheck className="h-3.5 w-3.5 shrink-0 text-[var(--accent-primary)]" aria-hidden="true" />
+                  <span>
+                    {isManualMode
+                      ? "Hoàn tiền 100% về ví nếu hết suất hoặc không thể xử lý đơn."
+                      : "Hỗ trợ hoàn tiền vào ví nếu key lỗi kỹ thuật theo chính sách."}
+                  </span>
+                </li>
+              </ul>
+            </div>
+          )}
         </div>
       </div>
 
@@ -347,14 +438,99 @@ async function ProductDetailContent({
         />
       </section>
 
-      <ReviewSection
-        productId={product.id}
-        productSlug={product.slug}
-        reviews={publicReviews}
-        eligibleOrderId={eligibleOrderId}
-        hasAlreadyReviewed={hasAlreadyReviewed}
-        isAuthenticated={Boolean(ctx)}
-      />
+      {isFreeMode ? (
+        <section
+          aria-labelledby="reviews-heading"
+          className="space-y-4 rounded-2xl border border-white/10 bg-[var(--bg-secondary)] p-5 sm:p-6"
+        >
+          <div className="flex flex-wrap items-center justify-between gap-3 border-b border-white/10 pb-4">
+            <div>
+              <h2
+                id="reviews-heading"
+                className="text-lg font-bold text-[var(--text-primary)]"
+              >
+                Đánh giá công khai
+              </h2>
+              <p className="text-xs text-slate-400">
+                Chức năng gửi đánh giá chỉ dành cho các đơn hàng có thanh toán.
+              </p>
+            </div>
+
+            {publicReviews.length > 0 && (
+              <div className="flex items-center gap-2 rounded-xl border border-white/10 bg-[var(--bg-primary)] px-3.5 py-2">
+                <Star className="h-4 w-4 fill-amber-400 text-amber-400" aria-hidden="true" />
+                <span className="font-mono text-sm font-bold text-[var(--text-primary)] tabular-nums">
+                  {(
+                    publicReviews.reduce((sum, r) => sum + r.rating, 0) /
+                    publicReviews.length
+                  ).toFixed(1)}
+                </span>
+                <span className="text-xs text-slate-400 tabular-nums">
+                  ({publicReviews.length} đánh giá)
+                </span>
+              </div>
+            )}
+          </div>
+
+          {publicReviews.length === 0 ? (
+            <p className="py-2 text-xs text-slate-400">
+              Gói miễn phí không yêu cầu đăng nhập hoặc tạo đơn hàng nên chưa có đánh giá hiển thị.
+            </p>
+          ) : (
+            <ul className="space-y-3">
+              {publicReviews.map((review) => (
+                <li
+                  key={review.id}
+                  className="rounded-xl border border-white/10 bg-[var(--bg-primary)]/80 p-4"
+                >
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <div className="flex items-center gap-2">
+                      <span className="text-xs font-semibold text-[var(--text-primary)]">
+                        {review.reviewerLabel}
+                      </span>
+                      <div className="flex items-center gap-0.5" aria-label={`${review.rating} trên 5 sao`}>
+                        {Array.from({ length: 5 }, (_, idx) => (
+                          <Star
+                            key={idx}
+                            className={`h-3.5 w-3.5 ${
+                              idx < review.rating
+                                ? "fill-amber-400 text-amber-400"
+                                : "text-slate-700"
+                            }`}
+                            aria-hidden="true"
+                          />
+                        ))}
+                      </div>
+                    </div>
+
+                    <time
+                      dateTime={review.created_at}
+                      className="font-mono text-[11px] text-slate-500"
+                    >
+                      {new Intl.DateTimeFormat("vi-VN", {
+                        dateStyle: "medium",
+                        timeZone: "Asia/Ho_Chi_Minh",
+                      }).format(new Date(review.created_at))}
+                    </time>
+                  </div>
+                  <p className="mt-2 text-sm leading-relaxed text-slate-300">
+                    {review.comment}
+                  </p>
+                </li>
+              ))}
+            </ul>
+          )}
+        </section>
+      ) : (
+        <ReviewSection
+          productId={product.id}
+          productSlug={product.slug}
+          reviews={publicReviews}
+          eligibleOrderId={eligibleOrderId}
+          hasAlreadyReviewed={hasAlreadyReviewed}
+          isAuthenticated={Boolean(ctx)}
+        />
+      )}
     </div>
   );
 }

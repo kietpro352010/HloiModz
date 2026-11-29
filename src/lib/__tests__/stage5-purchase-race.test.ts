@@ -109,6 +109,7 @@ async function setupPGliteSchema(): Promise<PGlite> {
     "supabase/migrations/202611280003_rls_and_storage.sql",
     "supabase/migrations/202611280004_stage5_stage6_rpcs.sql",
     "supabase/migrations/202611290005_v3_optimizations.sql",
+    "supabase/migrations/202611290006_v4_manual_and_free_modes.sql",
   ]) {
     const sql = fs.readFileSync(path.join(process.cwd(), relPath), "utf8");
     await db.exec(sql);
@@ -251,7 +252,12 @@ describe("Stage 5 — Atomic Purchase RPC, 20x Concurrency Race & Server Action"
 
   describe("Order Validation Schema & Snapshot Helper", () => {
     it("exports status labels, max quantity 10, and validates purchase input bounds", () => {
-      expect(ORDER_STATUS_VALUES).toEqual(["completed", "refunded"]);
+      expect(ORDER_STATUS_VALUES).toEqual([
+        "pending_approval",
+        "completed",
+        "refunded",
+      ]);
+      expect(ORDER_STATUS_LABELS.pending_approval).toBeTruthy();
       expect(ORDER_STATUS_LABELS.completed).toBeTruthy();
       expect(ORDER_STATUS_LABELS.refunded).toBeTruthy();
       expect(MAX_PURCHASE_QUANTITY).toBe(10);

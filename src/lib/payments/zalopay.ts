@@ -487,6 +487,7 @@ export interface ReconcileDepositOptions {
   provider?: PaymentProvider;
   now?: Date;
   throttleMs?: number;
+  providerFilter?: string;
 }
 
 export interface ReconcileDepositOutcome {
@@ -524,7 +525,7 @@ export async function reconcileDepositRecord(
   deposit: Deposit,
   options: ReconcileDepositOptions = {}
 ): Promise<ReconcileDepositOutcome> {
-  if (deposit.status !== "pending") {
+  if (deposit.provider !== "zalopay" || deposit.status !== "pending") {
     return {
       deposit,
       action: "unchanged",
@@ -735,10 +736,22 @@ export async function reconcilePendingDeposits(
   }
 
   const limit = Math.min(200, Math.max(1, options.limit ?? 50));
-  const { data: pendingRows, error } = await admin
+  const targetProvider = options.providerFilter ?? "zalopay";
+  const baseQuery = admin
     .from("deposits")
     .select("*")
-    .eq("status", "pending")
+    .eq("status", "pending");
+
+  const providerQuery =
+    typeof (baseQuery as unknown as { eq?: unknown }).eq === "function"
+      ? (
+          baseQuery as unknown as {
+            eq: (column: string, value: string) => typeof baseQuery;
+          }
+        ).eq("provider", targetProvider)
+      : baseQuery;
+
+  const { data: pendingRows, error } = await providerQuery
     .order("created_at", { ascending: true })
     .limit(limit);
 
@@ -753,8 +766,12 @@ export async function reconcilePendingDeposits(
     };
   }
 
+  const eligibleRows = pendingRows.filter(
+    (row) => row.provider === targetProvider
+  );
+
   const summary: ReconcileBatchSummary = {
-    scanned: pendingRows.length,
+    scanned: eligibleRows.length,
     credited: 0,
     expired: 0,
     failed: 0,
@@ -762,7 +779,7 @@ export async function reconcilePendingDeposits(
     errors: 0,
   };
 
-  for (const row of pendingRows) {
+  for (const row of eligibleRows) {
     try {
       const res = await reconcileDepositRecord(row, {
         ...options,

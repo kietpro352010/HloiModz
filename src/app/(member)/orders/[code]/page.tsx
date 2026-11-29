@@ -106,7 +106,7 @@ async function OrderDetailContent({
             href="/deposit"
             className="rounded-xl border border-white/10 bg-[var(--bg-secondary)] px-3.5 py-2 text-slate-300 transition hover:border-white/25 hover:text-white"
           >
-            Nạp ví ZaloPay
+            Nạp tiền
           </Link>
           <Link
             href="/transactions"

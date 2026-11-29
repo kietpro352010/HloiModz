@@ -13,6 +13,7 @@ import { Suspense } from "react";
 import { logoutAction } from "@/app/(auth)/actions";
 import Loading from "@/app/loading";
 import { AccountProfileForm } from "@/components/member/AccountProfileForm";
+import { ChangePasswordForm } from "@/components/member/ChangePasswordForm";
 import { evaluateStaffAccess, requireUserOrRedirect } from "@/lib/auth/guards";
 
 const ROLE_LABELS: Record<string, string> = {
@@ -54,7 +55,7 @@ async function AccountContent() {
             href="/deposit"
             className="rounded-xl border border-white/10 bg-[var(--bg-secondary)] px-3.5 py-2 text-slate-300 transition hover:border-white/25 hover:text-white"
           >
-            Nạp ví ZaloPay
+            Nạp tiền
           </Link>
           <Link
             href="/transactions"
@@ -132,7 +133,7 @@ async function AccountContent() {
                 className="mt-2 inline-flex items-center gap-1.5 text-xs font-medium text-blue-400 hover:text-blue-300"
               >
                 <Wallet className="h-3.5 w-3.5" />
-                <span>Nạp thêm qua ZaloPay</span>
+                <span>Nạp tiền vào ví</span>
               </Link>
             </div>
 
@@ -204,6 +205,20 @@ async function AccountContent() {
             initialFullName={ctx.profile.full_name}
             initialAvatarUrl={ctx.profile.avatar_url}
           />
+        </section>
+
+        <section className="rounded-2xl border border-white/10 bg-[var(--bg-secondary)] p-6 sm:p-8">
+          <div className="mb-5">
+            <h2 className="text-lg font-bold text-[var(--text-primary)]">
+              Đổi mật khẩu tài khoản
+            </h2>
+            <p className="mt-1 text-xs text-slate-400">
+              Xác minh mật khẩu hiện tại trước khi cập nhật mật khẩu mới (tối
+              thiểu 8 ký tự).
+            </p>
+          </div>
+
+          <ChangePasswordForm />
         </section>
       </div>
     </main>

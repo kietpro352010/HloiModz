@@ -1,8 +1,12 @@
 "use server";
 
+import { createClient as createSupabaseJsClient } from "@supabase/supabase-js";
 import { revalidatePath } from "next/cache";
+import { z } from "zod";
 import { AuthorizationError, requireUser } from "@/lib/auth/guards";
 import { tryCreateClient } from "@/lib/supabase/server";
+import type { Database } from "@/lib/supabase/types";
+import { checkRateLimit } from "@/lib/utils/rate-limit";
 import {
   profileUpdateSchema,
   type ProfileUpdateInput,
@@ -17,6 +21,45 @@ export interface AccountActionResult {
     avatar_url: string | null;
   };
 }
+
+export interface ChangePasswordInput {
+  currentPassword: string;
+  newPassword: string;
+  confirmPassword: string;
+}
+
+export interface ChangePasswordActionResult {
+  ok: boolean;
+  message: string;
+  fieldErrors?: Record<string, string[]>;
+}
+
+const changePasswordSchema = z
+  .object({
+    currentPassword: z
+      .string()
+      .trim()
+      .min(1, "Vui lòng nhập mật khẩu hiện tại.")
+      .max(128, "Mật khẩu tối đa 128 ký tự."),
+    newPassword: z
+      .string()
+      .trim()
+      .min(8, "Mật khẩu mới phải có ít nhất 8 ký tự.")
+      .max(128, "Mật khẩu mới tối đa 128 ký tự."),
+    confirmPassword: z
+      .string()
+      .trim()
+      .min(1, "Vui lòng nhập lại mật khẩu mới.")
+      .max(128, "Mật khẩu tối đa 128 ký tự."),
+  })
+  .refine((data) => data.confirmPassword === data.newPassword, {
+    message: "Mật khẩu xác nhận không khớp.",
+    path: ["confirmPassword"],
+  })
+  .refine((data) => data.newPassword !== data.currentPassword, {
+    message: "Mật khẩu mới phải khác mật khẩu hiện tại.",
+    path: ["newPassword"],
+  });
 
 export async function updateProfileAction(
   input: ProfileUpdateInput
@@ -87,6 +130,116 @@ export async function updateProfileAction(
     return {
       ok: false,
       message: "Đã xảy ra lỗi hệ thống khi cập nhật hồ sơ.",
+    };
+  }
+}
+
+function mapZodIssues(
+  issues: { path: PropertyKey[]; message: string }[]
+): Record<string, string[]> {
+  const fieldErrors: Record<string, string[]> = {};
+  for (const issue of issues) {
+    const key = String(issue.path[0] ?? "_form");
+    const list = fieldErrors[key] ?? [];
+    list.push(issue.message);
+    fieldErrors[key] = list;
+  }
+  return fieldErrors;
+}
+
+export async function changePasswordAction(
+  input: ChangePasswordInput
+): Promise<ChangePasswordActionResult> {
+  try {
+    const ctx = await requireUser();
+
+    const rl = await checkRateLimit("auth", `change-pw:${ctx.userId}`);
+    if (!rl.allowed) {
+      return {
+        ok: false,
+        message: "Bạn thao tác quá nhanh. Vui lòng thử lại sau 1 phút.",
+      };
+    }
+
+    const parsed = changePasswordSchema.safeParse(input);
+    if (!parsed.success) {
+      return {
+        ok: false,
+        message:
+          parsed.error.issues[0]?.message ??
+          "Vui lòng kiểm tra lại thông tin mật khẩu.",
+        fieldErrors: mapZodIssues(parsed.error.issues),
+      };
+    }
+
+    const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
+    const anonKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
+    if (!url || !anonKey) {
+      return {
+        ok: false,
+        message: "Chưa cấu hình kết nối Supabase.",
+      };
+    }
+
+    const verifierClient = createSupabaseJsClient<Database>(url, anonKey, {
+      auth: {
+        autoRefreshToken: false,
+        persistSession: false,
+      },
+    });
+
+    const { data: verifyData, error: verifyError } =
+      await verifierClient.auth.signInWithPassword({
+        email: ctx.email,
+        password: parsed.data.currentPassword,
+      });
+
+    if (verifyError || !verifyData.user) {
+      return {
+        ok: false,
+        message: "Mật khẩu hiện tại không chính xác.",
+        fieldErrors: {
+          currentPassword: ["Mật khẩu hiện tại không chính xác."],
+        },
+      };
+    }
+
+    const supabase = await tryCreateClient();
+    if (!supabase) {
+      return {
+        ok: false,
+        message: "Chưa cấu hình kết nối Supabase.",
+      };
+    }
+
+    const { error: updateError } = await supabase.auth.updateUser({
+      password: parsed.data.newPassword,
+    });
+
+    if (updateError) {
+      return {
+        ok: false,
+        message:
+          "Không thể cập nhật mật khẩu mới. Vui lòng chọn mật khẩu mạnh hơn hoặc thử lại.",
+      };
+    }
+
+    revalidatePath("/account");
+
+    return {
+      ok: true,
+      message: "Đổi mật khẩu tài khoản thành công.",
+    };
+  } catch (err) {
+    if (err instanceof AuthorizationError) {
+      return {
+        ok: false,
+        message: err.message,
+      };
+    }
+    return {
+      ok: false,
+      message: "Đã xảy ra lỗi hệ thống khi đổi mật khẩu.",
     };
   }
 }

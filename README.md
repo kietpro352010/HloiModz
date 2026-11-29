@@ -1,93 +1,226 @@
-# HLoi Mods — Digital License Key Store (v3 Commercial Edition)
+# HLoi Mods — Nền tảng Bán License Key & Sản Phẩm Số Thương Mại (v4)
 
-Nền tảng thương mại điện tử bán **License Key / sản phẩm số** xây dựng bằng **Next.js 16 (App Router + Cache Components + Proxy)**, **TypeScript strict**, **Tailwind CSS v4**, **Supabase (PostgreSQL + Auth + Storage + RLS + Atomic RPCs)** và cổng thanh toán **ZaloPay v2** (`PaymentProvider` Adapter), hỗ trợ tùy chỉnh toàn bộ giao diện từ Admin CMS và sẵn sàng triển khai lên **Render**.
+> **HLoi Mods** là hệ thống cửa hàng bán **License Key / mã kích hoạt / sản phẩm số** xây dựng hoàn chỉnh bằng **Next.js 16** (App Router, Cache Components, `src/proxy.ts`), **TypeScript strict**, **Tailwind CSS v4**, **Supabase** (PostgreSQL + Auth + Storage + RLS + Atomic RPCs) và cổng thanh toán **ZaloPay OpenAPI v2 + Nạp Chuyển Khoản Duyệt Tay**, tối ưu để vận hành thương mại thực tế và triển khai nhanh lên **Render**.
 
-> Xem hướng dẫn thiết lập thực tế nhanh nhất tại [**DEPLOY_RENDER_SUPABASE.md**](./DEPLOY_RENDER_SUPABASE.md).
+Tài liệu này hướng dẫn đầy đủ từ **A đến Z**: hiểu nghiệp vụ hệ thống, thiết lập **Supabase**, chạy thử ở **máy cục bộ (Local)**, deploy chính thức lên **Render**, cấp quyền **Admin đầu tiên**, tùy biến toàn bộ giao diện & kênh cộng đồng (**Discord, Zalo, TikTok**), và vận hành cửa hàng hàng ngày như một dịch vụ thương mại thực thụ.
 
----
-
-## 1. Ràng buộc thực tế khi vận hành thương mại (BẮT BUỘC ĐỌC)
-
-- **Hạ tầng & chi phí tối thiểu khi chạy thật:**
-  - **Hosting (Render):** Dùng tối thiểu gói **Render Starter** (always-on, không spin-down). Không dùng Render Free cho web service thương mại vì Free instance tự ngủ sau 15 phút không traffic → callback webhook ZaloPay sẽ timeout/rớt khi service cold-start. (Nếu chạy trên Vercel, bắt buộc gói **Vercel Pro** vì Vercel Hobby cấm mục đích thương mại).
-  - **Database (Supabase Pro):** Bắt buộc **Supabase Pro** để có daily backup / PITR và không bị tự động pause project sau 7 ngày không hoạt động.
-  - **Domain riêng & DNS:** Trỏ domain thương mại (Cloudflare hoặc DNS riêng) để đảm bảo HTTPS ổn định và webhook callback tin cậy.
-  - **SMTP riêng (Resend / Brevo / Postmark / Amazon SES):** SMTP mặc định của Supabase chỉ cho gửi vài email/giờ — không đủ cho luồng đăng ký, xác thực email và quên mật khẩu khi mở bán thật.
-- **Cổng thanh toán ZaloPay Merchant & Provider Adapter:**
-  - Đăng ký **ZaloPay Merchant** yêu cầu **pháp nhân (Công ty) hoặc Hộ kinh doanh**, và bộ phận kiểm duyệt ngành hàng có thể từ chối mô hình "mod game".
-  - Toàn bộ logic thanh toán được trừu tượng hóa sau `PaymentProvider` (`src/lib/payments/types.ts`) để bạn có thể bổ sung kênh thay thế (ví dụ đối soát chuyển khoản ngân hàng VietQR qua webhook SePay / Casso) mà không phải sửa lõi ví (`wallet_transactions`, `deposits`, RPC `credit_wallet_*`).
-- **Bản quyền tài nguyên (Gojo, Sukuna, Leon & Nhạc nền):**
-  - Mã nguồn **KHÔNG** tải sẵn hoặc đính kèm bất kỳ ảnh nhân vật hay file nhạc có bản quyền nào.
-  - Mặc định giao diện dùng fallback vector đa lớp tự vẽ (gradient/SVG/CSS). Admin tự upload qua `/admin/appearance` và tự chịu hoàn toàn trách nhiệm bản quyền đối với nội dung tải lên.
-- **Lưu ý pháp lý Việt Nam (trách nhiệm chủ shop):**
-  - Thực hiện thủ tục **thông báo website TMĐT bán hàng** với Bộ Công Thương ([online.gov.vn](https://online.gov.vn)) trước khi mở bán công khai.
-  - Hoàn thiện nội dung chính sách bảo vệ dữ liệu cá nhân theo **Nghị định 13/2023/NĐ-CP** tại `/admin/settings`.
+> Xem thêm bản tóm tắt thao tác triển khai nhanh tại [`DEPLOY_RENDER_SUPABASE.md`](./DEPLOY_RENDER_SUPABASE.md).
 
 ---
 
-## 2. Tính năng & Kiến trúc v3
+## Mục lục
 
-- **Sổ cái ví & Mua hàng nguyên tử:**
-  - Tiền chỉ vào ví qua 3 đường: (1) Callback ZaloPay xác minh MAC `key2` (`crypto.timingSafeEqual`), (2) Đối soát chủ động qua `/v2/query`, (3) Admin điều chỉnh qua RPC `admin_adjust_balance` bắt buộc lý do `>= 5` ký tự + ghi `admin_audit_logs`. Sai lệch `AMOUNT_MISMATCH` được ghi vết `error_note` và `raw_callback` lên `deposits`.
-  - Thành viên có thể chủ động hủy đơn nạp `pending` qua RPC `cancel_my_pending_deposit`.
-  - Giao dịch mua chạy nguyên tử trong PostgreSQL (`purchase_product`) với khóa thứ tự `profiles -> product_keys (FOR UPDATE SKIP LOCKED + partial index) -> orders`, idempotency key chống bấm đúp, và sổ cái append-only `wallet_transactions` (trigger chặn `UPDATE`/`DELETE` ngay cả với `service_role`).
-  - View `public.wallet_integrity` tự động đối chiếu `profiles.balance` với `SUM(wallet_transactions.amount)` theo thứ tự `seq` và cảnh báo ngay trên `/admin`.
-  - View `public.products_public` tối ưu với `CROSS JOIN LATERAL` tính tồn kho + điểm đánh giá trung bình (`avg_rating`, `review_count`).
-- **Hiệu năng & Storefront Thương mại:**
-  - Tầng đọc công khai `src/lib/catalog/store-catalog.ts` sử dụng Next.js 16 `"use cache"` + `cacheTag("catalog")` và tự động `updateTag("catalog")` khi Admin sửa sản phẩm/key/review/hoàn tiền hoặc khách mua/đánh giá.
-  - Giao diện thương mại v3: **Asymmetric Split Hero** + **Live Key Vault Preview** 3 tab tương tác, **Announcement Bar**, **Command Palette (`Ctrl+K` / `Cmd+K`)**, bộ lọc khoảng giá & active filter chips trên `/store`, **ProductGallery** + JSON-LD trên `/store/[slug]`, ẩn/hiện key & xuất `.txt` trên hóa đơn `/orders/[code]`, thu gọn `MusicWidget` mini-pill, SEO `/robots.txt` & `/sitemap.xml`.
-- **RBAC 3 lớp & Trình tùy biến Web trực tiếp từ Admin CMS:**
-  - `src/proxy.ts` (`getClaims()`) → Server Guards (`requireUser`, `requireStaff`, `requirePermission` dùng `getUser()`) → RLS bật trên 100% bảng + `SECURITY DEFINER` RPCs (`SET search_path = ''`).
-  - Admin chỉnh sửa trực tiếp toàn bộ website (lưu trong `site_settings` JSONB, `music_tracks`, `public-media`, `music`) tại `/admin/appearance` & `/admin/settings`: Logo cửa hàng, Tên/Tagline, **5 Theme Preset 1-click** + Live Mini-Preview + Hex Colors, Thanh thông báo đầu trang, Nội dung Hero & CTA, Character Showcase (`gojo`/`sukuna`/`leon` + poster), Bật/tắt 8 phân khu Trang chủ, Danh sách FAQ, Mạng xã hội (`Discord`, `Telegram`, `Facebook`, `YouTube`, `Zalo`, Email), Thông tin ngân hàng tham khảo, Chính sách Markdown và Chế độ bảo trì.
-  - Khi đăng nhập với quyền `admin`/`staff`, thanh nổi **`AdminQuickBar`** hiển thị ngoài storefront để chuyển nhanh tới trang chỉnh sửa.
-- **Tách bundle & Chống rò rỉ Secret:** Recharts & CMS chỉ nằm trong chunk `/admin`; `npm run check:secrets` quét toàn bộ `.next/static` sau build.
+1. [Tính năng & Mô hình vận hành v4](#1-tính-năng--mô-hình-vận-hành-v4)
+2. [Ràng buộc thực tế & Pháp lý khi chạy thương mại (BẮT BUỘC ĐỌC)](#2-ràng-buộc-thực-tế--pháp-lý-khi-chạy-thương-mại-bắt-buộc-đọc)
+3. [Cấu trúc thư mục & Tuyến trang chính](#3-cấu-trúc-thư-mục--tuyến-trang-chính)
+4. [Bước A: Chuẩn bị môi trường & chạy thử Local](#4-bước-a-chuẩn-bị-môi-trường--chạy-thử-local)
+5. [Bước B: Thiết lập Supabase từ A–Z (`full-setup.sql` + Auth + Storage)](#5-bước-b-thiết-lập-supabase-từ-az-full-setupsql--auth--storage)
+6. [Bước C: Khởi tạo tài khoản Admin đầu tiên (3 cách)](#6-bước-c-khởi-tạo-tài-khoản-admin-đầu-tiên-3-cách)
+7. [Bước D: Triển khai Production lên Render (Blueprint / Dockerfile)](#7-bước-d-triển-khai-production-lên-render-blueprint--dockerfile)
+8. [Bước E: Hướng dẫn vận hành & Tùy biến Admin CMS hàng ngày](#8-bước-e-hướng-dẫn-vận-hành--tùy-biến-admin-cms-hàng-ngày)
+9. [Kiểm thử chất lượng & Bảo mật](#9-kiểm-thử-chất-lượng--bảo-mật)
 
 ---
 
-## 3. Thiết lập Supabase (1-Chạm & Admin Bootstrap)
+## 1. Tính năng & Mô hình vận hành v4
 
-1. Tạo một Supabase project (Pro cho production, hoặc project dev riêng nếu máy local không cài Docker Desktop).
-2. **Cách nhanh nhất (1 file SQL duy nhất):**
-   - Chạy `npm.cmd run db:bundle` (hoặc lấy trực tiếp file đã sinh sẵn [`supabase/full-setup.sql`](./supabase/full-setup.sql)), dán toàn bộ vào **Supabase Dashboard → SQL Editor → New Query → Run**.
-   - *(Hoặc dùng CLI `npx.cmd supabase db push`; nếu chạy local với Docker: `npx.cmd supabase start; npx.cmd supabase db reset; npx.cmd supabase test db`).*
-3. **(Tùy chọn nạp dữ liệu demo):** Chạy nội dung `supabase/seed.sql` trong Supabase SQL Editor để tạo danh mục/sản phẩm đánh dấu `[SAMPLE]` (`is_demo = true`) và cấu hình `site_settings` mặc định.
-4. **Cấu hình Supabase Auth:**
-   - **Site URL:** `https://<domain-cua-ban>` (hoặc URL Render `https://<service>.onrender.com`).
-   - **Redirect URLs:** thêm đủ:
-     - `http://localhost:3000/auth/callback`
-     - `https://<service>.onrender.com/auth/callback`
-     - `https://<domain-that>/auth/callback`
-     - `https://<domain-that>/reset-password`
-   - **SMTP & CAPTCHA:** Cấu hình Custom SMTP (Resend / Brevo) và Cloudflare Turnstile (`NEXT_PUBLIC_TURNSTILE_SITE_KEY`, `TURNSTILE_SECRET_KEY`).
-5. **Khởi tạo tài khoản Admin đầu tiên (3 cách):**
-   - **Cách A (Khuyến nghị trên Render — Tự động):** Đặt biến môi trường server `INITIAL_ADMIN_EMAIL=email-cua-ban@domain.com`. Khi hệ thống chưa có Admin nào, ngay lần đăng nhập đầu tiên của đúng email đó qua `getAuthContext()` + RPC `bootstrap_initial_admin`, tài khoản tự động được nâng lên `admin` và ghi `admin_audit_logs`.
-   - **Cách B (CLI từ máy local):**
-     ```powershell
-     npm.cmd run bootstrap:admin -- admin@domain.com MatKhauManh123!
-     ```
-   - **Cách C (SQL trực tiếp):**
-     ```sql
-     UPDATE public.profiles
-     SET role = 'admin', staff_permissions = '{}'::jsonb
-     WHERE email = 'admin@domain.com';
-     ```
+### 1.1. 4 Chế độ phân phối sản phẩm (`product_mode`)
+
+Chủ shop linh hoạt thiết lập từng mặt hàng ngay trong `/admin/products`:
+
+| Chế độ (`product_mode`) | Cần đăng nhập? | Trừ ví / Lưu lịch sử? | Cách hoạt động |
+|---|---|---|---|
+| **Key Trả phí Duyệt tay (`paid_manual`)** | **Bắt buộc** | Có (tạo đơn + trừ ví nguyên tử) | Khách chọn gói, có thể nhập ghi chú (`customer_note`), thanh toán qua ví. Đơn vào trạng thái `pending_approval`. Admin kiểm tra tại `/admin/orders`, nhập key hoặc ghi chú bàn giao (`admin_delivery_note`) để duyệt hoàn tất, hoặc bấm hoàn tiền về ví. |
+| **Key Trả phí Tự động (`paid_auto`)** | **Bắt buộc** | Có (tạo đơn + trừ ví + rút key FIFO `SKIP LOCKED`) | Khách thanh toán bằng số dư ví, nhận ngay License Key khả dụng từ kho `product_keys` và xem trên hóa đơn `/orders/<mã-đơn>` (có ẩn/hiện key & xuất `.txt`). |
+| **Miễn phí Vượt link (`free_link`)** | **Không cần** | **Không** | Khách xem trang `/store/[slug]`, đọc hướng dẫn (`free_instruction`), bấm sang link vượt/rút gọn do Admin cấu hình (`bypass_url`). Khi vượt link xong, link rút gọn trỏ về trang đích `/free/<slug>` để hiển thị `free_public_code` (trường này được ẩn khỏi `products_public`, chỉ trả qua RPC `get_free_destination_code` ở trang `/free/[slug]`). |
+| **Miễn phí Nhận ngay (`free_direct`)** | **Không cần** | **Không** | Khách mở trang sản phẩm hoặc `/free/<slug>` và sao chép trực tiếp `free_public_code` mà không cần đăng nhập hay thanh toán. |
+
+> **Nguyên tắc phân quyền khách miễn phí vs trả phí:** Khách lấy key miễn phí không bắt buộc đăng nhập và không ghi lịch sử mua hàng. Tài khoản chỉ bắt buộc khi khách nạp ví, mua sản phẩm trả phí, xem lịch sử đơn/ví hoặc đổi mật khẩu.
+
+### 1.2. Nạp tiền ví: Chuyển khoản Duyệt tay & ZaloPay QR Tự động
+
+- **Chuyển khoản Ngân hàng (Admin duyệt tay):**
+  - Admin bật và cấu hình **Tên ngân hàng**, **Số tài khoản**, **Chủ tài khoản**, ảnh **Mã QR (`qr_image_url`)** và hướng dẫn trong `/admin/settings`.
+  - Khách vào `/deposit` chọn tab chuyển khoản tay, nhập số tiền và tạo yêu cầu -> hệ thống sinh **Mã nội dung chuyển khoản (`transfer_note` dạng `HLOI XXXXXX`)**.
+  - Admin kiểm tra biến động số dư thực tế, vào `/admin/transactions` đối chiếu mã `transfer_note` và bấm **Duyệt cộng tiền** (gọi RPC `admin_approve_manual_deposit`) hoặc **Từ chối** (`admin_reject_manual_deposit`).
+- **ZaloPay OpenAPI v2 (Tự động 24/7):**
+  - Tạo đơn nạp QR qua `ZALOPAY_ENDPOINT`, xác thực callback bằng HMAC `key2` (`crypto.timingSafeEqual`), phát hiện lệch số tiền (`AMOUNT_MISMATCH`), kèm Cron Job `/api/cron/reconcile-deposits` mỗi 5 phút gọi `/v2/query` cho các giao dịch ZaloPay còn `pending`.
+  - Khách có thể tự hủy yêu cầu đang chờ qua RPC `cancel_my_pending_deposit`.
+- **Sổ cái ví & Toàn vẹn dữ liệu:**
+  - `wallet_transactions` là bảng **append-only** (trigger PostgreSQL chặn mọi lệnh `UPDATE` / `DELETE` kể cả `service_role`).
+  - View `public.wallet_integrity` tự đối chiếu `profiles.balance` với tổng `wallet_transactions.amount` theo `seq` và báo cảnh báo ngay trên `/admin` nếu phát sinh sai lệch.
+
+### 1.3. Trải nghiệm Storefront & Tùy biến toàn trang từ Admin
+
+- **Admin Customizer trực tiếp (`/admin/appearance` & `/admin/settings`):**
+  - 5 Theme Preset 1-click + Live Mini-Preview + tùy chỉnh 5 màu hex CSS (`--bg-primary`, `--bg-secondary`, `--accent-primary`, `--accent-secondary`, `--text-primary`).
+  - Logo thương hiệu (upload lên bucket `public-media`), Tên/Tagline, Thanh thông báo đầu trang (`AnnouncementBar`), **Thông báo tổng toàn cửa hàng (`GlobalBroadcastModal` với 3 mức `info` / `promo` / `warning`, hỗ trợ Markdown và nút CTA)**, Hero Split + Character Showcase 3 slot + ẩn/hiện 8 phân khu trang chủ + FAQ (`faq_items`) + Nhạc nền (`MusicWidget`).
+  - Cấu hình link **Discord**, **Zalo**, **TikTok**, **Telegram**, **Facebook**, **YouTube**, **Email**:
+    - Xuất hiện trong Footer, trang `/support`, và **thanh nút nổi góc phải bên dưới (`FloatingSocialDock` — luôn cố định ở góc phải dưới màn hình cho nút rút gọn tham gia Discord, Zalo, TikTok)**.
+- **Khu vực thành viên (`/account`, `/deposit`, `/orders`, `/transactions`):**
+  - Đổi mật khẩu trực tiếp tại `/account` (`ChangePasswordForm`), xem lịch sử đơn hàng & xuất hóa đơn `.txt` tại `/orders/[code]`, kiểm tra biến động số dư tại `/transactions`.
 
 ---
 
-## 4. Cấu hình ZaloPay v2 & Deploy lên Render (`render.yaml` / `Dockerfile`)
+## 2. Ràng buộc thực tế & Pháp lý khi chạy thương mại (BẮT BUỘC ĐỌC)
 
-- Đặt `ZALOPAY_ENDPOINT=https://sb-openapi.zalopay.vn/v2` (Sandbox) hoặc `https://openapi.zalopay.vn/v2` (Production), kèm `ZALOPAY_APP_ID`, `ZALOPAY_KEY1`, `ZALOPAY_KEY2`, và `ZALOPAY_CALLBACK_URL=https://<domain-cong-khai>/api/payments/zalopay/callback`.
-- Repository đi kèm [`render.yaml`](./render.yaml) (Web Service `hloi-mods-web` gói Starter + Cron Job `hloi-mods-reconcile-deposits` mỗi 5 phút gọi `/api/cron/reconcile-deposits`) và [`Dockerfile`](./Dockerfile) multi-stage Node 24.
-- **Quan trọng với biến `NEXT_PUBLIC_*`:** Được nhúng tại bước `npm run build`; nếu thay đổi hãy chọn **Manual Deploy → Clear build cache & deploy** trên Render.
-- Kiểm tra health sau deploy: `GET https://<your-domain>/api/health` trả về HTTP `200`.
+1. **Hạ tầng tối thiểu (không dùng gói Free cho production):**
+   - **Render:** Tối thiểu **Render Starter** (always-on, không sleep). Gói Free tự ngủ sau 15 phút không truy cập sẽ khiến webhook callback ZaloPay timeout hoặc gián đoạn trải nghiệm khách.
+   - **Supabase:** Khuyến nghị **Supabase Pro** để có sao lưu tự động **PITR / Daily Backup** và tránh project tự tạm dừng sau 7 ngày không có request.
+   - **SMTP riêng:** SMTP mặc định của Supabase bị giới hạn rất ít email/giờ. Bắt buộc cấu hình Custom SMTP (**Resend**, **Brevo**, **Postmark** hoặc **Amazon SES**) trong Supabase Auth trước khi mở đăng ký rộng rãi.
+   - **Cloudflare Turnstile & Upstash Redis:** Bật Turnstile chống bot đăng ký/đăng nhập; cấu hình Upstash Redis nếu lưu lượng lớn (nếu để trống Upstash, `rate-limit.ts` tự fallback sang Postgres `public.rate_limits`).
+2. **ZaloPay Merchant:**
+   - Môi trường Production (`https://openapi.zalopay.vn/v2`) yêu cầu hồ sơ **Doanh nghiệp / Hộ kinh doanh (HKD)** và phải qua khâu duyệt ngành hàng của ZaloPay.
+   - Trong lúc chưa có ZaloPay Production, bạn vẫn vận hành thương mại ngay bằng kênh **Chuyển khoản Ngân hàng (Admin duyệt tay)** có sẵn trong `/admin/settings` và `/admin/transactions`, hoặc mở rộng `PaymentProvider` (`src/lib/payments/types.ts`) để đấu nối VietQR/SePay/Casso.
+3. **Bản quyền tài nguyên (Ảnh nhân vật & Nhạc nền):**
+   - Mã nguồn **KHÔNG** đính kèm ảnh nhân vật bản quyền hay file nhạc thương mại nào; mặc định sử dụng SVG vector đa lớp tự vẽ. Chủ shop tự upload media qua `/admin/appearance` và tự chịu hoàn toàn trách nhiệm bản quyền với nội dung tải lên.
+4. **Pháp lý Việt Nam:**
+   - Chủ shop chịu trách nhiệm thực hiện thủ tục **thông báo website TMĐT bán hàng** với Bộ Công Thương ([online.gov.vn](https://online.gov.vn)) trước khi mở bán chính thức.
+   - Hoàn thiện đầy đủ **Điều khoản (`/terms`)**, **Chính sách bảo mật theo Nghị định 13/2023/NĐ-CP (`/privacy`)** và **Chính sách hoàn tiền (`/refund-policy`)** trong `/admin/settings`.
+   - Ẩn hoặc xóa các sản phẩm/danh mục gắn nhãn `[Sample]` (`is_demo = true`) trước khi chạy quảng cáo thật.
 
 ---
 
-## 5. Chạy kiểm thử cục bộ (Windows PowerShell 5.1)
+## 3. Cấu trúc thư mục & Tuyến trang chính
+
+- `src/app/(store)/` — Giao diện công khai: `/` (Trang chủ), `/store` (Cửa hàng lọc theo Trả phí / Miễn phí & khoảng giá), `/store/[slug]` (Chi tiết sản phẩm), `/free/[slug]` (Trang đích nhận mã miễn phí/sau vượt link, không lưu lịch sử), `/support`, `/terms`, `/privacy`, `/refund-policy`.
+- `src/app/(auth)/` — `/login`, `/register`, `/forgot-password`, `/reset-password`, `/auth/callback`.
+- `src/app/(member)/` — Khu vực bắt buộc đăng nhập: `/account` (Hồ sơ & đổi mật khẩu), `/deposit` (Nạp tiền ZaloPay QR & Chuyển khoản duyệt tay), `/orders` & `/orders/[code]` (Lịch sử mua & hóa đơn key), `/transactions` (Lịch sử nạp tiền & sổ cái ví).
+- `src/app/admin/` — Khu vực Quản trị CMS & Vận hành: `/admin` (KPI & kiểm tra `wallet_integrity`), `/admin/appearance`, `/admin/settings`, `/admin/products` (4 chế độ sản phẩm + nhập key hàng loạt), `/admin/orders` (Duyệt tay / Hoàn tiền), `/admin/transactions` (Duyệt nạp ngân hàng / Đối soát ZaloPay / Điều chỉnh số dư), `/admin/users` (RBAC).
+- `src/app/api/` — `/api/health`, `/api/payments/zalopay/callback`, `/api/cron/reconcile-deposits`.
+- `supabase/migrations/` — 6 file migration SQL (`0001` → `0006`) + file gộp sẵn [`supabase/full-setup.sql`](./supabase/full-setup.sql) + [`supabase/seed.sql`](./supabase/seed.sql).
+- `scripts/` — `build-supabase-bundle.mjs`, `bootstrap-admin.mjs`, `check-secrets.mjs`, `trigger-reconcile.mjs`.
+
+---
+
+## 4. Bước A: Chuẩn bị môi trường & chạy thử Local
+
+**Yêu cầu máy cá nhân:** Node.js `>= 22.0.0` (khuyến nghị Node 24 LTS) và Git.
+
+1. **Clone mã nguồn và cài đặt thư viện:**
+   ```powershell
+   git clone https://github.com/kietpro352010/HloiModz.git
+   Set-Location HloiModz
+   $env:CI="true"
+   npm.cmd install
+   ```
+2. **Tạo file `.env.local` từ mẫu [`.env.example`](./.env.example):**
+   ```powershell
+   Copy-Item .env.example .env.local
+   ```
+   - Khi mới xem thử giao diện công khai chưa nối Supabase, app vẫn khởi động bình thường với dữ liệu mặc định an toàn.
+   - Để dùng đăng nhập, nạp tiền, mua hàng, lưu Admin CMS ở local: điền `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_ANON_KEY`, `SUPABASE_SERVICE_ROLE_KEY`, và `INITIAL_ADMIN_EMAIL` vào `.env.local` (**tuyệt đối không commit `.env.local`**).
+3. **Chạy development server:**
+   ```powershell
+   npm.cmd run dev
+   ```
+   Mở `http://localhost:3000`.
+
+---
+
+## 5. Bước B: Thiết lập Supabase từ A–Z (`full-setup.sql` + Auth + Storage)
+
+1. Vào [Supabase Dashboard](https://supabase.com/dashboard) → **New project**, đặt mật khẩu Database mạnh và chọn Region gần Việt Nam nhất (như Singapore).
+2. **Chạy SQL khởi tạo schema (1 lần duy nhất):**
+   - *(Khuyến nghị cập nhật bundle nếu vừa thêm migration)*: `npm.cmd run db:bundle`
+   - Vào **SQL Editor → New query**, sao chép toàn bộ [`supabase/full-setup.sql`](./supabase/full-setup.sql) dán vào và nhấn **Run**.
+   - File này tạo đủ **12 bảng**, views (`products_public`, `wallet_integrity`), **RLS 100% bảng**, **2 bucket Storage** (`public-media`, `music`) và các hàm **RPC nguyên tử**.
+3. **(Tùy chọn) Nạp dữ liệu mẫu kiểm thử:**
+   - Mở một Query mới trong SQL Editor, dán [`supabase/seed.sql`](./supabase/seed.sql) và nhấn **Run** (sinh cấu hình `site_settings` mặc định + 2 sản phẩm `[Sample]` đánh dấu `is_demo = true`). **Xóa hoặc ẩn hàng mẫu trước khi bán thật.**
+4. **Cấu hình Authentication:**
+   - **Authentication → Providers → Email:** Bật **Enable Email provider**.
+   - **Authentication → URL Configuration:**
+     - **Site URL:** `https://<domain-cua-ban>` (không có `/` cuối).
+     - **Redirect URLs:** thêm đầy đủ:
+       - `http://localhost:3000/auth/callback`
+       - `https://<ten-service>.onrender.com/auth/callback`
+       - `https://<domain-cua-ban>/auth/callback`
+       - `https://<domain-cua-ban>/reset-password`
+   - **Authentication → SMTP Settings:** Nhập thông tin Custom SMTP (Resend / Brevo / SES / Postmark).
+   - **Authentication → Bot and Abuse Protection:** Bật **Cloudflare Turnstile** và lấy cặp khóa cho `NEXT_PUBLIC_TURNSTILE_SITE_KEY` / `TURNSTILE_SECRET_KEY`.
+5. **Lấy bộ 3 khóa API tại Project Settings → API:**
+   - `Project URL` → `NEXT_PUBLIC_SUPABASE_URL`
+   - `anon` `public` key → `NEXT_PUBLIC_SUPABASE_ANON_KEY`
+   - `service_role` `secret` key → `SUPABASE_SERVICE_ROLE_KEY` *(chỉ đặt phía server, KHÔNG gắn `NEXT_PUBLIC_`)*.
+
+---
+
+## 6. Bước C: Khởi tạo tài khoản Admin đầu tiên (3 cách)
+
+Mã nguồn **không gắn cứng tài khoản/mật khẩu demo** để tránh lỗ hổng bảo mật trên production. Chọn 1 trong 3 cách sau để cấp quyền `admin`:
+
+1. **Cách 1 — Tự động qua biến môi trường `INITIAL_ADMIN_EMAIL` (nhanh nhất trên Render):**
+   - Khai báo `INITIAL_ADMIN_EMAIL=chu-shop@domain.com` trên Render (hoặc `.env.local`).
+   - Vào `/register` đăng ký đúng email đó (xác nhận email nếu bật Confirm Email) rồi đăng nhập tại `/login`.
+   - Khi hệ thống chưa có `admin` nào, `getAuthContext()` tự gọi RPC `bootstrap_initial_admin` nâng tài khoản đó lên `admin` và ghi `admin_audit_logs`.
+2. **Cách 2 — CLI `bootstrap:admin` (chạy local hoặc trong Render Shell):**
+   ```powershell
+   npm.cmd run bootstrap:admin -- admin@domain.com "MatKhauManh>=8KyTu"
+   ```
+   Nếu tài khoản đã tồn tại sẵn trong Supabase Auth, chỉ cần truyền email: `npm.cmd run bootstrap:admin -- admin@domain.com`.
+3. **Cách 3 — SQL trực tiếp trong Supabase SQL Editor (nếu user đã đăng ký xong):**
+   ```sql
+   UPDATE public.profiles
+   SET role = 'admin', staff_permissions = '{}'::jsonb
+   WHERE email = 'admin@domain.com';
+   ```
+
+---
+
+## 7. Bước D: Triển khai Production lên Render (Blueprint / Dockerfile)
+
+### Cách 1: Render Blueprint với [`render.yaml`](./render.yaml) (Khuyến nghị)
+
+1. Push repo lên GitHub (nên để Private nếu vận hành thương mại riêng).
+2. Vào [Render Dashboard](https://dashboard.render.com/) → **New + → Blueprint** → chọn repository `HloiModz`.
+3. Render tự tạo 2 dịch vụ:
+   - **`hloi-mods-web`** (Web Service Node 24, plan `starter`, `npm ci && npm run build`, `npm run start`, healthcheck `/api/health`).
+   - **`hloi-mods-reconcile-deposits`** (Cron Job chạy `*/5 * * * *` gọi `node scripts/trigger-reconcile.mjs`, tự sinh & đồng bộ `CRON_SECRET`).
+4. Vào phần **Environment** của **`hloi-mods-web`** điền đủ các biến từ [`.env.example`](./.env.example):
+   - **Bắt buộc:** `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_ANON_KEY`, `SUPABASE_SERVICE_ROLE_KEY`, `INITIAL_ADMIN_EMAIL`, `NEXT_PUBLIC_SITE_URL`, `APP_URL`, `RENDER=true`.
+   - **ZaloPay v2 (tùy chọn — bỏ trống nếu chỉ dùng Chuyển khoản Duyệt tay):** `ZALOPAY_APP_ID`, `ZALOPAY_KEY1`, `ZALOPAY_KEY2`, `ZALOPAY_ENDPOINT`, `ZALOPAY_CALLBACK_URL=https://<domain-cua-ban>/api/payments/zalopay/callback`.
+   - **Cron & Bảo mật:** đảm bảo `APP_URL` (trùng URL thật của web service) và `CRON_SECRET` khớp nhau giữa **`hloi-mods-web`** và **`hloi-mods-reconcile-deposits`**. Khuyến nghị thêm Turnstile (`NEXT_PUBLIC_TURNSTILE_SITE_KEY`, `TURNSTILE_SECRET_KEY`) và Upstash Redis.
+5. **Quan trọng với biến `NEXT_PUBLIC_*`:** Next.js nhúng cứng giá trị `NEXT_PUBLIC_*` vào client bundle tại lúc build. Sau khi thêm hoặc đổi bất kỳ biến `NEXT_PUBLIC_*` nào, chạy **Manual Deploy → Clear build cache & deploy**.
+6. Kiểm tra sức khỏe dịch vụ: mở `https://<domain-cua-ban>/api/health` trả HTTP `200`, `"status": "ok"`, `"supabaseConfigured": true`.
+
+### Cách 2: Docker Container ([`Dockerfile`](./Dockerfile))
+
+Repo đi kèm `Dockerfile` multi-stage chạy bằng `node:24-alpine` với user non-root `nextjs`, cổng `10000`. Khi build image, truyền đầy đủ `--build-arg` cho toàn bộ biến `NEXT_PUBLIC_*`.
+
+---
+
+## 8. Bước E: Hướng dẫn vận hành & Tùy biến Admin CMS hàng ngày
+
+Sau khi đăng nhập bằng tài khoản `admin` (hoặc `staff` được cấp quyền):
+
+1. **Giao diện, Thông báo tổng & Nút nổi Discord / Zalo / TikTok (`/admin/appearance`):**
+   - Chọn **Theme Preset** (hoặc chỉnh 5 mã màu hex tùy biến).
+   - Bật **Thông báo tổng (`global_announcement`)** khi có khuyến mãi, bảo trì hoặc thông báo quan trọng toàn shop.
+   - Nhập link **Discord**, **Zalo**, **TikTok** (cùng Telegram, Facebook, YouTube, Email) trong mục **Hỗ trợ & Cộng đồng**: các nút rút gọn tham gia **Discord, Zalo, TikTok** sẽ tự động cập nhật ở thanh nổi góc phải bên dưới (`FloatingSocialDock`), Footer và `/support`.
+   - Upload media cho 3 Character Showcase (`public-media`), chỉnh sửa FAQ và quản lý nhạc nền (`music` bucket).
+2. **Ngân hàng duyệt tay, Logo & Chính sách (`/admin/settings`):**
+   - Upload Logo shop, đặt hạn mức nạp tối thiểu/tối đa, bật/tắt chế độ bảo trì (`maintenance_mode`).
+   - Bật **Thông tin Ngân hàng / QR duyệt tay (`bank_info`)**: nhập tên ngân hàng, STK, chủ TK, upload/dán URL ảnh QR và hướng dẫn để khách nạp tay tại `/deposit`.
+3. **Sản phẩm & Nhập kho Key (`/admin/products`):**
+   - Tạo danh mục và sản phẩm theo 1 trong 4 chế độ (`paid_manual`, `paid_auto`, `free_link`, `free_direct`).
+   - Với `free_link`, dán link vượt (`bypass_url`), hướng dẫn, và `free_public_code`; cài đặt dịch vụ rút gọn link trỏ về `https://<domain-cua-ban>/free/<slug-san-pham>`.
+   - Với `paid_auto`, dán danh sách License Key (mỗi dòng 1 key) để hệ thống tự phát theo thứ tự FIFO.
+4. **Duyệt đơn hàng & Nạp tiền (`/admin/orders`, `/admin/transactions`):**
+   - Lọc đơn **`pending_approval`** tại `/admin/orders`, nhập key/ghi chú bàn giao và xác nhận hoàn tất (hoặc hoàn tiền vào ví).
+   - Lọc giao dịch nạp chờ duyệt tại `/admin/transactions`, đối chiếu mã `transfer_note` (`HLOI XXXXXX`) với sao kê ngân hàng rồi bấm Duyệt cộng tiền hoặc Từ chối.
+   - Theo dõi khung **Toàn vẹn Sổ cái Ví (`wallet_integrity`)** trên `/admin`.
+5. **Quản lý nhân viên (`/admin/users`) & Sao lưu định kỳ:**
+   - Cấp quyền `staff` chi tiết theo từng mảng (`manage_products`, `manage_orders`, `manage_transactions`, `manage_theme`, `manage_music`, `manage_settings`).
+   - Duy trì bật **PITR / Daily Backups** trên Supabase Pro và định kỳ export bản sao dự phòng danh sách đơn hàng/key chưa bán.
+
+---
+
+## 9. Kiểm thử chất lượng & Bảo mật
+
+Chạy toàn bộ bộ kiểm thử trên Windows PowerShell 5.1 (không dùng các tool khác yêu cầu Docker):
 
 ```powershell
 $env:CI="true"
-npm.cmd install
 npm.cmd run db:bundle
 npm.cmd run typecheck
 npm.cmd run lint
@@ -97,13 +230,21 @@ npm.cmd run check:secrets
 npx.cmd playwright test
 ```
 
----
+> Lưu ý: Tắt dev server (`npm.cmd run dev`) trước khi chạy `npm.cmd run build` và `npx.cmd playwright test` trên Windows để tránh khóa thư mục `.next` và đụng cổng `3000`.
 
-## 6. Go-Live Checklist (Trước khi mở bán thật)
+### Trạng thái kiểm thử cục bộ (Bản v4 mới nhất)
 
-- [x] `db:bundle`, `typecheck`, `lint`, `test` (`8/8` files, `92/92` tests), `build` (`34/34` routes), `check:secrets`, và Playwright E2E (`14/14` tests) đạt exit code `0`.
-- [x] Không còn `TODO`/`FIXME` hoặc placeholder mock trong mã nguồn; secret keys không mang tiền tố `NEXT_PUBLIC_` và được `check:secrets` xác nhận sạch trong `.next/static`.
-- [x] `render.yaml`, `Dockerfile`, `supabase/full-setup.sql`, `scripts/bootstrap-admin.mjs`, `DEPLOY_RENDER_SUPABASE.md` sẵn sàng cho triển khai thực tế.
-- [ ] Điền biến môi trường thật trên Render (`NEXT_PUBLIC_SUPABASE_*`, `SUPABASE_SERVICE_ROLE_KEY`, `INITIAL_ADMIN_EMAIL`, `ZALOPAY_*`, `CRON_SECRET`, `TURNSTILE_*`, `UPSTASH_*`) và trigger rebuild sạch.
-- [ ] Chạy `supabase/full-setup.sql` lên Supabase Pro production, bật PITR backup, cấu hình Custom SMTP & Auth Redirect URLs.
-- [ ] Đăng nhập tài khoản Admin đầu tiên, vào `/admin/appearance` & `/admin/settings` tùy chỉnh Logo, màu sắc, banner, FAQ, xóa/ẩn các sản phẩm `[SAMPLE]` (`is_demo = true`), nạp kho key thật và test 1 giao dịch nạp 10.000đ + 1 đơn mua thật.
+| Lệnh (`$env:CI="true"`) | Kết quả | Chi tiết thực tế |
+|---|---|---|
+| `npm.cmd run db:bundle` | PASS (exit code 0) | Gộp 6 migrations (`0001` → `0006`) -> `supabase\full-setup.sql` |
+| `npm.cmd run typecheck` | PASS (exit code 0) | `tsc --noEmit` (`strict: true`, `noUncheckedIndexedAccess: true`), 0 lỗi |
+| `npm.cmd run lint` | PASS (exit code 0) | `eslint`, 0 lỗi / 0 cảnh báo |
+| `npm.cmd run test` | PASS (exit code 0) | **9 test files, 100/100 tests passed** (PGlite WASM real Postgres + concurrency race + v3/v4 workflows) |
+| `npm.cmd run build` | PASS (exit code 0) | `next build` (Next.js 16.4.6 Turbopack, Cache Components), **35/35 routes** |
+| `npm.cmd run check:secrets` | PASS (exit code 0) | `[check-secrets] Clean (50 files scanned in .next/static).` |
+| `npx.cmd playwright test` | PASS (exit code 0) | **18/18 E2E tests passed** tại viewport `375x812` & `1440x900` |
+| Quét `TODO` / `FIXME` & Cô lập bundle | PASS | `TODO_FIXME_COUNT=0`, `RECHARTS_IN_STORE=0` |
+
+**Chưa kiểm chứng (`NOT RUN` ở môi trường offline hiện tại):**
+- `supabase db reset` / `supabase test db` trên Docker Desktop (máy dev chưa cài Docker; logic SQL/RLS/RPC đã kiểm chứng qua PGlite WASM).
+- Giao dịch live tới Supabase Auth/Storage cloud, ZaloPay Sandbox/Production thật, Cloudflare Turnstile thật và Lighthouse trên URL Render thật.

@@ -10,15 +10,24 @@ export interface StoreCategoryOption {
   slug: string;
 }
 
+export type StorePricingMode = "all" | "paid" | "free";
+
 interface StoreFilterBarProps {
   categories: StoreCategoryOption[];
   initialQuery: string;
   initialCategory: string;
   initialSort: string;
   initialInStock: boolean;
+  initialMode?: StorePricingMode;
   initialMinPrice?: string;
   initialMaxPrice?: string;
 }
+
+const MODE_OPTIONS: readonly { value: StorePricingMode; label: string }[] = [
+  { value: "all", label: "Tất cả" },
+  { value: "paid", label: "Key Trả phí" },
+  { value: "free", label: "Key Miễn phí & Vượt link" },
+] as const;
 
 const SORT_LABELS: Record<string, string> = {
   featured: "Nổi bật",
@@ -48,6 +57,7 @@ export function StoreFilterBar({
   initialCategory,
   initialSort,
   initialInStock,
+  initialMode = "all",
   initialMinPrice = "",
   initialMaxPrice = "",
 }: StoreFilterBarProps) {
@@ -57,6 +67,7 @@ export function StoreFilterBar({
   const [category, setCategory] = useState(initialCategory);
   const [sort, setSort] = useState(initialSort);
   const [inStock, setInStock] = useState(initialInStock);
+  const [mode, setMode] = useState<StorePricingMode>(initialMode);
   const [minPrice, setMinPrice] = useState(initialMinPrice);
   const [maxPrice, setMaxPrice] = useState(initialMaxPrice);
 
@@ -65,6 +76,7 @@ export function StoreFilterBar({
     category: string;
     sort: string;
     inStock: boolean;
+    mode: StorePricingMode;
     minPrice: string;
     maxPrice: string;
   }) => {
@@ -73,6 +85,7 @@ export function StoreFilterBar({
     if (next.category) params.set("category", next.category);
     if (next.sort && next.sort !== "featured") params.set("sort", next.sort);
     if (next.inStock) params.set("in_stock", "1");
+    if (next.mode && next.mode !== "all") params.set("mode", next.mode);
 
     const cleanMin = normalizePriceValue(next.minPrice);
     const cleanMax = normalizePriceValue(next.maxPrice);
@@ -92,6 +105,7 @@ export function StoreFilterBar({
       category,
       sort,
       inStock,
+      mode,
       minPrice,
       maxPrice,
     });
@@ -102,6 +116,7 @@ export function StoreFilterBar({
     setCategory("");
     setSort("featured");
     setInStock(false);
+    setMode("all");
     setMinPrice("");
     setMaxPrice("");
     startTransition(() => {
@@ -117,6 +132,7 @@ export function StoreFilterBar({
     Boolean(category) ||
     sort !== "featured" ||
     inStock ||
+    mode !== "all" ||
     Boolean(cleanMin) ||
     Boolean(cleanMax);
 
@@ -129,6 +145,44 @@ export function StoreFilterBar({
       aria-label="Bộ lọc sản phẩm"
       className="space-y-3 rounded-2xl border border-white/10 bg-[var(--bg-secondary)] p-4"
     >
+      <div
+        role="group"
+        aria-label="Phân loại sản phẩm"
+        className="flex flex-wrap items-center gap-2 border-b border-white/10 pb-3"
+      >
+        {MODE_OPTIONS.map((option) => {
+          const isSelected = mode === option.value;
+          return (
+            <button
+              key={option.value}
+              type="button"
+              aria-pressed={isSelected}
+              onClick={() => {
+                setMode(option.value);
+                navigateWithFilters({
+                  q: query,
+                  category,
+                  sort,
+                  inStock,
+                  mode: option.value,
+                  minPrice,
+                  maxPrice,
+                });
+              }}
+              className={`inline-flex min-h-9 items-center rounded-xl border px-3.5 py-1.5 text-xs font-semibold transition-colors ${
+                isSelected
+                  ? option.value === "free"
+                    ? "border-emerald-500/50 bg-emerald-500/20 text-emerald-100"
+                    : "border-[var(--accent-primary)] bg-[var(--accent-primary)]/20 text-white"
+                  : "border-white/10 bg-[var(--bg-primary)] text-slate-300 hover:border-white/25 hover:text-white"
+              }`}
+            >
+              {option.label}
+            </button>
+          );
+        })}
+      </div>
+
       <div className="grid gap-3 md:grid-cols-12 md:items-end">
         <div className="md:col-span-5">
           <label
@@ -173,6 +227,7 @@ export function StoreFilterBar({
                 category: nextCat,
                 sort,
                 inStock,
+                mode,
                 minPrice,
                 maxPrice,
               });
@@ -207,6 +262,7 @@ export function StoreFilterBar({
                 category,
                 sort: nextSort,
                 inStock,
+                mode,
                 minPrice,
                 maxPrice,
               });
@@ -303,6 +359,7 @@ export function StoreFilterBar({
                     category,
                     sort,
                     inStock,
+                    mode,
                     minPrice: nextMin,
                     maxPrice: nextMax,
                   });
@@ -334,6 +391,7 @@ export function StoreFilterBar({
                 category,
                 sort,
                 inStock: nextInStock,
+                mode,
                 minPrice,
                 maxPrice,
               });
@@ -360,6 +418,31 @@ export function StoreFilterBar({
         <div className="flex flex-wrap items-center gap-2 border-t border-white/10 pt-3">
           <span className="text-[11px] text-slate-500">Đang lọc:</span>
 
+          {mode !== "all" && (
+            <button
+              type="button"
+              onClick={() => {
+                setMode("all");
+                navigateWithFilters({
+                  q: query,
+                  category,
+                  sort,
+                  inStock,
+                  mode: "all",
+                  minPrice,
+                  maxPrice,
+                });
+              }}
+              aria-label="Xóa phân loại"
+              className="inline-flex items-center gap-1.5 rounded-full border border-emerald-500/35 bg-emerald-500/15 px-2.5 py-1 text-[11px] text-emerald-200 transition-colors hover:bg-emerald-500/25"
+            >
+              <span>
+                Phân loại: {mode === "paid" ? "Key Trả phí" : "Key Miễn phí & Vượt link"}
+              </span>
+              <X className="h-3 w-3" aria-hidden="true" />
+            </button>
+          )}
+
           {query.trim() && (
             <button
               type="button"
@@ -370,6 +453,7 @@ export function StoreFilterBar({
                   category,
                   sort,
                   inStock,
+                  mode,
                   minPrice,
                   maxPrice,
                 });
@@ -392,6 +476,7 @@ export function StoreFilterBar({
                   category: "",
                   sort,
                   inStock,
+                  mode,
                   minPrice,
                   maxPrice,
                 });
@@ -414,6 +499,7 @@ export function StoreFilterBar({
                   category,
                   sort: "featured",
                   inStock,
+                  mode,
                   minPrice,
                   maxPrice,
                 });
@@ -436,6 +522,7 @@ export function StoreFilterBar({
                   category,
                   sort,
                   inStock: false,
+                  mode,
                   minPrice,
                   maxPrice,
                 });
@@ -459,6 +546,7 @@ export function StoreFilterBar({
                   category,
                   sort,
                   inStock,
+                  mode,
                   minPrice: "",
                   maxPrice: "",
                 });

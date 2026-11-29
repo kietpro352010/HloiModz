@@ -34,6 +34,7 @@ const MIGRATION_FILES = [
   "supabase/migrations/202611280003_rls_and_storage.sql",
   "supabase/migrations/202611280004_stage5_stage6_rpcs.sql",
   "supabase/migrations/202611290005_v3_optimizations.sql",
+  "supabase/migrations/202611290006_v4_manual_and_free_modes.sql",
 ];
 
 const USER_1_ID = "10000000-0000-4000-8000-000000000001";
@@ -589,6 +590,10 @@ describe("v3 Backend Upgrades — PGlite RPCs, Rate Limit, Admin Bootstrap, CMS 
         qr_code: "000201010212",
         raw_callback: null,
         error_note: null,
+        transfer_note: null,
+        user_note: null,
+        reviewed_by: null,
+        reviewed_at: null,
         expires_at: new Date(Date.now() + 10 * 60_000).toISOString(),
         paid_at: null,
         last_queried_at: null,

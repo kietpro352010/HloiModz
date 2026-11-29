@@ -144,7 +144,7 @@ async function TransactionsContent({ searchParams }: TransactionsPageProps) {
             href="/deposit"
             className="rounded-xl border border-white/10 bg-[var(--bg-secondary)] px-3.5 py-2 text-slate-300 transition hover:border-white/25 hover:text-white"
           >
-            Nạp ví ZaloPay
+            Nạp tiền
           </Link>
           <Link
             href="/transactions"
@@ -223,9 +223,9 @@ async function TransactionsContent({ searchParams }: TransactionsPageProps) {
             description={
               activeType
                 ? `Không tìm thấy giao dịch nào thuộc loại "${WALLET_TRANSACTION_TYPE_LABELS[activeType]}".`
-                : "Khi bạn nạp ví ZaloPay hoặc mua sản phẩm, lịch sử biến động số dư sẽ hiển thị tại đây."
+                : "Khi bạn nạp tiền vào ví hoặc mua sản phẩm, lịch sử biến động số dư sẽ hiển thị tại đây."
             }
-            actionLabel="Nạp ví ZaloPay"
+            actionLabel="Nạp tiền"
             actionHref="/deposit"
           />
         ) : (

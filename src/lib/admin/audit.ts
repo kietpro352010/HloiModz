@@ -158,6 +158,12 @@ export async function updateSiteSettingsSection(
     announcement: definedPatch.announcement
       ? { ...currentSettings.announcement, ...definedPatch.announcement }
       : currentSettings.announcement,
+    global_announcement: definedPatch.global_announcement
+      ? {
+          ...currentSettings.global_announcement,
+          ...definedPatch.global_announcement,
+        }
+      : currentSettings.global_announcement,
     hero: definedPatch.hero
       ? { ...currentSettings.hero, ...definedPatch.hero }
       : currentSettings.hero,
@@ -242,6 +248,7 @@ export async function updateSiteSettingsSection(
   revalidatePath("/");
   revalidatePath("/store");
   revalidatePath("/support");
+  revalidatePath("/deposit");
   revalidatePath("/terms");
   revalidatePath("/privacy");
   revalidatePath("/refund-policy");

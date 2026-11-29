@@ -103,13 +103,23 @@ export const BankInfoSettingsSchema = z.object({
   bank_name: z.string().trim().max(80).default(""),
   account_number: z.string().trim().max(50).default(""),
   account_holder: z.string().trim().max(100).default(""),
+  qr_image_url: SafeMediaUrlSchema.optional().default(null),
   note: z
     .string()
     .trim()
     .max(300)
     .default(
-      "Thông tin tài khoản ngân hàng đối chiếu chính thức của cửa hàng (nạp tự động qua cổng ZaloPay)."
+      "Chuyển khoản đúng nội dung để Admin xác nhận cộng tiền vào ví nhanh chóng."
     ),
+});
+
+export const GlobalAnnouncementSchema = z.object({
+  enabled: z.boolean().default(false),
+  title: z.string().trim().max(120).default("Thông báo từ Ban Quản Trị"),
+  content_md: z.string().max(5000).default(""),
+  level: z.enum(["info", "promo", "warning"]).default("info"),
+  cta_label: z.string().trim().max(60).default(""),
+  cta_href: SafeHrefSchema.default(""),
 });
 
 export const FaqItemSchema = z.object({
@@ -131,6 +141,7 @@ export const SupportSettingsSchema = z.object({
   facebook_url: SafeHrefSchema.default(""),
   youtube_url: SafeHrefSchema.default(""),
   zalo_url: SafeHrefSchema.default(""),
+  tiktok_url: SafeHrefSchema.default(""),
   email: z.string().trim().email("Email hỗ trợ không hợp lệ.").or(z.literal("")),
   content_md: z.string().max(15000),
 });
@@ -153,7 +164,17 @@ export const DEFAULT_BANK_INFO_SETTINGS = {
   bank_name: "",
   account_number: "",
   account_holder: "",
-  note: "Thông tin tài khoản ngân hàng đối chiếu chính thức của cửa hàng (nạp tự động qua cổng ZaloPay).",
+  qr_image_url: null,
+  note: "Chuyển khoản đúng nội dung để Admin xác nhận cộng tiền vào ví nhanh chóng.",
+};
+
+export const DEFAULT_GLOBAL_ANNOUNCEMENT_SETTINGS = {
+  enabled: false,
+  title: "Thông báo từ Ban Quản Trị",
+  content_md: "",
+  level: "info" as const,
+  cta_label: "",
+  cta_href: "",
 };
 
 export const DEFAULT_FAQ_ITEMS: z.infer<typeof FaqItemSchema>[] = [
@@ -195,6 +216,9 @@ export const SiteSettingsSchema = z
     deposit_max_vnd: z.number().int().min(1000).max(100_000_000),
     theme: ThemeSettingsSchema,
     announcement: AnnouncementSettingsSchema.default(DEFAULT_ANNOUNCEMENT_SETTINGS),
+    global_announcement: GlobalAnnouncementSchema.default(
+      DEFAULT_GLOBAL_ANNOUNCEMENT_SETTINGS
+    ),
     hero: HeroSettingsSchema,
     character_slots: z.object({
       gojo: CharacterSlotSchema,
@@ -218,6 +242,7 @@ export type ThemeSettings = z.infer<typeof ThemeSettingsSchema>;
 export type CharacterSlot = z.infer<typeof CharacterSlotSchema>;
 export type AnnouncementSettings = z.infer<typeof AnnouncementSettingsSchema>;
 export type BankInfoSettings = z.infer<typeof BankInfoSettingsSchema>;
+export type GlobalAnnouncementSettings = z.infer<typeof GlobalAnnouncementSchema>;
 export type FaqItem = z.infer<typeof FaqItemSchema>;
 
 export const DEFAULT_SITE_SETTINGS: SiteSettings = {
@@ -237,6 +262,7 @@ export const DEFAULT_SITE_SETTINGS: SiteSettings = {
     text_primary: "#F8FAFC",
   },
   announcement: DEFAULT_ANNOUNCEMENT_SETTINGS,
+  global_announcement: DEFAULT_GLOBAL_ANNOUNCEMENT_SETTINGS,
   hero: {
     badge: "Giao Key Tự Động 24/7",
     title: "Nền Tảng License Key & Công Cụ Số Cao Cấp",
@@ -284,6 +310,7 @@ export const DEFAULT_SITE_SETTINGS: SiteSettings = {
     facebook_url: "",
     youtube_url: "",
     zalo_url: "",
+    tiktok_url: "",
     email: "support@hloimods.example",
     content_md:
       "## Hỗ trợ khách hàng HLoi Mods\n\nNếu gặp sự cố khi nạp ví hoặc kích hoạt License Key, vui lòng cung cấp mã đơn hàng (`HLOI-YYYYMMDD-XXXXXX`) qua kênh hỗ trợ.",

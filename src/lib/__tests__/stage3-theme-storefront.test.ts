@@ -73,6 +73,10 @@ const SAMPLE_PRODUCT: ProductPublic = {
   updated_at: "2026-11-28T00:00:00Z",
   avg_rating: 5,
   review_count: 2,
+  product_mode: "paid_auto",
+  bypass_url: null,
+  free_instruction: "",
+  free_direct_code: null,
 };
 
 describe("Stage 3 — Theme Engine, Music Widget & Storefront Components", () => {

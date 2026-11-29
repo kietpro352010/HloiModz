@@ -295,7 +295,7 @@ export function MusicWidget({ tracks, settingsEnabled }: MusicWidgetProps) {
     <aside
       aria-label="Trình phát nhạc nền"
       data-testid="music-widget"
-      className={`fixed right-4 bottom-4 z-40 max-w-[calc(100vw-2rem)] pb-[env(safe-area-inset-bottom)] text-[var(--text-primary)] print:hidden ${
+      className={`fixed right-4 bottom-48 z-30 max-w-[calc(100vw-2rem)] pb-[env(safe-area-inset-bottom)] text-[var(--text-primary)] print:hidden sm:right-40 sm:bottom-4 ${
         isMinimized ? "w-auto" : "w-[300px]"
       }`}
     >

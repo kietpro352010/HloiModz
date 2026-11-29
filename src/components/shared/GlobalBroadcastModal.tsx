@@ -1,0 +1,299 @@
+"use client";
+
+import {
+  AlertTriangle,
+  ArrowRight,
+  ExternalLink,
+  Info,
+  Sparkles,
+  X,
+} from "lucide-react";
+import Link from "next/link";
+import { useCallback, useEffect, useId, useRef } from "react";
+import { MarkdownContent } from "@/components/shared/MarkdownContent";
+import type { GlobalAnnouncementSettings } from "@/lib/validation/settings";
+
+export const GLOBAL_BROADCAST_STORAGE_KEY = "hloi-broadcast-dismissed-sig";
+export const GLOBAL_BROADCAST_OPEN_EVENT = "hloi:open-global-broadcast";
+
+export interface GlobalBroadcastModalProps {
+  announcement: GlobalAnnouncementSettings;
+}
+
+function isSafeBroadcastHref(href: string | undefined): string | null {
+  if (!href) return null;
+  const trimmed = href.trim();
+  if (!trimmed || /[\u0000-\u001F\u007F\\]/.test(trimmed)) return null;
+  if (trimmed.startsWith("/")) {
+    return trimmed.startsWith("//") ? null : trimmed;
+  }
+  try {
+    const parsed = new URL(trimmed);
+    return parsed.protocol === "https:" || parsed.protocol === "http:"
+      ? parsed.toString()
+      : null;
+  } catch {
+    return null;
+  }
+}
+
+function buildAnnouncementSignature(announcement: GlobalAnnouncementSettings): string {
+  return `${announcement.title.trim()}::${announcement.content_md.trim()}`;
+}
+
+function readDismissedSignature(): string {
+  if (typeof window === "undefined" || !window.localStorage) {
+    return "";
+  }
+  try {
+    return window.localStorage.getItem(GLOBAL_BROADCAST_STORAGE_KEY) ?? "";
+  } catch {
+    return "";
+  }
+}
+
+function writeDismissedSignature(signature: string): void {
+  if (typeof window === "undefined" || !window.localStorage) {
+    return;
+  }
+  try {
+    window.localStorage.setItem(GLOBAL_BROADCAST_STORAGE_KEY, signature);
+  } catch {
+    // Ignore storage quota or private-mode restrictions
+  }
+}
+
+const LEVEL_STYLES: Record<
+  GlobalAnnouncementSettings["level"],
+  {
+    badgeLabel: string;
+    badgeClass: string;
+    accentBorderClass: string;
+    headerGlowClass: string;
+    iconClass: string;
+    Icon: typeof Info;
+  }
+> = {
+  info: {
+    badgeLabel: "Thông báo hệ thống",
+    badgeClass: "border-blue-500/40 bg-blue-500/15 text-blue-200",
+    accentBorderClass: "border-blue-500/35",
+    headerGlowClass: "from-blue-500/15 via-transparent to-cyan-500/10",
+    iconClass: "text-blue-400",
+    Icon: Info,
+  },
+  promo: {
+    badgeLabel: "Ưu đãi & Sự kiện",
+    badgeClass:
+      "border-[var(--accent-primary)]/45 bg-[var(--accent-primary)]/20 text-purple-100",
+    accentBorderClass: "border-[var(--accent-primary)]/45",
+    headerGlowClass:
+      "from-[var(--accent-primary)]/20 via-transparent to-[var(--accent-secondary)]/15",
+    iconClass: "text-[var(--accent-primary)]",
+    Icon: Sparkles,
+  },
+  warning: {
+    badgeLabel: "Lưu ý quan trọng",
+    badgeClass: "border-amber-500/45 bg-amber-500/15 text-amber-200",
+    accentBorderClass: "border-amber-500/40",
+    headerGlowClass: "from-amber-500/15 via-transparent to-orange-500/10",
+    iconClass: "text-amber-400",
+    Icon: AlertTriangle,
+  },
+};
+
+export function GlobalBroadcastModal({
+  announcement,
+}: GlobalBroadcastModalProps) {
+  const titleId = useId();
+  const dialogRef = useRef<HTMLDialogElement | null>(null);
+  const ackButtonRef = useRef<HTMLButtonElement | null>(null);
+
+  const trimmedTitle = announcement.title.trim();
+  const trimmedContent = announcement.content_md.trim();
+  const isRenderable =
+    announcement.enabled && (trimmedContent.length > 0 || trimmedTitle.length > 0);
+  const signature = buildAnnouncementSignature(announcement);
+
+  const persistDismissal = useCallback(() => {
+    if (!isRenderable) return;
+    writeDismissedSignature(signature);
+  }, [isRenderable, signature]);
+
+  const openModal = useCallback(() => {
+    const dialog = dialogRef.current;
+    if (!dialog) return;
+    if (!dialog.open) {
+      dialog.showModal();
+    }
+    requestAnimationFrame(() => {
+      ackButtonRef.current?.focus();
+    });
+  }, []);
+
+  const dismissAndClose = useCallback(() => {
+    persistDismissal();
+    const dialog = dialogRef.current;
+    if (dialog?.open) {
+      dialog.close();
+    }
+  }, [persistDismissal]);
+
+  useEffect(() => {
+    if (!isRenderable) return;
+    const dialog = dialogRef.current;
+    if (!dialog) return;
+
+    // Progressive enhancement for declarative light-dismiss
+    dialog.setAttribute("closedby", "any");
+
+    const isOutsideDialog = (event: PointerEvent) => {
+      const rect = dialog.getBoundingClientRect();
+      return (
+        event.clientX < rect.left ||
+        event.clientX > rect.right ||
+        event.clientY < rect.top ||
+        event.clientY > rect.bottom
+      );
+    };
+
+    let pressedOutside = false;
+    const handlePointerDown = (event: PointerEvent) => {
+      pressedOutside = isOutsideDialog(event);
+    };
+    const handlePointerUp = (event: PointerEvent) => {
+      if (pressedOutside && isOutsideDialog(event)) {
+        dismissAndClose();
+      }
+      pressedOutside = false;
+    };
+
+    const usesFallbackLightDismiss = !("closedBy" in HTMLDialogElement.prototype);
+    if (usesFallbackLightDismiss) {
+      dialog.addEventListener("pointerdown", handlePointerDown);
+      dialog.addEventListener("pointerup", handlePointerUp);
+    }
+
+    return () => {
+      if (usesFallbackLightDismiss) {
+        dialog.removeEventListener("pointerdown", handlePointerDown);
+        dialog.removeEventListener("pointerup", handlePointerUp);
+      }
+    };
+  }, [isRenderable, dismissAndClose]);
+
+  useEffect(() => {
+    if (!isRenderable) return;
+
+    if (readDismissedSignature() !== signature) {
+      openModal();
+    }
+
+    const handleManualOpen = () => {
+      openModal();
+    };
+
+    window.addEventListener(GLOBAL_BROADCAST_OPEN_EVENT, handleManualOpen);
+    return () => {
+      window.removeEventListener(GLOBAL_BROADCAST_OPEN_EVENT, handleManualOpen);
+    };
+  }, [isRenderable, signature, openModal]);
+
+  if (!isRenderable) {
+    return null;
+  }
+
+  const theme = LEVEL_STYLES[announcement.level] ?? LEVEL_STYLES.info;
+  const LevelIcon = theme.Icon;
+  const safeCtaHref = isSafeBroadcastHref(announcement.cta_href);
+  const trimmedCtaLabel = announcement.cta_label.trim();
+  const hasCta = Boolean(trimmedCtaLabel && safeCtaHref);
+  const isExternalCta =
+    safeCtaHref !== null &&
+    (safeCtaHref.startsWith("https://") || safeCtaHref.startsWith("http://"));
+
+  return (
+    <dialog
+      ref={dialogRef}
+      aria-labelledby={titleId}
+      onClose={persistDismissal}
+      className={`m-auto w-[calc(100vw-2rem)] max-w-lg rounded-2xl border bg-[var(--bg-secondary)] p-0 text-[var(--text-primary)] shadow-2xl shadow-black/80 ${theme.accentBorderClass}`}
+    >
+      <div className="flex max-h-[85vh] flex-col overflow-hidden">
+        <header
+          className={`relative border-b border-white/10 bg-gradient-to-r px-5 py-4 sm:px-6 ${theme.headerGlowClass}`}
+        >
+          <div className="flex items-start justify-between gap-3">
+            <div className="min-w-0 space-y-2">
+              <span
+                className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-0.5 font-mono text-[11px] font-semibold uppercase tracking-wider ${theme.badgeClass}`}
+              >
+                <LevelIcon className={`h-3.5 w-3.5 ${theme.iconClass}`} aria-hidden="true" />
+                <span>{theme.badgeLabel}</span>
+              </span>
+
+              <h2
+                id={titleId}
+                className="text-lg font-bold tracking-tight text-[var(--text-primary)] sm:text-xl"
+              >
+                {trimmedTitle || "Thông báo từ Ban Quản Trị"}
+              </h2>
+            </div>
+
+            <button
+              type="button"
+              onClick={dismissAndClose}
+              aria-label="Đóng thông báo"
+              className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-white/10 bg-[var(--bg-primary)] text-slate-300 transition-colors hover:border-white/25 hover:text-white"
+            >
+              <X className="h-4 w-4" aria-hidden="true" />
+            </button>
+          </div>
+        </header>
+
+        <div className="flex-1 overflow-y-auto px-5 py-4 sm:px-6 sm:py-5">
+          {trimmedContent ? (
+            <MarkdownContent content={trimmedContent} />
+          ) : (
+            <p className="text-sm text-slate-300">{trimmedTitle}</p>
+          )}
+        </div>
+
+        <footer className="flex flex-wrap items-center justify-end gap-2.5 border-t border-white/10 bg-[var(--bg-primary)]/70 px-5 py-3.5 sm:px-6">
+          {hasCta && safeCtaHref && (
+            isExternalCta ? (
+              <a
+                href={safeCtaHref}
+                target="_blank"
+                rel="noopener noreferrer"
+                onClick={dismissAndClose}
+                className="inline-flex min-h-10 items-center gap-1.5 rounded-xl border border-[var(--accent-primary)]/40 bg-[var(--accent-primary)]/20 px-4 py-2 text-xs font-semibold text-purple-100 transition-colors hover:bg-[var(--accent-primary)]/30"
+              >
+                <span>{trimmedCtaLabel}</span>
+                <ExternalLink className="h-3.5 w-3.5" aria-hidden="true" />
+              </a>
+            ) : (
+              <Link
+                href={safeCtaHref}
+                onClick={dismissAndClose}
+                className="inline-flex min-h-10 items-center gap-1.5 rounded-xl border border-[var(--accent-primary)]/40 bg-[var(--accent-primary)]/20 px-4 py-2 text-xs font-semibold text-purple-100 transition-colors hover:bg-[var(--accent-primary)]/30"
+              >
+                <span>{trimmedCtaLabel}</span>
+                <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
+              </Link>
+            )
+          )}
+
+          <button
+            ref={ackButtonRef}
+            type="button"
+            onClick={dismissAndClose}
+            className="inline-flex min-h-10 items-center justify-center rounded-xl bg-gradient-to-r from-[var(--accent-primary)] to-[var(--accent-secondary)] px-4 py-2 text-xs font-semibold text-white transition-opacity hover:opacity-95"
+          >
+            Đã hiểu / Đóng
+          </button>
+        </footer>
+      </div>
+    </dialog>
+  );
+}

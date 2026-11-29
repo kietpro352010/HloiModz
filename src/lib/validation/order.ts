@@ -2,13 +2,25 @@ import { z } from "zod";
 import type { Json, OrderStatus } from "@/lib/supabase/types";
 
 export const ORDER_STATUS_VALUES = [
+  "pending_approval",
   "completed",
   "refunded",
 ] as const satisfies readonly OrderStatus[];
 
 export const ORDER_STATUS_LABELS: Record<OrderStatus, string> = {
+  pending_approval: "Chờ Admin duyệt",
   completed: "Hoàn thành",
   refunded: "Đã hoàn tiền",
+};
+
+export const PRODUCT_MODE_LABELS: Record<
+  "paid_manual" | "paid_auto" | "free_link" | "free_direct",
+  string
+> = {
+  paid_manual: "Trả phí · Admin duyệt tay",
+  paid_auto: "Trả phí · Giao key tự động",
+  free_link: "Miễn phí · Vượt link",
+  free_direct: "Miễn phí · Nhận mã ngay",
 };
 
 export const MAX_PURCHASE_QUANTITY = 10;
@@ -31,6 +43,12 @@ export const purchaseProductSchema = z.object({
     .trim()
     .min(8, "Mã giao dịch không hợp lệ. Vui lòng thử lại.")
     .max(128, "Mã giao dịch không hợp lệ."),
+  customerNote: z
+    .string()
+    .trim()
+    .max(500, "Ghi chú đơn hàng tối đa 500 ký tự.")
+    .optional()
+    .default(""),
 });
 
 export type PurchaseProductInput = z.input<typeof purchaseProductSchema>;

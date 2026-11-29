@@ -65,7 +65,11 @@ async function OrdersAdminContent({
   const q = readParam(params, "q").slice(0, 100);
   const rawStatus = readParam(params, "status");
   const statusFilter: OrderStatus | "" =
-    rawStatus === "completed" || rawStatus === "refunded" ? rawStatus : "";
+    rawStatus === "pending_approval" ||
+    rawStatus === "completed" ||
+    rawStatus === "refunded"
+      ? rawStatus
+      : "";
   const pageParam = readParam(params, "page");
 
   const initialPage = getPaginationRange(pageParam, DEFAULT_PAGE_SIZE);

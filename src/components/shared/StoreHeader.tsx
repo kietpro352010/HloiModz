@@ -1,6 +1,7 @@
 "use client";
 
 import {
+  Bell,
   HelpCircle,
   LayoutDashboard,
   Menu,
@@ -23,6 +24,7 @@ export interface StoreHeaderProps {
   userEmail?: string | null;
   balance?: number | null;
   isStaff?: boolean;
+  hasGlobalBroadcast?: boolean;
 }
 
 const PRIMARY_NAV_LINKS = [
@@ -51,6 +53,7 @@ export function StoreHeader({
   userEmail = null,
   balance = null,
   isStaff = false,
+  hasGlobalBroadcast = false,
 }: StoreHeaderProps) {
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const safeLogoUrl = isSafeLogoUrl(logoUrl) ? logoUrl : null;
@@ -58,6 +61,11 @@ export function StoreHeader({
   function handleOpenCommandPalette() {
     if (typeof window === "undefined") return;
     window.dispatchEvent(new Event("hloi:open-command-palette"));
+  }
+
+  function handleOpenGlobalBroadcast() {
+    if (typeof window === "undefined") return;
+    window.dispatchEvent(new Event("hloi:open-global-broadcast"));
   }
 
   return (
@@ -118,6 +126,22 @@ export function StoreHeader({
               Ctrl K
             </kbd>
           </button>
+
+          {hasGlobalBroadcast && (
+            <button
+              type="button"
+              onClick={handleOpenGlobalBroadcast}
+              aria-label="Mở thông báo tổng"
+              title="Thông báo"
+              className="relative inline-flex min-h-9 min-w-9 shrink-0 items-center justify-center rounded-xl border border-white/10 bg-[var(--bg-secondary)] px-2.5 py-1.5 text-slate-300 transition-colors hover:border-[var(--accent-primary)]/50 hover:text-white"
+            >
+              <Bell className="h-4 w-4 text-[var(--accent-primary)]" aria-hidden="true" />
+              <span
+                aria-hidden="true"
+                className="absolute top-1.5 right-1.5 h-1.5 w-1.5 rounded-full bg-[var(--accent-primary)]"
+              />
+            </button>
+          )}
 
           {isStaff && (
             <Link

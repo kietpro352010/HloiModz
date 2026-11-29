@@ -55,6 +55,7 @@ async function handleReconcile(request: NextRequest) {
   const summary = await reconcilePendingDeposits({
     throttleMs: ZALOPAY_QUERY_THROTTLE_MS,
     limit: 50,
+    providerFilter: "zalopay",
   });
 
   return NextResponse.json({

@@ -56,6 +56,8 @@ async function StoreCatalogContent({
   const sort = ALLOWED_SORTS.has(rawSort) ? rawSort : "featured";
   const inStockParam = readSingleParam(params, "in_stock");
   const inStockOnly = inStockParam === "1" || inStockParam === "true";
+  const rawMode = readSingleParam(params, "mode");
+  const mode = rawMode === "paid" || rawMode === "free" ? rawMode : "all";
   const minPrice = parsePriceParam(readSingleParam(params, "min_price"));
   const maxPrice = parsePriceParam(readSingleParam(params, "max_price"));
   const minPriceStr = minPrice !== null ? String(minPrice) : "";
@@ -67,6 +69,7 @@ async function StoreCatalogContent({
     categorySlug,
     sort,
     inStockOnly,
+    mode,
     minPrice,
     maxPrice,
     pageParam,
@@ -78,7 +81,7 @@ async function StoreCatalogContent({
     slug: c.slug,
   }));
   const categoryMap = new Map(result.categories.map((c) => [c.id, c.name]));
-  const filterKey = `${q}|${categorySlug}|${sort}|${inStockOnly ? "1" : "0"}|${minPriceStr}|${maxPriceStr}`;
+  const filterKey = `${q}|${categorySlug}|${sort}|${inStockOnly ? "1" : "0"}|${mode}|${minPriceStr}|${maxPriceStr}`;
 
   if (!result.configured) {
     return (
@@ -90,6 +93,7 @@ async function StoreCatalogContent({
           initialCategory={categorySlug}
           initialSort={sort}
           initialInStock={inStockOnly}
+          initialMode={mode}
           initialMinPrice={minPriceStr}
           initialMaxPrice={maxPriceStr}
         />
@@ -114,6 +118,7 @@ async function StoreCatalogContent({
           initialCategory={categorySlug}
           initialSort={sort}
           initialInStock={inStockOnly}
+          initialMode={mode}
           initialMinPrice={minPriceStr}
           initialMaxPrice={maxPriceStr}
         />
@@ -132,6 +137,7 @@ async function StoreCatalogContent({
           initialCategory={categorySlug}
           initialSort={sort}
           initialInStock={inStockOnly}
+          initialMode={mode}
           initialMinPrice={minPriceStr}
           initialMaxPrice={maxPriceStr}
         />
@@ -155,6 +161,7 @@ async function StoreCatalogContent({
         initialCategory={categorySlug}
         initialSort={sort}
         initialInStock={inStockOnly}
+        initialMode={mode}
         initialMinPrice={minPriceStr}
         initialMaxPrice={maxPriceStr}
       />
@@ -202,6 +209,7 @@ async function StoreCatalogContent({
               category: categorySlug || undefined,
               sort: sort !== "featured" ? sort : undefined,
               in_stock: inStockOnly ? "1" : undefined,
+              mode: mode !== "all" ? mode : undefined,
               min_price: minPriceStr || undefined,
               max_price: maxPriceStr || undefined,
             }}

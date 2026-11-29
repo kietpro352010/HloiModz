@@ -37,6 +37,7 @@ export default async function SupportPage() {
     facebook_url,
     youtube_url,
     zalo_url,
+    tiktok_url,
     content_md,
   } = settings.support;
   const bankInfo = settings.bank_info;
@@ -182,6 +183,34 @@ export default async function SupportPage() {
               className="mt-3 inline-flex items-center gap-1.5 text-xs font-medium text-cyan-400 hover:underline"
             >
               <span>Liên hệ Zalo</span>
+              <ExternalLink className="h-3.5 w-3.5" aria-hidden="true" />
+            </a>
+          </div>
+        )}
+
+        {isSafeExternalUrl(tiktok_url) && (
+          <div className="rounded-2xl border border-white/10 bg-[var(--bg-secondary)] p-5">
+            <div className="mb-3 flex h-10 w-10 items-center justify-center rounded-xl border border-fuchsia-500/30 bg-fuchsia-500/15">
+              <svg
+                viewBox="0 0 24 24"
+                className="h-5 w-5 text-fuchsia-400"
+                fill="currentColor"
+                aria-hidden="true"
+              >
+                <path d="M19.59 6.69a4.83 4.83 0 0 1-3.77-4.25V2h-3.45v13.67a2.89 2.89 0 0 1-5.2 1.74 2.89 2.89 0 0 1 2.31-4.64 2.93 2.93 0 0 1 .88.13V9.4a6.84 6.84 0 0 0-1-.05A6.33 6.33 0 0 0 5 20.1a6.34 6.34 0 0 0 10.86-4.43v-7a8.16 8.16 0 0 0 4.77 1.52v-3.4a4.85 4.85 0 0 1-1-.1z" />
+              </svg>
+            </div>
+            <h2 className="text-sm font-semibold text-[var(--text-primary)]">TikTok</h2>
+            <p className="mt-1 text-xs text-slate-400">
+              Theo dõi showcase mod, hướng dẫn và sự kiện mới nhất.
+            </p>
+            <a
+              href={tiktok_url}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="mt-3 inline-flex items-center gap-1.5 text-xs font-medium text-fuchsia-400 hover:underline"
+            >
+              <span>Xem kênh TikTok</span>
               <ExternalLink className="h-3.5 w-3.5" aria-hidden="true" />
             </a>
           </div>

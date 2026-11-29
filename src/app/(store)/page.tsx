@@ -2,9 +2,11 @@ import {
   ArrowRight,
   CheckCircle2,
   Database as DatabaseIcon,
+  Gift,
   Headphones,
   KeyRound,
   Layers,
+  Link2,
   ShieldCheck,
   Sparkles,
   Star,
@@ -238,6 +240,53 @@ async function HomeCatalogSections({
         </section>
       )}
 
+      {data.freeProducts.length > 0 && (
+        <section
+          aria-labelledby="free-products-heading"
+          className="mx-auto max-w-6xl px-4 py-12 sm:px-6"
+        >
+          <div className="mb-6 flex flex-wrap items-end justify-between gap-4">
+            <div>
+              <p className="inline-flex items-center gap-1.5 font-mono text-xs uppercase tracking-widest text-emerald-400">
+                <Gift className="h-3.5 w-3.5" aria-hidden="true" />
+                <span>Miễn phí · Không cần đăng nhập</span>
+              </p>
+              <h2
+                id="free-products-heading"
+                className="mt-1 text-xl font-bold tracking-tight text-[var(--text-primary)] sm:text-2xl"
+              >
+                Kho Key Miễn Phí &amp; Vượt Link
+              </h2>
+              <p className="mt-1 text-xs text-slate-400">
+                Không cần đăng nhập · Không lưu lịch sử
+              </p>
+            </div>
+
+            <Link
+              href="/store?mode=free"
+              className="inline-flex items-center gap-1.5 rounded-xl border border-emerald-500/35 bg-emerald-500/10 px-3.5 py-2 text-xs font-medium text-emerald-200 transition-colors hover:border-emerald-400/60 hover:text-white"
+            >
+              <span>Xem tất cả key miễn phí</span>
+              <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
+            </Link>
+          </div>
+
+          <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
+            {data.freeProducts.map((product) => (
+              <ProductCard
+                key={product.id}
+                product={product}
+                categoryName={
+                  product.category_id
+                    ? categoryMap.get(product.category_id) ?? null
+                    : null
+                }
+              />
+            ))}
+          </div>
+        </section>
+      )}
+
       {showNewest && data.newestProducts.length > 0 && (
         <section
           aria-labelledby="newest-products-heading"
@@ -453,15 +502,15 @@ export default async function HomePage() {
               <div className="flex flex-wrap items-center gap-2 pt-2">
                 <span className="inline-flex items-center gap-1.5 rounded-full border border-white/10 bg-[var(--bg-secondary)]/80 px-3 py-1 text-[11px] font-medium text-slate-300">
                   <KeyRound className="h-3.5 w-3.5 text-[var(--accent-primary)]" aria-hidden="true" />
-                  <span>Khóa kho SKIP LOCKED</span>
+                  <span>Trả phí tự động &amp; Duyệt tay</span>
+                </span>
+                <span className="inline-flex items-center gap-1.5 rounded-full border border-emerald-500/25 bg-emerald-500/10 px-3 py-1 text-[11px] font-medium text-emerald-200">
+                  <Link2 className="h-3.5 w-3.5 text-emerald-400" aria-hidden="true" />
+                  <span>Kho Key Free vượt link</span>
                 </span>
                 <span className="inline-flex items-center gap-1.5 rounded-full border border-white/10 bg-[var(--bg-secondary)]/80 px-3 py-1 text-[11px] font-medium text-slate-300">
-                  <ShieldCheck className="h-3.5 w-3.5 text-emerald-400" aria-hidden="true" />
-                  <span>ZaloPay HMAC-SHA256</span>
-                </span>
-                <span className="inline-flex items-center gap-1.5 rounded-full border border-white/10 bg-[var(--bg-secondary)]/80 px-3 py-1 text-[11px] font-medium text-slate-300">
-                  <CheckCircle2 className="h-3.5 w-3.5 text-[var(--accent-secondary)]" aria-hidden="true" />
-                  <span>Sổ cái ví minh bạch</span>
+                  <ShieldCheck className="h-3.5 w-3.5 text-[var(--accent-secondary)]" aria-hidden="true" />
+                  <span>Ví ZaloPay &amp; Sổ cái minh bạch</span>
                 </span>
               </div>
             </div>

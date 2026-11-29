@@ -2,21 +2,25 @@
 
 import {
   CheckCircle2,
+  Clock,
   Copy,
   KeyRound,
+  MessageSquare,
   RotateCcw,
   Search,
+  Send,
   X,
 } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
 import {
+  adminApproveManualOrderAction,
   adminRefundOrderAction,
   inspectOrderKeysAction,
 } from "@/app/admin/orders/actions";
 import { PaginationBar } from "@/components/shared/PaginationBar";
-import type { Order, OrderKeyRow } from "@/lib/supabase/types";
+import type { Order, OrderKeyRow, OrderStatus } from "@/lib/supabase/types";
 import { DEFAULT_PAGE_SIZE } from "@/lib/utils/pagination";
 
 export interface AdminOrderListItem extends Order {
@@ -32,6 +36,24 @@ interface OrdersAdminClientProps {
   totalPages: number;
   totalItems: number;
 }
+
+const ORDER_STATUS_META: Record<
+  OrderStatus,
+  { label: string; badgeClass: string }
+> = {
+  pending_approval: {
+    label: "Chờ Admin duyệt",
+    badgeClass: "border-amber-500/35 bg-amber-500/15 text-amber-200",
+  },
+  completed: {
+    label: "Hoàn tất",
+    badgeClass: "border-emerald-500/30 bg-emerald-500/10 text-emerald-300",
+  },
+  refunded: {
+    label: "Đã hoàn tiền",
+    badgeClass: "border-purple-500/30 bg-purple-500/10 text-purple-300",
+  },
+};
 
 export function OrdersAdminClient({
   orders,
@@ -55,6 +77,13 @@ export function OrdersAdminClient({
   const [inspectedKeys, setInspectedKeys] = useState<OrderKeyRow[]>([]);
   const [inspectError, setInspectError] = useState<string | null>(null);
 
+  // Approve Manual Order Modal
+  const [approveOrder, setApproveOrder] = useState<AdminOrderListItem | null>(
+    null
+  );
+  const [approveRawKeys, setApproveRawKeys] = useState("");
+  const [approveDeliveryNote, setApproveDeliveryNote] = useState("");
+
   // Refund Modal
   const [refundOrder, setRefundOrder] = useState<AdminOrderListItem | null>(null);
   const [refundReason, setRefundReason] = useState("");
@@ -68,6 +97,33 @@ export function OrdersAdminClient({
     if (stVal) params.set("status", stVal);
     const qs = params.toString();
     router.push(qs ? `/admin/orders?${qs}` : "/admin/orders");
+  };
+
+  const openApproveModal = (order: AdminOrderListItem) => {
+    setFeedback(null);
+    setApproveOrder(order);
+    setApproveRawKeys("");
+    setApproveDeliveryNote("");
+  };
+
+  const handleApproveSubmit = (e: React.FormEvent<HTMLFormElement>) => {
+    e.preventDefault();
+    if (!approveOrder) return;
+    setFeedback(null);
+    startTransition(async () => {
+      const res = await adminApproveManualOrderAction({
+        orderId: approveOrder.id,
+        rawKeys: approveRawKeys,
+        deliveryNote: approveDeliveryNote,
+      });
+      setFeedback({ type: res.ok ? "success" : "error", text: res.message });
+      if (res.ok) {
+        setApproveOrder(null);
+        setApproveRawKeys("");
+        setApproveDeliveryNote("");
+        router.refresh();
+      }
+    });
   };
 
   const handleInspectKeys = (order: AdminOrderListItem) => {
@@ -166,6 +222,9 @@ export function OrdersAdminClient({
           className="rounded-xl border border-white/10 bg-[#06060A] px-3 py-2 text-xs text-[#F8FAFC]"
         >
           <option value="">Tất cả trạng thái</option>
+          <option value="pending_approval">
+            pending_approval (Chờ Admin duyệt)
+          </option>
           <option value="completed">completed (Hoàn tất)</option>
           <option value="refunded">refunded (Đã hoàn tiền)</option>
         </select>
@@ -200,55 +259,100 @@ export function OrdersAdminClient({
           <>
             {/* Mobile cards */}
             <div className="space-y-3 md:hidden">
-              {orders.map((order) => (
-                <div
-                  key={order.id}
-                  className="space-y-2 rounded-xl border border-white/10 bg-[#06060A] p-3.5 text-xs"
-                >
-                  <div className="flex items-center justify-between gap-2">
-                    <span className="font-mono font-semibold text-[#F8FAFC]">
-                      {order.order_code}
-                    </span>
-                    <span
-                      className={`rounded-full border px-2 py-0.5 text-[11px] ${
-                        order.status === "completed"
-                          ? "border-emerald-500/30 bg-emerald-500/10 text-emerald-300"
-                          : "border-purple-500/30 bg-purple-500/10 text-purple-300"
-                      }`}
-                    >
-                      {order.status === "completed" ? "Hoàn tất" : "Đã hoàn tiền"}
-                    </span>
-                  </div>
-                  <p className="text-slate-200">
-                    {order.productName} (x{order.quantity})
-                  </p>
-                  <p className="font-mono text-[11px] text-slate-400">
-                    {order.buyerEmail} · {order.total_amount.toLocaleString("vi-VN")} ₫
-                  </p>
-                  <div className="flex flex-wrap gap-2 pt-1">
-                    <button
-                      type="button"
-                      onClick={() => handleInspectKeys(order)}
-                      className="rounded-lg border border-white/10 px-2.5 py-1 text-slate-200"
-                    >
-                      Xem Key
-                    </button>
-                    {order.status === "completed" && (
-                      <button
-                        type="button"
-                        onClick={() => {
-                          setRefundOrder(order);
-                          setRefundReason("");
-                          setRevokeKeys(true);
-                        }}
-                        className="rounded-lg border border-amber-500/30 bg-amber-500/10 px-2.5 py-1 text-amber-200"
+              {orders.map((order) => {
+                const statusMeta = ORDER_STATUS_META[order.status];
+                return (
+                  <div
+                    key={order.id}
+                    className="space-y-2 rounded-xl border border-white/10 bg-[#06060A] p-3.5 text-xs"
+                  >
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="font-mono font-semibold text-[#F8FAFC]">
+                        {order.order_code}
+                      </span>
+                      <span
+                        className={`rounded-full border px-2 py-0.5 text-[11px] ${statusMeta.badgeClass}`}
                       >
-                        Hoàn tiền
-                      </button>
+                        {statusMeta.label}
+                      </span>
+                    </div>
+                    <div className="flex flex-wrap items-center gap-1.5">
+                      <p className="text-slate-200">
+                        {order.productName} (x{order.quantity})
+                      </p>
+                      {order.fulfillment_mode === "manual" && (
+                        <span className="rounded-full border border-amber-500/30 bg-amber-500/10 px-2 py-0.5 text-[10px] text-amber-200">
+                          Duyệt tay
+                        </span>
+                      )}
+                    </div>
+                    <p className="font-mono text-[11px] text-slate-400">
+                      {order.buyerEmail} ·{" "}
+                      {order.total_amount.toLocaleString("vi-VN")} ₫
+                    </p>
+                    {order.customer_note && (
+                      <p className="rounded-lg border border-blue-500/25 bg-blue-500/10 px-2.5 py-1.5 text-[11px] text-blue-100">
+                        <span className="font-semibold">Ghi chú khách:</span>{" "}
+                        {order.customer_note}
+                      </p>
                     )}
+                    {order.admin_delivery_note && (
+                      <p className="rounded-lg border border-emerald-500/25 bg-emerald-500/10 px-2.5 py-1.5 text-[11px] text-emerald-100">
+                        <span className="font-semibold">Bàn giao:</span>{" "}
+                        {order.admin_delivery_note}
+                      </p>
+                    )}
+                    <div className="flex flex-wrap gap-2 pt-1">
+                      {order.status === "pending_approval" && (
+                        <>
+                          <button
+                            type="button"
+                            onClick={() => openApproveModal(order)}
+                            className="inline-flex items-center gap-1 rounded-lg bg-gradient-to-r from-[#A855F7] to-[#3B82F6] px-2.5 py-1 font-semibold text-white"
+                          >
+                            <Send className="h-3 w-3" />
+                            <span>Duyệt &amp; Giao Key</span>
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setRefundOrder(order);
+                              setRefundReason("");
+                              setRevokeKeys(false);
+                            }}
+                            className="inline-flex items-center gap-1 rounded-lg border border-red-500/35 bg-red-500/10 px-2.5 py-1 text-red-200"
+                          >
+                            <RotateCcw className="h-3 w-3" />
+                            <span>Từ chối &amp; Hoàn tiền</span>
+                          </button>
+                        </>
+                      )}
+                      {order.status !== "pending_approval" && (
+                        <button
+                          type="button"
+                          onClick={() => handleInspectKeys(order)}
+                          className="rounded-lg border border-white/10 px-2.5 py-1 text-slate-200"
+                        >
+                          Xem Key
+                        </button>
+                      )}
+                      {order.status === "completed" && (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setRefundOrder(order);
+                            setRefundReason("");
+                            setRevokeKeys(true);
+                          }}
+                          className="rounded-lg border border-amber-500/30 bg-amber-500/10 px-2.5 py-1 text-amber-200"
+                        >
+                          Hoàn tiền
+                        </button>
+                      )}
+                    </div>
                   </div>
-                </div>
-              ))}
+                );
+              })}
             </div>
 
             {/* Desktop table */}
@@ -258,78 +362,130 @@ export function OrdersAdminClient({
                   <tr className="border-b border-white/10 uppercase text-slate-400">
                     <th className="py-2.5 pr-4 font-medium">Mã đơn</th>
                     <th className="py-2.5 pr-4 font-medium">Khách hàng</th>
-                    <th className="py-2.5 pr-4 font-medium">Sản phẩm</th>
+                    <th className="py-2.5 pr-4 font-medium">
+                      Sản phẩm &amp; Ghi chú
+                    </th>
                     <th className="py-2.5 pr-4 font-medium">Tổng tiền</th>
                     <th className="py-2.5 pr-4 font-medium">Trạng thái</th>
                     <th className="py-2.5 text-right font-medium">Thao tác</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-white/5">
-                  {orders.map((order) => (
-                    <tr key={order.id} className="text-slate-200">
-                      <td className="py-3 pr-4">
-                        <div className="font-mono font-semibold text-[#F8FAFC]">
-                          {order.order_code}
-                        </div>
-                        <div className="text-[11px] text-slate-400">
-                          {new Intl.DateTimeFormat("vi-VN", {
-                            dateStyle: "short",
-                            timeStyle: "short",
-                            timeZone: "Asia/Ho_Chi_Minh",
-                          }).format(new Date(order.created_at))}
-                        </div>
-                      </td>
-                      <td className="py-3 pr-4 font-mono text-[11px] text-slate-300">
-                        {order.buyerEmail}
-                      </td>
-                      <td className="py-3 pr-4">
-                        {order.productName}{" "}
-                        <span className="font-mono text-slate-400">
-                          (x{order.quantity})
-                        </span>
-                      </td>
-                      <td className="py-3 pr-4 font-mono font-semibold text-[#c084fc] tabular-nums">
-                        {order.total_amount.toLocaleString("vi-VN")} ₫
-                      </td>
-                      <td className="py-3 pr-4">
-                        <span
-                          className={`rounded-full border px-2.5 py-0.5 text-[11px] ${
-                            order.status === "completed"
-                              ? "border-emerald-500/30 bg-emerald-500/10 text-emerald-300"
-                              : "border-purple-500/30 bg-purple-500/10 text-purple-300"
-                          }`}
-                        >
-                          {order.status === "completed" ? "Hoàn tất" : "Đã hoàn tiền"}
-                        </span>
-                      </td>
-                      <td className="py-3 text-right">
-                        <div className="inline-flex items-center gap-1.5">
-                          <button
-                            type="button"
-                            onClick={() => handleInspectKeys(order)}
-                            className="inline-flex items-center gap-1 rounded-lg border border-white/10 bg-[#06060A] px-2.5 py-1.5 text-slate-200 hover:border-white/25"
-                          >
-                            <KeyRound className="h-3.5 w-3.5 text-[#A855F7]" />
-                            <span>Xem Key</span>
-                          </button>
-                          {order.status === "completed" && (
-                            <button
-                              type="button"
-                              onClick={() => {
-                                setRefundOrder(order);
-                                setRefundReason("");
-                                setRevokeKeys(true);
-                              }}
-                              className="inline-flex items-center gap-1 rounded-lg border border-amber-500/30 bg-amber-500/10 px-2.5 py-1.5 text-amber-200 hover:bg-amber-500/20"
-                            >
-                              <RotateCcw className="h-3.5 w-3.5" />
-                              <span>Hoàn tiền</span>
-                            </button>
+                  {orders.map((order) => {
+                    const statusMeta = ORDER_STATUS_META[order.status];
+                    return (
+                      <tr key={order.id} className="text-slate-200">
+                        <td className="py-3 pr-4 align-top">
+                          <div className="font-mono font-semibold text-[#F8FAFC]">
+                            {order.order_code}
+                          </div>
+                          <div className="text-[11px] text-slate-400">
+                            {new Intl.DateTimeFormat("vi-VN", {
+                              dateStyle: "short",
+                              timeStyle: "short",
+                              timeZone: "Asia/Ho_Chi_Minh",
+                            }).format(new Date(order.created_at))}
+                          </div>
+                        </td>
+                        <td className="py-3 pr-4 align-top font-mono text-[11px] text-slate-300">
+                          {order.buyerEmail}
+                        </td>
+                        <td className="max-w-xs py-3 pr-4 align-top">
+                          <div className="flex flex-wrap items-center gap-1.5">
+                            <span>{order.productName}</span>
+                            <span className="font-mono text-slate-400">
+                              (x{order.quantity})
+                            </span>
+                            {order.fulfillment_mode === "manual" && (
+                              <span className="rounded-full border border-amber-500/30 bg-amber-500/10 px-2 py-0.5 text-[10px] text-amber-200">
+                                Duyệt tay
+                              </span>
+                            )}
+                          </div>
+                          {order.customer_note && (
+                            <p className="mt-1.5 flex items-start gap-1 rounded-lg border border-blue-500/20 bg-blue-500/10 px-2 py-1 text-[11px] text-blue-100">
+                              <MessageSquare className="mt-0.5 h-3 w-3 shrink-0 text-blue-300" />
+                              <span>
+                                <strong className="font-medium">Khách:</strong>{" "}
+                                {order.customer_note}
+                              </span>
+                            </p>
                           )}
-                        </div>
-                      </td>
-                    </tr>
-                  ))}
+                          {order.admin_delivery_note && (
+                            <p className="mt-1 rounded-lg border border-emerald-500/20 bg-emerald-500/10 px-2 py-1 text-[11px] text-emerald-100">
+                              <strong className="font-medium">Bàn giao:</strong>{" "}
+                              {order.admin_delivery_note}
+                            </p>
+                          )}
+                        </td>
+                        <td className="py-3 pr-4 align-top font-mono font-semibold text-[#c084fc] tabular-nums">
+                          {order.total_amount.toLocaleString("vi-VN")} ₫
+                        </td>
+                        <td className="py-3 pr-4 align-top">
+                          <span
+                            className={`inline-flex items-center gap-1 rounded-full border px-2.5 py-0.5 text-[11px] ${statusMeta.badgeClass}`}
+                          >
+                            {order.status === "pending_approval" && (
+                              <Clock className="h-3 w-3" />
+                            )}
+                            <span>{statusMeta.label}</span>
+                          </span>
+                        </td>
+                        <td className="py-3 text-right align-top">
+                          <div className="inline-flex flex-wrap justify-end items-center gap-1.5">
+                            {order.status === "pending_approval" && (
+                              <>
+                                <button
+                                  type="button"
+                                  onClick={() => openApproveModal(order)}
+                                  className="inline-flex items-center gap-1 rounded-lg bg-gradient-to-r from-[#A855F7] to-[#3B82F6] px-2.5 py-1.5 font-semibold text-white hover:opacity-95"
+                                >
+                                  <Send className="h-3.5 w-3.5" />
+                                  <span>Duyệt &amp; Giao Key</span>
+                                </button>
+                                <button
+                                  type="button"
+                                  onClick={() => {
+                                    setRefundOrder(order);
+                                    setRefundReason("");
+                                    setRevokeKeys(false);
+                                  }}
+                                  className="inline-flex items-center gap-1 rounded-lg border border-red-500/35 bg-red-500/10 px-2.5 py-1.5 text-red-200 hover:bg-red-500/20"
+                                >
+                                  <RotateCcw className="h-3.5 w-3.5" />
+                                  <span>Từ chối &amp; Hoàn tiền</span>
+                                </button>
+                              </>
+                            )}
+                            {order.status !== "pending_approval" && (
+                              <button
+                                type="button"
+                                onClick={() => handleInspectKeys(order)}
+                                className="inline-flex items-center gap-1 rounded-lg border border-white/10 bg-[#06060A] px-2.5 py-1.5 text-slate-200 hover:border-white/25"
+                              >
+                                <KeyRound className="h-3.5 w-3.5 text-[#A855F7]" />
+                                <span>Xem Key</span>
+                              </button>
+                            )}
+                            {order.status === "completed" && (
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  setRefundOrder(order);
+                                  setRefundReason("");
+                                  setRevokeKeys(true);
+                                }}
+                                className="inline-flex items-center gap-1 rounded-lg border border-amber-500/30 bg-amber-500/10 px-2.5 py-1.5 text-amber-200 hover:bg-amber-500/20"
+                              >
+                                <RotateCcw className="h-3.5 w-3.5" />
+                                <span>Hoàn tiền</span>
+                              </button>
+                            )}
+                          </div>
+                        </td>
+                      </tr>
+                    );
+                  })}
                 </tbody>
               </table>
             </div>
@@ -412,6 +568,116 @@ export function OrdersAdminClient({
                 ))}
               </div>
             )}
+          </div>
+        </div>
+      )}
+
+      {/* Approve Manual Order Modal */}
+      {approveOrder && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-label="Duyệt đơn hàng thủ công"
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-4 backdrop-blur-sm"
+        >
+          <div className="max-h-[90vh] w-full max-w-lg overflow-y-auto rounded-2xl border border-white/15 bg-[#0F0B1A] p-6">
+            <div className="mb-4 flex items-center justify-between border-b border-white/10 pb-3">
+              <h2 className="text-base font-bold text-[#F8FAFC]">
+                Duyệt &amp; Giao đơn {approveOrder.order_code}
+              </h2>
+              <button
+                type="button"
+                onClick={() => setApproveOrder(null)}
+                className="rounded-lg p-1 text-slate-400 hover:bg-white/10"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+            <form onSubmit={handleApproveSubmit} className="space-y-4 text-xs">
+              <div className="space-y-1.5 rounded-xl border border-white/10 bg-[#06060A] p-3">
+                <p className="text-slate-300">
+                  Khách hàng:{" "}
+                  <span className="font-mono text-[#F8FAFC]">
+                    {approveOrder.buyerEmail}
+                  </span>
+                </p>
+                <p className="text-slate-300">
+                  Sản phẩm:{" "}
+                  <span className="font-semibold text-[#F8FAFC]">
+                    {approveOrder.productName} (x{approveOrder.quantity})
+                  </span>
+                </p>
+                <p className="text-slate-300">
+                  Tổng thanh toán:{" "}
+                  <span className="font-mono font-bold text-[#c084fc]">
+                    {approveOrder.total_amount.toLocaleString("vi-VN")} ₫
+                  </span>
+                </p>
+                {approveOrder.customer_note && (
+                  <div className="mt-2 rounded-lg border border-blue-500/30 bg-blue-500/10 p-2.5 text-blue-100">
+                    <p className="font-semibold text-blue-200">
+                      Ghi chú từ khách hàng:
+                    </p>
+                    <p className="mt-0.5 whitespace-pre-wrap">
+                      {approveOrder.customer_note}
+                    </p>
+                  </div>
+                )}
+              </div>
+
+              <div className="space-y-1">
+                <label className="block font-medium text-slate-200">
+                  Danh sách License Key bàn giao (mỗi dòng 1 key)
+                </label>
+                <textarea
+                  rows={4}
+                  value={approveRawKeys}
+                  onChange={(e) => setApproveRawKeys(e.target.value)}
+                  placeholder={
+                    "Dán key mới tại đây (mỗi dòng 1 key)...\nNếu bỏ trống, hệ thống sẽ tự rút từ kho key hoặc giao bằng ghi chú bàn giao bên dưới."
+                  }
+                  className="w-full rounded-xl border border-white/10 bg-[#06060A] px-3 py-2 font-mono text-[#F8FAFC]"
+                />
+              </div>
+
+              <div className="space-y-1">
+                <label className="block font-medium text-slate-200">
+                  Ghi chú bàn giao cho khách hàng
+                </label>
+                <textarea
+                  rows={3}
+                  maxLength={1000}
+                  value={approveDeliveryNote}
+                  onChange={(e) => setApproveDeliveryNote(e.target.value)}
+                  placeholder="VD: Đã kích hoạt VIP cho UID của bạn, hoặc hướng dẫn sử dụng chi tiết..."
+                  className="w-full rounded-xl border border-white/10 bg-[#06060A] px-3 py-2 text-[#F8FAFC]"
+                />
+                <p className="text-[11px] text-slate-400">
+                  Cần nhập ít nhất 1 License Key, sẵn key trong kho hoặc ghi chú
+                  bàn giao.
+                </p>
+              </div>
+
+              <div className="flex justify-end gap-2 border-t border-white/10 pt-3">
+                <button
+                  type="button"
+                  onClick={() => setApproveOrder(null)}
+                  className="rounded-xl border border-white/10 px-4 py-2 text-slate-300"
+                >
+                  Hủy
+                </button>
+                <button
+                  type="submit"
+                  disabled={isPending}
+                  className="inline-flex items-center gap-1.5 rounded-xl bg-gradient-to-r from-[#A855F7] to-[#3B82F6] px-4 py-2 font-semibold text-white disabled:opacity-50"
+                >
+                  <Send className="h-3.5 w-3.5" />
+                  <span>
+                    {isPending ? "Đang duyệt..." : "Xác nhận duyệt & giao đơn"}
+                  </span>
+                </button>
+              </div>
+            </form>
           </div>
         </div>
       )}

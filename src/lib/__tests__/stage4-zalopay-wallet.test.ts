@@ -65,6 +65,10 @@ function makeDeposit(overrides: Partial<Deposit> = {}): Deposit {
     qr_code: "000201010212...",
     raw_callback: null,
     error_note: null,
+    transfer_note: null,
+    user_note: null,
+    reviewed_by: null,
+    reviewed_at: null,
     expires_at: new Date(Date.now() + 15 * 60 * 1000).toISOString(),
     paid_at: null,
     last_queried_at: null,
@@ -133,6 +137,7 @@ async function setupPGliteSchema(): Promise<PGlite> {
     "supabase/migrations/202611280003_rls_and_storage.sql",
     "supabase/migrations/202611280004_stage5_stage6_rpcs.sql",
     "supabase/migrations/202611290005_v3_optimizations.sql",
+    "supabase/migrations/202611290006_v4_manual_and_free_modes.sql",
   ]) {
     const sql = fs.readFileSync(path.join(process.cwd(), relPath), "utf8");
     await db.exec(sql);

@@ -37,6 +37,7 @@ export default function robots(): MetadataRoute.Robots {
         "/deposit",
         "/orders",
         "/transactions",
+        "/free",
         "/api",
         "/auth",
       ],

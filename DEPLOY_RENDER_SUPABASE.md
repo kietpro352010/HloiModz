@@ -8,7 +8,7 @@ Hướng dẫn từng bước dành cho chủ shop **HLoi Mods** để đưa c�
 
 - **Ứng dụng web (`hloi-mods-web`):** Next.js 16 (App Router, Cache Components, Proxy), chạy trên Render (`render.yaml`, cổng `10000`, healthcheck `/api/health`). Có sẵn `Dockerfile` nếu muốn triển khai dạng container.
 - **Tác vụ đối soát định kỳ (`hloi-mods-reconcile-deposits`):** Render Cron Job tự động chạy mỗi 5 phút (`*/5 * * * *`), gọi `POST /api/cron/reconcile-deposits` để kiểm tra lại các giao dịch nạp ví ZaloPay đang ở trạng thái chờ (`pending`) phòng trường hợp rớt webhook callback.
-- **Cơ sở dữ liệu & Bảo mật (`supabase/full-setup.sql`):** File gộp sẵn toàn bộ 5 file migration (`0001` → `0005`), tạo đủ 12 bảng, views (`products_public`, `wallet_integrity`), RLS trên 100% bảng, 2 bucket Storage (`public-media`, `music`) và các hàm RPC giao dịch nguyên tử.
+- **Cơ sở dữ liệu & Bảo mật (`supabase/full-setup.sql`):** File gộp sẵn toàn bộ migration (`0001` → `0006`, bao gồm cả chế độ đơn duyệt tay, sản phẩm miễn phí/vượt link và nạp tiền ngân hàng duyệt tay trong `202611290006_v4_manual_and_free_modes.sql`), tạo đủ 12 bảng, views (`products_public`, `wallet_integrity`), RLS trên 100% bảng, 2 bucket Storage (`public-media`, `music`) và các hàm RPC giao dịch nguyên tử.
 
 ---
 
@@ -16,7 +16,7 @@ Hướng dẫn từng bước dành cho chủ shop **HLoi Mods** để đưa c�
 
 1. Đăng nhập [Supabase Dashboard](https://supabase.com/dashboard) và chọn **New project** (khuyến nghị gói **Supabase Pro** khi chạy thương mại thật để có backup tự động PITR và tránh project tự tạm dừng sau 7 ngày không truy cập).
 2. Chờ project khởi tạo xong, vào menu **SQL Editor → New query**.
-3. Mở file [`supabase/full-setup.sql`](./supabase/full-setup.sql) trong mã nguồn, **sao chép toàn bộ nội dung** (`Ctrl+A` → `Ctrl+C`), dán vào SQL Editor và nhấn **Run** (chạy 1 lần duy nhất).
+3. Mở file [`supabase/full-setup.sql`](./supabase/full-setup.sql) trong mã nguồn, **sao chép toàn bộ nội dung** (`Ctrl+A` → `Ctrl+C`), dán vào SQL Editor và nhấn **Run** (chạy 1 lần duy nhất). Nếu repo có migration mới chưa gộp, chạy thêm file trong `supabase/migrations/` (như `202611290006_v4_manual_and_free_modes.sql`) hoặc chạy `npm.cmd run db:bundle` trước.
    > Mẹo: Nếu sau này có thêm file migration mới trong `supabase/migrations/`, chạy lệnh `npm.cmd run db:bundle` (hoặc `node scripts/build-supabase-bundle.mjs`) để tái tạo lại `supabase/full-setup.sql`.
 4. *(Tùy chọn tạo dữ liệu mẫu để kiểm thử giao diện)*: Mở file [`supabase/seed.sql`](./supabase/seed.sql), dán vào một Query mới trong SQL Editor và nhấn **Run**. Thao tác này tạo sẵn cấu hình mặc định và 2 sản phẩm mẫu gắn nhãn `[Sample]` (`is_demo = true`). **Nhớ xóa hoặc ẩn sản phẩm mẫu trước khi mở bán thật.**
 5. **Bật Email Auth & cấu hình Redirect URL:**
@@ -67,7 +67,9 @@ Trên Render Dashboard, vào **hloi-mods-web → Environment** và khai báo cá
 | `APP_URL` | Giống `NEXT_PUBLIC_SITE_URL` | **Nhớ điền biến này cho cả dịch vụ Cron `hloi-mods-reconcile-deposits`** |
 | `RENDER` | `true` | Bật header `upgrade-insecure-requests` trong CSP |
 
-### Nhóm ZaloPay v2 (điền ngay khi đã có tài khoản ZaloPay Sandbox / Production)
+### Nhóm ZaloPay v2 (tùy chọn — chỉ cần nếu bật Nạp tiền ZaloPay QR tự động)
+
+> Nếu chưa có tài khoản ZaloPay Merchant, bạn có thể để trống nhóm biến này và dùng ngay kênh **Chuyển khoản Ngân hàng (Admin duyệt tay)** cấu hình trong `/admin/settings`. Khi điền đủ 5 biến dưới đây, cổng **ZaloPay QR** và Cron Job `hloi-mods-reconcile-deposits` sẽ tự động kích hoạt song song.
 
 | Biến môi trường | Giá trị cần điền | Ghi chú |
 |---|---|---|
@@ -110,21 +112,27 @@ Trên Render Dashboard, vào **hloi-mods-web → Environment** và khai báo cá
 
 Sau khi đăng nhập bằng tài khoản Admin, bạn sẽ thấy thanh **Admin Mode** nổi ở góc dưới bên trái màn hình và nút **Quản trị** trên thanh điều hướng:
 
-1. **Giao diện, Thương hiệu & Nội dung trang chủ (`/admin/appearance`):**
+1. **Giao diện, Thương hiệu, Thông báo tổng & Nội dung trang chủ (`/admin/appearance`):**
    - **Bảng màu (Theme):** Chọn nhanh 1 trong **5 preset màu** hoặc nhập mã hex `#RRGGBB` tùy chỉnh cho 5 biến màu (`--bg-primary`, `--bg-secondary`, `--accent-primary`, `--accent-secondary`, `--text-primary`) kèm khung xem trước trực tiếp.
    - **Banner thông báo (Announcement Bar):** Bật/tắt thanh thông báo đầu trang, chỉnh nhãn badge, nội dung khuyến mãi và liên kết điều hướng.
+   - **Thông báo tổng (`global_announcement`):** Bật/tắt khung thông báo toàn cửa hàng, chọn mức độ hiển thị (`info`, `promo`, `warning`), tiêu đề, nội dung Markdown và nút CTA điều hướng (`cta_label`, `cta_href`) để truyền đạt khuyến mãi, bảo trì hoặc thông báo khẩn cho toàn bộ khách truy cập.
    - **Hero Section:** Chỉnh badge, tiêu đề lớn, mô tả phụ và 2 nút CTA chính/phụ.
    - **Character Showcase (3 slot Gojo / Sukuna / Leon):** Giữ đồ họa vector SVG fallback mặc định hoặc tải ảnh/video/Lottie lên bucket `public-media`.
    - **Ẩn/hiện từng khối trên trang chủ:** Bật tắt Hero, Trust Bar, Character Showcase, Sản phẩm nổi bật, Sản phẩm mới cập nhật, Đánh giá gần đây, Quy trình 3 bước và FAQ.
    - **Câu hỏi thường gặp (FAQ):** Thêm, sửa, xóa tối đa 20 câu hỏi/trả lời hiển thị ngay trên trang chủ (`faq_items`).
-   - **Kênh hỗ trợ & Nhạc nền:** Điền link Discord, Telegram, Facebook, YouTube, Zalo, Email, nội dung Markdown trang `/support`; quản lý danh sách nhạc nền (upload MP3/OGG lên bucket `music`) và bật/tắt Music Widget.
-2. **Cấu hình hệ thống, Logo, Chính sách & Thanh toán (`/admin/settings`):**
+   - **Kênh hỗ trợ, Thanh liên kết nổi & Nhạc nền:** Điền link Discord, Zalo, TikTok, Telegram, Facebook, YouTube, Email và nội dung Markdown trang `/support` (Discord, Zalo và TikTok sẽ đồng bộ ngay ra thanh nút rút gọn nổi ở góc phải bên dưới màn hình `FloatingSocialDock`); quản lý danh sách nhạc nền (upload MP3/OGG lên bucket `music`) và bật/tắt Music Widget.
+2. **Cấu hình hệ thống, Logo, Tài khoản ngân hàng & QR duyệt tay (`/admin/settings`):**
    - Đổi tên cửa hàng, tagline, tải lên **Logo thương hiệu (`logo_url`)** vào `public-media`, hạn mức nạp tối thiểu/tối đa (VND), bật/tắt **Chế độ bảo trì (Maintenance Mode)** kèm thông báo hiển thị cho khách.
    - Chỉnh sửa toàn bộ nội dung Markdown cho 3 trang pháp lý: **Điều khoản (`/terms`)**, **Bảo mật (`/privacy`)**, **Hoàn tiền (`/refund-policy`)**.
-   - Cấu hình **Thông tin ngân hàng đối chiếu (`bank_info`)** và xem trạng thái kết nối **ZaloPay API** (App ID đã được che bảo mật).
-3. **Sản phẩm, Kho Key & Vận hành (`/admin/products`, `/admin/orders`, `/admin/transactions`, `/admin/users`):**
-   - Tạo danh mục, thêm sản phẩm kèm ảnh thu nhỏ/gallery, nhập hàng loạt License Key (mỗi dòng 1 key) qua `/admin/products`.
-   - Xem hóa đơn, hoàn tiền kèm thu hồi key (`/admin/orders`), đối soát giao dịch nạp ZaloPay tức thì (`/admin/transactions`), và kiểm tra toàn vẹn sổ cái ví (`wallet_integrity`) ngay trên `/admin`.
+   - **Cấu hình Tài khoản ngân hàng + QR duyệt tay (`bank_info`):** Bật công tắc hiển thị chuyển khoản ngân hàng, điền **Tên ngân hàng**, **Số tài khoản**, **Chủ tài khoản**, tải lên hoặc dán link ảnh **Mã QR ngân hàng (`qr_image_url`)** và nhập **Ghi chú hướng dẫn**. Thông tin này hiển thị trực tiếp cho khách ở tab **Chuyển khoản Ngân hàng (Admin duyệt tay)** tại `/deposit`; khách tạo yêu cầu sẽ nhận mã nội dung chuyển khoản (`HLOI XXXXXX`) để đối chiếu.
+   - Xem trạng thái kết nối **ZaloPay API** (App ID đã được che bảo mật).
+3. **4 Loại Sản phẩm (`product_mode`), Kho Key & Vận hành (`/admin/products`, `/admin/orders`, `/admin/transactions`, `/admin/users`):**
+   - Khi tạo/sửa sản phẩm tại `/admin/products`, chọn 1 trong 4 chế độ phân phối (`product_mode`):
+     1. **Duyệt tay (`paid_manual`):** Khách thanh toán bằng số dư ví (có thể kèm ghi chú đặt hàng), đơn vào trạng thái **Chờ Admin duyệt (`pending_approval`)**. Admin kiểm tra tại `/admin/orders`, nhập License Key hoặc ghi chú bàn giao để hoàn tất (hoặc hoàn tiền vào ví).
+     2. **Tự động (`paid_auto`):** Khách thanh toán bằng ví và nhận ngay License Key được rút nguyên tử từ kho (`SKIP LOCKED`) ngay trên trang hóa đơn `/orders/<mã-đơn>`.
+     3. **Miễn phí Vượt link (`free_link`):** Không cần đăng nhập hay thanh toán ví. Chủ shop điền link rút gọn/vượt link (`bypass_url`), hướng dẫn (`free_instruction`) và mã/key đích (`free_public_code`). Trên trang sản phẩm khách bấm sang `bypass_url`; khi vượt link xong, link rút gọn trỏ về **link đích `/free/<slug>`** để hiển thị mã/key nhận được.
+     4. **Miễn phí Nhận ngay (`free_direct`):** Khách xem và sao chép trực tiếp mã miễn phí công khai (`free_public_code` / `/free/<slug>`) mà không cần vượt link hay thanh toán.
+   - Nhập hàng loạt License Key (mỗi dòng 1 key) qua `/admin/products`, duyệt/hoàn tiền đơn hàng tại `/admin/orders`, **duyệt hoặc từ chối yêu cầu nạp tiền chuyển khoản tay** và đối soát ZaloPay tại `/admin/transactions`, đồng thời kiểm tra toàn vẹn sổ cái ví (`wallet_integrity`) ngay trên `/admin`.
 
 ---
 

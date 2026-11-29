@@ -23,15 +23,19 @@ export interface HomeCatalogSnapshot {
   categories: Category[];
   featuredProducts: ProductPublic[];
   newestProducts: ProductPublic[];
+  freeProducts: ProductPublic[];
   recentReviews: HomeRecentReview[];
   totalProductsCount: number;
 }
+
+export type StorePricingFilterMode = "all" | "paid" | "free";
 
 export interface StoreCatalogFilterInput {
   q: string;
   categorySlug: string;
   sort: string;
   inStockOnly: boolean;
+  mode?: StorePricingFilterMode;
   minPrice: number | null;
   maxPrice: number | null;
   pageParam: string;
@@ -91,44 +95,60 @@ export async function getHomeCatalogSnapshot(): Promise<HomeCatalogSnapshot> {
       categories: [],
       featuredProducts: [],
       newestProducts: [],
+      freeProducts: [],
       recentReviews: [],
       totalProductsCount: 0,
     };
   }
 
   try {
-    const [categoriesRes, featuredRes, newestRes, reviewsRes, countRes] =
-      await Promise.all([
-        supabase
-          .from("categories")
-          .select("*")
-          .eq("is_visible", true)
-          .order("sort_order", { ascending: true }),
-        supabase
-          .from("products_public")
-          .select("*")
-          .eq("is_visible", true)
-          .order("is_featured", { ascending: false })
-          .order("sort_order", { ascending: true })
-          .order("created_at", { ascending: false })
-          .limit(6),
-        supabase
-          .from("products_public")
-          .select("*")
-          .eq("is_visible", true)
-          .order("created_at", { ascending: false })
-          .limit(6),
-        supabase
-          .from("reviews")
-          .select("id, product_id, rating, comment, created_at, user_id")
-          .eq("is_visible", true)
-          .order("created_at", { ascending: false })
-          .limit(6),
-        supabase
-          .from("products_public")
-          .select("id", { count: "exact", head: true })
-          .eq("is_visible", true),
-      ]);
+    const [
+      categoriesRes,
+      featuredRes,
+      newestRes,
+      freeRes,
+      reviewsRes,
+      countRes,
+    ] = await Promise.all([
+      supabase
+        .from("categories")
+        .select("*")
+        .eq("is_visible", true)
+        .order("sort_order", { ascending: true }),
+      supabase
+        .from("products_public")
+        .select("*")
+        .eq("is_visible", true)
+        .order("is_featured", { ascending: false })
+        .order("sort_order", { ascending: true })
+        .order("created_at", { ascending: false })
+        .limit(6),
+      supabase
+        .from("products_public")
+        .select("*")
+        .eq("is_visible", true)
+        .order("created_at", { ascending: false })
+        .limit(6),
+      supabase
+        .from("products_public")
+        .select("*")
+        .eq("is_visible", true)
+        .eq("is_on_sale", true)
+        .in("product_mode", ["free_link", "free_direct"])
+        .order("sort_order", { ascending: true })
+        .order("created_at", { ascending: false })
+        .limit(6),
+      supabase
+        .from("reviews")
+        .select("id, product_id, rating, comment, created_at, user_id")
+        .eq("is_visible", true)
+        .order("created_at", { ascending: false })
+        .limit(6),
+      supabase
+        .from("products_public")
+        .select("id", { count: "exact", head: true })
+        .eq("is_visible", true),
+    ]);
 
     if (categoriesRes.error || featuredRes.error) {
       return {
@@ -137,6 +157,7 @@ export async function getHomeCatalogSnapshot(): Promise<HomeCatalogSnapshot> {
         categories: [],
         featuredProducts: [],
         newestProducts: [],
+        freeProducts: [],
         recentReviews: [],
         totalProductsCount: 0,
       };
@@ -144,6 +165,7 @@ export async function getHomeCatalogSnapshot(): Promise<HomeCatalogSnapshot> {
 
     const featuredProducts = featuredRes.data ?? [];
     const newestProducts = newestRes.data ?? [];
+    const freeProducts = freeRes.data ?? [];
     const productMetaById = new Map<string, { name: string; slug: string }>();
 
     for (const p of [...featuredProducts, ...newestProducts]) {
@@ -193,6 +215,7 @@ export async function getHomeCatalogSnapshot(): Promise<HomeCatalogSnapshot> {
       categories: categoriesRes.data ?? [],
       featuredProducts,
       newestProducts,
+      freeProducts,
       recentReviews,
       totalProductsCount: countRes.count ?? featuredProducts.length,
     };
@@ -203,6 +226,7 @@ export async function getHomeCatalogSnapshot(): Promise<HomeCatalogSnapshot> {
       categories: [],
       featuredProducts: [],
       newestProducts: [],
+      freeProducts: [],
       recentReviews: [],
       totalProductsCount: 0,
     };
@@ -286,6 +310,11 @@ export async function getFilteredStoreCatalog(
       }
       if (filters.inStockOnly) {
         query = query.eq("in_stock", true);
+      }
+      if (filters.mode === "paid") {
+        query = query.in("product_mode", ["paid_manual", "paid_auto"]);
+      } else if (filters.mode === "free") {
+        query = query.in("product_mode", ["free_link", "free_direct"]);
       }
       if (
         typeof filters.minPrice === "number" &&

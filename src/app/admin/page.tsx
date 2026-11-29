@@ -3,6 +3,7 @@ import {
   ArrowRight,
   CheckCircle2,
   Clock,
+  Megaphone,
   Package,
   Palette,
   Settings,
@@ -26,6 +27,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 interface AdminDashboardMetrics {
   totalRevenue: number;
   completedOrdersCount: number;
+  pendingApprovalOrdersCount: number;
   refundedOrdersCount: number;
   totalDepositsPaid: number;
   pendingDepositsCount: number;
@@ -105,6 +107,7 @@ function parseDashboardMetrics(
     return {
       totalRevenue: 0,
       completedOrdersCount: 0,
+      pendingApprovalOrdersCount: 0,
       refundedOrdersCount: 0,
       totalDepositsPaid: 0,
       pendingDepositsCount: 0,
@@ -121,6 +124,7 @@ function parseDashboardMetrics(
   return {
     totalRevenue: toSafeInt(rec.total_revenue),
     completedOrdersCount: toSafeInt(rec.completed_orders_count),
+    pendingApprovalOrdersCount: toSafeInt(rec.pending_approval_orders_count),
     refundedOrdersCount: toSafeInt(rec.refunded_orders_count),
     totalDepositsPaid: toSafeInt(rec.total_deposits_paid),
     pendingDepositsCount: toSafeInt(rec.pending_deposits_count),
@@ -174,6 +178,7 @@ async function AdminDashboardContent() {
     metricsError,
     totalRevenue,
     completedOrdersCount,
+    pendingApprovalOrdersCount,
     refundedOrdersCount,
     totalDepositsPaid,
     pendingDepositsCount,
@@ -196,7 +201,7 @@ async function AdminDashboardContent() {
               Tổng quan quản trị
             </h1>
             <p className="text-xs text-slate-400">
-              Theo dõi doanh thu, nạp ví ZaloPay, sản phẩm và tính toàn vẹn sổ cái ví.
+              Theo dõi doanh thu, nạp ví (ZaloPay &amp; chuyển khoản), đơn duyệt tay và tính toàn vẹn sổ cái ví.
             </p>
           </div>
         </div>
@@ -272,14 +277,36 @@ async function AdminDashboardContent() {
         </div>
       )}
 
-      {/* Operational Alerts (Out-of-stock / Pending Deposits / RPC fallback) */}
+      {/* Operational Alerts (Pending Approval Orders / Out-of-stock / Pending Deposits / RPC fallback) */}
       {(metricsError ||
+        pendingApprovalOrdersCount > 0 ||
         outOfStockProductsCount > 0 ||
         pendingDepositsCount > 0) && (
         <section
           aria-label="Cảnh báo vận hành"
-          className="grid gap-3 sm:grid-cols-2"
+          className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3"
         >
+          {pendingApprovalOrdersCount > 0 && (
+            <Link
+              href="/admin/orders?status=pending_approval"
+              className="flex items-center justify-between gap-3 rounded-2xl border border-[#A855F7]/40 bg-[#A855F7]/15 p-4 text-xs text-purple-100 transition hover:border-[#A855F7]/70"
+            >
+              <div className="flex items-start gap-2.5">
+                <Clock className="mt-0.5 h-4 w-4 shrink-0 text-[#c084fc]" />
+                <div>
+                  <p className="font-semibold text-white">
+                    {pendingApprovalOrdersCount.toLocaleString("vi-VN")} đơn hàng
+                    đang chờ Admin duyệt
+                  </p>
+                  <p className="mt-0.5 text-purple-200/80">
+                    Kiểm tra ghi chú khách hàng và bàn giao License Key ngay.
+                  </p>
+                </div>
+              </div>
+              <ArrowRight className="h-4 w-4 shrink-0 text-[#c084fc]" />
+            </Link>
+          )}
+
           {outOfStockProductsCount > 0 && (
             <Link
               href="/admin/products"
@@ -304,7 +331,7 @@ async function AdminDashboardContent() {
 
           {pendingDepositsCount > 0 && (
             <Link
-              href="/admin/transactions"
+              href="/admin/transactions?status=pending"
               className="flex items-center justify-between gap-3 rounded-2xl border border-blue-500/35 bg-blue-500/10 p-4 text-xs text-blue-100 transition hover:border-blue-400/60"
             >
               <div className="flex items-start gap-2.5">
@@ -312,11 +339,11 @@ async function AdminDashboardContent() {
                 <div>
                   <p className="font-semibold text-blue-200">
                     {pendingDepositsCount.toLocaleString("vi-VN")} giao dịch nạp
-                    ZaloPay đang chờ xử lý
+                    tiền đang chờ xử lý
                   </p>
                   <p className="mt-0.5 text-blue-200/80">
-                    Kiểm tra hoặc đối soát thủ công tại mục Giao dịch &amp;
-                    Audit.
+                    Duyệt chuyển khoản ngân hàng hoặc đối soát ZaloPay tại mục
+                    Giao dịch &amp; Audit.
                   </p>
                 </div>
               </div>
@@ -325,7 +352,7 @@ async function AdminDashboardContent() {
           )}
 
           {metricsError && (
-            <div className="rounded-2xl border border-red-500/30 bg-red-500/10 p-4 text-xs text-red-200 sm:col-span-2">
+            <div className="rounded-2xl border border-red-500/30 bg-red-500/10 p-4 text-xs text-red-200 sm:col-span-2 lg:col-span-3">
               Không thể tải đầy đủ thống kê tổng hợp (get_admin_dashboard_metrics).
               Đang hiển thị số liệu dự phòng.
             </div>
@@ -336,7 +363,7 @@ async function AdminDashboardContent() {
       {/* Quick Admin Shortcuts */}
       <section
         aria-label="Lối tắt quản trị nhanh"
-        className="grid gap-3 sm:grid-cols-3"
+        className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4"
       >
         <Link
           href="/admin/appearance"
@@ -346,6 +373,19 @@ async function AdminDashboardContent() {
             <Palette className="h-4 w-4 text-[#A855F7]" />
             <span className="font-semibold text-[#F8FAFC]">
               Tùy chỉnh giao diện Web
+            </span>
+          </div>
+          <ArrowRight className="h-4 w-4 text-slate-400" />
+        </Link>
+
+        <Link
+          href="/admin/appearance#global-broadcast"
+          className="flex items-center justify-between gap-3 rounded-2xl border border-white/10 bg-[#0F0B1A] px-4 py-3.5 text-xs transition hover:border-[#A855F7]/50"
+        >
+          <div className="flex items-center gap-2.5">
+            <Megaphone className="h-4 w-4 text-emerald-400" />
+            <span className="font-semibold text-[#F8FAFC]">
+              Thông báo tổng
             </span>
           </div>
           <ArrowRight className="h-4 w-4 text-slate-400" />
@@ -371,7 +411,7 @@ async function AdminDashboardContent() {
           <div className="flex items-center gap-2.5">
             <Settings className="h-4 w-4 text-[#3B82F6]" />
             <span className="font-semibold text-[#F8FAFC]">
-              Cài đặt &amp; ZaloPay
+              Cài đặt &amp; Thanh toán
             </span>
           </div>
           <ArrowRight className="h-4 w-4 text-slate-400" />
@@ -398,6 +438,11 @@ async function AdminDashboardContent() {
           <p className="mt-2 font-mono text-xl font-bold text-[#F8FAFC] tabular-nums">
             {completedOrdersCount.toLocaleString("vi-VN")}
           </p>
+          {pendingApprovalOrdersCount > 0 && (
+            <p className="mt-1 text-[11px] text-amber-300">
+              Chờ duyệt: {pendingApprovalOrdersCount.toLocaleString("vi-VN")}
+            </p>
+          )}
           {refundedOrdersCount > 0 && (
             <p className="mt-1 text-[11px] text-slate-400">
               Đã hoàn tiền: {refundedOrdersCount.toLocaleString("vi-VN")}
@@ -407,7 +452,7 @@ async function AdminDashboardContent() {
 
         <div className="rounded-2xl border border-white/10 bg-[#0F0B1A] p-4">
           <div className="flex items-center justify-between text-xs text-slate-400">
-            <span>Tổng nạp ZaloPay</span>
+            <span>Tổng tiền đã nạp ví</span>
             <Wallet className="h-4 w-4 text-[#3B82F6]" />
           </div>
           <p className="mt-2 font-mono text-xl font-bold text-[#F8FAFC] tabular-nums">

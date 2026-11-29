@@ -60,7 +60,7 @@ async function DepositContent() {
             href="/deposit"
             className="rounded-xl border border-[var(--accent-primary)]/40 bg-[var(--accent-primary)]/15 px-3.5 py-2 text-[var(--text-primary)]"
           >
-            Nạp ví ZaloPay
+            Nạp tiền
           </Link>
           <Link
             href="/transactions"
@@ -84,11 +84,11 @@ async function DepositContent() {
 
         <div>
           <h1 className="text-2xl font-bold text-[var(--text-primary)]">
-            Nạp ví qua ZaloPay
+            Nạp tiền vào ví
           </h1>
           <p className="mt-1 text-sm text-slate-400">
-            Tiền được cộng tự động ngay khi ZaloPay xác nhận thanh toán thành
-            công.
+            Hỗ trợ chuyển khoản ngân hàng (Admin duyệt tay) và thanh toán qua
+            ZaloPay QR tự động.
           </p>
         </div>
 
@@ -97,6 +97,7 @@ async function DepositContent() {
           minAmount={settings.deposit_min_vnd}
           maxAmount={settings.deposit_max_vnd}
           zalopayConfigured={zalopayConfigured}
+          bankInfo={settings.bank_info}
           initialDeposits={deposits ?? []}
         />
       </div>
