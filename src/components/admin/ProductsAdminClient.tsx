@@ -1,15 +1,19 @@
 "use client";
 
 import {
+  AlertTriangle,
   Check,
   CheckCircle2,
+  Clock,
   Copy,
   ExternalLink,
   Eye,
   EyeOff,
+  Flame,
   FolderTree,
   Gift,
   KeyRound,
+  Layers,
   Link2,
   Loader2,
   MessageSquare,
@@ -21,6 +25,7 @@ import {
   Star,
   Trash2,
   Upload,
+  Wrench,
   X,
   Zap,
 } from "lucide-react";
@@ -43,13 +48,21 @@ import { PaginationBar } from "@/components/shared/PaginationBar";
 import { tryCreateClient } from "@/lib/supabase/client";
 import type {
   Category,
+  DownloadVisibility,
+  OperationalStatus,
   ProductKey,
   ProductMode,
   ProductPublic,
   Review,
+  ServiceFieldConfig,
+  VolumeTierConfig,
 } from "@/lib/supabase/types";
 import { optimizeImageForUpload } from "@/lib/utils/client-image";
 import { analyzeRawKeyBatch } from "@/lib/utils/admin-tools";
+import {
+  parseServiceFields,
+  parseVolumeTiers,
+} from "@/lib/utils/credential-format";
 import { DEFAULT_PAGE_SIZE } from "@/lib/utils/pagination";
 import {
   buildSafeStoragePath,
@@ -115,6 +128,25 @@ interface ProductFormState {
   bypass_url: string;
   free_instruction: string;
   free_public_code: string;
+  operational_status: OperationalStatus;
+  version_label: string;
+  download_url: string;
+  download_visibility: DownloadVisibility;
+  warranty_label: string;
+  pre_purchase_note: string;
+  variant_group: string;
+  variant_label: string;
+  variant_sort_order: string;
+  hide_from_store_grid: boolean;
+  service_fields: ServiceFieldConfig[];
+  sla_hours: string;
+  sla_label: string;
+  volume_tiers: { min_qty: string; unit_price: string }[];
+  allow_preorder: boolean;
+  flash_sale_price: string;
+  flash_sale_ends_at: string;
+  low_stock_threshold: string;
+  cost_price: string;
   price: string;
   original_price: string;
   thumbnail_url: string;
@@ -135,6 +167,32 @@ interface CategoryFormState {
   is_visible: boolean;
 }
 
+function toVnDatetimeLocal(iso: string | null | undefined): string {
+  if (!iso) return "";
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return "";
+  return new Intl.DateTimeFormat("sv-SE", {
+    timeZone: "Asia/Ho_Chi_Minh",
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+    hour: "2-digit",
+    minute: "2-digit",
+    hour12: false,
+  })
+    .format(d)
+    .replace(" ", "T");
+}
+
+function fromVnDatetimeLocal(value: string): string | null {
+  const trimmed = value.trim();
+  if (!trimmed) return null;
+  const isoCandidate =
+    trimmed.length === 16 ? `${trimmed}:00+07:00` : `${trimmed}+07:00`;
+  const parsed = new Date(isoCandidate);
+  return Number.isNaN(parsed.getTime()) ? trimmed : parsed.toISOString();
+}
+
 const PRODUCT_MODE_BADGES: Record<
   ProductMode,
   { label: string; className: string }
@@ -146,6 +204,10 @@ const PRODUCT_MODE_BADGES: Record<
   paid_auto: {
     label: "Tự động",
     className: "border-purple-500/35 bg-purple-500/15 text-purple-200",
+  },
+  service: {
+    label: "Dịch vụ",
+    className: "border-sky-500/35 bg-sky-500/15 text-sky-200",
   },
   free_link: {
     label: "Free · Vượt link",
@@ -176,6 +238,12 @@ const PRODUCT_MODE_OPTIONS: {
     icon: Zap,
   },
   {
+    value: "service",
+    title: "Trả phí · Dịch vụ theo yêu cầu",
+    desc: "Khách điền thông tin tài khoản/UID, theo dõi tiến độ & cam kết SLA.",
+    icon: Wrench,
+  },
+  {
     value: "free_link",
     title: "Miễn phí · Vượt link",
     desc: "Không cần đăng nhập, mở link vượt tới trang đích /free.",
@@ -199,6 +267,25 @@ const EMPTY_PRODUCT_FORM: ProductFormState = {
   bypass_url: "",
   free_instruction: "",
   free_public_code: "",
+  operational_status: "working",
+  version_label: "",
+  download_url: "",
+  download_visibility: "buyers_only",
+  warranty_label: "",
+  pre_purchase_note: "",
+  variant_group: "",
+  variant_label: "",
+  variant_sort_order: "0",
+  hide_from_store_grid: false,
+  service_fields: [],
+  sla_hours: "24",
+  sla_label: "",
+  volume_tiers: [],
+  allow_preorder: false,
+  flash_sale_price: "",
+  flash_sale_ends_at: "",
+  low_stock_threshold: "3",
+  cost_price: "0",
   price: "0",
   original_price: "",
   thumbnail_url: "",
@@ -346,62 +433,188 @@ export function ProductsAdminClient({
     setProductModalOpen(true);
   };
 
-  const openEditProduct = useCallback((product: ProductPublic) => {
-    setFeedback(null);
-    setCopiedFreeUrl(false);
-    const mode = product.product_mode ?? "paid_auto";
-    setProductForm({
-      id: product.id,
-      category_id: product.category_id ?? "",
-      name: product.name,
-      slug: product.slug,
-      short_description: product.short_description,
-      description: product.description,
-      product_mode: mode,
-      bypass_url: product.bypass_url ?? "",
-      free_instruction: product.free_instruction ?? "",
-      free_public_code: product.free_direct_code ?? "",
-      price: String(product.price),
-      original_price:
-        typeof product.original_price === "number"
-          ? String(product.original_price)
-          : "",
-      thumbnail_url: product.thumbnail_url ?? "",
-      gallery_urls: parseGalleryArray(product.gallery_urls),
-      badge_text: product.badge_text ?? "",
-      is_featured: product.is_featured,
-      is_visible: product.is_visible,
-      is_on_sale: product.is_on_sale,
-      sort_order: String(product.sort_order),
-    });
-    setProductModalOpen(true);
-
-    if (mode === "free_link") {
+  const loadPrivateFieldsForProduct = useCallback(
+    async (
+      product: ProductPublic,
+      mode: ProductMode,
+      matchGuard: (prev: ProductFormState) => boolean
+    ) => {
       const supabase = tryCreateClient();
-      if (supabase) {
-        setLoadingFreeCode(true);
-        void Promise.resolve(
-          supabase.rpc("admin_get_product_free_code", {
+      if (!supabase) return;
+
+      setLoadingFreeCode(true);
+      try {
+        const { data, error } = await supabase.rpc(
+          "admin_get_product_private_fields",
+          {
             p_product_id: product.id,
-          })
-        )
-          .then(({ data }) => {
-            if (typeof data === "string") {
-              setProductForm((prev) =>
-                prev.id === product.id
-                  ? { ...prev, free_public_code: data }
-                  : prev
-              );
-            }
-          })
-          .finally(() => {
-            setLoadingFreeCode(false);
+          }
+        );
+
+        if (!error && data && typeof data === "object" && !Array.isArray(data)) {
+          const rec = data as {
+            free_public_code?: unknown;
+            download_url?: unknown;
+            cost_price?: unknown;
+          };
+          setProductForm((prev) =>
+            matchGuard(prev)
+              ? {
+                  ...prev,
+                  ...(typeof rec.free_public_code === "string"
+                    ? { free_public_code: rec.free_public_code }
+                    : {}),
+                  ...(typeof rec.download_url === "string"
+                    ? { download_url: rec.download_url }
+                    : {}),
+                  ...(typeof rec.cost_price === "number" &&
+                  Number.isFinite(rec.cost_price)
+                    ? { cost_price: String(rec.cost_price) }
+                    : {}),
+                }
+              : prev
+          );
+          return;
+        }
+
+        if (mode === "free_link") {
+          const legacyRes = await supabase.rpc("admin_get_product_free_code", {
+            p_product_id: product.id,
           });
+          if (typeof legacyRes.data === "string") {
+            setProductForm((prev) =>
+              matchGuard(prev)
+                ? { ...prev, free_public_code: legacyRes.data as string }
+                : prev
+            );
+          }
+        }
+      } finally {
+        setLoadingFreeCode(false);
       }
-    } else {
-      setLoadingFreeCode(false);
-    }
-  }, []);
+    },
+    []
+  );
+
+  const openEditProduct = useCallback(
+    (product: ProductPublic) => {
+      setFeedback(null);
+      setCopiedFreeUrl(false);
+      const mode = product.product_mode ?? "paid_auto";
+      setProductForm({
+        id: product.id,
+        category_id: product.category_id ?? "",
+        name: product.name,
+        slug: product.slug,
+        short_description: product.short_description,
+        description: product.description,
+        product_mode: mode,
+        bypass_url: product.bypass_url ?? "",
+        free_instruction: product.free_instruction ?? "",
+        free_public_code: product.free_direct_code ?? "",
+        operational_status: product.operational_status ?? "working",
+        version_label: product.version_label ?? "",
+        download_url: product.public_download_url ?? "",
+        download_visibility: product.download_visibility ?? "buyers_only",
+        warranty_label: product.warranty_label ?? "",
+        pre_purchase_note: product.pre_purchase_note ?? "",
+        variant_group: product.variant_group ?? "",
+        variant_label: product.variant_label ?? "",
+        variant_sort_order: String(product.variant_sort_order ?? 0),
+        hide_from_store_grid: Boolean(product.hide_from_store_grid),
+        service_fields: parseServiceFields(product.service_fields),
+        sla_hours:
+          typeof product.sla_hours === "number"
+            ? String(product.sla_hours)
+            : "",
+        sla_label: product.sla_label ?? "",
+        volume_tiers: parseVolumeTiers(product.volume_tiers).map((tier) => ({
+          min_qty: String(tier.min_qty),
+          unit_price: String(tier.unit_price),
+        })),
+        allow_preorder: Boolean(product.allow_preorder),
+        flash_sale_price:
+          typeof product.flash_sale_price === "number"
+            ? String(product.flash_sale_price)
+            : "",
+        flash_sale_ends_at: toVnDatetimeLocal(product.flash_sale_ends_at),
+        low_stock_threshold: String(product.low_stock_threshold ?? 3),
+        cost_price: "0",
+        price: String(product.price),
+        original_price:
+          typeof product.original_price === "number"
+            ? String(product.original_price)
+            : "",
+        thumbnail_url: product.thumbnail_url ?? "",
+        gallery_urls: parseGalleryArray(product.gallery_urls),
+        badge_text: product.badge_text ?? "",
+        is_featured: product.is_featured,
+        is_visible: product.is_visible,
+        is_on_sale: product.is_on_sale,
+        sort_order: String(product.sort_order),
+      });
+      setProductModalOpen(true);
+
+      void loadPrivateFieldsForProduct(
+        product,
+        mode,
+        (prev) => prev.id === product.id
+      );
+    },
+    [loadPrivateFieldsForProduct]
+  );
+
+  const openCloneVariantProduct = useCallback(
+    (product: ProductPublic) => {
+      setFeedback(null);
+      setCopiedFreeUrl(false);
+      const mode = product.product_mode ?? "paid_auto";
+      const baseGroup = (product.variant_group || product.slug).trim();
+      const cloneSlug = `${product.slug}-goi-moi`.slice(0, 160);
+      setProductForm({
+        ...EMPTY_PRODUCT_FORM,
+        category_id: product.category_id ?? "",
+        name: `${product.name} - Gói mới`,
+        slug: cloneSlug,
+        short_description: product.short_description,
+        description: product.description,
+        product_mode: mode,
+        bypass_url: product.bypass_url ?? "",
+        free_instruction: product.free_instruction ?? "",
+        free_public_code: product.free_direct_code ?? "",
+        operational_status: product.operational_status ?? "working",
+        version_label: product.version_label ?? "",
+        download_url: product.public_download_url ?? "",
+        download_visibility: product.download_visibility ?? "buyers_only",
+        warranty_label: product.warranty_label ?? "",
+        pre_purchase_note: product.pre_purchase_note ?? "",
+        variant_group: baseGroup,
+        variant_label: "7 Ngày",
+        variant_sort_order: String((product.variant_sort_order ?? 0) + 1),
+        hide_from_store_grid: true,
+        price: String(product.price),
+        original_price:
+          typeof product.original_price === "number"
+            ? String(product.original_price)
+            : "",
+        thumbnail_url: product.thumbnail_url ?? "",
+        gallery_urls: parseGalleryArray(product.gallery_urls),
+        badge_text: product.badge_text ?? "",
+        is_featured: false,
+        is_visible: true,
+        is_on_sale: true,
+        sort_order: String(product.sort_order + 1),
+      });
+      setProductModalOpen(true);
+
+      void loadPrivateFieldsForProduct(
+        product,
+        mode,
+        (prev) => !prev.id && prev.slug === cloneSlug
+      );
+    },
+    [loadPrivateFieldsForProduct]
+  );
 
   const handleUploadProductImage = async (
     file: File | undefined,
@@ -477,6 +690,24 @@ export function ProductsAdminClient({
       ? Number.parseInt(productForm.original_price, 10)
       : null;
     const parsedSort = Number.parseInt(productForm.sort_order, 10);
+    const parsedVariantSort = Number.parseInt(productForm.variant_sort_order, 10);
+    const parsedCostPrice = Number.parseInt(productForm.cost_price, 10);
+    const parsedLowStockThreshold = Number.parseInt(
+      productForm.low_stock_threshold,
+      10
+    );
+    const parsedSlaHours = productForm.sla_hours.trim()
+      ? Number.parseInt(productForm.sla_hours, 10)
+      : null;
+    const parsedFlashSalePrice = productForm.flash_sale_price.trim()
+      ? Number.parseInt(productForm.flash_sale_price, 10)
+      : null;
+    const parsedVolumeTiers: VolumeTierConfig[] = productForm.volume_tiers
+      .map((row) => ({
+        min_qty: Number.parseInt(row.min_qty, 10),
+        unit_price: Number.parseInt(row.unit_price, 10),
+      }))
+      .filter((row) => Number.isFinite(row.min_qty) && Number.isFinite(row.unit_price));
 
     startTransition(async () => {
       const res = await upsertProductAction({
@@ -495,6 +726,56 @@ export function ProductsAdminClient({
         free_public_code: isFreeMode
           ? productForm.free_public_code.trim() || null
           : null,
+        operational_status: productForm.operational_status,
+        version_label: productForm.version_label.trim(),
+        download_url: productForm.download_url.trim() || null,
+        download_visibility: productForm.download_visibility,
+        warranty_label: productForm.warranty_label.trim(),
+        pre_purchase_note: productForm.pre_purchase_note.trim(),
+        variant_group: productForm.variant_group.trim() || null,
+        variant_label: productForm.variant_label.trim(),
+        variant_sort_order: Number.isFinite(parsedVariantSort)
+          ? parsedVariantSort
+          : 0,
+        hide_from_store_grid: productForm.hide_from_store_grid,
+        service_fields:
+          productForm.product_mode === "service"
+            ? productForm.service_fields
+            : [],
+        sla_hours:
+          productForm.product_mode === "service" ||
+          productForm.product_mode === "paid_manual"
+            ? parsedSlaHours !== null && Number.isFinite(parsedSlaHours)
+              ? parsedSlaHours
+              : null
+            : null,
+        sla_label:
+          productForm.product_mode === "service" ||
+          productForm.product_mode === "paid_manual"
+            ? productForm.sla_label.trim()
+            : "",
+        volume_tiers: isFreeMode ? [] : parsedVolumeTiers,
+        allow_preorder:
+          productForm.product_mode === "paid_auto"
+            ? productForm.allow_preorder
+            : false,
+        flash_sale_price:
+          isFreeMode ||
+          parsedFlashSalePrice === null ||
+          !Number.isFinite(parsedFlashSalePrice)
+            ? null
+            : parsedFlashSalePrice,
+        flash_sale_ends_at: isFreeMode
+          ? null
+          : fromVnDatetimeLocal(productForm.flash_sale_ends_at),
+        low_stock_threshold: Number.isFinite(parsedLowStockThreshold)
+          ? parsedLowStockThreshold
+          : 3,
+        cost_price: isFreeMode
+          ? 0
+          : Number.isFinite(parsedCostPrice)
+            ? parsedCostPrice
+            : 0,
         price: isFreeMode ? 0 : Number.isFinite(parsedPrice) ? parsedPrice : -1,
         original_price: isFreeMode ? null : parsedOrig,
         thumbnail_url: productForm.thumbnail_url || null,
@@ -749,12 +1030,35 @@ export function ProductsAdminClient({
                           {!isFree && (
                             <>
                               <span className="rounded-full border border-white/10 px-2 py-0.5 text-slate-300">
-                                Key còn: {p.available_keys}
+                                {mode === "service"
+                                  ? "Dịch vụ"
+                                  : `Key còn: ${p.available_keys}`}
                               </span>
                               <span className="rounded-full border border-white/10 px-2 py-0.5 text-slate-300">
                                 Đã bán: {p.sold_count}
                               </span>
                             </>
+                          )}
+                          {mode === "paid_auto" &&
+                            p.available_keys > 0 &&
+                            p.available_keys <= p.low_stock_threshold && (
+                              <span className="inline-flex items-center gap-1 rounded-full border border-amber-500/40 bg-amber-500/15 px-2 py-0.5 text-amber-200">
+                                <AlertTriangle className="h-3 w-3" />
+                                Sắp hết ({p.available_keys})
+                              </span>
+                            )}
+                          {mode === "paid_auto" &&
+                            p.available_keys === 0 &&
+                            p.allow_preorder && (
+                              <span className="rounded-full border border-fuchsia-500/35 bg-fuchsia-500/15 px-2 py-0.5 text-fuchsia-200">
+                                Nhận đặt trước
+                              </span>
+                            )}
+                          {p.flash_sale_price !== null && (
+                            <span className="inline-flex items-center gap-1 rounded-full border border-rose-500/35 bg-rose-500/15 px-2 py-0.5 text-rose-200">
+                              <Flame className="h-3 w-3" />
+                              {p.flash_sale_price.toLocaleString("vi-VN")} ₫
+                            </span>
                           )}
                           <span
                             className={`rounded-full border px-2 py-0.5 ${
@@ -773,6 +1077,14 @@ export function ProductsAdminClient({
                             className="rounded-lg border border-white/10 px-2.5 py-1 text-slate-200 hover:border-white/25"
                           >
                             Sửa
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => openCloneVariantProduct(p)}
+                            className="inline-flex items-center gap-1 rounded-lg border border-cyan-500/30 bg-cyan-500/10 px-2.5 py-1 text-cyan-200 hover:bg-cyan-500/20"
+                          >
+                            <Layers className="h-3 w-3" />
+                            <span>Thêm gói</span>
                           </button>
                           <button
                             type="button"
@@ -905,10 +1217,10 @@ export function ProductsAdminClient({
                                 <span className="text-slate-400">
                                   Công khai
                                 </span>
-                              ) : mode === "paid_manual" ? (
+                              ) : mode === "paid_manual" || mode === "service" ? (
                                 <>
                                   <span className="text-amber-200">
-                                    Duyệt tay
+                                    {mode === "service" ? "Dịch vụ" : "Duyệt tay"}
                                   </span>
                                   <span className="text-slate-500">
                                     {" "}
@@ -953,6 +1265,46 @@ export function ProductsAdminClient({
                                 >
                                   {p.is_on_sale ? "Đang bán" : "Ngừng bán"}
                                 </span>
+                                {mode === "paid_auto" &&
+                                  p.available_keys > 0 &&
+                                  p.available_keys <= p.low_stock_threshold && (
+                                    <span className="inline-flex items-center gap-1 rounded-full border border-amber-500/40 bg-amber-500/15 px-2 py-0.5 text-[11px] text-amber-200">
+                                      <AlertTriangle className="h-3 w-3" />
+                                      Sắp hết ({p.available_keys})
+                                    </span>
+                                  )}
+                                {mode === "paid_auto" &&
+                                  p.available_keys === 0 &&
+                                  p.allow_preorder && (
+                                    <span className="rounded-full border border-fuchsia-500/35 bg-fuchsia-500/15 px-2 py-0.5 text-[11px] text-fuchsia-200">
+                                      Đặt trước
+                                    </span>
+                                  )}
+                                {p.flash_sale_price !== null && (
+                                  <span className="inline-flex items-center gap-1 rounded-full border border-rose-500/35 bg-rose-500/15 px-2 py-0.5 text-[11px] text-rose-200">
+                                    <Flame className="h-3 w-3" />
+                                    Sale
+                                  </span>
+                                )}
+                                {p.operational_status &&
+                                  p.operational_status !== "working" && (
+                                    <span
+                                      className={`rounded-full border px-2 py-0.5 text-[11px] ${
+                                        p.operational_status === "maintenance"
+                                          ? "border-rose-500/40 bg-rose-500/15 text-rose-200"
+                                          : "border-amber-400/40 bg-amber-500/15 text-amber-200"
+                                      }`}
+                                    >
+                                      {p.operational_status === "maintenance"
+                                        ? "Bảo trì"
+                                        : "Đang cập nhật"}
+                                    </span>
+                                  )}
+                                {p.variant_label && (
+                                  <span className="rounded-full border border-cyan-500/30 bg-cyan-500/10 px-2 py-0.5 text-[11px] text-cyan-200">
+                                    {p.variant_label}
+                                  </span>
+                                )}
                               </div>
                             </td>
                             <td className="py-3 text-right">
@@ -964,6 +1316,15 @@ export function ProductsAdminClient({
                                 >
                                   <Pencil className="h-3.5 w-3.5" />
                                   <span>Sửa</span>
+                                </button>
+                                <button
+                                  type="button"
+                                  onClick={() => openCloneVariantProduct(p)}
+                                  title="Tạo gói thời hạn / phiên bản khác liên kết cùng nhóm"
+                                  className="inline-flex items-center gap-1 rounded-lg border border-cyan-500/30 bg-cyan-500/10 px-2.5 py-1.5 text-cyan-200 hover:bg-cyan-500/20"
+                                >
+                                  <Layers className="h-3.5 w-3.5" />
+                                  <span>Thêm gói</span>
                                 </button>
                                 <button
                                   type="button"
@@ -1293,6 +1654,7 @@ export function ProductsAdminClient({
       totalItems,
       baseQueryParams,
       openEditProduct,
+      openCloneVariantProduct,
       handleToggleVisibility,
       handleCopyRowFreeUrl,
       openImportKeysModal,
@@ -1437,6 +1799,7 @@ export function ProductsAdminClient({
             <option value="">Tất cả loại mặt hàng</option>
             <option value="paid_manual">Trả phí · Duyệt tay</option>
             <option value="paid_auto">Trả phí · Tự động</option>
+            <option value="service">Trả phí · Dịch vụ</option>
             <option value="free_link">Miễn phí · Vượt link</option>
             <option value="free_direct">Miễn phí · Nhận ngay</option>
           </select>
@@ -1564,12 +1927,12 @@ export function ProductsAdminClient({
                 </div>
               </div>
 
-              {/* Product Mode Selector (4 modes) */}
+              {/* Product Mode Selector (5 modes) */}
               <div className="space-y-2">
                 <label className="block font-medium text-slate-200">
                   Loại mặt hàng &amp; Hình thức bàn giao
                 </label>
-                <div className="grid gap-2 sm:grid-cols-2">
+                <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
                   {PRODUCT_MODE_OPTIONS.map((opt) => {
                     const ModeIcon = opt.icon;
                     const selected = productForm.product_mode === opt.value;
@@ -1637,7 +2000,8 @@ export function ProductsAdminClient({
                 </div>
 
                 {(productForm.product_mode === "paid_manual" ||
-                  productForm.product_mode === "paid_auto") && (
+                  productForm.product_mode === "paid_auto" ||
+                  productForm.product_mode === "service") && (
                   <>
                     <div className="space-y-1">
                       <label className="block font-medium text-slate-200">
@@ -1686,6 +2050,404 @@ export function ProductsAdminClient({
                   </div>
                 )}
               </div>
+
+              {(productForm.product_mode === "paid_manual" ||
+                productForm.product_mode === "paid_auto" ||
+                productForm.product_mode === "service") && (
+                <div className="space-y-4 rounded-xl border border-purple-500/25 bg-purple-500/5 p-3.5">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <span className="font-semibold text-purple-200">
+                      Giá vốn, Flash Sale, Giá sỉ &amp; Tồn kho thông minh (v7.0)
+                    </span>
+                    {(() => {
+                      const sellPrice = Number.parseInt(
+                        productForm.flash_sale_price || productForm.price,
+                        10
+                      );
+                      const costPrice = Number.parseInt(
+                        productForm.cost_price,
+                        10
+                      );
+                      if (
+                        !Number.isFinite(sellPrice) ||
+                        !Number.isFinite(costPrice) ||
+                        sellPrice <= 0
+                      ) {
+                        return null;
+                      }
+                      const profit = sellPrice - costPrice;
+                      const margin = Math.round((profit / sellPrice) * 100);
+                      return (
+                        <span
+                          className={`rounded-full border px-2.5 py-0.5 font-mono text-[11px] ${
+                            profit >= 0
+                              ? "border-emerald-500/35 bg-emerald-500/15 text-emerald-200"
+                              : "border-rose-500/35 bg-rose-500/15 text-rose-200"
+                          }`}
+                        >
+                          Lãi ước tính: {profit.toLocaleString("vi-VN")} ₫ ({margin}%)
+                        </span>
+                      );
+                    })()}
+                  </div>
+
+                  <div className="grid gap-3 sm:grid-cols-4">
+                    <div className="space-y-1">
+                      <label className="block font-medium text-slate-200">
+                        Giá vốn nội bộ (VND)
+                      </label>
+                      <input
+                        type="number"
+                        min={0}
+                        value={productForm.cost_price}
+                        onChange={(e) =>
+                          setProductForm((prev) => ({
+                            ...prev,
+                            cost_price: e.target.value,
+                          }))
+                        }
+                        className="w-full rounded-xl border border-white/10 bg-[#06060A] px-3 py-2 font-mono text-[#F8FAFC]"
+                      />
+                    </div>
+
+                    <div className="space-y-1">
+                      <label className="block font-medium text-slate-200">
+                        Giá Flash Sale (VND)
+                      </label>
+                      <input
+                        type="number"
+                        min={0}
+                        value={productForm.flash_sale_price}
+                        onChange={(e) =>
+                          setProductForm((prev) => ({
+                            ...prev,
+                            flash_sale_price: e.target.value,
+                          }))
+                        }
+                        placeholder="Bỏ trống nếu không bật"
+                        className="w-full rounded-xl border border-white/10 bg-[#06060A] px-3 py-2 font-mono text-[#F8FAFC]"
+                      />
+                    </div>
+
+                    <div className="space-y-1">
+                      <label className="block font-medium text-slate-200">
+                        Kết thúc Flash Sale (UTC+7)
+                      </label>
+                      <input
+                        type="datetime-local"
+                        value={productForm.flash_sale_ends_at}
+                        onChange={(e) =>
+                          setProductForm((prev) => ({
+                            ...prev,
+                            flash_sale_ends_at: e.target.value,
+                          }))
+                        }
+                        className="w-full rounded-xl border border-white/10 bg-[#06060A] px-3 py-2 font-mono text-[#F8FAFC]"
+                      />
+                    </div>
+
+                    <div className="space-y-1">
+                      <label className="block font-medium text-slate-200">
+                        Ngưỡng cảnh báo hết key
+                      </label>
+                      <input
+                        type="number"
+                        min={0}
+                        max={1000}
+                        value={productForm.low_stock_threshold}
+                        onChange={(e) =>
+                          setProductForm((prev) => ({
+                            ...prev,
+                            low_stock_threshold: e.target.value,
+                          }))
+                        }
+                        className="w-full rounded-xl border border-white/10 bg-[#06060A] px-3 py-2 font-mono text-[#F8FAFC]"
+                      />
+                    </div>
+                  </div>
+
+                  {productForm.product_mode === "paid_auto" && (
+                    <label className="inline-flex items-center gap-2 rounded-xl border border-fuchsia-500/30 bg-fuchsia-500/10 px-3 py-2 text-fuchsia-100">
+                      <input
+                        type="checkbox"
+                        checked={productForm.allow_preorder}
+                        onChange={(e) =>
+                          setProductForm((prev) => ({
+                            ...prev,
+                            allow_preorder: e.target.checked,
+                          }))
+                        }
+                      />
+                      <span>
+                        Cho phép đặt trước khi hết kho Key (chuyển đơn về Chờ Admin duyệt nhập hàng)
+                      </span>
+                    </label>
+                  )}
+
+                  {/* Volume Tiers Builder */}
+                  <div className="space-y-2 rounded-lg border border-white/10 bg-[#06060A] p-3">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <span className="font-medium text-slate-200">
+                        Bảng giá sỉ theo số lượng (tối đa 5 mốc, từ SL 2–10)
+                      </span>
+                      <button
+                        type="button"
+                        disabled={productForm.volume_tiers.length >= 5}
+                        onClick={() =>
+                          setProductForm((prev) => ({
+                            ...prev,
+                            volume_tiers: [
+                              ...prev.volume_tiers,
+                              { min_qty: "3", unit_price: prev.price || "0" },
+                            ],
+                          }))
+                        }
+                        className="inline-flex items-center gap-1 rounded-lg border border-[#A855F7]/40 bg-[#A855F7]/15 px-2.5 py-1 text-[11px] text-purple-200 disabled:opacity-50"
+                      >
+                        <Plus className="h-3 w-3" />
+                        <span>Thêm mốc giá sỉ</span>
+                      </button>
+                    </div>
+                    {productForm.volume_tiers.map((tier, idx) => (
+                      <div
+                        key={idx}
+                        className="grid gap-2 sm:grid-cols-[1fr_1fr_auto]"
+                      >
+                        <input
+                          type="number"
+                          min={2}
+                          max={10}
+                          value={tier.min_qty}
+                          onChange={(e) =>
+                            setProductForm((prev) => ({
+                              ...prev,
+                              volume_tiers: prev.volume_tiers.map((row, i) =>
+                                i === idx ? { ...row, min_qty: e.target.value } : row
+                              ),
+                            }))
+                          }
+                          placeholder="SL tối thiểu (2-10)"
+                          className="rounded-lg border border-white/10 bg-[#0F0B1A] px-2.5 py-1.5 font-mono text-[#F8FAFC]"
+                        />
+                        <input
+                          type="number"
+                          min={0}
+                          value={tier.unit_price}
+                          onChange={(e) =>
+                            setProductForm((prev) => ({
+                              ...prev,
+                              volume_tiers: prev.volume_tiers.map((row, i) =>
+                                i === idx
+                                  ? { ...row, unit_price: e.target.value }
+                                  : row
+                              ),
+                            }))
+                          }
+                          placeholder="Đơn giá mỗi sp (VND)"
+                          className="rounded-lg border border-white/10 bg-[#0F0B1A] px-2.5 py-1.5 font-mono text-[#F8FAFC]"
+                        />
+                        <button
+                          type="button"
+                          onClick={() =>
+                            setProductForm((prev) => ({
+                              ...prev,
+                              volume_tiers: prev.volume_tiers.filter(
+                                (_, i) => i !== idx
+                              ),
+                            }))
+                          }
+                          aria-label={`Xóa mốc giá sỉ ${idx + 1}`}
+                          className="inline-flex items-center justify-center rounded-lg border border-red-500/30 bg-red-500/10 px-2.5 py-1.5 text-red-300"
+                        >
+                          <Trash2 className="h-3.5 w-3.5" />
+                        </button>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              )}
+
+              {(productForm.product_mode === "service" ||
+                productForm.product_mode === "paid_manual") && (
+                <div className="space-y-3 rounded-xl border border-sky-500/30 bg-sky-500/5 p-3.5">
+                  <div className="flex items-center gap-2 font-semibold text-sky-200">
+                    <Clock className="h-4 w-4" />
+                    <span>Cam kết thời gian xử lý (SLA) &amp; Form dịch vụ</span>
+                  </div>
+
+                  <div className="grid gap-3 sm:grid-cols-2">
+                    <div className="space-y-1">
+                      <label className="block font-medium text-slate-200">
+                        Thời hạn cam kết tối đa (Giờ SLA, để trống nếu không giới hạn)
+                      </label>
+                      <input
+                        type="number"
+                        min={1}
+                        max={720}
+                        value={productForm.sla_hours}
+                        onChange={(e) =>
+                          setProductForm((prev) => ({
+                            ...prev,
+                            sla_hours: e.target.value,
+                          }))
+                        }
+                        placeholder="VD: 24"
+                        className="w-full rounded-xl border border-white/10 bg-[#06060A] px-3 py-2 font-mono text-[#F8FAFC]"
+                      />
+                    </div>
+                    <div className="space-y-1">
+                      <label className="block font-medium text-slate-200">
+                        Nhãn SLA hiển thị (VD: Giao trong 1–2 giờ)
+                      </label>
+                      <input
+                        type="text"
+                        maxLength={100}
+                        value={productForm.sla_label}
+                        onChange={(e) =>
+                          setProductForm((prev) => ({
+                            ...prev,
+                            sla_label: e.target.value,
+                          }))
+                        }
+                        placeholder="VD: Xử lý trong 2 giờ (08:00 - 23:00)"
+                        className="w-full rounded-xl border border-white/10 bg-[#06060A] px-3 py-2 text-[#F8FAFC]"
+                      />
+                    </div>
+                  </div>
+
+                  {productForm.product_mode === "service" && (
+                    <div className="space-y-2 rounded-lg border border-white/10 bg-[#06060A] p-3">
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <span className="font-medium text-slate-200">
+                          Các trường khách cần điền khi đặt (tối đa 6 trường)
+                        </span>
+                        <button
+                          type="button"
+                          disabled={productForm.service_fields.length >= 6}
+                          onClick={() =>
+                            setProductForm((prev) => ({
+                              ...prev,
+                              service_fields: [
+                                ...prev.service_fields,
+                                {
+                                  id: `field_${prev.service_fields.length + 1}`,
+                                  label: "UID / Tài khoản",
+                                  placeholder: "Nhập UID hoặc Email tài khoản",
+                                  required: true,
+                                },
+                              ],
+                            }))
+                          }
+                          className="inline-flex items-center gap-1 rounded-lg border border-sky-500/40 bg-sky-500/15 px-2.5 py-1 text-[11px] text-sky-200 disabled:opacity-50"
+                        >
+                          <Plus className="h-3 w-3" />
+                          <span>Thêm trường dịch vụ</span>
+                        </button>
+                      </div>
+                      {productForm.service_fields.map((field, idx) => (
+                        <div
+                          key={idx}
+                          className="grid gap-2 rounded-lg border border-white/10 bg-[#0F0B1A] p-2.5 sm:grid-cols-[120px_1fr_1fr_auto_auto]"
+                        >
+                          <input
+                            type="text"
+                            maxLength={40}
+                            value={field.id}
+                            onChange={(e) =>
+                              setProductForm((prev) => ({
+                                ...prev,
+                                service_fields: prev.service_fields.map(
+                                  (f, i) =>
+                                    i === idx
+                                      ? {
+                                          ...f,
+                                          id: e.target.value.replace(
+                                            /[^a-z0-9_]/gi,
+                                            ""
+                                          ),
+                                        }
+                                      : f
+                                ),
+                              }))
+                            }
+                            placeholder="uid"
+                            className="rounded-lg border border-white/10 bg-[#06060A] px-2.5 py-1.5 font-mono text-[#F8FAFC]"
+                          />
+                          <input
+                            type="text"
+                            maxLength={80}
+                            value={field.label}
+                            onChange={(e) =>
+                              setProductForm((prev) => ({
+                                ...prev,
+                                service_fields: prev.service_fields.map(
+                                  (f, i) =>
+                                    i === idx
+                                      ? { ...f, label: e.target.value }
+                                      : f
+                                ),
+                              }))
+                            }
+                            placeholder="Nhãn hiển thị"
+                            className="rounded-lg border border-white/10 bg-[#06060A] px-2.5 py-1.5 text-[#F8FAFC]"
+                          />
+                          <input
+                            type="text"
+                            maxLength={120}
+                            value={field.placeholder ?? ""}
+                            onChange={(e) =>
+                              setProductForm((prev) => ({
+                                ...prev,
+                                service_fields: prev.service_fields.map(
+                                  (f, i) =>
+                                    i === idx
+                                      ? { ...f, placeholder: e.target.value }
+                                      : f
+                                ),
+                              }))
+                            }
+                            placeholder="Gợi ý nhập..."
+                            className="rounded-lg border border-white/10 bg-[#06060A] px-2.5 py-1.5 text-[#F8FAFC]"
+                          />
+                          <label className="inline-flex items-center gap-1.5 px-2 text-slate-200">
+                            <input
+                              type="checkbox"
+                              checked={Boolean(field.required)}
+                              onChange={(e) =>
+                                setProductForm((prev) => ({
+                                  ...prev,
+                                  service_fields: prev.service_fields.map(
+                                    (f, i) =>
+                                      i === idx
+                                        ? { ...f, required: e.target.checked }
+                                        : f
+                                  ),
+                                }))
+                              }
+                            />
+                            <span>Bắt buộc</span>
+                          </label>
+                          <button
+                            type="button"
+                            onClick={() =>
+                              setProductForm((prev) => ({
+                                ...prev,
+                                service_fields: prev.service_fields.filter(
+                                  (_, i) => i !== idx
+                                ),
+                              }))
+                            }
+                            aria-label={`Xóa trường dịch vụ ${idx + 1}`}
+                            className="inline-flex items-center justify-center rounded-lg border border-red-500/30 bg-red-500/10 px-2 py-1.5 text-red-300"
+                          >
+                            <Trash2 className="h-3.5 w-3.5" />
+                          </button>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                </div>
+              )}
 
               {productForm.product_mode === "free_link" && (
                 <div className="space-y-3 rounded-xl border border-cyan-500/30 bg-cyan-500/5 p-3.5">
@@ -2042,6 +2804,191 @@ export function ProductsAdminClient({
                 />
               </div>
 
+              {/* v6.0 Operational Status, Loader, Warranty & Variant Group */}
+              <div className="space-y-3 rounded-xl border border-white/10 bg-[#06060A] p-3.5">
+                <p className="font-semibold text-cyan-200">
+                  Trạng thái Mod, Loader &amp; Nhóm gói thời hạn
+                </p>
+
+                <div className="grid gap-3 sm:grid-cols-3">
+                  <div className="space-y-1">
+                    <label className="block font-medium text-slate-200">
+                      Tình trạng vận hành
+                    </label>
+                    <select
+                      value={productForm.operational_status}
+                      onChange={(e) =>
+                        setProductForm((prev) => ({
+                          ...prev,
+                          operational_status: e.target.value as OperationalStatus,
+                        }))
+                      }
+                      className="w-full rounded-xl border border-white/10 bg-[#0F0B1A] px-3 py-2 text-[#F8FAFC]"
+                    >
+                      <option value="working">Hoạt động (Working)</option>
+                      <option value="updating">Đang cập nhật (Updating)</option>
+                      <option value="maintenance">Bảo trì — Khóa mua</option>
+                    </select>
+                  </div>
+
+                  <div className="space-y-1">
+                    <label className="block font-medium text-slate-200">
+                      Phiên bản (VD: v4.2)
+                    </label>
+                    <input
+                      type="text"
+                      maxLength={40}
+                      value={productForm.version_label}
+                      onChange={(e) =>
+                        setProductForm((prev) => ({
+                          ...prev,
+                          version_label: e.target.value,
+                        }))
+                      }
+                      placeholder="v4.2"
+                      className="w-full rounded-xl border border-white/10 bg-[#0F0B1A] px-3 py-2 font-mono text-[#F8FAFC]"
+                    />
+                  </div>
+
+                  <div className="space-y-1">
+                    <label className="block font-medium text-slate-200">
+                      Nhãn bảo hành
+                    </label>
+                    <input
+                      type="text"
+                      maxLength={80}
+                      value={productForm.warranty_label}
+                      onChange={(e) =>
+                        setProductForm((prev) => ({
+                          ...prev,
+                          warranty_label: e.target.value,
+                        }))
+                      }
+                      placeholder="VD: Bảo hành full hạn"
+                      className="w-full rounded-xl border border-white/10 bg-[#0F0B1A] px-3 py-2 text-[#F8FAFC]"
+                    />
+                  </div>
+                </div>
+
+                <div className="grid gap-3 sm:grid-cols-3">
+                  <div className="space-y-1 sm:col-span-2">
+                    <label className="block font-medium text-slate-200">
+                      Link tải Loader / File cài đặt
+                    </label>
+                    <input
+                      type="text"
+                      maxLength={500}
+                      value={productForm.download_url}
+                      onChange={(e) =>
+                        setProductForm((prev) => ({
+                          ...prev,
+                          download_url: e.target.value,
+                        }))
+                      }
+                      placeholder="https://drive.google.com/... hoặc link tải trực tiếp"
+                      className="w-full rounded-xl border border-white/10 bg-[#0F0B1A] px-3 py-2 font-mono text-[#F8FAFC]"
+                    />
+                  </div>
+
+                  <div className="space-y-1">
+                    <label className="block font-medium text-slate-200">
+                      Quyền xem link Loader
+                    </label>
+                    <select
+                      value={productForm.download_visibility}
+                      onChange={(e) =>
+                        setProductForm((prev) => ({
+                          ...prev,
+                          download_visibility: e.target.value as DownloadVisibility,
+                        }))
+                      }
+                      className="w-full rounded-xl border border-white/10 bg-[#0F0B1A] px-3 py-2 text-[#F8FAFC]"
+                    >
+                      <option value="buyers_only">Chỉ khách đã mua</option>
+                      <option value="public">Công khai (/status &amp; /store)</option>
+                    </select>
+                  </div>
+                </div>
+
+                <div className="space-y-1">
+                  <label className="block font-medium text-slate-200">
+                    Lưu ý trước khi mua (hiển thị nổi bật cạnh nút Mua ngay)
+                  </label>
+                  <input
+                    type="text"
+                    maxLength={600}
+                    value={productForm.pre_purchase_note}
+                    onChange={(e) =>
+                      setProductForm((prev) => ({
+                        ...prev,
+                        pre_purchase_note: e.target.value,
+                      }))
+                    }
+                    placeholder="VD: Yêu cầu Windows 10/11 64-bit, tắt Windows Defender trước khi chạy Loader."
+                    className="w-full rounded-xl border border-white/10 bg-[#0F0B1A] px-3 py-2 text-[#F8FAFC]"
+                  />
+                </div>
+
+                <div className="grid gap-3 sm:grid-cols-3">
+                  <div className="space-y-1">
+                    <label className="block font-medium text-slate-200">
+                      Mã nhóm gói (variant_group)
+                    </label>
+                    <input
+                      type="text"
+                      maxLength={80}
+                      value={productForm.variant_group}
+                      onChange={(e) =>
+                        setProductForm((prev) => ({
+                          ...prev,
+                          variant_group: e.target.value.toLowerCase(),
+                        }))
+                      }
+                      placeholder="vd: gta-vip-menu"
+                      className="w-full rounded-xl border border-white/10 bg-[#0F0B1A] px-3 py-2 font-mono text-[#F8FAFC]"
+                    />
+                  </div>
+
+                  <div className="space-y-1">
+                    <label className="block font-medium text-slate-200">
+                      Nhãn gói (VD: 1 Ngày, 30 Ngày)
+                    </label>
+                    <input
+                      type="text"
+                      maxLength={40}
+                      value={productForm.variant_label}
+                      onChange={(e) =>
+                        setProductForm((prev) => ({
+                          ...prev,
+                          variant_label: e.target.value,
+                        }))
+                      }
+                      placeholder="30 Ngày"
+                      className="w-full rounded-xl border border-white/10 bg-[#0F0B1A] px-3 py-2 text-[#F8FAFC]"
+                    />
+                  </div>
+
+                  <div className="space-y-1">
+                    <label className="block font-medium text-slate-200">
+                      Thứ tự gói trong nhóm
+                    </label>
+                    <input
+                      type="number"
+                      min={0}
+                      max={1000}
+                      value={productForm.variant_sort_order}
+                      onChange={(e) =>
+                        setProductForm((prev) => ({
+                          ...prev,
+                          variant_sort_order: e.target.value,
+                        }))
+                      }
+                      className="w-full rounded-xl border border-white/10 bg-[#0F0B1A] px-3 py-2 font-mono text-[#F8FAFC]"
+                    />
+                  </div>
+                </div>
+              </div>
+
               <div className="flex flex-wrap gap-4 pt-1">
                 <label className="inline-flex items-center gap-2 text-slate-200">
                   <input
@@ -2055,6 +3002,19 @@ export function ProductsAdminClient({
                     }
                   />
                   <span>Hiển thị trên cửa hàng</span>
+                </label>
+                <label className="inline-flex items-center gap-2 text-slate-200">
+                  <input
+                    type="checkbox"
+                    checked={productForm.hide_from_store_grid}
+                    onChange={(e) =>
+                      setProductForm((prev) => ({
+                        ...prev,
+                        hide_from_store_grid: e.target.checked,
+                      }))
+                    }
+                  />
+                  <span>Ẩn khỏi lưới chính (gói phụ trong nhóm)</span>
                 </label>
                 <label className="inline-flex items-center gap-2 text-slate-200">
                   <input

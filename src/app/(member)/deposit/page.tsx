@@ -1,7 +1,7 @@
 import { Suspense } from "react";
-import { PageSectionSkeleton } from "@/components/shared/PageSectionSkeleton";
 import { DepositClient } from "@/components/member/DepositClient";
 import { ErrorState } from "@/components/shared/ErrorState";
+import { PageSectionSkeleton } from "@/components/shared/PageSectionSkeleton";
 import { requireUserOrRedirect } from "@/lib/auth/guards";
 import { isBankWebhookConfigured } from "@/lib/payments/bank-webhook";
 import { isZaloPayConfigured } from "@/lib/payments/zalopay";
@@ -22,7 +22,7 @@ function parseRequestedAmount(
 async function DepositContent({
   searchParamsPromise,
 }: {
-  searchParamsPromise: Promise<{ amount?: string }>;
+  searchParamsPromise: Promise<{ amount?: string; tab?: string }>;
 }) {
   const [ctx, settings, supabase, sp] = await Promise.all([
     requireUserOrRedirect("/deposit"),
@@ -37,24 +37,33 @@ async function DepositContent({
     settings.deposit_min_vnd,
     settings.deposit_max_vnd
   );
+  const initialWalletSection = sp.tab === "withdraw" ? "withdraw" : "deposit";
 
   if (!supabase) {
     return (
       <main className="space-y-6">
         <ErrorState
           title="Hệ thống tạm thời gián đoạn"
-          message="Không thể tải thông tin nạp ví lúc này. Vui lòng thử lại sau."
+          message="Không thể tải thông tin ví lúc này. Vui lòng thử lại sau."
         />
       </main>
     );
   }
 
-  const { data: deposits, error } = await supabase
-    .from("deposits")
-    .select("*")
-    .eq("user_id", ctx.userId)
-    .order("created_at", { ascending: false })
-    .limit(20);
+  const [{ data: deposits, error }, { data: withdrawals }] = await Promise.all([
+    supabase
+      .from("deposits")
+      .select("*")
+      .eq("user_id", ctx.userId)
+      .order("created_at", { ascending: false })
+      .limit(20),
+    supabase
+      .from("withdrawal_requests")
+      .select("*")
+      .eq("user_id", ctx.userId)
+      .order("created_at", { ascending: false })
+      .limit(20),
+  ]);
 
   if (error) {
     return (
@@ -71,10 +80,10 @@ async function DepositContent({
     <main className="space-y-6">
       <div>
         <h1 className="text-2xl font-bold text-[var(--text-primary)]">
-          Nạp tiền vào ví
+          Nạp &amp; Rút tiền Ví
         </h1>
         <p className="mt-1 text-sm text-zinc-400">
-          Hỗ trợ chuyển khoản ngân hàng VietQR (tự động điền số tiền &amp; mã CK) và thanh toán qua ZaloPay.
+          Nạp tiền nhanh qua VietQR Ngân hàng / ZaloPay hoặc gửi yêu cầu rút số dư ví về tài khoản ngân hàng của bạn.
         </p>
       </div>
 
@@ -86,6 +95,8 @@ async function DepositContent({
         bankWebhookConfigured={bankWebhookConfigured}
         bankInfo={settings.bank_info}
         initialDeposits={deposits ?? []}
+        initialWithdrawals={withdrawals ?? []}
+        initialWalletSection={initialWalletSection}
         initialRequestedAmount={initialRequestedAmount}
       />
     </main>
@@ -95,7 +106,7 @@ async function DepositContent({
 export default function DepositPage({
   searchParams,
 }: {
-  searchParams: Promise<{ amount?: string }>;
+  searchParams: Promise<{ amount?: string; tab?: string }>;
 }) {
   return (
     <Suspense fallback={<PageSectionSkeleton />}>

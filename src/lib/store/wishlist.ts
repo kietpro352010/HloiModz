@@ -39,6 +39,7 @@ function sanitizeItems(raw: unknown): SavedProductItem[] {
     const mode =
       obj.product_mode === "paid_manual" ||
       obj.product_mode === "paid_auto" ||
+      obj.product_mode === "service" ||
       obj.product_mode === "free_link" ||
       obj.product_mode === "free_direct"
         ? obj.product_mode

@@ -25,13 +25,13 @@ test.describe("v4 Store Workflows — Pricing Mode Filters, Public /free Route &
     await expect(modeGroup).toBeVisible();
 
     const allBtn = modeGroup.getByRole("button", { name: "Tất cả" });
-    const paidBtn = modeGroup.getByRole("button", { name: "Key Trả phí" });
-    const freeBtn = modeGroup.getByRole("button", {
-      name: "Key Miễn phí & Vượt link",
-    });
+    const paidBtn = modeGroup.getByRole("button", { name: "Trả phí & Dịch vụ" });
+    const serviceBtn = modeGroup.getByRole("button", { name: "Dịch vụ (SLA)" });
+    const freeBtn = modeGroup.getByRole("button", { name: "Key Free" });
 
     await expect(allBtn).toBeVisible();
     await expect(paidBtn).toBeVisible();
+    await expect(serviceBtn).toBeVisible();
     await expect(freeBtn).toBeVisible();
     await expect(allBtn).toHaveAttribute("aria-pressed", "true");
 
@@ -41,6 +41,13 @@ test.describe("v4 Store Workflows — Pricing Mode Filters, Public /free Route &
         url.pathname === "/store" && url.searchParams.get("mode") === "free"
     );
     await expect(freeBtn).toHaveAttribute("aria-pressed", "true");
+
+    await serviceBtn.click();
+    await page.waitForURL(
+      (url) =>
+        url.pathname === "/store" && url.searchParams.get("mode") === "service"
+    );
+    await expect(serviceBtn).toHaveAttribute("aria-pressed", "true");
 
     await paidBtn.click();
     await page.waitForURL(

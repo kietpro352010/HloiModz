@@ -8,21 +8,40 @@ import { CommandPalette } from "@/components/shared/CommandPalette";
 import { FloatingSocialDock } from "@/components/shared/FloatingSocialDock";
 import { GlobalBroadcastModal } from "@/components/shared/GlobalBroadcastModal";
 import { MaintenanceView } from "@/components/shared/MaintenanceView";
+import { NotificationBell } from "@/components/shared/NotificationBell";
 import { StoreFooter } from "@/components/shared/StoreFooter";
 import { StoreHeader } from "@/components/shared/StoreHeader";
 import { MusicWidget, type PublicMusicTrack } from "@/components/store/MusicWidget";
+import { RecentSalesToast } from "@/components/store/RecentSalesToast";
 import { evaluateStaffAccess } from "@/lib/auth/guards";
 import { getOptionalAuthContextFast } from "@/lib/auth/optional-auth";
 import { getActiveMusicTracks } from "@/lib/catalog/music-tracks";
 import { getSafeThemeCssVars, getSiteSettings } from "@/lib/settings/site-settings";
+import { tryCreateClient } from "@/lib/supabase/server";
+import type { RecentAnonymizedSale, UserNotification } from "@/lib/supabase/types";
 import type { SiteSettings } from "@/lib/validation/settings";
 
 async function StoreHeaderDesktopAuth() {
   const ctx = await getOptionalAuthContextFast();
   const isStaff = ctx ? evaluateStaffAccess(ctx.profile).ok : false;
+  let notifications: UserNotification[] = [];
+
+  if (ctx) {
+    const supabase = await tryCreateClient();
+    if (supabase) {
+      const { data } = await supabase
+        .from("user_notifications")
+        .select("*")
+        .order("created_at", { ascending: false })
+        .limit(12);
+      notifications = data ?? [];
+    }
+  }
 
   return (
     <>
+      {ctx && <NotificationBell initialNotifications={notifications} />}
+
       {isStaff && (
         <Link
           href="/admin"
@@ -106,9 +125,28 @@ async function StoreHeaderMobileAuth() {
   return null;
 }
 
-async function StoreDynamicWidgets({ storeName }: { storeName: string }) {
+async function StoreDynamicWidgets({
+  storeName,
+  showRecentSalesToast,
+}: {
+  storeName: string;
+  showRecentSalesToast: boolean;
+}) {
   const ctx = await getOptionalAuthContextFast();
   const isStaff = ctx ? evaluateStaffAccess(ctx.profile).ok : false;
+  let recentSales: RecentAnonymizedSale[] = [];
+
+  if (showRecentSalesToast) {
+    const supabase = await tryCreateClient();
+    if (supabase) {
+      const { data } = await supabase.rpc("get_recent_anonymized_sales", {
+        p_limit: 8,
+      });
+      if (Array.isArray(data)) {
+        recentSales = data;
+      }
+    }
+  }
 
   return (
     <>
@@ -118,6 +156,9 @@ async function StoreDynamicWidgets({ storeName }: { storeName: string }) {
         isStaff={isStaff}
       />
       {isStaff && <AdminQuickBar isStaff={isStaff} />}
+      {showRecentSalesToast && (
+        <RecentSalesToast sales={recentSales} enabled={showRecentSalesToast} />
+      )}
     </>
   );
 }
@@ -191,7 +232,12 @@ function StoreChromeShell({
       />
 
       <Suspense fallback={<CommandPalette storeName={settings.store_name} />}>
-        <StoreDynamicWidgets storeName={settings.store_name} />
+        <StoreDynamicWidgets
+          storeName={settings.store_name}
+          showRecentSalesToast={Boolean(
+            settings.homepage_sections.show_recent_sales_toast
+          )}
+        />
       </Suspense>
 
       <GlobalBroadcastModal announcement={settings.global_announcement} />
@@ -201,6 +247,10 @@ function StoreChromeShell({
           discordUrl={settings.support.discord_url}
           zaloUrl={settings.support.zalo_url}
           tiktokUrl={settings.support.tiktok_url}
+          telegramUrl={settings.support.telegram_url}
+          workingHoursStart={settings.support.working_hours_start}
+          workingHoursEnd={settings.support.working_hours_end}
+          antiPhishingNote={settings.support.anti_phishing_note}
         />
       )}
 

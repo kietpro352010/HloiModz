@@ -7,7 +7,9 @@ import {
   Copy,
   Download,
   KeyRound,
+  Layers,
   MessageSquare,
+  Play,
   RotateCcw,
   Search,
   Send,
@@ -19,12 +21,14 @@ import { useState, useTransition } from "react";
 import {
   adminApproveManualOrderAction,
   adminRefundOrderAction,
+  adminStartOrderProcessingAction,
   inspectOrderKeysAction,
 } from "@/app/admin/orders/actions";
 import { PaginationBar } from "@/components/shared/PaginationBar";
 import type { Order, OrderKeyRow, OrderStatus } from "@/lib/supabase/types";
 import { downloadUtf8Csv } from "@/lib/utils/admin-tools";
 import { DEFAULT_PAGE_SIZE } from "@/lib/utils/pagination";
+import { parseProductSnapshot } from "@/lib/validation/order";
 
 export interface AdminOrderListItem extends Order {
   buyerEmail: string;
@@ -48,6 +52,10 @@ const ORDER_STATUS_META: Record<
     label: "Chờ Admin duyệt",
     badgeClass: "border-amber-500/35 bg-amber-500/15 text-amber-200",
   },
+  in_progress: {
+    label: "Đang xử lý",
+    badgeClass: "border-cyan-500/35 bg-cyan-500/15 text-cyan-200",
+  },
   completed: {
     label: "Hoàn tất",
     badgeClass: "border-emerald-500/30 bg-emerald-500/10 text-emerald-300",
@@ -57,6 +65,30 @@ const ORDER_STATUS_META: Record<
     badgeClass: "border-purple-500/30 bg-purple-500/10 text-purple-300",
   },
 };
+
+function extractServiceInputEntries(order: AdminOrderListItem): [string, string][] {
+  const raw = order.service_inputs;
+  const record =
+    raw && typeof raw === "object" && !Array.isArray(raw)
+      ? (raw as Record<string, unknown>)
+      : parseProductSnapshot(order.product_snapshot).service_inputs;
+
+  return Object.entries(record).filter(
+    (entry): entry is [string, string] =>
+      typeof entry[1] === "string" && entry[1].trim().length > 0
+  );
+}
+
+function formatShortVnTime(iso: string | null | undefined): string | null {
+  if (!iso) return null;
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return null;
+  return new Intl.DateTimeFormat("vi-VN", {
+    dateStyle: "short",
+    timeStyle: "short",
+    timeZone: "Asia/Ho_Chi_Minh",
+  }).format(d);
+}
 
 export function OrdersAdminClient({
   orders,
@@ -71,6 +103,7 @@ export function OrdersAdminClient({
   const [searchInput, setSearchInput] = useState(searchQuery);
   const [statusSelect, setStatusSelect] = useState(statusFilter);
   const [copiedOrderCode, setCopiedOrderCode] = useState<string | null>(null);
+  const [copiedServiceKey, setCopiedServiceKey] = useState<string | null>(null);
   const [feedback, setFeedback] = useState<{
     type: "success" | "error";
     text: string;
@@ -82,6 +115,23 @@ export function OrdersAdminClient({
     setTimeout(() => {
       setCopiedOrderCode((prev) => (prev === orderCode ? null : prev));
     }, 1800);
+  };
+
+  const handleCopyServiceValue = (tokenId: string, value: string) => {
+    void navigator.clipboard?.writeText(value);
+    setCopiedServiceKey(tokenId);
+    setTimeout(() => {
+      setCopiedServiceKey((prev) => (prev === tokenId ? null : prev));
+    }, 1800);
+  };
+
+  const handleStartProcessing = (orderId: string) => {
+    setFeedback(null);
+    startTransition(async () => {
+      const res = await adminStartOrderProcessingAction(orderId);
+      setFeedback({ type: res.ok ? "success" : "error", text: res.message });
+      if (res.ok) router.refresh();
+    });
   };
 
   // Inspect Keys Modal
@@ -214,6 +264,7 @@ export function OrdersAdminClient({
         {[
           { value: "", label: "Tất cả" },
           { value: "pending_approval", label: "Chờ Admin duyệt" },
+          { value: "in_progress", label: "Đang xử lý" },
           { value: "completed", label: "Hoàn tất" },
           { value: "refunded", label: "Đã hoàn tiền" },
         ].map((tab) => {
@@ -270,6 +321,7 @@ export function OrdersAdminClient({
           <option value="pending_approval">
             pending_approval (Chờ Admin duyệt)
           </option>
+          <option value="in_progress">in_progress (Đang xử lý)</option>
           <option value="completed">completed (Hoàn tất)</option>
           <option value="refunded">refunded (Đã hoàn tiền)</option>
         </select>
@@ -342,6 +394,11 @@ export function OrdersAdminClient({
             <div className="space-y-3 md:hidden">
               {orders.map((order) => {
                 const statusMeta = ORDER_STATUS_META[order.status];
+                const isActionableManual =
+                  order.status === "pending_approval" ||
+                  order.status === "in_progress";
+                const serviceEntries = extractServiceInputEntries(order);
+                const slaText = formatShortVnTime(order.sla_deadline_at);
                 return (
                   <div
                     key={order.id}
@@ -380,11 +437,61 @@ export function OrdersAdminClient({
                           Duyệt tay
                         </span>
                       )}
+                      {order.is_preorder && (
+                        <span className="rounded-full border border-fuchsia-500/35 bg-fuchsia-500/15 px-2 py-0.5 text-[10px] text-fuchsia-200">
+                          Đặt trước
+                        </span>
+                      )}
+                      {order.batch_code && (
+                        <span className="inline-flex items-center gap-1 rounded-full border border-indigo-500/30 bg-indigo-500/10 px-2 py-0.5 font-mono text-[10px] text-indigo-200">
+                          <Layers className="h-2.5 w-2.5" />
+                          {order.batch_code}
+                        </span>
+                      )}
                     </div>
                     <p className="font-mono text-[11px] text-slate-400">
                       {order.buyerEmail} ·{" "}
                       {order.total_amount.toLocaleString("vi-VN")} ₫
                     </p>
+                    {slaText && (
+                      <p className="inline-flex items-center gap-1 rounded-lg border border-cyan-500/25 bg-cyan-500/10 px-2 py-1 font-mono text-[11px] text-cyan-200">
+                        <Clock className="h-3 w-3 shrink-0" />
+                        <span>Hạn SLA: {slaText}</span>
+                      </p>
+                    )}
+                    {serviceEntries.length > 0 && (
+                      <div className="space-y-1 rounded-lg border border-purple-500/25 bg-purple-500/10 p-2 text-[11px] text-purple-100">
+                        <p className="font-semibold text-purple-200">
+                          Thông tin dịch vụ khách gửi:
+                        </p>
+                        {serviceEntries.map(([fieldKey, fieldVal]) => {
+                          const tokenId = `m-${order.id}-${fieldKey}`;
+                          return (
+                            <div
+                              key={fieldKey}
+                              className="flex items-center justify-between gap-2"
+                            >
+                              <span className="truncate font-mono">
+                                <span className="text-purple-300">{fieldKey}:</span>{" "}
+                                {fieldVal}
+                              </span>
+                              <button
+                                type="button"
+                                onClick={() => handleCopyServiceValue(tokenId, fieldVal)}
+                                aria-label={`Sao chép ${fieldKey}`}
+                                className="inline-flex h-5 w-5 shrink-0 items-center justify-center rounded border border-purple-400/30 bg-[#06060A] text-purple-200"
+                              >
+                                {copiedServiceKey === tokenId ? (
+                                  <Check className="h-2.5 w-2.5 text-emerald-400" />
+                                ) : (
+                                  <Copy className="h-2.5 w-2.5" />
+                                )}
+                              </button>
+                            </div>
+                          );
+                        })}
+                      </div>
+                    )}
                     {order.customer_note && (
                       <p className="rounded-lg border border-blue-500/25 bg-blue-500/10 px-2.5 py-1.5 text-[11px] text-blue-100">
                         <span className="font-semibold">Ghi chú khách:</span>{" "}
@@ -399,6 +506,17 @@ export function OrdersAdminClient({
                     )}
                     <div className="flex flex-wrap gap-2 pt-1">
                       {order.status === "pending_approval" && (
+                        <button
+                          type="button"
+                          disabled={isPending}
+                          onClick={() => handleStartProcessing(order.id)}
+                          className="inline-flex items-center gap-1 rounded-lg border border-cyan-500/40 bg-cyan-500/15 px-2.5 py-1 font-medium text-cyan-200 disabled:opacity-50"
+                        >
+                          <Play className="h-3 w-3" />
+                          <span>Bắt đầu xử lý</span>
+                        </button>
+                      )}
+                      {isActionableManual && (
                         <>
                           <button
                             type="button"
@@ -406,7 +524,7 @@ export function OrdersAdminClient({
                             className="inline-flex items-center gap-1 rounded-lg bg-gradient-to-r from-[#A855F7] to-[#3B82F6] px-2.5 py-1 font-semibold text-white"
                           >
                             <Send className="h-3 w-3" />
-                            <span>Duyệt &amp; Giao Key</span>
+                            <span>Duyệt &amp; Giao kết quả</span>
                           </button>
                           <button
                             type="button"
@@ -422,7 +540,7 @@ export function OrdersAdminClient({
                           </button>
                         </>
                       )}
-                      {order.status !== "pending_approval" && (
+                      {!isActionableManual && (
                         <button
                           type="button"
                           onClick={() => handleInspectKeys(order)}
@@ -468,6 +586,11 @@ export function OrdersAdminClient({
                 <tbody className="divide-y divide-white/5">
                   {orders.map((order) => {
                     const statusMeta = ORDER_STATUS_META[order.status];
+                    const isActionableManual =
+                      order.status === "pending_approval" ||
+                      order.status === "in_progress";
+                    const serviceEntries = extractServiceInputEntries(order);
+                    const slaText = formatShortVnTime(order.sla_deadline_at);
                     return (
                       <tr key={order.id} className="text-slate-200">
                         <td className="py-3 pr-4 align-top">
@@ -490,7 +613,13 @@ export function OrdersAdminClient({
                               )}
                             </button>
                           </div>
-                          <div className="text-[11px] text-slate-400">
+                          {order.batch_code && (
+                            <div className="mt-1 inline-flex items-center gap-1 rounded-full border border-indigo-500/30 bg-indigo-500/10 px-2 py-0.5 font-mono text-[10px] text-indigo-200">
+                              <Layers className="h-2.5 w-2.5" />
+                              <span>{order.batch_code}</span>
+                            </div>
+                          )}
+                          <div className="mt-0.5 text-[11px] text-slate-400">
                             {new Intl.DateTimeFormat("vi-VN", {
                               dateStyle: "short",
                               timeStyle: "short",
@@ -512,7 +641,51 @@ export function OrdersAdminClient({
                                 Duyệt tay
                               </span>
                             )}
+                            {order.is_preorder && (
+                              <span className="rounded-full border border-fuchsia-500/35 bg-fuchsia-500/15 px-2 py-0.5 text-[10px] text-fuchsia-200">
+                                Đặt trước
+                              </span>
+                            )}
                           </div>
+                          {slaText && (
+                            <p className="mt-1 inline-flex items-center gap-1 rounded border border-cyan-500/25 bg-cyan-500/10 px-1.5 py-0.5 font-mono text-[10px] text-cyan-200">
+                              <Clock className="h-2.5 w-2.5 shrink-0" />
+                              <span>SLA: {slaText}</span>
+                            </p>
+                          )}
+                          {serviceEntries.length > 0 && (
+                            <div className="mt-1.5 space-y-1 rounded-lg border border-purple-500/25 bg-purple-500/10 p-2 text-[11px] text-purple-100">
+                              <p className="font-semibold text-purple-200">
+                                Thông tin dịch vụ:
+                              </p>
+                              {serviceEntries.map(([fieldKey, fieldVal]) => {
+                                const tokenId = `d-${order.id}-${fieldKey}`;
+                                return (
+                                  <div
+                                    key={fieldKey}
+                                    className="flex items-center justify-between gap-2"
+                                  >
+                                    <span className="truncate font-mono">
+                                      <span className="text-purple-300">{fieldKey}:</span>{" "}
+                                      {fieldVal}
+                                    </span>
+                                    <button
+                                      type="button"
+                                      onClick={() => handleCopyServiceValue(tokenId, fieldVal)}
+                                      aria-label={`Sao chép ${fieldKey}`}
+                                      className="inline-flex h-4 w-4 shrink-0 items-center justify-center rounded border border-purple-400/30 bg-[#06060A] text-purple-200"
+                                    >
+                                      {copiedServiceKey === tokenId ? (
+                                        <Check className="h-2.5 w-2.5 text-emerald-400" />
+                                      ) : (
+                                        <Copy className="h-2.5 w-2.5" />
+                                      )}
+                                    </button>
+                                  </div>
+                                );
+                              })}
+                            </div>
+                          )}
                           {order.customer_note && (
                             <p className="mt-1.5 flex items-start gap-1 rounded-lg border border-blue-500/20 bg-blue-500/10 px-2 py-1 text-[11px] text-blue-100">
                               <MessageSquare className="mt-0.5 h-3 w-3 shrink-0 text-blue-300" />
@@ -536,7 +709,7 @@ export function OrdersAdminClient({
                           <span
                             className={`inline-flex items-center gap-1 rounded-full border px-2.5 py-0.5 text-[11px] ${statusMeta.badgeClass}`}
                           >
-                            {order.status === "pending_approval" && (
+                            {isActionableManual && (
                               <Clock className="h-3 w-3" />
                             )}
                             <span>{statusMeta.label}</span>
@@ -545,6 +718,17 @@ export function OrdersAdminClient({
                         <td className="py-3 text-right align-top">
                           <div className="inline-flex flex-wrap justify-end items-center gap-1.5">
                             {order.status === "pending_approval" && (
+                              <button
+                                type="button"
+                                disabled={isPending}
+                                onClick={() => handleStartProcessing(order.id)}
+                                className="inline-flex items-center gap-1 rounded-lg border border-cyan-500/40 bg-cyan-500/15 px-2.5 py-1.5 font-medium text-cyan-200 hover:bg-cyan-500/25 disabled:opacity-50"
+                              >
+                                <Play className="h-3.5 w-3.5" />
+                                <span>Bắt đầu xử lý</span>
+                              </button>
+                            )}
+                            {isActionableManual && (
                               <>
                                 <button
                                   type="button"
@@ -552,7 +736,7 @@ export function OrdersAdminClient({
                                   className="inline-flex items-center gap-1 rounded-lg bg-gradient-to-r from-[#A855F7] to-[#3B82F6] px-2.5 py-1.5 font-semibold text-white hover:opacity-95"
                                 >
                                   <Send className="h-3.5 w-3.5" />
-                                  <span>Duyệt &amp; Giao Key</span>
+                                  <span>Duyệt &amp; Giao kết quả</span>
                                 </button>
                                 <button
                                   type="button"
@@ -568,7 +752,7 @@ export function OrdersAdminClient({
                                 </button>
                               </>
                             )}
-                            {order.status !== "pending_approval" && (
+                            {!isActionableManual && (
                               <button
                                 type="button"
                                 onClick={() => handleInspectKeys(order)}
@@ -732,6 +916,21 @@ export function OrdersAdminClient({
                     <p className="mt-0.5 whitespace-pre-wrap">
                       {approveOrder.customer_note}
                     </p>
+                  </div>
+                )}
+                {extractServiceInputEntries(approveOrder).length > 0 && (
+                  <div className="mt-2 space-y-1 rounded-lg border border-purple-500/30 bg-purple-500/10 p-2.5 text-purple-100">
+                    <p className="font-semibold text-purple-200">
+                      Thông tin dịch vụ khách gửi:
+                    </p>
+                    {extractServiceInputEntries(approveOrder).map(
+                      ([fieldKey, fieldVal]) => (
+                        <p key={fieldKey} className="font-mono text-[11px]">
+                          <span className="text-purple-300">{fieldKey}:</span>{" "}
+                          {fieldVal}
+                        </p>
+                      )
+                    )}
                   </div>
                 )}
               </div>

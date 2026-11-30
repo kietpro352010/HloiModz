@@ -29,7 +29,7 @@ export interface AdminProductActionResult {
 }
 
 const PRODUCT_ADMIN_SELECT =
-  "id, category_id, name, slug, short_description, description, price, original_price, thumbnail_url, gallery_urls, badge_text, is_featured, is_visible, is_on_sale, is_demo, sort_order, sold_count, created_at, updated_at, product_mode, bypass_url, free_instruction" as const;
+  "id, category_id, name, slug, short_description, description, price, original_price, thumbnail_url, gallery_urls, badge_text, is_featured, is_visible, is_on_sale, is_demo, sort_order, sold_count, created_at, updated_at, product_mode, bypass_url, free_instruction, operational_status, version_label, download_visibility, warranty_label, pre_purchase_note, variant_group, variant_label, variant_sort_order, hide_from_store_grid, service_fields, sla_hours, sla_label, volume_tiers, allow_preorder, flash_sale_price, flash_sale_ends_at, low_stock_threshold" as const;
 
 function maskKeyForAudit(keyValue: string): string {
   const trimmed = keyValue.trim();
@@ -60,15 +60,34 @@ export async function upsertProductAction(
     const isFreeMode =
       rawFields.product_mode === "free_link" ||
       rawFields.product_mode === "free_direct";
+    const supportsSla =
+      rawFields.product_mode === "service" ||
+      rawFields.product_mode === "paid_manual";
 
     const fields = {
       ...rawFields,
       price: isFreeMode ? 0 : rawFields.price,
       original_price: isFreeMode ? null : rawFields.original_price,
+      cost_price: isFreeMode ? 0 : rawFields.cost_price,
       bypass_url:
         rawFields.product_mode === "free_link" ? rawFields.bypass_url : null,
       free_instruction: isFreeMode ? rawFields.free_instruction : "",
       free_public_code: isFreeMode ? rawFields.free_public_code : null,
+      service_fields:
+        (rawFields.product_mode === "service"
+          ? rawFields.service_fields
+          : []) as unknown as Json,
+      sla_hours: supportsSla ? rawFields.sla_hours : null,
+      sla_label: supportsSla ? rawFields.sla_label : "",
+      volume_tiers: (isFreeMode ? [] : rawFields.volume_tiers) as unknown as Json,
+      allow_preorder:
+        rawFields.product_mode === "paid_auto"
+          ? rawFields.allow_preorder
+          : false,
+      flash_sale_price: isFreeMode ? null : rawFields.flash_sale_price,
+      flash_sale_ends_at: isFreeMode ? null : rawFields.flash_sale_ends_at,
+      low_stock_threshold: rawFields.low_stock_threshold,
+      gallery_urls: rawFields.gallery_urls as unknown as Json,
     };
 
     if (id) {
@@ -84,10 +103,7 @@ export async function upsertProductAction(
 
       const { data: updated, error: updateErr } = await supabase
         .from("products")
-        .update({
-          ...fields,
-          gallery_urls: fields.gallery_urls as unknown as Json,
-        })
+        .update(fields)
         .eq("id", id)
         .select(PRODUCT_ADMIN_SELECT)
         .single();
@@ -118,6 +134,7 @@ export async function upsertProductAction(
       revalidatePath("/admin/products");
       revalidatePath("/admin");
       revalidatePath("/store");
+      revalidatePath("/status");
       revalidatePath("/");
       revalidatePath(`/store/${oldRow.slug}`);
       revalidatePath(`/store/${updated.slug}`);
@@ -129,10 +146,7 @@ export async function upsertProductAction(
 
     const { data: inserted, error: insertErr } = await supabase
       .from("products")
-      .insert({
-        ...fields,
-        gallery_urls: fields.gallery_urls as unknown as Json,
-      })
+      .insert(fields)
       .select(PRODUCT_ADMIN_SELECT)
       .single();
 
@@ -162,6 +176,7 @@ export async function upsertProductAction(
     revalidatePath("/admin/products");
     revalidatePath("/admin");
     revalidatePath("/store");
+    revalidatePath("/status");
     revalidatePath("/");
     revalidatePath(`/store/${inserted.slug}`);
     revalidatePath(`/free/${inserted.slug}`);
@@ -232,6 +247,7 @@ export async function deleteProductAction(
     revalidatePath("/admin/products");
     revalidatePath("/admin");
     revalidatePath("/store");
+    revalidatePath("/status");
     revalidatePath("/");
     revalidatePath(`/store/${oldRow.slug}`);
     revalidatePath(`/free/${oldRow.slug}`);
@@ -461,6 +477,7 @@ export async function importProductKeysAction(
     revalidatePath("/admin/products");
     revalidatePath("/admin");
     revalidatePath("/store");
+    revalidatePath("/status");
     revalidatePath("/");
 
     return {
@@ -737,6 +754,7 @@ export async function toggleProductQuickFlagAction(input: {
     revalidatePath("/admin/products");
     revalidatePath("/admin");
     revalidatePath("/store");
+    revalidatePath("/status");
     revalidatePath("/");
     revalidatePath(`/store/${updated.slug}`);
     revalidatePath(`/free/${updated.slug}`);

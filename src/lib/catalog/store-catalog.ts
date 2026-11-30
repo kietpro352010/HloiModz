@@ -1,16 +1,25 @@
 import { createClient } from "@supabase/supabase-js";
 import { cacheLife, cacheTag, updateTag } from "next/cache";
-import type { Category, Database, ProductPublic } from "@/lib/supabase/types";
+import type {
+  Category,
+  Database,
+  OperationalStatus,
+  ProductPublic,
+  PublicHintCoupon,
+} from "@/lib/supabase/types";
 import { getPublicSupabaseEnv } from "@/lib/supabase/url";
 import { DEFAULT_PAGE_SIZE, getPaginationRange } from "@/lib/utils/pagination";
 import { buildStoreSearchOrFilter } from "@/lib/utils/store-search";
 
 export const CATALOG_CACHE_TAG = "catalog";
 
-const PRODUCT_CARD_SELECT =
+const LEGACY_PRODUCT_CARD_SELECT =
   "id, category_id, name, slug, short_description, price, original_price, thumbnail_url, badge_text, is_featured, is_visible, is_on_sale, is_demo, sort_order, sold_count, available_keys, in_stock, created_at, updated_at, avg_rating, review_count, product_mode, bypass_url" as const;
 
-type ProductCardRow = Pick<
+const PRODUCT_CARD_SELECT =
+  "id, category_id, name, slug, short_description, price, original_price, thumbnail_url, badge_text, is_featured, is_visible, is_on_sale, is_demo, sort_order, sold_count, available_keys, in_stock, created_at, updated_at, avg_rating, review_count, product_mode, bypass_url, operational_status, version_label, download_visibility, public_download_url, warranty_label, pre_purchase_note, variant_group, variant_label, variant_sort_order, hide_from_store_grid, service_fields, sla_hours, sla_label, volume_tiers, allow_preorder, flash_sale_price, flash_sale_ends_at, low_stock_threshold" as const;
+
+type LegacyProductCardRow = Pick<
   ProductPublic,
   | "id"
   | "category_id"
@@ -37,6 +46,41 @@ type ProductCardRow = Pick<
   | "bypass_url"
 >;
 
+type ProductCardRow = LegacyProductCardRow &
+  Partial<
+    Pick<
+      ProductPublic,
+      | "operational_status"
+      | "version_label"
+      | "download_visibility"
+      | "public_download_url"
+      | "warranty_label"
+      | "pre_purchase_note"
+      | "variant_group"
+      | "variant_label"
+      | "variant_sort_order"
+      | "hide_from_store_grid"
+      | "service_fields"
+      | "sla_hours"
+      | "sla_label"
+      | "volume_tiers"
+      | "allow_preorder"
+      | "flash_sale_price"
+      | "flash_sale_ends_at"
+      | "low_stock_threshold"
+    >
+  >;
+
+function isMissingColumnError(err: unknown): boolean {
+  if (!err || typeof err !== "object") return false;
+  const record = err as { code?: unknown; message?: unknown };
+  if (record.code === "42703") return true;
+  if (typeof record.message === "string") {
+    return record.message.toLowerCase().includes("does not exist");
+  }
+  return false;
+}
+
 function toCardProductPublic(row: ProductCardRow): ProductPublic {
   return {
     ...row,
@@ -44,6 +88,24 @@ function toCardProductPublic(row: ProductCardRow): ProductPublic {
     gallery_urls: [],
     free_instruction: "",
     free_direct_code: null,
+    operational_status: row.operational_status ?? "working",
+    version_label: row.version_label ?? "",
+    download_visibility: row.download_visibility ?? "buyers_only",
+    public_download_url: row.public_download_url ?? null,
+    warranty_label: row.warranty_label ?? "",
+    pre_purchase_note: row.pre_purchase_note ?? "",
+    variant_group: row.variant_group ?? null,
+    variant_label: row.variant_label ?? "",
+    variant_sort_order: row.variant_sort_order ?? 0,
+    hide_from_store_grid: row.hide_from_store_grid ?? false,
+    service_fields: row.service_fields ?? [],
+    sla_hours: row.sla_hours ?? null,
+    sla_label: row.sla_label ?? "",
+    volume_tiers: row.volume_tiers ?? [],
+    allow_preorder: row.allow_preorder ?? false,
+    flash_sale_price: row.flash_sale_price ?? null,
+    flash_sale_ends_at: row.flash_sale_ends_at ?? null,
+    low_stock_threshold: row.low_stock_threshold ?? 3,
   };
 }
 
@@ -69,7 +131,7 @@ export interface HomeCatalogSnapshot {
   totalProductsCount: number;
 }
 
-export type StorePricingFilterMode = "all" | "paid" | "free";
+export type StorePricingFilterMode = "all" | "paid" | "service" | "free";
 
 export interface StoreCatalogFilterInput {
   q: string;
@@ -102,6 +164,20 @@ export interface ProductDetailReview {
   reviewerLabel: string;
 }
 
+export interface ProductVariantSibling {
+  id: string;
+  name: string;
+  slug: string;
+  price: number;
+  original_price: number | null;
+  product_mode: ProductPublic["product_mode"];
+  operational_status: OperationalStatus;
+  available_keys: number;
+  in_stock: boolean;
+  variant_label: string;
+  variant_sort_order: number;
+}
+
 export interface ProductDetailSnapshot {
   configured: boolean;
   error: string | null;
@@ -109,6 +185,22 @@ export interface ProductDetailSnapshot {
   category: { name: string; slug: string } | null;
   reviews: ProductDetailReview[];
   relatedProducts: ProductPublic[];
+  variantSiblings: ProductVariantSibling[];
+  publicCoupons: PublicHintCoupon[];
+}
+
+export interface StoreStatusSnapshot {
+  configured: boolean;
+  error: string | null;
+  categories: Category[];
+  products: ProductPublic[];
+  stats: {
+    total: number;
+    working: number;
+    updating: number;
+    maintenance: number;
+    free: number;
+  };
 }
 
 export interface QuickSearchProductItem {
@@ -117,6 +209,7 @@ export interface QuickSearchProductItem {
   slug: string;
   price: number;
   product_mode: ProductPublic["product_mode"];
+  operational_status?: OperationalStatus;
   is_on_sale: boolean;
   available_keys: number;
   badge_text: string | null;
@@ -159,53 +252,113 @@ export async function getHomeCatalogSnapshot(): Promise<HomeCatalogSnapshot> {
   }
 
   try {
-    const [
+    const fetchHomeRows = async (useLegacySchema: boolean) => {
+      if (useLegacySchema) {
+        return Promise.all([
+          supabase
+            .from("categories")
+            .select("*")
+            .eq("is_visible", true)
+            .order("sort_order", { ascending: true }),
+          supabase
+            .from("products_public")
+            .select(LEGACY_PRODUCT_CARD_SELECT)
+            .eq("is_visible", true)
+            .order("is_featured", { ascending: false })
+            .order("sort_order", { ascending: true })
+            .order("created_at", { ascending: false })
+            .limit(6),
+          supabase
+            .from("products_public")
+            .select(LEGACY_PRODUCT_CARD_SELECT)
+            .eq("is_visible", true)
+            .order("created_at", { ascending: false })
+            .limit(6),
+          supabase
+            .from("products_public")
+            .select(LEGACY_PRODUCT_CARD_SELECT)
+            .eq("is_visible", true)
+            .eq("is_on_sale", true)
+            .in("product_mode", ["free_link", "free_direct"])
+            .order("sort_order", { ascending: true })
+            .order("created_at", { ascending: false })
+            .limit(6),
+          supabase
+            .from("reviews")
+            .select("id, product_id, rating, comment, created_at, user_id")
+            .eq("is_visible", true)
+            .order("created_at", { ascending: false })
+            .limit(6),
+          supabase
+            .from("products_public")
+            .select("id", { count: "exact", head: true })
+            .eq("is_visible", true),
+        ]);
+      }
+
+      return Promise.all([
+        supabase
+          .from("categories")
+          .select("*")
+          .eq("is_visible", true)
+          .order("sort_order", { ascending: true }),
+        supabase
+          .from("products_public")
+          .select(PRODUCT_CARD_SELECT)
+          .eq("is_visible", true)
+          .eq("hide_from_store_grid", false)
+          .order("is_featured", { ascending: false })
+          .order("sort_order", { ascending: true })
+          .order("created_at", { ascending: false })
+          .limit(6),
+        supabase
+          .from("products_public")
+          .select(PRODUCT_CARD_SELECT)
+          .eq("is_visible", true)
+          .eq("hide_from_store_grid", false)
+          .order("created_at", { ascending: false })
+          .limit(6),
+        supabase
+          .from("products_public")
+          .select(PRODUCT_CARD_SELECT)
+          .eq("is_visible", true)
+          .eq("hide_from_store_grid", false)
+          .eq("is_on_sale", true)
+          .in("product_mode", ["free_link", "free_direct"])
+          .order("sort_order", { ascending: true })
+          .order("created_at", { ascending: false })
+          .limit(6),
+        supabase
+          .from("reviews")
+          .select("id, product_id, rating, comment, created_at, user_id")
+          .eq("is_visible", true)
+          .order("created_at", { ascending: false })
+          .limit(6),
+        supabase
+          .from("products_public")
+          .select("id", { count: "exact", head: true })
+          .eq("is_visible", true)
+          .eq("hide_from_store_grid", false),
+      ]);
+    };
+
+    let [
       categoriesRes,
       featuredRes,
       newestRes,
       freeRes,
       reviewsRes,
       countRes,
-    ] = await Promise.all([
-      supabase
-        .from("categories")
-        .select("*")
-        .eq("is_visible", true)
-        .order("sort_order", { ascending: true }),
-      supabase
-        .from("products_public")
-        .select(PRODUCT_CARD_SELECT)
-        .eq("is_visible", true)
-        .order("is_featured", { ascending: false })
-        .order("sort_order", { ascending: true })
-        .order("created_at", { ascending: false })
-        .limit(6),
-      supabase
-        .from("products_public")
-        .select(PRODUCT_CARD_SELECT)
-        .eq("is_visible", true)
-        .order("created_at", { ascending: false })
-        .limit(6),
-      supabase
-        .from("products_public")
-        .select(PRODUCT_CARD_SELECT)
-        .eq("is_visible", true)
-        .eq("is_on_sale", true)
-        .in("product_mode", ["free_link", "free_direct"])
-        .order("sort_order", { ascending: true })
-        .order("created_at", { ascending: false })
-        .limit(6),
-      supabase
-        .from("reviews")
-        .select("id, product_id, rating, comment, created_at, user_id")
-        .eq("is_visible", true)
-        .order("created_at", { ascending: false })
-        .limit(6),
-      supabase
-        .from("products_public")
-        .select("id", { count: "exact", head: true })
-        .eq("is_visible", true),
-    ]);
+    ] = await fetchHomeRows(false);
+
+    if (
+      (featuredRes.error && isMissingColumnError(featuredRes.error)) ||
+      (newestRes.error && isMissingColumnError(newestRes.error)) ||
+      (freeRes.error && isMissingColumnError(freeRes.error))
+    ) {
+      [categoriesRes, featuredRes, newestRes, freeRes, reviewsRes, countRes] =
+        await fetchHomeRows(true);
+    }
 
     if (categoriesRes.error || featuredRes.error) {
       return {
@@ -220,9 +373,15 @@ export async function getHomeCatalogSnapshot(): Promise<HomeCatalogSnapshot> {
       };
     }
 
-    const featuredProducts = (featuredRes.data ?? []).map(toCardProductPublic);
-    const newestProducts = (newestRes.data ?? []).map(toCardProductPublic);
-    const freeProducts = (freeRes.data ?? []).map(toCardProductPublic);
+    const featuredProducts = ((featuredRes.data ?? []) as ProductCardRow[]).map(
+      toCardProductPublic
+    );
+    const newestProducts = ((newestRes.data ?? []) as ProductCardRow[]).map(
+      toCardProductPublic
+    );
+    const freeProducts = ((freeRes.data ?? []) as ProductCardRow[]).map(
+      toCardProductPublic
+    );
     const productMetaById = new Map<string, { name: string; slug: string }>();
 
     for (const p of [...featuredProducts, ...newestProducts]) {
@@ -326,13 +485,25 @@ export async function getFilteredStoreCatalog(
 
     const buildFilteredQuery = (
       includeCount: boolean,
-      matchedCategory?: Category
+      matchedCategory?: Category,
+      useLegacySchema = false
     ) => {
-      let query = supabase
-        .from("products_public")
-        .select(PRODUCT_CARD_SELECT, includeCount ? { count: "exact" } : undefined)
-        .eq("is_visible", true);
-
+      let query = useLegacySchema
+        ? supabase
+            .from("products_public")
+            .select(
+              LEGACY_PRODUCT_CARD_SELECT,
+              includeCount ? { count: "exact" } : undefined
+            )
+            .eq("is_visible", true)
+        : supabase
+            .from("products_public")
+            .select(
+              PRODUCT_CARD_SELECT,
+              includeCount ? { count: "exact" } : undefined
+            )
+            .eq("is_visible", true)
+            .eq("hide_from_store_grid", false);
       if (matchedCategory) {
         query = query.eq("category_id", matchedCategory.id);
       }
@@ -340,7 +511,9 @@ export async function getFilteredStoreCatalog(
         query = query.eq("in_stock", true);
       }
       if (filters.mode === "paid") {
-        query = query.in("product_mode", ["paid_manual", "paid_auto"]);
+        query = query.in("product_mode", ["paid_manual", "paid_auto", "service"]);
+      } else if (filters.mode === "service") {
+        query = query.eq("product_mode", "service");
       } else if (filters.mode === "free") {
         query = query.in("product_mode", ["free_link", "free_direct"]);
       }
@@ -389,6 +562,7 @@ export async function getFilteredStoreCatalog(
     let rows: ProductCardRow[] | null = null;
     let count: number | null = null;
     let error: unknown = null;
+    let usedLegacySchema = false;
 
     if (filters.categorySlug) {
       const { data: categoriesData, error: catError } = await categoriesPromise;
@@ -422,17 +596,24 @@ export async function getFilteredStoreCatalog(
         };
       }
 
-      const listRes = await buildFilteredQuery(true, matchedCategory).range(
+      let listRes = await buildFilteredQuery(true, matchedCategory, false).range(
         paginationInitial.from,
         paginationInitial.to
       );
-      rows = listRes.data;
+      if (listRes.error && isMissingColumnError(listRes.error)) {
+        usedLegacySchema = true;
+        listRes = await buildFilteredQuery(true, matchedCategory, true).range(
+          paginationInitial.from,
+          paginationInitial.to
+        );
+      }
+      rows = (listRes.data as ProductCardRow[] | null) ?? null;
       count = listRes.count;
       error = listRes.error;
     } else {
-      const [catRes, listRes] = await Promise.all([
+      const [catRes, listResInitial] = await Promise.all([
         categoriesPromise,
-        buildFilteredQuery(true).range(
+        buildFilteredQuery(true, undefined, false).range(
           paginationInitial.from,
           paginationInitial.to
         ),
@@ -452,8 +633,17 @@ export async function getFilteredStoreCatalog(
         };
       }
 
+      let listRes = listResInitial;
+      if (listRes.error && isMissingColumnError(listRes.error)) {
+        usedLegacySchema = true;
+        listRes = await buildFilteredQuery(true, undefined, true).range(
+          paginationInitial.from,
+          paginationInitial.to
+        );
+      }
+
       categories = catRes.data ?? [];
-      rows = listRes.data;
+      rows = (listRes.data as ProductCardRow[] | null) ?? null;
       count = listRes.count;
       error = listRes.error;
     }
@@ -487,9 +677,12 @@ export async function getFilteredStoreCatalog(
     ) {
       const { data: clampedRows } = await buildFilteredQuery(
         false,
-        matchedCategory
+        matchedCategory,
+        usedLegacySchema
       ).range(clamped.from, clamped.to);
-      products = (clampedRows ?? []).map(toCardProductPublic);
+      products = ((clampedRows ?? []) as ProductCardRow[]).map(
+        toCardProductPublic
+      );
     }
 
     return {
@@ -534,11 +727,13 @@ export async function getProductDetailBySlug(
       category: null,
       reviews: [],
       relatedProducts: [],
+      variantSiblings: [],
+      publicCoupons: [],
     };
   }
 
   try {
-    const { data: product, error: productError } = await supabase
+    const { data: rawProduct, error: productError } = await supabase
       .from("products_public")
       .select("*")
       .eq("slug", slug)
@@ -553,10 +748,12 @@ export async function getProductDetailBySlug(
         category: null,
         reviews: [],
         relatedProducts: [],
+        variantSiblings: [],
+        publicCoupons: [],
       };
     }
 
-    if (!product) {
+    if (!rawProduct) {
       return {
         configured: true,
         error: null,
@@ -564,16 +761,169 @@ export async function getProductDetailBySlug(
         category: null,
         reviews: [],
         relatedProducts: [],
+        variantSiblings: [],
+        publicCoupons: [],
       };
     }
 
-    let relatedQuery = supabase
+    const productRecord = rawProduct as ProductPublic &
+      Partial<
+        Pick<
+          ProductPublic,
+          | "operational_status"
+          | "version_label"
+          | "download_visibility"
+          | "public_download_url"
+          | "warranty_label"
+          | "pre_purchase_note"
+          | "variant_group"
+          | "variant_label"
+          | "variant_sort_order"
+          | "hide_from_store_grid"
+          | "service_fields"
+          | "sla_hours"
+          | "sla_label"
+          | "volume_tiers"
+          | "allow_preorder"
+          | "flash_sale_price"
+          | "flash_sale_ends_at"
+          | "low_stock_threshold"
+        >
+      >;
+    const hasV6Columns = typeof productRecord.operational_status === "string";
+    const product: ProductPublic = {
+      ...productRecord,
+      operational_status: productRecord.operational_status ?? "working",
+      version_label: productRecord.version_label ?? "",
+      download_visibility: productRecord.download_visibility ?? "buyers_only",
+      public_download_url: productRecord.public_download_url ?? null,
+      warranty_label: productRecord.warranty_label ?? "",
+      pre_purchase_note: productRecord.pre_purchase_note ?? "",
+      variant_group: productRecord.variant_group ?? null,
+      variant_label: productRecord.variant_label ?? "",
+      variant_sort_order: productRecord.variant_sort_order ?? 0,
+      hide_from_store_grid: productRecord.hide_from_store_grid ?? false,
+      service_fields: productRecord.service_fields ?? [],
+      sla_hours: productRecord.sla_hours ?? null,
+      sla_label: productRecord.sla_label ?? "",
+      volume_tiers: productRecord.volume_tiers ?? [],
+      allow_preorder: productRecord.allow_preorder ?? false,
+      flash_sale_price: productRecord.flash_sale_price ?? null,
+      flash_sale_ends_at: productRecord.flash_sale_ends_at ?? null,
+      low_stock_threshold: productRecord.low_stock_threshold ?? 3,
+    };
+
+    const variantGroup =
+      typeof product.variant_group === "string" && product.variant_group.trim()
+        ? product.variant_group.trim()
+        : null;
+
+    let relatedProducts: ProductPublic[] = [];
+    if (hasV6Columns) {
+      let relatedQuery = supabase
+        .from("products_public")
+        .select(PRODUCT_CARD_SELECT)
+        .eq("is_visible", true)
+        .eq("hide_from_store_grid", false)
+        .neq("id", product.id);
+      if (variantGroup && /^[a-z0-9-]+$/.test(variantGroup)) {
+        relatedQuery = relatedQuery.or(
+          `variant_group.is.null,variant_group.neq.${variantGroup}`
+        );
+      }
+      if (product.category_id) {
+        relatedQuery = relatedQuery.eq("category_id", product.category_id);
+      }
+      const relatedPromise = relatedQuery
+        .order("is_featured", { ascending: false })
+        .order("sold_count", { ascending: false })
+        .limit(3);
+
+      const [categoryRes, reviewsRes, relatedRes, siblingsRes, couponsRes] =
+        await Promise.all([
+          product.category_id
+            ? supabase
+                .from("categories")
+                .select("name, slug")
+                .eq("id", product.category_id)
+                .eq("is_visible", true)
+                .maybeSingle()
+            : Promise.resolve({ data: null, error: null }),
+          supabase
+            .from("reviews")
+            .select("id, rating, comment, created_at, user_id")
+            .eq("product_id", product.id)
+            .eq("is_visible", true)
+            .order("created_at", { ascending: false })
+            .limit(20),
+          relatedPromise,
+          variantGroup
+            ? supabase
+                .from("products_public")
+                .select(
+                  "id, name, slug, price, original_price, product_mode, operational_status, available_keys, in_stock, variant_label, variant_sort_order"
+                )
+                .eq("is_visible", true)
+                .eq("variant_group", variantGroup)
+                .order("variant_sort_order", { ascending: true })
+                .order("price", { ascending: true })
+                .order("created_at", { ascending: true })
+            : Promise.resolve({
+                data: [] as ProductVariantSibling[],
+                error: null,
+              }),
+          supabase
+            .rpc("get_public_hint_coupons", { p_product_id: product.id })
+            .then(
+              (res) => res,
+              () => ({ data: [] as PublicHintCoupon[], error: null })
+            ),
+        ]);
+
+      const reviews: ProductDetailReview[] = (reviewsRes.data ?? []).map(
+        (r) => ({
+          id: r.id,
+          rating: r.rating,
+          comment: r.comment,
+          created_at: r.created_at,
+          reviewerLabel: `Thành viên #${r.user_id.slice(0, 6).toUpperCase()}`,
+        })
+      );
+
+      relatedProducts = (relatedRes.data ?? []).map(toCardProductPublic);
+      const variantSiblings = (
+        !siblingsRes.error && Array.isArray(siblingsRes.data)
+          ? siblingsRes.data
+          : []
+      ) as ProductVariantSibling[];
+      const publicCoupons = (
+        !couponsRes.error && Array.isArray(couponsRes.data)
+          ? couponsRes.data
+          : []
+      ) as PublicHintCoupon[];
+
+      return {
+        configured: true,
+        error: null,
+        product,
+        category: categoryRes.data ?? null,
+        reviews,
+        relatedProducts,
+        variantSiblings,
+        publicCoupons,
+      };
+    }
+
+    let legacyRelatedQuery = supabase
       .from("products_public")
-      .select(PRODUCT_CARD_SELECT)
+      .select(LEGACY_PRODUCT_CARD_SELECT)
       .eq("is_visible", true)
       .neq("id", product.id);
     if (product.category_id) {
-      relatedQuery = relatedQuery.eq("category_id", product.category_id);
+      legacyRelatedQuery = legacyRelatedQuery.eq(
+        "category_id",
+        product.category_id
+      );
     }
 
     const [categoryRes, reviewsRes, relatedRes] = await Promise.all([
@@ -592,7 +942,7 @@ export async function getProductDetailBySlug(
         .eq("is_visible", true)
         .order("created_at", { ascending: false })
         .limit(20),
-      relatedQuery
+      legacyRelatedQuery
         .order("is_featured", { ascending: false })
         .order("sold_count", { ascending: false })
         .limit(3),
@@ -606,7 +956,7 @@ export async function getProductDetailBySlug(
       reviewerLabel: `Thành viên #${r.user_id.slice(0, 6).toUpperCase()}`,
     }));
 
-    const relatedProducts = (relatedRes.data ?? []).map(toCardProductPublic);
+    relatedProducts = (relatedRes.data ?? []).map(toCardProductPublic);
 
     return {
       configured: true,
@@ -615,6 +965,8 @@ export async function getProductDetailBySlug(
       category: categoryRes.data ?? null,
       reviews,
       relatedProducts,
+      variantSiblings: [],
+      publicCoupons: [],
     };
   } catch {
     return {
@@ -624,6 +976,101 @@ export async function getProductDetailBySlug(
       category: null,
       reviews: [],
       relatedProducts: [],
+      variantSiblings: [],
+      publicCoupons: [],
+    };
+  }
+}
+
+export async function getStoreStatusSnapshot(): Promise<StoreStatusSnapshot> {
+  "use cache";
+  cacheTag(CATALOG_CACHE_TAG);
+  cacheLife("hours");
+
+  const supabase = getAnonSupabase();
+  if (!supabase) {
+    return {
+      configured: false,
+      error: null,
+      categories: [],
+      products: [],
+      stats: { total: 0, working: 0, updating: 0, maintenance: 0, free: 0 },
+    };
+  }
+
+  try {
+    const [catRes, initialProductsRes] = await Promise.all([
+      supabase
+        .from("categories")
+        .select("*")
+        .eq("is_visible", true)
+        .order("sort_order", { ascending: true }),
+      supabase
+        .from("products_public")
+        .select(PRODUCT_CARD_SELECT)
+        .eq("is_visible", true)
+        .order("sort_order", { ascending: true })
+        .order("updated_at", { ascending: false }),
+    ]);
+
+    let productsData = initialProductsRes.data as ProductCardRow[] | null;
+    let productsError = initialProductsRes.error;
+
+    if (productsError && isMissingColumnError(productsError)) {
+      const legacyRes = await supabase
+        .from("products_public")
+        .select(LEGACY_PRODUCT_CARD_SELECT)
+        .eq("is_visible", true)
+        .order("sort_order", { ascending: true })
+        .order("updated_at", { ascending: false });
+      productsData = legacyRes.data as ProductCardRow[] | null;
+      productsError = legacyRes.error;
+    }
+
+    if (catRes.error || productsError) {
+      return {
+        configured: true,
+        error: "Không thể tải bảng trạng thái dịch vụ lúc này.",
+        categories: [],
+        products: [],
+        stats: { total: 0, working: 0, updating: 0, maintenance: 0, free: 0 },
+      };
+    }
+
+    const products = (productsData ?? []).map(toCardProductPublic);
+    const working = products.filter(
+      (p) => (p.operational_status ?? "working") === "working"
+    ).length;
+    const updating = products.filter(
+      (p) => p.operational_status === "updating"
+    ).length;
+    const maintenance = products.filter(
+      (p) => p.operational_status === "maintenance"
+    ).length;
+    const free = products.filter(
+      (p) => p.product_mode === "free_link" || p.product_mode === "free_direct"
+    ).length;
+
+    return {
+      configured: true,
+      error: null,
+      categories: catRes.data ?? [],
+      products,
+      stats: {
+        total: products.length,
+        working,
+        updating,
+        maintenance,
+        free,
+      },
+    };
+  } catch {
+    return {
+      configured: true,
+      error: "Kết nối tới máy chủ dữ liệu thất bại.",
+      categories: [],
+      products: [],
+      stats: { total: 0, working: 0, updating: 0, maintenance: 0, free: 0 },
     };
   }
 }
@@ -654,13 +1101,32 @@ export async function searchQuickProducts(
     const { data, error } = await supabase
       .from("products_public")
       .select(
-        "id, name, slug, price, product_mode, is_on_sale, available_keys, badge_text"
+        "id, name, slug, price, product_mode, operational_status, is_on_sale, available_keys, badge_text"
       )
       .eq("is_visible", true)
+      .eq("hide_from_store_grid", false)
       .or(orFilter)
       .order("is_featured", { ascending: false })
       .order("sold_count", { ascending: false })
       .limit(5);
+
+    if (error && isMissingColumnError(error)) {
+      const legacyRes = await supabase
+        .from("products_public")
+        .select(
+          "id, name, slug, price, product_mode, is_on_sale, available_keys, badge_text"
+        )
+        .eq("is_visible", true)
+        .or(orFilter)
+        .order("is_featured", { ascending: false })
+        .order("sold_count", { ascending: false })
+        .limit(5);
+
+      if (legacyRes.error || !legacyRes.data) {
+        return [];
+      }
+      return legacyRes.data;
+    }
 
     if (error || !data) {
       return [];

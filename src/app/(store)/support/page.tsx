@@ -274,8 +274,20 @@ export default async function SupportPage() {
 
       <div className="flex flex-wrap gap-3 text-xs">
         <Link
-          href="/deposit"
+          href="/tickets"
           className="rounded-xl bg-[var(--accent-primary)] px-4 py-2 font-semibold text-white transition hover:brightness-110"
+        >
+          Mở Ticket hỗ trợ / bảo hành
+        </Link>
+        <Link
+          href="/status"
+          className="rounded-xl border border-white/10 bg-[var(--bg-secondary)] px-4 py-2 font-medium text-slate-200 transition-colors hover:border-[var(--accent-primary)]/50"
+        >
+          Trạng thái Mod &amp; Key
+        </Link>
+        <Link
+          href="/deposit"
+          className="rounded-xl border border-white/10 bg-[var(--bg-secondary)] px-4 py-2 font-medium text-slate-200 transition-colors hover:border-[var(--accent-primary)]/50"
         >
           Nạp tiền vào ví
         </Link>

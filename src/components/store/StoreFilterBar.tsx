@@ -19,7 +19,7 @@ export interface StoreCategoryOption {
   slug: string;
 }
 
-export type StorePricingMode = "all" | "paid" | "free";
+export type StorePricingMode = "all" | "paid" | "service" | "free";
 
 interface StoreFilterBarProps {
   categories: StoreCategoryOption[];
@@ -36,8 +36,9 @@ interface StoreFilterBarProps {
 
 const MODE_OPTIONS: readonly { value: StorePricingMode; label: string }[] = [
   { value: "all", label: "Tất cả" },
-  { value: "paid", label: "Key Trả phí" },
-  { value: "free", label: "Key Miễn phí & Vượt link" },
+  { value: "paid", label: "Trả phí & Dịch vụ" },
+  { value: "service", label: "Dịch vụ (SLA)" },
+  { value: "free", label: "Key Free" },
 ] as const;
 
 const SORT_LABELS: Record<string, string> = {

@@ -1,4 +1,5 @@
 import { NextResponse, type NextRequest } from "next/server";
+import { dispatchAdminAlert } from "@/lib/notifications/admin-alerts";
 import {
   isBankWebhookConfigured,
   parseBankWebhookPayload,
@@ -160,21 +161,7 @@ export async function POST(request: NextRequest) {
       continue;
     }
 
-    if (pendingDeposit.amount !== event.amount) {
-      try {
-        await admin
-          .from("deposits")
-          .update({
-            error_note: `Nhận chuyển khoản tự động nhưng lệch số tiền (nhận ${event.amount.toLocaleString("vi-VN")} ₫ / yêu cầu ${pendingDeposit.amount.toLocaleString("vi-VN")} ₫) — chờ Admin kiểm tra`,
-            zp_trans_id: event.bankRef,
-            raw_callback: event.raw as Json,
-          })
-          .eq("id", pendingDeposit.id)
-          .eq("status", "pending");
-      } catch {
-        // Giữ nguyên đơn ở trạng thái pending nếu không thể ghi chú lệch tiền
-      }
-
+    if (event.amount < 1_000 || event.amount > 500_000_000) {
       results.push({
         bankRef: event.bankRef,
         provider: event.provider,
@@ -195,6 +182,17 @@ export async function POST(request: NextRequest) {
 
     // Zero-migration fallback for databases still on v4.2 schema (0001..0008)
     if (rpcRes.error && isMissingBankWebhookRpcError(rpcRes.error)) {
+      if (pendingDeposit.amount !== event.amount) {
+        results.push({
+          bankRef: event.bankRef,
+          provider: event.provider,
+          amount: event.amount,
+          codes: event.codes,
+          outcome: "amount_mismatch",
+          depositId: pendingDeposit.id,
+        });
+        continue;
+      }
       rpcRes = await admin.rpc("credit_wallet_from_zalopay", {
         p_app_trans_id: pendingDeposit.app_trans_id,
         p_zp_trans_id: event.bankRef,
@@ -220,10 +218,30 @@ export async function POST(request: NextRequest) {
       continue;
     }
 
-    const rpcData = rpcRes.data as { already_paid?: boolean } | null;
+    const rpcData = rpcRes.data as {
+      already_paid?: boolean;
+      requested_amount?: number;
+      amount_diff?: number;
+    } | null;
     const alreadyPaid = rpcData?.already_paid === true;
     if (!alreadyPaid) {
       creditedCount += 1;
+      const diff = typeof rpcData?.amount_diff === "number" ? rpcData.amount_diff : 0;
+      const diffTag =
+        diff > 0
+          ? ` (Chuyển dư +${diff.toLocaleString("vi-VN")} ₫)`
+          : diff < 0
+            ? ` (Chuyển thiếu ${Math.abs(diff).toLocaleString("vi-VN")} ₫)`
+            : "";
+
+      void dispatchAdminAlert({
+        kind: "deposit",
+        title: `Nạp ví tự động +${event.amount.toLocaleString("vi-VN")} ₫${diffTag}`,
+        lines: [
+          `Kênh: ${event.provider.toUpperCase()} • Mã CK: ${pendingDeposit.transfer_note ?? pendingDeposit.app_trans_id}`,
+          `Ref: ${event.bankRef}`,
+        ],
+      });
     }
 
     results.push({

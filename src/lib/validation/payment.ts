@@ -1,5 +1,9 @@
 import { z } from "zod";
-import type { DepositStatus, WalletTransactionType } from "@/lib/supabase/types";
+import type {
+  DepositStatus,
+  WalletTransactionType,
+  WithdrawalStatus,
+} from "@/lib/supabase/types";
 
 export const DEPOSIT_TTL_MINUTES = 15;
 export const DEPOSIT_EXPIRY_GRACE_MINUTES = 5;
@@ -11,6 +15,8 @@ export const WALLET_TRANSACTION_TYPES = [
   "refund",
   "admin_credit",
   "admin_debit",
+  "withdrawal",
+  "withdrawal_refund",
 ] as const satisfies readonly WalletTransactionType[];
 
 export const WALLET_TRANSACTION_TYPE_LABELS: Record<
@@ -22,6 +28,15 @@ export const WALLET_TRANSACTION_TYPE_LABELS: Record<
   refund: "Hoàn tiền",
   admin_credit: "Admin cộng tiền",
   admin_debit: "Admin trừ tiền",
+  withdrawal: "Rút tiền (Tạm giữ)",
+  withdrawal_refund: "Hoàn tiền rút ví",
+};
+
+export const WITHDRAWAL_STATUS_LABELS: Record<WithdrawalStatus, string> = {
+  pending: "Chờ chuyển khoản",
+  completed: "Đã chuyển tiền",
+  rejected: "Từ chối (Đã hoàn ví)",
+  cancelled: "Đã hủy (Đã hoàn ví)",
 };
 
 export const DEPOSIT_STATUS_LABELS: Record<DepositStatus, string> = {

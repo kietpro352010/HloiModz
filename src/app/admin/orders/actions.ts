@@ -96,6 +96,7 @@ export async function adminApproveManualOrderAction(
     revalidatePath("/admin/orders");
     revalidatePath("/admin");
     revalidatePath("/orders");
+    revalidatePath("/library");
     revalidatePath("/admin/products");
     revalidatePath("/store");
     revalidatePath("/");
@@ -114,6 +115,50 @@ export async function adminApproveManualOrderAction(
     return {
       ok: false,
       message: "Lỗi hệ thống khi duyệt đơn hàng thủ công.",
+    };
+  }
+}
+
+export async function adminStartOrderProcessingAction(
+  orderId: string
+): Promise<{ ok: boolean; message: string }> {
+  try {
+    await requirePermission("manage_orders");
+    const validId = z.string().uuid("Mã đơn hàng không hợp lệ.").safeParse(orderId);
+    if (!validId.success) {
+      return { ok: false, message: "Mã đơn hàng không hợp lệ." };
+    }
+
+    const supabase = await tryCreateClient();
+    if (!supabase) {
+      return { ok: false, message: "Chưa cấu hình kết nối Supabase." };
+    }
+
+    const { error } = await supabase.rpc("admin_start_order_processing", {
+      p_order_id: validId.data,
+    });
+
+    if (error) {
+      return { ok: false, message: mapRpcErrorToVietnamese(error) };
+    }
+
+    revalidatePath("/admin/orders");
+    revalidatePath("/admin");
+    revalidatePath("/orders");
+    revalidatePath("/library");
+
+    return {
+      ok: true,
+      message:
+        "Đã chuyển đơn sang trạng thái Đang xử lý (đã khóa quyền tự hủy SLA).",
+    };
+  } catch (err) {
+    if (err instanceof AuthorizationError) {
+      return { ok: false, message: err.message };
+    }
+    return {
+      ok: false,
+      message: "Lỗi hệ thống khi nhận xử lý đơn hàng.",
     };
   }
 }

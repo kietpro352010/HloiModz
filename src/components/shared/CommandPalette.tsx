@@ -1,12 +1,14 @@
 "use client";
 
 import {
+  Activity,
   ArrowRight,
   CornerDownLeft,
   Heart,
   HelpCircle,
   KeyRound,
   LayoutDashboard,
+  LifeBuoy,
   Loader2,
   LogIn,
   PackageCheck,
@@ -213,6 +215,14 @@ export function CommandPalette({
       keywords: "cua hang store san pham key",
     },
     {
+      id: "status",
+      label: "Trạng thái Mod & Key",
+      description: "Theo dõi tình trạng hoạt động, bảo trì và link tải Loader",
+      href: "/status",
+      icon: Activity,
+      keywords: "trang thai status bao tri hoat dong loader download version",
+    },
+    {
       id: "deposit",
       label: "Nạp tiền vào ví",
       description: "Chuyển khoản VietQR ngân hàng & cổng ZaloPay 24/7",
@@ -228,6 +238,34 @@ export function CommandPalette({
       icon: PackageCheck,
       keywords: "don hang orders hoa don license key",
     },
+    {
+      id: "cart",
+      label: "Giỏ hàng",
+      description: "Xem giỏ hàng và thanh toán nhiều sản phẩm cùng lúc",
+      href: "/cart",
+      icon: Store,
+      keywords: "gio hang cart checkout thanh toan nhieu san pham",
+    },
+    ...(isAuthenticated
+      ? [
+          {
+            id: "library",
+            label: "Kho sản phẩm đã mua",
+            description: "Truy cập tập trung toàn bộ Key, Tài khoản, Loader & Dịch vụ",
+            href: "/library",
+            icon: KeyRound,
+            keywords: "kho da mua library key tai khoan download dich vu",
+          },
+          {
+            id: "tickets",
+            label: "Ticket bảo hành / hỗ trợ",
+            description: "Gửi yêu cầu bảo hành key và trao đổi với đội ngũ Admin",
+            href: "/tickets",
+            icon: LifeBuoy,
+            keywords: "ticket bao hanh ho tro loi key warranty",
+          },
+        ]
+      : []),
     {
       id: "support",
       label: "Hỗ trợ khách hàng",

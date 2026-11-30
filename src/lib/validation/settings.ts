@@ -119,6 +119,7 @@ export const HomepageSectionsSchema = z.object({
   show_bottom_cta: z.boolean().optional().default(true),
   show_neon_particles: z.boolean().optional().default(true),
   show_floating_social_dock: z.boolean().optional().default(true),
+  show_recent_sales_toast: z.boolean().optional().default(false),
 });
 
 export const TrustItemSchema = z.object({
@@ -430,6 +431,24 @@ export const SupportSettingsSchema = z.object({
   tiktok_url: SafeHrefSchema.default(""),
   email: z.string().trim().email("Email hỗ trợ không hợp lệ.").or(z.literal("")),
   content_md: z.string().max(15000),
+  working_hours_start: z
+    .string()
+    .trim()
+    .regex(/^([01]\d|2[0-3]):[0-5]\d$/, "Giờ bắt đầu phải ở dạng HH:MM.")
+    .optional()
+    .default("08:00"),
+  working_hours_end: z
+    .string()
+    .trim()
+    .regex(/^([01]\d|2[0-3]):[0-5]\d$/, "Giờ kết thúc phải ở dạng HH:MM.")
+    .optional()
+    .default("23:00"),
+  anti_phishing_note: z
+    .string()
+    .trim()
+    .max(240, "Cảnh báo chống giả mạo tối đa 240 ký tự.")
+    .optional()
+    .default("Shop không bao giờ chủ động nhắn tin đòi mật khẩu hoặc mã OTP."),
 });
 
 export const PoliciesSettingsSchema = z.object({
@@ -617,6 +636,7 @@ export const DEFAULT_SITE_SETTINGS: SiteSettings = {
     show_bottom_cta: true,
     show_neon_particles: false,
     show_floating_social_dock: true,
+    show_recent_sales_toast: false,
   },
   storefront_content: DEFAULT_STOREFRONT_CONTENT,
   footer: DEFAULT_FOOTER_SETTINGS,
@@ -631,6 +651,10 @@ export const DEFAULT_SITE_SETTINGS: SiteSettings = {
     email: "support@hloimods.example",
     content_md:
       "## Hỗ trợ khách hàng HLoi Mods\n\nNếu gặp sự cố khi nạp ví hoặc kích hoạt License Key, vui lòng cung cấp mã đơn hàng (`HLOI-YYYYMMDD-XXXXXX`) qua kênh hỗ trợ.",
+    working_hours_start: "08:00",
+    working_hours_end: "23:00",
+    anti_phishing_note:
+      "Shop không bao giờ chủ động nhắn tin đòi mật khẩu hoặc mã OTP.",
   },
   bank_info: DEFAULT_BANK_INFO_SETTINGS,
   faq_items: DEFAULT_FAQ_ITEMS,

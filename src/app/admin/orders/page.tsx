@@ -69,6 +69,7 @@ async function OrdersAdminContent({
   const rawStatus = readParam(params, "status");
   const statusFilter: OrderStatus | "" =
     rawStatus === "pending_approval" ||
+    rawStatus === "in_progress" ||
     rawStatus === "completed" ||
     rawStatus === "refunded"
       ? rawStatus

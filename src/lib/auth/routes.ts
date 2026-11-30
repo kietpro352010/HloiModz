@@ -1,8 +1,10 @@
 export const PROTECTED_ROUTE_PREFIXES = [
   "/account",
+  "/library",
   "/deposit",
   "/transactions",
   "/orders",
+  "/tickets",
   "/admin",
 ] as const;
 

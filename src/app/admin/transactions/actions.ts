@@ -9,8 +9,10 @@ import { tryCreateAdminClient } from "@/lib/supabase/admin";
 import { tryCreateClient } from "@/lib/supabase/server";
 import { mapRpcErrorToVietnamese } from "@/lib/utils/errors";
 import {
+  adminWithdrawalReviewSchema,
   approveManualDepositSchema,
   rejectManualDepositSchema,
+  type AdminWithdrawalReviewInput,
   type ApproveManualDepositInput,
   type RejectManualDepositInput,
 } from "@/lib/validation/admin";
@@ -223,6 +225,59 @@ export async function adminRejectManualDepositAction(
     return {
       ok: false,
       message: "Lỗi hệ thống khi từ chối yêu cầu nạp tiền.",
+    };
+  }
+}
+
+export async function reviewWithdrawalRequestAction(
+  input: AdminWithdrawalReviewInput
+): Promise<{ ok: boolean; message: string }> {
+  try {
+    await requirePermission("manage_deposits");
+    const parsed = adminWithdrawalReviewSchema.safeParse(input);
+    if (!parsed.success) {
+      return {
+        ok: false,
+        message:
+          parsed.error.issues[0]?.message ?? "Dữ liệu xử lý rút tiền không hợp lệ.",
+      };
+    }
+
+    const supabase = await tryCreateClient();
+    if (!supabase) {
+      return { ok: false, message: "Chưa cấu hình kết nối Supabase." };
+    }
+
+    const { error } = await supabase.rpc("admin_review_withdrawal_request", {
+      p_request_id: parsed.data.requestId,
+      p_action: parsed.data.action,
+      p_admin_note: parsed.data.adminNote,
+    });
+
+    if (error) {
+      return { ok: false, message: mapRpcErrorToVietnamese(error) };
+    }
+
+    revalidatePath("/admin/transactions");
+    revalidatePath("/admin");
+    revalidatePath("/admin/users");
+    revalidatePath("/deposit");
+    revalidatePath("/transactions");
+
+    return {
+      ok: true,
+      message:
+        parsed.data.action === "approve"
+          ? "Đã xác nhận giải ngân yêu cầu rút tiền."
+          : "Đã từ chối yêu cầu và hoàn trả số dư về ví thành viên.",
+    };
+  } catch (err) {
+    if (err instanceof AuthorizationError) {
+      return { ok: false, message: err.message };
+    }
+    return {
+      ok: false,
+      message: "Lỗi hệ thống khi xử lý yêu cầu rút tiền.",
     };
   }
 }

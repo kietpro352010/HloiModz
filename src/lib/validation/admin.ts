@@ -120,9 +120,52 @@ export const categoryUpsertSchema = z.object({
 export const PRODUCT_MODE_VALUES = [
   "paid_manual",
   "paid_auto",
+  "service",
   "free_link",
   "free_direct",
 ] as const;
+
+export const serviceFieldSchema = z.object({
+  id: z
+    .string()
+    .trim()
+    .min(1, "Mã trường dịch vụ không được trống.")
+    .max(40, "Mã trường tối đa 40 ký tự.")
+    .regex(/^[a-z0-9_]+$/i, "Mã trường chỉ gồm chữ, số và dấu gạch dưới."),
+  label: z
+    .string()
+    .trim()
+    .min(1, "Nhãn trường dịch vụ không được trống.")
+    .max(80, "Nhãn trường tối đa 80 ký tự."),
+  placeholder: z
+    .string()
+    .trim()
+    .max(120, "Gợi ý tối đa 120 ký tự.")
+    .optional()
+    .default(""),
+  required: z.boolean().optional().default(true),
+});
+
+export const volumeTierSchema = z.object({
+  min_qty: z
+    .number({ error: "Số lượng tối thiểu phải là số nguyên." })
+    .int("Số lượng tối thiểu phải là số nguyên.")
+    .min(2, "Mức giá sỉ áp dụng từ 2 sản phẩm trở lên.")
+    .max(10, "Mỗi đơn mua tối đa 10 sản phẩm."),
+  unit_price: z
+    .number({ error: "Đơn giá sỉ phải là số nguyên VND." })
+    .int("Đơn giá sỉ phải là số nguyên VND.")
+    .min(0, "Đơn giá sỉ không được âm.")
+    .max(1_000_000_000, "Đơn giá sỉ vượt quá giới hạn."),
+});
+
+export const OPERATIONAL_STATUS_VALUES = [
+  "working",
+  "updating",
+  "maintenance",
+] as const;
+
+export const DOWNLOAD_VISIBILITY_VALUES = ["public", "buyers_only"] as const;
 
 export const productUpsertSchema = z
   .object({
@@ -175,6 +218,122 @@ export const productUpsertSchema = z
       .nullable()
       .optional()
       .transform((v) => (!v || v === "" ? null : v)),
+    operational_status: z
+      .enum(OPERATIONAL_STATUS_VALUES, {
+        error: "Trạng thái vận hành không hợp lệ.",
+      })
+      .optional()
+      .default("working"),
+    version_label: z
+      .string()
+      .trim()
+      .max(40, "Nhãn phiên bản tối đa 40 ký tự.")
+      .optional()
+      .default(""),
+    download_url: SafeHrefSchema.nullable()
+      .optional()
+      .transform((v) => (!v || v === "" ? null : v)),
+    download_visibility: z
+      .enum(DOWNLOAD_VISIBILITY_VALUES, {
+        error: "Quyền xem link tải Loader không hợp lệ.",
+      })
+      .optional()
+      .default("buyers_only"),
+    warranty_label: z
+      .string()
+      .trim()
+      .max(80, "Nhãn bảo hành tối đa 80 ký tự.")
+      .optional()
+      .default(""),
+    pre_purchase_note: z
+      .string()
+      .trim()
+      .max(600, "Lưu ý trước khi mua tối đa 600 ký tự.")
+      .optional()
+      .default(""),
+    variant_group: z
+      .union([
+        z
+          .string()
+          .trim()
+          .toLowerCase()
+          .max(80, "Mã nhóm gói tối đa 80 ký tự.")
+          .regex(
+            KEBAB_SLUG_REGEX,
+            "Mã nhóm gói phải ở dạng kebab-case (vd: gta-vip-menu)."
+          ),
+        z.literal(""),
+        z.null(),
+      ])
+      .optional()
+      .transform((v) => (!v || v === "" ? null : v)),
+    variant_label: z
+      .string()
+      .trim()
+      .max(40, "Nhãn gói/thời hạn tối đa 40 ký tự.")
+      .optional()
+      .default(""),
+    variant_sort_order: z
+      .number({ error: "Thứ tự gói phải là số nguyên." })
+      .int("Thứ tự gói phải là số nguyên.")
+      .min(0, "Thứ tự gói tối thiểu là 0.")
+      .max(1000, "Thứ tự gói tối đa 1.000.")
+      .optional()
+      .default(0),
+    hide_from_store_grid: z.boolean().optional().default(false),
+    service_fields: z
+      .array(serviceFieldSchema)
+      .max(6, "Tối đa 6 trường thông tin dịch vụ.")
+      .optional()
+      .default([]),
+    sla_hours: z
+      .number({ error: "Cam kết SLA phải là số nguyên giờ." })
+      .int("Cam kết SLA phải là số nguyên giờ.")
+      .min(1, "Thời gian cam kết SLA tối thiểu 1 giờ.")
+      .max(720, "Thời gian cam kết SLA tối đa 720 giờ (30 ngày).")
+      .nullable()
+      .optional()
+      .transform((v) => (v === undefined ? null : v)),
+    sla_label: z
+      .string()
+      .trim()
+      .max(100, "Nhãn cam kết SLA tối đa 100 ký tự.")
+      .optional()
+      .default(""),
+    volume_tiers: z
+      .array(volumeTierSchema)
+      .max(5, "Tối đa 5 mức giá sỉ theo số lượng.")
+      .optional()
+      .default([]),
+    allow_preorder: z.boolean().optional().default(false),
+    flash_sale_price: z
+      .number({ error: "Giá Flash Sale phải là số nguyên VND." })
+      .int("Giá Flash Sale phải là số nguyên VND.")
+      .min(0, "Giá Flash Sale không được âm.")
+      .max(1_000_000_000, "Giá Flash Sale vượt quá giới hạn.")
+      .nullable()
+      .optional()
+      .transform((v) => (v === undefined ? null : v)),
+    flash_sale_ends_at: z
+      .string()
+      .trim()
+      .nullable()
+      .optional()
+      .transform((v) => (!v || v === "" ? null : v)),
+    low_stock_threshold: z
+      .number({ error: "Ngưỡng sắp hết hàng phải là số nguyên." })
+      .int("Ngưỡng sắp hết hàng phải là số nguyên.")
+      .min(0, "Ngưỡng sắp hết hàng tối thiểu 0.")
+      .max(1000, "Ngưỡng sắp hết hàng tối đa 1.000.")
+      .optional()
+      .default(3),
+    cost_price: z
+      .number({ error: "Giá vốn phải là số nguyên VND." })
+      .int("Giá vốn phải là số nguyên VND.")
+      .min(0, "Giá vốn không được âm.")
+      .max(1_000_000_000, "Giá vốn vượt quá giới hạn.")
+      .optional()
+      .default(0),
     price: z
       .number({ error: "Giá bán phải là số nguyên VND." })
       .int("Giá bán phải là số nguyên VND.")
@@ -222,6 +381,35 @@ export const productUpsertSchema = z
         code: "custom",
         path: ["free_public_code"],
         message: "Vui lòng nhập mã code miễn phí hiển thị cho khách.",
+      });
+    }
+    if (data.product_mode === "service" && data.price <= 0) {
+      ctx.addIssue({
+        code: "custom",
+        path: ["price"],
+        message: "Dịch vụ theo yêu cầu cần mức giá lớn hơn 0 ₫.",
+      });
+    }
+    if (
+      data.flash_sale_price !== null &&
+      data.flash_sale_price !== undefined &&
+      data.price > 0 &&
+      data.flash_sale_price >= data.price
+    ) {
+      ctx.addIssue({
+        code: "custom",
+        path: ["flash_sale_price"],
+        message: "Giá Flash Sale phải nhỏ hơn giá bán thông thường.",
+      });
+    }
+    if (
+      data.flash_sale_ends_at &&
+      Number.isNaN(Date.parse(data.flash_sale_ends_at))
+    ) {
+      ctx.addIssue({
+        code: "custom",
+        path: ["flash_sale_ends_at"],
+        message: "Thời điểm kết thúc Flash Sale không hợp lệ.",
       });
     }
   });
@@ -543,8 +731,212 @@ export function buildSafeStoragePath(prefix: string, fileName: string): string {
   return `${cleanPrefix}/${uniqueSuffix}-${baseName}${safeExt ? `.${safeExt}` : ""}`;
 }
 
+export const couponUpsertSchema = z
+  .object({
+    id: z.string().uuid("Mã coupon không hợp lệ.").optional(),
+    code: z
+      .string({ error: "Mã giảm giá không được để trống." })
+      .trim()
+      .toUpperCase()
+      .min(3, "Mã giảm giá tối thiểu 3 ký tự.")
+      .max(40, "Mã giảm giá tối đa 40 ký tự.")
+      .regex(
+        /^[A-Z0-9_-]{3,40}$/,
+        "Mã chỉ gồm chữ IN HOA, số, gạch ngang (-) hoặc gạch dưới (_)."
+      ),
+    title: z
+      .string()
+      .trim()
+      .max(120, "Mô tả ngắn tối đa 120 ký tự.")
+      .optional()
+      .default(""),
+    discount_type: z.enum(["percent", "fixed"], {
+      error: "Loại giảm giá phải là percent hoặc fixed.",
+    }),
+    discount_value: z
+      .number({ error: "Giá trị giảm phải là số nguyên dương." })
+      .int("Giá trị giảm phải là số nguyên.")
+      .min(1, "Giá trị giảm tối thiểu là 1.")
+      .max(1_000_000_000, "Giá trị giảm vượt quá giới hạn."),
+    max_discount_amount: z
+      .number({ error: "Mức giảm tối đa phải là số nguyên dương." })
+      .int("Mức giảm tối đa phải là số nguyên.")
+      .min(1, "Mức giảm tối đa phải lớn hơn 0.")
+      .max(1_000_000_000, "Mức giảm tối đa vượt giới hạn.")
+      .nullable()
+      .optional()
+      .transform((v) => (v === undefined ? null : v)),
+    min_order_amount: z
+      .number({ error: "Đơn tối thiểu phải là số nguyên VND." })
+      .int("Đơn tối thiểu phải là số nguyên.")
+      .min(0, "Đơn tối thiểu không được âm.")
+      .max(1_000_000_000, "Đơn tối thiểu vượt giới hạn.")
+      .optional()
+      .default(0),
+    product_id: z
+      .union([z.string().uuid("Sản phẩm áp dụng không hợp lệ."), z.literal(""), z.null()])
+      .optional()
+      .transform((v) => (!v || v === "" ? null : v)),
+    max_uses: z
+      .number({ error: "Tổng lượt dùng tối đa phải là số nguyên dương." })
+      .int("Tổng lượt dùng tối đa phải là số nguyên.")
+      .min(1, "Tổng lượt dùng tối thiểu là 1.")
+      .max(1_000_000, "Tổng lượt dùng tối đa 1.000.000.")
+      .nullable()
+      .optional()
+      .transform((v) => (v === undefined ? null : v)),
+    max_uses_per_user: z
+      .number({ error: "Giới hạn mỗi người phải là số nguyên." })
+      .int("Giới hạn mỗi người phải là số nguyên.")
+      .min(1, "Giới hạn mỗi người tối thiểu là 1.")
+      .max(100, "Giới hạn mỗi người tối đa 100.")
+      .optional()
+      .default(1),
+    is_active: z.boolean().optional().default(true),
+    is_public_hint: z.boolean().optional().default(false),
+    starts_at: z
+      .string()
+      .trim()
+      .nullable()
+      .optional()
+      .transform((v) => (!v || v === "" ? null : v)),
+    expires_at: z
+      .string()
+      .trim()
+      .nullable()
+      .optional()
+      .transform((v) => (!v || v === "" ? null : v)),
+  })
+  .superRefine((data, ctx) => {
+    if (data.discount_type === "percent" && data.discount_value > 100) {
+      ctx.addIssue({
+        code: "custom",
+        path: ["discount_value"],
+        message: "Mã giảm theo % chỉ từ 1 đến 100%.",
+      });
+    }
+    if (data.starts_at && Number.isNaN(Date.parse(data.starts_at))) {
+      ctx.addIssue({
+        code: "custom",
+        path: ["starts_at"],
+        message: "Thời gian bắt đầu không hợp lệ.",
+      });
+    }
+    if (data.expires_at && Number.isNaN(Date.parse(data.expires_at))) {
+      ctx.addIssue({
+        code: "custom",
+        path: ["expires_at"],
+        message: "Thời gian hết hạn không hợp lệ.",
+      });
+    }
+    if (data.starts_at && data.expires_at) {
+      if (Date.parse(data.expires_at) <= Date.parse(data.starts_at)) {
+        ctx.addIssue({
+          code: "custom",
+          path: ["expires_at"],
+          message: "Thời gian hết hạn phải sau thời gian bắt đầu.",
+        });
+      }
+    }
+  });
+
+const DISCORD_WEBHOOK_HOSTS = new Set([
+  "discord.com",
+  "discordapp.com",
+  "ptb.discord.com",
+  "canary.discord.com",
+]);
+
+function isSafeDiscordWebhookUrlOrEmpty(value: string): boolean {
+  const trimmed = value.trim();
+  if (!trimmed) return true;
+  try {
+    const parsed = new URL(trimmed);
+    return (
+      parsed.protocol === "https:" &&
+      DISCORD_WEBHOOK_HOSTS.has(parsed.hostname.toLowerCase()) &&
+      parsed.pathname.startsWith("/api/webhooks/")
+    );
+  } catch {
+    return false;
+  }
+}
+
+export const privateAlertSettingsSchema = z
+  .object({
+    telegram_enabled: z.boolean().default(false),
+    telegram_bot_token: z
+      .string()
+      .trim()
+      .max(200, "Bot Token tối đa 200 ký tự.")
+      .default(""),
+    telegram_chat_id: z
+      .string()
+      .trim()
+      .max(80, "Chat ID tối đa 80 ký tự.")
+      .default(""),
+    discord_enabled: z.boolean().default(false),
+    discord_webhook_url: z
+      .string()
+      .trim()
+      .max(500, "Discord Webhook URL tối đa 500 ký tự.")
+      .refine(
+        isSafeDiscordWebhookUrlOrEmpty,
+        "Discord Webhook URL phải là HTTPS thuộc domain discord.com/api/webhooks/..."
+      )
+      .default(""),
+    notify_on_order: z.boolean().default(true),
+    notify_on_deposit: z.boolean().default(true),
+    notify_on_withdrawal: z.boolean().default(true),
+    notify_on_ticket: z.boolean().default(true),
+    notify_on_low_stock: z.boolean().default(true),
+  })
+  .superRefine((data, ctx) => {
+    if (
+      data.telegram_enabled &&
+      (!data.telegram_bot_token || !data.telegram_chat_id)
+    ) {
+      ctx.addIssue({
+        code: "custom",
+        path: ["telegram_chat_id"],
+        message:
+          "Vui lòng nhập đầy đủ Bot Token và Chat ID khi bật cảnh báo Telegram.",
+      });
+    }
+    if (data.discord_enabled && !data.discord_webhook_url) {
+      ctx.addIssue({
+        code: "custom",
+        path: ["discord_webhook_url"],
+        message:
+          "Vui lòng nhập Discord Webhook URL khi bật cảnh báo Discord.",
+      });
+    }
+  });
+
+export const adminWithdrawalReviewSchema = z
+  .object({
+    requestId: z.string().uuid("Mã yêu cầu rút tiền không hợp lệ."),
+    action: z.enum(["approve", "reject"]),
+    adminNote: z
+      .string()
+      .trim()
+      .max(500, "Ghi chú xử lý tối đa 500 ký tự.")
+      .optional()
+      .default(""),
+  })
+  .superRefine((data, ctx) => {
+    if (data.action === "reject" && data.adminNote.length < 5) {
+      ctx.addIssue({
+        code: "custom",
+        path: ["adminNote"],
+        message: "Vui lòng nhập lý do từ chối tối thiểu 5 ký tự.",
+      });
+    }
+  });
+
 export type CategoryUpsertInput = z.input<typeof categoryUpsertSchema>;
 export type ProductUpsertInput = z.input<typeof productUpsertSchema>;
+export type CouponUpsertInput = z.input<typeof couponUpsertSchema>;
 export type ImportKeysInput = z.input<typeof importKeysSchema>;
 export type RefundOrderInput = z.input<typeof refundOrderSchema>;
 export type ApproveManualOrderInput = z.input<typeof approveManualOrderSchema>;
@@ -557,3 +949,5 @@ export type ResetUserPasswordInput = z.input<typeof resetUserPasswordSchema>;
 export type MusicTrackUpsertInput = z.input<typeof musicTrackUpsertSchema>;
 export type AppearanceSettingsInput = z.input<typeof appearanceSettingsSchema>;
 export type GeneralSettingsInput = z.input<typeof generalSettingsSchema>;
+export type PrivateAlertSettingsInput = z.input<typeof privateAlertSettingsSchema>;
+export type AdminWithdrawalReviewInput = z.input<typeof adminWithdrawalReviewSchema>;

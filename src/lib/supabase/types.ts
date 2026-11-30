@@ -27,23 +27,93 @@ export type StaffPermissions = Partial<Record<StaffPermissionKey, boolean>>;
 export type ProductMode =
   | "paid_manual"
   | "paid_auto"
+  | "service"
   | "free_link"
   | "free_direct";
+export type OperationalStatus = "working" | "updating" | "maintenance";
+export type DownloadVisibility = "public" | "buyers_only";
+export type CouponDiscountType = "percent" | "fixed";
+export type TicketStatus =
+  | "open"
+  | "staff_replied"
+  | "member_replied"
+  | "resolved"
+  | "closed";
+export type TicketCategory =
+  | "warranty"
+  | "key_issue"
+  | "deposit"
+  | "order_support"
+  | "other";
+export type TicketPriority = "normal" | "high";
+export type TicketSenderRole = "member" | "staff" | "admin";
 export type OrderFulfillmentMode = "manual" | "auto";
 export type ProductKeyStatus = "available" | "sold" | "revoked";
-export type OrderStatus = "pending_approval" | "completed" | "refunded";
+export type OrderStatus =
+  | "pending_approval"
+  | "in_progress"
+  | "completed"
+  | "refunded";
 export type DepositStatus =
   | "pending"
   | "paid"
   | "expired"
   | "failed"
   | "cancelled";
+export type WithdrawalStatus =
+  | "pending"
+  | "completed"
+  | "rejected"
+  | "cancelled";
+export type NotificationKind =
+  | "order"
+  | "service"
+  | "deposit"
+  | "withdrawal"
+  | "ticket"
+  | "system";
 export type WalletTransactionType =
   | "deposit"
   | "purchase"
   | "refund"
   | "admin_credit"
-  | "admin_debit";
+  | "admin_debit"
+  | "withdrawal"
+  | "withdrawal_refund";
+
+export interface ServiceFieldConfig {
+  id: string;
+  label: string;
+  placeholder?: string;
+  required?: boolean;
+}
+
+export interface VolumeTierConfig {
+  min_qty: number;
+  unit_price: number;
+}
+
+export interface PrivateAlertSettings {
+  telegram_enabled: boolean;
+  telegram_bot_token: string;
+  telegram_chat_id: string;
+  discord_enabled: boolean;
+  discord_webhook_url: string;
+  notify_on_order: boolean;
+  notify_on_deposit: boolean;
+  notify_on_withdrawal: boolean;
+  notify_on_ticket: boolean;
+  notify_on_low_stock: boolean;
+}
+
+export interface RecentAnonymizedSale {
+  order_id: string;
+  masked_buyer: string;
+  product_name: string;
+  product_slug: string;
+  quantity: number;
+  created_at: string;
+}
 
 export type Database = {
   __InternalSupabase: {
@@ -152,6 +222,25 @@ export type Database = {
           bypass_url: string | null;
           free_instruction: string;
           free_public_code: string | null;
+          operational_status: OperationalStatus;
+          version_label: string;
+          download_url: string | null;
+          download_visibility: DownloadVisibility;
+          warranty_label: string;
+          pre_purchase_note: string;
+          variant_group: string | null;
+          variant_label: string;
+          variant_sort_order: number;
+          hide_from_store_grid: boolean;
+          service_fields: Json;
+          sla_hours: number | null;
+          sla_label: string;
+          volume_tiers: Json;
+          allow_preorder: boolean;
+          flash_sale_price: number | null;
+          flash_sale_ends_at: string | null;
+          low_stock_threshold: number;
+          cost_price: number;
           created_at: string;
           updated_at: string;
         };
@@ -177,6 +266,25 @@ export type Database = {
           bypass_url?: string | null;
           free_instruction?: string;
           free_public_code?: string | null;
+          operational_status?: OperationalStatus;
+          version_label?: string;
+          download_url?: string | null;
+          download_visibility?: DownloadVisibility;
+          warranty_label?: string;
+          pre_purchase_note?: string;
+          variant_group?: string | null;
+          variant_label?: string;
+          variant_sort_order?: number;
+          hide_from_store_grid?: boolean;
+          service_fields?: Json;
+          sla_hours?: number | null;
+          sla_label?: string;
+          volume_tiers?: Json;
+          allow_preorder?: boolean;
+          flash_sale_price?: number | null;
+          flash_sale_ends_at?: string | null;
+          low_stock_threshold?: number;
+          cost_price?: number;
           created_at?: string;
           updated_at?: string;
         };
@@ -202,6 +310,25 @@ export type Database = {
           bypass_url?: string | null;
           free_instruction?: string;
           free_public_code?: string | null;
+          operational_status?: OperationalStatus;
+          version_label?: string;
+          download_url?: string | null;
+          download_visibility?: DownloadVisibility;
+          warranty_label?: string;
+          pre_purchase_note?: string;
+          variant_group?: string | null;
+          variant_label?: string;
+          variant_sort_order?: number;
+          hide_from_store_grid?: boolean;
+          service_fields?: Json;
+          sla_hours?: number | null;
+          sla_label?: string;
+          volume_tiers?: Json;
+          allow_preorder?: boolean;
+          flash_sale_price?: number | null;
+          flash_sale_ends_at?: string | null;
+          low_stock_threshold?: number;
+          cost_price?: number;
           created_at?: string;
           updated_at?: string;
         };
@@ -280,6 +407,10 @@ export type Database = {
           product_id: string;
           quantity: number;
           unit_price: number;
+          subtotal_amount: number;
+          discount_amount: number;
+          coupon_id: string | null;
+          coupon_code: string | null;
           total_amount: number;
           status: OrderStatus;
           fulfillment_mode: OrderFulfillmentMode;
@@ -287,6 +418,12 @@ export type Database = {
           admin_delivery_note: string | null;
           approved_at: string | null;
           approved_by: string | null;
+          batch_code: string | null;
+          service_inputs: Json;
+          sla_deadline_at: string | null;
+          started_at: string | null;
+          started_by: string | null;
+          is_preorder: boolean;
           idempotency_key: string;
           product_snapshot: Json;
           refund_reason: string | null;
@@ -302,6 +439,10 @@ export type Database = {
           product_id: string;
           quantity: number;
           unit_price: number;
+          subtotal_amount?: number;
+          discount_amount?: number;
+          coupon_id?: string | null;
+          coupon_code?: string | null;
           total_amount: number;
           status?: OrderStatus;
           fulfillment_mode?: OrderFulfillmentMode;
@@ -309,6 +450,12 @@ export type Database = {
           admin_delivery_note?: string | null;
           approved_at?: string | null;
           approved_by?: string | null;
+          batch_code?: string | null;
+          service_inputs?: Json;
+          sla_deadline_at?: string | null;
+          started_at?: string | null;
+          started_by?: string | null;
+          is_preorder?: boolean;
           idempotency_key: string;
           product_snapshot?: Json;
           refund_reason?: string | null;
@@ -324,6 +471,10 @@ export type Database = {
           product_id?: string;
           quantity?: number;
           unit_price?: number;
+          subtotal_amount?: number;
+          discount_amount?: number;
+          coupon_id?: string | null;
+          coupon_code?: string | null;
           total_amount?: number;
           status?: OrderStatus;
           fulfillment_mode?: OrderFulfillmentMode;
@@ -331,6 +482,12 @@ export type Database = {
           admin_delivery_note?: string | null;
           approved_at?: string | null;
           approved_by?: string | null;
+          batch_code?: string | null;
+          service_inputs?: Json;
+          sla_deadline_at?: string | null;
+          started_at?: string | null;
+          started_by?: string | null;
+          is_preorder?: boolean;
           idempotency_key?: string;
           product_snapshot?: Json;
           refund_reason?: string | null;
@@ -362,6 +519,7 @@ export type Database = {
           user_id: string;
           provider: string;
           amount: number;
+          requested_amount: number | null;
           status: DepositStatus;
           app_trans_id: string;
           zp_trans_id: string | null;
@@ -384,6 +542,7 @@ export type Database = {
           user_id: string;
           provider?: string;
           amount: number;
+          requested_amount?: number | null;
           status?: DepositStatus;
           app_trans_id: string;
           zp_trans_id?: string | null;
@@ -406,6 +565,7 @@ export type Database = {
           user_id?: string;
           provider?: string;
           amount?: number;
+          requested_amount?: number | null;
           status?: DepositStatus;
           app_trans_id?: string;
           zp_trans_id?: string | null;
@@ -653,6 +813,355 @@ export type Database = {
         };
         Relationships: [];
       };
+      coupons: {
+        Row: {
+          id: string;
+          code: string;
+          title: string;
+          discount_type: CouponDiscountType;
+          discount_value: number;
+          max_discount_amount: number | null;
+          min_order_amount: number;
+          product_id: string | null;
+          max_uses: number | null;
+          max_uses_per_user: number;
+          used_count: number;
+          is_active: boolean;
+          is_public_hint: boolean;
+          starts_at: string | null;
+          expires_at: string | null;
+          created_by: string | null;
+          created_at: string;
+          updated_at: string;
+        };
+        Insert: {
+          id?: string;
+          code: string;
+          title?: string;
+          discount_type: CouponDiscountType;
+          discount_value: number;
+          max_discount_amount?: number | null;
+          min_order_amount?: number;
+          product_id?: string | null;
+          max_uses?: number | null;
+          max_uses_per_user?: number;
+          used_count?: number;
+          is_active?: boolean;
+          is_public_hint?: boolean;
+          starts_at?: string | null;
+          expires_at?: string | null;
+          created_by?: string | null;
+          created_at?: string;
+          updated_at?: string;
+        };
+        Update: {
+          id?: string;
+          code?: string;
+          title?: string;
+          discount_type?: CouponDiscountType;
+          discount_value?: number;
+          max_discount_amount?: number | null;
+          min_order_amount?: number;
+          product_id?: string | null;
+          max_uses?: number | null;
+          max_uses_per_user?: number;
+          used_count?: number;
+          is_active?: boolean;
+          is_public_hint?: boolean;
+          starts_at?: string | null;
+          expires_at?: string | null;
+          created_by?: string | null;
+          created_at?: string;
+          updated_at?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "coupons_product_id_fkey";
+            columns: ["product_id"];
+            isOneToOne: false;
+            referencedRelation: "products";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
+      support_tickets: {
+        Row: {
+          id: string;
+          ticket_code: string;
+          user_id: string;
+          order_id: string | null;
+          category: TicketCategory;
+          subject: string;
+          status: TicketStatus;
+          priority: TicketPriority;
+          last_message_at: string;
+          resolved_at: string | null;
+          resolved_by: string | null;
+          created_at: string;
+          updated_at: string;
+        };
+        Insert: {
+          id?: string;
+          ticket_code: string;
+          user_id: string;
+          order_id?: string | null;
+          category: TicketCategory;
+          subject: string;
+          status?: TicketStatus;
+          priority?: TicketPriority;
+          last_message_at?: string;
+          resolved_at?: string | null;
+          resolved_by?: string | null;
+          created_at?: string;
+          updated_at?: string;
+        };
+        Update: {
+          id?: string;
+          ticket_code?: string;
+          user_id?: string;
+          order_id?: string | null;
+          category?: TicketCategory;
+          subject?: string;
+          status?: TicketStatus;
+          priority?: TicketPriority;
+          last_message_at?: string;
+          resolved_at?: string | null;
+          resolved_by?: string | null;
+          created_at?: string;
+          updated_at?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "support_tickets_user_id_fkey";
+            columns: ["user_id"];
+            isOneToOne: false;
+            referencedRelation: "profiles";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "support_tickets_order_id_fkey";
+            columns: ["order_id"];
+            isOneToOne: false;
+            referencedRelation: "orders";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
+      support_ticket_messages: {
+        Row: {
+          id: string;
+          ticket_id: string;
+          sender_id: string | null;
+          sender_role: TicketSenderRole;
+          body: string;
+          attachment_url: string | null;
+          created_at: string;
+        };
+        Insert: {
+          id?: string;
+          ticket_id: string;
+          sender_id?: string | null;
+          sender_role: TicketSenderRole;
+          body: string;
+          attachment_url?: string | null;
+          created_at?: string;
+        };
+        Update: {
+          id?: string;
+          ticket_id?: string;
+          sender_id?: string | null;
+          sender_role?: TicketSenderRole;
+          body?: string;
+          attachment_url?: string | null;
+          created_at?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "support_ticket_messages_ticket_id_fkey";
+            columns: ["ticket_id"];
+            isOneToOne: false;
+            referencedRelation: "support_tickets";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
+      order_costs: {
+        Row: {
+          order_id: string;
+          unit_cost: number;
+          total_cost: number;
+          created_at: string;
+        };
+        Insert: {
+          order_id: string;
+          unit_cost?: number;
+          total_cost?: number;
+          created_at?: string;
+        };
+        Update: {
+          order_id?: string;
+          unit_cost?: number;
+          total_cost?: number;
+          created_at?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "order_costs_order_id_fkey";
+            columns: ["order_id"];
+            isOneToOne: true;
+            referencedRelation: "orders";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
+      user_notifications: {
+        Row: {
+          id: string;
+          user_id: string;
+          kind: NotificationKind;
+          title: string;
+          body: string;
+          href: string;
+          is_read: boolean;
+          created_at: string;
+        };
+        Insert: {
+          id?: string;
+          user_id: string;
+          kind: NotificationKind;
+          title: string;
+          body?: string;
+          href?: string;
+          is_read?: boolean;
+          created_at?: string;
+        };
+        Update: {
+          id?: string;
+          user_id?: string;
+          kind?: NotificationKind;
+          title?: string;
+          body?: string;
+          href?: string;
+          is_read?: boolean;
+          created_at?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "user_notifications_user_id_fkey";
+            columns: ["user_id"];
+            isOneToOne: false;
+            referencedRelation: "profiles";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
+      withdrawal_requests: {
+        Row: {
+          id: string;
+          request_code: string;
+          user_id: string;
+          amount: number;
+          bank_name: string;
+          account_number: string;
+          account_holder: string;
+          user_note: string;
+          status: WithdrawalStatus;
+          admin_note: string | null;
+          reviewed_by: string | null;
+          reviewed_at: string | null;
+          created_at: string;
+          updated_at: string;
+        };
+        Insert: {
+          id?: string;
+          request_code: string;
+          user_id: string;
+          amount: number;
+          bank_name: string;
+          account_number: string;
+          account_holder: string;
+          user_note?: string;
+          status?: WithdrawalStatus;
+          admin_note?: string | null;
+          reviewed_by?: string | null;
+          reviewed_at?: string | null;
+          created_at?: string;
+          updated_at?: string;
+        };
+        Update: {
+          id?: string;
+          request_code?: string;
+          user_id?: string;
+          amount?: number;
+          bank_name?: string;
+          account_number?: string;
+          account_holder?: string;
+          user_note?: string;
+          status?: WithdrawalStatus;
+          admin_note?: string | null;
+          reviewed_by?: string | null;
+          reviewed_at?: string | null;
+          created_at?: string;
+          updated_at?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "withdrawal_requests_user_id_fkey";
+            columns: ["user_id"];
+            isOneToOne: false;
+            referencedRelation: "profiles";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
+      admin_private_settings: {
+        Row: {
+          id: number;
+          telegram_enabled: boolean;
+          telegram_bot_token: string;
+          telegram_chat_id: string;
+          discord_enabled: boolean;
+          discord_webhook_url: string;
+          notify_on_order: boolean;
+          notify_on_deposit: boolean;
+          notify_on_withdrawal: boolean;
+          notify_on_ticket: boolean;
+          notify_on_low_stock: boolean;
+          updated_by: string | null;
+          updated_at: string;
+        };
+        Insert: {
+          id?: number;
+          telegram_enabled?: boolean;
+          telegram_bot_token?: string;
+          telegram_chat_id?: string;
+          discord_enabled?: boolean;
+          discord_webhook_url?: string;
+          notify_on_order?: boolean;
+          notify_on_deposit?: boolean;
+          notify_on_withdrawal?: boolean;
+          notify_on_ticket?: boolean;
+          notify_on_low_stock?: boolean;
+          updated_by?: string | null;
+          updated_at?: string;
+        };
+        Update: {
+          id?: number;
+          telegram_enabled?: boolean;
+          telegram_bot_token?: string;
+          telegram_chat_id?: string;
+          discord_enabled?: boolean;
+          discord_webhook_url?: string;
+          notify_on_order?: boolean;
+          notify_on_deposit?: boolean;
+          notify_on_withdrawal?: boolean;
+          notify_on_ticket?: boolean;
+          notify_on_low_stock?: boolean;
+          updated_by?: string | null;
+          updated_at?: string;
+        };
+        Relationships: [];
+      };
     };
     Views: {
       products_public: {
@@ -684,6 +1193,24 @@ export type Database = {
           bypass_url: string | null;
           free_instruction: string;
           free_direct_code: string | null;
+          operational_status: OperationalStatus;
+          version_label: string;
+          download_visibility: DownloadVisibility;
+          public_download_url: string | null;
+          warranty_label: string;
+          pre_purchase_note: string;
+          variant_group: string | null;
+          variant_label: string;
+          variant_sort_order: number;
+          hide_from_store_grid: boolean;
+          service_fields: Json;
+          sla_hours: number | null;
+          sla_label: string;
+          volume_tiers: Json;
+          allow_preorder: boolean;
+          flash_sale_price: number | null;
+          flash_sale_ends_at: string | null;
+          low_stock_threshold: number;
         };
         Relationships: [
           {
@@ -730,7 +1257,82 @@ export type Database = {
           p_quantity: number;
           p_idempotency_key: string;
           p_customer_note?: string;
+          p_coupon_code?: string | null;
+          p_service_inputs?: Json;
         };
+        Returns: Json;
+      };
+      resolve_effective_unit_price: {
+        Args: {
+          p_base_price: number;
+          p_flash_sale_price: number | null;
+          p_flash_sale_ends_at: string | null;
+          p_volume_tiers: Json;
+          p_quantity: number;
+          p_now?: string;
+        };
+        Returns: number;
+      };
+      validate_and_normalize_service_inputs: {
+        Args: {
+          p_product_mode: string;
+          p_service_fields: Json;
+          p_raw_inputs: Json;
+        };
+        Returns: Json;
+      };
+      checkout_cart: {
+        Args: {
+          p_items: Json;
+          p_idempotency_key: string;
+          p_coupon_code?: string | null;
+        };
+        Returns: Json;
+      };
+      admin_start_order_processing: {
+        Args: { p_order_id: string };
+        Returns: Json;
+      };
+      cancel_overdue_service_order: {
+        Args: { p_order_id: string };
+        Returns: Json;
+      };
+      mark_notifications_read: {
+        Args: { p_notification_ids?: string[] | null };
+        Returns: Json;
+      };
+      create_withdrawal_request: {
+        Args: {
+          p_amount: number;
+          p_bank_name: string;
+          p_account_number: string;
+          p_account_holder: string;
+          p_user_note?: string;
+        };
+        Returns: Json;
+      };
+      cancel_my_withdrawal_request: {
+        Args: { p_request_id: string };
+        Returns: Json;
+      };
+      admin_review_withdrawal_request: {
+        Args: {
+          p_request_id: string;
+          p_action: string;
+          p_admin_note?: string;
+        };
+        Returns: Json;
+      };
+      get_recent_anonymized_sales: {
+        Args: { p_limit?: number };
+        Returns: RecentAnonymizedSale[];
+      };
+      admin_get_private_alert_settings: {
+        Args: Record<string, never>;
+        Returns: Json;
+      };
+      admin_save_private_alert_settings: {
+        Args: { p_payload: Json };
         Returns: Json;
       };
       credit_wallet_from_zalopay: {
@@ -876,6 +1478,61 @@ export type Database = {
         Args: { p_user_id: string };
         Returns: Json;
       };
+      get_public_download_url: {
+        Args: { p_product_id: string };
+        Returns: string | null;
+      };
+      admin_get_product_private_fields: {
+        Args: { p_product_id: string };
+        Returns: Json;
+      };
+      get_public_hint_coupons: {
+        Args: { p_product_id?: string | null };
+        Returns: {
+          id: string;
+          code: string;
+          title: string;
+          discount_type: CouponDiscountType;
+          discount_value: number;
+          max_discount_amount: number | null;
+          min_order_amount: number;
+          product_id: string | null;
+          expires_at: string | null;
+        }[];
+      };
+      validate_coupon_preview: {
+        Args: {
+          p_coupon_code: string;
+          p_product_id: string;
+          p_quantity: number;
+        };
+        Returns: Json;
+      };
+      create_support_ticket: {
+        Args: {
+          p_category: TicketCategory;
+          p_subject: string;
+          p_message: string;
+          p_order_id?: string | null;
+          p_attachment_url?: string | null;
+        };
+        Returns: Json;
+      };
+      reply_support_ticket: {
+        Args: {
+          p_ticket_id: string;
+          p_message: string;
+          p_attachment_url?: string | null;
+        };
+        Returns: Json;
+      };
+      set_support_ticket_status: {
+        Args: {
+          p_ticket_id: string;
+          p_status: TicketStatus;
+        };
+        Returns: Json;
+      };
     };
     Enums: Record<string, never>;
     CompositeTypes: Record<string, never>;
@@ -888,6 +1545,13 @@ export type Product = Database["public"]["Tables"]["products"]["Row"];
 export type ProductPublic = Database["public"]["Views"]["products_public"]["Row"];
 export type ProductKey = Database["public"]["Tables"]["product_keys"]["Row"];
 export type Order = Database["public"]["Tables"]["orders"]["Row"];
+export type Coupon = Database["public"]["Tables"]["coupons"]["Row"];
+export type SupportTicket =
+  Database["public"]["Tables"]["support_tickets"]["Row"];
+export type SupportTicketMessage =
+  Database["public"]["Tables"]["support_ticket_messages"]["Row"];
+export type PublicHintCoupon =
+  Database["public"]["Functions"]["get_public_hint_coupons"]["Returns"][number];
 export type Deposit = Database["public"]["Tables"]["deposits"]["Row"];
 export type WalletTransaction =
   Database["public"]["Tables"]["wallet_transactions"]["Row"];
@@ -901,3 +1565,8 @@ export type WalletIntegrityRow =
   Database["public"]["Views"]["wallet_integrity"]["Row"];
 export type OrderKeyRow =
   Database["public"]["Functions"]["get_my_order_keys"]["Returns"][number];
+export type OrderCost = Database["public"]["Tables"]["order_costs"]["Row"];
+export type UserNotification =
+  Database["public"]["Tables"]["user_notifications"]["Row"];
+export type WithdrawalRequest =
+  Database["public"]["Tables"]["withdrawal_requests"]["Row"];

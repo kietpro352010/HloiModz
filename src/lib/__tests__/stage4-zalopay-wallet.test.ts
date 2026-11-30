@@ -59,6 +59,7 @@ function makeDeposit(overrides: Partial<Deposit> = {}): Deposit {
     user_id: TEST_USER_ID,
     provider: "zalopay",
     amount: 50000,
+    requested_amount: null,
     status: "pending",
     app_trans_id: "261128_0123456789abcdef0123",
     zp_trans_id: null,

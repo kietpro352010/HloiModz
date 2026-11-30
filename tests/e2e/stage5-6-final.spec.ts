@@ -14,6 +14,8 @@ const SCREENSHOT_DIR = path.resolve(
 const SCREENSHOT_TARGETS = [
   { name: "home", route: "/" },
   { name: "store", route: "/store" },
+  { name: "cart", route: "/cart" },
+  { name: "status", route: "/status" },
   { name: "store-slug", route: "/store/demo-key" },
   { name: "deposit", route: "/deposit" },
   { name: "order-invoice", route: "/orders/HLOI-20261128-DEMO01" },
@@ -63,10 +65,14 @@ test.describe("Stage 5 & 6 — Final Acceptance E2E, Render Health, Guards & Res
     page,
   }) => {
     const protectedRoutes = [
+      "/library",
       "/orders",
       "/orders/HLOI-20261128-DEMO01",
+      "/tickets",
       "/admin",
       "/admin/products",
+      "/admin/coupons",
+      "/admin/tickets",
       "/admin/users",
       "/admin/orders",
       "/admin/transactions",

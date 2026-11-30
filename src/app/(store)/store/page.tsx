@@ -60,7 +60,10 @@ async function StoreCatalogContent({
   const inStockParam = readSingleParam(params, "in_stock");
   const inStockOnly = inStockParam === "1" || inStockParam === "true";
   const rawMode = readSingleParam(params, "mode");
-  const mode = rawMode === "paid" || rawMode === "free" ? rawMode : "all";
+  const mode =
+    rawMode === "paid" || rawMode === "free" || rawMode === "service"
+      ? rawMode
+      : "all";
   const minPrice = parsePriceParam(readSingleParam(params, "min_price"));
   const maxPrice = parsePriceParam(readSingleParam(params, "max_price"));
   const minPriceStr = minPrice !== null ? String(minPrice) : "";

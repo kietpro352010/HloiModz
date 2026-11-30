@@ -8,6 +8,7 @@ import {
   PackageCheck,
   Search,
   ShieldCheck,
+  ShoppingCart,
   Store,
   User,
   Wallet,
@@ -17,6 +18,7 @@ import Image from "next/image";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useState, type ReactNode } from "react";
+import { useCartItemCount } from "@/lib/store/cart";
 
 export interface StoreHeaderProps {
   storeName: string;
@@ -27,6 +29,7 @@ export interface StoreHeaderProps {
   balance?: number | null;
   isStaff?: boolean;
   hasGlobalBroadcast?: boolean;
+  notificationSlot?: ReactNode;
   desktopAuthSlot?: ReactNode;
   mobileAuthSlot?: ReactNode;
 }
@@ -34,6 +37,7 @@ export interface StoreHeaderProps {
 const PRIMARY_NAV_LINKS = [
   { href: "/", label: "Trang chủ", icon: ShieldCheck },
   { href: "/store", label: "Cửa hàng", icon: Store },
+  { href: "/status", label: "Trạng thái", icon: ShieldCheck },
   { href: "/store?mode=free", label: "Key Free", icon: ShieldCheck },
   { href: "/deposit", label: "Nạp ví", icon: Wallet },
   { href: "/orders", label: "Đơn hàng", icon: PackageCheck },
@@ -69,11 +73,13 @@ export function StoreHeader({
   balance = null,
   isStaff = false,
   hasGlobalBroadcast = false,
+  notificationSlot,
   desktopAuthSlot,
   mobileAuthSlot,
 }: StoreHeaderProps) {
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const pathname = usePathname();
+  const cartCount = useCartItemCount();
   const safeLogoUrl = isSafeLogoUrl(logoUrl) ? logoUrl : null;
 
   const isNavItemActive = (href: string) => {
@@ -182,6 +188,23 @@ export function StoreHeader({
             </kbd>
           </button>
 
+          <Link
+            href="/cart"
+            aria-label={cartCount > 0 ? `Giỏ hàng (${cartCount} sản phẩm)` : "Giỏ hàng"}
+            title="Giỏ hàng"
+            className="relative inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-white/[0.08] bg-[var(--bg-secondary)] text-zinc-200 transition-colors hover:border-white/20 hover:text-white"
+          >
+            <ShoppingCart className="h-4 w-4 text-[var(--accent-primary)]" aria-hidden="true" />
+            {cartCount > 0 && (
+              <span
+                data-testid="header-cart-count"
+                className="absolute -top-1 -right-1 flex h-4 min-w-4 items-center justify-center rounded-full bg-[var(--accent-primary)] px-1 font-mono text-[10px] font-bold text-white tabular-nums"
+              >
+                {cartCount > 99 ? "99+" : cartCount}
+              </span>
+            )}
+          </Link>
+
           {hasGlobalBroadcast && (
             <button
               type="button"
@@ -197,6 +220,8 @@ export function StoreHeader({
               />
             </button>
           )}
+
+          {notificationSlot}
 
           {desktopAuthSlot !== undefined ? (
             desktopAuthSlot

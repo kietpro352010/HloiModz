@@ -1,0 +1,104 @@
+"use client";
+
+import { ShoppingBag, X } from "lucide-react";
+import Link from "next/link";
+import { useEffect, useState } from "react";
+import type { RecentAnonymizedSale } from "@/lib/supabase/types";
+
+export interface RecentSalesToastProps {
+  sales: RecentAnonymizedSale[];
+  enabled: boolean;
+}
+
+const DISMISS_KEY = "hloi_recent_sales_dismissed_v1";
+
+export function RecentSalesToast({ sales, enabled }: RecentSalesToastProps) {
+  const [dismissed, setDismissed] = useState(false);
+  const [visibleIndex, setVisibleIndex] = useState<number | null>(null);
+
+  useEffect(() => {
+    if (!enabled || sales.length === 0) return;
+
+    try {
+      if (window.sessionStorage.getItem(DISMISS_KEY) === "1") {
+        return;
+      }
+    } catch {
+      // Ignore storage access errors
+    }
+
+    const startTimer = window.setTimeout(() => {
+      setVisibleIndex(0);
+    }, 1800);
+
+    const cycleTimer = window.setInterval(() => {
+      setVisibleIndex((prev) => {
+        if (prev === null) return 0;
+        return (prev + 1) % sales.length;
+      });
+    }, 9000);
+
+    return () => {
+      window.clearTimeout(startTimer);
+      window.clearInterval(cycleTimer);
+    };
+  }, [enabled, sales.length]);
+
+  if (!enabled || dismissed || visibleIndex === null || sales.length === 0) {
+    return null;
+  }
+
+  const current = sales[visibleIndex];
+  if (!current) return null;
+
+  const handleDismiss = () => {
+    setDismissed(true);
+    try {
+      window.sessionStorage.setItem(DISMISS_KEY, "1");
+    } catch {
+      // Ignore storage failures
+    }
+  };
+
+  return (
+    <aside
+      aria-live="polite"
+      aria-label="Đơn hàng gần đây"
+      className="fixed bottom-3 left-3 z-30 hidden max-w-xs items-center gap-3 rounded-2xl border border-white/15 bg-[var(--bg-secondary)]/95 px-3.5 py-2.5 text-xs shadow-2xl backdrop-blur-md sm:flex print:hidden"
+    >
+      <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl border border-emerald-500/35 bg-emerald-500/15 text-emerald-300">
+        <ShoppingBag className="h-4 w-4" aria-hidden="true" />
+      </span>
+
+      <div className="min-w-0 flex-1">
+        <p className="truncate font-semibold text-white">
+          <span className="font-mono text-emerald-300">
+            {current.masked_buyer}
+          </span>{" "}
+          vừa mua x{current.quantity}
+        </p>
+        {current.product_slug ? (
+          <Link
+            href={`/store/${current.product_slug}`}
+            className="block truncate text-[11px] text-violet-300 hover:underline"
+          >
+            {current.product_name}
+          </Link>
+        ) : (
+          <p className="truncate text-[11px] text-slate-300">
+            {current.product_name}
+          </p>
+        )}
+      </div>
+
+      <button
+        type="button"
+        onClick={handleDismiss}
+        aria-label="Ẩn thông báo mua hàng"
+        className="inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-lg text-slate-400 hover:bg-white/10 hover:text-white"
+      >
+        <X className="h-3.5 w-3.5" aria-hidden="true" />
+      </button>
+    </aside>
+  );
+}

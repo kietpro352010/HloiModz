@@ -3,11 +3,19 @@
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { AuthorizationError, requireUser } from "@/lib/auth/guards";
+import { dispatchAdminAlert } from "@/lib/notifications/admin-alerts";
 import { getSiteSettings } from "@/lib/settings/site-settings";
 import { tryCreateClient } from "@/lib/supabase/server";
-import type { Deposit, DepositStatus, Json } from "@/lib/supabase/types";
+import type {
+  Deposit,
+  DepositStatus,
+  Json,
+  WithdrawalRequest,
+  WithdrawalStatus,
+} from "@/lib/supabase/types";
 import { mapRpcErrorToVietnamese } from "@/lib/utils/errors";
 import { checkRateLimit } from "@/lib/utils/rate-limit";
+import { withdrawalRequestSchema } from "@/lib/validation/order";
 import { createDepositAmountSchema } from "@/lib/validation/payment";
 
 export interface CancelDepositActionResult {
@@ -63,6 +71,12 @@ function parseDepositFromRpc(raw: unknown): Deposit | null {
     user_id: r.user_id,
     provider: typeof r.provider === "string" ? r.provider : "manual_bank",
     amount: typeof r.amount === "number" ? r.amount : Number(r.amount ?? 0),
+    requested_amount:
+      typeof r.requested_amount === "number"
+        ? r.requested_amount
+        : r.requested_amount !== null && r.requested_amount !== undefined
+          ? Number(r.requested_amount)
+          : null,
     status,
     app_trans_id: typeof r.app_trans_id === "string" ? r.app_trans_id : "",
     zp_trans_id: strOrNull(r.zp_trans_id),
@@ -248,6 +262,190 @@ export async function cancelPendingDepositAction(
     return {
       ok: false,
       message: "Đã xảy ra lỗi hệ thống khi hủy giao dịch chờ.",
+    };
+  }
+}
+
+export interface WithdrawalActionResult {
+  ok: boolean;
+  message: string;
+  balanceAfter?: number;
+  withdrawal?: WithdrawalRequest;
+}
+
+export async function createWithdrawalRequestAction(
+  input: z.input<typeof withdrawalRequestSchema>
+): Promise<WithdrawalActionResult> {
+  try {
+    const ctx = await requireUser();
+
+    const rl = await checkRateLimit("deposit", `withdraw:${ctx.userId}`);
+    if (!rl.allowed) {
+      return {
+        ok: false,
+        message: "Bạn gửi yêu cầu rút tiền quá nhanh. Vui lòng thử lại sau ít phút.",
+      };
+    }
+
+    const parsed = withdrawalRequestSchema.safeParse(input);
+    if (!parsed.success) {
+      return {
+        ok: false,
+        message:
+          parsed.error.issues[0]?.message ??
+          "Thông tin yêu cầu rút tiền không hợp lệ.",
+      };
+    }
+
+    const supabase = await tryCreateClient();
+    if (!supabase) {
+      return {
+        ok: false,
+        message: "Chưa cấu hình kết nối Supabase.",
+      };
+    }
+
+    const { data, error } = await supabase.rpc("create_withdrawal_request", {
+      p_amount: parsed.data.amount,
+      p_bank_name: parsed.data.bankName,
+      p_account_number: parsed.data.accountNumber,
+      p_account_holder: parsed.data.accountHolder,
+      p_user_note: parsed.data.userNote,
+    });
+
+    if (error) {
+      return { ok: false, message: mapRpcErrorToVietnamese(error) };
+    }
+
+    const rec =
+      data && typeof data === "object" && !Array.isArray(data)
+        ? (data as Record<string, unknown>)
+        : {};
+    const reqId = typeof rec.withdrawal_id === "string" ? rec.withdrawal_id : "";
+    const requestCode =
+      typeof rec.request_code === "string" ? rec.request_code : "";
+    const balanceAfter =
+      typeof rec.balance_after === "number" ? rec.balance_after : undefined;
+
+    let fetchedRow: WithdrawalRequest | undefined;
+    if (reqId) {
+      const { data: row } = await supabase
+        .from("withdrawal_requests")
+        .select("*")
+        .eq("id", reqId)
+        .maybeSingle();
+      if (row) fetchedRow = row;
+    }
+
+    void dispatchAdminAlert({
+      kind: "withdrawal",
+      title: `Yêu cầu rút tiền mới ${requestCode}`,
+      lines: [
+        `Thành viên: @${ctx.username || "member"}`,
+        `Số tiền: ${parsed.data.amount.toLocaleString("vi-VN")} ₫`,
+        `Ngân hàng: ${parsed.data.bankName} — ${parsed.data.accountNumber} (${parsed.data.accountHolder})`,
+      ],
+    });
+
+    try {
+      revalidatePath("/deposit");
+      revalidatePath("/transactions");
+      revalidatePath("/account");
+      revalidatePath("/admin/transactions");
+    } catch {
+      // Ignore outside request context
+    }
+
+    return {
+      ok: true,
+      message: `Đã tạo yêu cầu rút tiền ${requestCode}. Số dư đã được tạm giữ an toàn chờ Admin chuyển khoản.`,
+      balanceAfter,
+      withdrawal: fetchedRow,
+    };
+  } catch (err) {
+    if (err instanceof AuthorizationError) {
+      return { ok: false, message: err.message };
+    }
+    return {
+      ok: false,
+      message: "Đã xảy ra lỗi hệ thống khi tạo yêu cầu rút tiền.",
+    };
+  }
+}
+
+export async function cancelMyWithdrawalAction(
+  requestId: string
+): Promise<WithdrawalActionResult> {
+  try {
+    await requireUser();
+
+    const parsedId = depositIdSchema.safeParse(requestId);
+    if (!parsedId.success) {
+      return {
+        ok: false,
+        message: "Mã yêu cầu rút tiền không hợp lệ.",
+      };
+    }
+
+    const supabase = await tryCreateClient();
+    if (!supabase) {
+      return {
+        ok: false,
+        message: "Chưa cấu hình kết nối Supabase.",
+      };
+    }
+
+    const { data, error } = await supabase.rpc(
+      "cancel_my_withdrawal_request",
+      { p_request_id: parsedId.data }
+    );
+
+    if (error) {
+      return { ok: false, message: mapRpcErrorToVietnamese(error) };
+    }
+
+    const rec =
+      data && typeof data === "object" && !Array.isArray(data)
+        ? (data as Record<string, unknown>)
+        : {};
+    const balanceAfter =
+      typeof rec.balance_after === "number" ? rec.balance_after : undefined;
+
+    let fetchedRow: WithdrawalRequest | undefined;
+    const { data: row } = await supabase
+      .from("withdrawal_requests")
+      .select("*")
+      .eq("id", parsedId.data)
+      .maybeSingle();
+    if (row) fetchedRow = row;
+
+    try {
+      revalidatePath("/deposit");
+      revalidatePath("/transactions");
+      revalidatePath("/account");
+      revalidatePath("/admin/transactions");
+    } catch {
+      // Ignore outside request context
+    }
+
+    return {
+      ok: true,
+      message: "Đã hủy yêu cầu rút tiền và hoàn 100% số tiền về Ví.",
+      balanceAfter,
+      withdrawal:
+        fetchedRow ??
+        ({
+          id: parsedId.data,
+          status: "cancelled" as WithdrawalStatus,
+        } as WithdrawalRequest),
+    };
+  } catch (err) {
+    if (err instanceof AuthorizationError) {
+      return { ok: false, message: err.message };
+    }
+    return {
+      ok: false,
+      message: "Đã xảy ra lỗi hệ thống khi hủy yêu cầu rút tiền.",
     };
   }
 }

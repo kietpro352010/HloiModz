@@ -5,6 +5,7 @@ import {
   History,
   KeyRound,
   LayoutDashboard,
+  LifeBuoy,
   Loader2,
   LogOut,
   Menu,
@@ -13,6 +14,7 @@ import {
   Settings,
   ShieldCheck,
   ShoppingBag,
+  TicketPercent,
   Users,
   X,
 } from "lucide-react";
@@ -44,6 +46,7 @@ const ADMIN_NAV_GROUPS: readonly AdminNavGroup[] = [
     items: [
       { href: "/admin", label: "Tổng quan", icon: LayoutDashboard, exact: true },
       { href: "/admin/orders", label: "Đơn hàng", icon: ShoppingBag, exact: false },
+      { href: "/admin/tickets", label: "Ticket hỗ trợ", icon: LifeBuoy, exact: false },
       { href: "/admin/transactions", label: "Giao dịch & Duyệt nạp", icon: History, exact: false },
     ],
   },
@@ -51,6 +54,7 @@ const ADMIN_NAV_GROUPS: readonly AdminNavGroup[] = [
     groupLabel: "Hàng hóa & Khách",
     items: [
       { href: "/admin/products", label: "Sản phẩm & Kho Key", icon: Package, exact: false },
+      { href: "/admin/coupons", label: "Mã giảm giá", icon: TicketPercent, exact: false },
       { href: "/admin/users", label: "Người dùng", icon: Users, exact: false },
     ],
   },

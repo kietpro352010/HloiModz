@@ -4,19 +4,32 @@ import { MemberSidebar } from "@/components/member/MemberSidebar";
 import { CommandPalette } from "@/components/shared/CommandPalette";
 import { FloatingSocialDock } from "@/components/shared/FloatingSocialDock";
 import { MaintenanceView } from "@/components/shared/MaintenanceView";
+import { NotificationBell } from "@/components/shared/NotificationBell";
 import { StoreFooter } from "@/components/shared/StoreFooter";
 import { StoreHeader } from "@/components/shared/StoreHeader";
 import { evaluateStaffAccess, requireUserOrRedirect } from "@/lib/auth/guards";
 import { getActiveMusicTracks } from "@/lib/catalog/music-tracks";
 import { getSafeThemeCssVars, getSiteSettings } from "@/lib/settings/site-settings";
+import { tryCreateClient } from "@/lib/supabase/server";
+import type { UserNotification } from "@/lib/supabase/types";
 
 async function MemberGate({ children }: { children: ReactNode }) {
-  const [ctx, settings, activeTracks] = await Promise.all([
+  const [ctx, settings, activeTracks, supabase] = await Promise.all([
     requireUserOrRedirect("/account"),
     getSiteSettings(),
     getActiveMusicTracks(),
+    tryCreateClient(),
   ]);
   const isStaff = evaluateStaffAccess(ctx.profile).ok;
+  let notifications: UserNotification[] = [];
+  if (supabase) {
+    const { data } = await supabase
+      .from("user_notifications")
+      .select("*")
+      .order("created_at", { ascending: false })
+      .limit(12);
+    notifications = data ?? [];
+  }
 
   if (settings.maintenance_mode && !isStaff) {
     return <MaintenanceView settings={settings} />;
@@ -37,6 +50,9 @@ async function MemberGate({ children }: { children: ReactNode }) {
         userEmail={ctx.username ? `@${ctx.username}` : "Tài khoản"}
         balance={ctx.profile.balance}
         isStaff={isStaff}
+        notificationSlot={
+          <NotificationBell initialNotifications={notifications} />
+        }
       />
 
       <div className="mx-auto w-full max-w-7xl flex-1 px-4 py-6 sm:px-6 lg:py-8 print:max-w-none print:p-0">
@@ -79,6 +95,10 @@ async function MemberGate({ children }: { children: ReactNode }) {
           discordUrl={settings.support.discord_url}
           zaloUrl={settings.support.zalo_url}
           tiktokUrl={settings.support.tiktok_url}
+          telegramUrl={settings.support.telegram_url}
+          workingHoursStart={settings.support.working_hours_start}
+          workingHoursEnd={settings.support.working_hours_end}
+          antiPhishingNote={settings.support.anti_phishing_note}
         />
       )}
     </div>

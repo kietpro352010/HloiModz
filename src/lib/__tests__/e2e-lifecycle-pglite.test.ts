@@ -19,6 +19,8 @@ const MIGRATION_FILES = [
   "supabase/migrations/202611290007_v4_1_security_and_admin_ux.sql",
   "supabase/migrations/202611290008_v4_2_username_auth_and_default_admin.sql",
   "supabase/migrations/202611300009_v5_2_auto_bank_webhook.sql",
+  "supabase/migrations/202611300010_v6_0_coupons_tickets_variants_status.sql",
+  "supabase/migrations/202611300011_v7_0_mini_store_commerce.sql",
 ];
 
 const BUYER_ID = "10101010-1010-4010-8010-101010101001";

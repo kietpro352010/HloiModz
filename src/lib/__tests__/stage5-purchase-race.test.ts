@@ -257,10 +257,12 @@ describe("Stage 5 — Atomic Purchase RPC, 20x Concurrency Race & Server Action"
     it("exports status labels, max quantity 10, and validates purchase input bounds", () => {
       expect(ORDER_STATUS_VALUES).toEqual([
         "pending_approval",
+        "in_progress",
         "completed",
         "refunded",
       ]);
       expect(ORDER_STATUS_LABELS.pending_approval).toBeTruthy();
+      expect(ORDER_STATUS_LABELS.in_progress).toBeTruthy();
       expect(ORDER_STATUS_LABELS.completed).toBeTruthy();
       expect(ORDER_STATUS_LABELS.refunded).toBeTruthy();
       expect(MAX_PURCHASE_QUANTITY).toBe(10);
@@ -326,7 +328,20 @@ describe("Stage 5 — Atomic Purchase RPC, 20x Concurrency Race & Server Action"
         name: "HLoi Mod VIP",
         slug: "hloi-mod-vip",
         price: 150_000,
+        base_price: null,
         thumbnail_url: null,
+        variant_label: null,
+        warranty_label: null,
+        version_label: null,
+        download_url: null,
+        sla_hours: null,
+        sla_label: null,
+        is_preorder: false,
+        batch_code: null,
+        service_inputs: {},
+        subtotal_amount: null,
+        discount_amount: null,
+        coupon_code: null,
       });
     });
   });
@@ -676,6 +691,10 @@ describe("Stage 5 — Atomic Purchase RPC, 20x Concurrency Race & Server Action"
 
   describe("purchaseProductAction Server Action", () => {
     it("rejects quantity: 11, handles rate-limit denial, uses user session client (never admin), and maps INSUFFICIENT_BALANCE", async () => {
+      const adminAlertsMod = await import("@/lib/notifications/admin-alerts");
+      vi.spyOn(adminAlertsMod, "dispatchAdminAlert").mockResolvedValue(
+        undefined
+      );
       const adminSpy = vi.spyOn(supabaseAdmin, "tryCreateAdminClient");
 
       vi.spyOn(authGuards, "requireUser").mockResolvedValue({
@@ -779,8 +798,13 @@ describe("Stage 5 — Atomic Purchase RPC, 20x Concurrency Race & Server Action"
           status: "completed",
           quantity: 2,
           unitPrice: 150_000,
+          subtotalAmount: 300_000,
+          discountAmount: 0,
+          couponCode: null,
           totalAmount: 300_000,
           balanceAfter: 200_000,
+          isPreorder: false,
+          slaDeadlineAt: null,
           idempotent: false,
         },
       });

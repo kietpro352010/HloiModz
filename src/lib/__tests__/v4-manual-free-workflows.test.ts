@@ -153,6 +153,7 @@ function makeManualDeposit(overrides: Partial<Deposit> = {}): Deposit {
     user_id: BUYER_ID,
     provider: "manual_bank",
     amount: 100_000,
+    requested_amount: null,
     status: "pending",
     app_trans_id: "MANUAL_261129_AABBCC11",
     zp_trans_id: null,

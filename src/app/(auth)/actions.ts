@@ -1,5 +1,6 @@
 "use server";
 
+import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { verifyTurnstileToken } from "@/lib/auth/turnstile";
 import {
@@ -68,8 +69,9 @@ async function findAuthUserIdByEmail(
   }
 }
 
-export async function loginAction(
-  input: LoginInput
+async function performLogin(
+  input: LoginInput,
+  options: { redirectOnSuccess: boolean }
 ): Promise<AuthActionResult> {
   const ip = await getClientIp();
   const rl = await checkRateLimit("auth", `login:${ip}`);
@@ -197,19 +199,45 @@ export async function loginAction(
     };
   }
 
-  const isStaffOrAdmin = profile?.role === "admin" || profile?.role === "staff";
-  const defaultTarget = isStaffOrAdmin ? "/admin" : "/account";
-  const requestedNext = parsed.data.next?.trim();
-  const nextPath =
-    !requestedNext || (requestedNext === "/account" && isStaffOrAdmin)
-      ? defaultTarget
-      : sanitizeNextPath(requestedNext, defaultTarget);
+  try {
+    revalidatePath("/", "layout");
+  } catch {
+    // Ignore outside request scope
+  }
 
-  redirect(nextPath);
+  if (options.redirectOnSuccess) {
+    const isStaffOrAdmin = profile?.role === "admin" || profile?.role === "staff";
+    const defaultTarget = isStaffOrAdmin ? "/admin" : "/account";
+    const requestedNext = parsed.data.next?.trim();
+    const nextPath =
+      !requestedNext || (requestedNext === "/account" && isStaffOrAdmin)
+        ? defaultTarget
+        : sanitizeNextPath(requestedNext, defaultTarget);
+
+    redirect(nextPath);
+  }
+
+  return {
+    ok: true,
+    message: "Đăng nhập thành công!",
+  };
 }
 
-export async function registerAction(
-  input: RegisterInput
+export async function loginAction(
+  input: LoginInput
+): Promise<AuthActionResult> {
+  return performLogin(input, { redirectOnSuccess: true });
+}
+
+export async function inlineLoginAction(
+  input: LoginInput
+): Promise<AuthActionResult> {
+  return performLogin(input, { redirectOnSuccess: false });
+}
+
+async function performRegister(
+  input: RegisterInput,
+  options: { redirectOnSuccess: boolean }
 ): Promise<AuthActionResult> {
   const ip = await getClientIp();
   const rl = await checkRateLimit("auth", `register:${ip}`);
@@ -295,15 +323,39 @@ export async function registerAction(
     password: parsed.data.password,
   });
 
+  try {
+    revalidatePath("/", "layout");
+  } catch {
+    // Ignore outside request scope
+  }
+
   if (!signInError) {
-    redirect("/account");
+    if (options.redirectOnSuccess) {
+      redirect("/account");
+    }
+    return {
+      ok: true,
+      message: "Tạo tài khoản và đăng nhập thành công!",
+    };
   }
 
   return {
-    ok: true,
+    ok: !options.redirectOnSuccess ? false : true,
     message:
       "Đăng ký thành công! Bạn có thể đăng nhập ngay bằng tên đăng nhập vừa tạo.",
   };
+}
+
+export async function registerAction(
+  input: RegisterInput
+): Promise<AuthActionResult> {
+  return performRegister(input, { redirectOnSuccess: true });
+}
+
+export async function inlineRegisterAction(
+  input: RegisterInput
+): Promise<AuthActionResult> {
+  return performRegister(input, { redirectOnSuccess: false });
 }
 
 export async function forgotPasswordAction(

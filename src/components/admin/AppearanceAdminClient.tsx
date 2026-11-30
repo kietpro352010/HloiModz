@@ -1714,6 +1714,10 @@ export function AppearanceAdminClient({
                   key: "show_floating_social_dock" as const,
                   label: "Hiện nút nổi Discord · Zalo · TikTok",
                 },
+                {
+                  key: "show_recent_sales_toast" as const,
+                  label: "Hiện thông báo khách vừa mua (Social Proof)",
+                },
               ].map((item) => (
                 <label
                   key={item.key}
@@ -1948,6 +1952,59 @@ export function AppearanceAdminClient({
                   value={support.email}
                   onChange={(e) =>
                     setSupport((prev) => ({ ...prev, email: e.target.value }))
+                  }
+                  className="w-full rounded-xl border border-white/10 bg-[#06060A] px-3 py-2 text-[#F8FAFC]"
+                />
+              </div>
+              <div className="space-y-1">
+                <label className="block font-medium text-slate-200">
+                  Giờ mở cửa hỗ trợ (UTC+7)
+                </label>
+                <input
+                  type="text"
+                  pattern="^([01]\d|2[0-3]):[0-5]\d$"
+                  placeholder="08:00"
+                  value={support.working_hours_start}
+                  onChange={(e) =>
+                    setSupport((prev) => ({
+                      ...prev,
+                      working_hours_start: e.target.value,
+                    }))
+                  }
+                  className="w-full rounded-xl border border-white/10 bg-[#06060A] px-3 py-2 font-mono text-[#F8FAFC]"
+                />
+              </div>
+              <div className="space-y-1">
+                <label className="block font-medium text-slate-200">
+                  Giờ nghỉ hỗ trợ (UTC+7)
+                </label>
+                <input
+                  type="text"
+                  pattern="^([01]\d|2[0-3]):[0-5]\d$"
+                  placeholder="23:00"
+                  value={support.working_hours_end}
+                  onChange={(e) =>
+                    setSupport((prev) => ({
+                      ...prev,
+                      working_hours_end: e.target.value,
+                    }))
+                  }
+                  className="w-full rounded-xl border border-white/10 bg-[#06060A] px-3 py-2 font-mono text-[#F8FAFC]"
+                />
+              </div>
+              <div className="space-y-1">
+                <label className="block font-medium text-slate-200">
+                  Cảnh báo chống giả mạo Admin
+                </label>
+                <input
+                  type="text"
+                  maxLength={240}
+                  value={support.anti_phishing_note}
+                  onChange={(e) =>
+                    setSupport((prev) => ({
+                      ...prev,
+                      anti_phishing_note: e.target.value,
+                    }))
                   }
                   className="w-full rounded-xl border border-white/10 bg-[#06060A] px-3 py-2 text-[#F8FAFC]"
                 />

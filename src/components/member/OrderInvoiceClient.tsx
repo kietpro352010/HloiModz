@@ -11,15 +11,20 @@ import {
   EyeOff,
   FileText,
   KeyRound,
+  LifeBuoy,
+  Loader2,
   Printer,
   RefreshCw,
   RotateCcw,
   ShieldCheck,
+  Wrench,
 } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState, useTransition } from "react";
+import { cancelOverdueServiceOrderAction } from "@/app/(member)/orders/[code]/actions";
 import type { Order, OrderKeyRow, OrderStatus } from "@/lib/supabase/types";
+import { parseStructuredCredential } from "@/lib/utils/credential-format";
 import {
   ORDER_STATUS_LABELS,
   parseProductSnapshot,
@@ -63,6 +68,8 @@ function getOrderStatusBadgeClass(status: OrderStatus): string {
   switch (status) {
     case "pending_approval":
       return "border-amber-500/40 bg-amber-500/15 text-amber-200";
+    case "in_progress":
+      return "border-cyan-500/40 bg-cyan-500/15 text-cyan-200";
     case "completed":
       return "border-emerald-500/40 bg-emerald-500/15 text-emerald-300";
     case "refunded":
@@ -74,6 +81,8 @@ function renderOrderStatusIcon(status: OrderStatus) {
   switch (status) {
     case "pending_approval":
       return <Clock className="h-3.5 w-3.5" aria-hidden="true" />;
+    case "in_progress":
+      return <Wrench className="h-3.5 w-3.5" aria-hidden="true" />;
     case "completed":
       return <Check className="h-3.5 w-3.5" aria-hidden="true" />;
     case "refunded":
@@ -89,6 +98,10 @@ export function OrderInvoiceClient({
 }: OrderInvoiceClientProps) {
   const router = useRouter();
   const [isRefreshing, startRefreshTransition] = useTransition();
+  const [isCancellingSla, startCancelSlaTransition] = useTransition();
+  const [slaActionError, setSlaActionError] = useState<string | null>(null);
+  const [slaActionSuccess, setSlaActionSuccess] = useState<string | null>(null);
+  const [nowMs, setNowMs] = useState<number | null>(null);
   const [copiedId, setCopiedId] = useState<string | null>(null);
   const [copyError, setCopyError] = useState<string | null>(null);
   const [maskKeys, setMaskKeys] = useState(false);
@@ -97,17 +110,74 @@ export function OrderInvoiceClient({
   const snapshot = parseProductSnapshot(order.product_snapshot);
   const isRefunded = order.status === "refunded";
   const isPendingApproval = order.status === "pending_approval";
+  const isInProgress = order.status === "in_progress";
   const isCompleted = order.status === "completed";
+  const isDeferredOrder = isPendingApproval || isInProgress;
+  const serviceInputs: Record<string, string> = { ...snapshot.service_inputs };
+  if (
+    order.service_inputs &&
+    typeof order.service_inputs === "object" &&
+    !Array.isArray(order.service_inputs)
+  ) {
+    for (const [k, v] of Object.entries(order.service_inputs)) {
+      if (typeof v === "string" && v.trim()) {
+        serviceInputs[k] = v.trim();
+      }
+    }
+  }
+  const serviceInputEntries = Object.entries(serviceInputs);
+  const slaDeadlineMs = order.sla_deadline_at
+    ? Date.parse(order.sla_deadline_at)
+    : null;
+  const isSlaOverdue =
+    isPendingApproval &&
+    slaDeadlineMs !== null &&
+    !Number.isNaN(slaDeadlineMs) &&
+    nowMs !== null &&
+    nowMs > slaDeadlineMs;
+  const discountAmount = Math.max(
+    0,
+    order.discount_amount ?? snapshot.discount_amount ?? 0
+  );
+  const couponCode = order.coupon_code ?? snapshot.coupon_code ?? null;
+  const subtotalAmount =
+    order.subtotal_amount ?? snapshot.subtotal_amount ?? order.total_amount + discountAmount;
+  const completedDownloadUrl = isCompleted ? snapshot.download_url : null;
+  const isExternalCompletedDownload = Boolean(
+    completedDownloadUrl &&
+      (completedDownloadUrl.startsWith("https://") ||
+        completedDownloadUrl.startsWith("http://"))
+  );
+  const ticketHref = `/tickets?orderId=${encodeURIComponent(order.id)}&orderCode=${encodeURIComponent(order.order_code)}`;
   const customerNote = order.customer_note?.trim() ?? "";
   const adminDeliveryNote = order.admin_delivery_note?.trim() ?? "";
 
   useEffect(() => {
+    const t = window.setTimeout(() => setNowMs(Date.now()), 0);
+    const interval = window.setInterval(() => setNowMs(Date.now()), 10_000);
     return () => {
+      window.clearTimeout(t);
+      window.clearInterval(interval);
       if (copyTimerRef.current) {
         clearTimeout(copyTimerRef.current);
       }
     };
   }, []);
+
+  function handleCancelOverdueSla() {
+    if (!isSlaOverdue || isCancellingSla) return;
+    setSlaActionError(null);
+    setSlaActionSuccess(null);
+    startCancelSlaTransition(async () => {
+      const res = await cancelOverdueServiceOrderAction(order.id);
+      if (!res.ok) {
+        setSlaActionError(res.message);
+        return;
+      }
+      setSlaActionSuccess(res.message);
+      router.refresh();
+    });
+  }
 
   async function copyText(text: string, targetId: string) {
     setCopyError(null);
@@ -183,6 +253,34 @@ export function OrderInvoiceClient({
               <span>Tải file .TXT</span>
             </button>
           )}
+          {isCompleted && completedDownloadUrl && (
+            isExternalCompletedDownload ? (
+              <a
+                href={completedDownloadUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex min-h-10 items-center gap-2 rounded-xl border border-cyan-500/40 bg-cyan-500/15 px-3.5 py-2 text-xs font-semibold text-cyan-200 transition hover:bg-cyan-500/25"
+              >
+                <Download className="h-4 w-4 text-cyan-300" aria-hidden="true" />
+                <span>Tải Loader</span>
+              </a>
+            ) : (
+              <Link
+                href={completedDownloadUrl}
+                className="inline-flex min-h-10 items-center gap-2 rounded-xl border border-cyan-500/40 bg-cyan-500/15 px-3.5 py-2 text-xs font-semibold text-cyan-200 transition hover:bg-cyan-500/25"
+              >
+                <Download className="h-4 w-4 text-cyan-300" aria-hidden="true" />
+                <span>Tải Loader</span>
+              </Link>
+            )
+          )}
+          <Link
+            href={ticketHref}
+            className="inline-flex min-h-10 items-center gap-2 rounded-xl border border-white/10 bg-[var(--bg-secondary)] px-3.5 py-2 text-xs font-medium text-slate-200 transition hover:border-[var(--accent-primary)]/50 hover:text-white"
+          >
+            <LifeBuoy className="h-4 w-4 text-[var(--accent-primary)]" aria-hidden="true" />
+            <span>Yêu cầu bảo hành / Hỗ trợ đơn này</span>
+          </Link>
           <button
             type="button"
             onClick={() => window.print()}
@@ -254,6 +352,39 @@ export function OrderInvoiceClient({
                 Sản phẩm
               </p>
               <p className="mt-1 text-sm font-semibold">{snapshot.name}</p>
+              {(snapshot.variant_label ||
+                snapshot.version_label ||
+                snapshot.warranty_label ||
+                order.is_preorder ||
+                order.batch_code) && (
+                <div className="mt-1.5 flex flex-wrap gap-1.5 text-[11px]">
+                  {snapshot.variant_label && (
+                    <span className="rounded border border-white/10 bg-[var(--bg-secondary)] px-2 py-0.5 text-slate-200 print:border-slate-300 print:bg-slate-100 print:text-slate-800">
+                      Gói: {snapshot.variant_label}
+                    </span>
+                  )}
+                  {snapshot.version_label && (
+                    <span className="rounded border border-cyan-500/30 bg-cyan-500/10 px-2 py-0.5 font-mono text-cyan-200 print:border-slate-300 print:bg-slate-100 print:text-slate-800">
+                      {snapshot.version_label}
+                    </span>
+                  )}
+                  {snapshot.warranty_label && (
+                    <span className="rounded border border-emerald-500/30 bg-emerald-500/10 px-2 py-0.5 text-emerald-200 print:border-slate-300 print:bg-slate-100 print:text-slate-800">
+                      {snapshot.warranty_label}
+                    </span>
+                  )}
+                  {order.is_preorder && (
+                    <span className="rounded border border-amber-400/35 bg-amber-500/15 px-2 py-0.5 text-amber-200">
+                      Đặt trước (Pre-order)
+                    </span>
+                  )}
+                  {order.batch_code && (
+                    <span className="rounded border border-white/10 bg-[var(--bg-secondary)] px-2 py-0.5 font-mono text-violet-300">
+                      Lô: {order.batch_code}
+                    </span>
+                  )}
+                </div>
+              )}
             </div>
             <div>
               <p className="text-[11px] text-slate-400 print:text-slate-600">
@@ -262,11 +393,21 @@ export function OrderInvoiceClient({
               <p className="mt-1 font-mono text-sm font-medium tabular-nums">
                 {order.unit_price.toLocaleString("vi-VN")} ₫ × {order.quantity}
               </p>
+              {discountAmount > 0 && (
+                <p className="mt-1 font-mono text-xs text-emerald-300 print:text-slate-700 tabular-nums">
+                  Mã {couponCode || "Voucher"}: -{discountAmount.toLocaleString("vi-VN")} ₫
+                </p>
+              )}
             </div>
             <div className="sm:text-right">
               <p className="text-[11px] text-slate-400 print:text-slate-600">
                 Tổng thanh toán
               </p>
+              {discountAmount > 0 && subtotalAmount > order.total_amount && (
+                <p className="mt-0.5 font-mono text-xs text-slate-500 line-through tabular-nums">
+                  {subtotalAmount.toLocaleString("vi-VN")} ₫
+                </p>
+              )}
               <p className="mt-1 font-mono text-base font-bold text-[var(--accent-primary)] tabular-nums print:text-slate-950">
                 {order.total_amount.toLocaleString("vi-VN")} ₫
               </p>
@@ -274,23 +415,64 @@ export function OrderInvoiceClient({
           </div>
         </section>
 
-        {/* Pending Approval, Refund Notice OR Delivered License Keys */}
-        {isPendingApproval ? (
+        {/* Pending Approval / In Progress, Refund Notice OR Delivered License Keys */}
+        {serviceInputEntries.length > 0 && (
+          <section className="space-y-2 rounded-xl border border-cyan-500/30 bg-cyan-500/5 p-4 text-xs print:border-slate-300 print:bg-white">
+            <p className="inline-flex items-center gap-1.5 font-bold text-cyan-200 print:text-slate-900">
+              <Wrench className="h-3.5 w-3.5 text-cyan-400" aria-hidden="true" />
+              <span>Thông tin yêu cầu dịch vụ đã cung cấp</span>
+            </p>
+            <dl className="grid gap-2 sm:grid-cols-2">
+              {serviceInputEntries.map(([label, value]) => (
+                <div
+                  key={label}
+                  className="rounded-lg border border-white/10 bg-[var(--bg-primary)] px-3 py-2 print:border-slate-300 print:bg-white"
+                >
+                  <dt className="text-[11px] text-slate-400 print:text-slate-600">
+                    {label}
+                  </dt>
+                  <dd className="mt-0.5 break-all font-mono font-semibold text-white print:text-slate-950">
+                    {value}
+                  </dd>
+                </div>
+              ))}
+            </dl>
+          </section>
+        )}
+
+        {isDeferredOrder ? (
           <section
             aria-labelledby="pending-approval-heading"
-            className="space-y-3 rounded-xl border border-amber-500/35 bg-amber-500/10 p-4 print:border-slate-400 print:bg-slate-50 print:text-slate-950"
+            className={`space-y-3 rounded-xl border p-4 print:border-slate-400 print:bg-slate-50 print:text-slate-950 ${
+              isInProgress
+                ? "border-cyan-500/35 bg-cyan-500/10"
+                : "border-amber-500/35 bg-amber-500/10"
+            }`}
           >
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div className="flex items-center gap-2">
-                <Clock
-                  className="h-4 w-4 shrink-0 text-amber-300 print:text-slate-800"
-                  aria-hidden="true"
-                />
+                {isInProgress ? (
+                  <Wrench
+                    className="h-4 w-4 shrink-0 text-cyan-300 print:text-slate-800"
+                    aria-hidden="true"
+                  />
+                ) : (
+                  <Clock
+                    className="h-4 w-4 shrink-0 text-amber-300 print:text-slate-800"
+                    aria-hidden="true"
+                  />
+                )}
                 <h2
                   id="pending-approval-heading"
-                  className="text-sm font-bold text-amber-100 print:text-slate-950"
+                  className={`text-sm font-bold print:text-slate-950 ${
+                    isInProgress ? "text-cyan-100" : "text-amber-100"
+                  }`}
                 >
-                  Đơn hàng đang chờ Admin kiểm duyệt
+                  {isInProgress
+                    ? "Đơn hàng đang được Admin thực hiện"
+                    : order.is_preorder
+                      ? "Đơn Đặt trước đang chờ cấp hàng"
+                      : "Đơn hàng đang chờ Admin tiếp nhận"}
                 </h2>
               </div>
               <button
@@ -301,7 +483,7 @@ export function OrderInvoiceClient({
                     router.refresh();
                   })
                 }
-                className="inline-flex items-center gap-1.5 rounded-lg border border-amber-400/35 bg-amber-500/15 px-2.5 py-1 text-[11px] font-semibold text-amber-100 transition hover:bg-amber-500/25 disabled:opacity-50 print:hidden"
+                className="inline-flex items-center gap-1.5 rounded-lg border border-white/20 bg-[var(--bg-primary)]/70 px-2.5 py-1 text-[11px] font-semibold text-slate-100 transition hover:bg-white/10 disabled:opacity-50 print:hidden"
               >
                 <RefreshCw
                   className={`h-3 w-3 ${isRefreshing ? "animate-spin" : ""}`}
@@ -311,13 +493,67 @@ export function OrderInvoiceClient({
               </button>
             </div>
 
-            <p className="text-xs leading-relaxed text-amber-100/90 print:text-slate-800">
-              Đơn hàng đã thanh toán bằng ví và đang chờ Admin kiểm duyệt, cấp
-              mã Key.
+            <div className="grid grid-cols-3 gap-2 rounded-lg border border-white/10 bg-[var(--bg-primary)]/60 p-2 text-center text-[11px] print:hidden">
+              <span className="rounded bg-white/10 px-2 py-1 font-semibold text-white">
+                1. Chờ tiếp nhận
+              </span>
+              <span
+                className={`rounded px-2 py-1 font-semibold ${
+                  isInProgress
+                    ? "bg-cyan-500/25 text-cyan-200"
+                    : "text-slate-500"
+                }`}
+              >
+                2. Đang thực hiện
+              </span>
+              <span className="rounded px-2 py-1 font-semibold text-slate-500">
+                3. Hoàn tất
+              </span>
+            </div>
+
+            <p className="text-xs leading-relaxed text-slate-200 print:text-slate-800">
+              {isInProgress
+                ? "Quản trị viên đã bắt đầu xử lý đơn hàng này (khóa tự hủy SLA). Kết quả bàn giao sẽ hiển thị ngay tại hóa đơn sau khi hoàn thành."
+                : "Đơn hàng đã thanh toán bằng Ví và đang chờ Admin kiểm duyệt / thực hiện."}
             </p>
 
+            {order.sla_deadline_at && (
+              <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-white/10 bg-[var(--bg-primary)] px-3 py-2.5 text-xs">
+                <div>
+                  <span className="text-slate-400">Hạn cam kết hoàn thành (SLA): </span>
+                  <span className="font-mono font-semibold text-white">
+                    {formatVnDateTime(order.sla_deadline_at)}
+                  </span>
+                </div>
+                {isSlaOverdue && (
+                  <button
+                    type="button"
+                    disabled={isCancellingSla}
+                    onClick={handleCancelOverdueSla}
+                    className="inline-flex items-center gap-1.5 rounded-lg bg-rose-500 px-3 py-1.5 text-xs font-bold text-white transition hover:brightness-110 disabled:opacity-50 print:hidden"
+                  >
+                    {isCancellingSla ? (
+                      <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden="true" />
+                    ) : (
+                      <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />
+                    )}
+                    <span>Quá hạn SLA — Tự hủy &amp; Hoàn ví 100%</span>
+                  </button>
+                )}
+              </div>
+            )}
+
+            {slaActionError && (
+              <p role="alert" className="text-xs text-rose-300">
+                {slaActionError}
+              </p>
+            )}
+            {slaActionSuccess && (
+              <p className="text-xs text-emerald-300">{slaActionSuccess}</p>
+            )}
+
             {customerNote && (
-              <div className="rounded-xl border border-amber-500/25 bg-[var(--bg-primary)] p-3 text-xs print:border-slate-300 print:bg-white">
+              <div className="rounded-xl border border-white/15 bg-[var(--bg-primary)] p-3 text-xs print:border-slate-300 print:bg-white">
                 <p className="font-medium text-slate-400 print:text-slate-600">
                   Ghi chú đơn hàng bạn đã gửi
                 </p>
@@ -494,57 +730,138 @@ export function OrderInvoiceClient({
                 </div>
               ) : (
                 <ul className="space-y-2.5">
-                  {keys.map((item, idx) => (
-                    <li
-                      key={item.key_id}
-                      className="flex flex-col justify-between gap-3 rounded-xl border border-white/10 bg-[var(--bg-primary)] p-3.5 print:border-slate-300 print:bg-white sm:flex-row sm:items-center"
-                    >
-                      <div className="min-w-0 space-y-1">
-                        <div className="flex items-center gap-2 text-[11px] text-slate-400 print:text-slate-600">
-                          <span className="font-mono font-semibold">
-                            Key #{idx + 1}
-                          </span>
-                          {item.sold_at && (
-                            <span>
-                              · Giao lúc {formatVnDateTime(item.sold_at)}
-                            </span>
-                          )}
-                        </div>
-                        <p className="select-all break-all font-mono text-sm font-semibold text-emerald-300 print:text-slate-950">
-                          <span className="print:hidden">
-                            {maskKeys
-                              ? maskKeyMiddle(item.key_value)
-                              : item.key_value}
-                          </span>
-                          <span className="hidden print:inline">
-                            {item.key_value}
-                          </span>
-                        </p>
-                      </div>
+                  {keys.map((item, idx) => {
+                    const structured = parseStructuredCredential(item.key_value);
+                    if (structured.isStructured) {
+                      return (
+                        <li
+                          key={item.key_id}
+                          className="space-y-2.5 rounded-xl border border-emerald-500/25 bg-[var(--bg-primary)] p-3.5 print:border-slate-300 print:bg-white"
+                        >
+                          <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] text-slate-400 print:text-slate-600">
+                            <div>
+                              <span className="font-mono font-semibold text-emerald-300 print:text-slate-900">
+                                Tài khoản / Gói #{idx + 1}
+                              </span>
+                              {item.sold_at && (
+                                <span>
+                                  {" "}
+                                  · Giao lúc {formatVnDateTime(item.sold_at)}
+                                </span>
+                              )}
+                            </div>
+                            <button
+                              type="button"
+                              onClick={() => void copyText(item.key_value, item.key_id)}
+                              className="inline-flex min-h-8 items-center gap-1 rounded-lg border border-white/10 bg-[var(--bg-secondary)] px-2.5 py-1 text-[11px] font-medium text-slate-200 hover:border-[var(--accent-primary)]/50 print:hidden"
+                            >
+                              {copiedId === item.key_id ? (
+                                <>
+                                  <Check className="h-3 w-3 text-emerald-400" aria-hidden="true" />
+                                  <span>Đã chép chuỗi</span>
+                                </>
+                              ) : (
+                                <>
+                                  <Copy className="h-3 w-3" aria-hidden="true" />
+                                  <span>Copy nguyên dòng</span>
+                                </>
+                              )}
+                            </button>
+                          </div>
 
-                      <button
-                        type="button"
-                        onClick={() => void copyText(item.key_value, item.key_id)}
-                        aria-label={`Sao chép key ${idx + 1}`}
-                        className="inline-flex min-h-9 shrink-0 items-center justify-center gap-1.5 rounded-xl border border-white/10 bg-[var(--bg-secondary)] px-3 py-1.5 text-xs font-medium text-slate-200 transition hover:border-[var(--accent-primary)]/50 hover:text-white print:hidden"
+                          <div className="grid gap-2 sm:grid-cols-2">
+                            {structured.fields.map((field, fIdx) => {
+                              const fieldCopyId = `${item.key_id}-f-${fIdx}`;
+                              const displayed =
+                                maskKeys && field.isSecret
+                                  ? "•".repeat(Math.min(12, field.value.length))
+                                  : field.value;
+                              return (
+                                <div
+                                  key={fieldCopyId}
+                                  className="flex items-center justify-between gap-2 rounded-lg border border-white/10 bg-[var(--bg-secondary)] px-3 py-2 text-xs print:border-slate-300 print:bg-slate-50"
+                                >
+                                  <div className="min-w-0 flex-1">
+                                    <p className="text-[10px] text-slate-400 print:text-slate-600">
+                                      {field.label}
+                                    </p>
+                                    <p className="select-all break-all font-mono font-semibold text-emerald-300 print:text-slate-950">
+                                      <span className="print:hidden">{displayed}</span>
+                                      <span className="hidden print:inline">{field.value}</span>
+                                    </p>
+                                  </div>
+                                  <button
+                                    type="button"
+                                    onClick={() => void copyText(field.value, fieldCopyId)}
+                                    aria-label={`Sao chép ${field.label}`}
+                                    className="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-md border border-white/10 bg-[var(--bg-primary)] text-slate-300 hover:text-white print:hidden"
+                                  >
+                                    {copiedId === fieldCopyId ? (
+                                      <Check className="h-3 w-3 text-emerald-400" aria-hidden="true" />
+                                    ) : (
+                                      <Copy className="h-3 w-3" aria-hidden="true" />
+                                    )}
+                                  </button>
+                                </div>
+                              );
+                            })}
+                          </div>
+                        </li>
+                      );
+                    }
+
+                    return (
+                      <li
+                        key={item.key_id}
+                        className="flex flex-col justify-between gap-3 rounded-xl border border-white/10 bg-[var(--bg-primary)] p-3.5 print:border-slate-300 print:bg-white sm:flex-row sm:items-center"
                       >
-                        {copiedId === item.key_id ? (
-                          <>
-                            <Check
-                              className="h-3.5 w-3.5 text-emerald-400"
-                              aria-hidden="true"
-                            />
-                            <span>Đã chép</span>
-                          </>
-                        ) : (
-                          <>
-                            <Copy className="h-3.5 w-3.5" aria-hidden="true" />
-                            <span>Sao chép</span>
-                          </>
-                        )}
-                      </button>
-                    </li>
-                  ))}
+                        <div className="min-w-0 space-y-1">
+                          <div className="flex items-center gap-2 text-[11px] text-slate-400 print:text-slate-600">
+                            <span className="font-mono font-semibold">
+                              Key #{idx + 1}
+                            </span>
+                            {item.sold_at && (
+                              <span>
+                                · Giao lúc {formatVnDateTime(item.sold_at)}
+                              </span>
+                            )}
+                          </div>
+                          <p className="select-all break-all font-mono text-sm font-semibold text-emerald-300 print:text-slate-950">
+                            <span className="print:hidden">
+                              {maskKeys
+                                ? maskKeyMiddle(item.key_value)
+                                : item.key_value}
+                            </span>
+                            <span className="hidden print:inline">
+                              {item.key_value}
+                            </span>
+                          </p>
+                        </div>
+
+                        <button
+                          type="button"
+                          onClick={() => void copyText(item.key_value, item.key_id)}
+                          aria-label={`Sao chép key ${idx + 1}`}
+                          className="inline-flex min-h-9 shrink-0 items-center justify-center gap-1.5 rounded-xl border border-white/10 bg-[var(--bg-secondary)] px-3 py-1.5 text-xs font-medium text-slate-200 transition hover:border-[var(--accent-primary)]/50 hover:text-white print:hidden"
+                        >
+                          {copiedId === item.key_id ? (
+                            <>
+                              <Check
+                                className="h-3.5 w-3.5 text-emerald-400"
+                                aria-hidden="true"
+                              />
+                              <span>Đã chép</span>
+                            </>
+                          ) : (
+                            <>
+                              <Copy className="h-3.5 w-3.5" aria-hidden="true" />
+                              <span>Sao chép</span>
+                            </>
+                          )}
+                        </button>
+                      </li>
+                    );
+                  })}
                 </ul>
               )}
             </section>

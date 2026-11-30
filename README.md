@@ -83,13 +83,13 @@ Chủ shop linh hoạt thiết lập từng mặt hàng ngay trong `/admin/produ
 
 ## 3. Cấu trúc thư mục & Tuyến trang chính
 
-- `src/app/(store)/` — Giao diện công khai: `/` (Trang chủ), `/store` (Cửa hàng lọc theo Trả phí / Miễn phí & khoảng giá), `/store/[slug]` (Chi tiết sản phẩm), `/free/[slug]` (Trang đích nhận mã miễn phí/sau vượt link, không lưu lịch sử), `/support`, `/terms`, `/privacy`, `/refund-policy`.
+- `src/app/(store)/` — Giao diện công khai: `/` (Trang chủ), `/store` (Cửa hàng 2 cột lọc theo Trả phí & Dịch vụ / Dịch vụ SLA / Key Free & khoảng giá), `/store/[slug]` (Chi tiết sản phẩm, biến thể, Flash Sale, Giá sỉ, Inline Auth, VietQR 1 bước, Form dịch vụ), `/cart` (Giỏ hàng đa sản phẩm & áp mã giảm giá), `/status` (Bảng trạng thái hoạt động & Loader), `/free/[slug]` (Trang đích nhận mã miễn phí/sau vượt link, không lưu lịch sử), `/support`, `/terms`, `/privacy`, `/refund-policy`.
 - `src/app/(auth)/` — `/login`, `/register`, `/forgot-password`, `/reset-password`, `/auth/callback`.
-- `src/app/(member)/` — Khu vực bắt buộc đăng nhập: `/account` (Hồ sơ & đổi mật khẩu), `/deposit` (Nạp tiền ZaloPay QR & Chuyển khoản duyệt tay), `/orders` & `/orders/[code]` (Lịch sử mua & hóa đơn key), `/transactions` (Lịch sử nạp tiền & sổ cái ví).
-- `src/app/admin/` — Khu vực Quản trị CMS & Vận hành: `/admin` (KPI & kiểm tra `wallet_integrity`), `/admin/appearance`, `/admin/settings`, `/admin/products` (4 chế độ sản phẩm + nhập key hàng loạt), `/admin/orders` (Duyệt tay / Hoàn tiền), `/admin/transactions` (Duyệt nạp ngân hàng / Đối soát ZaloPay / Điều chỉnh số dư), `/admin/users` (RBAC).
+- `src/app/(member)/` — Khu vực bắt buộc đăng nhập: `/library` (Kho sản phẩm đã mua tập trung & tách trường tài khoản), `/account` (Hồ sơ & đổi mật khẩu), `/deposit` (Nạp tiền ZaloPay QR, VietQR ngân hàng tự động & Rút tiền về ngân hàng), `/orders` & `/orders/[code]` (Lịch sử mua, hóa đơn key & tự hủy đơn quá hạn SLA), `/tickets` & `/tickets/[id]` (Phiếu hỗ trợ/bảo hành), `/transactions` (Lịch sử nạp/rút & sổ cái ví).
+- `src/app/admin/` — Khu vực Quản trị CMS & Vận hành: `/admin` (KPI Doanh thu/Lợi nhuận ròng & kiểm tra `wallet_integrity`), `/admin/appearance`, `/admin/settings` (Cấu hình shop, VietQR, Bot cảnh báo Telegram/Discord, Giờ làm việc & Social Proof), `/admin/products` (5 chế độ sản phẩm gồm `service`, giá vốn nội bộ, giá sỉ, Flash Sale, Đặt trước & nhập key hàng loạt), `/admin/coupons` (Mã giảm giá), `/admin/tickets` (Xử lý ticket khách), `/admin/orders` (Khóa xử lý `in_progress`, duyệt tay / hoàn tiền), `/admin/transactions` (Duyệt nạp ngân hàng / Giải ngân Yêu cầu rút tiền VietQR / Đối soát ZaloPay / Audit Log), `/admin/users` (RBAC).
 - `src/app/api/` — `/api/health`, `/api/catalog/search`, `/api/payments/bank-webhook`, `/api/payments/zalopay/callback`, `/api/cron/reconcile-deposits`.
 - `index.js` & `package.json` — Root entrypoint chuẩn cho Render Web Service (`node index.js`, tự nhận `PORT` / mặc định `10000`, tự build nếu thiếu `.next/BUILD_ID`).
-- `supabase/migrations/` — 9 file migration SQL (`0001` → `0009`) + file gộp sẵn [`supabase/full-setup.sql`](./supabase/full-setup.sql) + [`supabase/seed.sql`](./supabase/seed.sql).
+- `supabase/migrations/` — **11 file migration SQL** (`0001` → `0011`) + file gộp sẵn [`supabase/full-setup.sql`](./supabase/full-setup.sql) + [`supabase/seed.sql`](./supabase/seed.sql).
 - `scripts/` — `build-supabase-bundle.mjs`, `bootstrap-admin.mjs`, `check-secrets.mjs`, `trigger-reconcile.mjs`.
 
 ---
@@ -125,7 +125,7 @@ Chủ shop linh hoạt thiết lập từng mặt hàng ngay trong `/admin/produ
 2. **Chạy SQL khởi tạo schema (1 lần duy nhất):**
    - *(Khuyến nghị cập nhật bundle nếu vừa thêm migration)*: `npm.cmd run db:bundle`
    - Vào **SQL Editor → New query**, sao chép toàn bộ [`supabase/full-setup.sql`](./supabase/full-setup.sql) dán vào và nhấn **Run**.
-   - File này tạo đủ **12 bảng**, cột `username` duy nhất không trùng, views (`products_public`, `wallet_integrity`), **RLS 100% bảng**, **2 bucket Storage** (`public-media`, `music`) và các hàm **RPC nguyên tử**.
+   - File này tạo đủ **19 bảng**, cột `username` duy nhất không trùng, views (`products_public`, `wallet_integrity`), **RLS 100% bảng**, bảo mật cột bí mật (`cost_price`, `free_public_code`, `download_url`, `admin_private_settings`), **2 bucket Storage** (`public-media`, `music`) và các hàm **RPC nguyên tử**.
 3. **(Tùy chọn) Nạp dữ liệu mẫu kiểm thử:**
    - Mở một Query mới trong SQL Editor, dán [`supabase/seed.sql`](./supabase/seed.sql) và nhấn **Run** (sinh cấu hình `site_settings` mặc định + 2 sản phẩm `[Sample]` đánh dấu `is_demo = true`). **Xóa hoặc ẩn hàng mẫu trước khi bán thật.**
 4. **Cấu hình Authentication (Không cần Gmail / Không cần SMTP):**
@@ -231,19 +231,19 @@ npx.cmd playwright test
 
 > Lưu ý: Tắt dev server (`npm.cmd run dev`) trước khi chạy `npm.cmd run build` và `npx.cmd playwright test` trên Windows để tránh khóa thư mục `.next` và đụng cổng `3000`.
 
-### Trạng thái kiểm thử cục bộ (Bản v5.2 mới nhất)
+### Trạng thái kiểm thử cục bộ (Bản v7.0 mới nhất)
 
 | Lệnh (`$env:CI="true"`) | Kết quả | Chi tiết thực tế |
 |---|---|---|
-| `npm.cmd run db:bundle` | PASS (exit code 0) | Đã gộp 9 file migration (`0001` → `0009`) vào `supabase/full-setup.sql` |
+| `npm.cmd run db:bundle` | PASS (exit code 0) | Đã gộp 11 file migration (`0001` → `0011`) vào `supabase/full-setup.sql` |
 | `npm.cmd run typecheck` | PASS (exit code 0) | `tsc --noEmit` (`strict: true`, `noUncheckedIndexedAccess: true`), 0 lỗi |
 | `npm.cmd run lint` | PASS (exit code 0) | `eslint`, 0 lỗi / 0 cảnh báo |
-| `npm.cmd run test` | PASS (exit code 0) | **14 test files, 128/128 tests passed** (`v5-2-auto-bank-and-ux.test.tsx`, `v5-1-upgrades.test.tsx`, `v5-commercial-layout.test.ts`, `v4-5-performance.test.ts`, PGlite WASM & concurrency race) |
-| `npm.cmd run build` | PASS (exit code 0) | `next build` chuẩn (Next.js 16.4.6, Partial Prerender + Cache Components, `cpus: 2`), **37/37 routes** |
-| `npm.cmd run check:secrets` | PASS (exit code 0) | `[check-secrets] Clean (53 files scanned in .next/static).` |
+| `npm.cmd run test` | PASS (exit code 0) | **16 test files, 138/138 tests passed** (`v7-mini-store-suite.test.tsx`, `v6-commercial-suite.test.tsx`, `v5-2-auto-bank-and-ux.test.tsx`, `v5-1-upgrades.test.tsx`, `v5-commercial-layout.test.ts`, `v4-5-performance.test.ts`, PGlite WASM & concurrency race) |
+| `npm.cmd run build` | PASS (exit code 0) | `next build` chuẩn (Next.js 16.4.6, Partial Prerender + Cache Components, `cpus: 2`), **44 routes** |
+| `npm.cmd run check:secrets` | PASS (exit code 0) | `[check-secrets] Clean (64 files scanned in .next/static).` |
 | `npx.cmd playwright test` | PASS (exit code 0) | **18/18 E2E tests passed** tại viewport `375x812` & `1440x900` |
 | Quét `TODO` / `FIXME` & Cô lập bundle | PASS | `TODO_FIXME_COUNT=0`, `RECHARTS_IN_STORE=0`, `ADMIN_PW_IN_STATIC=0` |
 
 **Chưa kiểm chứng (`NOT RUN` ở môi trường offline hiện tại):**
-- `supabase db reset` / `supabase test db` trên Docker Desktop (máy dev chưa cài Docker; logic SQL/RLS/RPC `0001` → `0009` đã kiểm chứng qua PGlite WASM).
-- Giao dịch live tới Supabase Auth/Storage cloud, SePay/Casso webhook thật, ZaloPay Sandbox/Production thật, Cloudflare Turnstile thật và Lighthouse trên URL Render thật.
+- `supabase db reset` / `supabase test db` trên Docker Desktop (máy dev chưa cài Docker; logic SQL/RLS/RPC `0001` → `0011` đã kiểm chứng qua PGlite WASM).
+- Giao dịch live tới Supabase Auth/Storage cloud, SePay/Casso webhook thật, Telegram/Discord Bot thật, ZaloPay Sandbox/Production thật, Cloudflare Turnstile thật và Lighthouse trên URL Render thật.

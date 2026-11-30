@@ -1,0 +1,460 @@
+"use client";
+
+import {
+  Check,
+  Clock,
+  Copy,
+  Download,
+  ExternalLink,
+  Eye,
+  EyeOff,
+  FileDown,
+  KeyRound,
+  Search,
+  ShoppingBag,
+  Wrench,
+} from "lucide-react";
+import Link from "next/link";
+import { useState } from "react";
+import type { Order, OrderStatus, ProductKey } from "@/lib/supabase/types";
+import { parseStructuredCredential } from "@/lib/utils/credential-format";
+import {
+  ORDER_STATUS_LABELS,
+  parseProductSnapshot,
+} from "@/lib/validation/order";
+
+export interface LibraryOrderWithKeys {
+  order: Order;
+  keys: Pick<ProductKey, "id" | "key_value" | "status" | "sold_at">[];
+}
+
+export interface LibraryClientProps {
+  entries: LibraryOrderWithKeys[];
+}
+
+type LibraryFilterTab = "all" | "keys" | "downloads" | "services";
+
+function getStatusClass(status: OrderStatus): string {
+  switch (status) {
+    case "pending_approval":
+      return "border-amber-500/35 bg-amber-500/15 text-amber-200";
+    case "in_progress":
+      return "border-cyan-500/35 bg-cyan-500/15 text-cyan-200";
+    case "completed":
+      return "border-emerald-500/35 bg-emerald-500/15 text-emerald-300";
+    case "refunded":
+      return "border-purple-500/35 bg-purple-500/15 text-purple-200";
+  }
+}
+
+export function LibraryClient({ entries }: LibraryClientProps) {
+  const [activeTab, setActiveTab] = useState<LibraryFilterTab>("all");
+  const [searchQuery, setSearchQuery] = useState("");
+  const [revealedSecrets, setRevealedSecrets] = useState<Set<string>>(new Set());
+  const [copiedId, setCopiedId] = useState<string | null>(null);
+
+  const toggleSecret = (fieldKey: string) => {
+    setRevealedSecrets((prev) => {
+      const next = new Set(prev);
+      if (next.has(fieldKey)) next.delete(fieldKey);
+      else next.add(fieldKey);
+      return next;
+    });
+  };
+
+  const handleCopy = async (text: string, id: string) => {
+    try {
+      await navigator.clipboard.writeText(text);
+      setCopiedId(id);
+      window.setTimeout(() => setCopiedId(null), 1600);
+    } catch {
+      // Ignore clipboard permission denials
+    }
+  };
+
+  const normalizedQuery = searchQuery.trim().toLowerCase();
+
+  const filteredEntries = entries.filter(({ order, keys }) => {
+    const snap = parseProductSnapshot(order.product_snapshot);
+    const hasDownload = Boolean(snap.download_url);
+    const isServiceOrPreorder =
+      order.status === "pending_approval" ||
+      order.status === "in_progress" ||
+      order.is_preorder ||
+      Object.keys(snap.service_inputs).length > 0;
+    const hasKeys = keys.length > 0;
+
+    if (activeTab === "keys" && !hasKeys) return false;
+    if (activeTab === "downloads" && !hasDownload) return false;
+    if (activeTab === "services" && !isServiceOrPreorder) return false;
+
+    if (!normalizedQuery) return true;
+    const haystack = [
+      order.order_code,
+      order.batch_code ?? "",
+      snap.name,
+      snap.variant_label ?? "",
+      ...keys.map((k) => k.key_value),
+    ]
+      .join(" ")
+      .toLowerCase();
+
+    return haystack.includes(normalizedQuery);
+  });
+
+  const handleBulkExportTxt = () => {
+    const allKeysLines: string[] = [];
+    for (const { order, keys } of filteredEntries) {
+      if (keys.length === 0) continue;
+      const snap = parseProductSnapshot(order.product_snapshot);
+      allKeysLines.push(`=== ${order.order_code} | ${snap.name} ===`);
+      for (const k of keys) {
+        allKeysLines.push(k.key_value);
+      }
+      allKeysLines.push("");
+    }
+    if (allKeysLines.length === 0) return;
+
+    const blob = new Blob([allKeysLines.join("\n")], {
+      type: "text/plain;charset=utf-8",
+    });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement("a");
+    link.href = url;
+    link.download = "hloi-mods-library-keys.txt";
+    document.body.appendChild(link);
+    link.click();
+    link.remove();
+    URL.revokeObjectURL(url);
+  };
+
+  const totalKeysCount = filteredEntries.reduce(
+    (sum, item) => sum + item.keys.length,
+    0
+  );
+
+  return (
+    <div className="space-y-6">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <h1 className="text-2xl font-bold text-[var(--text-primary)]">
+            Kho sản phẩm đã mua
+          </h1>
+          <p className="mt-1 text-sm text-zinc-400">
+            Quản lý tập trung toàn bộ License Key, Tài khoản, Loader và đơn Dịch vụ của bạn.
+          </p>
+        </div>
+
+        {totalKeysCount > 0 && (
+          <button
+            type="button"
+            onClick={handleBulkExportTxt}
+            className="inline-flex min-h-10 items-center gap-2 rounded-xl border border-white/15 bg-[var(--bg-secondary)] px-3.5 py-2 text-xs font-semibold text-white transition hover:border-[var(--accent-primary)]/50"
+          >
+            <FileDown className="h-4 w-4 text-[var(--accent-primary)]" aria-hidden="true" />
+            <span>Tải tất cả key (.TXT)</span>
+          </button>
+        )}
+      </div>
+
+      <section className="space-y-4 rounded-2xl border border-white/[0.08] bg-[var(--bg-secondary)] p-4 sm:p-5">
+        <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+          <div className="flex flex-wrap gap-1.5">
+            {(
+              [
+                { id: "all", label: "Tất cả" },
+                { id: "keys", label: "Key & Tài khoản" },
+                { id: "downloads", label: "Tệp tải / Loader" },
+                { id: "services", label: "Dịch vụ & Đặt trước" },
+              ] as const
+            ).map((tab) => (
+              <button
+                key={tab.id}
+                type="button"
+                onClick={() => setActiveTab(tab.id)}
+                className={`rounded-xl border px-3 py-1.5 text-xs font-semibold transition ${
+                  activeTab === tab.id
+                    ? "border-[var(--accent-primary)] bg-[var(--accent-primary)]/20 text-white"
+                    : "border-white/10 bg-[var(--bg-primary)] text-slate-300 hover:border-white/25"
+                }`}
+              >
+                {tab.label}
+              </button>
+            ))}
+          </div>
+
+          <div className="relative w-full sm:w-72">
+            <Search
+              className="pointer-events-none absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 text-zinc-400"
+              aria-hidden="true"
+            />
+            <input
+              type="search"
+              value={searchQuery}
+              onChange={(e) => setSearchQuery(e.target.value)}
+              placeholder="Tìm tên sản phẩm, mã đơn hoặc key..."
+              className="min-h-9 w-full rounded-xl border border-white/10 bg-[var(--bg-primary)] pr-3 pl-9 text-xs text-white placeholder:text-slate-500"
+            />
+          </div>
+        </div>
+      </section>
+
+      {filteredEntries.length === 0 ? (
+        <div className="rounded-2xl border border-white/10 bg-[var(--bg-secondary)] p-10 text-center">
+          <ShoppingBag className="mx-auto h-9 w-9 text-[var(--accent-primary)]/70" aria-hidden="true" />
+          <p className="mt-3 text-sm font-semibold text-white">
+            Chưa có mục nào khớp bộ lọc trong Kho đã mua
+          </p>
+          <p className="mt-1 text-xs text-slate-400">
+            Các đơn hàng đã thanh toán sẽ tự động xuất hiện tại đây ngay sau khi hoàn tất.
+          </p>
+          <Link
+            href="/store"
+            className="mt-4 inline-flex items-center gap-2 rounded-xl bg-[var(--accent-primary)] px-4 py-2 text-xs font-semibold text-white hover:brightness-110"
+          >
+            <span>Tới Cửa hàng</span>
+          </Link>
+        </div>
+      ) : (
+        <div className="space-y-4">
+          {filteredEntries.map(({ order, keys }) => {
+            const snap = parseProductSnapshot(order.product_snapshot);
+            const downloadUrl =
+              order.status === "completed" ? snap.download_url : null;
+            const serviceInputs = snap.service_inputs;
+            const serviceInputEntries = Object.entries(serviceInputs);
+
+            return (
+              <article
+                key={order.id}
+                className="space-y-4 rounded-2xl border border-white/10 bg-[var(--bg-secondary)] p-4 sm:p-5"
+              >
+                <div className="flex flex-wrap items-start justify-between gap-3 border-b border-white/[0.08] pb-3.5">
+                  <div className="space-y-1">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <h2 className="text-base font-bold text-white">
+                        {snap.name}
+                      </h2>
+                      {snap.variant_label && (
+                        <span className="rounded border border-white/10 bg-[var(--bg-primary)] px-2 py-0.5 text-[11px] text-slate-300">
+                          {snap.variant_label}
+                        </span>
+                      )}
+                      {order.is_preorder && (
+                        <span className="inline-flex items-center gap-1 rounded border border-amber-400/35 bg-amber-500/15 px-2 py-0.5 text-[11px] text-amber-200">
+                          <Clock className="h-3 w-3" aria-hidden="true" />
+                          Đặt trước
+                        </span>
+                      )}
+                    </div>
+                    <div className="flex flex-wrap items-center gap-2 text-xs text-slate-400">
+                      <span className="font-mono text-violet-300">
+                        {order.order_code}
+                      </span>
+                      {order.batch_code && (
+                        <span className="font-mono text-[11px] text-slate-400">
+                          · Lô {order.batch_code}
+                        </span>
+                      )}
+                      <span>· x{order.quantity}</span>
+                    </div>
+                  </div>
+
+                  <div className="flex flex-wrap items-center gap-2">
+                    <span
+                      className={`inline-flex items-center rounded-full border px-2.5 py-0.5 text-[11px] font-semibold ${getStatusClass(order.status)}`}
+                    >
+                      {ORDER_STATUS_LABELS[order.status]}
+                    </span>
+                    {downloadUrl && (
+                      <a
+                        href={downloadUrl}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="inline-flex items-center gap-1.5 rounded-xl border border-cyan-500/40 bg-cyan-500/15 px-3 py-1.5 text-xs font-semibold text-cyan-200 hover:bg-cyan-500/25"
+                      >
+                        <Download className="h-3.5 w-3.5" aria-hidden="true" />
+                        <span>Tải Loader</span>
+                        <ExternalLink className="h-3 w-3" aria-hidden="true" />
+                      </a>
+                    )}
+                    <Link
+                      href={`/orders/${encodeURIComponent(order.order_code)}`}
+                      className="rounded-xl border border-white/15 bg-[var(--bg-primary)] px-3 py-1.5 text-xs font-semibold text-slate-200 hover:border-white/30 hover:text-white"
+                    >
+                      Chi tiết hóa đơn
+                    </Link>
+                  </div>
+                </div>
+
+                {serviceInputEntries.length > 0 && (
+                  <div className="rounded-xl border border-cyan-500/25 bg-cyan-500/5 p-3 text-xs">
+                    <p className="mb-2 inline-flex items-center gap-1.5 font-semibold text-cyan-200">
+                      <Wrench className="h-3.5 w-3.5" aria-hidden="true" />
+                      <span>Thông tin dịch vụ đã gửi</span>
+                    </p>
+                    <dl className="grid gap-2 sm:grid-cols-2">
+                      {serviceInputEntries.map(([label, value]) => (
+                        <div
+                          key={label}
+                          className="rounded-lg border border-white/10 bg-[var(--bg-primary)] px-2.5 py-1.5"
+                        >
+                          <dt className="text-[10px] text-slate-400">{label}</dt>
+                          <dd className="mt-0.5 break-all font-mono text-white">
+                            {value}
+                          </dd>
+                        </div>
+                      ))}
+                    </dl>
+                  </div>
+                )}
+
+                {keys.length > 0 ? (
+                  <div className="space-y-2.5">
+                    {keys.map((k, idx) => {
+                      const parsed = parseStructuredCredential(k.key_value);
+                      if (!parsed.isStructured) {
+                        return (
+                          <div
+                            key={k.id}
+                            className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-white/10 bg-[var(--bg-primary)] px-3.5 py-2.5 text-xs"
+                          >
+                            <div className="min-w-0 flex-1">
+                              <span className="mr-2 font-mono text-[11px] text-slate-500">
+                                #{idx + 1}
+                              </span>
+                              <span className="select-all break-all font-mono font-semibold text-emerald-300">
+                                {k.key_value}
+                              </span>
+                            </div>
+                            <button
+                              type="button"
+                              onClick={() => void handleCopy(k.key_value, k.id)}
+                              className="inline-flex items-center gap-1 rounded-lg border border-white/10 bg-[var(--bg-secondary)] px-2.5 py-1 text-[11px] font-medium text-slate-200 hover:border-[var(--accent-primary)]/50"
+                            >
+                              {copiedId === k.id ? (
+                                <>
+                                  <Check className="h-3 w-3 text-emerald-400" aria-hidden="true" />
+                                  <span>Đã chép</span>
+                                </>
+                              ) : (
+                                <>
+                                  <Copy className="h-3 w-3" aria-hidden="true" />
+                                  <span>Sao chép</span>
+                                </>
+                              )}
+                            </button>
+                          </div>
+                        );
+                      }
+
+                      return (
+                        <div
+                          key={k.id}
+                          className="space-y-2 rounded-xl border border-emerald-500/25 bg-[var(--bg-primary)] p-3.5 text-xs"
+                        >
+                          <div className="flex items-center justify-between gap-2">
+                            <span className="inline-flex items-center gap-1.5 font-mono text-[11px] font-semibold text-emerald-300">
+                              <KeyRound className="h-3.5 w-3.5" aria-hidden="true" />
+                              <span>Tài khoản / Gói #{idx + 1}</span>
+                            </span>
+                            <button
+                              type="button"
+                              onClick={() => void handleCopy(k.key_value, `${k.id}-all`)}
+                              className="inline-flex items-center gap-1 rounded-lg border border-white/10 bg-[var(--bg-secondary)] px-2.5 py-1 text-[11px] text-slate-200 hover:border-white/25"
+                            >
+                              {copiedId === `${k.id}-all` ? (
+                                <>
+                                  <Check className="h-3 w-3 text-emerald-400" aria-hidden="true" />
+                                  <span>Đã chép chuỗi</span>
+                                </>
+                              ) : (
+                                <>
+                                  <Copy className="h-3 w-3" aria-hidden="true" />
+                                  <span>Copy nguyên dòng</span>
+                                </>
+                              )}
+                            </button>
+                          </div>
+
+                          <div className="grid gap-2 sm:grid-cols-2">
+                            {parsed.fields.map((field, fIdx) => {
+                              const secretKey = `${k.id}-${fIdx}`;
+                              const isRevealed = revealedSecrets.has(secretKey);
+                              return (
+                                <div
+                                  key={secretKey}
+                                  className="flex items-center justify-between gap-2 rounded-lg border border-white/10 bg-[var(--bg-secondary)] px-3 py-2"
+                                >
+                                  <div className="min-w-0 flex-1">
+                                    <p className="text-[10px] text-slate-400">
+                                      {field.label}
+                                    </p>
+                                    <p className="truncate font-mono text-xs font-semibold text-white">
+                                      {field.isSecret && !isRevealed
+                                        ? "•".repeat(Math.min(12, field.value.length))
+                                        : field.value}
+                                    </p>
+                                  </div>
+                                  <div className="flex shrink-0 items-center gap-1">
+                                    {field.isSecret && (
+                                      <button
+                                        type="button"
+                                        onClick={() => toggleSecret(secretKey)}
+                                        aria-label={isRevealed ? "Ẩn" : "Hiện"}
+                                        className="inline-flex h-7 w-7 items-center justify-center rounded-md text-slate-400 hover:bg-white/10 hover:text-white"
+                                      >
+                                        {isRevealed ? (
+                                          <EyeOff className="h-3.5 w-3.5" aria-hidden="true" />
+                                        ) : (
+                                          <Eye className="h-3.5 w-3.5" aria-hidden="true" />
+                                        )}
+                                      </button>
+                                    )}
+                                    <button
+                                      type="button"
+                                      onClick={() =>
+                                        void handleCopy(field.value, secretKey)
+                                      }
+                                      aria-label={`Copy ${field.label}`}
+                                      className="inline-flex h-7 w-7 items-center justify-center rounded-md text-slate-300 hover:bg-white/10 hover:text-white"
+                                    >
+                                      {copiedId === secretKey ? (
+                                        <Check className="h-3.5 w-3.5 text-emerald-400" aria-hidden="true" />
+                                      ) : (
+                                        <Copy className="h-3.5 w-3.5" aria-hidden="true" />
+                                      )}
+                                    </button>
+                                  </div>
+                                </div>
+                              );
+                            })}
+                          </div>
+                        </div>
+                      );
+                    })}
+                  </div>
+                ) : order.admin_delivery_note ? (
+                  <div className="rounded-xl border border-emerald-500/25 bg-emerald-500/10 p-3 text-xs text-emerald-100">
+                    <p className="font-semibold text-emerald-300">
+                      Kết quả bàn giao từ Admin:
+                    </p>
+                    <p className="mt-1 whitespace-pre-wrap">
+                      {order.admin_delivery_note}
+                    </p>
+                  </div>
+                ) : (
+                  <p className="text-xs text-slate-400">
+                    {order.status === "completed"
+                      ? "Đơn đã hoàn tất (bàn giao qua dịch vụ / tài khoản)."
+                      : "Đơn hàng đang chờ Admin kiểm duyệt / xử lý."}
+                  </p>
+                )}
+              </article>
+            );
+          })}
+        </div>
+      )}
+    </div>
+  );
+}

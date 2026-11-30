@@ -64,6 +64,8 @@ function getOrderStatusBadgeClass(status: OrderStatus): string {
   switch (status) {
     case "pending_approval":
       return "border-amber-500/30 bg-amber-500/15 text-amber-200";
+    case "in_progress":
+      return "border-cyan-500/35 bg-cyan-500/15 text-cyan-200";
     case "completed":
       return "border-emerald-500/30 bg-emerald-500/15 text-emerald-300";
     case "refunded":

@@ -39,6 +39,8 @@ const MIGRATION_FILES = [
   "supabase/migrations/202611290007_v4_1_security_and_admin_ux.sql",
   "supabase/migrations/202611290008_v4_2_username_auth_and_default_admin.sql",
   "supabase/migrations/202611300009_v5_2_auto_bank_webhook.sql",
+  "supabase/migrations/202611300010_v6_0_coupons_tickets_variants_status.sql",
+  "supabase/migrations/202611300011_v7_0_mini_store_commerce.sql",
 ];
 
 const MEMBER_ID = "11111111-1111-4111-8111-111111115201";
@@ -498,7 +500,7 @@ describe("HLoi Mods v5.2 — Auto-Bank Webhook, PGlite Atomic Credit & Zero-Egre
         >
       );
 
-      // 3. Mismatched amount stays pending and writes error_note
+      // 3. Out-of-bounds invalid amount (< 1,000 VND) stays pending as amount_mismatch
       const mismatchReq = new NextRequest(
         "http://localhost:3000/api/payments/bank-webhook",
         {
@@ -510,7 +512,7 @@ describe("HLoi Mods v5.2 — Auto-Bank Webhook, PGlite Atomic Credit & Zero-Egre
           body: JSON.stringify({
             id: 5001,
             transferType: "in",
-            transferAmount: 45_000,
+            transferAmount: 500,
             content: `TK gui ${codeA}`,
             referenceCode: "FT_MISMATCH_01",
           }),

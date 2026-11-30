@@ -586,6 +586,7 @@ describe("v3 Backend Upgrades — PGlite RPCs, Rate Limit, Admin Bootstrap, CMS 
         user_id: USER_1_ID,
         provider: "zalopay",
         amount: 100000,
+        requested_amount: null,
         status: "pending",
         app_trans_id: "261129_RECONCILE_MISMATCH",
         zp_trans_id: null,

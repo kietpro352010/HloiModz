@@ -3,12 +3,15 @@ import {
   ArrowRight,
   CheckCircle2,
   Clock,
+  LifeBuoy,
   Megaphone,
   Package,
   Palette,
+  PiggyBank,
   Settings,
   ShieldCheck,
   ShoppingBag,
+  TicketPercent,
   TrendingUp,
   Users,
   Wallet,
@@ -26,14 +29,19 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 
 interface AdminDashboardMetrics {
   totalRevenue: number;
+  totalCost: number;
+  netProfit: number;
   completedOrdersCount: number;
   pendingApprovalOrdersCount: number;
+  inProgressOrdersCount: number;
   refundedOrdersCount: number;
   totalDepositsPaid: number;
   pendingDepositsCount: number;
+  pendingWithdrawalsCount: number;
   failedDepositsCount: number;
   activeProductsCount: number;
   outOfStockProductsCount: number;
+  lowStockProductsCount: number;
   registeredUsersCount: number;
   bannedUsersCount: number;
   series: DailyRevenuePoint[];
@@ -71,6 +79,11 @@ function toSafeInt(value: unknown): number {
   return Number.isFinite(num) ? Math.max(0, Math.trunc(num)) : 0;
 }
 
+function toSignedSafeInt(value: unknown): number {
+  const num = typeof value === "number" ? value : Number(value);
+  return Number.isFinite(num) ? Math.trunc(num) : 0;
+}
+
 function parseDailySeries(
   rawSeries: unknown,
   fallbackNowMs: number
@@ -106,14 +119,19 @@ function parseDashboardMetrics(
   if (!raw || typeof raw !== "object" || Array.isArray(raw)) {
     return {
       totalRevenue: 0,
+      totalCost: 0,
+      netProfit: 0,
       completedOrdersCount: 0,
       pendingApprovalOrdersCount: 0,
+      inProgressOrdersCount: 0,
       refundedOrdersCount: 0,
       totalDepositsPaid: 0,
       pendingDepositsCount: 0,
+      pendingWithdrawalsCount: 0,
       failedDepositsCount: 0,
       activeProductsCount: 0,
       outOfStockProductsCount: 0,
+      lowStockProductsCount: 0,
       registeredUsersCount: 0,
       bannedUsersCount: 0,
       series: buildEmptyLast14DaysSeries(nowMs),
@@ -121,16 +139,28 @@ function parseDashboardMetrics(
   }
 
   const rec = raw as Record<string, unknown>;
+  const totalRevenue = toSafeInt(rec.total_revenue);
+  const totalCost = toSafeInt(rec.total_cost);
+  const netProfit =
+    rec.net_profit !== undefined && rec.net_profit !== null
+      ? toSignedSafeInt(rec.net_profit)
+      : totalRevenue - totalCost;
+
   return {
-    totalRevenue: toSafeInt(rec.total_revenue),
+    totalRevenue,
+    totalCost,
+    netProfit,
     completedOrdersCount: toSafeInt(rec.completed_orders_count),
     pendingApprovalOrdersCount: toSafeInt(rec.pending_approval_orders_count),
+    inProgressOrdersCount: toSafeInt(rec.in_progress_orders_count),
     refundedOrdersCount: toSafeInt(rec.refunded_orders_count),
     totalDepositsPaid: toSafeInt(rec.total_deposits_paid),
     pendingDepositsCount: toSafeInt(rec.pending_deposits_count),
+    pendingWithdrawalsCount: toSafeInt(rec.pending_withdrawals_count),
     failedDepositsCount: toSafeInt(rec.failed_deposits_count),
     activeProductsCount: toSafeInt(rec.active_products_count),
     outOfStockProductsCount: toSafeInt(rec.out_of_stock_products_count),
+    lowStockProductsCount: toSafeInt(rec.low_stock_products_count),
     registeredUsersCount: toSafeInt(rec.registered_users_count),
     bannedUsersCount: toSafeInt(rec.banned_users_count),
     series: parseDailySeries(rec.daily_series, nowMs),
@@ -139,9 +169,13 @@ function parseDashboardMetrics(
 
 async function fetchDashboardSnapshot(supabase: SupabaseClient<Database>) {
   const nowMs = Date.now();
-  const [integrityRes, metricsRes] = await Promise.all([
+  const [integrityRes, metricsRes, openTicketsRes] = await Promise.all([
     supabase.from("wallet_integrity").select("*"),
     supabase.rpc("get_admin_dashboard_metrics"),
+    supabase
+      .from("support_tickets")
+      .select("id", { count: "exact", head: true })
+      .in("status", ["open", "member_replied"]),
   ]);
 
   const discrepancies = integrityRes.data ?? [];
@@ -149,10 +183,14 @@ async function fetchDashboardSnapshot(supabase: SupabaseClient<Database>) {
     metricsRes.error ? null : metricsRes.data,
     nowMs
   );
+  const openTicketsCount = !openTicketsRes.error
+    ? (openTicketsRes.count ?? 0)
+    : 0;
 
   return {
     discrepancies,
     metricsError: Boolean(metricsRes.error),
+    openTicketsCount,
     ...metrics,
   };
 }
@@ -178,14 +216,20 @@ async function AdminDashboardContent() {
   const {
     discrepancies,
     metricsError,
+    openTicketsCount,
     totalRevenue,
+    totalCost,
+    netProfit,
     completedOrdersCount,
     pendingApprovalOrdersCount,
+    inProgressOrdersCount,
     refundedOrdersCount,
     totalDepositsPaid,
     pendingDepositsCount,
+    pendingWithdrawalsCount,
     activeProductsCount,
     outOfStockProductsCount,
+    lowStockProductsCount,
     registeredUsersCount,
     bannedUsersCount,
     series,
@@ -282,12 +326,12 @@ async function AdminDashboardContent() {
         </section>
       )}
 
-      {/* 1. Action Queue (Pending Manual Orders, Pending Deposits, Out-of-Stock Products) */}
-      <section aria-label="Hàng đợi cần xử lý" className="grid gap-3 md:grid-cols-3">
+      {/* 1. Action Queue (Pending/In-Progress Orders, Pending Deposits, Pending Withdrawals, Stock Warnings, Open Tickets) */}
+      <section aria-label="Hàng đợi cần xử lý" className="grid gap-3 md:grid-cols-2 xl:grid-cols-5">
         <Link
           href="/admin/orders?status=pending_approval"
           className={`flex items-center justify-between gap-3 rounded-2xl border p-4 text-xs transition ${
-            pendingApprovalOrdersCount > 0
+            pendingApprovalOrdersCount + inProgressOrdersCount > 0
               ? "border-[#8B5CF6]/45 bg-[#8B5CF6]/12 text-violet-100 hover:border-[#8B5CF6]/70"
               : "border-white/[0.08] bg-[#121217] text-zinc-300 hover:border-white/20"
           }`}
@@ -295,17 +339,22 @@ async function AdminDashboardContent() {
           <div className="flex items-start gap-2.5">
             <Clock
               className={`mt-0.5 h-4 w-4 shrink-0 ${
-                pendingApprovalOrdersCount > 0 ? "text-[#8B5CF6]" : "text-zinc-500"
+                pendingApprovalOrdersCount + inProgressOrdersCount > 0
+                  ? "text-[#8B5CF6]"
+                  : "text-zinc-500"
               }`}
             />
             <div>
               <p className="font-semibold text-[#FAFAFA]">
-                {pendingApprovalOrdersCount.toLocaleString("vi-VN")} đơn hàng chờ duyệt
+                {pendingApprovalOrdersCount.toLocaleString("vi-VN")} đơn chờ duyệt
+                {inProgressOrdersCount > 0
+                  ? ` · ${inProgressOrdersCount.toLocaleString("vi-VN")} đang xử lý`
+                  : ""}
               </p>
               <p className="mt-0.5 text-zinc-400">
-                {pendingApprovalOrdersCount > 0
-                  ? "Kiểm tra ghi chú và giao mã kích hoạt ngay."
-                  : "Không có đơn hàng duyệt tay đang chờ."}
+                {pendingApprovalOrdersCount + inProgressOrdersCount > 0
+                  ? "Nhận xử lý đơn dịch vụ & giao key cho khách."
+                  : "Không có đơn hàng thủ công đang chờ."}
               </p>
             </div>
           </div>
@@ -341,9 +390,37 @@ async function AdminDashboardContent() {
         </Link>
 
         <Link
+          href="/admin/transactions?tab=withdrawals"
+          className={`flex items-center justify-between gap-3 rounded-2xl border p-4 text-xs transition ${
+            pendingWithdrawalsCount > 0
+              ? "border-fuchsia-500/40 bg-fuchsia-500/10 text-fuchsia-100 hover:border-fuchsia-400/70"
+              : "border-white/[0.08] bg-[#121217] text-zinc-300 hover:border-white/20"
+          }`}
+        >
+          <div className="flex items-start gap-2.5">
+            <PiggyBank
+              className={`mt-0.5 h-4 w-4 shrink-0 ${
+                pendingWithdrawalsCount > 0 ? "text-fuchsia-400" : "text-zinc-500"
+              }`}
+            />
+            <div>
+              <p className="font-semibold text-[#FAFAFA]">
+                {pendingWithdrawalsCount.toLocaleString("vi-VN")} yêu cầu rút tiền chờ duyệt
+              </p>
+              <p className="mt-0.5 text-zinc-400">
+                {pendingWithdrawalsCount > 0
+                  ? "Kiểm tra số tài khoản ngân hàng & chuyển khoản."
+                  : "Không có lệnh rút ví chờ giải ngân."}
+              </p>
+            </div>
+          </div>
+          <ArrowRight className="h-4 w-4 shrink-0 text-zinc-400" />
+        </Link>
+
+        <Link
           href="/admin/products"
           className={`flex items-center justify-between gap-3 rounded-2xl border p-4 text-xs transition ${
-            outOfStockProductsCount > 0
+            outOfStockProductsCount + lowStockProductsCount > 0
               ? "border-rose-500/40 bg-rose-500/10 text-rose-100 hover:border-rose-400/70"
               : "border-white/[0.08] bg-[#121217] text-zinc-300 hover:border-white/20"
           }`}
@@ -351,17 +428,50 @@ async function AdminDashboardContent() {
           <div className="flex items-start gap-2.5">
             <AlertTriangle
               className={`mt-0.5 h-4 w-4 shrink-0 ${
-                outOfStockProductsCount > 0 ? "text-rose-400" : "text-emerald-400"
+                outOfStockProductsCount + lowStockProductsCount > 0
+                  ? "text-rose-400"
+                  : "text-emerald-400"
               }`}
             />
             <div>
               <p className="font-semibold text-[#FAFAFA]">
-                {outOfStockProductsCount.toLocaleString("vi-VN")} sản phẩm hết kho Key
+                {outOfStockProductsCount.toLocaleString("vi-VN")} hết hàng
+                {lowStockProductsCount > 0
+                  ? ` · ${lowStockProductsCount.toLocaleString("vi-VN")} sắp hết`
+                  : ""}
               </p>
               <p className="mt-0.5 text-zinc-400">
-                {outOfStockProductsCount > 0
-                  ? "Bổ sung thêm key để mở bán tự động."
+                {outOfStockProductsCount + lowStockProductsCount > 0
+                  ? `${lowStockProductsCount.toLocaleString("vi-VN")} sản phẩm chạm ngưỡng cảnh báo tồn kho.`
                   : "Kho License Key các gói đang sẵn sàng."}
+              </p>
+            </div>
+          </div>
+          <ArrowRight className="h-4 w-4 shrink-0 text-zinc-400" />
+        </Link>
+
+        <Link
+          href="/admin/tickets"
+          className={`flex items-center justify-between gap-3 rounded-2xl border p-4 text-xs transition ${
+            openTicketsCount > 0
+              ? "border-cyan-500/40 bg-cyan-500/10 text-cyan-100 hover:border-cyan-400/70"
+              : "border-white/[0.08] bg-[#121217] text-zinc-300 hover:border-white/20"
+          }`}
+        >
+          <div className="flex items-start gap-2.5">
+            <LifeBuoy
+              className={`mt-0.5 h-4 w-4 shrink-0 ${
+                openTicketsCount > 0 ? "text-cyan-400" : "text-zinc-500"
+              }`}
+            />
+            <div>
+              <p className="font-semibold text-[#FAFAFA]">
+                {openTicketsCount.toLocaleString("vi-VN")} ticket chờ phản hồi
+              </p>
+              <p className="mt-0.5 text-zinc-400">
+                {openTicketsCount > 0
+                  ? "Kiểm tra yêu cầu bảo hành & hỗ trợ khách."
+                  : "Không có ticket bảo hành chưa xử lý."}
               </p>
             </div>
           </div>
@@ -376,7 +486,7 @@ async function AdminDashboardContent() {
       )}
 
       {/* 2. KPI Summary Cards */}
-      <section className="grid gap-4 sm:grid-cols-2 xl:grid-cols-5">
+      <section className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-6">
         <div className="rounded-2xl border border-white/[0.08] bg-[#121217] p-4">
           <div className="flex items-center justify-between text-xs text-zinc-400">
             <span>Tổng doanh thu</span>
@@ -384,6 +494,23 @@ async function AdminDashboardContent() {
           </div>
           <p className="mt-2 font-mono text-xl font-bold text-[#FAFAFA] tabular-nums">
             {totalRevenue.toLocaleString("vi-VN")} ₫
+          </p>
+        </div>
+
+        <div className="rounded-2xl border border-emerald-500/25 bg-[#121217] p-4">
+          <div className="flex items-center justify-between text-xs text-zinc-400">
+            <span>Lợi nhuận ròng ước tính</span>
+            <PiggyBank className="h-4 w-4 text-emerald-400" />
+          </div>
+          <p
+            className={`mt-2 font-mono text-xl font-bold tabular-nums ${
+              netProfit >= 0 ? "text-emerald-300" : "text-rose-300"
+            }`}
+          >
+            {netProfit.toLocaleString("vi-VN")} ₫
+          </p>
+          <p className="mt-1 font-mono text-[11px] text-zinc-400 tabular-nums">
+            Giá vốn đã xuất: {totalCost.toLocaleString("vi-VN")} ₫
           </p>
         </div>
 
@@ -509,6 +636,18 @@ async function AdminDashboardContent() {
                 label: "Xử lý Đơn hàng & Bảo hành Key",
                 icon: ShoppingBag,
                 iconClass: "text-emerald-400",
+              },
+              {
+                href: "/admin/tickets",
+                label: "Hộp thư Ticket bảo hành",
+                icon: LifeBuoy,
+                iconClass: "text-cyan-400",
+              },
+              {
+                href: "/admin/coupons",
+                label: "Tạo & Quản lý Mã giảm giá",
+                icon: TicketPercent,
+                iconClass: "text-violet-300",
               },
               {
                 href: "/admin/appearance#global-broadcast",

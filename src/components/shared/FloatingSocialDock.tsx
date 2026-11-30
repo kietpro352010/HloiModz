@@ -1,13 +1,27 @@
 "use client";
 
-import { ChevronLeft, ChevronRight, Share2 } from "lucide-react";
+import {
+  Activity,
+  ChevronLeft,
+  ChevronRight,
+  Clock,
+  LifeBuoy,
+  MessageCircleHeart,
+  Send,
+  ShieldAlert,
+  X,
+} from "lucide-react";
 import Link from "next/link";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 
 export interface FloatingSocialDockProps {
   discordUrl: string;
   zaloUrl: string;
   tiktokUrl: string;
+  telegramUrl?: string;
+  workingHoursStart?: string;
+  workingHoursEnd?: string;
+  antiPhishingNote?: string;
 }
 
 interface SocialChannelConfig {
@@ -28,6 +42,34 @@ function isSafeExternalHref(value: string): boolean {
     return parsed.protocol === "https:" || parsed.protocol === "http:";
   } catch {
     return false;
+  }
+}
+
+function parseMinutes(hhmm: string, fallbackMinutes: number): number {
+  const match = /^([01]\d|2[0-3]):([0-5]\d)$/.exec(hhmm.trim());
+  if (!match) return fallbackMinutes;
+  return Number(match[1]) * 60 + Number(match[2]);
+}
+
+function computeVnWorkingHoursOnline(startHhmm: string, endHhmm: string): boolean {
+  try {
+    const formatter = new Intl.DateTimeFormat("en-GB", {
+      timeZone: "Asia/Ho_Chi_Minh",
+      hour: "2-digit",
+      minute: "2-digit",
+      hour12: false,
+    });
+    const parts = formatter.format(new Date()).split(":");
+    const nowMinutes = Number(parts[0] ?? 0) * 60 + Number(parts[1] ?? 0);
+    const startMin = parseMinutes(startHhmm, 8 * 60);
+    const endMin = parseMinutes(endHhmm, 23 * 60);
+
+    if (startMin <= endMin) {
+      return nowMinutes >= startMin && nowMinutes <= endMin;
+    }
+    return nowMinutes >= startMin || nowMinutes <= endMin;
+  } catch {
+    return true;
   }
 }
 
@@ -96,8 +138,27 @@ export function FloatingSocialDock({
   discordUrl,
   zaloUrl,
   tiktokUrl,
+  telegramUrl = "",
+  workingHoursStart = "08:00",
+  workingHoursEnd = "23:00",
+  antiPhishingNote = "Shop không bao giờ chủ động nhắn tin đòi mật khẩu hoặc mã OTP.",
 }: FloatingSocialDockProps) {
   const [collapsed, setCollapsed] = useState(false);
+  const [launcherOpen, setLauncherOpen] = useState(false);
+  const [isOnline, setIsOnline] = useState<boolean | null>(null);
+
+  useEffect(() => {
+    const updateTimer = window.setTimeout(() => {
+      setIsOnline(computeVnWorkingHoursOnline(workingHoursStart, workingHoursEnd));
+    }, 0);
+    const interval = window.setInterval(() => {
+      setIsOnline(computeVnWorkingHoursOnline(workingHoursStart, workingHoursEnd));
+    }, 60_000);
+    return () => {
+      window.clearTimeout(updateTimer);
+      window.clearInterval(interval);
+    };
+  }, [workingHoursStart, workingHoursEnd]);
 
   const channels: SocialChannelConfig[] = [
     {
@@ -141,20 +202,131 @@ export function FloatingSocialDock({
     },
   ];
 
+  const hasTelegram = isSafeExternalHref(telegramUrl);
+
   return (
     <aside
-      aria-label="Liên kết cộng đồng nhanh"
+      aria-label="Trung tâm hỗ trợ nhanh & Cộng đồng"
       data-testid="floating-social-dock"
-      className="fixed right-3 bottom-3 z-40 pb-[env(safe-area-inset-bottom)] sm:right-4 sm:bottom-4 print:hidden"
+      className="fixed right-3 bottom-3 z-40 flex flex-col items-end gap-2 pb-[env(safe-area-inset-bottom)] sm:right-4 sm:bottom-4 print:hidden"
     >
-      <div className="inline-flex h-10 items-center gap-1 rounded-full border border-white/[0.1] bg-[var(--bg-secondary)]/95 p-1 shadow-[0_10px_28px_rgba(0,0,0,0.65)] backdrop-blur-md">
+      {launcherOpen && (
+        <div
+          role="dialog"
+          aria-label="Hỗ trợ khách hàng & Giờ trực"
+          className="w-72 rounded-2xl border border-white/15 bg-[var(--bg-secondary)]/95 p-4 text-xs shadow-2xl shadow-black/80 backdrop-blur-md"
+        >
+          <div className="flex items-start justify-between gap-2 border-b border-white/10 pb-2.5">
+            <div>
+              <p className="font-bold text-white">Hỗ trợ nhanh HLoi Mods</p>
+              <p className="mt-0.5 inline-flex items-center gap-1.5 text-[11px] font-medium">
+                <span
+                  aria-hidden="true"
+                  className={`h-2 w-2 rounded-full ${
+                    isOnline === false ? "bg-amber-400" : "bg-emerald-400"
+                  }`}
+                />
+                <span
+                  className={
+                    isOnline === false ? "text-amber-300" : "text-emerald-300"
+                  }
+                >
+                  {isOnline === false
+                    ? `Ngoài giờ trực (${workingHoursStart}–${workingHoursEnd})`
+                    : `Đang trực tuyến (${workingHoursStart}–${workingHoursEnd})`}
+                </span>
+              </p>
+            </div>
+            <button
+              type="button"
+              onClick={() => setLauncherOpen(false)}
+              aria-label="Đóng bảng hỗ trợ nhanh"
+              className="inline-flex h-7 w-7 items-center justify-center rounded-lg text-slate-400 hover:bg-white/10 hover:text-white"
+            >
+              <X className="h-3.5 w-3.5" aria-hidden="true" />
+            </button>
+          </div>
+
+          <div className="mt-3 space-y-1.5">
+            <Link
+              href="/tickets"
+              onClick={() => setLauncherOpen(false)}
+              className="flex items-center justify-between rounded-xl border border-[var(--accent-primary)]/40 bg-[var(--accent-primary)]/15 px-3 py-2 font-semibold text-violet-100 transition hover:bg-[var(--accent-primary)]/25"
+            >
+              <span className="inline-flex items-center gap-2">
+                <LifeBuoy className="h-3.5 w-3.5 text-[var(--accent-primary)]" aria-hidden="true" />
+                <span>Gửi Ticket Bảo hành / Đơn hàng</span>
+              </span>
+              <ChevronRight className="h-3.5 w-3.5" aria-hidden="true" />
+            </Link>
+
+            <Link
+              href="/status"
+              onClick={() => setLauncherOpen(false)}
+              className="flex items-center justify-between rounded-xl border border-white/10 bg-[var(--bg-primary)] px-3 py-2 text-slate-200 transition hover:border-white/25 hover:text-white"
+            >
+              <span className="inline-flex items-center gap-2">
+                <Activity className="h-3.5 w-3.5 text-emerald-400" aria-hidden="true" />
+                <span>Kiểm tra Trạng thái Mod / Key</span>
+              </span>
+              <ChevronRight className="h-3.5 w-3.5 text-slate-500" aria-hidden="true" />
+            </Link>
+
+            {hasTelegram && (
+              <a
+                href={telegramUrl.trim()}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="flex items-center justify-between rounded-xl border border-sky-500/30 bg-sky-500/10 px-3 py-2 text-sky-200 transition hover:bg-sky-500/20"
+              >
+                <span className="inline-flex items-center gap-2">
+                  <Send className="h-3.5 w-3.5 text-sky-400" aria-hidden="true" />
+                  <span>Liên hệ Telegram Admin</span>
+                </span>
+                <ChevronRight className="h-3.5 w-3.5" aria-hidden="true" />
+              </a>
+            )}
+          </div>
+
+          {antiPhishingNote.trim() && (
+            <div className="mt-3 flex items-start gap-2 rounded-xl border border-amber-500/30 bg-amber-500/10 p-2.5 text-[11px] leading-relaxed text-amber-200">
+              <ShieldAlert className="mt-0.5 h-3.5 w-3.5 shrink-0 text-amber-400" aria-hidden="true" />
+              <span>{antiPhishingNote}</span>
+            </div>
+          )}
+
+          <p className="mt-2.5 flex items-center gap-1 text-[10px] text-slate-400">
+            <Clock className="h-3 w-3" aria-hidden="true" />
+            <span>Múi giờ hỗ trợ: Việt Nam (GMT+7)</span>
+          </p>
+        </div>
+      )}
+
+      <div className="inline-flex h-9 sm:h-10 items-center gap-1 rounded-full border border-white/[0.1] bg-[var(--bg-secondary)]/95 p-1 shadow-[0_10px_28px_rgba(0,0,0,0.65)] backdrop-blur-md">
+        <button
+          type="button"
+          onClick={() => setLauncherOpen((v) => !v)}
+          aria-expanded={launcherOpen}
+          aria-label="Mở bảng hỗ trợ trực tuyến & chống giả mạo"
+          className="relative inline-flex h-7 w-7 sm:h-8 sm:w-auto sm:px-2.5 items-center justify-center gap-1.5 rounded-full border border-[var(--accent-primary)]/40 bg-[var(--accent-primary)]/15 text-[11px] font-semibold text-violet-100 transition hover:bg-[var(--accent-primary)]/25"
+        >
+          <span
+            aria-hidden="true"
+            className={`absolute -top-0.5 -right-0.5 sm:static h-2 w-2 rounded-full ${
+              isOnline === false ? "bg-amber-400" : "bg-emerald-400"
+            }`}
+          />
+          <MessageCircleHeart className="h-3.5 w-3.5 text-[var(--accent-primary)]" aria-hidden="true" />
+          <span className="hidden sm:inline">Hỗ trợ</span>
+        </button>
+
         {!collapsed && (
           <nav
             aria-label="Kênh tham gia nhanh Discord, Zalo, TikTok"
             className="flex items-center gap-1"
           >
             {channels.map((ch) => {
-              const sharedClass = `inline-flex h-8 w-8 items-center justify-center gap-1.5 rounded-full border border-white/[0.06] bg-[var(--bg-primary)]/90 text-xs font-medium text-zinc-200 transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent-primary)] lg:w-auto lg:px-2.5 ${ch.accentClass}`;
+              const sharedClass = `inline-flex h-7 w-7 sm:h-8 sm:w-8 items-center justify-center gap-1.5 rounded-full border border-white/[0.06] bg-[var(--bg-primary)]/90 text-xs font-medium text-zinc-200 transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent-primary)] lg:w-auto lg:px-2.5 ${ch.accentClass}`;
 
               if (ch.isExternal) {
                 return (
@@ -211,16 +383,12 @@ export function FloatingSocialDock({
               : "Thu gọn thanh liên kết"
           }
           title={collapsed ? "Mở kênh cộng đồng" : "Thu gọn"}
-          className={`inline-flex h-8 items-center justify-center gap-1 rounded-full border border-white/[0.08] bg-[var(--bg-primary)]/90 text-[11px] font-semibold text-zinc-300 transition-colors hover:border-[var(--accent-primary)]/60 hover:text-white ${
-            collapsed ? "px-2.5" : "w-8"
+          className={`inline-flex h-7 sm:h-8 items-center justify-center gap-1 rounded-full border border-white/[0.08] bg-[var(--bg-primary)]/90 text-[11px] font-semibold text-zinc-300 transition-colors hover:border-[var(--accent-primary)]/60 hover:text-white ${
+            collapsed ? "px-2.5" : "w-7 sm:w-8"
           }`}
         >
           {collapsed ? (
             <>
-              <Share2
-                className="h-3.5 w-3.5 text-[var(--accent-primary)]"
-                aria-hidden="true"
-              />
               <span>Cộng đồng</span>
               <ChevronLeft className="h-3.5 w-3.5 text-zinc-400" aria-hidden="true" />
             </>

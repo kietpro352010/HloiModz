@@ -8,7 +8,7 @@ Hướng dẫn từng bước dành cho chủ shop **HLoi Mods** để đưa c�
 
 - **Ứng dụng web (`hloi-mods-web`):** Next.js 16 (App Router, Cache Components, Proxy), chạy trên Render (`render.yaml`, cổng `10000`, healthcheck `/api/health`). Có sẵn `Dockerfile` nếu muốn triển khai dạng container.
 - **Tác vụ đối soát định kỳ (`hloi-mods-reconcile-deposits`):** Render Cron Job tự động chạy mỗi 5 phút (`*/5 * * * *`), gọi `POST /api/cron/reconcile-deposits` để kiểm tra lại các giao dịch nạp ví ZaloPay đang ở trạng thái chờ (`pending`) phòng trường hợp rớt webhook callback.
-- **Cơ sở dữ liệu & Bảo mật (`supabase/full-setup.sql`):** File gộp sẵn toàn bộ migration (`0001` → `0009`, bao gồm chế độ đơn duyệt tay, sản phẩm miễn phí/vượt link, bảo mật cột `free_public_code`, đăng nhập Username + Admin mặc định `admin` / `@Admin123`, nạp tiền ngân hàng duyệt tay và RPC cộng tiền ngân hàng tự động `credit_wallet_from_bank_webhook`), tạo đủ 12 bảng, views (`products_public`, `wallet_integrity`), RLS trên 100% bảng, 2 bucket Storage (`public-media`, `music`) và các hàm RPC giao dịch nguyên tử.
+- **Cơ sở dữ liệu & Bảo mật (`supabase/full-setup.sql`):** File gộp sẵn toàn bộ **11 migration (`0001` → `0011`)** (bao gồm chế độ đơn duyệt tay, miễn phí/vượt link, **Coupon & Ticket bảo hành (`v6.0`)**, **Dịch vụ theo yêu cầu + SLA, Flash Sale, Giá sỉ, Giá vốn nội bộ, Đặt trước, Giỏ hàng `/cart`, Kho nội dung `/library`, Nạp ngân hàng cộng đúng số tiền thực nhận, Rút ví ngân hàng & Bot cảnh báo Telegram/Discord bảo mật server (`v7.0`)**), tạo đủ **19 bảng**, views (`products_public`, `wallet_integrity`), RLS trên 100% bảng, 2 bucket Storage (`public-media`, `music`) và các hàm RPC giao dịch nguyên tử.
 
 ---
 
@@ -16,7 +16,7 @@ Hướng dẫn từng bước dành cho chủ shop **HLoi Mods** để đưa c�
 
 1. Đăng nhập [Supabase Dashboard](https://supabase.com/dashboard) và chọn **New project** (khuyến nghị gói **Supabase Pro** khi chạy thương mại thật để có backup tự động PITR và tránh project tự tạm dừng sau 7 ngày không truy cập).
 2. Chờ project khởi tạo xong, vào menu **SQL Editor → New query**.
-3. Mở file [`supabase/full-setup.sql`](./supabase/full-setup.sql) trong mã nguồn, **sao chép toàn bộ nội dung** (`Ctrl+A` → `Ctrl+C`), dán vào SQL Editor và nhấn **Run** (chạy 1 lần duy nhất). File này đã gộp sẵn toàn bộ migration `0001` → `0009` (gồm cả `202611300009_v5_2_auto_bank_webhook.sql`). Nếu bạn đã chạy `full-setup.sql` bản cũ trước đây, chỉ cần chạy thêm riêng file `supabase/migrations/202611300009_v5_2_auto_bank_webhook.sql` trong SQL Editor (hệ thống cũng có sẵn fallback tương thích ngược nếu chưa chạy kịp).
+3. Mở file [`supabase/full-setup.sql`](./supabase/full-setup.sql) trong mã nguồn, **sao chép toàn bộ nội dung** (`Ctrl+A` → `Ctrl+C`), dán vào SQL Editor và nhấn **Run** (chạy 1 lần duy nhất). File này đã gộp sẵn toàn bộ migration `0001` → `0011` (gồm `0010` v6.0 và `0011` v7.0). Nếu bạn đã chạy `full-setup.sql` bản cũ trước đây, hãy chạy lần lượt các file migration còn thiếu theo thứ tự thời gian trong `supabase/migrations/`.
    > Mẹo: Nếu sau này có thêm file migration mới trong `supabase/migrations/`, chạy lệnh `npm.cmd run db:bundle` (hoặc `node scripts/build-supabase-bundle.mjs`) để tái tạo lại `supabase/full-setup.sql`.
 4. *(Tùy chọn tạo dữ liệu mẫu để kiểm thử giao diện)*: Mở file [`supabase/seed.sql`](./supabase/seed.sql), dán vào một Query mới trong SQL Editor và nhấn **Run**. Thao tác này tạo sẵn cấu hình mặc định và 2 sản phẩm mẫu gắn nhãn `[Sample]` (`is_demo = true`). **Nhớ xóa hoặc ẩn sản phẩm mẫu trước khi mở bán thật.**
 5. **Cấu hình Auth theo Username (không cần Gmail / SMTP):**
@@ -122,18 +122,20 @@ Sau khi đăng nhập bằng tài khoản Admin, bạn sẽ thấy thanh **Admin
    - **Ẩn/hiện từng khối trên trang chủ:** Bật tắt Hero, Trust Bar, Character Showcase, Sản phẩm nổi bật, Sản phẩm mới cập nhật, Đánh giá gần đây, Quy trình 3 bước và FAQ.
    - **Câu hỏi thường gặp (FAQ):** Thêm, sửa, xóa tối đa 20 câu hỏi/trả lời hiển thị ngay trên trang chủ (`faq_items`).
    - **Kênh hỗ trợ, Thanh liên kết nổi & Nhạc nền:** Điền link Discord, Zalo, TikTok, Telegram, Facebook, YouTube, Email và nội dung Markdown trang `/support` (Discord, Zalo và TikTok sẽ đồng bộ ngay ra thanh nút rút gọn nổi ở góc phải bên dưới màn hình `FloatingSocialDock`); quản lý danh sách nhạc nền (upload MP3/OGG lên bucket `music`) và bật/tắt Music Widget.
-2. **Cấu hình hệ thống, Logo, Tài khoản ngân hàng & QR duyệt tay (`/admin/settings`):**
+2. **Cấu hình hệ thống, Logo, Tài khoản ngân hàng, Bot cảnh báo Telegram/Discord & Chống giả mạo (`/admin/settings`):**
    - Đổi tên cửa hàng, tagline, tải lên **Logo thương hiệu (`logo_url`)** vào `public-media`, hạn mức nạp tối thiểu/tối đa (VND), bật/tắt **Chế độ bảo trì (Maintenance Mode)** kèm thông báo hiển thị cho khách.
    - Chỉnh sửa toàn bộ nội dung Markdown cho 3 trang pháp lý: **Điều khoản (`/terms`)**, **Bảo mật (`/privacy`)**, **Hoàn tiền (`/refund-policy`)**.
-   - **Cấu hình Tài khoản ngân hàng + QR duyệt tay (`bank_info`):** Bật công tắc hiển thị chuyển khoản ngân hàng, điền **Tên ngân hàng**, **Số tài khoản**, **Chủ tài khoản**, tải lên hoặc dán link ảnh **Mã QR ngân hàng (`qr_image_url`)** và nhập **Ghi chú hướng dẫn**. Thông tin này hiển thị trực tiếp cho khách ở tab **Chuyển khoản Ngân hàng (Admin duyệt tay)** tại `/deposit`; khách tạo yêu cầu sẽ nhận mã nội dung chuyển khoản (`HLOI XXXXXX`) để đối chiếu.
+   - **Cấu hình Tài khoản ngân hàng + QR động VietQR (`bank_info`):** Bật công tắc hiển thị chuyển khoản ngân hàng, chọn mã ngân hàng VietQR, điền **Số tài khoản**, **Chủ tài khoản**, tải lên ảnh QR dự phòng (`qr_image_url`) và nhập **Ghi chú hướng dẫn**. Thông tin này hiển thị cho khách tại `/deposit` và khung VietQR 1 bước trên trang sản phẩm/`/cart`. Webhook ngân hàng tự động (`credit_wallet_from_bank_webhook`) cộng chính xác số tiền thực nhận.
+   - **Tab 5. Thông báo & Vận hành (`/admin/settings`):** Cấu hình **Telegram Bot Token / Chat ID** và **Discord Webhook URL** bảo mật phía server (`admin_private_settings`) kèm nút gửi thử tin nhắn; cài đặt giờ làm việc GMT+7, cảnh báo chống giả mạo cho Smart Support Launcher và bật/tắt Social Proof Toast.
    - Xem trạng thái kết nối **ZaloPay API** (App ID đã được che bảo mật).
-3. **4 Loại Sản phẩm (`product_mode`), Kho Key & Vận hành (`/admin/products`, `/admin/orders`, `/admin/transactions`, `/admin/users`):**
-   - Khi tạo/sửa sản phẩm tại `/admin/products`, chọn 1 trong 4 chế độ phân phối (`product_mode`):
-     1. **Duyệt tay (`paid_manual`):** Khách thanh toán bằng số dư ví (có thể kèm ghi chú đặt hàng), đơn vào trạng thái **Chờ Admin duyệt (`pending_approval`)**. Admin kiểm tra tại `/admin/orders`, nhập License Key hoặc ghi chú bàn giao để hoàn tất (hoặc hoàn tiền vào ví).
-     2. **Tự động (`paid_auto`):** Khách thanh toán bằng ví và nhận ngay License Key được rút nguyên tử từ kho (`SKIP LOCKED`) ngay trên trang hóa đơn `/orders/<mã-đơn>`.
-     3. **Miễn phí Vượt link (`free_link`):** Không cần đăng nhập hay thanh toán ví. Chủ shop điền link rút gọn/vượt link (`bypass_url`), hướng dẫn (`free_instruction`) và mã/key đích (`free_public_code`). Trên trang sản phẩm khách bấm sang `bypass_url`; khi vượt link xong, link rút gọn trỏ về **link đích `/free/<slug>`** để hiển thị mã/key nhận được.
-     4. **Miễn phí Nhận ngay (`free_direct`):** Khách xem và sao chép trực tiếp mã miễn phí công khai (`free_public_code` / `/free/<slug>`) mà không cần vượt link hay thanh toán.
-   - Nhập hàng loạt License Key (mỗi dòng 1 key) qua `/admin/products`, duyệt/hoàn tiền đơn hàng tại `/admin/orders`, **duyệt hoặc từ chối yêu cầu nạp tiền chuyển khoản tay** và đối soát ZaloPay tại `/admin/transactions`, đồng thời kiểm tra toàn vẹn sổ cái ví (`wallet_integrity`) ngay trên `/admin`.
+3. **5 Loại Sản phẩm (`product_mode`), Giá sỉ, Flash Sale, Giá vốn & Vận hành (`/admin/products`, `/admin/orders`, `/admin/transactions`, `/admin/users`):**
+   - Khi tạo/sửa sản phẩm tại `/admin/products`, chọn 1 trong 5 chế độ phân phối (`product_mode`):
+     1. **Duyệt tay (`paid_manual`):** Khách thanh toán bằng số dư ví (có thể kèm ghi chú đặt hàng), đơn vào trạng thái **Chờ Admin duyệt (`pending_approval`)**. Admin khóa đơn `in_progress` hoặc duyệt bàn giao key/ghi chú tại `/admin/orders`.
+     2. **Tự động (`paid_auto`):** Khách thanh toán bằng ví và nhận ngay License Key được rút nguyên tử từ kho (`SKIP LOCKED`), hỗ trợ **Đặt trước (`allow_preorder`)** khi hết key và cảnh báo **Sắp hết hàng (`low_stock_threshold`)**.
+     3. **Dịch vụ theo yêu cầu (`service`):** Admin định nghĩa tối đa 6 trường thông tin cần điền (`service_fields`) và thời hạn **SLA (`sla_hours`, `sla_label`)**. Nếu quá hạn SLA mà đơn vẫn chưa được chuyển sang `in_progress`, khách có thể tự hủy hoàn ví 100%.
+     4. **Miễn phí Vượt link (`free_link`):** Không cần đăng nhập hay thanh toán ví. Chủ shop điền link rút gọn/vượt link (`bypass_url`), hướng dẫn (`free_instruction`) và mã/key đích (`free_public_code`).
+     5. **Miễn phí Nhận ngay (`free_direct`):** Khách xem và sao chép trực tiếp mã miễn phí công khai (`free_public_code` / `/free/<slug>`).
+   - Nhập hàng loạt License Key qua `/admin/products`, thiết lập Flash Sale, Giá sỉ theo số lượng & Giá vốn nội bộ `cost_price`, xử lý yêu cầu rút ví tại tab **Yêu cầu rút tiền** (`/admin/transactions?tab=withdrawals`), đồng thời theo dõi Lợi nhuận ròng & toàn vẹn sổ cái (`wallet_integrity`) trên `/admin`.
 
 ---
 

@@ -1,17 +1,26 @@
 import {
   ArrowUpRight,
   ClipboardCheck,
+  Clock,
+  Flame,
   Gift,
   KeyRound,
   Link2,
   Package,
   ShoppingBag,
   Star,
+  Wrench,
 } from "lucide-react";
 import Image from "next/image";
 import Link from "next/link";
+import { AddToCartButton } from "@/components/store/AddToCartButton";
 import { SaveProductButton } from "@/components/store/SaveProductButton";
 import type { ProductPublic } from "@/lib/supabase/types";
+import {
+  parseServiceFields,
+  parseVolumeTiers,
+  resolveEffectiveUnitPriceClient,
+} from "@/lib/utils/credential-format";
 
 interface ProductCardProps {
   product: ProductPublic;
@@ -31,26 +40,44 @@ export function isSafeProductImageUrl(url: string | null): url is string {
 
 export function ProductCard({ product, categoryName }: ProductCardProps) {
   const mode = product.product_mode ?? "paid_auto";
+  const opStatus = product.operational_status ?? "working";
+  const isMaintenance = opStatus === "maintenance";
+  const isUpdating = opStatus === "updating";
   const isFreeLink = mode === "free_link";
   const isFreeDirect = mode === "free_direct";
   const isFreeMode = isFreeLink || isFreeDirect;
   const isManualMode = mode === "paid_manual";
+  const isServiceMode = mode === "service";
+  const allowPreorder = product.allow_preorder === true;
+  const isPreorderReady =
+    mode === "paid_auto" &&
+    product.is_on_sale &&
+    product.available_keys < 1 &&
+    allowPreorder;
 
-  const isAvailable =
-    mode === "paid_auto"
-      ? product.is_on_sale && product.available_keys >= 1
+  const isAvailable = isMaintenance
+    ? false
+    : mode === "paid_auto"
+      ? product.is_on_sale && (product.available_keys >= 1 || allowPreorder)
       : product.is_on_sale;
 
-  const hasDiscount =
-    !isFreeMode &&
-    typeof product.original_price === "number" &&
-    product.original_price > product.price;
+  const resolvedPrice = resolveEffectiveUnitPriceClient(product, 1);
+  const displayPrice = resolvedPrice.unitPrice;
+  const strikePrice = resolvedPrice.isFlashSaleActive
+    ? product.price
+    : typeof product.original_price === "number" &&
+        product.original_price > displayPrice
+      ? product.original_price
+      : null;
+
+  const hasDiscount = !isFreeMode && strikePrice !== null && strikePrice > displayPrice;
   const discountPercent =
-    hasDiscount && product.original_price
-      ? Math.round(
-          ((product.original_price - product.price) / product.original_price) * 100
-        )
+    hasDiscount && strikePrice
+      ? Math.round(((strikePrice - displayPrice) / strikePrice) * 100)
       : 0;
+
+  const volumeTiers = parseVolumeTiers(product.volume_tiers);
+  const serviceFields = parseServiceFields(product.service_fields);
   const hasReviews = product.review_count > 0;
   const hasSales = !isFreeMode && product.sold_count > 0;
 
@@ -58,15 +85,25 @@ export function ProductCard({ product, categoryName }: ProductCardProps) {
     ? "Nhận key miễn phí qua liên kết vượt link, không cần đăng nhập."
     : isFreeDirect
       ? "Nhận mã miễn phí trực tiếp ngay lập tức, không cần đăng nhập."
-      : isManualMode
-        ? "Sản phẩm duyệt thủ công, Admin kiểm tra và cấp mã sau khi thanh toán."
-        : "License Key chính hãng, giao tự động ngay sau thanh toán.";
+      : isServiceMode
+        ? "Dịch vụ xử lý theo thông tin yêu cầu, có cam kết thời gian hoàn thành (SLA)."
+        : isManualMode
+          ? "Sản phẩm duyệt thủ công, Admin kiểm tra và cấp mã sau khi thanh toán."
+          : "License Key chính hãng, giao tự động ngay sau thanh toán.";
 
-  const ctaLabel = isFreeLink
-    ? "Vượt link"
-    : isFreeDirect
-      ? "Nhận mã"
-      : "Chi tiết";
+  const ctaLabel = isMaintenance
+    ? "Bảo trì"
+    : isFreeLink
+      ? "Vượt link"
+      : isFreeDirect
+        ? "Nhận mã"
+        : isServiceMode
+          ? "Đặt dịch vụ"
+          : isPreorderReady
+            ? "Đặt trước"
+            : "Chi tiết";
+
+  const canQuickAddToCart = !isFreeMode && !isMaintenance && isAvailable;
 
   return (
     <article className="group commercial-card-glow flex min-w-0 flex-col overflow-hidden rounded-2xl border border-white/[0.08] bg-[var(--bg-secondary)] hover:-translate-y-0.5">
@@ -94,9 +131,25 @@ export function ProductCard({ product, categoryName }: ProductCardProps) {
               {product.badge_text}
             </span>
           )}
+          {resolvedPrice.isFlashSaleActive && (
+            <span className="inline-flex items-center gap-1 rounded-md border border-orange-400/50 bg-orange-950/90 px-2 py-0.5 text-[10px] font-bold uppercase text-orange-200">
+              <Flame className="h-3 w-3 text-orange-400" aria-hidden="true" />
+              Flash Sale
+            </span>
+          )}
           {product.is_demo && (
             <span className="rounded-md border border-amber-400/30 bg-amber-500/15 px-2 py-0.5 text-[10px] font-semibold uppercase text-amber-200">
               MẪU
+            </span>
+          )}
+          {isMaintenance && (
+            <span className="rounded-md border border-rose-500/40 bg-rose-950/90 px-2 py-0.5 text-[10px] font-semibold uppercase text-rose-200">
+              Bảo trì
+            </span>
+          )}
+          {isUpdating && (
+            <span className="rounded-md border border-amber-400/40 bg-amber-950/90 px-2 py-0.5 text-[10px] font-semibold uppercase text-amber-200">
+              Đang cập nhật
             </span>
           )}
         </div>
@@ -112,7 +165,7 @@ export function ProductCard({ product, categoryName }: ProductCardProps) {
               id: product.id,
               slug: product.slug,
               name: product.name,
-              price: product.price,
+              price: displayPrice,
               product_mode: mode,
               badge_text: product.badge_text,
             }}
@@ -152,6 +205,17 @@ export function ProductCard({ product, categoryName }: ProductCardProps) {
                     ? "Miễn phí · Vượt link"
                     : "Miễn phí · Nhận ngay"}
               </span>
+            ) : isServiceMode ? (
+              <span
+                className={
+                  product.is_on_sale
+                    ? "inline-flex items-center gap-1 rounded-full border border-cyan-500/35 bg-cyan-500/10 px-2 py-0.5 text-[11px] font-medium text-cyan-200"
+                    : "inline-flex items-center gap-1 rounded-full border border-rose-500/30 bg-rose-500/10 px-2 py-0.5 text-[11px] font-medium text-rose-300"
+                }
+              >
+                <Wrench className="h-3 w-3" aria-hidden="true" />
+                {product.is_on_sale ? "Dịch vụ" : "Tạm ngưng"}
+              </span>
             ) : isManualMode ? (
               <span
                 className={
@@ -162,6 +226,11 @@ export function ProductCard({ product, categoryName }: ProductCardProps) {
               >
                 <ClipboardCheck className="h-3 w-3" aria-hidden="true" />
                 {product.is_on_sale ? "Duyệt tay" : "Tạm ngưng"}
+              </span>
+            ) : isPreorderReady ? (
+              <span className="inline-flex items-center gap-1 rounded-full border border-amber-400/35 bg-amber-500/10 px-2 py-0.5 text-[11px] font-medium text-amber-200">
+                <Clock className="h-3 w-3" aria-hidden="true" />
+                Đặt trước
               </span>
             ) : (
               <span
@@ -190,8 +259,33 @@ export function ProductCard({ product, categoryName }: ProductCardProps) {
             {product.short_description || shortDescriptionFallback}
           </p>
 
-          {(hasReviews || hasSales) && (
-            <div className="flex flex-wrap items-center gap-3 pt-0.5 text-[11px] text-zinc-400 tabular-nums">
+          {(hasReviews ||
+            hasSales ||
+            Boolean(product.version_label) ||
+            Boolean(product.warranty_label) ||
+            volumeTiers.length > 0 ||
+            Boolean(product.sla_hours)) && (
+            <div className="flex flex-wrap items-center gap-x-3 gap-y-1 pt-0.5 text-[11px] text-zinc-400 tabular-nums">
+              {product.version_label && (
+                <span className="rounded border border-white/10 bg-[var(--bg-primary)] px-1.5 py-0.5 font-mono text-[10px] text-cyan-300">
+                  {product.version_label}
+                </span>
+              )}
+              {product.sla_hours && (
+                <span className="rounded border border-cyan-500/30 bg-cyan-500/10 px-1.5 py-0.5 font-mono text-[10px] text-cyan-200">
+                  SLA {product.sla_hours}h
+                </span>
+              )}
+              {volumeTiers.length > 0 && (
+                <span className="rounded border border-violet-500/30 bg-violet-500/10 px-1.5 py-0.5 text-[10px] text-violet-200">
+                  Có giá sỉ
+                </span>
+              )}
+              {product.warranty_label && (
+                <span className="text-[11px] text-zinc-400">
+                  {product.warranty_label}
+                </span>
+              )}
               {hasReviews && (
                 <span className="inline-flex items-center gap-1 text-amber-300">
                   <Star className="h-3.5 w-3.5 fill-amber-400 text-amber-400" aria-hidden="true" />
@@ -211,7 +305,7 @@ export function ProductCard({ product, categoryName }: ProductCardProps) {
           )}
         </div>
 
-        <div className="flex items-end justify-between gap-3 border-t border-white/[0.06] pt-3">
+        <div className="flex items-end justify-between gap-2 border-t border-white/[0.06] pt-3">
           <div className="min-w-0">
             {isFreeMode ? (
               <>
@@ -223,28 +317,54 @@ export function ProductCard({ product, categoryName }: ProductCardProps) {
             ) : (
               <>
                 <p className="font-mono text-lg font-bold text-[var(--text-primary)] tabular-nums">
-                  {product.price.toLocaleString("vi-VN")} ₫
+                  {displayPrice.toLocaleString("vi-VN")} ₫
                 </p>
-                {hasDiscount && product.original_price && (
+                {hasDiscount && strikePrice && (
                   <p className="font-mono text-xs text-zinc-500 line-through tabular-nums">
-                    {product.original_price.toLocaleString("vi-VN")} ₫
+                    {strikePrice.toLocaleString("vi-VN")} ₫
                   </p>
                 )}
               </>
             )}
           </div>
 
-          <Link
-            href={`/store/${product.slug}`}
-            className={`inline-flex shrink-0 items-center gap-1.5 rounded-lg px-3.5 py-2 text-xs font-semibold transition hover:brightness-110 ${
-              isFreeMode
-                ? "bg-emerald-500 text-zinc-950"
-                : "bg-[var(--accent-primary)] text-white"
-            }`}
-          >
-            <span>{ctaLabel}</span>
-            <ArrowUpRight className="h-3.5 w-3.5" aria-hidden="true" />
-          </Link>
+          <div className="flex shrink-0 items-center gap-1.5">
+            {canQuickAddToCart && (
+              <AddToCartButton
+                variant="icon"
+                item={{
+                  productId: product.id,
+                  slug: product.slug,
+                  name: product.name,
+                  thumbnailUrl: product.thumbnail_url,
+                  productMode: mode as "paid_auto" | "paid_manual" | "service",
+                  unitPrice: product.price,
+                  flashSalePrice: product.flash_sale_price,
+                  flashSaleEndsAt: product.flash_sale_ends_at,
+                  volumeTiers,
+                  serviceFields,
+                  slaHours: product.sla_hours,
+                  slaLabel: product.sla_label,
+                  allowPreorder,
+                  availableKeys: product.available_keys,
+                }}
+              />
+            )}
+
+            <Link
+              href={`/store/${product.slug}`}
+              className={`inline-flex shrink-0 items-center gap-1.5 rounded-lg px-3.5 py-2 text-xs font-semibold transition hover:brightness-110 ${
+                isMaintenance
+                  ? "border border-white/10 bg-white/5 text-slate-300"
+                  : isFreeMode
+                    ? "bg-emerald-500 text-zinc-950"
+                    : "bg-[var(--accent-primary)] text-white"
+              }`}
+            >
+              <span>{ctaLabel}</span>
+              <ArrowUpRight className="h-3.5 w-3.5" aria-hidden="true" />
+            </Link>
+          </div>
         </div>
       </div>
     </article>

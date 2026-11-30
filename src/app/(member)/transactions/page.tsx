@@ -53,6 +53,10 @@ function getTypeBadgeClass(type: WalletTransactionType): string {
       return "border-emerald-500/30 bg-emerald-500/15 text-emerald-200";
     case "admin_debit":
       return "border-red-500/30 bg-red-500/15 text-red-300";
+    case "withdrawal":
+      return "border-amber-500/30 bg-amber-500/15 text-amber-200";
+    case "withdrawal_refund":
+      return "border-cyan-500/30 bg-cyan-500/15 text-cyan-200";
   }
 }
 

@@ -1,15 +1,23 @@
 import {
+  Activity,
+  AlertTriangle,
   ArrowLeft,
   CheckCircle2,
   ClipboardCheck,
+  Clock,
   Database as DatabaseIcon,
+  Download,
   Gift,
   KeyRound,
   Link2,
+  Lock,
   ShieldCheck,
   ShoppingBag,
   Star,
+  Tag,
+  TicketPercent,
   Wallet,
+  Wrench,
 } from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
@@ -20,6 +28,8 @@ import { EmptyState } from "@/components/shared/EmptyState";
 import { ErrorState } from "@/components/shared/ErrorState";
 import { MarkdownContent } from "@/components/shared/MarkdownContent";
 import { PageSectionSkeleton } from "@/components/shared/PageSectionSkeleton";
+import { AddToCartButton } from "@/components/store/AddToCartButton";
+import { FlashSaleCountdown } from "@/components/store/FlashSaleCountdown";
 import { FreeProductClaimBox } from "@/components/store/FreeProductClaimBox";
 import { ProductCard, isSafeProductImageUrl } from "@/components/store/ProductCard";
 import { ProductGallery } from "@/components/store/ProductGallery";
@@ -32,6 +42,11 @@ import {
 import { getOptionalAuthContextFast } from "@/lib/auth/optional-auth";
 import { getProductDetailBySlug } from "@/lib/catalog/store-catalog";
 import { tryCreateClient } from "@/lib/supabase/server";
+import {
+  parseServiceFields,
+  parseVolumeTiers,
+  resolveEffectiveUnitPriceClient,
+} from "@/lib/utils/credential-format";
 
 export async function generateMetadata({
   params,
@@ -129,10 +144,24 @@ async function ProductDetailContent({
   const category = snapshot.category;
   const publicReviews: PublicReviewItem[] = snapshot.reviews;
   const productMode = product.product_mode ?? "paid_auto";
+  const opStatus = product.operational_status ?? "working";
+  const isMaintenance = opStatus === "maintenance";
+  const isUpdating = opStatus === "updating";
   const isFreeLink = productMode === "free_link";
   const isFreeDirect = productMode === "free_direct";
   const isFreeMode = isFreeLink || isFreeDirect;
   const isManualMode = productMode === "paid_manual";
+  const isServiceMode = productMode === "service";
+  const allowPreorder = product.allow_preorder === true;
+  const serviceFields = parseServiceFields(product.service_fields);
+  const volumeTiers = parseVolumeTiers(product.volume_tiers);
+  const priceResolution = resolveEffectiveUnitPriceClient(product, 1);
+  const effectiveBasePrice = priceResolution.unitPrice;
+  const isPreorderReady =
+    productMode === "paid_auto" &&
+    product.is_on_sale &&
+    product.available_keys < 1 &&
+    allowPreorder;
 
   let eligibleOrderId: string | null = null;
   let hasAlreadyReviewed = false;
@@ -164,18 +193,30 @@ async function ProductDetailContent({
   }
 
   const gallery = parseGalleryUrls(product.gallery_urls, product.thumbnail_url);
-  const isAvailable =
-    productMode === "paid_auto"
-      ? product.is_on_sale && product.available_keys >= 1
+  const isAvailable = isMaintenance
+    ? false
+    : productMode === "paid_auto"
+      ? product.is_on_sale && (product.available_keys >= 1 || allowPreorder)
       : product.is_on_sale;
-  const hasDiscount =
-    !isFreeMode &&
-    typeof product.original_price === "number" &&
-    product.original_price > product.price;
-  const balanceSufficient = ctx ? ctx.profile.balance >= product.price : false;
+  const strikePrice = priceResolution.isFlashSaleActive
+    ? product.price
+    : typeof product.original_price === "number" &&
+        product.original_price > effectiveBasePrice
+      ? product.original_price
+      : null;
+  const hasDiscount = !isFreeMode && strikePrice !== null && strikePrice > effectiveBasePrice;
+  const balanceSufficient = ctx ? ctx.profile.balance >= effectiveBasePrice : false;
   const shortfallAmount = ctx
-    ? Math.max(0, product.price - ctx.profile.balance)
+    ? Math.max(0, effectiveBasePrice - ctx.profile.balance)
     : 0;
+  const variantSiblings = snapshot.variantSiblings;
+  const publicCoupons = snapshot.publicCoupons;
+  const publicDownloadUrl = product.public_download_url;
+  const isExternalPublicDownload = Boolean(
+    publicDownloadUrl &&
+      (publicDownloadUrl.startsWith("https://") ||
+        publicDownloadUrl.startsWith("http://"))
+  );
 
   const productJsonLd = {
     "@context": "https://schema.org",
@@ -292,6 +333,19 @@ async function ProductDetailContent({
                       ? "Miễn phí · Vượt link"
                       : "Miễn phí · Nhận ngay"}
                 </span>
+              ) : isServiceMode ? (
+                <span
+                  className={
+                    product.is_on_sale
+                      ? "inline-flex items-center gap-1 rounded-full border border-cyan-500/35 bg-cyan-500/10 px-2.5 py-0.5 text-xs font-medium text-cyan-200"
+                      : "inline-flex items-center gap-1 rounded-full border border-rose-500/30 bg-rose-500/10 px-2.5 py-0.5 text-xs font-medium text-rose-300"
+                  }
+                >
+                  <Wrench className="h-3.5 w-3.5" aria-hidden="true" />
+                  {product.is_on_sale
+                    ? product.sla_label || "Dịch vụ theo yêu cầu (Có SLA)"
+                    : "Ngừng nhận đơn"}
+                </span>
               ) : isManualMode ? (
                 <span
                   className={
@@ -304,6 +358,11 @@ async function ProductDetailContent({
                   {product.is_on_sale
                     ? "Mở nhận đơn (Admin duyệt tay)"
                     : "Ngừng kinh doanh"}
+                </span>
+              ) : isPreorderReady ? (
+                <span className="inline-flex items-center gap-1 rounded-full border border-amber-400/35 bg-amber-500/10 px-2.5 py-0.5 text-xs font-medium text-amber-200">
+                  <Clock className="h-3.5 w-3.5" aria-hidden="true" />
+                  Cho phép Đặt trước (Pre-order)
                 </span>
               ) : (
                 <span
@@ -319,6 +378,27 @@ async function ProductDetailContent({
                     : product.is_on_sale
                       ? "Tạm hết hàng"
                       : "Ngừng kinh doanh"}
+                </span>
+              )}
+              {isMaintenance ? (
+                <span className="inline-flex items-center gap-1 rounded-full border border-rose-500/40 bg-rose-500/15 px-2.5 py-0.5 text-xs font-semibold text-rose-300">
+                  <Wrench className="h-3.5 w-3.5" aria-hidden="true" />
+                  Đang bảo trì
+                </span>
+              ) : isUpdating ? (
+                <span className="inline-flex items-center gap-1 rounded-full border border-amber-400/40 bg-amber-500/15 px-2.5 py-0.5 text-xs font-semibold text-amber-200">
+                  <AlertTriangle className="h-3.5 w-3.5" aria-hidden="true" />
+                  Đang cập nhật
+                </span>
+              ) : (
+                <span className="inline-flex items-center gap-1 rounded-full border border-emerald-500/30 bg-emerald-500/10 px-2.5 py-0.5 text-xs font-medium text-emerald-300">
+                  <Activity className="h-3.5 w-3.5" aria-hidden="true" />
+                  Hoạt động bình thường
+                </span>
+              )}
+              {product.version_label && (
+                <span className="rounded-full border border-cyan-500/30 bg-cyan-500/10 px-2.5 py-0.5 font-mono text-xs font-medium text-cyan-200">
+                  {product.version_label}
                 </span>
               )}
               {product.review_count > 0 && (
@@ -343,6 +423,137 @@ async function ProductDetailContent({
                     : "License Key kỹ thuật số, bàn giao tự động ngay sau khi thanh toán bằng số dư ví.")}
             </p>
           </div>
+
+          {variantSiblings.length > 1 && (
+            <div className="space-y-2 rounded-2xl border border-white/10 bg-[var(--bg-secondary)] p-4">
+              <div className="flex items-center justify-between gap-2">
+                <p className="text-xs font-semibold uppercase tracking-wider text-slate-300">
+                  Chọn gói / Thời hạn
+                </p>
+                <span className="text-[11px] text-slate-400">
+                  {variantSiblings.length} tùy chọn
+                </span>
+              </div>
+              <div className="grid gap-2 sm:grid-cols-2">
+                {variantSiblings.map((sibling) => {
+                  const isActive = sibling.id === product.id;
+                  const siblingFree =
+                    sibling.product_mode === "free_link" ||
+                    sibling.product_mode === "free_direct";
+                  const siblingMaintenance =
+                    sibling.operational_status === "maintenance";
+                  const label = sibling.variant_label.trim() || sibling.name;
+                  return (
+                    <Link
+                      key={sibling.id}
+                      href={`/store/${sibling.slug}`}
+                      aria-current={isActive ? "page" : undefined}
+                      className={`flex items-center justify-between gap-2 rounded-xl border px-3 py-2.5 text-xs transition ${
+                        isActive
+                          ? "border-[var(--accent-primary)] bg-[var(--accent-primary)]/15 text-white"
+                          : "border-white/10 bg-[var(--bg-primary)] text-slate-300 hover:border-white/25 hover:text-white"
+                      }`}
+                    >
+                      <span className="min-w-0 truncate font-semibold">
+                        {label}
+                      </span>
+                      <span className="shrink-0 font-mono text-[11px] font-bold tabular-nums">
+                        {siblingMaintenance ? (
+                          <span className="text-rose-300">Bảo trì</span>
+                        ) : siblingFree ? (
+                          <span className="text-emerald-300">MIỄN PHÍ</span>
+                        ) : (
+                          `${sibling.price.toLocaleString("vi-VN")} ₫`
+                        )}
+                      </span>
+                    </Link>
+                  );
+                })}
+              </div>
+            </div>
+          )}
+
+          {(product.warranty_label ||
+            product.version_label ||
+            publicDownloadUrl ||
+            product.download_visibility === "buyers_only" ||
+            product.pre_purchase_note) && (
+            <div className="space-y-3 rounded-2xl border border-white/10 bg-[var(--bg-secondary)] p-4 text-xs">
+              {(product.warranty_label || product.version_label) && (
+                <div className="grid gap-2 sm:grid-cols-2">
+                  {product.version_label && (
+                    <div className="flex items-center justify-between rounded-xl border border-white/10 bg-[var(--bg-primary)] px-3 py-2">
+                      <span className="text-slate-400">Phiên bản</span>
+                      <span className="font-mono font-semibold text-cyan-300">
+                        {product.version_label}
+                      </span>
+                    </div>
+                  )}
+                  {product.warranty_label && (
+                    <div className="flex items-center justify-between rounded-xl border border-white/10 bg-[var(--bg-primary)] px-3 py-2">
+                      <span className="text-slate-400">Bảo hành</span>
+                      <span className="font-semibold text-emerald-300">
+                        {product.warranty_label}
+                      </span>
+                    </div>
+                  )}
+                </div>
+              )}
+
+              {product.pre_purchase_note && (
+                <div className="flex items-start gap-2 rounded-xl border border-amber-500/30 bg-amber-500/10 p-3 text-amber-200">
+                  <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-amber-400" aria-hidden="true" />
+                  <div>
+                    <p className="font-semibold text-amber-100">
+                      Lưu ý trước khi mua
+                    </p>
+                    <p className="mt-0.5 leading-relaxed">
+                      {product.pre_purchase_note}
+                    </p>
+                  </div>
+                </div>
+              )}
+
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                {publicDownloadUrl ? (
+                  isExternalPublicDownload ? (
+                    <a
+                      href={publicDownloadUrl}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="inline-flex items-center gap-1.5 rounded-xl border border-cyan-500/35 bg-cyan-500/10 px-3 py-2 font-semibold text-cyan-200 transition hover:bg-cyan-500/20"
+                    >
+                      <Download className="h-3.5 w-3.5" aria-hidden="true" />
+                      <span>Tải Loader / File cài đặt</span>
+                    </a>
+                  ) : (
+                    <Link
+                      href={publicDownloadUrl}
+                      className="inline-flex items-center gap-1.5 rounded-xl border border-cyan-500/35 bg-cyan-500/10 px-3 py-2 font-semibold text-cyan-200 transition hover:bg-cyan-500/20"
+                    >
+                      <Download className="h-3.5 w-3.5" aria-hidden="true" />
+                      <span>Tải Loader / File cài đặt</span>
+                    </Link>
+                  )
+                ) : !isFreeMode ? (
+                  <span className="inline-flex items-center gap-1.5 text-[11px] text-slate-400">
+                    <Lock className="h-3.5 w-3.5 text-slate-500" aria-hidden="true" />
+                    Link tải Loader riêng chỉ hiển thị trong hóa đơn cho khách đã mua.
+                  </span>
+                ) : (
+                  <span />
+                )}
+
+                <Link
+                  href="/status"
+                  className="inline-flex items-center gap-1 text-[11px] font-medium text-[var(--accent-primary)] hover:underline"
+                >
+                  <Activity className="h-3.5 w-3.5" aria-hidden="true" />
+                  <span>Xem trạng thái Live</span>
+                </Link>
+              </div>
+            </div>
+          )}
 
           {isFreeMode ? (
             <div className="space-y-4 rounded-2xl border border-emerald-500/25 bg-[var(--bg-secondary)] p-5">
@@ -371,16 +582,26 @@ async function ProductDetailContent({
             </div>
           ) : (
             <div className="space-y-4 rounded-2xl border border-white/10 bg-[var(--bg-secondary)] p-5">
+              {priceResolution.isFlashSaleActive && (
+                <FlashSaleCountdown
+                  basePrice={product.price}
+                  flashSalePrice={product.flash_sale_price}
+                  flashSaleEndsAt={product.flash_sale_ends_at}
+                />
+              )}
+
               <div className="flex flex-wrap items-baseline justify-between gap-3">
                 <div>
-                  <p className="text-xs text-slate-400">Giá bán</p>
+                  <p className="text-xs text-slate-400">
+                    {priceResolution.isFlashSaleActive ? "Giá Flash Sale" : "Giá bán"}
+                  </p>
                   <div className="mt-1 flex items-baseline gap-2.5">
                     <span className="font-mono text-2xl font-bold text-[var(--text-primary)] tabular-nums">
-                      {product.price.toLocaleString("vi-VN")} ₫
+                      {effectiveBasePrice.toLocaleString("vi-VN")} ₫
                     </span>
-                    {hasDiscount && product.original_price && (
+                    {hasDiscount && strikePrice && (
                       <span className="font-mono text-sm text-slate-500 line-through tabular-nums">
-                        {product.original_price.toLocaleString("vi-VN")} ₫
+                        {strikePrice.toLocaleString("vi-VN")} ₫
                       </span>
                     )}
                   </div>
@@ -394,6 +615,38 @@ async function ProductDetailContent({
                 </div>
               </div>
 
+              {volumeTiers.length > 0 && (
+                <div className="space-y-2 rounded-xl border border-violet-500/25 bg-[var(--bg-primary)] p-3 text-xs">
+                  <p className="inline-flex items-center gap-1.5 font-semibold text-violet-200">
+                    <Tag className="h-3.5 w-3.5 text-[var(--accent-primary)]" aria-hidden="true" />
+                    <span>Bảng giá sỉ theo số lượng</span>
+                  </p>
+                  <div className="grid gap-1.5 sm:grid-cols-2">
+                    {volumeTiers.map((tier) => (
+                      <div
+                        key={tier.min_qty}
+                        className="flex items-center justify-between rounded-lg border border-white/10 bg-[var(--bg-secondary)] px-2.5 py-1.5"
+                      >
+                        <span className="text-slate-300">Từ x{tier.min_qty} gói</span>
+                        <span className="font-mono font-bold text-emerald-300 tabular-nums">
+                          {tier.unit_price.toLocaleString("vi-VN")} ₫/gói
+                        </span>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              )}
+
+              {(isServiceMode && (product.sla_label || product.sla_hours)) && (
+                <div className="flex items-start gap-2 rounded-xl border border-cyan-500/30 bg-cyan-500/10 p-3 text-xs text-cyan-200">
+                  <Clock className="mt-0.5 h-4 w-4 shrink-0 text-cyan-400" aria-hidden="true" />
+                  <span>
+                    {product.sla_label ||
+                      `Cam kết hoàn thành trong ${product.sla_hours} giờ — quá hạn bạn có thể bấm Tự hủy & Hoàn ví 100%.`}
+                  </span>
+                </div>
+              )}
+
               {ctx && (
                 <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-white/10 bg-[var(--bg-primary)] px-3.5 py-2.5 text-xs">
                   <span className="inline-flex items-center gap-1.5 text-slate-300">
@@ -402,6 +655,40 @@ async function ProductDetailContent({
                   </span>
                   <span className="font-mono font-semibold text-[var(--text-primary)] tabular-nums">
                     {ctx.profile.balance.toLocaleString("vi-VN")} ₫
+                  </span>
+                </div>
+              )}
+
+              {publicCoupons.length > 0 && (
+                <div className="flex flex-wrap items-center gap-1.5 rounded-xl border border-[var(--accent-primary)]/30 bg-[var(--accent-primary)]/10 px-3 py-2 text-[11px] text-violet-200">
+                  <TicketPercent className="h-3.5 w-3.5 shrink-0 text-[var(--accent-primary)]" aria-hidden="true" />
+                  <span>Mã giảm giá khả dụng:</span>
+                  {publicCoupons.slice(0, 3).map((coupon) => (
+                    <span
+                      key={coupon.id}
+                      className="rounded border border-[var(--accent-primary)]/40 bg-[var(--bg-primary)] px-1.5 py-0.5 font-mono font-semibold text-white"
+                    >
+                      {coupon.code}
+                    </span>
+                  ))}
+                  <span className="text-slate-400">(Áp dụng 1 chạm khi bấm Mua ngay)</span>
+                </div>
+              )}
+
+              {isUpdating && (
+                <div className="flex items-start gap-2 rounded-xl border border-amber-500/35 bg-amber-500/10 p-3 text-xs text-amber-200">
+                  <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-amber-400" aria-hidden="true" />
+                  <span>
+                    Mod đang trong đợt cập nhật phiên bản mới. Thời gian nhận key hoặc dùng Loader có thể chậm hơn bình thường.
+                  </span>
+                </div>
+              )}
+
+              {isMaintenance && (
+                <div className="flex items-start gap-2 rounded-xl border border-rose-500/35 bg-rose-500/10 p-3 text-xs text-rose-200">
+                  <Wrench className="mt-0.5 h-4 w-4 shrink-0 text-rose-400" aria-hidden="true" />
+                  <span>
+                    Sản phẩm đang tạm khóa thanh toán để bảo trì kỹ thuật. Theo dõi tiến độ trực tiếp tại trang Trạng thái.
                   </span>
                 </div>
               )}
@@ -415,31 +702,65 @@ async function ProductDetailContent({
                   >
                     <ShoppingBag className="h-4 w-4" aria-hidden="true" />
                     <span>
-                      {product.is_on_sale && !isManualMode
-                        ? "Tạm hết hàng"
-                        : "Ngừng kinh doanh"}
+                      {isMaintenance
+                        ? "Đang bảo trì — Tạm khóa mua"
+                        : product.is_on_sale && !isManualMode && !isServiceMode
+                          ? "Tạm hết hàng"
+                          : "Ngừng kinh doanh"}
                     </span>
                   </button>
-                ) : !ctx ? (
-                  <Link
-                    href={`/login?next=${encodeURIComponent(`/store/${product.slug}`)}`}
-                    className="flex min-h-11 w-full items-center justify-center gap-2 rounded-xl bg-[var(--accent-primary)] px-4 py-2.5 text-sm font-semibold text-white transition hover:brightness-110"
-                  >
-                    <ShoppingBag className="h-4 w-4" aria-hidden="true" />
-                    <span>Đăng nhập để mua</span>
-                  </Link>
                 ) : (
                   <>
-                    <PurchaseModal
-                      productId={product.id}
-                      productName={product.name}
-                      productSlug={product.slug}
-                      unitPrice={product.price}
-                      availableKeys={product.available_keys}
-                      currentBalance={ctx.profile.balance}
-                      productMode={isManualMode ? "paid_manual" : "paid_auto"}
-                    />
-                    {!balanceSufficient && (
+                    <div className="grid gap-2 sm:grid-cols-[minmax(0,1fr)_auto]">
+                      <PurchaseModal
+                        productId={product.id}
+                        productName={product.name}
+                        productSlug={product.slug}
+                        unitPrice={product.price}
+                        availableKeys={product.available_keys}
+                        currentBalance={ctx?.profile.balance ?? 0}
+                        productMode={
+                          isServiceMode
+                            ? "service"
+                            : isManualMode
+                              ? "paid_manual"
+                              : "paid_auto"
+                        }
+                        publicCoupons={publicCoupons}
+                        isAuthenticated={Boolean(ctx)}
+                        serviceFields={serviceFields}
+                        slaHours={product.sla_hours}
+                        slaLabel={product.sla_label}
+                        volumeTiers={volumeTiers}
+                        allowPreorder={allowPreorder}
+                        flashSalePrice={product.flash_sale_price}
+                        flashSaleEndsAt={product.flash_sale_ends_at}
+                      />
+                      <AddToCartButton
+                        variant="button"
+                        item={{
+                          productId: product.id,
+                          slug: product.slug,
+                          name: product.name,
+                          thumbnailUrl: product.thumbnail_url,
+                          productMode: isServiceMode
+                            ? "service"
+                            : isManualMode
+                              ? "paid_manual"
+                              : "paid_auto",
+                          unitPrice: product.price,
+                          flashSalePrice: product.flash_sale_price,
+                          flashSaleEndsAt: product.flash_sale_ends_at,
+                          volumeTiers,
+                          serviceFields,
+                          slaHours: product.sla_hours,
+                          slaLabel: product.sla_label,
+                          allowPreorder,
+                          availableKeys: product.available_keys,
+                        }}
+                      />
+                    </div>
+                    {ctx && !balanceSufficient && (
                       <Link
                         href={`/deposit?amount=${shortfallAmount}`}
                         className="flex min-h-10 w-full items-center justify-center gap-2 rounded-xl border border-[var(--accent-primary)]/40 bg-[var(--accent-primary)]/15 px-4 py-2 text-xs font-semibold text-purple-200 transition-colors hover:bg-[var(--accent-primary)]/25"

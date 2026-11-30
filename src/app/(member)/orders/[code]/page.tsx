@@ -50,10 +50,14 @@ async function OrderDetailContent({
     );
   }
 
+  const isUuid =
+    /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(
+      orderCode
+    );
   const { data: order, error: orderError } = await supabase
     .from("orders")
     .select("*")
-    .eq("order_code", orderCode)
+    .eq(isUuid ? "id" : "order_code", orderCode)
     .eq("user_id", ctx.userId)
     .maybeSingle();
 

@@ -2,9 +2,11 @@
 
 import {
   AlertTriangle,
+  Bell,
   Building2,
   Check,
   CheckCircle2,
+  Clock,
   Copy,
   Globe,
   Image as ImageIcon,
@@ -14,6 +16,7 @@ import {
   Plus,
   QrCode,
   Save,
+  Send,
   Settings,
   ShieldCheck,
   Trash2,
@@ -24,12 +27,18 @@ import {
 import Image from "next/image";
 import { useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
-import { saveGeneralSettingsAction } from "@/app/admin/settings/actions";
+import {
+  saveGeneralSettingsAction,
+  saveOperationsQuickSettingsAction,
+  savePrivateAlertSettingsAction,
+  testAdminAlertAction,
+} from "@/app/admin/settings/actions";
 import {
   VIETQR_SUPPORTED_BANKS,
   resolveVietQrBankId,
 } from "@/lib/payments/vietqr";
 import { tryCreateClient } from "@/lib/supabase/client";
+import type { PrivateAlertSettings } from "@/lib/supabase/types";
 import { optimizeImageForUpload } from "@/lib/utils/client-image";
 import {
   buildSafeStoragePath,
@@ -57,9 +66,23 @@ export interface MaskedBankWebhookStatusView {
 
 interface SettingsAdminClientProps {
   initialSettings: SiteSettings;
+  initialAlertSettings?: PrivateAlertSettings;
   zalopayStatus: MaskedZaloPayStatusView;
   bankWebhookStatus?: MaskedBankWebhookStatusView;
 }
+
+const DEFAULT_ALERT_SETTINGS: PrivateAlertSettings = {
+  telegram_enabled: false,
+  telegram_bot_token: "",
+  telegram_chat_id: "",
+  discord_enabled: false,
+  discord_webhook_url: "",
+  notify_on_order: true,
+  notify_on_deposit: true,
+  notify_on_withdrawal: true,
+  notify_on_ticket: true,
+  notify_on_low_stock: true,
+};
 
 function isSafePreviewUrl(value: string): boolean {
   const trimmed = value.trim();
@@ -74,6 +97,7 @@ function isSafePreviewUrl(value: string): boolean {
 
 export function SettingsAdminClient({
   initialSettings,
+  initialAlertSettings = DEFAULT_ALERT_SETTINGS,
   zalopayStatus,
   bankWebhookStatus,
 }: SettingsAdminClientProps) {
@@ -114,8 +138,22 @@ export function SettingsAdminClient({
   const [bankInfo, setBankInfo] = useState(initialSettings.bank_info);
   const [footer, setFooter] = useState(initialSettings.footer);
   const [policies, setPolicies] = useState(initialSettings.policies);
+  const [alertSettings, setAlertSettings] =
+    useState<PrivateAlertSettings>(initialAlertSettings);
+  const [workingHoursStart, setWorkingHoursStart] = useState(
+    initialSettings.support.working_hours_start ?? "08:00"
+  );
+  const [workingHoursEnd, setWorkingHoursEnd] = useState(
+    initialSettings.support.working_hours_end ?? "23:00"
+  );
+  const [antiPhishingNote, setAntiPhishingNote] = useState(
+    initialSettings.support.anti_phishing_note ?? ""
+  );
+  const [showRecentSalesToast, setShowRecentSalesToast] = useState(
+    Boolean(initialSettings.homepage_sections.show_recent_sales_toast)
+  );
   const [activeTab, setActiveTab] = useState<
-    "general" | "payment" | "footer" | "policies"
+    "general" | "payment" | "footer" | "policies" | "alerts"
   >("general");
 
   const uploadBrandImage = async (
@@ -205,11 +243,46 @@ export function SettingsAdminClient({
     });
   };
 
+  const handleSaveAlerts = () => {
+    setFeedback(null);
+    startTransition(async () => {
+      const res = await savePrivateAlertSettingsAction(alertSettings);
+      setFeedback({ type: res.ok ? "success" : "error", text: res.message });
+      if (res.ok) router.refresh();
+    });
+  };
+
+  const handleTestAlert = (channel: "telegram" | "discord") => {
+    setFeedback(null);
+    startTransition(async () => {
+      const res = await testAdminAlertAction({
+        channel,
+        settings: alertSettings,
+      });
+      setFeedback({ type: res.ok ? "success" : "error", text: res.message });
+    });
+  };
+
+  const handleSaveOperations = () => {
+    setFeedback(null);
+    startTransition(async () => {
+      const res = await saveOperationsQuickSettingsAction({
+        working_hours_start: workingHoursStart,
+        working_hours_end: workingHoursEnd,
+        anti_phishing_note: antiPhishingNote,
+        show_recent_sales_toast: showRecentSalesToast,
+      });
+      setFeedback({ type: res.ok ? "success" : "error", text: res.message });
+      if (res.ok) router.refresh();
+    });
+  };
+
   const SETTINGS_TABS = [
     { key: "general", label: "1. Thương hiệu & Chung" },
     { key: "payment", label: "2. Thanh toán & Hạn mức" },
     { key: "footer", label: "3. Chân trang (Footer)" },
     { key: "policies", label: "4. Điều khoản & Chính sách" },
+    { key: "alerts", label: "5. Thông báo & Vận hành" },
   ] as const;
 
   return (
@@ -219,7 +292,7 @@ export function SettingsAdminClient({
           Cài đặt Hệ thống, Thanh toán &amp; Chính sách
         </h1>
         <p className="text-xs text-zinc-400">
-          Quản lý thương hiệu, tài khoản ngân hàng &amp; QR, hạn mức nạp ví, chân trang và các chính sách công khai.
+          Quản lý thương hiệu, tài khoản ngân hàng &amp; QR, hạn mức nạp ví, Bot cảnh báo Telegram/Discord, chân trang và chính sách.
         </p>
       </div>
 
@@ -246,44 +319,62 @@ export function SettingsAdminClient({
         </div>
       )}
 
-      {/* General Settings & Policies Form */}
-      <form onSubmit={handleSubmit} className="space-y-6 text-xs">
-        <div className="sticky top-14 z-20 flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-white/[0.08] bg-[#121217]/95 px-3.5 py-2.5 shadow-lg shadow-black/40 backdrop-blur-md">
-          <div
-            role="tablist"
-            aria-label="Khu vực cài đặt hệ thống"
-            className="flex flex-wrap items-center gap-1"
-          >
-            {SETTINGS_TABS.map((tab) => {
-              const isSelected = activeTab === tab.key;
-              return (
-                <button
-                  key={tab.key}
-                  type="button"
-                  role="tab"
-                  aria-selected={isSelected}
-                  onClick={() => setActiveTab(tab.key)}
-                  className={`rounded-lg px-3 py-1.5 text-[11px] font-semibold transition ${
-                    isSelected
-                      ? "bg-[#8B5CF6]/20 text-white ring-1 ring-inset ring-[#8B5CF6]/45"
-                      : "text-zinc-400 hover:bg-white/[0.05] hover:text-zinc-100"
-                  }`}
-                >
-                  {tab.label}
-                </button>
-              );
-            })}
-          </div>
+      <div className="sticky top-14 z-20 flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-white/[0.08] bg-[#121217]/95 px-3.5 py-2.5 text-xs shadow-lg shadow-black/40 backdrop-blur-md">
+        <div
+          role="tablist"
+          aria-label="Khu vực cài đặt hệ thống"
+          className="flex flex-wrap items-center gap-1"
+        >
+          {SETTINGS_TABS.map((tab) => {
+            const isSelected = activeTab === tab.key;
+            return (
+              <button
+                key={tab.key}
+                type="button"
+                role="tab"
+                aria-selected={isSelected}
+                onClick={() => setActiveTab(tab.key)}
+                className={`rounded-lg px-3 py-1.5 text-[11px] font-semibold transition ${
+                  isSelected
+                    ? "bg-[#8B5CF6]/20 text-white ring-1 ring-inset ring-[#8B5CF6]/45"
+                    : "text-zinc-400 hover:bg-white/[0.05] hover:text-zinc-100"
+                }`}
+              >
+                {tab.label}
+              </button>
+            );
+          })}
+        </div>
 
+        {activeTab === "alerts" ? (
+          <button
+            type="button"
+            disabled={isPending}
+            onClick={handleSaveAlerts}
+            className="inline-flex h-8 items-center gap-1.5 rounded-lg bg-[#8B5CF6] px-4 font-semibold text-white transition hover:brightness-110 disabled:opacity-50"
+          >
+            <Save className="h-3.5 w-3.5" />
+            <span>{isPending ? "Đang lưu..." : "Lưu Bot cảnh báo"}</span>
+          </button>
+        ) : (
           <button
             type="submit"
+            form="general-settings-form"
             disabled={isPending}
             className="inline-flex h-8 items-center gap-1.5 rounded-lg bg-[#8B5CF6] px-4 font-semibold text-white transition hover:brightness-110 disabled:opacity-50"
           >
             <Save className="h-3.5 w-3.5" />
             <span>{isPending ? "Đang lưu..." : "Lưu cài đặt hệ thống"}</span>
           </button>
-        </div>
+        )}
+      </div>
+
+      {/* General Settings & Policies Form */}
+      <form
+        id="general-settings-form"
+        onSubmit={handleSubmit}
+        className="space-y-6 text-xs"
+      >
 
         {activeTab === "general" && (
           <section className="space-y-4 rounded-2xl border border-white/[0.08] bg-[#121217] p-5 sm:p-6">
@@ -1177,6 +1268,261 @@ export function SettingsAdminClient({
           </section>
         )}
       </form>
+
+      {activeTab === "alerts" && (
+        <div className="space-y-6 text-xs">
+          {/* Private Telegram / Discord Alerts */}
+          <section className="space-y-4 rounded-2xl border border-white/[0.08] bg-[#121217] p-5 sm:p-6">
+            <div className="flex flex-wrap items-center justify-between gap-2 border-b border-white/[0.08] pb-3">
+              <div className="flex items-center gap-2">
+                <Bell className="h-5 w-5 text-[#8B5CF6]" />
+                <div>
+                  <h2 className="text-base font-bold text-[#FAFAFA]">
+                    Cảnh báo Telegram Bot &amp; Discord Webhook (Bảo mật Server)
+                  </h2>
+                  <p className="text-[11px] text-zinc-400">
+                    Token và Webhook URL được lưu riêng trong bảng bảo mật admin_private_settings, không bao giờ gửi ra storefront công khai.
+                  </p>
+                </div>
+              </div>
+              <button
+                type="button"
+                disabled={isPending}
+                onClick={handleSaveAlerts}
+                className="inline-flex items-center gap-1.5 rounded-lg bg-[#8B5CF6] px-4 py-2 font-semibold text-white hover:brightness-110 disabled:opacity-50"
+              >
+                <Save className="h-3.5 w-3.5" />
+                <span>Lưu cấu hình Bot</span>
+              </button>
+            </div>
+
+            <div className="grid gap-4 lg:grid-cols-2">
+              <div className="space-y-3 rounded-xl border border-cyan-500/25 bg-[#06060A] p-4">
+                <div className="flex items-center justify-between gap-2">
+                  <label className="inline-flex items-center gap-2 font-semibold text-cyan-200">
+                    <input
+                      type="checkbox"
+                      checked={alertSettings.telegram_enabled}
+                      onChange={(e) =>
+                        setAlertSettings((prev) => ({
+                          ...prev,
+                          telegram_enabled: e.target.checked,
+                        }))
+                      }
+                    />
+                    <span>Bật Telegram Bot Alert</span>
+                  </label>
+                  <button
+                    type="button"
+                    disabled={isPending}
+                    onClick={() => handleTestAlert("telegram")}
+                    className="inline-flex items-center gap-1 rounded-lg border border-cyan-500/35 bg-cyan-500/15 px-2.5 py-1 text-[11px] font-medium text-cyan-200 hover:bg-cyan-500/25 disabled:opacity-50"
+                  >
+                    <Send className="h-3 w-3" />
+                    <span>Gửi thử Telegram</span>
+                  </button>
+                </div>
+
+                <div className="space-y-1">
+                  <label className="block font-medium text-slate-200">
+                    Bot Token (@BotFather)
+                  </label>
+                  <input
+                    type="password"
+                    value={alertSettings.telegram_bot_token}
+                    onChange={(e) =>
+                      setAlertSettings((prev) => ({
+                        ...prev,
+                        telegram_bot_token: e.target.value,
+                      }))
+                    }
+                    placeholder="123456789:ABCdefGHIjklMNO..."
+                    className="w-full rounded-xl border border-white/10 bg-[#0F0B1A] px-3 py-2 font-mono text-[#F8FAFC]"
+                  />
+                </div>
+
+                <div className="space-y-1">
+                  <label className="block font-medium text-slate-200">
+                    Telegram Chat ID (hoặc Group ID)
+                  </label>
+                  <input
+                    type="text"
+                    value={alertSettings.telegram_chat_id}
+                    onChange={(e) =>
+                      setAlertSettings((prev) => ({
+                        ...prev,
+                        telegram_chat_id: e.target.value,
+                      }))
+                    }
+                    placeholder="-1001234567890"
+                    className="w-full rounded-xl border border-white/10 bg-[#0F0B1A] px-3 py-2 font-mono text-[#F8FAFC]"
+                  />
+                </div>
+              </div>
+
+              <div className="space-y-3 rounded-xl border border-indigo-500/25 bg-[#06060A] p-4">
+                <div className="flex items-center justify-between gap-2">
+                  <label className="inline-flex items-center gap-2 font-semibold text-indigo-200">
+                    <input
+                      type="checkbox"
+                      checked={alertSettings.discord_enabled}
+                      onChange={(e) =>
+                        setAlertSettings((prev) => ({
+                          ...prev,
+                          discord_enabled: e.target.checked,
+                        }))
+                      }
+                    />
+                    <span>Bật Discord Webhook Alert</span>
+                  </label>
+                  <button
+                    type="button"
+                    disabled={isPending}
+                    onClick={() => handleTestAlert("discord")}
+                    className="inline-flex items-center gap-1 rounded-lg border border-indigo-500/35 bg-indigo-500/15 px-2.5 py-1 text-[11px] font-medium text-indigo-200 hover:bg-indigo-500/25 disabled:opacity-50"
+                  >
+                    <Send className="h-3 w-3" />
+                    <span>Gửi thử Discord</span>
+                  </button>
+                </div>
+
+                <div className="space-y-1">
+                  <label className="block font-medium text-slate-200">
+                    Discord Webhook URL (https://discord.com/api/webhooks/...)
+                  </label>
+                  <input
+                    type="password"
+                    value={alertSettings.discord_webhook_url}
+                    onChange={(e) =>
+                      setAlertSettings((prev) => ({
+                        ...prev,
+                        discord_webhook_url: e.target.value,
+                      }))
+                    }
+                    placeholder="https://discord.com/api/webhooks/..."
+                    className="w-full rounded-xl border border-white/10 bg-[#0F0B1A] px-3 py-2 font-mono text-[#F8FAFC]"
+                  />
+                </div>
+              </div>
+            </div>
+
+            <div className="space-y-2 rounded-xl border border-white/10 bg-[#06060A] p-4">
+              <p className="font-semibold text-slate-200">
+                Loại sự kiện gửi cảnh báo về Bot
+              </p>
+              <div className="grid gap-2 sm:grid-cols-3 lg:grid-cols-5">
+                {[
+                  { key: "notify_on_order" as const, label: "Đơn hàng mới" },
+                  { key: "notify_on_deposit" as const, label: "Nạp ví thành công" },
+                  {
+                    key: "notify_on_withdrawal" as const,
+                    label: "Yêu cầu rút ví",
+                  },
+                  { key: "notify_on_ticket" as const, label: "Ticket hỗ trợ" },
+                  {
+                    key: "notify_on_low_stock" as const,
+                    label: "Kho key sắp hết",
+                  },
+                ].map((ev) => (
+                  <label
+                    key={ev.key}
+                    className="inline-flex items-center gap-2 rounded-lg border border-white/10 bg-[#0F0B1A] px-3 py-2 text-slate-200"
+                  >
+                    <input
+                      type="checkbox"
+                      checked={alertSettings[ev.key]}
+                      onChange={(e) =>
+                        setAlertSettings((prev) => ({
+                          ...prev,
+                          [ev.key]: e.target.checked,
+                        }))
+                      }
+                    />
+                    <span>{ev.label}</span>
+                  </label>
+                ))}
+              </div>
+            </div>
+          </section>
+
+          {/* Operations, Support Hours & Social Proof Toast */}
+          <section className="space-y-4 rounded-2xl border border-white/[0.08] bg-[#121217] p-5 sm:p-6">
+            <div className="flex flex-wrap items-center justify-between gap-2 border-b border-white/[0.08] pb-3">
+              <div className="flex items-center gap-2">
+                <Clock className="h-5 w-5 text-emerald-400" />
+                <div>
+                  <h2 className="text-base font-bold text-[#FAFAFA]">
+                    Giờ làm việc, Chống giả mạo &amp; Thông báo đơn mới
+                  </h2>
+                  <p className="text-[11px] text-zinc-400">
+                    Hiển thị trạng thái Online/Offline trên nút Hỗ trợ nổi và góc popup khách vừa mua ẩn danh.
+                  </p>
+                </div>
+              </div>
+              <button
+                type="button"
+                disabled={isPending}
+                onClick={handleSaveOperations}
+                className="inline-flex items-center gap-1.5 rounded-lg border border-emerald-500/40 bg-emerald-500/20 px-4 py-2 font-semibold text-emerald-100 hover:bg-emerald-500/30 disabled:opacity-50"
+              >
+                <Save className="h-3.5 w-3.5" />
+                <span>Lưu vận hành nhanh</span>
+              </button>
+            </div>
+
+            <div className="grid gap-4 sm:grid-cols-2">
+              <div className="space-y-1">
+                <label className="block font-medium text-slate-200">
+                  Giờ mở cửa (UTC+7, HH:MM)
+                </label>
+                <input
+                  type="text"
+                  value={workingHoursStart}
+                  onChange={(e) => setWorkingHoursStart(e.target.value)}
+                  placeholder="08:00"
+                  className="w-full rounded-xl border border-white/10 bg-[#06060A] px-3 py-2 font-mono text-[#F8FAFC]"
+                />
+              </div>
+              <div className="space-y-1">
+                <label className="block font-medium text-slate-200">
+                  Giờ nghỉ (UTC+7, HH:MM)
+                </label>
+                <input
+                  type="text"
+                  value={workingHoursEnd}
+                  onChange={(e) => setWorkingHoursEnd(e.target.value)}
+                  placeholder="23:00"
+                  className="w-full rounded-xl border border-white/10 bg-[#06060A] px-3 py-2 font-mono text-[#F8FAFC]"
+                />
+              </div>
+            </div>
+
+            <div className="space-y-1">
+              <label className="block font-medium text-slate-200">
+                Cảnh báo chống giả mạo Admin (hiển thị trong Smart Support Launcher)
+              </label>
+              <input
+                type="text"
+                maxLength={240}
+                value={antiPhishingNote}
+                onChange={(e) => setAntiPhishingNote(e.target.value)}
+                className="w-full rounded-xl border border-white/10 bg-[#06060A] px-3 py-2 text-[#F8FAFC]"
+              />
+            </div>
+
+            <label className="flex items-center gap-2 rounded-xl border border-white/10 bg-[#06060A] p-3 text-slate-200">
+              <input
+                type="checkbox"
+                checked={showRecentSalesToast}
+                onChange={(e) => setShowRecentSalesToast(e.target.checked)}
+              />
+              <span>
+                Bật popup thông báo khách vừa mua ẩn danh trên Storefront (Social Proof Toast)
+              </span>
+            </label>
+          </section>
+        </div>
+      )}
     </div>
   );
 }

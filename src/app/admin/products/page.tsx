@@ -96,6 +96,7 @@ async function ProductsAdminContent({
   const modeFilter =
     rawMode === "paid_manual" ||
     rawMode === "paid_auto" ||
+    rawMode === "service" ||
     rawMode === "free_link" ||
     rawMode === "free_direct"
       ? rawMode

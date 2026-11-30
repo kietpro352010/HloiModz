@@ -2,19 +2,39 @@
 
 import {
   AlertCircle,
+  CheckCircle2,
+  Clock,
+  Flame,
   Loader2,
   Minus,
   Plus,
   ShieldCheck,
   ShoppingBag,
+  TicketPercent,
   Wallet,
+  Wrench,
   X,
 } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useId, useRef, useState, useTransition } from "react";
-import { purchaseProductAction } from "@/app/(store)/store/[slug]/purchase-actions";
-import { MAX_PURCHASE_QUANTITY } from "@/lib/validation/order";
+import {
+  pollCheckoutWalletStatusAction,
+  purchaseProductAction,
+  validateCouponPreviewAction,
+} from "@/app/(store)/store/[slug]/purchase-actions";
+import { InlineQuickAuth } from "@/components/auth/InlineQuickAuth";
+import { DirectQrCheckoutBox } from "@/components/store/DirectQrCheckoutBox";
+import type {
+  PublicHintCoupon,
+  ServiceFieldConfig,
+  VolumeTierConfig,
+} from "@/lib/supabase/types";
+import { resolveEffectiveUnitPriceClient } from "@/lib/utils/credential-format";
+import {
+  MAX_PURCHASE_QUANTITY,
+  type CouponPreviewSuccessData,
+} from "@/lib/validation/order";
 
 export interface PurchaseModalProps {
   productId: string;
@@ -24,7 +44,16 @@ export interface PurchaseModalProps {
   availableKeys: number;
   currentBalance: number;
   maxPerOrder?: number;
-  productMode?: "paid_manual" | "paid_auto";
+  productMode?: "paid_manual" | "paid_auto" | "service";
+  publicCoupons?: PublicHintCoupon[];
+  isAuthenticated?: boolean;
+  serviceFields?: ServiceFieldConfig[];
+  slaHours?: number | null;
+  slaLabel?: string;
+  volumeTiers?: VolumeTierConfig[];
+  allowPreorder?: boolean;
+  flashSalePrice?: number | null;
+  flashSaleEndsAt?: string | null;
 }
 
 function createIdempotencyKey(): string {
@@ -40,15 +69,36 @@ export function PurchaseModal({
   currentBalance,
   maxPerOrder = MAX_PURCHASE_QUANTITY,
   productMode = "paid_auto",
+  publicCoupons = [],
+  isAuthenticated = true,
+  serviceFields = [],
+  slaHours = null,
+  slaLabel = "",
+  volumeTiers = [],
+  allowPreorder = false,
+  flashSalePrice = null,
+  flashSaleEndsAt = null,
 }: PurchaseModalProps) {
   const router = useRouter();
   const titleId = useId();
   const descriptionId = useId();
   const noteId = useId();
+  const couponInputId = useId();
 
   const [isOpen, setIsOpen] = useState(false);
+  const [liveAuth, setLiveAuth] = useState(isAuthenticated);
+  const [liveBalance, setLiveBalance] = useState(currentBalance);
   const [quantity, setQuantity] = useState(1);
   const [customerNote, setCustomerNote] = useState("");
+  const [serviceInputs, setServiceInputs] = useState<Record<string, string>>({});
+  const [couponInput, setCouponInput] = useState("");
+  const [appliedCoupon, setAppliedCoupon] =
+    useState<CouponPreviewSuccessData | null>(null);
+  const [couponLoading, setCouponLoading] = useState(false);
+  const [couponMsg, setCouponMsg] = useState<{
+    type: "success" | "error";
+    text: string;
+  } | null>(null);
   const [idempotencyKey, setIdempotencyKey] = useState("");
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [isPending, startTransition] = useTransition();
@@ -58,26 +108,117 @@ export function PurchaseModal({
   const submitLockRef = useRef(false);
 
   const isManualMode = productMode === "paid_manual";
-  const effectiveMax = isManualMode
+  const isServiceMode = productMode === "service";
+  const isDeferredFulfillment = isManualMode || isServiceMode;
+  const effectiveMax = isDeferredFulfillment
     ? Math.max(0, Math.min(maxPerOrder, MAX_PURCHASE_QUANTITY))
-    : Math.max(0, Math.min(maxPerOrder, availableKeys, MAX_PURCHASE_QUANTITY));
+    : allowPreorder
+      ? Math.max(0, Math.min(maxPerOrder, MAX_PURCHASE_QUANTITY))
+      : Math.max(0, Math.min(maxPerOrder, availableKeys, MAX_PURCHASE_QUANTITY));
   const clampedQuantity =
     effectiveMax > 0 ? Math.min(Math.max(1, quantity), effectiveMax) : 1;
-  const totalAmount = unitPrice * clampedQuantity;
-  const remainingBalance = currentBalance - totalAmount;
-  const insufficientBalance = remainingBalance < 0;
+
+  const isPreorderFlow =
+    productMode === "paid_auto" && allowPreorder && clampedQuantity > availableKeys;
+
+  const priceResolution = resolveEffectiveUnitPriceClient(
+    {
+      price: unitPrice,
+      flash_sale_price: flashSalePrice,
+      flash_sale_ends_at: flashSaleEndsAt,
+      volume_tiers: volumeTiers,
+    },
+    clampedQuantity
+  );
+  const effectiveUnitPrice = priceResolution.unitPrice;
+  const subtotalAmount = effectiveUnitPrice * clampedQuantity;
+  const discountAmount =
+    appliedCoupon && appliedCoupon.subtotalAmount === subtotalAmount
+      ? appliedCoupon.discountAmount
+      : 0;
+  const totalAmount = Math.max(0, subtotalAmount - discountAmount);
+  const remainingBalance = liveBalance - totalAmount;
+  const insufficientBalance = liveAuth && remainingBalance < 0;
+
+  const missingRequiredServiceField =
+    isServiceMode &&
+    serviceFields.some(
+      (field) =>
+        field.required !== false &&
+        !(serviceInputs[field.id] ?? "").trim()
+    );
+
   const quickQuantityPresets =
     effectiveMax > 1
       ? Array.from(
           new Set(
-            [1, 2, 5, effectiveMax].filter((q) => q >= 1 && q <= effectiveMax)
+            [1, 2, 5, effectiveMax, ...volumeTiers.map((t) => t.min_qty)].filter(
+              (q) => q >= 1 && q <= effectiveMax
+            )
           )
-        )
+        ).sort((a, b) => a - b)
       : [];
 
+  const applyCouponCode = async (rawCode: string, qtyOverride?: number) => {
+    const cleanCode = rawCode.trim().toUpperCase();
+    if (!cleanCode) {
+      setAppliedCoupon(null);
+      setCouponMsg(null);
+      return;
+    }
+
+    setCouponInput(cleanCode);
+    setCouponLoading(true);
+    setCouponMsg(null);
+    setErrorMsg(null);
+
+    try {
+      const res = await validateCouponPreviewAction({
+        couponCode: cleanCode,
+        productId,
+        quantity: qtyOverride ?? clampedQuantity,
+      });
+
+      if (!res.ok) {
+        setAppliedCoupon(null);
+        setCouponMsg({ type: "error", text: res.error });
+        return;
+      }
+
+      setAppliedCoupon(res.data);
+      setIdempotencyKey(createIdempotencyKey());
+      setCouponMsg({
+        type: "success",
+        text: `Đã áp dụng mã ${res.data.code} (-${res.data.discountAmount.toLocaleString("vi-VN")} ₫).`,
+      });
+    } catch {
+      setAppliedCoupon(null);
+      setCouponMsg({
+        type: "error",
+        text: "Không thể kiểm tra mã giảm giá lúc này.",
+      });
+    } finally {
+      setCouponLoading(false);
+    }
+  };
+
+  const clearCoupon = () => {
+    setCouponInput("");
+    setAppliedCoupon(null);
+    setCouponMsg(null);
+    setIdempotencyKey(createIdempotencyKey());
+  };
+
   const openModal = () => {
+    setLiveAuth(isAuthenticated);
+    setLiveBalance(currentBalance);
     setQuantity(1);
     setCustomerNote("");
+    setServiceInputs({});
+    setCouponInput("");
+    setAppliedCoupon(null);
+    setCouponMsg(null);
+    setCouponLoading(false);
     setErrorMsg(null);
     setIdempotencyKey(createIdempotencyKey());
     setIsOpen(true);
@@ -99,6 +240,9 @@ export function PurchaseModal({
     setQuantity(bounded);
     setErrorMsg(null);
     setIdempotencyKey(createIdempotencyKey());
+    if (appliedCoupon) {
+      void applyCouponCode(appliedCoupon.code, bounded);
+    }
   };
 
   useEffect(() => {
@@ -157,13 +301,13 @@ export function PurchaseModal({
     };
   }, [isOpen, closeModal]);
 
-  const handleConfirmPurchase = () => {
-    if (
-      isPending ||
-      submitLockRef.current ||
-      insufficientBalance ||
-      effectiveMax < 1
-    ) {
+  const executePurchase = useCallback(() => {
+    if (isPending || submitLockRef.current || effectiveMax < 1) {
+      return;
+    }
+
+    if (missingRequiredServiceField) {
+      setErrorMsg("Vui lòng điền đầy đủ các trường thông tin dịch vụ bắt buộc (*).");
       return;
     }
 
@@ -183,7 +327,11 @@ export function PurchaseModal({
           productSlug,
           quantity: clampedQuantity,
           idempotencyKey: activeKey,
-          ...(isManualMode && trimmedNote ? { customerNote: trimmedNote } : {}),
+          ...(isDeferredFulfillment && trimmedNote
+            ? { customerNote: trimmedNote }
+            : {}),
+          ...(appliedCoupon ? { couponCode: appliedCoupon.code } : {}),
+          ...(isServiceMode ? { serviceInputs } : {}),
         });
 
         if (!result.ok) {
@@ -201,7 +349,45 @@ export function PurchaseModal({
         submitLockRef.current = false;
       }
     });
+  }, [
+    isPending,
+    effectiveMax,
+    missingRequiredServiceField,
+    idempotencyKey,
+    customerNote,
+    productId,
+    productSlug,
+    clampedQuantity,
+    isDeferredFulfillment,
+    appliedCoupon,
+    isServiceMode,
+    serviceInputs,
+    router,
+  ]);
+
+  const handleConfirmPurchase = () => {
+    if (!liveAuth || insufficientBalance) return;
+    executePurchase();
   };
+
+  const handleQuickAuthenticated = async () => {
+    const status = await pollCheckoutWalletStatusAction();
+    if (status.authenticated) {
+      setLiveAuth(true);
+      setLiveBalance(status.balance);
+      router.refresh();
+    }
+  };
+
+  const handleQrSufficientBalance = useCallback(
+    (newBalance: number) => {
+      setLiveBalance(newBalance);
+      if (!missingRequiredServiceField) {
+        executePurchase();
+      }
+    },
+    [executePurchase, missingRequiredServiceField]
+  );
 
   return (
     <>
@@ -213,7 +399,13 @@ export function PurchaseModal({
         className="flex min-h-11 w-full items-center justify-center gap-2 rounded-xl bg-[var(--accent-primary)] px-4 py-2.5 text-sm font-semibold text-white transition hover:brightness-110 disabled:cursor-not-allowed disabled:opacity-50"
       >
         <ShoppingBag className="h-4 w-4" aria-hidden="true" />
-        <span>Mua ngay</span>
+        <span>
+          {isServiceMode
+            ? "Đặt dịch vụ ngay"
+            : isPreorderFlow
+              ? "Đặt trước ngay"
+              : "Mua ngay"}
+        </span>
       </button>
 
       {isOpen && (
@@ -237,12 +429,22 @@ export function PurchaseModal({
             <div className="flex items-start justify-between gap-3 border-b border-white/10 pb-4">
               <div>
                 <h2 id={titleId} className="text-lg font-bold text-[var(--text-primary)]">
-                  {isManualMode ? "Xác nhận đặt mua (Duyệt tay)" : "Xác nhận mua License Key"}
+                  {isServiceMode
+                    ? "Xác nhận đặt dịch vụ"
+                    : isManualMode
+                      ? "Xác nhận đặt mua (Duyệt tay)"
+                      : isPreorderFlow
+                        ? "Xác nhận Đặt trước (Pre-order)"
+                        : "Xác nhận mua License Key"}
                 </h2>
                 <p id={descriptionId} className="mt-1 text-xs text-slate-400">
-                  {isManualMode
-                    ? "Thanh toán bằng số dư ví, Admin sẽ kiểm tra và cấp mã thủ công."
-                    : "Thanh toán trực tiếp bằng số dư ví, bàn giao key ngay lập tức."}
+                  {isServiceMode
+                    ? "Điền thông tin yêu cầu và thanh toán bằng Ví — có cam kết hoàn thành SLA."
+                    : isManualMode
+                      ? "Thanh toán bằng số dư ví, Admin sẽ kiểm tra và cấp mã thủ công."
+                      : isPreorderFlow
+                        ? "Kho hiện chưa đủ sẵn — đơn được ưu tiên bàn giao ngay khi có hàng."
+                        : "Thanh toán trực tiếp bằng số dư ví, bàn giao key ngay lập tức."}
                 </p>
               </div>
               <button
@@ -257,14 +459,27 @@ export function PurchaseModal({
             </div>
 
             <div className="mt-4 space-y-4">
-              <div className="rounded-xl border border-white/10 bg-[var(--bg-primary)] p-3.5 space-y-2">
+              <div className="space-y-2 rounded-xl border border-white/10 bg-[var(--bg-primary)] p-3.5">
                 <p className="text-sm font-semibold text-[var(--text-primary)]">
                   {productName}
                 </p>
                 <div className="flex items-center justify-between text-xs text-slate-400">
-                  <span>Đơn giá</span>
+                  <span className="inline-flex items-center gap-1.5">
+                    <span>Đơn giá áp dụng</span>
+                    {priceResolution.isFlashSaleActive && (
+                      <span className="inline-flex items-center gap-0.5 rounded bg-orange-500/20 px-1.5 py-0.5 text-[10px] font-bold text-orange-200">
+                        <Flame className="h-3 w-3" aria-hidden="true" />
+                        Flash Sale
+                      </span>
+                    )}
+                    {priceResolution.appliedTier && (
+                      <span className="rounded bg-violet-500/20 px-1.5 py-0.5 text-[10px] font-bold text-violet-200">
+                        Giá sỉ x{priceResolution.appliedTier.min_qty}+
+                      </span>
+                    )}
+                  </span>
                   <span className="font-mono font-semibold text-slate-200 tabular-nums">
-                    {unitPrice.toLocaleString("vi-VN")} ₫
+                    {effectiveUnitPrice.toLocaleString("vi-VN")} ₫
                   </span>
                 </div>
               </div>
@@ -276,9 +491,13 @@ export function PurchaseModal({
                       Số lượng mua
                     </span>
                     <span className="text-[11px] text-slate-400 tabular-nums">
-                      {isManualMode
-                        ? `Tối đa ${effectiveMax} gói/lần (Admin duyệt thủ công)`
-                        : `Tối đa ${effectiveMax} key/lần (còn ${availableKeys} key)`}
+                      {isServiceMode
+                        ? `Tối đa ${effectiveMax} gói/lần`
+                        : isManualMode
+                          ? `Tối đa ${effectiveMax} gói/lần (Admin duyệt thủ công)`
+                          : allowPreorder
+                            ? `Kho sẵn ${availableKeys} key · Hỗ trợ Đặt trước tối đa ${effectiveMax}`
+                            : `Tối đa ${effectiveMax} key/lần (còn ${availableKeys} key)`}
                     </span>
                   </div>
                   <div className="flex items-center gap-2">
@@ -317,8 +536,7 @@ export function PurchaseModal({
                     </span>
                     {quickQuantityPresets.map((preset) => {
                       const active = clampedQuantity === preset;
-                      const isMaxPreset =
-                        preset === effectiveMax && ![1, 2, 5].includes(preset);
+                      const tier = volumeTiers.find((t) => t.min_qty === preset);
                       return (
                         <button
                           key={preset}
@@ -331,7 +549,9 @@ export function PurchaseModal({
                               : "border-white/10 bg-[var(--bg-secondary)] text-slate-300 hover:border-white/25 hover:text-white"
                           }`}
                         >
-                          {isMaxPreset ? `Tối đa (${preset})` : `x${preset}`}
+                          {tier
+                            ? `x${preset} (${tier.unit_price.toLocaleString("vi-VN")}₫)`
+                            : `x${preset}`}
                         </button>
                       );
                     })}
@@ -339,95 +559,247 @@ export function PurchaseModal({
                 )}
               </div>
 
-              {isManualMode && (
-                <>
-                  <div className="flex items-start gap-2 rounded-xl border border-sky-500/30 bg-sky-500/10 p-3.5 text-xs leading-relaxed text-sky-200">
-                    <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-sky-400" aria-hidden="true" />
-                    <p>
-                      Đơn hàng sẽ ở trạng thái <strong>Chờ Admin duyệt</strong> sau khi trừ số dư ví. Admin sẽ cấp mã hoặc hoàn tiền 100% nếu hết suất.
-                    </p>
+              {isServiceMode && (
+                <div className="space-y-3 rounded-xl border border-cyan-500/30 bg-cyan-500/5 p-3.5">
+                  <div className="flex items-start gap-2 text-xs text-cyan-200">
+                    <Wrench className="mt-0.5 h-4 w-4 shrink-0 text-cyan-400" aria-hidden="true" />
+                    <div>
+                      <p className="font-semibold">Thông tin thực hiện dịch vụ</p>
+                      {(slaLabel || slaHours) && (
+                        <p className="mt-0.5 inline-flex items-center gap-1 text-[11px] text-cyan-300">
+                          <Clock className="h-3 w-3" aria-hidden="true" />
+                          <span>
+                            {slaLabel ||
+                              `Cam kết xử lý trong ${slaHours} giờ — Quá hạn tự hủy hoàn ví 100%`}
+                          </span>
+                        </p>
+                      )}
+                    </div>
                   </div>
 
-                  <div className="space-y-1.5">
-                    <div className="flex items-center justify-between gap-2">
-                      <label
-                        htmlFor={noteId}
-                        className="text-xs font-medium text-slate-200"
-                      >
-                        Ghi chú cho Admin / Thông tin tài khoản kích hoạt
+                  {serviceFields.map((field) => (
+                    <div key={field.id} className="space-y-1">
+                      <label className="block text-[11px] font-medium text-slate-200">
+                        {field.label}{" "}
+                        {field.required !== false && (
+                          <span className="text-rose-400">*</span>
+                        )}
                       </label>
-                      <span className="font-mono text-[10px] text-slate-400 tabular-nums">
-                        {customerNote.length}/500
-                      </span>
+                      <input
+                        type="text"
+                        required={field.required !== false}
+                        maxLength={500}
+                        disabled={isPending}
+                        value={serviceInputs[field.id] ?? ""}
+                        onChange={(e) =>
+                          setServiceInputs((prev) => ({
+                            ...prev,
+                            [field.id]: e.target.value,
+                          }))
+                        }
+                        placeholder={
+                          field.placeholder || `Nhập ${field.label.toLowerCase()}...`
+                        }
+                        className="w-full rounded-lg border border-white/10 bg-[var(--bg-primary)] px-3 py-2 text-xs text-white placeholder:text-slate-500"
+                      />
                     </div>
-                    <textarea
-                      id={noteId}
-                      rows={3}
-                      maxLength={500}
-                      disabled={isPending}
-                      value={customerNote}
-                      onChange={(e) => setCustomerNote(e.target.value)}
-                      placeholder="Nhập UID, email tài khoản kích hoạt hoặc yêu cầu riêng (không bắt buộc)..."
-                      className="w-full rounded-xl border border-white/10 bg-[var(--bg-primary)] px-3 py-2 text-xs text-[var(--text-primary)] placeholder:text-slate-500 disabled:opacity-60"
-                    />
-                  </div>
-                </>
+                  ))}
+                </div>
               )}
 
+              {isDeferredFulfillment && (
+                <div className="space-y-1.5">
+                  <div className="flex items-center justify-between gap-2">
+                    <label
+                      htmlFor={noteId}
+                      className="text-xs font-medium text-slate-200"
+                    >
+                      Ghi chú thêm cho Admin (không bắt buộc)
+                    </label>
+                    <span className="font-mono text-[10px] text-slate-400 tabular-nums">
+                      {customerNote.length}/500
+                    </span>
+                  </div>
+                  <textarea
+                    id={noteId}
+                    rows={2}
+                    maxLength={500}
+                    disabled={isPending}
+                    value={customerNote}
+                    onChange={(e) => setCustomerNote(e.target.value)}
+                    placeholder="Ghi chú riêng cho đơn hàng..."
+                    className="w-full rounded-xl border border-white/10 bg-[var(--bg-primary)] px-3 py-2 text-xs text-[var(--text-primary)] placeholder:text-slate-500 disabled:opacity-60"
+                  />
+                </div>
+              )}
+
+              <div className="space-y-2.5 rounded-xl border border-white/10 bg-[var(--bg-primary)] p-3.5">
+                <div className="flex items-center justify-between gap-2">
+                  <label
+                    htmlFor={couponInputId}
+                    className="inline-flex items-center gap-1.5 text-xs font-medium text-slate-200"
+                  >
+                    <TicketPercent
+                      className="h-3.5 w-3.5 text-[var(--accent-primary)]"
+                      aria-hidden="true"
+                    />
+                    <span>Mã giảm giá / Voucher</span>
+                  </label>
+                  {appliedCoupon && (
+                    <button
+                      type="button"
+                      onClick={clearCoupon}
+                      disabled={isPending || couponLoading}
+                      className="text-[11px] font-medium text-rose-300 hover:underline disabled:opacity-50"
+                    >
+                      Gỡ mã
+                    </button>
+                  )}
+                </div>
+
+                {publicCoupons.length > 0 && (
+                  <div className="flex flex-wrap gap-1.5">
+                    {publicCoupons.map((coupon) => {
+                      const active = appliedCoupon?.code === coupon.code;
+                      const discountTag =
+                        coupon.discount_type === "percent"
+                          ? `-${coupon.discount_value}%`
+                          : `-${coupon.discount_value.toLocaleString("vi-VN")}₫`;
+                      return (
+                        <button
+                          key={coupon.id}
+                          type="button"
+                          disabled={isPending || couponLoading}
+                          onClick={() => void applyCouponCode(coupon.code)}
+                          className={`inline-flex items-center gap-1.5 rounded-lg border px-2.5 py-1 text-[11px] font-semibold transition ${
+                            active
+                              ? "border-emerald-400/60 bg-emerald-500/20 text-emerald-200"
+                              : "border-[var(--accent-primary)]/35 bg-[var(--accent-primary)]/10 text-violet-200 hover:bg-[var(--accent-primary)]/20"
+                          }`}
+                        >
+                          <span className="font-mono">{coupon.code}</span>
+                          <span className="text-[10px] opacity-85">
+                            ({discountTag})
+                          </span>
+                        </button>
+                      );
+                    })}
+                  </div>
+                )}
+
+                <div className="flex gap-2">
+                  <input
+                    id={couponInputId}
+                    type="text"
+                    maxLength={40}
+                    disabled={isPending || couponLoading}
+                    value={couponInput}
+                    onChange={(e) => setCouponInput(e.target.value.toUpperCase())}
+                    placeholder="Nhập mã voucher..."
+                    className="min-w-0 flex-1 rounded-xl border border-white/10 bg-[var(--bg-secondary)] px-3 py-2 font-mono text-xs uppercase text-[var(--text-primary)] placeholder:normal-case placeholder:text-slate-500 disabled:opacity-60"
+                  />
+                  <button
+                    type="button"
+                    disabled={
+                      isPending || couponLoading || couponInput.trim().length === 0
+                    }
+                    onClick={() => void applyCouponCode(couponInput)}
+                    className="inline-flex shrink-0 items-center justify-center rounded-xl border border-white/15 bg-[var(--bg-secondary)] px-3.5 py-2 text-xs font-semibold text-slate-200 transition hover:border-[var(--accent-primary)]/50 hover:text-white disabled:cursor-not-allowed disabled:opacity-50"
+                  >
+                    {couponLoading ? (
+                      <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden="true" />
+                    ) : (
+                      "Áp dụng"
+                    )}
+                  </button>
+                </div>
+
+                {couponMsg && (
+                  <p
+                    className={`flex items-center gap-1.5 text-[11px] ${
+                      couponMsg.type === "success"
+                        ? "text-emerald-300"
+                        : "text-rose-300"
+                    }`}
+                  >
+                    {couponMsg.type === "success" ? (
+                      <CheckCircle2 className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                    ) : (
+                      <AlertCircle className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                    )}
+                    <span>{couponMsg.text}</span>
+                  </p>
+                )}
+              </div>
+
               <div className="space-y-2 rounded-xl border border-white/10 bg-[var(--bg-primary)] p-3.5 text-xs">
+                {discountAmount > 0 && appliedCoupon && (
+                  <>
+                    <div className="flex items-center justify-between">
+                      <span className="text-slate-400">Tạm tính</span>
+                      <span className="font-mono text-slate-300 tabular-nums">
+                        {subtotalAmount.toLocaleString("vi-VN")} ₫
+                      </span>
+                    </div>
+                    <div className="flex items-center justify-between">
+                      <span className="text-emerald-300">
+                        Giảm giá ({appliedCoupon.code})
+                      </span>
+                      <span className="font-mono font-semibold text-emerald-300 tabular-nums">
+                        -{discountAmount.toLocaleString("vi-VN")} ₫
+                      </span>
+                    </div>
+                  </>
+                )}
                 <div className="flex items-center justify-between">
                   <span className="text-slate-400">Tổng thanh toán</span>
                   <span className="font-mono text-base font-bold text-[var(--text-primary)] tabular-nums">
                     {totalAmount.toLocaleString("vi-VN")} ₫
                   </span>
                 </div>
-                <div className="flex items-center justify-between">
-                  <span className="text-slate-400">Số dư ví hiện tại</span>
-                  <span className="font-mono font-medium text-slate-200 tabular-nums">
-                    {currentBalance.toLocaleString("vi-VN")} ₫
-                  </span>
-                </div>
-                <div className="flex items-center justify-between border-t border-white/10 pt-2">
-                  <span className="text-slate-400">Số dư còn lại sau mua</span>
-                  <span
-                    className={`font-mono font-semibold tabular-nums ${
-                      insufficientBalance ? "text-rose-400" : "text-emerald-400"
-                    }`}
-                  >
-                    {remainingBalance.toLocaleString("vi-VN")} ₫
-                  </span>
-                </div>
+                {liveAuth && (
+                  <>
+                    <div className="flex items-center justify-between">
+                      <span className="text-slate-400">Số dư ví hiện tại</span>
+                      <span className="font-mono font-medium text-slate-200 tabular-nums">
+                        {liveBalance.toLocaleString("vi-VN")} ₫
+                      </span>
+                    </div>
+                    <div className="flex items-center justify-between border-t border-white/10 pt-2">
+                      <span className="text-slate-400">Số dư còn lại sau mua</span>
+                      <span
+                        className={`font-mono font-semibold tabular-nums ${
+                          insufficientBalance ? "text-rose-400" : "text-emerald-400"
+                        }`}
+                      >
+                        {remainingBalance.toLocaleString("vi-VN")} ₫
+                      </span>
+                    </div>
+                  </>
+                )}
               </div>
 
-              {insufficientBalance && (
-                <div
-                  role="alert"
-                  className="space-y-2.5 rounded-xl border border-amber-500/30 bg-amber-500/10 p-3.5 text-xs text-amber-200"
-                >
-                  <div className="flex items-start gap-2">
-                    <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-amber-400" aria-hidden="true" />
-                    <p>
-                      Số dư ví hiện tại không đủ để thanh toán{" "}
-                      <span className="font-mono font-semibold">
-                        {totalAmount.toLocaleString("vi-VN")} ₫
-                      </span>{" "}
-                      (còn thiếu{" "}
-                      <span className="font-mono font-semibold">
-                        {Math.abs(remainingBalance).toLocaleString("vi-VN")} ₫
+              {!liveAuth ? (
+                <InlineQuickAuth onAuthenticated={handleQuickAuthenticated} />
+              ) : (
+                insufficientBalance && (
+                  <div className="space-y-2.5">
+                    <DirectQrCheckoutBox
+                      shortfallAmount={Math.abs(remainingBalance)}
+                      requiredTotal={totalAmount}
+                      onSufficientBalance={handleQrSufficientBalance}
+                    />
+                    <Link
+                      href={`/deposit?amount=${Math.abs(remainingBalance)}`}
+                      className="inline-flex w-full items-center justify-center gap-1.5 rounded-xl border border-white/15 bg-[var(--bg-primary)] px-3 py-2 text-xs font-medium text-slate-300 transition-colors hover:border-white/25 hover:text-white"
+                    >
+                      <Wallet className="h-3.5 w-3.5 text-[var(--accent-primary)]" aria-hidden="true" />
+                      <span>
+                        Hoặc mở trang Nạp ví / ZaloPay ({Math.abs(remainingBalance).toLocaleString("vi-VN")} ₫)
                       </span>
-                      ).
-                    </p>
+                    </Link>
                   </div>
-                  <Link
-                    href={`/deposit?amount=${Math.abs(remainingBalance)}`}
-                    className="inline-flex w-full items-center justify-center gap-1.5 rounded-xl border border-[var(--accent-primary)]/40 bg-[var(--accent-primary)]/20 px-3 py-2 text-xs font-semibold text-white transition-colors hover:bg-[var(--accent-primary)]/30"
-                  >
-                    <Wallet className="h-3.5 w-3.5" aria-hidden="true" />
-                    <span>
-                      Nạp thêm {Math.abs(remainingBalance).toLocaleString("vi-VN")} ₫ vào ví
-                    </span>
-                  </Link>
-                </div>
+                )
               )}
 
               {errorMsg && (
@@ -452,7 +824,13 @@ export function PurchaseModal({
                 <button
                   type="button"
                   onClick={handleConfirmPurchase}
-                  disabled={isPending || insufficientBalance || effectiveMax < 1}
+                  disabled={
+                    !liveAuth ||
+                    isPending ||
+                    insufficientBalance ||
+                    effectiveMax < 1 ||
+                    missingRequiredServiceField
+                  }
                   className="inline-flex min-h-11 flex-1 items-center justify-center gap-2 rounded-xl bg-[var(--accent-primary)] px-4 py-2 text-sm font-semibold text-white transition hover:brightness-110 disabled:cursor-not-allowed disabled:opacity-50"
                 >
                   {isPending ? (
