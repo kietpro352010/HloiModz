@@ -234,7 +234,7 @@ export default async function SupportPage() {
                 Thông tin ngân hàng tham khảo
               </h2>
               <p className="text-xs text-slate-400">
-                Thông tin đối chiếu chính thức của cửa hàng (nạp ví tự động thực hiện tại trang Nạp ví ZaloPay).
+                Thông tin đối chiếu chính thức của cửa hàng khi nạp ví qua VietQR ngân hàng hoặc cổng ZaloPay.
               </p>
             </div>
           </div>
@@ -273,6 +273,12 @@ export default async function SupportPage() {
       </article>
 
       <div className="flex flex-wrap gap-3 text-xs">
+        <Link
+          href="/deposit"
+          className="rounded-xl bg-[var(--accent-primary)] px-4 py-2 font-semibold text-white transition hover:brightness-110"
+        >
+          Nạp tiền vào ví
+        </Link>
         <Link
           href="/orders"
           className="rounded-xl border border-white/10 bg-[var(--bg-secondary)] px-4 py-2 font-medium text-slate-200 transition-colors hover:border-[var(--accent-primary)]/50"

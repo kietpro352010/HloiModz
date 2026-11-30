@@ -43,13 +43,15 @@ interface DepositClientProps {
   minAmount: number;
   maxAmount: number;
   zalopayConfigured: boolean;
+  bankWebhookConfigured?: boolean;
   bankInfo?: BankInfoSettings;
   initialDeposits: Deposit[];
   initialRequestedAmount?: number;
 }
 
 const PRESET_AMOUNTS = [20_000, 50_000, 100_000, 200_000, 500_000];
-const POLL_INTERVAL_MS = 8_000;
+const ZALOPAY_POLL_INTERVAL_MS = 8_000;
+const MANUAL_BANK_POLL_INTERVAL_MS = 10_000;
 
 function isSafeHttpsUrl(value: string | null): value is string {
   if (!value) return false;
@@ -127,6 +129,7 @@ export function DepositClient({
   minAmount,
   maxAmount,
   zalopayConfigured,
+  bankWebhookConfigured = false,
   bankInfo,
   initialDeposits,
   initialRequestedAmount,
@@ -307,7 +310,10 @@ export function DepositClient({
           } else if (manual) {
             setStatusNotice({
               type: "info",
-              text: "Giao dịch vẫn đang chờ thanh toán trên ZaloPay.",
+              text:
+                payload.deposit.provider === "manual_bank"
+                  ? "Chưa ghi nhận chuyển khoản khớp mã lúc này. Nếu bạn vừa chuyển khoản, hãy chờ vài giây rồi kiểm tra lại."
+                  : "Giao dịch vẫn đang chờ thanh toán trên ZaloPay.",
             });
           }
         }
@@ -361,7 +367,7 @@ export function DepositClient({
     };
   }, [activeDeposit?.id, activeDeposit?.provider, activeDeposit?.qr_code]);
 
-  // Countdown tick while active deposit is pending; poll ZaloPay status ONLY when provider === "zalopay"
+  // Countdown tick & live status polling while active deposit is pending (stops when tab hidden)
   const activeDepositIdForPoll = activeDeposit?.id ?? null;
   const activeDepositStatusForPoll = activeDeposit?.status ?? null;
   const activeDepositProviderForPoll = activeDeposit?.provider ?? null;
@@ -375,20 +381,20 @@ export function DepositClient({
       setNowMs(Date.now());
     }, 1000);
 
-    let pollTimer: ReturnType<typeof setInterval> | null = null;
-    if (activeDepositProviderForPoll === "zalopay") {
-      pollTimer = setInterval(() => {
-        if (typeof document === "undefined" || !document.hidden) {
-          void pollDepositStatus(activeDepositIdForPoll, false);
-        }
-      }, POLL_INTERVAL_MS);
-    }
+    const intervalMs =
+      activeDepositProviderForPoll === "zalopay"
+        ? ZALOPAY_POLL_INTERVAL_MS
+        : MANUAL_BANK_POLL_INTERVAL_MS;
+
+    const pollTimer = setInterval(() => {
+      if (typeof document === "undefined" || !document.hidden) {
+        void pollDepositStatus(activeDepositIdForPoll, false);
+      }
+    }, intervalMs);
 
     return () => {
       clearInterval(tickTimer);
-      if (pollTimer) {
-        clearInterval(pollTimer);
-      }
+      clearInterval(pollTimer);
     };
   }, [
     activeDepositIdForPoll,
@@ -671,7 +677,9 @@ export function DepositClient({
             >
               <Building2 className="h-4 w-4 shrink-0" aria-hidden="true" />
               <span className="truncate">
-                Chuyển khoản Ngân hàng (Admin duyệt tay)
+                {bankWebhookConfigured
+                  ? "Chuyển khoản Ngân hàng VietQR (Tự động)"
+                  : "Chuyển khoản Ngân hàng (Admin duyệt tay)"}
               </span>
             </button>
 
@@ -1308,25 +1316,47 @@ export function DepositClient({
                         </div>
                       )}
 
-                      <button
-                        type="button"
-                        disabled={cancellingDepositId === activeDeposit.id}
-                        onClick={() =>
-                          void handleCancelPendingDeposit(activeDeposit.id)
-                        }
-                        className="inline-flex w-full items-center justify-center gap-1.5 rounded-xl border border-red-500/30 bg-red-500/10 px-4 py-2.5 text-xs font-medium text-red-200 transition hover:bg-red-500/20 disabled:opacity-50"
-                      >
-                        {cancellingDepositId === activeDeposit.id ? (
-                          <Loader2 className="h-4 w-4 animate-spin" />
-                        ) : (
-                          <Ban className="h-4 w-4" />
-                        )}
-                        <span>
-                          {cancellingDepositId === activeDeposit.id
-                            ? "Đang hủy..."
-                            : "Hủy yêu cầu chờ"}
-                        </span>
-                      </button>
+                      <div className="flex flex-wrap gap-2.5">
+                        <button
+                          type="button"
+                          disabled={checkingStatus}
+                          onClick={() =>
+                            void pollDepositStatus(activeDeposit.id, true)
+                          }
+                          className="inline-flex flex-1 items-center justify-center gap-2 rounded-xl border border-emerald-500/35 bg-emerald-500/15 px-4 py-2.5 text-xs font-semibold text-emerald-200 transition hover:bg-emerald-500/25 disabled:opacity-50"
+                        >
+                          <RefreshCw
+                            className={`h-4 w-4 ${checkingStatus ? "animate-spin" : ""}`}
+                          />
+                          <span>Tôi đã chuyển khoản — Kiểm tra ngay</span>
+                        </button>
+
+                        <button
+                          type="button"
+                          disabled={cancellingDepositId === activeDeposit.id}
+                          onClick={() =>
+                            void handleCancelPendingDeposit(activeDeposit.id)
+                          }
+                          className="inline-flex items-center justify-center gap-1.5 rounded-xl border border-red-500/30 bg-red-500/10 px-4 py-2.5 text-xs font-medium text-red-200 transition hover:bg-red-500/20 disabled:opacity-50"
+                        >
+                          {cancellingDepositId === activeDeposit.id ? (
+                            <Loader2 className="h-4 w-4 animate-spin" />
+                          ) : (
+                            <Ban className="h-4 w-4" />
+                          )}
+                          <span>
+                            {cancellingDepositId === activeDeposit.id
+                              ? "Đang hủy..."
+                              : "Hủy yêu cầu chờ"}
+                          </span>
+                        </button>
+                      </div>
+
+                      {bankWebhookConfigured && (
+                        <p className="text-center text-xs text-emerald-300/90">
+                          Ngân hàng tự động đang bật: tiền thường vào ví sau vài giây khi chuyển đúng số tiền &amp; nội dung.
+                        </p>
+                      )}
                     </>
                   )}
 

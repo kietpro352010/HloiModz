@@ -3,6 +3,7 @@ import { PageSectionSkeleton } from "@/components/shared/PageSectionSkeleton";
 import { DepositClient } from "@/components/member/DepositClient";
 import { ErrorState } from "@/components/shared/ErrorState";
 import { requireUserOrRedirect } from "@/lib/auth/guards";
+import { isBankWebhookConfigured } from "@/lib/payments/bank-webhook";
 import { isZaloPayConfigured } from "@/lib/payments/zalopay";
 import { getSiteSettings } from "@/lib/settings/site-settings";
 import { tryCreateClient } from "@/lib/supabase/server";
@@ -30,6 +31,7 @@ async function DepositContent({
     searchParamsPromise,
   ]);
   const zalopayConfigured = isZaloPayConfigured();
+  const bankWebhookConfigured = isBankWebhookConfigured();
   const initialRequestedAmount = parseRequestedAmount(
     sp.amount,
     settings.deposit_min_vnd,
@@ -81,6 +83,7 @@ async function DepositContent({
         minAmount={settings.deposit_min_vnd}
         maxAmount={settings.deposit_max_vnd}
         zalopayConfigured={zalopayConfigured}
+        bankWebhookConfigured={bankWebhookConfigured}
         bankInfo={settings.bank_info}
         initialDeposits={deposits ?? []}
         initialRequestedAmount={initialRequestedAmount}

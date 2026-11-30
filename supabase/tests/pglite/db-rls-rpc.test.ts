@@ -13,6 +13,7 @@ const MIGRATION_FILES = [
   "supabase/migrations/202611290006_v4_manual_and_free_modes.sql",
   "supabase/migrations/202611290007_v4_1_security_and_admin_ux.sql",
   "supabase/migrations/202611290008_v4_2_username_auth_and_default_admin.sql",
+  "supabase/migrations/202611300009_v5_2_auto_bank_webhook.sql",
 ];
 const SEED_FILE = "supabase/seed.sql";
 

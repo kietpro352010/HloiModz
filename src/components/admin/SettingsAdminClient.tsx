@@ -3,7 +3,9 @@
 import {
   AlertTriangle,
   Building2,
+  Check,
   CheckCircle2,
+  Copy,
   Globe,
   Image as ImageIcon,
   Link2,
@@ -17,6 +19,7 @@ import {
   Trash2,
   Upload,
   X,
+  Zap,
 } from "lucide-react";
 import Image from "next/image";
 import { useRouter } from "next/navigation";
@@ -42,9 +45,20 @@ export interface MaskedZaloPayStatusView {
   missingVars: string[];
 }
 
+export interface MaskedBankWebhookStatusView {
+  configured: boolean;
+  providerSource:
+    | "BANK_WEBHOOK_SECRET"
+    | "SEPAY_WEBHOOK_SECRET"
+    | "CASSO_WEBHOOK_SECRET"
+    | null;
+  webhookUrl: string;
+}
+
 interface SettingsAdminClientProps {
   initialSettings: SiteSettings;
   zalopayStatus: MaskedZaloPayStatusView;
+  bankWebhookStatus?: MaskedBankWebhookStatusView;
 }
 
 function isSafePreviewUrl(value: string): boolean {
@@ -61,9 +75,11 @@ function isSafePreviewUrl(value: string): boolean {
 export function SettingsAdminClient({
   initialSettings,
   zalopayStatus,
+  bankWebhookStatus,
 }: SettingsAdminClientProps) {
   const router = useRouter();
   const [isPending, startTransition] = useTransition();
+  const [copiedWebhook, setCopiedWebhook] = useState(false);
   const [uploadingAsset, setUploadingAsset] = useState<
     "logo" | "qr" | "favicon" | "og" | null
   >(null);
@@ -621,6 +637,91 @@ export function SettingsAdminClient({
                 </p>
               )}
             </section>
+
+            {/* Read-only Masked Auto-Bank Webhook Status Card */}
+            {bankWebhookStatus && (
+              <section
+                aria-label="Trạng thái Ngân hàng tự động SePay Casso"
+                className="space-y-4 rounded-2xl border border-white/[0.08] bg-[#121217] p-5 sm:p-6"
+              >
+                <div className="flex flex-wrap items-center justify-between gap-3 border-b border-white/[0.08] pb-3">
+                  <div className="flex items-center gap-2">
+                    <Zap className="h-5 w-5 text-emerald-400" />
+                    <div>
+                      <h2 className="text-base font-bold text-[#FAFAFA]">
+                        Ngân hàng tự động · Webhook (SePay / Casso)
+                      </h2>
+                      <p className="text-xs text-zinc-400">
+                        Khi khách chuyển khoản VietQR kèm mã <span className="font-mono text-zinc-200">HLOI XXXXXX</span>, Webhook tự động khớp giao dịch và cộng số dư ví sau vài giây.
+                      </p>
+                    </div>
+                  </div>
+
+                  <span
+                    className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-xs font-semibold ${
+                      bankWebhookStatus.configured
+                        ? "border-emerald-500/30 bg-emerald-500/10 text-emerald-300"
+                        : "border-amber-500/30 bg-amber-500/10 text-amber-200"
+                    }`}
+                  >
+                    {bankWebhookStatus.configured ? (
+                      <ShieldCheck className="h-3.5 w-3.5" />
+                    ) : (
+                      <AlertTriangle className="h-3.5 w-3.5" />
+                    )}
+                    <span>
+                      {bankWebhookStatus.configured
+                        ? "Đã kích hoạt tự động"
+                        : "Đang chạy duyệt tay"}
+                    </span>
+                  </span>
+                </div>
+
+                <div className="grid gap-3 text-xs sm:grid-cols-3">
+                  <div className="rounded-xl border border-white/[0.08] bg-[#09090B] p-3">
+                    <p className="text-zinc-400">Biến bí mật (Server-only)</p>
+                    <p className="mt-1 font-mono font-semibold text-emerald-300">
+                      {bankWebhookStatus.providerSource ?? "BANK_WEBHOOK_SECRET (Chưa đặt)"}
+                    </p>
+                  </div>
+                  <div className="rounded-xl border border-white/[0.08] bg-[#09090B] p-3 sm:col-span-2">
+                    <div className="flex items-center justify-between gap-2">
+                      <p className="text-zinc-400">Webhook Endpoint URL</p>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          void navigator.clipboard?.writeText(bankWebhookStatus.webhookUrl);
+                          setCopiedWebhook(true);
+                          setTimeout(() => setCopiedWebhook(false), 1800);
+                        }}
+                        className="inline-flex items-center gap-1 rounded-md border border-white/10 bg-[#121217] px-2 py-0.5 text-[11px] font-medium text-zinc-200 hover:border-white/25"
+                      >
+                        {copiedWebhook ? (
+                          <>
+                            <Check className="h-3 w-3 text-emerald-400" />
+                            <span>Đã chép</span>
+                          </>
+                        ) : (
+                          <>
+                            <Copy className="h-3 w-3" />
+                            <span>Copy URL</span>
+                          </>
+                        )}
+                      </button>
+                    </div>
+                    <p className="mt-1 truncate font-mono text-zinc-200">
+                      {bankWebhookStatus.webhookUrl}
+                    </p>
+                  </div>
+                </div>
+
+                {!bankWebhookStatus.configured && (
+                  <p className="rounded-xl border border-white/[0.08] bg-[#09090B] px-3 py-2 text-xs text-zinc-300">
+                    Đặt biến môi trường <span className="font-mono text-white">BANK_WEBHOOK_SECRET</span> (tối thiểu 8 ký tự) trên Render rồi dán URL + API Key / Secure Token vào dashboard SePay hoặc Casso để bật tự động cộng tiền 24/7.
+                  </p>
+                )}
+              </section>
+            )}
 
             <section className="space-y-4 rounded-2xl border border-white/[0.08] bg-[#121217] p-5 sm:p-6">
               <div className="flex items-center gap-2 border-b border-white/[0.08] pb-3">

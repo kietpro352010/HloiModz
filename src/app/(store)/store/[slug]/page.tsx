@@ -25,6 +25,10 @@ import { ProductCard, isSafeProductImageUrl } from "@/components/store/ProductCa
 import { ProductGallery } from "@/components/store/ProductGallery";
 import { PurchaseModal } from "@/components/store/PurchaseModal";
 import { ReviewSection, type PublicReviewItem } from "@/components/store/ReviewSection";
+import {
+  CopyProductLinkButton,
+  SaveProductButton,
+} from "@/components/store/SaveProductButton";
 import { getOptionalAuthContextFast } from "@/lib/auth/optional-auth";
 import { getProductDetailBySlug } from "@/lib/catalog/store-catalog";
 import { tryCreateClient } from "@/lib/supabase/server";
@@ -209,25 +213,42 @@ async function ProductDetailContent({
         }}
       />
 
-      <div className="flex flex-wrap items-center gap-2 text-xs text-slate-400">
-        <Link
-          href="/store"
-          className="inline-flex items-center gap-1.5 rounded-lg border border-white/10 bg-[var(--bg-secondary)] px-3 py-1.5 font-medium text-slate-200 transition-colors hover:border-white/25"
-        >
-          <ArrowLeft className="h-3.5 w-3.5" aria-hidden="true" />
-          <span>Cửa hàng</span>
-        </Link>
-        {category && (
-          <>
-            <span aria-hidden="true">/</span>
-            <Link
-              href={`/store?category=${encodeURIComponent(category.slug)}`}
-              className="hover:text-white"
-            >
-              {category.name}
-            </Link>
-          </>
-        )}
+      <div className="flex flex-wrap items-center justify-between gap-3 text-xs text-slate-400">
+        <div className="flex flex-wrap items-center gap-2">
+          <Link
+            href="/store"
+            className="inline-flex items-center gap-1.5 rounded-lg border border-white/10 bg-[var(--bg-secondary)] px-3 py-1.5 font-medium text-slate-200 transition-colors hover:border-white/25"
+          >
+            <ArrowLeft className="h-3.5 w-3.5" aria-hidden="true" />
+            <span>Cửa hàng</span>
+          </Link>
+          {category && (
+            <>
+              <span aria-hidden="true">/</span>
+              <Link
+                href={`/store?category=${encodeURIComponent(category.slug)}`}
+                className="hover:text-white"
+              >
+                {category.name}
+              </Link>
+            </>
+          )}
+        </div>
+
+        <div className="flex items-center gap-2">
+          <SaveProductButton
+            variant="pill"
+            product={{
+              id: product.id,
+              slug: product.slug,
+              name: product.name,
+              price: product.price,
+              product_mode: productMode,
+              badge_text: product.badge_text,
+            }}
+          />
+          <CopyProductLinkButton productName={product.name} />
+        </div>
       </div>
 
       <div className="grid gap-8 lg:grid-cols-12">

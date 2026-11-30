@@ -12,11 +12,13 @@ import {
   FileText,
   KeyRound,
   Printer,
+  RefreshCw,
   RotateCcw,
   ShieldCheck,
 } from "lucide-react";
 import Link from "next/link";
-import { useEffect, useRef, useState } from "react";
+import { useRouter } from "next/navigation";
+import { useEffect, useRef, useState, useTransition } from "react";
 import type { Order, OrderKeyRow, OrderStatus } from "@/lib/supabase/types";
 import {
   ORDER_STATUS_LABELS,
@@ -85,6 +87,8 @@ export function OrderInvoiceClient({
   keys,
   keysError,
 }: OrderInvoiceClientProps) {
+  const router = useRouter();
+  const [isRefreshing, startRefreshTransition] = useTransition();
   const [copiedId, setCopiedId] = useState<string | null>(null);
   const [copyError, setCopyError] = useState<string | null>(null);
   const [maskKeys, setMaskKeys] = useState(false);
@@ -182,7 +186,7 @@ export function OrderInvoiceClient({
           <button
             type="button"
             onClick={() => window.print()}
-            className="inline-flex min-h-10 items-center gap-2 rounded-xl bg-gradient-to-r from-[var(--accent-primary)] to-[var(--accent-secondary)] px-4 py-2 text-xs font-semibold text-white transition-opacity hover:opacity-95"
+            className="inline-flex min-h-10 items-center gap-2 rounded-xl bg-[var(--accent-primary)] px-4 py-2 text-xs font-semibold text-white transition hover:brightness-110"
           >
             <Printer className="h-4 w-4" aria-hidden="true" />
             <span>In hóa đơn</span>
@@ -276,17 +280,35 @@ export function OrderInvoiceClient({
             aria-labelledby="pending-approval-heading"
             className="space-y-3 rounded-xl border border-amber-500/35 bg-amber-500/10 p-4 print:border-slate-400 print:bg-slate-50 print:text-slate-950"
           >
-            <div className="flex items-center gap-2">
-              <Clock
-                className="h-4 w-4 shrink-0 text-amber-300 print:text-slate-800"
-                aria-hidden="true"
-              />
-              <h2
-                id="pending-approval-heading"
-                className="text-sm font-bold text-amber-100 print:text-slate-950"
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className="flex items-center gap-2">
+                <Clock
+                  className="h-4 w-4 shrink-0 text-amber-300 print:text-slate-800"
+                  aria-hidden="true"
+                />
+                <h2
+                  id="pending-approval-heading"
+                  className="text-sm font-bold text-amber-100 print:text-slate-950"
+                >
+                  Đơn hàng đang chờ Admin kiểm duyệt
+                </h2>
+              </div>
+              <button
+                type="button"
+                disabled={isRefreshing}
+                onClick={() =>
+                  startRefreshTransition(() => {
+                    router.refresh();
+                  })
+                }
+                className="inline-flex items-center gap-1.5 rounded-lg border border-amber-400/35 bg-amber-500/15 px-2.5 py-1 text-[11px] font-semibold text-amber-100 transition hover:bg-amber-500/25 disabled:opacity-50 print:hidden"
               >
-                Đơn hàng đang chờ Admin kiểm duyệt
-              </h2>
+                <RefreshCw
+                  className={`h-3 w-3 ${isRefreshing ? "animate-spin" : ""}`}
+                  aria-hidden="true"
+                />
+                <span>{isRefreshing ? "Đang cập nhật..." : "Làm mới trạng thái đơn"}</span>
+              </button>
             </div>
 
             <p className="text-xs leading-relaxed text-amber-100/90 print:text-slate-800">

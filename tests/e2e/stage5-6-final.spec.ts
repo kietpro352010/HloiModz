@@ -31,11 +31,13 @@ test.describe("Stage 5 & 6 — Final Acceptance E2E, Render Health, Guards & Res
       service?: string;
       supabaseConfigured?: boolean;
       zalopayConfigured?: boolean;
+      bankWebhookConfigured?: boolean;
     };
     expect(healthJson.status).toBe("ok");
     expect(healthJson.service).toBe("hloi-mods");
     expect(typeof healthJson.supabaseConfigured).toBe("boolean");
     expect(typeof healthJson.zalopayConfigured).toBe("boolean");
+    expect(typeof healthJson.bankWebhookConfigured).toBe("boolean");
 
     const badCallback = await request.post("/api/payments/zalopay/callback", {
       maxRedirects: 0,
@@ -44,6 +46,12 @@ test.describe("Stage 5 & 6 — Final Acceptance E2E, Render Health, Guards & Res
     expect(badCallback.status()).toBe(200);
     const cbJson = (await badCallback.json()) as { return_code?: number };
     expect(cbJson.return_code).toBe(-1);
+
+    const bankWebhookRes = await request.post("/api/payments/bank-webhook", {
+      maxRedirects: 0,
+      data: { transferAmount: 50_000, content: "HLOI ABC123" },
+    });
+    expect([401, 503]).toContain(bankWebhookRes.status());
 
     const cronRes = await request.get("/api/cron/reconcile-deposits", {
       maxRedirects: 0,

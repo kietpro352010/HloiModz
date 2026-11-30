@@ -3,6 +3,10 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { revalidatePath } from "next/cache";
 import type { AuthContext } from "@/lib/auth/guards";
 import {
+  getBankWebhookSecretConfig,
+  getBankWebhookUrl,
+} from "@/lib/payments/bank-webhook";
+import {
   getZaloPayCallbackUrl,
   getZaloPayConfig,
 } from "@/lib/payments/zalopay";
@@ -94,6 +98,25 @@ export function getMaskedZaloPayStatus(): MaskedZaloPayStatus {
     maskedAppId: rawAppId ? maskZaloPayAppId(rawAppId) : null,
     callbackUrl: getZaloPayCallbackUrl(),
     missingVars,
+  };
+}
+
+export interface MaskedBankWebhookStatus {
+  configured: boolean;
+  providerSource:
+    | "BANK_WEBHOOK_SECRET"
+    | "SEPAY_WEBHOOK_SECRET"
+    | "CASSO_WEBHOOK_SECRET"
+    | null;
+  webhookUrl: string;
+}
+
+export function getMaskedBankWebhookStatus(): MaskedBankWebhookStatus {
+  const cfg = getBankWebhookSecretConfig();
+  return {
+    configured: cfg !== null,
+    providerSource: cfg?.source ?? null,
+    webhookUrl: getBankWebhookUrl(),
   };
 }
 

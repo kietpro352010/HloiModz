@@ -742,6 +742,15 @@ export type Database = {
         };
         Returns: Json;
       };
+      credit_wallet_from_bank_webhook: {
+        Args: {
+          p_app_trans_id: string;
+          p_bank_ref: string;
+          p_amount: number;
+          p_raw_webhook: Json;
+        };
+        Returns: Json;
+      };
       admin_adjust_balance: {
         Args: {
           p_target_user_id: string;

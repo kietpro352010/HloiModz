@@ -10,6 +10,7 @@ import {
 } from "lucide-react";
 import Image from "next/image";
 import Link from "next/link";
+import { SaveProductButton } from "@/components/store/SaveProductButton";
 import type { ProductPublic } from "@/lib/supabase/types";
 
 interface ProductCardProps {
@@ -100,11 +101,23 @@ export function ProductCard({ product, categoryName }: ProductCardProps) {
           )}
         </div>
 
-        {hasDiscount && discountPercent > 0 && (
-          <span className="absolute top-3 right-3 rounded-md bg-rose-500 px-2 py-0.5 font-mono text-[11px] font-bold text-white tabular-nums">
-            -{discountPercent}%
-          </span>
-        )}
+        <div className="absolute top-3 right-3 z-10 flex items-center gap-1.5">
+          {hasDiscount && discountPercent > 0 && (
+            <span className="rounded-md bg-rose-500 px-2 py-1 font-mono text-[11px] font-bold text-white tabular-nums">
+              -{discountPercent}%
+            </span>
+          )}
+          <SaveProductButton
+            product={{
+              id: product.id,
+              slug: product.slug,
+              name: product.name,
+              price: product.price,
+              product_mode: mode,
+              badge_text: product.badge_text,
+            }}
+          />
+        </div>
       </Link>
 
       <div className="flex flex-1 flex-col justify-between gap-4 p-4">

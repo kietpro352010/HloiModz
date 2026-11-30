@@ -3,6 +3,7 @@
 import {
   ArrowRight,
   CornerDownLeft,
+  Heart,
   HelpCircle,
   KeyRound,
   LayoutDashboard,
@@ -11,6 +12,7 @@ import {
   PackageCheck,
   Search,
   Store,
+  Trash2,
   User,
   Wallet,
   X,
@@ -19,6 +21,10 @@ import type { LucideIcon } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useId, useRef, useState } from "react";
 import type { QuickSearchProductItem } from "@/lib/catalog/store-catalog";
+import {
+  removeSavedProduct,
+  useSavedProducts,
+} from "@/lib/store/wishlist";
 
 export interface CommandPaletteProps {
   storeName: string;
@@ -50,6 +56,7 @@ export function CommandPalette({
   );
 
   const [query, setQuery] = useState("");
+  const savedProducts = useSavedProducts();
   const [liveState, setLiveState] = useState<{
     query: string;
     items: QuickSearchProductItem[];
@@ -412,6 +419,62 @@ export function CommandPalette({
                 )}
               </div>
             )}
+
+          {normalizedQuery.length === 0 && savedProducts.length > 0 && (
+            <div>
+              <p className="px-2 pb-1.5 text-[11px] font-semibold uppercase tracking-wider text-slate-500">
+                Sản phẩm đã lưu ({savedProducts.length})
+              </p>
+              <ul className="space-y-1">
+                {savedProducts.slice(0, 5).map((item) => {
+                  const isFree =
+                    item.product_mode === "free_link" ||
+                    item.product_mode === "free_direct";
+                  return (
+                    <li
+                      key={item.slug}
+                      className="flex items-center gap-1.5 rounded-xl border border-white/[0.06] bg-[var(--bg-primary)]/70 pr-1.5"
+                    >
+                      <button
+                        type="button"
+                        onClick={() => navigateTo(`/store/${item.slug}`)}
+                        className="flex min-w-0 flex-1 items-center justify-between gap-2 px-3 py-2 text-left transition-colors hover:text-white"
+                      >
+                        <div className="flex min-w-0 items-center gap-2.5">
+                          <Heart
+                            className="h-3.5 w-3.5 shrink-0 fill-rose-400 text-rose-400"
+                            aria-hidden="true"
+                          />
+                          <span className="truncate text-xs font-medium text-[var(--text-primary)]">
+                            {item.name}
+                          </span>
+                        </div>
+                        <span
+                          className={`shrink-0 font-mono text-xs font-bold tabular-nums ${
+                            isFree
+                              ? "text-emerald-300"
+                              : "text-[var(--accent-primary)]"
+                          }`}
+                        >
+                          {isFree
+                            ? "Miễn phí"
+                            : `${item.price.toLocaleString("vi-VN")} ₫`}
+                        </span>
+                      </button>
+                      <button
+                        type="button"
+                        aria-label={`Bỏ lưu ${item.name}`}
+                        onClick={() => removeSavedProduct(item.slug)}
+                        className="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-lg text-slate-400 transition-colors hover:bg-white/10 hover:text-rose-300"
+                      >
+                        <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
+                      </button>
+                    </li>
+                  );
+                })}
+              </ul>
+            </div>
+          )}
 
           <div>
             <p className="px-2 pb-1.5 text-[11px] font-semibold uppercase tracking-wider text-slate-500">

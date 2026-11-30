@@ -8,6 +8,7 @@ export const PROTECTED_ROUTE_PREFIXES = [
 
 export const PROXY_BYPASS_PREFIXES = [
   "/api/payments/zalopay/callback",
+  "/api/payments/bank-webhook",
   "/api/cron/reconcile-deposits",
   "/api/health",
   "/api/catalog/search",

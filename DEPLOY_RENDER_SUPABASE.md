@@ -8,7 +8,7 @@ Hướng dẫn từng bước dành cho chủ shop **HLoi Mods** để đưa c�
 
 - **Ứng dụng web (`hloi-mods-web`):** Next.js 16 (App Router, Cache Components, Proxy), chạy trên Render (`render.yaml`, cổng `10000`, healthcheck `/api/health`). Có sẵn `Dockerfile` nếu muốn triển khai dạng container.
 - **Tác vụ đối soát định kỳ (`hloi-mods-reconcile-deposits`):** Render Cron Job tự động chạy mỗi 5 phút (`*/5 * * * *`), gọi `POST /api/cron/reconcile-deposits` để kiểm tra lại các giao dịch nạp ví ZaloPay đang ở trạng thái chờ (`pending`) phòng trường hợp rớt webhook callback.
-- **Cơ sở dữ liệu & Bảo mật (`supabase/full-setup.sql`):** File gộp sẵn toàn bộ migration (`0001` → `0007`, bao gồm chế độ đơn duyệt tay, sản phẩm miễn phí/vượt link, bảo mật cột `free_public_code` ở `202611290007_v4_1_security_and_admin_ux.sql` và nạp tiền ngân hàng duyệt tay trong `202611290006_v4_manual_and_free_modes.sql`), tạo đủ 12 bảng, views (`products_public`, `wallet_integrity`), RLS trên 100% bảng, 2 bucket Storage (`public-media`, `music`) và các hàm RPC giao dịch nguyên tử.
+- **Cơ sở dữ liệu & Bảo mật (`supabase/full-setup.sql`):** File gộp sẵn toàn bộ migration (`0001` → `0009`, bao gồm chế độ đơn duyệt tay, sản phẩm miễn phí/vượt link, bảo mật cột `free_public_code`, đăng nhập Username + Admin mặc định `admin` / `@Admin123`, nạp tiền ngân hàng duyệt tay và RPC cộng tiền ngân hàng tự động `credit_wallet_from_bank_webhook`), tạo đủ 12 bảng, views (`products_public`, `wallet_integrity`), RLS trên 100% bảng, 2 bucket Storage (`public-media`, `music`) và các hàm RPC giao dịch nguyên tử.
 
 ---
 
@@ -16,7 +16,7 @@ Hướng dẫn từng bước dành cho chủ shop **HLoi Mods** để đưa c�
 
 1. Đăng nhập [Supabase Dashboard](https://supabase.com/dashboard) và chọn **New project** (khuyến nghị gói **Supabase Pro** khi chạy thương mại thật để có backup tự động PITR và tránh project tự tạm dừng sau 7 ngày không truy cập).
 2. Chờ project khởi tạo xong, vào menu **SQL Editor → New query**.
-3. Mở file [`supabase/full-setup.sql`](./supabase/full-setup.sql) trong mã nguồn, **sao chép toàn bộ nội dung** (`Ctrl+A` → `Ctrl+C`), dán vào SQL Editor và nhấn **Run** (chạy 1 lần duy nhất). File này đã gộp sẵn toàn bộ migration `0001` → `0008` (gồm cả `202611290008_v4_2_username_auth_and_default_admin.sql`). Nếu repo có migration mới sau này, chạy `npm.cmd run db:bundle` trước.
+3. Mở file [`supabase/full-setup.sql`](./supabase/full-setup.sql) trong mã nguồn, **sao chép toàn bộ nội dung** (`Ctrl+A` → `Ctrl+C`), dán vào SQL Editor và nhấn **Run** (chạy 1 lần duy nhất). File này đã gộp sẵn toàn bộ migration `0001` → `0009` (gồm cả `202611300009_v5_2_auto_bank_webhook.sql`). Nếu bạn đã chạy `full-setup.sql` bản cũ trước đây, chỉ cần chạy thêm riêng file `supabase/migrations/202611300009_v5_2_auto_bank_webhook.sql` trong SQL Editor (hệ thống cũng có sẵn fallback tương thích ngược nếu chưa chạy kịp).
    > Mẹo: Nếu sau này có thêm file migration mới trong `supabase/migrations/`, chạy lệnh `npm.cmd run db:bundle` (hoặc `node scripts/build-supabase-bundle.mjs`) để tái tạo lại `supabase/full-setup.sql`.
 4. *(Tùy chọn tạo dữ liệu mẫu để kiểm thử giao diện)*: Mở file [`supabase/seed.sql`](./supabase/seed.sql), dán vào một Query mới trong SQL Editor và nhấn **Run**. Thao tác này tạo sẵn cấu hình mặc định và 2 sản phẩm mẫu gắn nhãn `[Sample]` (`is_demo = true`). **Nhớ xóa hoặc ẩn sản phẩm mẫu trước khi mở bán thật.**
 5. **Cấu hình Auth theo Username (không cần Gmail / SMTP):**
@@ -64,6 +64,14 @@ Trên Render Dashboard, vào **hloi-mods-web → Environment** và khai báo cá
 | `NEXT_PUBLIC_SITE_URL` | `https://<domain-render-hoac-domain-rieng>` | *(Khuyến nghị)* Không có `/` cuối (ví dụ `https://hloi-mods-web.onrender.com`) |
 | `APP_URL` | Giống `NEXT_PUBLIC_SITE_URL` | *(Chỉ bắt buộc nếu bật Cron đối soát ZaloPay)* |
 | `RENDER` | `true` | *(Tùy chọn, Render tự nhận)* Bật header `upgrade-insecure-requests` |
+
+### Nhóm Ngân hàng Tự động 24/7 qua Webhook (SePay / Casso — Khuyên dùng nếu chưa có ZaloPay HKD)
+
+> Không cần doanh nghiệp/HKD ZaloPay: chỉ cần tài khoản **SePay** hoặc **Casso** liên kết ngân hàng cá nhân, cửa hàng sẽ **tự động phát hiện giao dịch chứa mã `HLOI XXXXXX`**, kiểm tra đúng số tiền VND và cộng ngay vào ví người mua sau vài giây!
+
+1. Trên Render Dashboard (**hloi-mods-web → Environment**), thêm biến bí mật server-only **`BANK_WEBHOOK_SECRET`** (tối thiểu 8 ký tự ngẫu nhiên, ví dụ `openssl rand -hex 24`) rồi deploy lại.
+2. Vào `/admin/settings` → Tab **2. Thanh toán & Hạn mức**, chọn **Mã ngân hàng VietQR**, nhập đúng **Số tài khoản / Chủ tài khoản** và sao chép **Webhook Endpoint URL** (`https://<domain-cua-ban>/api/payments/bank-webhook`).
+3. Trên **SePay Dashboard** (hoặc **Casso Webhook**): dán URL trên làm Webhook URL, chọn kiểu xác thực **API Key** (`Authorization: Apikey <BANK_WEBHOOK_SECRET>`) hoặc **Secure Token** (`secure-token: <BANK_WEBHOOK_SECRET>`). Hoàn tất!
 
 ### Nhóm ZaloPay v2 (tùy chọn — chỉ cần nếu bật Nạp tiền ZaloPay QR tự động)
 
