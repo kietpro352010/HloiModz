@@ -87,7 +87,7 @@ Chủ shop linh hoạt thiết lập từng mặt hàng ngay trong `/admin/produ
 - `src/app/(auth)/` — `/login`, `/register`, `/forgot-password`, `/reset-password`, `/auth/callback`.
 - `src/app/(member)/` — Khu vực bắt buộc đăng nhập: `/account` (Hồ sơ & đổi mật khẩu), `/deposit` (Nạp tiền ZaloPay QR & Chuyển khoản duyệt tay), `/orders` & `/orders/[code]` (Lịch sử mua & hóa đơn key), `/transactions` (Lịch sử nạp tiền & sổ cái ví).
 - `src/app/admin/` — Khu vực Quản trị CMS & Vận hành: `/admin` (KPI & kiểm tra `wallet_integrity`), `/admin/appearance`, `/admin/settings`, `/admin/products` (4 chế độ sản phẩm + nhập key hàng loạt), `/admin/orders` (Duyệt tay / Hoàn tiền), `/admin/transactions` (Duyệt nạp ngân hàng / Đối soát ZaloPay / Điều chỉnh số dư), `/admin/users` (RBAC).
-- `src/app/api/` — `/api/health`, `/api/payments/zalopay/callback`, `/api/cron/reconcile-deposits`.
+- `src/app/api/` — `/api/health`, `/api/catalog/search`, `/api/payments/zalopay/callback`, `/api/cron/reconcile-deposits`.
 - `index.js` & `package.json` — Root entrypoint chuẩn cho Render Web Service (`node index.js`, tự nhận `PORT` / mặc định `10000`, tự build nếu thiếu `.next/BUILD_ID`).
 - `supabase/migrations/` — 8 file migration SQL (`0001` → `0008`) + file gộp sẵn [`supabase/full-setup.sql`](./supabase/full-setup.sql) + [`supabase/seed.sql`](./supabase/seed.sql).
 - `scripts/` — `build-supabase-bundle.mjs`, `bootstrap-admin.mjs`, `check-secrets.mjs`, `trigger-reconcile.mjs`.
@@ -199,15 +199,15 @@ Sau khi đăng nhập bằng tài khoản `admin` (hoặc `staff` được cấp
 | Nhu cầu quản trị | Đường dẫn CMS | Nút & Công cụ có sẵn |
 |---|---|---|
 | **Logo, Favicon, Ảnh OpenGraph MXH, Chân trang & Bảo trì** | `/admin/settings` | Upload ảnh **Logo**, **Favicon** (`favicon_url`), **Ảnh chia sẻ MXH OpenGraph** (`og_image_url`) lên `public-media`; chỉnh Tên/Tagline, Hạn mức nạp, Bật/Tắt bảo trì; tùy chỉnh **Chân trang (`footer`)** gồm dòng bản quyền, ghi chú tuân thủ & tối đa 6 **liên kết chân trang**; sửa Markdown Điều khoản / Bảo mật / Hoàn tiền |
-| **Ngân hàng & Mã QR Nạp tiền Duyệt tay** | `/admin/settings` | Bật/Tắt kênh ngân hàng, nhập Tên ngân hàng / STK / Chủ TK, Upload ảnh **Mã QR** (`public-media`) & Ghi chú |
+| **Ngân hàng & Mã QR Nạp tiền Duyệt tay** | `/admin/settings` | Bật/Tắt kênh ngân hàng, chọn **Mã ngân hàng VietQR** (`bank_code`, tự động nhận diện từ tên) để tạo **QR động tự điền sẵn số tiền & nội dung `HLOI XXXXXX`** trên `/deposit`, nhập Tên/STK/Chủ TK, Upload ảnh QR dự phòng (`public-media`) & Ghi chú |
 | **Bảng màu, Banner Hero, Chip nổi bật & Showcase (Gojo/Sukuna/Leon)** | `/admin/appearance` | Thanh **Quick-Jump & Lưu ngay** dính đầu trang; chọn 5 Theme Preset + Hex color + Live Mini-Preview; sửa Badge / Tiêu đề / Mô tả / 2 nút CTA Hero; đổi chế độ **Khung bên phải Hero** (`live_preview` / Upload **Banner quảng bá** / Ẩn); chỉnh **Chip nổi bật** (tối đa 4); upload ảnh/video/Lottie + **Xem trước, phụ đề & link bấm** cho 3 slot; quản lý FAQ & Nhạc nền |
 | **Văn bản toàn Storefront, Menu Header, Khối Ưu điểm, Quy trình & CTA cuối** | `/admin/appearance#storefront-copy` | Thêm tối đa 4 **Menu Header** tùy chỉnh (`custom_nav_links`); tùy biến 1–4 thẻ **Ưu điểm**, **Quy trình 3–4 bước**, tiêu đề Showcase / Sản phẩm nổi bật / Kho Key Free / Sản phẩm mới / Đánh giá / FAQ / Trang Cửa hàng `/store`, **Băng rôn CTA cuối trang** (`bottom_cta`), bật/tắt 12 công tắc hiển thị (kể cả hiệu ứng hạt Neon & nút nổi MXH) và nút **Khôi phục văn bản mặc định** |
 | **Link Zalo, TikTok, Discord & Nút nổi góc phải** | `/admin/appearance#social-support` | Nhập Discord / Zalo / TikTok (có nhãn `Nút nổi góc phải` + nút **`Mở thử`** kiểm tra link trực tiếp), Telegram, Facebook, YouTube, Email & Markdown `/support`; tự cập nhật [`FloatingSocialDock`](./src/components/shared/FloatingSocialDock.tsx), Footer và `/support` |
 | **Thông báo tổng toàn shop (Global Broadcast)** | `/admin/appearance#global-broadcast` | Bật/Tắt hộp thông báo nổi toàn cửa hàng, chọn mức `info`/`promo`/`warning`, nội dung Markdown & nút CTA |
-| **Sản phẩm, Kho Key, Ảnh & Link Vượt Link** | `/admin/products` | Lọc theo **4 loại mặt hàng**, thêm/sửa sản phẩm với upload Thumbnail & **Gallery có xem trước + xóa từng ảnh**; bật/tắt **Ẩn / Hiện 1-click** ngay trên bảng; tạo & sao chép **Link Đích `/free/<slug>`** + nút **Mở vượt link** cho sản phẩm `free_link`; nhập kho key hàng loạt & quản lý Đánh giá |
-| **Quản lý Đơn hàng & Duyệt Key Tay** | `/admin/orders` | Tabs lọc nhanh trạng thái; tìm kiếm theo **Mã đơn / Tên đăng nhập / Ghi chú**; nút **Sao chép mã đơn**; **Duyệt & Giao Key** (dán key hoặc rút tự động từ kho); **Hoàn tiền về ví** |
+| **Sản phẩm, Kho Key, Ảnh & Link Vượt Link** | `/admin/products` | Lọc theo **4 loại mặt hàng**, thêm/sửa sản phẩm với upload Thumbnail & **Gallery có xem trước + xóa từng ảnh**; bật/tắt **Ẩn / Hiện 1-click** ngay trên bảng; tạo & sao chép **Link Đích `/free/<slug>`** + nút **Mở vượt link** cho sản phẩm `free_link`; nhập kho key hàng loạt kèm **đếm key hợp lệ + nút Lọc trùng & dòng trống**; quản lý Đánh giá |
+| **Quản lý Đơn hàng & Duyệt Key Tay** | `/admin/orders` | Tabs lọc nhanh trạng thái; tìm kiếm theo **Mã đơn / Tên đăng nhập / Ghi chú**; nút **Sao chép mã đơn** & **Xuất CSV**; **Duyệt & Giao Key** (dán key hoặc rút tự động từ kho); **Hoàn tiền về ví** |
 | **Quản lý User, Đổi MK, Khóa TK, Cộng/Trừ Ví & Phân quyền** | `/admin/users` | Tìm theo tên đăng nhập/tên hiển thị; lối tắt xem nhanh **Đơn hàng** & **Giao dịch** của user đó; nút **Đổi MK** (Admin cấp lại mật khẩu mới cho user hoặc chính Admin); **Khóa / Mở khóa**; modal **Điều chỉnh số dư ví** có nút chọn nhanh `+20.000` → `+500.000` / `-50.000`; phân 9 quyền cho `staff` |
-| **Duyệt Nạp Chuyển khoản & Sổ cái / Audit** | `/admin/transactions` | Đối chiếu mã `transfer_note` (`HLOI XXXXXX`), **Duyệt cộng tiền** / **Từ chối**, đối soát ZaloPay thủ công, xem sổ cái bất biến `wallet_transactions` & `admin_audit_logs` |
+| **Duyệt Nạp Chuyển khoản & Sổ cái / Audit** | `/admin/transactions` | Đối chiếu mã `transfer_note` (`HLOI XXXXXX`), **Duyệt cộng tiền** / **Từ chối**, đối soát ZaloPay thủ công, xem sổ cái bất biến `wallet_transactions` & `admin_audit_logs`, kèm **Xuất CSV** |
 
 - Theo dõi khung **Toàn vẹn Sổ cái Ví (`wallet_integrity`)** trên `/admin` và duy trì **PITR / Daily Backups** trên Supabase Pro khi chạy thương mại thật.
 
@@ -230,15 +230,15 @@ npx.cmd playwright test
 
 > Lưu ý: Tắt dev server (`npm.cmd run dev`) trước khi chạy `npm.cmd run build` và `npx.cmd playwright test` trên Windows để tránh khóa thư mục `.next` và đụng cổng `3000`.
 
-### Trạng thái kiểm thử cục bộ (Bản v5.0 mới nhất)
+### Trạng thái kiểm thử cục bộ (Bản v5.1 mới nhất)
 
 | Lệnh (`$env:CI="true"`) | Kết quả | Chi tiết thực tế |
 |---|---|---|
 | `npm.cmd run typecheck` | PASS (exit code 0) | `tsc --noEmit` (`strict: true`, `noUncheckedIndexedAccess: true`), 0 lỗi |
 | `npm.cmd run lint` | PASS (exit code 0) | `eslint`, 0 lỗi / 0 cảnh báo |
-| `npm.cmd run test` | PASS (exit code 0) | **12 test files, 117/117 tests passed** (`v5-commercial-layout.test.ts` + `v4-5-performance.test.ts`, `render-entrypoint.test.ts`, CMS v4.3, Username Auth, `free_public_code`, PGlite WASM & concurrency race) |
-| `npm.cmd run build` | PASS (exit code 0) | `next build` chuẩn (Next.js 16.4.6, Partial Prerender + Cache Components, `cpus: 2`), **35/35 routes** |
-| `npm.cmd run check:secrets` | PASS (exit code 0) | `[check-secrets] Clean (53 files scanned in .next/static).` |
+| `npm.cmd run test` | PASS (exit code 0) | **13 test files, 124/124 tests passed** (`v5-1-upgrades.test.tsx`, `v5-commercial-layout.test.ts`, `v4-5-performance.test.ts`, `render-entrypoint.test.ts`, CMS v4.3, Username Auth, `free_public_code`, PGlite WASM & concurrency race) |
+| `npm.cmd run build` | PASS (exit code 0) | `next build` chuẩn (Next.js 16.4.6, Partial Prerender + Cache Components, `cpus: 2`), **36/36 routes** |
+| `npm.cmd run check:secrets` | PASS (exit code 0) | `[check-secrets] Clean (54 files scanned in .next/static).` |
 | `npx.cmd playwright test` | PASS (exit code 0) | **18/18 E2E tests passed** tại viewport `375x812` & `1440x900` |
 | Quét `TODO` / `FIXME` & Cô lập bundle | PASS | `TODO_FIXME_COUNT=0`, `RECHARTS_IN_STORE=0`, `ADMIN_PW_IN_STATIC=0` |
 

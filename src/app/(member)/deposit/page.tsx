@@ -7,13 +7,35 @@ import { isZaloPayConfigured } from "@/lib/payments/zalopay";
 import { getSiteSettings } from "@/lib/settings/site-settings";
 import { tryCreateClient } from "@/lib/supabase/server";
 
-async function DepositContent() {
-  const [ctx, settings, supabase] = await Promise.all([
+function parseRequestedAmount(
+  rawAmount: string | undefined,
+  minAmount: number,
+  maxAmount: number
+): number | undefined {
+  if (!rawAmount) return undefined;
+  const parsed = Number.parseInt(rawAmount, 10);
+  if (!Number.isFinite(parsed) || parsed <= 0) return undefined;
+  return Math.min(maxAmount, Math.max(minAmount, parsed));
+}
+
+async function DepositContent({
+  searchParamsPromise,
+}: {
+  searchParamsPromise: Promise<{ amount?: string }>;
+}) {
+  const [ctx, settings, supabase, sp] = await Promise.all([
     requireUserOrRedirect("/deposit"),
     getSiteSettings(),
     tryCreateClient(),
+    searchParamsPromise,
   ]);
   const zalopayConfigured = isZaloPayConfigured();
+  const initialRequestedAmount = parseRequestedAmount(
+    sp.amount,
+    settings.deposit_min_vnd,
+    settings.deposit_max_vnd
+  );
+
   if (!supabase) {
     return (
       <main className="space-y-6">
@@ -50,7 +72,7 @@ async function DepositContent() {
           Nạp tiền vào ví
         </h1>
         <p className="mt-1 text-sm text-zinc-400">
-          Hỗ trợ chuyển khoản ngân hàng VietQR (duyệt nhanh) và thanh toán qua ZaloPay tự động.
+          Hỗ trợ chuyển khoản ngân hàng VietQR (tự động điền số tiền &amp; mã CK) và thanh toán qua ZaloPay.
         </p>
       </div>
 
@@ -61,15 +83,20 @@ async function DepositContent() {
         zalopayConfigured={zalopayConfigured}
         bankInfo={settings.bank_info}
         initialDeposits={deposits ?? []}
+        initialRequestedAmount={initialRequestedAmount}
       />
     </main>
   );
 }
 
-export default function DepositPage() {
+export default function DepositPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ amount?: string }>;
+}) {
   return (
     <Suspense fallback={<PageSectionSkeleton />}>
-      <DepositContent />
+      <DepositContent searchParamsPromise={searchParams} />
     </Suspense>
   );
 }

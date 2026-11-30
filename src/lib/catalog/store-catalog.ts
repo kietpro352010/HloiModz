@@ -108,6 +108,18 @@ export interface ProductDetailSnapshot {
   product: ProductPublic | null;
   category: { name: string; slug: string } | null;
   reviews: ProductDetailReview[];
+  relatedProducts: ProductPublic[];
+}
+
+export interface QuickSearchProductItem {
+  id: string;
+  name: string;
+  slug: string;
+  price: number;
+  product_mode: ProductPublic["product_mode"];
+  is_on_sale: boolean;
+  available_keys: number;
+  badge_text: string | null;
 }
 
 function getAnonSupabase() {
@@ -521,6 +533,7 @@ export async function getProductDetailBySlug(
       product: null,
       category: null,
       reviews: [],
+      relatedProducts: [],
     };
   }
 
@@ -539,6 +552,7 @@ export async function getProductDetailBySlug(
         product: null,
         category: null,
         reviews: [],
+        relatedProducts: [],
       };
     }
 
@@ -549,10 +563,20 @@ export async function getProductDetailBySlug(
         product: null,
         category: null,
         reviews: [],
+        relatedProducts: [],
       };
     }
 
-    const [categoryRes, reviewsRes] = await Promise.all([
+    let relatedQuery = supabase
+      .from("products_public")
+      .select(PRODUCT_CARD_SELECT)
+      .eq("is_visible", true)
+      .neq("id", product.id);
+    if (product.category_id) {
+      relatedQuery = relatedQuery.eq("category_id", product.category_id);
+    }
+
+    const [categoryRes, reviewsRes, relatedRes] = await Promise.all([
       product.category_id
         ? supabase
             .from("categories")
@@ -568,6 +592,10 @@ export async function getProductDetailBySlug(
         .eq("is_visible", true)
         .order("created_at", { ascending: false })
         .limit(20),
+      relatedQuery
+        .order("is_featured", { ascending: false })
+        .order("sold_count", { ascending: false })
+        .limit(3),
     ]);
 
     const reviews: ProductDetailReview[] = (reviewsRes.data ?? []).map((r) => ({
@@ -578,12 +606,15 @@ export async function getProductDetailBySlug(
       reviewerLabel: `Thành viên #${r.user_id.slice(0, 6).toUpperCase()}`,
     }));
 
+    const relatedProducts = (relatedRes.data ?? []).map(toCardProductPublic);
+
     return {
       configured: true,
       error: null,
       product,
       category: categoryRes.data ?? null,
       reviews,
+      relatedProducts,
     };
   } catch {
     return {
@@ -592,6 +623,51 @@ export async function getProductDetailBySlug(
       product: null,
       category: null,
       reviews: [],
+      relatedProducts: [],
     };
+  }
+}
+
+export async function searchQuickProducts(
+  rawQuery: string
+): Promise<QuickSearchProductItem[]> {
+  "use cache";
+  cacheTag(CATALOG_CACHE_TAG);
+  cacheLife("hours");
+
+  const trimmed = rawQuery.trim().slice(0, 80);
+  if (trimmed.length < 2) {
+    return [];
+  }
+
+  const orFilter = buildStoreSearchOrFilter(trimmed);
+  if (!orFilter) {
+    return [];
+  }
+
+  const supabase = getAnonSupabase();
+  if (!supabase) {
+    return [];
+  }
+
+  try {
+    const { data, error } = await supabase
+      .from("products_public")
+      .select(
+        "id, name, slug, price, product_mode, is_on_sale, available_keys, badge_text"
+      )
+      .eq("is_visible", true)
+      .or(orFilter)
+      .order("is_featured", { ascending: false })
+      .order("sold_count", { ascending: false })
+      .limit(5);
+
+    if (error || !data) {
+      return [];
+    }
+
+    return data;
+  } catch {
+    return [];
   }
 }

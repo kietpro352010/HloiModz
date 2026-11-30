@@ -5,6 +5,7 @@ import {
   CheckCircle2,
   Clock,
   Copy,
+  Download,
   KeyRound,
   MessageSquare,
   RotateCcw,
@@ -22,6 +23,7 @@ import {
 } from "@/app/admin/orders/actions";
 import { PaginationBar } from "@/components/shared/PaginationBar";
 import type { Order, OrderKeyRow, OrderStatus } from "@/lib/supabase/types";
+import { downloadUtf8Csv } from "@/lib/utils/admin-tools";
 import { DEFAULT_PAGE_SIZE } from "@/lib/utils/pagination";
 
 export interface AdminOrderListItem extends Order {
@@ -291,6 +293,42 @@ export function OrdersAdminClient({
             Đặt lại
           </Link>
         )}
+
+        <button
+          type="button"
+          disabled={orders.length === 0}
+          onClick={() =>
+            downloadUtf8Csv(
+              `hloi-orders-page-${currentPage}.csv`,
+              [
+                "Ma don",
+                "Khach hang",
+                "San pham",
+                "Hinh thuc",
+                "So luong",
+                "Tong tien (VND)",
+                "Trang thai",
+                "Ghi chu khach",
+                "Thoi gian tao",
+              ],
+              orders.map((o) => [
+                o.order_code,
+                o.buyerEmail,
+                o.productName,
+                o.fulfillment_mode === "manual" ? "Duyet tay" : "Tu dong",
+                o.quantity,
+                o.total_amount,
+                ORDER_STATUS_META[o.status].label,
+                o.customer_note ?? "",
+                o.created_at,
+              ])
+            )
+          }
+          className="inline-flex items-center gap-1.5 rounded-xl border border-white/10 bg-[#06060A] px-3 py-2 text-xs font-medium text-slate-200 transition hover:border-white/25 disabled:cursor-not-allowed disabled:opacity-45"
+        >
+          <Download className="h-3.5 w-3.5 text-emerald-400" aria-hidden="true" />
+          <span>Xuất CSV</span>
+        </button>
       </form>
 
       <section className="rounded-2xl border border-white/10 bg-[#0F0B1A] p-4 sm:p-6">

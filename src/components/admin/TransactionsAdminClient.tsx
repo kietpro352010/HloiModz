@@ -5,6 +5,7 @@ import {
   Building2,
   Check,
   CheckCircle2,
+  Download,
   FileText,
   History,
   QrCode,
@@ -29,6 +30,7 @@ import type {
   WalletTransaction,
   WalletTransactionType,
 } from "@/lib/supabase/types";
+import { downloadUtf8Csv } from "@/lib/utils/admin-tools";
 import { DEFAULT_PAGE_SIZE } from "@/lib/utils/pagination";
 import {
   DEPOSIT_STATUS_LABELS,
@@ -361,6 +363,74 @@ export function TransactionsAdminClient({
           >
             Đặt lại
           </Link>
+        )}
+
+        {(activeTab === "deposits" || activeTab === "ledger") && (
+          <button
+            type="button"
+            disabled={
+              activeTab === "deposits"
+                ? deposits.length === 0
+                : ledger.length === 0
+            }
+            onClick={() => {
+              if (activeTab === "deposits") {
+                downloadUtf8Csv(
+                  `hloi-deposits-page-${currentPage}.csv`,
+                  [
+                    "Ma GD",
+                    "Kenh nap",
+                    "Noi dung CK",
+                    "Nguoi dung",
+                    "So tien (VND)",
+                    "Trang thai",
+                    "Ghi chu",
+                    "Thoi gian tao",
+                  ],
+                  deposits.map((d) => [
+                    d.app_trans_id,
+                    d.provider === "manual_bank"
+                      ? "Chuyen khoan duyet tay"
+                      : "ZaloPay QR",
+                    d.transfer_note ?? "",
+                    d.userEmail,
+                    d.amount,
+                    DEPOSIT_STATUS_LABELS[d.status],
+                    d.error_note ?? d.user_note ?? "",
+                    d.created_at,
+                  ])
+                );
+              } else {
+                downloadUtf8Csv(
+                  `hloi-ledger-page-${currentPage}.csv`,
+                  [
+                    "Seq",
+                    "Nguoi dung",
+                    "Loai GD",
+                    "Bien dong (VND)",
+                    "Truoc (VND)",
+                    "Sau (VND)",
+                    "Ghi chu",
+                    "Thoi gian",
+                  ],
+                  ledger.map((tx) => [
+                    tx.seq,
+                    tx.userEmail,
+                    WALLET_TRANSACTION_TYPE_LABELS[tx.type],
+                    tx.amount,
+                    tx.balance_before,
+                    tx.balance_after,
+                    tx.note ?? "",
+                    tx.created_at,
+                  ])
+                );
+              }
+            }}
+            className="inline-flex items-center gap-1.5 rounded-xl border border-white/10 bg-[#06060A] px-3 py-2 text-xs font-medium text-slate-200 transition hover:border-white/25 disabled:cursor-not-allowed disabled:opacity-45"
+          >
+            <Download className="h-3.5 w-3.5 text-emerald-400" aria-hidden="true" />
+            <span>Xuất CSV</span>
+          </button>
         )}
       </form>
 

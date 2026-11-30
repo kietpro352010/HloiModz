@@ -1,6 +1,6 @@
 "use client";
 
-import { ChevronDown, ChevronUp, Share2 } from "lucide-react";
+import { ChevronLeft, ChevronRight, Share2 } from "lucide-react";
 import Link from "next/link";
 import { useState } from "react";
 
@@ -35,7 +35,7 @@ function DiscordGlyph() {
   return (
     <svg
       viewBox="0 0 24 24"
-      className="h-4 w-4 shrink-0"
+      className="h-3.5 w-3.5 shrink-0"
       fill="currentColor"
       aria-hidden="true"
     >
@@ -48,7 +48,7 @@ function ZaloGlyph() {
   return (
     <svg
       viewBox="0 0 24 24"
-      className="h-4 w-4 shrink-0"
+      className="h-3.5 w-3.5 shrink-0"
       fill="none"
       aria-hidden="true"
     >
@@ -72,7 +72,7 @@ function TiktokGlyph() {
   return (
     <svg
       viewBox="0 0 24 24"
-      className="h-4 w-4 shrink-0"
+      className="h-3.5 w-3.5 shrink-0"
       fill="currentColor"
       aria-hidden="true"
     >
@@ -106,12 +106,12 @@ export function FloatingSocialDock({
       href: isSafeExternalHref(discordUrl) ? discordUrl.trim() : "/support",
       isExternal: isSafeExternalHref(discordUrl),
       accentClass:
-        "border-[#5865F2]/40 hover:border-[#5865F2] hover:bg-[#5865F2]/20",
+        "hover:border-[#5865F2]/70 hover:bg-[#5865F2]/20 hover:text-white",
       badgeBgClass: "bg-[#5865F2]/20 text-[#9EA8FF]",
       ariaLabel: "Tham gia Discord cộng đồng",
       title: isSafeExternalHref(discordUrl)
         ? "Tham gia Discord ngay"
-        : "Link Discord (xem hoặc cập nhật tại Hỗ trợ)",
+        : "Kênh Discord cộng đồng tại Hỗ trợ",
     },
     {
       id: "zalo",
@@ -119,12 +119,12 @@ export function FloatingSocialDock({
       href: isSafeExternalHref(zaloUrl) ? zaloUrl.trim() : "/support",
       isExternal: isSafeExternalHref(zaloUrl),
       accentClass:
-        "border-cyan-400/40 hover:border-cyan-400 hover:bg-cyan-500/20",
+        "hover:border-cyan-400/70 hover:bg-cyan-500/20 hover:text-white",
       badgeBgClass: "bg-cyan-500/20 text-cyan-300",
       ariaLabel: "Tham gia nhóm Zalo",
       title: isSafeExternalHref(zaloUrl)
         ? "Tham gia Zalo ngay"
-        : "Link Zalo (xem hoặc cập nhật tại Hỗ trợ)",
+        : "Nhóm Zalo hỗ trợ tại Hỗ trợ",
     },
     {
       id: "tiktok",
@@ -132,12 +132,12 @@ export function FloatingSocialDock({
       href: isSafeExternalHref(tiktokUrl) ? tiktokUrl.trim() : "/support",
       isExternal: isSafeExternalHref(tiktokUrl),
       accentClass:
-        "border-rose-400/40 hover:border-rose-400 hover:bg-rose-500/20",
+        "hover:border-rose-400/70 hover:bg-rose-500/20 hover:text-white",
       badgeBgClass: "bg-rose-500/20 text-rose-300",
       ariaLabel: "Theo dõi kênh TikTok",
       title: isSafeExternalHref(tiktokUrl)
         ? "Xem kênh TikTok chính thức"
-        : "Link TikTok (xem hoặc cập nhật tại Hỗ trợ)",
+        : "Kênh TikTok tại Hỗ trợ",
     },
   ];
 
@@ -145,74 +145,90 @@ export function FloatingSocialDock({
     <aside
       aria-label="Liên kết cộng đồng nhanh"
       data-testid="floating-social-dock"
-      className="fixed right-4 bottom-4 z-40 flex flex-col items-end gap-1.5 pb-[env(safe-area-inset-bottom)] print:hidden"
+      className="fixed right-3 bottom-3 z-40 pb-[env(safe-area-inset-bottom)] sm:right-4 sm:bottom-4 print:hidden"
     >
-      {!collapsed && (
-        <nav
-          aria-label="Kênh tham gia nhanh Discord, Zalo, TikTok"
-          className="flex flex-col gap-1 rounded-2xl border border-white/[0.08] bg-[var(--bg-secondary)]/95 p-1.5 shadow-[0_14px_34px_rgba(0,0,0,0.65)]"
-        >
-          {channels.map((ch) => {
-            const sharedClass = `group inline-flex min-h-8 items-center gap-2 rounded-xl border border-white/[0.06] bg-[var(--bg-primary)]/90 px-2.5 py-1 text-xs font-medium text-zinc-200 transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent-primary)] ${ch.accentClass}`;
+      <div className="inline-flex h-10 items-center gap-1 rounded-full border border-white/[0.1] bg-[var(--bg-secondary)]/95 p-1 shadow-[0_10px_28px_rgba(0,0,0,0.65)] backdrop-blur-md">
+        {!collapsed && (
+          <nav
+            aria-label="Kênh tham gia nhanh Discord, Zalo, TikTok"
+            className="flex items-center gap-1"
+          >
+            {channels.map((ch) => {
+              const sharedClass = `inline-flex h-8 w-8 items-center justify-center gap-1.5 rounded-full border border-white/[0.06] bg-[var(--bg-primary)]/90 text-xs font-medium text-zinc-200 transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent-primary)] lg:w-auto lg:px-2.5 ${ch.accentClass}`;
 
-            if (ch.isExternal) {
+              if (ch.isExternal) {
+                return (
+                  <a
+                    key={ch.id}
+                    href={ch.href}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    aria-label={ch.ariaLabel}
+                    title={ch.title}
+                    className={sharedClass}
+                  >
+                    <span
+                      className={`flex h-5 w-5 shrink-0 items-center justify-center rounded-full ${ch.badgeBgClass}`}
+                    >
+                      {renderSocialIcon(ch.id)}
+                    </span>
+                    <span className="hidden tracking-tight lg:inline">
+                      {ch.label}
+                    </span>
+                  </a>
+                );
+              }
+
               return (
-                <a
+                <Link
                   key={ch.id}
                   href={ch.href}
-                  target="_blank"
-                  rel="noopener noreferrer"
                   aria-label={ch.ariaLabel}
                   title={ch.title}
                   className={sharedClass}
                 >
                   <span
-                    className={`flex h-6 w-6 shrink-0 items-center justify-center rounded-lg ${ch.badgeBgClass}`}
+                    className={`flex h-5 w-5 shrink-0 items-center justify-center rounded-full ${ch.badgeBgClass}`}
                   >
                     {renderSocialIcon(ch.id)}
                   </span>
-                  <span className="pr-0.5 tracking-tight">{ch.label}</span>
-                </a>
+                  <span className="hidden tracking-tight lg:inline">
+                    {ch.label}
+                  </span>
+                </Link>
               );
-            }
-
-            return (
-              <Link
-                key={ch.id}
-                href={ch.href}
-                aria-label={ch.ariaLabel}
-                title={ch.title}
-                className={sharedClass}
-              >
-                <span
-                  className={`flex h-6 w-6 shrink-0 items-center justify-center rounded-lg ${ch.badgeBgClass}`}
-                >
-                  {renderSocialIcon(ch.id)}
-                </span>
-                <span className="pr-0.5 tracking-tight">{ch.label}</span>
-              </Link>
-            );
-          })}
-        </nav>
-      )}
-
-      <button
-        type="button"
-        onClick={() => setCollapsed((v) => !v)}
-        aria-expanded={!collapsed}
-        aria-label={
-          collapsed ? "Mở thanh liên kết Discord, Zalo, TikTok" : "Thu gọn thanh liên kết"
-        }
-        className="inline-flex h-8 items-center gap-1.5 rounded-full border border-white/15 bg-[#0B0B14]/95 px-3 text-[11px] font-semibold text-slate-200 shadow-lg shadow-black/50 transition-colors hover:border-[var(--accent-primary)]/60 hover:text-white"
-      >
-        <Share2 className="h-3.5 w-3.5 text-[var(--accent-primary)]" aria-hidden="true" />
-        <span>{collapsed ? "Cộng đồng" : "Thu gọn"}</span>
-        {collapsed ? (
-          <ChevronUp className="h-3.5 w-3.5 text-slate-400" aria-hidden="true" />
-        ) : (
-          <ChevronDown className="h-3.5 w-3.5 text-slate-400" aria-hidden="true" />
+            })}
+          </nav>
         )}
-      </button>
+
+        <button
+          type="button"
+          onClick={() => setCollapsed((v) => !v)}
+          aria-expanded={!collapsed}
+          aria-label={
+            collapsed
+              ? "Mở thanh liên kết Discord, Zalo, TikTok"
+              : "Thu gọn thanh liên kết"
+          }
+          title={collapsed ? "Mở kênh cộng đồng" : "Thu gọn"}
+          className={`inline-flex h-8 items-center justify-center gap-1 rounded-full border border-white/[0.08] bg-[var(--bg-primary)]/90 text-[11px] font-semibold text-zinc-300 transition-colors hover:border-[var(--accent-primary)]/60 hover:text-white ${
+            collapsed ? "px-2.5" : "w-8"
+          }`}
+        >
+          {collapsed ? (
+            <>
+              <Share2
+                className="h-3.5 w-3.5 text-[var(--accent-primary)]"
+                aria-hidden="true"
+              />
+              <span>Cộng đồng</span>
+              <ChevronLeft className="h-3.5 w-3.5 text-zinc-400" aria-hidden="true" />
+            </>
+          ) : (
+            <ChevronRight className="h-3.5 w-3.5 text-zinc-400" aria-hidden="true" />
+          )}
+        </button>
+      </div>
     </aside>
   );
 }

@@ -12,10 +12,10 @@ import Link from "next/link";
 import { Suspense } from "react";
 import { connection } from "next/server";
 import { z } from "zod";
-import Loading from "@/app/loading";
 import { EmptyState } from "@/components/shared/EmptyState";
 import { ErrorState } from "@/components/shared/ErrorState";
 import { MarkdownContent } from "@/components/shared/MarkdownContent";
+import { PageSectionSkeleton } from "@/components/shared/PageSectionSkeleton";
 import { FreeCodeCopyBox } from "@/components/store/FreeProductClaimBox";
 import type { Database } from "@/lib/supabase/types";
 import { getPublicSupabaseEnv } from "@/lib/supabase/url";
@@ -63,8 +63,8 @@ async function FreeDestinationContent({
     return (
       <EmptyState
         icon={DatabaseIcon}
-        title="Chưa cấu hình cơ sở dữ liệu"
-        description="Không thể tải mã miễn phí vì hệ thống chưa cấu hình biến môi trường Supabase."
+        title="Hệ thống đang bảo trì"
+        description="Gói nhận mã miễn phí đang được cập nhật. Vui lòng quay lại sau ít phút."
         actionLabel="Về cửa hàng"
         actionHref="/store"
       />
@@ -197,7 +197,7 @@ export default function FreeDestinationPage({
 }) {
   return (
     <div className="mx-auto max-w-6xl px-4 py-10 sm:px-6">
-      <Suspense fallback={<Loading />}>
+      <Suspense fallback={<PageSectionSkeleton />}>
         <FreeDestinationContent paramsPromise={params} />
       </Suspense>
     </div>

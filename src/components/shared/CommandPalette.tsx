@@ -4,7 +4,9 @@ import {
   ArrowRight,
   CornerDownLeft,
   HelpCircle,
+  KeyRound,
   LayoutDashboard,
+  Loader2,
   LogIn,
   PackageCheck,
   Search,
@@ -16,6 +18,7 @@ import {
 import type { LucideIcon } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useId, useRef, useState } from "react";
+import type { QuickSearchProductItem } from "@/lib/catalog/store-catalog";
 
 export interface CommandPaletteProps {
   storeName: string;
@@ -42,8 +45,20 @@ export function CommandPalette({
   const inputId = useId();
   const dialogRef = useRef<HTMLDialogElement | null>(null);
   const inputRef = useRef<HTMLInputElement | null>(null);
+  const searchCacheRef = useRef<Map<string, QuickSearchProductItem[]>>(
+    new Map()
+  );
 
   const [query, setQuery] = useState("");
+  const [liveState, setLiveState] = useState<{
+    query: string;
+    items: QuickSearchProductItem[];
+    loading: boolean;
+  }>({
+    query: "",
+    items: [],
+    loading: false,
+  });
 
   const closeDialog = useCallback(() => {
     const dialog = dialogRef.current;
@@ -56,6 +71,7 @@ export function CommandPalette({
     const dialog = dialogRef.current;
     if (!dialog) return;
     setQuery("");
+    setLiveState({ query: "", items: [], loading: false });
     if (!dialog.open) {
       dialog.showModal();
     }
@@ -118,6 +134,53 @@ export function CommandPalette({
     };
   }, [openDialog, closeDialog]);
 
+  const normalizedQuery = query.trim().toLowerCase();
+
+  useEffect(() => {
+    const trimmed = query.trim();
+    if (trimmed.length < 2) {
+      return;
+    }
+
+    const cacheKey = trimmed.toLowerCase();
+    const cached = searchCacheRef.current.get(cacheKey);
+    if (cached) {
+      const rafId = window.requestAnimationFrame(() => {
+        setLiveState({ query: cacheKey, items: cached, loading: false });
+      });
+      return () => {
+        window.cancelAnimationFrame(rafId);
+      };
+    }
+
+    const controller = new AbortController();
+    const timer = window.setTimeout(() => {
+      setLiveState((prev) => ({ ...prev, query: cacheKey, loading: true }));
+      void fetch(`/api/catalog/search?q=${encodeURIComponent(trimmed)}`, {
+        signal: controller.signal,
+      })
+        .then(async (res) => {
+          if (!res.ok) return { items: [] as QuickSearchProductItem[] };
+          return (await res.json()) as { items?: QuickSearchProductItem[] };
+        })
+        .then((payload) => {
+          const items = Array.isArray(payload.items) ? payload.items : [];
+          searchCacheRef.current.set(cacheKey, items);
+          setLiveState({ query: cacheKey, items, loading: false });
+        })
+        .catch(() => {
+          setLiveState((prev) =>
+            prev.query === cacheKey ? { ...prev, loading: false } : prev
+          );
+        });
+    }, 200);
+
+    return () => {
+      window.clearTimeout(timer);
+      controller.abort();
+    };
+  }, [query]);
+
   const navigateTo = (href: string) => {
     closeDialog();
     router.push(href);
@@ -144,11 +207,11 @@ export function CommandPalette({
     },
     {
       id: "deposit",
-      label: "Nạp ví ZaloPay",
-      description: "Tạo QR ZaloPay nạp số dư ví tự động 24/7",
+      label: "Nạp tiền vào ví",
+      description: "Chuyển khoản VietQR ngân hàng & cổng ZaloPay 24/7",
       href: "/deposit",
       icon: Wallet,
-      keywords: "nap vi zalopay tien qr balance",
+      keywords: "nap vi zalopay vietqr ngan hang tien qr balance",
     },
     {
       id: "orders",
@@ -161,10 +224,10 @@ export function CommandPalette({
     {
       id: "support",
       label: "Hỗ trợ khách hàng",
-      description: "Kênh liên hệ Discord, Telegram, Email và chính sách",
+      description: "Kênh liên hệ Discord, Zalo, TikTok, Telegram và chính sách",
       href: "/support",
       icon: HelpCircle,
-      keywords: "ho tro support lien he discord telegram",
+      keywords: "ho tro support lien he discord zalo tiktok telegram",
     },
     isAuthenticated
       ? {
@@ -197,7 +260,6 @@ export function CommandPalette({
       : []),
   ];
 
-  const normalizedQuery = query.trim().toLowerCase();
   const filteredShortcuts = normalizedQuery
     ? shortcuts.filter(
         (item) =>
@@ -206,6 +268,11 @@ export function CommandPalette({
           item.keywords.toLowerCase().includes(normalizedQuery)
       )
     : shortcuts;
+
+  const isLiveQueryReady =
+    normalizedQuery.length >= 2 && liveState.query === normalizedQuery;
+  const visibleLiveProducts = isLiveQueryReady ? liveState.items : [];
+  const isSearchingLive = isLiveQueryReady && liveState.loading;
 
   return (
     <dialog
@@ -256,7 +323,7 @@ export function CommandPalette({
           </div>
         </form>
 
-        <div className="max-h-80 overflow-y-auto p-3 space-y-2">
+        <div className="max-h-80 space-y-2.5 overflow-y-auto p-3">
           {normalizedQuery.length > 0 && (
             <button
               type="button"
@@ -279,6 +346,72 @@ export function CommandPalette({
               <ArrowRight className="h-4 w-4 shrink-0 text-[var(--accent-primary)]" aria-hidden="true" />
             </button>
           )}
+
+          {normalizedQuery.length >= 2 &&
+            (isSearchingLive || visibleLiveProducts.length > 0) && (
+              <div>
+                <div className="flex items-center justify-between px-2 pb-1.5">
+                  <p className="text-[11px] font-semibold uppercase tracking-wider text-slate-500">
+                    Sản phẩm gợi ý nhanh
+                  </p>
+                  {isSearchingLive && (
+                    <Loader2
+                      className="h-3.5 w-3.5 animate-spin text-[var(--accent-primary)]"
+                      aria-hidden="true"
+                    />
+                  )}
+                </div>
+                {visibleLiveProducts.length > 0 && (
+                  <ul className="space-y-1">
+                    {visibleLiveProducts.map((item) => {
+                      const isFree =
+                        item.product_mode === "free_link" ||
+                        item.product_mode === "free_direct";
+                      return (
+                        <li key={item.id}>
+                          <button
+                            type="button"
+                            onClick={() => navigateTo(`/store/${item.slug}`)}
+                            className="flex w-full items-center justify-between gap-3 rounded-xl border border-white/[0.06] bg-[var(--bg-primary)]/70 px-3 py-2 text-left transition-colors hover:border-[var(--accent-primary)]/40 hover:bg-[var(--bg-primary)]"
+                          >
+                            <div className="flex min-w-0 items-center gap-2.5">
+                              <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg border border-white/10 bg-[var(--bg-secondary)] text-[var(--accent-primary)]">
+                                <KeyRound className="h-3.5 w-3.5" aria-hidden="true" />
+                              </span>
+                              <div className="min-w-0">
+                                <p className="truncate text-xs font-semibold text-[var(--text-primary)]">
+                                  {item.name}
+                                </p>
+                                <p className="truncate text-[11px] text-slate-400">
+                                  {!item.is_on_sale
+                                    ? "Tạm ngưng"
+                                    : isFree
+                                      ? "Miễn phí"
+                                      : item.product_mode === "paid_manual"
+                                        ? "Duyệt tay"
+                                        : item.available_keys > 0
+                                          ? `Còn ${item.available_keys} key`
+                                          : "Tạm hết hàng"}
+                                </p>
+                              </div>
+                            </div>
+                            <span
+                              className={`shrink-0 font-mono text-xs font-bold tabular-nums ${
+                                isFree ? "text-emerald-300" : "text-[var(--accent-primary)]"
+                              }`}
+                            >
+                              {isFree
+                                ? "0 ₫"
+                                : `${item.price.toLocaleString("vi-VN")} ₫`}
+                            </span>
+                          </button>
+                        </li>
+                      );
+                    })}
+                  </ul>
+                )}
+              </div>
+            )}
 
           <div>
             <p className="px-2 pb-1.5 text-[11px] font-semibold uppercase tracking-wider text-slate-500">

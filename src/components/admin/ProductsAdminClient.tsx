@@ -49,6 +49,7 @@ import type {
   Review,
 } from "@/lib/supabase/types";
 import { optimizeImageForUpload } from "@/lib/utils/client-image";
+import { analyzeRawKeyBatch } from "@/lib/utils/admin-tools";
 import { DEFAULT_PAGE_SIZE } from "@/lib/utils/pagination";
 import {
   buildSafeStoragePath,
@@ -273,6 +274,10 @@ export function ProductsAdminClient({
     selectedProductId || productOptions[0]?.id || ""
   );
   const [rawKeysText, setRawKeysText] = useState("");
+  const keyBatchStats = useMemo(
+    () => analyzeRawKeyBatch(rawKeysText),
+    [rawKeysText]
+  );
 
   const categoryNameMap = useMemo(
     () => new Map(allCategories.map((c) => [c.id, c.name])),
@@ -2286,10 +2291,24 @@ export function ProductsAdminClient({
                 </select>
               </div>
 
-              <div className="space-y-1">
-                <label className="block font-medium text-slate-200">
-                  Danh sách License Key (mỗi dòng 1 key, tự động lọc trùng)
-                </label>
+              <div className="space-y-2">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <label className="block font-medium text-slate-200">
+                    Danh sách License Key (mỗi dòng 1 key, tự động lọc trùng)
+                  </label>
+                  {(keyBatchStats.duplicateCount > 0 ||
+                    keyBatchStats.blankLineCount > 0) && (
+                    <button
+                      type="button"
+                      onClick={() =>
+                        setRawKeysText(keyBatchStats.validUniqueKeys.join("\n"))
+                      }
+                      className="rounded-lg border border-amber-400/35 bg-amber-500/15 px-2.5 py-1 text-[11px] font-semibold text-amber-200 transition hover:bg-amber-500/25"
+                    >
+                      Lọc trùng &amp; dòng trống
+                    </button>
+                  )}
+                </div>
                 <textarea
                   rows={8}
                   required
@@ -2298,6 +2317,21 @@ export function ProductsAdminClient({
                   placeholder={"HLOI-KEY-0001\nHLOI-KEY-0002"}
                   className="w-full rounded-xl border border-white/10 bg-[#06060A] px-3 py-2 font-mono text-[#F8FAFC]"
                 />
+                <div className="flex flex-wrap items-center gap-2 text-[11px]">
+                  <span className="rounded-md border border-emerald-500/30 bg-emerald-500/10 px-2 py-0.5 font-mono text-emerald-300 tabular-nums">
+                    Key hợp lệ: {keyBatchStats.validUniqueKeys.length}
+                  </span>
+                  {keyBatchStats.duplicateCount > 0 && (
+                    <span className="rounded-md border border-amber-500/30 bg-amber-500/10 px-2 py-0.5 font-mono text-amber-200 tabular-nums">
+                      Trùng: {keyBatchStats.duplicateCount}
+                    </span>
+                  )}
+                  {keyBatchStats.blankLineCount > 0 && (
+                    <span className="rounded-md border border-white/10 bg-white/5 px-2 py-0.5 font-mono text-slate-300 tabular-nums">
+                      Dòng trống: {keyBatchStats.blankLineCount}
+                    </span>
+                  )}
+                </div>
               </div>
 
               <div className="flex justify-end gap-2 border-t border-white/10 pt-4">
@@ -2310,10 +2344,16 @@ export function ProductsAdminClient({
                 </button>
                 <button
                   type="submit"
-                  disabled={isPending || !importProductId}
-                  className="rounded-xl bg-gradient-to-r from-[#A855F7] to-[#3B82F6] px-5 py-2 font-semibold text-white disabled:opacity-50"
+                  disabled={
+                    isPending ||
+                    !importProductId ||
+                    keyBatchStats.validUniqueKeys.length === 0
+                  }
+                  className="rounded-xl bg-[#8B5CF6] px-5 py-2 font-semibold text-white transition hover:brightness-110 disabled:opacity-50"
                 >
-                  {isPending ? "Đang nhập..." : "Nhập kho Key"}
+                  {isPending
+                    ? "Đang nhập..."
+                    : `Nhập ${keyBatchStats.validUniqueKeys.length} Key`}
                 </button>
               </div>
             </form>

@@ -101,6 +101,11 @@ test.describe("Stage 5 & 6 — Final Acceptance E2E, Render Health, Guards & Res
         await expect(page.getByText("Đang tải dữ liệu...")).toBeHidden({
           timeout: 15_000,
         });
+        if (target.route === "/store") {
+          await expect(
+            page.getByRole("form", { name: "Bộ lọc sản phẩm" })
+          ).toBeVisible({ timeout: 15_000 });
+        }
         await page.waitForTimeout(200);
 
         const overflow = await page.evaluate(() => ({

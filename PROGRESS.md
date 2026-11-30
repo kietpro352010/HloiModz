@@ -1,9 +1,9 @@
 # HLoi Mods — Tiến độ Dự án (PROGRESS.md)
 
 ## Giai đoạn hiện tại
-- **Hoàn thành bản nâng cấp thương mại v5.0 — Cấu trúc Quiet-Dark Thương mại Chuyên nghiệp, Sàn `/store` 2 cột Sidebar danh mục, Khung Thành viên đồng bộ (`MemberSidebar`) & Bàn làm việc Admin Sidebar trái + Chia Tab CMS, đã kiểm thử 100% và sẵn sàng push / auto-deploy.**
+- **Hoàn thành bản nâng cấp v5.1 — VietQR tự động điền sẵn số tiền & mã CK, tìm kiếm sản phẩm live trong `Ctrl+K`, SEO + Sản phẩm gợi ý ở `/store/[slug]`, dock cộng đồng capsule không che giao diện, công cụ Admin lọc trùng key & xuất CSV, đã kiểm thử 100% và sẵn sàng push / auto-deploy.**
 
-## Tóm tắt đã hoàn thành theo 6 giai đoạn gốc + Nâng cấp v3 → v5.0
+## Tóm tắt đã hoàn thành theo 6 giai đoạn gốc + Nâng cấp v3 → v5.1
 1. **GĐ 1 → GĐ 6 (Nền tảng Production v2 — commit `ec229da`):**
    - 4 migrations (`0001`..`0004`): 12 bảng, views (`products_public`, `wallet_integrity`), RBAC 3 lớp (`src/proxy.ts` + Server Guards + RLS + `SECURITY DEFINER` RPCs), ZaloPay v2 Adapter (`HMAC-SHA256`, `timingSafeEqual`, `/v2/query`, Cron 5 phút), Atomic Purchase (`1..10`, `SKIP LOCKED`, 20x concurrency race test), 7 trang Admin CMS + Recharts cô lập chunk `/admin`, và Render Blueprint (`render.yaml`).
 2. **Nâng cấp v3 (commit `43356dd`) — Backend, Theme & Storefront Thương mại:**
@@ -39,14 +39,20 @@
    - **Khung Thành viên đồng bộ ([`(member)/layout.tsx`](./src/app/(member)/layout.tsx), [`MemberSidebar.tsx`](./src/components/member/MemberSidebar.tsx), [`music-tracks.ts`](./src/lib/catalog/music-tracks.ts)):** Giữ nguyên `StoreHeader` & `StoreFooter` xuyên suốt `/account`, `/deposit`, `/orders`, `/orders/[code]`, `/transactions` kèm `MemberSidebar` hiển thị số dư ví thực tế và điều hướng tập trung (ẩn sạch khi in hóa đơn `print:hidden`).
    - **Admin Sidebar Dọc & CMS Chia Tab ([`AdminNav.tsx`](./src/components/admin/AdminNav.tsx), [`admin/layout.tsx`](./src/app/admin/layout.tsx), [`admin/page.tsx`](./src/app/admin/page.tsx), [`AppearanceAdminClient.tsx`](./src/components/admin/AppearanceAdminClient.tsx), [`SettingsAdminClient.tsx`](./src/components/admin/SettingsAdminClient.tsx)):** Chuyển Admin sang Sidebar dọc cố định bên trái chia 3 nhóm nghiệp vụ; đưa Hàng đợi cần duyệt & 5 thẻ KPI lên đầu `/admin`; chia Tab gọn gàng cho `/admin/appearance` (5 tab) và `/admin/settings` (4 tab) kèm thanh Lưu cố định.
 
-## Lệnh Verify đã chạy & Kết quả thực tế (Nghiệm thu v5.0)
+10. **Nâng cấp v5.1 — VietQR điền sẵn tự động, Tìm kiếm Live `Ctrl+K`, SEO chi tiết sản phẩm & Tiện ích vận hành Admin:**
+    - **VietQR động + Chia bundle QR ([`vietqr.ts`](./src/lib/payments/vietqr.ts), [`settings.ts`](./src/lib/validation/settings.ts), [`SettingsAdminClient.tsx`](./src/components/admin/SettingsAdminClient.tsx), [`(member)/deposit/page.tsx`](./src/app/(member)/deposit/page.tsx), [`DepositClient.tsx`](./src/components/member/DepositClient.tsx)):** Bổ sung trường tùy chọn `bank_code` (tương thích ngược `site_settings` JSONB cũ) & tự nhận diện 18 ngân hàng Việt Nam; sinh mã VietQR QuickLink tự điền sẵn chính xác `amount` + `addInfo=HLOI XXXXXX` (tự fallback về `qr_image_url` nếu lỗi), thêm nút Copy số tiền chính xác, hỗ trợ `?amount=` tự điền số tiền thiếu khi chuyển từ trang sản phẩm/`PurchaseModal`, tách `qrcode` qua dynamic `import("qrcode")` giúp nhẹ bundle `/deposit` và bỏ toàn bộ chuỗi kỹ thuật nội bộ.
+    - **Tìm kiếm sản phẩm tức thì trong `Ctrl+K` ([`routes.ts`](./src/lib/auth/routes.ts), [`store-catalog.ts`](./src/lib/catalog/store-catalog.ts), [`api/catalog/search/route.ts`](./src/app/api/catalog/search/route.ts), [`CommandPalette.tsx`](./src/components/shared/CommandPalette.tsx)):** Thêm API công khai `/api/catalog/search` dùng `"use cache"` + `Cache-Control` + cache `Map` phía client (debounce `200ms`, `AbortController`), hiển thị ngay 5 sản phẩm gợi ý kèm giá & tồn kho ngay trong hộp thoại `Ctrl+K`.
+    - **SEO động, Sản phẩm gợi ý & Chuyển đổi ([`(store)/store/[slug]/page.tsx`](./src/app/(store)/store/[slug]/page.tsx), [`PurchaseModal.tsx`](./src/components/store/PurchaseModal.tsx), [`(store)/free/[slug]/page.tsx`](./src/app/(store)/free/[slug]/page.tsx), [`FloatingSocialDock.tsx`](./src/components/shared/FloatingSocialDock.tsx)):** Thêm `generateMetadata` + OpenGraph theo từng sản phẩm, truy vấn song song 3 "Sản phẩm gợi ý khác" cùng danh mục, thêm nút chọn nhanh số lượng (`x1`, `x2`, `x5`, `Tối đa`) + link nạp đúng số tiền thiếu trong `PurchaseModal`, thu gọn `FloatingSocialDock` thành thanh capsule ngang `40px` không che nội dung trên mobile `375px` & desktop `1440px`, và thay `<Loading />` trên `/free/[slug]` bằng `PageSectionSkeleton`.
+    - **Tiện ích vận hành Admin & Screenshot E2E ([`admin-tools.ts`](./src/lib/utils/admin-tools.ts), [`ProductsAdminClient.tsx`](./src/components/admin/ProductsAdminClient.tsx), [`OrdersAdminClient.tsx`](./src/components/admin/OrdersAdminClient.tsx), [`TransactionsAdminClient.tsx`](./src/components/admin/TransactionsAdminClient.tsx), [`stage5-6-final.spec.ts`](./tests/e2e/stage5-6-final.spec.ts), [`v5-1-upgrades.test.tsx`](./src/lib/__tests__/v5-1-upgrades.test.tsx)):** Đếm số key hợp lệ / trùng / dòng trống trực tiếp + nút `Lọc trùng & dòng trống` khi nhập kho key; nút `Xuất CSV` (UTF-8 BOM + chống CSV formula injection) cho Đơn hàng, Nạp ví & Sổ cái; cập nhật Playwright chờ `[aria-label="Bộ lọc sản phẩm"]` khi chụp `/store` và bổ sung 7 unit test `v5-1-upgrades.test.tsx`.
+
+## Lệnh Verify đã chạy & Kết quả thực tế (Nghiệm thu v5.1)
 | Lệnh (`$env:CI="true"`) | Kết quả | Chi tiết thực tế |
 |---|---|---|
 | `npm.cmd run typecheck` | PASS (exit code 0) | `tsc --noEmit` (`strict: true`, `noUncheckedIndexedAccess: true`), 0 lỗi |
 | `npm.cmd run lint` | PASS (exit code 0) | `eslint`, 0 lỗi / 0 cảnh báo |
-| `npm.cmd run test` | PASS (exit code 0) | **12 test files, 117/117 tests passed** (`v5-commercial-layout.test.ts`, `v4-5-performance.test.ts`, `render-entrypoint.test.ts`, CMS v4.3, Username Auth, `free_public_code`, PGlite WASM & concurrency race) |
-| `npm.cmd run build` | PASS (exit code 0) | `next build` chuẩn (Next.js 16.4.6, Partial Prerender + Cache Components, `cpus: 2`), **35/35 routes** |
-| `npm.cmd run check:secrets` | PASS (exit code 0) | `[check-secrets] Clean (53 files scanned in .next/static).` |
+| `npm.cmd run test` | PASS (exit code 0) | **13 test files, 124/124 tests passed** (`v5-1-upgrades.test.tsx`, `v5-commercial-layout.test.ts`, `v4-5-performance.test.ts`, `render-entrypoint.test.ts`, CMS v4.3, Username Auth, `free_public_code`, PGlite WASM & concurrency race) |
+| `npm.cmd run build` | PASS (exit code 0) | `next build` chuẩn (Next.js 16.4.6, Partial Prerender + Cache Components, `cpus: 2`), **36/36 routes** |
+| `npm.cmd run check:secrets` | PASS (exit code 0) | `[check-secrets] Clean (54 files scanned in .next/static).` |
 | Quét `TODO` / `FIXME`, bundle & secret client | PASS | `TODO_FIXME_COUNT=0`, `RECHARTS_IN_STORE=0`, `ADMIN_PW_IN_STATIC=0` |
 | `npx.cmd playwright test` | PASS (exit code 0) | **18/18 E2E tests passed** (`stage2-auth`, `stage3-storefront`, `stage5-6-final`, `v3-upgrades`, `v4-store-workflows`) tại `375x812` & `1440x900` |
 

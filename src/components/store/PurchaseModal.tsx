@@ -66,6 +66,14 @@ export function PurchaseModal({
   const totalAmount = unitPrice * clampedQuantity;
   const remainingBalance = currentBalance - totalAmount;
   const insufficientBalance = remainingBalance < 0;
+  const quickQuantityPresets =
+    effectiveMax > 1
+      ? Array.from(
+          new Set(
+            [1, 2, 5, effectiveMax].filter((q) => q >= 1 && q <= effectiveMax)
+          )
+        )
+      : [];
 
   const openModal = () => {
     setQuantity(1);
@@ -202,7 +210,7 @@ export function PurchaseModal({
         type="button"
         onClick={openModal}
         disabled={effectiveMax < 1}
-        className="flex min-h-11 w-full items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-[var(--accent-primary)] to-[var(--accent-secondary)] px-4 py-2.5 text-sm font-semibold text-white transition-opacity hover:opacity-95 disabled:cursor-not-allowed disabled:opacity-50"
+        className="flex min-h-11 w-full items-center justify-center gap-2 rounded-xl bg-[var(--accent-primary)] px-4 py-2.5 text-sm font-semibold text-white transition hover:brightness-110 disabled:cursor-not-allowed disabled:opacity-50"
       >
         <ShoppingBag className="h-4 w-4" aria-hidden="true" />
         <span>Mua ngay</span>
@@ -301,6 +309,34 @@ export function PurchaseModal({
                     </button>
                   </div>
                 </div>
+
+                {quickQuantityPresets.length > 1 && (
+                  <div className="mt-3 flex flex-wrap items-center gap-1.5 border-t border-white/[0.06] pt-2.5">
+                    <span className="mr-1 text-[11px] text-slate-400">
+                      Chọn nhanh:
+                    </span>
+                    {quickQuantityPresets.map((preset) => {
+                      const active = clampedQuantity === preset;
+                      const isMaxPreset =
+                        preset === effectiveMax && ![1, 2, 5].includes(preset);
+                      return (
+                        <button
+                          key={preset}
+                          type="button"
+                          disabled={isPending}
+                          onClick={() => updateQuantity(preset)}
+                          className={`rounded-lg border px-2 py-0.5 font-mono text-[11px] font-semibold transition ${
+                            active
+                              ? "border-[var(--accent-primary)] bg-[var(--accent-primary)]/20 text-white"
+                              : "border-white/10 bg-[var(--bg-secondary)] text-slate-300 hover:border-white/25 hover:text-white"
+                          }`}
+                        >
+                          {isMaxPreset ? `Tối đa (${preset})` : `x${preset}`}
+                        </button>
+                      );
+                    })}
+                  </div>
+                )}
               </div>
 
               {isManualMode && (
@@ -383,11 +419,13 @@ export function PurchaseModal({
                     </p>
                   </div>
                   <Link
-                    href="/deposit"
+                    href={`/deposit?amount=${Math.abs(remainingBalance)}`}
                     className="inline-flex w-full items-center justify-center gap-1.5 rounded-xl border border-[var(--accent-primary)]/40 bg-[var(--accent-primary)]/20 px-3 py-2 text-xs font-semibold text-white transition-colors hover:bg-[var(--accent-primary)]/30"
                   >
                     <Wallet className="h-3.5 w-3.5" aria-hidden="true" />
-                    <span>Nạp ví ZaloPay ngay</span>
+                    <span>
+                      Nạp thêm {Math.abs(remainingBalance).toLocaleString("vi-VN")} ₫ vào ví
+                    </span>
                   </Link>
                 </div>
               )}
@@ -415,7 +453,7 @@ export function PurchaseModal({
                   type="button"
                   onClick={handleConfirmPurchase}
                   disabled={isPending || insufficientBalance || effectiveMax < 1}
-                  className="inline-flex min-h-11 flex-1 items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-[var(--accent-primary)] to-[var(--accent-secondary)] px-4 py-2 text-sm font-semibold text-white transition-opacity hover:opacity-95 disabled:cursor-not-allowed disabled:opacity-50"
+                  className="inline-flex min-h-11 flex-1 items-center justify-center gap-2 rounded-xl bg-[var(--accent-primary)] px-4 py-2 text-sm font-semibold text-white transition hover:brightness-110 disabled:cursor-not-allowed disabled:opacity-50"
                 >
                   {isPending ? (
                     <>

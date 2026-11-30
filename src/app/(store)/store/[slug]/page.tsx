@@ -19,8 +19,9 @@ import { connection } from "next/server";
 import { EmptyState } from "@/components/shared/EmptyState";
 import { ErrorState } from "@/components/shared/ErrorState";
 import { MarkdownContent } from "@/components/shared/MarkdownContent";
+import { PageSectionSkeleton } from "@/components/shared/PageSectionSkeleton";
 import { FreeProductClaimBox } from "@/components/store/FreeProductClaimBox";
-import { isSafeProductImageUrl } from "@/components/store/ProductCard";
+import { ProductCard, isSafeProductImageUrl } from "@/components/store/ProductCard";
 import { ProductGallery } from "@/components/store/ProductGallery";
 import { PurchaseModal } from "@/components/store/PurchaseModal";
 import { ReviewSection, type PublicReviewItem } from "@/components/store/ReviewSection";
@@ -28,10 +29,40 @@ import { getOptionalAuthContextFast } from "@/lib/auth/optional-auth";
 import { getProductDetailBySlug } from "@/lib/catalog/store-catalog";
 import { tryCreateClient } from "@/lib/supabase/server";
 
-export const metadata: Metadata = {
-  title: "Chi tiết sản phẩm",
-  description: "Thông tin License Key, tồn kho thực tế và đánh giá từ người mua.",
-};
+export async function generateMetadata({
+  params,
+}: {
+  params: Promise<{ slug: string }>;
+}): Promise<Metadata> {
+  const { slug } = await params;
+  const snapshot = await getProductDetailBySlug(slug);
+  if (!snapshot.product) {
+    return {
+      title: "Chi tiết sản phẩm",
+      description:
+        "Thông tin License Key, tồn kho thực tế và đánh giá từ người mua.",
+    };
+  }
+
+  const product = snapshot.product;
+  const title = product.name;
+  const description =
+    product.short_description?.trim() ||
+    `Mua ${product.name} — giao tự động 24/7 tại HLoi Mods.`;
+  const ogImage = isSafeProductImageUrl(product.thumbnail_url)
+    ? product.thumbnail_url
+    : null;
+
+  return {
+    title,
+    description,
+    openGraph: {
+      title,
+      description,
+      ...(ogImage ? { images: [ogImage] } : {}),
+    },
+  };
+}
 
 function parseGalleryUrls(raw: unknown, thumbnailUrl: string | null): string[] {
   const urls: string[] = [];
@@ -69,8 +100,8 @@ async function ProductDetailContent({
     return (
       <EmptyState
         icon={DatabaseIcon}
-        title="Chưa cấu hình cơ sở dữ liệu"
-        description="Không thể tải chi tiết sản phẩm vì chưa cấu hình biến môi trường Supabase."
+        title="Hệ thống đang bảo trì"
+        description="Danh mục sản phẩm đang được cập nhật. Vui lòng quay lại sau ít phút."
         actionLabel="Quay lại cửa hàng"
         actionHref="/store"
       />
@@ -138,6 +169,9 @@ async function ProductDetailContent({
     typeof product.original_price === "number" &&
     product.original_price > product.price;
   const balanceSufficient = ctx ? ctx.profile.balance >= product.price : false;
+  const shortfallAmount = ctx
+    ? Math.max(0, product.price - ctx.profile.balance)
+    : 0;
 
   const productJsonLd = {
     "@context": "https://schema.org",
@@ -368,7 +402,7 @@ async function ProductDetailContent({
                 ) : !ctx ? (
                   <Link
                     href={`/login?next=${encodeURIComponent(`/store/${product.slug}`)}`}
-                    className="flex min-h-11 w-full items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-[var(--accent-primary)] to-[var(--accent-secondary)] px-4 py-2.5 text-sm font-semibold text-white transition-opacity hover:opacity-95"
+                    className="flex min-h-11 w-full items-center justify-center gap-2 rounded-xl bg-[var(--accent-primary)] px-4 py-2.5 text-sm font-semibold text-white transition hover:brightness-110"
                   >
                     <ShoppingBag className="h-4 w-4" aria-hidden="true" />
                     <span>Đăng nhập để mua</span>
@@ -386,11 +420,14 @@ async function ProductDetailContent({
                     />
                     {!balanceSufficient && (
                       <Link
-                        href="/deposit"
+                        href={`/deposit?amount=${shortfallAmount}`}
                         className="flex min-h-10 w-full items-center justify-center gap-2 rounded-xl border border-[var(--accent-primary)]/40 bg-[var(--accent-primary)]/15 px-4 py-2 text-xs font-semibold text-purple-200 transition-colors hover:bg-[var(--accent-primary)]/25"
                       >
                         <Wallet className="h-3.5 w-3.5" aria-hidden="true" />
-                        <span>Số dư chưa đủ — Nạp ví ZaloPay</span>
+                        <span>
+                          Số dư chưa đủ — Nạp thêm{" "}
+                          {shortfallAmount.toLocaleString("vi-VN")} ₫
+                        </span>
                       </Link>
                     )}
                   </>
@@ -531,6 +568,47 @@ async function ProductDetailContent({
           isAuthenticated={Boolean(ctx)}
         />
       )}
+
+      {snapshot.relatedProducts.length > 0 && (
+        <section
+          aria-labelledby="related-products-heading"
+          className="space-y-4 border-t border-white/10 pt-8"
+        >
+          <div className="flex items-center justify-between gap-3">
+            <div>
+              <h2
+                id="related-products-heading"
+                className="text-lg font-bold text-[var(--text-primary)]"
+              >
+                Sản phẩm gợi ý khác
+              </h2>
+              <p className="text-xs text-slate-400">
+                Các gói liên quan cùng danh mục hoặc được quan tâm nhiều.
+              </p>
+            </div>
+            <Link
+              href={
+                category
+                  ? `/store?category=${encodeURIComponent(category.slug)}`
+                  : "/store"
+              }
+              className="text-xs font-medium text-[var(--accent-primary)] hover:underline"
+            >
+              Xem thêm
+            </Link>
+          </div>
+
+          <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
+            {snapshot.relatedProducts.map((related) => (
+              <ProductCard
+                key={related.id}
+                product={related}
+                categoryName={category?.name ?? null}
+              />
+            ))}
+          </div>
+        </section>
+      )}
     </div>
   );
 }
@@ -542,14 +620,7 @@ export default function ProductDetailPage({
 }) {
   return (
     <div className="mx-auto max-w-6xl px-4 py-10 sm:px-6">
-      <Suspense
-        fallback={
-          <div className="space-y-6">
-            <div className="h-96 animate-pulse rounded-2xl border border-white/10 bg-[var(--bg-secondary)]" />
-            <div className="h-48 animate-pulse rounded-2xl border border-white/10 bg-[var(--bg-secondary)]" />
-          </div>
-        }
-      >
+      <Suspense fallback={<PageSectionSkeleton />}>
         <ProductDetailContent paramsPromise={params} />
       </Suspense>
     </div>

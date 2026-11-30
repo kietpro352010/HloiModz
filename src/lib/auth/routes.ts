@@ -10,6 +10,7 @@ export const PROXY_BYPASS_PREFIXES = [
   "/api/payments/zalopay/callback",
   "/api/cron/reconcile-deposits",
   "/api/health",
+  "/api/catalog/search",
 ] as const;
 
 export function matchesRoutePrefix(pathname: string, prefix: string): boolean {

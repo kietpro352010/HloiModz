@@ -22,6 +22,10 @@ import Image from "next/image";
 import { useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
 import { saveGeneralSettingsAction } from "@/app/admin/settings/actions";
+import {
+  VIETQR_SUPPORTED_BANKS,
+  resolveVietQrBankId,
+} from "@/lib/payments/vietqr";
 import { tryCreateClient } from "@/lib/supabase/client";
 import { optimizeImageForUpload } from "@/lib/utils/client-image";
 import {
@@ -674,7 +678,35 @@ export function SettingsAdminClient({
             </span>
           </label>
 
-          <div className="grid gap-4 sm:grid-cols-3">
+          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+            <div className="space-y-1">
+              <label className="block font-medium text-slate-200">
+                Mã ngân hàng VietQR
+              </label>
+              <select
+                aria-label="Mã ngân hàng VietQR"
+                value={bankInfo.bank_code ?? ""}
+                onChange={(e) =>
+                  setBankInfo((prev) => ({ ...prev, bank_code: e.target.value }))
+                }
+                className="w-full rounded-xl border border-white/10 bg-[#06060A] px-3 py-2 text-[#F8FAFC]"
+              >
+                <option value="">Tự động nhận diện từ tên</option>
+                {VIETQR_SUPPORTED_BANKS.map((bank) => (
+                  <option key={bank.code} value={bank.code}>
+                    {bank.label}
+                  </option>
+                ))}
+              </select>
+              <p className="text-[11px] text-zinc-400">
+                {resolveVietQrBankId(bankInfo.bank_code, bankInfo.bank_name)
+                  ? `Tự động tạo mã VietQR: ${resolveVietQrBankId(
+                      bankInfo.bank_code,
+                      bankInfo.bank_name
+                    )}`
+                  : "Chọn mã hoặc nhập tên ngân hàng phổ biến để tự điền số tiền + mã CK."}
+              </p>
+            </div>
             <div className="space-y-1">
               <label className="block font-medium text-slate-200">
                 Tên ngân hàng

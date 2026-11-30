@@ -385,6 +385,7 @@ export const AnnouncementSettingsSchema = z.object({
 
 export const BankInfoSettingsSchema = z.object({
   enabled: z.boolean().default(false),
+  bank_code: z.string().trim().max(30).optional().default(""),
   bank_name: z.string().trim().max(80).default(""),
   account_number: z.string().trim().max(50).default(""),
   account_holder: z.string().trim().max(100).default(""),
@@ -446,6 +447,7 @@ export const DEFAULT_ANNOUNCEMENT_SETTINGS = {
 
 export const DEFAULT_BANK_INFO_SETTINGS = {
   enabled: false,
+  bank_code: "",
   bank_name: "",
   account_number: "",
   account_holder: "",
