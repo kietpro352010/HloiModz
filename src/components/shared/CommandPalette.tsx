@@ -3,6 +3,7 @@
 import {
   Activity,
   ArrowRight,
+  Clock,
   CornerDownLeft,
   Heart,
   HelpCircle,
@@ -21,8 +22,9 @@ import {
 } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
 import { useRouter } from "next/navigation";
-import { useCallback, useEffect, useId, useRef, useState } from "react";
+import { useCallback, useEffect, useId, useMemo, useRef, useState } from "react";
 import type { QuickSearchProductItem } from "@/lib/catalog/store-catalog";
+import { useRecentlyViewed } from "@/lib/store/recently-viewed";
 import {
   removeSavedProduct,
   useSavedProducts,
@@ -43,6 +45,8 @@ interface PaletteShortcut {
   keywords: string;
 }
 
+const MAX_SEARCH_CACHE_ENTRIES = 50;
+
 export function CommandPalette({
   storeName,
   isAuthenticated = false,
@@ -51,6 +55,7 @@ export function CommandPalette({
   const router = useRouter();
   const titleId = useId();
   const inputId = useId();
+  const listboxId = useId();
   const dialogRef = useRef<HTMLDialogElement | null>(null);
   const inputRef = useRef<HTMLInputElement | null>(null);
   const searchCacheRef = useRef<Map<string, QuickSearchProductItem[]>>(
@@ -58,7 +63,9 @@ export function CommandPalette({
   );
 
   const [query, setQuery] = useState("");
+  const [activeIndex, setActiveIndex] = useState(-1);
   const savedProducts = useSavedProducts();
+  const recentlyViewed = useRecentlyViewed();
   const [liveState, setLiveState] = useState<{
     query: string;
     items: QuickSearchProductItem[];
@@ -80,6 +87,7 @@ export function CommandPalette({
     const dialog = dialogRef.current;
     if (!dialog) return;
     setQuery("");
+    setActiveIndex(-1);
     setLiveState({ query: "", items: [], loading: false });
     if (!dialog.open) {
       dialog.showModal();
@@ -174,6 +182,15 @@ export function CommandPalette({
         })
         .then((payload) => {
           const items = Array.isArray(payload.items) ? payload.items : [];
+          if (
+            searchCacheRef.current.size >= MAX_SEARCH_CACHE_ENTRIES &&
+            !searchCacheRef.current.has(cacheKey)
+          ) {
+            const oldestKey = searchCacheRef.current.keys().next().value;
+            if (oldestKey !== undefined) {
+              searchCacheRef.current.delete(oldestKey);
+            }
+          }
           searchCacheRef.current.set(cacheKey, items);
           setLiveState({ query: cacheKey, items, loading: false });
         })
@@ -190,13 +207,211 @@ export function CommandPalette({
     };
   }, [query]);
 
-  const navigateTo = (href: string) => {
-    closeDialog();
-    router.push(href);
-  };
+  const navigateTo = useCallback(
+    (href: string) => {
+      closeDialog();
+      router.push(href);
+    },
+    [closeDialog, router]
+  );
+
+  const shortcuts: PaletteShortcut[] = useMemo(
+    () => [
+      {
+        id: "store",
+        label: "Cửa hàng License Key",
+        description: "Duyệt toàn bộ danh mục sản phẩm và lọc theo giá, tồn kho",
+        href: "/store",
+        icon: Store,
+        keywords: "cua hang store san pham key",
+      },
+      {
+        id: "status",
+        label: "Trạng thái Mod & Key",
+        description: "Theo dõi tình trạng hoạt động, bảo trì và link tải Loader",
+        href: "/status",
+        icon: Activity,
+        keywords: "trang thai status bao tri hoat dong loader download version",
+      },
+      {
+        id: "deposit",
+        label: "Nạp tiền vào ví",
+        description: "Chuyển khoản VietQR ngân hàng & cổng ZaloPay 24/7",
+        href: "/deposit",
+        icon: Wallet,
+        keywords: "nap vi zalopay vietqr ngan hang tien qr balance",
+      },
+      {
+        id: "orders",
+        label: "Đơn hàng của tôi",
+        description: "Xem lại hóa đơn điện tử và danh sách License Key đã mua",
+        href: "/orders",
+        icon: PackageCheck,
+        keywords: "don hang orders hoa don license key",
+      },
+      {
+        id: "cart",
+        label: "Giỏ hàng",
+        description: "Xem giỏ hàng và thanh toán nhiều sản phẩm cùng lúc",
+        href: "/cart",
+        icon: Store,
+        keywords: "gio hang cart checkout thanh toan nhieu san pham",
+      },
+      ...(isAuthenticated
+        ? [
+            {
+              id: "library",
+              label: "Kho sản phẩm đã mua",
+              description: "Truy cập tập trung toàn bộ Key, Tài khoản, Loader & Dịch vụ",
+              href: "/library",
+              icon: KeyRound,
+              keywords: "kho da mua library key tai khoan download dich vu",
+            },
+            {
+              id: "tickets",
+              label: "Ticket bảo hành / hỗ trợ",
+              description: "Gửi yêu cầu bảo hành key và trao đổi với đội ngũ Admin",
+              href: "/tickets",
+              icon: LifeBuoy,
+              keywords: "ticket bao hanh ho tro loi key warranty",
+            },
+          ]
+        : []),
+      {
+        id: "support",
+        label: "Hỗ trợ khách hàng",
+        description: "Kênh liên hệ Discord, Zalo, TikTok, Telegram và chính sách",
+        href: "/support",
+        icon: HelpCircle,
+        keywords: "ho tro support lien he discord zalo tiktok telegram",
+      },
+      isAuthenticated
+        ? {
+            id: "account",
+            label: "Tài khoản thành viên",
+            description: "Quản lý hồ sơ cá nhân và số dư ví hiện tại",
+            href: "/account",
+            icon: User,
+            keywords: "tai khoan account ho so profile",
+          }
+        : {
+            id: "login",
+            label: "Đăng nhập / Đăng ký",
+            description: "Truy cập tài khoản để mua key và theo dõi đơn hàng",
+            href: "/login",
+            icon: LogIn,
+            keywords: "dang nhap dang ky login register",
+          },
+      ...(isStaff
+        ? [
+            {
+              id: "admin",
+              label: "Trang quản trị",
+              description: "Bảng điều khiển sản phẩm, kho key, đơn hàng và giao diện",
+              href: "/admin",
+              icon: LayoutDashboard,
+              keywords: "quan tri admin dashboard cms",
+            },
+          ]
+        : []),
+    ],
+    [isAuthenticated, isStaff]
+  );
+
+  const filteredShortcuts = useMemo(
+    () =>
+      normalizedQuery
+        ? shortcuts.filter(
+            (item) =>
+              item.label.toLowerCase().includes(normalizedQuery) ||
+              item.description.toLowerCase().includes(normalizedQuery) ||
+              item.keywords.toLowerCase().includes(normalizedQuery)
+          )
+        : shortcuts,
+    [normalizedQuery, shortcuts]
+  );
+
+  const isLiveQueryReady =
+    normalizedQuery.length >= 2 && liveState.query === normalizedQuery;
+  const visibleLiveProducts = useMemo(
+    () => (isLiveQueryReady ? liveState.items : []),
+    [isLiveQueryReady, liveState.items]
+  );
+  const isSearchingLive = isLiveQueryReady && liveState.loading;
+
+  const visibleSavedProducts = useMemo(
+    () => (normalizedQuery.length === 0 ? savedProducts.slice(0, 5) : []),
+    [normalizedQuery.length, savedProducts]
+  );
+
+  const visibleRecentlyViewed = useMemo(
+    () => (normalizedQuery.length === 0 ? recentlyViewed.slice(0, 4) : []),
+    [normalizedQuery.length, recentlyViewed]
+  );
+
+  const selectableOptions = useMemo(() => {
+    const list: Array<{ id: string; href: string }> = [];
+    if (normalizedQuery.length > 0) {
+      list.push({
+        id: `${titleId}-opt-search`,
+        href: `/store?q=${encodeURIComponent(query.trim())}`,
+      });
+    }
+    if (normalizedQuery.length >= 2) {
+      for (const item of visibleLiveProducts) {
+        list.push({
+          id: `${titleId}-opt-live-${item.id}`,
+          href: `/store/${encodeURIComponent(item.slug)}`,
+        });
+      }
+    }
+    for (const item of visibleSavedProducts) {
+      list.push({
+        id: `${titleId}-opt-saved-${item.slug}`,
+        href: `/store/${encodeURIComponent(item.slug)}`,
+      });
+    }
+    for (const item of visibleRecentlyViewed) {
+      list.push({
+        id: `${titleId}-opt-recent-${item.slug}`,
+        href: `/store/${encodeURIComponent(item.slug)}`,
+      });
+    }
+    for (const item of filteredShortcuts) {
+      list.push({
+        id: `${titleId}-opt-shortcut-${item.id}`,
+        href: item.href,
+      });
+    }
+    return list;
+  }, [
+    filteredShortcuts,
+    normalizedQuery.length,
+    query,
+    titleId,
+    visibleLiveProducts,
+    visibleRecentlyViewed,
+    visibleSavedProducts,
+  ]);
+
+  const safeActiveIndex =
+    activeIndex >= 0 && activeIndex < selectableOptions.length ? activeIndex : -1;
+  const activeOption =
+    safeActiveIndex >= 0 ? selectableOptions[safeActiveIndex] : undefined;
+
+  useEffect(() => {
+    if (!activeOption) return;
+    document
+      .getElementById(activeOption.id)
+      ?.scrollIntoView({ block: "nearest" });
+  }, [activeOption]);
 
   const handleSubmit = (event: React.FormEvent<HTMLFormElement>) => {
     event.preventDefault();
+    if (activeOption) {
+      navigateTo(activeOption.href);
+      return;
+    }
     const trimmed = query.trim();
     if (trimmed) {
       navigateTo(`/store?q=${encodeURIComponent(trimmed)}`);
@@ -205,119 +420,30 @@ export function CommandPalette({
     }
   };
 
-  const shortcuts: PaletteShortcut[] = [
-    {
-      id: "store",
-      label: "Cửa hàng License Key",
-      description: "Duyệt toàn bộ danh mục sản phẩm và lọc theo giá, tồn kho",
-      href: "/store",
-      icon: Store,
-      keywords: "cua hang store san pham key",
-    },
-    {
-      id: "status",
-      label: "Trạng thái Mod & Key",
-      description: "Theo dõi tình trạng hoạt động, bảo trì và link tải Loader",
-      href: "/status",
-      icon: Activity,
-      keywords: "trang thai status bao tri hoat dong loader download version",
-    },
-    {
-      id: "deposit",
-      label: "Nạp tiền vào ví",
-      description: "Chuyển khoản VietQR ngân hàng & cổng ZaloPay 24/7",
-      href: "/deposit",
-      icon: Wallet,
-      keywords: "nap vi zalopay vietqr ngan hang tien qr balance",
-    },
-    {
-      id: "orders",
-      label: "Đơn hàng của tôi",
-      description: "Xem lại hóa đơn điện tử và danh sách License Key đã mua",
-      href: "/orders",
-      icon: PackageCheck,
-      keywords: "don hang orders hoa don license key",
-    },
-    {
-      id: "cart",
-      label: "Giỏ hàng",
-      description: "Xem giỏ hàng và thanh toán nhiều sản phẩm cùng lúc",
-      href: "/cart",
-      icon: Store,
-      keywords: "gio hang cart checkout thanh toan nhieu san pham",
-    },
-    ...(isAuthenticated
-      ? [
-          {
-            id: "library",
-            label: "Kho sản phẩm đã mua",
-            description: "Truy cập tập trung toàn bộ Key, Tài khoản, Loader & Dịch vụ",
-            href: "/library",
-            icon: KeyRound,
-            keywords: "kho da mua library key tai khoan download dich vu",
-          },
-          {
-            id: "tickets",
-            label: "Ticket bảo hành / hỗ trợ",
-            description: "Gửi yêu cầu bảo hành key và trao đổi với đội ngũ Admin",
-            href: "/tickets",
-            icon: LifeBuoy,
-            keywords: "ticket bao hanh ho tro loi key warranty",
-          },
-        ]
-      : []),
-    {
-      id: "support",
-      label: "Hỗ trợ khách hàng",
-      description: "Kênh liên hệ Discord, Zalo, TikTok, Telegram và chính sách",
-      href: "/support",
-      icon: HelpCircle,
-      keywords: "ho tro support lien he discord zalo tiktok telegram",
-    },
-    isAuthenticated
-      ? {
-          id: "account",
-          label: "Tài khoản thành viên",
-          description: "Quản lý hồ sơ cá nhân và số dư ví hiện tại",
-          href: "/account",
-          icon: User,
-          keywords: "tai khoan account ho so profile",
-        }
-      : {
-          id: "login",
-          label: "Đăng nhập / Đăng ký",
-          description: "Truy cập tài khoản để mua key và theo dõi đơn hàng",
-          href: "/login",
-          icon: LogIn,
-          keywords: "dang nhap dang ky login register",
-        },
-    ...(isStaff
-      ? [
-          {
-            id: "admin",
-            label: "Trang quản trị",
-            description: "Bảng điều khiển sản phẩm, kho key, đơn hàng và giao diện",
-            href: "/admin",
-            icon: LayoutDashboard,
-            keywords: "quan tri admin dashboard cms",
-          },
-        ]
-      : []),
-  ];
+  const handleInputKeyDown = (event: React.KeyboardEvent<HTMLInputElement>) => {
+    if (event.key === "ArrowDown") {
+      if (selectableOptions.length === 0) return;
+      event.preventDefault();
+      setActiveIndex((prev) =>
+        prev < selectableOptions.length - 1 ? prev + 1 : 0
+      );
+      return;
+    }
 
-  const filteredShortcuts = normalizedQuery
-    ? shortcuts.filter(
-        (item) =>
-          item.label.toLowerCase().includes(normalizedQuery) ||
-          item.description.toLowerCase().includes(normalizedQuery) ||
-          item.keywords.toLowerCase().includes(normalizedQuery)
-      )
-    : shortcuts;
+    if (event.key === "ArrowUp") {
+      if (selectableOptions.length === 0) return;
+      event.preventDefault();
+      setActiveIndex((prev) =>
+        prev <= 0 ? selectableOptions.length - 1 : prev - 1
+      );
+      return;
+    }
 
-  const isLiveQueryReady =
-    normalizedQuery.length >= 2 && liveState.query === normalizedQuery;
-  const visibleLiveProducts = isLiveQueryReady ? liveState.items : [];
-  const isSearchingLive = isLiveQueryReady && liveState.loading;
+    if (event.key === "Enter" && activeOption) {
+      event.preventDefault();
+      navigateTo(activeOption.href);
+    }
+  };
 
   return (
     <dialog
@@ -354,7 +480,13 @@ export function CommandPalette({
               id={inputId}
               type="search"
               value={query}
-              onChange={(e) => setQuery(e.target.value)}
+              onChange={(e) => {
+                setQuery(e.target.value);
+                setActiveIndex(-1);
+              }}
+              onKeyDown={handleInputKeyDown}
+              aria-controls={listboxId}
+              aria-activedescendant={activeOption?.id}
               placeholder="Tìm License Key, phần mềm hoặc chọn lối tắt bên dưới..."
               className="w-full rounded-xl border border-white/10 bg-[var(--bg-primary)] py-2.5 pr-20 pl-10 text-sm text-[var(--text-primary)] placeholder:text-slate-500"
             />
@@ -368,12 +500,24 @@ export function CommandPalette({
           </div>
         </form>
 
-        <div className="max-h-80 space-y-2.5 overflow-y-auto p-3">
+        <div
+          id={listboxId}
+          role="listbox"
+          aria-label="Gợi ý tìm kiếm nhanh và lối tắt"
+          className="scroll-panel max-h-80 space-y-2.5 p-3"
+        >
           {normalizedQuery.length > 0 && (
             <button
+              id={`${titleId}-opt-search`}
               type="button"
+              role="option"
+              aria-selected={activeOption?.id === `${titleId}-opt-search`}
               onClick={() => navigateTo(`/store?q=${encodeURIComponent(query.trim())}`)}
-              className="flex w-full items-center justify-between gap-3 rounded-xl border border-[var(--accent-primary)]/35 bg-[var(--accent-primary)]/12 px-3.5 py-2.5 text-left transition-colors hover:bg-[var(--accent-primary)]/20"
+              className={`flex w-full items-center justify-between gap-3 rounded-xl border px-3.5 py-2.5 text-left transition-colors ${
+                activeOption?.id === `${titleId}-opt-search`
+                  ? "border-[var(--accent-primary)] bg-[var(--accent-primary)]/25"
+                  : "border-[var(--accent-primary)]/35 bg-[var(--accent-primary)]/12 hover:bg-[var(--accent-primary)]/20"
+              }`}
             >
               <div className="flex min-w-0 items-center gap-3">
                 <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-[var(--accent-primary)]/25 text-purple-100">
@@ -412,12 +556,21 @@ export function CommandPalette({
                       const isFree =
                         item.product_mode === "free_link" ||
                         item.product_mode === "free_direct";
+                      const optionId = `${titleId}-opt-live-${item.id}`;
+                      const isActive = activeOption?.id === optionId;
                       return (
                         <li key={item.id}>
                           <button
+                            id={optionId}
                             type="button"
-                            onClick={() => navigateTo(`/store/${item.slug}`)}
-                            className="flex w-full items-center justify-between gap-3 rounded-xl border border-white/[0.06] bg-[var(--bg-primary)]/70 px-3 py-2 text-left transition-colors hover:border-[var(--accent-primary)]/40 hover:bg-[var(--bg-primary)]"
+                            role="option"
+                            aria-selected={isActive}
+                            onClick={() => navigateTo(`/store/${encodeURIComponent(item.slug)}`)}
+                            className={`flex w-full items-center justify-between gap-3 rounded-xl border px-3 py-2 text-left transition-colors ${
+                              isActive
+                                ? "border-[var(--accent-primary)]/60 bg-[var(--accent-primary)]/18"
+                                : "border-white/[0.06] bg-[var(--bg-primary)]/70 hover:border-[var(--accent-primary)]/40 hover:bg-[var(--bg-primary)]"
+                            }`}
                           >
                             <div className="flex min-w-0 items-center gap-2.5">
                               <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg border border-white/10 bg-[var(--bg-secondary)] text-[var(--accent-primary)]">
@@ -458,24 +611,33 @@ export function CommandPalette({
               </div>
             )}
 
-          {normalizedQuery.length === 0 && savedProducts.length > 0 && (
+          {visibleSavedProducts.length > 0 && (
             <div>
               <p className="px-2 pb-1.5 text-[11px] font-semibold uppercase tracking-wider text-slate-500">
                 Sản phẩm đã lưu ({savedProducts.length})
               </p>
               <ul className="space-y-1">
-                {savedProducts.slice(0, 5).map((item) => {
+                {visibleSavedProducts.map((item) => {
                   const isFree =
                     item.product_mode === "free_link" ||
                     item.product_mode === "free_direct";
+                  const optionId = `${titleId}-opt-saved-${item.slug}`;
+                  const isActive = activeOption?.id === optionId;
                   return (
                     <li
                       key={item.slug}
-                      className="flex items-center gap-1.5 rounded-xl border border-white/[0.06] bg-[var(--bg-primary)]/70 pr-1.5"
+                      className={`flex items-center gap-1.5 rounded-xl border pr-1.5 transition-colors ${
+                        isActive
+                          ? "border-[var(--accent-primary)]/60 bg-[var(--accent-primary)]/18"
+                          : "border-white/[0.06] bg-[var(--bg-primary)]/70"
+                      }`}
                     >
                       <button
+                        id={optionId}
                         type="button"
-                        onClick={() => navigateTo(`/store/${item.slug}`)}
+                        role="option"
+                        aria-selected={isActive}
+                        onClick={() => navigateTo(`/store/${encodeURIComponent(item.slug)}`)}
                         className="flex min-w-0 flex-1 items-center justify-between gap-2 px-3 py-2 text-left transition-colors hover:text-white"
                       >
                         <div className="flex min-w-0 items-center gap-2.5">
@@ -514,6 +676,58 @@ export function CommandPalette({
             </div>
           )}
 
+          {visibleRecentlyViewed.length > 0 && (
+            <div>
+              <p className="px-2 pb-1.5 text-[11px] font-semibold uppercase tracking-wider text-slate-500">
+                Vừa xem gần đây
+              </p>
+              <ul className="space-y-1">
+                {visibleRecentlyViewed.map((item) => {
+                  const isFree =
+                    item.product_mode === "free_link" ||
+                    item.product_mode === "free_direct";
+                  const optionId = `${titleId}-opt-recent-${item.slug}`;
+                  const isActive = activeOption?.id === optionId;
+                  return (
+                    <li key={`recent-${item.slug}`}>
+                      <button
+                        id={optionId}
+                        type="button"
+                        role="option"
+                        aria-selected={isActive}
+                        onClick={() => navigateTo(`/store/${encodeURIComponent(item.slug)}`)}
+                        className={`flex w-full items-center justify-between gap-2 rounded-xl border px-3 py-2 text-left transition-colors ${
+                          isActive
+                            ? "border-[var(--accent-primary)]/60 bg-[var(--accent-primary)]/18"
+                            : "border-white/[0.06] bg-[var(--bg-primary)]/70 hover:border-[var(--accent-primary)]/40 hover:bg-[var(--bg-primary)]"
+                        }`}
+                      >
+                        <div className="flex min-w-0 items-center gap-2.5">
+                          <Clock
+                            className="h-3.5 w-3.5 shrink-0 text-[var(--accent-primary)]"
+                            aria-hidden="true"
+                          />
+                          <span className="truncate text-xs font-medium text-[var(--text-primary)]">
+                            {item.name}
+                          </span>
+                        </div>
+                        <span
+                          className={`shrink-0 font-mono text-xs font-bold tabular-nums ${
+                            isFree ? "text-emerald-300" : "text-zinc-200"
+                          }`}
+                        >
+                          {isFree
+                            ? "Miễn phí"
+                            : `${item.price.toLocaleString("vi-VN")} ₫`}
+                        </span>
+                      </button>
+                    </li>
+                  );
+                })}
+              </ul>
+            </div>
+          )}
+
           <div>
             <p className="px-2 pb-1.5 text-[11px] font-semibold uppercase tracking-wider text-slate-500">
               Lối tắt điều hướng
@@ -524,37 +738,48 @@ export function CommandPalette({
               </p>
             ) : (
               <ul className="space-y-1">
-                {filteredShortcuts.map((item) => (
-                  <li key={item.id}>
-                    <button
-                      type="button"
-                      onClick={() => navigateTo(item.href)}
-                      className="flex w-full items-center justify-between gap-3 rounded-xl border border-transparent px-3 py-2.5 text-left transition-colors hover:border-white/10 hover:bg-[var(--bg-primary)]"
-                    >
-                      <div className="flex min-w-0 items-center gap-3">
-                        <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-white/10 bg-[var(--bg-primary)] text-[var(--accent-primary)]">
-                          <item.icon className="h-4 w-4" aria-hidden="true" />
-                        </span>
-                        <div className="min-w-0">
-                          <p className="truncate text-sm font-medium text-[var(--text-primary)]">
-                            {item.label}
-                          </p>
-                          <p className="truncate text-[11px] text-slate-400">
-                            {item.description}
-                          </p>
+                {filteredShortcuts.map((item) => {
+                  const optionId = `${titleId}-opt-shortcut-${item.id}`;
+                  const isActive = activeOption?.id === optionId;
+                  return (
+                    <li key={item.id}>
+                      <button
+                        id={optionId}
+                        type="button"
+                        role="option"
+                        aria-selected={isActive}
+                        onClick={() => navigateTo(item.href)}
+                        className={`flex w-full items-center justify-between gap-3 rounded-xl border px-3 py-2.5 text-left transition-colors ${
+                          isActive
+                            ? "border-[var(--accent-primary)]/60 bg-[var(--accent-primary)]/18"
+                            : "border-transparent hover:border-white/10 hover:bg-[var(--bg-primary)]"
+                        }`}
+                      >
+                        <div className="flex min-w-0 items-center gap-3">
+                          <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-white/10 bg-[var(--bg-primary)] text-[var(--accent-primary)]">
+                            <item.icon className="h-4 w-4" aria-hidden="true" />
+                          </span>
+                          <div className="min-w-0">
+                            <p className="truncate text-sm font-medium text-[var(--text-primary)]">
+                              {item.label}
+                            </p>
+                            <p className="truncate text-[11px] text-slate-400">
+                              {item.description}
+                            </p>
+                          </div>
                         </div>
-                      </div>
-                      <ArrowRight className="h-3.5 w-3.5 shrink-0 text-slate-500" aria-hidden="true" />
-                    </button>
-                  </li>
-                ))}
+                        <ArrowRight className="h-3.5 w-3.5 shrink-0 text-slate-500" aria-hidden="true" />
+                      </button>
+                    </li>
+                  );
+                })}
               </ul>
             )}
           </div>
         </div>
 
         <div className="flex items-center justify-between border-t border-white/10 bg-[var(--bg-primary)]/70 px-4 py-2 text-[11px] text-slate-400">
-          <span>Enter để tìm · Esc để đóng</span>
+          <span>↑↓ di chuyển · Enter chọn · Esc đóng</span>
           <span className="font-mono">Ctrl + K</span>
         </div>
       </div>

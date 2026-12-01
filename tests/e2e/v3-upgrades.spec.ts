@@ -150,12 +150,16 @@ test.describe("v3 Upgrades — Storefront Commercial UI, Command Palette, Filter
       .click();
     await expect(dialog).toBeHidden();
 
-    // Mở lại bằng phím tắt Control+k, nhập "Pro" và nhấn Enter
+    // Mở lại bằng phím tắt Control+k, kiểm tra ArrowDown điều hướng rồi nhập "Pro" và Enter
     await page.keyboard.press("Control+k");
     await expect(dialog).toBeVisible();
 
     const searchInput = dialog.getByRole("searchbox");
+    await searchInput.press("ArrowDown");
+    await expect(searchInput).toHaveAttribute("aria-activedescendant", /.+/);
+
     await searchInput.fill("Pro");
+    await expect(searchInput).not.toHaveAttribute("aria-activedescendant");
     await searchInput.press("Enter");
 
     await page.waitForURL(/\/store\?q=Pro/);
@@ -207,12 +211,13 @@ test.describe("v3 Upgrades — Storefront Commercial UI, Command Palette, Filter
     expect(pageErrors).toEqual([]);
   });
 
-  test("serves /robots.txt and /sitemap.xml with HTTP 200", async ({
+  test("serves /robots.txt, /sitemap.xml, /llms.txt and emits homepage JSON-LD with HTTP 200", async ({
     request,
   }) => {
     const robotsRes = await request.get("/robots.txt", { maxRedirects: 0 });
     expect(robotsRes.status()).toBe(200);
     const robotsBody = await robotsRes.text();
+    expect(robotsBody).toContain("Allow: /llms.txt");
     expect(robotsBody).toContain("Disallow: /admin");
     expect(robotsBody).toContain("Sitemap:");
 
@@ -221,5 +226,20 @@ test.describe("v3 Upgrades — Storefront Commercial UI, Command Palette, Filter
     const sitemapBody = await sitemapRes.text();
     expect(sitemapBody).toContain("<urlset");
     expect(sitemapBody).toContain("/store");
+    expect(sitemapBody).toContain("/status");
+
+    const llmsRes = await request.get("/llms.txt", { maxRedirects: 0 });
+    expect(llmsRes.status()).toBe(200);
+    expect(llmsRes.headers()["content-type"]).toContain("text/plain");
+    const llmsBody = await llmsRes.text();
+    expect(llmsBody).toContain("HLoi Mods");
+    expect(llmsBody).toContain("/store");
+
+    const homeHtmlRes = await request.get("/", { maxRedirects: 0 });
+    expect(homeHtmlRes.status()).toBe(200);
+    const homeHtml = await homeHtmlRes.text();
+    expect(homeHtml).toContain('type="application/ld+json"');
+    expect(homeHtml).toContain("WebSite");
+    expect(homeHtml).toContain("FAQPage");
   });
 });

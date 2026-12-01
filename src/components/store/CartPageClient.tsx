@@ -26,7 +26,6 @@ import {
   getCartViewerContextAction,
   previewCartCouponAction,
 } from "@/app/(store)/cart/actions";
-import { pollCheckoutWalletStatusAction } from "@/app/(store)/store/[slug]/purchase-actions";
 import { InlineQuickAuth } from "@/components/auth/InlineQuickAuth";
 import { DirectQrCheckoutBox } from "@/components/store/DirectQrCheckoutBox";
 import {
@@ -199,10 +198,6 @@ export function CartPageClient({
     setLiveAuth(viewer.authenticated);
     setLiveBalance(viewer.balance);
     setPublicCoupons(viewer.publicCoupons);
-    const status = await pollCheckoutWalletStatusAction();
-    if (status.authenticated) {
-      setLiveBalance(status.balance);
-    }
     router.refresh();
   };
 

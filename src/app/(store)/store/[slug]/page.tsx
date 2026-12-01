@@ -34,6 +34,10 @@ import { FreeProductClaimBox } from "@/components/store/FreeProductClaimBox";
 import { ProductCard, isSafeProductImageUrl } from "@/components/store/ProductCard";
 import { ProductGallery } from "@/components/store/ProductGallery";
 import { PurchaseModal } from "@/components/store/PurchaseModal";
+import {
+  RecentlyViewedSection,
+  TrackRecentlyViewed,
+} from "@/components/store/RecentlyViewedSection";
 import { ReviewSection, type PublicReviewItem } from "@/components/store/ReviewSection";
 import {
   CopyProductLinkButton,
@@ -41,6 +45,7 @@ import {
 } from "@/components/store/SaveProductButton";
 import { getOptionalAuthContextFast } from "@/lib/auth/optional-auth";
 import { getProductDetailBySlug } from "@/lib/catalog/store-catalog";
+import { buildAbsoluteUrl, serializeJsonLd } from "@/lib/seo/site-url";
 import { tryCreateClient } from "@/lib/supabase/server";
 import {
   parseServiceFields,
@@ -75,6 +80,9 @@ export async function generateMetadata({
   return {
     title,
     description,
+    alternates: {
+      canonical: `/store/${product.slug}`,
+    },
     openGraph: {
       title,
       description,
@@ -218,21 +226,44 @@ async function ProductDetailContent({
         publicDownloadUrl.startsWith("http://"))
   );
 
+  const canonicalProductUrl = buildAbsoluteUrl(`/store/${product.slug}`);
   const productJsonLd = {
     "@context": "https://schema.org",
     "@type": "Product",
     name: product.name,
     description: product.short_description || product.name,
     sku: product.slug,
+    url: canonicalProductUrl,
     ...(gallery.length > 0 ? { image: gallery } : {}),
     ...(category ? { category: category.name } : {}),
     offers: {
       "@type": "Offer",
+      url: canonicalProductUrl,
       priceCurrency: "VND",
-      price: isFreeMode ? 0 : product.price,
+      price: isFreeMode ? 0 : effectiveBasePrice,
       availability: isAvailable
         ? "https://schema.org/InStock"
         : "https://schema.org/OutOfStock",
+      ...(priceResolution.isFlashSaleActive && product.flash_sale_ends_at
+        ? { priceValidUntil: product.flash_sale_ends_at }
+        : {}),
+      shippingDetails: {
+        "@type": "OfferShippingDetails",
+        shippingRate: {
+          "@type": "MonetaryAmount",
+          value: 0,
+          currency: "VND",
+        },
+        shippingDestination: {
+          "@type": "DefinedRegion",
+          addressCountry: "VN",
+        },
+      },
+      hasMerchantReturnPolicy: {
+        "@type": "MerchantReturnPolicy",
+        applicableCountry: "VN",
+        merchantReturnLink: buildAbsoluteUrl("/refund-policy"),
+      },
     },
     ...(product.review_count > 0
       ? {
@@ -245,12 +276,65 @@ async function ProductDetailContent({
       : {}),
   };
 
+  const breadcrumbJsonLd = {
+    "@context": "https://schema.org",
+    "@type": "BreadcrumbList",
+    itemListElement: [
+      {
+        "@type": "ListItem",
+        position: 1,
+        name: "Trang chủ",
+        item: buildAbsoluteUrl("/"),
+      },
+      {
+        "@type": "ListItem",
+        position: 2,
+        name: "Cửa hàng",
+        item: buildAbsoluteUrl("/store"),
+      },
+      ...(category
+        ? [
+            {
+              "@type": "ListItem",
+              position: 3,
+              name: category.name,
+              item: buildAbsoluteUrl(
+                `/store?category=${encodeURIComponent(category.slug)}`
+              ),
+            },
+          ]
+        : []),
+      {
+        "@type": "ListItem",
+        position: category ? 4 : 3,
+        name: product.name,
+        item: canonicalProductUrl,
+      },
+    ],
+  };
+
   return (
     <div className="space-y-10">
       <script
         type="application/ld+json"
         dangerouslySetInnerHTML={{
-          __html: JSON.stringify(productJsonLd).replace(/</g, "\\u003c"),
+          __html: serializeJsonLd(productJsonLd),
+        }}
+      />
+      <script
+        type="application/ld+json"
+        dangerouslySetInnerHTML={{
+          __html: serializeJsonLd(breadcrumbJsonLd),
+        }}
+      />
+      <TrackRecentlyViewed
+        product={{
+          id: product.id,
+          slug: product.slug,
+          name: product.name,
+          price: isFreeMode ? 0 : effectiveBasePrice,
+          product_mode: productMode,
+          badge_text: product.badge_text,
         }}
       />
 
@@ -951,6 +1035,8 @@ async function ProductDetailContent({
           </div>
         </section>
       )}
+
+      <RecentlyViewedSection excludeSlug={product.slug} />
     </div>
   );
 }

@@ -27,6 +27,9 @@ export const metadata: Metadata = {
   title: "Trung tâm hỗ trợ",
   description:
     "Kênh liên hệ hỗ trợ khách hàng, tra cứu đơn hàng, đối soát nạp ví và giải đáp sự cố tại HLoi Mods.",
+  alternates: {
+    canonical: "/support",
+  },
 };
 
 function isSafeExternalUrl(href: string): boolean {

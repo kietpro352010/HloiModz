@@ -6,6 +6,7 @@ import { dispatchAdminAlert } from "@/lib/notifications/admin-alerts";
 import { tryCreateClient } from "@/lib/supabase/server";
 import type { TicketStatus } from "@/lib/supabase/types";
 import { mapRpcErrorToVietnamese } from "@/lib/utils/errors";
+import { runAfterResponse } from "@/lib/utils/after-response";
 import { checkRateLimit } from "@/lib/utils/rate-limit";
 import {
   createTicketSchema,
@@ -100,14 +101,16 @@ export async function createTicketAction(
     return { ok: false, error: "Không nhận được mã ticket từ hệ thống." };
   }
 
-  void dispatchAdminAlert({
-    kind: "ticket",
-    title: `Ticket hỗ trợ mới ${ticketCode}`,
-    lines: [
-      `Danh mục: ${parsed.data.category}`,
-      `Tiêu đề: ${parsed.data.subject}`,
-    ],
-  });
+  runAfterResponse(() =>
+    dispatchAdminAlert({
+      kind: "ticket",
+      title: `Ticket hỗ trợ mới ${ticketCode}`,
+      lines: [
+        `Danh mục: ${parsed.data.category}`,
+        `Tiêu đề: ${parsed.data.subject}`,
+      ],
+    })
+  );
 
   safeRevalidateTicketPaths(ticketId);
   return { ok: true, data: { ticketId, ticketCode } };

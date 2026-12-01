@@ -1,6 +1,7 @@
 import { createClient } from "@supabase/supabase-js";
 import type { MetadataRoute } from "next";
 import { cacheLife, cacheTag } from "next/cache";
+import { getSiteBaseUrl } from "@/lib/seo/site-url";
 import type { Database } from "@/lib/supabase/types";
 import { getPublicSupabaseEnv } from "@/lib/supabase/url";
 
@@ -16,27 +17,12 @@ const STATIC_PUBLIC_ROUTES: {
 }[] = [
   { path: "/", changeFrequency: "daily", priority: 1 },
   { path: "/store", changeFrequency: "daily", priority: 0.9 },
+  { path: "/status", changeFrequency: "hourly", priority: 0.8 },
   { path: "/support", changeFrequency: "weekly", priority: 0.6 },
   { path: "/terms", changeFrequency: "monthly", priority: 0.4 },
   { path: "/privacy", changeFrequency: "monthly", priority: 0.4 },
   { path: "/refund-policy", changeFrequency: "monthly", priority: 0.4 },
 ];
-
-/**
- * Chuẩn hóa URL gốc công khai của website không dùng headers()/cookies()/connection().
- */
-function getSiteBaseUrl(): string {
-  const raw =
-    process.env.NEXT_PUBLIC_SITE_URL?.trim() ||
-    process.env.APP_URL?.trim() ||
-    "http://localhost:3000";
-
-  try {
-    return new URL(raw).toString().replace(/\/+$/, "");
-  } catch {
-    return "http://localhost:3000";
-  }
-}
 
 /**
  * Truy vấn nhẹ danh sách slug sản phẩm công khai qua Supabase client không dùng cookie

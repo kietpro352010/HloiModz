@@ -14,6 +14,7 @@ export const PROXY_BYPASS_PREFIXES = [
   "/api/cron/reconcile-deposits",
   "/api/health",
   "/api/catalog/search",
+  "/llms.txt",
 ] as const;
 
 export function matchesRoutePrefix(pathname: string, prefix: string): boolean {

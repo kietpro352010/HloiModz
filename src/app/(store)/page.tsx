@@ -24,6 +24,11 @@ import { HeroShowcase } from "@/components/store/HeroShowcase";
 import { NeonParticles } from "@/components/store/NeonParticles";
 import { ProductCard } from "@/components/store/ProductCard";
 import { getHomeCatalogSnapshot } from "@/lib/catalog/store-catalog";
+import {
+  buildAbsoluteUrl,
+  getSiteBaseUrl,
+  serializeJsonLd,
+} from "@/lib/seo/site-url";
 import { getSiteSettings } from "@/lib/settings/site-settings";
 import type { StorefrontContent } from "@/lib/validation/settings";
 
@@ -418,8 +423,63 @@ export default async function HomePage() {
     : null;
   const showRightPanel = rightPanelMode !== "hidden";
 
+  const baseUrl = getSiteBaseUrl();
+  const logoAbs = isSafeMediaSrc(settings.logo_url)
+    ? settings.logo_url.startsWith("/")
+      ? buildAbsoluteUrl(settings.logo_url)
+      : settings.logo_url
+    : undefined;
+  const sameAs = [
+    settings.support.discord_url,
+    settings.support.telegram_url,
+    settings.support.facebook_url,
+    settings.support.youtube_url,
+    settings.support.zalo_url,
+    settings.support.tiktok_url,
+  ].filter((rawUrl) => {
+    const trimmed = rawUrl.trim();
+    if (!trimmed) return false;
+    try {
+      const parsed = new URL(trimmed);
+      return parsed.protocol === "https:" || parsed.protocol === "http:";
+    } catch {
+      return false;
+    }
+  });
+
+  const siteJsonLd = {
+    "@context": "https://schema.org",
+    "@graph": [
+      {
+        "@type": "Organization",
+        name: settings.store_name,
+        url: `${baseUrl}/`,
+        ...(logoAbs ? { logo: logoAbs } : {}),
+        ...(settings.support.email ? { email: settings.support.email } : {}),
+        ...(sameAs.length > 0 ? { sameAs } : {}),
+      },
+      {
+        "@type": "WebSite",
+        name: settings.store_name,
+        url: `${baseUrl}/`,
+        inLanguage: "vi-VN",
+        potentialAction: {
+          "@type": "SearchAction",
+          target: `${baseUrl}/store?q={search_term_string}`,
+          "query-input": "required name=search_term_string",
+        },
+      },
+    ],
+  };
+
   return (
     <div className="pb-12">
+      <script
+        type="application/ld+json"
+        dangerouslySetInnerHTML={{
+          __html: serializeJsonLd(siteJsonLd),
+        }}
+      />
       {sections.show_hero && (
         <section className="commercial-grid-bg relative overflow-hidden border-b border-white/[0.08]">
           {sections.show_neon_particles && <NeonParticles />}

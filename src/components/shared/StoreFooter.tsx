@@ -173,6 +173,11 @@ export function StoreFooter({
                   Chính sách hoàn tiền
                 </Link>
               </li>
+              <li>
+                <a href="/llms.txt" className="transition-colors hover:text-white">
+                  Tài liệu AI (llms.txt)
+                </a>
+              </li>
               {customFooterLinks.map((item, idx) => (
                 <li key={`footer-link-${item.href}-${idx}`}>
                   {isSafeExternalLink(item.href) ? (

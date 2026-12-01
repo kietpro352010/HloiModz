@@ -1,21 +1,5 @@
 import type { MetadataRoute } from "next";
-
-/**
- * Chuẩn hóa URL gốc công khai của website mà không phụ thuộc API runtime
- * (tương thích hoàn toàn với cacheComponents: true của Next.js 16).
- */
-function getSiteBaseUrl(): string {
-  const raw =
-    process.env.NEXT_PUBLIC_SITE_URL?.trim() ||
-    process.env.APP_URL?.trim() ||
-    "http://localhost:3000";
-
-  try {
-    return new URL(raw).toString().replace(/\/+$/, "");
-  } catch {
-    return "http://localhost:3000";
-  }
-}
+import { getSiteBaseUrl } from "@/lib/seo/site-url";
 
 export default function robots(): MetadataRoute.Robots {
   const baseUrl = getSiteBaseUrl();
@@ -26,18 +10,27 @@ export default function robots(): MetadataRoute.Robots {
       allow: [
         "/",
         "/store",
+        "/status",
         "/support",
         "/terms",
         "/privacy",
         "/refund-policy",
+        "/llms.txt",
       ],
       disallow: [
         "/admin",
         "/account",
+        "/library",
         "/deposit",
         "/orders",
+        "/tickets",
         "/transactions",
+        "/cart",
         "/free",
+        "/login",
+        "/register",
+        "/forgot-password",
+        "/reset-password",
         "/api",
         "/auth",
       ],

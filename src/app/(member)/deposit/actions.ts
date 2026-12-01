@@ -14,6 +14,7 @@ import type {
   WithdrawalStatus,
 } from "@/lib/supabase/types";
 import { mapRpcErrorToVietnamese } from "@/lib/utils/errors";
+import { runAfterResponse } from "@/lib/utils/after-response";
 import { checkRateLimit } from "@/lib/utils/rate-limit";
 import { withdrawalRequestSchema } from "@/lib/validation/order";
 import { createDepositAmountSchema } from "@/lib/validation/payment";
@@ -337,15 +338,17 @@ export async function createWithdrawalRequestAction(
       if (row) fetchedRow = row;
     }
 
-    void dispatchAdminAlert({
-      kind: "withdrawal",
-      title: `Yêu cầu rút tiền mới ${requestCode}`,
-      lines: [
-        `Thành viên: @${ctx.username || "member"}`,
-        `Số tiền: ${parsed.data.amount.toLocaleString("vi-VN")} ₫`,
-        `Ngân hàng: ${parsed.data.bankName} — ${parsed.data.accountNumber} (${parsed.data.accountHolder})`,
-      ],
-    });
+    runAfterResponse(() =>
+      dispatchAdminAlert({
+        kind: "withdrawal",
+        title: `Yêu cầu rút tiền mới ${requestCode}`,
+        lines: [
+          `Thành viên: @${ctx.username || "member"}`,
+          `Số tiền: ${parsed.data.amount.toLocaleString("vi-VN")} ₫`,
+          `Ngân hàng: ${parsed.data.bankName} — ${parsed.data.accountNumber} (${parsed.data.accountHolder})`,
+        ],
+      })
+    );
 
     try {
       revalidatePath("/deposit");

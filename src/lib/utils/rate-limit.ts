@@ -6,7 +6,13 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { tryCreateAdminClient } from "@/lib/supabase/admin";
 import type { Database } from "@/lib/supabase/types";
 
-export type RateLimitPresetName = "auth" | "deposit" | "purchase" | "status";
+export type RateLimitPresetName =
+  | "auth"
+  | "deposit"
+  | "purchase"
+  | "status"
+  | "search"
+  | "coupon";
 
 export interface RateLimitPreset {
   limit: number;
@@ -18,6 +24,8 @@ export const RATE_LIMIT_PRESETS: Record<RateLimitPresetName, RateLimitPreset> = 
   deposit: { limit: 5, windowSeconds: 60 },
   purchase: { limit: 10, windowSeconds: 60 },
   status: { limit: 30, windowSeconds: 60 },
+  search: { limit: 45, windowSeconds: 60 },
+  coupon: { limit: 15, windowSeconds: 60 },
 };
 
 export interface RateLimitResult {

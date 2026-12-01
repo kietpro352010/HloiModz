@@ -8,6 +8,9 @@ export const metadata: Metadata = {
   title: "Chính sách hoàn tiền",
   description:
     "Quy định bảo hành và hoàn tiền vào số dư ví đối với sản phẩm License Key số.",
+  alternates: {
+    canonical: "/refund-policy",
+  },
 };
 
 export default async function RefundPolicyPage() {

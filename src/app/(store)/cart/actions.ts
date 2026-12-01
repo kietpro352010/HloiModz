@@ -8,9 +8,11 @@ import { dispatchAdminAlert } from "@/lib/notifications/admin-alerts";
 import { tryCreateAdminClient } from "@/lib/supabase/admin";
 import { tryCreateClient } from "@/lib/supabase/server";
 import type { Json, PublicHintCoupon } from "@/lib/supabase/types";
+import { runAfterResponse } from "@/lib/utils/after-response";
 import { resolveEffectiveUnitPriceClient } from "@/lib/utils/credential-format";
 import { mapRpcErrorToVietnamese } from "@/lib/utils/errors";
-import { checkRateLimit } from "@/lib/utils/rate-limit";
+import { checkRateLimit, getClientIp } from "@/lib/utils/rate-limit";
+import { escapeIlikePattern } from "@/lib/utils/store-search";
 import {
   checkoutCartRpcResultSchema,
   checkoutCartSchema,
@@ -26,23 +28,25 @@ export interface CartViewerContext {
 }
 
 export async function getCartViewerContextAction(): Promise<CartViewerContext> {
-  const ctx = await getOptionalAuthContextFast();
   const admin = tryCreateAdminClient();
-  const client = admin ?? (await tryCreateClient());
 
-  let publicCoupons: PublicHintCoupon[] = [];
-  if (client) {
+  const fetchPublicCoupons = async (): Promise<PublicHintCoupon[]> => {
+    const client = admin ?? (await tryCreateClient());
+    if (!client) return [];
     try {
       const { data } = await client.rpc("get_public_hint_coupons", {
         p_product_id: null,
       });
-      if (Array.isArray(data)) {
-        publicCoupons = data;
-      }
+      return Array.isArray(data) ? data : [];
     } catch {
-      publicCoupons = [];
+      return [];
     }
-  }
+  };
+
+  const [ctx, publicCoupons] = await Promise.all([
+    getOptionalAuthContextFast(),
+    fetchPublicCoupons(),
+  ]);
 
   return {
     authenticated: Boolean(ctx),
@@ -77,6 +81,18 @@ export async function previewCartCouponAction(input: {
     };
   }
 
+  const ctx = await getOptionalAuthContextFast();
+  const rlKey = ctx
+    ? `cart:uid:${ctx.userId}`
+    : `cart:ip:${await getClientIp()}`;
+  const rateLimit = await checkRateLimit("coupon", rlKey);
+  if (!rateLimit.allowed) {
+    return {
+      ok: false,
+      error: "Bạn thử mã giảm giá quá nhanh. Vui lòng chờ 1 phút.",
+    };
+  }
+
   const admin = tryCreateAdminClient();
   if (!admin) {
     return {
@@ -85,19 +101,21 @@ export async function previewCartCouponAction(input: {
     };
   }
 
-  const ctx = await getOptionalAuthContextFast();
   const cleanCode = parsed.data.couponCode.toUpperCase();
+  const escapedCode = escapeIlikePattern(cleanCode);
   const productIds = Array.from(new Set(parsed.data.items.map((i) => i.productId)));
 
   const [{ data: coupon }, { data: products }] = await Promise.all([
     admin
       .from("coupons")
       .select("*")
-      .ilike("code", cleanCode)
+      .ilike("code", escapedCode)
       .maybeSingle(),
     admin
       .from("products_public")
-      .select("id, price, flash_sale_price, flash_sale_ends_at, volume_tiers")
+      .select(
+        "id, price, flash_sale_price, flash_sale_ends_at, volume_tiers, is_visible, is_on_sale, operational_status, product_mode"
+      )
       .in("id", productIds),
   ]);
 
@@ -126,7 +144,16 @@ export async function previewCartCouponAction(input: {
 
   for (const item of parsed.data.items) {
     const prod = productMap.get(item.productId);
-    if (!prod) continue;
+    if (
+      !prod ||
+      prod.is_visible === false ||
+      prod.is_on_sale === false ||
+      prod.operational_status === "maintenance" ||
+      prod.product_mode === "free_link" ||
+      prod.product_mode === "free_direct"
+    ) {
+      continue;
+    }
     const resolved = resolveEffectiveUnitPriceClient(prod, item.quantity, nowMs);
     const sub = resolved.unitPrice * item.quantity;
     totalSubtotal += sub;
@@ -262,19 +289,21 @@ export async function checkoutCartAction(
   }
 
   if (!parsedRpc.data.idempotent) {
-    void dispatchAdminAlert({
-      kind: "order",
-      title: `Đơn giỏ hàng mới ${parsedRpc.data.batch_code} (${parsedRpc.data.orders.length} món)`,
-      lines: [
-        `Tổng thanh toán: ${parsedRpc.data.total_amount.toLocaleString("vi-VN")} ₫`,
-        ...parsedRpc.data.orders
-          .slice(0, 5)
-          .map(
-            (o) =>
-              `• ${o.order_code}: ${o.product_name} (x${o.quantity}) — ${o.status}`
-          ),
-      ],
-    });
+    runAfterResponse(() =>
+      dispatchAdminAlert({
+        kind: "order",
+        title: `Đơn giỏ hàng mới ${parsedRpc.data.batch_code} (${parsedRpc.data.orders.length} món)`,
+        lines: [
+          `Tổng thanh toán: ${parsedRpc.data.total_amount.toLocaleString("vi-VN")} ₫`,
+          ...parsedRpc.data.orders
+            .slice(0, 5)
+            .map(
+              (o) =>
+                `• ${o.order_code}: ${o.product_name} (x${o.quantity}) — ${o.status}`
+            ),
+        ],
+      })
+    );
   }
 
   try {

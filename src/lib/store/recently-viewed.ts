@@ -1,0 +1,186 @@
+"use client";
+
+import { useSyncExternalStore } from "react";
+import type { ProductMode } from "@/lib/supabase/types";
+
+export interface RecentlyViewedItem {
+  id: string;
+  slug: string;
+  name: string;
+  price: number;
+  product_mode: ProductMode | null;
+  badge_text: string | null;
+  viewedAt: number;
+}
+
+export const RECENTLY_VIEWED_STORAGE_KEY = "hloi_recently_viewed_v1";
+export const RECENTLY_VIEWED_CHANGE_EVENT = "hloi:recently-viewed-change";
+export const MAX_RECENTLY_VIEWED = 8;
+
+const EMPTY_ITEMS: RecentlyViewedItem[] = [];
+const listeners = new Set<() => void>();
+let cachedRaw: string | null = null;
+let cachedParsed: RecentlyViewedItem[] = EMPTY_ITEMS;
+
+function sanitizeItems(raw: unknown): RecentlyViewedItem[] {
+  if (!Array.isArray(raw)) return EMPTY_ITEMS;
+  const result: RecentlyViewedItem[] = [];
+  const seenSlugs = new Set<string>();
+
+  for (const entry of raw) {
+    if (!entry || typeof entry !== "object") continue;
+    const obj = entry as Record<string, unknown>;
+    const id = typeof obj.id === "string" ? obj.id.trim() : "";
+    const slug = typeof obj.slug === "string" ? obj.slug.trim() : "";
+    const name = typeof obj.name === "string" ? obj.name.trim() : "";
+    const price =
+      typeof obj.price === "number" && Number.isFinite(obj.price) && obj.price >= 0
+        ? obj.price
+        : 0;
+    const mode =
+      obj.product_mode === "paid_manual" ||
+      obj.product_mode === "paid_auto" ||
+      obj.product_mode === "service" ||
+      obj.product_mode === "free_link" ||
+      obj.product_mode === "free_direct"
+        ? obj.product_mode
+        : null;
+    const badge_text =
+      typeof obj.badge_text === "string" ? obj.badge_text : null;
+    const viewedAt =
+      typeof obj.viewedAt === "number" && Number.isFinite(obj.viewedAt)
+        ? obj.viewedAt
+        : 0;
+
+    if (!id || !slug || !name || seenSlugs.has(slug)) continue;
+    seenSlugs.add(slug);
+    result.push({
+      id,
+      slug,
+      name,
+      price,
+      product_mode: mode,
+      badge_text,
+      viewedAt,
+    });
+    if (result.length >= MAX_RECENTLY_VIEWED) break;
+  }
+
+  return result;
+}
+
+export function readRecentlyViewed(): RecentlyViewedItem[] {
+  if (typeof window === "undefined" || !window.localStorage) {
+    return EMPTY_ITEMS;
+  }
+  try {
+    const raw = window.localStorage.getItem(RECENTLY_VIEWED_STORAGE_KEY);
+    if (raw === cachedRaw) {
+      return cachedParsed;
+    }
+    cachedRaw = raw;
+    if (!raw) {
+      cachedParsed = EMPTY_ITEMS;
+      return cachedParsed;
+    }
+    cachedParsed = sanitizeItems(JSON.parse(raw) as unknown);
+    return cachedParsed;
+  } catch {
+    cachedRaw = null;
+    cachedParsed = EMPTY_ITEMS;
+    return cachedParsed;
+  }
+}
+
+function getServerSnapshot(): RecentlyViewedItem[] {
+  return EMPTY_ITEMS;
+}
+
+function emitChange(): void {
+  for (const listener of listeners) {
+    listener();
+  }
+  if (typeof window !== "undefined" && typeof window.dispatchEvent === "function") {
+    try {
+      window.dispatchEvent(new Event(RECENTLY_VIEWED_CHANGE_EVENT));
+    } catch {
+      // Ignore synthetic environments lacking CustomEvent/Event dispatch
+    }
+  }
+}
+
+function subscribe(listener: () => void): () => void {
+  listeners.add(listener);
+  if (typeof window === "undefined") {
+    return () => {
+      listeners.delete(listener);
+    };
+  }
+
+  const handleStorage = (event: StorageEvent) => {
+    if (event.key === RECENTLY_VIEWED_STORAGE_KEY || event.key === null) {
+      cachedRaw = null;
+      listener();
+    }
+  };
+
+  window.addEventListener?.("storage", handleStorage);
+  return () => {
+    listeners.delete(listener);
+    window.removeEventListener?.("storage", handleStorage);
+  };
+}
+
+function writeItems(next: RecentlyViewedItem[]): void {
+  if (typeof window === "undefined" || !window.localStorage) return;
+  const trimmed = next.slice(0, MAX_RECENTLY_VIEWED);
+  try {
+    const serialized = JSON.stringify(trimmed);
+    window.localStorage.setItem(RECENTLY_VIEWED_STORAGE_KEY, serialized);
+    cachedRaw = serialized;
+    cachedParsed = trimmed;
+  } catch {
+    // Ignore quota or restricted storage errors
+  }
+  emitChange();
+}
+
+export function useRecentlyViewed(): RecentlyViewedItem[] {
+  return useSyncExternalStore(subscribe, readRecentlyViewed, getServerSnapshot);
+}
+
+export function recordRecentlyViewed(
+  item: Omit<RecentlyViewedItem, "viewedAt">
+): void {
+  const slug = item.slug.trim();
+  const id = item.id.trim();
+  const name = item.name.trim();
+  if (!slug || !id || !name) return;
+
+  const current = readRecentlyViewed().filter((entry) => entry.slug !== slug);
+  writeItems([
+    {
+      id,
+      slug,
+      name,
+      price: item.price,
+      product_mode: item.product_mode,
+      badge_text: item.badge_text,
+      viewedAt: Date.now(),
+    },
+    ...current,
+  ]);
+}
+
+export function clearRecentlyViewed(): void {
+  if (typeof window !== "undefined" && window.localStorage) {
+    try {
+      window.localStorage.removeItem(RECENTLY_VIEWED_STORAGE_KEY);
+    } catch {
+      // Ignore restricted storage failures
+    }
+  }
+  cachedRaw = null;
+  cachedParsed = EMPTY_ITEMS;
+  emitChange();
+}

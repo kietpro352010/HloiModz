@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { Be_Vietnam_Pro, JetBrains_Mono } from "next/font/google";
 import type { CSSProperties } from "react";
+import { getSiteBaseUrl } from "@/lib/seo/site-url";
 import { getSafeThemeCssVars, getSiteSettings } from "@/lib/settings/site-settings";
 import "./globals.css";
 
@@ -20,13 +21,21 @@ const jetbrainsMono = JetBrains_Mono({
 
 export async function generateMetadata(): Promise<Metadata> {
   const settings = await getSiteSettings();
+  const baseUrl = getSiteBaseUrl();
   const titleDefault = `${settings.store_name} — ${settings.store_tagline}`;
   return {
+    metadataBase: new URL(baseUrl),
     title: {
       default: titleDefault,
       template: `%s | ${settings.store_name}`,
     },
     description: settings.store_tagline,
+    alternates: {
+      canonical: "/",
+      types: {
+        "text/plain": "/llms.txt",
+      },
+    },
     icons: settings.favicon_url
       ? {
           icon: settings.favicon_url,
@@ -35,6 +44,9 @@ export async function generateMetadata(): Promise<Metadata> {
         }
       : undefined,
     openGraph: {
+      type: "website",
+      locale: "vi_VN",
+      siteName: settings.store_name,
       title: titleDefault,
       description: settings.store_tagline,
       images: settings.og_image_url ? [{ url: settings.og_image_url }] : undefined,

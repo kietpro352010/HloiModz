@@ -7,8 +7,9 @@ import { dispatchAdminAlert } from "@/lib/notifications/admin-alerts";
 import { getSiteSettings } from "@/lib/settings/site-settings";
 import { tryCreateClient } from "@/lib/supabase/server";
 import type { Json } from "@/lib/supabase/types";
+import { runAfterResponse } from "@/lib/utils/after-response";
 import { mapRpcErrorToVietnamese } from "@/lib/utils/errors";
-import { checkRateLimit } from "@/lib/utils/rate-limit";
+import { checkRateLimit, getClientIp } from "@/lib/utils/rate-limit";
 import {
   couponPreviewInputSchema,
   couponPreviewRpcResultSchema,
@@ -51,6 +52,16 @@ export async function validateCouponPreviewAction(input: {
     return {
       ok: false,
       error: parsed.error.issues[0]?.message ?? "Mã giảm giá không hợp lệ.",
+    };
+  }
+
+  const ctx = await getOptionalAuthContextFast();
+  const rlKey = ctx ? `uid:${ctx.userId}` : `ip:${await getClientIp()}`;
+  const rateLimit = await checkRateLimit("coupon", rlKey);
+  if (!rateLimit.allowed) {
+    return {
+      ok: false,
+      error: "Bạn thử mã giảm giá quá nhanh. Vui lòng chờ 1 phút.",
     };
   }
 
@@ -191,43 +202,39 @@ export async function purchaseProductAction(
   }
 
   if (!parsedRpc.data.idempotent) {
-    void (async () => {
-      try {
-        await dispatchAdminAlert({
-          kind: "order",
-          title: `Đơn hàng mới ${parsedRpc.data.order_code}`,
-          lines: [
-            `Số lượng: x${parsedRpc.data.quantity} • Tổng tiền: ${parsedRpc.data.total_amount.toLocaleString("vi-VN")} ₫`,
-            `Trạng thái: ${parsedRpc.data.status}${parsedRpc.data.is_preorder ? " (Đặt trước)" : ""}`,
-          ],
-        });
+    runAfterResponse(async () => {
+      await dispatchAdminAlert({
+        kind: "order",
+        title: `Đơn hàng mới ${parsedRpc.data.order_code}`,
+        lines: [
+          `Số lượng: x${parsedRpc.data.quantity} • Tổng tiền: ${parsedRpc.data.total_amount.toLocaleString("vi-VN")} ₫`,
+          `Trạng thái: ${parsedRpc.data.status}${parsedRpc.data.is_preorder ? " (Đặt trước)" : ""}`,
+        ],
+      });
 
-        if (typeof supabase.from === "function") {
-          const { data: prod } = await supabase
-            .from("products_public")
-            .select("name, product_mode, available_keys, low_stock_threshold")
-            .eq("id", parsed.data.productId)
-            .maybeSingle();
+      if (typeof supabase.from === "function") {
+        const { data: prod } = await supabase
+          .from("products_public")
+          .select("name, product_mode, available_keys, low_stock_threshold")
+          .eq("id", parsed.data.productId)
+          .maybeSingle();
 
-          if (
-            prod &&
-            prod.product_mode === "paid_auto" &&
-            prod.low_stock_threshold > 0 &&
-            prod.available_keys <= prod.low_stock_threshold
-          ) {
-            await dispatchAdminAlert({
-              kind: "low_stock",
-              title: `Cảnh báo sắp hết hàng: ${prod.name}`,
-              lines: [
-                `Tồn kho còn: ${prod.available_keys} key (ngưỡng <= ${prod.low_stock_threshold}).`,
-              ],
-            });
-          }
+        if (
+          prod &&
+          prod.product_mode === "paid_auto" &&
+          prod.low_stock_threshold > 0 &&
+          prod.available_keys <= prod.low_stock_threshold
+        ) {
+          await dispatchAdminAlert({
+            kind: "low_stock",
+            title: `Cảnh báo sắp hết hàng: ${prod.name}`,
+            lines: [
+              `Tồn kho còn: ${prod.available_keys} key (ngưỡng <= ${prod.low_stock_threshold}).`,
+            ],
+          });
         }
-      } catch {
-        // Không làm gián đoạn phản hồi đơn hàng nếu alert lỗi
       }
-    })();
+    });
   }
 
   await safeInvalidateCatalogCache();

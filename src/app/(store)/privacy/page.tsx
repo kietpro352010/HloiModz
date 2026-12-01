@@ -8,6 +8,9 @@ export const metadata: Metadata = {
   title: "Chính sách bảo mật",
   description:
     "Cam kết bảo vệ dữ liệu cá nhân theo Nghị định 13/2023/NĐ-CP tại HLoi Mods.",
+  alternates: {
+    canonical: "/privacy",
+  },
 };
 
 export default async function PrivacyPage() {

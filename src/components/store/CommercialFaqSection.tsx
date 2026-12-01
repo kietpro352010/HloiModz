@@ -1,5 +1,6 @@
 import { ChevronDown, LifeBuoy, ShieldCheck } from "lucide-react";
 import Link from "next/link";
+import { serializeJsonLd } from "@/lib/seo/site-url";
 import type { FaqItem } from "@/lib/validation/settings";
 
 export interface CommercialFaqSectionProps {
@@ -33,11 +34,30 @@ export function CommercialFaqSection({
     }
   })();
 
+  const faqJsonLd = {
+    "@context": "https://schema.org",
+    "@type": "FAQPage",
+    mainEntity: items.map((item) => ({
+      "@type": "Question",
+      name: item.question,
+      acceptedAnswer: {
+        "@type": "Answer",
+        text: item.answer,
+      },
+    })),
+  };
+
   return (
     <section
       aria-labelledby="faq-heading"
       className="mx-auto max-w-7xl px-4 py-10 sm:px-6"
     >
+      <script
+        type="application/ld+json"
+        dangerouslySetInnerHTML={{
+          __html: serializeJsonLd(faqJsonLd),
+        }}
+      />
       <div className="grid gap-8 rounded-2xl border border-white/[0.08] bg-[var(--bg-secondary)] p-6 sm:p-8 lg:grid-cols-12">
         <div className="space-y-4 lg:col-span-5">
           <p className="text-xs font-semibold uppercase tracking-wider text-[var(--accent-primary)]">

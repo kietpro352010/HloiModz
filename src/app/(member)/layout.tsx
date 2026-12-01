@@ -1,3 +1,4 @@
+import type { Metadata } from "next";
 import { Suspense, type ReactNode } from "react";
 import Loading from "@/app/loading";
 import { MemberSidebar } from "@/components/member/MemberSidebar";
@@ -12,6 +13,13 @@ import { getActiveMusicTracks } from "@/lib/catalog/music-tracks";
 import { getSafeThemeCssVars, getSiteSettings } from "@/lib/settings/site-settings";
 import { tryCreateClient } from "@/lib/supabase/server";
 import type { UserNotification } from "@/lib/supabase/types";
+
+export const metadata: Metadata = {
+  robots: {
+    index: false,
+    follow: false,
+  },
+};
 
 async function MemberGate({ children }: { children: ReactNode }) {
   const [ctx, settings, activeTracks, supabase] = await Promise.all([

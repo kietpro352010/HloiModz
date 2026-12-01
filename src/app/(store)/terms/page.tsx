@@ -7,6 +7,9 @@ import { getSiteSettings } from "@/lib/settings/site-settings";
 export const metadata: Metadata = {
   title: "Điều khoản sử dụng",
   description: "Quy định sử dụng tài khoản, ví điện tử và License Key tại HLoi Mods.",
+  alternates: {
+    canonical: "/terms",
+  },
 };
 
 export default async function TermsPage() {

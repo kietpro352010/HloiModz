@@ -16,6 +16,9 @@ export async function generateMetadata(): Promise<Metadata> {
   return {
     title: settings.storefront_content.store_title,
     description: settings.storefront_content.store_subtitle,
+    alternates: {
+      canonical: "/store",
+    },
   };
 }
 

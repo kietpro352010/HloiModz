@@ -1,9 +1,17 @@
 import { ExternalLink, ShieldAlert, ShieldCheck } from "lucide-react";
+import type { Metadata } from "next";
 import Link from "next/link";
 import { Suspense, type ReactNode } from "react";
 import Loading from "@/app/loading";
 import { AdminNav } from "@/components/admin/AdminNav";
 import { getAdminPageAccessOrRedirect } from "@/lib/auth/guards";
+
+export const metadata: Metadata = {
+  robots: {
+    index: false,
+    follow: false,
+  },
+};
 
 async function AdminGate({ children }: { children: ReactNode }) {
   const access = await getAdminPageAccessOrRedirect();

@@ -17,6 +17,9 @@ export const metadata: Metadata = {
   title: "Trạng thái Mod & License Key",
   description:
     "Theo dõi trạng thái hoạt động, phiên bản mới nhất, tồn kho key và link tải Loader chính thức của từng dịch vụ tại HLoi Mods.",
+  alternates: {
+    canonical: "/status",
+  },
 };
 
 async function StatusPageContent() {
