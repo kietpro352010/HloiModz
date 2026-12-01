@@ -23,6 +23,7 @@ export interface FreeProductClaimBoxProps {
   productName: string;
   productMode: "free_link" | "free_direct";
   isOnSale: boolean;
+  isMaintenance?: boolean;
   bypassUrl?: string | null;
   freeDirectCode?: string | null;
   freeInstruction?: string;
@@ -177,6 +178,7 @@ export function FreeProductClaimBox({
   productName,
   productMode,
   isOnSale,
+  isMaintenance = false,
   bypassUrl,
   freeDirectCode,
   freeInstruction = "",
@@ -202,11 +204,14 @@ export function FreeProductClaimBox({
         </span>
       </div>
 
-      {!isOnSale ? (
+      {!isOnSale || isMaintenance ? (
         <div className="flex items-start gap-2.5 rounded-xl border border-rose-500/30 bg-rose-500/10 p-3.5 text-xs text-rose-200">
           <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-rose-400" aria-hidden="true" />
           <span>
-            Gói miễn phí <strong>{productName}</strong> hiện đang tạm ngưng phát hành. Vui lòng quay lại sau.
+            Gói miễn phí <strong>{productName}</strong>{" "}
+            {isMaintenance
+              ? "đang tạm khóa để bảo trì kỹ thuật. Vui lòng quay lại sau."
+              : "hiện đang tạm ngưng phát hành. Vui lòng quay lại sau."}
           </span>
         </div>
       ) : (

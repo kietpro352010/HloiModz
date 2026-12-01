@@ -24,43 +24,47 @@ async function LibraryContent() {
 
   if (!supabase) {
     return (
-      <main>
+      <div>
         <ErrorState
           title="Hệ thống tạm thời gián đoạn"
           message="Không thể tải Kho đã mua lúc này. Vui lòng thử lại sau."
         />
-      </main>
+      </div>
     );
   }
 
-  const [{ data: orders, error: ordersError }, { data: keys }] =
-    await Promise.all([
-      supabase
-        .from("orders")
-        .select("*")
-        .eq("user_id", ctx.userId)
-        .in("status", ["completed", "in_progress", "pending_approval"])
-        .order("created_at", { ascending: false })
-        .limit(60),
-      supabase
-        .from("product_keys")
-        .select("id, order_id, key_value, status, sold_at")
-        .eq("sold_to", ctx.userId)
-        .eq("status", "sold")
-        .order("sold_at", { ascending: false })
-        .limit(200),
-    ]);
+  const { data: orders, error: ordersError } = await supabase
+    .from("orders")
+    .select("*")
+    .eq("user_id", ctx.userId)
+    .in("status", ["completed", "in_progress", "pending_approval"])
+    .order("created_at", { ascending: false })
+    .limit(60);
 
   if (ordersError) {
     return (
-      <main>
+      <div>
         <ErrorState
           title="Không thể tải Kho sản phẩm"
           message="Đã xảy ra lỗi khi đọc dữ liệu đơn hàng của bạn."
         />
-      </main>
+      </div>
     );
   }
+
+  const orderList = orders ?? [];
+  const orderIds = orderList.map((o) => o.id);
+  const { data: keys } =
+    orderIds.length > 0
+      ? await supabase
+          .from("product_keys")
+          .select("id, order_id, key_value, status, sold_at")
+          .eq("sold_to", ctx.userId)
+          .eq("status", "sold")
+          .in("order_id", orderIds)
+          .order("sold_at", { ascending: false })
+          .limit(600)
+      : { data: [] };
 
   const keysByOrderId = new Map<
     string,
@@ -78,15 +82,15 @@ async function LibraryContent() {
     keysByOrderId.set(keyRow.order_id, list);
   }
 
-  const entries: LibraryOrderWithKeys[] = (orders ?? []).map((order) => ({
+  const entries: LibraryOrderWithKeys[] = orderList.map((order) => ({
     order,
     keys: keysByOrderId.get(order.id) ?? [],
   }));
 
   return (
-    <main>
+    <div>
       <LibraryClient entries={entries} />
-    </main>
+    </div>
   );
 }
 

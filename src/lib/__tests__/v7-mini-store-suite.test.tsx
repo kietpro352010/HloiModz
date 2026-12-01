@@ -37,6 +37,7 @@ const MIGRATION_FILES = [
   "supabase/migrations/202611300009_v5_2_auto_bank_webhook.sql",
   "supabase/migrations/202611300010_v6_0_coupons_tickets_variants_status.sql",
   "supabase/migrations/202611300011_v7_0_mini_store_commerce.sql",
+  "supabase/migrations/202612010012_v7_3_audit_fixes.sql",
 ];
 
 const MEMBER_A_ID = "aaaa1111-1111-4111-8111-111111117001";
@@ -155,8 +156,8 @@ describe("v7.0 Mini-Store Suite — Privacy, Flash Sale/Tiers, Service/SLA, Pre-
       await db.query(
         `INSERT INTO public.wallet_transactions (user_id, type, amount, balance_before, balance_after, note, actor_id)
          VALUES
-           ($1::uuid, 'admin_credit', 1000000, 0, 1000000, 'Seed v7 Member A', $3::uuid),
-           ($2::uuid, 'admin_credit', 1000000, 0, 1000000, 'Seed v7 Member B', $3::uuid)`,
+           ($1::uuid, 'deposit', 1000000, 0, 1000000, 'Seed v7 Member A', $3::uuid),
+           ($2::uuid, 'deposit', 1000000, 0, 1000000, 'Seed v7 Member B', $3::uuid)`,
         [MEMBER_A_ID, MEMBER_B_ID, ADMIN_ID]
       );
 

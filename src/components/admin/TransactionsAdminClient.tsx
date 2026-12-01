@@ -80,6 +80,7 @@ interface TransactionsAdminClientProps {
     canLedger: boolean;
     canAudit: boolean;
   };
+  bankWebhookConfigured?: boolean;
   deposits: AdminDepositItem[];
   withdrawals?: AdminWithdrawalItem[];
   ledger: AdminLedgerItem[];
@@ -110,6 +111,7 @@ export function TransactionsAdminClient({
   totalPages,
   totalItems,
   permissions,
+  bankWebhookConfigured = false,
   deposits,
   withdrawals = [],
   ledger,
@@ -451,13 +453,17 @@ export function TransactionsAdminClient({
           </Link>
         )}
 
-        {(activeTab === "deposits" || activeTab === "ledger") && (
+        {(activeTab === "deposits" ||
+          activeTab === "withdrawals" ||
+          activeTab === "ledger") && (
           <button
             type="button"
             disabled={
               activeTab === "deposits"
                 ? deposits.length === 0
-                : ledger.length === 0
+                : activeTab === "withdrawals"
+                  ? withdrawals.length === 0
+                  : ledger.length === 0
             }
             onClick={() => {
               if (activeTab === "deposits") {
@@ -476,7 +482,9 @@ export function TransactionsAdminClient({
                   deposits.map((d) => [
                     d.app_trans_id,
                     d.provider === "manual_bank"
-                      ? "Chuyen khoan duyet tay"
+                      ? bankWebhookConfigured
+                        ? "Chuyen khoan VietQR"
+                        : "Chuyen khoan duyet tay"
                       : "ZaloPay QR",
                     d.transfer_note ?? "",
                     d.userEmail,
@@ -484,6 +492,34 @@ export function TransactionsAdminClient({
                     DEPOSIT_STATUS_LABELS[d.status],
                     d.error_note ?? d.user_note ?? "",
                     d.created_at,
+                  ])
+                );
+              } else if (activeTab === "withdrawals") {
+                downloadUtf8Csv(
+                  `hloi-withdrawals-page-${currentPage}.csv`,
+                  [
+                    "Ma yeu cau",
+                    "Nguoi dung",
+                    "Ngan hang",
+                    "So tai khoan",
+                    "Chu tai khoan",
+                    "So tien rut (VND)",
+                    "Trang thai",
+                    "Ghi chu khach",
+                    "Phan hoi Admin",
+                    "Thoi gian tao",
+                  ],
+                  withdrawals.map((w) => [
+                    w.request_code,
+                    w.userEmail,
+                    w.bank_name,
+                    w.account_number,
+                    w.account_holder,
+                    w.amount,
+                    WITHDRAWAL_STATUS_LABELS[w.status],
+                    w.user_note ?? "",
+                    w.admin_note ?? "",
+                    w.created_at,
                   ])
                 );
               } else {
@@ -560,7 +596,9 @@ export function TransactionsAdminClient({
                             )}
                             <span>
                               {isManual
-                                ? "Chuyển khoản duyệt tay"
+                                ? bankWebhookConfigured
+                                  ? "Chuyển khoản VietQR"
+                                  : "Chuyển khoản duyệt tay"
                                 : "ZaloPay QR"}
                             </span>
                           </span>
@@ -705,7 +743,9 @@ export function TransactionsAdminClient({
                                 )}
                                 <span>
                                   {isManual
-                                    ? "Chuyển khoản duyệt tay"
+                                    ? bankWebhookConfigured
+                                      ? "Chuyển khoản VietQR"
+                                      : "Chuyển khoản duyệt tay"
                                     : "ZaloPay QR"}
                                 </span>
                               </span>

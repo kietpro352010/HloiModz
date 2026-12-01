@@ -70,7 +70,7 @@ async function CouponsAdminContent() {
     supabase
       .from("products")
       .select("id, name")
-      .in("product_mode", ["paid_auto", "paid_manual"])
+      .in("product_mode", ["paid_auto", "paid_manual", "service"])
       .order("sort_order", { ascending: true })
       .limit(200),
   ]);

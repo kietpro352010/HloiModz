@@ -7,9 +7,19 @@ import { getOptionalAuthContextFast } from "@/lib/auth/optional-auth";
 import { dispatchAdminAlert } from "@/lib/notifications/admin-alerts";
 import { tryCreateAdminClient } from "@/lib/supabase/admin";
 import { tryCreateClient } from "@/lib/supabase/server";
-import type { Json, PublicHintCoupon } from "@/lib/supabase/types";
+import type {
+  Json,
+  ProductMode,
+  PublicHintCoupon,
+  ServiceFieldConfig,
+  VolumeTierConfig,
+} from "@/lib/supabase/types";
 import { runAfterResponse } from "@/lib/utils/after-response";
-import { resolveEffectiveUnitPriceClient } from "@/lib/utils/credential-format";
+import {
+  parseServiceFields,
+  parseVolumeTiers,
+  resolveEffectiveUnitPriceClient,
+} from "@/lib/utils/credential-format";
 import { mapRpcErrorToVietnamese } from "@/lib/utils/errors";
 import { checkRateLimit, getClientIp } from "@/lib/utils/rate-limit";
 import { escapeIlikePattern } from "@/lib/utils/store-search";
@@ -309,6 +319,7 @@ export async function checkoutCartAction(
   try {
     const { invalidateCatalogCache } = await import("@/lib/catalog/store-catalog");
     invalidateCatalogCache();
+    revalidatePath("/");
     revalidatePath("/orders");
     revalidatePath("/library");
     revalidatePath("/store");
@@ -344,4 +355,126 @@ export async function checkoutCartAction(
       idempotent: parsedRpc.data.idempotent,
     },
   };
+}
+
+export interface SyncCartProductSnapshot {
+  productId: string;
+  slug: string;
+  name: string;
+  thumbnailUrl: string | null;
+  productMode: Exclude<ProductMode, "free_link" | "free_direct">;
+  unitPrice: number;
+  flashSalePrice: number | null;
+  flashSaleEndsAt: string | null;
+  volumeTiers: VolumeTierConfig[];
+  serviceFields: ServiceFieldConfig[];
+  slaHours: number | null;
+  slaLabel: string;
+  allowPreorder: boolean;
+  availableKeys: number;
+  isAvailable: boolean;
+  unavailableReason: string | null;
+}
+
+const syncCartProductsSchema = z.object({
+  productIds: z.array(z.string().uuid()).min(1).max(10),
+});
+
+export async function syncCartProductsAction(
+  productIds: string[]
+): Promise<{
+  ok: boolean;
+  items: SyncCartProductSnapshot[];
+  missingIds: string[];
+}> {
+  const parsed = syncCartProductsSchema.safeParse({ productIds });
+  if (!parsed.success) {
+    return { ok: false, items: [], missingIds: [] };
+  }
+
+  const uniqueIds = Array.from(new Set(parsed.data.productIds));
+  const client = tryCreateAdminClient() ?? (await tryCreateClient());
+  if (!client) {
+    return { ok: false, items: [], missingIds: [] };
+  }
+
+  const { data, error } = await client
+    .from("products_public")
+    .select(
+      "id, slug, name, thumbnail_url, product_mode, operational_status, is_on_sale, available_keys, price, flash_sale_price, flash_sale_ends_at, volume_tiers, service_fields, sla_hours, sla_label, allow_preorder"
+    )
+    .in("id", uniqueIds);
+
+  if (error || !data) {
+    return { ok: false, items: [], missingIds: [] };
+  }
+
+  const foundIds = new Set<string>();
+  const items: SyncCartProductSnapshot[] = [];
+
+  for (const row of data) {
+    foundIds.add(row.id);
+    const mode = row.product_mode ?? "paid_auto";
+    if (mode === "free_link" || mode === "free_direct") {
+      items.push({
+        productId: row.id,
+        slug: row.slug,
+        name: row.name,
+        thumbnailUrl: row.thumbnail_url ?? null,
+        productMode: "paid_auto",
+        unitPrice: 0,
+        flashSalePrice: null,
+        flashSaleEndsAt: null,
+        volumeTiers: [],
+        serviceFields: [],
+        slaHours: null,
+        slaLabel: "",
+        allowPreorder: false,
+        availableKeys: 0,
+        isAvailable: false,
+        unavailableReason: "Sản phẩm đã chuyển sang miễn phí — không cần thanh toán qua giỏ.",
+      });
+      continue;
+    }
+
+    const opStatus = row.operational_status ?? "working";
+    const allowPreorder = row.allow_preorder === true;
+    const availableKeys = Number(row.available_keys ?? 0);
+    let isAvailable = true;
+    let unavailableReason: string | null = null;
+
+    if (opStatus === "maintenance") {
+      isAvailable = false;
+      unavailableReason = "Sản phẩm đang bảo trì kỹ thuật.";
+    } else if (!row.is_on_sale) {
+      isAvailable = false;
+      unavailableReason = "Sản phẩm tạm ngừng kinh doanh.";
+    } else if (mode === "paid_auto" && !allowPreorder && availableKeys < 1) {
+      isAvailable = false;
+      unavailableReason = "Sản phẩm tạm hết key trong kho.";
+    }
+
+    items.push({
+      productId: row.id,
+      slug: row.slug,
+      name: row.name,
+      thumbnailUrl: row.thumbnail_url ?? null,
+      productMode: mode,
+      unitPrice: Number(row.price ?? 0),
+      flashSalePrice:
+        typeof row.flash_sale_price === "number" ? row.flash_sale_price : null,
+      flashSaleEndsAt: row.flash_sale_ends_at ?? null,
+      volumeTiers: parseVolumeTiers(row.volume_tiers),
+      serviceFields: parseServiceFields(row.service_fields),
+      slaHours: typeof row.sla_hours === "number" ? row.sla_hours : null,
+      slaLabel: typeof row.sla_label === "string" ? row.sla_label : "",
+      allowPreorder,
+      availableKeys,
+      isAvailable,
+      unavailableReason,
+    });
+  }
+
+  const missingIds = uniqueIds.filter((id) => !foundIds.has(id));
+  return { ok: true, items, missingIds };
 }

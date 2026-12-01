@@ -6,7 +6,6 @@ import {
   Building2,
   Check,
   CheckCircle2,
-  Clock,
   Copy,
   Globe,
   Image as ImageIcon,
@@ -25,11 +24,11 @@ import {
   Zap,
 } from "lucide-react";
 import Image from "next/image";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
 import {
   saveGeneralSettingsAction,
-  saveOperationsQuickSettingsAction,
   savePrivateAlertSettingsAction,
   testAdminAlertAction,
 } from "@/app/admin/settings/actions";
@@ -140,18 +139,6 @@ export function SettingsAdminClient({
   const [policies, setPolicies] = useState(initialSettings.policies);
   const [alertSettings, setAlertSettings] =
     useState<PrivateAlertSettings>(initialAlertSettings);
-  const [workingHoursStart, setWorkingHoursStart] = useState(
-    initialSettings.support.working_hours_start ?? "08:00"
-  );
-  const [workingHoursEnd, setWorkingHoursEnd] = useState(
-    initialSettings.support.working_hours_end ?? "23:00"
-  );
-  const [antiPhishingNote, setAntiPhishingNote] = useState(
-    initialSettings.support.anti_phishing_note ?? ""
-  );
-  const [showRecentSalesToast, setShowRecentSalesToast] = useState(
-    Boolean(initialSettings.homepage_sections.show_recent_sales_toast)
-  );
   const [activeTab, setActiveTab] = useState<
     "general" | "payment" | "footer" | "policies" | "alerts"
   >("general");
@@ -263,26 +250,12 @@ export function SettingsAdminClient({
     });
   };
 
-  const handleSaveOperations = () => {
-    setFeedback(null);
-    startTransition(async () => {
-      const res = await saveOperationsQuickSettingsAction({
-        working_hours_start: workingHoursStart,
-        working_hours_end: workingHoursEnd,
-        anti_phishing_note: antiPhishingNote,
-        show_recent_sales_toast: showRecentSalesToast,
-      });
-      setFeedback({ type: res.ok ? "success" : "error", text: res.message });
-      if (res.ok) router.refresh();
-    });
-  };
-
   const SETTINGS_TABS = [
     { key: "general", label: "1. Thương hiệu & Chung" },
     { key: "payment", label: "2. Thanh toán & Hạn mức" },
     { key: "footer", label: "3. Chân trang (Footer)" },
     { key: "policies", label: "4. Điều khoản & Chính sách" },
-    { key: "alerts", label: "5. Thông báo & Vận hành" },
+    { key: "alerts", label: "5. Bot Cảnh báo (Telegram / Discord)" },
   ] as const;
 
   return (
@@ -1445,81 +1418,21 @@ export function SettingsAdminClient({
             </div>
           </section>
 
-          {/* Operations, Support Hours & Social Proof Toast */}
-          <section className="space-y-4 rounded-2xl border border-white/[0.08] bg-[#121217] p-5 sm:p-6">
-            <div className="flex flex-wrap items-center justify-between gap-2 border-b border-white/[0.08] pb-3">
-              <div className="flex items-center gap-2">
-                <Clock className="h-5 w-5 text-emerald-400" />
-                <div>
-                  <h2 className="text-base font-bold text-[#FAFAFA]">
-                    Giờ làm việc, Chống giả mạo &amp; Thông báo đơn mới
-                  </h2>
-                  <p className="text-[11px] text-zinc-400">
-                    Hiển thị trạng thái Online/Offline trên nút Hỗ trợ nổi và góc popup khách vừa mua ẩn danh.
-                  </p>
-                </div>
-              </div>
-              <button
-                type="button"
-                disabled={isPending}
-                onClick={handleSaveOperations}
-                className="inline-flex items-center gap-1.5 rounded-lg border border-emerald-500/40 bg-emerald-500/20 px-4 py-2 font-semibold text-emerald-100 hover:bg-emerald-500/30 disabled:opacity-50"
-              >
-                <Save className="h-3.5 w-3.5" />
-                <span>Lưu vận hành nhanh</span>
-              </button>
-            </div>
-
-            <div className="grid gap-4 sm:grid-cols-2">
-              <div className="space-y-1">
-                <label className="block font-medium text-slate-200">
-                  Giờ mở cửa (UTC+7, HH:MM)
-                </label>
-                <input
-                  type="text"
-                  value={workingHoursStart}
-                  onChange={(e) => setWorkingHoursStart(e.target.value)}
-                  placeholder="08:00"
-                  className="w-full rounded-xl border border-white/10 bg-[#06060A] px-3 py-2 font-mono text-[#F8FAFC]"
-                />
-              </div>
-              <div className="space-y-1">
-                <label className="block font-medium text-slate-200">
-                  Giờ nghỉ (UTC+7, HH:MM)
-                </label>
-                <input
-                  type="text"
-                  value={workingHoursEnd}
-                  onChange={(e) => setWorkingHoursEnd(e.target.value)}
-                  placeholder="23:00"
-                  className="w-full rounded-xl border border-white/10 bg-[#06060A] px-3 py-2 font-mono text-[#F8FAFC]"
-                />
-              </div>
-            </div>
-
+          <section className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-white/[0.08] bg-[#121217] p-5">
             <div className="space-y-1">
-              <label className="block font-medium text-slate-200">
-                Cảnh báo chống giả mạo Admin (hiển thị trong Smart Support Launcher)
-              </label>
-              <input
-                type="text"
-                maxLength={240}
-                value={antiPhishingNote}
-                onChange={(e) => setAntiPhishingNote(e.target.value)}
-                className="w-full rounded-xl border border-white/10 bg-[#06060A] px-3 py-2 text-[#F8FAFC]"
-              />
+              <h2 className="text-sm font-bold text-[#FAFAFA]">
+                Giờ làm việc, Chống giả mạo &amp; Social Proof Toast
+              </h2>
+              <p className="text-[11px] text-zinc-400">
+                Các thiết lập vận hành này được quản lý tập trung tại trang Giao diện &amp; Trưng bày để tránh chỉnh trùng lặp.
+              </p>
             </div>
-
-            <label className="flex items-center gap-2 rounded-xl border border-white/10 bg-[#06060A] p-3 text-slate-200">
-              <input
-                type="checkbox"
-                checked={showRecentSalesToast}
-                onChange={(e) => setShowRecentSalesToast(e.target.checked)}
-              />
-              <span>
-                Bật popup thông báo khách vừa mua ẩn danh trên Storefront (Social Proof Toast)
-              </span>
-            </label>
+            <Link
+              href="/admin/appearance"
+              className="inline-flex h-9 shrink-0 items-center gap-1.5 rounded-xl border border-[#8B5CF6]/40 bg-[#8B5CF6]/15 px-3.5 text-xs font-semibold text-violet-200 transition hover:bg-[#8B5CF6]/25"
+            >
+              <span>Mở Giao diện &amp; Vận hành</span>
+            </Link>
           </section>
         </div>
       )}

@@ -78,34 +78,44 @@ async function OrdersAdminContent({
 
   const initialPage = getPaginationRange(pageParam, DEFAULT_PAGE_SIZE);
 
-  let query = supabase
-    .from("orders")
-    .select("*", { count: "exact" })
-    .order("created_at", { ascending: false });
-
+  let matchingUserIds: string[] = [];
   if (q) {
-    const escaped = `"%${escapeIlikePattern(q)}%"`;
-    const { data: matchingProfiles } = await supabase
-      .from("profiles")
-      .select("id")
-      .or(`username.ilike.${escaped},email.ilike.${escaped}`)
-      .limit(50);
-
-    const matchingUserIds = (matchingProfiles ?? []).map((p) => p.id);
-    const orParts = [
-      `order_code.ilike.${escaped}`,
-      `customer_note.ilike.${escaped}`,
-    ];
-    if (matchingUserIds.length > 0) {
-      orParts.push(`user_id.in.(${matchingUserIds.join(",")})`);
+    const userNeedle = q.startsWith("@") ? q.slice(1).trim() : q;
+    if (userNeedle.length > 0) {
+      const userEscaped = `"%${escapeIlikePattern(userNeedle)}%"`;
+      const { data: matchingProfiles } = await supabase
+        .from("profiles")
+        .select("id")
+        .or(`username.ilike.${userEscaped},email.ilike.${userEscaped}`)
+        .limit(50);
+      matchingUserIds = (matchingProfiles ?? []).map((p) => p.id);
     }
-    query = query.or(orParts.join(","));
-  }
-  if (statusFilter) {
-    query = query.eq("status", statusFilter);
   }
 
-  const { data, count, error } = await query.range(
+  const buildOrdersQuery = (withCount: boolean) => {
+    let query = supabase
+      .from("orders")
+      .select("*", withCount ? { count: "exact" } : undefined)
+      .order("created_at", { ascending: false });
+
+    if (q) {
+      const escaped = `"%${escapeIlikePattern(q)}%"`;
+      const orParts = [
+        `order_code.ilike.${escaped}`,
+        `customer_note.ilike.${escaped}`,
+      ];
+      if (matchingUserIds.length > 0) {
+        orParts.push(`user_id.in.(${matchingUserIds.join(",")})`);
+      }
+      query = query.or(orParts.join(","));
+    }
+    if (statusFilter) {
+      query = query.eq("status", statusFilter);
+    }
+    return query;
+  };
+
+  const { data, count, error } = await buildOrdersQuery(true).range(
     initialPage.from,
     initialPage.to
   );
@@ -119,9 +129,18 @@ async function OrdersAdminContent({
     );
   }
 
-  const rows = data ?? [];
+  let rows = data ?? [];
   const totalCount = count ?? 0;
   const clamped = getPaginationRange(pageParam, DEFAULT_PAGE_SIZE, totalCount);
+  if (totalCount > 0 && clamped.page < initialPage.page) {
+    const { data: clampedRows } = await buildOrdersQuery(false).range(
+      clamped.from,
+      clamped.to
+    );
+    if (clampedRows) {
+      rows = clampedRows;
+    }
+  }
 
   const userIds = Array.from(new Set(rows.map((r) => r.user_id)));
   const productIds = Array.from(new Set(rows.map((r) => r.product_id)));

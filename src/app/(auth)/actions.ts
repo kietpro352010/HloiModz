@@ -12,14 +12,10 @@ import { tryCreateClient } from "@/lib/supabase/server";
 import { checkRateLimit, getClientIp } from "@/lib/utils/rate-limit";
 import { sanitizeNextPath } from "@/lib/utils/redirect";
 import {
-  forgotPasswordSchema,
   loginSchema,
   registerSchema,
-  resetPasswordSchema,
-  type ForgotPasswordInput,
   type LoginInput,
   type RegisterInput,
-  type ResetPasswordInput,
 } from "@/lib/validation/auth";
 
 const DEFAULT_ADMIN_INITIAL_PASSWORD = "@Admin123";
@@ -29,6 +25,7 @@ export interface AuthActionResult {
   message?: string;
   fieldErrors?: Record<string, string[]>;
   configured?: boolean;
+  requiresManualLogin?: boolean;
 }
 
 function mapZodIssues(
@@ -340,9 +337,10 @@ async function performRegister(
   }
 
   return {
-    ok: !options.redirectOnSuccess ? false : true,
+    ok: !options.redirectOnSuccess ? true : true,
+    requiresManualLogin: !options.redirectOnSuccess,
     message:
-      "Đăng ký thành công! Bạn có thể đăng nhập ngay bằng tên đăng nhập vừa tạo.",
+      "Tạo tài khoản thành công! Vui lòng đăng nhập bằng tên đăng nhập vừa tạo.",
   };
 }
 
@@ -356,97 +354,6 @@ export async function inlineRegisterAction(
   input: RegisterInput
 ): Promise<AuthActionResult> {
   return performRegister(input, { redirectOnSuccess: false });
-}
-
-export async function forgotPasswordAction(
-  input: ForgotPasswordInput
-): Promise<AuthActionResult> {
-  const ip = await getClientIp();
-  const rl = await checkRateLimit("auth", `forgot:${ip}`);
-  if (!rl.allowed) {
-    return {
-      ok: false,
-      message: "Bạn thao tác quá nhanh. Vui lòng thử lại sau 1 phút.",
-    };
-  }
-
-  const parsed = forgotPasswordSchema.safeParse(input);
-  if (!parsed.success) {
-    return {
-      ok: false,
-      message: "Tên đăng nhập không hợp lệ.",
-      fieldErrors: mapZodIssues(parsed.error.issues),
-    };
-  }
-
-  return {
-    ok: false,
-    message:
-      "Hệ thống sử dụng Tên đăng nhập (không dùng Gmail). Vui lòng liên hệ Admin tại trang Hỗ trợ để được cấp lại mật khẩu.",
-  };
-}
-
-export async function resetPasswordAction(
-  input: ResetPasswordInput
-): Promise<AuthActionResult> {
-  const ip = await getClientIp();
-  const rl = await checkRateLimit("auth", `reset:${ip}`);
-  if (!rl.allowed) {
-    return {
-      ok: false,
-      message: "Bạn thao tác quá nhanh. Vui lòng thử lại sau 1 phút.",
-    };
-  }
-
-  const parsed = resetPasswordSchema.safeParse(input);
-  if (!parsed.success) {
-    return {
-      ok: false,
-      message: "Vui lòng kiểm tra lại mật khẩu mới.",
-      fieldErrors: mapZodIssues(parsed.error.issues),
-    };
-  }
-
-  const supabase = await tryCreateClient();
-  if (!supabase) {
-    return {
-      ok: false,
-      configured: false,
-      message:
-        "Chưa cấu hình Supabase Auth (thiếu NEXT_PUBLIC_SUPABASE_URL hoặc NEXT_PUBLIC_SUPABASE_ANON_KEY).",
-    };
-  }
-
-  const {
-    data: { user },
-    error: userError,
-  } = await supabase.auth.getUser();
-
-  if (userError || !user) {
-    return {
-      ok: false,
-      message:
-        "Phiên đổi mật khẩu đã hết hạn hoặc bạn chưa đăng nhập. Vui lòng đăng nhập để đổi mật khẩu trong Tài khoản.",
-    };
-  }
-
-  const { error } = await supabase.auth.updateUser({
-    password: parsed.data.password,
-  });
-
-  if (error) {
-    return {
-      ok: false,
-      message:
-        "Không thể cập nhật mật khẩu mới. Vui lòng chọn mật khẩu mạnh hơn.",
-    };
-  }
-
-  return {
-    ok: true,
-    message:
-      "Đặt lại mật khẩu thành công. Bạn có thể tiếp tục sử dụng tài khoản.",
-  };
 }
 
 export async function logoutAction(): Promise<never> {

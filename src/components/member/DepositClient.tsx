@@ -84,13 +84,22 @@ function isSafeBankQrUrl(value: string | null | undefined): value is string {
   }
 }
 
-function getProviderLabel(provider: string): string {
-  return provider === "manual_bank" ? "Chuyển khoản duyệt tay" : "ZaloPay QR";
+function getProviderLabel(
+  provider: string,
+  bankWebhookConfigured = false
+): string {
+  if (provider === "manual_bank") {
+    return bankWebhookConfigured ? "Chuyển khoản VietQR" : "Chuyển khoản duyệt tay";
+  }
+  return "ZaloPay QR";
 }
 
-function getDepositStatusLabel(dep: Deposit): string {
+function getDepositStatusLabel(
+  dep: Deposit,
+  bankWebhookConfigured = false
+): string {
   if (dep.provider === "manual_bank" && dep.status === "pending") {
-    return "Chờ Admin duyệt";
+    return bankWebhookConfigured ? "Chờ chuyển khoản" : "Chờ Admin duyệt";
   }
   return DEPOSIT_STATUS_LABELS[dep.status];
 }
@@ -707,55 +716,57 @@ export function DepositClient({
           </div>
 
           {/* Deposit Method Tabs */}
-          <div
-            role="tablist"
-            aria-label="Phương thức nạp tiền"
-            className="mt-4 grid grid-cols-1 gap-2 sm:grid-cols-2"
-          >
-            <button
-              type="button"
-              role="tab"
-              id="tab-manual-bank"
-              aria-selected={activeTab === "manual_bank"}
-              aria-controls="panel-manual-bank"
-              onClick={() => {
-                setActiveTab("manual_bank");
-                setFormError(null);
-              }}
-              className={`flex items-center justify-center gap-2 rounded-xl border px-3 py-2.5 text-xs font-semibold transition ${
-                activeTab === "manual_bank"
-                  ? "border-[var(--accent-primary)] bg-[var(--accent-primary)]/20 text-white"
-                  : "border-white/10 bg-[var(--bg-primary)] text-slate-300 hover:border-white/25 hover:text-white"
-              }`}
+          {(zalopayConfigured || !resolvedBankInfo.enabled) && (
+            <div
+              role="tablist"
+              aria-label="Phương thức nạp tiền"
+              className="mt-4 grid grid-cols-1 gap-2 sm:grid-cols-2"
             >
-              <Building2 className="h-4 w-4 shrink-0" aria-hidden="true" />
-              <span className="truncate">
-                {bankWebhookConfigured
-                  ? "Chuyển khoản Ngân hàng VietQR (Tự động)"
-                  : "Chuyển khoản Ngân hàng (Admin duyệt tay)"}
-              </span>
-            </button>
+              <button
+                type="button"
+                role="tab"
+                id="tab-manual-bank"
+                aria-selected={activeTab === "manual_bank"}
+                aria-controls="panel-manual-bank"
+                onClick={() => {
+                  setActiveTab("manual_bank");
+                  setFormError(null);
+                }}
+                className={`flex items-center justify-center gap-2 rounded-xl border px-3 py-2.5 text-xs font-semibold transition ${
+                  activeTab === "manual_bank"
+                    ? "border-[var(--accent-primary)] bg-[var(--accent-primary)]/20 text-white"
+                    : "border-white/10 bg-[var(--bg-primary)] text-slate-300 hover:border-white/25 hover:text-white"
+                }`}
+              >
+                <Building2 className="h-4 w-4 shrink-0" aria-hidden="true" />
+                <span className="truncate">
+                  {bankWebhookConfigured
+                    ? "Chuyển khoản Ngân hàng VietQR (Tự động)"
+                    : "Chuyển khoản Ngân hàng (Admin duyệt tay)"}
+                </span>
+              </button>
 
-            <button
-              type="button"
-              role="tab"
-              id="tab-zalopay"
-              aria-selected={activeTab === "zalopay"}
-              aria-controls="panel-zalopay"
-              onClick={() => {
-                setActiveTab("zalopay");
-                setFormError(null);
-              }}
-              className={`flex items-center justify-center gap-2 rounded-xl border px-3 py-2.5 text-xs font-semibold transition ${
-                activeTab === "zalopay"
-                  ? "border-[var(--accent-primary)] bg-[var(--accent-primary)]/20 text-white"
-                  : "border-white/10 bg-[var(--bg-primary)] text-slate-300 hover:border-white/25 hover:text-white"
-              }`}
-            >
-              <QrCode className="h-4 w-4 shrink-0" aria-hidden="true" />
-              <span className="truncate">ZaloPay QR (Tự động)</span>
-            </button>
-          </div>
+              <button
+                type="button"
+                role="tab"
+                id="tab-zalopay"
+                aria-selected={activeTab === "zalopay"}
+                aria-controls="panel-zalopay"
+                onClick={() => {
+                  setActiveTab("zalopay");
+                  setFormError(null);
+                }}
+                className={`flex items-center justify-center gap-2 rounded-xl border px-3 py-2.5 text-xs font-semibold transition ${
+                  activeTab === "zalopay"
+                    ? "border-[var(--accent-primary)] bg-[var(--accent-primary)]/20 text-white"
+                    : "border-white/10 bg-[var(--bg-primary)] text-slate-300 hover:border-white/25 hover:text-white"
+                }`}
+              >
+                <QrCode className="h-4 w-4 shrink-0" aria-hidden="true" />
+                <span className="truncate">ZaloPay QR (Tự động)</span>
+              </button>
+            </div>
+          )}
 
           {pendingCount >= MAX_PENDING_DEPOSITS_PER_USER && (
             <div className="mt-4 flex items-start gap-2.5 rounded-xl border border-amber-500/30 bg-amber-500/10 p-3 text-xs text-amber-200">
@@ -1089,7 +1100,11 @@ export function DepositClient({
                   ) : (
                     <>
                       <Send className="h-4 w-4" />
-                      <span>Tạo yêu cầu nạp tiền (Chờ duyệt)</span>
+                      <span>
+                        {bankWebhookConfigured
+                          ? "Tạo mã VietQR nạp tiền (Tự động)"
+                          : "Tạo yêu cầu nạp tiền (Chờ duyệt)"}
+                      </span>
                     </>
                   )}
                 </button>
@@ -1202,14 +1217,16 @@ export function DepositClient({
           <div className="flex items-center justify-between gap-3 border-b border-white/10 pb-4">
             <h2 className="text-base font-bold text-[var(--text-primary)]">
               {activeDeposit?.provider === "manual_bank"
-                ? "Chi tiết chuyển khoản duyệt tay"
+                ? bankWebhookConfigured
+                  ? "Chi tiết nạp VietQR"
+                  : "Chi tiết chuyển khoản duyệt tay"
                 : "Chi tiết thanh toán ZaloPay"}
             </h2>
             {activeDeposit && (
               <span
                 className={`rounded-full border px-2.5 py-0.5 text-xs font-medium ${getStatusBadgeClass(activeDeposit.status)}`}
               >
-                {getDepositStatusLabel(activeDeposit)}
+                {getDepositStatusLabel(activeDeposit, bankWebhookConfigured)}
               </span>
             )}
           </div>
@@ -1223,8 +1240,9 @@ export function DepositClient({
                 Chưa có giao dịch đang mở
               </p>
               <p className="mt-1 max-w-xs text-xs text-slate-400">
-                Tạo yêu cầu nạp tiền chuyển khoản hoặc mã QR ZaloPay ở cột bên
-                trái, hoặc chọn một giao dịch trong lịch sử bên dưới.
+                {zalopayConfigured
+                  ? "Tạo yêu cầu nạp tiền chuyển khoản hoặc mã QR ZaloPay ở cột bên trái, hoặc chọn một giao dịch trong lịch sử bên dưới."
+                  : "Tạo yêu cầu nạp tiền chuyển khoản VietQR ở cột bên trái, hoặc chọn một giao dịch trong lịch sử bên dưới."}
               </p>
             </div>
           ) : (
@@ -1232,7 +1250,7 @@ export function DepositClient({
               <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-white/10 bg-[var(--bg-primary)] p-3.5 text-xs">
                 <div className="min-w-0">
                   <p className="text-slate-400">
-                    Mã giao dịch · {getProviderLabel(activeDeposit.provider)}
+                    Mã giao dịch · {getProviderLabel(activeDeposit.provider, bankWebhookConfigured)}
                   </p>
                   <p className="mt-0.5 break-all font-mono font-semibold text-[var(--text-primary)]">
                     {activeDeposit.app_trans_id}
@@ -1416,8 +1434,9 @@ export function DepositClient({
                   {activeDeposit.status === "paid" && (
                     <div className="space-y-2 rounded-xl border border-emerald-500/30 bg-emerald-500/10 p-4 text-sm text-emerald-200">
                       <p>
-                        Yêu cầu nạp tiền chuyển khoản đã được Admin duyệt và
-                        cộng vào ví thành công.
+                        {bankWebhookConfigured
+                          ? "Giao dịch chuyển khoản VietQR đã được xác nhận và cộng vào ví thành công."
+                          : "Yêu cầu nạp tiền chuyển khoản đã được Admin duyệt và cộng vào ví thành công."}
                       </p>
                       {activeDeposit.transfer_note && (
                         <p className="font-mono text-xs text-emerald-300/90">
@@ -1431,7 +1450,7 @@ export function DepositClient({
                     activeDeposit.status !== "paid" && (
                       <div className="rounded-xl border border-white/10 bg-[var(--bg-primary)] p-4 text-sm text-slate-300">
                         {activeDeposit.error_note ||
-                          `Yêu cầu đang ở trạng thái: ${getDepositStatusLabel(activeDeposit)}.`}
+                          `Yêu cầu đang ở trạng thái: ${getDepositStatusLabel(activeDeposit, bankWebhookConfigured)}.`}
                       </div>
                     )}
                 </>
@@ -1530,7 +1549,7 @@ export function DepositClient({
                     activeDeposit.status !== "paid" && (
                       <div className="rounded-xl border border-white/10 bg-[var(--bg-primary)] p-4 text-sm text-slate-300">
                         {activeDeposit.error_note ||
-                          `Giao dịch đang ở trạng thái: ${getDepositStatusLabel(activeDeposit)}.`}
+                          `Giao dịch đang ở trạng thái: ${getDepositStatusLabel(activeDeposit, bankWebhookConfigured)}.`}
                       </div>
                     )}
                 </>
@@ -1564,12 +1583,12 @@ export function DepositClient({
                   >
                     <div className="flex items-center justify-between gap-2">
                       <span className="inline-flex items-center rounded-lg border border-white/10 bg-[var(--bg-secondary)] px-2 py-0.5 text-[11px] font-medium text-slate-300">
-                        {getProviderLabel(dep.provider)}
+                        {getProviderLabel(dep.provider, bankWebhookConfigured)}
                       </span>
                       <span
                         className={`shrink-0 rounded-full border px-2 py-0.5 text-[11px] font-medium ${getStatusBadgeClass(dep.status)}`}
                       >
-                        {getDepositStatusLabel(dep)}
+                        {getDepositStatusLabel(dep, bankWebhookConfigured)}
                       </span>
                     </div>
 
@@ -1651,7 +1670,7 @@ export function DepositClient({
                     return (
                       <tr key={dep.id} className="text-slate-200">
                         <td className="py-3 pr-4 text-xs font-medium text-slate-300">
-                          {getProviderLabel(dep.provider)}
+                          {getProviderLabel(dep.provider, bankWebhookConfigured)}
                         </td>
                         <td className="py-3 pr-4 font-mono text-xs">
                           <p className="font-semibold text-[var(--text-primary)]">
@@ -1676,7 +1695,7 @@ export function DepositClient({
                           <span
                             className={`inline-flex rounded-full border px-2.5 py-0.5 text-xs font-medium ${getStatusBadgeClass(dep.status)}`}
                           >
-                            {getDepositStatusLabel(dep)}
+                            {getDepositStatusLabel(dep, bankWebhookConfigured)}
                           </span>
                         </td>
                         <td className="max-w-xs py-3 pr-4 text-xs text-slate-300">

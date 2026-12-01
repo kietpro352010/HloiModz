@@ -3,7 +3,7 @@ import { Suspense } from "react";
 import { LoginForm } from "../_components/LoginForm";
 
 export const metadata: Metadata = {
-  title: "Đăng nhập — HLoi Mods",
+  title: "Đăng nhập",
   description: "Đăng nhập tài khoản HLoi Mods để nạp ví và mua License Key.",
 };
 

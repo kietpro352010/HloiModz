@@ -24,11 +24,13 @@ export function InlineQuickAuth({
   const [confirmPassword, setConfirmPassword] = useState("");
   const [turnstileToken, setTurnstileToken] = useState("");
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
+  const [statusMsg, setStatusMsg] = useState<string | null>(null);
   const [isPending, startTransition] = useTransition();
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     setErrorMsg(null);
+    setStatusMsg(null);
 
     startTransition(async () => {
       if (tab === "login") {
@@ -61,6 +63,15 @@ export function InlineQuickAuth({
         setErrorMsg(res.message ?? "Đăng ký tài khoản thất bại.");
         return;
       }
+      if (res.requiresManualLogin) {
+        setTab("login");
+        setPassword("");
+        setConfirmPassword("");
+        setStatusMsg(
+          res.message ?? "Tạo tài khoản thành công! Vui lòng đăng nhập."
+        );
+        return;
+      }
       await onAuthenticated();
     });
   };
@@ -80,6 +91,7 @@ export function InlineQuickAuth({
           onClick={() => {
             setTab("login");
             setErrorMsg(null);
+            setStatusMsg(null);
           }}
           className={`flex items-center justify-center gap-1.5 rounded-md py-1.5 text-xs font-semibold transition ${
             tab === "login"
@@ -95,6 +107,7 @@ export function InlineQuickAuth({
           onClick={() => {
             setTab("register");
             setErrorMsg(null);
+            setStatusMsg(null);
           }}
           className={`flex items-center justify-center gap-1.5 rounded-md py-1.5 text-xs font-semibold transition ${
             tab === "register"
@@ -179,6 +192,15 @@ export function InlineQuickAuth({
         )}
 
         <TurnstileWidget onTokenChange={setTurnstileToken} />
+
+        {statusMsg && (
+          <p
+            role="status"
+            className="rounded-lg border border-emerald-500/30 bg-emerald-500/10 px-3 py-2 text-[11px] text-emerald-200"
+          >
+            {statusMsg}
+          </p>
+        )}
 
         {errorMsg && (
           <p role="alert" className="text-[11px] text-rose-300">

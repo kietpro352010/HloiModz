@@ -527,7 +527,12 @@ export function StoreFilterBar({
                   className="inline-flex items-center gap-1.5 rounded-full border border-emerald-500/35 bg-emerald-500/15 px-2.5 py-1 text-[11px] text-emerald-200 transition-colors hover:bg-emerald-500/25"
                 >
                   <span>
-                    Phân loại: {mode === "paid" ? "Key Trả phí" : "Key Miễn phí & Vượt link"}
+                    Phân loại:{" "}
+                    {mode === "paid"
+                      ? "Key Trả phí"
+                      : mode === "service"
+                        ? "Dịch vụ theo yêu cầu"
+                        : "Key Miễn phí & Vượt link"}
                   </span>
                   <X className="h-3 w-3" aria-hidden="true" />
                 </button>

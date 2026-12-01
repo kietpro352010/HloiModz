@@ -84,12 +84,12 @@ async function OrdersContent({ searchParams }: OrdersPageProps) {
 
   if (!supabase) {
     return (
-      <main className="space-y-6">
+      <div className="space-y-6">
         <ErrorState
           title="Hệ thống tạm thời gián đoạn"
           message="Không thể tải danh sách đơn hàng lúc này. Vui lòng thử lại sau."
         />
-      </main>
+      </div>
     );
   }
 
@@ -124,12 +124,12 @@ async function OrdersContent({ searchParams }: OrdersPageProps) {
 
   if (listError) {
     return (
-      <main className="space-y-6">
+      <div className="space-y-6">
         <ErrorState
           title="Không thể tải danh sách đơn hàng"
           message="Đã xảy ra lỗi khi đọc dữ liệu đơn hàng của bạn. Vui lòng thử lại sau."
         />
-      </main>
+      </div>
     );
   }
 
@@ -157,7 +157,7 @@ async function OrdersContent({ searchParams }: OrdersPageProps) {
   const hasActiveFilters = Boolean(activeStatus || searchQuery);
 
   return (
-    <main className="space-y-6">
+    <div className="space-y-6">
       <div className="space-y-6">
         <div className="flex flex-wrap items-end justify-between gap-4">
           <div>
@@ -435,7 +435,7 @@ async function OrdersContent({ searchParams }: OrdersPageProps) {
           </section>
         )}
       </div>
-    </main>
+    </div>
   );
 }
 

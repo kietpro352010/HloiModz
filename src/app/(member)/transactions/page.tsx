@@ -1,9 +1,10 @@
-import { ArrowLeft, ArrowRight, History } from "lucide-react";
+import { History } from "lucide-react";
 import Link from "next/link";
 import { Suspense } from "react";
-import { PageSectionSkeleton } from "@/components/shared/PageSectionSkeleton";
 import { EmptyState } from "@/components/shared/EmptyState";
 import { ErrorState } from "@/components/shared/ErrorState";
+import { PageSectionSkeleton } from "@/components/shared/PageSectionSkeleton";
+import { PaginationBar } from "@/components/shared/PaginationBar";
 import { requireUserOrRedirect } from "@/lib/auth/guards";
 import { tryCreateClient } from "@/lib/supabase/server";
 import type { WalletTransactionType } from "@/lib/supabase/types";
@@ -70,12 +71,12 @@ async function TransactionsContent({ searchParams }: TransactionsPageProps) {
 
   if (!supabase) {
     return (
-      <main className="space-y-6">
+      <div className="space-y-6">
         <ErrorState
           title="Hệ thống tạm thời gián đoạn"
           message="Không thể tải lịch sử giao dịch ví lúc này. Vui lòng thử lại sau."
         />
-      </main>
+      </div>
     );
   }
 
@@ -104,12 +105,12 @@ async function TransactionsContent({ searchParams }: TransactionsPageProps) {
 
   if (listError) {
     return (
-      <main className="space-y-6">
+      <div className="space-y-6">
         <ErrorState
           title="Không thể tải danh sách giao dịch"
           message="Đã xảy ra lỗi khi đọc lịch sử ví của bạn. Vui lòng thử lại sau."
         />
-      </main>
+      </div>
     );
   }
 
@@ -136,7 +137,7 @@ async function TransactionsContent({ searchParams }: TransactionsPageProps) {
   const totalPages = pagination.totalPages ?? 1;
 
   return (
-    <main className="space-y-6">
+    <div className="space-y-6">
       <div className="space-y-6">
         <div className="flex flex-wrap items-end justify-between gap-4">
           <div>
@@ -300,55 +301,18 @@ async function TransactionsContent({ searchParams }: TransactionsPageProps) {
               </table>
             </div>
 
-            {/* Pagination */}
-            {totalPages > 1 && (
-              <div className="mt-5 flex items-center justify-between border-t border-white/10 pt-4 text-xs text-slate-300">
-                <span>
-                  Trang {pagination.page} / {totalPages} ({totalCount} giao dịch)
-                </span>
-                <div className="flex items-center gap-2">
-                  {pagination.page > 1 ? (
-                    <Link
-                      href={buildTransactionsHref(
-                        activeType,
-                        pagination.page - 1
-                      )}
-                      className="inline-flex items-center gap-1 rounded-xl border border-white/10 bg-[var(--bg-primary)] px-3 py-1.5 font-medium transition hover:border-white/25"
-                    >
-                      <ArrowLeft className="h-3.5 w-3.5" />
-                      <span>Trước</span>
-                    </Link>
-                  ) : (
-                    <span className="inline-flex items-center gap-1 rounded-xl border border-white/5 bg-[var(--bg-primary)]/50 px-3 py-1.5 text-slate-500">
-                      <ArrowLeft className="h-3.5 w-3.5" />
-                      <span>Trước</span>
-                    </span>
-                  )}
-
-                  {pagination.page < totalPages ? (
-                    <Link
-                      href={buildTransactionsHref(
-                        activeType,
-                        pagination.page + 1
-                      )}
-                      className="inline-flex items-center gap-1 rounded-xl border border-white/10 bg-[var(--bg-primary)] px-3 py-1.5 font-medium transition hover:border-white/25"
-                    >
-                      <span>Sau</span>
-                      <ArrowRight className="h-3.5 w-3.5" />
-                    </Link>
-                  ) : (
-                    <span className="inline-flex items-center gap-1 rounded-xl border border-white/5 bg-[var(--bg-primary)]/50 px-3 py-1.5 text-slate-500">
-                      <span>Sau</span>
-                      <ArrowRight className="h-3.5 w-3.5" />
-                    </span>
-                  )}
-                </div>
-              </div>
-            )}
+            <PaginationBar
+              currentPage={pagination.page}
+              totalPages={totalPages}
+              totalItems={totalCount}
+              pageSize={DEFAULT_PAGE_SIZE}
+              basePath="/transactions"
+              queryParams={{ type: activeType ?? undefined }}
+            />
           </section>
         )}
       </div>
-    </main>
+    </div>
   );
 }
 

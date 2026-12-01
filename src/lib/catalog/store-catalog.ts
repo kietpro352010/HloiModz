@@ -172,10 +172,14 @@ export interface ProductVariantSibling {
   original_price: number | null;
   product_mode: ProductPublic["product_mode"];
   operational_status: OperationalStatus;
+  is_on_sale?: boolean;
   available_keys: number;
   in_stock: boolean;
   variant_label: string;
   variant_sort_order: number;
+  flash_sale_price?: number | null;
+  flash_sale_ends_at?: string | null;
+  allow_preorder?: boolean;
 }
 
 export interface ProductDetailSnapshot {
@@ -213,6 +217,9 @@ export interface QuickSearchProductItem {
   is_on_sale: boolean;
   available_keys: number;
   badge_text: string | null;
+  flash_sale_price?: number | null;
+  flash_sale_ends_at?: string | null;
+  allow_preorder?: boolean;
 }
 
 function getAnonSupabase() {
@@ -861,7 +868,7 @@ export async function getProductDetailBySlug(
             ? supabase
                 .from("products_public")
                 .select(
-                  "id, name, slug, price, original_price, product_mode, operational_status, available_keys, in_stock, variant_label, variant_sort_order"
+                  "id, name, slug, price, original_price, product_mode, operational_status, is_on_sale, available_keys, in_stock, variant_label, variant_sort_order, flash_sale_price, flash_sale_ends_at, allow_preorder"
                 )
                 .eq("is_visible", true)
                 .eq("variant_group", variantGroup)
@@ -1101,7 +1108,7 @@ export async function searchQuickProducts(
     const { data, error } = await supabase
       .from("products_public")
       .select(
-        "id, name, slug, price, product_mode, operational_status, is_on_sale, available_keys, badge_text"
+        "id, name, slug, price, product_mode, operational_status, is_on_sale, available_keys, badge_text, flash_sale_price, flash_sale_ends_at, allow_preorder"
       )
       .eq("is_visible", true)
       .eq("hide_from_store_grid", false)

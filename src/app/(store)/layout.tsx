@@ -1,6 +1,7 @@
-import { LayoutDashboard, User } from "lucide-react";
+import { LayoutDashboard, LifeBuoy, LogOut, User } from "lucide-react";
 import Link from "next/link";
 import { Suspense, type ReactNode } from "react";
+import { logoutAction } from "@/app/(auth)/actions";
 import Loading from "@/app/loading";
 import { AdminQuickBar } from "@/components/shared/AdminQuickBar";
 import { AnnouncementBar } from "@/components/shared/AnnouncementBar";
@@ -108,21 +109,52 @@ async function StoreHeaderMobileAuth() {
     );
   }
 
-  if (isStaff) {
-    return (
-      <div className="mt-2 border-t border-white/10 pt-2">
+  return (
+    <div className="mt-2 space-y-1 border-t border-white/[0.08] pt-2">
+      <Link
+        href="/account"
+        className="flex min-h-10 items-center justify-between gap-2.5 rounded-lg px-3 py-2 text-sm font-medium text-zinc-200 transition-colors hover:bg-white/[0.05]"
+      >
+        <span className="inline-flex min-w-0 items-center gap-2.5">
+          <User className="h-4 w-4 shrink-0 text-[var(--accent-primary)]" aria-hidden="true" />
+          <span className="truncate">
+            {ctx.username ? `@${ctx.username}` : "Tài khoản"}
+          </span>
+        </span>
+        <span className="shrink-0 font-mono text-xs font-semibold text-violet-200 tabular-nums">
+          {ctx.profile.balance.toLocaleString("vi-VN")} ₫
+        </span>
+      </Link>
+
+      <Link
+        href="/tickets"
+        className="flex min-h-10 items-center gap-2.5 rounded-lg px-3 py-2 text-sm font-medium text-zinc-200 transition-colors hover:bg-white/[0.05]"
+      >
+        <LifeBuoy className="h-4 w-4 shrink-0 text-[var(--accent-primary)]" aria-hidden="true" />
+        <span>Ticket bảo hành</span>
+      </Link>
+
+      {isStaff && (
         <Link
           href="/admin"
-          className="flex min-h-10 items-center gap-2.5 rounded-xl px-3 py-2 text-sm font-semibold text-purple-200 transition-colors hover:bg-white/5"
+          className="flex min-h-10 items-center gap-2.5 rounded-lg px-3 py-2 text-sm font-semibold text-violet-200 transition-colors hover:bg-white/[0.05]"
         >
-          <LayoutDashboard className="h-4 w-4 text-[var(--accent-primary)]" aria-hidden="true" />
+          <LayoutDashboard className="h-4 w-4 shrink-0 text-[var(--accent-primary)]" aria-hidden="true" />
           <span>Trang quản trị</span>
         </Link>
-      </div>
-    );
-  }
+      )}
 
-  return null;
+      <form action={logoutAction}>
+        <button
+          type="submit"
+          className="flex min-h-10 w-full items-center gap-2.5 rounded-lg px-3 py-2 text-sm font-medium text-rose-300 transition-colors hover:bg-rose-500/10"
+        >
+          <LogOut className="h-4 w-4 shrink-0" aria-hidden="true" />
+          <span>Đăng xuất</span>
+        </button>
+      </form>
+    </div>
+  );
 }
 
 async function StoreDynamicWidgets({

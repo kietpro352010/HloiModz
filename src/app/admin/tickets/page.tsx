@@ -86,7 +86,24 @@ async function TicketsAdminContent({
 
   if (q) {
     const escaped = `"%${escapeIlikePattern(q)}%"`;
-    query = query.or(`ticket_code.ilike.${escaped},subject.ilike.${escaped}`);
+    const userNeedle = q.startsWith("@") ? q.slice(1).trim() : q;
+    let matchedUserIds: string[] = [];
+    if (userNeedle.length > 0) {
+      const userEscaped = `"%${escapeIlikePattern(userNeedle)}%"`;
+      const { data: matchedUsers } = await supabase
+        .from("profiles")
+        .select("id")
+        .or(
+          `username.ilike.${userEscaped},email.ilike.${userEscaped},full_name.ilike.${userEscaped}`
+        )
+        .limit(50);
+      matchedUserIds = (matchedUsers ?? []).map((u) => u.id);
+    }
+    const orParts = [`ticket_code.ilike.${escaped}`, `subject.ilike.${escaped}`];
+    if (matchedUserIds.length > 0) {
+      orParts.push(`user_id.in.(${matchedUserIds.join(",")})`);
+    }
+    query = query.or(orParts.join(","));
   }
 
   const { data: rawTickets, error: ticketsError } = await query;

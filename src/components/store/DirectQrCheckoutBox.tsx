@@ -8,7 +8,7 @@ import {
   QrCode,
   RefreshCw,
 } from "lucide-react";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { createManualDepositAction } from "@/app/(member)/deposit/actions";
 import { pollCheckoutWalletStatusAction } from "@/app/(store)/store/[slug]/purchase-actions";
 import { buildVietQrImageUrl } from "@/lib/payments/vietqr";
@@ -28,22 +28,39 @@ export function DirectQrCheckoutBox({
 }: DirectQrCheckoutBoxProps) {
   const [deposit, setDeposit] = useState<Deposit | null>(null);
   const [bankInfo, setBankInfo] = useState<BankInfoSettings | null>(null);
+  const [loadedConfig, setLoadedConfig] = useState(false);
   const [minVnd, setMinVnd] = useState(10_000);
   const [creating, setCreating] = useState(false);
   const [checking, setChecking] = useState(false);
   const [statusHint, setStatusHint] = useState<string | null>(null);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [copiedKey, setCopiedKey] = useState<string | null>(null);
+  const hasAutoTriggeredRef = useRef(false);
 
   const recommendedAmount = Math.max(minVnd, shortfallAmount);
+  const bankReady = Boolean(
+    bankInfo &&
+      (bankInfo.account_number.trim() !== "" ||
+        (bankInfo.qr_image_url ?? "").trim() !== "")
+  );
+  const depositShortfallStale = Boolean(
+    deposit && deposit.amount < shortfallAmount
+  );
 
   useEffect(() => {
     let active = true;
+    hasAutoTriggeredRef.current = false;
     void pollCheckoutWalletStatusAction().then((res) => {
       if (!active) return;
       setBankInfo(res.bankInfo);
       setMinVnd(res.depositMinVnd);
-      if (res.authenticated && res.balance >= requiredTotal) {
+      setLoadedConfig(true);
+      if (
+        res.authenticated &&
+        res.balance >= requiredTotal &&
+        !hasAutoTriggeredRef.current
+      ) {
+        hasAutoTriggeredRef.current = true;
         void onSufficientBalance(res.balance);
       }
     });
@@ -59,8 +76,13 @@ export function DirectQrCheckoutBox({
       void pollCheckoutWalletStatusAction(deposit.id).then((res) => {
         if (!res.authenticated) return;
         if (res.balance >= requiredTotal) {
-          setStatusHint("Đã nhận tiền vào Ví — đang tự động hoàn tất đơn hàng...");
-          void onSufficientBalance(res.balance);
+          if (!hasAutoTriggeredRef.current) {
+            hasAutoTriggeredRef.current = true;
+            setStatusHint(
+              "Đã nhận tiền vào Ví — đang tự động hoàn tất đơn hàng..."
+            );
+            void onSufficientBalance(res.balance);
+          }
         } else if (res.depositStatus === "paid") {
           setStatusHint(
             `Đã cộng ${res.depositAmount?.toLocaleString("vi-VN") ?? ""} ₫ vào Ví (số dư hiện tại: ${res.balance.toLocaleString("vi-VN")} ₫).`
@@ -87,6 +109,7 @@ export function DirectQrCheckoutBox({
         setErrorMsg(res.message);
         return;
       }
+      hasAutoTriggeredRef.current = false;
       setDeposit(res.deposit);
       const poll = await pollCheckoutWalletStatusAction(res.deposit.id);
       setBankInfo(poll.bankInfo);
@@ -104,8 +127,11 @@ export function DirectQrCheckoutBox({
       const res = await pollCheckoutWalletStatusAction(deposit?.id);
       if (!res.authenticated) return;
       if (res.balance >= requiredTotal) {
-        setStatusHint("Số dư đã đủ — đang hoàn tất thanh toán...");
-        await onSufficientBalance(res.balance);
+        if (!hasAutoTriggeredRef.current) {
+          hasAutoTriggeredRef.current = true;
+          setStatusHint("Số dư đã đủ — đang hoàn tất thanh toán...");
+          await onSufficientBalance(res.balance);
+        }
       } else {
         const remain = Math.max(0, requiredTotal - res.balance);
         setStatusHint(
@@ -127,17 +153,26 @@ export function DirectQrCheckoutBox({
     }
   };
 
+  const safeStaticQrUrl = (() => {
+    const raw = bankInfo?.qr_image_url?.trim() ?? "";
+    if (!raw) return null;
+    if (raw.startsWith("/") && !raw.startsWith("//")) return raw;
+    return raw.startsWith("https://") ? raw : null;
+  })();
+
   const qrUrl =
     deposit && bankInfo?.account_number
-      ? buildVietQrImageUrl({
+      ? (buildVietQrImageUrl({
           bankCode: bankInfo.bank_code,
           bankName: bankInfo.bank_name,
           accountNumber: bankInfo.account_number,
           accountHolder: bankInfo.account_holder,
           amount: deposit.amount,
           transferNote: deposit.transfer_note ?? deposit.app_trans_id,
-        })
-      : null;
+        }) ?? safeStaticQrUrl)
+      : deposit
+        ? safeStaticQrUrl
+        : null;
 
   return (
     <div className="space-y-3 rounded-xl border border-emerald-500/30 bg-emerald-500/5 p-3.5 text-xs">
@@ -153,10 +188,14 @@ export function DirectQrCheckoutBox({
         </div>
       </div>
 
-      {!deposit ? (
+      {loadedConfig && !bankReady ? (
+        <div className="rounded-lg border border-amber-500/30 bg-amber-500/10 p-3 text-[11px] text-amber-200">
+          Kênh VietQR / chuyển khoản hiện chưa được cấu hình. Vui lòng nạp ví qua trang Nạp tiền hoặc liên hệ Admin.
+        </div>
+      ) : !deposit ? (
         <button
           type="button"
-          disabled={creating}
+          disabled={creating || !loadedConfig}
           onClick={() => void handleCreateQr()}
           className="inline-flex min-h-10 w-full items-center justify-center gap-2 rounded-lg bg-emerald-500 px-3 py-2 text-xs font-bold text-slate-950 transition hover:brightness-110 disabled:opacity-50"
         >
@@ -256,6 +295,30 @@ export function DirectQrCheckoutBox({
             )}
             <span>Tôi đã chuyển khoản — Kiểm tra ngay (tự check mỗi 6s)</span>
           </button>
+
+          {depositShortfallStale && (
+            <div className="space-y-2 rounded-lg border border-amber-500/35 bg-amber-500/10 p-2.5 text-[11px] text-amber-200">
+              <p>
+                Số tiền cần nạp đã tăng lên{" "}
+                <strong>{recommendedAmount.toLocaleString("vi-VN")} ₫</strong> (mã cũ{" "}
+                {deposit.amount.toLocaleString("vi-VN")} ₫).
+              </p>
+              <button
+                type="button"
+                disabled={creating}
+                onClick={() => {
+                  setDeposit(null);
+                  void handleCreateQr();
+                }}
+                className="inline-flex min-h-8 w-full items-center justify-center gap-1.5 rounded-md bg-amber-400 px-2.5 py-1 text-[11px] font-bold text-slate-950 transition hover:brightness-110 disabled:opacity-50"
+              >
+                <QrCode className="h-3.5 w-3.5" aria-hidden="true" />
+                <span>
+                  Tạo mã QR mới cho {recommendedAmount.toLocaleString("vi-VN")} ₫
+                </span>
+              </button>
+            </div>
+          )}
         </div>
       )}
 

@@ -106,11 +106,16 @@ async function ProductsAdminContent({
 
   const initialPage = getPaginationRange(pageParam, DEFAULT_PAGE_SIZE);
 
-  const buildActiveTabPromise = async () => {
+  const buildActiveTabPromise = async (
+    from: number,
+    to: number,
+    withCount: boolean
+  ) => {
+    const countOpt = withCount ? ({ count: "exact" } as const) : undefined;
     if (activeTab === "products") {
       let query = supabase
         .from("products_public")
-        .select("*", { count: "exact" })
+        .select("*", countOpt)
         .order("sort_order", { ascending: true })
         .order("created_at", { ascending: false });
 
@@ -121,26 +126,26 @@ async function ProductsAdminContent({
       if (modeFilter) {
         query = query.eq("product_mode", modeFilter);
       }
-      return query.range(initialPage.from, initialPage.to);
+      return query.range(from, to);
     }
 
     if (activeTab === "categories") {
       let query = supabase
         .from("categories")
-        .select("*", { count: "exact" })
+        .select("*", countOpt)
         .order("sort_order", { ascending: true });
 
       if (q) {
         const escaped = `"%${escapeIlikePattern(q)}%"`;
         query = query.or(`name.ilike.${escaped},slug.ilike.${escaped}`);
       }
-      return query.range(initialPage.from, initialPage.to);
+      return query.range(from, to);
     }
 
     if (activeTab === "keys") {
       let query = supabase
         .from("product_keys")
-        .select("*", { count: "exact" })
+        .select("*", countOpt)
         .order("created_at", { ascending: false });
 
       if (selectedProductId) {
@@ -149,48 +154,51 @@ async function ProductsAdminContent({
       if (q) {
         query = query.ilike("key_value", `%${escapeIlikePattern(q)}%`);
       }
-      return query.range(initialPage.from, initialPage.to);
+      return query.range(from, to);
     }
 
     let query = supabase
       .from("reviews")
-      .select("*", { count: "exact" })
+      .select("*", countOpt)
       .order("created_at", { ascending: false });
 
     if (q) {
       query = query.ilike("comment", `%${escapeIlikePattern(q)}%`);
     }
-    return query.range(initialPage.from, initialPage.to);
+    return query.range(from, to);
   };
 
-  const [allCategoriesRes, productOptionsRes, activeTabRes] = await Promise.all([
+  const [allCategoriesRes, productOptionsRes, initialTabRes] = await Promise.all([
     supabase
       .from("categories")
       .select("*")
       .order("sort_order", { ascending: true }),
     supabase
       .from("products")
-      .select("id, name")
+      .select("id, name, product_mode")
       .order("sort_order", { ascending: true })
       .order("created_at", { ascending: false }),
-    buildActiveTabPromise(),
+    buildActiveTabPromise(initialPage.from, initialPage.to, true),
   ]);
 
   const allCategories = allCategoriesRes.data ?? [];
   const productOptions = productOptionsRes.data ?? [];
+  const totalCount = initialTabRes.count ?? 0;
+  const clamped = getPaginationRange(pageParam, DEFAULT_PAGE_SIZE, totalCount);
+  const activeTabRes =
+    totalCount > 0 && clamped.page < initialPage.page
+      ? await buildActiveTabPromise(clamped.from, clamped.to, false)
+      : initialTabRes;
 
   let categories: Category[] = [];
   let products: ProductPublic[] = [];
   let keys: AdminKeyListItem[] = [];
   let reviews: AdminReviewListItem[] = [];
-  let totalCount = 0;
 
   if (activeTab === "products") {
     products = (activeTabRes.data ?? []) as ProductPublic[];
-    totalCount = activeTabRes.count ?? 0;
   } else if (activeTab === "categories") {
     categories = (activeTabRes.data ?? []) as Category[];
-    totalCount = activeTabRes.count ?? 0;
   } else if (activeTab === "keys") {
     const productNameMap = new Map(productOptions.map((p) => [p.id, p.name]));
     const keyRows = (activeTabRes.data ?? []) as AdminKeyListItem[];
@@ -198,7 +206,6 @@ async function ProductsAdminContent({
       ...row,
       productName: productNameMap.get(row.product_id) ?? row.product_id,
     }));
-    totalCount = activeTabRes.count ?? 0;
   } else if (activeTab === "reviews") {
     const rows = (activeTabRes.data ?? []) as {
       id: string;
@@ -211,7 +218,6 @@ async function ProductsAdminContent({
       created_at: string;
       updated_at: string;
     }[];
-    totalCount = activeTabRes.count ?? 0;
 
     const userIds = Array.from(new Set(rows.map((r) => r.user_id)));
     const productIds = Array.from(new Set(rows.map((r) => r.product_id)));
@@ -243,7 +249,6 @@ async function ProductsAdminContent({
     });
   }
 
-  const clamped = getPaginationRange(pageParam, DEFAULT_PAGE_SIZE, totalCount);
   const clientKey = `${activeTab}|${q}|${modeFilter}|${selectedProductId}|${clamped.page}`;
 
   return (

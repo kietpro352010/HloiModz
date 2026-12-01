@@ -86,9 +86,9 @@ async function AdminGate({ children }: { children: ReactNode }) {
           </div>
         </div>
 
-        <div className="mx-auto max-w-6xl px-4 py-6 sm:px-6 lg:px-8 lg:py-8">
+        <main id="main-content" tabIndex={-1} className="mx-auto max-w-6xl px-4 py-6 outline-none sm:px-6 lg:px-8 lg:py-8">
           {children}
-        </div>
+        </main>
       </div>
     </div>
   );

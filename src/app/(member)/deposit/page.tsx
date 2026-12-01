@@ -41,12 +41,12 @@ async function DepositContent({
 
   if (!supabase) {
     return (
-      <main className="space-y-6">
+      <div className="space-y-6">
         <ErrorState
           title="Hệ thống tạm thời gián đoạn"
           message="Không thể tải thông tin ví lúc này. Vui lòng thử lại sau."
         />
-      </main>
+      </div>
     );
   }
 
@@ -67,17 +67,17 @@ async function DepositContent({
 
   if (error) {
     return (
-      <main className="space-y-6">
+      <div className="space-y-6">
         <ErrorState
           title="Không thể tải dữ liệu nạp ví"
           message="Hệ thống không thể truy vấn lịch sử nạp tiền lúc này. Vui lòng thử lại."
         />
-      </main>
+      </div>
     );
   }
 
   return (
-    <main className="space-y-6">
+    <div className="space-y-6">
       <div>
         <h1 className="text-2xl font-bold text-[var(--text-primary)]">
           Nạp &amp; Rút tiền Ví
@@ -99,7 +99,7 @@ async function DepositContent({
         initialWalletSection={initialWalletSection}
         initialRequestedAmount={initialRequestedAmount}
       />
-    </main>
+    </div>
   );
 }
 

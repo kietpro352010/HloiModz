@@ -31,7 +31,7 @@ test.describe("Stage 2 — Auth Routes, Proxy Gating & System Pages", () => {
     expect(pageErrors).toEqual([]);
   });
 
-  test("renders /login, /register, /forgot-password, /reset-password and 404 without errors", async ({
+  test("renders /login, /register, /forgot-password, redirects /reset-password, and 404 without errors", async ({
     page,
   }) => {
     const consoleErrors: string[] = [];
@@ -71,8 +71,9 @@ test.describe("Stage 2 — Auth Routes, Proxy Gating & System Pages", () => {
     ).toBeVisible();
 
     await page.goto("/reset-password");
+    await page.waitForURL(/\/forgot-password$/);
     await expect(
-      page.getByRole("heading", { name: "Đặt lại mật khẩu" })
+      page.getByRole("heading", { name: "Quên mật khẩu" })
     ).toBeVisible();
 
     expect(consoleErrors).toEqual([]);

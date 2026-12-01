@@ -1,5 +1,6 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { AuthorizationError, requireUser } from "@/lib/auth/guards";
+import { formatAccountHandle } from "@/lib/auth/username";
 import {
   ZALOPAY_DEPOSIT_TTL_MS,
   ZALOPAY_EXPIRE_GRACE_MS,
@@ -136,7 +137,9 @@ export async function POST(request: NextRequest) {
     const providerResult = await ZaloPayProvider.createDeposit({
       depositId: insertedDeposit.id,
       userId: ctx.userId,
-      userEmail: ctx.email,
+      userEmail:
+        formatAccountHandle({ username: ctx.username, email: ctx.email }) ||
+        ctx.userId,
       appTransId,
       amount,
       description: `HLoi Mods - Nap vi ${amount.toLocaleString("vi-VN")} VND`,

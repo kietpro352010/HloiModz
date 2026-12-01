@@ -3,6 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { writeAdminAuditLog } from "@/lib/admin/audit";
 import { AuthorizationError, requirePermission } from "@/lib/auth/guards";
+import { formatAccountHandle } from "@/lib/auth/username";
 import { tryCreateAdminClient } from "@/lib/supabase/admin";
 import { tryCreateClient } from "@/lib/supabase/server";
 import type { Json } from "@/lib/supabase/types";
@@ -257,7 +258,7 @@ export async function adminResetUserPasswordAction(
 
     return {
       ok: true,
-      message: `Đã đặt lại mật khẩu mới cho @${targetProfile.username}.`,
+      message: `Đã đặt lại mật khẩu mới cho @${formatAccountHandle(targetProfile)}.`,
     };
   } catch (err) {
     if (err instanceof AuthorizationError) {

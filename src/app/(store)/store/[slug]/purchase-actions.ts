@@ -238,6 +238,7 @@ export async function purchaseProductAction(
   }
 
   await safeInvalidateCatalogCache();
+  safeRevalidatePath("/");
   safeRevalidatePath("/orders");
   safeRevalidatePath("/library");
   safeRevalidatePath("/store");

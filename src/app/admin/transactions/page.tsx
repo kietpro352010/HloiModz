@@ -13,6 +13,7 @@ import {
 import { ErrorState } from "@/components/shared/ErrorState";
 import { evaluateStaffAccess, getAdminPageAccessOrRedirect } from "@/lib/auth/guards";
 import { formatAccountHandle } from "@/lib/auth/username";
+import { isBankWebhookConfigured } from "@/lib/payments/bank-webhook";
 import { tryCreateClient } from "@/lib/supabase/server";
 import type {
   DepositStatus,
@@ -140,6 +141,22 @@ async function TransactionsAdminContent({
   const pageParam = readParam(params, "page");
   const initialPage = getPaginationRange(pageParam, DEFAULT_PAGE_SIZE);
 
+  let matchedUserIds: string[] = [];
+  if (q) {
+    const userNeedle = q.startsWith("@") ? q.slice(1).trim() : q;
+    if (userNeedle.length > 0) {
+      const userEscaped = `"%${escapeIlikePattern(userNeedle)}%"`;
+      const { data: matchedUsers } = await supabase
+        .from("profiles")
+        .select("id")
+        .or(
+          `username.ilike.${userEscaped},email.ilike.${userEscaped},full_name.ilike.${userEscaped}`
+        )
+        .limit(50);
+      matchedUserIds = (matchedUsers ?? []).map((u) => u.id);
+    }
+  }
+
   let deposits: AdminDepositItem[] = [];
   let withdrawals: AdminWithdrawalItem[] = [];
   let ledger: AdminLedgerItem[] = [];
@@ -147,24 +164,44 @@ async function TransactionsAdminContent({
   let totalCount = 0;
 
   if (activeTab === "deposits") {
-    let query = supabase
-      .from("deposits")
-      .select("*", { count: "exact" })
-      .order("created_at", { ascending: false });
+    const buildDepositsQuery = (withCount: boolean) => {
+      let query = supabase
+        .from("deposits")
+        .select("*", withCount ? { count: "exact" } : undefined)
+        .order("created_at", { ascending: false });
 
-    if (q) {
-      const escaped = `"%${escapeIlikePattern(q)}%"`;
-      query = query.or(
-        `app_trans_id.ilike.${escaped},zp_trans_id.ilike.${escaped},transfer_note.ilike.${escaped}`
-      );
-    }
-    if (statusFilter) {
-      query = query.eq("status", statusFilter as DepositStatus);
-    }
+      if (q) {
+        const escaped = `"%${escapeIlikePattern(q)}%"`;
+        const orParts = [
+          `app_trans_id.ilike.${escaped}`,
+          `zp_trans_id.ilike.${escaped}`,
+          `transfer_note.ilike.${escaped}`,
+        ];
+        if (matchedUserIds.length > 0) {
+          orParts.push(`user_id.in.(${matchedUserIds.join(",")})`);
+        }
+        query = query.or(orParts.join(","));
+      }
+      if (statusFilter) {
+        query = query.eq("status", statusFilter as DepositStatus);
+      }
+      return query;
+    };
 
-    const { data, count } = await query.range(initialPage.from, initialPage.to);
-    const rows = data ?? [];
+    const { data, count } = await buildDepositsQuery(true).range(
+      initialPage.from,
+      initialPage.to
+    );
+    let rows = data ?? [];
     totalCount = count ?? 0;
+    const clampedPage = getPaginationRange(pageParam, DEFAULT_PAGE_SIZE, totalCount);
+    if (totalCount > 0 && clampedPage.page < initialPage.page) {
+      const { data: clampedRows } = await buildDepositsQuery(false).range(
+        clampedPage.from,
+        clampedPage.to
+      );
+      if (clampedRows) rows = clampedRows;
+    }
 
     const userIds = Array.from(new Set(rows.map((r) => r.user_id)));
     const { data: profs } =
@@ -179,24 +216,45 @@ async function TransactionsAdminContent({
       userEmail: emailMap.get(row.user_id) ?? row.user_id,
     }));
   } else if (activeTab === "withdrawals") {
-    let query = supabase
-      .from("withdrawal_requests")
-      .select("*", { count: "exact" })
-      .order("created_at", { ascending: false });
+    const buildWithdrawalsQuery = (withCount: boolean) => {
+      let query = supabase
+        .from("withdrawal_requests")
+        .select("*", withCount ? { count: "exact" } : undefined)
+        .order("created_at", { ascending: false });
 
-    if (q) {
-      const escaped = `"%${escapeIlikePattern(q)}%"`;
-      query = query.or(
-        `request_code.ilike.${escaped},bank_name.ilike.${escaped},account_number.ilike.${escaped},account_holder.ilike.${escaped}`
-      );
-    }
-    if (statusFilter) {
-      query = query.eq("status", statusFilter as WithdrawalStatus);
-    }
+      if (q) {
+        const escaped = `"%${escapeIlikePattern(q)}%"`;
+        const orParts = [
+          `request_code.ilike.${escaped}`,
+          `bank_name.ilike.${escaped}`,
+          `account_number.ilike.${escaped}`,
+          `account_holder.ilike.${escaped}`,
+        ];
+        if (matchedUserIds.length > 0) {
+          orParts.push(`user_id.in.(${matchedUserIds.join(",")})`);
+        }
+        query = query.or(orParts.join(","));
+      }
+      if (statusFilter) {
+        query = query.eq("status", statusFilter as WithdrawalStatus);
+      }
+      return query;
+    };
 
-    const { data, count } = await query.range(initialPage.from, initialPage.to);
-    const rows = data ?? [];
+    const { data, count } = await buildWithdrawalsQuery(true).range(
+      initialPage.from,
+      initialPage.to
+    );
+    let rows = data ?? [];
     totalCount = count ?? 0;
+    const clampedPage = getPaginationRange(pageParam, DEFAULT_PAGE_SIZE, totalCount);
+    if (totalCount > 0 && clampedPage.page < initialPage.page) {
+      const { data: clampedRows } = await buildWithdrawalsQuery(false).range(
+        clampedPage.from,
+        clampedPage.to
+      );
+      if (clampedRows) rows = clampedRows;
+    }
 
     const userIds = Array.from(new Set(rows.map((r) => r.user_id)));
     const { data: profs } =
@@ -211,21 +269,43 @@ async function TransactionsAdminContent({
       userEmail: emailMap.get(row.user_id) ?? row.user_id,
     }));
   } else if (activeTab === "ledger") {
-    let query = supabase
-      .from("wallet_transactions")
-      .select("*", { count: "exact" })
-      .order("seq", { ascending: false });
+    const buildLedgerQuery = (withCount: boolean) => {
+      let query = supabase
+        .from("wallet_transactions")
+        .select("*", withCount ? { count: "exact" } : undefined)
+        .order("seq", { ascending: false });
 
-    if (q) {
-      query = query.ilike("note", `%${escapeIlikePattern(q)}%`);
-    }
-    if (txTypeFilter) {
-      query = query.eq("type", txTypeFilter);
-    }
+      if (q) {
+        const escaped = `"%${escapeIlikePattern(q)}%"`;
+        const orParts = [`note.ilike.${escaped}`];
+        if (matchedUserIds.length > 0) {
+          orParts.push(
+            `user_id.in.(${matchedUserIds.join(",")})`,
+            `actor_id.in.(${matchedUserIds.join(",")})`
+          );
+        }
+        query = query.or(orParts.join(","));
+      }
+      if (txTypeFilter) {
+        query = query.eq("type", txTypeFilter);
+      }
+      return query;
+    };
 
-    const { data, count } = await query.range(initialPage.from, initialPage.to);
-    const rows = data ?? [];
+    const { data, count } = await buildLedgerQuery(true).range(
+      initialPage.from,
+      initialPage.to
+    );
+    let rows = data ?? [];
     totalCount = count ?? 0;
+    const clampedPage = getPaginationRange(pageParam, DEFAULT_PAGE_SIZE, totalCount);
+    if (totalCount > 0 && clampedPage.page < initialPage.page) {
+      const { data: clampedRows } = await buildLedgerQuery(false).range(
+        clampedPage.from,
+        clampedPage.to
+      );
+      if (clampedRows) rows = clampedRows;
+    }
 
     const ids = Array.from(
       new Set(
@@ -247,21 +327,41 @@ async function TransactionsAdminContent({
       actorEmail: row.actor_id ? emailMap.get(row.actor_id) ?? row.actor_id : null,
     }));
   } else {
-    let query = supabase
-      .from("admin_audit_logs")
-      .select("*", { count: "exact" })
-      .order("created_at", { ascending: false });
+    const buildAuditQuery = (withCount: boolean) => {
+      let query = supabase
+        .from("admin_audit_logs")
+        .select("*", withCount ? { count: "exact" } : undefined)
+        .order("created_at", { ascending: false });
 
-    if (q) {
-      const escaped = `"%${escapeIlikePattern(q)}%"`;
-      query = query.or(
-        `action.ilike.${escaped},target_type.ilike.${escaped},reason.ilike.${escaped}`
-      );
-    }
+      if (q) {
+        const escaped = `"%${escapeIlikePattern(q)}%"`;
+        const orParts = [
+          `action.ilike.${escaped}`,
+          `target_type.ilike.${escaped}`,
+          `reason.ilike.${escaped}`,
+        ];
+        if (matchedUserIds.length > 0) {
+          orParts.push(`actor_id.in.(${matchedUserIds.join(",")})`);
+        }
+        query = query.or(orParts.join(","));
+      }
+      return query;
+    };
 
-    const { data, count } = await query.range(initialPage.from, initialPage.to);
-    const rows = data ?? [];
+    const { data, count } = await buildAuditQuery(true).range(
+      initialPage.from,
+      initialPage.to
+    );
+    let rows = data ?? [];
     totalCount = count ?? 0;
+    const clampedPage = getPaginationRange(pageParam, DEFAULT_PAGE_SIZE, totalCount);
+    if (totalCount > 0 && clampedPage.page < initialPage.page) {
+      const { data: clampedRows } = await buildAuditQuery(false).range(
+        clampedPage.from,
+        clampedPage.to
+      );
+      if (clampedRows) rows = clampedRows;
+    }
 
     const actorIds = Array.from(
       new Set(
@@ -297,6 +397,7 @@ async function TransactionsAdminContent({
       totalPages={clamped.totalPages ?? 1}
       totalItems={totalCount}
       permissions={{ canDeposits, canLedger, canAudit }}
+      bankWebhookConfigured={isBankWebhookConfigured()}
       deposits={deposits}
       withdrawals={withdrawals}
       ledger={ledger}

@@ -109,8 +109,7 @@ export function PurchaseModal({
 
   const isManualMode = productMode === "paid_manual";
   const isServiceMode = productMode === "service";
-  const isDeferredFulfillment = isManualMode || isServiceMode;
-  const effectiveMax = isDeferredFulfillment
+  const effectiveMax = isManualMode || isServiceMode
     ? Math.max(0, Math.min(maxPerOrder, MAX_PURCHASE_QUANTITY))
     : allowPreorder
       ? Math.max(0, Math.min(maxPerOrder, MAX_PURCHASE_QUANTITY))
@@ -120,6 +119,7 @@ export function PurchaseModal({
 
   const isPreorderFlow =
     productMode === "paid_auto" && allowPreorder && clampedQuantity > availableKeys;
+  const isDeferredFulfillment = isManualMode || isServiceMode || isPreorderFlow;
 
   const priceResolution = resolveEffectiveUnitPriceClient(
     {
@@ -262,6 +262,7 @@ export function PurchaseModal({
 
     const handleKeyDown = (e: KeyboardEvent) => {
       if (e.key === "Escape") {
+        if (document.querySelector("dialog[open]")) return;
         e.preventDefault();
         closeModal();
         return;

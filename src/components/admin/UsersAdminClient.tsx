@@ -599,7 +599,10 @@ export function UsersAdminClient({
             </div>
             <form onSubmit={handleBanSubmit} className="space-y-4 text-xs">
               <p className="text-slate-300">
-                Tài khoản: <span className="font-mono text-[#F8FAFC]">{banTarget.email}</span>
+                Tài khoản:{" "}
+                <span className="font-mono text-[#F8FAFC]">
+                  @{formatAccountHandle(banTarget)}
+                </span>
               </p>
               <div className="space-y-1">
                 <label className="block font-medium text-slate-200">
@@ -660,7 +663,9 @@ export function UsersAdminClient({
             </div>
             <form onSubmit={handleBalanceSubmit} className="space-y-4 text-xs">
               <div className="rounded-xl border border-white/10 bg-[#06060A] p-3">
-                <p className="font-mono text-slate-300">{balanceTarget.email}</p>
+                <p className="font-mono text-slate-300">
+                  @{formatAccountHandle(balanceTarget)}
+                </p>
                 <p className="mt-1 text-slate-400">
                   Số dư hiện tại:{" "}
                   <span className="font-mono font-bold text-[#c084fc]">
@@ -764,7 +769,9 @@ export function UsersAdminClient({
               </button>
             </div>
             <form onSubmit={handleRoleSubmit} className="space-y-4 text-xs">
-              <p className="font-mono text-slate-300">{roleTarget.email}</p>
+              <p className="font-mono text-slate-300">
+                @{formatAccountHandle(roleTarget)}
+              </p>
 
               <div className="space-y-1">
                 <label className="block font-medium text-slate-200">

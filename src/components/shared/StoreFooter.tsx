@@ -22,6 +22,7 @@ export interface StoreFooterProps {
   };
   hasActiveMusicTracks?: boolean;
   musicWidgetEnabled?: boolean;
+  isAuthenticated?: boolean;
 }
 
 function isSafeExternalLink(href: string | undefined): href is string {
@@ -59,6 +60,7 @@ export function StoreFooter({
   footerSettings,
   hasActiveMusicTracks = false,
   musicWidgetEnabled = false,
+  isAuthenticated = false,
 }: StoreFooterProps) {
   const safeLogoUrl = isSafeLogoUrl(logoUrl) ? logoUrl : null;
   const customFooterLinks = footerSettings?.custom_links ?? [];
@@ -294,11 +296,19 @@ export function StoreFooter({
                   </a>
                 </li>
               )}
-              <li>
-                <Link href="/login" className="transition-colors hover:text-white">
-                  Đăng nhập / Đăng ký
-                </Link>
-              </li>
+              {isAuthenticated ? (
+                <li>
+                  <Link href="/library" className="transition-colors hover:text-white">
+                    Kho sản phẩm đã mua
+                  </Link>
+                </li>
+              ) : (
+                <li>
+                  <Link href="/login" className="transition-colors hover:text-white">
+                    Đăng nhập / Đăng ký
+                  </Link>
+                </li>
+              )}
             </ul>
           </div>
         </div>

@@ -5,6 +5,7 @@ import { PageSectionSkeleton } from "@/components/shared/PageSectionSkeleton";
 import { OrderInvoiceClient } from "@/components/member/OrderInvoiceClient";
 import { ErrorState } from "@/components/shared/ErrorState";
 import { requireUserOrRedirect } from "@/lib/auth/guards";
+import { formatAccountHandle } from "@/lib/auth/username";
 import { tryCreateClient } from "@/lib/supabase/server";
 import type { OrderKeyRow } from "@/lib/supabase/types";
 import { mapRpcErrorToVietnamese } from "@/lib/utils/errors";
@@ -41,12 +42,12 @@ async function OrderDetailContent({
 
   if (!supabase) {
     return (
-      <main className="space-y-6">
+      <div className="space-y-6">
         <ErrorState
           title="Hệ thống tạm thời gián đoạn"
           message="Không thể tải chi tiết đơn hàng lúc này. Vui lòng thử lại sau."
         />
-      </main>
+      </div>
     );
   }
 
@@ -63,12 +64,12 @@ async function OrderDetailContent({
 
   if (orderError) {
     return (
-      <main className="space-y-6">
+      <div className="space-y-6">
         <ErrorState
           title="Không thể tải hóa đơn"
           message="Đã xảy ra lỗi khi truy vấn thông tin đơn hàng. Vui lòng thử lại sau."
         />
-      </main>
+      </div>
     );
   }
 
@@ -93,14 +94,18 @@ async function OrderDetailContent({
   }
 
   return (
-    <main className="print:max-w-none print:p-0">
+    <div className="print:max-w-none print:p-0">
       <OrderInvoiceClient
         order={order}
-        buyerEmail={ctx.email}
+        buyerEmail={
+          ctx.username
+            ? `@${ctx.username}`
+            : `@${formatAccountHandle({ username: ctx.username, email: ctx.email })}`
+        }
         keys={keys}
         keysError={keysError}
       />
-    </main>
+    </div>
   );
 }
 

@@ -45,6 +45,7 @@ const RPC_ERROR_MESSAGES: Record<string, string> = {
   SLA_NOT_EXPIRED: "Chưa quá thời hạn cam kết hoàn thành (SLA) của đơn hàng này.",
   TOO_MANY_PENDING_WITHDRAWALS: "Bạn đang có quá nhiều yêu cầu rút tiền chờ duyệt (tối đa 2). Vui lòng chờ xử lý hoặc hủy yêu cầu cũ.",
   WITHDRAWAL_NOT_PENDING: "Yêu cầu rút tiền này không còn ở trạng thái chờ xử lý.",
+  BONUS_NOT_WITHDRAWABLE: "Số dư thưởng/khuyến mãi do Admin cấp chỉ dùng để mua hàng, không thể rút về ngân hàng.",
 };
 
 function extractErrorCandidates(err: unknown): string[] {

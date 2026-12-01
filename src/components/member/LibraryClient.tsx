@@ -47,6 +47,25 @@ function getStatusClass(status: OrderStatus): string {
   }
 }
 
+function resolveLibraryServiceInputs(
+  order: Order,
+  snapServiceInputs: Record<string, string>
+): Record<string, string> {
+  const merged: Record<string, string> = { ...snapServiceInputs };
+  if (
+    order.service_inputs &&
+    typeof order.service_inputs === "object" &&
+    !Array.isArray(order.service_inputs)
+  ) {
+    for (const [k, v] of Object.entries(order.service_inputs)) {
+      if (typeof v === "string" && v.trim()) {
+        merged[k] = v.trim();
+      }
+    }
+  }
+  return merged;
+}
+
 export function LibraryClient({ entries }: LibraryClientProps) {
   const [activeTab, setActiveTab] = useState<LibraryFilterTab>("all");
   const [searchQuery, setSearchQuery] = useState("");
@@ -77,11 +96,15 @@ export function LibraryClient({ entries }: LibraryClientProps) {
   const filteredEntries = entries.filter(({ order, keys }) => {
     const snap = parseProductSnapshot(order.product_snapshot);
     const hasDownload = Boolean(snap.download_url);
+    const serviceInputs = resolveLibraryServiceInputs(
+      order,
+      snap.service_inputs
+    );
     const isServiceOrPreorder =
       order.status === "pending_approval" ||
       order.status === "in_progress" ||
       order.is_preorder ||
-      Object.keys(snap.service_inputs).length > 0;
+      Object.keys(serviceInputs).length > 0;
     const hasKeys = keys.length > 0;
 
     if (activeTab === "keys" && !hasKeys) return false;
@@ -221,7 +244,10 @@ export function LibraryClient({ entries }: LibraryClientProps) {
             const snap = parseProductSnapshot(order.product_snapshot);
             const downloadUrl =
               order.status === "completed" ? snap.download_url : null;
-            const serviceInputs = snap.service_inputs;
+            const serviceInputs = resolveLibraryServiceInputs(
+              order,
+              snap.service_inputs
+            );
             const serviceInputEntries = Object.entries(serviceInputs);
 
             return (

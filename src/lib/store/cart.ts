@@ -30,6 +30,17 @@ export interface CartItem {
   customerNote: string;
   serviceInputs: Record<string, string>;
   addedAt: number;
+  isAvailable?: boolean;
+  unavailableReason?: string | null;
+}
+
+export function getCartItemMaxQuantity(
+  item: Pick<CartItem, "productMode" | "allowPreorder" | "availableKeys">
+): number {
+  if (item.productMode === "paid_auto" && !item.allowPreorder) {
+    return Math.min(MAX_CART_ITEMS, Math.max(0, item.availableKeys));
+  }
+  return MAX_CART_ITEMS;
 }
 
 const STORAGE_KEY = "hloi_cart_v1";
@@ -133,6 +144,12 @@ function sanitizeCartItems(raw: unknown): CartItem[] {
         typeof obj.addedAt === "number" && Number.isFinite(obj.addedAt)
           ? obj.addedAt
           : 0,
+      isAvailable: obj.isAvailable !== false,
+      unavailableReason:
+        typeof obj.unavailableReason === "string" &&
+        obj.unavailableReason.trim() !== ""
+          ? obj.unavailableReason.trim()
+          : null,
     });
 
     if (result.length >= MAX_CART_ITEMS) break;
@@ -219,27 +236,57 @@ export function useCartItemCount(): number {
   return items.reduce((sum, item) => sum + item.quantity, 0);
 }
 
-export type AddToCartInput = Omit<CartItem, "addedAt" | "customerNote" | "serviceInputs"> & {
+export type AddToCartInput = Omit<
+  CartItem,
+  "addedAt" | "customerNote" | "serviceInputs" | "isAvailable" | "unavailableReason"
+> & {
   customerNote?: string;
   serviceInputs?: Record<string, string>;
 };
 
-export function addToCart(input: AddToCartInput): { ok: boolean; error?: string } {
+export interface AddToCartResult {
+  ok: boolean;
+  error?: string;
+  reason?: "cart_full" | "out_of_stock" | "max_qty";
+}
+
+export function addToCart(input: AddToCartInput): AddToCartResult {
   const current = readCartSnapshot();
   const existingIdx = current.findIndex(
     (entry) => entry.productId === input.productId
   );
 
+  const maxAllowed = getCartItemMaxQuantity(input);
+  if (maxAllowed < 1) {
+    return {
+      ok: false,
+      error: "Sản phẩm hiện tạm hết hàng trong kho.",
+      reason: "out_of_stock",
+    };
+  }
+
   if (existingIdx === -1 && current.length >= MAX_CART_ITEMS) {
     return {
       ok: false,
       error: `Giỏ hàng tối đa ${MAX_CART_ITEMS} sản phẩm khác nhau.`,
+      reason: "cart_full",
     };
   }
 
-  const qtyToAdd = Math.min(10, Math.max(1, Math.floor(input.quantity || 1)));
+  const qtyToAdd = Math.min(maxAllowed, Math.max(1, Math.floor(input.quantity || 1)));
 
   if (existingIdx >= 0) {
+    const existing = current[existingIdx];
+    if (existing && existing.quantity >= maxAllowed) {
+      const stockLimited = maxAllowed < MAX_CART_ITEMS;
+      return {
+        ok: false,
+        error: stockLimited
+          ? `Chỉ còn tối đa ${maxAllowed} key khả dụng trong kho.`
+          : `Mỗi sản phẩm tối đa ${MAX_CART_ITEMS} đơn vị.`,
+        reason: stockLimited ? "out_of_stock" : "max_qty",
+      };
+    }
     const updated = current.map((entry, idx) =>
       idx === existingIdx
         ? {
@@ -247,6 +294,7 @@ export function addToCart(input: AddToCartInput): { ok: boolean; error?: string 
             name: input.name,
             slug: input.slug,
             thumbnailUrl: input.thumbnailUrl,
+            productMode: input.productMode,
             unitPrice: input.unitPrice,
             flashSalePrice: input.flashSalePrice,
             flashSaleEndsAt: input.flashSaleEndsAt,
@@ -256,7 +304,9 @@ export function addToCart(input: AddToCartInput): { ok: boolean; error?: string 
             slaLabel: input.slaLabel,
             allowPreorder: input.allowPreorder,
             availableKeys: input.availableKeys,
-            quantity: Math.min(10, entry.quantity + qtyToAdd),
+            isAvailable: true,
+            unavailableReason: null,
+            quantity: Math.min(maxAllowed, entry.quantity + qtyToAdd),
             customerNote: input.customerNote ?? entry.customerNote,
             serviceInputs:
               input.serviceInputs && Object.keys(input.serviceInputs).length > 0
@@ -275,6 +325,8 @@ export function addToCart(input: AddToCartInput): { ok: boolean; error?: string 
     customerNote: input.customerNote ?? "",
     serviceInputs: input.serviceInputs ?? {},
     addedAt: Date.now(),
+    isAvailable: true,
+    unavailableReason: null,
   };
   writeCartItems([nextItem, ...current]);
   return { ok: true };
@@ -287,9 +339,10 @@ export function updateCartItem(
   const current = readCartSnapshot();
   const updated = current.map((entry) => {
     if (entry.productId !== productId) return entry;
+    const maxAllowed = Math.max(1, getCartItemMaxQuantity(entry));
     const nextQty =
       typeof patch.quantity === "number"
-        ? Math.min(10, Math.max(1, Math.floor(patch.quantity)))
+        ? Math.min(maxAllowed, Math.max(1, Math.floor(patch.quantity)))
         : entry.quantity;
     return {
       ...entry,
@@ -305,6 +358,96 @@ export function updateCartItem(
     };
   });
   writeCartItems(updated);
+}
+
+export interface CartCatalogSyncSnapshot {
+  productId: string;
+  slug: string;
+  name: string;
+  thumbnailUrl: string | null;
+  productMode: Exclude<ProductMode, "free_link" | "free_direct">;
+  unitPrice: number;
+  flashSalePrice: number | null;
+  flashSaleEndsAt: string | null;
+  volumeTiers: VolumeTierConfig[];
+  serviceFields: ServiceFieldConfig[];
+  slaHours: number | null;
+  slaLabel: string;
+  allowPreorder: boolean;
+  availableKeys: number;
+  isAvailable: boolean;
+  unavailableReason: string | null;
+}
+
+export function syncCartCatalogProducts(
+  snapshots: CartCatalogSyncSnapshot[],
+  missingIds: string[] = []
+): void {
+  const current = readCartSnapshot();
+  if (current.length === 0) return;
+
+  const byId = new Map(snapshots.map((s) => [s.productId, s]));
+  const missingSet = new Set(missingIds);
+  let changed = false;
+
+  const next = current.map((entry) => {
+    if (missingSet.has(entry.productId)) {
+      const reason = "Sản phẩm đã ngừng hiển thị hoặc không còn tồn tại.";
+      if (entry.isAvailable !== false || entry.unavailableReason !== reason) {
+        changed = true;
+        return {
+          ...entry,
+          isAvailable: false,
+          unavailableReason: reason,
+        };
+      }
+      return entry;
+    }
+
+    const snap = byId.get(entry.productId);
+    if (!snap) return entry;
+
+    const maxAllowed = Math.max(
+      1,
+      getCartItemMaxQuantity({
+        productMode: snap.productMode,
+        allowPreorder: snap.allowPreorder,
+        availableKeys: snap.availableKeys,
+      })
+    );
+    const clampedQty = snap.isAvailable
+      ? Math.min(entry.quantity, maxAllowed)
+      : entry.quantity;
+
+    const updatedEntry: CartItem = {
+      ...entry,
+      slug: snap.slug,
+      name: snap.name,
+      thumbnailUrl: snap.thumbnailUrl,
+      productMode: snap.productMode,
+      unitPrice: snap.unitPrice,
+      flashSalePrice: snap.flashSalePrice,
+      flashSaleEndsAt: snap.flashSaleEndsAt,
+      volumeTiers: snap.volumeTiers,
+      serviceFields: snap.serviceFields,
+      slaHours: snap.slaHours,
+      slaLabel: snap.slaLabel,
+      allowPreorder: snap.allowPreorder,
+      availableKeys: snap.availableKeys,
+      quantity: clampedQty,
+      isAvailable: snap.isAvailable,
+      unavailableReason: snap.unavailableReason,
+    };
+
+    if (JSON.stringify(updatedEntry) !== JSON.stringify(entry)) {
+      changed = true;
+    }
+    return updatedEntry;
+  });
+
+  if (changed) {
+    writeCartItems(next);
+  }
 }
 
 export function removeFromCart(productId: string): void {

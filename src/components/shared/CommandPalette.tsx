@@ -29,6 +29,7 @@ import {
   removeSavedProduct,
   useSavedProducts,
 } from "@/lib/store/wishlist";
+import { resolveEffectiveUnitPriceClient } from "@/lib/utils/credential-format";
 
 export interface CommandPaletteProps {
   storeName: string;
@@ -556,6 +557,17 @@ export function CommandPalette({
                       const isFree =
                         item.product_mode === "free_link" ||
                         item.product_mode === "free_direct";
+                      const effectivePrice = isFree
+                        ? 0
+                        : resolveEffectiveUnitPriceClient(
+                            {
+                              price: item.price,
+                              flash_sale_price: item.flash_sale_price ?? null,
+                              flash_sale_ends_at: item.flash_sale_ends_at ?? null,
+                              volume_tiers: [],
+                            },
+                            1
+                          ).unitPrice;
                       const optionId = `${titleId}-opt-live-${item.id}`;
                       const isActive = activeOption?.id === optionId;
                       return (
@@ -581,15 +593,21 @@ export function CommandPalette({
                                   {item.name}
                                 </p>
                                 <p className="truncate text-[11px] text-slate-400">
-                                  {!item.is_on_sale
-                                    ? "Tạm ngưng"
-                                    : isFree
-                                      ? "Miễn phí"
-                                      : item.product_mode === "paid_manual"
-                                        ? "Duyệt tay"
-                                        : item.available_keys > 0
-                                          ? `Còn ${item.available_keys} key`
-                                          : "Tạm hết hàng"}
+                                  {item.operational_status === "maintenance"
+                                    ? "Đang bảo trì"
+                                    : !item.is_on_sale
+                                      ? "Tạm ngưng"
+                                      : isFree
+                                        ? "Miễn phí"
+                                        : item.product_mode === "paid_manual"
+                                          ? "Duyệt tay"
+                                          : item.product_mode === "service"
+                                            ? "Dịch vụ"
+                                            : item.available_keys > 0
+                                              ? `Còn ${item.available_keys} key`
+                                              : item.allow_preorder
+                                                ? "Đặt trước"
+                                                : "Tạm hết hàng"}
                                 </p>
                               </div>
                             </div>
@@ -600,7 +618,7 @@ export function CommandPalette({
                             >
                               {isFree
                                 ? "0 ₫"
-                                : `${item.price.toLocaleString("vi-VN")} ₫`}
+                                : `${effectivePrice.toLocaleString("vi-VN")} ₫`}
                             </span>
                           </button>
                         </li>

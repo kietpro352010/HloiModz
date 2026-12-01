@@ -81,6 +81,17 @@ export function MemberSidebar({
               <Plus className="h-3.5 w-3.5" aria-hidden="true" />
               <span>Nạp</span>
             </Link>
+            <form action={logoutAction}>
+              <button
+                type="submit"
+                aria-label="Đăng xuất"
+                title="Đăng xuất"
+                className="inline-flex h-9 items-center gap-1 rounded-lg border border-white/10 bg-[var(--bg-primary)] px-2.5 text-xs font-medium text-rose-300 transition hover:border-rose-500/40 hover:bg-rose-500/10"
+              >
+                <LogOut className="h-3.5 w-3.5" aria-hidden="true" />
+                <span className="hidden sm:inline">Đăng xuất</span>
+              </button>
+            </form>
           </div>
         </div>
 

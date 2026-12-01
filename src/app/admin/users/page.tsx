@@ -74,27 +74,33 @@ async function UsersAdminContent({
 
   const initialPage = getPaginationRange(pageParam, DEFAULT_PAGE_SIZE);
 
-  let query = supabase
-    .from("profiles")
-    .select("*", { count: "exact" })
-    .order("created_at", { ascending: false });
+  const buildUsersQuery = (withCount: boolean) => {
+    let query = supabase
+      .from("profiles")
+      .select("*", withCount ? { count: "exact" } : undefined)
+      .order("created_at", { ascending: false });
 
-  if (q) {
-    const escaped = `"%${escapeIlikePattern(q)}%"`;
-    query = query.or(
-      `username.ilike.${escaped},full_name.ilike.${escaped},email.ilike.${escaped}`
-    );
-  }
-  if (roleFilter) {
-    query = query.eq("role", roleFilter);
-  }
-  if (bannedFilter === "true") {
-    query = query.eq("is_banned", true);
-  } else if (bannedFilter === "false") {
-    query = query.eq("is_banned", false);
-  }
+    if (q) {
+      const needle = q.startsWith("@") ? q.slice(1).trim() : q;
+      if (needle.length > 0) {
+        const escaped = `"%${escapeIlikePattern(needle)}%"`;
+        query = query.or(
+          `username.ilike.${escaped},full_name.ilike.${escaped},email.ilike.${escaped}`
+        );
+      }
+    }
+    if (roleFilter) {
+      query = query.eq("role", roleFilter);
+    }
+    if (bannedFilter === "true") {
+      query = query.eq("is_banned", true);
+    } else if (bannedFilter === "false") {
+      query = query.eq("is_banned", false);
+    }
+    return query;
+  };
 
-  const { data, count, error } = await query.range(
+  const { data, count, error } = await buildUsersQuery(true).range(
     initialPage.from,
     initialPage.to
   );
@@ -108,14 +114,24 @@ async function UsersAdminContent({
     );
   }
 
+  let rows = data ?? [];
   const totalCount = count ?? 0;
   const clamped = getPaginationRange(pageParam, DEFAULT_PAGE_SIZE, totalCount);
+  if (totalCount > 0 && clamped.page < initialPage.page) {
+    const { data: clampedRows } = await buildUsersQuery(false).range(
+      clamped.from,
+      clamped.to
+    );
+    if (clampedRows) {
+      rows = clampedRows;
+    }
+  }
   const clientKey = `${q}|${roleFilter}|${bannedFilter}|${clamped.page}`;
 
   return (
     <UsersAdminClient
       key={clientKey}
-      users={data ?? []}
+      users={rows}
       currentUserId={access.ctx.userId}
       isAdmin={access.ctx.profile.role === "admin"}
       searchQuery={q}

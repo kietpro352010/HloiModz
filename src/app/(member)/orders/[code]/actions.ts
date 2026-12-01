@@ -5,6 +5,7 @@ import { z } from "zod";
 import { AuthorizationError, requireUser } from "@/lib/auth/guards";
 import { dispatchAdminAlert } from "@/lib/notifications/admin-alerts";
 import { tryCreateClient } from "@/lib/supabase/server";
+import { runAfterResponse } from "@/lib/utils/after-response";
 import { mapRpcErrorToVietnamese } from "@/lib/utils/errors";
 
 const uuidSchema = z.string().trim().uuid("Mã đơn hàng không hợp lệ.");
@@ -61,13 +62,15 @@ export async function cancelOverdueServiceOrderAction(
     const balanceAfter =
       typeof rec.balance_after === "number" ? rec.balance_after : undefined;
 
-    void dispatchAdminAlert({
-      kind: "order",
-      title: `Khách tự hủy đơn quá hạn SLA: ${orderCode}`,
-      lines: [
-        `Hệ thống đã hoàn 100% (${refundedAmount.toLocaleString("vi-VN")} ₫) về Ví khách hàng.`,
-      ],
-    });
+    runAfterResponse(() =>
+      dispatchAdminAlert({
+        kind: "order",
+        title: `Khách tự hủy đơn quá hạn SLA: ${orderCode}`,
+        lines: [
+          `Hệ thống đã hoàn 100% (${refundedAmount.toLocaleString("vi-VN")} ₫) về Ví khách hàng.`,
+        ],
+      })
+    );
 
     try {
       revalidatePath("/orders");
@@ -75,6 +78,12 @@ export async function cancelOverdueServiceOrderAction(
       revalidatePath("/library");
       revalidatePath("/transactions");
       revalidatePath("/account");
+      revalidatePath("/admin/orders");
+      revalidatePath("/admin");
+      revalidatePath("/admin/users");
+      revalidatePath("/admin/transactions");
+      revalidatePath("/store");
+      revalidatePath("/");
     } catch {
       // Ignore outside request context
     }

@@ -23,6 +23,7 @@ import type { DailyRevenuePoint } from "@/components/admin/RevenueChart";
 import { RevenueChartLoader } from "@/components/admin/RevenueChartLoader";
 import { ErrorState } from "@/components/shared/ErrorState";
 import { getAdminPageAccessOrRedirect } from "@/lib/auth/guards";
+import { formatAccountHandle } from "@/lib/auth/username";
 import { tryCreateClient } from "@/lib/supabase/server";
 import type { Database } from "@/lib/supabase/types";
 import type { SupabaseClient } from "@supabase/supabase-js";
@@ -236,7 +237,7 @@ async function AdminDashboardContent() {
   } = await fetchDashboardSnapshot(supabase);
 
   return (
-    <main className="space-y-6">
+    <div className="space-y-6">
       <div className="flex flex-wrap items-center justify-between gap-4">
         <div className="flex items-center gap-3">
           <div className="flex h-10 w-10 items-center justify-center rounded-xl border border-[#8B5CF6]/30 bg-[#8B5CF6]/15">
@@ -302,7 +303,7 @@ async function AdminDashboardContent() {
                 {discrepancies.map((row) => (
                   <tr key={row.user_id}>
                     <td className="px-3 py-2 font-mono">
-                      <div>{row.email}</div>
+                      <div>@{formatAccountHandle({ email: row.email })}</div>
                       <div className="text-[11px] text-red-300/70">{row.user_id}</div>
                     </td>
                     <td className="px-3 py-2 font-mono tabular-nums">
@@ -362,7 +363,7 @@ async function AdminDashboardContent() {
         </Link>
 
         <Link
-          href="/admin/transactions?type=manual_deposit&status=pending"
+          href="/admin/transactions?tab=deposits&status=pending"
           className={`flex items-center justify-between gap-3 rounded-2xl border p-4 text-xs transition ${
             pendingDepositsCount > 0
               ? "border-amber-500/40 bg-amber-500/10 text-amber-100 hover:border-amber-400/70"
@@ -674,7 +675,7 @@ async function AdminDashboardContent() {
           </div>
         </section>
       </div>
-    </main>
+    </div>
   );
 }
 

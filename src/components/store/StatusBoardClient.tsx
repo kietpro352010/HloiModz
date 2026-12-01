@@ -12,6 +12,7 @@ import {
 import Link from "next/link";
 import { useMemo, useState } from "react";
 import type { Category, OperationalStatus, ProductPublic } from "@/lib/supabase/types";
+import { resolveEffectiveUnitPriceClient } from "@/lib/utils/credential-format";
 
 interface StatusBoardClientProps {
   products: ProductPublic[];
@@ -150,6 +151,10 @@ export function StatusBoardClient({
               item.product_mode === "free_link" ||
               item.product_mode === "free_direct";
             const isManual = item.product_mode === "paid_manual";
+            const isService = item.product_mode === "service";
+            const effectiveUnitPrice = isFree
+              ? 0
+              : resolveEffectiveUnitPriceClient(item, 1).unitPrice;
             const downloadUrl = item.public_download_url;
             const isExternal = Boolean(
               downloadUrl &&
@@ -204,17 +209,23 @@ export function StatusBoardClient({
                     <div>
                       <p className="text-[11px] text-slate-400">Kho / Chế độ</p>
                       <p className="mt-0.5 font-semibold text-slate-200 tabular-nums">
-                        {isFree
-                          ? "Miễn phí"
-                          : isManual
-                            ? item.is_on_sale
-                              ? "Duyệt tay"
-                              : "Tạm ngưng"
-                            : item.in_stock
-                              ? `Còn ${item.available_keys} key`
-                              : opStatus === "maintenance"
-                                ? "Khóa tạm"
-                                : "Hết key"}
+                        {opStatus === "maintenance"
+                          ? "Khóa tạm"
+                          : isFree
+                            ? "Miễn phí"
+                            : isService
+                              ? item.is_on_sale
+                                ? item.sla_label?.trim() || "Dịch vụ SLA"
+                                : "Tạm ngưng"
+                              : isManual
+                                ? item.is_on_sale
+                                  ? "Duyệt tay"
+                                  : "Tạm ngưng"
+                                : item.in_stock
+                                  ? `Còn ${item.available_keys} key`
+                                  : item.allow_preorder
+                                    ? "Đặt trước"
+                                    : "Hết key"}
                       </p>
                     </div>
                     <div>
@@ -224,7 +235,7 @@ export function StatusBoardClient({
                           ? item.warranty_label
                           : isFree
                             ? "0 ₫"
-                            : `${item.price.toLocaleString("vi-VN")} ₫`}
+                            : `${effectiveUnitPrice.toLocaleString("vi-VN")} ₫`}
                       </p>
                     </div>
                   </div>

@@ -19,7 +19,9 @@ export function AddToCartButton({
   variant = "button",
   className = "",
 }: AddToCartButtonProps) {
-  const [feedback, setFeedback] = useState<"idle" | "added" | "error">("idle");
+  const [feedback, setFeedback] = useState<
+    "idle" | "added" | "cart_full" | "out_of_stock" | "max_qty"
+  >("idle");
 
   const handleClick = (e: React.MouseEvent<HTMLButtonElement>) => {
     if (variant === "icon") {
@@ -32,7 +34,7 @@ export function AddToCartButton({
       ...item,
       quantity,
     });
-    setFeedback(res.ok ? "added" : "error");
+    setFeedback(res.ok ? "added" : (res.reason ?? "cart_full"));
     window.setTimeout(() => {
       setFeedback("idle");
     }, 1600);
@@ -47,15 +49,21 @@ export function AddToCartButton({
         title={
           feedback === "added"
             ? "Đã thêm vào giỏ hàng"
-            : feedback === "error"
-              ? "Giỏ hàng đã đầy (tối đa 10 mặt hàng)"
-              : "Thêm vào giỏ hàng"
+            : feedback === "out_of_stock"
+              ? "Đã đạt giới hạn key còn lại trong kho"
+              : feedback === "max_qty"
+                ? "Mỗi sản phẩm tối đa 10 đơn vị"
+                : feedback === "cart_full"
+                  ? "Giỏ hàng đã đầy (tối đa 10 mặt hàng)"
+                  : "Thêm vào giỏ hàng"
         }
         aria-label="Thêm vào giỏ hàng"
         className={`inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border transition disabled:cursor-not-allowed disabled:opacity-45 ${
           feedback === "added"
             ? "border-emerald-400/50 bg-emerald-500/20 text-emerald-200"
-            : "border-white/10 bg-[var(--bg-primary)] text-slate-200 hover:border-[var(--accent-primary)]/60 hover:text-white"
+            : feedback !== "idle"
+              ? "border-rose-400/50 bg-rose-500/15 text-rose-200"
+              : "border-white/10 bg-[var(--bg-primary)] text-slate-200 hover:border-[var(--accent-primary)]/60 hover:text-white"
         } ${className}`}
       >
         {feedback === "added" ? (
@@ -75,7 +83,7 @@ export function AddToCartButton({
       className={`inline-flex h-11 shrink-0 whitespace-nowrap items-center justify-center gap-2 rounded-xl border px-4 text-sm font-semibold transition disabled:cursor-not-allowed disabled:opacity-45 ${
         feedback === "added"
           ? "border-emerald-400/60 bg-emerald-500/15 text-emerald-200"
-          : feedback === "error"
+          : feedback !== "idle"
             ? "border-rose-400/60 bg-rose-500/15 text-rose-200"
             : "border-white/15 bg-[var(--bg-primary)] text-slate-100 hover:border-[var(--accent-primary)]/60 hover:text-white"
       } ${className}`}
@@ -85,7 +93,11 @@ export function AddToCartButton({
           <Check className="h-4 w-4 text-emerald-300" aria-hidden="true" />
           <span>Đã thêm vào giỏ</span>
         </>
-      ) : feedback === "error" ? (
+      ) : feedback === "out_of_stock" ? (
+        <span>Đã đạt giới hạn kho</span>
+      ) : feedback === "max_qty" ? (
+        <span>Tối đa 10 đơn vị</span>
+      ) : feedback === "cart_full" ? (
         <span>Giỏ đầy (tối đa 10 món)</span>
       ) : (
         <>

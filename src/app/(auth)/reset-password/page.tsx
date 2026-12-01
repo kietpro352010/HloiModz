@@ -1,11 +1,10 @@
-import type { Metadata } from "next";
-import { ResetPasswordForm } from "../_components/ResetPasswordForm";
+import { redirect } from "next/navigation";
+import { getOptionalAuthContextFast } from "@/lib/auth/optional-auth";
 
-export const metadata: Metadata = {
-  title: "Đặt lại mật khẩu — HLoi Mods",
-  description: "Thiết lập mật khẩu mới cho tài khoản HLoi Mods.",
-};
-
-export default function ResetPasswordPage() {
-  return <ResetPasswordForm />;
+export default async function ResetPasswordPage() {
+  const ctx = await getOptionalAuthContextFast();
+  if (ctx) {
+    redirect("/account#change-password");
+  }
+  redirect("/forgot-password");
 }

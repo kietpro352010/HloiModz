@@ -1,9 +1,13 @@
 "use client";
 
 import {
-  Bell,
+  Activity,
+  Gift,
   HelpCircle,
+  Home,
+  KeyRound,
   LayoutDashboard,
+  Megaphone,
   Menu,
   PackageCheck,
   Search,
@@ -35,17 +39,17 @@ export interface StoreHeaderProps {
 }
 
 const PRIMARY_NAV_LINKS = [
-  { href: "/", label: "Trang chủ", icon: ShieldCheck, desktopTier: "lg" },
+  { href: "/", label: "Trang chủ", icon: Home, desktopTier: "lg" },
   { href: "/store", label: "Cửa hàng", icon: Store, desktopTier: "lg" },
-  { href: "/store?mode=free", label: "Key Free", icon: ShieldCheck, desktopTier: "lg" },
-  { href: "/status", label: "Trạng thái", icon: ShieldCheck, desktopTier: "lg" },
+  { href: "/store?mode=free", label: "Key Free", icon: Gift, desktopTier: "lg" },
+  { href: "/status", label: "Trạng thái", icon: Activity, desktopTier: "lg" },
   { href: "/support", label: "Hỗ trợ", icon: HelpCircle, desktopTier: "lg" },
   { href: "/deposit", label: "Nạp ví", icon: Wallet, desktopTier: "xl" },
   { href: "/orders", label: "Đơn hàng", icon: PackageCheck, desktopTier: "xl" },
 ] as const;
 
 const MOBILE_EXTRA_LINKS = [
-  { href: "/library", label: "Kho đã mua", icon: PackageCheck },
+  { href: "/library", label: "Kho đã mua", icon: KeyRound },
 ] as const;
 
 function isExternalNavHref(href: string): boolean {
@@ -218,10 +222,10 @@ export function StoreHeader({
               type="button"
               onClick={handleOpenGlobalBroadcast}
               aria-label="Mở thông báo tổng"
-              title="Thông báo"
+              title="Thông báo từ cửa hàng"
               className="relative inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-white/[0.08] bg-[var(--bg-secondary)] text-zinc-300 transition-colors hover:border-white/20 hover:text-white"
             >
-              <Bell className="h-4 w-4 text-[var(--accent-primary)]" aria-hidden="true" />
+              <Megaphone className="h-4 w-4 text-[var(--accent-primary)]" aria-hidden="true" />
               <span
                 aria-hidden="true"
                 className="absolute top-1.5 right-1.5 h-1.5 w-1.5 rounded-full bg-[var(--accent-primary)]"

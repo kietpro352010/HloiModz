@@ -213,10 +213,6 @@ async function ProductDetailContent({
       ? product.original_price
       : null;
   const hasDiscount = !isFreeMode && strikePrice !== null && strikePrice > effectiveBasePrice;
-  const balanceSufficient = ctx ? ctx.profile.balance >= effectiveBasePrice : false;
-  const shortfallAmount = ctx
-    ? Math.max(0, effectiveBasePrice - ctx.profile.balance)
-    : 0;
   const variantSiblings = snapshot.variantSiblings;
   const publicCoupons = snapshot.publicCoupons;
   const publicDownloadUrl = product.public_download_url;
@@ -367,7 +363,7 @@ async function ProductDetailContent({
               id: product.id,
               slug: product.slug,
               name: product.name,
-              price: product.price,
+              price: isFreeMode ? 0 : effectiveBasePrice,
               product_mode: productMode,
               badge_text: product.badge_text,
             }}
@@ -469,21 +465,13 @@ async function ProductDetailContent({
                   <Wrench className="h-3.5 w-3.5" aria-hidden="true" />
                   Đang bảo trì
                 </span>
-              ) : isUpdating ? (
-                <span className="inline-flex items-center gap-1 rounded-full border border-amber-400/40 bg-amber-500/15 px-2.5 py-0.5 text-xs font-semibold text-amber-200">
-                  <AlertTriangle className="h-3.5 w-3.5" aria-hidden="true" />
-                  Đang cập nhật
-                </span>
               ) : (
-                <span className="inline-flex items-center gap-1 rounded-full border border-emerald-500/30 bg-emerald-500/10 px-2.5 py-0.5 text-xs font-medium text-emerald-300">
-                  <Activity className="h-3.5 w-3.5" aria-hidden="true" />
-                  Hoạt động bình thường
-                </span>
-              )}
-              {product.version_label && (
-                <span className="rounded-full border border-cyan-500/30 bg-cyan-500/10 px-2.5 py-0.5 font-mono text-xs font-medium text-cyan-200">
-                  {product.version_label}
-                </span>
+                isUpdating && (
+                  <span className="inline-flex items-center gap-1 rounded-full border border-amber-400/40 bg-amber-500/15 px-2.5 py-0.5 text-xs font-semibold text-amber-200">
+                    <AlertTriangle className="h-3.5 w-3.5" aria-hidden="true" />
+                    Đang cập nhật
+                  </span>
+                )
               )}
               {product.review_count > 0 && (
                 <span className="inline-flex items-center gap-1 rounded-full border border-amber-400/30 bg-amber-500/10 px-2.5 py-0.5 text-xs font-medium text-amber-200 tabular-nums">
@@ -502,9 +490,13 @@ async function ProductDetailContent({
               {product.short_description ||
                 (isFreeMode
                   ? "Gói miễn phí công khai, không yêu cầu đăng nhập tài khoản."
-                  : isManualMode
-                    ? "Sản phẩm duyệt thủ công, Admin kiểm tra và bàn giao vào hóa đơn sau khi thanh toán bằng số dư ví."
-                    : "License Key kỹ thuật số, bàn giao tự động ngay sau khi thanh toán bằng số dư ví.")}
+                  : isServiceMode
+                    ? "Dịch vụ theo yêu cầu (SLA). Điền thông tin thực hiện khi đặt đơn để Admin xử lý đúng tiến độ."
+                    : isManualMode
+                      ? "Sản phẩm duyệt thủ công, Admin kiểm tra và bàn giao vào hóa đơn sau khi thanh toán bằng số dư ví."
+                      : isPreorderReady
+                        ? "Đơn đặt trước (Pre-order): thanh toán giữ suất và hệ thống ưu tiên giao key ngay khi kho nạp thêm."
+                        : "License Key kỹ thuật số, bàn giao tự động ngay sau khi thanh toán bằng số dư ví.")}
             </p>
           </div>
 
@@ -526,6 +518,22 @@ async function ProductDetailContent({
                     sibling.product_mode === "free_direct";
                   const siblingMaintenance =
                     sibling.operational_status === "maintenance";
+                  const siblingOnSale = sibling.is_on_sale !== false;
+                  const siblingInStock =
+                    sibling.product_mode === "paid_auto"
+                      ? sibling.available_keys > 0 || Boolean(sibling.allow_preorder)
+                      : true;
+                  const siblingEffectivePrice = siblingFree
+                    ? 0
+                    : resolveEffectiveUnitPriceClient(
+                        {
+                          price: sibling.price,
+                          flash_sale_price: sibling.flash_sale_price ?? null,
+                          flash_sale_ends_at: sibling.flash_sale_ends_at ?? null,
+                          volume_tiers: [],
+                        },
+                        1
+                      ).unitPrice;
                   const label = sibling.variant_label.trim() || sibling.name;
                   return (
                     <Link
@@ -544,10 +552,14 @@ async function ProductDetailContent({
                       <span className="shrink-0 font-mono text-[11px] font-bold tabular-nums">
                         {siblingMaintenance ? (
                           <span className="text-rose-300">Bảo trì</span>
+                        ) : !siblingOnSale ? (
+                          <span className="text-slate-400">Tạm ngưng</span>
+                        ) : !siblingInStock ? (
+                          <span className="text-amber-300">Hết hàng</span>
                         ) : siblingFree ? (
                           <span className="text-emerald-300">MIỄN PHÍ</span>
                         ) : (
-                          `${sibling.price.toLocaleString("vi-VN")} ₫`
+                          `${siblingEffectivePrice.toLocaleString("vi-VN")} ₫`
                         )}
                       </span>
                     </Link>
@@ -659,6 +671,7 @@ async function ProductDetailContent({
                 productName={product.name}
                 productMode={isFreeLink ? "free_link" : "free_direct"}
                 isOnSale={product.is_on_sale}
+                isMaintenance={isMaintenance}
                 bypassUrl={product.bypass_url}
                 freeDirectCode={product.free_direct_code}
                 freeInstruction={product.free_instruction}
@@ -844,18 +857,6 @@ async function ProductDetailContent({
                         }}
                       />
                     </div>
-                    {ctx && !balanceSufficient && (
-                      <Link
-                        href={`/deposit?amount=${shortfallAmount}`}
-                        className="flex min-h-10 w-full items-center justify-center gap-2 rounded-xl border border-[var(--accent-primary)]/40 bg-[var(--accent-primary)]/15 px-4 py-2 text-xs font-semibold text-purple-200 transition-colors hover:bg-[var(--accent-primary)]/25"
-                      >
-                        <Wallet className="h-3.5 w-3.5" aria-hidden="true" />
-                        <span>
-                          Số dư chưa đủ — Nạp thêm{" "}
-                          {shortfallAmount.toLocaleString("vi-VN")} ₫
-                        </span>
-                      </Link>
-                    )}
                   </>
                 )}
               </div>
@@ -864,15 +865,19 @@ async function ProductDetailContent({
                 <li className="flex items-center gap-2">
                   <CheckCircle2 className="h-3.5 w-3.5 shrink-0 text-emerald-400" aria-hidden="true" />
                   <span>
-                    {isManualMode
-                      ? "Đơn hàng ở trạng thái Chờ Admin duyệt sau khi trừ ví, cấp mã trực tiếp vào hóa đơn."
-                      : "Giao key tự động ngay vào hóa đơn sau khi thanh toán."}
+                    {isServiceMode
+                      ? "Đơn dịch vụ cam kết SLA: nếu quá thời hạn cam kết, bạn có thể bấm Tự hủy & Hoàn ví 100%."
+                      : isManualMode
+                        ? "Đơn hàng ở trạng thái Chờ Admin duyệt sau khi trừ ví, cấp mã trực tiếp vào hóa đơn."
+                        : isPreorderReady
+                          ? "Đơn đặt trước (Pre-order) đang giữ suất: Admin sẽ nạp kho và bàn giao trực tiếp vào hóa đơn."
+                          : "Giao key tự động ngay vào hóa đơn sau khi thanh toán."}
                   </span>
                 </li>
                 <li className="flex items-center gap-2">
                   <ShieldCheck className="h-3.5 w-3.5 shrink-0 text-[var(--accent-primary)]" aria-hidden="true" />
                   <span>
-                    {isManualMode
+                    {isServiceMode || isManualMode || isPreorderReady
                       ? "Hoàn tiền 100% về ví nếu hết suất hoặc không thể xử lý đơn."
                       : "Hỗ trợ hoàn tiền vào ví nếu key lỗi kỹ thuật theo chính sách."}
                   </span>
@@ -902,24 +907,24 @@ async function ProductDetailContent({
       </section>
 
       {isFreeMode ? (
-        <section
-          aria-labelledby="reviews-heading"
-          className="space-y-4 rounded-2xl border border-white/10 bg-[var(--bg-secondary)] p-5 sm:p-6"
-        >
-          <div className="flex flex-wrap items-center justify-between gap-3 border-b border-white/10 pb-4">
-            <div>
-              <h2
-                id="reviews-heading"
-                className="text-lg font-bold text-[var(--text-primary)]"
-              >
-                Đánh giá công khai
-              </h2>
-              <p className="text-xs text-slate-400">
-                Chức năng gửi đánh giá chỉ dành cho các đơn hàng có thanh toán.
-              </p>
-            </div>
+        publicReviews.length > 0 ? (
+          <section
+            aria-labelledby="reviews-heading"
+            className="space-y-4 rounded-2xl border border-white/10 bg-[var(--bg-secondary)] p-5 sm:p-6"
+          >
+            <div className="flex flex-wrap items-center justify-between gap-3 border-b border-white/10 pb-4">
+              <div>
+                <h2
+                  id="reviews-heading"
+                  className="text-lg font-bold text-[var(--text-primary)]"
+                >
+                  Đánh giá công khai
+                </h2>
+                <p className="text-xs text-slate-400">
+                  Chức năng gửi đánh giá chỉ dành cho các đơn hàng có thanh toán.
+                </p>
+              </div>
 
-            {publicReviews.length > 0 && (
               <div className="flex items-center gap-2 rounded-xl border border-white/10 bg-[var(--bg-primary)] px-3.5 py-2">
                 <Star className="h-4 w-4 fill-amber-400 text-amber-400" aria-hidden="true" />
                 <span className="font-mono text-sm font-bold text-[var(--text-primary)] tabular-nums">
@@ -932,14 +937,8 @@ async function ProductDetailContent({
                   ({publicReviews.length} đánh giá)
                 </span>
               </div>
-            )}
-          </div>
+            </div>
 
-          {publicReviews.length === 0 ? (
-            <p className="py-2 text-xs text-slate-400">
-              Gói miễn phí không yêu cầu đăng nhập hoặc tạo đơn hàng nên chưa có đánh giá hiển thị.
-            </p>
-          ) : (
             <ul className="space-y-3">
               {publicReviews.map((review) => (
                 <li
@@ -982,8 +981,8 @@ async function ProductDetailContent({
                 </li>
               ))}
             </ul>
-          )}
-        </section>
+          </section>
+        ) : null
       ) : (
         <ReviewSection
           productId={product.id}
@@ -1029,7 +1028,11 @@ async function ProductDetailContent({
               <ProductCard
                 key={related.id}
                 product={related}
-                categoryName={category?.name ?? null}
+                categoryName={
+                  related.category_id && related.category_id === product.category_id
+                    ? (category?.name ?? null)
+                    : null
+                }
               />
             ))}
           </div>

@@ -2,12 +2,15 @@ import type { Metadata } from "next";
 import { Suspense, type ReactNode } from "react";
 import Loading from "@/app/loading";
 import { MemberSidebar } from "@/components/member/MemberSidebar";
+import { AnnouncementBar } from "@/components/shared/AnnouncementBar";
 import { CommandPalette } from "@/components/shared/CommandPalette";
 import { FloatingSocialDock } from "@/components/shared/FloatingSocialDock";
+import { GlobalBroadcastModal } from "@/components/shared/GlobalBroadcastModal";
 import { MaintenanceView } from "@/components/shared/MaintenanceView";
 import { NotificationBell } from "@/components/shared/NotificationBell";
 import { StoreFooter } from "@/components/shared/StoreFooter";
 import { StoreHeader } from "@/components/shared/StoreHeader";
+import { MusicWidget } from "@/components/store/MusicWidget";
 import { evaluateStaffAccess, requireUserOrRedirect } from "@/lib/auth/guards";
 import { getActiveMusicTracks } from "@/lib/catalog/music-tracks";
 import { getSafeThemeCssVars, getSiteSettings } from "@/lib/settings/site-settings";
@@ -44,12 +47,23 @@ async function MemberGate({ children }: { children: ReactNode }) {
   }
 
   const themeVars = getSafeThemeCssVars(settings);
+  const hasGlobalBroadcast =
+    settings.global_announcement.enabled &&
+    (Boolean(settings.global_announcement.content_md.trim()) ||
+      Boolean(settings.global_announcement.title.trim()));
 
   return (
     <div
       style={themeVars}
       className="flex min-h-dvh flex-col bg-[var(--bg-primary)] text-[var(--text-primary)] print:block print:bg-white print:text-slate-900"
     >
+      <AnnouncementBar
+        enabled={settings.announcement.enabled}
+        badge={settings.announcement.badge}
+        text={settings.announcement.text}
+        href={settings.announcement.href}
+      />
+
       <StoreHeader
         storeName={settings.store_name}
         logoUrl={settings.logo_url}
@@ -58,6 +72,7 @@ async function MemberGate({ children }: { children: ReactNode }) {
         userEmail={ctx.username ? `@${ctx.username}` : "Tài khoản"}
         balance={ctx.profile.balance}
         isStaff={isStaff}
+        hasGlobalBroadcast={hasGlobalBroadcast}
         notificationSlot={
           <NotificationBell initialNotifications={notifications} />
         }
@@ -72,7 +87,9 @@ async function MemberGate({ children }: { children: ReactNode }) {
             balance={ctx.profile.balance}
             isStaff={isStaff}
           />
-          <div className="min-w-0">{children}</div>
+          <main id="main-content" tabIndex={-1} className="min-w-0 outline-none">
+            {children}
+          </main>
         </div>
       </div>
 
@@ -90,6 +107,7 @@ async function MemberGate({ children }: { children: ReactNode }) {
         footerSettings={settings.footer}
         hasActiveMusicTracks={activeTracks.length > 0}
         musicWidgetEnabled={settings.music_widget_enabled}
+        isAuthenticated
       />
 
       <CommandPalette
@@ -97,6 +115,8 @@ async function MemberGate({ children }: { children: ReactNode }) {
         isAuthenticated
         isStaff={isStaff}
       />
+
+      <GlobalBroadcastModal announcement={settings.global_announcement} />
 
       {settings.homepage_sections.show_floating_social_dock && (
         <FloatingSocialDock
@@ -109,6 +129,11 @@ async function MemberGate({ children }: { children: ReactNode }) {
           antiPhishingNote={settings.support.anti_phishing_note}
         />
       )}
+
+      <MusicWidget
+        tracks={activeTracks}
+        settingsEnabled={settings.music_widget_enabled}
+      />
     </div>
   );
 }

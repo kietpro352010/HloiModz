@@ -38,7 +38,7 @@ async function AccountContent() {
     : null;
 
   return (
-    <main className="space-y-6">
+    <div className="space-y-6">
         <section className="rounded-2xl border border-white/[0.08] bg-[var(--bg-secondary)] p-6 sm:p-8">
           <div className="flex flex-wrap items-center justify-between gap-4 border-b border-white/10 pb-6">
             <div className="flex items-center gap-4">
@@ -179,7 +179,7 @@ async function AccountContent() {
 
           <ChangePasswordForm />
         </section>
-    </main>
+    </div>
   );
 }
 

@@ -4,6 +4,7 @@ import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { AuthorizationError, requireUser } from "@/lib/auth/guards";
 import { dispatchAdminAlert } from "@/lib/notifications/admin-alerts";
+import { isBankWebhookConfigured } from "@/lib/payments/bank-webhook";
 import { getSiteSettings } from "@/lib/settings/site-settings";
 import { tryCreateClient } from "@/lib/supabase/server";
 import type {
@@ -126,6 +127,18 @@ export async function createManualDepositAction(
     }
 
     const settings = await getSiteSettings();
+    const bankReady =
+      settings.bank_info.enabled &&
+      (settings.bank_info.account_number.trim() !== "" ||
+        (settings.bank_info.qr_image_url ?? "").trim() !== "");
+    if (!bankReady) {
+      return {
+        ok: false,
+        message:
+          "Kênh chuyển khoản ngân hàng đang tạm đóng hoặc chưa cấu hình số tài khoản.",
+      };
+    }
+
     const requestSchema = z.object({
       amount: createDepositAmountSchema(
         settings.deposit_min_vnd,
@@ -182,10 +195,12 @@ export async function createManualDepositAction(
 
     revalidatePath("/deposit");
 
+    const bankWebhookOn = isBankWebhookConfigured();
     return {
       ok: true,
-      message:
-        "Đã tạo yêu cầu nạp tiền chuyển khoản. Vui lòng chuyển khoản đúng nội dung để Admin xác nhận cộng ví.",
+      message: bankWebhookOn
+        ? "Đã tạo mã VietQR nạp tiền. Vui lòng chuyển khoản đúng số tiền & nội dung, hệ thống sẽ tự cộng ví trong vài giây."
+        : "Đã tạo yêu cầu nạp tiền chuyển khoản. Vui lòng chuyển khoản đúng nội dung để Admin xác nhận cộng ví.",
       deposit,
     };
   } catch (err) {

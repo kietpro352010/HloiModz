@@ -97,7 +97,7 @@ interface ProductsAdminClientProps {
   categories: Category[];
   allCategories: Category[];
   products: ProductPublic[];
-  productOptions: { id: string; name: string }[];
+  productOptions: { id: string; name: string; product_mode?: ProductMode }[];
   keys: AdminKeyListItem[];
   reviews: AdminReviewListItem[];
 }
@@ -355,10 +355,23 @@ export function ProductsAdminClient({
   const [categoryModalOpen, setCategoryModalOpen] = useState(false);
   const [categoryForm, setCategoryForm] = useState<CategoryFormState>(EMPTY_CATEGORY_FORM);
 
+  const keyCapableProductOptions = useMemo(
+    () =>
+      productOptions.filter(
+        (opt) => (opt.product_mode ?? "paid_auto") === "paid_auto"
+      ),
+    [productOptions]
+  );
+
   // Key import modal state
   const [keyModalOpen, setKeyModalOpen] = useState(false);
   const [importProductId, setImportProductId] = useState(
-    selectedProductId || productOptions[0]?.id || ""
+    (selectedProductId &&
+    keyCapableProductOptions.some((opt) => opt.id === selectedProductId)
+      ? selectedProductId
+      : "") ||
+      keyCapableProductOptions[0]?.id ||
+      ""
   );
   const [rawKeysText, setRawKeysText] = useState("");
   const keyBatchStats = useMemo(
@@ -592,6 +605,23 @@ export function ProductsAdminClient({
         variant_label: "7 Ngày",
         variant_sort_order: String((product.variant_sort_order ?? 0) + 1),
         hide_from_store_grid: true,
+        service_fields: parseServiceFields(product.service_fields),
+        sla_hours:
+          typeof product.sla_hours === "number"
+            ? String(product.sla_hours)
+            : "",
+        sla_label: product.sla_label ?? "",
+        volume_tiers: parseVolumeTiers(product.volume_tiers).map((tier) => ({
+          min_qty: String(tier.min_qty),
+          unit_price: String(tier.unit_price),
+        })),
+        allow_preorder: Boolean(product.allow_preorder),
+        flash_sale_price:
+          typeof product.flash_sale_price === "number"
+            ? String(product.flash_sale_price)
+            : "",
+        flash_sale_ends_at: toVnDatetimeLocal(product.flash_sale_ends_at),
+        low_stock_threshold: String(product.low_stock_threshold ?? 3),
         price: String(product.price),
         original_price:
           typeof product.original_price === "number"
@@ -869,12 +899,18 @@ export function ProductsAdminClient({
     (productId?: string) => {
       setFeedback(null);
       setImportProductId(
-        productId || selectedProductId || productOptions[0]?.id || ""
+        productId ||
+          (selectedProductId &&
+          keyCapableProductOptions.some((opt) => opt.id === selectedProductId)
+            ? selectedProductId
+            : "") ||
+          keyCapableProductOptions[0]?.id ||
+          ""
       );
       setRawKeysText("");
       setKeyModalOpen(true);
     },
-    [selectedProductId, productOptions]
+    [selectedProductId, keyCapableProductOptions]
   );
 
   const handleImportKeys = (e: React.FormEvent<HTMLFormElement>) => {
@@ -1137,7 +1173,7 @@ export function ProductsAdminClient({
                               <span>Mở vượt link</span>
                             </a>
                           )}
-                          {permissions.canKeys && !isFree && (
+                          {permissions.canKeys && mode === "paid_auto" && (
                             <button
                               type="button"
                               onClick={() => openImportKeysModal(p.id)}
@@ -1383,7 +1419,7 @@ export function ProductsAdminClient({
                                       <span>Vượt link</span>
                                     </a>
                                   )}
-                                {permissions.canKeys && !isFree && (
+                                {permissions.canKeys && mode === "paid_auto" && (
                                   <button
                                     type="button"
                                     onClick={() => openImportKeysModal(p.id)}
@@ -3242,8 +3278,8 @@ export function ProductsAdminClient({
                   onChange={(e) => setImportProductId(e.target.value)}
                   className="w-full rounded-xl border border-white/10 bg-[#06060A] px-3 py-2 text-[#F8FAFC]"
                 >
-                  <option value="">-- Chọn sản phẩm --</option>
-                  {productOptions.map((opt) => (
+                  <option value="">-- Chọn sản phẩm giao key tự động --</option>
+                  {keyCapableProductOptions.map((opt) => (
                     <option key={opt.id} value={opt.id}>
                       {opt.name}
                     </option>

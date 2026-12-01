@@ -208,7 +208,7 @@ export function FloatingSocialDock({
     <aside
       aria-label="Trung tâm hỗ trợ nhanh & Cộng đồng"
       data-testid="floating-social-dock"
-      className="fixed right-3 bottom-3 z-40 flex flex-col items-end gap-2 pb-[env(safe-area-inset-bottom)] sm:right-4 sm:bottom-4 print:hidden"
+      className="fixed right-3 bottom-3 z-50 flex flex-col items-end gap-2 pb-[env(safe-area-inset-bottom)] sm:right-4 sm:bottom-4 print:hidden"
     >
       {launcherOpen && (
         <div

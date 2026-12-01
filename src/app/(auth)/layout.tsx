@@ -28,9 +28,13 @@ export default function AuthLayout({ children }: { children: ReactNode }) {
           </Link>
         </div>
 
-        <div className="rounded-2xl border border-white/[0.08] bg-[#121217] p-6 shadow-2xl shadow-black/50 sm:p-8">
+        <main
+          id="main-content"
+          tabIndex={-1}
+          className="rounded-2xl border border-white/[0.08] bg-[#121217] p-6 shadow-2xl shadow-black/50 outline-none sm:p-8"
+        >
           {children}
-        </div>
+        </main>
 
         <p className="text-center text-xs text-zinc-400">
           Kết nối bảo mật · Mã hóa thông tin tài khoản ·{" "}
