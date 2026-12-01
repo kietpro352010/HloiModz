@@ -30,7 +30,8 @@ import { PageSectionSkeleton } from "@/components/shared/PageSectionSkeleton";
 import { AddToCartButton } from "@/components/store/AddToCartButton";
 import { FlashSaleCountdown } from "@/components/store/FlashSaleCountdown";
 import { FreeProductClaimBox } from "@/components/store/FreeProductClaimBox";
-import { ProductCard, isSafeProductImageUrl } from "@/components/store/ProductCard";
+import { ProductCard } from "@/components/store/ProductCard";
+import { isSafeProductImageUrl } from "@/lib/utils/product-media";
 import { ProductGallery } from "@/components/store/ProductGallery";
 import { PurchaseModal } from "@/components/store/PurchaseModal";
 import {

@@ -10,11 +10,14 @@ import {
   resolveEffectiveUnitPriceClient,
 } from "@/lib/utils/credential-format";
 
-function describeProductLine(product: ProductPublic): string {
+function describeProductLine(
+  product: ProductPublic,
+  referenceNowMs: number
+): string {
   const mode = product.product_mode ?? "paid_auto";
   const op = product.operational_status ?? "working";
   const isFree = mode === "free_link" || mode === "free_direct";
-  const effective = resolveEffectiveUnitPriceClient(product, 1);
+  const effective = resolveEffectiveUnitPriceClient(product, 1, referenceNowMs);
   const priceLabel = isFree
     ? "0 VND (Miễn phí)"
     : effective.isFlashSaleActive
@@ -106,7 +109,7 @@ export async function GET(): Promise<Response> {
     for (const [categoryName, items] of grouped.entries()) {
       lines.push(`### ${categoryName} (${items.length})`);
       for (const product of items) {
-        lines.push(describeProductLine(product));
+        lines.push(describeProductLine(product, homeCatalog.snapshotAtMs));
       }
       lines.push("");
     }

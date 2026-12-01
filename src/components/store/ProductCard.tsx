@@ -1,3 +1,5 @@
+"use client";
+
 import {
   ArrowUpRight,
   ClipboardCheck,
@@ -33,9 +35,14 @@ export { isSafeProductImageUrl };
 interface ProductCardProps {
   product: ProductPublic;
   categoryName?: string | null;
+  referenceNowMs?: number;
 }
 
-export function ProductCard({ product, categoryName }: ProductCardProps) {
+export function ProductCard({
+  product,
+  categoryName,
+  referenceNowMs,
+}: ProductCardProps) {
   const mode = product.product_mode ?? "paid_auto";
   const opStatus = product.operational_status ?? "working";
   const isMaintenance = opStatus === "maintenance";
@@ -58,7 +65,11 @@ export function ProductCard({ product, categoryName }: ProductCardProps) {
       ? product.is_on_sale && (product.available_keys >= 1 || allowPreorder)
       : product.is_on_sale;
 
-  const resolvedPrice = resolveEffectiveUnitPriceClient(product, 1);
+  const resolvedPrice = resolveEffectiveUnitPriceClient(
+    product,
+    1,
+    referenceNowMs
+  );
   const displayPrice = resolvedPrice.unitPrice;
   const strikePrice = resolvedPrice.isFlashSaleActive
     ? product.price
@@ -371,6 +382,7 @@ export function ProductCard({ product, categoryName }: ProductCardProps) {
               <ProductQuickViewButton
                 product={product}
                 categoryName={categoryName}
+                referenceNowMs={referenceNowMs}
               />
             )}
 

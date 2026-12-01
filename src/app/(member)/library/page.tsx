@@ -53,33 +53,38 @@ async function LibraryContent() {
   }
 
   const orderList = orders ?? [];
-  const orderIds = orderList.map((o) => o.id);
-  const { data: keys } =
-    orderIds.length > 0
-      ? await supabase
-          .from("product_keys")
-          .select("id, order_id, key_value, status, sold_at")
-          .eq("sold_to", ctx.userId)
-          .eq("status", "sold")
-          .in("order_id", orderIds)
-          .order("sold_at", { ascending: false })
-          .limit(600)
-      : { data: [] };
-
+  const completedOrders = orderList.filter((o) => o.status === "completed");
   const keysByOrderId = new Map<
     string,
     Pick<ProductKey, "id" | "key_value" | "status" | "sold_at">[]
   >();
-  for (const keyRow of keys ?? []) {
-    if (!keyRow.order_id) continue;
-    const list = keysByOrderId.get(keyRow.order_id) ?? [];
-    list.push({
-      id: keyRow.id,
-      key_value: keyRow.key_value,
-      status: keyRow.status,
-      sold_at: keyRow.sold_at,
-    });
-    keysByOrderId.set(keyRow.order_id, list);
+
+  if (completedOrders.length > 0) {
+    const keyResponses = await Promise.all(
+      completedOrders.map(async (order) => {
+        const { data, error } = await supabase.rpc("get_my_order_keys", {
+          p_order_id: order.id,
+        });
+        return {
+          orderId: order.id,
+          rows: !error && Array.isArray(data) ? data : [],
+        };
+      })
+    );
+
+    for (const { orderId, rows } of keyResponses) {
+      const list = rows
+        .filter((row) => row.status === "sold")
+        .map((row) => ({
+          id: row.key_id,
+          key_value: row.key_value,
+          status: row.status,
+          sold_at: row.sold_at,
+        }));
+      if (list.length > 0) {
+        keysByOrderId.set(orderId, list);
+      }
+    }
   }
 
   const entries: LibraryOrderWithKeys[] = orderList.map((order) => ({

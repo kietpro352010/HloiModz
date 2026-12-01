@@ -1,6 +1,7 @@
 import { createServerClient } from "@supabase/ssr";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { cookies } from "next/headers";
+import { connection } from "next/server";
 import type { Database } from "./types";
 import { getPublicSupabaseEnv } from "./url";
 
@@ -17,6 +18,7 @@ export async function createClient(): Promise<SupabaseClient<Database>> {
     );
   }
 
+  await connection();
   const cookieStore = await cookies();
 
   return createServerClient<Database>(env.url, env.anonKey, {

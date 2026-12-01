@@ -159,6 +159,7 @@ async function HomeCatalogSections({
             totalProductsCount={data.totalProductsCount}
             eyebrow={content.featured_eyebrow}
             title={content.featured_title}
+            referenceNowMs={data.snapshotAtMs}
           />
         ))}
 
@@ -201,6 +202,7 @@ async function HomeCatalogSections({
                     ? categoryMap.get(product.category_id) ?? null
                     : null
                 }
+                referenceNowMs={data.snapshotAtMs}
               />
             ))}
           </div>

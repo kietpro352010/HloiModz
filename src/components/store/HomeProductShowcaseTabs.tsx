@@ -18,6 +18,7 @@ export interface HomeProductShowcaseTabsProps {
   totalProductsCount: number;
   eyebrow?: string;
   title?: string;
+  referenceNowMs?: number;
 }
 
 type ShowcaseTabItem = {
@@ -33,6 +34,7 @@ export function HomeProductShowcaseTabs({
   totalProductsCount,
   eyebrow,
   title,
+  referenceNowMs,
 }: HomeProductShowcaseTabsProps) {
   const [activeTabId, setActiveTabId] = useState<string>("all");
   const tabPillId = useId();
@@ -194,6 +196,7 @@ export function HomeProductShowcaseTabs({
                   ? categoryMap.get(product.category_id) ?? null
                   : null
               }
+              referenceNowMs={referenceNowMs}
             />
           ))}
         </motion.div>

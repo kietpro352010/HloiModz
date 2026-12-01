@@ -302,6 +302,7 @@ function isSafeHttpUrl(href: string | null | undefined): href is string {
   if (!href) return false;
   const trimmed = href.trim();
   if (!trimmed) return false;
+  if (trimmed.startsWith("/") && !trimmed.startsWith("//")) return true;
   try {
     const parsed = new URL(trimmed);
     return parsed.protocol === "https:" || parsed.protocol === "http:";
@@ -2039,6 +2040,14 @@ export function ProductsAdminClient({
             </div>
 
             <form onSubmit={handleSaveProduct} className="space-y-4 text-xs">
+              {feedback && feedback.type === "error" && (
+                <div
+                  role="alert"
+                  className="rounded-xl border border-red-500/30 bg-red-500/10 px-3.5 py-2.5 text-xs text-red-200"
+                >
+                  {feedback.text}
+                </div>
+              )}
               {/* TAB 1: INFO & CONTENT */}
               <div className={productStudioTab === "info" ? "space-y-4" : "hidden"}>
                 <div className="grid gap-3 sm:grid-cols-2">

@@ -431,6 +431,12 @@ export function CommandPalette({
       return;
     }
 
+    if (event.key === "Escape") {
+      event.preventDefault();
+      closeDialog();
+      return;
+    }
+
     if (event.key === "Enter" && activeOption) {
       event.preventDefault();
       navigateTo(activeOption.href);

@@ -31,11 +31,13 @@ import { parseProductGalleryUrls } from "@/lib/utils/product-media";
 export interface ProductQuickViewButtonProps {
   product: ProductPublic;
   categoryName?: string | null;
+  referenceNowMs?: number;
 }
 
 export function ProductQuickViewButton({
   product,
   categoryName,
+  referenceNowMs,
 }: ProductQuickViewButtonProps) {
   const [isOpen, setIsOpen] = useState(false);
   const [imageIndex, setImageIndex] = useState(0);
@@ -68,8 +70,8 @@ export function ProductQuickViewButton({
     [product.service_fields]
   );
   const priceInfo = useMemo(
-    () => resolveEffectiveUnitPriceClient(product, 1),
-    [product]
+    () => resolveEffectiveUnitPriceClient(product, 1, referenceNowMs),
+    [product, referenceNowMs]
   );
 
   const strikePrice = priceInfo.isFlashSaleActive

@@ -116,7 +116,8 @@ function getStatusBadgeClass(status: DepositStatus): string {
   }
 }
 
-function formatCountdown(expiresAtIso: string, nowMs: number): string {
+function formatCountdown(expiresAtIso: string, nowMs: number | null): string {
+  if (nowMs === null) return "--:--";
   const expiresMs = new Date(expiresAtIso).getTime();
   if (!Number.isFinite(expiresMs)) return "00:00";
   const remainingSec = Math.max(0, Math.floor((expiresMs - nowMs) / 1000));
@@ -193,7 +194,7 @@ export function DepositClient({
   );
   const [qrDataUrl, setQrDataUrl] = useState<string | null>(null);
   const [failedVietQrUrl, setFailedVietQrUrl] = useState<string | null>(null);
-  const [nowMs, setNowMs] = useState<number>(() => Date.now());
+  const [nowMs, setNowMs] = useState<number | null>(null);
   const [copiedKey, setCopiedKey] = useState<string | null>(null);
   const copyTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
@@ -392,6 +393,10 @@ export function DepositClient({
       return;
     }
 
+    const initTimer = window.setTimeout(() => {
+      setNowMs(Date.now());
+    }, 0);
+
     const tickTimer = setInterval(() => {
       setNowMs(Date.now());
     }, 1000);
@@ -408,6 +413,7 @@ export function DepositClient({
     }, intervalMs);
 
     return () => {
+      window.clearTimeout(initTimer);
       clearInterval(tickTimer);
       clearInterval(pollTimer);
     };

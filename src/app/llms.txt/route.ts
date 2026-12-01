@@ -33,12 +33,12 @@ function describeProductAvailability(product: ProductPublic): string {
   return product.allow_preorder ? "Nhận đặt trước" : "Tạm hết hàng";
 }
 
-function formatPriceText(product: ProductPublic): string {
+function formatPriceText(product: ProductPublic, referenceNowMs: number): string {
   const mode = product.product_mode ?? "paid_auto";
   if (mode === "free_link" || mode === "free_direct") {
     return "0 VND (Miễn phí)";
   }
-  const effective = resolveEffectiveUnitPriceClient(product, 1);
+  const effective = resolveEffectiveUnitPriceClient(product, 1, referenceNowMs);
   return `${effective.unitPrice.toLocaleString("vi-VN")} VND`;
 }
 
@@ -103,7 +103,7 @@ export async function GET(): Promise<Response> {
   if (visibleProducts.length > 0) {
     lines.push("## Public Catalog Highlights");
     for (const product of visibleProducts) {
-      const priceText = formatPriceText(product);
+      const priceText = formatPriceText(product, homeCatalog.snapshotAtMs);
       const statusText = describeProductAvailability(product);
       const summary = product.short_description.trim();
       lines.push(

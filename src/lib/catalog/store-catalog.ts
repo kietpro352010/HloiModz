@@ -137,6 +137,7 @@ export interface HomeCatalogSnapshot {
   freeProducts: ProductPublic[];
   recentReviews: HomeRecentReview[];
   totalProductsCount: number;
+  snapshotAtMs: number;
 }
 
 export type StorePricingFilterMode = "all" | "paid" | "service" | "free";
@@ -252,6 +253,7 @@ export async function getHomeCatalogSnapshot(): Promise<HomeCatalogSnapshot> {
   cacheTag(CATALOG_CACHE_TAG);
   cacheLife("hours");
 
+  const snapshotAtMs = Date.now();
   const supabase = getAnonSupabase();
   if (!supabase) {
     return {
@@ -263,6 +265,7 @@ export async function getHomeCatalogSnapshot(): Promise<HomeCatalogSnapshot> {
       freeProducts: [],
       recentReviews: [],
       totalProductsCount: 0,
+      snapshotAtMs,
     };
   }
 
@@ -373,6 +376,7 @@ export async function getHomeCatalogSnapshot(): Promise<HomeCatalogSnapshot> {
         freeProducts: [],
         recentReviews: [],
         totalProductsCount: 0,
+        snapshotAtMs,
       };
     }
 
@@ -437,6 +441,7 @@ export async function getHomeCatalogSnapshot(): Promise<HomeCatalogSnapshot> {
       freeProducts,
       recentReviews,
       totalProductsCount: countRes.count ?? featuredProducts.length,
+      snapshotAtMs,
     };
   } catch {
     return {
@@ -448,6 +453,7 @@ export async function getHomeCatalogSnapshot(): Promise<HomeCatalogSnapshot> {
       freeProducts: [],
       recentReviews: [],
       totalProductsCount: 0,
+      snapshotAtMs,
     };
   }
 }

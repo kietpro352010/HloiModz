@@ -154,6 +154,7 @@ function isSafeHttpUrl(value: string | null | undefined): value is string {
   if (!value) return false;
   const trimmed = value.trim();
   if (!trimmed) return false;
+  if (trimmed.startsWith("/") && !trimmed.startsWith("//")) return true;
   try {
     const parsed = new URL(trimmed);
     return parsed.protocol === "https:" || parsed.protocol === "http:";
