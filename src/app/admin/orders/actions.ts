@@ -5,7 +5,14 @@ import { z } from "zod";
 import { AuthorizationError, requirePermission } from "@/lib/auth/guards";
 import { invalidateCatalogCache } from "@/lib/catalog/store-catalog";
 import { tryCreateClient } from "@/lib/supabase/server";
-import type { OrderKeyRow } from "@/lib/supabase/types";
+import type {
+  Order,
+  OrderKeyRow,
+  TicketPriority,
+  TicketStatus,
+  UserRole,
+  WalletTransaction,
+} from "@/lib/supabase/types";
 import { mapRpcErrorToVietnamese } from "@/lib/utils/errors";
 import {
   approveManualOrderSchema,
@@ -14,6 +21,7 @@ import {
   type ApproveManualOrderInput,
   type RefundOrderInput,
 } from "@/lib/validation/admin";
+import { parseProductSnapshot } from "@/lib/validation/order";
 
 export interface InspectOrderKeysResult {
   ok: boolean;
@@ -217,5 +225,111 @@ export async function adminRefundOrderAction(
       return { ok: false, message: err.message };
     }
     return { ok: false, message: "Lỗi hệ thống khi hoàn tiền đơn hàng." };
+  }
+}
+
+export interface AdminOrderDetailSnapshot {
+  order: Order;
+  buyer: {
+    id: string;
+    username: string;
+    email: string;
+    full_name: string;
+    balance: number;
+    role: UserRole;
+    is_banned: boolean;
+  } | null;
+  productName: string;
+  deliveredKeys: OrderKeyRow[];
+  walletTransactions: WalletTransaction[];
+  supportTickets: Array<{
+    id: string;
+    ticket_code: string;
+    subject: string;
+    status: TicketStatus;
+    priority: TicketPriority;
+    created_at: string;
+  }>;
+}
+
+export async function getAdminOrderDetailAction(
+  orderId: string
+): Promise<{ ok: boolean; message?: string; detail?: AdminOrderDetailSnapshot }> {
+  try {
+    await requirePermission("manage_orders");
+    const validId = z.string().uuid("Mã đơn hàng không hợp lệ.").safeParse(orderId);
+    if (!validId.success) {
+      return { ok: false, message: "Mã đơn hàng không hợp lệ." };
+    }
+
+    const supabase = await tryCreateClient();
+    if (!supabase) {
+      return { ok: false, message: "Chưa cấu hình kết nối Supabase." };
+    }
+
+    const { data: order, error: orderErr } = await supabase
+      .from("orders")
+      .select("*")
+      .eq("id", validId.data)
+      .maybeSingle();
+
+    if (orderErr || !order) {
+      return {
+        ok: false,
+        message: orderErr ? mapRpcErrorToVietnamese(orderErr) : "Không tìm thấy đơn hàng.",
+      };
+    }
+
+    const [buyerRes, productRes, keysRes, txRes, ticketsRes] = await Promise.all([
+      supabase
+        .from("profiles")
+        .select("id, username, email, full_name, balance, role, is_banned")
+        .eq("id", order.user_id)
+        .maybeSingle(),
+      supabase
+        .from("products")
+        .select("name")
+        .eq("id", order.product_id)
+        .maybeSingle(),
+      supabase.rpc("get_my_order_keys", {
+        p_order_id: order.id,
+      }),
+      supabase
+        .from("wallet_transactions")
+        .select("*")
+        .eq("reference_id", order.id)
+        .order("created_at", { ascending: false })
+        .limit(10),
+      supabase
+        .from("support_tickets")
+        .select("id, ticket_code, subject, status, priority, created_at")
+        .eq("order_id", order.id)
+        .order("created_at", { ascending: false })
+        .limit(10),
+    ]);
+
+    const snapshot = parseProductSnapshot(order.product_snapshot);
+    const productName =
+      snapshot.name || productRes.data?.name || "Sản phẩm";
+
+    return {
+      ok: true,
+      detail: {
+        order,
+        buyer: buyerRes.data ?? null,
+        productName,
+        deliveredKeys: keysRes.data ?? [],
+        walletTransactions: txRes.data ?? [],
+        supportTickets: ticketsRes.data ?? [],
+      },
+    };
+  } catch (err) {
+    if (err instanceof AuthorizationError) {
+      return { ok: false, message: err.message };
+    }
+    return {
+      ok: false,
+      message: "Lỗi hệ thống khi tải chi tiết đơn hàng.",
+    };
   }
 }

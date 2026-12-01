@@ -123,11 +123,6 @@ export function StoreFooter({
                 </Link>
               </li>
               <li>
-                <Link href="/status" className="transition-colors hover:text-white">
-                  Trạng thái Mod &amp; Key
-                </Link>
-              </li>
-              <li>
                 <Link href="/deposit" className="transition-colors hover:text-white">
                   Nạp tiền vào ví
                 </Link>
@@ -135,6 +130,11 @@ export function StoreFooter({
               <li>
                 <Link href="/orders" className="transition-colors hover:text-white">
                   Lịch sử đơn hàng
+                </Link>
+              </li>
+              <li>
+                <Link href="/library" className="transition-colors hover:text-white">
+                  Kho đã mua &amp; Tải xuống
                 </Link>
               </li>
               <li>

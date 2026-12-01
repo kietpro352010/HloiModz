@@ -6,13 +6,17 @@ import {
   Clock,
   Copy,
   Download,
+  Eye,
   KeyRound,
   Layers,
+  LifeBuoy,
   MessageSquare,
   Play,
   RotateCcw,
   Search,
   Send,
+  User,
+  Wallet,
   X,
 } from "lucide-react";
 import Link from "next/link";
@@ -22,13 +26,16 @@ import {
   adminApproveManualOrderAction,
   adminRefundOrderAction,
   adminStartOrderProcessingAction,
+  getAdminOrderDetailAction,
   inspectOrderKeysAction,
+  type AdminOrderDetailSnapshot,
 } from "@/app/admin/orders/actions";
 import { PaginationBar } from "@/components/shared/PaginationBar";
 import type { Order, OrderKeyRow, OrderStatus } from "@/lib/supabase/types";
 import { downloadUtf8Csv } from "@/lib/utils/admin-tools";
 import { DEFAULT_PAGE_SIZE } from "@/lib/utils/pagination";
 import { parseProductSnapshot } from "@/lib/validation/order";
+import { WALLET_TRANSACTION_TYPE_LABELS } from "@/lib/validation/payment";
 
 export interface AdminOrderListItem extends Order {
   buyerEmail: string;
@@ -139,6 +146,14 @@ export function OrdersAdminClient({
   const [inspectedKeys, setInspectedKeys] = useState<OrderKeyRow[]>([]);
   const [inspectError, setInspectError] = useState<string | null>(null);
 
+  // Full Order Detail Modal (v9.0)
+  const [detailOrderItem, setDetailOrderItem] =
+    useState<AdminOrderListItem | null>(null);
+  const [detailLoading, setDetailLoading] = useState(false);
+  const [detailError, setDetailError] = useState<string | null>(null);
+  const [detailSnapshot, setDetailSnapshot] =
+    useState<AdminOrderDetailSnapshot | null>(null);
+
   // Approve Manual Order Modal
   const [approveOrder, setApproveOrder] = useState<AdminOrderListItem | null>(
     null
@@ -204,6 +219,25 @@ export function OrdersAdminClient({
         setInspectedKeys(res.keys);
       }
     });
+  };
+
+  const openOrderDetailModal = async (order: AdminOrderListItem) => {
+    setDetailOrderItem(order);
+    setDetailSnapshot(null);
+    setDetailError(null);
+    setDetailLoading(true);
+    try {
+      const res = await getAdminOrderDetailAction(order.id);
+      if (!res.ok || !res.detail) {
+        setDetailError(res.message ?? "Không thể tải chi tiết đơn hàng.");
+      } else {
+        setDetailSnapshot(res.detail);
+      }
+    } catch {
+      setDetailError("Lỗi kết nối khi tải chi tiết đơn hàng.");
+    } finally {
+      setDetailLoading(false);
+    }
   };
 
   const handleRefundSubmit = (e: React.FormEvent<HTMLFormElement>) => {
@@ -318,12 +352,10 @@ export function OrdersAdminClient({
           className="rounded-xl border border-white/10 bg-[#09090B] px-3 py-2 text-xs text-[#FAFAFA]"
         >
           <option value="">Tất cả trạng thái</option>
-          <option value="pending_approval">
-            pending_approval (Chờ Admin duyệt)
-          </option>
-          <option value="in_progress">in_progress (Đang xử lý)</option>
-          <option value="completed">completed (Hoàn tất)</option>
-          <option value="refunded">refunded (Đã hoàn tiền)</option>
+          <option value="pending_approval">Chờ Admin duyệt</option>
+          <option value="in_progress">Đang xử lý</option>
+          <option value="completed">Hoàn tất</option>
+          <option value="refunded">Đã hoàn tiền</option>
         </select>
 
         <button
@@ -505,6 +537,14 @@ export function OrdersAdminClient({
                       </p>
                     )}
                     <div className="flex flex-wrap gap-2 pt-1">
+                      <button
+                        type="button"
+                        onClick={() => void openOrderDetailModal(order)}
+                        className="inline-flex items-center gap-1 rounded-lg border border-white/15 bg-[#121217] px-2.5 py-1 text-slate-200 hover:border-[#8B5CF6]/50"
+                      >
+                        <Eye className="h-3 w-3 text-[#c084fc]" />
+                        <span>Chi tiết</span>
+                      </button>
                       {order.status === "pending_approval" && (
                         <button
                           type="button"
@@ -717,6 +757,14 @@ export function OrdersAdminClient({
                         </td>
                         <td className="py-3 text-right align-top">
                           <div className="inline-flex flex-wrap justify-end items-center gap-1.5">
+                            <button
+                              type="button"
+                              onClick={() => void openOrderDetailModal(order)}
+                              className="inline-flex items-center gap-1 rounded-lg border border-white/10 bg-[#09090B] px-2.5 py-1.5 text-slate-200 hover:border-[#8B5CF6]/50"
+                            >
+                              <Eye className="h-3.5 w-3.5 text-[#c084fc]" />
+                              <span>Chi tiết</span>
+                            </button>
                             {order.status === "pending_approval" && (
                               <button
                                 type="button"
@@ -846,7 +894,12 @@ export function OrdersAdminClient({
                         {k.key_value}
                       </p>
                       <p className="text-[11px] text-slate-400">
-                        Trạng thái: {k.status}
+                        Trạng thái:{" "}
+                        {k.status === "sold"
+                          ? "Đã giao"
+                          : k.status === "available"
+                            ? "Trong kho"
+                            : "Đã thu hồi"}
                       </p>
                     </div>
                     <button
@@ -1053,8 +1106,7 @@ export function OrdersAdminClient({
                   className="mt-0.5"
                 />
                 <span>
-                  Thu hồi License Key của đơn này (chuyển trạng thái sang{" "}
-                  <span className="font-mono text-red-300">revoked</span>)
+                  Thu hồi License Key của đơn này (chuyển sang trạng thái đã thu hồi)
                 </span>
               </label>
 
@@ -1075,6 +1127,368 @@ export function OrdersAdminClient({
                 </button>
               </div>
             </form>
+          </div>
+        </div>
+      )}
+
+      {/* Full Order Detail Modal (360° View) */}
+      {detailOrderItem && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-label={`Chi tiết đơn hàng ${detailOrderItem.order_code}`}
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-4 backdrop-blur-sm"
+        >
+          <div className="max-h-[92vh] w-full max-w-3xl overflow-y-auto rounded-2xl border border-white/15 bg-[#121217] p-5 sm:p-6">
+            <div className="mb-4 flex flex-wrap items-start justify-between gap-3 border-b border-white/10 pb-3">
+              <div>
+                <div className="flex flex-wrap items-center gap-2">
+                  <h2 className="font-mono text-lg font-bold text-[#FAFAFA]">
+                    {detailOrderItem.order_code}
+                  </h2>
+                  <span
+                    className={`rounded-full border px-2.5 py-0.5 text-[11px] font-medium ${ORDER_STATUS_META[detailOrderItem.status].badgeClass}`}
+                  >
+                    {ORDER_STATUS_META[detailOrderItem.status].label}
+                  </span>
+                  <span className="rounded-full border border-white/10 bg-[#09090B] px-2.5 py-0.5 text-[11px] text-slate-300">
+                    {detailOrderItem.fulfillment_mode === "manual"
+                      ? "Duyệt thủ công"
+                      : "Giao tự động"}
+                  </span>
+                </div>
+                <p className="mt-1 text-[11px] text-slate-400">
+                  Khởi tạo:{" "}
+                  {formatShortVnTime(detailOrderItem.created_at) ??
+                    detailOrderItem.created_at}
+                  {detailOrderItem.sla_deadline_at
+                    ? ` · Hạn xử lý SLA: ${formatShortVnTime(detailOrderItem.sla_deadline_at)}`
+                    : ""}
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setDetailOrderItem(null)}
+                aria-label="Đóng chi tiết đơn hàng"
+                className="rounded-lg p-1 text-slate-400 hover:bg-white/10 hover:text-white"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+
+            {detailLoading ? (
+              <div className="py-10 text-center text-xs text-slate-400">
+                Đang tải dữ liệu đơn hàng chi tiết...
+              </div>
+            ) : detailError ? (
+              <div
+                role="alert"
+                className="rounded-xl border border-red-500/30 bg-red-500/10 p-4 text-xs text-red-200"
+              >
+                {detailError}
+              </div>
+            ) : detailSnapshot ? (
+              <div className="space-y-4 text-xs">
+                {/* Buyer & Payment summary */}
+                <div className="grid gap-3 sm:grid-cols-2">
+                  <div className="space-y-2 rounded-xl border border-white/10 bg-[#09090B] p-4">
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="inline-flex items-center gap-1.5 font-semibold text-slate-200">
+                        <User className="h-3.5 w-3.5 text-[#c084fc]" />
+                        <span>Thông tin người mua</span>
+                      </span>
+                      <Link
+                        href={`/admin/users?q=${encodeURIComponent(
+                          detailSnapshot.buyer?.username ||
+                            detailSnapshot.buyer?.email ||
+                            detailOrderItem.buyerEmail
+                        )}`}
+                        className="text-[11px] font-medium text-[#c084fc] hover:underline"
+                      >
+                        Mở hồ sơ khách →
+                      </Link>
+                    </div>
+                    <p className="font-semibold text-[#FAFAFA]">
+                      {detailSnapshot.buyer?.full_name ||
+                        detailOrderItem.buyerEmail}
+                    </p>
+                    <p className="font-mono text-[11px] text-slate-400">
+                      {detailSnapshot.buyer?.email || detailOrderItem.buyerEmail}
+                    </p>
+                    {detailSnapshot.buyer && (
+                      <div className="flex flex-wrap items-center gap-2 pt-1 text-[11px]">
+                        <span className="rounded-md border border-white/10 bg-[#121217] px-2 py-0.5 text-slate-200">
+                          Số dư ví hiện tại:{" "}
+                          <strong className="font-mono text-[#c084fc]">
+                            {detailSnapshot.buyer.balance.toLocaleString("vi-VN")} ₫
+                          </strong>
+                        </span>
+                        {detailSnapshot.buyer.is_banned && (
+                          <span className="rounded-md border border-red-500/30 bg-red-500/10 px-2 py-0.5 text-red-300">
+                            Đang bị khóa
+                          </span>
+                        )}
+                      </div>
+                    )}
+                  </div>
+
+                  <div className="space-y-1.5 rounded-xl border border-white/10 bg-[#09090B] p-4">
+                    <span className="inline-flex items-center gap-1.5 font-semibold text-slate-200">
+                      <Wallet className="h-3.5 w-3.5 text-emerald-400" />
+                      <span>Chi tiết sản phẩm &amp; Thanh toán</span>
+                    </span>
+                    <p className="font-semibold text-[#FAFAFA]">
+                      {detailSnapshot.productName} (x{detailSnapshot.order.quantity})
+                    </p>
+                    <div className="grid grid-cols-2 gap-1 pt-1 text-[11px] text-slate-300">
+                      <span>Đơn giá:</span>
+                      <span className="text-right font-mono tabular-nums">
+                        {detailSnapshot.order.unit_price.toLocaleString("vi-VN")} ₫
+                      </span>
+                      <span>Tạm tính:</span>
+                      <span className="text-right font-mono tabular-nums">
+                        {detailSnapshot.order.subtotal_amount.toLocaleString("vi-VN")} ₫
+                      </span>
+                      {detailSnapshot.order.discount_amount > 0 && (
+                        <>
+                          <span>
+                            Mã giảm ({detailSnapshot.order.coupon_code || "Ưu đãi"}):
+                          </span>
+                          <span className="text-right font-mono text-emerald-300 tabular-nums">
+                            -{detailSnapshot.order.discount_amount.toLocaleString("vi-VN")} ₫
+                          </span>
+                        </>
+                      )}
+                      <span className="font-semibold text-white">Tổng thanh toán:</span>
+                      <span className="text-right font-mono font-bold text-[#c084fc] tabular-nums">
+                        {detailSnapshot.order.total_amount.toLocaleString("vi-VN")} ₫
+                      </span>
+                    </div>
+                  </div>
+                </div>
+
+                {/* Notes & Service Inputs */}
+                {(detailSnapshot.order.customer_note ||
+                  detailSnapshot.order.admin_delivery_note ||
+                  detailSnapshot.order.refund_reason ||
+                  extractServiceInputEntries(detailOrderItem).length > 0) && (
+                  <div className="space-y-2 rounded-xl border border-white/10 bg-[#09090B] p-4">
+                    <p className="font-semibold text-slate-200">
+                      Thông tin trao đổi &amp; Xử lý đơn hàng
+                    </p>
+                    {detailSnapshot.order.customer_note && (
+                      <p className="rounded-lg border border-blue-500/25 bg-blue-500/10 p-2.5 text-blue-100">
+                        <strong>Ghi chú khách hàng:</strong>{" "}
+                        {detailSnapshot.order.customer_note}
+                      </p>
+                    )}
+                    {extractServiceInputEntries(detailOrderItem).length > 0 && (
+                      <div className="rounded-lg border border-purple-500/25 bg-purple-500/10 p-2.5 text-purple-100">
+                        <p className="mb-1 font-semibold text-purple-200">
+                          Thông tin dịch vụ khách gửi:
+                        </p>
+                        <div className="grid gap-1 sm:grid-cols-2">
+                          {extractServiceInputEntries(detailOrderItem).map(
+                            ([k, v]) => (
+                              <p key={k} className="font-mono text-[11px]">
+                                <span className="text-purple-300">{k}:</span> {v}
+                              </p>
+                            )
+                          )}
+                        </div>
+                      </div>
+                    )}
+                    {detailSnapshot.order.admin_delivery_note && (
+                      <p className="rounded-lg border border-emerald-500/25 bg-emerald-500/10 p-2.5 text-emerald-100">
+                        <strong>Nội dung bàn giao:</strong>{" "}
+                        {detailSnapshot.order.admin_delivery_note}
+                      </p>
+                    )}
+                    {detailSnapshot.order.refund_reason && (
+                      <p className="rounded-lg border border-rose-500/25 bg-rose-500/10 p-2.5 text-rose-100">
+                        <strong>Lý do hoàn tiền:</strong>{" "}
+                        {detailSnapshot.order.refund_reason}
+                      </p>
+                    )}
+                  </div>
+                )}
+
+                {/* Delivered Keys */}
+                <div className="space-y-2 rounded-xl border border-white/10 bg-[#09090B] p-4">
+                  <p className="font-semibold text-slate-200">
+                    License Key / Kết quả đã giao ({detailSnapshot.deliveredKeys.length})
+                  </p>
+                  {detailSnapshot.deliveredKeys.length === 0 ? (
+                    <p className="text-[11px] text-slate-400">
+                      Đơn hàng chưa gắn License Key riêng hoặc bàn giao qua ghi chú.
+                    </p>
+                  ) : (
+                    <div className="space-y-1.5">
+                      {detailSnapshot.deliveredKeys.map((k) => (
+                        <div
+                          key={k.key_id}
+                          className="flex items-center justify-between gap-2 rounded-lg border border-white/10 bg-[#121217] px-3 py-2"
+                        >
+                          <div className="min-w-0">
+                            <p className="truncate font-mono text-[#FAFAFA]">
+                              {k.key_value}
+                            </p>
+                            <p className="text-[11px] text-slate-400">
+                              Trạng thái:{" "}
+                              {k.status === "sold"
+                                ? "Đã giao"
+                                : k.status === "available"
+                                  ? "Trong kho"
+                                  : "Đã thu hồi"}
+                            </p>
+                          </div>
+                          <button
+                            type="button"
+                            onClick={() =>
+                              void navigator.clipboard?.writeText(k.key_value)
+                            }
+                            aria-label="Sao chép key"
+                            className="rounded-lg border border-white/10 px-2 py-1 text-slate-300 hover:border-white/25"
+                          >
+                            <Copy className="h-3.5 w-3.5" />
+                          </button>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                </div>
+
+                {/* Wallet Ledger & Linked Support Tickets */}
+                <div className="grid gap-3 sm:grid-cols-2">
+                  <div className="space-y-2 rounded-xl border border-white/10 bg-[#09090B] p-4">
+                    <p className="font-semibold text-slate-200">
+                      Biến động sổ cái ({detailSnapshot.walletTransactions.length})
+                    </p>
+                    {detailSnapshot.walletTransactions.length === 0 ? (
+                      <p className="text-[11px] text-slate-400">
+                        Chưa ghi nhận giao dịch sổ cái liên kết.
+                      </p>
+                    ) : (
+                      <div className="space-y-1.5">
+                        {detailSnapshot.walletTransactions.map((tx) => (
+                          <div
+                            key={tx.id}
+                            className="flex items-center justify-between gap-2 rounded-lg border border-white/5 bg-[#121217] px-2.5 py-1.5 text-[11px]"
+                          >
+                            <span className="truncate text-slate-300">
+                              {WALLET_TRANSACTION_TYPE_LABELS[tx.type]}
+                            </span>
+                            <span
+                              className={`font-mono font-semibold tabular-nums ${
+                                tx.amount >= 0
+                                  ? "text-emerald-300"
+                                  : "text-rose-300"
+                              }`}
+                            >
+                              {tx.amount >= 0 ? "+" : ""}
+                              {tx.amount.toLocaleString("vi-VN")} ₫
+                            </span>
+                          </div>
+                        ))}
+                      </div>
+                    )}
+                  </div>
+
+                  <div className="space-y-2 rounded-xl border border-white/10 bg-[#09090B] p-4">
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="inline-flex items-center gap-1.5 font-semibold text-slate-200">
+                        <LifeBuoy className="h-3.5 w-3.5 text-cyan-400" />
+                        <span>
+                          Ticket hỗ trợ ({detailSnapshot.supportTickets.length})
+                        </span>
+                      </span>
+                      <Link
+                        href="/admin/tickets"
+                        className="text-[11px] text-cyan-300 hover:underline"
+                      >
+                        Quản lý Ticket →
+                      </Link>
+                    </div>
+                    {detailSnapshot.supportTickets.length === 0 ? (
+                      <p className="text-[11px] text-slate-400">
+                        Khách chưa gửi ticket bảo hành cho đơn này.
+                      </p>
+                    ) : (
+                      <div className="space-y-1.5">
+                        {detailSnapshot.supportTickets.map((t) => (
+                          <div
+                            key={t.id}
+                            className="rounded-lg border border-white/5 bg-[#121217] px-2.5 py-1.5 text-[11px]"
+                          >
+                            <p className="font-mono font-semibold text-white">
+                              {t.ticket_code}
+                            </p>
+                            <p className="truncate text-slate-300">{t.subject}</p>
+                          </div>
+                        ))}
+                      </div>
+                    )}
+                  </div>
+                </div>
+
+                {/* Quick Actions */}
+                <div className="flex flex-wrap items-center justify-end gap-2 border-t border-white/10 pt-3">
+                  {detailOrderItem.status === "pending_approval" && (
+                    <button
+                      type="button"
+                      disabled={isPending}
+                      onClick={() => {
+                        const targetId = detailOrderItem.id;
+                        setDetailOrderItem(null);
+                        handleStartProcessing(targetId);
+                      }}
+                      className="inline-flex items-center gap-1 rounded-xl border border-cyan-500/40 bg-cyan-500/15 px-3 py-2 font-medium text-cyan-200 hover:bg-cyan-500/25"
+                    >
+                      <Play className="h-3.5 w-3.5" />
+                      <span>Bắt đầu xử lý</span>
+                    </button>
+                  )}
+                  {(detailOrderItem.status === "pending_approval" ||
+                    detailOrderItem.status === "in_progress") && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        const orderToApprove = detailOrderItem;
+                        setDetailOrderItem(null);
+                        openApproveModal(orderToApprove);
+                      }}
+                      className="inline-flex items-center gap-1 rounded-xl bg-[#8B5CF6] px-3 py-2 font-semibold text-white hover:brightness-110"
+                    >
+                      <Send className="h-3.5 w-3.5" />
+                      <span>Duyệt &amp; Giao kết quả</span>
+                    </button>
+                  )}
+                  {detailOrderItem.status === "completed" && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        const orderToRefund = detailOrderItem;
+                        setDetailOrderItem(null);
+                        setRefundOrder(orderToRefund);
+                        setRefundReason("");
+                        setRevokeKeys(true);
+                      }}
+                      className="inline-flex items-center gap-1 rounded-xl border border-amber-500/35 bg-amber-500/10 px-3 py-2 text-amber-200 hover:bg-amber-500/20"
+                    >
+                      <RotateCcw className="h-3.5 w-3.5" />
+                      <span>Hoàn tiền đơn</span>
+                    </button>
+                  )}
+                  <button
+                    type="button"
+                    onClick={() => setDetailOrderItem(null)}
+                    className="rounded-xl border border-white/10 px-4 py-2 text-slate-300 hover:border-white/25"
+                  >
+                    Đóng
+                  </button>
+                </div>
+              </div>
+            ) : null}
           </div>
         </div>
       )}

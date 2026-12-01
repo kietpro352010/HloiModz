@@ -1,7 +1,6 @@
 "use client";
 
 import {
-  ArrowDownToLine,
   Ban,
   Building2,
   Check,
@@ -22,10 +21,8 @@ import {
   adminApproveManualDepositAction,
   adminRejectManualDepositAction,
   reconcileSingleDepositAdminAction,
-  reviewWithdrawalRequestAction,
 } from "@/app/admin/transactions/actions";
 import { PaginationBar } from "@/components/shared/PaginationBar";
-import { buildVietQrImageUrl } from "@/lib/payments/vietqr";
 import type {
   AdminAuditLog,
   Deposit,
@@ -33,7 +30,6 @@ import type {
   WalletTransaction,
   WalletTransactionType,
   WithdrawalRequest,
-  WithdrawalStatus,
 } from "@/lib/supabase/types";
 import { downloadUtf8Csv } from "@/lib/utils/admin-tools";
 import { DEFAULT_PAGE_SIZE } from "@/lib/utils/pagination";
@@ -41,7 +37,6 @@ import {
   DEPOSIT_STATUS_LABELS,
   WALLET_TRANSACTION_TYPES,
   WALLET_TRANSACTION_TYPE_LABELS,
-  WITHDRAWAL_STATUS_LABELS,
 } from "@/lib/validation/payment";
 
 export type TransactionsAdminTab =
@@ -95,13 +90,6 @@ const DEPOSIT_STATUSES: readonly DepositStatus[] = [
   "cancelled",
 ];
 
-const WITHDRAWAL_STATUSES: readonly WithdrawalStatus[] = [
-  "pending",
-  "completed",
-  "rejected",
-  "cancelled",
-];
-
 export function TransactionsAdminClient({
   activeTab,
   searchQuery,
@@ -113,7 +101,6 @@ export function TransactionsAdminClient({
   permissions,
   bankWebhookConfigured = false,
   deposits,
-  withdrawals = [],
   ledger,
   auditLogs,
 }: TransactionsAdminClientProps) {
@@ -137,13 +124,6 @@ export function TransactionsAdminClient({
   );
   const [rejectReason, setRejectReason] = useState("");
 
-  // Withdrawal review modals
-  const [reviewWithdrawal, setReviewWithdrawal] = useState<{
-    item: AdminWithdrawalItem;
-    action: "approve" | "reject";
-  } | null>(null);
-  const [withdrawalNote, setWithdrawalNote] = useState("");
-
   const pushFilters = (overrides?: {
     tab?: TransactionsAdminTab;
     q?: string;
@@ -158,10 +138,7 @@ export function TransactionsAdminClient({
 
     params.set("tab", tabVal);
     if (qVal) params.set("q", qVal);
-    if (
-      (tabVal === "deposits" || tabVal === "withdrawals") &&
-      statusVal
-    ) {
+    if (tabVal === "deposits" && statusVal) {
       params.set("status", statusVal);
     }
     if (tabVal === "ledger" && typeVal) params.set("type", typeVal);
@@ -169,27 +146,6 @@ export function TransactionsAdminClient({
       router.push(`/admin/transactions?${params.toString()}`, {
         scroll: false,
       });
-    });
-  };
-
-  const handleReviewWithdrawalSubmit = (
-    e: React.FormEvent<HTMLFormElement>
-  ) => {
-    e.preventDefault();
-    if (!reviewWithdrawal) return;
-    setFeedback(null);
-    startTransition(async () => {
-      const res = await reviewWithdrawalRequestAction({
-        requestId: reviewWithdrawal.item.id,
-        action: reviewWithdrawal.action,
-        adminNote: withdrawalNote,
-      });
-      setFeedback({ type: res.ok ? "success" : "error", text: res.message });
-      if (res.ok) {
-        setReviewWithdrawal(null);
-        setWithdrawalNote("");
-        router.refresh();
-      }
     });
   };
 
@@ -262,12 +218,6 @@ export function TransactionsAdminClient({
       allowed: permissions.canDeposits,
     },
     {
-      id: "withdrawals",
-      label: "Yêu cầu rút tiền",
-      icon: ArrowDownToLine,
-      allowed: permissions.canDeposits,
-    },
-    {
       id: "ledger",
       label: "Sổ cái ví",
       icon: History,
@@ -275,7 +225,7 @@ export function TransactionsAdminClient({
     },
     {
       id: "audit",
-      label: "Nhật ký Audit",
+      label: "Nhật ký quản trị",
       icon: FileText,
       allowed: permissions.canAudit,
     },
@@ -284,10 +234,7 @@ export function TransactionsAdminClient({
   const baseQueryParams: Record<string, string | undefined> = {
     tab: activeTab,
     q: searchQuery || undefined,
-    status:
-      (activeTab === "deposits" || activeTab === "withdrawals") && statusFilter
-        ? statusFilter
-        : undefined,
+    status: activeTab === "deposits" && statusFilter ? statusFilter : undefined,
     type: activeTab === "ledger" && txTypeFilter ? txTypeFilter : undefined,
   };
 
@@ -295,10 +242,10 @@ export function TransactionsAdminClient({
     <div className="space-y-6">
       <div>
         <h1 className="text-2xl font-bold text-[#FAFAFA]">
-          Giao dịch Nạp/Rút ví, Sổ cái &amp; Audit Log
+          Giao dịch Nạp ví, Sổ cái &amp; Nhật ký quản trị
         </h1>
         <p className="text-xs text-slate-400">
-          Theo dõi nạp tiền ZaloPay &amp; chuyển khoản duyệt tay, xử lý yêu cầu rút ví, sổ cái bất biến và nhật ký quản trị.
+          Theo dõi nạp tiền VietQR &amp; ZaloPay, đối soát chuyển khoản, sổ cái biến động số dư và nhật ký thao tác.
         </p>
       </div>
 
@@ -364,12 +311,10 @@ export function TransactionsAdminClient({
             onChange={(e) => setSearchInput(e.target.value)}
             placeholder={
               activeTab === "deposits"
-                ? "Tìm theo app_trans_id, zp_trans_id hoặc mã CK..."
-                : activeTab === "withdrawals"
-                  ? "Tìm theo mã rút tiền, ngân hàng, STK hoặc chủ TK..."
-                  : activeTab === "ledger"
-                    ? "Tìm theo ghi chú giao dịch..."
-                    : "Tìm theo action, target_type hoặc lý do..."
+                ? "Tìm theo mã giao dịch, nội dung chuyển khoản hoặc tài khoản..."
+                : activeTab === "ledger"
+                  ? "Tìm theo nội dung biến động số dư..."
+                  : "Tìm theo thao tác hoặc lý do..."
             }
             className="w-full rounded-xl border border-white/10 bg-[#09090B] py-2 pr-3 pl-9 text-xs text-[#FAFAFA] placeholder:text-slate-500"
           />
@@ -388,26 +333,7 @@ export function TransactionsAdminClient({
             <option value="">Tất cả trạng thái</option>
             {DEPOSIT_STATUSES.map((st) => (
               <option key={st} value={st}>
-                {DEPOSIT_STATUS_LABELS[st]} ({st})
-              </option>
-            ))}
-          </select>
-        )}
-
-        {activeTab === "withdrawals" && (
-          <select
-            aria-label="Lọc trạng thái rút ví"
-            value={statusSelect}
-            onChange={(e) => {
-              setStatusSelect(e.target.value);
-              pushFilters({ status: e.target.value });
-            }}
-            className="rounded-xl border border-white/10 bg-[#09090B] px-3 py-2 text-xs text-[#FAFAFA]"
-          >
-            <option value="">Tất cả trạng thái</option>
-            {WITHDRAWAL_STATUSES.map((st) => (
-              <option key={st} value={st}>
-                {WITHDRAWAL_STATUS_LABELS[st]} ({st})
+                {DEPOSIT_STATUS_LABELS[st]}
               </option>
             ))}
           </select>
@@ -453,17 +379,13 @@ export function TransactionsAdminClient({
           </Link>
         )}
 
-        {(activeTab === "deposits" ||
-          activeTab === "withdrawals" ||
-          activeTab === "ledger") && (
+        {(activeTab === "deposits" || activeTab === "ledger") && (
           <button
             type="button"
             disabled={
               activeTab === "deposits"
                 ? deposits.length === 0
-                : activeTab === "withdrawals"
-                  ? withdrawals.length === 0
-                  : ledger.length === 0
+                : ledger.length === 0
             }
             onClick={() => {
               if (activeTab === "deposits") {
@@ -492,34 +414,6 @@ export function TransactionsAdminClient({
                     DEPOSIT_STATUS_LABELS[d.status],
                     d.error_note ?? d.user_note ?? "",
                     d.created_at,
-                  ])
-                );
-              } else if (activeTab === "withdrawals") {
-                downloadUtf8Csv(
-                  `hloi-withdrawals-page-${currentPage}.csv`,
-                  [
-                    "Ma yeu cau",
-                    "Nguoi dung",
-                    "Ngan hang",
-                    "So tai khoan",
-                    "Chu tai khoan",
-                    "So tien rut (VND)",
-                    "Trang thai",
-                    "Ghi chu khach",
-                    "Phan hoi Admin",
-                    "Thoi gian tao",
-                  ],
-                  withdrawals.map((w) => [
-                    w.request_code,
-                    w.userEmail,
-                    w.bank_name,
-                    w.account_number,
-                    w.account_holder,
-                    w.amount,
-                    WITHDRAWAL_STATUS_LABELS[w.status],
-                    w.user_note ?? "",
-                    w.admin_note ?? "",
-                    w.created_at,
                   ])
                 );
               } else {
@@ -837,201 +731,6 @@ export function TransactionsAdminClient({
                           </tr>
                         );
                       })}
-                    </tbody>
-                  </table>
-                </div>
-              </>
-            )}
-          </>
-        )}
-
-        {activeTab === "withdrawals" && (
-          <>
-            {withdrawals.length === 0 ? (
-              <p className="py-8 text-center text-sm text-slate-400">
-                Chưa có yêu cầu rút tiền nào phù hợp.
-              </p>
-            ) : (
-              <>
-                <div className="space-y-3 md:hidden">
-                  {withdrawals.map((wd) => (
-                    <div
-                      key={wd.id}
-                      className="space-y-2 rounded-xl border border-white/10 bg-[#09090B] p-3.5 text-xs"
-                    >
-                      <div className="flex items-center justify-between gap-2">
-                        <span className="font-mono font-semibold text-[#FAFAFA]">
-                          {wd.request_code}
-                        </span>
-                        <span
-                          className={`rounded-full border px-2 py-0.5 text-[11px] ${
-                            wd.status === "completed"
-                              ? "border-emerald-500/30 bg-emerald-500/10 text-emerald-300"
-                              : wd.status === "pending"
-                                ? "border-amber-500/30 bg-amber-500/10 text-amber-200"
-                                : "border-slate-500/30 bg-slate-500/10 text-slate-300"
-                          }`}
-                        >
-                          {WITHDRAWAL_STATUS_LABELS[wd.status]}
-                        </span>
-                      </div>
-                      <p className="font-mono text-[11px] text-slate-300">
-                        {wd.userEmail} ·{" "}
-                        <span className="font-bold text-[#c084fc]">
-                          {wd.amount.toLocaleString("vi-VN")} ₫
-                        </span>
-                      </p>
-                      <p className="text-[11px] text-slate-300">
-                        {wd.bank_name} ·{" "}
-                        <span className="font-mono">{wd.account_number}</span> ·{" "}
-                        {wd.account_holder}
-                      </p>
-                      {wd.user_note && (
-                        <p className="text-[11px] text-slate-400">
-                          Ghi chú khách: {wd.user_note}
-                        </p>
-                      )}
-                      {wd.admin_note && (
-                        <p className="text-[11px] text-cyan-200">
-                          Phản hồi Admin: {wd.admin_note}
-                        </p>
-                      )}
-                      {wd.status === "pending" && (
-                        <div className="flex flex-wrap gap-2 pt-1">
-                          <button
-                            type="button"
-                            onClick={() => {
-                              setReviewWithdrawal({ item: wd, action: "approve" });
-                              setWithdrawalNote("");
-                            }}
-                            className="inline-flex flex-1 items-center justify-center gap-1 rounded-lg bg-emerald-600/80 px-3 py-1.5 font-semibold text-white hover:bg-emerald-600"
-                          >
-                            <Check className="h-3.5 w-3.5" />
-                            <span>Xác nhận đã chuyển</span>
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() => {
-                              setReviewWithdrawal({ item: wd, action: "reject" });
-                              setWithdrawalNote("");
-                            }}
-                            className="inline-flex items-center justify-center gap-1 rounded-lg border border-red-500/35 bg-red-500/10 px-3 py-1.5 font-medium text-red-200"
-                          >
-                            <Ban className="h-3.5 w-3.5" />
-                            <span>Từ chối &amp; Hoàn ví</span>
-                          </button>
-                        </div>
-                      )}
-                    </div>
-                  ))}
-                </div>
-
-                <div className="hidden overflow-x-auto md:block">
-                  <table className="w-full border-collapse text-left text-xs">
-                    <thead>
-                      <tr className="border-b border-white/10 uppercase text-slate-400">
-                        <th className="py-2.5 pr-4 font-medium">Mã yêu cầu</th>
-                        <th className="py-2.5 pr-4 font-medium">Thành viên</th>
-                        <th className="py-2.5 pr-4 font-medium">
-                          Ngân hàng nhận
-                        </th>
-                        <th className="py-2.5 pr-4 font-medium">Số tiền rút</th>
-                        <th className="py-2.5 pr-4 font-medium">Trạng thái</th>
-                        <th className="py-2.5 text-right font-medium">Thao tác</th>
-                      </tr>
-                    </thead>
-                    <tbody className="divide-y divide-white/5">
-                      {withdrawals.map((wd) => (
-                        <tr key={wd.id} className="text-slate-200">
-                          <td className="py-3 pr-4 align-top">
-                            <div className="font-mono font-semibold text-[#FAFAFA]">
-                              {wd.request_code}
-                            </div>
-                            <div className="mt-0.5 text-[11px] text-slate-400">
-                              {new Intl.DateTimeFormat("vi-VN", {
-                                dateStyle: "short",
-                                timeStyle: "short",
-                                timeZone: "Asia/Ho_Chi_Minh",
-                              }).format(new Date(wd.created_at))}
-                            </div>
-                          </td>
-                          <td className="py-3 pr-4 align-top font-mono text-[11px] text-slate-300">
-                            {wd.userEmail}
-                          </td>
-                          <td className="max-w-xs py-3 pr-4 align-top">
-                            <p className="font-semibold text-[#FAFAFA]">
-                              {wd.bank_name}
-                            </p>
-                            <p className="font-mono text-[11px] text-cyan-200">
-                              {wd.account_number} · {wd.account_holder}
-                            </p>
-                            {wd.user_note && (
-                              <p className="mt-0.5 text-[11px] text-slate-400">
-                                Khách: {wd.user_note}
-                              </p>
-                            )}
-                            {wd.admin_note && (
-                              <p className="mt-0.5 text-[11px] text-emerald-200">
-                                Admin: {wd.admin_note}
-                              </p>
-                            )}
-                          </td>
-                          <td className="py-3 pr-4 align-top font-mono font-semibold text-[#c084fc] tabular-nums">
-                            {wd.amount.toLocaleString("vi-VN")} ₫
-                          </td>
-                          <td className="py-3 pr-4 align-top">
-                            <span
-                              className={`rounded-full border px-2.5 py-0.5 text-[11px] ${
-                                wd.status === "completed"
-                                  ? "border-emerald-500/30 bg-emerald-500/10 text-emerald-300"
-                                  : wd.status === "pending"
-                                    ? "border-amber-500/30 bg-amber-500/10 text-amber-200"
-                                    : "border-slate-500/30 bg-slate-500/10 text-slate-300"
-                              }`}
-                            >
-                              {WITHDRAWAL_STATUS_LABELS[wd.status]}
-                            </span>
-                          </td>
-                          <td className="py-3 text-right align-top">
-                            {wd.status === "pending" ? (
-                              <div className="inline-flex flex-wrap justify-end items-center gap-1.5">
-                                <button
-                                  type="button"
-                                  onClick={() => {
-                                    setReviewWithdrawal({
-                                      item: wd,
-                                      action: "approve",
-                                    });
-                                    setWithdrawalNote("");
-                                  }}
-                                  className="inline-flex items-center gap-1 rounded-lg border border-emerald-500/40 bg-emerald-500/20 px-2.5 py-1.5 font-medium text-emerald-200 hover:bg-emerald-500/30"
-                                >
-                                  <Check className="h-3.5 w-3.5" />
-                                  <span>Xác nhận đã chuyển tiền</span>
-                                </button>
-                                <button
-                                  type="button"
-                                  onClick={() => {
-                                    setReviewWithdrawal({
-                                      item: wd,
-                                      action: "reject",
-                                    });
-                                    setWithdrawalNote("");
-                                  }}
-                                  className="inline-flex items-center gap-1 rounded-lg border border-red-500/35 bg-red-500/10 px-2.5 py-1.5 font-medium text-red-200 hover:bg-red-500/20"
-                                >
-                                  <Ban className="h-3.5 w-3.5" />
-                                  <span>Từ chối &amp; Hoàn ví</span>
-                                </button>
-                              </div>
-                            ) : (
-                              <span className="text-[11px] text-slate-500">
-                                Đã chốt
-                              </span>
-                            )}
-                          </td>
-                        </tr>
-                      ))}
                     </tbody>
                   </table>
                 </div>
@@ -1362,148 +1061,6 @@ export function TransactionsAdminClient({
                   <Ban className="h-3.5 w-3.5" />
                   <span>
                     {isPending ? "Đang từ chối..." : "Xác nhận từ chối"}
-                  </span>
-                </button>
-              </div>
-            </form>
-          </div>
-        </div>
-      )}
-
-      {/* Review Withdrawal Request Modal (with VietQR payout preview) */}
-      {reviewWithdrawal && (
-        <div
-          role="dialog"
-          aria-modal="true"
-          aria-label="Xử lý yêu cầu rút tiền"
-          className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-4 backdrop-blur-sm"
-        >
-          <div className="w-full max-w-md rounded-2xl border border-white/15 bg-[#121217] p-6">
-            <div className="mb-4 flex items-center justify-between border-b border-white/10 pb-3">
-              <h2 className="text-base font-bold text-[#FAFAFA]">
-                {reviewWithdrawal.action === "approve"
-                  ? "Xác nhận đã chuyển tiền rút ví"
-                  : "Từ chối rút tiền & Hoàn về ví"}
-              </h2>
-              <button
-                type="button"
-                onClick={() => setReviewWithdrawal(null)}
-                className="rounded-lg p-1 text-slate-400 hover:bg-white/10"
-              >
-                <X className="h-4 w-4" />
-              </button>
-            </div>
-
-            <form
-              onSubmit={handleReviewWithdrawalSubmit}
-              className="space-y-4 text-xs"
-            >
-              <div className="space-y-1.5 rounded-xl border border-white/10 bg-[#09090B] p-3">
-                <p className="font-mono font-semibold text-[#FAFAFA]">
-                  Mã: {reviewWithdrawal.item.request_code}
-                </p>
-                <p className="text-slate-300">
-                  Thành viên:{" "}
-                  <span className="font-mono text-[#FAFAFA]">
-                    {reviewWithdrawal.item.userEmail}
-                  </span>
-                </p>
-                <p className="text-slate-300">
-                  Số tiền rút:{" "}
-                  <span className="font-mono font-bold text-[#c084fc]">
-                    {reviewWithdrawal.item.amount.toLocaleString("vi-VN")} ₫
-                  </span>
-                </p>
-                <p className="text-slate-300">
-                  Ngân hàng:{" "}
-                  <span className="font-semibold text-cyan-200">
-                    {reviewWithdrawal.item.bank_name} —{" "}
-                    {reviewWithdrawal.item.account_number}
-                  </span>
-                </p>
-                <p className="text-slate-300">
-                  Chủ TK:{" "}
-                  <span className="font-semibold text-white">
-                    {reviewWithdrawal.item.account_holder}
-                  </span>
-                </p>
-              </div>
-
-              {reviewWithdrawal.action === "approve" &&
-                (() => {
-                  const qrUrl = buildVietQrImageUrl({
-                    bankName: reviewWithdrawal.item.bank_name,
-                    accountNumber: reviewWithdrawal.item.account_number,
-                    accountHolder: reviewWithdrawal.item.account_holder,
-                    amount: reviewWithdrawal.item.amount,
-                    transferNote: `RUT ${reviewWithdrawal.item.request_code}`,
-                  });
-                  if (!qrUrl) return null;
-                  return (
-                    <div className="flex flex-col items-center rounded-xl border border-cyan-500/30 bg-white p-3">
-                      {/* eslint-disable-next-line @next/next/no-img-element */}
-                      <img
-                        src={qrUrl}
-                        alt={`Mã QR chuyển tiền ${reviewWithdrawal.item.request_code}`}
-                        className="h-44 w-44 object-contain"
-                      />
-                      <p className="mt-1 text-[11px] font-medium text-slate-700">
-                        Quét nhanh VietQR để chuyển khoản cho thành viên
-                      </p>
-                    </div>
-                  );
-                })()}
-
-              <div className="space-y-1">
-                <label className="block font-medium text-slate-200">
-                  {reviewWithdrawal.action === "reject"
-                    ? "Lý do từ chối (tối thiểu 5 ký tự) *"
-                    : "Ghi chú giải ngân (tùy chọn)"}
-                </label>
-                <textarea
-                  rows={2}
-                  required={reviewWithdrawal.action === "reject"}
-                  minLength={reviewWithdrawal.action === "reject" ? 5 : 0}
-                  maxLength={500}
-                  value={withdrawalNote}
-                  onChange={(e) => setWithdrawalNote(e.target.value)}
-                  placeholder={
-                    reviewWithdrawal.action === "reject"
-                      ? "VD: Sai số tài khoản hoặc tên chủ thẻ không khớp..."
-                      : "VD: Đã chuyển khoản qua MB Bank lúc 21:05"
-                  }
-                  className="w-full rounded-xl border border-white/10 bg-[#09090B] px-3 py-2 text-[#FAFAFA]"
-                />
-              </div>
-
-              <div className="flex justify-end gap-2 border-t border-white/10 pt-3">
-                <button
-                  type="button"
-                  onClick={() => setReviewWithdrawal(null)}
-                  className="rounded-xl border border-white/10 px-4 py-2 text-slate-300"
-                >
-                  Hủy
-                </button>
-                <button
-                  type="submit"
-                  disabled={isPending}
-                  className={`inline-flex items-center gap-1.5 rounded-xl px-4 py-2 font-semibold text-white disabled:opacity-50 ${
-                    reviewWithdrawal.action === "approve"
-                      ? "bg-emerald-600 hover:bg-emerald-500"
-                      : "bg-red-600 hover:bg-red-500"
-                  }`}
-                >
-                  {reviewWithdrawal.action === "approve" ? (
-                    <Check className="h-3.5 w-3.5" />
-                  ) : (
-                    <Ban className="h-3.5 w-3.5" />
-                  )}
-                  <span>
-                    {isPending
-                      ? "Đang xử lý..."
-                      : reviewWithdrawal.action === "approve"
-                        ? "Xác nhận đã chuyển tiền"
-                        : "Từ chối & Hoàn tiền về ví"}
                   </span>
                 </button>
               </div>

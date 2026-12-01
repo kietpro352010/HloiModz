@@ -1,0 +1,386 @@
+"use client";
+
+import {
+  ArrowUpRight,
+  ChevronLeft,
+  ChevronRight,
+  ClipboardCheck,
+  Clock,
+  Eye,
+  Flame,
+  KeyRound,
+  Package,
+  ShieldCheck,
+  Sparkles,
+  Tag,
+  Wrench,
+  X,
+} from "lucide-react";
+import Image from "next/image";
+import Link from "next/link";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { AddToCartButton } from "@/components/store/AddToCartButton";
+import type { ProductPublic } from "@/lib/supabase/types";
+import {
+  parseServiceFields,
+  parseVolumeTiers,
+  resolveEffectiveUnitPriceClient,
+} from "@/lib/utils/credential-format";
+import { parseProductGalleryUrls } from "@/lib/utils/product-media";
+
+export interface ProductQuickViewButtonProps {
+  product: ProductPublic;
+  categoryName?: string | null;
+}
+
+export function ProductQuickViewButton({
+  product,
+  categoryName,
+}: ProductQuickViewButtonProps) {
+  const [isOpen, setIsOpen] = useState(false);
+  const [imageIndex, setImageIndex] = useState(0);
+  const dialogRef = useRef<HTMLDialogElement | null>(null);
+
+  const gallery = useMemo(
+    () =>
+      parseProductGalleryUrls(product.gallery_urls, product.thumbnail_url, 8),
+    [product.gallery_urls, product.thumbnail_url]
+  );
+
+  const mode = product.product_mode ?? "paid_auto";
+  const isMaintenance = product.operational_status === "maintenance";
+  const isUpdating = product.operational_status === "updating";
+  const isServiceMode = mode === "service";
+  const isManualMode = mode === "paid_manual";
+  const allowPreorder = product.allow_preorder === true;
+  const isAvailable = isMaintenance
+    ? false
+    : mode === "paid_auto"
+      ? product.is_on_sale && (product.available_keys >= 1 || allowPreorder)
+      : product.is_on_sale;
+
+  const volumeTiers = useMemo(
+    () => parseVolumeTiers(product.volume_tiers),
+    [product.volume_tiers]
+  );
+  const serviceFields = useMemo(
+    () => parseServiceFields(product.service_fields),
+    [product.service_fields]
+  );
+  const priceInfo = useMemo(
+    () => resolveEffectiveUnitPriceClient(product, 1),
+    [product]
+  );
+
+  const strikePrice = priceInfo.isFlashSaleActive
+    ? product.price
+    : typeof product.original_price === "number" &&
+        product.original_price > priceInfo.unitPrice
+      ? product.original_price
+      : null;
+
+  const canQuickAdd =
+    mode !== "free_link" &&
+    mode !== "free_direct" &&
+    !isMaintenance &&
+    isAvailable;
+
+  const safeImageIdx =
+    gallery.length > 0 ? Math.min(imageIndex, gallery.length - 1) : 0;
+  const activeImageUrl = gallery[safeImageIdx] ?? null;
+
+  const closeModal = useCallback(() => {
+    setIsOpen(false);
+  }, []);
+
+  const openModal = useCallback(() => {
+    setImageIndex(0);
+    setIsOpen(true);
+  }, []);
+
+  useEffect(() => {
+    const dialog = dialogRef.current;
+    if (!dialog) return;
+
+    if (isOpen) {
+      if (!dialog.open && typeof dialog.showModal === "function") {
+        dialog.showModal();
+      }
+    } else if (dialog.open && typeof dialog.close === "function") {
+      dialog.close();
+    }
+  }, [isOpen]);
+
+  return (
+    <>
+      <button
+        type="button"
+        onClick={openModal}
+        aria-label={`Xem nhanh ${product.name}`}
+        title="Xem nhanh ảnh & thông số"
+        className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-white/[0.1] bg-[var(--bg-primary)] text-zinc-300 transition hover:border-[var(--accent-primary)]/50 hover:text-white active:scale-[0.97]"
+      >
+        <Eye className="h-4 w-4" aria-hidden="true" />
+      </button>
+
+      <dialog
+        ref={dialogRef}
+        aria-modal="true"
+        aria-label={`Xem nhanh sản phẩm ${product.name}`}
+        onClose={closeModal}
+        onClick={(e) => {
+          if (e.target === dialogRef.current) {
+            closeModal();
+          }
+        }}
+        className="m-auto w-[min(94vw,860px)] max-w-none overflow-hidden rounded-2xl border border-white/15 bg-[var(--bg-secondary)] p-0 text-[var(--text-primary)] shadow-2xl backdrop:bg-black/80 backdrop:backdrop-blur-sm"
+      >
+        {isOpen && (
+          <div className="flex max-h-[90vh] flex-col overflow-y-auto">
+            <div className="flex items-center justify-between gap-3 border-b border-white/10 px-5 py-3.5">
+              <div className="flex min-w-0 items-center gap-2">
+                <Sparkles
+                  className="h-4 w-4 shrink-0 text-[var(--accent-primary)]"
+                  aria-hidden="true"
+                />
+                <span className="truncate text-xs font-semibold uppercase tracking-wider text-zinc-300">
+                  {categoryName || "Xem nhanh sản phẩm"}
+                </span>
+              </div>
+              <button
+                type="button"
+                onClick={closeModal}
+                aria-label="Đóng xem nhanh"
+                className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-white/10 bg-[var(--bg-primary)] text-zinc-300 transition hover:border-white/25 hover:text-white"
+              >
+                <X className="h-4 w-4" aria-hidden="true" />
+              </button>
+            </div>
+
+            <div className="grid gap-6 p-5 sm:p-6 md:grid-cols-12">
+              <div className="space-y-2.5 md:col-span-6">
+                <div className="relative aspect-[16/10] w-full overflow-hidden rounded-xl border border-white/10 bg-[var(--bg-primary)]">
+                  {activeImageUrl ? (
+                    <Image
+                      src={activeImageUrl}
+                      alt={`${product.name} — ảnh xem nhanh ${safeImageIdx + 1}`}
+                      fill
+                      sizes="(max-width: 768px) 92vw, 420px"
+                      className="object-cover"
+                    />
+                  ) : (
+                    <div className="flex h-full w-full flex-col items-center justify-center gap-2 bg-[radial-gradient(circle_at_top,rgba(139,92,246,0.18),transparent_70%)]">
+                      <Package
+                        className="h-12 w-12 text-[var(--accent-primary)]/75"
+                        aria-hidden="true"
+                      />
+                      <span className="text-xs text-zinc-400">
+                        Chưa có ảnh xem trước
+                      </span>
+                    </div>
+                  )}
+
+                  {gallery.length > 1 && (
+                    <>
+                      <button
+                        type="button"
+                        onClick={() =>
+                          setImageIndex(
+                            (prev) => (prev - 1 + gallery.length) % gallery.length
+                          )
+                        }
+                        aria-label="Ảnh trước"
+                        className="absolute top-1/2 left-2 inline-flex h-8 w-8 -translate-y-1/2 items-center justify-center rounded-full border border-white/15 bg-zinc-950/80 text-white transition hover:border-[var(--accent-primary)]"
+                      >
+                        <ChevronLeft className="h-4 w-4" aria-hidden="true" />
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() =>
+                          setImageIndex((prev) => (prev + 1) % gallery.length)
+                        }
+                        aria-label="Ảnh tiếp theo"
+                        className="absolute top-1/2 right-2 inline-flex h-8 w-8 -translate-y-1/2 items-center justify-center rounded-full border border-white/15 bg-zinc-950/80 text-white transition hover:border-[var(--accent-primary)]"
+                      >
+                        <ChevronRight className="h-4 w-4" aria-hidden="true" />
+                      </button>
+                    </>
+                  )}
+                </div>
+
+                {gallery.length > 1 && (
+                  <div className="grid grid-cols-4 gap-2">
+                    {gallery.map((imgUrl, idx) => (
+                      <button
+                        key={`qv-${imgUrl}`}
+                        type="button"
+                        onClick={() => setImageIndex(idx)}
+                        aria-label={`Xem ảnh ${idx + 1}`}
+                        className={`relative aspect-[16/10] overflow-hidden rounded-lg border transition ${
+                          idx === safeImageIdx
+                            ? "border-[var(--accent-primary)] ring-2 ring-[var(--accent-primary)]/40"
+                            : "border-white/10 opacity-70 hover:opacity-100"
+                        }`}
+                      >
+                        <Image
+                          src={imgUrl}
+                          alt=""
+                          fill
+                          sizes="96px"
+                          className="object-cover"
+                        />
+                      </button>
+                    ))}
+                  </div>
+                )}
+              </div>
+
+              <div className="flex flex-col justify-between space-y-4 md:col-span-6">
+                <div className="space-y-3">
+                  <div className="flex flex-wrap items-center gap-1.5">
+                    {product.badge_text && (
+                      <span className="rounded-md border border-[var(--accent-primary)]/40 bg-[var(--accent-primary)]/15 px-2 py-0.5 text-[10px] font-semibold uppercase text-violet-200">
+                        {product.badge_text}
+                      </span>
+                    )}
+                    {isServiceMode ? (
+                      <span className="inline-flex items-center gap-1 rounded-md border border-cyan-500/35 bg-cyan-500/12 px-2 py-0.5 text-[10px] font-semibold text-cyan-200">
+                        <Wrench className="h-3 w-3" aria-hidden="true" />
+                        <span>
+                          {product.sla_hours
+                            ? `Dịch vụ · SLA ${product.sla_hours}h`
+                            : "Dịch vụ theo yêu cầu"}
+                        </span>
+                      </span>
+                    ) : isManualMode ? (
+                      <span className="inline-flex items-center gap-1 rounded-md border border-sky-500/35 bg-sky-500/12 px-2 py-0.5 text-[10px] font-semibold text-sky-200">
+                        <ClipboardCheck className="h-3 w-3" aria-hidden="true" />
+                        <span>Duyệt thủ công</span>
+                      </span>
+                    ) : (
+                      <span className="inline-flex items-center gap-1 rounded-md border border-emerald-500/35 bg-emerald-500/12 px-2 py-0.5 text-[10px] font-semibold text-emerald-200">
+                        <KeyRound className="h-3 w-3" aria-hidden="true" />
+                        <span>
+                          {product.available_keys > 0
+                            ? `Còn ${product.available_keys} key`
+                            : allowPreorder
+                              ? "Nhận đặt trước"
+                              : "Tạm hết hàng"}
+                        </span>
+                      </span>
+                    )}
+                    {(isMaintenance || isUpdating) && (
+                      <span className="rounded-md border border-amber-500/35 bg-amber-500/15 px-2 py-0.5 text-[10px] font-semibold text-amber-200">
+                        {isMaintenance ? "Đang bảo trì" : "Đang cập nhật"}
+                      </span>
+                    )}
+                  </div>
+
+                  <h3 className="text-xl font-bold tracking-tight text-white">
+                    {product.name}
+                  </h3>
+
+                  <p className="text-xs leading-relaxed text-zinc-300 sm:text-sm">
+                    {product.short_description ||
+                      "Sản phẩm số chính hãng, giao tự động và lưu giữ hóa đơn trọn đời."}
+                  </p>
+
+                  <div className="rounded-xl border border-white/10 bg-[var(--bg-primary)] p-3.5">
+                    <div className="flex flex-wrap items-baseline gap-2.5">
+                      <span className="font-mono text-2xl font-bold text-white tabular-nums">
+                        {priceInfo.unitPrice.toLocaleString("vi-VN")} ₫
+                      </span>
+                      {strikePrice && (
+                        <span className="font-mono text-xs text-zinc-500 line-through tabular-nums">
+                          {strikePrice.toLocaleString("vi-VN")} ₫
+                        </span>
+                      )}
+                      {priceInfo.isFlashSaleActive && (
+                        <span className="inline-flex items-center gap-1 rounded-full bg-orange-500/20 px-2 py-0.5 text-[10px] font-bold text-orange-300">
+                          <Flame className="h-3 w-3" aria-hidden="true" />
+                          <span>Flash Sale</span>
+                        </span>
+                      )}
+                    </div>
+
+                    {volumeTiers.length > 0 && (
+                      <div className="mt-2.5 flex flex-wrap items-center gap-1.5 text-[11px] text-violet-200">
+                        <Tag className="h-3.5 w-3.5 text-[var(--accent-primary)]" aria-hidden="true" />
+                        {volumeTiers.map((tier) => (
+                          <span
+                            key={tier.min_qty}
+                            className="rounded border border-violet-500/30 bg-violet-500/10 px-2 py-0.5 font-mono"
+                          >
+                            {tier.min_qty}+ = {tier.unit_price.toLocaleString("vi-VN")} ₫
+                          </span>
+                        ))}
+                      </div>
+                    )}
+                  </div>
+
+                  {(product.version_label ||
+                    product.warranty_label ||
+                    product.pre_purchase_note) && (
+                    <div className="space-y-1.5 text-xs text-zinc-300">
+                      <div className="flex flex-wrap gap-2 text-[11px]">
+                        {product.version_label && (
+                          <span className="inline-flex items-center gap-1 rounded-md border border-white/10 bg-[var(--bg-primary)] px-2 py-1 font-mono text-cyan-300">
+                            <Clock className="h-3 w-3" aria-hidden="true" />
+                            <span>{product.version_label}</span>
+                          </span>
+                        )}
+                        {product.warranty_label && (
+                          <span className="inline-flex items-center gap-1 rounded-md border border-white/10 bg-[var(--bg-primary)] px-2 py-1 text-emerald-300">
+                            <ShieldCheck className="h-3 w-3" aria-hidden="true" />
+                            <span>{product.warranty_label}</span>
+                          </span>
+                        )}
+                      </div>
+                      {product.pre_purchase_note && (
+                        <p className="rounded-lg border border-amber-500/25 bg-amber-500/10 px-3 py-2 text-[11px] text-amber-200">
+                          {product.pre_purchase_note}
+                        </p>
+                      )}
+                    </div>
+                  )}
+                </div>
+
+                <div className="flex flex-wrap items-center gap-2.5 border-t border-white/10 pt-4">
+                  {canQuickAdd && (
+                    <AddToCartButton
+                      variant="button"
+                      item={{
+                        productId: product.id,
+                        slug: product.slug,
+                        name: product.name,
+                        thumbnailUrl: product.thumbnail_url,
+                        productMode: mode as "paid_auto" | "paid_manual" | "service",
+                        unitPrice: product.price,
+                        flashSalePrice: product.flash_sale_price,
+                        flashSaleEndsAt: product.flash_sale_ends_at,
+                        volumeTiers,
+                        serviceFields,
+                        slaHours: product.sla_hours,
+                        slaLabel: product.sla_label,
+                        allowPreorder,
+                        availableKeys: product.available_keys,
+                      }}
+                    />
+                  )}
+                  <Link
+                    href={`/store/${product.slug}`}
+                    onClick={closeModal}
+                    className="inline-flex h-10 flex-1 items-center justify-center gap-1.5 rounded-xl bg-[var(--accent-primary)] px-4 text-xs font-semibold text-white transition hover:brightness-110"
+                  >
+                    <span>Xem chi tiết &amp; Mua ngay</span>
+                    <ArrowUpRight className="h-4 w-4" aria-hidden="true" />
+                  </Link>
+                </div>
+              </div>
+            </div>
+          </div>
+        )}
+      </dialog>
+    </>
+  );
+}

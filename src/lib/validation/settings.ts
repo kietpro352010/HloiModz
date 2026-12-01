@@ -80,8 +80,8 @@ export const ThemeSettingsSchema = z.object({
 
 export const DEFAULT_HERO_HIGHLIGHTS: string[] = [
   "Giao key tự động 24/7",
-  "Kho Key Free vượt link",
   "Thanh toán ví minh bạch",
+  "Hỗ trợ đơn hàng tận tâm",
 ];
 
 export const HeroSettingsSchema = z.object({
@@ -116,7 +116,7 @@ export const HomepageSectionsSchema = z.object({
   show_hero: z.boolean(),
   show_character_showcase: z.boolean(),
   show_featured_products: z.boolean(),
-  show_free_products: z.boolean().optional().default(true),
+  show_free_products: z.boolean().optional().default(false),
   show_how_it_works: z.boolean(),
   show_trust_bar: z.boolean(),
   show_newest_products: z.boolean().default(true),
@@ -623,9 +623,9 @@ export const DEFAULT_SITE_SETTINGS: SiteSettings = {
       poster_url: null,
     },
     leon: {
-      label: "Bộ sưu tập nổi bật 03",
-      subtitle: "Kho Key Free & Vượt link",
-      href: "/store?mode=free",
+      label: "Dịch vụ theo yêu cầu",
+      subtitle: "Xử lý đơn SLA · Bảo hành minh bạch",
+      href: "/store?mode=service",
       media_url: null,
       media_type: "fallback",
       poster_url: null,
@@ -635,7 +635,7 @@ export const DEFAULT_SITE_SETTINGS: SiteSettings = {
     show_hero: true,
     show_character_showcase: true,
     show_featured_products: true,
-    show_free_products: true,
+    show_free_products: false,
     show_how_it_works: true,
     show_trust_bar: true,
     show_newest_products: true,

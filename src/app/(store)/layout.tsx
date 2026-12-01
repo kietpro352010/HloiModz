@@ -12,11 +12,9 @@ import { MaintenanceView } from "@/components/shared/MaintenanceView";
 import { NotificationBell } from "@/components/shared/NotificationBell";
 import { StoreFooter } from "@/components/shared/StoreFooter";
 import { StoreHeader } from "@/components/shared/StoreHeader";
-import { MusicWidget, type PublicMusicTrack } from "@/components/store/MusicWidget";
 import { RecentSalesToast } from "@/components/store/RecentSalesToast";
 import { evaluateStaffAccess } from "@/lib/auth/guards";
 import { getOptionalAuthContextFast } from "@/lib/auth/optional-auth";
-import { getActiveMusicTracks } from "@/lib/catalog/music-tracks";
 import { getSafeThemeCssVars, getSiteSettings } from "@/lib/settings/site-settings";
 import { tryCreateClient } from "@/lib/supabase/server";
 import type { RecentAnonymizedSale, UserNotification } from "@/lib/supabase/types";
@@ -201,11 +199,9 @@ async function StoreDynamicWidgets({
 
 function StoreChromeShell({
   settings,
-  activeTracks,
   children,
 }: {
   settings: SiteSettings;
-  activeTracks: PublicMusicTrack[];
   children: ReactNode;
 }) {
   const themeVars = getSafeThemeCssVars(settings);
@@ -263,8 +259,6 @@ function StoreChromeShell({
         zaloUrl={settings.support.zalo_url}
         tiktokUrl={settings.support.tiktok_url}
         footerSettings={settings.footer}
-        hasActiveMusicTracks={activeTracks.length > 0}
-        musicWidgetEnabled={settings.music_widget_enabled}
       />
 
       <Suspense fallback={<CommandPalette storeName={settings.store_name} />}>
@@ -289,22 +283,15 @@ function StoreChromeShell({
           antiPhishingNote={settings.support.anti_phishing_note}
         />
       )}
-
-      <MusicWidget
-        tracks={activeTracks}
-        settingsEnabled={settings.music_widget_enabled}
-      />
     </div>
   );
 }
 
 async function MaintenanceProtectedShell({
   settings,
-  activeTracks,
   children,
 }: {
   settings: SiteSettings;
-  activeTracks: PublicMusicTrack[];
   children: ReactNode;
 }) {
   const ctx = await getOptionalAuthContextFast();
@@ -314,32 +301,21 @@ async function MaintenanceProtectedShell({
     return <MaintenanceView settings={settings} />;
   }
 
-  return (
-    <StoreChromeShell settings={settings} activeTracks={activeTracks}>
-      {children}
-    </StoreChromeShell>
-  );
+  return <StoreChromeShell settings={settings}>{children}</StoreChromeShell>;
 }
 
 export default async function StoreLayout({ children }: { children: ReactNode }) {
-  const [settings, activeTracks] = await Promise.all([
-    getSiteSettings(),
-    getActiveMusicTracks(),
-  ]);
+  const settings = await getSiteSettings();
 
   if (settings.maintenance_mode) {
     return (
       <Suspense fallback={<Loading />}>
-        <MaintenanceProtectedShell settings={settings} activeTracks={activeTracks}>
+        <MaintenanceProtectedShell settings={settings}>
           {children}
         </MaintenanceProtectedShell>
       </Suspense>
     );
   }
 
-  return (
-    <StoreChromeShell settings={settings} activeTracks={activeTracks}>
-      {children}
-    </StoreChromeShell>
-  );
+  return <StoreChromeShell settings={settings}>{children}</StoreChromeShell>;
 }

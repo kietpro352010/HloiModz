@@ -22,7 +22,7 @@ function parseRequestedAmount(
 async function DepositContent({
   searchParamsPromise,
 }: {
-  searchParamsPromise: Promise<{ amount?: string; tab?: string }>;
+  searchParamsPromise: Promise<{ amount?: string }>;
 }) {
   const [ctx, settings, supabase, sp] = await Promise.all([
     requireUserOrRedirect("/deposit"),
@@ -37,7 +37,6 @@ async function DepositContent({
     settings.deposit_min_vnd,
     settings.deposit_max_vnd
   );
-  const initialWalletSection = sp.tab === "withdraw" ? "withdraw" : "deposit";
 
   if (!supabase) {
     return (
@@ -50,20 +49,12 @@ async function DepositContent({
     );
   }
 
-  const [{ data: deposits, error }, { data: withdrawals }] = await Promise.all([
-    supabase
-      .from("deposits")
-      .select("*")
-      .eq("user_id", ctx.userId)
-      .order("created_at", { ascending: false })
-      .limit(20),
-    supabase
-      .from("withdrawal_requests")
-      .select("*")
-      .eq("user_id", ctx.userId)
-      .order("created_at", { ascending: false })
-      .limit(20),
-  ]);
+  const { data: deposits, error } = await supabase
+    .from("deposits")
+    .select("*")
+    .eq("user_id", ctx.userId)
+    .order("created_at", { ascending: false })
+    .limit(20);
 
   if (error) {
     return (
@@ -80,10 +71,10 @@ async function DepositContent({
     <div className="space-y-6">
       <div>
         <h1 className="text-2xl font-bold text-[var(--text-primary)]">
-          Nạp &amp; Rút tiền Ví
+          Nạp tiền Ví
         </h1>
         <p className="mt-1 text-sm text-zinc-400">
-          Nạp tiền nhanh qua VietQR Ngân hàng / ZaloPay hoặc gửi yêu cầu rút số dư ví về tài khoản ngân hàng của bạn.
+          Nạp tiền nhanh qua chuyển khoản VietQR Ngân hàng hoặc ZaloPay để thanh toán tự động trong cửa hàng.
         </p>
       </div>
 
@@ -95,8 +86,6 @@ async function DepositContent({
         bankWebhookConfigured={bankWebhookConfigured}
         bankInfo={settings.bank_info}
         initialDeposits={deposits ?? []}
-        initialWithdrawals={withdrawals ?? []}
-        initialWalletSection={initialWalletSection}
         initialRequestedAmount={initialRequestedAmount}
       />
     </div>

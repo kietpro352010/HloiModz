@@ -4,6 +4,7 @@ import {
   Clock,
   Flame,
   Gift,
+  Images,
   KeyRound,
   Link2,
   Package,
@@ -14,6 +15,7 @@ import {
 import Image from "next/image";
 import Link from "next/link";
 import { AddToCartButton } from "@/components/store/AddToCartButton";
+import { ProductQuickViewButton } from "@/components/store/ProductQuickViewModal";
 import { SaveProductButton } from "@/components/store/SaveProductButton";
 import type { ProductPublic } from "@/lib/supabase/types";
 import {
@@ -21,21 +23,16 @@ import {
   parseVolumeTiers,
   resolveEffectiveUnitPriceClient,
 } from "@/lib/utils/credential-format";
+import {
+  isSafeProductImageUrl,
+  parseProductGalleryUrls,
+} from "@/lib/utils/product-media";
+
+export { isSafeProductImageUrl };
 
 interface ProductCardProps {
   product: ProductPublic;
   categoryName?: string | null;
-}
-
-export function isSafeProductImageUrl(url: string | null): url is string {
-  if (!url) return false;
-  if (url.startsWith("/") && !url.startsWith("//")) return true;
-  try {
-    const parsed = new URL(url);
-    return parsed.protocol === "https:";
-  } catch {
-    return false;
-  }
 }
 
 export function ProductCard({ product, categoryName }: ProductCardProps) {
@@ -78,6 +75,11 @@ export function ProductCard({ product, categoryName }: ProductCardProps) {
 
   const volumeTiers = parseVolumeTiers(product.volume_tiers);
   const serviceFields = parseServiceFields(product.service_fields);
+  const galleryUrls = parseProductGalleryUrls(
+    product.gallery_urls,
+    product.thumbnail_url,
+    8
+  );
   const hasReviews = product.review_count > 0;
   const hasSales = !isFreeMode && product.sold_count > 0;
 
@@ -182,6 +184,13 @@ export function ProductCard({ product, categoryName }: ProductCardProps) {
             <span key={b.key}>{b.node}</span>
           ))}
         </div>
+
+        {galleryUrls.length > 1 && (
+          <span className="pointer-events-none absolute bottom-2.5 left-3 inline-flex items-center gap-1 rounded-full border border-white/15 bg-zinc-950/75 px-2 py-0.5 font-mono text-[10px] font-medium text-zinc-200 backdrop-blur-sm tabular-nums">
+            <Images className="h-3 w-3 text-[var(--accent-primary)]" aria-hidden="true" />
+            <span>{galleryUrls.length} ảnh</span>
+          </span>
+        )}
 
         <div className="absolute top-3 right-3 z-10 flex items-center gap-1.5">
           {hasDiscount && discountPercent > 0 && (
@@ -358,6 +367,13 @@ export function ProductCard({ product, categoryName }: ProductCardProps) {
           </div>
 
           <div className="flex shrink-0 items-center gap-1.5">
+            {!isFreeMode && (
+              <ProductQuickViewButton
+                product={product}
+                categoryName={categoryName}
+              />
+            )}
+
             {canQuickAddToCart && (
               <AddToCartButton
                 variant="icon"

@@ -8,16 +8,23 @@ import type {
   PublicHintCoupon,
 } from "@/lib/supabase/types";
 import { getPublicSupabaseEnv } from "@/lib/supabase/url";
+import { parseProductGalleryUrls } from "@/lib/utils/product-media";
 import { DEFAULT_PAGE_SIZE, getPaginationRange } from "@/lib/utils/pagination";
 import { buildStoreSearchOrFilter } from "@/lib/utils/store-search";
 
 export const CATALOG_CACHE_TAG = "catalog";
 
+const COMMERCIAL_PRODUCT_MODES = [
+  "paid_manual",
+  "paid_auto",
+  "service",
+] as const;
+
 const LEGACY_PRODUCT_CARD_SELECT =
-  "id, category_id, name, slug, short_description, price, original_price, thumbnail_url, badge_text, is_featured, is_visible, is_on_sale, is_demo, sort_order, sold_count, available_keys, in_stock, created_at, updated_at, avg_rating, review_count, product_mode, bypass_url" as const;
+  "id, category_id, name, slug, short_description, price, original_price, thumbnail_url, gallery_urls, badge_text, is_featured, is_visible, is_on_sale, is_demo, sort_order, sold_count, available_keys, in_stock, created_at, updated_at, avg_rating, review_count, product_mode, bypass_url" as const;
 
 const PRODUCT_CARD_SELECT =
-  "id, category_id, name, slug, short_description, price, original_price, thumbnail_url, badge_text, is_featured, is_visible, is_on_sale, is_demo, sort_order, sold_count, available_keys, in_stock, created_at, updated_at, avg_rating, review_count, product_mode, bypass_url, operational_status, version_label, download_visibility, public_download_url, warranty_label, pre_purchase_note, variant_group, variant_label, variant_sort_order, hide_from_store_grid, service_fields, sla_hours, sla_label, volume_tiers, allow_preorder, flash_sale_price, flash_sale_ends_at, low_stock_threshold" as const;
+  "id, category_id, name, slug, short_description, price, original_price, thumbnail_url, gallery_urls, badge_text, is_featured, is_visible, is_on_sale, is_demo, sort_order, sold_count, available_keys, in_stock, created_at, updated_at, avg_rating, review_count, product_mode, bypass_url, operational_status, version_label, download_visibility, public_download_url, warranty_label, pre_purchase_note, variant_group, variant_label, variant_sort_order, hide_from_store_grid, service_fields, sla_hours, sla_label, volume_tiers, allow_preorder, flash_sale_price, flash_sale_ends_at, low_stock_threshold" as const;
 
 type LegacyProductCardRow = Pick<
   ProductPublic,
@@ -29,6 +36,7 @@ type LegacyProductCardRow = Pick<
   | "price"
   | "original_price"
   | "thumbnail_url"
+  | "gallery_urls"
   | "badge_text"
   | "is_featured"
   | "is_visible"
@@ -85,7 +93,7 @@ function toCardProductPublic(row: ProductCardRow): ProductPublic {
   return {
     ...row,
     description: "",
-    gallery_urls: [],
+    gallery_urls: parseProductGalleryUrls(row.gallery_urls, row.thumbnail_url, 8),
     free_instruction: "",
     free_direct_code: null,
     operational_status: row.operational_status ?? "working",
@@ -271,25 +279,19 @@ export async function getHomeCatalogSnapshot(): Promise<HomeCatalogSnapshot> {
             .from("products_public")
             .select(LEGACY_PRODUCT_CARD_SELECT)
             .eq("is_visible", true)
+            .in("product_mode", [...COMMERCIAL_PRODUCT_MODES])
             .order("is_featured", { ascending: false })
             .order("sort_order", { ascending: true })
             .order("created_at", { ascending: false })
-            .limit(6),
+            .limit(12),
           supabase
             .from("products_public")
             .select(LEGACY_PRODUCT_CARD_SELECT)
             .eq("is_visible", true)
+            .in("product_mode", [...COMMERCIAL_PRODUCT_MODES])
             .order("created_at", { ascending: false })
-            .limit(6),
-          supabase
-            .from("products_public")
-            .select(LEGACY_PRODUCT_CARD_SELECT)
-            .eq("is_visible", true)
-            .eq("is_on_sale", true)
-            .in("product_mode", ["free_link", "free_direct"])
-            .order("sort_order", { ascending: true })
-            .order("created_at", { ascending: false })
-            .limit(6),
+            .limit(12),
+          Promise.resolve({ data: [] as ProductCardRow[], error: null }),
           supabase
             .from("reviews")
             .select("id, product_id, rating, comment, created_at, user_id")
@@ -299,7 +301,8 @@ export async function getHomeCatalogSnapshot(): Promise<HomeCatalogSnapshot> {
           supabase
             .from("products_public")
             .select("id", { count: "exact", head: true })
-            .eq("is_visible", true),
+            .eq("is_visible", true)
+            .in("product_mode", [...COMMERCIAL_PRODUCT_MODES]),
         ]);
       }
 
@@ -314,27 +317,20 @@ export async function getHomeCatalogSnapshot(): Promise<HomeCatalogSnapshot> {
           .select(PRODUCT_CARD_SELECT)
           .eq("is_visible", true)
           .eq("hide_from_store_grid", false)
+          .in("product_mode", [...COMMERCIAL_PRODUCT_MODES])
           .order("is_featured", { ascending: false })
           .order("sort_order", { ascending: true })
           .order("created_at", { ascending: false })
-          .limit(6),
+          .limit(12),
         supabase
           .from("products_public")
           .select(PRODUCT_CARD_SELECT)
           .eq("is_visible", true)
           .eq("hide_from_store_grid", false)
+          .in("product_mode", [...COMMERCIAL_PRODUCT_MODES])
           .order("created_at", { ascending: false })
-          .limit(6),
-        supabase
-          .from("products_public")
-          .select(PRODUCT_CARD_SELECT)
-          .eq("is_visible", true)
-          .eq("hide_from_store_grid", false)
-          .eq("is_on_sale", true)
-          .in("product_mode", ["free_link", "free_direct"])
-          .order("sort_order", { ascending: true })
-          .order("created_at", { ascending: false })
-          .limit(6),
+          .limit(12),
+        Promise.resolve({ data: [] as ProductCardRow[], error: null }),
         supabase
           .from("reviews")
           .select("id, product_id, rating, comment, created_at, user_id")
@@ -345,7 +341,8 @@ export async function getHomeCatalogSnapshot(): Promise<HomeCatalogSnapshot> {
           .from("products_public")
           .select("id", { count: "exact", head: true })
           .eq("is_visible", true)
-          .eq("hide_from_store_grid", false),
+          .eq("hide_from_store_grid", false)
+          .in("product_mode", [...COMMERCIAL_PRODUCT_MODES]),
       ]);
     };
 
@@ -360,8 +357,7 @@ export async function getHomeCatalogSnapshot(): Promise<HomeCatalogSnapshot> {
 
     if (
       (featuredRes.error && isMissingColumnError(featuredRes.error)) ||
-      (newestRes.error && isMissingColumnError(newestRes.error)) ||
-      (freeRes.error && isMissingColumnError(freeRes.error))
+      (newestRes.error && isMissingColumnError(newestRes.error))
     ) {
       [categoriesRes, featuredRes, newestRes, freeRes, reviewsRes, countRes] =
         await fetchHomeRows(true);
@@ -518,11 +514,11 @@ export async function getFilteredStoreCatalog(
         query = query.eq("in_stock", true);
       }
       if (filters.mode === "paid") {
-        query = query.in("product_mode", ["paid_manual", "paid_auto", "service"]);
+        query = query.in("product_mode", ["paid_manual", "paid_auto"]);
       } else if (filters.mode === "service") {
         query = query.eq("product_mode", "service");
-      } else if (filters.mode === "free") {
-        query = query.in("product_mode", ["free_link", "free_direct"]);
+      } else {
+        query = query.in("product_mode", [...COMMERCIAL_PRODUCT_MODES]);
       }
       if (
         typeof filters.minPrice === "number" &&
@@ -1112,6 +1108,7 @@ export async function searchQuickProducts(
       )
       .eq("is_visible", true)
       .eq("hide_from_store_grid", false)
+      .in("product_mode", [...COMMERCIAL_PRODUCT_MODES])
       .or(orFilter)
       .order("is_featured", { ascending: false })
       .order("sold_count", { ascending: false })
@@ -1124,6 +1121,7 @@ export async function searchQuickProducts(
           "id, name, slug, price, product_mode, is_on_sale, available_keys, badge_text"
         )
         .eq("is_visible", true)
+        .in("product_mode", [...COMMERCIAL_PRODUCT_MODES])
         .or(orFilter)
         .order("is_featured", { ascending: false })
         .order("sold_count", { ascending: false })

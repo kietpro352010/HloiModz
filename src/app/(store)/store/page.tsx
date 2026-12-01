@@ -5,7 +5,7 @@ import { connection } from "next/server";
 import { EmptyState } from "@/components/shared/EmptyState";
 import { ErrorState } from "@/components/shared/ErrorState";
 import { PaginationBar } from "@/components/shared/PaginationBar";
-import { ProductCard } from "@/components/store/ProductCard";
+import { ProductGridAnimated } from "@/components/store/ProductGridAnimated";
 import { StoreFilterBar } from "@/components/store/StoreFilterBar";
 import { getFilteredStoreCatalog } from "@/lib/catalog/store-catalog";
 import { buildAbsoluteUrl, serializeJsonLd } from "@/lib/seo/site-url";
@@ -245,21 +245,12 @@ async function StoreCatalogContent({
           />
         ) : (
           <div className="space-y-6">
-            <div className="grid gap-5 sm:grid-cols-2 xl:grid-cols-3">
-            {result.products.map((product) => (
-              <ProductCard
-                key={product.id}
-                product={product}
-                categoryName={
-                  product.category_id
-                    ? categoryMap.get(product.category_id) ?? null
-                    : null
-                }
-              />
-            ))}
-          </div>
+            <ProductGridAnimated
+              products={result.products}
+              categoryEntries={Array.from(categoryMap.entries())}
+            />
 
-          <PaginationBar
+            <PaginationBar
             currentPage={result.page}
             totalPages={result.totalPages}
             totalItems={result.totalCount}

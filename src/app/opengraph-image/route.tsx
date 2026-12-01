@@ -141,7 +141,7 @@ export async function GET(): Promise<Response> {
                 fontSize: "18px",
               }}
             >
-              Kho Key Miễn Phí
+              Hỗ trợ đơn hàng nhanh
             </div>
             <div
               style={{

@@ -17,7 +17,6 @@ const STATIC_PUBLIC_ROUTES: {
 }[] = [
   { path: "/", changeFrequency: "daily", priority: 1 },
   { path: "/store", changeFrequency: "daily", priority: 0.9 },
-  { path: "/status", changeFrequency: "hourly", priority: 0.8 },
   { path: "/support", changeFrequency: "weekly", priority: 0.6 },
   { path: "/terms", changeFrequency: "monthly", priority: 0.4 },
   { path: "/privacy", changeFrequency: "monthly", priority: 0.4 },
@@ -51,6 +50,7 @@ async function getPublicProductSitemapRows(): Promise<SitemapProductRow[]> {
       .from("products_public")
       .select("slug, updated_at")
       .eq("is_visible", true)
+      .in("product_mode", ["paid_manual", "paid_auto", "service"])
       .order("updated_at", { ascending: false })
       .limit(1000);
 

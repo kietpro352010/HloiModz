@@ -46,6 +46,20 @@ const nextConfig: NextConfig = {
       },
     ],
   },
+  async redirects() {
+    return [
+      {
+        source: "/status",
+        destination: "/store",
+        permanent: false,
+      },
+      {
+        source: "/free/:slug*",
+        destination: "/store",
+        permanent: false,
+      },
+    ];
+  },
   async headers() {
     return [
       {

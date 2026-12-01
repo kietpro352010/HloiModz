@@ -4,10 +4,15 @@ import {
   Ban,
   CheckCircle2,
   Coins,
+  Eye,
+  History,
   KeyRound,
+  LifeBuoy,
   Search,
   Shield,
+  ShoppingBag,
   Unlock,
+  Wallet,
   X,
 } from "lucide-react";
 import Link from "next/link";
@@ -18,17 +23,37 @@ import {
   adminResetUserPasswordAction,
   adminSetUserBanAction,
   adminUpdateUserRoleAction,
+  getAdminCustomerOverviewAction,
+  type AdminCustomerOverview,
 } from "@/app/admin/users/actions";
 import { PaginationBar } from "@/components/shared/PaginationBar";
 import { formatAccountHandle } from "@/lib/auth/username";
 import {
   STAFF_PERMISSION_KEYS,
+  type OrderStatus,
   type Profile,
   type StaffPermissionKey,
   type UserRole,
 } from "@/lib/supabase/types";
 import { DEFAULT_PAGE_SIZE } from "@/lib/utils/pagination";
 import { STAFF_PERMISSION_LABELS } from "@/lib/validation/admin";
+import {
+  DEPOSIT_STATUS_LABELS,
+  WALLET_TRANSACTION_TYPE_LABELS,
+} from "@/lib/validation/payment";
+
+const USER_ROLE_LABELS: Record<UserRole, string> = {
+  member: "Khách hàng",
+  staff: "Nhân viên",
+  admin: "Quản trị viên",
+};
+
+const CUSTOMER_ORDER_STATUS_LABELS: Record<OrderStatus, string> = {
+  pending_approval: "Chờ duyệt",
+  in_progress: "Đang xử lý",
+  completed: "Hoàn tất",
+  refunded: "Đã hoàn tiền",
+};
 
 interface UsersAdminClientProps {
   users: Profile[];
@@ -102,6 +127,36 @@ export function UsersAdminClient({
   const [pwTarget, setPwTarget] = useState<Profile | null>(null);
   const [pwNewValue, setPwNewValue] = useState("");
   const [pwReason, setPwReason] = useState("");
+
+  // Customer 360 Profile Modal (v9.0)
+  const [profileTarget, setProfileTarget] = useState<Profile | null>(null);
+  const [profileLoading, setProfileLoading] = useState(false);
+  const [profileError, setProfileError] = useState<string | null>(null);
+  const [profileOverview, setProfileOverview] =
+    useState<AdminCustomerOverview | null>(null);
+  const [profileTab, setProfileTab] = useState<
+    "orders" | "deposits" | "transactions" | "tickets"
+  >("orders");
+
+  const openCustomerProfileModal = async (u: Profile) => {
+    setProfileTarget(u);
+    setProfileTab("orders");
+    setProfileOverview(null);
+    setProfileError(null);
+    setProfileLoading(true);
+    try {
+      const res = await getAdminCustomerOverviewAction(u.id);
+      if (!res.ok || !res.overview) {
+        setProfileError(res.message ?? "Không thể tải hồ sơ khách hàng.");
+      } else {
+        setProfileOverview(res.overview);
+      }
+    } catch {
+      setProfileError("Lỗi kết nối khi tải hồ sơ khách hàng.");
+    } finally {
+      setProfileLoading(false);
+    }
+  };
 
   const pushFilters = (overrides?: {
     q?: string;
@@ -270,9 +325,9 @@ export function UsersAdminClient({
           className="rounded-xl border border-white/10 bg-[#09090B] px-3 py-2 text-xs text-[#FAFAFA]"
         >
           <option value="">Tất cả vai trò</option>
-          <option value="member">member</option>
-          <option value="staff">staff</option>
-          <option value="admin">admin</option>
+          <option value="member">Khách hàng</option>
+          <option value="staff">Nhân viên</option>
+          <option value="admin">Quản trị viên</option>
         </select>
 
         <select
@@ -342,8 +397,8 @@ export function UsersAdminClient({
                       </span>
                     </div>
                     <div className="flex flex-wrap gap-1.5 text-[11px]">
-                      <span className="rounded-full border border-[#8B5CF6]/30 bg-[#8B5CF6]/15 px-2 py-0.5 font-mono uppercase text-purple-200">
-                        {u.role}
+                      <span className="rounded-full border border-[#8B5CF6]/30 bg-[#8B5CF6]/15 px-2.5 py-0.5 text-purple-200">
+                        {USER_ROLE_LABELS[u.role]}
                       </span>
                       <span
                         className={`rounded-full border px-2 py-0.5 ${
@@ -356,6 +411,14 @@ export function UsersAdminClient({
                       </span>
                     </div>
                     <div className="flex flex-wrap gap-2 pt-1">
+                      <button
+                        type="button"
+                        onClick={() => void openCustomerProfileModal(u)}
+                        className="inline-flex items-center gap-1 rounded-lg border border-[#8B5CF6]/35 bg-[#8B5CF6]/15 px-2.5 py-1 font-medium text-purple-200 hover:bg-[#8B5CF6]/25"
+                      >
+                        <Eye className="h-3 w-3" />
+                        <span>Hồ sơ 360°</span>
+                      </button>
                       <Link
                         href={`/admin/orders?q=${encodeURIComponent(handle)}`}
                         className="rounded-lg border border-white/10 bg-[#121217] px-2.5 py-1 text-slate-200 hover:border-white/25"
@@ -458,8 +521,8 @@ export function UsersAdminClient({
                           </div>
                         </td>
                         <td className="py-3 pr-4">
-                          <span className="rounded-full border border-[#8B5CF6]/30 bg-[#8B5CF6]/15 px-2.5 py-0.5 font-mono text-[11px] uppercase text-purple-200">
-                            {u.role}
+                          <span className="rounded-full border border-[#8B5CF6]/30 bg-[#8B5CF6]/15 px-2.5 py-0.5 text-[11px] font-medium text-purple-200">
+                            {USER_ROLE_LABELS[u.role]}
                           </span>
                         </td>
                         <td className="py-3 pr-4 font-mono font-semibold text-[#c084fc] tabular-nums">
@@ -478,6 +541,14 @@ export function UsersAdminClient({
                         </td>
                         <td className="py-3 text-right">
                           <div className="inline-flex flex-wrap justify-end items-center gap-1.5">
+                            <button
+                              type="button"
+                              onClick={() => void openCustomerProfileModal(u)}
+                              className="inline-flex items-center gap-1 rounded-lg border border-[#8B5CF6]/35 bg-[#8B5CF6]/15 px-2.5 py-1.5 font-medium text-purple-200 hover:bg-[#8B5CF6]/25"
+                            >
+                              <Eye className="h-3.5 w-3.5" />
+                              <span>Chi tiết</span>
+                            </button>
                             <Link
                               href={`/admin/orders?q=${encodeURIComponent(handle)}`}
                               className="inline-flex items-center gap-1 rounded-lg border border-white/10 bg-[#09090B] px-2 py-1.5 text-slate-300 hover:border-white/25 hover:text-white"
@@ -758,7 +829,7 @@ export function UsersAdminClient({
           <div className="max-h-[90vh] w-full max-w-lg overflow-y-auto rounded-2xl border border-white/15 bg-[#121217] p-6">
             <div className="mb-4 flex items-center justify-between border-b border-white/10 pb-3">
               <h2 className="text-base font-bold text-[#FAFAFA]">
-                Phân quyền vai trò &amp; Staff Permissions
+                Phân quyền vai trò &amp; Quyền nhân viên
               </h2>
               <button
                 type="button"
@@ -782,9 +853,9 @@ export function UsersAdminClient({
                   onChange={(e) => setNextRole(e.target.value as UserRole)}
                   className="w-full rounded-xl border border-white/10 bg-[#09090B] px-3 py-2 text-[#FAFAFA]"
                 >
-                  <option value="member">member (Thành viên thường)</option>
-                  <option value="staff">staff (Nhân viên phân quyền)</option>
-                  <option value="admin">admin (Quản trị viên toàn quyền)</option>
+                  <option value="member">Khách hàng (Thành viên mua hàng)</option>
+                  <option value="staff">Nhân viên (Phân quyền theo mảng)</option>
+                  <option value="admin">Quản trị viên (Toàn quyền hệ thống)</option>
                 </select>
               </div>
 
@@ -938,6 +1009,317 @@ export function UsersAdminClient({
                 </button>
               </div>
             </form>
+          </div>
+        </div>
+      )}
+
+      {/* Customer 360 Profile Modal */}
+      {profileTarget && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-label={`Hồ sơ khách hàng @${formatAccountHandle(profileTarget)}`}
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-4 backdrop-blur-sm"
+        >
+          <div className="max-h-[92vh] w-full max-w-3xl overflow-y-auto rounded-2xl border border-white/15 bg-[#121217] p-5 sm:p-6">
+            <div className="mb-4 flex items-start justify-between gap-3 border-b border-white/10 pb-3">
+              <div>
+                <div className="flex flex-wrap items-center gap-2">
+                  <h2 className="text-lg font-bold text-[#FAFAFA]">
+                    {profileTarget.full_name ||
+                      `@${formatAccountHandle(profileTarget)}`}
+                  </h2>
+                  <span className="rounded-full border border-[#8B5CF6]/30 bg-[#8B5CF6]/15 px-2.5 py-0.5 text-[11px] font-medium text-purple-200">
+                    {USER_ROLE_LABELS[profileTarget.role]}
+                  </span>
+                  <span
+                    className={`rounded-full border px-2.5 py-0.5 text-[11px] ${
+                      profileTarget.is_banned
+                        ? "border-red-500/30 bg-red-500/10 text-red-300"
+                        : "border-emerald-500/30 bg-emerald-500/10 text-emerald-300"
+                    }`}
+                  >
+                    {profileTarget.is_banned ? "Đang bị khóa" : "Hoạt động"}
+                  </span>
+                </div>
+                <p className="mt-1 font-mono text-[11px] text-slate-400">
+                  @{formatAccountHandle(profileTarget)} ·{" "}
+                  {profileTarget.email}
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setProfileTarget(null)}
+                aria-label="Đóng hồ sơ khách hàng"
+                className="rounded-lg p-1 text-slate-400 hover:bg-white/10 hover:text-white"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+
+            {profileLoading ? (
+              <div className="py-10 text-center text-xs text-slate-400">
+                Đang tải dữ liệu khách hàng 360°...
+              </div>
+            ) : profileError ? (
+              <div
+                role="alert"
+                className="rounded-xl border border-red-500/30 bg-red-500/10 p-4 text-xs text-red-200"
+              >
+                {profileError}
+              </div>
+            ) : profileOverview ? (
+              <div className="space-y-4 text-xs">
+                {/* 4 KPI cards */}
+                <div className="grid gap-3 sm:grid-cols-4">
+                  <div className="rounded-xl border border-white/10 bg-[#09090B] p-3">
+                    <p className="text-[11px] text-slate-400">Số dư hiện tại</p>
+                    <p className="mt-1 font-mono text-base font-bold text-[#c084fc] tabular-nums">
+                      {profileOverview.profile.balance.toLocaleString("vi-VN")} ₫
+                    </p>
+                  </div>
+                  <div className="rounded-xl border border-white/10 bg-[#09090B] p-3">
+                    <p className="text-[11px] text-slate-400">Tổng đã nạp</p>
+                    <p className="mt-1 font-mono text-base font-bold text-emerald-300 tabular-nums">
+                      {profileOverview.metrics.totalDepositedVnd.toLocaleString("vi-VN")} ₫
+                    </p>
+                  </div>
+                  <div className="rounded-xl border border-white/10 bg-[#09090B] p-3">
+                    <p className="text-[11px] text-slate-400">Tổng chi tiêu</p>
+                    <p className="mt-1 font-mono text-base font-bold text-cyan-300 tabular-nums">
+                      {profileOverview.metrics.totalSpentVnd.toLocaleString("vi-VN")} ₫
+                    </p>
+                  </div>
+                  <div className="rounded-xl border border-white/10 bg-[#09090B] p-3">
+                    <p className="text-[11px] text-slate-400">Đơn hoàn tất</p>
+                    <p className="mt-1 font-mono text-base font-bold text-white tabular-nums">
+                      {profileOverview.metrics.completedOrdersCount} /{" "}
+                      {profileOverview.metrics.totalOrdersCount}
+                    </p>
+                  </div>
+                </div>
+
+                {/* Inner Tabs */}
+                <div
+                  role="tablist"
+                  aria-label="Lịch sử chi tiết của khách hàng"
+                  className="grid grid-cols-2 gap-1.5 rounded-xl border border-white/10 bg-[#09090B] p-1 sm:grid-cols-4"
+                >
+                  {(
+                    [
+                      {
+                        id: "orders",
+                        label: `Đơn hàng (${profileOverview.recentOrders.length})`,
+                        icon: ShoppingBag,
+                      },
+                      {
+                        id: "deposits",
+                        label: `Nạp tiền (${profileOverview.recentDeposits.length})`,
+                        icon: Wallet,
+                      },
+                      {
+                        id: "transactions",
+                        label: `Sổ cái ví (${profileOverview.recentTransactions.length})`,
+                        icon: History,
+                      },
+                      {
+                        id: "tickets",
+                        label: `Hỗ trợ (${profileOverview.recentTickets.length})`,
+                        icon: LifeBuoy,
+                      },
+                    ] as const
+                  ).map((t) => {
+                    const TabIcon = t.icon;
+                    const active = profileTab === t.id;
+                    return (
+                      <button
+                        key={t.id}
+                        type="button"
+                        role="tab"
+                        aria-selected={active}
+                        onClick={() => setProfileTab(t.id)}
+                        className={`inline-flex items-center justify-center gap-1.5 rounded-lg px-2 py-1.5 text-[11px] font-semibold transition ${
+                          active
+                            ? "bg-[#8B5CF6] text-white"
+                            : "text-slate-300 hover:text-white"
+                        }`}
+                      >
+                        <TabIcon className="h-3.5 w-3.5 shrink-0" />
+                        <span>{t.label}</span>
+                      </button>
+                    );
+                  })}
+                </div>
+
+                {profileTab === "orders" && (
+                  <div className="space-y-2 rounded-xl border border-white/10 bg-[#09090B] p-4">
+                    {profileOverview.recentOrders.length === 0 ? (
+                      <p className="text-center text-slate-400">
+                        Khách hàng chưa có đơn mua hàng nào.
+                      </p>
+                    ) : (
+                      profileOverview.recentOrders.map((o) => (
+                        <div
+                          key={o.id}
+                          className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-white/5 bg-[#121217] px-3 py-2"
+                        >
+                          <div>
+                            <p className="font-mono font-semibold text-white">
+                              {o.order_code}
+                            </p>
+                            <p className="text-[11px] text-slate-300">
+                              {o.productName} (x{o.quantity})
+                            </p>
+                          </div>
+                          <div className="text-right">
+                            <p className="font-mono font-semibold text-[#c084fc] tabular-nums">
+                              {o.total_amount.toLocaleString("vi-VN")} ₫
+                            </p>
+                            <p className="text-[11px] text-slate-400">
+                              {CUSTOMER_ORDER_STATUS_LABELS[o.status]}
+                            </p>
+                          </div>
+                        </div>
+                      ))
+                    )}
+                  </div>
+                )}
+
+                {profileTab === "deposits" && (
+                  <div className="space-y-2 rounded-xl border border-white/10 bg-[#09090B] p-4">
+                    {profileOverview.recentDeposits.length === 0 ? (
+                      <p className="text-center text-slate-400">
+                        Khách hàng chưa có giao dịch nạp tiền nào.
+                      </p>
+                    ) : (
+                      profileOverview.recentDeposits.map((d) => (
+                        <div
+                          key={d.id}
+                          className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-white/5 bg-[#121217] px-3 py-2"
+                        >
+                          <div>
+                            <p className="font-mono font-semibold text-white">
+                              {d.transfer_note || d.app_trans_id}
+                            </p>
+                            <p className="text-[11px] text-slate-400">
+                              {d.provider === "manual_bank"
+                                ? "Chuyển khoản VietQR"
+                                : "ZaloPay QR"}
+                            </p>
+                          </div>
+                          <div className="text-right">
+                            <p className="font-mono font-semibold text-emerald-300 tabular-nums">
+                              +{d.amount.toLocaleString("vi-VN")} ₫
+                            </p>
+                            <p className="text-[11px] text-slate-400">
+                              {DEPOSIT_STATUS_LABELS[d.status]}
+                            </p>
+                          </div>
+                        </div>
+                      ))
+                    )}
+                  </div>
+                )}
+
+                {profileTab === "transactions" && (
+                  <div className="space-y-2 rounded-xl border border-white/10 bg-[#09090B] p-4">
+                    {profileOverview.recentTransactions.length === 0 ? (
+                      <p className="text-center text-slate-400">
+                        Chưa có biến động số dư ví.
+                      </p>
+                    ) : (
+                      profileOverview.recentTransactions.map((tx) => (
+                        <div
+                          key={tx.id}
+                          className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-white/5 bg-[#121217] px-3 py-2"
+                        >
+                          <div className="min-w-0">
+                            <p className="font-medium text-white">
+                              {WALLET_TRANSACTION_TYPE_LABELS[tx.type]}
+                            </p>
+                            {tx.note && (
+                              <p className="truncate text-[11px] text-slate-400">
+                                {tx.note}
+                              </p>
+                            )}
+                          </div>
+                          <span
+                            className={`font-mono font-semibold tabular-nums ${
+                              tx.amount >= 0
+                                ? "text-emerald-300"
+                                : "text-rose-300"
+                            }`}
+                          >
+                            {tx.amount >= 0 ? "+" : ""}
+                            {tx.amount.toLocaleString("vi-VN")} ₫
+                          </span>
+                        </div>
+                      ))
+                    )}
+                  </div>
+                )}
+
+                {profileTab === "tickets" && (
+                  <div className="space-y-2 rounded-xl border border-white/10 bg-[#09090B] p-4">
+                    {profileOverview.recentTickets.length === 0 ? (
+                      <p className="text-center text-slate-400">
+                        Khách hàng chưa mở ticket hỗ trợ nào.
+                      </p>
+                    ) : (
+                      profileOverview.recentTickets.map((t) => (
+                        <div
+                          key={t.id}
+                          className="flex items-center justify-between gap-2 rounded-lg border border-white/5 bg-[#121217] px-3 py-2"
+                        >
+                          <div className="min-w-0">
+                            <p className="font-mono font-semibold text-white">
+                              {t.ticket_code}
+                            </p>
+                            <p className="truncate text-[11px] text-slate-300">
+                              {t.subject}
+                            </p>
+                          </div>
+                          <Link
+                            href="/admin/tickets"
+                            className="shrink-0 text-[11px] text-cyan-300 hover:underline"
+                          >
+                            Xử lý →
+                          </Link>
+                        </div>
+                      ))
+                    )}
+                  </div>
+                )}
+
+                <div className="flex flex-wrap items-center justify-between gap-2 border-t border-white/10 pt-3">
+                  <div className="flex flex-wrap gap-2">
+                    <Link
+                      href={`/admin/orders?q=${encodeURIComponent(
+                        formatAccountHandle(profileTarget)
+                      )}`}
+                      className="rounded-xl border border-white/10 bg-[#09090B] px-3 py-2 text-slate-200 hover:border-white/25"
+                    >
+                      Mở toàn bộ đơn hàng
+                    </Link>
+                    <Link
+                      href={`/admin/transactions?q=${encodeURIComponent(
+                        formatAccountHandle(profileTarget)
+                      )}`}
+                      className="rounded-xl border border-white/10 bg-[#09090B] px-3 py-2 text-slate-200 hover:border-white/25"
+                    >
+                      Mở lịch sử nạp &amp; ví
+                    </Link>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => setProfileTarget(null)}
+                    className="rounded-xl border border-white/10 px-4 py-2 text-slate-300 hover:border-white/25"
+                  >
+                    Đóng
+                  </button>
+                </div>
+              </div>
+            ) : null}
           </div>
         </div>
       )}

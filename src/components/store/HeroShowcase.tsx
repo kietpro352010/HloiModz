@@ -99,7 +99,7 @@ const SLOT_CONFIGS: readonly SlotThemeConfig[] = [
   },
   {
     key: "leon",
-    subtitle: "Cộng đồng · Key Free & Vượt link",
+    subtitle: "Dịch vụ SLA · Bảo hành minh bạch",
     accentFrom: "from-indigo-500/20",
     accentTo: "to-cyan-500/10",
     ringColor: "#6366F1",

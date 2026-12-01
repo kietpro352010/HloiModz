@@ -34,9 +34,9 @@ const ROLE_LABELS: Record<UserRole, string> = {
 const MEMBER_NAV_ITEMS = [
   { href: "/account", label: "Tổng quan tài khoản", icon: UserCheck, exact: true },
   { href: "/library", label: "Kho đã mua", icon: KeyRound, exact: false },
-  { href: "/deposit", label: "Nạp / Rút tiền ví", icon: Wallet, exact: false },
+  { href: "/deposit", label: "Nạp tiền vào ví", icon: Wallet, exact: false },
   { href: "/orders", label: "Đơn hàng đã mua", icon: ShoppingBag, exact: false },
-  { href: "/tickets", label: "Ticket bảo hành", icon: LifeBuoy, exact: false },
+  { href: "/tickets", label: "Hỗ trợ đơn hàng", icon: LifeBuoy, exact: false },
   { href: "/transactions", label: "Lịch sử biến động ví", icon: History, exact: false },
 ] as const;
 

@@ -500,7 +500,7 @@ describe("v4 Workflows — Manual Orders, Manual Bank Deposits, Free/Bypass Mode
       expect(hydrated.favicon_url).toBeNull();
       expect(hydrated.og_image_url).toBeNull();
       expect(hydrated.hero.right_panel_mode).toBe("live_preview");
-      expect(hydrated.homepage_sections.show_free_products).toBe(true);
+      expect(hydrated.homepage_sections.show_free_products).toBe(false);
       expect(hydrated.homepage_sections.show_floating_social_dock).toBe(true);
       expect(hydrated.storefront_content).toEqual(DEFAULT_STOREFRONT_CONTENT);
       expect(hydrated.footer).toEqual(DEFAULT_FOOTER_SETTINGS);

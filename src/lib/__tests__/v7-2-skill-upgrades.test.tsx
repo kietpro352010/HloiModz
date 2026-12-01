@@ -61,7 +61,7 @@ describe("v7.2 Multi-Skill Upgrades — SEO/GEO, Performance, Security & UX", ()
       expect(serialized).toContain("\\u0026 Co");
     });
 
-    it("serves /llms.txt with cached store overview, allows /status & /llms.txt in robots, and bypasses proxy", async () => {
+    it("serves /llms.txt with cached store overview, allows /store & /llms.txt in robots, excludes /status, and bypasses proxy", async () => {
       vi.stubEnv("NEXT_PUBLIC_SITE_URL", "https://store.example");
       expect(isBypassedProxyPath("/llms.txt")).toBe(true);
 
@@ -69,8 +69,10 @@ describe("v7.2 Multi-Skill Upgrades — SEO/GEO, Performance, Security & UX", ()
       const rule = Array.isArray(robotsConfig.rules)
         ? robotsConfig.rules[0]
         : robotsConfig.rules;
-      expect(rule?.allow).toContain("/status");
+      expect(rule?.allow).toContain("/store");
+      expect(rule?.allow).toContain("/support");
       expect(rule?.allow).toContain("/llms.txt");
+      expect(rule?.allow).not.toContain("/status");
       expect(rule?.disallow).toContain("/library");
       expect(rule?.disallow).toContain("/cart");
       expect(rule?.disallow).toContain("/login");
@@ -79,7 +81,7 @@ describe("v7.2 Multi-Skill Upgrades — SEO/GEO, Performance, Security & UX", ()
       const sitemapEntries = await sitemap();
       const urls = sitemapEntries.map((e) => e.url);
       expect(urls).toContain("https://store.example/store");
-      expect(urls).toContain("https://store.example/status");
+      expect(urls).not.toContain("https://store.example/status");
 
       const res = await getLlmsTxtRoute();
       expect(res.status).toBe(200);
@@ -87,7 +89,7 @@ describe("v7.2 Multi-Skill Upgrades — SEO/GEO, Performance, Security & UX", ()
       const body = await res.text();
       expect(body).toContain("# HLoi Mods");
       expect(body).toContain("https://store.example/store");
-      expect(body).toContain("https://store.example/status");
+      expect(body).not.toContain("https://store.example/status");
       expect(body).toContain("https://store.example/refund-policy");
     });
   });

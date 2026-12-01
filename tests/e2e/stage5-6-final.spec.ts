@@ -15,7 +15,7 @@ const SCREENSHOT_TARGETS = [
   { name: "home", route: "/" },
   { name: "store", route: "/store" },
   { name: "cart", route: "/cart" },
-  { name: "status", route: "/status" },
+  { name: "support", route: "/support" },
   { name: "store-slug", route: "/store/demo-key" },
   { name: "deposit", route: "/deposit" },
   { name: "order-invoice", route: "/orders/HLOI-20261128-DEMO01" },

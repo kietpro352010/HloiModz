@@ -65,7 +65,10 @@ export async function GET(): Promise<Response> {
   );
 
   const visibleProducts = statusSnapshot.products.filter(
-    (p) => !p.hide_from_store_grid
+    (p) =>
+      !p.hide_from_store_grid &&
+      p.product_mode !== "free_link" &&
+      p.product_mode !== "free_direct"
   );
   const grouped = new Map<string, ProductPublic[]>();
   for (const product of visibleProducts) {
@@ -93,7 +96,7 @@ export async function GET(): Promise<Response> {
     "",
     "## Public Service Status",
     statusSnapshot.configured
-      ? `- Total Public Products: ${statusSnapshot.stats.total} | Working: ${statusSnapshot.stats.working} | Updating: ${statusSnapshot.stats.updating} | Maintenance: ${statusSnapshot.stats.maintenance} | Free: ${statusSnapshot.stats.free}`
+      ? `- Total Public Products: ${visibleProducts.length} | Working: ${statusSnapshot.stats.working} | Updating: ${statusSnapshot.stats.updating} | Maintenance: ${statusSnapshot.stats.maintenance}`
       : "- Catalog status: Default seed preview mode.",
     "",
   ];

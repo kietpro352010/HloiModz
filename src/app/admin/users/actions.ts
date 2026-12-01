@@ -1,13 +1,24 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
+import { z } from "zod";
 import { writeAdminAuditLog } from "@/lib/admin/audit";
 import { AuthorizationError, requirePermission } from "@/lib/auth/guards";
 import { formatAccountHandle } from "@/lib/auth/username";
 import { tryCreateAdminClient } from "@/lib/supabase/admin";
 import { tryCreateClient } from "@/lib/supabase/server";
-import type { Json } from "@/lib/supabase/types";
+import type {
+  Deposit,
+  Json,
+  OrderFulfillmentMode,
+  OrderStatus,
+  Profile,
+  TicketPriority,
+  TicketStatus,
+  WalletTransaction,
+} from "@/lib/supabase/types";
 import { mapRpcErrorToVietnamese } from "@/lib/utils/errors";
+import { parseProductSnapshot } from "@/lib/validation/order";
 import {
   adjustBalanceSchema,
   resetUserPasswordSchema,
@@ -265,5 +276,152 @@ export async function adminResetUserPasswordAction(
       return { ok: false, message: err.message };
     }
     return { ok: false, message: "Lỗi hệ thống khi đặt lại mật khẩu." };
+  }
+}
+
+export interface AdminCustomerOverview {
+  profile: Profile;
+  metrics: {
+    totalOrdersCount: number;
+    completedOrdersCount: number;
+    totalSpentVnd: number;
+    totalDepositedVnd: number;
+    openTicketsCount: number;
+  };
+  recentOrders: Array<{
+    id: string;
+    order_code: string;
+    productName: string;
+    quantity: number;
+    total_amount: number;
+    status: OrderStatus;
+    fulfillment_mode: OrderFulfillmentMode;
+    created_at: string;
+  }>;
+  recentDeposits: Deposit[];
+  recentTransactions: WalletTransaction[];
+  recentTickets: Array<{
+    id: string;
+    ticket_code: string;
+    subject: string;
+    status: TicketStatus;
+    priority: TicketPriority;
+    created_at: string;
+  }>;
+}
+
+export async function getAdminCustomerOverviewAction(
+  targetUserId: string
+): Promise<{ ok: boolean; message?: string; overview?: AdminCustomerOverview }> {
+  try {
+    await requirePermission("manage_users");
+    const validId = z
+      .string()
+      .uuid("Mã khách hàng không hợp lệ.")
+      .safeParse(targetUserId);
+    if (!validId.success) {
+      return { ok: false, message: "Mã khách hàng không hợp lệ." };
+    }
+
+    const supabase = await tryCreateClient();
+    if (!supabase) {
+      return { ok: false, message: "Chưa cấu hình kết nối Supabase." };
+    }
+
+    const [profileRes, ordersRes, depositsRes, txRes, ticketsRes] =
+      await Promise.all([
+        supabase
+          .from("profiles")
+          .select("*")
+          .eq("id", validId.data)
+          .maybeSingle(),
+        supabase
+          .from("orders")
+          .select(
+            "id, order_code, product_snapshot, quantity, total_amount, status, fulfillment_mode, created_at",
+            { count: "exact" }
+          )
+          .eq("user_id", validId.data)
+          .order("created_at", { ascending: false })
+          .limit(100),
+        supabase
+          .from("deposits")
+          .select("*")
+          .eq("user_id", validId.data)
+          .order("created_at", { ascending: false })
+          .limit(100),
+        supabase
+          .from("wallet_transactions")
+          .select("*")
+          .eq("user_id", validId.data)
+          .order("created_at", { ascending: false })
+          .limit(15),
+        supabase
+          .from("support_tickets")
+          .select("id, ticket_code, subject, status, priority, created_at")
+          .eq("user_id", validId.data)
+          .order("created_at", { ascending: false })
+          .limit(10),
+      ]);
+
+    if (profileRes.error || !profileRes.data) {
+      return {
+        ok: false,
+        message: profileRes.error
+          ? mapRpcErrorToVietnamese(profileRes.error)
+          : "Không tìm thấy hồ sơ khách hàng.",
+      };
+    }
+
+    const allOrders = ordersRes.data ?? [];
+    const completedOrders = allOrders.filter((o) => o.status === "completed");
+    const totalSpentVnd = completedOrders.reduce(
+      (sum, o) => sum + (Number.isFinite(o.total_amount) ? o.total_amount : 0),
+      0
+    );
+    const allDeposits = depositsRes.data ?? [];
+    const totalDepositedVnd = allDeposits
+      .filter((d) => d.status === "paid")
+      .reduce((sum, d) => sum + (Number.isFinite(d.amount) ? d.amount : 0), 0);
+    const allTickets = ticketsRes.data ?? [];
+    const openTicketsCount = allTickets.filter(
+      (t) => t.status !== "closed" && t.status !== "resolved"
+    ).length;
+
+    return {
+      ok: true,
+      overview: {
+        profile: profileRes.data,
+        metrics: {
+          totalOrdersCount: ordersRes.count ?? allOrders.length,
+          completedOrdersCount: completedOrders.length,
+          totalSpentVnd,
+          totalDepositedVnd,
+          openTicketsCount,
+        },
+        recentOrders: allOrders.slice(0, 10).map((row) => ({
+          id: row.id,
+          order_code: row.order_code,
+          productName:
+            parseProductSnapshot(row.product_snapshot).name || "Sản phẩm",
+          quantity: row.quantity,
+          total_amount: row.total_amount,
+          status: row.status,
+          fulfillment_mode: row.fulfillment_mode,
+          created_at: row.created_at,
+        })),
+        recentDeposits: allDeposits.slice(0, 10),
+        recentTransactions: txRes.data ?? [],
+        recentTickets: allTickets,
+      },
+    };
+  } catch (err) {
+    if (err instanceof AuthorizationError) {
+      return { ok: false, message: err.message };
+    }
+    return {
+      ok: false,
+      message: "Lỗi hệ thống khi tải hồ sơ khách hàng.",
+    };
   }
 }

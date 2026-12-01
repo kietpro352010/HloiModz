@@ -228,7 +228,6 @@ async function AdminDashboardContent() {
     refundedOrdersCount,
     totalDepositsPaid,
     pendingDepositsCount,
-    pendingWithdrawalsCount,
     activeProductsCount,
     outOfStockProductsCount,
     lowStockProductsCount,
@@ -328,8 +327,8 @@ async function AdminDashboardContent() {
         </section>
       )}
 
-      {/* 1. Action Queue (Pending/In-Progress Orders, Pending Deposits, Pending Withdrawals, Stock Warnings, Open Tickets) */}
-      <section aria-label="Hàng đợi cần xử lý" className="grid gap-3 md:grid-cols-2 xl:grid-cols-5">
+      {/* 1. Action Queue (Pending/In-Progress Orders, Pending Deposits, Stock Warnings, Open Tickets) */}
+      <section aria-label="Hàng đợi cần xử lý" className="grid gap-3 md:grid-cols-2 xl:grid-cols-4">
         <Link
           href="/admin/orders?status=pending_approval"
           className={`flex items-center justify-between gap-3 rounded-2xl border p-4 text-xs transition ${
@@ -385,34 +384,6 @@ async function AdminDashboardContent() {
                 {pendingDepositsCount > 0
                   ? "Đối soát chuyển khoản ngân hàng & cộng ví."
                   : "Tất cả yêu cầu nạp ví đã được xử lý."}
-              </p>
-            </div>
-          </div>
-          <ArrowRight className="h-4 w-4 shrink-0 text-zinc-400" />
-        </Link>
-
-        <Link
-          href="/admin/transactions?tab=withdrawals"
-          className={`flex items-center justify-between gap-3 rounded-2xl border p-4 text-xs transition ${
-            pendingWithdrawalsCount > 0
-              ? "border-fuchsia-500/40 bg-fuchsia-500/10 text-fuchsia-100 hover:border-fuchsia-400/70"
-              : "border-white/[0.08] bg-[#121217] text-zinc-300 hover:border-white/20"
-          }`}
-        >
-          <div className="flex items-start gap-2.5">
-            <PiggyBank
-              className={`mt-0.5 h-4 w-4 shrink-0 ${
-                pendingWithdrawalsCount > 0 ? "text-fuchsia-400" : "text-zinc-500"
-              }`}
-            />
-            <div>
-              <p className="font-semibold text-[#FAFAFA]">
-                {pendingWithdrawalsCount.toLocaleString("vi-VN")} yêu cầu rút tiền chờ duyệt
-              </p>
-              <p className="mt-0.5 text-zinc-400">
-                {pendingWithdrawalsCount > 0
-                  ? "Kiểm tra số tài khoản ngân hàng & chuyển khoản."
-                  : "Không có lệnh rút ví chờ giải ngân."}
               </p>
             </div>
           </div>

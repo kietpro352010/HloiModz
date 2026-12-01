@@ -1,7 +1,6 @@
 "use client";
 
 import {
-  Activity,
   ChevronLeft,
   ChevronRight,
   Clock,
@@ -9,6 +8,7 @@ import {
   MessageCircleHeart,
   Send,
   ShieldAlert,
+  Store,
   X,
 } from "lucide-react";
 import Link from "next/link";
@@ -261,13 +261,13 @@ export function FloatingSocialDock({
             </Link>
 
             <Link
-              href="/status"
+              href="/store"
               onClick={() => setLauncherOpen(false)}
               className="flex items-center justify-between rounded-xl border border-white/10 bg-[var(--bg-primary)] px-3 py-2 text-slate-200 transition hover:border-white/25 hover:text-white"
             >
               <span className="inline-flex items-center gap-2">
-                <Activity className="h-3.5 w-3.5 text-emerald-400" aria-hidden="true" />
-                <span>Kiểm tra Trạng thái Mod / Key</span>
+                <Store className="h-3.5 w-3.5 text-emerald-400" aria-hidden="true" />
+                <span>Xem toàn bộ Cửa hàng</span>
               </span>
               <ChevronRight className="h-3.5 w-3.5 text-slate-500" aria-hidden="true" />
             </Link>

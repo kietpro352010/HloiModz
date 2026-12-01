@@ -873,7 +873,7 @@ export function OrderInvoiceClient({
           </div>
         )}
 
-        <footer className="border-t border-white/10 pt-4 text-[11px] text-slate-400 print:border-slate-300 print:text-slate-600">
+        <footer className="flex flex-wrap items-center justify-between gap-3 border-t border-white/10 pt-4 text-[11px] text-slate-400 print:border-slate-300 print:text-slate-600">
           <p>
             Lưu ý bảo mật: Vui lòng không chia sẻ License Key cho bên thứ ba.
             Nếu gặp lỗi kích hoạt, liên hệ bộ phận hỗ trợ kèm mã đơn hàng{" "}
@@ -882,6 +882,13 @@ export function OrderInvoiceClient({
             </span>
             .
           </p>
+          <Link
+            href={ticketHref}
+            className="inline-flex shrink-0 items-center gap-1.5 rounded-lg border border-[var(--accent-primary)]/35 bg-[var(--accent-primary)]/12 px-3 py-1.5 font-semibold text-violet-200 transition hover:bg-[var(--accent-primary)]/25 print:hidden"
+          >
+            <LifeBuoy className="h-3.5 w-3.5 text-[var(--accent-primary)]" aria-hidden="true" />
+            <span>Cần hỗ trợ đơn hàng này?</span>
+          </Link>
         </footer>
       </article>
     </div>

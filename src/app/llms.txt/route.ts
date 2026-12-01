@@ -51,7 +51,12 @@ export async function GET(): Promise<Response> {
 
   const baseUrl = getSiteBaseUrl();
   const visibleProducts = statusSnapshot.products
-    .filter((p) => !p.hide_from_store_grid)
+    .filter(
+      (p) =>
+        !p.hide_from_store_grid &&
+        p.product_mode !== "free_link" &&
+        p.product_mode !== "free_direct"
+    )
     .slice(0, 24);
 
   const lines: string[] = [
@@ -68,8 +73,7 @@ export async function GET(): Promise<Response> {
     "",
     "## Key Public Pages",
     `- [Trang chủ](${buildAbsoluteUrl("/")}): Giới thiệu, sản phẩm nổi bật & FAQ`,
-    `- [Cửa hàng sản phẩm số](${buildAbsoluteUrl("/store")}): Danh mục License Key, phần mềm, gói dịch vụ SLA & Key miễn phí`,
-    `- [Bảng trạng thái dịch vụ](${buildAbsoluteUrl("/status")}): Trạng thái hoạt động (Hoạt động / Đang cập nhật / Bảo trì), phiên bản Loader & tồn kho`,
+    `- [Cửa hàng sản phẩm số](${buildAbsoluteUrl("/store")}): Danh mục License Key, phần mềm & gói dịch vụ SLA`,
     `- [Trung tâm hỗ trợ](${buildAbsoluteUrl("/support")}): Kênh liên hệ chính thức & tra cứu đơn hàng`,
     `- [Chính sách hoàn tiền](${buildAbsoluteUrl("/refund-policy")}): Quy định bảo hành & hoàn ví 100% khi lỗi kỹ thuật hoặc quá hạn SLA`,
     `- [Điều khoản sử dụng](${buildAbsoluteUrl("/terms")}): Quy định tài khoản & giao dịch`,
@@ -88,10 +92,10 @@ export async function GET(): Promise<Response> {
     lines.push("");
   }
 
-  if (statusSnapshot.configured && statusSnapshot.stats.total > 0) {
+  if (statusSnapshot.configured && visibleProducts.length > 0) {
     lines.push("## Live Service Status Summary");
     lines.push(
-      `- Tổng sản phẩm công khai: ${statusSnapshot.stats.total} | Hoạt động: ${statusSnapshot.stats.working} | Đang cập nhật: ${statusSnapshot.stats.updating} | Bảo trì: ${statusSnapshot.stats.maintenance} | Miễn phí: ${statusSnapshot.stats.free}`
+      `- Tổng sản phẩm công khai: ${visibleProducts.length} | Hoạt động: ${statusSnapshot.stats.working} | Đang cập nhật: ${statusSnapshot.stats.updating} | Bảo trì: ${statusSnapshot.stats.maintenance}`
     );
     lines.push("");
   }

@@ -1,8 +1,6 @@
 "use client";
 
 import {
-  Activity,
-  Gift,
   HelpCircle,
   Home,
   KeyRound,
@@ -42,16 +40,13 @@ export interface StoreHeaderProps {
 const PRIMARY_NAV_LINKS = [
   { href: "/", label: "Trang chủ", icon: Home, desktopTier: "lg" },
   { href: "/store", label: "Cửa hàng", icon: Store, desktopTier: "lg" },
-  { href: "/store?mode=free", label: "Key Free", icon: Gift, desktopTier: "lg" },
-  { href: "/status", label: "Trạng thái", icon: Activity, desktopTier: "lg" },
-  { href: "/support", label: "Hỗ trợ", icon: HelpCircle, desktopTier: "lg" },
-  { href: "/deposit", label: "Nạp ví", icon: Wallet, desktopTier: "xl" },
-  { href: "/orders", label: "Đơn hàng", icon: PackageCheck, desktopTier: "xl" },
+  { href: "/deposit", label: "Nạp tiền", icon: Wallet, desktopTier: "lg" },
+  { href: "/library", label: "Kho đã mua", icon: KeyRound, desktopTier: "lg" },
+  { href: "/orders", label: "Đơn hàng", icon: PackageCheck, desktopTier: "lg" },
+  { href: "/support", label: "Hỗ trợ", icon: HelpCircle, desktopTier: "xl" },
 ] as const;
 
-const MOBILE_EXTRA_LINKS = [
-  { href: "/library", label: "Kho đã mua", icon: KeyRound },
-] as const;
+const MOBILE_EXTRA_LINKS: readonly { href: string; label: string; icon: typeof Home }[] = [];
 
 function isExternalNavHref(href: string): boolean {
   try {

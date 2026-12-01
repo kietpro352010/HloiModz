@@ -35,10 +35,9 @@ interface StoreFilterBarProps {
 }
 
 const MODE_OPTIONS: readonly { value: StorePricingMode; label: string }[] = [
-  { value: "all", label: "Tất cả" },
-  { value: "paid", label: "Trả phí & Dịch vụ" },
-  { value: "service", label: "Dịch vụ (SLA)" },
-  { value: "free", label: "Key Free" },
+  { value: "all", label: "Tất cả sản phẩm" },
+  { value: "paid", label: "Giao ngay & Kho sẵn" },
+  { value: "service", label: "Dịch vụ theo yêu cầu" },
 ] as const;
 
 const SORT_LABELS: Record<string, string> = {
@@ -277,9 +276,7 @@ export function StoreFilterBar({
                     }}
                     className={`flex w-full items-center justify-between rounded-lg border px-3 py-2 text-left text-xs font-medium transition-colors ${
                       isSelected
-                        ? option.value === "free"
-                          ? "border-emerald-500/40 bg-emerald-500/15 text-emerald-100"
-                          : "border-[var(--accent-primary)]/50 bg-[var(--accent-primary)]/15 text-white"
+                        ? "border-[var(--accent-primary)]/50 bg-[var(--accent-primary)]/15 text-white"
                         : "border-white/[0.06] bg-[var(--bg-primary)] text-zinc-300 hover:border-white/20 hover:text-white"
                     }`}
                   >
@@ -529,10 +526,10 @@ export function StoreFilterBar({
                   <span>
                     Phân loại:{" "}
                     {mode === "paid"
-                      ? "Key Trả phí"
+                      ? "Giao ngay & Kho sẵn"
                       : mode === "service"
                         ? "Dịch vụ theo yêu cầu"
-                        : "Key Miễn phí & Vượt link"}
+                        : "Tất cả sản phẩm"}
                   </span>
                   <X className="h-3 w-3" aria-hidden="true" />
                 </button>

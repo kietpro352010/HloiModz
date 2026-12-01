@@ -2,7 +2,6 @@
 
 import {
   AlertCircle,
-  ArrowDownToLine,
   Ban,
   Building2,
   Check,
@@ -22,7 +21,6 @@ import {
   cancelPendingDepositAction,
   createManualDepositAction,
 } from "@/app/(member)/deposit/actions";
-import { WithdrawalTabSection } from "@/components/member/WithdrawalTabSection";
 import {
   buildVietQrImageUrl,
   resolveVietQrBankId,
@@ -149,8 +147,6 @@ export function DepositClient({
   bankWebhookConfigured = false,
   bankInfo,
   initialDeposits,
-  initialWithdrawals = [],
-  initialWalletSection = "deposit",
   initialRequestedAmount,
 }: DepositClientProps) {
   const resolvedBankInfo = useMemo<BankInfoSettings>(
@@ -159,13 +155,6 @@ export function DepositClient({
       ...bankInfo,
     }),
     [bankInfo]
-  );
-
-  const [walletSection, setWalletSection] = useState<"deposit" | "withdraw">(
-    initialWalletSection
-  );
-  const [withdrawals, setWithdrawals] = useState<WithdrawalRequest[]>(
-    initialWithdrawals
   );
 
   const [activeTab, setActiveTab] = useState<DepositMethodTab>(() =>
@@ -659,43 +648,7 @@ export function DepositClient({
 
   return (
     <div className="space-y-6">
-      <div className="inline-flex rounded-xl border border-white/10 bg-[var(--bg-secondary)] p-1">
-        <button
-          type="button"
-          onClick={() => setWalletSection("deposit")}
-          className={`inline-flex items-center gap-2 rounded-lg px-4 py-2 text-xs font-semibold transition ${
-            walletSection === "deposit"
-              ? "bg-[var(--accent-primary)] text-white"
-              : "text-slate-300 hover:text-white"
-          }`}
-        >
-          <Wallet className="h-3.5 w-3.5" aria-hidden="true" />
-          <span>Nạp số dư ví</span>
-        </button>
-        <button
-          type="button"
-          onClick={() => setWalletSection("withdraw")}
-          className={`inline-flex items-center gap-2 rounded-lg px-4 py-2 text-xs font-semibold transition ${
-            walletSection === "withdraw"
-              ? "bg-[var(--accent-primary)] text-white"
-              : "text-slate-300 hover:text-white"
-          }`}
-        >
-          <ArrowDownToLine className="h-3.5 w-3.5" aria-hidden="true" />
-          <span>Rút tiền về Ngân hàng</span>
-        </button>
-      </div>
-
-      {walletSection === "withdraw" ? (
-        <WithdrawalTabSection
-          balance={balance}
-          withdrawals={withdrawals}
-          onBalanceChange={setBalance}
-          onWithdrawalsChange={setWithdrawals}
-        />
-      ) : (
-        <>
-          <div className="grid gap-6 lg:grid-cols-12">
+      <div className="grid gap-6 lg:grid-cols-12">
         {/* Left column: Method Tabs + Deposit Form */}
         <section className="rounded-2xl border border-white/10 bg-[var(--bg-secondary)] p-5 sm:p-6 lg:col-span-6">
           <div className="flex items-start justify-between gap-4 border-b border-white/10 pb-4">
@@ -1753,8 +1706,6 @@ export function DepositClient({
           </>
         )}
       </section>
-        </>
-      )}
     </div>
   );
 }

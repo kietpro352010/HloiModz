@@ -226,7 +226,7 @@ test.describe("v3 Upgrades — Storefront Commercial UI, Command Palette, Filter
     const sitemapBody = await sitemapRes.text();
     expect(sitemapBody).toContain("<urlset");
     expect(sitemapBody).toContain("/store");
-    expect(sitemapBody).toContain("/status");
+    expect(sitemapBody).toContain("/support");
 
     const llmsRes = await request.get("/llms.txt", { maxRedirects: 0 });
     expect(llmsRes.status()).toBe(200);

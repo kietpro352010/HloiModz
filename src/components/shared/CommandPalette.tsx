@@ -1,7 +1,6 @@
 "use client";
 
 import {
-  Activity,
   ArrowRight,
   Clock,
   CornerDownLeft,
@@ -225,14 +224,6 @@ export function CommandPalette({
         href: "/store",
         icon: Store,
         keywords: "cua hang store san pham key",
-      },
-      {
-        id: "status",
-        label: "Trạng thái Mod & Key",
-        description: "Theo dõi tình trạng hoạt động, bảo trì và link tải Loader",
-        href: "/status",
-        icon: Activity,
-        keywords: "trang thai status bao tri hoat dong loader download version",
       },
       {
         id: "deposit",

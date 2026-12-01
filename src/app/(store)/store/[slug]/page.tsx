@@ -1,5 +1,4 @@
 import {
-  Activity,
   AlertTriangle,
   ArrowLeft,
   CheckCircle2,
@@ -641,11 +640,11 @@ async function ProductDetailContent({
                 )}
 
                 <Link
-                  href="/status"
+                  href="/support"
                   className="inline-flex items-center gap-1 text-[11px] font-medium text-[var(--accent-primary)] hover:underline"
                 >
-                  <Activity className="h-3.5 w-3.5" aria-hidden="true" />
-                  <span>Xem trạng thái Live</span>
+                  <ShieldCheck className="h-3.5 w-3.5" aria-hidden="true" />
+                  <span>Cần hỗ trợ sản phẩm?</span>
                 </Link>
               </div>
             </div>

@@ -1,5 +1,4 @@
 import {
-  Activity,
   ArrowRight,
   ChevronRight,
   Clock,
@@ -117,8 +116,8 @@ export default async function SupportPage() {
     },
     {
       href: "/deposit",
-      title: "Nạp & Rút tiền ví",
-      description: "Nạp ví VietQR / ZaloPay tự động hoặc tạo lệnh rút tiền.",
+      title: "Nạp tiền vào ví",
+      description: "Nạp ví nhanh qua chuyển khoản VietQR hoặc cổng ZaloPay 24/7.",
       icon: Wallet,
       accentClass: "text-emerald-300 border-emerald-500/30 bg-emerald-500/12",
     },
@@ -256,11 +255,11 @@ export default async function SupportPage() {
               <span>Mở Ticket bảo hành</span>
             </Link>
             <Link
-              href="/status"
+              href="/orders"
               className="inline-flex h-10 shrink-0 whitespace-nowrap items-center justify-center gap-2 rounded-xl border border-white/[0.1] bg-[var(--bg-primary)] px-4 text-xs font-semibold text-zinc-200 transition-colors hover:border-white/25 hover:text-white"
             >
-              <Activity className="h-4 w-4 text-emerald-400" aria-hidden="true" />
-              <span>Trạng thái Mod &amp; Key</span>
+              <PackageSearch className="h-4 w-4 text-emerald-400" aria-hidden="true" />
+              <span>Xem đơn hàng đã mua</span>
             </Link>
           </div>
         </div>

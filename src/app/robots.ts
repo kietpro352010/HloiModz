@@ -10,12 +10,12 @@ export default function robots(): MetadataRoute.Robots {
       allow: [
         "/",
         "/store",
-        "/status",
         "/support",
         "/terms",
         "/privacy",
         "/refund-policy",
         "/llms.txt",
+        "/llms-full.txt",
       ],
       disallow: [
         "/admin",

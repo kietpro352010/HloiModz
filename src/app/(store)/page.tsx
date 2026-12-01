@@ -1,11 +1,8 @@
 import {
   ArrowRight,
   CheckCircle2,
-  Gift,
   Headphones,
   KeyRound,
-  Layers,
-  Link2,
   ShieldCheck,
   Sparkles,
   Star,
@@ -24,6 +21,7 @@ import {
   HeroWorkflowVideoPanel,
 } from "@/components/store/HeroLivePreview";
 import { HeroShowcase } from "@/components/store/HeroShowcase";
+import { HomeProductShowcaseTabs } from "@/components/store/HomeProductShowcaseTabs";
 import { NeonParticles } from "@/components/store/NeonParticles";
 import { ProductCard } from "@/components/store/ProductCard";
 import { getHomeCatalogSnapshot } from "@/lib/catalog/store-catalog";
@@ -46,13 +44,11 @@ function formatReviewDate(iso: string): string {
 
 async function HomeCatalogSections({
   showFeatured,
-  showFree,
   showNewest,
   showRecentReviews,
   content,
 }: {
   showFeatured: boolean;
-  showFree: boolean;
   showNewest: boolean;
   showRecentReviews: boolean;
   content: StorefrontContent;
@@ -61,7 +57,7 @@ async function HomeCatalogSections({
   const categoryMap = new Map(data.categories.map((c) => [c.id, c.name]));
 
   if (!data.configured) {
-    if (!showFeatured && !showFree && !showNewest) {
+    if (!showFeatured && !showNewest) {
       return null;
     }
 
@@ -120,129 +116,51 @@ async function HomeCatalogSections({
     );
   }
 
+  const showcasePool = Array.from(
+    new Map(
+      [...data.featuredProducts, ...data.newestProducts].map((p) => [p.id, p])
+    ).values()
+  );
+
   return (
     <>
-      {showFeatured && (
-        <section
-          aria-labelledby="featured-products-heading"
-          className="mx-auto max-w-7xl px-4 py-10 sm:px-6"
-        >
-          <div className="mb-6 flex flex-wrap items-end justify-between gap-4">
-            <div>
-              {content.featured_eyebrow && (
-                <p className="text-xs font-semibold uppercase tracking-wider text-[var(--accent-primary)]">
-                  {content.featured_eyebrow}
-                </p>
-              )}
-              <h2
-                id="featured-products-heading"
-                className="mt-1 text-xl font-bold tracking-tight text-[var(--text-primary)] sm:text-2xl"
-              >
-                {content.featured_title}
-              </h2>
-            </div>
-
-            <Link
-              href="/store"
-              className="inline-flex h-9 shrink-0 whitespace-nowrap items-center gap-1.5 rounded-lg border border-white/[0.08] bg-[var(--bg-secondary)] px-3.5 text-xs font-medium text-zinc-200 transition-colors hover:border-white/20 hover:text-white"
-            >
-              <span>
-                Xem tất cả ({data.totalProductsCount})
-              </span>
-              <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
-            </Link>
-          </div>
-
-          {data.categories.length > 0 && (
-            <div className="mb-6 flex-balance-row gap-2">
-              {data.categories.map((cat) => (
-                <Link
-                  key={cat.id}
-                  href={`/store?category=${encodeURIComponent(cat.slug)}`}
-                  className="inline-flex items-center gap-1.5 rounded-full border border-white/[0.08] bg-[var(--bg-secondary)] px-3.5 py-1.5 text-xs font-medium text-zinc-300 transition-colors hover:border-[var(--accent-primary)]/50 hover:text-white"
+      {showFeatured &&
+        (showcasePool.length === 0 ? (
+          <section
+            aria-labelledby="featured-products-heading"
+            className="mx-auto max-w-7xl px-4 py-10 sm:px-6"
+          >
+            <div className="mb-6 flex flex-wrap items-end justify-between gap-4">
+              <div>
+                {content.featured_eyebrow && (
+                  <p className="text-xs font-semibold uppercase tracking-wider text-[var(--accent-primary)]">
+                    {content.featured_eyebrow}
+                  </p>
+                )}
+                <h2
+                  id="featured-products-heading"
+                  className="mt-1 text-xl font-bold tracking-tight text-[var(--text-primary)] sm:text-2xl"
                 >
-                  <Layers className="h-3 w-3 text-[var(--accent-primary)]" aria-hidden="true" />
-                  <span>{cat.name}</span>
-                </Link>
-              ))}
+                  {content.featured_title}
+                </h2>
+              </div>
             </div>
-          )}
-
-          {data.featuredProducts.length === 0 ? (
             <EmptyState
               title="Chưa có sản phẩm nổi bật"
               description="Các sản phẩm nổi bật sẽ sớm được cập nhật tại đây."
               actionLabel="Khám phá cửa hàng"
               actionHref="/store"
             />
-          ) : (
-            <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
-              {data.featuredProducts.map((product) => (
-                <ProductCard
-                  key={product.id}
-                  product={product}
-                  categoryName={
-                    product.category_id
-                      ? categoryMap.get(product.category_id) ?? null
-                      : null
-                  }
-                />
-              ))}
-            </div>
-          )}
-        </section>
-      )}
-
-      {showFree && data.freeProducts.length > 0 && (
-        <section
-          aria-labelledby="free-products-heading"
-          className="cv-section mx-auto max-w-7xl px-4 py-10 sm:px-6"
-        >
-          <div className="mb-6 flex flex-wrap items-end justify-between gap-4">
-            <div>
-              {content.free_eyebrow && (
-                <p className="inline-flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wider text-emerald-400">
-                  <Gift className="h-3.5 w-3.5" aria-hidden="true" />
-                  <span>{content.free_eyebrow}</span>
-                </p>
-              )}
-              <h2
-                id="free-products-heading"
-                className="mt-1 text-xl font-bold tracking-tight text-[var(--text-primary)] sm:text-2xl"
-              >
-                {content.free_title}
-              </h2>
-              {content.free_subtitle && (
-                <p className="mt-1 text-xs text-zinc-400">
-                  {content.free_subtitle}
-                </p>
-              )}
-            </div>
-
-            <Link
-              href="/store?mode=free"
-              className="inline-flex h-9 shrink-0 whitespace-nowrap items-center gap-1.5 rounded-lg border border-emerald-500/30 bg-emerald-500/10 px-3.5 text-xs font-medium text-emerald-200 transition-colors hover:border-emerald-400/60 hover:text-white"
-            >
-              <span>Xem tất cả key miễn phí</span>
-              <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
-            </Link>
-          </div>
-
-          <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
-            {data.freeProducts.map((product) => (
-              <ProductCard
-                key={product.id}
-                product={product}
-                categoryName={
-                  product.category_id
-                    ? categoryMap.get(product.category_id) ?? null
-                    : null
-                }
-              />
-            ))}
-          </div>
-        </section>
-      )}
+          </section>
+        ) : (
+          <HomeProductShowcaseTabs
+            products={showcasePool}
+            categories={data.categories}
+            totalProductsCount={data.totalProductsCount}
+            eyebrow={content.featured_eyebrow}
+            title={content.featured_title}
+          />
+        ))}
 
       {showNewest && data.newestProducts.length > 0 && (
         <section
@@ -369,7 +287,7 @@ async function HomeCatalogSections({
 
 const TRUST_ICONS = [Zap, Wallet, ShieldCheck, Headphones] as const;
 const HOW_IT_WORKS_ICONS = [Wallet, KeyRound, CheckCircle2, Sparkles] as const;
-const HERO_HIGHLIGHT_ICONS = [KeyRound, Link2, ShieldCheck, Sparkles] as const;
+const HERO_HIGHLIGHT_ICONS = [KeyRound, Wallet, ShieldCheck, Sparkles] as const;
 
 function isSafeMediaSrc(url: string | null | undefined): url is string {
   if (!url) return false;
@@ -532,22 +450,13 @@ export default async function HomePage() {
                   {settings.hero.highlights.map((chip, idx) => {
                     const HighlightIcon =
                       HERO_HIGHLIGHT_ICONS[idx % HERO_HIGHLIGHT_ICONS.length]!;
-                    const isFreeChip = idx === 1;
                     return (
                       <span
                         key={`${idx}-${chip}`}
-                        className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-[11px] font-medium ${
-                          isFreeChip
-                            ? "border-emerald-500/25 bg-emerald-500/10 text-emerald-200"
-                            : "border-white/[0.08] bg-[var(--bg-secondary)] text-zinc-300"
-                        }`}
+                        className="inline-flex items-center gap-1.5 rounded-full border border-white/[0.08] bg-[var(--bg-secondary)] px-3 py-1 text-[11px] font-medium text-zinc-300"
                       >
                         <HighlightIcon
-                          className={`h-3.5 w-3.5 ${
-                            isFreeChip
-                              ? "text-emerald-400"
-                              : "text-[var(--accent-primary)]"
-                          }`}
+                          className="h-3.5 w-3.5 text-[var(--accent-primary)]"
                           aria-hidden="true"
                         />
                         <span>{chip}</span>
@@ -636,7 +545,6 @@ export default async function HomePage() {
       )}
 
       {(sections.show_featured_products ||
-        sections.show_free_products ||
         sections.show_newest_products ||
         sections.show_recent_reviews) && (
         <Suspense
@@ -655,7 +563,6 @@ export default async function HomePage() {
         >
           <HomeCatalogSections
             showFeatured={sections.show_featured_products}
-            showFree={sections.show_free_products}
             showNewest={sections.show_newest_products}
             showRecentReviews={sections.show_recent_reviews}
             content={content}
