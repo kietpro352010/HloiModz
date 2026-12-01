@@ -44,9 +44,28 @@ interface Particle {
   y: number;
   vx: number;
   vy: number;
-  radius: number;
+  z: number;
+  swayPhase: number;
+  size: number;
   alpha: number;
   useSecondary: boolean;
+}
+
+function createGlowSprite(hexColor: string): HTMLCanvasElement | null {
+  if (typeof document === "undefined") return null;
+  const sprite = document.createElement("canvas");
+  sprite.width = 32;
+  sprite.height = 32;
+  const sCtx = sprite.getContext("2d");
+  if (!sCtx) return null;
+
+  const grad = sCtx.createRadialGradient(16, 16, 1, 16, 16, 16);
+  grad.addColorStop(0, hexColor);
+  grad.addColorStop(0.35, hexColor);
+  grad.addColorStop(1, "rgba(0,0,0,0)");
+  sCtx.fillStyle = grad;
+  sCtx.fillRect(0, 0, 32, 32);
+  return sprite;
 }
 
 export function NeonParticles() {
@@ -64,25 +83,32 @@ export function NeonParticles() {
     const container = containerRef.current;
     if (!canvas || !container) return;
 
-    const ctx = canvas.getContext("2d");
+    const ctx = canvas.getContext("2d", { alpha: true, desynchronized: true });
     if (!ctx) return;
 
     let rafId: number | null = null;
     let isVisible = true;
-    let isDocumentHidden = typeof document !== "undefined" ? document.hidden : false;
+    let isDocumentHidden =
+      typeof document !== "undefined" ? document.hidden : false;
     let particles: Particle[] = [];
     let width = 0;
     let height = 0;
     let lastFrameTime = 0;
-    const FRAME_INTERVAL_MS = 1000 / 30;
-    let cachedThemeColors = { primary: "#A855F7", secondary: "#3B82F6" };
+    const FRAME_INTERVAL_MS = 1000 / 45;
+    let primarySprite: HTMLCanvasElement | null = null;
+    let secondarySprite: HTMLCanvasElement | null = null;
+    const pointer = { x: -9999, y: -9999, active: false };
+
+    const canTrackPointer =
+      typeof window.matchMedia === "function" &&
+      window.matchMedia("(hover: hover) and (pointer: fine)").matches;
 
     const readThemeColors = () => {
       const styles = getComputedStyle(container);
       const primary =
-        styles.getPropertyValue("--accent-primary").trim() || "#A855F7";
+        styles.getPropertyValue("--accent-primary").trim() || "#8B5CF6";
       const secondary =
-        styles.getPropertyValue("--accent-secondary").trim() || "#3B82F6";
+        styles.getPropertyValue("--accent-secondary").trim() || "#6366F1";
       return { primary, secondary };
     };
 
@@ -90,24 +116,33 @@ export function NeonParticles() {
       const rect = container.getBoundingClientRect();
       width = Math.max(1, Math.floor(rect.width));
       height = Math.max(1, Math.floor(rect.height));
-      const dpr = Math.min(window.devicePixelRatio || 1, 1.5);
+      const dpr = Math.min(window.devicePixelRatio || 1, 2);
       canvas.width = Math.floor(width * dpr);
       canvas.height = Math.floor(height * dpr);
       canvas.style.width = `${width}px`;
       canvas.style.height = `${height}px`;
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-      cachedThemeColors = readThemeColors();
+
+      const { primary, secondary } = readThemeColors();
+      primarySprite = createGlowSprite(primary);
+      secondarySprite = createGlowSprite(secondary);
 
       const count = getParticleCountForWidth(window.innerWidth, false);
-      particles = Array.from({ length: count }, (_, idx) => ({
-        x: Math.random() * width,
-        y: Math.random() * height,
-        vx: (Math.random() - 0.5) * 0.35,
-        vy: (Math.random() - 0.5) * 0.35,
-        radius: 1.2 + (idx % 3) * 0.7,
-        alpha: 0.25 + (idx % 4) * 0.12,
-        useSecondary: idx % 3 === 0,
-      }));
+      particles = Array.from({ length: count }, (_, idx) => {
+        const z = 0.35 + ((idx * 17) % 65) / 100;
+        const angleSeed = ((idx * 137.5) % 360) * (Math.PI / 180);
+        return {
+          x: ((idx * 97 + 41) % 1000) * (width / 1000),
+          y: ((idx * 157 + 73) % 1000) * (height / 1000),
+          vx: Math.cos(angleSeed) * 0.16 * z,
+          vy: -(0.12 + (idx % 4) * 0.05) * z,
+          z,
+          swayPhase: idx * 0.7,
+          size: 5 + z * 8,
+          alpha: 0.18 + z * 0.35,
+          useSecondary: idx % 3 === 0,
+        };
+      });
     };
 
     const stopLoop = () => {
@@ -130,23 +165,42 @@ export function NeonParticles() {
       }
       lastFrameTime = now;
 
-      const { primary, secondary } = cachedThemeColors;
       ctx.clearRect(0, 0, width, height);
 
       for (const p of particles) {
-        p.x += p.vx;
+        p.swayPhase += 0.025;
+        p.x += p.vx + Math.sin(p.swayPhase) * 0.14 * p.z;
         p.y += p.vy;
 
-        if (p.x < 0) p.x = width;
-        if (p.x > width) p.x = 0;
-        if (p.y < 0) p.y = height;
-        if (p.y > height) p.y = 0;
+        if (pointer.active) {
+          const dx = p.x - pointer.x;
+          const dy = p.y - pointer.y;
+          const distSq = dx * dx + dy * dy;
+          const maxRadiusSq = 120 * 120;
+          if (distSq > 1 && distSq < maxRadiusSq) {
+            const dist = Math.sqrt(distSq);
+            const force = ((120 - dist) / 120) * 1.15 * p.z;
+            p.x += (dx / dist) * force;
+            p.y += (dy / dist) * force;
+          }
+        }
 
-        ctx.beginPath();
-        ctx.arc(p.x, p.y, p.radius, 0, Math.PI * 2);
-        ctx.fillStyle = p.useSecondary ? secondary : primary;
+        if (p.x < -16) p.x = width + 16;
+        if (p.x > width + 16) p.x = -16;
+        if (p.y < -16) p.y = height + 16;
+        if (p.y > height + 16) p.y = -16;
+
+        const sprite = p.useSecondary ? secondarySprite : primarySprite;
         ctx.globalAlpha = p.alpha;
-        ctx.fill();
+        if (sprite) {
+          const half = p.size / 2;
+          ctx.drawImage(sprite, p.x - half, p.y - half, p.size, p.size);
+        } else {
+          ctx.beginPath();
+          ctx.arc(p.x, p.y, Math.max(1.2, p.size * 0.2), 0, Math.PI * 2);
+          ctx.fillStyle = "#8B5CF6";
+          ctx.fill();
+        }
       }
       ctx.globalAlpha = 1;
 
@@ -172,11 +226,32 @@ export function NeonParticles() {
       initParticles();
     };
 
+    const handlePointerMove = (event: MouseEvent) => {
+      const rect = container.getBoundingClientRect();
+      const localX = event.clientX - rect.left;
+      const localY = event.clientY - rect.top;
+      if (localX >= 0 && localX <= rect.width && localY >= 0 && localY <= rect.height) {
+        pointer.x = localX;
+        pointer.y = localY;
+        pointer.active = true;
+      } else {
+        pointer.active = false;
+      }
+    };
+
+    const handlePointerLeave = () => {
+      pointer.active = false;
+    };
+
     initParticles();
     startLoop();
 
     document.addEventListener("visibilitychange", handleVisibilityChange);
     window.addEventListener("resize", handleResize, { passive: true });
+    if (canTrackPointer) {
+      window.addEventListener("mousemove", handlePointerMove, { passive: true });
+      window.addEventListener("blur", handlePointerLeave, { passive: true });
+    }
 
     let observer: IntersectionObserver | null = null;
     if (typeof IntersectionObserver !== "undefined") {
@@ -199,6 +274,10 @@ export function NeonParticles() {
       stopLoop();
       document.removeEventListener("visibilitychange", handleVisibilityChange);
       window.removeEventListener("resize", handleResize);
+      if (canTrackPointer) {
+        window.removeEventListener("mousemove", handlePointerMove);
+        window.removeEventListener("blur", handlePointerLeave);
+      }
       observer?.disconnect();
     };
   }, [reducedMotion]);

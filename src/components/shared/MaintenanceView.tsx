@@ -8,20 +8,20 @@ interface MaintenanceViewProps {
 
 export function MaintenanceView({ settings }: MaintenanceViewProps) {
   return (
-    <main className="flex min-h-screen flex-col items-center justify-center bg-[#06060A] px-6 py-16 text-center text-[#F8FAFC]">
-      <div className="w-full max-w-lg space-y-6 rounded-2xl border border-[#A855F7]/25 bg-[#0F0B1A] p-8 shadow-2xl">
-        <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-2xl border border-[#A855F7]/30 bg-[#A855F7]/15">
-          <Wrench className="h-7 w-7 text-[#A855F7]" />
+    <main id="main-content" className="flex min-h-screen flex-col items-center justify-center bg-[var(--bg-primary,#09090B)] px-6 py-16 text-center text-[var(--text-primary,#FAFAFA)]">
+      <div className="w-full max-w-lg space-y-6 rounded-2xl border border-[var(--accent-primary,#8B5CF6)]/25 bg-[var(--bg-secondary,#121217)] p-8 shadow-2xl">
+        <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-2xl border border-[var(--accent-primary,#8B5CF6)]/30 bg-[var(--accent-primary,#8B5CF6)]/15">
+          <Wrench className="h-7 w-7 text-[var(--accent-primary,#8B5CF6)]" />
         </div>
 
         <div className="space-y-2">
-          <p className="font-mono text-xs uppercase tracking-widest text-[#A855F7]">
+          <p className="font-mono text-xs uppercase tracking-widest text-[var(--accent-primary,#8B5CF6)]">
             {settings.store_name} · Bảo trì hệ thống
           </p>
-          <h1 className="text-2xl font-bold tracking-tight text-[#F8FAFC]">
+          <h1 className="text-2xl font-bold tracking-tight text-[var(--text-primary,#FAFAFA)]">
             Hệ thống đang tạm bảo trì
           </h1>
-          <p className="text-sm leading-relaxed text-slate-300">
+          <p className="text-sm leading-relaxed text-zinc-300">
             {settings.maintenance_message}
           </p>
         </div>
@@ -30,9 +30,9 @@ export function MaintenanceView({ settings }: MaintenanceViewProps) {
           {settings.support.email && (
             <a
               href={`mailto:${settings.support.email}`}
-              className="inline-flex items-center gap-2 rounded-xl border border-white/10 bg-[#06060A] px-4 py-2 text-xs font-medium text-slate-200 transition hover:border-[#A855F7]/50"
+              className="inline-flex items-center gap-2 rounded-xl border border-white/10 bg-[var(--bg-primary,#09090B)] px-4 py-2 text-xs font-medium text-zinc-200 transition hover:border-[var(--accent-primary,#8B5CF6)]/50"
             >
-              <Mail className="h-3.5 w-3.5 text-[#A855F7]" />
+              <Mail className="h-3.5 w-3.5 text-[var(--accent-primary,#8B5CF6)]" />
               <span>{settings.support.email}</span>
             </a>
           )}

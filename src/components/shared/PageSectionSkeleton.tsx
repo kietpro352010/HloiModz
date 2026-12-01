@@ -24,12 +24,12 @@ export function PageSectionSkeleton({
         {[1, 2, 3].map((idx) => (
           <div
             key={idx}
-            className="h-28 animate-pulse rounded-2xl border border-white/10 bg-[var(--bg-secondary,#0F0B1A)] p-4"
+            className="h-28 animate-pulse rounded-2xl border border-white/[0.08] bg-[var(--bg-secondary,#121217)] p-4"
           />
         ))}
       </div>
 
-      <div className="space-y-3 rounded-2xl border border-white/10 bg-[var(--bg-secondary,#0F0B1A)] p-5">
+      <div className="space-y-3 rounded-2xl border border-white/[0.08] bg-[var(--bg-secondary,#121217)] p-5">
         <div className="h-5 w-44 animate-pulse rounded-lg bg-white/10" />
         <div className="h-12 animate-pulse rounded-xl bg-white/5" />
         <div className="h-12 animate-pulse rounded-xl bg-white/5" />

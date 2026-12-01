@@ -6,6 +6,7 @@ import {
   CheckCircle2,
   ExternalLink,
   Eye,
+  Film,
   HelpCircle,
   Image as ImageIcon,
   Info,
@@ -627,17 +628,17 @@ export function AppearanceAdminClient({
     () => (
           <section
             id="theme-colors"
-            className="scroll-mt-24 space-y-5 rounded-2xl border border-white/10 bg-[#0F0B1A] p-5 sm:p-6"
+            className="scroll-mt-24 space-y-5 rounded-2xl border border-white/10 bg-[#121217] p-5 sm:p-6"
           >
             <div className="flex flex-wrap items-center justify-between gap-2 border-b border-white/10 pb-3">
               <div className="flex items-center gap-2">
-                <Palette className="h-5 w-5 text-[#A855F7]" />
-                <h2 className="text-base font-bold text-[#F8FAFC]">
+                <Palette className="h-5 w-5 text-[#8B5CF6]" />
+                <h2 className="text-base font-bold text-[#FAFAFA]">
                   Bảng màu Theme (Hex #RRGGBB)
                 </h2>
               </div>
               <span className="inline-flex items-center gap-1 text-[11px] text-slate-400">
-                <Sparkles className="h-3.5 w-3.5 text-[#A855F7]" />
+                <Sparkles className="h-3.5 w-3.5 text-[#8B5CF6]" />
                 <span>Chọn nhanh Preset hoặc tinh chỉnh từng mã màu</span>
               </span>
             </div>
@@ -665,8 +666,8 @@ export function AppearanceAdminClient({
                       onClick={() => setTheme({ ...preset.colors })}
                       className={`inline-flex items-center gap-2 rounded-xl border px-3 py-2 font-medium transition ${
                         isActive
-                          ? "border-[#A855F7] bg-[#A855F7]/20 text-white"
-                          : "border-white/10 bg-[#06060A] text-slate-200 hover:border-white/25"
+                          ? "border-[#8B5CF6] bg-[#8B5CF6]/20 text-white"
+                          : "border-white/10 bg-[#09090B] text-slate-200 hover:border-white/25"
                       }`}
                     >
                       <span className="inline-flex items-center -space-x-1">
@@ -707,7 +708,7 @@ export function AppearanceAdminClient({
                       value={
                         /^#[0-9A-Fa-f]{6}$/.test(theme[key])
                           ? theme[key]
-                          : "#A855F7"
+                          : "#8B5CF6"
                       }
                       onChange={(e) =>
                         setTheme((prev) => ({
@@ -715,7 +716,7 @@ export function AppearanceAdminClient({
                           [key]: e.target.value.toUpperCase(),
                         }))
                       }
-                      className="h-9 w-12 cursor-pointer rounded-lg border border-white/10 bg-[#06060A]"
+                      className="h-9 w-12 cursor-pointer rounded-lg border border-white/10 bg-[#09090B]"
                     />
                     <input
                       type="text"
@@ -724,7 +725,7 @@ export function AppearanceAdminClient({
                       onChange={(e) =>
                         setTheme((prev) => ({ ...prev, [key]: e.target.value }))
                       }
-                      className="flex-1 rounded-xl border border-white/10 bg-[#06060A] px-3 py-2 font-mono text-[#F8FAFC]"
+                      className="flex-1 rounded-xl border border-white/10 bg-[#09090B] px-3 py-2 font-mono text-[#FAFAFA]"
                     />
                   </div>
                 </div>
@@ -734,14 +735,14 @@ export function AppearanceAdminClient({
             {/* Live Mini-Preview */}
             <div className="space-y-2 pt-1 text-xs">
               <div className="flex items-center gap-1.5 font-medium text-slate-300">
-                <Eye className="h-3.5 w-3.5 text-[#A855F7]" />
+                <Eye className="h-3.5 w-3.5 text-[#8B5CF6]" />
                 <span>Xem trước trực tiếp (Live Mini-Preview)</span>
               </div>
               <div
                 data-testid="theme-live-preview"
                 style={{
-                  backgroundColor: safePreviewHex(theme.bg_primary, "#06060A"),
-                  color: safePreviewHex(theme.text_primary, "#F8FAFC"),
+                  backgroundColor: safePreviewHex(theme.bg_primary, "#09090B"),
+                  color: safePreviewHex(theme.text_primary, "#FAFAFA"),
                 }}
                 className="space-y-3 rounded-2xl border border-white/15 p-4 transition-colors"
               >
@@ -750,11 +751,11 @@ export function AppearanceAdminClient({
                     style={{
                       backgroundColor: safePreviewHex(
                         theme.bg_secondary,
-                        "#0F0B1A"
+                        "#121217"
                       ),
                       borderColor: `${safePreviewHex(
                         theme.accent_primary,
-                        "#A855F7"
+                        "#8B5CF6"
                       )}55`,
                     }}
                     className="flex flex-wrap items-center gap-2 rounded-xl border px-3 py-1.5 text-[11px]"
@@ -763,7 +764,7 @@ export function AppearanceAdminClient({
                       style={{
                         backgroundColor: safePreviewHex(
                           theme.accent_primary,
-                          "#A855F7"
+                          "#8B5CF6"
                         ),
                       }}
                       className="rounded-md px-2 py-0.5 font-bold text-white"
@@ -780,7 +781,7 @@ export function AppearanceAdminClient({
                   style={{
                     backgroundColor: safePreviewHex(
                       theme.bg_secondary,
-                      "#0F0B1A"
+                      "#121217"
                     ),
                   }}
                   className="flex flex-wrap items-center justify-between gap-4 rounded-xl border border-white/10 p-4"
@@ -812,7 +813,7 @@ export function AppearanceAdminClient({
                     </div>
                     <p
                       style={{
-                        color: safePreviewHex(theme.accent_primary, "#A855F7"),
+                        color: safePreviewHex(theme.accent_primary, "#8B5CF6"),
                       }}
                       className="font-mono text-base font-bold"
                     >
@@ -825,7 +826,7 @@ export function AppearanceAdminClient({
                     style={{
                       backgroundImage: `linear-gradient(to right, ${safePreviewHex(
                         theme.accent_primary,
-                        "#A855F7"
+                        "#8B5CF6"
                       )}, ${safePreviewHex(theme.accent_secondary, "#3B82F6")})`,
                     }}
                     className="rounded-xl px-4 py-2 text-xs font-semibold text-white shadow-sm"
@@ -844,16 +845,16 @@ export function AppearanceAdminClient({
     () => (
           <section
             id="announcement-bars"
-            className="scroll-mt-24 space-y-4 rounded-2xl border border-white/10 bg-[#0F0B1A] p-5 sm:p-6 text-xs"
+            className="scroll-mt-24 space-y-4 rounded-2xl border border-white/10 bg-[#121217] p-5 sm:p-6 text-xs"
           >
             <div className="flex items-center gap-2 border-b border-white/10 pb-3">
               <Megaphone className="h-5 w-5 text-[#3B82F6]" />
-              <h2 className="text-base font-bold text-[#F8FAFC]">
+              <h2 className="text-base font-bold text-[#FAFAFA]">
                 Thanh thông báo đầu trang (Announcement)
               </h2>
             </div>
 
-            <label className="flex items-center gap-2 rounded-xl border border-white/10 bg-[#06060A] p-3 font-medium text-slate-200">
+            <label className="flex items-center gap-2 rounded-xl border border-white/10 bg-[#09090B] p-3 font-medium text-slate-200">
               <input
                 type="checkbox"
                 checked={announcement.enabled}
@@ -883,7 +884,7 @@ export function AppearanceAdminClient({
                     }))
                   }
                   placeholder="TỰ ĐỘNG 24/7"
-                  className="w-full rounded-xl border border-white/10 bg-[#06060A] px-3 py-2 text-[#F8FAFC]"
+                  className="w-full rounded-xl border border-white/10 bg-[#09090B] px-3 py-2 text-[#FAFAFA]"
                 />
               </div>
               <div className="space-y-1">
@@ -901,7 +902,7 @@ export function AppearanceAdminClient({
                     }))
                   }
                   placeholder="/store"
-                  className="w-full rounded-xl border border-white/10 bg-[#06060A] px-3 py-2 font-mono text-[#F8FAFC]"
+                  className="w-full rounded-xl border border-white/10 bg-[#09090B] px-3 py-2 font-mono text-[#FAFAFA]"
                 />
               </div>
             </div>
@@ -921,7 +922,7 @@ export function AppearanceAdminClient({
                   }))
                 }
                 placeholder="Nạp ví ZaloPay xác thực HMAC tức thì..."
-                className="w-full rounded-xl border border-white/10 bg-[#06060A] px-3 py-2 text-[#F8FAFC]"
+                className="w-full rounded-xl border border-white/10 bg-[#09090B] px-3 py-2 text-[#FAFAFA]"
               />
             </div>
           </section>
@@ -933,13 +934,13 @@ export function AppearanceAdminClient({
     () => (
           <section
             id="global-broadcast"
-            className="scroll-mt-6 space-y-4 rounded-2xl border border-white/10 bg-[#0F0B1A] p-5 sm:p-6 text-xs"
+            className="scroll-mt-6 space-y-4 rounded-2xl border border-white/10 bg-[#121217] p-5 sm:p-6 text-xs"
           >
             <div className="flex flex-wrap items-center justify-between gap-2 border-b border-white/10 pb-3">
               <div className="flex items-center gap-2">
-                <Bell className="h-5 w-5 text-[#A855F7]" />
+                <Bell className="h-5 w-5 text-[#8B5CF6]" />
                 <div>
-                  <h2 className="text-base font-bold text-[#F8FAFC]">
+                  <h2 className="text-base font-bold text-[#FAFAFA]">
                     Thông báo tổng toàn trang (Global Broadcast)
                   </h2>
                   <p className="text-[11px] text-slate-400">
@@ -951,14 +952,14 @@ export function AppearanceAdminClient({
               <button
                 type="submit"
                 disabled={isPending}
-                className="inline-flex items-center gap-1.5 rounded-xl bg-gradient-to-r from-[#A855F7] to-[#3B82F6] px-3.5 py-1.5 font-semibold text-white disabled:opacity-50"
+                className="inline-flex items-center gap-1.5 rounded-xl bg-[#8B5CF6] hover:brightness-110 active:scale-[0.98] px-3.5 py-1.5 font-semibold text-white disabled:opacity-50"
               >
                 <Save className="h-3.5 w-3.5" />
                 <span>{isPending ? "Đang lưu..." : "Lưu thông báo"}</span>
               </button>
             </div>
 
-            <label className="flex items-center gap-2 rounded-xl border border-white/10 bg-[#06060A] p-3 font-medium text-slate-200">
+            <label className="flex items-center gap-2 rounded-xl border border-white/10 bg-[#09090B] p-3 font-medium text-slate-200">
               <input
                 type="checkbox"
                 checked={globalAnnouncement.enabled}
@@ -985,7 +986,7 @@ export function AppearanceAdminClient({
                       level: e.target.value as "info" | "promo" | "warning",
                     }))
                   }
-                  className="w-full rounded-xl border border-white/10 bg-[#06060A] px-3 py-2 text-[#F8FAFC]"
+                  className="w-full rounded-xl border border-white/10 bg-[#09090B] px-3 py-2 text-[#FAFAFA]"
                 >
                   <option value="info">info (Thông tin chung)</option>
                   <option value="promo">promo (Khuyến mãi / Sự kiện)</option>
@@ -1007,7 +1008,7 @@ export function AppearanceAdminClient({
                     }))
                   }
                   placeholder="Thông báo từ Ban Quản Trị"
-                  className="w-full rounded-xl border border-white/10 bg-[#06060A] px-3 py-2 text-[#F8FAFC]"
+                  className="w-full rounded-xl border border-white/10 bg-[#09090B] px-3 py-2 text-[#FAFAFA]"
                 />
               </div>
             </div>
@@ -1027,7 +1028,7 @@ export function AppearanceAdminClient({
                   }))
                 }
                 placeholder="Nhập nội dung thông báo chi tiết (hỗ trợ **in đậm**, danh sách, liên kết...)"
-                className="w-full rounded-xl border border-white/10 bg-[#06060A] px-3 py-2 font-mono text-[#F8FAFC]"
+                className="w-full rounded-xl border border-white/10 bg-[#09090B] px-3 py-2 font-mono text-[#FAFAFA]"
               />
             </div>
 
@@ -1047,7 +1048,7 @@ export function AppearanceAdminClient({
                     }))
                   }
                   placeholder="VD: Xem cửa hàng"
-                  className="w-full rounded-xl border border-white/10 bg-[#06060A] px-3 py-2 text-[#F8FAFC]"
+                  className="w-full rounded-xl border border-white/10 bg-[#09090B] px-3 py-2 text-[#FAFAFA]"
                 />
               </div>
               <div className="space-y-1">
@@ -1065,7 +1066,7 @@ export function AppearanceAdminClient({
                     }))
                   }
                   placeholder="VD: /store hoặc https://..."
-                  className="w-full rounded-xl border border-white/10 bg-[#06060A] px-3 py-2 font-mono text-[#F8FAFC]"
+                  className="w-full rounded-xl border border-white/10 bg-[#09090B] px-3 py-2 font-mono text-[#FAFAFA]"
                 />
               </div>
             </div>
@@ -1076,7 +1077,7 @@ export function AppearanceAdminClient({
                 globalAnnouncement.level === "warning"
                   ? "border-amber-500/35 bg-amber-500/10 text-amber-100"
                   : globalAnnouncement.level === "promo"
-                    ? "border-[#A855F7]/40 bg-[#A855F7]/15 text-purple-100"
+                    ? "border-[#8B5CF6]/40 bg-[#8B5CF6]/15 text-purple-100"
                     : "border-blue-500/35 bg-blue-500/10 text-blue-100"
               }`}
             >
@@ -1118,9 +1119,9 @@ export function AppearanceAdminClient({
     () => (
           <section
             id="hero-content"
-            className="scroll-mt-24 space-y-4 rounded-2xl border border-white/10 bg-[#0F0B1A] p-5 sm:p-6 text-xs"
+            className="scroll-mt-24 space-y-4 rounded-2xl border border-white/10 bg-[#121217] p-5 sm:p-6 text-xs"
           >
-            <h2 className="border-b border-white/10 pb-3 text-base font-bold text-[#F8FAFC]">
+            <h2 className="border-b border-white/10 pb-3 text-base font-bold text-[#FAFAFA]">
               Tiêu đề, Nội dung Hero &amp; Nút hành động (CTA)
             </h2>
             <div className="grid gap-4 sm:grid-cols-2">
@@ -1133,7 +1134,7 @@ export function AppearanceAdminClient({
                   onChange={(e) =>
                     setHero((prev) => ({ ...prev, badge: e.target.value }))
                   }
-                  className="w-full rounded-xl border border-white/10 bg-[#06060A] px-3 py-2 text-[#F8FAFC]"
+                  className="w-full rounded-xl border border-white/10 bg-[#09090B] px-3 py-2 text-[#FAFAFA]"
                 />
               </div>
               <div className="space-y-1">
@@ -1145,7 +1146,7 @@ export function AppearanceAdminClient({
                   onChange={(e) =>
                     setHero((prev) => ({ ...prev, title: e.target.value }))
                   }
-                  className="w-full rounded-xl border border-white/10 bg-[#06060A] px-3 py-2 text-[#F8FAFC]"
+                  className="w-full rounded-xl border border-white/10 bg-[#09090B] px-3 py-2 text-[#FAFAFA]"
                 />
               </div>
             </div>
@@ -1158,11 +1159,11 @@ export function AppearanceAdminClient({
                 onChange={(e) =>
                   setHero((prev) => ({ ...prev, subtitle: e.target.value }))
                 }
-                className="w-full rounded-xl border border-white/10 bg-[#06060A] px-3 py-2 text-[#F8FAFC]"
+                className="w-full rounded-xl border border-white/10 bg-[#09090B] px-3 py-2 text-[#FAFAFA]"
               />
             </div>
             <div className="grid gap-4 sm:grid-cols-2">
-              <div className="space-y-2 rounded-xl border border-white/10 bg-[#06060A] p-3">
+              <div className="space-y-2 rounded-xl border border-white/10 bg-[#09090B] p-3">
                 <p className="font-semibold text-slate-200">CTA Chính</p>
                 <input
                   type="text"
@@ -1175,7 +1176,7 @@ export function AppearanceAdminClient({
                     }))
                   }
                   placeholder="Nhãn nút"
-                  className="w-full rounded-xl border border-white/10 bg-[#0F0B1A] px-3 py-2 text-[#F8FAFC]"
+                  className="w-full rounded-xl border border-white/10 bg-[#121217] px-3 py-2 text-[#FAFAFA]"
                 />
                 <input
                   type="text"
@@ -1187,10 +1188,10 @@ export function AppearanceAdminClient({
                     }))
                   }
                   placeholder="/store"
-                  className="w-full rounded-xl border border-white/10 bg-[#0F0B1A] px-3 py-2 font-mono text-[#F8FAFC]"
+                  className="w-full rounded-xl border border-white/10 bg-[#121217] px-3 py-2 font-mono text-[#FAFAFA]"
                 />
               </div>
-              <div className="space-y-2 rounded-xl border border-white/10 bg-[#06060A] p-3">
+              <div className="space-y-2 rounded-xl border border-white/10 bg-[#09090B] p-3">
                 <p className="font-semibold text-slate-200">CTA Phụ</p>
                 <input
                   type="text"
@@ -1203,7 +1204,7 @@ export function AppearanceAdminClient({
                     }))
                   }
                   placeholder="Nhãn nút"
-                  className="w-full rounded-xl border border-white/10 bg-[#0F0B1A] px-3 py-2 text-[#F8FAFC]"
+                  className="w-full rounded-xl border border-white/10 bg-[#121217] px-3 py-2 text-[#FAFAFA]"
                 />
                 <input
                   type="text"
@@ -1215,13 +1216,13 @@ export function AppearanceAdminClient({
                     }))
                   }
                   placeholder="/deposit"
-                  className="w-full rounded-xl border border-white/10 bg-[#0F0B1A] px-3 py-2 font-mono text-[#F8FAFC]"
+                  className="w-full rounded-xl border border-white/10 bg-[#121217] px-3 py-2 font-mono text-[#FAFAFA]"
                 />
               </div>
             </div>
 
             {/* Hero Right Panel Mode & Custom Banner */}
-            <div className="space-y-3 rounded-xl border border-white/10 bg-[#06060A] p-4">
+            <div className="space-y-3 rounded-xl border border-white/10 bg-[#09090B] p-4">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <p className="font-semibold text-slate-200">
                   Khung bên phải Hero (right_panel_mode)
@@ -1250,14 +1251,18 @@ export function AppearanceAdminClient({
                         ...prev,
                         right_panel_mode: e.target.value as
                           | "live_preview"
+                          | "video_loop"
                           | "custom_banner"
                           | "hidden",
                       }))
                     }
-                    className="w-full rounded-xl border border-white/10 bg-[#0F0B1A] px-3 py-2 text-[#F8FAFC]"
+                    className="w-full rounded-xl border border-white/10 bg-[#121217] px-3 py-2 text-[#FAFAFA]"
                   >
                     <option value="live_preview">
                       live_preview (Bảng minh họa quy trình 3 tab mặc định)
+                    </option>
+                    <option value="video_loop">
+                      video_loop (Video Loop HyperFrames 3 bước tự động)
                     </option>
                     <option value="custom_banner">
                       custom_banner (Ảnh Banner quảng bá tùy chỉnh)
@@ -1282,13 +1287,13 @@ export function AppearanceAdminClient({
                       }))
                     }
                     placeholder="/store hoặc https://..."
-                    className="w-full rounded-xl border border-white/10 bg-[#0F0B1A] px-3 py-2 font-mono text-[#F8FAFC]"
+                    className="w-full rounded-xl border border-white/10 bg-[#121217] px-3 py-2 font-mono text-[#FAFAFA]"
                   />
                 </div>
               </div>
 
               <div className="grid gap-3 sm:grid-cols-[120px_1fr] sm:items-center">
-                <div className="relative flex h-20 w-full items-center justify-center overflow-hidden rounded-xl border border-white/10 bg-[#0F0B1A]">
+                <div className="relative flex h-20 w-full items-center justify-center overflow-hidden rounded-xl border border-white/10 bg-[#121217]">
                   {isSafeMediaPreviewUrl(hero.banner_image_url) ? (
                     <Image
                       src={hero.banner_image_url.trim()}
@@ -1313,9 +1318,9 @@ export function AppearanceAdminClient({
                         }))
                       }
                       placeholder="https://... (Ảnh Banner Hero tỷ lệ 16:10)"
-                      className="min-w-[180px] flex-1 rounded-xl border border-white/10 bg-[#0F0B1A] px-3 py-2 font-mono text-[#F8FAFC]"
+                      className="min-w-[180px] flex-1 rounded-xl border border-white/10 bg-[#121217] px-3 py-2 font-mono text-[#FAFAFA]"
                     />
-                    <label className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl border border-[#A855F7]/40 bg-[#A855F7]/15 px-3 py-2 font-medium text-purple-200 hover:bg-[#A855F7]/25">
+                    <label className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl border border-[#8B5CF6]/40 bg-[#8B5CF6]/15 px-3 py-2 font-medium text-purple-200 hover:bg-[#8B5CF6]/25">
                       {uploadingHeroBanner ? (
                         <Loader2 className="h-3.5 w-3.5 animate-spin" />
                       ) : (
@@ -1345,15 +1350,71 @@ export function AppearanceAdminClient({
                         banner_caption: e.target.value,
                       }))
                     }
-                    placeholder="Chú thích dưới Banner Hero (tùy chọn)"
-                    className="w-full rounded-xl border border-white/10 bg-[#0F0B1A] px-3 py-1.5 text-[#F8FAFC]"
+                    placeholder="Chú thích dưới Banner / Video Loop Hero (tùy chọn)"
+                    className="w-full rounded-xl border border-white/10 bg-[#121217] px-3 py-1.5 text-[#FAFAFA]"
                   />
+                </div>
+              </div>
+
+              <div className="space-y-2.5 border-t border-white/10 pt-3">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <p className="text-[11px] font-semibold text-zinc-300">
+                    HyperFrames Video Loop Hero (chế độ video_loop &amp; nút xem nhanh)
+                  </p>
+                  <button
+                    type="button"
+                    onClick={() =>
+                      setHero((prev) => ({
+                        ...prev,
+                        right_panel_mode: "video_loop",
+                        video_url: "/videos/hero-workflow-loop.mp4",
+                        video_poster_url: "/videos/hero-workflow-poster.png",
+                      }))
+                    }
+                    className="inline-flex items-center gap-1.5 rounded-lg border border-[var(--accent-primary)]/40 bg-[var(--accent-primary)]/15 px-2.5 py-1 text-[11px] font-medium text-violet-200 hover:bg-[var(--accent-primary)]/25"
+                  >
+                    <Film className="h-3.5 w-3.5" />
+                    <span>Dùng Video Loop HyperFrames mặc định</span>
+                  </button>
+                </div>
+
+                <div className="grid gap-2 sm:grid-cols-2">
+                  <div className="space-y-1">
+                    <label className="block text-zinc-300">URL Video Loop (MP4/WebM)</label>
+                    <input
+                      type="text"
+                      value={hero.video_url ?? ""}
+                      onChange={(e) =>
+                        setHero((prev) => ({
+                          ...prev,
+                          video_url: e.target.value || null,
+                        }))
+                      }
+                      placeholder="/videos/hero-workflow-loop.mp4"
+                      className="w-full rounded-xl border border-white/10 bg-[#121217] px-3 py-1.5 font-mono text-[#FAFAFA]"
+                    />
+                  </div>
+                  <div className="space-y-1">
+                    <label className="block text-zinc-300">URL Poster Video Hero</label>
+                    <input
+                      type="text"
+                      value={hero.video_poster_url ?? ""}
+                      onChange={(e) =>
+                        setHero((prev) => ({
+                          ...prev,
+                          video_poster_url: e.target.value || null,
+                        }))
+                      }
+                      placeholder="/videos/hero-workflow-poster.png"
+                      className="w-full rounded-xl border border-white/10 bg-[#121217] px-3 py-1.5 font-mono text-[#FAFAFA]"
+                    />
+                  </div>
                 </div>
               </div>
             </div>
 
             {/* Hero Highlights Chips */}
-            <div className="space-y-2.5 rounded-xl border border-white/10 bg-[#06060A] p-4">
+            <div className="space-y-2.5 rounded-xl border border-white/10 bg-[#09090B] p-4">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <p className="font-semibold text-slate-200">
                   Chip nổi bật dưới Hero ({hero.highlights.length}/4)
@@ -1367,7 +1428,7 @@ export function AppearanceAdminClient({
                       highlights: [...prev.highlights, "Tính năng mới"],
                     }))
                   }
-                  className="inline-flex items-center gap-1 rounded-xl border border-[#A855F7]/40 bg-[#A855F7]/15 px-3 py-1.5 font-medium text-purple-200 hover:bg-[#A855F7]/25 disabled:opacity-50"
+                  className="inline-flex items-center gap-1 rounded-xl border border-[#8B5CF6]/40 bg-[#8B5CF6]/15 px-3 py-1.5 font-medium text-purple-200 hover:bg-[#8B5CF6]/25 disabled:opacity-50"
                 >
                   <Plus className="h-3.5 w-3.5" />
                   <span>Thêm chip</span>
@@ -1395,7 +1456,7 @@ export function AppearanceAdminClient({
                             ),
                           }));
                         }}
-                        className="flex-1 rounded-xl border border-white/10 bg-[#0F0B1A] px-3 py-1.5 text-[#F8FAFC]"
+                        className="flex-1 rounded-xl border border-white/10 bg-[#121217] px-3 py-1.5 text-[#FAFAFA]"
                       />
                       <button
                         type="button"
@@ -1426,9 +1487,9 @@ export function AppearanceAdminClient({
     () => (
           <section
             id="character-media"
-            className="scroll-mt-24 space-y-4 rounded-2xl border border-white/10 bg-[#0F0B1A] p-5 sm:p-6 text-xs"
+            className="scroll-mt-24 space-y-4 rounded-2xl border border-white/10 bg-[#121217] p-5 sm:p-6 text-xs"
           >
-            <h2 className="border-b border-white/10 pb-3 text-base font-bold text-[#F8FAFC]">
+            <h2 className="border-b border-white/10 pb-3 text-base font-bold text-[#FAFAFA]">
               Ảnh &amp; Media Character Showcase (Gojo / Sukuna / Leon)
             </h2>
             <p className="text-slate-400">
@@ -1440,7 +1501,7 @@ export function AppearanceAdminClient({
                 return (
                   <div
                     key={slotKey}
-                    className="space-y-3 rounded-xl border border-white/10 bg-[#06060A] p-4"
+                    className="space-y-3 rounded-xl border border-white/10 bg-[#09090B] p-4"
                   >
                     <div className="flex items-center justify-between gap-2">
                       <p className="font-mono text-sm font-bold uppercase text-[#c084fc]">
@@ -1462,7 +1523,7 @@ export function AppearanceAdminClient({
                               },
                             }))
                           }
-                          className="inline-flex items-center gap-1 rounded-lg border border-white/10 bg-[#0F0B1A] px-2 py-1 text-[11px] text-slate-300 hover:border-white/25 hover:text-white"
+                          className="inline-flex items-center gap-1 rounded-lg border border-white/10 bg-[#121217] px-2 py-1 text-[11px] text-slate-300 hover:border-white/25 hover:text-white"
                         >
                           <RotateCcw className="h-3 w-3" />
                           <span>Đặt về mặc định</span>
@@ -1471,7 +1532,7 @@ export function AppearanceAdminClient({
                     </div>
                     {slot.media_type === "image" &&
                     isSafeMediaPreviewUrl(slot.media_url) ? (
-                      <div className="relative h-28 w-full overflow-hidden rounded-xl border border-white/10 bg-[#0F0B1A]">
+                      <div className="relative h-28 w-full overflow-hidden rounded-xl border border-white/10 bg-[#121217]">
                         <Image
                           src={slot.media_url.trim()}
                           alt={`Xem trước ${slot.label}`}
@@ -1481,7 +1542,7 @@ export function AppearanceAdminClient({
                         />
                       </div>
                     ) : (
-                      <div className="flex h-16 items-center justify-center gap-2 rounded-xl border border-dashed border-white/10 bg-[#0F0B1A]/60 text-[11px] text-slate-400">
+                      <div className="flex h-16 items-center justify-center gap-2 rounded-xl border border-dashed border-white/10 bg-[#121217]/60 text-[11px] text-slate-400">
                         <ImageIcon className="h-4 w-4 text-slate-500" />
                         <span>
                           {slot.media_type === "fallback"
@@ -1502,7 +1563,7 @@ export function AppearanceAdminClient({
                             [slotKey]: { ...prev[slotKey], label: e.target.value },
                           }))
                         }
-                        className="w-full rounded-xl border border-white/10 bg-[#0F0B1A] px-3 py-2 text-[#F8FAFC]"
+                        className="w-full rounded-xl border border-white/10 bg-[#121217] px-3 py-2 text-[#FAFAFA]"
                       />
                     </div>
                     <div className="space-y-1">
@@ -1523,7 +1584,7 @@ export function AppearanceAdminClient({
                           }))
                         }
                         placeholder="Để trống nếu dùng mô tả mặc định"
-                        className="w-full rounded-xl border border-white/10 bg-[#0F0B1A] px-3 py-2 text-[#F8FAFC]"
+                        className="w-full rounded-xl border border-white/10 bg-[#121217] px-3 py-2 text-[#FAFAFA]"
                       />
                     </div>
                     <div className="space-y-1">
@@ -1541,7 +1602,7 @@ export function AppearanceAdminClient({
                           }))
                         }
                         placeholder="/store hoặc https://... (tùy chọn)"
-                        className="w-full rounded-xl border border-white/10 bg-[#0F0B1A] px-3 py-2 font-mono text-[#F8FAFC]"
+                        className="w-full rounded-xl border border-white/10 bg-[#121217] px-3 py-2 font-mono text-[#FAFAFA]"
                       />
                     </div>
                     <div className="space-y-1">
@@ -1561,13 +1622,31 @@ export function AppearanceAdminClient({
                             },
                           }))
                         }
-                        className="w-full rounded-xl border border-white/10 bg-[#0F0B1A] px-3 py-2 text-[#F8FAFC]"
+                        className="w-full rounded-xl border border-white/10 bg-[#121217] px-3 py-2 text-[#FAFAFA]"
                       >
-                        <option value="fallback">fallback (Vector mặc định)</option>
+                        <option value="fallback">fallback (Vector / Loop mặc định)</option>
                         <option value="image">image (Ảnh)</option>
                         <option value="video">video (MP4/WebM)</option>
                         <option value="lottie">lottie (JSON)</option>
                       </select>
+                      <button
+                        type="button"
+                        onClick={() =>
+                          setSlots((prev) => ({
+                            ...prev,
+                            [slotKey]: {
+                              ...prev[slotKey],
+                              media_type: "video",
+                              media_url: `/videos/slot-${slotKey}-loop.mp4`,
+                              poster_url: `/videos/slot-${slotKey}-poster.png`,
+                            },
+                          }))
+                        }
+                        className="mt-1.5 inline-flex w-full items-center justify-center gap-1.5 rounded-lg border border-[var(--accent-primary)]/40 bg-[var(--accent-primary)]/12 px-2.5 py-1.5 text-[11px] font-medium text-violet-200 hover:bg-[var(--accent-primary)]/22"
+                      >
+                        <Film className="h-3.5 w-3.5" />
+                        <span>Dùng Video Loop Studio ({slotKey})</span>
+                      </button>
                     </div>
                     <div className="space-y-1">
                       <label className="block text-slate-300">URL media</label>
@@ -1584,10 +1663,10 @@ export function AppearanceAdminClient({
                           }))
                         }
                         placeholder="https://... hoặc để trống"
-                        className="w-full rounded-xl border border-white/10 bg-[#0F0B1A] px-3 py-2 font-mono text-[#F8FAFC]"
+                        className="w-full rounded-xl border border-white/10 bg-[#121217] px-3 py-2 font-mono text-[#FAFAFA]"
                       />
                     </div>
-                    <label className="inline-flex w-full cursor-pointer items-center justify-center gap-1.5 rounded-xl border border-[#A855F7]/40 bg-[#A855F7]/15 px-3 py-2 font-medium text-purple-200 hover:bg-[#A855F7]/25">
+                    <label className="inline-flex w-full cursor-pointer items-center justify-center gap-1.5 rounded-xl border border-[#8B5CF6]/40 bg-[#8B5CF6]/15 px-3 py-2 font-medium text-purple-200 hover:bg-[#8B5CF6]/25">
                       {uploadingSlot === slotKey ? (
                         <Loader2 className="h-3.5 w-3.5 animate-spin" />
                       ) : (
@@ -1623,10 +1702,10 @@ export function AppearanceAdminClient({
                           }))
                         }
                         placeholder="https://... hoặc để trống"
-                        className="w-full rounded-xl border border-white/10 bg-[#0F0B1A] px-3 py-2 font-mono text-[#F8FAFC]"
+                        className="w-full rounded-xl border border-white/10 bg-[#121217] px-3 py-2 font-mono text-[#FAFAFA]"
                       />
                     </div>
-                    <label className="inline-flex w-full cursor-pointer items-center justify-center gap-1.5 rounded-xl border border-white/15 bg-[#0F0B1A] px-3 py-2 font-medium text-slate-200 hover:border-white/30">
+                    <label className="inline-flex w-full cursor-pointer items-center justify-center gap-1.5 rounded-xl border border-white/15 bg-[#121217] px-3 py-2 font-medium text-slate-200 hover:border-white/30">
                       {uploadingPosterSlot === slotKey ? (
                         <Loader2 className="h-3.5 w-3.5 animate-spin" />
                       ) : (
@@ -1664,9 +1743,9 @@ export function AppearanceAdminClient({
     () => (
           <section
             id="social-support"
-            className="scroll-mt-24 space-y-4 rounded-2xl border border-white/10 bg-[#0F0B1A] p-5 sm:p-6 text-xs"
+            className="scroll-mt-24 space-y-4 rounded-2xl border border-white/10 bg-[#121217] p-5 sm:p-6 text-xs"
           >
-            <h2 className="border-b border-white/10 pb-3 text-base font-bold text-[#F8FAFC]">
+            <h2 className="border-b border-white/10 pb-3 text-base font-bold text-[#FAFAFA]">
               Hiển thị Trang chủ, Widget nhạc &amp; Zalo · TikTok · Discord
             </h2>
 
@@ -1721,7 +1800,7 @@ export function AppearanceAdminClient({
               ].map((item) => (
                 <label
                   key={item.key}
-                  className="flex items-center gap-2 rounded-xl border border-white/10 bg-[#06060A] p-3 text-slate-200"
+                  className="flex items-center gap-2 rounded-xl border border-white/10 bg-[#09090B] p-3 text-slate-200"
                 >
                   <input
                     type="checkbox"
@@ -1737,7 +1816,7 @@ export function AppearanceAdminClient({
                 </label>
               ))}
 
-              <label className="flex items-center gap-2 rounded-xl border border-[#A855F7]/30 bg-[#A855F7]/10 p-3 font-medium text-purple-100">
+              <label className="flex items-center gap-2 rounded-xl border border-[#8B5CF6]/30 bg-[#8B5CF6]/10 p-3 font-medium text-purple-100">
                 <input
                   type="checkbox"
                   checked={musicWidgetEnabled}
@@ -1780,7 +1859,7 @@ export function AppearanceAdminClient({
                     }))
                   }
                   placeholder="https://discord.gg/..."
-                  className="w-full rounded-xl border border-white/10 bg-[#06060A] px-3 py-2 text-[#F8FAFC]"
+                  className="w-full rounded-xl border border-white/10 bg-[#09090B] px-3 py-2 text-[#FAFAFA]"
                 />
               </div>
               <div className="space-y-1">
@@ -1815,7 +1894,7 @@ export function AppearanceAdminClient({
                     }))
                   }
                   placeholder="https://zalo.me/..."
-                  className="w-full rounded-xl border border-white/10 bg-[#06060A] px-3 py-2 text-[#F8FAFC]"
+                  className="w-full rounded-xl border border-white/10 bg-[#09090B] px-3 py-2 text-[#FAFAFA]"
                 />
               </div>
               <div className="space-y-1">
@@ -1850,7 +1929,7 @@ export function AppearanceAdminClient({
                     }))
                   }
                   placeholder="https://tiktok.com/@..."
-                  className="w-full rounded-xl border border-white/10 bg-[#06060A] px-3 py-2 text-[#F8FAFC]"
+                  className="w-full rounded-xl border border-white/10 bg-[#09090B] px-3 py-2 text-[#FAFAFA]"
                 />
               </div>
               <div className="space-y-1">
@@ -1880,7 +1959,7 @@ export function AppearanceAdminClient({
                     }))
                   }
                   placeholder="https://t.me/..."
-                  className="w-full rounded-xl border border-white/10 bg-[#06060A] px-3 py-2 text-[#F8FAFC]"
+                  className="w-full rounded-xl border border-white/10 bg-[#09090B] px-3 py-2 text-[#FAFAFA]"
                 />
               </div>
               <div className="space-y-1">
@@ -1910,7 +1989,7 @@ export function AppearanceAdminClient({
                     }))
                   }
                   placeholder="https://facebook.com/..."
-                  className="w-full rounded-xl border border-white/10 bg-[#06060A] px-3 py-2 text-[#F8FAFC]"
+                  className="w-full rounded-xl border border-white/10 bg-[#09090B] px-3 py-2 text-[#FAFAFA]"
                 />
               </div>
               <div className="space-y-1">
@@ -1940,7 +2019,7 @@ export function AppearanceAdminClient({
                     }))
                   }
                   placeholder="https://youtube.com/@..."
-                  className="w-full rounded-xl border border-white/10 bg-[#06060A] px-3 py-2 text-[#F8FAFC]"
+                  className="w-full rounded-xl border border-white/10 bg-[#09090B] px-3 py-2 text-[#FAFAFA]"
                 />
               </div>
               <div className="space-y-1 sm:col-span-2 lg:col-span-3">
@@ -1953,7 +2032,7 @@ export function AppearanceAdminClient({
                   onChange={(e) =>
                     setSupport((prev) => ({ ...prev, email: e.target.value }))
                   }
-                  className="w-full rounded-xl border border-white/10 bg-[#06060A] px-3 py-2 text-[#F8FAFC]"
+                  className="w-full rounded-xl border border-white/10 bg-[#09090B] px-3 py-2 text-[#FAFAFA]"
                 />
               </div>
               <div className="space-y-1">
@@ -1971,7 +2050,7 @@ export function AppearanceAdminClient({
                       working_hours_start: e.target.value,
                     }))
                   }
-                  className="w-full rounded-xl border border-white/10 bg-[#06060A] px-3 py-2 font-mono text-[#F8FAFC]"
+                  className="w-full rounded-xl border border-white/10 bg-[#09090B] px-3 py-2 font-mono text-[#FAFAFA]"
                 />
               </div>
               <div className="space-y-1">
@@ -1989,7 +2068,7 @@ export function AppearanceAdminClient({
                       working_hours_end: e.target.value,
                     }))
                   }
-                  className="w-full rounded-xl border border-white/10 bg-[#06060A] px-3 py-2 font-mono text-[#F8FAFC]"
+                  className="w-full rounded-xl border border-white/10 bg-[#09090B] px-3 py-2 font-mono text-[#FAFAFA]"
                 />
               </div>
               <div className="space-y-1">
@@ -2006,7 +2085,7 @@ export function AppearanceAdminClient({
                       anti_phishing_note: e.target.value,
                     }))
                   }
-                  className="w-full rounded-xl border border-white/10 bg-[#06060A] px-3 py-2 text-[#F8FAFC]"
+                  className="w-full rounded-xl border border-white/10 bg-[#09090B] px-3 py-2 text-[#FAFAFA]"
                 />
               </div>
             </div>
@@ -2021,20 +2100,20 @@ export function AppearanceAdminClient({
                 onChange={(e) =>
                   setSupport((prev) => ({ ...prev, content_md: e.target.value }))
                 }
-                className="w-full rounded-xl border border-white/10 bg-[#06060A] px-3 py-2 font-mono text-[#F8FAFC]"
+                className="w-full rounded-xl border border-white/10 bg-[#09090B] px-3 py-2 font-mono text-[#FAFAFA]"
               />
             </div>
 
             {/* FAQ Manager */}
             <div
               id="faq-manager"
-              className="scroll-mt-24 space-y-3 rounded-xl border border-white/10 bg-[#06060A] p-4"
+              className="scroll-mt-24 space-y-3 rounded-xl border border-white/10 bg-[#09090B] p-4"
             >
               <div className="flex flex-wrap items-center justify-between gap-2 border-b border-white/10 pb-3">
                 <div className="flex items-center gap-2">
-                  <HelpCircle className="h-4 w-4 text-[#A855F7]" />
+                  <HelpCircle className="h-4 w-4 text-[#8B5CF6]" />
                   <div>
-                    <h3 className="text-sm font-bold text-[#F8FAFC]">
+                    <h3 className="text-sm font-bold text-[#FAFAFA]">
                       Câu hỏi thường gặp (faq_items)
                     </h3>
                     <p className="text-[11px] text-slate-400">
@@ -2051,7 +2130,7 @@ export function AppearanceAdminClient({
                       { question: "", answer: "" },
                     ])
                   }
-                  className="inline-flex items-center gap-1.5 rounded-xl border border-[#A855F7]/40 bg-[#A855F7]/15 px-3 py-1.5 font-semibold text-purple-200 hover:bg-[#A855F7]/25 disabled:opacity-50"
+                  className="inline-flex items-center gap-1.5 rounded-xl border border-[#8B5CF6]/40 bg-[#8B5CF6]/15 px-3 py-1.5 font-semibold text-purple-200 hover:bg-[#8B5CF6]/25 disabled:opacity-50"
                 >
                   <Plus className="h-3.5 w-3.5" />
                   <span>Thêm câu hỏi</span>
@@ -2067,7 +2146,7 @@ export function AppearanceAdminClient({
                   {faqItems.map((item, idx) => (
                     <div
                       key={idx}
-                      className="space-y-2 rounded-xl border border-white/10 bg-[#0F0B1A] p-3"
+                      className="space-y-2 rounded-xl border border-white/10 bg-[#121217] p-3"
                     >
                       <div className="flex items-center justify-between gap-2">
                         <span className="font-mono text-[11px] font-semibold text-[#c084fc]">
@@ -2100,7 +2179,7 @@ export function AppearanceAdminClient({
                           );
                         }}
                         placeholder="Nhập câu hỏi..."
-                        className="w-full rounded-xl border border-white/10 bg-[#06060A] px-3 py-2 text-[#F8FAFC]"
+                        className="w-full rounded-xl border border-white/10 bg-[#09090B] px-3 py-2 text-[#FAFAFA]"
                       />
                       <textarea
                         rows={2}
@@ -2116,7 +2195,7 @@ export function AppearanceAdminClient({
                           );
                         }}
                         placeholder="Nhập câu trả lời..."
-                        className="w-full rounded-xl border border-white/10 bg-[#06060A] px-3 py-2 text-[#F8FAFC]"
+                        className="w-full rounded-xl border border-white/10 bg-[#09090B] px-3 py-2 text-[#FAFAFA]"
                       />
                     </div>
                   ))}
@@ -2128,7 +2207,7 @@ export function AppearanceAdminClient({
               <button
                 type="submit"
                 disabled={isPending}
-                className="inline-flex items-center gap-2 rounded-xl bg-gradient-to-r from-[#A855F7] to-[#3B82F6] px-5 py-2.5 text-sm font-semibold text-white disabled:opacity-50"
+                className="inline-flex items-center gap-2 rounded-xl bg-[#8B5CF6] hover:brightness-110 active:scale-[0.98] px-5 py-2.5 text-sm font-semibold text-white disabled:opacity-50"
               >
                 <Save className="h-4 w-4" />
                 <span>{isPending ? "Đang lưu..." : "Lưu cấu hình giao diện"}</span>
@@ -2143,13 +2222,13 @@ export function AppearanceAdminClient({
     () => (
           <section
             id="storefront-copy"
-            className="scroll-mt-24 space-y-5 rounded-2xl border border-white/10 bg-[#0F0B1A] p-5 sm:p-6 text-xs"
+            className="scroll-mt-24 space-y-5 rounded-2xl border border-white/10 bg-[#121217] p-5 sm:p-6 text-xs"
           >
             <div className="flex flex-wrap items-center justify-between gap-3 border-b border-white/10 pb-3">
               <div className="flex items-center gap-2">
-                <Type className="h-5 w-5 text-[#A855F7]" />
+                <Type className="h-5 w-5 text-[#8B5CF6]" />
                 <div>
-                  <h2 className="text-base font-bold text-[#F8FAFC]">
+                  <h2 className="text-base font-bold text-[#FAFAFA]">
                     Tùy biến Toàn bộ Tiêu đề, Khối Ưu điểm, Quy trình, Cửa hàng &amp; Menu
                   </h2>
                   <p className="text-[11px] text-slate-400">
@@ -2160,7 +2239,7 @@ export function AppearanceAdminClient({
               <button
                 type="button"
                 onClick={() => setStorefrontContent(DEFAULT_STOREFRONT_CONTENT)}
-                className="inline-flex items-center gap-1.5 rounded-xl border border-white/15 bg-[#06060A] px-3 py-1.5 font-medium text-slate-200 hover:border-[#A855F7]/50 hover:text-white"
+                className="inline-flex items-center gap-1.5 rounded-xl border border-white/15 bg-[#09090B] px-3 py-1.5 font-medium text-slate-200 hover:border-[#8B5CF6]/50 hover:text-white"
               >
                 <RotateCcw className="h-3.5 w-3.5" />
                 <span>Khôi phục văn bản mặc định</span>
@@ -2168,10 +2247,10 @@ export function AppearanceAdminClient({
             </div>
 
             {/* Custom Header Navigation Links */}
-            <div className="space-y-3 rounded-xl border border-white/10 bg-[#06060A] p-4">
+            <div className="space-y-3 rounded-xl border border-white/10 bg-[#09090B] p-4">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <div>
-                  <h3 className="text-sm font-bold text-[#F8FAFC]">
+                  <h3 className="text-sm font-bold text-[#FAFAFA]">
                     Menu điều hướng Header tùy chỉnh (custom_nav_links)
                   </h3>
                   <p className="text-[11px] text-slate-400">
@@ -2190,7 +2269,7 @@ export function AppearanceAdminClient({
                       ],
                     }))
                   }
-                  className="inline-flex items-center gap-1 rounded-xl border border-[#A855F7]/40 bg-[#A855F7]/15 px-3 py-1.5 font-semibold text-purple-200 hover:bg-[#A855F7]/25 disabled:opacity-50"
+                  className="inline-flex items-center gap-1 rounded-xl border border-[#8B5CF6]/40 bg-[#8B5CF6]/15 px-3 py-1.5 font-semibold text-purple-200 hover:bg-[#8B5CF6]/25 disabled:opacity-50"
                 >
                   <Plus className="h-3.5 w-3.5" />
                   <span>Thêm liên kết Menu ({storefrontContent.custom_nav_links.length}/4)</span>
@@ -2222,7 +2301,7 @@ export function AppearanceAdminClient({
                           }));
                         }}
                         placeholder="Nhãn Menu (VD: Tool Free / Group Zalo)"
-                        className="rounded-xl border border-white/10 bg-[#0F0B1A] px-3 py-2 text-[#F8FAFC]"
+                        className="rounded-xl border border-white/10 bg-[#121217] px-3 py-2 text-[#FAFAFA]"
                       />
                       <input
                         type="text"
@@ -2239,7 +2318,7 @@ export function AppearanceAdminClient({
                           }));
                         }}
                         placeholder="/store?mode=free hoặc https://..."
-                        className="rounded-xl border border-white/10 bg-[#0F0B1A] px-3 py-2 font-mono text-[#F8FAFC]"
+                        className="rounded-xl border border-white/10 bg-[#121217] px-3 py-2 font-mono text-[#FAFAFA]"
                       />
                       <button
                         type="button"
@@ -2263,10 +2342,10 @@ export function AppearanceAdminClient({
             </div>
 
             {/* Trust Bar Items (1..4) */}
-            <div className="space-y-3 rounded-xl border border-white/10 bg-[#06060A] p-4">
+            <div className="space-y-3 rounded-xl border border-white/10 bg-[#09090B] p-4">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <div>
-                  <h3 className="text-sm font-bold text-[#F8FAFC]">
+                  <h3 className="text-sm font-bold text-[#FAFAFA]">
                     Thanh Ưu điểm Nền tảng (trust_items · {storefrontContent.trust_items.length}/4)
                   </h3>
                   <p className="text-[11px] text-slate-400">
@@ -2285,7 +2364,7 @@ export function AppearanceAdminClient({
                       ],
                     }))
                   }
-                  className="inline-flex items-center gap-1 rounded-xl border border-[#A855F7]/40 bg-[#A855F7]/15 px-3 py-1.5 font-semibold text-purple-200 hover:bg-[#A855F7]/25 disabled:opacity-50"
+                  className="inline-flex items-center gap-1 rounded-xl border border-[#8B5CF6]/40 bg-[#8B5CF6]/15 px-3 py-1.5 font-semibold text-purple-200 hover:bg-[#8B5CF6]/25 disabled:opacity-50"
                 >
                   <Plus className="h-3.5 w-3.5" />
                   <span>Thêm ưu điểm</span>
@@ -2295,7 +2374,7 @@ export function AppearanceAdminClient({
                 {storefrontContent.trust_items.map((item, idx) => (
                   <div
                     key={idx}
-                    className="space-y-2 rounded-xl border border-white/10 bg-[#0F0B1A] p-3"
+                    className="space-y-2 rounded-xl border border-white/10 bg-[#121217] p-3"
                   >
                     <div className="flex items-center justify-between gap-2">
                       <span className="font-mono text-[11px] font-semibold text-[#c084fc]">
@@ -2333,7 +2412,7 @@ export function AppearanceAdminClient({
                         }));
                       }}
                       placeholder="Tiêu đề ưu điểm..."
-                      className="w-full rounded-xl border border-white/10 bg-[#06060A] px-3 py-2 text-[#F8FAFC]"
+                      className="w-full rounded-xl border border-white/10 bg-[#09090B] px-3 py-2 text-[#FAFAFA]"
                     />
                     <textarea
                       rows={2}
@@ -2350,7 +2429,7 @@ export function AppearanceAdminClient({
                         }));
                       }}
                       placeholder="Mô tả chi tiết..."
-                      className="w-full rounded-xl border border-white/10 bg-[#06060A] px-3 py-2 text-[#F8FAFC]"
+                      className="w-full rounded-xl border border-white/10 bg-[#09090B] px-3 py-2 text-[#FAFAFA]"
                     />
                   </div>
                 ))}
@@ -2358,8 +2437,8 @@ export function AppearanceAdminClient({
             </div>
 
             {/* Section Headings */}
-            <div className="space-y-3 rounded-xl border border-white/10 bg-[#06060A] p-4">
-              <h3 className="text-sm font-bold text-[#F8FAFC]">
+            <div className="space-y-3 rounded-xl border border-white/10 bg-[#09090B] p-4">
+              <h3 className="text-sm font-bold text-[#FAFAFA]">
                 Tiêu đề các mục trên Trang chủ &amp; Trang Cửa hàng (/store)
               </h3>
               <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
@@ -2483,7 +2562,7 @@ export function AppearanceAdminClient({
                           [cfg.field]: val,
                         }));
                       }}
-                      className="w-full rounded-xl border border-white/10 bg-[#0F0B1A] px-3 py-2 text-[#F8FAFC]"
+                      className="w-full rounded-xl border border-white/10 bg-[#121217] px-3 py-2 text-[#FAFAFA]"
                     />
                   </div>
                 ))}
@@ -2491,9 +2570,9 @@ export function AppearanceAdminClient({
             </div>
 
             {/* How It Works Steps */}
-            <div className="space-y-3 rounded-xl border border-white/10 bg-[#06060A] p-4">
+            <div className="space-y-3 rounded-xl border border-white/10 bg-[#09090B] p-4">
               <div className="flex flex-wrap items-center justify-between gap-2">
-                <h3 className="text-sm font-bold text-[#F8FAFC]">
+                <h3 className="text-sm font-bold text-[#FAFAFA]">
                   Khối Quy trình mua &amp; nhận Key ({storefrontContent.how_it_works_steps.length}/4 bước)
                 </h3>
                 <button
@@ -2508,7 +2587,7 @@ export function AppearanceAdminClient({
                       ],
                     }))
                   }
-                  className="inline-flex items-center gap-1 rounded-xl border border-[#A855F7]/40 bg-[#A855F7]/15 px-3 py-1.5 font-semibold text-purple-200 hover:bg-[#A855F7]/25 disabled:opacity-50"
+                  className="inline-flex items-center gap-1 rounded-xl border border-[#8B5CF6]/40 bg-[#8B5CF6]/15 px-3 py-1.5 font-semibold text-purple-200 hover:bg-[#8B5CF6]/25 disabled:opacity-50"
                 >
                   <Plus className="h-3.5 w-3.5" />
                   <span>Thêm bước</span>
@@ -2527,7 +2606,7 @@ export function AppearanceAdminClient({
                         how_it_works_eyebrow: e.target.value,
                       }))
                     }
-                    className="w-full rounded-xl border border-white/10 bg-[#0F0B1A] px-3 py-2 text-[#F8FAFC]"
+                    className="w-full rounded-xl border border-white/10 bg-[#121217] px-3 py-2 text-[#FAFAFA]"
                   />
                 </div>
                 <div className="space-y-1">
@@ -2543,7 +2622,7 @@ export function AppearanceAdminClient({
                         how_it_works_title: e.target.value,
                       }))
                     }
-                    className="w-full rounded-xl border border-white/10 bg-[#0F0B1A] px-3 py-2 text-[#F8FAFC]"
+                    className="w-full rounded-xl border border-white/10 bg-[#121217] px-3 py-2 text-[#FAFAFA]"
                   />
                 </div>
               </div>
@@ -2551,7 +2630,7 @@ export function AppearanceAdminClient({
                 {storefrontContent.how_it_works_steps.map((step, idx) => (
                   <div
                     key={idx}
-                    className="space-y-2 rounded-xl border border-white/10 bg-[#0F0B1A] p-3"
+                    className="space-y-2 rounded-xl border border-white/10 bg-[#121217] p-3"
                   >
                     <div className="flex items-center justify-between gap-2">
                       <span className="font-mono text-[11px] font-semibold text-[#3B82F6]">
@@ -2591,7 +2670,7 @@ export function AppearanceAdminClient({
                           ),
                         }));
                       }}
-                      className="w-full rounded-xl border border-white/10 bg-[#06060A] px-3 py-2 text-[#F8FAFC]"
+                      className="w-full rounded-xl border border-white/10 bg-[#09090B] px-3 py-2 text-[#FAFAFA]"
                     />
                     <textarea
                       rows={2}
@@ -2608,7 +2687,7 @@ export function AppearanceAdminClient({
                           ),
                         }));
                       }}
-                      className="w-full rounded-xl border border-white/10 bg-[#06060A] px-3 py-2 text-[#F8FAFC]"
+                      className="w-full rounded-xl border border-white/10 bg-[#09090B] px-3 py-2 text-[#FAFAFA]"
                     />
                   </div>
                 ))}
@@ -2616,8 +2695,8 @@ export function AppearanceAdminClient({
             </div>
 
             {/* Bottom CTA Banner */}
-            <div className="space-y-3 rounded-xl border border-white/10 bg-[#06060A] p-4">
-              <h3 className="text-sm font-bold text-[#F8FAFC]">
+            <div className="space-y-3 rounded-xl border border-white/10 bg-[#09090B] p-4">
+              <h3 className="text-sm font-bold text-[#FAFAFA]">
                 Băng rôn CTA cuối Trang chủ (bottom_cta)
               </h3>
               <div className="grid gap-3 sm:grid-cols-2">
@@ -2636,7 +2715,7 @@ export function AppearanceAdminClient({
                         },
                       }))
                     }
-                    className="w-full rounded-xl border border-white/10 bg-[#0F0B1A] px-3 py-2 text-[#F8FAFC]"
+                    className="w-full rounded-xl border border-white/10 bg-[#121217] px-3 py-2 text-[#FAFAFA]"
                   />
                 </div>
                 <div className="space-y-1">
@@ -2655,7 +2734,7 @@ export function AppearanceAdminClient({
                         },
                       }))
                     }
-                    className="w-full rounded-xl border border-white/10 bg-[#0F0B1A] px-3 py-2 text-[#F8FAFC]"
+                    className="w-full rounded-xl border border-white/10 bg-[#121217] px-3 py-2 text-[#FAFAFA]"
                   />
                 </div>
               </div>
@@ -2674,7 +2753,7 @@ export function AppearanceAdminClient({
                       },
                     }))
                   }
-                  className="w-full rounded-xl border border-white/10 bg-[#0F0B1A] px-3 py-2 text-[#F8FAFC]"
+                  className="w-full rounded-xl border border-white/10 bg-[#121217] px-3 py-2 text-[#FAFAFA]"
                 />
               </div>
               <div className="grid gap-3 sm:grid-cols-2">
@@ -2696,7 +2775,7 @@ export function AppearanceAdminClient({
                         },
                       }))
                     }
-                    className="w-full rounded-xl border border-white/10 bg-[#0F0B1A] px-3 py-2 text-[#F8FAFC]"
+                    className="w-full rounded-xl border border-white/10 bg-[#121217] px-3 py-2 text-[#FAFAFA]"
                   />
                   <input
                     type="text"
@@ -2711,7 +2790,7 @@ export function AppearanceAdminClient({
                         },
                       }))
                     }
-                    className="w-full rounded-xl border border-white/10 bg-[#0F0B1A] px-3 py-2 font-mono text-[#F8FAFC]"
+                    className="w-full rounded-xl border border-white/10 bg-[#121217] px-3 py-2 font-mono text-[#FAFAFA]"
                   />
                 </div>
                 <div className="grid gap-2">
@@ -2732,7 +2811,7 @@ export function AppearanceAdminClient({
                         },
                       }))
                     }
-                    className="w-full rounded-xl border border-white/10 bg-[#0F0B1A] px-3 py-2 text-[#F8FAFC]"
+                    className="w-full rounded-xl border border-white/10 bg-[#121217] px-3 py-2 text-[#FAFAFA]"
                   />
                   <input
                     type="text"
@@ -2747,7 +2826,7 @@ export function AppearanceAdminClient({
                         },
                       }))
                     }
-                    className="w-full rounded-xl border border-white/10 bg-[#0F0B1A] px-3 py-2 font-mono text-[#F8FAFC]"
+                    className="w-full rounded-xl border border-white/10 bg-[#121217] px-3 py-2 font-mono text-[#FAFAFA]"
                   />
                 </div>
               </div>
@@ -2757,7 +2836,7 @@ export function AppearanceAdminClient({
               <button
                 type="submit"
                 disabled={isPending}
-                className="inline-flex items-center gap-2 rounded-xl bg-gradient-to-r from-[#A855F7] to-[#3B82F6] px-5 py-2.5 text-sm font-semibold text-white disabled:opacity-50"
+                className="inline-flex items-center gap-2 rounded-xl bg-[#8B5CF6] hover:brightness-110 active:scale-[0.98] px-5 py-2.5 text-sm font-semibold text-white disabled:opacity-50"
               >
                 <Save className="h-4 w-4" />
                 <span>
@@ -2774,13 +2853,13 @@ export function AppearanceAdminClient({
     () => (
         <section
           id="music-manager"
-          className="scroll-mt-24 space-y-4 rounded-2xl border border-white/10 bg-[#0F0B1A] p-5 sm:p-6"
+          className="scroll-mt-24 space-y-4 rounded-2xl border border-white/10 bg-[#121217] p-5 sm:p-6"
         >
           <div className="flex flex-wrap items-center justify-between gap-3 border-b border-white/10 pb-3">
             <div className="flex items-center gap-2">
               <Music className="h-5 w-5 text-[#3B82F6]" />
               <div>
-                <h2 className="text-base font-bold text-[#F8FAFC]">
+                <h2 className="text-base font-bold text-[#FAFAFA]">
                   Danh sách nhạc nền (music_tracks)
                 </h2>
                 <p className="text-xs text-slate-400">
@@ -2794,7 +2873,7 @@ export function AppearanceAdminClient({
                 setTrackForm(EMPTY_TRACK_FORM);
                 setTrackModalOpen(true);
               }}
-              className="inline-flex items-center gap-1.5 rounded-xl bg-gradient-to-r from-[#A855F7] to-[#3B82F6] px-3.5 py-2 text-xs font-semibold text-white"
+              className="inline-flex items-center gap-1.5 rounded-xl bg-[#8B5CF6] hover:brightness-110 active:scale-[0.98] px-3.5 py-2 text-xs font-semibold text-white"
             >
               <Plus className="h-4 w-4" />
               <span>Thêm bài hát</span>
@@ -2810,11 +2889,11 @@ export function AppearanceAdminClient({
               {tracks.map((track) => (
                 <div
                   key={track.id}
-                  className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-white/10 bg-[#06060A] p-3.5 text-xs"
+                  className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-white/10 bg-[#09090B] p-3.5 text-xs"
                 >
                   <div className="min-w-0 space-y-1">
                     <div className="flex items-center gap-2">
-                      <span className="font-semibold text-[#F8FAFC]">
+                      <span className="font-semibold text-[#FAFAFA]">
                         {track.title}
                       </span>
                       <span
@@ -2848,7 +2927,7 @@ export function AppearanceAdminClient({
                         });
                         setTrackModalOpen(true);
                       }}
-                      className="inline-flex items-center gap-1 rounded-lg border border-white/10 bg-[#0F0B1A] px-2.5 py-1.5 text-slate-200 hover:border-white/25"
+                      className="inline-flex items-center gap-1 rounded-lg border border-white/10 bg-[#121217] px-2.5 py-1.5 text-slate-200 hover:border-white/25"
                     >
                       <Pencil className="h-3.5 w-3.5" />
                       <span>Sửa</span>
@@ -3005,9 +3084,9 @@ export function AppearanceAdminClient({
           aria-label="Biểu mẫu bài hát"
           className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-4 backdrop-blur-sm"
         >
-          <div className="w-full max-w-lg rounded-2xl border border-white/15 bg-[#0F0B1A] p-6">
+          <div className="w-full max-w-lg rounded-2xl border border-white/15 bg-[#121217] p-6">
             <div className="mb-4 flex items-center justify-between border-b border-white/10 pb-3">
-              <h2 className="text-base font-bold text-[#F8FAFC]">
+              <h2 className="text-base font-bold text-[#FAFAFA]">
                 {trackForm.id ? "Cập nhật bài hát" : "Thêm bài hát mới"}
               </h2>
               <button
@@ -3035,7 +3114,7 @@ export function AppearanceAdminClient({
                         title: e.target.value,
                       }))
                     }
-                    className="w-full rounded-xl border border-white/10 bg-[#06060A] px-3 py-2 text-[#F8FAFC]"
+                    className="w-full rounded-xl border border-white/10 bg-[#09090B] px-3 py-2 text-[#FAFAFA]"
                   />
                 </div>
                 <div className="space-y-1">
@@ -3051,12 +3130,12 @@ export function AppearanceAdminClient({
                         artist: e.target.value,
                       }))
                     }
-                    className="w-full rounded-xl border border-white/10 bg-[#06060A] px-3 py-2 text-[#F8FAFC]"
+                    className="w-full rounded-xl border border-white/10 bg-[#09090B] px-3 py-2 text-[#FAFAFA]"
                   />
                 </div>
               </div>
 
-              <div className="space-y-2 rounded-xl border border-white/10 bg-[#06060A] p-3">
+              <div className="space-y-2 rounded-xl border border-white/10 bg-[#09090B] p-3">
                 <label className="block font-medium text-slate-200">
                   Audio URL (HTTPS hoặc tải lên bucket music &le; 20MB)
                 </label>
@@ -3072,9 +3151,9 @@ export function AppearanceAdminClient({
                       }))
                     }
                     placeholder="https://..."
-                    className="min-w-[180px] flex-1 rounded-xl border border-white/10 bg-[#0F0B1A] px-3 py-2 font-mono text-[#F8FAFC]"
+                    className="min-w-[180px] flex-1 rounded-xl border border-white/10 bg-[#121217] px-3 py-2 font-mono text-[#FAFAFA]"
                   />
-                  <label className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl border border-[#A855F7]/40 bg-[#A855F7]/15 px-3 py-2 font-medium text-purple-200">
+                  <label className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl border border-[#8B5CF6]/40 bg-[#8B5CF6]/15 px-3 py-2 font-medium text-purple-200">
                     {uploadingAudio ? (
                       <Loader2 className="h-3.5 w-3.5 animate-spin" />
                     ) : (
@@ -3096,7 +3175,7 @@ export function AppearanceAdminClient({
                 </div>
               </div>
 
-              <div className="space-y-2 rounded-xl border border-white/10 bg-[#06060A] p-3">
+              <div className="space-y-2 rounded-xl border border-white/10 bg-[#09090B] p-3">
                 <label className="block font-medium text-slate-200">
                   Cover URL (tùy chọn)
                 </label>
@@ -3111,7 +3190,7 @@ export function AppearanceAdminClient({
                       }))
                     }
                     placeholder="https://..."
-                    className="min-w-[180px] flex-1 rounded-xl border border-white/10 bg-[#0F0B1A] px-3 py-2 font-mono text-[#F8FAFC]"
+                    className="min-w-[180px] flex-1 rounded-xl border border-white/10 bg-[#121217] px-3 py-2 font-mono text-[#FAFAFA]"
                   />
                   <label className="inline-flex cursor-pointer items-center gap-1 rounded-xl border border-white/10 px-3 py-2 text-slate-200">
                     <Upload className="h-3.5 w-3.5" />
@@ -3146,7 +3225,7 @@ export function AppearanceAdminClient({
                         sort_order: e.target.value,
                       }))
                     }
-                    className="w-full rounded-xl border border-white/10 bg-[#06060A] px-3 py-2 font-mono text-[#F8FAFC]"
+                    className="w-full rounded-xl border border-white/10 bg-[#09090B] px-3 py-2 font-mono text-[#FAFAFA]"
                   />
                 </div>
                 <label className="flex items-center gap-2 pt-5 text-slate-200">
@@ -3175,7 +3254,7 @@ export function AppearanceAdminClient({
                 <button
                   type="submit"
                   disabled={isPending || uploadingAudio}
-                  className="rounded-xl bg-gradient-to-r from-[#A855F7] to-[#3B82F6] px-4 py-2 font-semibold text-white disabled:opacity-50"
+                  className="rounded-xl bg-[#8B5CF6] hover:brightness-110 active:scale-[0.98] px-4 py-2 font-semibold text-white disabled:opacity-50"
                 >
                   {isPending ? "Đang lưu..." : "Lưu bài hát"}
                 </button>

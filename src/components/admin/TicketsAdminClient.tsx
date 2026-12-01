@@ -117,13 +117,13 @@ export function TicketsAdminClient({
 
   return (
     <div className="space-y-6">
-      <div className="flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-white/10 bg-[#0F0B1A] p-5">
+      <div className="flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-white/10 bg-[#121217] p-5">
         <div className="flex items-center gap-3">
           <div className="flex h-10 w-10 items-center justify-center rounded-xl border border-cyan-500/30 bg-cyan-500/15">
             <LifeBuoy className="h-5 w-5 text-cyan-300" aria-hidden="true" />
           </div>
           <div>
-            <h1 className="text-xl font-bold text-[#F8FAFC]">
+            <h1 className="text-xl font-bold text-[#FAFAFA]">
               Hộp thư Ticket Bảo hành &amp; Hỗ trợ
             </h1>
             <p className="text-xs text-slate-400">
@@ -144,11 +144,11 @@ export function TicketsAdminClient({
             value={searchInput}
             onChange={(e) => setSearchInput(e.target.value)}
             placeholder="Tìm mã TCK-, tiêu đề..."
-            className="w-56 rounded-xl border border-white/10 bg-[#06060A] px-3 py-2 text-xs text-[#F8FAFC] placeholder:text-slate-500"
+            className="w-56 rounded-xl border border-white/10 bg-[#09090B] px-3 py-2 text-xs text-[#FAFAFA] placeholder:text-slate-500"
           />
           <button
             type="submit"
-            className="rounded-xl border border-white/15 bg-[#06060A] px-3 py-2 text-xs font-medium text-slate-200 hover:border-white/30"
+            className="rounded-xl border border-white/15 bg-[#09090B] px-3 py-2 text-xs font-medium text-slate-200 hover:border-white/30"
           >
             Tìm
           </button>
@@ -174,7 +174,7 @@ export function TicketsAdminClient({
               className={`rounded-xl border px-3 py-1.5 text-xs font-semibold transition ${
                 active
                   ? "border-[var(--accent-primary)] bg-[var(--accent-primary)]/20 text-white"
-                  : "border-white/10 bg-[#0F0B1A] text-slate-300 hover:border-white/25"
+                  : "border-white/10 bg-[#121217] text-slate-300 hover:border-white/25"
               }`}
             >
               {tab.label}
@@ -187,7 +187,7 @@ export function TicketsAdminClient({
         {/* Left List */}
         <section className="space-y-2.5 lg:col-span-5">
           {tickets.length === 0 ? (
-            <div className="rounded-2xl border border-white/10 bg-[#0F0B1A] p-8 text-center text-xs text-slate-400">
+            <div className="rounded-2xl border border-white/10 bg-[#121217] p-8 text-center text-xs text-slate-400">
               Không có ticket nào trong bộ lọc này.
             </div>
           ) : (
@@ -201,7 +201,7 @@ export function TicketsAdminClient({
                   className={`block w-full rounded-2xl border p-4 text-left transition ${
                     selected
                       ? "border-[var(--accent-primary)] bg-[var(--accent-primary)]/15"
-                      : "border-white/10 bg-[#0F0B1A] hover:border-white/25"
+                      : "border-white/10 bg-[#121217] hover:border-white/25"
                   }`}
                 >
                   <div className="flex flex-wrap items-center justify-between gap-2">
@@ -210,7 +210,7 @@ export function TicketsAdminClient({
                     </span>
                     <TicketStatusBadge status={t.status} />
                   </div>
-                  <p className="mt-1.5 line-clamp-1 text-xs font-semibold text-[#F8FAFC]">
+                  <p className="mt-1.5 line-clamp-1 text-xs font-semibold text-[#FAFAFA]">
                     {t.subject}
                   </p>
                   <div className="mt-2 flex flex-wrap items-center justify-between gap-2 text-[11px] text-slate-400">
@@ -226,11 +226,11 @@ export function TicketsAdminClient({
         {/* Right Detail & Thread */}
         <section className="lg:col-span-7">
           {!selectedTicket ? (
-            <div className="rounded-2xl border border-white/10 bg-[#0F0B1A] p-8 text-center text-xs text-slate-400">
+            <div className="rounded-2xl border border-white/10 bg-[#121217] p-8 text-center text-xs text-slate-400">
               Chọn một ticket ở danh sách bên trái để xem chi tiết và trả lời.
             </div>
           ) : (
-            <div className="space-y-4 rounded-2xl border border-white/10 bg-[#0F0B1A] p-5">
+            <div className="space-y-4 rounded-2xl border border-white/10 bg-[#121217] p-5">
               <div className="flex flex-wrap items-start justify-between gap-3 border-b border-white/10 pb-4">
                 <div className="space-y-1.5">
                   <div className="flex flex-wrap items-center gap-2">
@@ -241,7 +241,7 @@ export function TicketsAdminClient({
                     <TicketCategoryBadge category={selectedTicket.category} />
                     <TicketPriorityBadge priority={selectedTicket.priority} />
                   </div>
-                  <h2 className="text-base font-bold text-[#F8FAFC]">
+                  <h2 className="text-base font-bold text-[#FAFAFA]">
                     {selectedTicket.subject}
                   </h2>
                   <p className="text-xs text-slate-400">
@@ -260,7 +260,7 @@ export function TicketsAdminClient({
                     onChange={(e) =>
                       handleChangeStatus(e.target.value as TicketStatus)
                     }
-                    className="rounded-xl border border-white/15 bg-[#06060A] px-3 py-1.5 text-xs font-semibold text-[#F8FAFC]"
+                    className="rounded-xl border border-white/15 bg-[#09090B] px-3 py-1.5 text-xs font-semibold text-[#FAFAFA]"
                   >
                     {TICKET_STATUS_VALUES.map((st) => (
                       <option key={st} value={st}>
@@ -295,7 +295,7 @@ export function TicketsAdminClient({
                       className={`rounded-2xl border p-3.5 text-xs ${
                         isStaffMsg
                           ? "border-cyan-500/30 bg-cyan-500/10"
-                          : "border-white/10 bg-[#06060A]"
+                          : "border-white/10 bg-[#09090B]"
                       }`}
                     >
                       <div className="mb-1.5 flex items-center justify-between gap-2">
@@ -361,7 +361,7 @@ export function TicketsAdminClient({
                     value={replyText}
                     onChange={(e) => setReplyText(e.target.value)}
                     placeholder="Nhập phản hồi gửi tới khách hàng..."
-                    className="w-full rounded-xl border border-white/10 bg-[#06060A] px-3 py-2 text-[#F8FAFC] placeholder:text-slate-500"
+                    className="w-full rounded-xl border border-white/10 bg-[#09090B] px-3 py-2 text-[#FAFAFA] placeholder:text-slate-500"
                   />
                   <input
                     type="url"
@@ -370,7 +370,7 @@ export function TicketsAdminClient({
                     value={attachmentUrl}
                     onChange={(e) => setAttachmentUrl(e.target.value)}
                     placeholder="Link ảnh / file đính kèm HTTPS (tùy chọn)"
-                    className="w-full rounded-xl border border-white/10 bg-[#06060A] px-3 py-2 font-mono text-[#F8FAFC] placeholder:font-sans placeholder:text-slate-500"
+                    className="w-full rounded-xl border border-white/10 bg-[#09090B] px-3 py-2 font-mono text-[#FAFAFA] placeholder:font-sans placeholder:text-slate-500"
                   />
 
                   {errorMsg && (
@@ -387,7 +387,7 @@ export function TicketsAdminClient({
                     <button
                       type="submit"
                       disabled={isPending || !replyText.trim()}
-                      className="inline-flex items-center gap-2 rounded-xl bg-gradient-to-r from-[#A855F7] to-[#3B82F6] px-4 py-2 font-semibold text-white transition hover:brightness-110 disabled:opacity-50"
+                      className="inline-flex items-center gap-2 rounded-xl bg-[#8B5CF6] hover:brightness-110 active:scale-[0.98] px-4 py-2 font-semibold text-white transition hover:brightness-110 disabled:opacity-50"
                     >
                       {isPending ? (
                         <>

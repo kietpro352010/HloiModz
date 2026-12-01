@@ -98,12 +98,18 @@ export const HeroSettingsSchema = z.object({
     .optional()
     .default(DEFAULT_HERO_HIGHLIGHTS),
   right_panel_mode: z
-    .enum(["live_preview", "custom_banner", "hidden"])
+    .enum(["live_preview", "video_loop", "custom_banner", "hidden"])
     .optional()
     .default("live_preview"),
   banner_image_url: SafeMediaUrlSchema.optional().default(null),
   banner_caption: z.string().trim().max(120).optional().default(""),
   banner_href: SafeHrefSchema.optional().default(""),
+  video_url: SafeMediaUrlSchema.optional().default(
+    "/videos/hero-workflow-loop.mp4"
+  ),
+  video_poster_url: SafeMediaUrlSchema.optional().default(
+    "/videos/hero-workflow-poster.png"
+  ),
 });
 
 export const HomepageSectionsSchema = z.object({
@@ -596,6 +602,8 @@ export const DEFAULT_SITE_SETTINGS: SiteSettings = {
     banner_image_url: null,
     banner_caption: "",
     banner_href: "",
+    video_url: "/videos/hero-workflow-loop.mp4",
+    video_poster_url: "/videos/hero-workflow-poster.png",
   },
   character_slots: {
     gojo: {

@@ -1,0 +1,115 @@
+<!doctype html>
+<html lang="vi">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=960, height=540" />
+    <title>Sukuna Multi-Key Loop</title>
+    <link
+      rel="stylesheet"
+      href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@600;700;800&family=JetBrains+Mono:wght@600;700&display=swap"
+    />
+    <script src="../vendor/gsap.min.js"></script>
+    <style>
+      * { box-sizing: border-box; margin: 0; padding: 0; }
+      html, body {
+        width: 960px;
+        height: 540px;
+        overflow: hidden;
+        background: #09090b;
+        color: #fafafa;
+        font-family: "Be Vietnam Pro", sans-serif;
+        font-variant-numeric: tabular-nums;
+      }
+      #root {
+        width: 960px;
+        height: 540px;
+        padding: 36px;
+        background: radial-gradient(rgba(239, 68, 68, 0.08) 1px, transparent 1px), #09090b;
+        background-size: 24px 24px, 100% 100%;
+        display: flex;
+      }
+      .card {
+        flex: 1;
+        border-radius: 22px;
+        border: 1px solid rgba(255, 255, 255, 0.12);
+        background: #121217;
+        padding: 32px 36px;
+        display: flex;
+        flex-direction: column;
+        justify-content: space-between;
+      }
+      .row { display: flex; align-items: center; justify-content: space-between; }
+      .tag {
+        border-radius: 10px;
+        border: 1px solid rgba(239, 68, 68, 0.45);
+        background: #331317;
+        padding: 8px 16px;
+        font-size: 20px;
+        font-weight: 700;
+        color: #fecaca;
+        font-family: "JetBrains Mono", monospace;
+      }
+      .promo {
+        border-radius: 10px;
+        border: 1px solid rgba(139, 92, 246, 0.45);
+        background: #1f1638;
+        padding: 8px 16px;
+        font-size: 20px;
+        font-weight: 700;
+        color: #ede9fe;
+      }
+      .title { font-size: 38px; font-weight: 800; letter-spacing: -0.02em; }
+      .queue-viewport {
+        height: 222px;
+        overflow: hidden;
+        border-radius: 16px;
+        border: 1px solid rgba(255, 255, 255, 0.09);
+        background: #09090b;
+        padding: 0 22px;
+        position: relative;
+      }
+      .queue-list { display: flex; flex-direction: column; }
+      .q-item {
+        height: 74px;
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+        font-size: 22px;
+      }
+      .mono { font-family: "JetBrains Mono", monospace; }
+    </style>
+  </head>
+  <body>
+    <div id="root" data-composition-id="main" data-start="0" data-duration="4" data-width="960" data-height="540" data-fps="30">
+      <div class="card">
+        <div class="row">
+          <span class="tag">SUKUNA · BATCH ENGINE</span>
+          <span class="promo">MUA SỈ GIẢM TỚI 18%</span>
+        </div>
+
+        <h1 class="title">Xuất Nhiều Key Trong 1 Đơn Hàng</h1>
+
+        <div class="queue-viewport" data-layout-allow-overflow>
+          <div class="queue-list" id="q-list" data-layout-allow-overflow>
+            <div class="q-item"><span>Đơn #9F1A · 5x Key</span><span class="mono" style="color:#6ee7b7">ĐÃ GIAO 0.6s</span></div>
+            <div class="q-item"><span>Đơn #9F1B · 10x Bundle</span><span class="mono" style="color:#6ee7b7">ĐÃ GIAO 0.8s</span></div>
+            <div class="q-item"><span>Đơn #9F1C · 3x Reseller</span><span class="mono" style="color:#ddd6fe">XUẤT .TXT</span></div>
+            <div class="q-item" data-layout-ignore><span>Đơn #9F1A · 5x Key</span><span class="mono" style="color:#6ee7b7">ĐÃ GIAO 0.6s</span></div>
+            <div class="q-item" data-layout-ignore><span>Đơn #9F1B · 10x Bundle</span><span class="mono" style="color:#6ee7b7">ĐÃ GIAO 0.8s</span></div>
+            <div class="q-item" data-layout-ignore><span>Đơn #9F1C · 3x Reseller</span><span class="mono" style="color:#ddd6fe">XUẤT .TXT</span></div>
+          </div>
+        </div>
+      </div>
+
+      <script>
+        const tl = gsap.timeline({ paused: true });
+        tl.fromTo("#q-list", { y: 0 }, { y: -222, duration: 4, ease: "none" }, 0);
+
+        window.__timelines = window.__timelines || {};
+        window.__timelines["main"] = tl;
+        tl.seek(0);
+      </script>
+    </div>
+  </body>
+</html>

@@ -1,0 +1,186 @@
+import { ImageResponse } from "next/og";
+import { getSiteSettings } from "@/lib/settings/site-settings";
+
+export async function GET(): Promise<Response> {
+  const settings = await getSiteSettings();
+  const accent = settings.theme.accent_primary || "#8B5CF6";
+  const badge = settings.hero.badge || "Giao Key Tự Động 24/7";
+  const title = settings.store_name || "HLoi Mods";
+  const subtitle =
+    settings.store_tagline ||
+    "Nền tảng License Key & Sản phẩm số tự động 24/7";
+
+  return new ImageResponse(
+    (
+      <div
+        style={{
+          width: "1200px",
+          height: "630px",
+          display: "flex",
+          flexDirection: "column",
+          justifyContent: "space-between",
+          padding: "56px",
+          backgroundColor: "#09090B",
+          color: "#FAFAFA",
+          fontFamily: "sans-serif",
+          backgroundImage:
+            "radial-gradient(circle at 88% 14%, rgba(139, 92, 246, 0.22), transparent 46%), radial-gradient(circle at 12% 88%, rgba(16, 185, 129, 0.12), transparent 42%)",
+        }}
+      >
+        <div
+          style={{
+            display: "flex",
+            alignItems: "center",
+            justifyContent: "space-between",
+          }}
+        >
+          <div
+            style={{
+              display: "flex",
+              alignItems: "center",
+              gap: "12px",
+              padding: "10px 20px",
+              borderRadius: "999px",
+              backgroundColor: "#121217",
+              border: "1px solid rgba(139, 92, 246, 0.45)",
+              color: "#DDD6FE",
+              fontSize: "20px",
+              fontWeight: 600,
+            }}
+          >
+            <div
+              style={{
+                width: "12px",
+                height: "12px",
+                borderRadius: "999px",
+                backgroundColor: accent,
+              }}
+            />
+            <span>{badge}</span>
+          </div>
+
+          <div
+            style={{
+              display: "flex",
+              padding: "10px 18px",
+              borderRadius: "12px",
+              backgroundColor: "#121217",
+              border: "1px solid rgba(16, 185, 129, 0.4)",
+              color: "#6EE7B7",
+              fontSize: "18px",
+              fontWeight: 600,
+            }}
+          >
+            VietQR &amp; ZaloPay
+          </div>
+        </div>
+
+        <div
+          style={{
+            display: "flex",
+            flexDirection: "column",
+            gap: "18px",
+            padding: "40px 44px",
+            borderRadius: "24px",
+            backgroundColor: "#121217",
+            border: "1px solid rgba(255, 255, 255, 0.12)",
+          }}
+        >
+          <div
+            style={{
+              display: "flex",
+              fontSize: "64px",
+              fontWeight: 800,
+              letterSpacing: "-0.02em",
+              color: "#FAFAFA",
+            }}
+          >
+            {title}
+          </div>
+          <div
+            style={{
+              display: "flex",
+              fontSize: "28px",
+              lineHeight: 1.4,
+              color: "#A1A1AA",
+            }}
+          >
+            {subtitle}
+          </div>
+        </div>
+
+        <div
+          style={{
+            display: "flex",
+            alignItems: "center",
+            justifyContent: "space-between",
+          }}
+        >
+          <div style={{ display: "flex", gap: "16px" }}>
+            <div
+              style={{
+                display: "flex",
+                padding: "10px 18px",
+                borderRadius: "12px",
+                backgroundColor: "#121217",
+                border: "1px solid rgba(255, 255, 255, 0.1)",
+                color: "#E4E4E7",
+                fontSize: "18px",
+              }}
+            >
+              Nhận Key 1 giây
+            </div>
+            <div
+              style={{
+                display: "flex",
+                padding: "10px 18px",
+                borderRadius: "12px",
+                backgroundColor: "#121217",
+                border: "1px solid rgba(255, 255, 255, 0.1)",
+                color: "#E4E4E7",
+                fontSize: "18px",
+              }}
+            >
+              Kho Key Miễn Phí
+            </div>
+            <div
+              style={{
+                display: "flex",
+                padding: "10px 18px",
+                borderRadius: "12px",
+                backgroundColor: "#121217",
+                border: "1px solid rgba(255, 255, 255, 0.1)",
+                color: "#E4E4E7",
+                fontSize: "18px",
+              }}
+            >
+              Bảo hành SLA minh bạch
+            </div>
+          </div>
+
+          <div
+            style={{
+              display: "flex",
+              padding: "12px 24px",
+              borderRadius: "14px",
+              backgroundColor: accent,
+              color: "#FFFFFF",
+              fontSize: "20px",
+              fontWeight: 700,
+            }}
+          >
+            Vào cửa hàng →
+          </div>
+        </div>
+      </div>
+    ),
+    {
+      width: 1200,
+      height: 630,
+      headers: {
+        "Content-Type": "image/png",
+        "Cache-Control": "public, max-age=3600, s-maxage=86400",
+      },
+    }
+  );
+}

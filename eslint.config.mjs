@@ -17,6 +17,7 @@ const eslintConfig = defineConfig([
     ".next/**",
     "out/**",
     "build/**",
+    "hyperframes/**",
     "next-env.d.ts",
   ]),
 ]);

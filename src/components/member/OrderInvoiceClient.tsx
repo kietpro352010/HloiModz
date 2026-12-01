@@ -23,6 +23,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState, useTransition } from "react";
 import { cancelOverdueServiceOrderAction } from "@/app/(member)/orders/[code]/actions";
+import { TactileCopyIcon } from "@/components/motion/MotionPrimitives";
 import type { Order, OrderKeyRow, OrderStatus } from "@/lib/supabase/types";
 import { parseStructuredCredential } from "@/lib/utils/credential-format";
 import {
@@ -683,26 +684,31 @@ export function OrderInvoiceClient({
                           "all-keys"
                         )
                       }
-                      className="inline-flex min-h-9 items-center gap-1.5 rounded-xl border border-[var(--accent-primary)]/40 bg-[var(--accent-primary)]/15 px-3 py-1.5 text-xs font-semibold text-purple-100 transition hover:bg-[var(--accent-primary)]/25"
+                      className="inline-flex min-h-9 items-center gap-1.5 rounded-xl border border-[var(--accent-primary)]/40 bg-[var(--accent-primary)]/15 px-3 py-1.5 text-xs font-semibold text-purple-100 transition hover:bg-[var(--accent-primary)]/25 active:scale-[0.98]"
                     >
-                      {copiedId === "all-keys" ? (
-                        <>
+                      <TactileCopyIcon
+                        copied={copiedId === "all-keys"}
+                        idleIcon={<Copy className="h-3.5 w-3.5" aria-hidden="true" />}
+                        copiedIcon={
                           <Check
                             className="h-3.5 w-3.5 text-emerald-400"
                             aria-hidden="true"
                           />
-                          <span>Đã sao chép tất cả</span>
-                        </>
-                      ) : (
-                        <>
-                          <Copy className="h-3.5 w-3.5" aria-hidden="true" />
-                          <span>Copy tất cả key</span>
-                        </>
-                      )}
+                        }
+                      />
+                      <span>
+                        {copiedId === "all-keys"
+                          ? "Đã sao chép tất cả"
+                          : "Copy tất cả key"}
+                      </span>
                     </button>
                   </div>
                 )}
               </div>
+
+              <span role="status" aria-live="polite" className="sr-only">
+                {copiedId ? "Đã sao chép mã vào khay nhớ tạm." : ""}
+              </span>
 
               {copyError && (
                 <div
@@ -842,22 +848,21 @@ export function OrderInvoiceClient({
                           type="button"
                           onClick={() => void copyText(item.key_value, item.key_id)}
                           aria-label={`Sao chép key ${idx + 1}`}
-                          className="inline-flex min-h-9 shrink-0 items-center justify-center gap-1.5 rounded-xl border border-white/10 bg-[var(--bg-secondary)] px-3 py-1.5 text-xs font-medium text-slate-200 transition hover:border-[var(--accent-primary)]/50 hover:text-white print:hidden"
+                          className="inline-flex min-h-9 shrink-0 items-center justify-center gap-1.5 rounded-xl border border-white/10 bg-[var(--bg-secondary)] px-3 py-1.5 text-xs font-medium text-zinc-200 transition hover:border-[var(--accent-primary)]/50 hover:text-white active:scale-[0.98] print:hidden"
                         >
-                          {copiedId === item.key_id ? (
-                            <>
+                          <TactileCopyIcon
+                            copied={copiedId === item.key_id}
+                            idleIcon={<Copy className="h-3.5 w-3.5" aria-hidden="true" />}
+                            copiedIcon={
                               <Check
                                 className="h-3.5 w-3.5 text-emerald-400"
                                 aria-hidden="true"
                               />
-                              <span>Đã chép</span>
-                            </>
-                          ) : (
-                            <>
-                              <Copy className="h-3.5 w-3.5" aria-hidden="true" />
-                              <span>Sao chép</span>
-                            </>
-                          )}
+                            }
+                          />
+                          <span>
+                            {copiedId === item.key_id ? "Đã chép" : "Sao chép"}
+                          </span>
                         </button>
                       </li>
                     );

@@ -1,0 +1,152 @@
+<!doctype html>
+<html lang="vi">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=960, height=540" />
+    <title>Gojo Edition Loop</title>
+    <link
+      rel="stylesheet"
+      href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@600;700;800&family=JetBrains+Mono:wght@600;700&display=swap"
+    />
+    <script src="../vendor/gsap.min.js"></script>
+    <style>
+      * { box-sizing: border-box; margin: 0; padding: 0; }
+      html, body {
+        width: 960px;
+        height: 540px;
+        overflow: hidden;
+        background: #09090b;
+        color: #fafafa;
+        font-family: "Be Vietnam Pro", sans-serif;
+        font-variant-numeric: tabular-nums;
+      }
+      #root {
+        position: relative;
+        width: 960px;
+        height: 540px;
+        padding: 36px;
+        display: flex;
+        flex-direction: column;
+        justify-content: space-between;
+        background:
+          radial-gradient(rgba(139, 92, 246, 0.09) 1px, transparent 1px),
+          #09090b;
+        background-size: 24px 24px, 100% 100%;
+      }
+      .hud-card {
+        flex: 1;
+        border-radius: 22px;
+        border: 1px solid rgba(255, 255, 255, 0.12);
+        background: #121217;
+        padding: 32px 36px;
+        display: flex;
+        flex-direction: column;
+        justify-content: space-between;
+      }
+      .row { display: flex; align-items: center; justify-content: space-between; gap: 16px; }
+      .badge {
+        border-radius: 10px;
+        border: 1px solid rgba(16, 185, 129, 0.45);
+        background: #0d2b22;
+        padding: 8px 16px;
+        font-size: 20px;
+        font-weight: 700;
+        color: #6ee7b7;
+      }
+      .tag {
+        border-radius: 10px;
+        border: 1px solid rgba(139, 92, 246, 0.45);
+        background: #1f1638;
+        padding: 8px 16px;
+        font-size: 20px;
+        font-weight: 700;
+        color: #ede9fe;
+        font-family: "JetBrains Mono", monospace;
+      }
+      .title { font-size: 38px; font-weight: 800; letter-spacing: -0.02em; margin-top: 8px; }
+      .sub { font-size: 22px; color: #b4b4be; margin-top: 6px; }
+      .wave-box {
+        border-radius: 16px;
+        border: 1px solid rgba(255, 255, 255, 0.09);
+        background: #09090b;
+        padding: 18px 24px;
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 24px;
+        overflow: hidden;
+      }
+      .metrics {
+        display: grid;
+        grid-template-columns: repeat(3, 1fr);
+        gap: 14px;
+      }
+      .metric {
+        border-radius: 14px;
+        border: 1px solid rgba(255, 255, 255, 0.09);
+        background: #18181f;
+        padding: 14px 18px;
+      }
+      .metric-label { font-size: 18px; color: #b4b4be; }
+      .metric-val { font-size: 26px; font-weight: 800; margin-top: 4px; font-family: "JetBrains Mono", monospace; }
+    </style>
+  </head>
+  <body>
+    <div id="root" data-composition-id="main" data-start="0" data-duration="4" data-width="960" data-height="540" data-fps="30">
+      <div class="hud-card">
+        <div class="row">
+          <span class="tag">GOJO EDITION · CORE v4.8</span>
+          <span class="badge">HOẠT ĐỘNG 99.9%</span>
+        </div>
+
+        <div>
+          <h1 class="title">Real-Time Optimization Suite</h1>
+          <p class="sub">Ổn định FPS &amp; cập nhật loader tự động.</p>
+        </div>
+
+        <div class="wave-box">
+          <svg width="540" height="80" viewBox="0 0 540 80" fill="none">
+            <path d="M0 40 H540" stroke="rgba(255,255,255,0.08)" stroke-width="1" />
+            <path
+              id="wave-track"
+              d="M0 40 Q70 8 140 40 T280 40 T420 40 T560 40 T700 40 T840 40"
+              stroke="#8B5CF6"
+              stroke-width="3.5"
+              fill="none"
+            />
+          </svg>
+          <div style="text-align:right">
+            <div style="font-size:18px;color:#b4b4be">Latency</div>
+            <div style="font-size:30px;font-weight:800;color:#6ee7b7;font-family:'JetBrains Mono',monospace">1.2 ms</div>
+          </div>
+        </div>
+
+        <div class="metrics">
+          <div class="metric">
+            <div class="metric-label">Tốc độ giao</div>
+            <div class="metric-val" style="color:#ddd6fe">Tức thì</div>
+          </div>
+          <div class="metric">
+            <div class="metric-label">Kho sẵn</div>
+            <div class="metric-val">42 Keys</div>
+          </div>
+          <div class="metric">
+            <div class="metric-label">Giá từ</div>
+            <div class="metric-val" style="color:#6ee7b7">49.000 ₫</div>
+          </div>
+        </div>
+      </div>
+
+      <script>
+        const tl = gsap.timeline({ paused: true });
+        tl.fromTo("#wave-track", { x: 0 }, { x: -280, duration: 4, ease: "none" }, 0);
+        tl.to(".hud-card", { borderColor: "rgba(139, 92, 246, 0.4)", duration: 2, ease: "sine.inOut" }, 0)
+          .to(".hud-card", { borderColor: "rgba(255, 255, 255, 0.12)", duration: 2, ease: "sine.inOut" }, 2);
+
+        window.__timelines = window.__timelines || {};
+        window.__timelines["main"] = tl;
+        tl.seek(0);
+      </script>
+    </div>
+  </body>
+</html>

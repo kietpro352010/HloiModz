@@ -100,7 +100,7 @@ const markdownComponents: Components = {
     const isBlock = Boolean(codeClassName?.includes("language-"));
     if (isBlock) {
       return (
-        <code className="block overflow-x-auto rounded-xl border border-white/10 bg-[#06060A] p-3.5 font-mono text-xs text-slate-200">
+        <code className="block overflow-x-auto rounded-xl border border-white/10 bg-[var(--bg-primary,#09090B)] p-3.5 font-mono text-xs text-zinc-200">
           {children}
         </code>
       );

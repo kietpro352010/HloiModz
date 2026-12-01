@@ -1,10 +1,16 @@
 "use client";
 
-import { Sparkles } from "lucide-react";
+import { Pause, Play } from "lucide-react";
 import { MotionConfig, motion } from "motion/react";
 import Image from "next/image";
 import Link from "next/link";
-import { useSyncExternalStore, type ReactNode } from "react";
+import {
+  useEffect,
+  useRef,
+  useState,
+  useSyncExternalStore,
+  type ReactNode,
+} from "react";
 import type { CharacterSlot } from "@/lib/validation/settings";
 
 export type CharacterSlotInput = Omit<
@@ -58,6 +64,21 @@ interface SlotThemeConfig {
   ringColor: string;
   secondaryColor: string;
 }
+
+const DEFAULT_SLOT_VIDEO: Record<SlotKey, { mp4: string; poster: string }> = {
+  gojo: {
+    mp4: "/videos/slot-gojo-loop.mp4",
+    poster: "/videos/slot-gojo-poster.png",
+  },
+  sukuna: {
+    mp4: "/videos/slot-sukuna-loop.mp4",
+    poster: "/videos/slot-sukuna-poster.png",
+  },
+  leon: {
+    mp4: "/videos/slot-leon-loop.mp4",
+    poster: "/videos/slot-leon-poster.png",
+  },
+};
 
 const SLOT_CONFIGS: readonly SlotThemeConfig[] = [
   {
@@ -135,15 +156,23 @@ function getFalseServerSnapshot(): boolean {
 
 function FallbackSlotArtwork({
   slotKey,
+  slotLabel,
   ringColor,
   secondaryColor,
   isLottiePreview = false,
+  overlayVideo = false,
+  isPaused = false,
 }: {
   slotKey: SlotKey;
+  slotLabel: string;
   ringColor: string;
   secondaryColor: string;
   isLottiePreview?: boolean;
+  overlayVideo?: boolean;
+  isPaused?: boolean;
 }) {
+  const studioLoop = DEFAULT_SLOT_VIDEO[slotKey];
+
   return (
     <div
       data-testid={`slot-fallback-${slotKey}`}
@@ -237,12 +266,89 @@ function FallbackSlotArtwork({
       )}
 
       {isLottiePreview && (
-        <span className="absolute right-3 bottom-3 inline-flex items-center gap-1 rounded-lg border border-[var(--accent-primary)]/40 bg-[#06060A]/85 px-2 py-0.5 font-mono text-[10px] font-semibold uppercase text-purple-200">
-          <Sparkles className="h-3 w-3 text-[var(--accent-primary)]" aria-hidden="true" />
-          <span>Lottie</span>
+        <span className="absolute right-3 bottom-3 inline-flex items-center gap-1 rounded-lg border border-[var(--accent-primary)]/40 bg-[var(--bg-primary)]/90 px-2 py-0.5 font-mono text-[10px] font-semibold uppercase text-violet-200">
+          Lottie
         </span>
       )}
+
+      {overlayVideo && (
+        <div className="absolute inset-0 z-10 h-full w-full">
+          <ShowcaseVideoPlayer
+            src={studioLoop.mp4}
+            poster={studioLoop.poster}
+            label={slotLabel}
+            paused={isPaused}
+          />
+        </div>
+      )}
     </div>
+  );
+}
+
+function ShowcaseVideoPlayer({
+  src,
+  poster,
+  label,
+  paused,
+}: {
+  src: string;
+  poster?: string;
+  label: string;
+  paused: boolean;
+}) {
+  const videoRef = useRef<HTMLVideoElement | null>(null);
+  const visibleRef = useRef(true);
+
+  useEffect(() => {
+    const videoEl = videoRef.current;
+    if (!videoEl) return;
+
+    const syncPlayback = () => {
+      if (paused || !visibleRef.current || document.hidden) {
+        videoEl.pause();
+      } else {
+        void videoEl.play().catch(() => {});
+      }
+    };
+
+    const observer =
+      typeof IntersectionObserver !== "undefined"
+        ? new IntersectionObserver(
+            (entries) => {
+              const entry = entries[0];
+              if (!entry) return;
+              visibleRef.current = entry.isIntersecting;
+              syncPlayback();
+            },
+            { threshold: 0.15 }
+          )
+        : null;
+
+    observer?.observe(videoEl);
+    document.addEventListener("visibilitychange", syncPlayback);
+    syncPlayback();
+
+    return () => {
+      observer?.disconnect();
+      document.removeEventListener("visibilitychange", syncPlayback);
+    };
+  }, [paused, src]);
+
+  return (
+    <video
+      ref={videoRef}
+      src={src}
+      poster={poster}
+      width={960}
+      height={540}
+      autoPlay
+      muted
+      playsInline
+      loop
+      preload="metadata"
+      aria-label={label}
+      className="h-full w-full object-cover"
+    />
   );
 }
 
@@ -253,6 +359,7 @@ function SlotMedia({
   secondaryColor,
   isDesktop,
   reducedMotion,
+  isPaused,
 }: {
   slotKey: SlotKey;
   slot: CharacterSlotInput;
@@ -260,6 +367,7 @@ function SlotMedia({
   secondaryColor: string;
   isDesktop: boolean;
   reducedMotion: boolean;
+  isPaused: boolean;
 }) {
   const safeUrl = isSafeSlotImageUrl(slot.media_url) ? slot.media_url : null;
   const safePosterUrl = isSafeSlotImageUrl(slot.poster_url) ? slot.poster_url : null;
@@ -278,16 +386,24 @@ function SlotMedia({
 
   if (slot.media_type === "video" && safeUrl && isDesktop && !reducedMotion) {
     return (
-      <video
+      <ShowcaseVideoPlayer
         src={safeUrl}
         poster={safePosterUrl ?? undefined}
-        autoPlay
-        muted
-        playsInline
-        loop
-        preload="metadata"
-        aria-label={slot.label}
-        className="h-full w-full object-cover"
+        label={slot.label}
+        paused={isPaused}
+      />
+    );
+  }
+
+  if (slot.media_type === "fallback" && !safeUrl) {
+    return (
+      <FallbackSlotArtwork
+        slotKey={slotKey}
+        slotLabel={slot.label}
+        ringColor={ringColor}
+        secondaryColor={secondaryColor}
+        overlayVideo={isDesktop && !reducedMotion}
+        isPaused={isPaused}
       />
     );
   }
@@ -295,6 +411,7 @@ function SlotMedia({
   return (
     <FallbackSlotArtwork
       slotKey={slotKey}
+      slotLabel={slot.label}
       ringColor={ringColor}
       secondaryColor={secondaryColor}
       isLottiePreview={slot.media_type === "lottie" && Boolean(safeUrl) && isDesktop}
@@ -318,6 +435,7 @@ export function HeroShowcase({
     getReducedMotionSnapshot,
     getFalseServerSnapshot
   );
+  const [pausedSlots, setPausedSlots] = useState<Partial<Record<SlotKey, boolean>>>({});
 
   return (
     <MotionConfig reducedMotion="user">
@@ -338,7 +456,7 @@ export function HeroShowcase({
             </h2>
           </div>
           {description && (
-            <p className="text-xs text-slate-400">{description}</p>
+            <p className="text-xs text-zinc-400">{description}</p>
           )}
         </div>
 
@@ -347,6 +465,16 @@ export function HeroShowcase({
             const slot = slots[cfg.key];
             const subtitle = slot.subtitle?.trim() || cfg.subtitle;
             const linkTarget = resolveSlotHref(slot.href);
+            const safeUrl = isSafeSlotImageUrl(slot.media_url)
+              ? slot.media_url
+              : null;
+            const hasVideoLoop =
+              isDesktop &&
+              !reducedMotion &&
+              ((slot.media_type === "video" && Boolean(safeUrl)) ||
+                (slot.media_type === "fallback" && !safeUrl));
+            const isPaused = Boolean(pausedSlots[cfg.key]);
+
             const cardBody: ReactNode = (
               <>
                 <div className="relative aspect-[16/10] w-full overflow-hidden border-b border-white/10">
@@ -357,6 +485,7 @@ export function HeroShowcase({
                     secondaryColor={cfg.secondaryColor}
                     isDesktop={isDesktop}
                     reducedMotion={reducedMotion}
+                    isPaused={isPaused}
                   />
                   <div
                     className={`pointer-events-none absolute inset-0 bg-gradient-to-t ${cfg.accentFrom} ${cfg.accentTo} opacity-40`}
@@ -382,8 +511,33 @@ export function HeroShowcase({
                 key={cfg.key}
                 whileHover={{ y: -2 }}
                 transition={{ duration: 0.18, ease: [0.23, 1, 0.32, 1] }}
-                className="group commercial-card-glow overflow-hidden rounded-2xl border border-white/10 bg-[var(--bg-secondary)]"
+                className="group commercial-card-glow relative overflow-hidden rounded-2xl border border-white/10 bg-[var(--bg-secondary)]"
               >
+                {hasVideoLoop && (
+                  <button
+                    type="button"
+                    onClick={() =>
+                      setPausedSlots((prev) => ({
+                        ...prev,
+                        [cfg.key]: !prev[cfg.key],
+                      }))
+                    }
+                    aria-label={
+                      isPaused
+                        ? `Phát video ${slot.label}`
+                        : `Tạm dừng video ${slot.label}`
+                    }
+                    className="absolute top-2.5 right-2.5 z-20 inline-flex items-center gap-1 rounded-lg border border-white/15 bg-[var(--bg-primary)]/90 px-2 py-1 text-[11px] font-medium text-zinc-200 backdrop-blur-sm transition hover:border-[var(--accent-primary)]/60 hover:text-white focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent-primary)]"
+                  >
+                    {isPaused ? (
+                      <Play className="h-3 w-3" aria-hidden="true" />
+                    ) : (
+                      <Pause className="h-3 w-3" aria-hidden="true" />
+                    )}
+                    <span>{isPaused ? "Phát" : "Tạm dừng"}</span>
+                  </button>
+                )}
+
                 {linkTarget ? (
                   linkTarget.external ? (
                     <a

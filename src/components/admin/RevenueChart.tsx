@@ -47,24 +47,24 @@ export default function RevenueChart({ data }: RevenueChartProps) {
         >
           <defs>
             <linearGradient id="adminRevenueGrad" x1="0" y1="0" x2="0" y2="1">
-              <stop offset="5%" stopColor="#A855F7" stopOpacity={0.45} />
-              <stop offset="95%" stopColor="#A855F7" stopOpacity={0.02} />
+              <stop offset="5%" stopColor="#8B5CF6" stopOpacity={0.38} />
+              <stop offset="95%" stopColor="#8B5CF6" stopOpacity={0.02} />
             </linearGradient>
             <linearGradient id="adminDepositsGrad" x1="0" y1="0" x2="0" y2="1">
-              <stop offset="5%" stopColor="#3B82F6" stopOpacity={0.4} />
-              <stop offset="95%" stopColor="#3B82F6" stopOpacity={0.02} />
+              <stop offset="5%" stopColor="#10B981" stopOpacity={0.32} />
+              <stop offset="95%" stopColor="#10B981" stopOpacity={0.02} />
             </linearGradient>
           </defs>
-          <CartesianGrid stroke="rgba(255,255,255,0.08)" strokeDasharray="3 3" />
+          <CartesianGrid stroke="rgba(255,255,255,0.06)" strokeDasharray="3 3" />
           <XAxis
             dataKey="label"
-            stroke="#94A3B8"
+            stroke="#A1A1AA"
             fontSize={11}
             tickLine={false}
             axisLine={false}
           />
           <YAxis
-            stroke="#94A3B8"
+            stroke="#A1A1AA"
             fontSize={11}
             tickLine={false}
             axisLine={false}
@@ -73,10 +73,10 @@ export default function RevenueChart({ data }: RevenueChartProps) {
           />
           <Tooltip
             contentStyle={{
-              backgroundColor: "#0F0B1A",
-              borderColor: "rgba(255,255,255,0.12)",
+              backgroundColor: "#121217",
+              borderColor: "rgba(255,255,255,0.1)",
               borderRadius: "12px",
-              color: "#F8FAFC",
+              color: "#FAFAFA",
               fontSize: "12px",
             }}
             formatter={(value, name) => [
@@ -88,7 +88,7 @@ export default function RevenueChart({ data }: RevenueChartProps) {
             type="monotone"
             dataKey="revenue"
             name="revenue"
-            stroke="#A855F7"
+            stroke="#8B5CF6"
             strokeWidth={2}
             fill="url(#adminRevenueGrad)"
           />
@@ -96,7 +96,7 @@ export default function RevenueChart({ data }: RevenueChartProps) {
             type="monotone"
             dataKey="deposits"
             name="deposits"
-            stroke="#3B82F6"
+            stroke="#10B981"
             strokeWidth={2}
             fill="url(#adminDepositsGrad)"
           />

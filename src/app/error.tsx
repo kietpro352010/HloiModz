@@ -15,7 +15,7 @@ export default function ErrorPage({
   }, [error]);
 
   return (
-    <main className="flex min-h-screen items-center justify-center bg-[#06060A] px-6 py-16">
+    <main id="main-content" className="flex min-h-screen items-center justify-center bg-[#09090B] px-6 py-16">
       <div className="w-full max-w-md">
         <ErrorState onRetry={() => retry()} />
       </div>

@@ -19,6 +19,7 @@
     "bootstrap:admin": "node scripts/bootstrap-admin.mjs"
   },
   "dependencies": {
+    "@animate-ui/react": "^2.4.6",
     "@hookform/resolvers": "7.0.9",
     "@supabase/ssr": "0.12.7",
     "@supabase/supabase-js": "2.119.2",

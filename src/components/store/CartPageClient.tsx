@@ -28,6 +28,7 @@ import {
   syncCartProductsAction,
 } from "@/app/(store)/cart/actions";
 import { InlineQuickAuth } from "@/components/auth/InlineQuickAuth";
+import { ConfettiBurst } from "@/components/motion/ConfettiBurst";
 import { DirectQrCheckoutBox } from "@/components/store/DirectQrCheckoutBox";
 import {
   clearCart,
@@ -77,6 +78,7 @@ export function CartPageClient({
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [checkoutSuccess, setCheckoutSuccess] =
     useState<CheckoutCartActionSuccessData | null>(null);
+  const [celebrateTrigger, setCelebrateTrigger] = useState(0);
   const [isPending, startTransition] = useTransition();
   const hasSyncedCatalogRef = useRef(false);
 
@@ -214,6 +216,7 @@ export function CartPageClient({
       clearCart();
       setLiveBalance(res.data.balanceAfter);
       setCheckoutSuccess(res.data);
+      setCelebrateTrigger((n) => n + 1);
       router.refresh();
     });
   }, [
@@ -246,7 +249,9 @@ export function CartPageClient({
 
   if (checkoutSuccess) {
     return (
-      <div className="mx-auto max-w-3xl space-y-6 rounded-2xl border border-emerald-500/30 bg-[var(--bg-secondary)] p-6 sm:p-8">
+      <>
+        <ConfettiBurst trigger={celebrateTrigger} />
+        <div className="mx-auto max-w-3xl space-y-6 rounded-2xl border border-emerald-500/30 bg-[var(--bg-secondary)] p-6 sm:p-8">
         <div className="flex items-start gap-3">
           <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border border-emerald-400/40 bg-emerald-500/15 text-emerald-300">
             <CheckCircle2 className="h-6 w-6" aria-hidden="true" />
@@ -306,19 +311,20 @@ export function CartPageClient({
         <div className="flex flex-wrap gap-3 pt-2">
           <Link
             href="/library"
-            className="inline-flex min-h-10 items-center gap-2 rounded-xl bg-emerald-500 px-4 py-2 text-xs font-bold text-slate-950 transition hover:brightness-110"
+            className="inline-flex min-h-10 items-center gap-2 rounded-xl bg-emerald-500 px-4 py-2 text-xs font-bold text-zinc-950 transition hover:bg-emerald-400 active:scale-[0.98]"
           >
             <ShoppingBag className="h-4 w-4" aria-hidden="true" />
             <span>Mở Kho đã mua (/library)</span>
           </Link>
           <Link
             href="/orders"
-            className="inline-flex min-h-10 items-center gap-2 rounded-xl border border-white/15 bg-[var(--bg-primary)] px-4 py-2 text-xs font-semibold text-slate-200 hover:border-white/30"
+            className="inline-flex min-h-10 items-center gap-2 rounded-xl border border-white/15 bg-[var(--bg-primary)] px-4 py-2 text-xs font-semibold text-zinc-200 hover:border-white/30"
           >
             <span>Tất cả đơn hàng</span>
           </Link>
         </div>
       </div>
+      </>
     );
   }
 

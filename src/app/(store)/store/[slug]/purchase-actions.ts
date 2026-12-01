@@ -1,13 +1,11 @@
 "use server";
 
-import { revalidatePath } from "next/cache";
 import { AuthorizationError, requireUser } from "@/lib/auth/guards";
 import { getOptionalAuthContextFast } from "@/lib/auth/optional-auth";
-import { dispatchAdminAlert } from "@/lib/notifications/admin-alerts";
+import { finalizeCheckoutSideEffects } from "@/lib/orders/post-checkout";
 import { getSiteSettings } from "@/lib/settings/site-settings";
 import { tryCreateClient } from "@/lib/supabase/server";
 import type { Json } from "@/lib/supabase/types";
-import { runAfterResponse } from "@/lib/utils/after-response";
 import { mapRpcErrorToVietnamese } from "@/lib/utils/errors";
 import { checkRateLimit, getClientIp } from "@/lib/utils/rate-limit";
 import {
@@ -24,23 +22,6 @@ import type { BankInfoSettings } from "@/lib/validation/settings";
 export type PurchaseProductActionInput = PurchaseProductInput & {
   productSlug?: string;
 };
-
-function safeRevalidatePath(targetPath: string): void {
-  try {
-    revalidatePath(targetPath);
-  } catch {
-    // Ignore outside Next.js request context (e.g. unit test execution)
-  }
-}
-
-async function safeInvalidateCatalogCache(): Promise<void> {
-  try {
-    const { invalidateCatalogCache } = await import("@/lib/catalog/store-catalog");
-    invalidateCatalogCache();
-  } catch {
-    // Ignore outside Next.js cache context (e.g. unit test execution with partial next/cache mock)
-  }
-}
 
 export async function validateCouponPreviewAction(input: {
   couponCode: string;
@@ -201,54 +182,20 @@ export async function purchaseProductAction(
     };
   }
 
-  if (!parsedRpc.data.idempotent) {
-    runAfterResponse(async () => {
-      await dispatchAdminAlert({
-        kind: "order",
-        title: `Đơn hàng mới ${parsedRpc.data.order_code}`,
-        lines: [
-          `Số lượng: x${parsedRpc.data.quantity} • Tổng tiền: ${parsedRpc.data.total_amount.toLocaleString("vi-VN")} ₫`,
-          `Trạng thái: ${parsedRpc.data.status}${parsedRpc.data.is_preorder ? " (Đặt trước)" : ""}`,
-        ],
-      });
-
-      if (typeof supabase.from === "function") {
-        const { data: prod } = await supabase
-          .from("products_public")
-          .select("name, product_mode, available_keys, low_stock_threshold")
-          .eq("id", parsed.data.productId)
-          .maybeSingle();
-
-        if (
-          prod &&
-          prod.product_mode === "paid_auto" &&
-          prod.low_stock_threshold > 0 &&
-          prod.available_keys <= prod.low_stock_threshold
-        ) {
-          await dispatchAdminAlert({
-            kind: "low_stock",
-            title: `Cảnh báo sắp hết hàng: ${prod.name}`,
-            lines: [
-              `Tồn kho còn: ${prod.available_keys} key (ngưỡng <= ${prod.low_stock_threshold}).`,
-            ],
-          });
-        }
-      }
-    });
-  }
-
-  await safeInvalidateCatalogCache();
-  safeRevalidatePath("/");
-  safeRevalidatePath("/orders");
-  safeRevalidatePath("/library");
-  safeRevalidatePath("/store");
-  safeRevalidatePath("/status");
-  safeRevalidatePath("/transactions");
-
-  const slug = input.productSlug?.trim();
-  if (slug && /^[a-z0-9-]+$/i.test(slug)) {
-    safeRevalidatePath(`/store/${slug}`);
-  }
+  await finalizeCheckoutSideEffects({
+    idempotent: parsedRpc.data.idempotent,
+    client: supabase,
+    orderAlert: {
+      kind: "order",
+      title: `Đơn hàng mới ${parsedRpc.data.order_code}`,
+      lines: [
+        `Số lượng: x${parsedRpc.data.quantity} • Tổng tiền: ${parsedRpc.data.total_amount.toLocaleString("vi-VN")} ₫`,
+        `Trạng thái: ${parsedRpc.data.status}${parsedRpc.data.is_preorder ? " (Đặt trước)" : ""}`,
+      ],
+    },
+    productIds: [parsed.data.productId],
+    productSlugs: input.productSlug ? [input.productSlug] : [],
+  });
 
   return {
     ok: true,

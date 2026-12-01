@@ -22,6 +22,7 @@ import Image from "next/image";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useState, type ReactNode } from "react";
+import { GlidingPillIndicator } from "@/components/motion/MotionPrimitives";
 import { useCartItemCount } from "@/lib/store/cart";
 
 export interface StoreHeaderProps {
@@ -152,13 +153,19 @@ export function StoreHeader({
                   aria-current={isActive ? "page" : undefined}
                   className={`${
                     item.desktopTier === "xl" ? "hidden xl:inline-flex" : "inline-flex"
-                  } shrink-0 whitespace-nowrap items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-xs font-medium transition-colors xl:px-3 ${
+                  } relative shrink-0 whitespace-nowrap items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-xs font-medium transition-colors xl:px-3 ${
                     isActive
-                      ? "bg-white/[0.08] text-white"
+                      ? "text-white"
                       : "text-zinc-400 hover:bg-white/[0.04] hover:text-zinc-100"
                   }`}
                 >
-                  <span>{item.label}</span>
+                  {isActive && (
+                    <GlidingPillIndicator
+                      layoutId="store-desktop-nav"
+                      className="absolute inset-0 rounded-lg bg-white/[0.08]"
+                    />
+                  )}
+                  <span className="relative z-10">{item.label}</span>
                 </Link>
               );
             })}

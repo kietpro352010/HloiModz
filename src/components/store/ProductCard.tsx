@@ -169,7 +169,7 @@ export function ProductCard({ product, categoryName }: ProductCardProps) {
             alt={product.name}
             fill
             sizes="(max-width: 640px) 100vw, (max-width: 1024px) 50vw, 33vw"
-            className="object-cover transition-transform duration-300 group-hover:scale-105"
+            className="object-cover transition-transform duration-300 group-hover:scale-[1.03]"
           />
         ) : (
           <div className="flex h-full w-full items-center justify-center bg-[radial-gradient(circle_at_top,rgba(139,92,246,0.16),transparent_68%)]">
@@ -382,7 +382,7 @@ export function ProductCard({ product, categoryName }: ProductCardProps) {
 
             <Link
               href={`/store/${product.slug}`}
-              className={`inline-flex h-9 shrink-0 items-center justify-center gap-1.5 whitespace-nowrap rounded-lg px-3.5 text-xs font-semibold transition hover:brightness-110 ${
+              className={`inline-flex h-9 shrink-0 items-center justify-center gap-1.5 whitespace-nowrap rounded-lg px-3.5 text-xs font-semibold transition hover:brightness-110 active:scale-[0.98] ${
                 isMaintenance
                   ? "border border-white/10 bg-white/5 text-slate-300"
                   : isFreeMode

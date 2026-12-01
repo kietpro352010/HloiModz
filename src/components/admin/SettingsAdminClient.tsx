@@ -358,10 +358,10 @@ export function SettingsAdminClient({
               </h2>
             </div>
 
-          <div className="space-y-3 rounded-xl border border-white/10 bg-[#06060A] p-4">
+          <div className="space-y-3 rounded-xl border border-white/10 bg-[#09090B] p-4">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div className="flex items-center gap-2">
-                <ImageIcon className="h-4 w-4 text-[#A855F7]" />
+                <ImageIcon className="h-4 w-4 text-[#8B5CF6]" />
                 <span className="font-semibold text-slate-200">
                   Logo thương hiệu (logo_url)
                 </span>
@@ -379,7 +379,7 @@ export function SettingsAdminClient({
             </div>
 
             <div className="flex flex-wrap items-center gap-4">
-              <div className="flex h-14 w-14 shrink-0 items-center justify-center overflow-hidden rounded-xl border border-white/10 bg-[#0F0B1A]">
+              <div className="flex h-14 w-14 shrink-0 items-center justify-center overflow-hidden rounded-xl border border-white/10 bg-[#121217]">
                 {isSafePreviewUrl(logoUrl) ? (
                   <Image
                     src={logoUrl.trim()}
@@ -390,7 +390,7 @@ export function SettingsAdminClient({
                     className="h-full w-full object-contain"
                   />
                 ) : (
-                  <ShieldCheck className="h-6 w-6 text-[#A855F7]" />
+                  <ShieldCheck className="h-6 w-6 text-[#8B5CF6]" />
                 )}
               </div>
 
@@ -401,9 +401,9 @@ export function SettingsAdminClient({
                     value={logoUrl}
                     onChange={(e) => setLogoUrl(e.target.value)}
                     placeholder="https://... hoặc /logo.png (để trống dùng biểu tượng mặc định)"
-                    className="min-w-[200px] flex-1 rounded-xl border border-white/10 bg-[#0F0B1A] px-3 py-2 font-mono text-[#F8FAFC]"
+                    className="min-w-[200px] flex-1 rounded-xl border border-white/10 bg-[#121217] px-3 py-2 font-mono text-[#FAFAFA]"
                   />
-                  <label className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl border border-[#A855F7]/40 bg-[#A855F7]/15 px-3 py-2 font-medium text-purple-200 hover:bg-[#A855F7]/25">
+                  <label className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl border border-[#8B5CF6]/40 bg-[#8B5CF6]/15 px-3 py-2 font-medium text-purple-200 hover:bg-[#8B5CF6]/25">
                     {uploadingAsset === "logo" ? (
                       <Loader2 className="h-3.5 w-3.5 animate-spin" />
                     ) : (
@@ -438,10 +438,10 @@ export function SettingsAdminClient({
           </div>
 
           <div className="grid gap-4 sm:grid-cols-2">
-            <div className="space-y-2.5 rounded-xl border border-white/10 bg-[#06060A] p-4">
+            <div className="space-y-2.5 rounded-xl border border-white/10 bg-[#09090B] p-4">
               <div className="flex items-center justify-between gap-2">
                 <div className="flex items-center gap-2">
-                  <Globe className="h-4 w-4 text-[#A855F7]" />
+                  <Globe className="h-4 w-4 text-[#8B5CF6]" />
                   <span className="font-semibold text-slate-200">
                     Favicon trình duyệt (favicon_url)
                   </span>
@@ -458,7 +458,7 @@ export function SettingsAdminClient({
                 )}
               </div>
               <div className="flex items-center gap-3">
-                <div className="flex h-11 w-11 shrink-0 items-center justify-center overflow-hidden rounded-xl border border-white/10 bg-[#0F0B1A]">
+                <div className="flex h-11 w-11 shrink-0 items-center justify-center overflow-hidden rounded-xl border border-white/10 bg-[#121217]">
                   {isSafePreviewUrl(faviconUrl) ? (
                     <Image
                       src={faviconUrl.trim()}
@@ -478,9 +478,9 @@ export function SettingsAdminClient({
                     value={faviconUrl}
                     onChange={(e) => setFaviconUrl(e.target.value)}
                     placeholder="https://... hoặc /favicon.ico"
-                    className="w-full rounded-xl border border-white/10 bg-[#0F0B1A] px-3 py-1.5 font-mono text-[#F8FAFC]"
+                    className="w-full rounded-xl border border-white/10 bg-[#121217] px-3 py-1.5 font-mono text-[#FAFAFA]"
                   />
-                  <label className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl border border-white/15 bg-[#0F0B1A] px-2.5 py-1.5 text-[11px] font-medium text-slate-200 hover:border-[#A855F7]/50">
+                  <label className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl border border-white/15 bg-[#121217] px-2.5 py-1.5 text-[11px] font-medium text-slate-200 hover:border-[#8B5CF6]/50">
                     {uploadingAsset === "favicon" ? (
                       <Loader2 className="h-3.5 w-3.5 animate-spin" />
                     ) : (
@@ -509,7 +509,7 @@ export function SettingsAdminClient({
               </div>
             </div>
 
-            <div className="space-y-2.5 rounded-xl border border-white/10 bg-[#06060A] p-4">
+            <div className="space-y-2.5 rounded-xl border border-white/10 bg-[#09090B] p-4">
               <div className="flex items-center justify-between gap-2">
                 <div className="flex items-center gap-2">
                   <ImageIcon className="h-4 w-4 text-[#3B82F6]" />
@@ -529,7 +529,7 @@ export function SettingsAdminClient({
                 )}
               </div>
               <div className="flex items-center gap-3">
-                <div className="flex h-11 w-16 shrink-0 items-center justify-center overflow-hidden rounded-xl border border-white/10 bg-[#0F0B1A]">
+                <div className="flex h-11 w-16 shrink-0 items-center justify-center overflow-hidden rounded-xl border border-white/10 bg-[#121217]">
                   {isSafePreviewUrl(ogImageUrl) ? (
                     <Image
                       src={ogImageUrl.trim()}
@@ -549,9 +549,9 @@ export function SettingsAdminClient({
                     value={ogImageUrl}
                     onChange={(e) => setOgImageUrl(e.target.value)}
                     placeholder="https://... (ảnh thumbnail 1200×630 khi gửi link)"
-                    className="w-full rounded-xl border border-white/10 bg-[#0F0B1A] px-3 py-1.5 font-mono text-[#F8FAFC]"
+                    className="w-full rounded-xl border border-white/10 bg-[#121217] px-3 py-1.5 font-mono text-[#FAFAFA]"
                   />
-                  <label className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl border border-white/15 bg-[#0F0B1A] px-2.5 py-1.5 text-[11px] font-medium text-slate-200 hover:border-[#3B82F6]/50">
+                  <label className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl border border-white/15 bg-[#121217] px-2.5 py-1.5 text-[11px] font-medium text-slate-200 hover:border-[#3B82F6]/50">
                     {uploadingAsset === "og" ? (
                       <Loader2 className="h-3.5 w-3.5 animate-spin" />
                     ) : (
@@ -591,7 +591,7 @@ export function SettingsAdminClient({
                 required
                 value={storeName}
                 onChange={(e) => setStoreName(e.target.value)}
-                className="w-full rounded-xl border border-white/10 bg-[#06060A] px-3 py-2 text-[#F8FAFC]"
+                className="w-full rounded-xl border border-white/10 bg-[#09090B] px-3 py-2 text-[#FAFAFA]"
               />
             </div>
             <div className="space-y-1">
@@ -603,12 +603,12 @@ export function SettingsAdminClient({
                 required
                 value={storeTagline}
                 onChange={(e) => setStoreTagline(e.target.value)}
-                className="w-full rounded-xl border border-white/10 bg-[#06060A] px-3 py-2 text-[#F8FAFC]"
+                className="w-full rounded-xl border border-white/10 bg-[#09090B] px-3 py-2 text-[#FAFAFA]"
               />
             </div>
           </div>
 
-          <div className="space-y-3 rounded-xl border border-white/10 bg-[#06060A] p-4">
+          <div className="space-y-3 rounded-xl border border-white/10 bg-[#09090B] p-4">
             <label className="flex items-center gap-2 font-medium text-slate-200">
               <input
                 type="checkbox"
@@ -626,7 +626,7 @@ export function SettingsAdminClient({
                 required
                 value={maintenanceMessage}
                 onChange={(e) => setMaintenanceMessage(e.target.value)}
-                className="w-full rounded-xl border border-white/10 bg-[#0F0B1A] px-3 py-2 text-[#F8FAFC]"
+                className="w-full rounded-xl border border-white/10 bg-[#121217] px-3 py-2 text-[#FAFAFA]"
               />
             </div>
           </div>
@@ -829,7 +829,7 @@ export function SettingsAdminClient({
                 </div>
               </div>
 
-          <label className="flex items-center gap-2 rounded-xl border border-white/10 bg-[#06060A] p-3 font-medium text-slate-200">
+          <label className="flex items-center gap-2 rounded-xl border border-white/10 bg-[#09090B] p-3 font-medium text-slate-200">
             <input
               type="checkbox"
               checked={bankInfo.enabled}
@@ -854,7 +854,7 @@ export function SettingsAdminClient({
                 onChange={(e) =>
                   setBankInfo((prev) => ({ ...prev, bank_code: e.target.value }))
                 }
-                className="w-full rounded-xl border border-white/10 bg-[#06060A] px-3 py-2 text-[#F8FAFC]"
+                className="w-full rounded-xl border border-white/10 bg-[#09090B] px-3 py-2 text-[#FAFAFA]"
               >
                 <option value="">Tự động nhận diện từ tên</option>
                 {VIETQR_SUPPORTED_BANKS.map((bank) => (
@@ -884,7 +884,7 @@ export function SettingsAdminClient({
                   setBankInfo((prev) => ({ ...prev, bank_name: e.target.value }))
                 }
                 placeholder="VD: Vietcombank / MB Bank"
-                className="w-full rounded-xl border border-white/10 bg-[#06060A] px-3 py-2 text-[#F8FAFC]"
+                className="w-full rounded-xl border border-white/10 bg-[#09090B] px-3 py-2 text-[#FAFAFA]"
               />
             </div>
             <div className="space-y-1">
@@ -902,7 +902,7 @@ export function SettingsAdminClient({
                   }))
                 }
                 placeholder="VD: 0123456789"
-                className="w-full rounded-xl border border-white/10 bg-[#06060A] px-3 py-2 font-mono text-[#F8FAFC]"
+                className="w-full rounded-xl border border-white/10 bg-[#09090B] px-3 py-2 font-mono text-[#FAFAFA]"
               />
             </div>
             <div className="space-y-1">
@@ -920,12 +920,12 @@ export function SettingsAdminClient({
                   }))
                 }
                 placeholder="VD: NGUYEN VAN A"
-                className="w-full rounded-xl border border-white/10 bg-[#06060A] px-3 py-2 text-[#F8FAFC]"
+                className="w-full rounded-xl border border-white/10 bg-[#09090B] px-3 py-2 text-[#FAFAFA]"
               />
             </div>
           </div>
 
-          <div className="space-y-3 rounded-xl border border-white/10 bg-[#06060A] p-4">
+          <div className="space-y-3 rounded-xl border border-white/10 bg-[#09090B] p-4">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div className="flex items-center gap-2">
                 <QrCode className="h-4 w-4 text-[#3B82F6]" />
@@ -948,7 +948,7 @@ export function SettingsAdminClient({
             </div>
 
             <div className="flex flex-wrap items-center gap-4">
-              <div className="flex h-24 w-24 shrink-0 items-center justify-center overflow-hidden rounded-xl border border-white/10 bg-[#0F0B1A]">
+              <div className="flex h-24 w-24 shrink-0 items-center justify-center overflow-hidden rounded-xl border border-white/10 bg-[#121217]">
                 {isSafePreviewUrl(bankInfo.qr_image_url ?? "") ? (
                   <Image
                     src={(bankInfo.qr_image_url ?? "").trim()}
@@ -975,7 +975,7 @@ export function SettingsAdminClient({
                       }))
                     }
                     placeholder="https://... (URL ảnh VietQR / QR ngân hàng)"
-                    className="min-w-[200px] flex-1 rounded-xl border border-white/10 bg-[#0F0B1A] px-3 py-2 font-mono text-[#F8FAFC]"
+                    className="min-w-[200px] flex-1 rounded-xl border border-white/10 bg-[#121217] px-3 py-2 font-mono text-[#FAFAFA]"
                   />
                   <label className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl border border-[#3B82F6]/40 bg-[#3B82F6]/15 px-3 py-2 font-medium text-blue-200 hover:bg-[#3B82F6]/25">
                     {uploadingAsset === "qr" ? (
@@ -1028,7 +1028,7 @@ export function SettingsAdminClient({
               onChange={(e) =>
                 setBankInfo((prev) => ({ ...prev, note: e.target.value }))
               }
-              className="w-full rounded-xl border border-white/10 bg-[#06060A] px-3 py-2 text-[#F8FAFC]"
+              className="w-full rounded-xl border border-white/10 bg-[#09090B] px-3 py-2 text-[#FAFAFA]"
             />
           </div>
             </section>
@@ -1065,7 +1065,7 @@ export function SettingsAdminClient({
                   }))
                 }
                 placeholder="Giao License Key tự động 24/7."
-                className="w-full rounded-xl border border-white/10 bg-[#06060A] px-3 py-2 text-[#F8FAFC]"
+                className="w-full rounded-xl border border-white/10 bg-[#09090B] px-3 py-2 text-[#FAFAFA]"
               />
             </div>
             <div className="space-y-1">
@@ -1083,12 +1083,12 @@ export function SettingsAdminClient({
                   }))
                 }
                 placeholder="Tuân thủ bảo vệ dữ liệu cá nhân theo Nghị định 13/2023/NĐ-CP."
-                className="w-full rounded-xl border border-white/10 bg-[#06060A] px-3 py-2 text-[#F8FAFC]"
+                className="w-full rounded-xl border border-white/10 bg-[#09090B] px-3 py-2 text-[#FAFAFA]"
               />
             </div>
           </div>
 
-          <div className="space-y-3 rounded-xl border border-white/10 bg-[#06060A] p-4">
+          <div className="space-y-3 rounded-xl border border-white/10 bg-[#09090B] p-4">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <p className="font-semibold text-slate-200">
                 Liên kết chân trang tùy chỉnh ({footer.custom_links.length}/6)
@@ -1105,7 +1105,7 @@ export function SettingsAdminClient({
                     ],
                   }))
                 }
-                className="inline-flex items-center gap-1 rounded-xl border border-[#A855F7]/40 bg-[#A855F7]/15 px-3 py-1.5 font-medium text-purple-200 hover:bg-[#A855F7]/25 disabled:opacity-50"
+                className="inline-flex items-center gap-1 rounded-xl border border-[#8B5CF6]/40 bg-[#8B5CF6]/15 px-3 py-1.5 font-medium text-purple-200 hover:bg-[#8B5CF6]/25 disabled:opacity-50"
               >
                 <Plus className="h-3.5 w-3.5" />
                 <span>Thêm liên kết chân trang</span>
@@ -1138,7 +1138,7 @@ export function SettingsAdminClient({
                         }));
                       }}
                       placeholder="Nhãn hiển thị (VD: Hướng dẫn cài đặt)"
-                      className="rounded-xl border border-white/10 bg-[#0F0B1A] px-3 py-2 text-[#F8FAFC]"
+                      className="rounded-xl border border-white/10 bg-[#121217] px-3 py-2 text-[#FAFAFA]"
                     />
                     <input
                       type="text"
@@ -1155,7 +1155,7 @@ export function SettingsAdminClient({
                         }));
                       }}
                       placeholder="/huong-dan hoặc https://..."
-                      className="rounded-xl border border-white/10 bg-[#0F0B1A] px-3 py-2 font-mono text-[#F8FAFC]"
+                      className="rounded-xl border border-white/10 bg-[#121217] px-3 py-2 font-mono text-[#FAFAFA]"
                     />
                     <button
                       type="button"
@@ -1196,7 +1196,7 @@ export function SettingsAdminClient({
               onChange={(e) =>
                 setPolicies((prev) => ({ ...prev, terms_md: e.target.value }))
               }
-              className="w-full rounded-xl border border-white/10 bg-[#06060A] px-3 py-2 font-mono text-[#F8FAFC]"
+              className="w-full rounded-xl border border-white/10 bg-[#09090B] px-3 py-2 font-mono text-[#FAFAFA]"
             />
           </div>
 
@@ -1210,7 +1210,7 @@ export function SettingsAdminClient({
               onChange={(e) =>
                 setPolicies((prev) => ({ ...prev, privacy_md: e.target.value }))
               }
-              className="w-full rounded-xl border border-white/10 bg-[#06060A] px-3 py-2 font-mono text-[#F8FAFC]"
+              className="w-full rounded-xl border border-white/10 bg-[#09090B] px-3 py-2 font-mono text-[#FAFAFA]"
             />
           </div>
 
@@ -1224,7 +1224,7 @@ export function SettingsAdminClient({
               onChange={(e) =>
                 setPolicies((prev) => ({ ...prev, refund_md: e.target.value }))
               }
-              className="w-full rounded-xl border border-white/10 bg-[#06060A] px-3 py-2 font-mono text-[#F8FAFC]"
+              className="w-full rounded-xl border border-white/10 bg-[#09090B] px-3 py-2 font-mono text-[#FAFAFA]"
             />
           </div>
 
@@ -1270,7 +1270,7 @@ export function SettingsAdminClient({
             </div>
 
             <div className="grid gap-4 lg:grid-cols-2">
-              <div className="space-y-3 rounded-xl border border-cyan-500/25 bg-[#06060A] p-4">
+              <div className="space-y-3 rounded-xl border border-cyan-500/25 bg-[#09090B] p-4">
                 <div className="flex items-center justify-between gap-2">
                   <label className="inline-flex items-center gap-2 font-semibold text-cyan-200">
                     <input
@@ -1310,7 +1310,7 @@ export function SettingsAdminClient({
                       }))
                     }
                     placeholder="123456789:ABCdefGHIjklMNO..."
-                    className="w-full rounded-xl border border-white/10 bg-[#0F0B1A] px-3 py-2 font-mono text-[#F8FAFC]"
+                    className="w-full rounded-xl border border-white/10 bg-[#121217] px-3 py-2 font-mono text-[#FAFAFA]"
                   />
                 </div>
 
@@ -1328,12 +1328,12 @@ export function SettingsAdminClient({
                       }))
                     }
                     placeholder="-1001234567890"
-                    className="w-full rounded-xl border border-white/10 bg-[#0F0B1A] px-3 py-2 font-mono text-[#F8FAFC]"
+                    className="w-full rounded-xl border border-white/10 bg-[#121217] px-3 py-2 font-mono text-[#FAFAFA]"
                   />
                 </div>
               </div>
 
-              <div className="space-y-3 rounded-xl border border-indigo-500/25 bg-[#06060A] p-4">
+              <div className="space-y-3 rounded-xl border border-indigo-500/25 bg-[#09090B] p-4">
                 <div className="flex items-center justify-between gap-2">
                   <label className="inline-flex items-center gap-2 font-semibold text-indigo-200">
                     <input
@@ -1373,13 +1373,13 @@ export function SettingsAdminClient({
                       }))
                     }
                     placeholder="https://discord.com/api/webhooks/..."
-                    className="w-full rounded-xl border border-white/10 bg-[#0F0B1A] px-3 py-2 font-mono text-[#F8FAFC]"
+                    className="w-full rounded-xl border border-white/10 bg-[#121217] px-3 py-2 font-mono text-[#FAFAFA]"
                   />
                 </div>
               </div>
             </div>
 
-            <div className="space-y-2 rounded-xl border border-white/10 bg-[#06060A] p-4">
+            <div className="space-y-2 rounded-xl border border-white/10 bg-[#09090B] p-4">
               <p className="font-semibold text-slate-200">
                 Loại sự kiện gửi cảnh báo về Bot
               </p>
@@ -1399,7 +1399,7 @@ export function SettingsAdminClient({
                 ].map((ev) => (
                   <label
                     key={ev.key}
-                    className="inline-flex items-center gap-2 rounded-lg border border-white/10 bg-[#0F0B1A] px-3 py-2 text-slate-200"
+                    className="inline-flex items-center gap-2 rounded-lg border border-white/10 bg-[#121217] px-3 py-2 text-slate-200"
                   >
                     <input
                       type="checkbox"

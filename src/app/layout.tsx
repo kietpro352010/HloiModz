@@ -1,7 +1,8 @@
 import type { Metadata } from "next";
 import { Be_Vietnam_Pro, JetBrains_Mono } from "next/font/google";
 import type { CSSProperties } from "react";
-import { getSiteBaseUrl } from "@/lib/seo/site-url";
+import { AppMotionProvider } from "@/components/motion/MotionPrimitives";
+import { buildAbsoluteUrl, getSiteBaseUrl } from "@/lib/seo/site-url";
 import { getSafeThemeCssVars, getSiteSettings } from "@/lib/settings/site-settings";
 import "./globals.css";
 
@@ -23,6 +24,9 @@ export async function generateMetadata(): Promise<Metadata> {
   const settings = await getSiteSettings();
   const baseUrl = getSiteBaseUrl();
   const titleDefault = `${settings.store_name} — ${settings.store_tagline}`;
+  const ogFallbackUrl = buildAbsoluteUrl("/opengraph-image");
+  const primaryOgImage = settings.og_image_url || ogFallbackUrl;
+
   return {
     metadataBase: new URL(baseUrl),
     title: {
@@ -49,13 +53,22 @@ export async function generateMetadata(): Promise<Metadata> {
       siteName: settings.store_name,
       title: titleDefault,
       description: settings.store_tagline,
-      images: settings.og_image_url ? [{ url: settings.og_image_url }] : undefined,
+      images: settings.og_image_url
+        ? [{ url: settings.og_image_url }]
+        : [
+            {
+              url: ogFallbackUrl,
+              width: 1200,
+              height: 630,
+              alt: settings.store_name,
+            },
+          ],
     },
     twitter: {
-      card: settings.og_image_url ? "summary_large_image" : "summary",
+      card: "summary_large_image",
       title: titleDefault,
       description: settings.store_tagline,
-      images: settings.og_image_url ? [settings.og_image_url] : undefined,
+      images: [primaryOgImage],
     },
   };
 }
@@ -71,7 +84,7 @@ export default async function RootLayout({ children }: LayoutProps<"/">) {
       className={`${beVietnamPro.variable} ${jetbrainsMono.variable} h-full antialiased`}
     >
       <body className="min-h-full flex flex-col bg-[var(--bg-primary)] text-[var(--text-primary)] font-sans selection:bg-[var(--accent-primary)]/30 selection:text-white">
-        {children}
+        <AppMotionProvider>{children}</AppMotionProvider>
       </body>
     </html>
   );

@@ -1,4 +1,5 @@
 import { NextResponse, type NextRequest } from "next/server";
+import { readBoundedJsonBody } from "@/lib/http/request-guard";
 import { dispatchAdminAlert } from "@/lib/notifications/admin-alerts";
 import {
   isBankWebhookConfigured,
@@ -7,6 +8,7 @@ import {
 } from "@/lib/payments/bank-webhook";
 import { tryCreateAdminClient } from "@/lib/supabase/admin";
 import type { Json } from "@/lib/supabase/types";
+import { runAfterResponse } from "@/lib/utils/after-response";
 
 interface WebhookProcessItemResult {
   bankRef: string;
@@ -51,15 +53,21 @@ export async function POST(request: NextRequest) {
     );
   }
 
-  let body: unknown;
-  try {
-    body = await request.json();
-  } catch {
+  const parsedBody = await readBoundedJsonBody(request, 131_072);
+  if (!parsedBody.ok) {
     return NextResponse.json(
-      { success: false, error: "invalid json payload" },
-      { status: 400 }
+      {
+        success: false,
+        error:
+          parsedBody.reason === "payload_too_large"
+            ? "payload too large"
+            : "invalid json payload",
+      },
+      { status: parsedBody.status }
     );
   }
+
+  const body = parsedBody.data;
 
   const events = parseBankWebhookPayload(body);
   if (events.length === 0) {
@@ -234,14 +242,16 @@ export async function POST(request: NextRequest) {
             ? ` (Chuyển thiếu ${Math.abs(diff).toLocaleString("vi-VN")} ₫)`
             : "";
 
-      void dispatchAdminAlert({
-        kind: "deposit",
-        title: `Nạp ví tự động +${event.amount.toLocaleString("vi-VN")} ₫${diffTag}`,
-        lines: [
-          `Kênh: ${event.provider.toUpperCase()} • Mã CK: ${pendingDeposit.transfer_note ?? pendingDeposit.app_trans_id}`,
-          `Ref: ${event.bankRef}`,
-        ],
-      });
+      runAfterResponse(() =>
+        dispatchAdminAlert({
+          kind: "deposit",
+          title: `Nạp ví tự động +${event.amount.toLocaleString("vi-VN")} ₫${diffTag}`,
+          lines: [
+            `Kênh: ${event.provider.toUpperCase()} • Mã CK: ${pendingDeposit.transfer_note ?? pendingDeposit.app_trans_id}`,
+            `Ref: ${event.bankRef}`,
+          ],
+        })
+      );
     }
 
     results.push({

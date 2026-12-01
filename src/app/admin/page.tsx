@@ -19,6 +19,7 @@ import {
 import Link from "next/link";
 import { Suspense } from "react";
 import { PageSectionSkeleton } from "@/components/shared/PageSectionSkeleton";
+import { AnimatedMetricValue } from "@/components/motion/MotionPrimitives";
 import type { DailyRevenuePoint } from "@/components/admin/RevenueChart";
 import { RevenueChartLoader } from "@/components/admin/RevenueChartLoader";
 import { ErrorState } from "@/components/shared/ErrorState";
@@ -494,7 +495,7 @@ async function AdminDashboardContent() {
             <TrendingUp className="h-4 w-4 text-[#8B5CF6]" />
           </div>
           <p className="mt-2 font-mono text-xl font-bold text-[#FAFAFA] tabular-nums">
-            {totalRevenue.toLocaleString("vi-VN")} ₫
+            <AnimatedMetricValue value={totalRevenue} suffix=" ₫" />
           </p>
         </div>
 
@@ -508,7 +509,8 @@ async function AdminDashboardContent() {
               netProfit >= 0 ? "text-emerald-300" : "text-rose-300"
             }`}
           >
-            {netProfit.toLocaleString("vi-VN")} ₫
+            {netProfit < 0 ? "-" : ""}
+            <AnimatedMetricValue value={Math.abs(netProfit)} suffix=" ₫" />
           </p>
           <p className="mt-1 font-mono text-[11px] text-zinc-400 tabular-nums">
             Giá vốn đã xuất: {totalCost.toLocaleString("vi-VN")} ₫
@@ -521,7 +523,7 @@ async function AdminDashboardContent() {
             <ShoppingBag className="h-4 w-4 text-emerald-400" />
           </div>
           <p className="mt-2 font-mono text-xl font-bold text-[#FAFAFA] tabular-nums">
-            {completedOrdersCount.toLocaleString("vi-VN")}
+            <AnimatedMetricValue value={completedOrdersCount} />
           </p>
           {refundedOrdersCount > 0 && (
             <p className="mt-1 text-[11px] text-zinc-400">
@@ -536,7 +538,7 @@ async function AdminDashboardContent() {
             <Wallet className="h-4 w-4 text-indigo-400" />
           </div>
           <p className="mt-2 font-mono text-xl font-bold text-[#FAFAFA] tabular-nums">
-            {totalDepositsPaid.toLocaleString("vi-VN")} ₫
+            <AnimatedMetricValue value={totalDepositsPaid} suffix=" ₫" />
           </p>
         </div>
 
@@ -546,7 +548,7 @@ async function AdminDashboardContent() {
             <Package className="h-4 w-4 text-amber-400" />
           </div>
           <p className="mt-2 font-mono text-xl font-bold text-[#FAFAFA] tabular-nums">
-            {activeProductsCount.toLocaleString("vi-VN")}
+            <AnimatedMetricValue value={activeProductsCount} />
           </p>
         </div>
 
@@ -556,7 +558,7 @@ async function AdminDashboardContent() {
             <Users className="h-4 w-4 text-violet-300" />
           </div>
           <p className="mt-2 font-mono text-xl font-bold text-[#FAFAFA] tabular-nums">
-            {registeredUsersCount.toLocaleString("vi-VN")}
+            <AnimatedMetricValue value={registeredUsersCount} />
           </p>
           {bannedUsersCount > 0 && (
             <p className="mt-1 text-[11px] text-red-300">
@@ -584,7 +586,7 @@ async function AdminDashboardContent() {
                 Doanh thu đơn hàng
               </span>
               <span className="inline-flex items-center gap-1.5">
-                <span className="h-2.5 w-2.5 rounded-full bg-[#6366F1]" />
+                <span className="h-2.5 w-2.5 rounded-full bg-[#10B981]" />
                 Nạp ví
               </span>
             </div>

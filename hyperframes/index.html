@@ -1,0 +1,460 @@
+<!doctype html>
+<html lang="vi">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=1280, height=800" />
+    <title>HLoi Mods · Tự Động 24/7</title>
+    <link
+      rel="stylesheet"
+      href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@500;600;700;800&family=JetBrains+Mono:wght@600;700&display=swap"
+    />
+    <script src="./vendor/gsap.min.js"></script>
+    <style>
+      :root {
+        --bg: #09090b;
+        --surface: #121217;
+        --surface-2: #18181f;
+        --border: rgba(255, 255, 255, 0.1);
+        --text: #fafafa;
+        --muted: #b4b4be;
+        --violet: #8b5cf6;
+        --emerald: #10b981;
+      }
+      * {
+        box-sizing: border-box;
+        margin: 0;
+        padding: 0;
+      }
+      html,
+      body {
+        width: 1280px;
+        height: 800px;
+        overflow: hidden;
+        background: var(--bg);
+        color: var(--text);
+        font-family: "Be Vietnam Pro", sans-serif;
+        font-variant-numeric: tabular-nums;
+      }
+      .stage {
+        position: relative;
+        width: 1280px;
+        height: 800px;
+        background:
+          radial-gradient(rgba(255, 255, 255, 0.06) 1px, transparent 1px),
+          var(--bg);
+        background-size: 28px 28px, 100% 100%;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        padding: 48px;
+      }
+      .terminal {
+        position: relative;
+        width: 1100px;
+        height: 660px;
+        border-radius: 28px;
+        border: 1px solid var(--border);
+        background: var(--surface);
+        box-shadow: 0 32px 80px rgba(0, 0, 0, 0.55);
+        display: flex;
+        flex-direction: column;
+        padding: 34px 38px;
+        gap: 24px;
+      }
+      .topbar {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        border-bottom: 1px solid var(--border);
+        padding-bottom: 20px;
+      }
+      .brand {
+        display: flex;
+        align-items: center;
+        gap: 14px;
+      }
+      .brand-mark {
+        width: 44px;
+        height: 44px;
+        border-radius: 12px;
+        background: #1b1730;
+        border: 1px solid rgba(139, 92, 246, 0.45);
+        display: flex;
+        align-items: center;
+        justify-content: center;
+      }
+      .brand-name {
+        font-size: 26px;
+        font-weight: 700;
+        letter-spacing: -0.02em;
+      }
+      .status-group {
+        display: flex;
+        align-items: center;
+        gap: 12px;
+      }
+      .wallet-pill {
+        border-radius: 12px;
+        border: 1px solid var(--border);
+        background: var(--surface-2);
+        padding: 10px 18px;
+        font-size: 22px;
+        font-weight: 600;
+        color: #f4f4f5;
+        font-family: "JetBrains Mono", monospace;
+      }
+      .sla-pill {
+        border-radius: 12px;
+        border: 1px solid rgba(16, 185, 129, 0.45);
+        background: #0d2b22;
+        padding: 10px 18px;
+        font-size: 22px;
+        font-weight: 700;
+        color: #6ee7b7;
+      }
+      .step-rail {
+        position: relative;
+        display: grid;
+        grid-template-columns: repeat(3, 1fr);
+        gap: 12px;
+        padding: 8px;
+        border-radius: 18px;
+        background: var(--bg);
+        border: 1px solid var(--border);
+      }
+      #step-indicator {
+        position: absolute;
+        top: 8px;
+        left: 8px;
+        width: 328px;
+        height: 58px;
+        border-radius: 12px;
+        background: #231942;
+        border: 1px solid rgba(139, 92, 246, 0.6);
+        z-index: 1;
+      }
+      .step-item {
+        position: relative;
+        z-index: 2;
+        height: 58px;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        gap: 10px;
+        font-size: 22px;
+        font-weight: 600;
+        color: #fafafa;
+      }
+      .step-num {
+        font-family: "JetBrains Mono", monospace;
+        color: #ddd6fe;
+        font-size: 22px;
+      }
+      .viewport {
+        position: relative;
+        flex: 1;
+        width: 1024px;
+        border-radius: 20px;
+        border: 1px solid var(--border);
+        background: var(--surface-2);
+        overflow: hidden;
+      }
+      #carousel-track {
+        display: flex;
+        width: 4096px;
+        height: 100%;
+      }
+      .scene-card {
+        width: 1024px;
+        height: 100%;
+        flex-shrink: 0;
+        padding: 30px 36px;
+        display: flex;
+        flex-direction: column;
+        justify-content: space-between;
+      }
+      .eyebrow {
+        font-size: 22px;
+        font-weight: 700;
+        color: #c4b5fd;
+        letter-spacing: 0.03em;
+        text-transform: uppercase;
+      }
+      .headline {
+        font-size: 38px;
+        font-weight: 800;
+        letter-spacing: -0.02em;
+        line-height: 1.2;
+        margin-top: 6px;
+      }
+      .subcopy {
+        font-size: 24px;
+        color: var(--muted);
+        margin-top: 6px;
+      }
+      .tier-row {
+        display: grid;
+        grid-template-columns: repeat(3, 1fr);
+        gap: 16px;
+      }
+      .tier {
+        border-radius: 14px;
+        border: 1px solid var(--border);
+        background: var(--surface);
+        padding: 16px 20px;
+        display: flex;
+        flex-direction: column;
+        gap: 6px;
+      }
+      .tier.active {
+        border-color: var(--violet);
+        background: #1d1633;
+      }
+      .tier-name {
+        font-size: 22px;
+        font-weight: 700;
+        color: var(--text);
+      }
+      .tier-price {
+        font-size: 26px;
+        font-weight: 800;
+        color: #ede9fe;
+        font-family: "JetBrains Mono", monospace;
+      }
+      .action-bar {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        border-radius: 16px;
+        border: 1px solid var(--border);
+        background: var(--bg);
+        padding: 14px 22px;
+      }
+      .cta-btn {
+        border-radius: 12px;
+        background: #7c3aed;
+        padding: 12px 26px;
+        font-size: 22px;
+        font-weight: 700;
+        color: #ffffff;
+      }
+      .ledger-rows {
+        display: flex;
+        flex-direction: column;
+        gap: 14px;
+      }
+      .ledger-row {
+        border-radius: 14px;
+        border: 1px solid var(--border);
+        background: var(--surface);
+        padding: 16px 22px;
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        font-size: 23px;
+      }
+      .mono {
+        font-family: "JetBrains Mono", monospace;
+      }
+      .progress-track {
+        height: 10px;
+        border-radius: 999px;
+        background: var(--bg);
+        overflow: hidden;
+      }
+      .progress-fill {
+        height: 100%;
+        width: 100%;
+        border-radius: 999px;
+        background: var(--violet);
+        transform-origin: left center;
+      }
+      .vault-box {
+        border-radius: 16px;
+        border: 1px solid rgba(16, 185, 129, 0.45);
+        background: #0c2920;
+        padding: 20px 26px;
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+      }
+      .key-text {
+        font-size: 32px;
+        font-weight: 700;
+        letter-spacing: 0.04em;
+        color: #ffffff;
+      }
+      .copy-pill {
+        border-radius: 12px;
+        background: #10b981;
+        color: #031f13;
+        padding: 12px 22px;
+        font-size: 22px;
+        font-weight: 800;
+      }
+    </style>
+  </head>
+  <body>
+    <div
+      id="main"
+      data-composition-id="main"
+      data-start="0"
+      data-duration="6"
+      data-width="1280"
+      data-height="800"
+      data-fps="30"
+      class="stage"
+    >
+      <div class="terminal">
+        <div class="topbar">
+          <div class="brand">
+            <div class="brand-mark">
+              <svg width="24" height="24" viewBox="0 0 24 24" fill="none">
+                <path d="M12 2L4 5.5V11.5C4 16.8 7.4 21.6 12 23C16.6 21.6 20 16.8 20 11.5V5.5L12 2Z" stroke="#C4B5FD" stroke-width="2" />
+                <path d="M9 12L11 14L15.5 9.5" stroke="#10B981" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" />
+              </svg>
+            </div>
+            <span class="brand-name">HLoi Mods · Tự Động 24/7</span>
+          </div>
+          <div class="status-group">
+            <div class="wallet-pill">Ví: 350.000 ₫</div>
+            <div class="sla-pill">Sẵn Sàng</div>
+          </div>
+        </div>
+
+        <div class="step-rail">
+          <div id="step-indicator"></div>
+          <div class="step-item"><span class="step-num">01</span><span>Chọn Gói</span></div>
+          <div class="step-item"><span class="step-num">02</span><span>Xử Lý 1s</span></div>
+          <div class="step-item"><span class="step-num">03</span><span>Nhận Key</span></div>
+        </div>
+
+        <div class="viewport" data-layout-allow-overflow>
+          <div id="carousel-track" data-layout-allow-overflow>
+            <!-- Panel 1 -->
+            <div class="scene-card" id="beat-1" data-layout-allow-overflow>
+              <div>
+                <p class="eyebrow">01 · Thanh Toán Ví</p>
+                <h1 class="headline">Gojo Infinity VIP</h1>
+                <p class="subcopy">Chọn thời hạn gói License Key.</p>
+              </div>
+              <div class="tier-row">
+                <div class="tier">
+                  <span class="tier-name">1 Ngày</span>
+                  <span class="tier-price">29.000 ₫</span>
+                </div>
+                <div class="tier">
+                  <span class="tier-name">7 Ngày</span>
+                  <span class="tier-price">79.000 ₫</span>
+                </div>
+                <div class="tier active">
+                  <span class="tier-name">30 Ngày VIP</span>
+                  <span class="tier-price">149.000 ₫</span>
+                </div>
+              </div>
+              <div class="action-bar">
+                <span style="font-size:22px;color:#e4e4e7">Hỗ trợ VietQR &amp; Voucher</span>
+                <div class="cta-btn" id="pay-cta">Thanh Toán →</div>
+              </div>
+            </div>
+
+            <!-- Panel 2 -->
+            <div class="scene-card" id="beat-2" data-layout-allow-overflow>
+              <div>
+                <p class="eyebrow">02 · Xuất Kho Sạch</p>
+                <h2 class="headline">Khớp Giao Dịch</h2>
+                <p class="subcopy">Cấp phát key duy nhất tức thì.</p>
+              </div>
+              <div class="ledger-rows">
+                <div class="ledger-row">
+                  <span>Xác thực giao dịch ví</span>
+                  <span class="mono" style="color:#6ee7b7;font-weight:700">HỢP LỆ</span>
+                </div>
+                <div class="ledger-row">
+                  <span>Gói VIP 30 Ngày</span>
+                  <span class="mono" style="color:#fafafa;font-weight:700">-149.000 ₫</span>
+                </div>
+              </div>
+              <div class="progress-track">
+                <div class="progress-fill" id="dispatch-bar"></div>
+              </div>
+            </div>
+
+            <!-- Panel 3 -->
+            <div class="scene-card" id="beat-3" data-layout-allow-overflow>
+              <div>
+                <p class="eyebrow" style="color:#6ee7b7">03 · Hoàn Tất</p>
+                <h2 class="headline">Đơn #HLOI-9F2A</h2>
+                <p class="subcopy">Đã lưu vào Kho cá nhân.</p>
+              </div>
+              <div class="vault-box">
+                <div>
+                  <p style="font-size:22px;color:#a7f3d0;margin-bottom:4px;font-weight:700">LICENSE KEY</p>
+                  <p class="key-text mono">HLOI-VIP-8K2M-9F2A</p>
+                </div>
+                <div class="copy-pill">Copy &amp; .TXT</div>
+              </div>
+              <div class="action-bar">
+                <span style="font-size:22px;color:#6ee7b7;font-weight:600">Bảo hành SLA 24/7</span>
+                <span class="mono" style="font-size:22px;color:#f4f4f5">Còn: 201.000 ₫</span>
+              </div>
+            </div>
+
+            <!-- Panel 4 (Seamless Loop Wrap Clone) -->
+            <div class="scene-card" id="beat-1-wrap" data-layout-ignore data-layout-allow-overflow>
+              <div>
+                <p class="eyebrow">01 · Thanh Toán Ví</p>
+                <p class="headline">Gojo Infinity VIP</p>
+                <p class="subcopy">Chọn thời hạn gói License Key.</p>
+              </div>
+              <div class="tier-row">
+                <div class="tier">
+                  <span class="tier-name">1 Ngày</span>
+                  <span class="tier-price">29.000 ₫</span>
+                </div>
+                <div class="tier">
+                  <span class="tier-name">7 Ngày</span>
+                  <span class="tier-price">79.000 ₫</span>
+                </div>
+                <div class="tier active">
+                  <span class="tier-name">30 Ngày VIP</span>
+                  <span class="tier-price">149.000 ₫</span>
+                </div>
+              </div>
+              <div class="action-bar">
+                <span style="font-size:22px;color:#e4e4e7">Hỗ trợ VietQR &amp; Voucher</span>
+                <div class="cta-btn">Thanh Toán →</div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <script>
+        const tl = gsap.timeline({ paused: true });
+
+        gsap.set("#step-indicator", { x: 0 });
+        gsap.set("#carousel-track", { x: 0 });
+        gsap.set("#pay-cta", { scale: 1 });
+        gsap.set("#dispatch-bar", { scaleX: 0.1 });
+
+        tl.to("#pay-cta", { scale: 0.96, duration: 0.14, ease: "power2.out" }, 1.25)
+          .to("#pay-cta", { scale: 1, duration: 0.18, ease: "power3.out" }, 1.39);
+
+        tl.to("#step-indicator", { x: 340, duration: 0.42, ease: "power3.inOut" }, 1.7)
+          .to("#carousel-track", { x: -1024, duration: 0.48, ease: "expo.inOut" }, 1.7)
+          .to("#dispatch-bar", { scaleX: 1, duration: 1.1, ease: "power2.inOut" }, 2.18);
+
+        tl.to("#step-indicator", { x: 680, duration: 0.42, ease: "power3.inOut" }, 3.55)
+          .to("#carousel-track", { x: -2048, duration: 0.48, ease: "expo.inOut" }, 3.55);
+
+        tl.to("#step-indicator", { x: 0, duration: 0.46, ease: "power3.inOut" }, 5.45)
+          .to("#carousel-track", { x: -3072, duration: 0.52, ease: "expo.inOut" }, 5.45);
+
+        window.__timelines = window.__timelines || {};
+        window.__timelines["main"] = tl;
+        tl.seek(0);
+      </script>
+    </div>
+  </body>
+</html>

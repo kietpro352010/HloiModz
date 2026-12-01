@@ -3,6 +3,7 @@ import { Ratelimit } from "@upstash/ratelimit";
 import { Redis } from "@upstash/redis";
 import { headers } from "next/headers";
 import type { SupabaseClient } from "@supabase/supabase-js";
+import { extractClientIpFromHeaders } from "@/lib/http/request-guard";
 import { tryCreateAdminClient } from "@/lib/supabase/admin";
 import type { Database } from "@/lib/supabase/types";
 
@@ -304,16 +305,7 @@ export async function checkRateLimit(
 export async function getClientIp(): Promise<string> {
   try {
     const headerStore = await headers();
-    const xff = headerStore.get("x-forwarded-for");
-    if (xff) {
-      const firstIp = xff.split(",")[0]?.trim();
-      if (firstIp) return firstIp;
-    }
-    const realIp = headerStore.get("x-real-ip")?.trim();
-    if (realIp) return realIp;
-
-    const cfIp = headerStore.get("cf-connecting-ip")?.trim();
-    if (cfIp) return cfIp;
+    return extractClientIpFromHeaders(headerStore);
   } catch {
     // Called outside a Next.js request context
   }

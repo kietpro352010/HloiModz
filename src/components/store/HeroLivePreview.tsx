@@ -4,16 +4,33 @@ import {
   Check,
   Copy,
   FileCheck2,
+  Film,
   KeyRound,
   Lock,
+  Pause,
+  Play,
   QrCode,
   RefreshCw,
   ShieldCheck,
   Wallet,
 } from "lucide-react";
-import { useEffect, useId, useRef, useState } from "react";
+import {
+  useEffect,
+  useId,
+  useRef,
+  useState,
+  useSyncExternalStore,
+} from "react";
+import {
+  GlidingPillIndicator,
+  TactileCopyIcon,
+} from "@/components/motion/MotionPrimitives";
 
 type PreviewTabKey = "topup" | "delivery" | "invoice";
+
+const DEFAULT_HERO_VIDEO_MP4 = "/videos/hero-workflow-loop.mp4";
+const DEFAULT_HERO_VIDEO_WEBM = "/videos/hero-workflow-loop.webm";
+const DEFAULT_HERO_POSTER = "/videos/hero-workflow-poster.png";
 
 const PREVIEW_TABS: readonly {
   key: PreviewTabKey;
@@ -37,7 +54,205 @@ const PREVIEW_TABS: readonly {
   },
 ] as const;
 
-export function HeroLivePreview() {
+function sanitizeLoopMediaUrl(
+  candidate: string | null | undefined,
+  fallback: string
+): string {
+  if (!candidate) return fallback;
+  const trimmed = candidate.trim();
+  if (!trimmed) return fallback;
+  if (trimmed.startsWith("/") && !trimmed.startsWith("//")) return trimmed;
+  try {
+    const parsed = new URL(trimmed);
+    return parsed.protocol === "https:" ? trimmed : fallback;
+  } catch {
+    return fallback;
+  }
+}
+
+function subscribeReducedMotion(onStoreChange: () => void): () => void {
+  if (typeof window === "undefined" || typeof window.matchMedia !== "function") {
+    return () => {};
+  }
+  const mq = window.matchMedia("(prefers-reduced-motion: reduce)");
+  mq.addEventListener("change", onStoreChange);
+  return () => mq.removeEventListener("change", onStoreChange);
+}
+
+function getReducedMotionSnapshot(): boolean {
+  if (typeof window === "undefined" || typeof window.matchMedia !== "function") {
+    return false;
+  }
+  return window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+}
+
+function getFalseServerSnapshot(): boolean {
+  return false;
+}
+
+export interface HeroWorkflowVideoPanelProps {
+  videoUrl?: string | null;
+  posterUrl?: string | null;
+  caption?: string;
+  onSwitchInteractive?: () => void;
+}
+
+export function HeroWorkflowVideoPanel({
+  videoUrl,
+  posterUrl,
+  caption,
+  onSwitchInteractive,
+}: HeroWorkflowVideoPanelProps) {
+  const safeVideo = sanitizeLoopMediaUrl(videoUrl, DEFAULT_HERO_VIDEO_MP4);
+  const safePoster = sanitizeLoopMediaUrl(posterUrl, DEFAULT_HERO_POSTER);
+  const isDefaultStudioVideo = safeVideo === DEFAULT_HERO_VIDEO_MP4;
+
+  const reducedMotion = useSyncExternalStore(
+    subscribeReducedMotion,
+    getReducedMotionSnapshot,
+    getFalseServerSnapshot
+  );
+
+  const [pausedByUser, setPausedByUser] = useState(false);
+  const containerRef = useRef<HTMLDivElement | null>(null);
+  const videoRef = useRef<HTMLVideoElement | null>(null);
+  const isIntersectingRef = useRef(true);
+
+  useEffect(() => {
+    const el = containerRef.current;
+    const videoEl = videoRef.current;
+    if (!el || !videoEl || reducedMotion) return;
+
+    const syncPlayback = () => {
+      if (pausedByUser || !isIntersectingRef.current || document.hidden) {
+        videoEl.pause();
+      } else {
+        void videoEl.play().catch(() => {});
+      }
+    };
+
+    const observer =
+      typeof IntersectionObserver !== "undefined"
+        ? new IntersectionObserver(
+            (entries) => {
+              const entry = entries[0];
+              if (!entry) return;
+              isIntersectingRef.current = entry.isIntersecting;
+              syncPlayback();
+            },
+            { threshold: 0.15 }
+          )
+        : null;
+
+    observer?.observe(el);
+    document.addEventListener("visibilitychange", syncPlayback);
+    syncPlayback();
+
+    return () => {
+      observer?.disconnect();
+      document.removeEventListener("visibilitychange", syncPlayback);
+    };
+  }, [pausedByUser, reducedMotion, safeVideo]);
+
+  return (
+    <div
+      ref={containerRef}
+      data-testid="hero-workflow-video-panel"
+      className="relative overflow-hidden rounded-2xl border border-white/[0.1] bg-[var(--bg-secondary)] shadow-2xl shadow-black/50"
+    >
+      <div className="flex items-center justify-between gap-2 border-b border-white/[0.08] bg-[var(--bg-primary)]/90 px-4 py-3">
+        <div className="flex min-w-0 items-center gap-2">
+          <Film
+            className="h-3.5 w-3.5 shrink-0 text-[var(--accent-primary)]"
+            aria-hidden="true"
+          />
+          <p className="truncate text-xs font-medium text-zinc-200">
+            {caption?.trim() || "Quy trình giao Key 1 giây (Studio Loop)"}
+          </p>
+        </div>
+
+        <div className="flex shrink-0 items-center gap-1.5">
+          {onSwitchInteractive && (
+            <button
+              type="button"
+              onClick={onSwitchInteractive}
+              className="rounded-md border border-white/15 bg-white/[0.04] px-2 py-0.5 text-[11px] font-medium text-zinc-200 transition hover:border-white/30 hover:text-white"
+            >
+              3 Bước tương tác
+            </button>
+          )}
+          {!reducedMotion && (
+            <button
+              type="button"
+              onClick={() => setPausedByUser((prev) => !prev)}
+              aria-label={
+                pausedByUser ? "Phát video quy trình" : "Tạm dừng video quy trình"
+              }
+              className="inline-flex items-center gap-1 rounded-md border border-white/15 bg-white/[0.05] px-2 py-0.5 text-[11px] font-medium text-zinc-200 transition hover:border-[var(--accent-primary)]/60 hover:text-white focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent-primary)]"
+            >
+              {pausedByUser ? (
+                <>
+                  <Play className="h-3 w-3" aria-hidden="true" />
+                  <span>Phát</span>
+                </>
+              ) : (
+                <>
+                  <Pause className="h-3 w-3" aria-hidden="true" />
+                  <span>Tạm dừng</span>
+                </>
+              )}
+            </button>
+          )}
+        </div>
+      </div>
+
+      <div className="relative aspect-[16/10] w-full overflow-hidden bg-[var(--bg-primary)]">
+        {reducedMotion ? (
+          // eslint-disable-next-line @next/next/no-img-element
+          <img
+            src={safePoster}
+            alt="Minh họa quy trình nạp ví và nhận License Key tự động"
+            width={1280}
+            height={800}
+            className="h-full w-full object-cover"
+          />
+        ) : (
+          <video
+            ref={videoRef}
+            width={1280}
+            height={800}
+            poster={safePoster}
+            autoPlay
+            muted
+            loop
+            playsInline
+            preload="metadata"
+            aria-label="Video minh họa quy trình mua và nhận License Key 24/7"
+            className="h-full w-full object-cover"
+          >
+            {isDefaultStudioVideo && (
+              <source src={DEFAULT_HERO_VIDEO_WEBM} type="video/webm" />
+            )}
+            <source src={safeVideo} type="video/mp4" />
+          </video>
+        )}
+      </div>
+    </div>
+  );
+}
+
+export interface HeroLivePreviewProps {
+  videoUrl?: string | null;
+  posterUrl?: string | null;
+  defaultMode?: "interactive" | "video";
+}
+
+export function HeroLivePreview({
+  videoUrl,
+  posterUrl,
+  defaultMode = "interactive",
+}: HeroLivePreviewProps = {}) {
+  const [viewMode, setViewMode] = useState<"interactive" | "video">(defaultMode);
   const [activeTab, setActiveTab] = useState<PreviewTabKey>("topup");
   const [copiedDemo, setCopiedDemo] = useState(false);
   const timerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -62,6 +277,16 @@ export function HeroLivePreview() {
     }
   }
 
+  if (viewMode === "video") {
+    return (
+      <HeroWorkflowVideoPanel
+        videoUrl={videoUrl}
+        posterUrl={posterUrl}
+        onSwitchInteractive={() => setViewMode("interactive")}
+      />
+    );
+  }
+
   return (
     <div className="relative overflow-hidden rounded-2xl border border-white/[0.1] bg-[var(--bg-secondary)] shadow-2xl shadow-black/50">
       {/* Header Bar */}
@@ -77,9 +302,19 @@ export function HeroLivePreview() {
           </p>
         </div>
 
-        <span className="shrink-0 rounded-md border border-[var(--accent-primary)]/30 bg-[var(--accent-primary)]/15 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wider text-violet-200">
-          24/7 Tự động
-        </span>
+        <div className="flex shrink-0 items-center gap-1.5">
+          <button
+            type="button"
+            onClick={() => setViewMode("video")}
+            className="inline-flex items-center gap-1 rounded-md border border-white/15 bg-white/[0.04] px-2 py-0.5 text-[10px] font-semibold text-zinc-200 transition hover:border-[var(--accent-primary)]/50 hover:text-white"
+          >
+            <Film className="h-3 w-3 text-[var(--accent-primary)]" aria-hidden="true" />
+            <span>Video Loop</span>
+          </button>
+          <span className="shrink-0 rounded-md border border-[var(--accent-primary)]/30 bg-[var(--accent-primary)]/15 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wider text-violet-200">
+            24/7 Tự động
+          </span>
+        </div>
       </div>
 
       {/* Interactive Tabs */}
@@ -99,14 +334,20 @@ export function HeroLivePreview() {
               aria-selected={isSelected}
               aria-controls={`${baseId}-panel-${tab.key}`}
               onClick={() => setActiveTab(tab.key)}
-              className={`min-w-0 whitespace-nowrap rounded-xl px-2 py-2 text-center text-[11px] font-semibold transition-colors ${
+              className={`relative min-w-0 whitespace-nowrap rounded-xl px-2 py-2 text-center text-[11px] font-semibold transition-colors ${
                 isSelected
-                  ? "border border-[var(--accent-primary)]/45 bg-[var(--accent-primary)]/15 text-white"
-                  : "border border-transparent text-zinc-400 hover:bg-white/[0.04] hover:text-zinc-200"
+                  ? "text-white"
+                  : "text-zinc-400 hover:bg-white/[0.04] hover:text-zinc-200"
               }`}
             >
-              <span className="hidden xl:inline">{tab.label}</span>
-              <span className="xl:hidden">{tab.shortLabel}</span>
+              {isSelected && (
+                <GlidingPillIndicator
+                  layoutId={`${baseId}-preview-pill`}
+                  className="absolute inset-0 rounded-xl border border-[var(--accent-primary)]/45 bg-[var(--accent-primary)]/15"
+                />
+              )}
+              <span className="relative z-10 hidden xl:inline">{tab.label}</span>
+              <span className="relative z-10 xl:hidden">{tab.shortLabel}</span>
             </button>
           );
         })}
@@ -282,19 +523,19 @@ export function HeroLivePreview() {
                 <button
                   type="button"
                   onClick={() => void handleCopySampleKey()}
-                  className="inline-flex shrink-0 items-center gap-1.5 rounded-lg border border-white/10 bg-[var(--bg-primary)] px-2.5 py-1.5 text-[11px] font-medium text-zinc-200 transition-colors hover:border-[var(--accent-primary)]/50 hover:text-white"
+                  className="inline-flex shrink-0 items-center gap-1.5 rounded-lg border border-white/10 bg-[var(--bg-primary)] px-2.5 py-1.5 text-[11px] font-medium text-zinc-200 transition-colors hover:border-[var(--accent-primary)]/50 hover:text-white active:scale-[0.98]"
                 >
-                  {copiedDemo ? (
-                    <>
-                      <Check className="h-3.5 w-3.5 text-emerald-400" aria-hidden="true" />
-                      <span>Đã chép</span>
-                    </>
-                  ) : (
-                    <>
-                      <Copy className="h-3.5 w-3.5" aria-hidden="true" />
-                      <span>Sao chép</span>
-                    </>
-                  )}
+                  <TactileCopyIcon
+                    copied={copiedDemo}
+                    idleIcon={<Copy className="h-3.5 w-3.5" aria-hidden="true" />}
+                    copiedIcon={
+                      <Check
+                        className="h-3.5 w-3.5 text-emerald-400"
+                        aria-hidden="true"
+                      />
+                    }
+                  />
+                  <span>{copiedDemo ? "Đã chép" : "Sao chép"}</span>
                 </button>
               </div>
 

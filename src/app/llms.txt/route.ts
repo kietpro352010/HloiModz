@@ -74,6 +74,7 @@ export async function GET(): Promise<Response> {
     `- [Chính sách hoàn tiền](${buildAbsoluteUrl("/refund-policy")}): Quy định bảo hành & hoàn ví 100% khi lỗi kỹ thuật hoặc quá hạn SLA`,
     `- [Điều khoản sử dụng](${buildAbsoluteUrl("/terms")}): Quy định tài khoản & giao dịch`,
     `- [Chính sách bảo mật](${buildAbsoluteUrl("/privacy")}): Bảo vệ dữ liệu cá nhân (Nghị định 13/2023/NĐ-CP)`,
+    `- [Danh mục đầy đủ cho AI](${buildAbsoluteUrl("/llms-full.txt")}): Bảng giá chi tiết, gói mua sỉ, trạng thái vận hành & FAQ đầy đủ`,
     "",
   ];
 

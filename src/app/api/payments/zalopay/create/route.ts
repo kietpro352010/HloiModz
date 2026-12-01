@@ -1,6 +1,7 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { AuthorizationError, requireUser } from "@/lib/auth/guards";
 import { formatAccountHandle } from "@/lib/auth/username";
+import { readBoundedJsonBody } from "@/lib/http/request-guard";
 import {
   ZALOPAY_DEPOSIT_TTL_MS,
   ZALOPAY_EXPIRE_GRACE_MS,
@@ -54,15 +55,19 @@ export async function POST(request: NextRequest) {
       );
     }
 
-    let rawBody: unknown;
-    try {
-      rawBody = await request.json();
-    } catch {
+    const parsedBody = await readBoundedJsonBody(request, 16_384);
+    if (!parsedBody.ok) {
       return NextResponse.json(
-        { error: "Dữ liệu yêu cầu không hợp lệ." },
-        { status: 400 }
+        {
+          error:
+            parsedBody.reason === "payload_too_large"
+              ? "Dữ liệu yêu cầu vượt quá kích thước cho phép."
+              : "Dữ liệu yêu cầu không hợp lệ.",
+        },
+        { status: parsedBody.status }
       );
     }
+    const rawBody = parsedBody.data;
 
     const settings = await getSiteSettings();
     const schema = createDepositRequestSchema(

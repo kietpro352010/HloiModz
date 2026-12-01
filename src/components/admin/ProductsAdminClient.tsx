@@ -1018,7 +1018,7 @@ export function ProductsAdminClient({
 
   const tabContentSection = useMemo(
     () => (
-      <section className="rounded-2xl border border-white/10 bg-[#0F0B1A] p-4 sm:p-6">
+      <section className="rounded-2xl border border-white/10 bg-[#121217] p-4 sm:p-6">
         {activeTab === "products" && (
           <>
             {products.length === 0 ? (
@@ -1036,11 +1036,11 @@ export function ProductsAdminClient({
                     return (
                       <div
                         key={p.id}
-                        className="space-y-2.5 rounded-xl border border-white/10 bg-[#06060A] p-3.5 text-xs"
+                        className="space-y-2.5 rounded-xl border border-white/10 bg-[#09090B] p-3.5 text-xs"
                       >
                         <div className="flex items-start justify-between gap-2">
                           <div className="min-w-0">
-                            <p className="truncate font-semibold text-[#F8FAFC]">
+                            <p className="truncate font-semibold text-[#FAFAFA]">
                               {p.name}
                             </p>
                             <p className="truncate font-mono text-[11px] text-slate-400">
@@ -1177,7 +1177,7 @@ export function ProductsAdminClient({
                             <button
                               type="button"
                               onClick={() => openImportKeysModal(p.id)}
-                              className="rounded-lg border border-[#A855F7]/30 bg-[#A855F7]/15 px-2.5 py-1 text-purple-200"
+                              className="rounded-lg border border-[#8B5CF6]/30 bg-[#8B5CF6]/15 px-2.5 py-1 text-purple-200"
                             >
                               Nhập Key
                             </button>
@@ -1218,7 +1218,7 @@ export function ProductsAdminClient({
                         return (
                           <tr key={p.id} className="text-slate-200">
                             <td className="py-3 pr-4">
-                              <div className="font-semibold text-[#F8FAFC]">
+                              <div className="font-semibold text-[#FAFAFA]">
                                 {p.name}
                               </div>
                               <div className="font-mono text-[11px] text-slate-400">
@@ -1348,7 +1348,7 @@ export function ProductsAdminClient({
                                 <button
                                   type="button"
                                   onClick={() => openEditProduct(p)}
-                                  className="inline-flex items-center gap-1 rounded-lg border border-white/10 bg-[#06060A] px-2.5 py-1.5 text-slate-200 hover:border-white/25"
+                                  className="inline-flex items-center gap-1 rounded-lg border border-white/10 bg-[#09090B] px-2.5 py-1.5 text-slate-200 hover:border-white/25"
                                 >
                                   <Pencil className="h-3.5 w-3.5" />
                                   <span>Sửa</span>
@@ -1371,7 +1371,7 @@ export function ProductsAdminClient({
                                       ? "Ẩn sản phẩm khỏi cửa hàng"
                                       : "Hiển thị sản phẩm trên cửa hàng"
                                   }
-                                  className="inline-flex items-center gap-1 rounded-lg border border-white/10 bg-[#06060A] px-2.5 py-1.5 text-slate-200 hover:border-white/25"
+                                  className="inline-flex items-center gap-1 rounded-lg border border-white/10 bg-[#09090B] px-2.5 py-1.5 text-slate-200 hover:border-white/25"
                                 >
                                   {p.is_visible ? (
                                     <EyeOff className="h-3.5 w-3.5 text-slate-400" />
@@ -1384,7 +1384,7 @@ export function ProductsAdminClient({
                                   href={`/store/${p.slug}`}
                                   target="_blank"
                                   rel="noopener noreferrer"
-                                  className="inline-flex items-center gap-1 rounded-lg border border-white/10 bg-[#06060A] px-2.5 py-1.5 text-slate-200 hover:border-white/25"
+                                  className="inline-flex items-center gap-1 rounded-lg border border-white/10 bg-[#09090B] px-2.5 py-1.5 text-slate-200 hover:border-white/25"
                                 >
                                   <ExternalLink className="h-3.5 w-3.5" />
                                   <span>Xem</span>
@@ -1413,7 +1413,7 @@ export function ProductsAdminClient({
                                       href={p.bypass_url}
                                       target="_blank"
                                       rel="noopener noreferrer"
-                                      className="inline-flex items-center gap-1 rounded-lg border border-white/10 bg-[#06060A] px-2.5 py-1.5 text-cyan-200 hover:border-cyan-400/50"
+                                      className="inline-flex items-center gap-1 rounded-lg border border-white/10 bg-[#09090B] px-2.5 py-1.5 text-cyan-200 hover:border-cyan-400/50"
                                     >
                                       <Link2 className="h-3.5 w-3.5" />
                                       <span>Vượt link</span>
@@ -1423,7 +1423,7 @@ export function ProductsAdminClient({
                                   <button
                                     type="button"
                                     onClick={() => openImportKeysModal(p.id)}
-                                    className="inline-flex items-center gap-1 rounded-lg border border-[#A855F7]/30 bg-[#A855F7]/15 px-2.5 py-1.5 text-purple-200 hover:bg-[#A855F7]/25"
+                                    className="inline-flex items-center gap-1 rounded-lg border border-[#8B5CF6]/30 bg-[#8B5CF6]/15 px-2.5 py-1.5 text-purple-200 hover:bg-[#8B5CF6]/25"
                                   >
                                     <KeyRound className="h-3.5 w-3.5" />
                                     <span>Nhập Key</span>
@@ -1471,7 +1471,7 @@ export function ProductsAdminClient({
                   <tbody className="divide-y divide-white/5">
                     {categories.map((cat) => (
                       <tr key={cat.id} className="text-slate-200">
-                        <td className="py-3 pr-4 font-semibold text-[#F8FAFC]">
+                        <td className="py-3 pr-4 font-semibold text-[#FAFAFA]">
                           {cat.name}
                         </td>
                         <td className="py-3 pr-4 font-mono text-slate-400">
@@ -1494,7 +1494,7 @@ export function ProductsAdminClient({
                             <button
                               type="button"
                               onClick={() => openEditCategory(cat)}
-                              className="inline-flex items-center gap-1 rounded-lg border border-white/10 bg-[#06060A] px-2.5 py-1.5 text-slate-200 hover:border-white/25"
+                              className="inline-flex items-center gap-1 rounded-lg border border-white/10 bg-[#09090B] px-2.5 py-1.5 text-slate-200 hover:border-white/25"
                             >
                               <Pencil className="h-3.5 w-3.5" />
                               <span>Sửa</span>
@@ -1539,7 +1539,7 @@ export function ProductsAdminClient({
                   <tbody className="divide-y divide-white/5">
                     {keys.map((k) => (
                       <tr key={k.id} className="text-slate-200">
-                        <td className="py-3 pr-4 font-medium text-[#F8FAFC]">
+                        <td className="py-3 pr-4 font-medium text-[#FAFAFA]">
                           {k.productName}
                         </td>
                         <td className="py-3 pr-4 font-mono text-slate-200">
@@ -1602,11 +1602,11 @@ export function ProductsAdminClient({
                 {reviews.map((r) => (
                   <div
                     key={r.id}
-                    className="flex flex-col justify-between gap-3 rounded-xl border border-white/10 bg-[#06060A] p-4 sm:flex-row sm:items-center"
+                    className="flex flex-col justify-between gap-3 rounded-xl border border-white/10 bg-[#09090B] p-4 sm:flex-row sm:items-center"
                   >
                     <div className="min-w-0 space-y-1">
                       <div className="flex flex-wrap items-center gap-2 text-xs">
-                        <span className="font-semibold text-[#F8FAFC]">
+                        <span className="font-semibold text-[#FAFAFA]">
                           {r.productName}
                         </span>
                         <span className="text-slate-400">·</span>
@@ -1635,7 +1635,7 @@ export function ProductsAdminClient({
                         type="button"
                         disabled={isPending}
                         onClick={() => handleToggleReview(r)}
-                        className="inline-flex items-center gap-1 rounded-lg border border-white/10 bg-[#0F0B1A] px-3 py-1.5 text-xs font-medium text-slate-200 hover:border-[#A855F7]/40"
+                        className="inline-flex items-center gap-1 rounded-lg border border-white/10 bg-[#121217] px-3 py-1.5 text-xs font-medium text-slate-200 hover:border-[#8B5CF6]/40"
                       >
                         {r.is_visible ? (
                           <>
@@ -1707,7 +1707,7 @@ export function ProductsAdminClient({
     <div className="space-y-6">
       <div className="flex flex-wrap items-center justify-between gap-4">
         <div>
-          <h1 className="text-2xl font-bold text-[#F8FAFC]">
+          <h1 className="text-2xl font-bold text-[#FAFAFA]">
             Quản lý Sản phẩm, Danh mục, Key &amp; Đánh giá
           </h1>
           <p className="text-xs text-slate-400">
@@ -1720,7 +1720,7 @@ export function ProductsAdminClient({
             <button
               type="button"
               onClick={openCreateProduct}
-              className="inline-flex items-center gap-1.5 rounded-xl bg-gradient-to-r from-[#A855F7] to-[#3B82F6] px-4 py-2 text-xs font-semibold text-white transition hover:opacity-95"
+              className="inline-flex items-center gap-1.5 rounded-xl bg-[#8B5CF6] hover:brightness-110 active:scale-[0.98] px-4 py-2 text-xs font-semibold text-white transition hover:opacity-95"
             >
               <Plus className="h-4 w-4" />
               <span>Thêm sản phẩm</span>
@@ -1730,7 +1730,7 @@ export function ProductsAdminClient({
             <button
               type="button"
               onClick={openCreateCategory}
-              className="inline-flex items-center gap-1.5 rounded-xl bg-gradient-to-r from-[#A855F7] to-[#3B82F6] px-4 py-2 text-xs font-semibold text-white transition hover:opacity-95"
+              className="inline-flex items-center gap-1.5 rounded-xl bg-[#8B5CF6] hover:brightness-110 active:scale-[0.98] px-4 py-2 text-xs font-semibold text-white transition hover:opacity-95"
             >
               <Plus className="h-4 w-4" />
               <span>Thêm danh mục</span>
@@ -1740,7 +1740,7 @@ export function ProductsAdminClient({
             <button
               type="button"
               onClick={() => openImportKeysModal()}
-              className="inline-flex items-center gap-1.5 rounded-xl bg-gradient-to-r from-[#A855F7] to-[#3B82F6] px-4 py-2 text-xs font-semibold text-white transition hover:opacity-95"
+              className="inline-flex items-center gap-1.5 rounded-xl bg-[#8B5CF6] hover:brightness-110 active:scale-[0.98] px-4 py-2 text-xs font-semibold text-white transition hover:opacity-95"
             >
               <Plus className="h-4 w-4" />
               <span>Nhập kho Key</span>
@@ -1762,8 +1762,8 @@ export function ProductsAdminClient({
                 href={`/admin/products?tab=${tab.id}`}
                 className={`inline-flex items-center gap-1.5 rounded-xl border px-3.5 py-2 text-xs font-medium transition ${
                   isActive
-                    ? "border-[#A855F7] bg-[#A855F7]/20 text-white"
-                    : "border-white/10 bg-[#0F0B1A] text-slate-300 hover:border-white/25"
+                    ? "border-[#8B5CF6] bg-[#8B5CF6]/20 text-white"
+                    : "border-white/10 bg-[#121217] text-slate-300 hover:border-white/25"
                 }`}
               >
                 <Icon className="h-3.5 w-3.5" />
@@ -1800,7 +1800,7 @@ export function ProductsAdminClient({
       {/* Search & Filter Bar */}
       <form
         onSubmit={handleSearchSubmit}
-        className="flex flex-wrap items-center gap-3 rounded-2xl border border-white/10 bg-[#0F0B1A] p-4"
+        className="flex flex-wrap items-center gap-3 rounded-2xl border border-white/10 bg-[#121217] p-4"
       >
         <div className="relative min-w-[200px] flex-1">
           <Search className="pointer-events-none absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 text-slate-400" />
@@ -1817,7 +1817,7 @@ export function ProductsAdminClient({
                     ? "Tìm theo chuỗi license key..."
                     : "Tìm theo nội dung bình luận..."
             }
-            className="w-full rounded-xl border border-white/10 bg-[#06060A] py-2 pr-3 pl-9 text-xs text-[#F8FAFC] placeholder:text-slate-500 focus:border-[#A855F7] focus:outline-none"
+            className="w-full rounded-xl border border-white/10 bg-[#09090B] py-2 pr-3 pl-9 text-xs text-[#FAFAFA] placeholder:text-slate-500 focus:border-[#8B5CF6] focus:outline-none"
           />
         </div>
 
@@ -1830,7 +1830,7 @@ export function ProductsAdminClient({
               setModeSelect(nextMode);
               navigateWithParams({ tab: "products", mode: nextMode, page: "1" });
             }}
-            className="rounded-xl border border-white/10 bg-[#06060A] px-3 py-2 text-xs text-[#F8FAFC]"
+            className="rounded-xl border border-white/10 bg-[#09090B] px-3 py-2 text-xs text-[#FAFAFA]"
           >
             <option value="">Tất cả loại mặt hàng</option>
             <option value="paid_manual">Trả phí · Duyệt tay</option>
@@ -1850,7 +1850,7 @@ export function ProductsAdminClient({
               setKeyProductFilter(nextPid);
               navigateWithParams({ tab: "keys", productId: nextPid, page: "1" });
             }}
-            className="rounded-xl border border-white/10 bg-[#06060A] px-3 py-2 text-xs text-[#F8FAFC]"
+            className="rounded-xl border border-white/10 bg-[#09090B] px-3 py-2 text-xs text-[#FAFAFA]"
           >
             <option value="">Tất cả sản phẩm</option>
             {productOptions.map((opt) => (
@@ -1863,7 +1863,7 @@ export function ProductsAdminClient({
 
         <button
           type="submit"
-          className="rounded-xl border border-[#A855F7]/40 bg-[#A855F7]/20 px-4 py-2 text-xs font-semibold text-white transition hover:bg-[#A855F7]/30"
+          className="rounded-xl border border-[#8B5CF6]/40 bg-[#8B5CF6]/20 px-4 py-2 text-xs font-semibold text-white transition hover:bg-[#8B5CF6]/30"
         >
           Lọc
         </button>
@@ -1878,7 +1878,7 @@ export function ProductsAdminClient({
               setModeSelect("");
               setKeyProductFilter("");
             }}
-            className="rounded-xl border border-white/10 bg-[#06060A] px-3 py-2 text-xs text-slate-300 hover:border-white/25"
+            className="rounded-xl border border-white/10 bg-[#09090B] px-3 py-2 text-xs text-slate-300 hover:border-white/25"
           >
             Đặt lại
           </Link>
@@ -1896,9 +1896,9 @@ export function ProductsAdminClient({
           aria-label="Biểu mẫu sản phẩm"
           className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-4 backdrop-blur-sm"
         >
-          <div className="max-h-[90vh] w-full max-w-2xl overflow-y-auto rounded-2xl border border-white/15 bg-[#0F0B1A] p-6">
+          <div className="max-h-[90vh] w-full max-w-2xl overflow-y-auto rounded-2xl border border-white/15 bg-[#121217] p-6">
             <div className="mb-4 flex items-center justify-between border-b border-white/10 pb-3">
-              <h2 className="text-lg font-bold text-[#F8FAFC]">
+              <h2 className="text-lg font-bold text-[#FAFAFA]">
                 {productForm.id ? "Cập nhật sản phẩm" : "Thêm sản phẩm mới"}
               </h2>
               <button
@@ -1926,7 +1926,7 @@ export function ProductsAdminClient({
                         name: e.target.value,
                       }))
                     }
-                    className="w-full rounded-xl border border-white/10 bg-[#06060A] px-3 py-2 text-[#F8FAFC]"
+                    className="w-full rounded-xl border border-white/10 bg-[#09090B] px-3 py-2 text-[#FAFAFA]"
                   />
                 </div>
 
@@ -1958,7 +1958,7 @@ export function ProductsAdminClient({
                         slug: e.target.value,
                       }))
                     }
-                    className="w-full rounded-xl border border-white/10 bg-[#06060A] px-3 py-2 font-mono text-[#F8FAFC]"
+                    className="w-full rounded-xl border border-white/10 bg-[#09090B] px-3 py-2 font-mono text-[#FAFAFA]"
                   />
                 </div>
               </div>
@@ -1990,8 +1990,8 @@ export function ProductsAdminClient({
                         }
                         className={`flex items-start gap-2.5 rounded-xl border p-3 text-left transition ${
                           selected
-                            ? "border-[#A855F7] bg-[#A855F7]/15 text-white"
-                            : "border-white/10 bg-[#06060A] text-slate-300 hover:border-white/25"
+                            ? "border-[#8B5CF6] bg-[#8B5CF6]/15 text-white"
+                            : "border-white/10 bg-[#09090B] text-slate-300 hover:border-white/25"
                         }`}
                       >
                         <ModeIcon
@@ -2024,7 +2024,7 @@ export function ProductsAdminClient({
                         category_id: e.target.value,
                       }))
                     }
-                    className="w-full rounded-xl border border-white/10 bg-[#06060A] px-3 py-2 text-[#F8FAFC]"
+                    className="w-full rounded-xl border border-white/10 bg-[#09090B] px-3 py-2 text-[#FAFAFA]"
                   >
                     <option value="">Không có danh mục</option>
                     {allCategories.map((c) => (
@@ -2054,7 +2054,7 @@ export function ProductsAdminClient({
                             price: e.target.value,
                           }))
                         }
-                        className="w-full rounded-xl border border-white/10 bg-[#06060A] px-3 py-2 font-mono text-[#F8FAFC]"
+                        className="w-full rounded-xl border border-white/10 bg-[#09090B] px-3 py-2 font-mono text-[#FAFAFA]"
                       />
                     </div>
 
@@ -2072,7 +2072,7 @@ export function ProductsAdminClient({
                             original_price: e.target.value,
                           }))
                         }
-                        className="w-full rounded-xl border border-white/10 bg-[#06060A] px-3 py-2 font-mono text-[#F8FAFC]"
+                        className="w-full rounded-xl border border-white/10 bg-[#09090B] px-3 py-2 font-mono text-[#FAFAFA]"
                       />
                     </div>
                   </>
@@ -2142,7 +2142,7 @@ export function ProductsAdminClient({
                             cost_price: e.target.value,
                           }))
                         }
-                        className="w-full rounded-xl border border-white/10 bg-[#06060A] px-3 py-2 font-mono text-[#F8FAFC]"
+                        className="w-full rounded-xl border border-white/10 bg-[#09090B] px-3 py-2 font-mono text-[#FAFAFA]"
                       />
                     </div>
 
@@ -2161,7 +2161,7 @@ export function ProductsAdminClient({
                           }))
                         }
                         placeholder="Bỏ trống nếu không bật"
-                        className="w-full rounded-xl border border-white/10 bg-[#06060A] px-3 py-2 font-mono text-[#F8FAFC]"
+                        className="w-full rounded-xl border border-white/10 bg-[#09090B] px-3 py-2 font-mono text-[#FAFAFA]"
                       />
                     </div>
 
@@ -2178,7 +2178,7 @@ export function ProductsAdminClient({
                             flash_sale_ends_at: e.target.value,
                           }))
                         }
-                        className="w-full rounded-xl border border-white/10 bg-[#06060A] px-3 py-2 font-mono text-[#F8FAFC]"
+                        className="w-full rounded-xl border border-white/10 bg-[#09090B] px-3 py-2 font-mono text-[#FAFAFA]"
                       />
                     </div>
 
@@ -2197,7 +2197,7 @@ export function ProductsAdminClient({
                             low_stock_threshold: e.target.value,
                           }))
                         }
-                        className="w-full rounded-xl border border-white/10 bg-[#06060A] px-3 py-2 font-mono text-[#F8FAFC]"
+                        className="w-full rounded-xl border border-white/10 bg-[#09090B] px-3 py-2 font-mono text-[#FAFAFA]"
                       />
                     </div>
                   </div>
@@ -2221,7 +2221,7 @@ export function ProductsAdminClient({
                   )}
 
                   {/* Volume Tiers Builder */}
-                  <div className="space-y-2 rounded-lg border border-white/10 bg-[#06060A] p-3">
+                  <div className="space-y-2 rounded-lg border border-white/10 bg-[#09090B] p-3">
                     <div className="flex flex-wrap items-center justify-between gap-2">
                       <span className="font-medium text-slate-200">
                         Bảng giá sỉ theo số lượng (tối đa 5 mốc, từ SL 2–10)
@@ -2238,7 +2238,7 @@ export function ProductsAdminClient({
                             ],
                           }))
                         }
-                        className="inline-flex items-center gap-1 rounded-lg border border-[#A855F7]/40 bg-[#A855F7]/15 px-2.5 py-1 text-[11px] text-purple-200 disabled:opacity-50"
+                        className="inline-flex items-center gap-1 rounded-lg border border-[#8B5CF6]/40 bg-[#8B5CF6]/15 px-2.5 py-1 text-[11px] text-purple-200 disabled:opacity-50"
                       >
                         <Plus className="h-3 w-3" />
                         <span>Thêm mốc giá sỉ</span>
@@ -2263,7 +2263,7 @@ export function ProductsAdminClient({
                             }))
                           }
                           placeholder="SL tối thiểu (2-10)"
-                          className="rounded-lg border border-white/10 bg-[#0F0B1A] px-2.5 py-1.5 font-mono text-[#F8FAFC]"
+                          className="rounded-lg border border-white/10 bg-[#121217] px-2.5 py-1.5 font-mono text-[#FAFAFA]"
                         />
                         <input
                           type="number"
@@ -2280,7 +2280,7 @@ export function ProductsAdminClient({
                             }))
                           }
                           placeholder="Đơn giá mỗi sp (VND)"
-                          className="rounded-lg border border-white/10 bg-[#0F0B1A] px-2.5 py-1.5 font-mono text-[#F8FAFC]"
+                          className="rounded-lg border border-white/10 bg-[#121217] px-2.5 py-1.5 font-mono text-[#FAFAFA]"
                         />
                         <button
                           type="button"
@@ -2328,7 +2328,7 @@ export function ProductsAdminClient({
                           }))
                         }
                         placeholder="VD: 24"
-                        className="w-full rounded-xl border border-white/10 bg-[#06060A] px-3 py-2 font-mono text-[#F8FAFC]"
+                        className="w-full rounded-xl border border-white/10 bg-[#09090B] px-3 py-2 font-mono text-[#FAFAFA]"
                       />
                     </div>
                     <div className="space-y-1">
@@ -2346,13 +2346,13 @@ export function ProductsAdminClient({
                           }))
                         }
                         placeholder="VD: Xử lý trong 2 giờ (08:00 - 23:00)"
-                        className="w-full rounded-xl border border-white/10 bg-[#06060A] px-3 py-2 text-[#F8FAFC]"
+                        className="w-full rounded-xl border border-white/10 bg-[#09090B] px-3 py-2 text-[#FAFAFA]"
                       />
                     </div>
                   </div>
 
                   {productForm.product_mode === "service" && (
-                    <div className="space-y-2 rounded-lg border border-white/10 bg-[#06060A] p-3">
+                    <div className="space-y-2 rounded-lg border border-white/10 bg-[#09090B] p-3">
                       <div className="flex flex-wrap items-center justify-between gap-2">
                         <span className="font-medium text-slate-200">
                           Các trường khách cần điền khi đặt (tối đa 6 trường)
@@ -2383,7 +2383,7 @@ export function ProductsAdminClient({
                       {productForm.service_fields.map((field, idx) => (
                         <div
                           key={idx}
-                          className="grid gap-2 rounded-lg border border-white/10 bg-[#0F0B1A] p-2.5 sm:grid-cols-[120px_1fr_1fr_auto_auto]"
+                          className="grid gap-2 rounded-lg border border-white/10 bg-[#121217] p-2.5 sm:grid-cols-[120px_1fr_1fr_auto_auto]"
                         >
                           <input
                             type="text"
@@ -2407,7 +2407,7 @@ export function ProductsAdminClient({
                               }))
                             }
                             placeholder="uid"
-                            className="rounded-lg border border-white/10 bg-[#06060A] px-2.5 py-1.5 font-mono text-[#F8FAFC]"
+                            className="rounded-lg border border-white/10 bg-[#09090B] px-2.5 py-1.5 font-mono text-[#FAFAFA]"
                           />
                           <input
                             type="text"
@@ -2425,7 +2425,7 @@ export function ProductsAdminClient({
                               }))
                             }
                             placeholder="Nhãn hiển thị"
-                            className="rounded-lg border border-white/10 bg-[#06060A] px-2.5 py-1.5 text-[#F8FAFC]"
+                            className="rounded-lg border border-white/10 bg-[#09090B] px-2.5 py-1.5 text-[#FAFAFA]"
                           />
                           <input
                             type="text"
@@ -2443,7 +2443,7 @@ export function ProductsAdminClient({
                               }))
                             }
                             placeholder="Gợi ý nhập..."
-                            className="rounded-lg border border-white/10 bg-[#06060A] px-2.5 py-1.5 text-[#F8FAFC]"
+                            className="rounded-lg border border-white/10 bg-[#09090B] px-2.5 py-1.5 text-[#FAFAFA]"
                           />
                           <label className="inline-flex items-center gap-1.5 px-2 text-slate-200">
                             <input
@@ -2487,7 +2487,7 @@ export function ProductsAdminClient({
 
               {productForm.product_mode === "free_link" && (
                 <div className="space-y-3 rounded-xl border border-cyan-500/30 bg-cyan-500/5 p-3.5">
-                  <div className="space-y-1.5 rounded-lg border border-white/10 bg-[#06060A] p-3">
+                  <div className="space-y-1.5 rounded-lg border border-white/10 bg-[#09090B] p-3">
                     <div className="flex flex-wrap items-center justify-between gap-2">
                       <span className="font-semibold text-cyan-200">
                         Link trang đích công khai (dùng để rút gọn vượt link)
@@ -2546,7 +2546,7 @@ export function ProductsAdminClient({
                         }))
                       }
                       placeholder="https://link4m.com/... hoặc /free/..."
-                      className="w-full rounded-xl border border-white/10 bg-[#06060A] px-3 py-2 font-mono text-[#F8FAFC]"
+                      className="w-full rounded-xl border border-white/10 bg-[#09090B] px-3 py-2 font-mono text-[#FAFAFA]"
                     />
                   </div>
 
@@ -2573,7 +2573,7 @@ export function ProductsAdminClient({
                         }))
                       }
                       placeholder="VD: FREE-HLOI-24H (chỉ hiện tại trang đích /free/<slug>)"
-                      className="w-full rounded-xl border border-white/10 bg-[#06060A] px-3 py-2 font-mono text-[#F8FAFC]"
+                      className="w-full rounded-xl border border-white/10 bg-[#09090B] px-3 py-2 font-mono text-[#FAFAFA]"
                     />
                   </div>
 
@@ -2592,7 +2592,7 @@ export function ProductsAdminClient({
                         }))
                       }
                       placeholder="Hướng dẫn các bước vượt link để khách hàng nhận mã..."
-                      className="w-full rounded-xl border border-white/10 bg-[#06060A] px-3 py-2 text-[#F8FAFC]"
+                      className="w-full rounded-xl border border-white/10 bg-[#09090B] px-3 py-2 text-[#FAFAFA]"
                     />
                   </div>
                 </div>
@@ -2616,7 +2616,7 @@ export function ProductsAdminClient({
                         }))
                       }
                       placeholder="VD: HLOI-FREE-TOOL-2026"
-                      className="w-full rounded-xl border border-white/10 bg-[#06060A] px-3 py-2 font-mono text-[#F8FAFC]"
+                      className="w-full rounded-xl border border-white/10 bg-[#09090B] px-3 py-2 font-mono text-[#FAFAFA]"
                     />
                   </div>
 
@@ -2635,7 +2635,7 @@ export function ProductsAdminClient({
                         }))
                       }
                       placeholder="Hướng dẫn nhập mã kích hoạt hoặc tải tệp..."
-                      className="w-full rounded-xl border border-white/10 bg-[#06060A] px-3 py-2 text-[#F8FAFC]"
+                      className="w-full rounded-xl border border-white/10 bg-[#09090B] px-3 py-2 text-[#FAFAFA]"
                     />
                   </div>
                 </div>
@@ -2655,7 +2655,7 @@ export function ProductsAdminClient({
                         badge_text: e.target.value,
                       }))
                     }
-                    className="w-full rounded-xl border border-white/10 bg-[#06060A] px-3 py-2 text-[#F8FAFC]"
+                    className="w-full rounded-xl border border-white/10 bg-[#09090B] px-3 py-2 text-[#FAFAFA]"
                   />
                 </div>
                 <div className="space-y-1">
@@ -2672,13 +2672,13 @@ export function ProductsAdminClient({
                         sort_order: e.target.value,
                       }))
                     }
-                    className="w-full rounded-xl border border-white/10 bg-[#06060A] px-3 py-2 font-mono text-[#F8FAFC]"
+                    className="w-full rounded-xl border border-white/10 bg-[#09090B] px-3 py-2 font-mono text-[#FAFAFA]"
                   />
                 </div>
               </div>
 
               {/* Thumbnail & Upload to public-media */}
-              <div className="space-y-2 rounded-xl border border-white/10 bg-[#06060A] p-3">
+              <div className="space-y-2 rounded-xl border border-white/10 bg-[#09090B] p-3">
                 <label className="block font-medium text-slate-200">
                   Ảnh đại diện (HTTPS / tải lên public-media &le; 5MB)
                 </label>
@@ -2693,9 +2693,9 @@ export function ProductsAdminClient({
                       }))
                     }
                     placeholder="https://..."
-                    className="min-w-[200px] flex-1 rounded-xl border border-white/10 bg-[#0F0B1A] px-3 py-2 text-[#F8FAFC]"
+                    className="min-w-[200px] flex-1 rounded-xl border border-white/10 bg-[#121217] px-3 py-2 text-[#FAFAFA]"
                   />
-                  <label className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl border border-[#A855F7]/40 bg-[#A855F7]/15 px-3 py-2 font-medium text-purple-200 hover:bg-[#A855F7]/25">
+                  <label className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl border border-[#8B5CF6]/40 bg-[#8B5CF6]/15 px-3 py-2 font-medium text-purple-200 hover:bg-[#8B5CF6]/25">
                     {uploadingImage ? (
                       <Loader2 className="h-3.5 w-3.5 animate-spin" />
                     ) : (
@@ -2729,12 +2729,12 @@ export function ProductsAdminClient({
               </div>
 
               {/* Gallery URLs */}
-              <div className="space-y-2 rounded-xl border border-white/10 bg-[#06060A] p-3">
+              <div className="space-y-2 rounded-xl border border-white/10 bg-[#09090B] p-3">
                 <div className="flex items-center justify-between">
                   <span className="font-medium text-slate-200">
                     Thư viện ảnh ({productForm.gallery_urls.length}/12)
                   </span>
-                  <label className="inline-flex cursor-pointer items-center gap-1 rounded-lg border border-white/10 px-2.5 py-1 text-[11px] text-slate-200 hover:border-[#A855F7]/40">
+                  <label className="inline-flex cursor-pointer items-center gap-1 rounded-lg border border-white/10 px-2.5 py-1 text-[11px] text-slate-200 hover:border-[#8B5CF6]/40">
                     <Upload className="h-3 w-3" />
                     <span>Thêm ảnh</span>
                     <input
@@ -2763,14 +2763,14 @@ export function ProductsAdminClient({
                     }))
                   }
                   placeholder="Mỗi dòng 1 URL ảnh HTTPS..."
-                  className="w-full rounded-xl border border-white/10 bg-[#0F0B1A] px-3 py-2 font-mono text-[11px] text-[#F8FAFC]"
+                  className="w-full rounded-xl border border-white/10 bg-[#121217] px-3 py-2 font-mono text-[11px] text-[#FAFAFA]"
                 />
                 {productForm.gallery_urls.length > 0 && (
                   <div className="flex flex-wrap gap-2 pt-1">
                     {productForm.gallery_urls.map((url, idx) => (
                       <div
                         key={`${url}-${idx}`}
-                        className="group relative h-16 w-24 overflow-hidden rounded-lg border border-white/10 bg-[#0F0B1A]"
+                        className="group relative h-16 w-24 overflow-hidden rounded-lg border border-white/10 bg-[#121217]"
                       >
                         {isSafeHttpUrl(url) ? (
                           <Image
@@ -2819,7 +2819,7 @@ export function ProductsAdminClient({
                       short_description: e.target.value,
                     }))
                   }
-                  className="w-full rounded-xl border border-white/10 bg-[#06060A] px-3 py-2 text-[#F8FAFC]"
+                  className="w-full rounded-xl border border-white/10 bg-[#09090B] px-3 py-2 text-[#FAFAFA]"
                 />
               </div>
 
@@ -2836,12 +2836,12 @@ export function ProductsAdminClient({
                       description: e.target.value,
                     }))
                   }
-                  className="w-full rounded-xl border border-white/10 bg-[#06060A] px-3 py-2 font-mono text-[#F8FAFC]"
+                  className="w-full rounded-xl border border-white/10 bg-[#09090B] px-3 py-2 font-mono text-[#FAFAFA]"
                 />
               </div>
 
               {/* v6.0 Operational Status, Loader, Warranty & Variant Group */}
-              <div className="space-y-3 rounded-xl border border-white/10 bg-[#06060A] p-3.5">
+              <div className="space-y-3 rounded-xl border border-white/10 bg-[#09090B] p-3.5">
                 <p className="font-semibold text-cyan-200">
                   Trạng thái Mod, Loader &amp; Nhóm gói thời hạn
                 </p>
@@ -2859,7 +2859,7 @@ export function ProductsAdminClient({
                           operational_status: e.target.value as OperationalStatus,
                         }))
                       }
-                      className="w-full rounded-xl border border-white/10 bg-[#0F0B1A] px-3 py-2 text-[#F8FAFC]"
+                      className="w-full rounded-xl border border-white/10 bg-[#121217] px-3 py-2 text-[#FAFAFA]"
                     >
                       <option value="working">Hoạt động (Working)</option>
                       <option value="updating">Đang cập nhật (Updating)</option>
@@ -2882,7 +2882,7 @@ export function ProductsAdminClient({
                         }))
                       }
                       placeholder="v4.2"
-                      className="w-full rounded-xl border border-white/10 bg-[#0F0B1A] px-3 py-2 font-mono text-[#F8FAFC]"
+                      className="w-full rounded-xl border border-white/10 bg-[#121217] px-3 py-2 font-mono text-[#FAFAFA]"
                     />
                   </div>
 
@@ -2901,7 +2901,7 @@ export function ProductsAdminClient({
                         }))
                       }
                       placeholder="VD: Bảo hành full hạn"
-                      className="w-full rounded-xl border border-white/10 bg-[#0F0B1A] px-3 py-2 text-[#F8FAFC]"
+                      className="w-full rounded-xl border border-white/10 bg-[#121217] px-3 py-2 text-[#FAFAFA]"
                     />
                   </div>
                 </div>
@@ -2922,7 +2922,7 @@ export function ProductsAdminClient({
                         }))
                       }
                       placeholder="https://drive.google.com/... hoặc link tải trực tiếp"
-                      className="w-full rounded-xl border border-white/10 bg-[#0F0B1A] px-3 py-2 font-mono text-[#F8FAFC]"
+                      className="w-full rounded-xl border border-white/10 bg-[#121217] px-3 py-2 font-mono text-[#FAFAFA]"
                     />
                   </div>
 
@@ -2938,7 +2938,7 @@ export function ProductsAdminClient({
                           download_visibility: e.target.value as DownloadVisibility,
                         }))
                       }
-                      className="w-full rounded-xl border border-white/10 bg-[#0F0B1A] px-3 py-2 text-[#F8FAFC]"
+                      className="w-full rounded-xl border border-white/10 bg-[#121217] px-3 py-2 text-[#FAFAFA]"
                     >
                       <option value="buyers_only">Chỉ khách đã mua</option>
                       <option value="public">Công khai (/status &amp; /store)</option>
@@ -2961,7 +2961,7 @@ export function ProductsAdminClient({
                       }))
                     }
                     placeholder="VD: Yêu cầu Windows 10/11 64-bit, tắt Windows Defender trước khi chạy Loader."
-                    className="w-full rounded-xl border border-white/10 bg-[#0F0B1A] px-3 py-2 text-[#F8FAFC]"
+                    className="w-full rounded-xl border border-white/10 bg-[#121217] px-3 py-2 text-[#FAFAFA]"
                   />
                 </div>
 
@@ -2981,7 +2981,7 @@ export function ProductsAdminClient({
                         }))
                       }
                       placeholder="vd: gta-vip-menu"
-                      className="w-full rounded-xl border border-white/10 bg-[#0F0B1A] px-3 py-2 font-mono text-[#F8FAFC]"
+                      className="w-full rounded-xl border border-white/10 bg-[#121217] px-3 py-2 font-mono text-[#FAFAFA]"
                     />
                   </div>
 
@@ -3000,7 +3000,7 @@ export function ProductsAdminClient({
                         }))
                       }
                       placeholder="30 Ngày"
-                      className="w-full rounded-xl border border-white/10 bg-[#0F0B1A] px-3 py-2 text-[#F8FAFC]"
+                      className="w-full rounded-xl border border-white/10 bg-[#121217] px-3 py-2 text-[#FAFAFA]"
                     />
                   </div>
 
@@ -3019,7 +3019,7 @@ export function ProductsAdminClient({
                           variant_sort_order: e.target.value,
                         }))
                       }
-                      className="w-full rounded-xl border border-white/10 bg-[#0F0B1A] px-3 py-2 font-mono text-[#F8FAFC]"
+                      className="w-full rounded-xl border border-white/10 bg-[#121217] px-3 py-2 font-mono text-[#FAFAFA]"
                     />
                   </div>
                 </div>
@@ -3091,7 +3091,7 @@ export function ProductsAdminClient({
                 <button
                   type="submit"
                   disabled={isPending || uploadingImage || loadingFreeCode}
-                  className="rounded-xl bg-gradient-to-r from-[#A855F7] to-[#3B82F6] px-5 py-2 font-semibold text-white disabled:opacity-50"
+                  className="rounded-xl bg-[#8B5CF6] hover:brightness-110 active:scale-[0.98] px-5 py-2 font-semibold text-white disabled:opacity-50"
                 >
                   {isPending ? "Đang lưu..." : "Lưu sản phẩm"}
                 </button>
@@ -3109,9 +3109,9 @@ export function ProductsAdminClient({
           aria-label="Biểu mẫu danh mục"
           className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-4 backdrop-blur-sm"
         >
-          <div className="w-full max-w-lg rounded-2xl border border-white/15 bg-[#0F0B1A] p-6">
+          <div className="w-full max-w-lg rounded-2xl border border-white/15 bg-[#121217] p-6">
             <div className="mb-4 flex items-center justify-between border-b border-white/10 pb-3">
-              <h2 className="text-lg font-bold text-[#F8FAFC]">
+              <h2 className="text-lg font-bold text-[#FAFAFA]">
                 {categoryForm.id ? "Cập nhật danh mục" : "Thêm danh mục mới"}
               </h2>
               <button
@@ -3138,7 +3138,7 @@ export function ProductsAdminClient({
                       name: e.target.value,
                     }))
                   }
-                  className="w-full rounded-xl border border-white/10 bg-[#06060A] px-3 py-2 text-[#F8FAFC]"
+                  className="w-full rounded-xl border border-white/10 bg-[#09090B] px-3 py-2 text-[#FAFAFA]"
                 />
               </div>
 
@@ -3170,7 +3170,7 @@ export function ProductsAdminClient({
                       slug: e.target.value,
                     }))
                   }
-                  className="w-full rounded-xl border border-white/10 bg-[#06060A] px-3 py-2 font-mono text-[#F8FAFC]"
+                  className="w-full rounded-xl border border-white/10 bg-[#09090B] px-3 py-2 font-mono text-[#FAFAFA]"
                 />
               </div>
 
@@ -3187,7 +3187,7 @@ export function ProductsAdminClient({
                       description: e.target.value,
                     }))
                   }
-                  className="w-full rounded-xl border border-white/10 bg-[#06060A] px-3 py-2 text-[#F8FAFC]"
+                  className="w-full rounded-xl border border-white/10 bg-[#09090B] px-3 py-2 text-[#FAFAFA]"
                 />
               </div>
 
@@ -3206,7 +3206,7 @@ export function ProductsAdminClient({
                         sort_order: e.target.value,
                       }))
                     }
-                    className="w-full rounded-xl border border-white/10 bg-[#06060A] px-3 py-2 font-mono text-[#F8FAFC]"
+                    className="w-full rounded-xl border border-white/10 bg-[#09090B] px-3 py-2 font-mono text-[#FAFAFA]"
                   />
                 </div>
                 <label className="flex items-center gap-2 pt-5 text-slate-200">
@@ -3235,7 +3235,7 @@ export function ProductsAdminClient({
                 <button
                   type="submit"
                   disabled={isPending}
-                  className="rounded-xl bg-gradient-to-r from-[#A855F7] to-[#3B82F6] px-5 py-2 font-semibold text-white disabled:opacity-50"
+                  className="rounded-xl bg-[#8B5CF6] hover:brightness-110 active:scale-[0.98] px-5 py-2 font-semibold text-white disabled:opacity-50"
                 >
                   {isPending ? "Đang lưu..." : "Lưu danh mục"}
                 </button>
@@ -3253,9 +3253,9 @@ export function ProductsAdminClient({
           aria-label="Nhập kho License Key"
           className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-4 backdrop-blur-sm"
         >
-          <div className="w-full max-w-lg rounded-2xl border border-white/15 bg-[#0F0B1A] p-6">
+          <div className="w-full max-w-lg rounded-2xl border border-white/15 bg-[#121217] p-6">
             <div className="mb-4 flex items-center justify-between border-b border-white/10 pb-3">
-              <h2 className="text-lg font-bold text-[#F8FAFC]">
+              <h2 className="text-lg font-bold text-[#FAFAFA]">
                 Nhập kho License Key hàng loạt
               </h2>
               <button
@@ -3276,7 +3276,7 @@ export function ProductsAdminClient({
                   required
                   value={importProductId}
                   onChange={(e) => setImportProductId(e.target.value)}
-                  className="w-full rounded-xl border border-white/10 bg-[#06060A] px-3 py-2 text-[#F8FAFC]"
+                  className="w-full rounded-xl border border-white/10 bg-[#09090B] px-3 py-2 text-[#FAFAFA]"
                 >
                   <option value="">-- Chọn sản phẩm giao key tự động --</option>
                   {keyCapableProductOptions.map((opt) => (
@@ -3311,7 +3311,7 @@ export function ProductsAdminClient({
                   value={rawKeysText}
                   onChange={(e) => setRawKeysText(e.target.value)}
                   placeholder={"HLOI-KEY-0001\nHLOI-KEY-0002"}
-                  className="w-full rounded-xl border border-white/10 bg-[#06060A] px-3 py-2 font-mono text-[#F8FAFC]"
+                  className="w-full rounded-xl border border-white/10 bg-[#09090B] px-3 py-2 font-mono text-[#FAFAFA]"
                 />
                 <div className="flex flex-wrap items-center gap-2 text-[11px]">
                   <span className="rounded-md border border-emerald-500/30 bg-emerald-500/10 px-2 py-0.5 font-mono text-emerald-300 tabular-nums">

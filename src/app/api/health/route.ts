@@ -9,6 +9,8 @@ export async function GET(): Promise<NextResponse> {
     {
       status: "ok",
       service: "hloi-mods",
+      version: "8.0.0",
+      uptimeSeconds: Math.floor(process.uptime()),
       supabaseConfigured: isSupabaseConfigured(),
       supabaseUrlValid:
         normalizeSupabaseUrl(process.env.NEXT_PUBLIC_SUPABASE_URL) !== null,

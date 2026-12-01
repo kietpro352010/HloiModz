@@ -15,6 +15,10 @@ export const PROXY_BYPASS_PREFIXES = [
   "/api/health",
   "/api/catalog/search",
   "/llms.txt",
+  "/llms-full.txt",
+  "/opengraph-image",
+  "/twitter-image",
+  "/videos",
 ] as const;
 
 export function matchesRoutePrefix(pathname: string, prefix: string): boolean {

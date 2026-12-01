@@ -16,6 +16,10 @@ import {
 } from "lucide-react";
 import Link from "next/link";
 import { useState } from "react";
+import {
+  GlidingPillIndicator,
+  TactileCopyIcon,
+} from "@/components/motion/MotionPrimitives";
 import type { Order, OrderStatus, ProductKey } from "@/lib/supabase/types";
 import { parseStructuredCredential } from "@/lib/utils/credential-format";
 import {
@@ -190,21 +194,33 @@ export function LibraryClient({ entries }: LibraryClientProps) {
                 { id: "downloads", label: "Tệp tải / Loader" },
                 { id: "services", label: "Dịch vụ & Đặt trước" },
               ] as const
-            ).map((tab) => (
-              <button
-                key={tab.id}
-                type="button"
-                onClick={() => setActiveTab(tab.id)}
-                className={`rounded-xl border px-3 py-1.5 text-xs font-semibold transition ${
-                  activeTab === tab.id
-                    ? "border-[var(--accent-primary)] bg-[var(--accent-primary)]/20 text-white"
-                    : "border-white/10 bg-[var(--bg-primary)] text-slate-300 hover:border-white/25"
-                }`}
-              >
-                {tab.label}
-              </button>
-            ))}
+            ).map((tab) => {
+              const isSelected = activeTab === tab.id;
+              return (
+                <button
+                  key={tab.id}
+                  type="button"
+                  onClick={() => setActiveTab(tab.id)}
+                  className={`relative rounded-xl px-3 py-1.5 text-xs font-semibold transition ${
+                    isSelected
+                      ? "text-white"
+                      : "border border-white/10 bg-[var(--bg-primary)] text-zinc-300 hover:border-white/25"
+                  }`}
+                >
+                  {isSelected && (
+                    <GlidingPillIndicator
+                      layoutId="library-filter-tab"
+                      className="absolute inset-0 rounded-xl border border-[var(--accent-primary)] bg-[var(--accent-primary)]/20"
+                    />
+                  )}
+                  <span className="relative z-10">{tab.label}</span>
+                </button>
+              );
+            })}
           </div>
+          <span role="status" aria-live="polite" className="sr-only">
+            {copiedId ? "Đã sao chép vào khay nhớ tạm." : ""}
+          </span>
 
           <div className="relative w-full sm:w-72">
             <Search
@@ -356,19 +372,16 @@ export function LibraryClient({ entries }: LibraryClientProps) {
                             <button
                               type="button"
                               onClick={() => void handleCopy(k.key_value, k.id)}
-                              className="inline-flex items-center gap-1 rounded-lg border border-white/10 bg-[var(--bg-secondary)] px-2.5 py-1 text-[11px] font-medium text-slate-200 hover:border-[var(--accent-primary)]/50"
+                              className="inline-flex items-center gap-1 rounded-lg border border-white/10 bg-[var(--bg-secondary)] px-2.5 py-1 text-[11px] font-medium text-zinc-200 hover:border-[var(--accent-primary)]/50 active:scale-[0.98]"
                             >
-                              {copiedId === k.id ? (
-                                <>
+                              <TactileCopyIcon
+                                copied={copiedId === k.id}
+                                idleIcon={<Copy className="h-3 w-3" aria-hidden="true" />}
+                                copiedIcon={
                                   <Check className="h-3 w-3 text-emerald-400" aria-hidden="true" />
-                                  <span>Đã chép</span>
-                                </>
-                              ) : (
-                                <>
-                                  <Copy className="h-3 w-3" aria-hidden="true" />
-                                  <span>Sao chép</span>
-                                </>
-                              )}
+                                }
+                              />
+                              <span>{copiedId === k.id ? "Đã chép" : "Sao chép"}</span>
                             </button>
                           </div>
                         );

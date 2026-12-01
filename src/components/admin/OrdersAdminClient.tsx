@@ -228,7 +228,7 @@ export function OrdersAdminClient({
   return (
     <div className="space-y-6">
       <div>
-        <h1 className="text-2xl font-bold text-[#F8FAFC]">
+        <h1 className="text-2xl font-bold text-[#FAFAFA]">
           Quản lý Đơn hàng &amp; Hoàn tiền
         </h1>
         <p className="text-xs text-slate-400">
@@ -279,8 +279,8 @@ export function OrdersAdminClient({
               }}
               className={`rounded-xl border px-3 py-1.5 text-xs font-medium transition ${
                 active
-                  ? "border-[#A855F7] bg-[#A855F7]/20 text-white"
-                  : "border-white/10 bg-[#0F0B1A] text-slate-300 hover:border-white/25"
+                  ? "border-[#8B5CF6] bg-[#8B5CF6]/20 text-white"
+                  : "border-white/10 bg-[#121217] text-slate-300 hover:border-white/25"
               }`}
             >
               {tab.label}
@@ -295,7 +295,7 @@ export function OrdersAdminClient({
           e.preventDefault();
           pushFilters();
         }}
-        className="flex flex-wrap items-center gap-3 rounded-2xl border border-white/10 bg-[#0F0B1A] p-4"
+        className="flex flex-wrap items-center gap-3 rounded-2xl border border-white/10 bg-[#121217] p-4"
       >
         <div className="relative min-w-[200px] flex-1">
           <Search className="pointer-events-none absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 text-slate-400" />
@@ -304,7 +304,7 @@ export function OrdersAdminClient({
             value={searchInput}
             onChange={(e) => setSearchInput(e.target.value)}
             placeholder="Tìm theo mã đơn (HLOI-...), email khách hoặc ghi chú..."
-            className="w-full rounded-xl border border-white/10 bg-[#06060A] py-2 pr-3 pl-9 font-mono text-xs text-[#F8FAFC] placeholder:text-slate-500"
+            className="w-full rounded-xl border border-white/10 bg-[#09090B] py-2 pr-3 pl-9 font-mono text-xs text-[#FAFAFA] placeholder:text-slate-500"
           />
         </div>
 
@@ -315,7 +315,7 @@ export function OrdersAdminClient({
             setStatusSelect(e.target.value);
             pushFilters({ status: e.target.value });
           }}
-          className="rounded-xl border border-white/10 bg-[#06060A] px-3 py-2 text-xs text-[#F8FAFC]"
+          className="rounded-xl border border-white/10 bg-[#09090B] px-3 py-2 text-xs text-[#FAFAFA]"
         >
           <option value="">Tất cả trạng thái</option>
           <option value="pending_approval">
@@ -328,7 +328,7 @@ export function OrdersAdminClient({
 
         <button
           type="submit"
-          className="rounded-xl border border-[#A855F7]/40 bg-[#A855F7]/20 px-4 py-2 text-xs font-semibold text-white"
+          className="rounded-xl border border-[#8B5CF6]/40 bg-[#8B5CF6]/20 px-4 py-2 text-xs font-semibold text-white"
         >
           Lọc
         </button>
@@ -340,7 +340,7 @@ export function OrdersAdminClient({
               setSearchInput("");
               setStatusSelect("");
             }}
-            className="rounded-xl border border-white/10 bg-[#06060A] px-3 py-2 text-xs text-slate-300"
+            className="rounded-xl border border-white/10 bg-[#09090B] px-3 py-2 text-xs text-slate-300"
           >
             Đặt lại
           </Link>
@@ -376,14 +376,14 @@ export function OrdersAdminClient({
               ])
             )
           }
-          className="inline-flex items-center gap-1.5 rounded-xl border border-white/10 bg-[#06060A] px-3 py-2 text-xs font-medium text-slate-200 transition hover:border-white/25 disabled:cursor-not-allowed disabled:opacity-45"
+          className="inline-flex items-center gap-1.5 rounded-xl border border-white/10 bg-[#09090B] px-3 py-2 text-xs font-medium text-slate-200 transition hover:border-white/25 disabled:cursor-not-allowed disabled:opacity-45"
         >
           <Download className="h-3.5 w-3.5 text-emerald-400" aria-hidden="true" />
           <span>Xuất CSV</span>
         </button>
       </form>
 
-      <section className="rounded-2xl border border-white/10 bg-[#0F0B1A] p-4 sm:p-6">
+      <section className="rounded-2xl border border-white/10 bg-[#121217] p-4 sm:p-6">
         {orders.length === 0 ? (
           <p className="py-8 text-center text-sm text-slate-400">
             Không tìm thấy đơn hàng nào.
@@ -402,18 +402,18 @@ export function OrdersAdminClient({
                 return (
                   <div
                     key={order.id}
-                    className="space-y-2 rounded-xl border border-white/10 bg-[#06060A] p-3.5 text-xs"
+                    className="space-y-2 rounded-xl border border-white/10 bg-[#09090B] p-3.5 text-xs"
                   >
                     <div className="flex items-center justify-between gap-2">
                       <div className="flex items-center gap-1.5 min-w-0">
-                        <span className="truncate font-mono font-semibold text-[#F8FAFC]">
+                        <span className="truncate font-mono font-semibold text-[#FAFAFA]">
                           {order.order_code}
                         </span>
                         <button
                           type="button"
                           onClick={() => handleCopyOrderCode(order.order_code)}
                           aria-label={`Sao chép mã đơn ${order.order_code}`}
-                          className="inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-md border border-white/10 bg-[#0F0B1A] text-slate-300 hover:border-[#A855F7]/50"
+                          className="inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-md border border-white/10 bg-[#121217] text-slate-300 hover:border-[#8B5CF6]/50"
                         >
                           {copiedOrderCode === order.order_code ? (
                             <Check className="h-3 w-3 text-emerald-400" />
@@ -479,7 +479,7 @@ export function OrdersAdminClient({
                                 type="button"
                                 onClick={() => handleCopyServiceValue(tokenId, fieldVal)}
                                 aria-label={`Sao chép ${fieldKey}`}
-                                className="inline-flex h-5 w-5 shrink-0 items-center justify-center rounded border border-purple-400/30 bg-[#06060A] text-purple-200"
+                                className="inline-flex h-5 w-5 shrink-0 items-center justify-center rounded border border-purple-400/30 bg-[#09090B] text-purple-200"
                               >
                                 {copiedServiceKey === tokenId ? (
                                   <Check className="h-2.5 w-2.5 text-emerald-400" />
@@ -521,7 +521,7 @@ export function OrdersAdminClient({
                           <button
                             type="button"
                             onClick={() => openApproveModal(order)}
-                            className="inline-flex items-center gap-1 rounded-lg bg-gradient-to-r from-[#A855F7] to-[#3B82F6] px-2.5 py-1 font-semibold text-white"
+                            className="inline-flex items-center gap-1 rounded-lg bg-[#8B5CF6] hover:brightness-110 active:scale-[0.98] px-2.5 py-1 font-semibold text-white"
                           >
                             <Send className="h-3 w-3" />
                             <span>Duyệt &amp; Giao kết quả</span>
@@ -595,7 +595,7 @@ export function OrdersAdminClient({
                       <tr key={order.id} className="text-slate-200">
                         <td className="py-3 pr-4 align-top">
                           <div className="flex items-center gap-1.5">
-                            <span className="font-mono font-semibold text-[#F8FAFC]">
+                            <span className="font-mono font-semibold text-[#FAFAFA]">
                               {order.order_code}
                             </span>
                             <button
@@ -604,7 +604,7 @@ export function OrdersAdminClient({
                                 handleCopyOrderCode(order.order_code)
                               }
                               aria-label={`Sao chép mã đơn ${order.order_code}`}
-                              className="inline-flex h-5 w-5 items-center justify-center rounded border border-white/10 bg-[#06060A] text-slate-300 hover:border-[#A855F7]/50"
+                              className="inline-flex h-5 w-5 items-center justify-center rounded border border-white/10 bg-[#09090B] text-slate-300 hover:border-[#8B5CF6]/50"
                             >
                               {copiedOrderCode === order.order_code ? (
                                 <Check className="h-3 w-3 text-emerald-400" />
@@ -673,7 +673,7 @@ export function OrdersAdminClient({
                                       type="button"
                                       onClick={() => handleCopyServiceValue(tokenId, fieldVal)}
                                       aria-label={`Sao chép ${fieldKey}`}
-                                      className="inline-flex h-4 w-4 shrink-0 items-center justify-center rounded border border-purple-400/30 bg-[#06060A] text-purple-200"
+                                      className="inline-flex h-4 w-4 shrink-0 items-center justify-center rounded border border-purple-400/30 bg-[#09090B] text-purple-200"
                                     >
                                       {copiedServiceKey === tokenId ? (
                                         <Check className="h-2.5 w-2.5 text-emerald-400" />
@@ -733,7 +733,7 @@ export function OrdersAdminClient({
                                 <button
                                   type="button"
                                   onClick={() => openApproveModal(order)}
-                                  className="inline-flex items-center gap-1 rounded-lg bg-gradient-to-r from-[#A855F7] to-[#3B82F6] px-2.5 py-1.5 font-semibold text-white hover:opacity-95"
+                                  className="inline-flex items-center gap-1 rounded-lg bg-[#8B5CF6] hover:brightness-110 active:scale-[0.98] px-2.5 py-1.5 font-semibold text-white hover:opacity-95"
                                 >
                                   <Send className="h-3.5 w-3.5" />
                                   <span>Duyệt &amp; Giao kết quả</span>
@@ -756,9 +756,9 @@ export function OrdersAdminClient({
                               <button
                                 type="button"
                                 onClick={() => handleInspectKeys(order)}
-                                className="inline-flex items-center gap-1 rounded-lg border border-white/10 bg-[#06060A] px-2.5 py-1.5 text-slate-200 hover:border-white/25"
+                                className="inline-flex items-center gap-1 rounded-lg border border-white/10 bg-[#09090B] px-2.5 py-1.5 text-slate-200 hover:border-white/25"
                               >
-                                <KeyRound className="h-3.5 w-3.5 text-[#A855F7]" />
+                                <KeyRound className="h-3.5 w-3.5 text-[#8B5CF6]" />
                                 <span>Xem Key</span>
                               </button>
                             )}
@@ -808,9 +808,9 @@ export function OrdersAdminClient({
           aria-label="Chi tiết License Key đơn hàng"
           className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-4 backdrop-blur-sm"
         >
-          <div className="w-full max-w-lg rounded-2xl border border-white/15 bg-[#0F0B1A] p-6">
+          <div className="w-full max-w-lg rounded-2xl border border-white/15 bg-[#121217] p-6">
             <div className="mb-4 flex items-center justify-between border-b border-white/10 pb-3">
-              <h2 className="text-base font-bold text-[#F8FAFC]">
+              <h2 className="text-base font-bold text-[#FAFAFA]">
                 License Key — {inspectOrder.order_code}
               </h2>
               <button
@@ -839,10 +839,10 @@ export function OrdersAdminClient({
                 {inspectedKeys.map((k) => (
                   <div
                     key={k.key_id}
-                    className="flex items-center justify-between gap-2 rounded-xl border border-white/10 bg-[#06060A] px-3 py-2 text-xs"
+                    className="flex items-center justify-between gap-2 rounded-xl border border-white/10 bg-[#09090B] px-3 py-2 text-xs"
                   >
                     <div className="min-w-0">
-                      <p className="truncate font-mono text-[#F8FAFC]">
+                      <p className="truncate font-mono text-[#FAFAFA]">
                         {k.key_value}
                       </p>
                       <p className="text-[11px] text-slate-400">
@@ -875,9 +875,9 @@ export function OrdersAdminClient({
           aria-label="Duyệt đơn hàng thủ công"
           className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-4 backdrop-blur-sm"
         >
-          <div className="max-h-[90vh] w-full max-w-lg overflow-y-auto rounded-2xl border border-white/15 bg-[#0F0B1A] p-6">
+          <div className="max-h-[90vh] w-full max-w-lg overflow-y-auto rounded-2xl border border-white/15 bg-[#121217] p-6">
             <div className="mb-4 flex items-center justify-between border-b border-white/10 pb-3">
-              <h2 className="text-base font-bold text-[#F8FAFC]">
+              <h2 className="text-base font-bold text-[#FAFAFA]">
                 Duyệt &amp; Giao đơn {approveOrder.order_code}
               </h2>
               <button
@@ -889,16 +889,16 @@ export function OrdersAdminClient({
               </button>
             </div>
             <form onSubmit={handleApproveSubmit} className="space-y-4 text-xs">
-              <div className="space-y-1.5 rounded-xl border border-white/10 bg-[#06060A] p-3">
+              <div className="space-y-1.5 rounded-xl border border-white/10 bg-[#09090B] p-3">
                 <p className="text-slate-300">
                   Khách hàng:{" "}
-                  <span className="font-mono text-[#F8FAFC]">
+                  <span className="font-mono text-[#FAFAFA]">
                     {approveOrder.buyerEmail}
                   </span>
                 </p>
                 <p className="text-slate-300">
                   Sản phẩm:{" "}
-                  <span className="font-semibold text-[#F8FAFC]">
+                  <span className="font-semibold text-[#FAFAFA]">
                     {approveOrder.productName} (x{approveOrder.quantity})
                   </span>
                 </p>
@@ -946,7 +946,7 @@ export function OrdersAdminClient({
                   placeholder={
                     "Dán key mới tại đây (mỗi dòng 1 key)...\nNếu bỏ trống, hệ thống sẽ tự rút từ kho key hoặc giao bằng ghi chú bàn giao bên dưới."
                   }
-                  className="w-full rounded-xl border border-white/10 bg-[#06060A] px-3 py-2 font-mono text-[#F8FAFC]"
+                  className="w-full rounded-xl border border-white/10 bg-[#09090B] px-3 py-2 font-mono text-[#FAFAFA]"
                 />
               </div>
 
@@ -960,7 +960,7 @@ export function OrdersAdminClient({
                   value={approveDeliveryNote}
                   onChange={(e) => setApproveDeliveryNote(e.target.value)}
                   placeholder="VD: Đã kích hoạt VIP cho UID của bạn, hoặc hướng dẫn sử dụng chi tiết..."
-                  className="w-full rounded-xl border border-white/10 bg-[#06060A] px-3 py-2 text-[#F8FAFC]"
+                  className="w-full rounded-xl border border-white/10 bg-[#09090B] px-3 py-2 text-[#FAFAFA]"
                 />
                 <p className="text-[11px] text-slate-400">
                   Cần nhập ít nhất 1 License Key, sẵn key trong kho hoặc ghi chú
@@ -979,7 +979,7 @@ export function OrdersAdminClient({
                 <button
                   type="submit"
                   disabled={isPending}
-                  className="inline-flex items-center gap-1.5 rounded-xl bg-gradient-to-r from-[#A855F7] to-[#3B82F6] px-4 py-2 font-semibold text-white disabled:opacity-50"
+                  className="inline-flex items-center gap-1.5 rounded-xl bg-[#8B5CF6] hover:brightness-110 active:scale-[0.98] px-4 py-2 font-semibold text-white disabled:opacity-50"
                 >
                   <Send className="h-3.5 w-3.5" />
                   <span>
@@ -1000,9 +1000,9 @@ export function OrdersAdminClient({
           aria-label="Hoàn tiền đơn hàng"
           className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-4 backdrop-blur-sm"
         >
-          <div className="w-full max-w-md rounded-2xl border border-white/15 bg-[#0F0B1A] p-6">
+          <div className="w-full max-w-md rounded-2xl border border-white/15 bg-[#121217] p-6">
             <div className="mb-4 flex items-center justify-between border-b border-white/10 pb-3">
-              <h2 className="text-base font-bold text-[#F8FAFC]">
+              <h2 className="text-base font-bold text-[#FAFAFA]">
                 Hoàn tiền đơn {refundOrder.order_code}
               </h2>
               <button
@@ -1014,10 +1014,10 @@ export function OrdersAdminClient({
               </button>
             </div>
             <form onSubmit={handleRefundSubmit} className="space-y-4 text-xs">
-              <div className="rounded-xl border border-white/10 bg-[#06060A] p-3">
+              <div className="rounded-xl border border-white/10 bg-[#09090B] p-3">
                 <p className="text-slate-300">
                   Khách hàng:{" "}
-                  <span className="font-mono text-[#F8FAFC]">
+                  <span className="font-mono text-[#FAFAFA]">
                     {refundOrder.buyerEmail}
                   </span>
                 </p>
@@ -1041,11 +1041,11 @@ export function OrdersAdminClient({
                   value={refundReason}
                   onChange={(e) => setRefundReason(e.target.value)}
                   placeholder="Nhập lý do hoàn tiền rõ ràng..."
-                  className="w-full rounded-xl border border-white/10 bg-[#06060A] px-3 py-2 text-[#F8FAFC]"
+                  className="w-full rounded-xl border border-white/10 bg-[#09090B] px-3 py-2 text-[#FAFAFA]"
                 />
               </div>
 
-              <label className="flex items-start gap-2 rounded-xl border border-white/10 bg-[#06060A] p-3 text-slate-200">
+              <label className="flex items-start gap-2 rounded-xl border border-white/10 bg-[#09090B] p-3 text-slate-200">
                 <input
                   type="checkbox"
                   checked={revokeKeys}
@@ -1069,7 +1069,7 @@ export function OrdersAdminClient({
                 <button
                   type="submit"
                   disabled={isPending}
-                  className="rounded-xl bg-gradient-to-r from-[#A855F7] to-[#3B82F6] px-4 py-2 font-semibold text-white"
+                  className="rounded-xl bg-[#8B5CF6] hover:brightness-110 active:scale-[0.98] px-4 py-2 font-semibold text-white"
                 >
                   {isPending ? "Đang hoàn tiền..." : "Xác nhận hoàn tiền"}
                 </button>

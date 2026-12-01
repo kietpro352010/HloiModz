@@ -1,10 +1,9 @@
 "use server";
 
-import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { AuthorizationError, requireUser } from "@/lib/auth/guards";
 import { getOptionalAuthContextFast } from "@/lib/auth/optional-auth";
-import { dispatchAdminAlert } from "@/lib/notifications/admin-alerts";
+import { finalizeCheckoutSideEffects } from "@/lib/orders/post-checkout";
 import { tryCreateAdminClient } from "@/lib/supabase/admin";
 import { tryCreateClient } from "@/lib/supabase/server";
 import type {
@@ -14,7 +13,6 @@ import type {
   ServiceFieldConfig,
   VolumeTierConfig,
 } from "@/lib/supabase/types";
-import { runAfterResponse } from "@/lib/utils/after-response";
 import {
   parseServiceFields,
   parseVolumeTiers,
@@ -298,36 +296,24 @@ export async function checkoutCartAction(
     };
   }
 
-  if (!parsedRpc.data.idempotent) {
-    runAfterResponse(() =>
-      dispatchAdminAlert({
-        kind: "order",
-        title: `Đơn giỏ hàng mới ${parsedRpc.data.batch_code} (${parsedRpc.data.orders.length} món)`,
-        lines: [
-          `Tổng thanh toán: ${parsedRpc.data.total_amount.toLocaleString("vi-VN")} ₫`,
-          ...parsedRpc.data.orders
-            .slice(0, 5)
-            .map(
-              (o) =>
-                `• ${o.order_code}: ${o.product_name} (x${o.quantity}) — ${o.status}`
-            ),
-        ],
-      })
-    );
-  }
-
-  try {
-    const { invalidateCatalogCache } = await import("@/lib/catalog/store-catalog");
-    invalidateCatalogCache();
-    revalidatePath("/");
-    revalidatePath("/orders");
-    revalidatePath("/library");
-    revalidatePath("/store");
-    revalidatePath("/status");
-    revalidatePath("/transactions");
-  } catch {
-    // Ignore outside request context
-  }
+  await finalizeCheckoutSideEffects({
+    idempotent: parsedRpc.data.idempotent,
+    client: supabase,
+    orderAlert: {
+      kind: "order",
+      title: `Đơn giỏ hàng mới ${parsedRpc.data.batch_code} (${parsedRpc.data.orders.length} món)`,
+      lines: [
+        `Tổng thanh toán: ${parsedRpc.data.total_amount.toLocaleString("vi-VN")} ₫`,
+        ...parsedRpc.data.orders
+          .slice(0, 5)
+          .map(
+            (o) =>
+              `• ${o.order_code}: ${o.product_name} (x${o.quantity}) — ${o.status}`
+          ),
+      ],
+    },
+    productIds: parsedRpc.data.orders.map((o) => o.product_id),
+  });
 
   return {
     ok: true,

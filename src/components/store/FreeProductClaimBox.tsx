@@ -12,6 +12,8 @@ import {
 } from "lucide-react";
 import Link from "next/link";
 import { useEffect, useId, useRef, useState } from "react";
+import { ConfettiBurst } from "@/components/motion/ConfettiBurst";
+import { TactileCopyIcon } from "@/components/motion/MotionPrimitives";
 import { MarkdownContent } from "@/components/shared/MarkdownContent";
 
 export interface FreeCodeCopyBoxProps {
@@ -72,6 +74,7 @@ export function FreeCodeCopyBox({
 }: FreeCodeCopyBoxProps) {
   const codeId = useId();
   const [copyStatus, setCopyStatus] = useState<"idle" | "copied" | "error">("idle");
+  const [celebrateTrigger, setCelebrateTrigger] = useState(0);
   const timerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const trimmedCode = code?.trim() ?? "";
 
@@ -96,9 +99,11 @@ export function FreeCodeCopyBox({
         throw new Error("Clipboard unavailable");
       }
       setCopyStatus("copied");
+      setCelebrateTrigger((n) => n + 1);
     } catch {
       if (legacyCopyText(trimmedCode)) {
         setCopyStatus("copied");
+        setCelebrateTrigger((n) => n + 1);
       } else {
         setCopyStatus("error");
       }
@@ -120,7 +125,8 @@ export function FreeCodeCopyBox({
 
   return (
     <div className="space-y-2.5">
-      <div className="rounded-xl border border-emerald-500/35 bg-[#06060A] p-4">
+      <ConfettiBurst trigger={celebrateTrigger} />
+      <div className="rounded-xl border border-emerald-500/35 bg-[var(--bg-primary)] p-4">
         <p className="mb-1.5 font-mono text-[11px] font-semibold uppercase tracking-wider text-emerald-300">
           Mã kích hoạt miễn phí
         </p>
@@ -136,19 +142,14 @@ export function FreeCodeCopyBox({
             type="button"
             onClick={() => void handleCopy()}
             aria-label="Sao chép mã miễn phí"
-            className="inline-flex min-h-10 shrink-0 items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-emerald-500 to-teal-500 px-4 py-2 text-xs font-semibold text-slate-950 transition-opacity hover:opacity-95"
+            className="inline-flex min-h-10 shrink-0 items-center justify-center gap-2 rounded-xl bg-emerald-500 px-4 py-2 text-xs font-semibold text-zinc-950 transition hover:bg-emerald-400 active:scale-[0.98]"
           >
-            {copyStatus === "copied" ? (
-              <>
-                <Check className="h-4 w-4" aria-hidden="true" />
-                <span>Đã sao chép</span>
-              </>
-            ) : (
-              <>
-                <Copy className="h-4 w-4" aria-hidden="true" />
-                <span>Sao chép Mã</span>
-              </>
-            )}
+            <TactileCopyIcon
+              copied={copyStatus === "copied"}
+              idleIcon={<Copy className="h-4 w-4" aria-hidden="true" />}
+              copiedIcon={<Check className="h-4 w-4" aria-hidden="true" />}
+            />
+            <span>{copyStatus === "copied" ? "Đã sao chép" : "Sao chép Mã"}</span>
           </button>
         </div>
       </div>
@@ -230,7 +231,7 @@ export function FreeProductClaimBox({
               isInternalBypass ? (
                 <Link
                   href={safeBypassUrl}
-                  className="flex min-h-12 w-full items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-emerald-500 to-teal-500 px-5 py-3 text-sm font-bold text-slate-950 shadow-lg shadow-emerald-950/30 transition-opacity hover:opacity-95"
+                  className="flex min-h-12 w-full items-center justify-center gap-2 rounded-xl bg-emerald-500 px-5 py-3 text-sm font-bold text-zinc-950 shadow-lg shadow-emerald-950/30 transition hover:bg-emerald-400 active:scale-[0.98]"
                 >
                   <Link2 className="h-4 w-4" aria-hidden="true" />
                   <span>Vượt link nhận mã miễn phí</span>
@@ -241,7 +242,7 @@ export function FreeProductClaimBox({
                   href={safeBypassUrl}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="flex min-h-12 w-full items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-emerald-500 to-teal-500 px-5 py-3 text-sm font-bold text-slate-950 shadow-lg shadow-emerald-950/30 transition-opacity hover:opacity-95"
+                  className="flex min-h-12 w-full items-center justify-center gap-2 rounded-xl bg-emerald-500 px-5 py-3 text-sm font-bold text-zinc-950 shadow-lg shadow-emerald-950/30 transition hover:bg-emerald-400 active:scale-[0.98]"
                 >
                   <Link2 className="h-4 w-4" aria-hidden="true" />
                   <span>Mở liên kết vượt link nhận mã</span>

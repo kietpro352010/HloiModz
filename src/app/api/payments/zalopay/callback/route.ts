@@ -1,10 +1,13 @@
 import { NextResponse, type NextRequest } from "next/server";
+import { readBoundedJsonBody } from "@/lib/http/request-guard";
+import { dispatchAdminAlert } from "@/lib/notifications/admin-alerts";
 import {
   ZaloPayProvider,
   isZaloPayAmountMismatchError,
 } from "@/lib/payments/zalopay";
 import { tryCreateAdminClient } from "@/lib/supabase/admin";
 import type { Json } from "@/lib/supabase/types";
+import { runAfterResponse } from "@/lib/utils/after-response";
 
 const DETERMINISTIC_BUSINESS_ERRORS = [
   "DEPOSIT_NOT_FOUND",
@@ -21,15 +24,17 @@ function isDeterministicRpcError(err: unknown): boolean {
 }
 
 export async function POST(request: NextRequest) {
-  let body: unknown;
-  try {
-    body = await request.json();
-  } catch {
+  const parsedBody = await readBoundedJsonBody(request, 65_536);
+  if (!parsedBody.ok) {
     return NextResponse.json({
       return_code: -1,
-      return_message: "invalid json payload",
+      return_message:
+        parsedBody.reason === "payload_too_large"
+          ? "payload too large"
+          : "invalid json payload",
     });
   }
+  const body = parsedBody.data;
 
   if (!ZaloPayProvider.isConfigured()) {
     return NextResponse.json({
@@ -58,12 +63,15 @@ export async function POST(request: NextRequest) {
   }
 
   try {
-    const { error } = await admin.rpc("credit_wallet_from_zalopay", {
-      p_app_trans_id: verified.data.appTransId,
-      p_zp_trans_id: verified.data.zpTransId,
-      p_amount: verified.data.amount,
-      p_raw_callback: verified.data.rawData as Json,
-    });
+    const { data: rpcData, error } = await admin.rpc(
+      "credit_wallet_from_zalopay",
+      {
+        p_app_trans_id: verified.data.appTransId,
+        p_zp_trans_id: verified.data.zpTransId,
+        p_amount: verified.data.amount,
+        p_raw_callback: verified.data.rawData as Json,
+      }
+    );
 
     if (error) {
       if (isZaloPayAmountMismatchError(error)) {
@@ -92,6 +100,28 @@ export async function POST(request: NextRequest) {
         return_code: 0,
         return_message: "temporary database error",
       });
+    }
+
+    const alreadyPaid =
+      rpcData !== null &&
+      typeof rpcData === "object" &&
+      !Array.isArray(rpcData) &&
+      (rpcData as Record<string, unknown>).already_paid === true;
+
+    if (!alreadyPaid) {
+      const appTransId = verified.data.appTransId;
+      const zpTransId = verified.data.zpTransId;
+      const amount = verified.data.amount;
+      runAfterResponse(() =>
+        dispatchAdminAlert({
+          kind: "deposit",
+          title: `Nạp ví ZaloPay +${amount.toLocaleString("vi-VN")} ₫`,
+          lines: [
+            `Mã giao dịch: ${appTransId}`,
+            ...(zpTransId ? [`ZaloPay Trans ID: ${zpTransId}`] : []),
+          ],
+        })
+      );
     }
 
     return NextResponse.json({

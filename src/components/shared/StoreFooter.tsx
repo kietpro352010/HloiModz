@@ -180,6 +180,11 @@ export function StoreFooter({
                   Tài liệu AI (llms.txt)
                 </a>
               </li>
+              <li>
+                <a href="/llms-full.txt" className="transition-colors hover:text-white">
+                  Mục lục đầy đủ (llms-full.txt)
+                </a>
+              </li>
               {customFooterLinks.map((item, idx) => (
                 <li key={`footer-link-${item.href}-${idx}`}>
                   {isSafeExternalLink(item.href) ? (

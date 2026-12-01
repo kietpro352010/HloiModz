@@ -8,7 +8,9 @@ import { PaginationBar } from "@/components/shared/PaginationBar";
 import { ProductCard } from "@/components/store/ProductCard";
 import { StoreFilterBar } from "@/components/store/StoreFilterBar";
 import { getFilteredStoreCatalog } from "@/lib/catalog/store-catalog";
+import { buildAbsoluteUrl, serializeJsonLd } from "@/lib/seo/site-url";
 import { getSiteSettings } from "@/lib/settings/site-settings";
+import { resolveEffectiveUnitPriceClient } from "@/lib/utils/credential-format";
 import { DEFAULT_PAGE_SIZE } from "@/lib/utils/pagination";
 
 export async function generateMetadata(): Promise<Metadata> {
@@ -92,28 +94,81 @@ async function StoreCatalogContent({
   const categoryMap = new Map(result.categories.map((c) => [c.id, c.name]));
   const filterKey = `${q}|${categorySlug}|${sort}|${inStockOnly ? "1" : "0"}|${mode}|${minPriceStr}|${maxPriceStr}`;
 
+  const collectionJsonLd = {
+    "@context": "https://schema.org",
+    "@type": "CollectionPage",
+    name: "Cửa hàng License Key",
+    url: buildAbsoluteUrl("/store"),
+    mainEntity: {
+      "@type": "ItemList",
+      numberOfItems: result.configured ? result.totalCount : 0,
+      itemListElement: (result.configured ? result.products : [])
+        .slice(0, 20)
+        .map((product, index) => {
+          const pMode = product.product_mode ?? "paid_auto";
+          const isFree = pMode === "free_link" || pMode === "free_direct";
+          const effective = isFree
+            ? 0
+            : resolveEffectiveUnitPriceClient(product, 1).unitPrice;
+          const inStock =
+            product.is_on_sale &&
+            product.operational_status !== "maintenance" &&
+            (pMode !== "paid_auto" ||
+              product.available_keys > 0 ||
+              product.allow_preorder);
+
+          return {
+            "@type": "ListItem",
+            position: index + 1,
+            item: {
+              "@type": "Product",
+              name: product.name,
+              description: product.short_description || product.name,
+              url: buildAbsoluteUrl(`/store/${encodeURIComponent(product.slug)}`),
+              offers: {
+                "@type": "Offer",
+                priceCurrency: "VND",
+                price: effective,
+                availability: inStock
+                  ? "https://schema.org/InStock"
+                  : "https://schema.org/OutOfStock",
+              },
+            },
+          };
+        }),
+    },
+  };
+
   if (!result.configured) {
     return (
-      <StoreFilterBar
-        key={filterKey}
-        categories={[]}
-        initialQuery={q}
-        initialCategory={categorySlug}
-        initialSort={sort}
-        initialInStock={inStockOnly}
-        initialMode={mode}
-        initialMinPrice={minPriceStr}
-        initialMaxPrice={maxPriceStr}
-        totalCount={0}
-      >
-        <EmptyState
-          icon={Store}
-          title="Danh mục sản phẩm đang được cập nhật"
-          description="Các gói License Key và công cụ mới đang được đồng bộ lên cửa hàng. Vui lòng quay lại sau."
-          actionLabel="Về trang chủ"
-          actionHref="/"
+      <>
+        <script
+          type="application/ld+json"
+          dangerouslySetInnerHTML={{
+            __html: serializeJsonLd(collectionJsonLd),
+          }}
         />
-      </StoreFilterBar>
+        <StoreFilterBar
+          key={filterKey}
+          categories={[]}
+          initialQuery={q}
+          initialCategory={categorySlug}
+          initialSort={sort}
+          initialInStock={inStockOnly}
+          initialMode={mode}
+          initialMinPrice={minPriceStr}
+          initialMaxPrice={maxPriceStr}
+          totalCount={0}
+        >
+          <EmptyState
+            icon={Store}
+            title="Danh mục sản phẩm đang được cập nhật"
+            description="Các gói License Key và công cụ mới đang được đồng bộ lên cửa hàng. Vui lòng quay lại sau."
+            actionLabel="Về trang chủ"
+            actionHref="/"
+          />
+        </StoreFilterBar>
+      </>
     );
   }
 
@@ -161,29 +216,36 @@ async function StoreCatalogContent({
   }
 
   return (
-    <StoreFilterBar
-      key={filterKey}
-      categories={filterCategories}
-      initialQuery={q}
-      initialCategory={categorySlug}
-      initialSort={sort}
-      initialInStock={inStockOnly}
-      initialMode={mode}
-      initialMinPrice={minPriceStr}
-      initialMaxPrice={maxPriceStr}
-      totalCount={result.totalCount}
-    >
-      {result.products.length === 0 ? (
-        <EmptyState
-          icon={SearchX}
-          title="Không có sản phẩm phù hợp"
-          description="Thử thay đổi từ khóa tìm kiếm, khoảng giá hoặc đặt lại bộ lọc danh mục để xem thêm."
-          actionLabel="Xem tất cả sản phẩm"
-          actionHref="/store"
-        />
-      ) : (
-        <div className="space-y-6">
-          <div className="grid gap-5 sm:grid-cols-2 xl:grid-cols-3">
+    <>
+      <script
+        type="application/ld+json"
+        dangerouslySetInnerHTML={{
+          __html: serializeJsonLd(collectionJsonLd),
+        }}
+      />
+      <StoreFilterBar
+        key={filterKey}
+        categories={filterCategories}
+        initialQuery={q}
+        initialCategory={categorySlug}
+        initialSort={sort}
+        initialInStock={inStockOnly}
+        initialMode={mode}
+        initialMinPrice={minPriceStr}
+        initialMaxPrice={maxPriceStr}
+        totalCount={result.totalCount}
+      >
+        {result.products.length === 0 ? (
+          <EmptyState
+            icon={SearchX}
+            title="Không có sản phẩm phù hợp"
+            description="Thử thay đổi từ khóa tìm kiếm, khoảng giá hoặc đặt lại bộ lọc danh mục để xem thêm."
+            actionLabel="Xem tất cả sản phẩm"
+            actionHref="/store"
+          />
+        ) : (
+          <div className="space-y-6">
+            <div className="grid gap-5 sm:grid-cols-2 xl:grid-cols-3">
             {result.products.map((product) => (
               <ProductCard
                 key={product.id}
@@ -215,7 +277,8 @@ async function StoreCatalogContent({
           />
         </div>
       )}
-    </StoreFilterBar>
+      </StoreFilterBar>
+    </>
   );
 }
 

@@ -199,13 +199,13 @@ export function CouponsAdminClient({
 
   return (
     <div className="space-y-6">
-      <div className="flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-white/10 bg-[#0F0B1A] p-5">
+      <div className="flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-white/10 bg-[#121217] p-5">
         <div className="flex items-center gap-3">
           <div className="flex h-10 w-10 items-center justify-center rounded-xl border border-[#8B5CF6]/30 bg-[#8B5CF6]/15">
             <TicketPercent className="h-5 w-5 text-[#8B5CF6]" aria-hidden="true" />
           </div>
           <div>
-            <h1 className="text-xl font-bold text-[#F8FAFC]">
+            <h1 className="text-xl font-bold text-[#FAFAFA]">
               Quản lý Mã giảm giá (Coupons)
             </h1>
             <p className="text-xs text-slate-400">
@@ -217,7 +217,7 @@ export function CouponsAdminClient({
         <button
           type="button"
           onClick={openCreate}
-          className="inline-flex items-center gap-2 rounded-xl bg-gradient-to-r from-[#A855F7] to-[#3B82F6] px-4 py-2.5 text-xs font-semibold text-white transition hover:brightness-110"
+          className="inline-flex items-center gap-2 rounded-xl bg-[#8B5CF6] hover:brightness-110 active:scale-[0.98] px-4 py-2.5 text-xs font-semibold text-white transition hover:brightness-110"
         >
           <Plus className="h-4 w-4" aria-hidden="true" />
           <span>Tạo mã giảm giá</span>
@@ -242,14 +242,14 @@ export function CouponsAdminClient({
         </div>
       )}
 
-      <div className="rounded-2xl border border-white/10 bg-[#0F0B1A] p-5 space-y-4">
+      <div className="rounded-2xl border border-white/10 bg-[#121217] p-5 space-y-4">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <input
             type="search"
             value={search}
             onChange={(e) => setSearch(e.target.value)}
             placeholder="Tìm theo mã hoặc mô tả..."
-            className="w-full max-w-sm rounded-xl border border-white/10 bg-[#06060A] px-3.5 py-2 text-xs text-[#F8FAFC] placeholder:text-slate-500"
+            className="w-full max-w-sm rounded-xl border border-white/10 bg-[#09090B] px-3.5 py-2 text-xs text-[#FAFAFA] placeholder:text-slate-500"
           />
           <span className="text-xs text-slate-400">
             Tổng: {filteredCoupons.length} mã
@@ -332,7 +332,7 @@ export function CouponsAdminClient({
                           <button
                             type="button"
                             onClick={() => openEdit(c)}
-                            className="inline-flex items-center gap-1 rounded-lg border border-white/10 bg-[#06060A] px-2.5 py-1.5 text-slate-200 hover:border-white/25"
+                            className="inline-flex items-center gap-1 rounded-lg border border-white/10 bg-[#09090B] px-2.5 py-1.5 text-slate-200 hover:border-white/25"
                           >
                             <Pencil className="h-3.5 w-3.5" />
                             <span>Sửa</span>
@@ -341,7 +341,7 @@ export function CouponsAdminClient({
                             type="button"
                             disabled={isPending}
                             onClick={() => handleToggle(c)}
-                            className="rounded-lg border border-white/10 bg-[#06060A] px-2.5 py-1.5 text-slate-200 hover:border-white/25"
+                            className="rounded-lg border border-white/10 bg-[#09090B] px-2.5 py-1.5 text-slate-200 hover:border-white/25"
                           >
                             {c.is_active ? "Tạm dừng" : "Bật"}
                           </button>
@@ -371,9 +371,9 @@ export function CouponsAdminClient({
           aria-label="Biểu mẫu mã giảm giá"
           className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-4 backdrop-blur-sm"
         >
-          <div className="max-h-[90vh] w-full max-w-xl overflow-y-auto rounded-2xl border border-white/15 bg-[#0F0B1A] p-6 shadow-2xl">
+          <div className="max-h-[90vh] w-full max-w-xl overflow-y-auto rounded-2xl border border-white/15 bg-[#121217] p-6 shadow-2xl">
             <div className="flex items-center justify-between border-b border-white/10 pb-3">
-              <h2 className="text-base font-bold text-[#F8FAFC]">
+              <h2 className="text-base font-bold text-[#FAFAFA]">
                 {form.id ? "Chỉnh sửa mã giảm giá" : "Tạo mã giảm giá mới"}
               </h2>
               <button
@@ -404,7 +404,7 @@ export function CouponsAdminClient({
                       }))
                     }
                     placeholder="VD: HLOI10, SALE50K"
-                    className="w-full rounded-xl border border-white/10 bg-[#06060A] px-3 py-2 font-mono uppercase text-[#F8FAFC]"
+                    className="w-full rounded-xl border border-white/10 bg-[#09090B] px-3 py-2 font-mono uppercase text-[#FAFAFA]"
                   />
                 </div>
 
@@ -420,7 +420,7 @@ export function CouponsAdminClient({
                       setForm((p) => ({ ...p, title: e.target.value }))
                     }
                     placeholder="Ưu đãi thành viên mới..."
-                    className="w-full rounded-xl border border-white/10 bg-[#06060A] px-3 py-2 text-[#F8FAFC]"
+                    className="w-full rounded-xl border border-white/10 bg-[#09090B] px-3 py-2 text-[#FAFAFA]"
                   />
                 </div>
               </div>
@@ -438,7 +438,7 @@ export function CouponsAdminClient({
                         discount_type: e.target.value as CouponDiscountType,
                       }))
                     }
-                    className="w-full rounded-xl border border-white/10 bg-[#06060A] px-3 py-2 text-[#F8FAFC]"
+                    className="w-full rounded-xl border border-white/10 bg-[#09090B] px-3 py-2 text-[#FAFAFA]"
                   >
                     <option value="percent">Theo phần trăm (%)</option>
                     <option value="fixed">Số tiền cố định (VND)</option>
@@ -458,7 +458,7 @@ export function CouponsAdminClient({
                     onChange={(e) =>
                       setForm((p) => ({ ...p, discount_value: e.target.value }))
                     }
-                    className="w-full rounded-xl border border-white/10 bg-[#06060A] px-3 py-2 font-mono text-[#F8FAFC]"
+                    className="w-full rounded-xl border border-white/10 bg-[#09090B] px-3 py-2 font-mono text-[#FAFAFA]"
                   />
                 </div>
 
@@ -478,7 +478,7 @@ export function CouponsAdminClient({
                       }))
                     }
                     placeholder="Không giới hạn"
-                    className="w-full rounded-xl border border-white/10 bg-[#06060A] px-3 py-2 font-mono text-[#F8FAFC] disabled:opacity-40"
+                    className="w-full rounded-xl border border-white/10 bg-[#09090B] px-3 py-2 font-mono text-[#FAFAFA] disabled:opacity-40"
                   />
                 </div>
               </div>
@@ -493,7 +493,7 @@ export function CouponsAdminClient({
                     onChange={(e) =>
                       setForm((p) => ({ ...p, product_id: e.target.value }))
                     }
-                    className="w-full rounded-xl border border-white/10 bg-[#06060A] px-3 py-2 text-[#F8FAFC]"
+                    className="w-full rounded-xl border border-white/10 bg-[#09090B] px-3 py-2 text-[#FAFAFA]"
                   >
                     <option value="">Toàn bộ sản phẩm trả phí</option>
                     {productOptions.map((opt) => (
@@ -518,7 +518,7 @@ export function CouponsAdminClient({
                         min_order_amount: e.target.value,
                       }))
                     }
-                    className="w-full rounded-xl border border-white/10 bg-[#06060A] px-3 py-2 font-mono text-[#F8FAFC]"
+                    className="w-full rounded-xl border border-white/10 bg-[#09090B] px-3 py-2 font-mono text-[#FAFAFA]"
                   />
                 </div>
               </div>
@@ -536,7 +536,7 @@ export function CouponsAdminClient({
                       setForm((p) => ({ ...p, max_uses: e.target.value }))
                     }
                     placeholder="Để trống = Không giới hạn"
-                    className="w-full rounded-xl border border-white/10 bg-[#06060A] px-3 py-2 font-mono text-[#F8FAFC]"
+                    className="w-full rounded-xl border border-white/10 bg-[#09090B] px-3 py-2 font-mono text-[#FAFAFA]"
                   />
                 </div>
 
@@ -555,7 +555,7 @@ export function CouponsAdminClient({
                         max_uses_per_user: e.target.value,
                       }))
                     }
-                    className="w-full rounded-xl border border-white/10 bg-[#06060A] px-3 py-2 font-mono text-[#F8FAFC]"
+                    className="w-full rounded-xl border border-white/10 bg-[#09090B] px-3 py-2 font-mono text-[#FAFAFA]"
                   />
                 </div>
               </div>
@@ -571,7 +571,7 @@ export function CouponsAdminClient({
                     onChange={(e) =>
                       setForm((p) => ({ ...p, starts_at: e.target.value }))
                     }
-                    className="w-full rounded-xl border border-white/10 bg-[#06060A] px-3 py-2 font-mono text-[#F8FAFC]"
+                    className="w-full rounded-xl border border-white/10 bg-[#09090B] px-3 py-2 font-mono text-[#FAFAFA]"
                   />
                 </div>
                 <div className="space-y-1">
@@ -584,7 +584,7 @@ export function CouponsAdminClient({
                     onChange={(e) =>
                       setForm((p) => ({ ...p, expires_at: e.target.value }))
                     }
-                    className="w-full rounded-xl border border-white/10 bg-[#06060A] px-3 py-2 font-mono text-[#F8FAFC]"
+                    className="w-full rounded-xl border border-white/10 bg-[#09090B] px-3 py-2 font-mono text-[#FAFAFA]"
                   />
                 </div>
               </div>
@@ -627,7 +627,7 @@ export function CouponsAdminClient({
                 <button
                   type="submit"
                   disabled={isPending}
-                  className="rounded-xl bg-gradient-to-r from-[#A855F7] to-[#3B82F6] px-5 py-2 font-semibold text-white disabled:opacity-50"
+                  className="rounded-xl bg-[#8B5CF6] hover:brightness-110 active:scale-[0.98] px-5 py-2 font-semibold text-white disabled:opacity-50"
                 >
                   {isPending ? "Đang lưu..." : "Lưu mã giảm giá"}
                 </button>

@@ -294,7 +294,7 @@ export function TransactionsAdminClient({
   return (
     <div className="space-y-6">
       <div>
-        <h1 className="text-2xl font-bold text-[#F8FAFC]">
+        <h1 className="text-2xl font-bold text-[#FAFAFA]">
           Giao dịch Nạp/Rút ví, Sổ cái &amp; Audit Log
         </h1>
         <p className="text-xs text-slate-400">
@@ -314,8 +314,8 @@ export function TransactionsAdminClient({
                 href={`/admin/transactions?tab=${t.id}`}
                 className={`inline-flex items-center gap-1.5 rounded-xl border px-3.5 py-2 text-xs font-medium transition ${
                   isActive
-                    ? "border-[#A855F7] bg-[#A855F7]/20 text-white"
-                    : "border-white/10 bg-[#0F0B1A] text-slate-300 hover:border-white/25"
+                    ? "border-[#8B5CF6] bg-[#8B5CF6]/20 text-white"
+                    : "border-white/10 bg-[#121217] text-slate-300 hover:border-white/25"
                 }`}
               >
                 <Icon className="h-3.5 w-3.5" />
@@ -354,7 +354,7 @@ export function TransactionsAdminClient({
           e.preventDefault();
           pushFilters();
         }}
-        className="flex flex-wrap items-center gap-3 rounded-2xl border border-white/10 bg-[#0F0B1A] p-4"
+        className="flex flex-wrap items-center gap-3 rounded-2xl border border-white/10 bg-[#121217] p-4"
       >
         <div className="relative min-w-[200px] flex-1">
           <Search className="pointer-events-none absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 text-slate-400" />
@@ -371,7 +371,7 @@ export function TransactionsAdminClient({
                     ? "Tìm theo ghi chú giao dịch..."
                     : "Tìm theo action, target_type hoặc lý do..."
             }
-            className="w-full rounded-xl border border-white/10 bg-[#06060A] py-2 pr-3 pl-9 text-xs text-[#F8FAFC] placeholder:text-slate-500"
+            className="w-full rounded-xl border border-white/10 bg-[#09090B] py-2 pr-3 pl-9 text-xs text-[#FAFAFA] placeholder:text-slate-500"
           />
         </div>
 
@@ -383,7 +383,7 @@ export function TransactionsAdminClient({
               setStatusSelect(e.target.value);
               pushFilters({ status: e.target.value });
             }}
-            className="rounded-xl border border-white/10 bg-[#06060A] px-3 py-2 text-xs text-[#F8FAFC]"
+            className="rounded-xl border border-white/10 bg-[#09090B] px-3 py-2 text-xs text-[#FAFAFA]"
           >
             <option value="">Tất cả trạng thái</option>
             {DEPOSIT_STATUSES.map((st) => (
@@ -402,7 +402,7 @@ export function TransactionsAdminClient({
               setStatusSelect(e.target.value);
               pushFilters({ status: e.target.value });
             }}
-            className="rounded-xl border border-white/10 bg-[#06060A] px-3 py-2 text-xs text-[#F8FAFC]"
+            className="rounded-xl border border-white/10 bg-[#09090B] px-3 py-2 text-xs text-[#FAFAFA]"
           >
             <option value="">Tất cả trạng thái</option>
             {WITHDRAWAL_STATUSES.map((st) => (
@@ -421,7 +421,7 @@ export function TransactionsAdminClient({
               setTypeSelect(e.target.value);
               pushFilters({ type: e.target.value });
             }}
-            className="rounded-xl border border-white/10 bg-[#06060A] px-3 py-2 text-xs text-[#F8FAFC]"
+            className="rounded-xl border border-white/10 bg-[#09090B] px-3 py-2 text-xs text-[#FAFAFA]"
           >
             <option value="">Tất cả loại giao dịch</option>
             {WALLET_TRANSACTION_TYPES.map((t: WalletTransactionType) => (
@@ -434,7 +434,7 @@ export function TransactionsAdminClient({
 
         <button
           type="submit"
-          className="rounded-xl border border-[#A855F7]/40 bg-[#A855F7]/20 px-4 py-2 text-xs font-semibold text-white"
+          className="rounded-xl border border-[#8B5CF6]/40 bg-[#8B5CF6]/20 px-4 py-2 text-xs font-semibold text-white"
         >
           Lọc
         </button>
@@ -447,7 +447,7 @@ export function TransactionsAdminClient({
               setStatusSelect("");
               setTypeSelect("");
             }}
-            className="rounded-xl border border-white/10 bg-[#06060A] px-3 py-2 text-xs text-slate-300"
+            className="rounded-xl border border-white/10 bg-[#09090B] px-3 py-2 text-xs text-slate-300"
           >
             Đặt lại
           </Link>
@@ -548,7 +548,7 @@ export function TransactionsAdminClient({
                 );
               }
             }}
-            className="inline-flex items-center gap-1.5 rounded-xl border border-white/10 bg-[#06060A] px-3 py-2 text-xs font-medium text-slate-200 transition hover:border-white/25 disabled:cursor-not-allowed disabled:opacity-45"
+            className="inline-flex items-center gap-1.5 rounded-xl border border-white/10 bg-[#09090B] px-3 py-2 text-xs font-medium text-slate-200 transition hover:border-white/25 disabled:cursor-not-allowed disabled:opacity-45"
           >
             <Download className="h-3.5 w-3.5 text-emerald-400" aria-hidden="true" />
             <span>Xuất CSV</span>
@@ -556,7 +556,7 @@ export function TransactionsAdminClient({
         )}
       </form>
 
-      <section className="rounded-2xl border border-white/10 bg-[#0F0B1A] p-4 sm:p-6">
+      <section className="rounded-2xl border border-white/10 bg-[#121217] p-4 sm:p-6">
         {activeTab === "deposits" && (
           <>
             {deposits.length === 0 ? (
@@ -571,10 +571,10 @@ export function TransactionsAdminClient({
                     return (
                       <div
                         key={dep.id}
-                        className="space-y-2 rounded-xl border border-white/10 bg-[#06060A] p-3.5 text-xs"
+                        className="space-y-2 rounded-xl border border-white/10 bg-[#09090B] p-3.5 text-xs"
                       >
                         <div className="flex items-center justify-between gap-2">
-                          <span className="truncate font-mono font-semibold text-[#F8FAFC]">
+                          <span className="truncate font-mono font-semibold text-[#FAFAFA]">
                             {dep.app_trans_id}
                           </span>
                           <span className="shrink-0 rounded-full border border-white/15 px-2 py-0.5 text-[11px]">
@@ -619,7 +619,7 @@ export function TransactionsAdminClient({
                             </p>
                           )}
                         {dep.user_note && (
-                          <p className="rounded-lg border border-white/10 bg-[#0F0B1A] px-2.5 py-1.5 text-[11px] text-slate-300">
+                          <p className="rounded-lg border border-white/10 bg-[#121217] px-2.5 py-1.5 text-[11px] text-slate-300">
                             <span className="text-slate-400">Ghi chú khách:</span>{" "}
                             {dep.user_note}
                           </p>
@@ -661,7 +661,7 @@ export function TransactionsAdminClient({
                                 type="button"
                                 disabled={isPending && reconcilingId === dep.id}
                                 onClick={() => handleReconcileNow(dep)}
-                                className="inline-flex w-full items-center justify-center gap-1.5 rounded-lg border border-[#A855F7]/40 bg-[#A855F7]/20 py-1.5 font-medium text-white"
+                                className="inline-flex w-full items-center justify-center gap-1.5 rounded-lg border border-[#8B5CF6]/40 bg-[#8B5CF6]/20 py-1.5 font-medium text-white"
                               >
                                 <RefreshCw
                                   className={`h-3.5 w-3.5 ${
@@ -701,7 +701,7 @@ export function TransactionsAdminClient({
                         return (
                           <tr key={dep.id} className="text-slate-200">
                             <td className="max-w-xs py-3 pr-4 align-top">
-                              <div className="font-mono font-semibold text-[#F8FAFC]">
+                              <div className="font-mono font-semibold text-[#FAFAFA]">
                                 {dep.app_trans_id}
                               </div>
                               {dep.zp_trans_id && (
@@ -816,7 +816,7 @@ export function TransactionsAdminClient({
                                       isPending && reconcilingId === dep.id
                                     }
                                     onClick={() => handleReconcileNow(dep)}
-                                    className="inline-flex items-center gap-1.5 rounded-lg border border-[#A855F7]/40 bg-[#A855F7]/20 px-3 py-1.5 font-medium text-white hover:bg-[#A855F7]/30 disabled:opacity-50"
+                                    className="inline-flex items-center gap-1.5 rounded-lg border border-[#8B5CF6]/40 bg-[#8B5CF6]/20 px-3 py-1.5 font-medium text-white hover:bg-[#8B5CF6]/30 disabled:opacity-50"
                                   >
                                     <RefreshCw
                                       className={`h-3.5 w-3.5 ${
@@ -857,10 +857,10 @@ export function TransactionsAdminClient({
                   {withdrawals.map((wd) => (
                     <div
                       key={wd.id}
-                      className="space-y-2 rounded-xl border border-white/10 bg-[#06060A] p-3.5 text-xs"
+                      className="space-y-2 rounded-xl border border-white/10 bg-[#09090B] p-3.5 text-xs"
                     >
                       <div className="flex items-center justify-between gap-2">
-                        <span className="font-mono font-semibold text-[#F8FAFC]">
+                        <span className="font-mono font-semibold text-[#FAFAFA]">
                           {wd.request_code}
                         </span>
                         <span
@@ -944,7 +944,7 @@ export function TransactionsAdminClient({
                       {withdrawals.map((wd) => (
                         <tr key={wd.id} className="text-slate-200">
                           <td className="py-3 pr-4 align-top">
-                            <div className="font-mono font-semibold text-[#F8FAFC]">
+                            <div className="font-mono font-semibold text-[#FAFAFA]">
                               {wd.request_code}
                             </div>
                             <div className="mt-0.5 text-[11px] text-slate-400">
@@ -959,7 +959,7 @@ export function TransactionsAdminClient({
                             {wd.userEmail}
                           </td>
                           <td className="max-w-xs py-3 pr-4 align-top">
-                            <p className="font-semibold text-[#F8FAFC]">
+                            <p className="font-semibold text-[#FAFAFA]">
                               {wd.bank_name}
                             </p>
                             <p className="font-mono text-[11px] text-cyan-200">
@@ -1119,11 +1119,11 @@ export function TransactionsAdminClient({
                 {auditLogs.map((log) => (
                   <div
                     key={log.id}
-                    className="space-y-2 rounded-xl border border-white/10 bg-[#06060A] p-4 text-xs"
+                    className="space-y-2 rounded-xl border border-white/10 bg-[#09090B] p-4 text-xs"
                   >
                     <div className="flex flex-wrap items-center justify-between gap-2">
                       <div className="flex flex-wrap items-center gap-2">
-                        <span className="rounded-lg border border-[#A855F7]/30 bg-[#A855F7]/15 px-2 py-0.5 font-mono font-semibold text-purple-200">
+                        <span className="rounded-lg border border-[#8B5CF6]/30 bg-[#8B5CF6]/15 px-2 py-0.5 font-mono font-semibold text-purple-200">
                           {log.action}
                         </span>
                         <span className="font-mono text-slate-300">
@@ -1155,15 +1155,15 @@ export function TransactionsAdminClient({
                     )}
 
                     {(log.old_data || log.new_data) && (
-                      <details className="rounded-lg border border-white/5 bg-[#0F0B1A] p-2">
+                      <details className="rounded-lg border border-white/5 bg-[#121217] p-2">
                         <summary className="cursor-pointer text-[11px] text-slate-400 hover:text-slate-200">
                           Xem dữ liệu thay đổi (old_data / new_data)
                         </summary>
                         <div className="mt-2 grid gap-2 sm:grid-cols-2">
-                          <pre className="overflow-x-auto rounded bg-[#06060A] p-2 font-mono text-[10px] text-slate-300">
+                          <pre className="overflow-x-auto rounded bg-[#09090B] p-2 font-mono text-[10px] text-slate-300">
                             {JSON.stringify(log.old_data, null, 2)}
                           </pre>
-                          <pre className="overflow-x-auto rounded bg-[#06060A] p-2 font-mono text-[10px] text-slate-300">
+                          <pre className="overflow-x-auto rounded bg-[#09090B] p-2 font-mono text-[10px] text-slate-300">
                             {JSON.stringify(log.new_data, null, 2)}
                           </pre>
                         </div>
@@ -1194,9 +1194,9 @@ export function TransactionsAdminClient({
           aria-label="Duyệt nạp tiền chuyển khoản ngân hàng"
           className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-4 backdrop-blur-sm"
         >
-          <div className="w-full max-w-md rounded-2xl border border-white/15 bg-[#0F0B1A] p-6">
+          <div className="w-full max-w-md rounded-2xl border border-white/15 bg-[#121217] p-6">
             <div className="mb-4 flex items-center justify-between border-b border-white/10 pb-3">
-              <h2 className="text-base font-bold text-[#F8FAFC]">
+              <h2 className="text-base font-bold text-[#FAFAFA]">
                 Duyệt cộng tiền chuyển khoản
               </h2>
               <button
@@ -1212,10 +1212,10 @@ export function TransactionsAdminClient({
               onSubmit={handleApproveManualDepositSubmit}
               className="space-y-4 text-xs"
             >
-              <div className="space-y-1.5 rounded-xl border border-white/10 bg-[#06060A] p-3">
+              <div className="space-y-1.5 rounded-xl border border-white/10 bg-[#09090B] p-3">
                 <p className="text-slate-300">
                   Thành viên:{" "}
-                  <span className="font-mono text-[#F8FAFC]">
+                  <span className="font-mono text-[#FAFAFA]">
                     {approveDeposit.userEmail}
                   </span>
                 </p>
@@ -1253,7 +1253,7 @@ export function TransactionsAdminClient({
                   value={approveNote}
                   onChange={(e) => setApproveNote(e.target.value)}
                   placeholder="VD: Đã kiểm tra sao kê MB Bank lúc 14:20"
-                  className="w-full rounded-xl border border-white/10 bg-[#06060A] px-3 py-2 text-[#F8FAFC]"
+                  className="w-full rounded-xl border border-white/10 bg-[#09090B] px-3 py-2 text-[#FAFAFA]"
                 />
               </div>
 
@@ -1289,9 +1289,9 @@ export function TransactionsAdminClient({
           aria-label="Từ chối yêu cầu nạp tiền chuyển khoản"
           className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-4 backdrop-blur-sm"
         >
-          <div className="w-full max-w-md rounded-2xl border border-white/15 bg-[#0F0B1A] p-6">
+          <div className="w-full max-w-md rounded-2xl border border-white/15 bg-[#121217] p-6">
             <div className="mb-4 flex items-center justify-between border-b border-white/10 pb-3">
-              <h2 className="text-base font-bold text-[#F8FAFC]">
+              <h2 className="text-base font-bold text-[#FAFAFA]">
                 Từ chối yêu cầu nạp tiền
               </h2>
               <button
@@ -1307,10 +1307,10 @@ export function TransactionsAdminClient({
               onSubmit={handleRejectManualDepositSubmit}
               className="space-y-4 text-xs"
             >
-              <div className="space-y-1.5 rounded-xl border border-white/10 bg-[#06060A] p-3">
+              <div className="space-y-1.5 rounded-xl border border-white/10 bg-[#09090B] p-3">
                 <p className="text-slate-300">
                   Thành viên:{" "}
-                  <span className="font-mono text-[#F8FAFC]">
+                  <span className="font-mono text-[#FAFAFA]">
                     {rejectDeposit.userEmail}
                   </span>
                 </p>
@@ -1342,7 +1342,7 @@ export function TransactionsAdminClient({
                   value={rejectReason}
                   onChange={(e) => setRejectReason(e.target.value)}
                   placeholder="VD: Chưa nhận được giao dịch chuyển khoản sau 30 phút kiểm tra..."
-                  className="w-full rounded-xl border border-white/10 bg-[#06060A] px-3 py-2 text-[#F8FAFC]"
+                  className="w-full rounded-xl border border-white/10 bg-[#09090B] px-3 py-2 text-[#FAFAFA]"
                 />
               </div>
 
@@ -1378,9 +1378,9 @@ export function TransactionsAdminClient({
           aria-label="Xử lý yêu cầu rút tiền"
           className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-4 backdrop-blur-sm"
         >
-          <div className="w-full max-w-md rounded-2xl border border-white/15 bg-[#0F0B1A] p-6">
+          <div className="w-full max-w-md rounded-2xl border border-white/15 bg-[#121217] p-6">
             <div className="mb-4 flex items-center justify-between border-b border-white/10 pb-3">
-              <h2 className="text-base font-bold text-[#F8FAFC]">
+              <h2 className="text-base font-bold text-[#FAFAFA]">
                 {reviewWithdrawal.action === "approve"
                   ? "Xác nhận đã chuyển tiền rút ví"
                   : "Từ chối rút tiền & Hoàn về ví"}
@@ -1398,13 +1398,13 @@ export function TransactionsAdminClient({
               onSubmit={handleReviewWithdrawalSubmit}
               className="space-y-4 text-xs"
             >
-              <div className="space-y-1.5 rounded-xl border border-white/10 bg-[#06060A] p-3">
-                <p className="font-mono font-semibold text-[#F8FAFC]">
+              <div className="space-y-1.5 rounded-xl border border-white/10 bg-[#09090B] p-3">
+                <p className="font-mono font-semibold text-[#FAFAFA]">
                   Mã: {reviewWithdrawal.item.request_code}
                 </p>
                 <p className="text-slate-300">
                   Thành viên:{" "}
-                  <span className="font-mono text-[#F8FAFC]">
+                  <span className="font-mono text-[#FAFAFA]">
                     {reviewWithdrawal.item.userEmail}
                   </span>
                 </p>
@@ -1472,7 +1472,7 @@ export function TransactionsAdminClient({
                       ? "VD: Sai số tài khoản hoặc tên chủ thẻ không khớp..."
                       : "VD: Đã chuyển khoản qua MB Bank lúc 21:05"
                   }
-                  className="w-full rounded-xl border border-white/10 bg-[#06060A] px-3 py-2 text-[#F8FAFC]"
+                  className="w-full rounded-xl border border-white/10 bg-[#09090B] px-3 py-2 text-[#FAFAFA]"
                 />
               </div>
 

@@ -1,19 +1,7 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { searchQuickProducts } from "@/lib/catalog/store-catalog";
+import { extractClientIpFromHeaders } from "@/lib/http/request-guard";
 import { checkRateLimit } from "@/lib/utils/rate-limit";
-
-function readClientIp(request: NextRequest): string {
-  const xff = request.headers.get("x-forwarded-for");
-  if (xff) {
-    const first = xff.split(",")[0]?.trim();
-    if (first) return first;
-  }
-  return (
-    request.headers.get("x-real-ip")?.trim() ||
-    request.headers.get("cf-connecting-ip")?.trim() ||
-    "unknown"
-  );
-}
 
 export async function GET(request: NextRequest) {
   const q = (request.nextUrl.searchParams.get("q") ?? "").trim().slice(0, 80);
@@ -30,7 +18,7 @@ export async function GET(request: NextRequest) {
     );
   }
 
-  const rl = await checkRateLimit("search", readClientIp(request));
+  const rl = await checkRateLimit("search", extractClientIpFromHeaders(request.headers));
   if (!rl.allowed) {
     const retryAfter = Math.max(
       1,

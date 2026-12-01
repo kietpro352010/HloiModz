@@ -372,7 +372,7 @@ export function DepositClient({
           width: 240,
           margin: 2,
           color: {
-            dark: "#06060A",
+            dark: "#09090B",
             light: "#FFFFFF",
           },
         })

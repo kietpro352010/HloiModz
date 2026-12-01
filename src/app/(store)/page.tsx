@@ -19,7 +19,10 @@ import { Suspense, type ReactNode } from "react";
 import { EmptyState } from "@/components/shared/EmptyState";
 import { ErrorState } from "@/components/shared/ErrorState";
 import { CommercialFaqSection } from "@/components/store/CommercialFaqSection";
-import { HeroLivePreview } from "@/components/store/HeroLivePreview";
+import {
+  HeroLivePreview,
+  HeroWorkflowVideoPanel,
+} from "@/components/store/HeroLivePreview";
 import { HeroShowcase } from "@/components/store/HeroShowcase";
 import { NeonParticles } from "@/components/store/NeonParticles";
 import { ProductCard } from "@/components/store/ProductCard";
@@ -580,8 +583,17 @@ export default async function HomePage() {
                       )}
                     </div>
                   )
+                ) : rightPanelMode === "video_loop" ? (
+                  <HeroWorkflowVideoPanel
+                    videoUrl={settings.hero.video_url}
+                    posterUrl={settings.hero.video_poster_url}
+                    caption={settings.hero.banner_caption}
+                  />
                 ) : (
-                  <HeroLivePreview />
+                  <HeroLivePreview
+                    videoUrl={settings.hero.video_url}
+                    posterUrl={settings.hero.video_poster_url}
+                  />
                 )}
               </div>
             )}

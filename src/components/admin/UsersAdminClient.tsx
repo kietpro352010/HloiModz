@@ -210,7 +210,7 @@ export function UsersAdminClient({
   return (
     <div className="space-y-6">
       <div>
-        <h1 className="text-2xl font-bold text-[#F8FAFC]">
+        <h1 className="text-2xl font-bold text-[#FAFAFA]">
           Quản lý Người dùng &amp; Phân quyền
         </h1>
         <p className="text-xs text-slate-400">
@@ -247,7 +247,7 @@ export function UsersAdminClient({
           e.preventDefault();
           pushFilters();
         }}
-        className="flex flex-wrap items-center gap-3 rounded-2xl border border-white/10 bg-[#0F0B1A] p-4"
+        className="flex flex-wrap items-center gap-3 rounded-2xl border border-white/10 bg-[#121217] p-4"
       >
         <div className="relative min-w-[200px] flex-1">
           <Search className="pointer-events-none absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 text-slate-400" />
@@ -256,7 +256,7 @@ export function UsersAdminClient({
             value={searchInput}
             onChange={(e) => setSearchInput(e.target.value)}
             placeholder="Tìm theo tên đăng nhập hoặc tên hiển thị..."
-            className="w-full rounded-xl border border-white/10 bg-[#06060A] py-2 pr-3 pl-9 text-xs text-[#F8FAFC] placeholder:text-slate-500"
+            className="w-full rounded-xl border border-white/10 bg-[#09090B] py-2 pr-3 pl-9 text-xs text-[#FAFAFA] placeholder:text-slate-500"
           />
         </div>
 
@@ -267,7 +267,7 @@ export function UsersAdminClient({
             setRoleSelect(e.target.value);
             pushFilters({ role: e.target.value });
           }}
-          className="rounded-xl border border-white/10 bg-[#06060A] px-3 py-2 text-xs text-[#F8FAFC]"
+          className="rounded-xl border border-white/10 bg-[#09090B] px-3 py-2 text-xs text-[#FAFAFA]"
         >
           <option value="">Tất cả vai trò</option>
           <option value="member">member</option>
@@ -282,7 +282,7 @@ export function UsersAdminClient({
             setBannedSelect(e.target.value);
             pushFilters({ banned: e.target.value });
           }}
-          className="rounded-xl border border-white/10 bg-[#06060A] px-3 py-2 text-xs text-[#F8FAFC]"
+          className="rounded-xl border border-white/10 bg-[#09090B] px-3 py-2 text-xs text-[#FAFAFA]"
         >
           <option value="">Tất cả trạng thái</option>
           <option value="false">Đang hoạt động</option>
@@ -291,7 +291,7 @@ export function UsersAdminClient({
 
         <button
           type="submit"
-          className="rounded-xl border border-[#A855F7]/40 bg-[#A855F7]/20 px-4 py-2 text-xs font-semibold text-white"
+          className="rounded-xl border border-[#8B5CF6]/40 bg-[#8B5CF6]/20 px-4 py-2 text-xs font-semibold text-white"
         >
           Lọc
         </button>
@@ -304,14 +304,14 @@ export function UsersAdminClient({
               setRoleSelect("");
               setBannedSelect("");
             }}
-            className="rounded-xl border border-white/10 bg-[#06060A] px-3 py-2 text-xs text-slate-300"
+            className="rounded-xl border border-white/10 bg-[#09090B] px-3 py-2 text-xs text-slate-300"
           >
             Đặt lại
           </Link>
         )}
       </form>
 
-      <section className="rounded-2xl border border-white/10 bg-[#0F0B1A] p-4 sm:p-6">
+      <section className="rounded-2xl border border-white/10 bg-[#121217] p-4 sm:p-6">
         {users.length === 0 ? (
           <p className="py-8 text-center text-sm text-slate-400">
             Không tìm thấy người dùng nào phù hợp.
@@ -326,11 +326,11 @@ export function UsersAdminClient({
                 return (
                   <div
                     key={u.id}
-                    className="space-y-2.5 rounded-xl border border-white/10 bg-[#06060A] p-3.5 text-xs"
+                    className="space-y-2.5 rounded-xl border border-white/10 bg-[#09090B] p-3.5 text-xs"
                   >
                     <div className="flex items-start justify-between gap-2">
                       <div className="min-w-0">
-                        <p className="truncate font-semibold text-[#F8FAFC]">
+                        <p className="truncate font-semibold text-[#FAFAFA]">
                           {u.full_name || `@${handle}`}
                         </p>
                         <p className="truncate font-mono text-[11px] text-slate-400">
@@ -342,7 +342,7 @@ export function UsersAdminClient({
                       </span>
                     </div>
                     <div className="flex flex-wrap gap-1.5 text-[11px]">
-                      <span className="rounded-full border border-[#A855F7]/30 bg-[#A855F7]/15 px-2 py-0.5 font-mono uppercase text-purple-200">
+                      <span className="rounded-full border border-[#8B5CF6]/30 bg-[#8B5CF6]/15 px-2 py-0.5 font-mono uppercase text-purple-200">
                         {u.role}
                       </span>
                       <span
@@ -358,13 +358,13 @@ export function UsersAdminClient({
                     <div className="flex flex-wrap gap-2 pt-1">
                       <Link
                         href={`/admin/orders?q=${encodeURIComponent(handle)}`}
-                        className="rounded-lg border border-white/10 bg-[#0F0B1A] px-2.5 py-1 text-slate-200 hover:border-white/25"
+                        className="rounded-lg border border-white/10 bg-[#121217] px-2.5 py-1 text-slate-200 hover:border-white/25"
                       >
                         Đơn hàng
                       </Link>
                       <Link
                         href={`/admin/transactions?q=${encodeURIComponent(handle)}`}
-                        className="rounded-lg border border-white/10 bg-[#0F0B1A] px-2.5 py-1 text-slate-200 hover:border-white/25"
+                        className="rounded-lg border border-white/10 bg-[#121217] px-2.5 py-1 text-slate-200 hover:border-white/25"
                       >
                         Giao dịch
                       </Link>
@@ -414,7 +414,7 @@ export function UsersAdminClient({
                               );
                               setRoleReason("");
                             }}
-                            className="rounded-lg border border-[#A855F7]/30 bg-[#A855F7]/15 px-2.5 py-1 text-purple-200 disabled:opacity-40"
+                            className="rounded-lg border border-[#8B5CF6]/30 bg-[#8B5CF6]/15 px-2.5 py-1 text-purple-200 disabled:opacity-40"
                           >
                             Phân quyền
                           </button>
@@ -445,7 +445,7 @@ export function UsersAdminClient({
                     return (
                       <tr key={u.id} className="text-slate-200">
                         <td className="py-3 pr-4">
-                          <div className="font-semibold text-[#F8FAFC]">
+                          <div className="font-semibold text-[#FAFAFA]">
                             {u.full_name || `@${handle}`}
                             {isSelf && (
                               <span className="ml-2 rounded bg-white/10 px-1.5 py-0.5 text-[10px] text-slate-300">
@@ -458,7 +458,7 @@ export function UsersAdminClient({
                           </div>
                         </td>
                         <td className="py-3 pr-4">
-                          <span className="rounded-full border border-[#A855F7]/30 bg-[#A855F7]/15 px-2.5 py-0.5 font-mono text-[11px] uppercase text-purple-200">
+                          <span className="rounded-full border border-[#8B5CF6]/30 bg-[#8B5CF6]/15 px-2.5 py-0.5 font-mono text-[11px] uppercase text-purple-200">
                             {u.role}
                           </span>
                         </td>
@@ -480,13 +480,13 @@ export function UsersAdminClient({
                           <div className="inline-flex flex-wrap justify-end items-center gap-1.5">
                             <Link
                               href={`/admin/orders?q=${encodeURIComponent(handle)}`}
-                              className="inline-flex items-center gap-1 rounded-lg border border-white/10 bg-[#06060A] px-2 py-1.5 text-slate-300 hover:border-white/25 hover:text-white"
+                              className="inline-flex items-center gap-1 rounded-lg border border-white/10 bg-[#09090B] px-2 py-1.5 text-slate-300 hover:border-white/25 hover:text-white"
                             >
                               <span>Đơn hàng</span>
                             </Link>
                             <Link
                               href={`/admin/transactions?q=${encodeURIComponent(handle)}`}
-                              className="inline-flex items-center gap-1 rounded-lg border border-white/10 bg-[#06060A] px-2 py-1.5 text-slate-300 hover:border-white/25 hover:text-white"
+                              className="inline-flex items-center gap-1 rounded-lg border border-white/10 bg-[#09090B] px-2 py-1.5 text-slate-300 hover:border-white/25 hover:text-white"
                             >
                               <span>Giao dịch</span>
                             </Link>
@@ -497,7 +497,7 @@ export function UsersAdminClient({
                                 setBanTarget(u);
                                 setBanReason("");
                               }}
-                              className="inline-flex items-center gap-1 rounded-lg border border-white/10 bg-[#06060A] px-2.5 py-1.5 text-slate-200 hover:border-white/25 disabled:cursor-not-allowed disabled:opacity-40"
+                              className="inline-flex items-center gap-1 rounded-lg border border-white/10 bg-[#09090B] px-2.5 py-1.5 text-slate-200 hover:border-white/25 disabled:cursor-not-allowed disabled:opacity-40"
                             >
                               {u.is_banned ? (
                                 <Unlock className="h-3.5 w-3.5 text-emerald-400" />
@@ -544,7 +544,7 @@ export function UsersAdminClient({
                                     );
                                     setRoleReason("");
                                   }}
-                                  className="inline-flex items-center gap-1 rounded-lg border border-[#A855F7]/30 bg-[#A855F7]/15 px-2.5 py-1.5 text-purple-200 hover:bg-[#A855F7]/25 disabled:cursor-not-allowed disabled:opacity-40"
+                                  className="inline-flex items-center gap-1 rounded-lg border border-[#8B5CF6]/30 bg-[#8B5CF6]/15 px-2.5 py-1.5 text-purple-200 hover:bg-[#8B5CF6]/25 disabled:cursor-not-allowed disabled:opacity-40"
                                 >
                                   <Shield className="h-3.5 w-3.5" />
                                   <span>Phân quyền</span>
@@ -584,9 +584,9 @@ export function UsersAdminClient({
           aria-label="Khóa hoặc mở khóa tài khoản"
           className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-4 backdrop-blur-sm"
         >
-          <div className="w-full max-w-md rounded-2xl border border-white/15 bg-[#0F0B1A] p-6">
+          <div className="w-full max-w-md rounded-2xl border border-white/15 bg-[#121217] p-6">
             <div className="mb-4 flex items-center justify-between border-b border-white/10 pb-3">
-              <h2 className="text-base font-bold text-[#F8FAFC]">
+              <h2 className="text-base font-bold text-[#FAFAFA]">
                 {banTarget.is_banned ? "Mở khóa tài khoản" : "Khóa tài khoản"}
               </h2>
               <button
@@ -600,7 +600,7 @@ export function UsersAdminClient({
             <form onSubmit={handleBanSubmit} className="space-y-4 text-xs">
               <p className="text-slate-300">
                 Tài khoản:{" "}
-                <span className="font-mono text-[#F8FAFC]">
+                <span className="font-mono text-[#FAFAFA]">
                   @{formatAccountHandle(banTarget)}
                 </span>
               </p>
@@ -616,7 +616,7 @@ export function UsersAdminClient({
                   value={banReason}
                   onChange={(e) => setBanReason(e.target.value)}
                   placeholder="Nhập lý do chi tiết..."
-                  className="w-full rounded-xl border border-white/10 bg-[#06060A] px-3 py-2 text-[#F8FAFC]"
+                  className="w-full rounded-xl border border-white/10 bg-[#09090B] px-3 py-2 text-[#FAFAFA]"
                 />
               </div>
               <div className="flex justify-end gap-2 pt-2">
@@ -630,7 +630,7 @@ export function UsersAdminClient({
                 <button
                   type="submit"
                   disabled={isPending}
-                  className="rounded-xl bg-gradient-to-r from-[#A855F7] to-[#3B82F6] px-4 py-2 font-semibold text-white"
+                  className="rounded-xl bg-[#8B5CF6] hover:brightness-110 active:scale-[0.98] px-4 py-2 font-semibold text-white"
                 >
                   {isPending ? "Đang xử lý..." : "Xác nhận"}
                 </button>
@@ -648,9 +648,9 @@ export function UsersAdminClient({
           aria-label="Điều chỉnh số dư ví"
           className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-4 backdrop-blur-sm"
         >
-          <div className="w-full max-w-md rounded-2xl border border-white/15 bg-[#0F0B1A] p-6">
+          <div className="w-full max-w-md rounded-2xl border border-white/15 bg-[#121217] p-6">
             <div className="mb-4 flex items-center justify-between border-b border-white/10 pb-3">
-              <h2 className="text-base font-bold text-[#F8FAFC]">
+              <h2 className="text-base font-bold text-[#FAFAFA]">
                 Điều chỉnh số dư ví (Admin)
               </h2>
               <button
@@ -662,7 +662,7 @@ export function UsersAdminClient({
               </button>
             </div>
             <form onSubmit={handleBalanceSubmit} className="space-y-4 text-xs">
-              <div className="rounded-xl border border-white/10 bg-[#06060A] p-3">
+              <div className="rounded-xl border border-white/10 bg-[#09090B] p-3">
                 <p className="font-mono text-slate-300">
                   @{formatAccountHandle(balanceTarget)}
                 </p>
@@ -692,10 +692,10 @@ export function UsersAdminClient({
                       onClick={() => setBalanceDelta(String(preset.value))}
                       className={`rounded-lg border px-2 py-1 font-mono text-[11px] font-medium transition ${
                         balanceDelta === String(preset.value)
-                          ? "border-[#A855F7] bg-[#A855F7]/20 text-white"
+                          ? "border-[#8B5CF6] bg-[#8B5CF6]/20 text-white"
                           : preset.value < 0
                             ? "border-red-500/25 bg-red-500/10 text-red-200 hover:border-red-400/50"
-                            : "border-white/10 bg-[#06060A] text-slate-200 hover:border-[#A855F7]/50"
+                            : "border-white/10 bg-[#09090B] text-slate-200 hover:border-[#8B5CF6]/50"
                       }`}
                     >
                       {preset.label}
@@ -708,7 +708,7 @@ export function UsersAdminClient({
                   value={balanceDelta}
                   onChange={(e) => setBalanceDelta(e.target.value)}
                   placeholder="Ví dụ: 50000 hoặc -20000"
-                  className="w-full rounded-xl border border-white/10 bg-[#06060A] px-3 py-2 font-mono text-[#F8FAFC]"
+                  className="w-full rounded-xl border border-white/10 bg-[#09090B] px-3 py-2 font-mono text-[#FAFAFA]"
                 />
               </div>
               <div className="space-y-1">
@@ -723,7 +723,7 @@ export function UsersAdminClient({
                   value={balanceReason}
                   onChange={(e) => setBalanceReason(e.target.value)}
                   placeholder="Ví dụ: Bù tiền sự kiện hoặc thu hồi giao dịch sai..."
-                  className="w-full rounded-xl border border-white/10 bg-[#06060A] px-3 py-2 text-[#F8FAFC]"
+                  className="w-full rounded-xl border border-white/10 bg-[#09090B] px-3 py-2 text-[#FAFAFA]"
                 />
               </div>
               <div className="flex justify-end gap-2 pt-2">
@@ -737,7 +737,7 @@ export function UsersAdminClient({
                 <button
                   type="submit"
                   disabled={isPending}
-                  className="rounded-xl bg-gradient-to-r from-[#A855F7] to-[#3B82F6] px-4 py-2 font-semibold text-white"
+                  className="rounded-xl bg-[#8B5CF6] hover:brightness-110 active:scale-[0.98] px-4 py-2 font-semibold text-white"
                 >
                   {isPending ? "Đang xử lý..." : "Xác nhận điều chỉnh"}
                 </button>
@@ -755,9 +755,9 @@ export function UsersAdminClient({
           aria-label="Phân quyền người dùng"
           className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-4 backdrop-blur-sm"
         >
-          <div className="max-h-[90vh] w-full max-w-lg overflow-y-auto rounded-2xl border border-white/15 bg-[#0F0B1A] p-6">
+          <div className="max-h-[90vh] w-full max-w-lg overflow-y-auto rounded-2xl border border-white/15 bg-[#121217] p-6">
             <div className="mb-4 flex items-center justify-between border-b border-white/10 pb-3">
-              <h2 className="text-base font-bold text-[#F8FAFC]">
+              <h2 className="text-base font-bold text-[#FAFAFA]">
                 Phân quyền vai trò &amp; Staff Permissions
               </h2>
               <button
@@ -780,7 +780,7 @@ export function UsersAdminClient({
                 <select
                   value={nextRole}
                   onChange={(e) => setNextRole(e.target.value as UserRole)}
-                  className="w-full rounded-xl border border-white/10 bg-[#06060A] px-3 py-2 text-[#F8FAFC]"
+                  className="w-full rounded-xl border border-white/10 bg-[#09090B] px-3 py-2 text-[#FAFAFA]"
                 >
                   <option value="member">member (Thành viên thường)</option>
                   <option value="staff">staff (Nhân viên phân quyền)</option>
@@ -789,7 +789,7 @@ export function UsersAdminClient({
               </div>
 
               {nextRole === "staff" && (
-                <div className="space-y-2 rounded-xl border border-white/10 bg-[#06060A] p-3.5">
+                <div className="space-y-2 rounded-xl border border-white/10 bg-[#09090B] p-3.5">
                   <p className="font-medium text-slate-200">
                     Chọn quyền chi tiết cho nhân viên (9 quyền):
                   </p>
@@ -797,7 +797,7 @@ export function UsersAdminClient({
                     {STAFF_PERMISSION_KEYS.map((permKey) => (
                       <label
                         key={permKey}
-                        className="flex items-start gap-2 rounded-lg border border-white/5 bg-[#0F0B1A] p-2 text-slate-200"
+                        className="flex items-start gap-2 rounded-lg border border-white/5 bg-[#121217] p-2 text-slate-200"
                       >
                         <input
                           type="checkbox"
@@ -836,7 +836,7 @@ export function UsersAdminClient({
                   value={roleReason}
                   onChange={(e) => setRoleReason(e.target.value)}
                   placeholder="Ví dụ: Cấp quyền xử lý đơn hàng và kho key..."
-                  className="w-full rounded-xl border border-white/10 bg-[#06060A] px-3 py-2 text-[#F8FAFC]"
+                  className="w-full rounded-xl border border-white/10 bg-[#09090B] px-3 py-2 text-[#FAFAFA]"
                 />
               </div>
 
@@ -851,7 +851,7 @@ export function UsersAdminClient({
                 <button
                   type="submit"
                   disabled={isPending}
-                  className="rounded-xl bg-gradient-to-r from-[#A855F7] to-[#3B82F6] px-4 py-2 font-semibold text-white"
+                  className="rounded-xl bg-[#8B5CF6] hover:brightness-110 active:scale-[0.98] px-4 py-2 font-semibold text-white"
                 >
                   {isPending ? "Đang lưu..." : "Lưu phân quyền"}
                 </button>
@@ -869,9 +869,9 @@ export function UsersAdminClient({
           aria-label="Đặt lại mật khẩu tài khoản"
           className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-4 backdrop-blur-sm"
         >
-          <div className="w-full max-w-md rounded-2xl border border-white/15 bg-[#0F0B1A] p-6">
+          <div className="w-full max-w-md rounded-2xl border border-white/15 bg-[#121217] p-6">
             <div className="mb-4 flex items-center justify-between border-b border-white/10 pb-3">
-              <h2 className="text-base font-bold text-[#F8FAFC]">
+              <h2 className="text-base font-bold text-[#FAFAFA]">
                 Đặt lại mật khẩu (Admin)
               </h2>
               <button
@@ -883,8 +883,8 @@ export function UsersAdminClient({
               </button>
             </div>
             <form onSubmit={handleResetPasswordSubmit} className="space-y-4 text-xs">
-              <div className="rounded-xl border border-white/10 bg-[#06060A] p-3">
-                <p className="font-semibold text-[#F8FAFC]">
+              <div className="rounded-xl border border-white/10 bg-[#09090B] p-3">
+                <p className="font-semibold text-[#FAFAFA]">
                   {pwTarget.full_name || `@${formatAccountHandle(pwTarget)}`}
                 </p>
                 <p className="mt-0.5 font-mono text-slate-400">
@@ -903,7 +903,7 @@ export function UsersAdminClient({
                   value={pwNewValue}
                   onChange={(e) => setPwNewValue(e.target.value)}
                   placeholder="Nhập mật khẩu mới..."
-                  className="w-full rounded-xl border border-white/10 bg-[#06060A] px-3 py-2 text-[#F8FAFC]"
+                  className="w-full rounded-xl border border-white/10 bg-[#09090B] px-3 py-2 text-[#FAFAFA]"
                 />
               </div>
               <div className="space-y-1">
@@ -918,7 +918,7 @@ export function UsersAdminClient({
                   value={pwReason}
                   onChange={(e) => setPwReason(e.target.value)}
                   placeholder="Ví dụ: Khách quên mật khẩu, cấp lại theo yêu cầu..."
-                  className="w-full rounded-xl border border-white/10 bg-[#06060A] px-3 py-2 text-[#F8FAFC]"
+                  className="w-full rounded-xl border border-white/10 bg-[#09090B] px-3 py-2 text-[#FAFAFA]"
                 />
               </div>
               <div className="flex justify-end gap-2 pt-2">
@@ -932,7 +932,7 @@ export function UsersAdminClient({
                 <button
                   type="submit"
                   disabled={isPending}
-                  className="rounded-xl bg-gradient-to-r from-[#A855F7] to-[#3B82F6] px-4 py-2 font-semibold text-white"
+                  className="rounded-xl bg-[#8B5CF6] hover:brightness-110 active:scale-[0.98] px-4 py-2 font-semibold text-white"
                 >
                   {isPending ? "Đang cập nhật..." : "Lưu mật khẩu mới"}
                 </button>
