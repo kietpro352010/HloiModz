@@ -99,14 +99,14 @@ export function HeroLivePreview() {
               aria-selected={isSelected}
               aria-controls={`${baseId}-panel-${tab.key}`}
               onClick={() => setActiveTab(tab.key)}
-              className={`min-w-0 rounded-xl px-2 py-2 text-center text-[11px] font-semibold transition-colors ${
+              className={`min-w-0 whitespace-nowrap rounded-xl px-2 py-2 text-center text-[11px] font-semibold transition-colors ${
                 isSelected
                   ? "border border-[var(--accent-primary)]/45 bg-[var(--accent-primary)]/15 text-white"
                   : "border border-transparent text-zinc-400 hover:bg-white/[0.04] hover:text-zinc-200"
               }`}
             >
-              <span className="hidden sm:inline">{tab.label}</span>
-              <span className="sm:hidden">{tab.shortLabel}</span>
+              <span className="hidden xl:inline">{tab.label}</span>
+              <span className="xl:hidden">{tab.shortLabel}</span>
             </button>
           );
         })}

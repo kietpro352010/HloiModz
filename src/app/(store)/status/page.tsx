@@ -60,7 +60,7 @@ async function StatusPageContent() {
 
         <Link
           href="/tickets"
-          className="inline-flex items-center gap-2 rounded-xl border border-white/10 bg-[var(--bg-secondary)] px-4 py-2.5 text-xs font-semibold text-slate-200 transition hover:border-[var(--accent-primary)]/50 hover:text-white"
+          className="inline-flex h-10 shrink-0 whitespace-nowrap items-center gap-2 rounded-xl border border-white/10 bg-[var(--bg-secondary)] px-4 text-xs font-semibold text-slate-200 transition hover:border-[var(--accent-primary)]/50 hover:text-white"
         >
           <span>Báo lỗi / Mở Ticket hỗ trợ</span>
         </Link>

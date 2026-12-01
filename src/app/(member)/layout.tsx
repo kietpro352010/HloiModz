@@ -40,7 +40,7 @@ async function MemberGate({ children }: { children: ReactNode }) {
   return (
     <div
       style={themeVars}
-      className="flex min-h-screen flex-col bg-[var(--bg-primary)] text-[var(--text-primary)] print:block print:bg-white print:text-slate-900"
+      className="flex min-h-dvh flex-col bg-[var(--bg-primary)] text-[var(--text-primary)] print:block print:bg-white print:text-slate-900"
     >
       <StoreHeader
         storeName={settings.store_name}

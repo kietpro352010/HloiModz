@@ -151,7 +151,7 @@ const markdownComponents: Components = {
 
 export function MarkdownContent({ content, className }: MarkdownContentProps) {
   return (
-    <div className={cn("min-w-0 break-words", className)}>
+    <div className={cn("prose-pretty min-w-0 break-words", className)}>
       {/* Strict Markdown only: rehype-raw is intentionally NOT enabled to prevent raw HTML/XSS */}
       <Markdown components={markdownComponents}>{content}</Markdown>
     </div>

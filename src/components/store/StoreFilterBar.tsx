@@ -446,9 +446,9 @@ export function StoreFilterBar({
               />
             </div>
 
-            <div className="flex flex-wrap items-center justify-between gap-2 sm:justify-end">
+            <div className="flex flex-wrap items-center justify-between gap-2 sm:flex-nowrap sm:justify-end">
               {typeof totalCount === "number" && (
-                <span className="px-1 text-xs text-zinc-400 tabular-nums">
+                <span className="shrink-0 whitespace-nowrap px-1 text-xs text-zinc-400 tabular-nums">
                   <strong className="font-semibold text-zinc-200">
                     {totalCount}
                   </strong>{" "}
@@ -456,7 +456,7 @@ export function StoreFilterBar({
                 </span>
               )}
 
-              <div className="flex items-center gap-2">
+              <div className="flex shrink-0 items-center gap-2">
                 <label htmlFor="store-filter-sort" className="visually-hidden">
                   Sắp xếp
                 </label>
@@ -490,7 +490,7 @@ export function StoreFilterBar({
                   type="button"
                   onClick={() => setMobileFiltersOpen((prev) => !prev)}
                   aria-expanded={mobileFiltersOpen}
-                  className="inline-flex h-10 items-center gap-1.5 rounded-lg border border-white/[0.08] bg-[var(--bg-primary)] px-3 text-xs font-medium text-zinc-200 transition-colors hover:border-white/25 lg:hidden"
+                  className="inline-flex h-10 shrink-0 whitespace-nowrap items-center gap-1.5 rounded-lg border border-white/[0.08] bg-[var(--bg-primary)] px-3 text-xs font-medium text-zinc-200 transition-colors hover:border-white/25 lg:hidden"
                 >
                   <SlidersHorizontal className="h-3.5 w-3.5 text-[var(--accent-primary)]" aria-hidden="true" />
                   <span>Bộ lọc</span>

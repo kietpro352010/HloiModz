@@ -308,7 +308,7 @@ export function FloatingSocialDock({
           onClick={() => setLauncherOpen((v) => !v)}
           aria-expanded={launcherOpen}
           aria-label="Mở bảng hỗ trợ trực tuyến & chống giả mạo"
-          className="relative inline-flex h-7 w-7 sm:h-8 sm:w-auto sm:px-2.5 items-center justify-center gap-1.5 rounded-full border border-[var(--accent-primary)]/40 bg-[var(--accent-primary)]/15 text-[11px] font-semibold text-violet-100 transition hover:bg-[var(--accent-primary)]/25"
+          className="relative inline-flex h-7 w-7 sm:h-8 sm:w-auto sm:px-2.5 items-center justify-center gap-1.5 whitespace-nowrap rounded-full border border-[var(--accent-primary)]/40 bg-[var(--accent-primary)]/15 text-[11px] font-semibold text-violet-100 transition hover:bg-[var(--accent-primary)]/25"
         >
           <span
             aria-hidden="true"
@@ -316,7 +316,7 @@ export function FloatingSocialDock({
               isOnline === false ? "bg-amber-400" : "bg-emerald-400"
             }`}
           />
-          <MessageCircleHeart className="h-3.5 w-3.5 text-[var(--accent-primary)]" aria-hidden="true" />
+          <MessageCircleHeart className="h-3.5 w-3.5 shrink-0 text-[var(--accent-primary)]" aria-hidden="true" />
           <span className="hidden sm:inline">Hỗ trợ</span>
         </button>
 
@@ -326,7 +326,7 @@ export function FloatingSocialDock({
             className="flex items-center gap-1"
           >
             {channels.map((ch) => {
-              const sharedClass = `inline-flex h-7 w-7 sm:h-8 sm:w-8 items-center justify-center gap-1.5 rounded-full border border-white/[0.06] bg-[var(--bg-primary)]/90 text-xs font-medium text-zinc-200 transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent-primary)] lg:w-auto lg:px-2.5 ${ch.accentClass}`;
+              const sharedClass = `inline-flex h-7 w-7 sm:h-8 sm:w-8 items-center justify-center rounded-full border border-white/[0.06] bg-[var(--bg-primary)]/90 text-xs font-medium text-zinc-200 transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent-primary)] ${ch.accentClass}`;
 
               if (ch.isExternal) {
                 return (
@@ -344,9 +344,6 @@ export function FloatingSocialDock({
                     >
                       {renderSocialIcon(ch.id)}
                     </span>
-                    <span className="hidden tracking-tight lg:inline">
-                      {ch.label}
-                    </span>
                   </a>
                 );
               }
@@ -363,9 +360,6 @@ export function FloatingSocialDock({
                     className={`flex h-5 w-5 shrink-0 items-center justify-center rounded-full ${ch.badgeBgClass}`}
                   >
                     {renderSocialIcon(ch.id)}
-                  </span>
-                  <span className="hidden tracking-tight lg:inline">
-                    {ch.label}
                   </span>
                 </Link>
               );

@@ -1,21 +1,32 @@
 import {
+  Activity,
+  ArrowRight,
+  ChevronRight,
+  Clock,
   ExternalLink,
+  FileText,
   Globe,
   Landmark,
   LifeBuoy,
   Mail,
-  MessageCircle,
   MessageSquare,
+  PackageSearch,
   PlaySquare,
+  Send,
+  ShieldAlert,
+  ShieldCheck,
+  Wallet,
 } from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
+import type { ReactNode } from "react";
 import { MarkdownContent } from "@/components/shared/MarkdownContent";
 import { getSiteSettings } from "@/lib/settings/site-settings";
 
 export const metadata: Metadata = {
   title: "Trung tâm hỗ trợ",
-  description: "Kênh liên hệ hỗ trợ khách hàng và giải đáp sự cố đơn hàng tại HLoi Mods.",
+  description:
+    "Kênh liên hệ hỗ trợ khách hàng, tra cứu đơn hàng, đối soát nạp ví và giải đáp sự cố tại HLoi Mods.",
 };
 
 function isSafeExternalUrl(href: string): boolean {
@@ -28,6 +39,43 @@ function isSafeExternalUrl(href: string): boolean {
   }
 }
 
+function DiscordGlyph() {
+  return (
+    <svg
+      viewBox="0 0 24 24"
+      className="h-4 w-4 shrink-0 text-indigo-300"
+      fill="currentColor"
+      aria-hidden="true"
+    >
+      <path d="M20.317 4.37a19.791 19.791 0 0 0-4.885-1.515.074.074 0 0 0-.079.037c-.21.375-.444.864-.608 1.25a18.27 18.27 0 0 0-5.487 0 12.64 12.64 0 0 0-.617-1.25.077.077 0 0 0-.079-.037A19.736 19.736 0 0 0 3.677 4.37a.07.07 0 0 0-.032.027C.533 9.046-.32 13.58.099 18.057a.082.082 0 0 0 .031.057 19.9 19.9 0 0 0 5.993 3.03.078.078 0 0 0 .084-.028c.462-.63.874-1.295 1.226-1.994.021-.041.001-.09-.041-.106a13.107 13.107 0 0 1-1.872-.892.077.077 0 0 1-.008-.128 10.2 10.2 0 0 0 .372-.292.074.074 0 0 1 .077-.01c3.928 1.793 8.18 1.793 12.062 0a.074.074 0 0 1 .078.01c.12.098.246.198.373.292a.077.077 0 0 1-.006.127 12.299 12.299 0 0 1-1.873.892.077.077 0 0 0-.041.107c.36.698.772 1.362 1.225 1.993a.076.076 0 0 0 .084.028 19.839 19.839 0 0 0 6.002-3.03.077.077 0 0 0 .032-.054c.5-5.177-.838-9.674-3.549-13.66a.061.061 0 0 0-.031-.028zM8.02 15.33c-1.183 0-2.157-1.085-2.157-2.419 0-1.333.956-2.419 2.157-2.419 1.21 0 2.176 1.096 2.157 2.42 0 1.333-.956 2.418-2.157 2.418zm7.975 0c-1.183 0-2.157-1.085-2.157-2.419 0-1.333.955-2.419 2.157-2.419 1.21 0 2.176 1.096 2.157 2.42 0 1.333-.946 2.418-2.157 2.418z" />
+    </svg>
+  );
+}
+
+function TiktokGlyph() {
+  return (
+    <svg
+      viewBox="0 0 24 24"
+      className="h-4 w-4 shrink-0 text-fuchsia-300"
+      fill="currentColor"
+      aria-hidden="true"
+    >
+      <path d="M19.59 6.69a4.83 4.83 0 0 1-3.77-4.25V2h-3.45v13.67a2.89 2.89 0 0 1-5.2 1.74 2.89 2.89 0 0 1 2.31-4.64 2.93 2.93 0 0 1 .88.13V9.4a6.84 6.84 0 0 0-1-.05A6.33 6.33 0 0 0 5 20.1a6.34 6.34 0 0 0 10.86-4.43v-7a8.16 8.16 0 0 0 4.77 1.52v-3.4a4.85 4.85 0 0 1-1-.1z" />
+    </svg>
+  );
+}
+
+interface ChannelRowItem {
+  key: string;
+  label: string;
+  subtitle: string;
+  href: string | null;
+  actionLabel: string;
+  isMailto?: boolean;
+  icon: ReactNode;
+  iconBoxClass: string;
+}
+
 export default async function SupportPage() {
   const settings = await getSiteSettings();
   const {
@@ -38,271 +86,383 @@ export default async function SupportPage() {
     youtube_url,
     zalo_url,
     tiktok_url,
+    working_hours_start,
+    working_hours_end,
+    anti_phishing_note,
     content_md,
   } = settings.support;
   const bankInfo = settings.bank_info;
 
+  const hoursStart = working_hours_start?.trim() || "08:00";
+  const hoursEnd = working_hours_end?.trim() || "23:00";
+  const antiPhishingText = anti_phishing_note?.trim() || "";
+
+  const quickActions = [
+    {
+      href: "/tickets",
+      title: "Ticket bảo hành",
+      description: "Gửi yêu cầu đổi key lỗi, hỗ trợ cài đặt & khiếu nại SLA.",
+      icon: LifeBuoy,
+      accentClass: "text-[var(--accent-primary)] border-[var(--accent-primary)]/30 bg-[var(--accent-primary)]/12",
+    },
+    {
+      href: "/orders",
+      title: "Lịch sử đơn hàng",
+      description: "Tra cứu mã đơn, hóa đơn và nhận lại License Key đã mua.",
+      icon: PackageSearch,
+      accentClass: "text-indigo-300 border-indigo-400/30 bg-indigo-500/12",
+    },
+    {
+      href: "/deposit",
+      title: "Nạp & Rút tiền ví",
+      description: "Nạp ví VietQR / ZaloPay tự động hoặc tạo lệnh rút tiền.",
+      icon: Wallet,
+      accentClass: "text-emerald-300 border-emerald-500/30 bg-emerald-500/12",
+    },
+    {
+      href: "/refund-policy",
+      title: "Chính sách hoàn tiền",
+      description: "Quy định bảo hành 1-đổi-1 và hoàn ví minh bạch 100%.",
+      icon: FileText,
+      accentClass: "text-amber-300 border-amber-400/30 bg-amber-500/12",
+    },
+  ] as const;
+
+  const coreChannels: ChannelRowItem[] = [
+    {
+      key: "email",
+      label: "Email hỗ trợ",
+      subtitle: email || "Phản hồi đối soát đơn hàng & giao dịch.",
+      href: email ? `mailto:${email}` : null,
+      actionLabel: "Gửi email",
+      isMailto: true,
+      icon: <Mail className="h-4 w-4 text-[var(--accent-primary)]" aria-hidden="true" />,
+      iconBoxClass: "border-[var(--accent-primary)]/30 bg-[var(--accent-primary)]/12",
+    },
+    {
+      key: "discord",
+      label: "Discord cộng đồng",
+      subtitle: "Ticket nhanh, thông báo cập nhật & hỗ trợ kỹ thuật.",
+      href: isSafeExternalUrl(discord_url) ? discord_url : null,
+      actionLabel: "Tham gia",
+      icon: <DiscordGlyph />,
+      iconBoxClass: "border-indigo-400/30 bg-indigo-500/12",
+    },
+    {
+      key: "telegram",
+      label: "Telegram",
+      subtitle: "Hỗ trợ trực tiếp qua tin nhắn Telegram chính thức.",
+      href: isSafeExternalUrl(telegram_url) ? telegram_url : null,
+      actionLabel: "Mở chat",
+      icon: <Send className="h-4 w-4 text-sky-300" aria-hidden="true" />,
+      iconBoxClass: "border-sky-400/30 bg-sky-500/12",
+    },
+  ];
+
+  const optionalChannels: ChannelRowItem[] = [
+    ...(isSafeExternalUrl(zalo_url)
+      ? [
+          {
+            key: "zalo",
+            label: "Zalo",
+            subtitle: "Trao đổi nhanh qua kênh Zalo chính thức.",
+            href: zalo_url,
+            actionLabel: "Liên hệ",
+            icon: <MessageSquare className="h-4 w-4 text-cyan-300" aria-hidden="true" />,
+            iconBoxClass: "border-cyan-400/30 bg-cyan-500/12",
+          },
+        ]
+      : []),
+    ...(isSafeExternalUrl(facebook_url)
+      ? [
+          {
+            key: "facebook",
+            label: "Facebook Fanpage",
+            subtitle: "Cập nhật phiên bản mới và hỗ trợ tin nhắn Fanpage.",
+            href: facebook_url,
+            actionLabel: "Mở trang",
+            icon: <Globe className="h-4 w-4 text-blue-300" aria-hidden="true" />,
+            iconBoxClass: "border-blue-400/30 bg-blue-500/12",
+          },
+        ]
+      : []),
+    ...(isSafeExternalUrl(youtube_url)
+      ? [
+          {
+            key: "youtube",
+            label: "YouTube hướng dẫn",
+            subtitle: "Video hướng dẫn cài đặt và kích hoạt sản phẩm.",
+            href: youtube_url,
+            actionLabel: "Xem kênh",
+            icon: <PlaySquare className="h-4 w-4 text-rose-300" aria-hidden="true" />,
+            iconBoxClass: "border-rose-400/30 bg-rose-500/12",
+          },
+        ]
+      : []),
+    ...(isSafeExternalUrl(tiktok_url)
+      ? [
+          {
+            key: "tiktok",
+            label: "TikTok",
+            subtitle: "Showcase mod, mẹo sử dụng và thông báo sự kiện.",
+            href: tiktok_url,
+            actionLabel: "Xem kênh",
+            icon: <TiktokGlyph />,
+            iconBoxClass: "border-fuchsia-400/30 bg-fuchsia-500/12",
+          },
+        ]
+      : []),
+  ];
+
+  const allChannels = [...coreChannels, ...optionalChannels];
+
   return (
-    <div className="mx-auto max-w-4xl space-y-8 px-4 py-10 sm:px-6">
-      <div className="flex items-center gap-3 border-b border-white/10 pb-6">
-        <div className="flex h-11 w-11 items-center justify-center rounded-2xl border border-[var(--accent-primary)]/40 bg-[var(--accent-primary)]/15">
-          <LifeBuoy className="h-5 w-5 text-[var(--accent-primary)]" aria-hidden="true" />
-        </div>
-        <div>
-          <h1 className="text-2xl font-bold tracking-tight text-[var(--text-primary)]">
-            Trung tâm hỗ trợ
-          </h1>
-          <p className="text-xs text-slate-400">
-            Liên hệ đội ngũ {settings.store_name} khi cần hỗ trợ nạp ví hoặc kích hoạt License Key.
-          </p>
-        </div>
-      </div>
-
-      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-        <div className="rounded-2xl border border-white/10 bg-[var(--bg-secondary)] p-5">
-          <div className="mb-3 flex h-10 w-10 items-center justify-center rounded-xl border border-[var(--accent-primary)]/30 bg-[var(--accent-primary)]/15">
-            <Mail className="h-5 w-5 text-[var(--accent-primary)]" aria-hidden="true" />
-          </div>
-          <h2 className="text-sm font-semibold text-[var(--text-primary)]">Email hỗ trợ</h2>
-          <p className="mt-1 text-xs text-slate-400">
-            Phản hồi các vấn đề đơn hàng và đối soát giao dịch.
-          </p>
-          {email ? (
-            <a
-              href={`mailto:${email}`}
-              className="mt-3 inline-flex items-center gap-1.5 text-xs font-medium text-[var(--accent-primary)] hover:underline break-all"
-            >
-              <span>{email}</span>
-            </a>
-          ) : (
-            <p className="mt-3 text-xs text-slate-500">Chưa cấu hình email</p>
-          )}
-        </div>
-
-        <div className="rounded-2xl border border-white/10 bg-[var(--bg-secondary)] p-5">
-          <div className="mb-3 flex h-10 w-10 items-center justify-center rounded-xl border border-[var(--accent-secondary)]/30 bg-[var(--accent-secondary)]/15">
-            <MessageCircle className="h-5 w-5 text-[var(--accent-secondary)]" aria-hidden="true" />
-          </div>
-          <h2 className="text-sm font-semibold text-[var(--text-primary)]">Discord</h2>
-          <p className="mt-1 text-xs text-slate-400">
-            Kênh cộng đồng và hỗ trợ ticket nhanh.
-          </p>
-          {isSafeExternalUrl(discord_url) ? (
-            <a
-              href={discord_url}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="mt-3 inline-flex items-center gap-1.5 text-xs font-medium text-[var(--accent-secondary)] hover:underline"
-            >
-              <span>Tham gia Discord</span>
-              <ExternalLink className="h-3.5 w-3.5" aria-hidden="true" />
-            </a>
-          ) : (
-            <p className="mt-3 text-xs text-slate-500">Chưa cấu hình liên kết</p>
-          )}
-        </div>
-
-        <div className="rounded-2xl border border-white/10 bg-[var(--bg-secondary)] p-5">
-          <div className="mb-3 flex h-10 w-10 items-center justify-center rounded-xl border border-[var(--accent-secondary)]/30 bg-[var(--accent-secondary)]/15">
-            <MessageCircle className="h-5 w-5 text-[var(--accent-secondary)]" aria-hidden="true" />
-          </div>
-          <h2 className="text-sm font-semibold text-[var(--text-primary)]">Telegram</h2>
-          <p className="mt-1 text-xs text-slate-400">
-            Hỗ trợ trực tiếp qua tin nhắn Telegram.
-          </p>
-          {isSafeExternalUrl(telegram_url) ? (
-            <a
-              href={telegram_url}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="mt-3 inline-flex items-center gap-1.5 text-xs font-medium text-[var(--accent-secondary)] hover:underline"
-            >
-              <span>Mở Telegram</span>
-              <ExternalLink className="h-3.5 w-3.5" aria-hidden="true" />
-            </a>
-          ) : (
-            <p className="mt-3 text-xs text-slate-500">Chưa cấu hình liên kết</p>
-          )}
-        </div>
-
-        {isSafeExternalUrl(facebook_url) && (
-          <div className="rounded-2xl border border-white/10 bg-[var(--bg-secondary)] p-5">
-            <div className="mb-3 flex h-10 w-10 items-center justify-center rounded-xl border border-blue-500/30 bg-blue-500/15">
-              <Globe className="h-5 w-5 text-blue-400" aria-hidden="true" />
+    <div className="mx-auto max-w-6xl space-y-6 px-4 py-8 sm:px-6 sm:py-10">
+      {/* Support Hero Header */}
+      <section className="rounded-2xl border border-white/[0.08] bg-[var(--bg-secondary)] p-6 sm:p-7">
+        <div className="flex flex-col justify-between gap-6 lg:flex-row lg:items-center">
+          <div className="min-w-0 space-y-3">
+            <div className="flex flex-wrap items-center gap-2.5">
+              <span className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-[var(--accent-primary)]/35 bg-[var(--accent-primary)]/12">
+                <LifeBuoy className="h-5 w-5 text-[var(--accent-primary)]" aria-hidden="true" />
+              </span>
+              <span className="inline-flex items-center gap-1.5 rounded-full border border-emerald-500/30 bg-emerald-500/10 px-3 py-1 font-mono text-[11px] font-semibold text-emerald-300 tabular-nums">
+                <Clock className="h-3.5 w-3.5" aria-hidden="true" />
+                <span>
+                  Giờ trực hỗ trợ: {hoursStart} – {hoursEnd} (GMT+7)
+                </span>
+              </span>
             </div>
-            <h2 className="text-sm font-semibold text-[var(--text-primary)]">Facebook</h2>
-            <p className="mt-1 text-xs text-slate-400">
-              Cập nhật thông báo phiên bản và tin nhắn Fanpage.
-            </p>
-            <a
-              href={facebook_url}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="mt-3 inline-flex items-center gap-1.5 text-xs font-medium text-blue-400 hover:underline"
-            >
-              <span>Mở Facebook</span>
-              <ExternalLink className="h-3.5 w-3.5" aria-hidden="true" />
-            </a>
-          </div>
-        )}
 
-        {isSafeExternalUrl(youtube_url) && (
-          <div className="rounded-2xl border border-white/10 bg-[var(--bg-secondary)] p-5">
-            <div className="mb-3 flex h-10 w-10 items-center justify-center rounded-xl border border-rose-500/30 bg-rose-500/15">
-              <PlaySquare className="h-5 w-5 text-rose-400" aria-hidden="true" />
-            </div>
-            <h2 className="text-sm font-semibold text-[var(--text-primary)]">YouTube</h2>
-            <p className="mt-1 text-xs text-slate-400">
-              Video hướng dẫn cài đặt và kích hoạt sản phẩm.
-            </p>
-            <a
-              href={youtube_url}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="mt-3 inline-flex items-center gap-1.5 text-xs font-medium text-rose-400 hover:underline"
-            >
-              <span>Xem kênh YouTube</span>
-              <ExternalLink className="h-3.5 w-3.5" aria-hidden="true" />
-            </a>
-          </div>
-        )}
-
-        {isSafeExternalUrl(zalo_url) && (
-          <div className="rounded-2xl border border-white/10 bg-[var(--bg-secondary)] p-5">
-            <div className="mb-3 flex h-10 w-10 items-center justify-center rounded-xl border border-cyan-500/30 bg-cyan-500/15">
-              <MessageSquare className="h-5 w-5 text-cyan-400" aria-hidden="true" />
-            </div>
-            <h2 className="text-sm font-semibold text-[var(--text-primary)]">Zalo</h2>
-            <p className="mt-1 text-xs text-slate-400">
-              Trao đổi nhanh qua kênh Zalo chính thức.
-            </p>
-            <a
-              href={zalo_url}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="mt-3 inline-flex items-center gap-1.5 text-xs font-medium text-cyan-400 hover:underline"
-            >
-              <span>Liên hệ Zalo</span>
-              <ExternalLink className="h-3.5 w-3.5" aria-hidden="true" />
-            </a>
-          </div>
-        )}
-
-        {isSafeExternalUrl(tiktok_url) && (
-          <div className="rounded-2xl border border-white/10 bg-[var(--bg-secondary)] p-5">
-            <div className="mb-3 flex h-10 w-10 items-center justify-center rounded-xl border border-fuchsia-500/30 bg-fuchsia-500/15">
-              <svg
-                viewBox="0 0 24 24"
-                className="h-5 w-5 text-fuchsia-400"
-                fill="currentColor"
-                aria-hidden="true"
-              >
-                <path d="M19.59 6.69a4.83 4.83 0 0 1-3.77-4.25V2h-3.45v13.67a2.89 2.89 0 0 1-5.2 1.74 2.89 2.89 0 0 1 2.31-4.64 2.93 2.93 0 0 1 .88.13V9.4a6.84 6.84 0 0 0-1-.05A6.33 6.33 0 0 0 5 20.1a6.34 6.34 0 0 0 10.86-4.43v-7a8.16 8.16 0 0 0 4.77 1.52v-3.4a4.85 4.85 0 0 1-1-.1z" />
-              </svg>
-            </div>
-            <h2 className="text-sm font-semibold text-[var(--text-primary)]">TikTok</h2>
-            <p className="mt-1 text-xs text-slate-400">
-              Theo dõi showcase mod, hướng dẫn và sự kiện mới nhất.
-            </p>
-            <a
-              href={tiktok_url}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="mt-3 inline-flex items-center gap-1.5 text-xs font-medium text-fuchsia-400 hover:underline"
-            >
-              <span>Xem kênh TikTok</span>
-              <ExternalLink className="h-3.5 w-3.5" aria-hidden="true" />
-            </a>
-          </div>
-        )}
-      </div>
-
-      {bankInfo.enabled && (
-        <section
-          aria-labelledby="bank-info-heading"
-          className="rounded-2xl border border-[var(--accent-secondary)]/35 bg-[var(--bg-secondary)] p-6 space-y-4"
-        >
-          <div className="flex items-center gap-3">
-            <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-[var(--accent-secondary)]/35 bg-[var(--accent-secondary)]/15">
-              <Landmark className="h-5 w-5 text-[var(--accent-secondary)]" aria-hidden="true" />
-            </div>
             <div>
-              <h2
-                id="bank-info-heading"
-                className="text-base font-bold text-[var(--text-primary)]"
-              >
-                Thông tin ngân hàng tham khảo
-              </h2>
-              <p className="text-xs text-slate-400">
-                Thông tin đối chiếu chính thức của cửa hàng khi nạp ví qua VietQR ngân hàng hoặc cổng ZaloPay.
+              <h1 className="text-2xl font-bold tracking-tight text-[var(--text-primary)] sm:text-3xl">
+                Trung tâm hỗ trợ
+              </h1>
+              <p className="mt-1.5 max-w-2xl text-xs leading-relaxed text-zinc-400 sm:text-sm">
+                Liên hệ đội ngũ {settings.store_name} hoặc sử dụng công cụ tự tra cứu để xử lý nhanh các vấn đề nạp ví, đơn hàng và kích hoạt License Key.
               </p>
             </div>
           </div>
 
-          <dl className="grid gap-3 rounded-xl border border-white/10 bg-[var(--bg-primary)] p-4 text-xs sm:grid-cols-3">
-            <div>
-              <dt className="text-slate-400">Ngân hàng</dt>
-              <dd className="mt-1 font-semibold text-[var(--text-primary)]">
-                {bankInfo.bank_name || "Chưa cập nhật"}
-              </dd>
-            </div>
-            <div>
-              <dt className="text-slate-400">Số tài khoản</dt>
-              <dd className="mt-1 select-all font-mono font-semibold text-[var(--accent-primary)]">
-                {bankInfo.account_number || "Chưa cập nhật"}
-              </dd>
-            </div>
-            <div>
-              <dt className="text-slate-400">Chủ tài khoản</dt>
-              <dd className="mt-1 font-semibold text-[var(--text-primary)]">
-                {bankInfo.account_holder || "Chưa cập nhật"}
-              </dd>
-            </div>
-          </dl>
+          <div className="flex flex-wrap items-center gap-2.5 lg:shrink-0">
+            <Link
+              href="/tickets"
+              className="inline-flex h-10 shrink-0 whitespace-nowrap items-center justify-center gap-2 rounded-xl bg-[var(--accent-primary)] px-4 text-xs font-semibold text-white transition hover:brightness-110"
+            >
+              <LifeBuoy className="h-4 w-4" aria-hidden="true" />
+              <span>Mở Ticket bảo hành</span>
+            </Link>
+            <Link
+              href="/status"
+              className="inline-flex h-10 shrink-0 whitespace-nowrap items-center justify-center gap-2 rounded-xl border border-white/[0.1] bg-[var(--bg-primary)] px-4 text-xs font-semibold text-zinc-200 transition-colors hover:border-white/25 hover:text-white"
+            >
+              <Activity className="h-4 w-4 text-emerald-400" aria-hidden="true" />
+              <span>Trạng thái Mod &amp; Key</span>
+            </Link>
+          </div>
+        </div>
+      </section>
 
-          {bankInfo.note && (
-            <p className="text-xs leading-relaxed text-slate-400">
-              {bankInfo.note}
-            </p>
-          )}
-        </section>
+      {/* Anti-Phishing Notice */}
+      {antiPhishingText && (
+        <div
+          role="note"
+          className="flex items-start gap-3 rounded-2xl border border-amber-500/30 bg-amber-500/[0.08] px-4 py-3.5 text-xs leading-relaxed text-amber-200 sm:px-5"
+        >
+          <ShieldAlert className="mt-0.5 h-4 w-4 shrink-0 text-amber-400" aria-hidden="true" />
+          <div className="min-w-0">
+            <span className="font-semibold text-amber-100">Lưu ý an toàn: </span>
+            <span>{antiPhishingText}</span>
+          </div>
+        </div>
       )}
 
-      <article className="rounded-2xl border border-white/10 bg-[var(--bg-secondary)] p-6 sm:p-8">
-        <MarkdownContent content={content_md} />
-      </article>
+      {/* 4-Column Self-Service Quick Actions */}
+      <section aria-labelledby="self-service-heading" className="space-y-3">
+        <div className="flex items-center justify-between gap-2">
+          <h2
+            id="self-service-heading"
+            className="text-xs font-semibold uppercase tracking-wider text-zinc-400"
+          >
+            Tự xử lý &amp; Tra cứu nhanh
+          </h2>
+        </div>
 
-      <div className="flex flex-wrap gap-3 text-xs">
-        <Link
-          href="/tickets"
-          className="rounded-xl bg-[var(--accent-primary)] px-4 py-2 font-semibold text-white transition hover:brightness-110"
+        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+          {quickActions.map((item) => {
+            const Icon = item.icon;
+            return (
+              <Link
+                key={item.href}
+                href={item.href}
+                className="group flex flex-col justify-between gap-3 rounded-xl border border-white/[0.08] bg-[var(--bg-secondary)] p-4 transition-colors hover:border-[var(--accent-primary)]/45"
+              >
+                <div className="space-y-2.5">
+                  <div className="flex items-center justify-between gap-2">
+                    <span
+                      className={`inline-flex h-9 w-9 items-center justify-center rounded-lg border ${item.accentClass}`}
+                    >
+                      <Icon className="h-4 w-4" aria-hidden="true" />
+                    </span>
+                    <ArrowRight
+                      className="h-4 w-4 text-zinc-500 transition-transform group-hover:translate-x-0.5 group-hover:text-white"
+                      aria-hidden="true"
+                    />
+                  </div>
+                  <h3 className="text-sm font-semibold text-[var(--text-primary)]">
+                    {item.title}
+                  </h3>
+                  <p className="text-xs leading-relaxed text-zinc-400">
+                    {item.description}
+                  </p>
+                </div>
+              </Link>
+            );
+          })}
+        </div>
+      </section>
+
+      {/* Main 2-Column Content: Guide + Bank Reference | Official Contact Channels */}
+      <div className="grid gap-6 lg:grid-cols-12 lg:items-start">
+        <div className="min-w-0 space-y-6 lg:col-span-7">
+          <article className="rounded-2xl border border-white/[0.08] bg-[var(--bg-secondary)] p-6 sm:p-7">
+            <MarkdownContent content={content_md} />
+          </article>
+
+          {bankInfo.enabled && (
+            <section
+              aria-labelledby="bank-info-heading"
+              className="space-y-4 rounded-2xl border border-[var(--accent-secondary)]/30 bg-[var(--bg-secondary)] p-6"
+            >
+              <div className="flex items-center gap-3">
+                <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-[var(--accent-secondary)]/35 bg-[var(--accent-secondary)]/15">
+                  <Landmark className="h-5 w-5 text-[var(--accent-secondary)]" aria-hidden="true" />
+                </div>
+                <div>
+                  <h2
+                    id="bank-info-heading"
+                    className="text-base font-bold text-[var(--text-primary)]"
+                  >
+                    Thông tin ngân hàng tham khảo
+                  </h2>
+                  <p className="text-xs text-zinc-400">
+                    Thông tin đối chiếu chính thức của cửa hàng khi nạp ví qua VietQR ngân hàng hoặc cổng ZaloPay.
+                  </p>
+                </div>
+              </div>
+
+              <dl className="grid gap-3 rounded-xl border border-white/[0.08] bg-[var(--bg-primary)] p-4 text-xs sm:grid-cols-3">
+                <div>
+                  <dt className="text-zinc-400">Ngân hàng</dt>
+                  <dd className="mt-1 font-semibold text-[var(--text-primary)]">
+                    {bankInfo.bank_name || "Chưa cập nhật"}
+                  </dd>
+                </div>
+                <div>
+                  <dt className="text-zinc-400">Số tài khoản</dt>
+                  <dd className="mt-1 select-all font-mono font-semibold text-[var(--accent-primary)] tabular-nums">
+                    {bankInfo.account_number || "Chưa cập nhật"}
+                  </dd>
+                </div>
+                <div>
+                  <dt className="text-zinc-400">Chủ tài khoản</dt>
+                  <dd className="mt-1 font-semibold text-[var(--text-primary)]">
+                    {bankInfo.account_holder || "Chưa cập nhật"}
+                  </dd>
+                </div>
+              </dl>
+
+              {bankInfo.note && (
+                <p className="text-xs leading-relaxed text-zinc-400">
+                  {bankInfo.note}
+                </p>
+              )}
+            </section>
+          )}
+        </div>
+
+        <aside
+          aria-labelledby="channels-heading"
+          className="space-y-4 rounded-2xl border border-white/[0.08] bg-[var(--bg-secondary)] p-5 sm:p-6 lg:col-span-5"
         >
-          Mở Ticket hỗ trợ / bảo hành
-        </Link>
-        <Link
-          href="/status"
-          className="rounded-xl border border-white/10 bg-[var(--bg-secondary)] px-4 py-2 font-medium text-slate-200 transition-colors hover:border-[var(--accent-primary)]/50"
-        >
-          Trạng thái Mod &amp; Key
-        </Link>
-        <Link
-          href="/deposit"
-          className="rounded-xl border border-white/10 bg-[var(--bg-secondary)] px-4 py-2 font-medium text-slate-200 transition-colors hover:border-[var(--accent-primary)]/50"
-        >
-          Nạp tiền vào ví
-        </Link>
-        <Link
-          href="/orders"
-          className="rounded-xl border border-white/10 bg-[var(--bg-secondary)] px-4 py-2 font-medium text-slate-200 transition-colors hover:border-[var(--accent-primary)]/50"
-        >
-          Kiểm tra lịch sử đơn hàng
-        </Link>
-        <Link
-          href="/refund-policy"
-          className="rounded-xl border border-white/10 bg-[var(--bg-secondary)] px-4 py-2 font-medium text-slate-200 transition-colors hover:border-[var(--accent-primary)]/50"
-        >
-          Xem chính sách hoàn tiền
-        </Link>
+          <div className="flex items-center justify-between gap-2 border-b border-white/[0.08] pb-3.5">
+            <div>
+              <h2
+                id="channels-heading"
+                className="text-base font-bold text-[var(--text-primary)]"
+              >
+                Kênh liên hệ chính thức
+              </h2>
+              <p className="mt-0.5 text-xs text-zinc-400">
+                Chỉ giao dịch và đối soát qua các địa chỉ xác thực dưới đây.
+              </p>
+            </div>
+            <ShieldCheck
+              className="h-5 w-5 shrink-0 text-emerald-400"
+              aria-hidden="true"
+            />
+          </div>
+
+          <ul className="space-y-2.5">
+            {allChannels.map((ch) => (
+              <li
+                key={ch.key}
+                className="flex items-center justify-between gap-3 rounded-xl border border-white/[0.08] bg-[var(--bg-primary)] p-3.5"
+              >
+                <div className="flex min-w-0 items-center gap-3">
+                  <span
+                    className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border ${ch.iconBoxClass}`}
+                  >
+                    {ch.icon}
+                  </span>
+                  <div className="min-w-0">
+                    <p className="text-xs font-semibold text-[var(--text-primary)]">
+                      {ch.label}
+                    </p>
+                    <p className="truncate text-[11px] text-zinc-400">
+                      {ch.subtitle}
+                    </p>
+                  </div>
+                </div>
+
+                {ch.href ? (
+                  ch.isMailto ? (
+                    <a
+                      href={ch.href}
+                      className="inline-flex h-8 shrink-0 whitespace-nowrap items-center gap-1 rounded-lg border border-[var(--accent-primary)]/35 bg-[var(--accent-primary)]/12 px-2.5 text-[11px] font-semibold text-violet-200 transition hover:bg-[var(--accent-primary)]/20"
+                    >
+                      <span>{ch.actionLabel}</span>
+                      <ChevronRight className="h-3 w-3" aria-hidden="true" />
+                    </a>
+                  ) : (
+                    <a
+                      href={ch.href}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="inline-flex h-8 shrink-0 whitespace-nowrap items-center gap-1 rounded-lg border border-white/10 bg-[var(--bg-secondary)] px-2.5 text-[11px] font-semibold text-zinc-200 transition hover:border-[var(--accent-primary)]/45 hover:text-white"
+                    >
+                      <span>{ch.actionLabel}</span>
+                      <ExternalLink className="h-3 w-3" aria-hidden="true" />
+                    </a>
+                  )
+                ) : (
+                  <span className="inline-flex h-7 shrink-0 whitespace-nowrap items-center rounded-md border border-white/[0.06] bg-white/[0.03] px-2 text-[10px] font-medium text-zinc-500">
+                    Chưa cập nhật
+                  </span>
+                )}
+              </li>
+            ))}
+          </ul>
+
+          <div className="rounded-xl border border-white/[0.06] bg-[var(--bg-primary)]/70 p-3.5 text-[11px] leading-relaxed text-zinc-400">
+            <p className="font-semibold text-zinc-200">Mẹo nhận phản hồi nhanh</p>
+            <p className="mt-1">
+              Khi gửi ticket hoặc nhắn tin hỗ trợ, vui lòng đính kèm{" "}
+              <span className="font-mono text-zinc-200">Mã đơn hàng</span> hoặc{" "}
+              <span className="font-mono text-zinc-200">Mã nạp ví</span> để nhân viên đối soát ngay lập tức.
+            </p>
+          </div>
+        </aside>
       </div>
     </div>
   );

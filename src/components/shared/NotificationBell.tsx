@@ -107,7 +107,7 @@ export function NotificationBell({
               Chưa có thông báo nào. Mọi cập nhật đơn hàng, nạp/rút ví và ticket sẽ hiển thị tại đây.
             </div>
           ) : (
-            <ul className="max-h-80 divide-y divide-white/[0.06] overflow-y-auto">
+            <ul className="scroll-panel max-h-80 divide-y divide-white/[0.06]">
               {items.map((notif) => (
                 <li key={notif.id}>
                   <Link

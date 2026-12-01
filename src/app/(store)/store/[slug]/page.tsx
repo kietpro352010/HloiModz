@@ -258,7 +258,7 @@ async function ProductDetailContent({
         <div className="flex flex-wrap items-center gap-2">
           <Link
             href="/store"
-            className="inline-flex items-center gap-1.5 rounded-lg border border-white/10 bg-[var(--bg-secondary)] px-3 py-1.5 font-medium text-slate-200 transition-colors hover:border-white/25"
+            className="inline-flex h-9 shrink-0 whitespace-nowrap items-center gap-1.5 rounded-lg border border-white/10 bg-[var(--bg-secondary)] px-3 font-medium text-slate-200 transition-colors hover:border-white/25"
           >
             <ArrowLeft className="h-3.5 w-3.5" aria-hidden="true" />
             <span>Cửa hàng</span>
@@ -293,7 +293,7 @@ async function ProductDetailContent({
       </div>
 
       <div className="grid gap-8 lg:grid-cols-12">
-        <div className="lg:col-span-6">
+        <div className="lg:col-span-6 lg:sticky lg:top-24 lg:self-start">
           <ProductGallery
             productName={product.name}
             gallery={gallery}

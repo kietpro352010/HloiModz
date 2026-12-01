@@ -76,7 +76,7 @@ export function CommercialFaqSection({
           <div className="flex flex-wrap gap-2.5 pt-1">
             <Link
               href="/support"
-              className="inline-flex h-10 items-center gap-1.5 rounded-lg bg-[var(--accent-primary)] px-4 text-xs font-semibold text-white transition hover:brightness-110"
+              className="inline-flex h-10 shrink-0 whitespace-nowrap items-center gap-1.5 rounded-lg bg-[var(--accent-primary)] px-4 text-xs font-semibold text-white transition hover:brightness-110"
             >
               <LifeBuoy className="h-3.5 w-3.5" aria-hidden="true" />
               <span>Trung tâm hỗ trợ</span>
@@ -86,7 +86,7 @@ export function CommercialFaqSection({
                 href={discordUrl}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="inline-flex h-10 items-center rounded-lg border border-white/[0.08] bg-[var(--bg-primary)] px-4 text-xs font-medium text-zinc-200 transition-colors hover:border-white/25 hover:text-white"
+                className="inline-flex h-10 shrink-0 whitespace-nowrap items-center rounded-lg border border-white/[0.08] bg-[var(--bg-primary)] px-4 text-xs font-medium text-zinc-200 transition-colors hover:border-white/25 hover:text-white"
               >
                 Tham gia Discord
               </a>
@@ -107,8 +107,8 @@ export function CommercialFaqSection({
                   aria-hidden="true"
                 />
               </summary>
-              <div className="border-t border-white/[0.08] px-5 py-4 text-xs leading-relaxed text-zinc-300 sm:text-sm">
-                {item.answer}
+              <div className="prose-pretty border-t border-white/[0.08] px-5 py-4 text-xs leading-relaxed text-zinc-300 sm:text-sm">
+                <p>{item.answer}</p>
               </div>
             </details>
           ))}

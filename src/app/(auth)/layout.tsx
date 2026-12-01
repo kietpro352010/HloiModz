@@ -4,7 +4,7 @@ import { ShieldCheck } from "lucide-react";
 
 export default function AuthLayout({ children }: { children: ReactNode }) {
   return (
-    <div className="relative flex min-h-screen flex-col items-center justify-center overflow-hidden bg-[#09090B] px-4 py-12 text-[#FAFAFA]">
+    <div className="relative flex min-h-dvh flex-col items-center justify-center overflow-hidden bg-[#09090B] px-4 py-12 text-[#FAFAFA]">
       <div
         aria-hidden="true"
         className="pointer-events-none absolute inset-0 bg-[radial-gradient(circle_at_top,rgba(139,92,246,0.10),transparent_52%)]"

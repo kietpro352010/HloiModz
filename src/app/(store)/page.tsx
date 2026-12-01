@@ -83,14 +83,14 @@ async function HomeCatalogSections({
           <div className="flex flex-wrap items-center gap-2.5">
             <Link
               href="/store"
-              className="inline-flex h-10 items-center gap-1.5 rounded-lg bg-[var(--accent-primary)] px-4 text-xs font-semibold text-white transition hover:brightness-110"
+              className="inline-flex h-10 shrink-0 whitespace-nowrap items-center gap-1.5 rounded-lg bg-[var(--accent-primary)] px-4 text-xs font-semibold text-white transition hover:brightness-110"
             >
               <span>Xem cửa hàng</span>
               <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
             </Link>
             <Link
               href="/support"
-              className="inline-flex h-10 items-center rounded-lg border border-white/[0.08] bg-[var(--bg-primary)] px-4 text-xs font-medium text-zinc-200 transition-colors hover:border-white/25 hover:text-white"
+              className="inline-flex h-10 shrink-0 whitespace-nowrap items-center rounded-lg border border-white/[0.08] bg-[var(--bg-primary)] px-4 text-xs font-medium text-zinc-200 transition-colors hover:border-white/25 hover:text-white"
             >
               Trung tâm hỗ trợ
             </Link>
@@ -136,7 +136,7 @@ async function HomeCatalogSections({
 
             <Link
               href="/store"
-              className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-white/[0.08] bg-[var(--bg-secondary)] px-3.5 text-xs font-medium text-zinc-200 transition-colors hover:border-white/20 hover:text-white"
+              className="inline-flex h-9 shrink-0 whitespace-nowrap items-center gap-1.5 rounded-lg border border-white/[0.08] bg-[var(--bg-secondary)] px-3.5 text-xs font-medium text-zinc-200 transition-colors hover:border-white/20 hover:text-white"
             >
               <span>
                 Xem tất cả ({data.totalProductsCount})
@@ -146,7 +146,7 @@ async function HomeCatalogSections({
           </div>
 
           {data.categories.length > 0 && (
-            <div className="mb-6 flex flex-wrap gap-2">
+            <div className="mb-6 flex-balance-row gap-2">
               {data.categories.map((cat) => (
                 <Link
                   key={cat.id}
@@ -213,7 +213,7 @@ async function HomeCatalogSections({
 
             <Link
               href="/store?mode=free"
-              className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-emerald-500/30 bg-emerald-500/10 px-3.5 text-xs font-medium text-emerald-200 transition-colors hover:border-emerald-400/60 hover:text-white"
+              className="inline-flex h-9 shrink-0 whitespace-nowrap items-center gap-1.5 rounded-lg border border-emerald-500/30 bg-emerald-500/10 px-3.5 text-xs font-medium text-emerald-200 transition-colors hover:border-emerald-400/60 hover:text-white"
             >
               <span>Xem tất cả key miễn phí</span>
               <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
@@ -258,7 +258,7 @@ async function HomeCatalogSections({
 
             <Link
               href="/store?sort=newest"
-              className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-white/[0.08] bg-[var(--bg-secondary)] px-3.5 text-xs font-medium text-zinc-200 transition-colors hover:border-white/20 hover:text-white"
+              className="inline-flex h-9 shrink-0 whitespace-nowrap items-center gap-1.5 rounded-lg border border-white/[0.08] bg-[var(--bg-secondary)] px-3.5 text-xs font-medium text-zinc-200 transition-colors hover:border-white/20 hover:text-white"
             >
               <span>Xem sản phẩm mới</span>
               <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
@@ -449,7 +449,7 @@ export default async function HomePage() {
               <div className="flex flex-wrap items-center gap-3 pt-1">
                 <Link
                   href={settings.hero.primary_cta_href || "/store"}
-                  className="inline-flex h-11 items-center gap-2 rounded-xl bg-[var(--accent-primary)] px-5 text-sm font-semibold text-white transition hover:brightness-110"
+                  className="inline-flex h-11 shrink-0 whitespace-nowrap items-center gap-2 rounded-xl bg-[var(--accent-primary)] px-5 text-sm font-semibold text-white transition hover:brightness-110"
                 >
                   <span>{settings.hero.primary_cta_label}</span>
                   <ArrowRight className="h-4 w-4" aria-hidden="true" />
@@ -457,7 +457,7 @@ export default async function HomePage() {
 
                 <Link
                   href={settings.hero.secondary_cta_href || "/deposit"}
-                  className="inline-flex h-11 items-center gap-2 rounded-xl border border-white/[0.1] bg-[var(--bg-secondary)] px-5 text-sm font-medium text-zinc-100 transition-colors hover:border-white/25"
+                  className="inline-flex h-11 shrink-0 whitespace-nowrap items-center gap-2 rounded-xl border border-white/[0.1] bg-[var(--bg-secondary)] px-5 text-sm font-medium text-zinc-100 transition-colors hover:border-white/25"
                 >
                   <Wallet className="h-4 w-4 text-[var(--accent-primary)]" aria-hidden="true" />
                   <span>{settings.hero.secondary_cta_label}</span>
@@ -465,7 +465,7 @@ export default async function HomePage() {
               </div>
 
               {settings.hero.highlights.length > 0 && (
-                <div className="flex flex-wrap items-center gap-2 pt-1">
+                <div className="flex-balance-row items-center gap-2 pt-1">
                   {settings.hero.highlights.map((chip, idx) => {
                     const HighlightIcon =
                       HERO_HIGHLIGHT_ICONS[idx % HERO_HIGHLIGHT_ICONS.length]!;
@@ -697,14 +697,14 @@ export default async function HomePage() {
               <div className="flex flex-wrap items-center gap-3">
                 <Link
                   href={content.bottom_cta.primary_cta_href || "/store"}
-                  className="inline-flex h-11 items-center gap-2 rounded-xl bg-[var(--accent-primary)] px-5 text-sm font-semibold text-white transition hover:brightness-110"
+                  className="inline-flex h-11 shrink-0 whitespace-nowrap items-center gap-2 rounded-xl bg-[var(--accent-primary)] px-5 text-sm font-semibold text-white transition hover:brightness-110"
                 >
                   <span>{content.bottom_cta.primary_cta_label}</span>
                   <ArrowRight className="h-4 w-4" aria-hidden="true" />
                 </Link>
                 <Link
                   href={content.bottom_cta.secondary_cta_href || "/deposit"}
-                  className="inline-flex h-11 items-center gap-2 rounded-xl border border-white/[0.1] bg-[var(--bg-primary)] px-5 text-sm font-medium text-zinc-100 transition-colors hover:border-white/25"
+                  className="inline-flex h-11 shrink-0 whitespace-nowrap items-center gap-2 rounded-xl border border-white/[0.1] bg-[var(--bg-primary)] px-5 text-sm font-medium text-zinc-100 transition-colors hover:border-white/25"
                 >
                   <Wallet className="h-4 w-4 text-[var(--accent-primary)]" aria-hidden="true" />
                   <span>{content.bottom_cta.secondary_cta_label}</span>

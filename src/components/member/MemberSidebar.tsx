@@ -86,7 +86,7 @@ export function MemberSidebar({
 
         <nav
           aria-label="Điều hướng thành viên di động"
-          className="flex items-center gap-1.5 overflow-x-auto pb-1"
+          className="flex snap-x snap-proximity items-center gap-1.5 overflow-x-auto pb-1"
         >
           {MEMBER_NAV_ITEMS.map((item) => {
             const isActive = item.exact
@@ -99,7 +99,7 @@ export function MemberSidebar({
                 href={item.href}
                 aria-current={isActive ? "page" : undefined}
                 className={cn(
-                  "inline-flex shrink-0 items-center gap-1.5 rounded-lg border px-3 py-2 text-xs font-medium transition-colors",
+                  "inline-flex h-9 shrink-0 snap-start whitespace-nowrap items-center gap-1.5 rounded-lg border px-3 text-xs font-medium transition-colors",
                   isActive
                     ? "border-[var(--accent-primary)]/50 bg-[var(--accent-primary)]/15 text-white"
                     : "border-white/[0.08] bg-[var(--bg-secondary)] text-zinc-300 hover:border-white/20"
@@ -113,7 +113,7 @@ export function MemberSidebar({
           {isStaff && (
             <Link
               href="/admin"
-              className="inline-flex shrink-0 items-center gap-1.5 rounded-lg border border-[var(--accent-primary)]/35 bg-[var(--accent-primary)]/12 px-3 py-2 text-xs font-semibold text-violet-200"
+              className="inline-flex h-9 shrink-0 snap-start whitespace-nowrap items-center gap-1.5 rounded-lg border border-[var(--accent-primary)]/35 bg-[var(--accent-primary)]/12 px-3 text-xs font-semibold text-violet-200"
             >
               <LayoutDashboard className="h-3.5 w-3.5" aria-hidden="true" />
               <span>Quản trị</span>

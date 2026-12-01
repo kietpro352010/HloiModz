@@ -105,6 +105,58 @@ export function ProductCard({ product, categoryName }: ProductCardProps) {
 
   const canQuickAddToCart = !isFreeMode && !isMaintenance && isAvailable;
 
+  const thumbnailBadges: Array<{ key: string; node: React.ReactNode }> = [];
+  if (isMaintenance) {
+    thumbnailBadges.push({
+      key: "maintenance",
+      node: (
+        <span className="rounded-md border border-rose-500/40 bg-rose-950/90 px-2 py-0.5 text-[10px] font-semibold uppercase text-rose-200">
+          Bảo trì
+        </span>
+      ),
+    });
+  } else if (isUpdating) {
+    thumbnailBadges.push({
+      key: "updating",
+      node: (
+        <span className="rounded-md border border-amber-400/40 bg-amber-950/90 px-2 py-0.5 text-[10px] font-semibold uppercase text-amber-200">
+          Đang cập nhật
+        </span>
+      ),
+    });
+  }
+  if (resolvedPrice.isFlashSaleActive) {
+    thumbnailBadges.push({
+      key: "flash",
+      node: (
+        <span className="inline-flex items-center gap-1 rounded-md border border-orange-400/50 bg-orange-950/90 px-2 py-0.5 text-[10px] font-bold uppercase text-orange-200">
+          <Flame className="h-3 w-3 text-orange-400" aria-hidden="true" />
+          Flash Sale
+        </span>
+      ),
+    });
+  }
+  if (product.badge_text) {
+    thumbnailBadges.push({
+      key: "badge",
+      node: (
+        <span className="rounded-md border border-[var(--accent-primary)]/35 bg-[var(--bg-primary)]/90 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-violet-200">
+          {product.badge_text}
+        </span>
+      ),
+    });
+  }
+  if (product.is_demo) {
+    thumbnailBadges.push({
+      key: "demo",
+      node: (
+        <span className="rounded-md border border-amber-400/30 bg-amber-500/15 px-2 py-0.5 text-[10px] font-semibold uppercase text-amber-200">
+          MẪU
+        </span>
+      ),
+    });
+  }
+
   return (
     <article className="group commercial-card-glow flex min-w-0 flex-col overflow-hidden rounded-2xl border border-white/[0.08] bg-[var(--bg-secondary)] hover:-translate-y-0.5">
       <Link
@@ -125,33 +177,10 @@ export function ProductCard({ product, categoryName }: ProductCardProps) {
           </div>
         )}
 
-        <div className="absolute top-3 left-3 flex flex-wrap gap-1.5">
-          {product.badge_text && (
-            <span className="rounded-md border border-[var(--accent-primary)]/35 bg-[var(--bg-primary)]/90 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-violet-200">
-              {product.badge_text}
-            </span>
-          )}
-          {resolvedPrice.isFlashSaleActive && (
-            <span className="inline-flex items-center gap-1 rounded-md border border-orange-400/50 bg-orange-950/90 px-2 py-0.5 text-[10px] font-bold uppercase text-orange-200">
-              <Flame className="h-3 w-3 text-orange-400" aria-hidden="true" />
-              Flash Sale
-            </span>
-          )}
-          {product.is_demo && (
-            <span className="rounded-md border border-amber-400/30 bg-amber-500/15 px-2 py-0.5 text-[10px] font-semibold uppercase text-amber-200">
-              MẪU
-            </span>
-          )}
-          {isMaintenance && (
-            <span className="rounded-md border border-rose-500/40 bg-rose-950/90 px-2 py-0.5 text-[10px] font-semibold uppercase text-rose-200">
-              Bảo trì
-            </span>
-          )}
-          {isUpdating && (
-            <span className="rounded-md border border-amber-400/40 bg-amber-950/90 px-2 py-0.5 text-[10px] font-semibold uppercase text-amber-200">
-              Đang cập nhật
-            </span>
-          )}
+        <div className="absolute top-3 left-3 flex max-w-[calc(100%-6.5rem)] flex-wrap gap-1.5">
+          {thumbnailBadges.slice(0, 2).map((b) => (
+            <span key={b.key}>{b.node}</span>
+          ))}
         </div>
 
         <div className="absolute top-3 right-3 z-10 flex items-center gap-1.5">
@@ -305,7 +334,7 @@ export function ProductCard({ product, categoryName }: ProductCardProps) {
           )}
         </div>
 
-        <div className="flex items-end justify-between gap-2 border-t border-white/[0.06] pt-3">
+        <div className="flex items-center justify-between gap-2 border-t border-white/[0.06] pt-3">
           <div className="min-w-0">
             {isFreeMode ? (
               <>
@@ -353,7 +382,7 @@ export function ProductCard({ product, categoryName }: ProductCardProps) {
 
             <Link
               href={`/store/${product.slug}`}
-              className={`inline-flex shrink-0 items-center gap-1.5 rounded-lg px-3.5 py-2 text-xs font-semibold transition hover:brightness-110 ${
+              className={`inline-flex h-9 shrink-0 items-center justify-center gap-1.5 whitespace-nowrap rounded-lg px-3.5 text-xs font-semibold transition hover:brightness-110 ${
                 isMaintenance
                   ? "border border-white/10 bg-white/5 text-slate-300"
                   : isFreeMode

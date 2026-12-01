@@ -52,7 +52,7 @@ export function AddToCartButton({
               : "Thêm vào giỏ hàng"
         }
         aria-label="Thêm vào giỏ hàng"
-        className={`inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border transition disabled:cursor-not-allowed disabled:opacity-45 ${
+        className={`inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border transition disabled:cursor-not-allowed disabled:opacity-45 ${
           feedback === "added"
             ? "border-emerald-400/50 bg-emerald-500/20 text-emerald-200"
             : "border-white/10 bg-[var(--bg-primary)] text-slate-200 hover:border-[var(--accent-primary)]/60 hover:text-white"
@@ -72,7 +72,7 @@ export function AddToCartButton({
       type="button"
       onClick={handleClick}
       disabled={disabled}
-      className={`inline-flex min-h-11 items-center justify-center gap-2 rounded-xl border px-4 py-2.5 text-sm font-semibold transition disabled:cursor-not-allowed disabled:opacity-45 ${
+      className={`inline-flex h-11 shrink-0 whitespace-nowrap items-center justify-center gap-2 rounded-xl border px-4 text-sm font-semibold transition disabled:cursor-not-allowed disabled:opacity-45 ${
         feedback === "added"
           ? "border-emerald-400/60 bg-emerald-500/15 text-emerald-200"
           : feedback === "error"

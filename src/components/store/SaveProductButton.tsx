@@ -33,7 +33,7 @@ export function SaveProductButton({
         onClick={handleClick}
         aria-pressed={isSaved}
         aria-label={isSaved ? "Bỏ lưu sản phẩm yêu thích" : "Lưu sản phẩm yêu thích"}
-        className={`inline-flex items-center gap-1.5 rounded-lg border px-3 py-1.5 text-xs font-medium transition-colors ${
+        className={`inline-flex h-9 shrink-0 whitespace-nowrap items-center gap-1.5 rounded-lg border px-3 text-xs font-medium transition-colors ${
           isSaved
             ? "border-rose-500/45 bg-rose-500/15 text-rose-200 hover:bg-rose-500/25"
             : "border-white/10 bg-[var(--bg-secondary)] text-slate-200 hover:border-white/25 hover:text-white"
@@ -101,7 +101,7 @@ export function CopyProductLinkButton({
       type="button"
       onClick={handleCopy}
       aria-label={`Sao chép liên kết chia sẻ ${productName}`}
-      className="inline-flex items-center gap-1.5 rounded-lg border border-white/10 bg-[var(--bg-secondary)] px-3 py-1.5 text-xs font-medium text-slate-200 transition-colors hover:border-white/25 hover:text-white"
+      className="inline-flex h-9 shrink-0 whitespace-nowrap items-center gap-1.5 rounded-lg border border-white/10 bg-[var(--bg-secondary)] px-3 text-xs font-medium text-slate-200 transition-colors hover:border-white/25 hover:text-white"
     >
       {copied ? (
         <>

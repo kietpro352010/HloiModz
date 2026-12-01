@@ -75,7 +75,7 @@ export function StoreFooter({
 
   return (
     <footer className="border-t border-white/[0.08] bg-[var(--bg-secondary)]/70 text-zinc-300 print:hidden">
-      <div className="mx-auto max-w-7xl px-4 py-10 sm:px-6">
+      <div className="mx-auto max-w-7xl px-4 pt-10 pb-24 sm:px-6">
         <div className="grid gap-8 sm:grid-cols-2 lg:grid-cols-4">
           <div className="space-y-3">
             <Link

@@ -316,7 +316,7 @@ export function CartPageClient({
             type="button"
             disabled={isPending}
             onClick={() => clearCart()}
-            className="inline-flex items-center gap-1.5 rounded-xl border border-rose-500/30 bg-rose-500/10 px-3 py-2 text-xs font-semibold text-rose-200 hover:bg-rose-500/20 disabled:opacity-50"
+            className="inline-flex h-9 shrink-0 whitespace-nowrap items-center gap-1.5 rounded-xl border border-rose-500/30 bg-rose-500/10 px-3 text-xs font-semibold text-rose-200 hover:bg-rose-500/20 disabled:opacity-50"
           >
             <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
             <span>Xóa toàn bộ giỏ</span>
@@ -347,7 +347,7 @@ export function CartPageClient({
                 key={item.productId}
                 className="space-y-3 rounded-2xl border border-white/10 bg-[var(--bg-secondary)] p-4 sm:p-5"
               >
-                <div className="flex flex-wrap items-start justify-between gap-3">
+                <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
                   <div className="min-w-0 flex-1 space-y-1">
                     <div className="flex flex-wrap items-center gap-1.5">
                       <Link
@@ -391,7 +391,7 @@ export function CartPageClient({
                     </p>
                   </div>
 
-                  <div className="flex items-center gap-2">
+                  <div className="flex w-full items-center justify-between gap-2 border-t border-white/[0.06] pt-2.5 sm:w-auto sm:shrink-0 sm:justify-end sm:border-t-0 sm:pt-0">
                     <div className="flex items-center gap-1.5 rounded-xl border border-white/10 bg-[var(--bg-primary)] p-1">
                       <button
                         type="button"
@@ -424,19 +424,21 @@ export function CartPageClient({
                       </button>
                     </div>
 
-                    <span className="min-w-24 text-right font-mono text-sm font-bold text-white tabular-nums">
-                      {lineSubtotal.toLocaleString("vi-VN")} ₫
-                    </span>
+                    <div className="flex items-center gap-2">
+                      <span className="min-w-20 text-right font-mono text-sm font-bold text-white tabular-nums">
+                        {lineSubtotal.toLocaleString("vi-VN")} ₫
+                      </span>
 
-                    <button
-                      type="button"
-                      disabled={isPending}
-                      onClick={() => removeFromCart(item.productId)}
-                      aria-label={`Xóa ${item.name} khỏi giỏ`}
-                      className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-white/10 text-slate-400 hover:border-rose-400/50 hover:text-rose-300"
-                    >
-                      <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
-                    </button>
+                      <button
+                        type="button"
+                        disabled={isPending}
+                        onClick={() => removeFromCart(item.productId)}
+                        aria-label={`Xóa ${item.name} khỏi giỏ`}
+                        className="inline-flex h-9 w-9 items-center justify-center rounded-lg border border-white/10 text-slate-400 hover:border-rose-400/50 hover:text-rose-300"
+                      >
+                        <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
+                      </button>
+                    </div>
                   </div>
                 </div>
 
@@ -499,7 +501,7 @@ export function CartPageClient({
             ))}
           </div>
 
-          <div className="space-y-4 lg:col-span-5">
+          <div className="space-y-4 lg:col-span-5 lg:sticky lg:top-24 lg:self-start">
             <div className="space-y-4 rounded-2xl border border-white/10 bg-[var(--bg-secondary)] p-5">
               <h2 className="text-base font-bold text-white">
                 Tổng kết thanh toán
@@ -558,7 +560,7 @@ export function CartPageClient({
                     type="button"
                     disabled={couponLoading || !couponInput.trim()}
                     onClick={() => void applyCoupon(couponInput)}
-                    className="rounded-xl border border-white/15 bg-[var(--bg-secondary)] px-3.5 py-2 text-xs font-semibold text-slate-200 hover:border-[var(--accent-primary)]/50 hover:text-white disabled:opacity-50"
+                    className="inline-flex h-9 shrink-0 whitespace-nowrap items-center justify-center rounded-xl border border-white/15 bg-[var(--bg-secondary)] px-3.5 text-xs font-semibold text-slate-200 hover:border-[var(--accent-primary)]/50 hover:text-white disabled:opacity-50"
                   >
                     {couponLoading ? (
                       <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden="true" />

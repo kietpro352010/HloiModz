@@ -10,7 +10,7 @@ async function AdminGate({ children }: { children: ReactNode }) {
 
   if (!access.allowed) {
     return (
-      <main className="flex min-h-screen items-center justify-center bg-[#09090B] px-6 py-16 text-[#FAFAFA]">
+      <main className="flex min-h-dvh items-center justify-center bg-[#09090B] px-6 py-16 text-[#FAFAFA]">
         <div
           role="alert"
           className="w-full max-w-md space-y-5 rounded-2xl border border-red-500/30 bg-[#121217] p-8 text-center"
@@ -51,7 +51,7 @@ async function AdminGate({ children }: { children: ReactNode }) {
   }
 
   return (
-    <div className="min-h-screen bg-[#09090B] text-[#FAFAFA]">
+    <div className="min-h-dvh bg-[#09090B] text-[#FAFAFA]">
       <AdminNav
         role={access.ctx.profile.role}
         email={`@${access.ctx.username}`}

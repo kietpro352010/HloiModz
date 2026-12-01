@@ -51,6 +51,31 @@ body {
   outline-offset: 2px;
 }
 
+h1,
+h2,
+h3,
+h4 {
+  text-wrap: balance;
+}
+
+blockquote,
+.prose-pretty p,
+.prose-pretty li {
+  text-wrap: pretty;
+}
+
+.flex-balance-row {
+  display: flex;
+  flex-wrap: wrap;
+  flex-wrap: balance;
+}
+
+.scroll-panel {
+  overflow-y: auto;
+  scrollbar-gutter: stable;
+  overscroll-behavior: contain;
+}
+
 .visually-hidden:where(:not(:focus-within, :active)) {
   position: absolute !important;
   clip-path: inset(50%) !important;
@@ -77,8 +102,8 @@ body {
 }
 
 .commercial-card-glow:hover {
-  border-color: color-mix(in srgb, var(--accent-primary) 42%, rgba(255, 255, 255, 0.14));
-  box-shadow: 0 12px 28px -16px rgba(0, 0, 0, 0.85);
+  border-color: color-mix(in srgb, var(--accent-primary) 38%, rgba(255, 255, 255, 0.14));
+  box-shadow: 0 10px 24px -14px rgba(0, 0, 0, 0.8);
 }
 
 /* Modal dialog scroll containment and backdrop */
@@ -99,6 +124,10 @@ dialog::backdrop {
 }
 
 @media (prefers-reduced-motion: no-preference) {
+  button:not(:disabled):active {
+    scale: 0.98;
+  }
+
   details::details-content {
     interpolate-size: allow-keywords;
     overflow: clip;

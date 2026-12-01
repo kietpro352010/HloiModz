@@ -45,7 +45,7 @@ async function StoreHeaderDesktopAuth() {
       {isStaff && (
         <Link
           href="/admin"
-          className="hidden h-9 items-center gap-1.5 rounded-lg border border-[var(--accent-primary)]/35 bg-[var(--accent-primary)]/12 px-3 text-xs font-semibold text-violet-200 transition-colors hover:bg-[var(--accent-primary)]/20 sm:inline-flex"
+          className="hidden h-9 shrink-0 whitespace-nowrap items-center gap-1.5 rounded-lg border border-[var(--accent-primary)]/35 bg-[var(--accent-primary)]/12 px-3 text-xs font-semibold text-violet-200 transition-colors hover:bg-[var(--accent-primary)]/20 sm:inline-flex"
         >
           <LayoutDashboard className="h-3.5 w-3.5" aria-hidden="true" />
           <span>Quản trị</span>
@@ -55,9 +55,9 @@ async function StoreHeaderDesktopAuth() {
       {ctx ? (
         <Link
           href="/account"
-          className="inline-flex h-9 items-center gap-2 rounded-lg border border-white/[0.08] bg-[var(--bg-secondary)] px-3 text-xs font-medium text-zinc-200 transition-colors hover:border-white/20"
+          className="inline-flex h-9 shrink-0 whitespace-nowrap items-center gap-2 rounded-lg border border-white/[0.08] bg-[var(--bg-secondary)] px-3 text-xs font-medium text-zinc-200 transition-colors hover:border-white/20"
         >
-          <User className="h-3.5 w-3.5 text-[var(--accent-primary)]" aria-hidden="true" />
+          <User className="h-3.5 w-3.5 shrink-0 text-[var(--accent-primary)]" aria-hidden="true" />
           <span className="hidden max-w-[130px] truncate sm:inline">
             {ctx.username ? `@${ctx.username}` : "Tài khoản"}
           </span>
@@ -66,16 +66,16 @@ async function StoreHeaderDesktopAuth() {
           </span>
         </Link>
       ) : (
-        <div className="hidden items-center gap-2 sm:flex">
+        <div className="hidden shrink-0 items-center gap-2 sm:flex">
           <Link
             href="/login"
-            className="inline-flex h-9 items-center rounded-lg border border-white/[0.08] bg-[var(--bg-secondary)] px-3.5 text-xs font-medium text-zinc-200 transition-colors hover:border-white/20 hover:text-white"
+            className="inline-flex h-9 shrink-0 whitespace-nowrap items-center rounded-lg border border-white/[0.08] bg-[var(--bg-secondary)] px-3.5 text-xs font-medium text-zinc-200 transition-colors hover:border-white/20 hover:text-white"
           >
             Đăng nhập
           </Link>
           <Link
             href="/register"
-            className="inline-flex h-9 items-center rounded-lg bg-[var(--accent-primary)] px-3.5 text-xs font-semibold text-white transition hover:brightness-110"
+            className="inline-flex h-9 shrink-0 whitespace-nowrap items-center rounded-lg bg-[var(--accent-primary)] px-3.5 text-xs font-semibold text-white transition hover:brightness-110"
           >
             Đăng ký
           </Link>
@@ -157,7 +157,11 @@ async function StoreDynamicWidgets({
       />
       {isStaff && <AdminQuickBar isStaff={isStaff} />}
       {showRecentSalesToast && (
-        <RecentSalesToast sales={recentSales} enabled={showRecentSalesToast} />
+        <RecentSalesToast
+          sales={recentSales}
+          enabled={showRecentSalesToast}
+          offsetForAdminBar={isStaff}
+        />
       )}
     </>
   );
@@ -179,7 +183,7 @@ function StoreChromeShell({
       Boolean(settings.global_announcement.title.trim()));
 
   return (
-    <div style={themeVars} className="min-h-screen flex flex-col bg-[var(--bg-primary)] text-[var(--text-primary)]">
+    <div style={themeVars} className="flex min-h-dvh flex-col bg-[var(--bg-primary)] text-[var(--text-primary)]">
       <AnnouncementBar
         enabled={settings.announcement.enabled}
         badge={settings.announcement.badge}
@@ -196,7 +200,7 @@ function StoreChromeShell({
           <Suspense
             fallback={
               <div
-                className="hidden h-9 w-28 animate-pulse rounded-xl border border-white/10 bg-[var(--bg-secondary)] sm:block"
+                className="hidden h-9 w-28 shrink-0 animate-pulse rounded-xl border border-white/10 bg-[var(--bg-secondary)] sm:block"
                 aria-hidden="true"
               />
             }

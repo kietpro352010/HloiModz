@@ -8,11 +8,16 @@ import type { RecentAnonymizedSale } from "@/lib/supabase/types";
 export interface RecentSalesToastProps {
   sales: RecentAnonymizedSale[];
   enabled: boolean;
+  offsetForAdminBar?: boolean;
 }
 
 const DISMISS_KEY = "hloi_recent_sales_dismissed_v1";
 
-export function RecentSalesToast({ sales, enabled }: RecentSalesToastProps) {
+export function RecentSalesToast({
+  sales,
+  enabled,
+  offsetForAdminBar = false,
+}: RecentSalesToastProps) {
   const [dismissed, setDismissed] = useState(false);
   const [visibleIndex, setVisibleIndex] = useState<number | null>(null);
 
@@ -64,7 +69,9 @@ export function RecentSalesToast({ sales, enabled }: RecentSalesToastProps) {
     <aside
       aria-live="polite"
       aria-label="Đơn hàng gần đây"
-      className="fixed bottom-3 left-3 z-30 hidden max-w-xs items-center gap-3 rounded-2xl border border-white/15 bg-[var(--bg-secondary)]/95 px-3.5 py-2.5 text-xs shadow-2xl backdrop-blur-md sm:flex print:hidden"
+      className={`fixed left-4 z-30 hidden max-w-xs items-center gap-3 rounded-2xl border border-white/15 bg-[var(--bg-secondary)]/95 px-3.5 py-2.5 text-xs shadow-2xl backdrop-blur-md sm:flex print:hidden ${
+        offsetForAdminBar ? "bottom-16" : "bottom-4"
+      }`}
     >
       <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl border border-emerald-500/35 bg-emerald-500/15 text-emerald-300">
         <ShoppingBag className="h-4 w-4" aria-hidden="true" />

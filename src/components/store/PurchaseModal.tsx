@@ -396,7 +396,7 @@ export function PurchaseModal({
         type="button"
         onClick={openModal}
         disabled={effectiveMax < 1}
-        className="flex min-h-11 w-full items-center justify-center gap-2 rounded-xl bg-[var(--accent-primary)] px-4 py-2.5 text-sm font-semibold text-white transition hover:brightness-110 disabled:cursor-not-allowed disabled:opacity-50"
+        className="inline-flex h-11 w-full shrink-0 whitespace-nowrap items-center justify-center gap-2 rounded-xl bg-[var(--accent-primary)] px-4 text-sm font-semibold text-white transition hover:brightness-110 disabled:cursor-not-allowed disabled:opacity-50"
       >
         <ShoppingBag className="h-4 w-4" aria-hidden="true" />
         <span>
@@ -424,7 +424,7 @@ export function PurchaseModal({
             aria-labelledby={titleId}
             aria-describedby={descriptionId}
             tabIndex={-1}
-            className="max-h-[90vh] w-full max-w-md overflow-y-auto rounded-2xl border border-white/15 bg-[var(--bg-secondary)] p-5 text-[var(--text-primary)] shadow-2xl outline-none sm:p-6"
+            className="scroll-panel max-h-[90dvh] w-full max-w-md rounded-2xl border border-white/15 bg-[var(--bg-secondary)] p-5 text-[var(--text-primary)] shadow-2xl outline-none sm:p-6"
           >
             <div className="flex items-start justify-between gap-3 border-b border-white/10 pb-4">
               <div>
