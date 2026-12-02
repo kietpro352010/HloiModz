@@ -2,7 +2,10 @@ import {
   getHomeCatalogSnapshot,
   getStoreStatusSnapshot,
 } from "@/lib/catalog/store-catalog";
-import { buildAbsoluteUrl, getSiteBaseUrl } from "@/lib/seo/site-url";
+import {
+  buildAbsoluteUrlForBase,
+  resolveRequestBaseUrl,
+} from "@/lib/seo/site-url";
 import { getSiteSettings } from "@/lib/settings/site-settings";
 import type { ProductPublic } from "@/lib/supabase/types";
 import {
@@ -12,7 +15,8 @@ import {
 
 function describeProductLine(
   product: ProductPublic,
-  referenceNowMs: number
+  referenceNowMs: number,
+  baseUrl: string
 ): string {
   const mode = product.product_mode ?? "paid_auto";
   const op = product.operational_status ?? "working";
@@ -52,17 +56,18 @@ function describeProductLine(
     ? ` | Bảo hành: ${product.warranty_label.trim()}`
     : "";
 
-  return `- [${product.name}](${buildAbsoluteUrl(`/store/${encodeURIComponent(product.slug)}`)}) — ${priceLabel} | ${statusLabel}${tierText}${warrantyText}${product.short_description.trim() ? `\n  ${product.short_description.trim()}` : ""}`;
+  return `- [${product.name}](${buildAbsoluteUrlForBase(baseUrl, `/store/${encodeURIComponent(product.slug)}`)}) — ${priceLabel} | ${statusLabel}${tierText}${warrantyText}${product.short_description.trim() ? `\n  ${product.short_description.trim()}` : ""}`;
 }
 
-export async function GET(): Promise<Response> {
+export async function GET(request?: Request): Promise<Response> {
   const [settings, homeCatalog, statusSnapshot] = await Promise.all([
     getSiteSettings(),
     getHomeCatalogSnapshot(),
     getStoreStatusSnapshot(),
   ]);
 
-  const baseUrl = getSiteBaseUrl();
+  const baseUrl = resolveRequestBaseUrl(request);
+  const abs = (pathname: string) => buildAbsoluteUrlForBase(baseUrl, pathname);
   const categoriesMap = new Map(
     homeCatalog.categories.map((cat) => [cat.id, cat.name])
   );
@@ -90,9 +95,9 @@ export async function GET(): Promise<Response> {
     "",
     "## Platform Overview",
     `- Canonical Base URL: ${baseUrl}/`,
-    `- Compact Summary: ${buildAbsoluteUrl("/llms.txt")}`,
+    `- Compact Summary: ${abs("/llms.txt")}`,
     `- Currency: VND`,
-    `- Settlement Methods: Ví thành viên (VietQR chuyển khoản ngân hàng & ZaloPay)`,
+    `- Settlement Methods: Ví thành viên — VietQR chuyển khoản ngân hàng (duyệt ${settings.support.working_hours_start}–${settings.support.working_hours_end} GMT+7) & ZaloPay tự động 24/7 (khi đang bật)`,
     `- Support Window: ${settings.support.working_hours_start}–${settings.support.working_hours_end} (Asia/Ho_Chi_Minh, GMT+7)`,
     `- Anti-Phishing Notice: ${settings.support.anti_phishing_note}`,
     ...(settings.support.email ? [`- Contact Email: ${settings.support.email}`] : []),
@@ -109,7 +114,7 @@ export async function GET(): Promise<Response> {
     for (const [categoryName, items] of grouped.entries()) {
       lines.push(`### ${categoryName} (${items.length})`);
       for (const product of items) {
-        lines.push(describeProductLine(product, homeCatalog.snapshotAtMs));
+        lines.push(describeProductLine(product, homeCatalog.snapshotAtMs, baseUrl));
       }
       lines.push("");
     }
@@ -117,9 +122,9 @@ export async function GET(): Promise<Response> {
 
   lines.push(
     "## Policies, SLA & Guarantees",
-    `- [Chính sách hoàn tiền](${buildAbsoluteUrl("/refund-policy")}): Hoàn ví 100% khi License Key lỗi từ nhà cung cấp chưa thể thay thế hoặc đơn dịch vụ quá hạn SLA.`,
-    `- [Điều khoản sử dụng](${buildAbsoluteUrl("/terms")}): Quy định cấp phép, giới hạn thiết bị và bảo mật hóa đơn.`,
-    `- [Chính sách bảo mật](${buildAbsoluteUrl("/privacy")}): Tuân thủ Nghị định 13/2023/NĐ-CP về bảo vệ dữ liệu cá nhân.`,
+    `- [Chính sách hoàn tiền](${abs("/refund-policy")}): Hoàn ví 100% khi License Key lỗi từ nhà cung cấp chưa thể thay thế hoặc đơn dịch vụ quá hạn SLA.`,
+    `- [Điều khoản sử dụng](${abs("/terms")}): Quy định cấp phép, giới hạn thiết bị và bảo mật hóa đơn.`,
+    `- [Chính sách bảo mật](${abs("/privacy")}): Tuân thủ Nghị định 13/2023/NĐ-CP về bảo vệ dữ liệu cá nhân.`,
     ""
   );
 

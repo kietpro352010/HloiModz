@@ -337,7 +337,13 @@ function wrapWithOptionalLink(
 }
 
 export default async function HomePage() {
-  const settings = await getSiteSettings();
+  const [settings, homeSnapshot] = await Promise.all([
+    getSiteSettings(),
+    getHomeCatalogSnapshot(),
+  ]);
+  const isCatalogEmpty =
+    !homeSnapshot.configured ||
+    (!homeSnapshot.error && homeSnapshot.totalProductsCount === 0);
   const sections = settings.homepage_sections;
   const content = settings.storefront_content;
   const rightPanelMode = settings.hero.right_panel_mode ?? "live_preview";
@@ -429,21 +435,57 @@ export default async function HomePage() {
                 {settings.hero.subtitle}
               </p>
 
+              {isCatalogEmpty && (
+                <p className="inline-flex items-center gap-2 rounded-xl border border-amber-400/25 bg-amber-400/10 px-3 py-1.5 text-xs font-medium text-amber-200">
+                  <span>
+                    Sắp mở bán · Đang cập nhật danh mục sản phẩm mới (tư vấn{" "}
+                    {settings.support.working_hours_start}–
+                    {settings.support.working_hours_end} GMT+7)
+                  </span>
+                </p>
+              )}
+
               <div className="flex flex-wrap items-center gap-3 pt-1">
                 <Link
-                  href={settings.hero.primary_cta_href || "/store"}
+                  href={
+                    isCatalogEmpty
+                      ? "/support"
+                      : settings.hero.primary_cta_href || "/store"
+                  }
                   className="inline-flex h-11 shrink-0 whitespace-nowrap items-center gap-2 rounded-xl bg-[var(--accent-solid)] px-5 text-sm font-semibold text-white transition hover:bg-violet-500"
                 >
-                  <span>{settings.hero.primary_cta_label}</span>
+                  <span>
+                    {isCatalogEmpty
+                      ? "Liên hệ tư vấn mở bán"
+                      : settings.hero.primary_cta_label}
+                  </span>
                   <ArrowRight className="h-4 w-4" aria-hidden="true" />
                 </Link>
 
                 <Link
-                  href={settings.hero.secondary_cta_href || "/deposit"}
+                  href={
+                    isCatalogEmpty
+                      ? "/store"
+                      : settings.hero.secondary_cta_href || "/deposit"
+                  }
                   className="inline-flex h-11 shrink-0 whitespace-nowrap items-center gap-2 rounded-xl border border-white/[0.1] bg-[var(--bg-secondary)] px-5 text-sm font-medium text-zinc-100 transition-colors hover:border-white/25"
                 >
-                  <Wallet className="h-4 w-4 text-[var(--accent-text)]" aria-hidden="true" />
-                  <span>{settings.hero.secondary_cta_label}</span>
+                  {isCatalogEmpty ? (
+                    <Store
+                      className="h-4 w-4 text-[var(--accent-text)]"
+                      aria-hidden="true"
+                    />
+                  ) : (
+                    <Wallet
+                      className="h-4 w-4 text-[var(--accent-text)]"
+                      aria-hidden="true"
+                    />
+                  )}
+                  <span>
+                    {isCatalogEmpty
+                      ? "Xem trạng thái cửa hàng"
+                      : settings.hero.secondary_cta_label}
+                  </span>
                 </Link>
               </div>
 
@@ -633,6 +675,7 @@ export default async function HomePage() {
           eyebrow={content.showcase_eyebrow}
           title={content.showcase_title}
           description={content.showcase_description}
+          isCatalogEmpty={isCatalogEmpty}
         />
       )}
 
@@ -677,18 +720,44 @@ export default async function HomePage() {
 
               <div className="flex flex-wrap items-center gap-3">
                 <Link
-                  href={content.bottom_cta.primary_cta_href || "/store"}
+                  href={
+                    isCatalogEmpty
+                      ? "/support"
+                      : content.bottom_cta.primary_cta_href || "/store"
+                  }
                   className="inline-flex h-11 shrink-0 whitespace-nowrap items-center gap-2 rounded-xl bg-[var(--accent-solid)] px-5 text-sm font-semibold text-white transition hover:bg-violet-500"
                 >
-                  <span>{content.bottom_cta.primary_cta_label}</span>
+                  <span>
+                    {isCatalogEmpty
+                      ? "Liên hệ tư vấn đặt gói"
+                      : content.bottom_cta.primary_cta_label}
+                  </span>
                   <ArrowRight className="h-4 w-4" aria-hidden="true" />
                 </Link>
                 <Link
-                  href={content.bottom_cta.secondary_cta_href || "/deposit"}
+                  href={
+                    isCatalogEmpty
+                      ? "/store"
+                      : content.bottom_cta.secondary_cta_href || "/deposit"
+                  }
                   className="inline-flex h-11 shrink-0 whitespace-nowrap items-center gap-2 rounded-xl border border-white/[0.1] bg-[var(--bg-primary)] px-5 text-sm font-medium text-zinc-100 transition-colors hover:border-white/25"
                 >
-                  <Wallet className="h-4 w-4 text-[var(--accent-text)]" aria-hidden="true" />
-                  <span>{content.bottom_cta.secondary_cta_label}</span>
+                  {isCatalogEmpty ? (
+                    <Store
+                      className="h-4 w-4 text-[var(--accent-text)]"
+                      aria-hidden="true"
+                    />
+                  ) : (
+                    <Wallet
+                      className="h-4 w-4 text-[var(--accent-text)]"
+                      aria-hidden="true"
+                    />
+                  )}
+                  <span>
+                    {isCatalogEmpty
+                      ? "Xem cửa hàng"
+                      : content.bottom_cta.secondary_cta_label}
+                  </span>
                 </Link>
               </div>
             </div>

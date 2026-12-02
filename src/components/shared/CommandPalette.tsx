@@ -21,7 +21,15 @@ import {
 } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
 import { useRouter } from "next/navigation";
-import { useCallback, useEffect, useId, useMemo, useRef, useState } from "react";
+import {
+  useCallback,
+  useEffect,
+  useId,
+  useMemo,
+  useRef,
+  useState,
+  useSyncExternalStore,
+} from "react";
 import type { QuickSearchProductItem } from "@/lib/catalog/store-catalog";
 import { useRecentlyViewed } from "@/lib/store/recently-viewed";
 import {
@@ -29,6 +37,57 @@ import {
   useSavedProducts,
 } from "@/lib/store/wishlist";
 import { resolveEffectiveUnitPriceClient } from "@/lib/utils/credential-format";
+
+interface PaletteAuthSnapshot {
+  isAuthenticated: boolean;
+  isStaff: boolean;
+}
+
+const DEFAULT_PALETTE_AUTH: PaletteAuthSnapshot = {
+  isAuthenticated: false,
+  isStaff: false,
+};
+
+let paletteAuthSnapshot: PaletteAuthSnapshot = DEFAULT_PALETTE_AUTH;
+const paletteAuthListeners = new Set<() => void>();
+
+function subscribePaletteAuth(listener: () => void): () => void {
+  paletteAuthListeners.add(listener);
+  return () => {
+    paletteAuthListeners.delete(listener);
+  };
+}
+
+function getPaletteAuthSnapshot(): PaletteAuthSnapshot {
+  return paletteAuthSnapshot;
+}
+
+function getPaletteAuthServerSnapshot(): PaletteAuthSnapshot {
+  return DEFAULT_PALETTE_AUTH;
+}
+
+export function CommandPaletteAuthSync({
+  isAuthenticated,
+  isStaff,
+}: {
+  isAuthenticated: boolean;
+  isStaff: boolean;
+}) {
+  useEffect(() => {
+    if (
+      paletteAuthSnapshot.isAuthenticated === isAuthenticated &&
+      paletteAuthSnapshot.isStaff === isStaff
+    ) {
+      return;
+    }
+    paletteAuthSnapshot = { isAuthenticated, isStaff };
+    for (const listener of paletteAuthListeners) {
+      listener();
+    }
+  }, [isAuthenticated, isStaff]);
+
+  return null;
+}
 
 export interface CommandPaletteProps {
   storeName: string;
@@ -53,6 +112,14 @@ export function CommandPalette({
   isStaff = false,
 }: CommandPaletteProps) {
   const router = useRouter();
+  const syncedAuth = useSyncExternalStore(
+    subscribePaletteAuth,
+    getPaletteAuthSnapshot,
+    getPaletteAuthServerSnapshot
+  );
+  const effectiveAuthenticated = isAuthenticated || syncedAuth.isAuthenticated;
+  const effectiveStaff = isStaff || syncedAuth.isStaff;
+
   const titleId = useId();
   const inputId = useId();
   const listboxId = useId();
@@ -228,7 +295,7 @@ export function CommandPalette({
       {
         id: "deposit",
         label: "Nạp tiền vào ví",
-        description: "Chuyển khoản VietQR ngân hàng & cổng ZaloPay 24/7",
+        description: "VietQR duyệt 08:00–23:00 · ZaloPay tự động 24/7 khi đang bật",
         href: "/deposit",
         icon: Wallet,
         keywords: "nap vi zalopay vietqr ngan hang tien qr balance",
@@ -249,7 +316,7 @@ export function CommandPalette({
         icon: Store,
         keywords: "gio hang cart checkout thanh toan nhieu san pham",
       },
-      ...(isAuthenticated
+      ...(effectiveAuthenticated
         ? [
             {
               id: "library",
@@ -272,12 +339,12 @@ export function CommandPalette({
       {
         id: "support",
         label: "Hỗ trợ khách hàng",
-        description: "Kênh liên hệ Discord, Zalo, TikTok, Telegram và chính sách",
+        description: "Trung tâm hỗ trợ 08:00–23:00, gửi Ticket bảo hành & chính sách",
         href: "/support",
         icon: HelpCircle,
-        keywords: "ho tro support lien he discord zalo tiktok telegram",
+        keywords: "ho tro support lien he discord zalo tiktok telegram ticket",
       },
-      isAuthenticated
+      effectiveAuthenticated
         ? {
             id: "account",
             label: "Tài khoản thành viên",
@@ -294,7 +361,7 @@ export function CommandPalette({
             icon: LogIn,
             keywords: "dang nhap dang ky login register",
           },
-      ...(isStaff
+      ...(effectiveStaff
         ? [
             {
               id: "admin",
@@ -307,7 +374,7 @@ export function CommandPalette({
           ]
         : []),
     ],
-    [isAuthenticated, isStaff]
+    [effectiveAuthenticated, effectiveStaff]
   );
 
   const filteredShortcuts = useMemo(
@@ -398,18 +465,23 @@ export function CommandPalette({
       ?.scrollIntoView({ block: "nearest" });
   }, [activeOption]);
 
-  const handleSubmit = (event: React.FormEvent<HTMLFormElement>) => {
-    event.preventDefault();
+  const executeSearchSubmit = useCallback(() => {
     if (activeOption) {
       navigateTo(activeOption.href);
       return;
     }
-    const trimmed = query.trim();
-    if (trimmed) {
-      navigateTo(`/store?q=${encodeURIComponent(trimmed)}`);
+    const domValue = inputRef.current?.value ?? "";
+    const resolvedQuery = (domValue.trim() ? domValue : query).trim();
+    if (resolvedQuery) {
+      navigateTo(`/store?q=${encodeURIComponent(resolvedQuery)}`);
     } else {
       navigateTo("/store");
     }
+  }, [activeOption, navigateTo, query]);
+
+  const handleSubmit = (event: React.FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    executeSearchSubmit();
   };
 
   const handleInputKeyDown = (event: React.KeyboardEvent<HTMLInputElement>) => {
@@ -437,9 +509,9 @@ export function CommandPalette({
       return;
     }
 
-    if (event.key === "Enter" && activeOption) {
+    if (event.key === "Enter") {
       event.preventDefault();
-      navigateTo(activeOption.href);
+      executeSearchSubmit();
     }
   };
 
@@ -476,20 +548,43 @@ export function CommandPalette({
             <input
               ref={inputRef}
               id={inputId}
-              type="search"
+              type="text"
+              role="searchbox"
+              enterKeyHint="search"
+              autoComplete="off"
+              spellCheck={false}
               value={query}
               onChange={(e) => {
                 setQuery(e.target.value);
+                setActiveIndex(-1);
+              }}
+              onInput={(e) => {
+                setQuery(e.currentTarget.value);
                 setActiveIndex(-1);
               }}
               onKeyDown={handleInputKeyDown}
               aria-controls={listboxId}
               aria-activedescendant={activeOption?.id}
               placeholder="Tìm License Key, phần mềm hoặc chọn lối tắt bên dưới..."
-              className="w-full rounded-xl border border-white/10 bg-[var(--bg-primary)] py-2.5 pr-20 pl-10 text-sm text-[var(--text-primary)] placeholder:text-slate-500"
+              className="w-full rounded-xl border border-white/10 bg-[var(--bg-primary)] py-2.5 pr-28 pl-10 text-sm text-[var(--text-primary)] placeholder:text-slate-500"
             />
+            {query.length > 0 && (
+              <button
+                type="button"
+                aria-label="Xóa từ khóa tìm kiếm"
+                onClick={() => {
+                  setQuery("");
+                  setActiveIndex(-1);
+                  inputRef.current?.focus();
+                }}
+                className="absolute right-[4.5rem] inline-flex h-7 w-7 items-center justify-center rounded-md text-slate-400 transition-colors hover:bg-white/10 hover:text-white"
+              >
+                <X className="h-3.5 w-3.5" aria-hidden="true" />
+              </button>
+            )}
             <button
               type="submit"
+              data-testid="command-palette-submit"
               className="absolute right-2 inline-flex items-center gap-1 rounded-lg bg-[var(--accent-primary)]/20 px-2.5 py-1 text-[11px] font-semibold text-purple-100 transition-colors hover:bg-[var(--accent-primary)]/35"
             >
               <span>Tìm</span>

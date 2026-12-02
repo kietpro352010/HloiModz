@@ -2,7 +2,10 @@ import {
   getHomeCatalogSnapshot,
   getStoreStatusSnapshot,
 } from "@/lib/catalog/store-catalog";
-import { buildAbsoluteUrl, getSiteBaseUrl } from "@/lib/seo/site-url";
+import {
+  buildAbsoluteUrlForBase,
+  resolveRequestBaseUrl,
+} from "@/lib/seo/site-url";
 import { getSiteSettings } from "@/lib/settings/site-settings";
 import type { ProductPublic } from "@/lib/supabase/types";
 import { resolveEffectiveUnitPriceClient } from "@/lib/utils/credential-format";
@@ -42,14 +45,15 @@ function formatPriceText(product: ProductPublic, referenceNowMs: number): string
   return `${effective.unitPrice.toLocaleString("vi-VN")} VND`;
 }
 
-export async function GET(): Promise<Response> {
+export async function GET(request?: Request): Promise<Response> {
   const [settings, homeCatalog, statusSnapshot] = await Promise.all([
     getSiteSettings(),
     getHomeCatalogSnapshot(),
     getStoreStatusSnapshot(),
   ]);
 
-  const baseUrl = getSiteBaseUrl();
+  const baseUrl = resolveRequestBaseUrl(request);
+  const abs = (pathname: string) => buildAbsoluteUrlForBase(baseUrl, pathname);
   const visibleProducts = statusSnapshot.products
     .filter(
       (p) =>
@@ -67,18 +71,18 @@ export async function GET(): Promise<Response> {
     "## Store Overview",
     `- Canonical URL: ${baseUrl}/`,
     `- Currency: VND (Vietnamese Dong)`,
-    `- Payment Methods: QR Ngân hàng (VietQR) & ZaloPay (nạp ví trước khi thanh toán)`,
+    `- Payment Methods: Ví thành viên — VietQR ngân hàng (duyệt ${settings.support.working_hours_start}–${settings.support.working_hours_end} GMT+7) & ZaloPay tự động 24/7 (khi đang bật)`,
     `- Working Hours: ${settings.support.working_hours_start}–${settings.support.working_hours_end} (Asia/Ho_Chi_Minh, GMT+7)`,
     ...(settings.support.email ? [`- Support Email: ${settings.support.email}`] : []),
     "",
     "## Key Public Pages",
-    `- [Trang chủ](${buildAbsoluteUrl("/")}): Giới thiệu, sản phẩm nổi bật & FAQ`,
-    `- [Cửa hàng sản phẩm số](${buildAbsoluteUrl("/store")}): Danh mục License Key, phần mềm & gói dịch vụ SLA`,
-    `- [Trung tâm hỗ trợ](${buildAbsoluteUrl("/support")}): Kênh liên hệ chính thức & tra cứu đơn hàng`,
-    `- [Chính sách hoàn tiền](${buildAbsoluteUrl("/refund-policy")}): Quy định bảo hành & hoàn ví 100% khi lỗi kỹ thuật hoặc quá hạn SLA`,
-    `- [Điều khoản sử dụng](${buildAbsoluteUrl("/terms")}): Quy định tài khoản & giao dịch`,
-    `- [Chính sách bảo mật](${buildAbsoluteUrl("/privacy")}): Bảo vệ dữ liệu cá nhân (Nghị định 13/2023/NĐ-CP)`,
-    `- [Danh mục đầy đủ cho AI](${buildAbsoluteUrl("/llms-full.txt")}): Bảng giá chi tiết, gói mua sỉ, trạng thái vận hành & FAQ đầy đủ`,
+    `- [Trang chủ](${abs("/")}): Giới thiệu, sản phẩm nổi bật & FAQ`,
+    `- [Cửa hàng sản phẩm số](${abs("/store")}): Danh mục License Key, phần mềm & gói dịch vụ SLA`,
+    `- [Trung tâm hỗ trợ](${abs("/support")}): Kênh liên hệ chính thức & tra cứu đơn hàng`,
+    `- [Chính sách hoàn tiền](${abs("/refund-policy")}): Quy định bảo hành & hoàn ví 100% khi lỗi kỹ thuật hoặc quá hạn SLA`,
+    `- [Điều khoản sử dụng](${abs("/terms")}): Quy định tài khoản & giao dịch`,
+    `- [Chính sách bảo mật](${abs("/privacy")}): Bảo vệ dữ liệu cá nhân (Nghị định 13/2023/NĐ-CP)`,
+    `- [Danh mục đầy đủ cho AI](${abs("/llms-full.txt")}): Bảng giá chi tiết, gói mua sỉ, trạng thái vận hành & FAQ đầy đủ`,
     "",
   ];
 
@@ -86,7 +90,7 @@ export async function GET(): Promise<Response> {
     lines.push("## Product Categories");
     for (const cat of homeCatalog.categories) {
       lines.push(
-        `- [${cat.name}](${buildAbsoluteUrl(`/store?category=${encodeURIComponent(cat.slug)}`)})`
+        `- [${cat.name}](${abs(`/store?category=${encodeURIComponent(cat.slug)}`)})`
       );
     }
     lines.push("");
@@ -107,7 +111,7 @@ export async function GET(): Promise<Response> {
       const statusText = describeProductAvailability(product);
       const summary = product.short_description.trim();
       lines.push(
-        `- [${product.name}](${buildAbsoluteUrl(`/store/${encodeURIComponent(product.slug)}`)}) — ${priceText} (${statusText})${summary ? `: ${summary}` : ""}`
+        `- [${product.name}](${abs(`/store/${encodeURIComponent(product.slug)}`)}) — ${priceText} (${statusText})${summary ? `: ${summary}` : ""}`
       );
     }
     lines.push("");

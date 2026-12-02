@@ -31,6 +31,7 @@ interface HeroShowcaseProps {
   eyebrow?: string;
   title?: string;
   description?: string;
+  isCatalogEmpty?: boolean;
 }
 
 function resolveSlotHref(raw: string | undefined): {
@@ -59,6 +60,7 @@ type SlotKey = "gojo" | "sukuna" | "leon";
 interface SlotThemeConfig {
   key: SlotKey;
   subtitle: string;
+  emptySubtitle: string;
   accentFrom: string;
   accentTo: string;
   ringColor: string;
@@ -83,7 +85,8 @@ const DEFAULT_SLOT_VIDEO: Record<SlotKey, { mp4: string; poster: string }> = {
 const SLOT_CONFIGS: readonly SlotThemeConfig[] = [
   {
     key: "gojo",
-    subtitle: "Từ 29.000 ₫ · Cấp mã tức thì qua ví",
+    subtitle: "Từ 29.000 ₫ · Cấp mã tức thì qua ví thành viên",
+    emptySubtitle: "Sắp mở bán · Đang đồng bộ kho License Key",
     accentFrom: "from-violet-500/20",
     accentTo: "to-indigo-500/10",
     ringColor: "#8B5CF6",
@@ -92,6 +95,7 @@ const SLOT_CONFIGS: readonly SlotThemeConfig[] = [
   {
     key: "sukuna",
     subtitle: "Từ 49.000 ₫ · Công cụ bản quyền sạch",
+    emptySubtitle: "Sắp mở bán · Đang cập nhật bảng giá công cụ",
     accentFrom: "from-rose-500/20",
     accentTo: "to-violet-600/10",
     ringColor: "#F43F5E",
@@ -100,6 +104,7 @@ const SLOT_CONFIGS: readonly SlotThemeConfig[] = [
   {
     key: "leon",
     subtitle: "Từ 99.000 ₫ · Hỗ trợ 1-1 khung 08:00–23:00",
+    emptySubtitle: "Nhận tư vấn & đặt gói riêng khung 08:00–23:00",
     accentFrom: "from-indigo-500/20",
     accentTo: "to-cyan-500/10",
     ringColor: "#6366F1",
@@ -424,6 +429,7 @@ export function HeroShowcase({
   eyebrow = "Danh mục trọng tâm",
   title = "Nhóm Sản Phẩm & Dịch Vụ Chính",
   description = "Khám phá các dòng License Key, công cụ tối ưu PC và gói cài đặt kỹ thuật.",
+  isCatalogEmpty = false,
 }: HeroShowcaseProps) {
   const isDesktop = useSyncExternalStore(
     subscribeDesktopViewport,
@@ -463,8 +469,17 @@ export function HeroShowcase({
         <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
           {SLOT_CONFIGS.map((cfg) => {
             const slot = slots[cfg.key];
-            const subtitle = slot.subtitle?.trim() || cfg.subtitle;
-            const linkTarget = resolveSlotHref(slot.href);
+            const subtitle = isCatalogEmpty
+              ? cfg.emptySubtitle
+              : slot.subtitle?.trim() || cfg.subtitle;
+            const rawTarget = resolveSlotHref(slot.href);
+            const linkTarget =
+              isCatalogEmpty &&
+              rawTarget &&
+              !rawTarget.external &&
+              rawTarget.href.startsWith("/store")
+                ? { href: "/support", external: false }
+                : rawTarget;
             const safeUrl = isSafeSlotImageUrl(slot.media_url)
               ? slot.media_url
               : null;
@@ -500,7 +515,7 @@ export function HeroShowcase({
                     <p className="mt-1 line-clamp-2 text-xs leading-snug text-zinc-400">{subtitle}</p>
                   </div>
                   <span className="shrink-0 rounded-lg border border-white/[0.08] bg-[var(--bg-primary)] px-2.5 py-1 text-[11px] font-medium text-zinc-300">
-                    Khám phá
+                    {isCatalogEmpty ? "Sắp mở bán" : "Khám phá"}
                   </span>
                 </div>
               </>

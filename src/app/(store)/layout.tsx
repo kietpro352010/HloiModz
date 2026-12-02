@@ -5,7 +5,10 @@ import { logoutAction } from "@/app/(auth)/actions";
 import Loading from "@/app/loading";
 import { AdminQuickBar } from "@/components/shared/AdminQuickBar";
 import { AnnouncementBar } from "@/components/shared/AnnouncementBar";
-import { CommandPalette } from "@/components/shared/CommandPalette";
+import {
+  CommandPalette,
+  CommandPaletteAuthSync,
+} from "@/components/shared/CommandPalette";
 import { FloatingSocialDock } from "@/components/shared/FloatingSocialDock";
 import { GlobalBroadcastModal } from "@/components/shared/GlobalBroadcastModal";
 import { MaintenanceView } from "@/components/shared/MaintenanceView";
@@ -164,10 +167,8 @@ async function StoreHeaderMobileAuth() {
 }
 
 async function StoreDynamicWidgets({
-  storeName,
   showRecentSalesToast,
 }: {
-  storeName: string;
   showRecentSalesToast: boolean;
 }) {
   const ctx = await getOptionalAuthContextFast();
@@ -188,8 +189,7 @@ async function StoreDynamicWidgets({
 
   return (
     <>
-      <CommandPalette
-        storeName={storeName}
+      <CommandPaletteAuthSync
         isAuthenticated={Boolean(ctx)}
         isStaff={isStaff}
       />
@@ -274,9 +274,10 @@ function StoreChromeShell({
         footerSettings={settings.footer}
       />
 
-      <Suspense fallback={<CommandPalette storeName={settings.store_name} />}>
+      <CommandPalette storeName={settings.store_name} />
+
+      <Suspense fallback={null}>
         <StoreDynamicWidgets
-          storeName={settings.store_name}
           showRecentSalesToast={Boolean(
             settings.homepage_sections.show_recent_sales_toast
           )}

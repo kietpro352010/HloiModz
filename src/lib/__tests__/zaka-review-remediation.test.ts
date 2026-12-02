@@ -1,13 +1,14 @@
 import React from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { ForgotPasswordForm } from "@/app/(auth)/_components/ForgotPasswordForm";
 import { BreadcrumbNav } from "@/components/shared/BreadcrumbNav";
 import { FloatingSocialDock } from "@/components/shared/FloatingSocialDock";
 import { StoreFooter } from "@/components/shared/StoreFooter";
 import { StoreHeader } from "@/components/shared/StoreHeader";
 import { HeroLivePreview, HeroWorkflowVideoPanel } from "@/components/store/HeroLivePreview";
 import { HeroShowcase } from "@/components/store/HeroShowcase";
-import { getSiteBaseUrl } from "@/lib/seo/site-url";
+import { getSiteBaseUrl, resolveRequestBaseUrl } from "@/lib/seo/site-url";
 import { isWeakCommonPassword, registerSchema, resetPasswordSchema } from "@/lib/validation/auth";
 import {
   DEFAULT_SITE_SETTINGS,
@@ -45,6 +46,29 @@ describe("Zaka Audit Remediation — SEO URLs, Weak Passwords, Policies, Mobile 
     delete process.env.VERCEL_PROJECT_PRODUCTION_URL;
     delete process.env.VERCEL_URL;
     expect(getSiteBaseUrl()).toBe("http://localhost:3000");
+
+    // Audit #3 regression: accidental NEXT_PUBLIC_SITE_URL=http://localhost:3000 on Render
+    // must not shadow non-local RENDER_EXTERNAL_URL.
+    process.env.NEXT_PUBLIC_SITE_URL = "http://localhost:3000";
+    process.env.RENDER_EXTERNAL_URL = "https://hloimodz.onrender.com";
+    expect(getSiteBaseUrl()).toBe("https://hloimodz.onrender.com");
+
+    // Request fallback resolves non-local host headers / URL when env vars are unset.
+    delete process.env.NEXT_PUBLIC_SITE_URL;
+    delete process.env.RENDER_EXTERNAL_URL;
+    expect(
+      resolveRequestBaseUrl(new Request("https://hloimodz.onrender.com/llms.txt"))
+    ).toBe("https://hloimodz.onrender.com");
+    expect(
+      resolveRequestBaseUrl(
+        new Request("http://127.0.0.1:3000/llms.txt", {
+          headers: {
+            "x-forwarded-host": "hloimodz.onrender.com",
+            "x-forwarded-proto": "https",
+          },
+        })
+      )
+    ).toBe("https://hloimodz.onrender.com");
   });
 
   it("rejects common weak passwords on register and reset schemas", () => {
@@ -206,5 +230,33 @@ describe("Zaka Audit Remediation — SEO URLs, Weak Passwords, Policies, Mobile 
     expect(dockHtml).toContain('data-testid="floating-social-dock"');
     expect(dockHtml).not.toContain(">Cộng đồng<");
     expect(dockHtml).toContain("Hỗ trợ");
+  });
+
+  it("renders honest pre-launch empty-catalog showcase and verified forgot-password channels", () => {
+    const emptyShowcaseHtml = renderToStaticMarkup(
+      el(HeroShowcase, {
+        slots: DEFAULT_SITE_SETTINGS.character_slots,
+        isCatalogEmpty: true,
+      })
+    );
+    expect(emptyShowcaseHtml).toContain("Sắp mở bán");
+    expect(emptyShowcaseHtml).not.toContain("Từ 29.000");
+    expect(emptyShowcaseHtml).not.toContain("Từ 49.000");
+    expect(emptyShowcaseHtml).not.toContain("Từ 99.000");
+    expect(emptyShowcaseHtml).toContain('href="/support"');
+
+    const unconfiguredForgotHtml = renderToStaticMarkup(el(ForgotPasswordForm));
+    expect(unconfiguredForgotHtml).not.toContain("Zalo hoặc Discord");
+    expect(unconfiguredForgotHtml).toContain('href="/tickets"');
+    expect(unconfiguredForgotHtml).toContain('href="/support"');
+
+    const verifiedForgotHtml = renderToStaticMarkup(
+      el(ForgotPasswordForm, {
+        zaloUrl: "https://zalo.me/0900000000",
+        email: "support@hloimods.vn",
+      })
+    );
+    expect(verifiedForgotHtml).toContain("https://zalo.me/0900000000");
+    expect(verifiedForgotHtml).toContain("mailto:support@hloimods.vn");
   });
 });

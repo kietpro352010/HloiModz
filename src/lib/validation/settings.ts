@@ -693,7 +693,7 @@ export const DEFAULT_SITE_SETTINGS: SiteSettings = {
   character_slots: {
     gojo: {
       label: "License Key & Bản Quyền Số",
-      subtitle: "Từ 29.000 ₫ · Cấp mã tức thì qua ví 24/7",
+      subtitle: "Từ 29.000 ₫ · Cấp mã tức thì qua ví thành viên",
       href: "/store",
       media_url: null,
       media_type: "fallback",
@@ -771,7 +771,11 @@ const LEGACY_SEED_VALUES = {
   ]),
   heroSecondaryCta: new Set(["Nạp ví ngay"]),
   slotGojoLabel: new Set(["Bộ sưu tập nổi bật 01"]),
-  slotGojoSubtitle: new Set(["Tối ưu hiệu năng & Trải nghiệm", ""]),
+  slotGojoSubtitle: new Set([
+    "Tối ưu hiệu năng & Trải nghiệm",
+    "Từ 29.000 ₫ · Cấp mã tức thì qua ví 24/7",
+    "",
+  ]),
   slotSukunaLabel: new Set(["Bộ sưu tập nổi bật 02"]),
   slotSukunaSubtitle: new Set(["Công cụ hỗ trợ & Tiện ích", ""]),
   slotLeonLabel: new Set(["Dịch vụ theo yêu cầu"]),
