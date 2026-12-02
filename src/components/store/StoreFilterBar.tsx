@@ -398,7 +398,7 @@ export function StoreFilterBar({
 
             <button
               type="submit"
-              className={`inline-flex h-10 w-full items-center justify-center gap-1.5 rounded-lg bg-[var(--accent-primary)] px-4 text-xs font-semibold text-white transition hover:brightness-110 ${
+              className={`inline-flex h-10 w-full items-center justify-center gap-1.5 rounded-lg bg-[var(--accent-solid)] px-4 text-xs font-semibold text-white transition hover:bg-violet-500 ${
                 isPending ? "opacity-80" : ""
               }`}
             >

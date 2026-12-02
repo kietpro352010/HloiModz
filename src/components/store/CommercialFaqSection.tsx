@@ -60,7 +60,7 @@ export function CommercialFaqSection({
       />
       <div className="grid gap-8 rounded-2xl border border-white/[0.08] bg-[var(--bg-secondary)] p-6 sm:p-8 lg:grid-cols-12">
         <div className="space-y-4 lg:col-span-5">
-          <p className="text-xs font-semibold uppercase tracking-wider text-[var(--accent-primary)]">
+          <p className="text-xs font-semibold uppercase tracking-wider text-[var(--accent-text)]">
             {eyebrow}
           </p>
           <h2
@@ -85,7 +85,7 @@ export function CommercialFaqSection({
                 Email:{" "}
                 <a
                   href={`mailto:${supportEmail}`}
-                  className="font-medium text-[var(--accent-primary)] hover:underline break-all"
+                  className="font-medium text-[var(--accent-text)] hover:underline break-all"
                 >
                   {supportEmail}
                 </a>
@@ -96,7 +96,7 @@ export function CommercialFaqSection({
           <div className="flex flex-wrap gap-2.5 pt-1">
             <Link
               href="/support"
-              className="inline-flex h-10 shrink-0 whitespace-nowrap items-center gap-1.5 rounded-lg bg-[var(--accent-primary)] px-4 text-xs font-semibold text-white transition hover:brightness-110"
+              className="inline-flex min-h-11 shrink-0 whitespace-nowrap items-center gap-1.5 rounded-lg bg-[var(--accent-solid)] px-4 text-xs font-semibold text-white transition hover:bg-violet-500"
             >
               <LifeBuoy className="h-3.5 w-3.5" aria-hidden="true" />
               <span>Trung tâm hỗ trợ</span>

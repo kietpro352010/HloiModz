@@ -1,6 +1,7 @@
 import { FileText } from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
+import { BreadcrumbNav } from "@/components/shared/BreadcrumbNav";
 import { MarkdownContent } from "@/components/shared/MarkdownContent";
 import { getSiteSettings } from "@/lib/settings/site-settings";
 
@@ -17,9 +18,17 @@ export default async function TermsPage() {
 
   return (
     <div className="mx-auto max-w-4xl space-y-6 px-4 py-10 sm:px-6">
+      <BreadcrumbNav
+        items={[
+          { label: "Trang chủ", href: "/" },
+          { label: "Điều khoản sử dụng" },
+        ]}
+        includeJsonLd
+      />
+
       <div className="flex items-center gap-3 border-b border-white/10 pb-6">
         <div className="flex h-11 w-11 items-center justify-center rounded-2xl border border-[var(--accent-primary)]/40 bg-[var(--accent-primary)]/15">
-          <FileText className="h-5 w-5 text-[var(--accent-primary)]" aria-hidden="true" />
+          <FileText className="h-5 w-5 text-[var(--accent-text)]" aria-hidden="true" />
         </div>
         <div>
           <h1 className="text-2xl font-bold tracking-tight text-[var(--text-primary)]">

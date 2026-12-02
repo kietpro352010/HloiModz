@@ -9,14 +9,14 @@ import "./globals.css";
 const beVietnamPro = Be_Vietnam_Pro({
   variable: "--font-sans",
   subsets: ["vietnamese", "latin"],
-  weight: ["400", "500", "600", "700"],
+  weight: ["400", "600", "700"],
   display: "swap",
 });
 
 const jetbrainsMono = JetBrains_Mono({
   variable: "--font-mono",
-  subsets: ["vietnamese", "latin"],
-  weight: ["400", "500", "600"],
+  subsets: ["latin"],
+  weight: ["400", "600"],
   display: "swap",
 });
 

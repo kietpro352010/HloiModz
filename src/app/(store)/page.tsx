@@ -13,7 +13,6 @@ import {
 import Image from "next/image";
 import Link from "next/link";
 import { Suspense, type ReactNode } from "react";
-import { EmptyState } from "@/components/shared/EmptyState";
 import { ErrorState } from "@/components/shared/ErrorState";
 import { CommercialFaqSection } from "@/components/store/CommercialFaqSection";
 import {
@@ -87,14 +86,14 @@ async function HomeCatalogSections({
           <div className="flex flex-wrap items-center gap-2.5">
             <Link
               href="/store"
-              className="inline-flex h-10 shrink-0 whitespace-nowrap items-center gap-1.5 rounded-lg bg-[var(--accent-primary)] px-4 text-xs font-semibold text-white transition hover:brightness-110"
+              className="inline-flex min-h-11 shrink-0 whitespace-nowrap items-center gap-1.5 rounded-lg bg-[var(--accent-solid)] px-4 text-xs font-semibold text-white transition hover:bg-violet-500"
             >
               <span>Xem cửa hàng</span>
               <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
             </Link>
             <Link
               href="/support"
-              className="inline-flex h-10 shrink-0 whitespace-nowrap items-center rounded-lg border border-white/[0.08] bg-[var(--bg-primary)] px-4 text-xs font-medium text-zinc-200 transition-colors hover:border-white/25 hover:text-white"
+              className="inline-flex min-h-11 shrink-0 whitespace-nowrap items-center rounded-lg border border-white/[0.08] bg-[var(--bg-primary)] px-4 text-xs font-medium text-zinc-200 transition-colors hover:border-white/25 hover:text-white"
             >
               Trung tâm hỗ trợ
             </Link>
@@ -126,32 +125,33 @@ async function HomeCatalogSections({
     <>
       {showFeatured &&
         (showcasePool.length === 0 ? (
-          <section
-            aria-labelledby="featured-products-heading"
-            className="mx-auto max-w-7xl px-4 py-10 sm:px-6"
-          >
-            <div className="mb-6 flex flex-wrap items-end justify-between gap-4">
-              <div>
-                {content.featured_eyebrow && (
-                  <p className="text-xs font-semibold uppercase tracking-wider text-[var(--accent-primary)]">
-                    {content.featured_eyebrow}
+          data.totalProductsCount === 0 ? (
+            <section
+              aria-labelledby="featured-products-heading"
+              className="mx-auto max-w-7xl px-4 py-6 sm:px-6"
+            >
+              <div className="flex flex-col items-start justify-between gap-3 rounded-2xl border border-white/[0.08] bg-[var(--bg-secondary)] px-5 py-4 sm:flex-row sm:items-center">
+                <div className="min-w-0">
+                  <h2
+                    id="featured-products-heading"
+                    className="text-sm font-semibold text-[var(--text-primary)] sm:text-base"
+                  >
+                    Cửa hàng đang chuẩn bị danh mục mở bán mới
+                  </h2>
+                  <p className="mt-0.5 text-xs text-zinc-400">
+                    Liên hệ đội ngũ trực (08:00–23:00 GMT+7) nếu bạn cần tư vấn hoặc đặt gói riêng.
                   </p>
-                )}
-                <h2
-                  id="featured-products-heading"
-                  className="mt-1 text-xl font-bold tracking-tight text-[var(--text-primary)] sm:text-2xl"
+                </div>
+                <Link
+                  href="/support"
+                  className="inline-flex min-h-11 shrink-0 whitespace-nowrap items-center gap-1.5 rounded-xl bg-[var(--accent-solid)] px-4 text-xs font-semibold text-white transition hover:bg-violet-500"
                 >
-                  {content.featured_title}
-                </h2>
+                  <span>Liên hệ hỗ trợ</span>
+                  <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
+                </Link>
               </div>
-            </div>
-            <EmptyState
-              title="Chưa có sản phẩm nổi bật"
-              description="Các sản phẩm nổi bật sẽ sớm được cập nhật tại đây."
-              actionLabel="Khám phá cửa hàng"
-              actionHref="/store"
-            />
-          </section>
+            </section>
+          ) : null
         ) : (
           <HomeProductShowcaseTabs
             products={showcasePool}
@@ -407,15 +407,15 @@ export default async function HomePage() {
         <section className="commercial-grid-bg relative overflow-hidden border-b border-white/[0.08]">
           {sections.show_neon_particles && <NeonParticles />}
 
-          <div className="relative z-10 mx-auto grid max-w-7xl items-center gap-10 px-4 py-10 sm:px-6 sm:py-14 lg:grid-cols-12 lg:py-16">
+          <div className="relative z-10 mx-auto grid max-w-7xl items-center gap-8 px-4 py-8 sm:gap-10 sm:px-6 sm:py-14 lg:grid-cols-12 lg:py-16">
             <div
-              className={`min-w-0 space-y-5 ${
+              className={`min-w-0 space-y-4 sm:space-y-5 ${
                 showRightPanel ? "lg:col-span-7" : "lg:col-span-10"
               }`}
             >
               <div className="inline-flex items-center gap-2 rounded-full border border-[var(--accent-primary)]/30 bg-[var(--bg-secondary)] px-3.5 py-1.5 text-xs font-medium text-violet-200">
                 <Sparkles
-                  className="h-3.5 w-3.5 text-[var(--accent-primary)]"
+                  className="h-3.5 w-3.5 text-[var(--accent-text)]"
                   aria-hidden="true"
                 />
                 <span>{settings.hero.badge}</span>
@@ -432,7 +432,7 @@ export default async function HomePage() {
               <div className="flex flex-wrap items-center gap-3 pt-1">
                 <Link
                   href={settings.hero.primary_cta_href || "/store"}
-                  className="inline-flex h-11 shrink-0 whitespace-nowrap items-center gap-2 rounded-xl bg-[var(--accent-primary)] px-5 text-sm font-semibold text-white transition hover:brightness-110"
+                  className="inline-flex h-11 shrink-0 whitespace-nowrap items-center gap-2 rounded-xl bg-[var(--accent-solid)] px-5 text-sm font-semibold text-white transition hover:bg-violet-500"
                 >
                   <span>{settings.hero.primary_cta_label}</span>
                   <ArrowRight className="h-4 w-4" aria-hidden="true" />
@@ -442,13 +442,13 @@ export default async function HomePage() {
                   href={settings.hero.secondary_cta_href || "/deposit"}
                   className="inline-flex h-11 shrink-0 whitespace-nowrap items-center gap-2 rounded-xl border border-white/[0.1] bg-[var(--bg-secondary)] px-5 text-sm font-medium text-zinc-100 transition-colors hover:border-white/25"
                 >
-                  <Wallet className="h-4 w-4 text-[var(--accent-primary)]" aria-hidden="true" />
+                  <Wallet className="h-4 w-4 text-[var(--accent-text)]" aria-hidden="true" />
                   <span>{settings.hero.secondary_cta_label}</span>
                 </Link>
               </div>
 
               {settings.hero.highlights.length > 0 && (
-                <div className="flex-balance-row items-center gap-2 pt-1">
+                <div className="hidden items-center gap-2 pt-1 sm:flex sm:flex-wrap">
                   {settings.hero.highlights.map((chip, idx) => {
                     const HighlightIcon =
                       HERO_HIGHLIGHT_ICONS[idx % HERO_HIGHLIGHT_ICONS.length]!;
@@ -458,7 +458,7 @@ export default async function HomePage() {
                         className="inline-flex items-center gap-1.5 rounded-full border border-white/[0.08] bg-[var(--bg-secondary)] px-3 py-1 text-[11px] font-medium text-zinc-300"
                       >
                         <HighlightIcon
-                          className="h-3.5 w-3.5 text-[var(--accent-primary)]"
+                          className="h-3.5 w-3.5 text-[var(--accent-text)]"
                           aria-hidden="true"
                         />
                         <span>{chip}</span>
@@ -517,25 +517,25 @@ export default async function HomePage() {
           aria-label="Ưu điểm nền tảng"
           className="border-b border-white/[0.08] bg-[var(--bg-secondary)]/45"
         >
-          <div className="mx-auto grid max-w-7xl gap-4 px-4 py-7 sm:grid-cols-2 sm:px-6 lg:grid-cols-4">
+          <div className="mx-auto grid max-w-7xl grid-cols-2 gap-2.5 px-4 py-5 sm:gap-4 sm:px-6 sm:py-7 lg:grid-cols-4">
             {content.trust_items.map((item, idx) => {
               const TrustIcon = TRUST_ICONS[idx % TRUST_ICONS.length]!;
               return (
                 <div
                   key={`${idx}-${item.title}`}
-                  className="flex items-start gap-3 rounded-xl border border-white/[0.08] bg-[var(--bg-primary)]/75 p-4"
+                  className="flex flex-col gap-2 rounded-xl border border-white/[0.08] bg-[var(--bg-primary)]/75 p-3 sm:flex-row sm:items-start sm:gap-3 sm:p-4"
                 >
-                  <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-[var(--accent-primary)]/25 bg-[var(--accent-primary)]/12">
+                  <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-[var(--accent-primary)]/25 bg-[var(--accent-primary)]/12 sm:h-9 sm:w-9">
                     <TrustIcon
-                      className="h-4 w-4 text-[var(--accent-primary)]"
+                      className="h-4 w-4 text-[var(--accent-text)]"
                       aria-hidden="true"
                     />
                   </div>
                   <div className="min-w-0">
-                    <h2 className="text-sm font-semibold text-[var(--text-primary)]">
+                    <h2 className="text-xs font-semibold text-[var(--text-primary)] sm:text-sm">
                       {item.title}
                     </h2>
-                    <p className="mt-1 text-xs leading-relaxed text-zinc-400">
+                    <p className="mt-1 hidden text-xs leading-relaxed text-zinc-400 sm:block">
                       {item.description}
                     </p>
                   </div>
@@ -575,12 +575,12 @@ export default async function HomePage() {
       {sections.show_how_it_works && content.how_it_works_steps.length > 0 && (
         <section
           aria-labelledby="how-it-works-heading"
-          className="cv-section mx-auto max-w-7xl px-4 py-10 sm:px-6"
+          className="cv-section mx-auto max-w-7xl px-4 py-7 sm:px-6 sm:py-10"
         >
-          <div className="rounded-2xl border border-white/[0.08] bg-[var(--bg-secondary)] p-6 sm:p-8">
-            <div className="mb-7 max-w-xl">
+          <div className="rounded-2xl border border-white/[0.08] bg-[var(--bg-secondary)] p-5 sm:p-8">
+            <div className="mb-5 max-w-xl sm:mb-7">
               {content.how_it_works_eyebrow && (
-                <p className="text-xs font-semibold uppercase tracking-wider text-[var(--accent-primary)]">
+                <p className="text-xs font-semibold uppercase tracking-wider text-[var(--accent-text)]">
                   {content.how_it_works_eyebrow}
                 </p>
               )}
@@ -592,7 +592,7 @@ export default async function HomePage() {
               </h2>
             </div>
 
-            <div className="grid gap-5 md:grid-cols-3">
+            <div className="grid gap-3.5 sm:gap-5 md:grid-cols-3">
               {content.how_it_works_steps.map((item, idx) => {
                 const StepIcon =
                   HOW_IT_WORKS_ICONS[idx % HOW_IT_WORKS_ICONS.length]!;
@@ -600,12 +600,12 @@ export default async function HomePage() {
                 return (
                   <div
                     key={`${stepNum}-${item.title}`}
-                    className="rounded-xl border border-white/[0.08] bg-[var(--bg-primary)]/85 p-5"
+                    className="rounded-xl border border-white/[0.08] bg-[var(--bg-primary)]/85 p-4 sm:p-5"
                   >
-                    <div className="mb-4 flex items-center justify-between">
+                    <div className="mb-3 flex items-center justify-between sm:mb-4">
                       <span className="flex h-9 w-9 items-center justify-center rounded-lg border border-[var(--accent-primary)]/25 bg-[var(--accent-primary)]/12">
                         <StepIcon
-                          className="h-4 w-4 text-[var(--accent-primary)]"
+                          className="h-4 w-4 text-[var(--accent-text)]"
                           aria-hidden="true"
                         />
                       </span>
@@ -658,7 +658,7 @@ export default async function HomePage() {
             <div className="relative flex flex-col items-start justify-between gap-6 md:flex-row md:items-center">
               <div className="max-w-2xl space-y-2">
                 {content.bottom_cta.eyebrow && (
-                  <p className="text-xs font-semibold uppercase tracking-wider text-[var(--accent-primary)]">
+                  <p className="text-xs font-semibold uppercase tracking-wider text-[var(--accent-text)]">
                     {content.bottom_cta.eyebrow}
                   </p>
                 )}
@@ -678,7 +678,7 @@ export default async function HomePage() {
               <div className="flex flex-wrap items-center gap-3">
                 <Link
                   href={content.bottom_cta.primary_cta_href || "/store"}
-                  className="inline-flex h-11 shrink-0 whitespace-nowrap items-center gap-2 rounded-xl bg-[var(--accent-primary)] px-5 text-sm font-semibold text-white transition hover:brightness-110"
+                  className="inline-flex h-11 shrink-0 whitespace-nowrap items-center gap-2 rounded-xl bg-[var(--accent-solid)] px-5 text-sm font-semibold text-white transition hover:bg-violet-500"
                 >
                   <span>{content.bottom_cta.primary_cta_label}</span>
                   <ArrowRight className="h-4 w-4" aria-hidden="true" />
@@ -687,7 +687,7 @@ export default async function HomePage() {
                   href={content.bottom_cta.secondary_cta_href || "/deposit"}
                   className="inline-flex h-11 shrink-0 whitespace-nowrap items-center gap-2 rounded-xl border border-white/[0.1] bg-[var(--bg-primary)] px-5 text-sm font-medium text-zinc-100 transition-colors hover:border-white/25"
                 >
-                  <Wallet className="h-4 w-4 text-[var(--accent-primary)]" aria-hidden="true" />
+                  <Wallet className="h-4 w-4 text-[var(--accent-text)]" aria-hidden="true" />
                   <span>{content.bottom_cta.secondary_cta_label}</span>
                 </Link>
               </div>

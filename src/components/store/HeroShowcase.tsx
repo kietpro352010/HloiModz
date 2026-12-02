@@ -83,7 +83,7 @@ const DEFAULT_SLOT_VIDEO: Record<SlotKey, { mp4: string; poster: string }> = {
 const SLOT_CONFIGS: readonly SlotThemeConfig[] = [
   {
     key: "gojo",
-    subtitle: "Hiệu năng cao · Giao ngay 1s",
+    subtitle: "Từ 29.000 ₫ · Cấp mã tức thì qua ví",
     accentFrom: "from-violet-500/20",
     accentTo: "to-indigo-500/10",
     ringColor: "#8B5CF6",
@@ -91,7 +91,7 @@ const SLOT_CONFIGS: readonly SlotThemeConfig[] = [
   },
   {
     key: "sukuna",
-    subtitle: "Chuyên dụng · Bản quyền chính chủ",
+    subtitle: "Từ 49.000 ₫ · Công cụ bản quyền sạch",
     accentFrom: "from-rose-500/20",
     accentTo: "to-violet-600/10",
     ringColor: "#F43F5E",
@@ -99,7 +99,7 @@ const SLOT_CONFIGS: readonly SlotThemeConfig[] = [
   },
   {
     key: "leon",
-    subtitle: "Dịch vụ SLA · Bảo hành minh bạch",
+    subtitle: "Từ 99.000 ₫ · Hỗ trợ 1-1 khung 08:00–23:00",
     accentFrom: "from-indigo-500/20",
     accentTo: "to-cyan-500/10",
     ringColor: "#6366F1",
@@ -421,9 +421,9 @@ function SlotMedia({
 
 export function HeroShowcase({
   slots,
-  eyebrow = "Bộ sưu tập nổi bật",
-  title = "Danh Mục Chủ Đề Chuyên Dụng",
-  description = "Khám phá các dòng License Key và công cụ tối ưu phổ biến nhất tại cửa hàng.",
+  eyebrow = "Danh mục trọng tâm",
+  title = "Nhóm Sản Phẩm & Dịch Vụ Chính",
+  description = "Khám phá các dòng License Key, công cụ tối ưu PC và gói cài đặt kỹ thuật.",
 }: HeroShowcaseProps) {
   const isDesktop = useSyncExternalStore(
     subscribeDesktopViewport,
@@ -441,11 +441,11 @@ export function HeroShowcase({
     <MotionConfig reducedMotion="user">
       <section
         aria-labelledby="showcase-heading"
-        className="mx-auto max-w-7xl px-4 py-10 sm:px-6"
+        className="mx-auto max-w-7xl px-4 py-8 sm:px-6 sm:py-10"
       >
-        <div className="mb-6 flex flex-col gap-2 sm:flex-row sm:items-end sm:justify-between">
+        <div className="mb-5 flex flex-col gap-2 sm:mb-6 sm:flex-row sm:items-end sm:justify-between">
           <div>
-            <p className="font-mono text-xs uppercase tracking-widest text-[var(--accent-primary)]">
+            <p className="font-mono text-xs uppercase tracking-widest text-[var(--accent-text)]">
               {eyebrow}
             </p>
             <h2
@@ -522,19 +522,19 @@ export function HeroShowcase({
                         [cfg.key]: !prev[cfg.key],
                       }))
                     }
+                    title={isPaused ? "Phát hiệu ứng" : "Tạm dừng hiệu ứng"}
                     aria-label={
                       isPaused
                         ? `Phát video ${slot.label}`
                         : `Tạm dừng video ${slot.label}`
                     }
-                    className="absolute top-2.5 right-2.5 z-20 inline-flex items-center gap-1 rounded-lg border border-white/15 bg-[var(--bg-primary)]/90 px-2 py-1 text-[11px] font-medium text-zinc-200 backdrop-blur-sm transition hover:border-[var(--accent-primary)]/60 hover:text-white focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent-primary)]"
+                    className="absolute top-2.5 right-2.5 z-20 inline-flex h-11 w-11 items-center justify-center rounded-xl border border-white/15 bg-[var(--bg-primary)]/90 text-zinc-200 backdrop-blur-sm transition hover:border-[var(--accent-primary)]/60 hover:text-white focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent-primary)] sm:h-9 sm:w-9"
                   >
                     {isPaused ? (
-                      <Play className="h-3 w-3" aria-hidden="true" />
+                      <Play className="h-3.5 w-3.5" aria-hidden="true" />
                     ) : (
-                      <Pause className="h-3 w-3" aria-hidden="true" />
+                      <Pause className="h-3.5 w-3.5" aria-hidden="true" />
                     )}
-                    <span>{isPaused ? "Phát" : "Tạm dừng"}</span>
                   </button>
                 )}
 

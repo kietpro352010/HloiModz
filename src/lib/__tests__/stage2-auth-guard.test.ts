@@ -96,26 +96,33 @@ describe("Stage 2 — Validation, Security Guards, Proxy & Rate Limiter", () => 
       expect(blankPw.success).toBe(false);
     });
 
-    it("blocks reserved 'admin' username on registerSchema, validates password confirmation, and formats handles", () => {
+    it("blocks reserved 'admin' username and common weak passwords on registerSchema, validates password confirmation, and formats handles", () => {
       const reservedAdmin = registerSchema.safeParse({
         username: "ADMIN",
+        password: "ValidPass#2026",
+        confirmPassword: "ValidPass#2026",
+      });
+      expect(reservedAdmin.success).toBe(false);
+
+      const weakCommon = registerSchema.safeParse({
+        username: "member_01",
         password: "Password123",
         confirmPassword: "Password123",
       });
-      expect(reservedAdmin.success).toBe(false);
+      expect(weakCommon.success).toBe(false);
 
       const mismatch = registerSchema.safeParse({
         username: "member_01",
         fullName: "  Nguyen Van A ",
-        password: "Password123",
-        confirmPassword: "Password456",
+        password: "ValidPass#2026",
+        confirmPassword: "OtherPass#2026",
       });
       expect(mismatch.success).toBe(false);
 
       const validReg = registerSchema.safeParse({
         username: "Member_02",
-        password: "Password123",
-        confirmPassword: "Password123",
+        password: "ValidPass#2026",
+        confirmPassword: "ValidPass#2026",
       });
       expect(validReg.success).toBe(true);
 

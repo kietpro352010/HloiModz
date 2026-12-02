@@ -112,14 +112,14 @@ export function StoreHeader({
         Chuyển tới nội dung chính
       </a>
 
-      <div className="mx-auto flex h-16 max-w-7xl items-center justify-between gap-2.5 px-4 sm:gap-4 sm:px-6">
-        <div className="flex min-w-0 items-center gap-3 lg:gap-5">
+      <div className="mx-auto flex h-16 max-w-7xl items-center justify-between gap-1.5 px-2.5 sm:gap-4 sm:px-6">
+        <div className="flex min-w-0 items-center gap-2.5 lg:gap-5">
           <Link
             href="/"
-            className="inline-flex shrink-0 whitespace-nowrap items-center gap-2.5 rounded-lg py-1 text-sm font-bold tracking-tight text-[var(--text-primary)] transition-colors hover:text-white"
+            className="inline-flex min-h-11 shrink-0 whitespace-nowrap items-center gap-1.5 rounded-lg py-1 text-sm font-bold tracking-tight text-[var(--text-primary)] transition-colors hover:text-white sm:gap-2.5"
           >
             {safeLogoUrl ? (
-              <span className="relative flex h-8 w-8 shrink-0 overflow-hidden rounded-lg border border-white/[0.1] bg-[var(--bg-secondary)]">
+              <span className="relative flex h-7 w-7 shrink-0 overflow-hidden rounded-lg border border-white/[0.1] bg-[var(--bg-secondary)] sm:h-8 sm:w-8">
                 <Image
                   src={safeLogoUrl}
                   alt={storeName}
@@ -129,11 +129,11 @@ export function StoreHeader({
                 />
               </span>
             ) : (
-              <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-[var(--accent-primary)]/35 bg-[var(--accent-primary)]/15">
-                <ShieldCheck className="h-4 w-4 text-[var(--accent-primary)]" aria-hidden="true" />
+              <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg border border-[var(--accent-primary)]/35 bg-[var(--accent-primary)]/15 sm:h-8 sm:w-8">
+                <ShieldCheck className="h-4 w-4 text-[var(--accent-text)]" aria-hidden="true" />
               </span>
             )}
-            <span className="max-w-[160px] truncate text-[15px] font-bold sm:max-w-[220px]">
+            <span className="max-w-[130px] truncate text-[14px] font-bold sm:max-w-[220px] sm:text-[15px]">
               {storeName}
             </span>
           </Link>
@@ -188,14 +188,14 @@ export function StoreHeader({
           </nav>
         </div>
 
-        <div className="flex shrink-0 items-center gap-1.5 sm:gap-2">
+        <div className="flex shrink-0 items-center gap-1 sm:gap-2">
           <button
             type="button"
             onClick={handleOpenCommandPalette}
             aria-label="Tìm kiếm nhanh (Ctrl+K)"
-            className="inline-flex h-9 shrink-0 whitespace-nowrap items-center gap-2 rounded-lg border border-white/[0.08] bg-[var(--bg-secondary)] px-2.5 text-xs font-medium text-zinc-400 transition-colors hover:border-white/20 hover:text-zinc-100"
+            className="hidden h-11 w-11 shrink-0 whitespace-nowrap items-center justify-center gap-2 rounded-lg border border-white/[0.08] bg-[var(--bg-secondary)] text-xs font-medium text-zinc-400 transition-colors hover:border-white/20 hover:text-zinc-100 min-[360px]:inline-flex sm:h-10 sm:w-auto sm:px-2.5"
           >
-            <Search className="h-3.5 w-3.5 shrink-0 text-zinc-400" aria-hidden="true" />
+            <Search className="h-4 w-4 shrink-0 text-zinc-300 sm:h-3.5 sm:w-3.5" aria-hidden="true" />
             <span className="hidden sm:inline lg:hidden xl:inline">Tìm nhanh...</span>
             <kbd className="hidden rounded border border-white/10 bg-[var(--bg-primary)] px-1.5 py-0.5 font-mono text-[10px] text-zinc-400 xl:inline">
               Ctrl K
@@ -206,13 +206,13 @@ export function StoreHeader({
             href="/cart"
             aria-label={cartCount > 0 ? `Giỏ hàng (${cartCount} sản phẩm)` : "Giỏ hàng"}
             title="Giỏ hàng"
-            className="relative inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-white/[0.08] bg-[var(--bg-secondary)] text-zinc-200 transition-colors hover:border-white/20 hover:text-white"
+            className="relative inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-lg border border-white/[0.08] bg-[var(--bg-secondary)] text-zinc-200 transition-colors hover:border-white/20 hover:text-white sm:h-10 sm:w-10"
           >
-            <ShoppingCart className="h-4 w-4 text-[var(--accent-primary)]" aria-hidden="true" />
+            <ShoppingCart className="h-4 w-4 text-[var(--accent-text)]" aria-hidden="true" />
             {cartCount > 0 && (
               <span
                 data-testid="header-cart-count"
-                className="absolute -top-1 -right-1 flex h-4 min-w-4 items-center justify-center rounded-full bg-[var(--accent-primary)] px-1 font-mono text-[10px] font-bold text-white tabular-nums"
+                className="absolute -top-1 -right-1 flex h-4 min-w-4 items-center justify-center rounded-full bg-[var(--accent-solid)] px-1 font-mono text-[10px] font-bold text-white tabular-nums"
               >
                 {cartCount > 99 ? "99+" : cartCount}
               </span>
@@ -225,9 +225,9 @@ export function StoreHeader({
               onClick={handleOpenGlobalBroadcast}
               aria-label="Mở thông báo tổng"
               title="Thông báo từ cửa hàng"
-              className="relative inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-white/[0.08] bg-[var(--bg-secondary)] text-zinc-300 transition-colors hover:border-white/20 hover:text-white"
+              className="relative inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-lg border border-white/[0.08] bg-[var(--bg-secondary)] text-zinc-300 transition-colors hover:border-white/20 hover:text-white sm:h-10 sm:w-10"
             >
-              <Megaphone className="h-4 w-4 text-[var(--accent-primary)]" aria-hidden="true" />
+              <Megaphone className="h-4 w-4 text-[var(--accent-text)]" aria-hidden="true" />
               <span
                 aria-hidden="true"
                 className="absolute top-1.5 right-1.5 h-1.5 w-1.5 rounded-full bg-[var(--accent-primary)]"
@@ -244,7 +244,7 @@ export function StoreHeader({
               {isStaff && (
                 <Link
                   href="/admin"
-                  className="hidden h-9 shrink-0 whitespace-nowrap items-center gap-1.5 rounded-lg border border-[var(--accent-primary)]/35 bg-[var(--accent-primary)]/12 px-3 text-xs font-semibold text-violet-200 transition-colors hover:bg-[var(--accent-primary)]/20 sm:inline-flex"
+                  className="hidden h-10 shrink-0 whitespace-nowrap items-center gap-1.5 rounded-lg border border-[var(--accent-primary)]/35 bg-[var(--accent-primary)]/12 px-3 text-xs font-semibold text-violet-200 transition-colors hover:bg-[var(--accent-primary)]/20 sm:inline-flex"
                 >
                   <LayoutDashboard className="h-3.5 w-3.5" aria-hidden="true" />
                   <span>Quản trị</span>
@@ -254,9 +254,9 @@ export function StoreHeader({
               {isAuthenticated ? (
                 <Link
                   href="/account"
-                  className="inline-flex h-9 shrink-0 whitespace-nowrap items-center gap-2 rounded-lg border border-white/[0.08] bg-[var(--bg-secondary)] px-3 text-xs font-medium text-zinc-200 transition-colors hover:border-white/20"
+                  className="inline-flex h-11 shrink-0 whitespace-nowrap items-center gap-1.5 rounded-lg border border-white/[0.08] bg-[var(--bg-secondary)] px-2 text-xs font-medium text-zinc-200 transition-colors hover:border-white/20 sm:h-10 sm:gap-2 sm:px-3"
                 >
-                  <User className="h-3.5 w-3.5 shrink-0 text-[var(--accent-primary)]" aria-hidden="true" />
+                  <User className="h-3.5 w-3.5 shrink-0 text-[var(--accent-text)]" aria-hidden="true" />
                   <span className="hidden max-w-[130px] truncate sm:inline">
                     {userEmail || "Tài khoản"}
                   </span>
@@ -267,20 +267,28 @@ export function StoreHeader({
                   )}
                 </Link>
               ) : (
-                <div className="hidden shrink-0 items-center gap-2 sm:flex">
+                <>
                   <Link
                     href="/login"
-                    className="inline-flex h-9 shrink-0 whitespace-nowrap items-center rounded-lg border border-white/[0.08] bg-[var(--bg-secondary)] px-3.5 text-xs font-medium text-zinc-200 transition-colors hover:border-white/20 hover:text-white"
+                    className="inline-flex h-11 shrink-0 whitespace-nowrap items-center rounded-lg bg-[var(--accent-solid)] px-2.5 text-xs font-semibold text-white transition hover:bg-violet-500 sm:hidden"
                   >
                     Đăng nhập
                   </Link>
-                  <Link
-                    href="/register"
-                    className="inline-flex h-9 shrink-0 whitespace-nowrap items-center rounded-lg bg-[var(--accent-primary)] px-3.5 text-xs font-semibold text-white transition hover:brightness-110"
-                  >
-                    Đăng ký
-                  </Link>
-                </div>
+                  <div className="hidden shrink-0 items-center gap-2 sm:flex">
+                    <Link
+                      href="/login"
+                      className="inline-flex h-10 shrink-0 whitespace-nowrap items-center rounded-lg border border-white/[0.08] bg-[var(--bg-secondary)] px-3.5 text-xs font-medium text-zinc-200 transition-colors hover:border-white/20 hover:text-white"
+                    >
+                      Đăng nhập
+                    </Link>
+                    <Link
+                      href="/register"
+                      className="inline-flex h-10 shrink-0 whitespace-nowrap items-center rounded-lg bg-[var(--accent-solid)] px-3.5 text-xs font-semibold text-white transition hover:bg-violet-500"
+                    >
+                      Đăng ký
+                    </Link>
+                  </div>
+                </>
               )}
             </>
           )}
@@ -291,7 +299,7 @@ export function StoreHeader({
             aria-controls="store-mobile-nav"
             aria-label={mobileMenuOpen ? "Đóng menu điều hướng" : "Mở menu điều hướng"}
             onClick={() => setMobileMenuOpen((prev) => !prev)}
-            className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-white/[0.08] bg-[var(--bg-secondary)] text-zinc-200 transition-colors hover:border-white/20 lg:hidden"
+            className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-lg border border-white/[0.08] bg-[var(--bg-secondary)] text-zinc-200 transition-colors hover:border-white/20 lg:hidden"
           >
             {mobileMenuOpen ? (
               <X className="h-5 w-5" aria-hidden="true" />
@@ -309,14 +317,27 @@ export function StoreHeader({
           className="border-t border-white/[0.08] bg-[var(--bg-secondary)] px-4 py-3 lg:hidden"
         >
           <ul className="space-y-1">
+            <li className="min-[360px]:hidden">
+              <button
+                type="button"
+                onClick={() => {
+                  setMobileMenuOpen(false);
+                  handleOpenCommandPalette();
+                }}
+                className="flex min-h-11 w-full items-center gap-2.5 rounded-lg px-3 py-2 text-left text-sm font-medium text-zinc-200 transition-colors hover:bg-white/[0.05]"
+              >
+                <Search className="h-4 w-4 shrink-0 text-[var(--accent-text)]" aria-hidden="true" />
+                <span>Tìm kiếm sản phẩm</span>
+              </button>
+            </li>
             {PRIMARY_NAV_LINKS.map((item) => (
               <li key={item.href}>
                 <Link
                   href={item.href}
                   onClick={() => setMobileMenuOpen(false)}
-                  className="flex min-h-10 items-center gap-2.5 rounded-lg px-3 py-2 text-sm font-medium text-zinc-200 transition-colors hover:bg-white/[0.05]"
+                  className="flex min-h-11 items-center gap-2.5 rounded-lg px-3 py-2 text-sm font-medium text-zinc-200 transition-colors hover:bg-white/[0.05]"
                 >
-                  <item.icon className="h-4 w-4 shrink-0 text-[var(--accent-primary)]" aria-hidden="true" />
+                  <item.icon className="h-4 w-4 shrink-0 text-[var(--accent-text)]" aria-hidden="true" />
                   <span>{item.label}</span>
                 </Link>
               </li>

@@ -1,6 +1,5 @@
 import {
   AlertTriangle,
-  ArrowLeft,
   CheckCircle2,
   ClipboardCheck,
   Clock,
@@ -23,6 +22,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
 import { connection } from "next/server";
+import { BreadcrumbNav } from "@/components/shared/BreadcrumbNav";
 import { EmptyState } from "@/components/shared/EmptyState";
 import { ErrorState } from "@/components/shared/ErrorState";
 import { MarkdownContent } from "@/components/shared/MarkdownContent";
@@ -335,26 +335,22 @@ async function ProductDetailContent({
       />
 
       <div className="flex flex-wrap items-center justify-between gap-3 text-xs text-slate-400">
-        <div className="flex flex-wrap items-center gap-2">
-          <Link
-            href="/store"
-            className="inline-flex h-9 shrink-0 whitespace-nowrap items-center gap-1.5 rounded-lg border border-white/10 bg-[var(--bg-secondary)] px-3 font-medium text-slate-200 transition-colors hover:border-white/25"
-          >
-            <ArrowLeft className="h-3.5 w-3.5" aria-hidden="true" />
-            <span>Cửa hàng</span>
-          </Link>
-          {category && (
-            <>
-              <span aria-hidden="true">/</span>
-              <Link
-                href={`/store?category=${encodeURIComponent(category.slug)}`}
-                className="hover:text-white"
-              >
-                {category.name}
-              </Link>
-            </>
-          )}
-        </div>
+        <BreadcrumbNav
+          items={[
+            { label: "Trang chủ", href: "/" },
+            { label: "Cửa hàng", href: "/store" },
+            ...(category
+              ? [
+                  {
+                    label: category.name,
+                    href: `/store?category=${encodeURIComponent(category.slug)}`,
+                  },
+                ]
+              : []),
+            { label: product.name },
+          ]}
+          includeJsonLd={false}
+        />
 
         <div className="flex items-center gap-2">
           <SaveProductButton

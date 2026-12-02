@@ -54,9 +54,9 @@ async function StoreHeaderDesktopAuth() {
       {ctx ? (
         <Link
           href="/account"
-          className="inline-flex h-9 shrink-0 whitespace-nowrap items-center gap-2 rounded-lg border border-white/[0.08] bg-[var(--bg-secondary)] px-3 text-xs font-medium text-zinc-200 transition-colors hover:border-white/20"
+          className="inline-flex h-11 shrink-0 whitespace-nowrap items-center gap-1.5 rounded-lg border border-white/[0.08] bg-[var(--bg-secondary)] px-2 text-xs font-medium text-zinc-200 transition-colors hover:border-white/20 sm:h-10 sm:gap-2 sm:px-3"
         >
-          <User className="h-3.5 w-3.5 shrink-0 text-[var(--accent-primary)]" aria-hidden="true" />
+          <User className="h-3.5 w-3.5 shrink-0 text-[var(--accent-text)]" aria-hidden="true" />
           <span className="hidden max-w-[130px] truncate sm:inline">
             {ctx.username ? `@${ctx.username}` : "Tài khoản"}
           </span>
@@ -65,20 +65,28 @@ async function StoreHeaderDesktopAuth() {
           </span>
         </Link>
       ) : (
-        <div className="hidden shrink-0 items-center gap-2 sm:flex">
+        <>
           <Link
             href="/login"
-            className="inline-flex h-9 shrink-0 whitespace-nowrap items-center rounded-lg border border-white/[0.08] bg-[var(--bg-secondary)] px-3.5 text-xs font-medium text-zinc-200 transition-colors hover:border-white/20 hover:text-white"
+            className="inline-flex h-11 shrink-0 whitespace-nowrap items-center rounded-lg bg-[var(--accent-solid)] px-2.5 text-xs font-semibold text-white transition hover:bg-violet-500 sm:hidden"
           >
             Đăng nhập
           </Link>
-          <Link
-            href="/register"
-            className="inline-flex h-9 shrink-0 whitespace-nowrap items-center rounded-lg bg-[var(--accent-primary)] px-3.5 text-xs font-semibold text-white transition hover:brightness-110"
-          >
-            Đăng ký
-          </Link>
-        </div>
+          <div className="hidden shrink-0 items-center gap-2 sm:flex">
+            <Link
+              href="/login"
+              className="inline-flex h-10 shrink-0 whitespace-nowrap items-center rounded-lg border border-white/[0.08] bg-[var(--bg-secondary)] px-3.5 text-xs font-medium text-zinc-200 transition-colors hover:border-white/20 hover:text-white"
+            >
+              Đăng nhập
+            </Link>
+            <Link
+              href="/register"
+              className="inline-flex h-10 shrink-0 whitespace-nowrap items-center rounded-lg bg-[var(--accent-solid)] px-3.5 text-xs font-semibold text-white transition hover:bg-violet-500"
+            >
+              Đăng ký
+            </Link>
+          </div>
+        </>
       )}
     </>
   );
@@ -93,13 +101,13 @@ async function StoreHeaderMobileAuth() {
       <div className="mt-3 grid grid-cols-2 gap-2 border-t border-white/[0.08] pt-3">
         <Link
           href="/login"
-          className="flex min-h-10 items-center justify-center rounded-lg border border-white/[0.08] bg-[var(--bg-primary)] px-3 py-2 text-xs font-medium text-zinc-200"
+          className="flex min-h-11 items-center justify-center rounded-lg border border-white/[0.08] bg-[var(--bg-primary)] px-3 py-2 text-xs font-medium text-zinc-200"
         >
           Đăng nhập
         </Link>
         <Link
           href="/register"
-          className="flex min-h-10 items-center justify-center rounded-lg bg-[var(--accent-primary)] px-3 py-2 text-xs font-semibold text-white"
+          className="flex min-h-11 items-center justify-center rounded-lg bg-[var(--accent-solid)] px-3 py-2 text-xs font-semibold text-white transition hover:bg-violet-500"
         >
           Đăng ký
         </Link>
@@ -258,6 +266,8 @@ function StoreChromeShell({
         youtubeUrl={settings.support.youtube_url}
         zaloUrl={settings.support.zalo_url}
         tiktokUrl={settings.support.tiktok_url}
+        workingHoursStart={settings.support.working_hours_start}
+        workingHoursEnd={settings.support.working_hours_end}
         footerSettings={settings.footer}
       />
 

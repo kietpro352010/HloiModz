@@ -1,6 +1,52 @@
 import { z } from "zod";
 import { RESERVED_ADMIN_USERNAME, USERNAME_REGEX } from "@/lib/auth/username";
 
+const COMMON_WEAK_PASSWORDS = new Set([
+  "12345678",
+  "123456789",
+  "1234567890",
+  "88888888",
+  "00000000",
+  "11111111",
+  "123123123",
+  "12341234",
+  "password",
+  "password1",
+  "password123",
+  "qwerty123",
+  "qwertyuiop",
+  "matkhau123",
+  "matkhau1234",
+  "iloveyou",
+  "admin123",
+  "admin1234",
+  "abcd1234",
+  "abc12345",
+  "hloimods",
+  "letmein1",
+  "welcome1",
+]);
+
+export function isWeakCommonPassword(value: string): boolean {
+  const normalized = value.trim().toLowerCase();
+  if (!normalized) return true;
+  if (COMMON_WEAK_PASSWORDS.has(normalized)) return true;
+  // Block single repeated character passwords such as "aaaaaaaa" or "99999999"
+  return /^(\S)\1+$/.test(normalized);
+}
+
+export const WEAK_PASSWORD_ERROR =
+  "Mật khẩu quá phổ biến hoặc dễ đoán, vui lòng chọn mật khẩu an toàn hơn.";
+
+export const strongPasswordSchema = z
+  .string()
+  .trim()
+  .min(8, "Mật khẩu phải có ít nhất 8 ký tự.")
+  .max(128, "Mật khẩu tối đa 128 ký tự.")
+  .refine((val) => !isWeakCommonPassword(val), {
+    message: WEAK_PASSWORD_ERROR,
+  });
+
 export const usernameFieldSchema = z
   .string()
   .trim()
@@ -36,11 +82,7 @@ export const registerSchema = z
       .trim()
       .max(80, "Tên hiển thị tối đa 80 ký tự.")
       .optional(),
-    password: z
-      .string()
-      .trim()
-      .min(8, "Mật khẩu phải có ít nhất 8 ký tự.")
-      .max(128, "Mật khẩu tối đa 128 ký tự."),
+    password: strongPasswordSchema,
     confirmPassword: z
       .string()
       .trim()
@@ -59,11 +101,7 @@ export const forgotPasswordSchema = z.object({
 
 export const resetPasswordSchema = z
   .object({
-    password: z
-      .string()
-      .trim()
-      .min(8, "Mật khẩu mới phải có ít nhất 8 ký tự.")
-      .max(128, "Mật khẩu tối đa 128 ký tự."),
+    password: strongPasswordSchema,
     confirmPassword: z
       .string()
       .trim()

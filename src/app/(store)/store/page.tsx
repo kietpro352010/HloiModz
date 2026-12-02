@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { SearchX, Store } from "lucide-react";
 import { Suspense } from "react";
 import { connection } from "next/server";
+import { BreadcrumbNav } from "@/components/shared/BreadcrumbNav";
 import { EmptyState } from "@/components/shared/EmptyState";
 import { ErrorState } from "@/components/shared/ErrorState";
 import { PaginationBar } from "@/components/shared/PaginationBar";
@@ -52,8 +53,12 @@ const ALLOWED_SORTS = new Set([
 
 async function StoreCatalogContent({
   searchParamsPromise,
+  storeTitle,
+  storeSubtitle,
 }: {
   searchParamsPromise: Promise<RawSearchParams>;
+  storeTitle: string;
+  storeSubtitle?: string;
 }) {
   await connection();
   const params = await searchParamsPromise;
@@ -92,7 +97,51 @@ async function StoreCatalogContent({
     slug: c.slug,
   }));
   const categoryMap = new Map(result.categories.map((c) => [c.id, c.name]));
+  const activeCategoryName = categorySlug
+    ? result.categories.find((c) => c.slug === categorySlug)?.name ?? null
+    : null;
+  const hasActiveFilters = Boolean(
+    q ||
+      categorySlug ||
+      mode !== "all" ||
+      minPrice !== null ||
+      maxPrice !== null ||
+      inStockOnly
+  );
   const filterKey = `${q}|${categorySlug}|${sort}|${inStockOnly ? "1" : "0"}|${mode}|${minPriceStr}|${maxPriceStr}`;
+
+  const breadcrumbBlock = (
+    <BreadcrumbNav
+      items={[
+        { label: "Trang chủ", href: "/" },
+        ...(activeCategoryName
+          ? [
+              { label: "Cửa hàng", href: "/store" },
+              { label: activeCategoryName },
+            ]
+          : [{ label: "Cửa hàng" }]),
+      ]}
+      includeJsonLd
+    />
+  );
+
+  const headerBlock = (
+    <div className="flex flex-wrap items-center justify-between gap-4 border-b border-white/[0.08] pb-5">
+      <div className="flex items-center gap-3">
+        <div className="flex h-10 w-10 items-center justify-center rounded-xl border border-[var(--accent-primary)]/30 bg-[var(--accent-primary)]/12">
+          <Store className="h-5 w-5 text-[var(--accent-text)]" aria-hidden="true" />
+        </div>
+        <div>
+          <h1 className="text-2xl font-bold tracking-tight text-[var(--text-primary)]">
+            {storeTitle}
+          </h1>
+          {storeSubtitle && (
+            <p className="text-xs text-zinc-400">{storeSubtitle}</p>
+          )}
+        </div>
+      </div>
+    </div>
+  );
 
   const collectionJsonLd = {
     "@context": "https://schema.org",
@@ -142,6 +191,8 @@ async function StoreCatalogContent({
   if (!result.configured) {
     return (
       <>
+        {breadcrumbBlock}
+        {headerBlock}
         <script
           type="application/ld+json"
           dangerouslySetInnerHTML={{
@@ -162,10 +213,12 @@ async function StoreCatalogContent({
         >
           <EmptyState
             icon={Store}
-            title="Danh mục sản phẩm đang được cập nhật"
-            description="Các gói License Key và công cụ mới đang được đồng bộ lên cửa hàng. Vui lòng quay lại sau."
-            actionLabel="Về trang chủ"
-            actionHref="/"
+            title="Danh mục sản phẩm đang được cập nhật mở bán"
+            description="Các gói License Key và công cụ mới đang được đồng bộ lên cửa hàng. Liên hệ Hỗ trợ nếu bạn cần tư vấn đặt gói riêng."
+            actionLabel="Liên hệ Hỗ trợ"
+            actionHref="/support"
+            secondaryActionLabel="Về trang chủ"
+            secondaryActionHref="/"
           />
         </StoreFilterBar>
       </>
@@ -174,49 +227,59 @@ async function StoreCatalogContent({
 
   if (result.errorTitle && result.errorMessage) {
     return (
-      <StoreFilterBar
-        key={filterKey}
-        categories={filterCategories}
-        initialQuery={q}
-        initialCategory={categorySlug}
-        initialSort={sort}
-        initialInStock={inStockOnly}
-        initialMode={mode}
-        initialMinPrice={minPriceStr}
-        initialMaxPrice={maxPriceStr}
-      >
-        <ErrorState title={result.errorTitle} message={result.errorMessage} />
-      </StoreFilterBar>
+      <>
+        {breadcrumbBlock}
+        {headerBlock}
+        <StoreFilterBar
+          key={filterKey}
+          categories={filterCategories}
+          initialQuery={q}
+          initialCategory={categorySlug}
+          initialSort={sort}
+          initialInStock={inStockOnly}
+          initialMode={mode}
+          initialMinPrice={minPriceStr}
+          initialMaxPrice={maxPriceStr}
+        >
+          <ErrorState title={result.errorTitle} message={result.errorMessage} />
+        </StoreFilterBar>
+      </>
     );
   }
 
   if (result.notFoundCategory) {
     return (
-      <StoreFilterBar
-        key={filterKey}
-        categories={filterCategories}
-        initialQuery={q}
-        initialCategory={categorySlug}
-        initialSort={sort}
-        initialInStock={inStockOnly}
-        initialMode={mode}
-        initialMinPrice={minPriceStr}
-        initialMaxPrice={maxPriceStr}
-        totalCount={0}
-      >
-        <EmptyState
-          icon={SearchX}
-          title="Không tìm thấy danh mục"
-          description="Danh mục bạn chọn không tồn tại hoặc đã bị ẩn."
-          actionLabel="Xem tất cả sản phẩm"
-          actionHref="/store"
-        />
-      </StoreFilterBar>
+      <>
+        {breadcrumbBlock}
+        {headerBlock}
+        <StoreFilterBar
+          key={filterKey}
+          categories={filterCategories}
+          initialQuery={q}
+          initialCategory={categorySlug}
+          initialSort={sort}
+          initialInStock={inStockOnly}
+          initialMode={mode}
+          initialMinPrice={minPriceStr}
+          initialMaxPrice={maxPriceStr}
+          totalCount={0}
+        >
+          <EmptyState
+            icon={SearchX}
+            title="Không tìm thấy danh mục"
+            description="Danh mục bạn chọn không tồn tại hoặc đã bị ẩn."
+            actionLabel="Xem tất cả sản phẩm"
+            actionHref="/store"
+          />
+        </StoreFilterBar>
+      </>
     );
   }
 
   return (
     <>
+      {breadcrumbBlock}
+      {headerBlock}
       <script
         type="application/ld+json"
         dangerouslySetInnerHTML={{
@@ -236,13 +299,25 @@ async function StoreCatalogContent({
         totalCount={result.totalCount}
       >
         {result.products.length === 0 ? (
-          <EmptyState
-            icon={SearchX}
-            title="Không có sản phẩm phù hợp"
-            description="Thử thay đổi từ khóa tìm kiếm, khoảng giá hoặc đặt lại bộ lọc danh mục để xem thêm."
-            actionLabel="Xem tất cả sản phẩm"
-            actionHref="/store"
-          />
+          hasActiveFilters ? (
+            <EmptyState
+              icon={SearchX}
+              title="Không có sản phẩm phù hợp"
+              description="Thử thay đổi từ khóa tìm kiếm, khoảng giá hoặc xóa bộ lọc đang chọn để xem thêm."
+              actionLabel="Xóa tất cả bộ lọc"
+              actionHref="/store"
+            />
+          ) : (
+            <EmptyState
+              icon={Store}
+              title="Danh mục sản phẩm đang được cập nhật mở bán"
+              description="Hiện chưa có sản phẩm nào được niêm yết công khai. Bạn có thể liên hệ Trung tâm hỗ trợ để được tư vấn trực tiếp trong giờ trực 08:00–23:00."
+              actionLabel="Liên hệ Hỗ trợ / Đặt gói"
+              actionHref="/support"
+              secondaryActionLabel="Quay về Trang chủ"
+              secondaryActionHref="/"
+            />
+          )
         ) : (
           <div className="space-y-6">
             <ProductGridAnimated
@@ -283,38 +358,47 @@ export default async function StoreCatalogPage({
 
   return (
     <div className="mx-auto max-w-7xl space-y-6 px-4 py-8 sm:px-6">
-      <div className="flex flex-wrap items-center justify-between gap-4 border-b border-white/[0.08] pb-5">
-        <div className="flex items-center gap-3">
-          <div className="flex h-10 w-10 items-center justify-center rounded-xl border border-[var(--accent-primary)]/30 bg-[var(--accent-primary)]/12">
-            <Store className="h-5 w-5 text-[var(--accent-primary)]" aria-hidden="true" />
-          </div>
-          <div>
-            <h1 className="text-2xl font-bold tracking-tight text-[var(--text-primary)]">
-              {store_title}
-            </h1>
-            {store_subtitle && (
-              <p className="text-xs text-zinc-400">{store_subtitle}</p>
-            )}
-          </div>
-        </div>
-      </div>
-
       <Suspense
         fallback={
-          <div className="grid gap-6 lg:grid-cols-[260px_minmax(0,1fr)] lg:gap-8">
-            <div className="hidden h-96 animate-pulse rounded-2xl border border-white/[0.08] bg-[var(--bg-secondary)] lg:block" />
-            <div className="grid gap-5 sm:grid-cols-2 xl:grid-cols-3">
-              {[1, 2, 3, 4, 5, 6].map((idx) => (
-                <div
-                  key={idx}
-                  className="h-80 animate-pulse rounded-2xl border border-white/[0.08] bg-[var(--bg-secondary)]"
-                />
-              ))}
+          <>
+            <BreadcrumbNav
+              items={[{ label: "Trang chủ", href: "/" }, { label: "Cửa hàng" }]}
+              includeJsonLd={false}
+            />
+            <div className="flex flex-wrap items-center justify-between gap-4 border-b border-white/[0.08] pb-5">
+              <div className="flex items-center gap-3">
+                <div className="flex h-10 w-10 items-center justify-center rounded-xl border border-[var(--accent-primary)]/30 bg-[var(--accent-primary)]/12">
+                  <Store className="h-5 w-5 text-[var(--accent-text)]" aria-hidden="true" />
+                </div>
+                <div>
+                  <h1 className="text-2xl font-bold tracking-tight text-[var(--text-primary)]">
+                    {store_title}
+                  </h1>
+                  {store_subtitle && (
+                    <p className="text-xs text-zinc-400">{store_subtitle}</p>
+                  )}
+                </div>
+              </div>
             </div>
-          </div>
+            <div className="grid gap-6 lg:grid-cols-[260px_minmax(0,1fr)] lg:gap-8">
+              <div className="hidden h-96 animate-pulse rounded-2xl border border-white/[0.08] bg-[var(--bg-secondary)] lg:block" />
+              <div className="grid gap-5 sm:grid-cols-2 xl:grid-cols-3">
+                {[1, 2, 3, 4, 5, 6].map((idx) => (
+                  <div
+                    key={idx}
+                    className="h-80 animate-pulse rounded-2xl border border-white/[0.08] bg-[var(--bg-secondary)]"
+                  />
+                ))}
+              </div>
+            </div>
+          </>
         }
       >
-        <StoreCatalogContent searchParamsPromise={searchParams} />
+        <StoreCatalogContent
+          searchParamsPromise={searchParams}
+          storeTitle={store_title}
+          storeSubtitle={store_subtitle}
+        />
       </Suspense>
     </div>
   );

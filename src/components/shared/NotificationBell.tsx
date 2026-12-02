@@ -68,9 +68,9 @@ export function NotificationBell({
         aria-expanded={open}
         aria-label="Thông báo tài khoản"
         title="Thông báo của bạn"
-        className="relative inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-white/[0.08] bg-[var(--bg-secondary)] text-zinc-200 transition-colors hover:border-white/20 hover:text-white"
+        className="relative inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-lg border border-white/[0.08] bg-[var(--bg-secondary)] text-zinc-200 transition-colors hover:border-white/20 hover:text-white sm:h-10 sm:w-10"
       >
-        <Bell className="h-4 w-4 text-[var(--accent-primary)]" aria-hidden="true" />
+        <Bell className="h-4 w-4 text-[var(--accent-text)]" aria-hidden="true" />
         {unreadCount > 0 && (
           <span className="absolute -top-1 -right-1 flex h-4 min-w-4 items-center justify-center rounded-full bg-rose-500 px-1 font-mono text-[10px] font-bold text-white tabular-nums">
             {unreadCount > 9 ? "9+" : unreadCount}

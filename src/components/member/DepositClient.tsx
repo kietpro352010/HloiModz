@@ -16,6 +16,7 @@ import {
   Wallet,
 } from "lucide-react";
 import Image from "next/image";
+import Link from "next/link";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   cancelPendingDepositAction,
@@ -177,6 +178,7 @@ export function DepositClient({
       Math.max(minAmount, 50_000 <= maxAmount ? 50_000 : minAmount)
     );
   });
+  const [amountTouched, setAmountTouched] = useState(false);
   const [userNote, setUserNote] = useState<string>("");
   const [submitting, setSubmitting] = useState(false);
   const [checkingStatus, setCheckingStatus] = useState(false);
@@ -197,6 +199,9 @@ export function DepositClient({
   const [nowMs, setNowMs] = useState<number | null>(null);
   const [copiedKey, setCopiedKey] = useState<string | null>(null);
   const copyTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const manualAmountInputRef = useRef<HTMLInputElement | null>(null);
+  const zaloAmountInputRef = useRef<HTMLInputElement | null>(null);
+  const formErrorRef = useRef<HTMLDivElement | null>(null);
 
   useEffect(() => {
     return () => {
@@ -469,129 +474,6 @@ export function DepositClient({
     }
   }
 
-  function parseValidatedAmount(): number | null {
-    const trimmedAmount = amountInput.trim();
-    const numericAmount =
-      trimmedAmount === "" ? Number.NaN : Number(trimmedAmount);
-    const validator = createDepositAmountSchema(minAmount, maxAmount);
-    const parsed = validator.safeParse(numericAmount);
-    if (!parsed.success) {
-      setFormError(parsed.error.issues[0]?.message ?? "Số tiền không hợp lệ.");
-      return null;
-    }
-    return parsed.data;
-  }
-
-  async function handleCreateManualDeposit(
-    e: React.FormEvent<HTMLFormElement>
-  ) {
-    e.preventDefault();
-    setFormError(null);
-    setStatusNotice(null);
-
-    if (pendingCount >= MAX_PENDING_DEPOSITS_PER_USER) {
-      setFormError(
-        `Bạn đang có ${pendingCount} giao dịch chờ duyệt/thanh toán (tối đa ${MAX_PENDING_DEPOSITS_PER_USER}).`
-      );
-      return;
-    }
-
-    const validAmount = parseValidatedAmount();
-    if (validAmount === null) return;
-
-    const trimmedNote = userNote.trim();
-    if (trimmedNote.length > 300) {
-      setFormError("Ghi chú người chuyển tối đa 300 ký tự.");
-      return;
-    }
-
-    setSubmitting(true);
-    try {
-      const res = await createManualDepositAction({
-        amount: validAmount,
-        userNote: trimmedNote,
-      });
-
-      if (!res.ok || !res.deposit) {
-        setFormError(res.message);
-        return;
-      }
-
-      upsertDeposit(res.deposit);
-      setQrDataUrl(null);
-      setActiveDepositId(res.deposit.id);
-      setUserNote("");
-      setNowMs(Date.now());
-      setStatusNotice({
-        type: "success",
-        text: res.message,
-      });
-    } catch {
-      setFormError("Lỗi kết nối máy chủ. Vui lòng thử lại.");
-    } finally {
-      setSubmitting(false);
-    }
-  }
-
-  async function handleCreateZaloPayDeposit(
-    e: React.FormEvent<HTMLFormElement>
-  ) {
-    e.preventDefault();
-    setFormError(null);
-    setStatusNotice(null);
-
-    if (!zalopayConfigured) {
-      setFormError("Chưa cấu hình khóa ZaloPay API");
-      return;
-    }
-
-    if (pendingCount >= MAX_PENDING_DEPOSITS_PER_USER) {
-      setFormError(
-        `Bạn đang có ${pendingCount} giao dịch chờ thanh toán (tối đa ${MAX_PENDING_DEPOSITS_PER_USER}).`
-      );
-      return;
-    }
-
-    const validAmount = parseValidatedAmount();
-    if (validAmount === null) return;
-
-    setSubmitting(true);
-    try {
-      const response = await fetch("/api/payments/zalopay/create", {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-        },
-        body: JSON.stringify({ amount: validAmount }),
-      });
-
-      const payload = (await response.json().catch(() => null)) as {
-        deposit?: Deposit;
-        error?: string;
-      } | null;
-
-      if (!response.ok || !payload?.deposit) {
-        setFormError(
-          payload?.error ?? "Không thể khởi tạo giao dịch ZaloPay."
-        );
-        return;
-      }
-
-      upsertDeposit(payload.deposit);
-      setQrDataUrl(null);
-      setActiveDepositId(payload.deposit.id);
-      setNowMs(Date.now());
-      setStatusNotice({
-        type: "info",
-        text: "Đã tạo đơn nạp tiền ZaloPay. Vui lòng quét mã QR hoặc mở ứng dụng ZaloPay để hoàn tất trong 15 phút.",
-      });
-    } catch {
-      setFormError("Lỗi kết nối máy chủ. Vui lòng thử lại.");
-    } finally {
-      setSubmitting(false);
-    }
-  }
-
   const safeBankQrUrl = isSafeBankQrUrl(resolvedBankInfo.qr_image_url)
     ? resolvedBankInfo.qr_image_url.trim()
     : null;
@@ -652,30 +534,199 @@ export function DepositClient({
     ? activeDeposit!.order_url!
     : null;
 
+  useEffect(() => {
+    if (formError && formErrorRef.current) {
+      formErrorRef.current.scrollIntoView({
+        behavior: "smooth",
+        block: "nearest",
+      });
+    }
+  }, [formError]);
+
+  const liveAmountError = useMemo(() => {
+    const trimmed = amountInput.trim();
+    if (!trimmed) {
+      return "Vui lòng nhập số tiền muốn nạp.";
+    }
+    const numeric = Number(trimmed);
+    if (!Number.isFinite(numeric) || !Number.isInteger(numeric)) {
+      return "Số tiền nạp phải là số nguyên dương (VND).";
+    }
+    if (numeric < minAmount) {
+      return `Số tiền nạp tối thiểu là ${minAmount.toLocaleString("vi-VN")} ₫.`;
+    }
+    if (numeric > maxAmount) {
+      return `Số tiền nạp tối đa mỗi giao dịch là ${maxAmount.toLocaleString("vi-VN")} ₫.`;
+    }
+    if (numeric % 1000 !== 0) {
+      return "Số tiền nạp cần là bội số của 1.000 ₫.";
+    }
+    return null;
+  }, [amountInput, minAmount, maxAmount]);
+
+  function parseValidatedAmount(
+    inputRef?: React.RefObject<HTMLInputElement | null>
+  ): number | null {
+    const trimmedAmount = amountInput.trim();
+    const numericAmount =
+      trimmedAmount === "" ? Number.NaN : Number(trimmedAmount);
+    const validator = createDepositAmountSchema(minAmount, maxAmount);
+    const parsed = validator.safeParse(numericAmount);
+    if (!parsed.success) {
+      const msg =
+        liveAmountError ??
+        parsed.error.issues[0]?.message ??
+        "Số tiền không hợp lệ.";
+      setFormError(msg);
+      inputRef?.current?.focus();
+      return null;
+    }
+    return parsed.data;
+  }
+
+  async function handleCreateManualDeposit(
+    e: React.FormEvent<HTMLFormElement>
+  ) {
+    e.preventDefault();
+    setFormError(null);
+    setStatusNotice(null);
+
+    if (!hasConfiguredBankFields) {
+      setFormError(
+        "Kênh chuyển khoản ngân hàng đang cập nhật thông tin tài khoản, tạm thời chưa thể tạo yêu cầu."
+      );
+      return;
+    }
+
+    if (pendingCount >= MAX_PENDING_DEPOSITS_PER_USER) {
+      setFormError(
+        `Bạn đang có ${pendingCount} giao dịch chờ duyệt/thanh toán (tối đa ${MAX_PENDING_DEPOSITS_PER_USER}).`
+      );
+      return;
+    }
+
+    setAmountTouched(true);
+    const validAmount = parseValidatedAmount(manualAmountInputRef);
+    if (validAmount === null) return;
+
+    const trimmedNote = userNote.trim();
+    if (trimmedNote.length > 300) {
+      setFormError("Ghi chú người chuyển tối đa 300 ký tự.");
+      return;
+    }
+
+    setSubmitting(true);
+    try {
+      const res = await createManualDepositAction({
+        amount: validAmount,
+        userNote: trimmedNote,
+      });
+
+      if (!res.ok || !res.deposit) {
+        setFormError(res.message);
+        return;
+      }
+
+      upsertDeposit(res.deposit);
+      setQrDataUrl(null);
+      setActiveDepositId(res.deposit.id);
+      setUserNote("");
+      setNowMs(Date.now());
+      setStatusNotice({
+        type: "success",
+        text: res.message,
+      });
+    } catch {
+      setFormError("Lỗi kết nối máy chủ. Vui lòng thử lại.");
+    } finally {
+      setSubmitting(false);
+    }
+  }
+
+  async function handleCreateZaloPayDeposit(
+    e: React.FormEvent<HTMLFormElement>
+  ) {
+    e.preventDefault();
+    setFormError(null);
+    setStatusNotice(null);
+
+    if (!zalopayConfigured) {
+      setFormError("Chưa cấu hình khóa ZaloPay API.");
+      return;
+    }
+
+    if (pendingCount >= MAX_PENDING_DEPOSITS_PER_USER) {
+      setFormError(
+        `Bạn đang có ${pendingCount} giao dịch chờ thanh toán (tối đa ${MAX_PENDING_DEPOSITS_PER_USER}).`
+      );
+      return;
+    }
+
+    setAmountTouched(true);
+    const validAmount = parseValidatedAmount(zaloAmountInputRef);
+    if (validAmount === null) return;
+
+    setSubmitting(true);
+    try {
+      const response = await fetch("/api/payments/zalopay/create", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({ amount: validAmount }),
+      });
+
+      const payload = (await response.json().catch(() => null)) as {
+        deposit?: Deposit;
+        error?: string;
+      } | null;
+
+      if (!response.ok || !payload?.deposit) {
+        setFormError(
+          payload?.error ?? "Không thể khởi tạo giao dịch ZaloPay."
+        );
+        return;
+      }
+
+      upsertDeposit(payload.deposit);
+      setQrDataUrl(null);
+      setActiveDepositId(payload.deposit.id);
+      setNowMs(Date.now());
+      setStatusNotice({
+        type: "info",
+        text: "Đã tạo đơn nạp tiền ZaloPay. Vui lòng quét mã QR hoặc mở ứng dụng ZaloPay để hoàn tất trong 15 phút.",
+      });
+    } catch {
+      setFormError("Lỗi kết nối máy chủ. Vui lòng thử lại.");
+    } finally {
+      setSubmitting(false);
+    }
+  }
+
   return (
     <div className="space-y-6">
       <div className="grid gap-6 lg:grid-cols-12">
         {/* Left column: Method Tabs + Deposit Form */}
-        <section className="rounded-2xl border border-white/10 bg-[var(--bg-secondary)] p-5 sm:p-6 lg:col-span-6">
+        <section className="min-w-0 rounded-2xl border border-white/10 bg-[var(--bg-secondary)] p-4 sm:p-6 lg:col-span-6">
           <div className="flex items-start justify-between gap-4 border-b border-white/10 pb-4">
-            <div>
+            <div className="min-w-0">
               <p className="text-xs font-medium uppercase tracking-wider text-slate-400">
                 Số dư ví hiện tại
               </p>
               <p
                 data-testid="wallet-balance"
-                className="mt-1 font-mono text-2xl font-bold text-[var(--accent-primary)] tabular-nums"
+                className="mt-1 font-mono text-2xl font-bold text-[var(--accent-text)] tabular-nums"
               >
                 {balance.toLocaleString("vi-VN")} ₫
               </p>
             </div>
             <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border border-[var(--accent-primary)]/30 bg-[var(--accent-primary)]/15">
-              <Wallet className="h-5 w-5 text-[var(--accent-primary)]" />
+              <Wallet className="h-5 w-5 text-[var(--accent-text)]" aria-hidden="true" />
             </div>
           </div>
 
-          {/* Deposit Method Tabs */}
-          {(zalopayConfigured || !resolvedBankInfo.enabled) && (
+          {/* Deposit Method Tabs (only render when both channels are enabled) */}
+          {zalopayConfigured && resolvedBankInfo.enabled && (
             <div
               role="tablist"
               aria-label="Phương thức nạp tiền"
@@ -691,14 +742,14 @@ export function DepositClient({
                   setActiveTab("manual_bank");
                   setFormError(null);
                 }}
-                className={`flex items-center justify-center gap-2 rounded-xl border px-3 py-2.5 text-xs font-semibold transition ${
+                className={`flex min-h-11 items-center justify-center gap-2 rounded-xl border px-3 py-2.5 text-center text-xs font-semibold leading-snug transition ${
                   activeTab === "manual_bank"
                     ? "border-[var(--accent-primary)] bg-[var(--accent-primary)]/20 text-white"
                     : "border-white/10 bg-[var(--bg-primary)] text-slate-300 hover:border-white/25 hover:text-white"
                 }`}
               >
                 <Building2 className="h-4 w-4 shrink-0" aria-hidden="true" />
-                <span className="truncate">
+                <span>
                   {bankWebhookConfigured
                     ? "Chuyển khoản Ngân hàng VietQR (Tự động)"
                     : "Chuyển khoản Ngân hàng (Admin duyệt tay)"}
@@ -715,14 +766,14 @@ export function DepositClient({
                   setActiveTab("zalopay");
                   setFormError(null);
                 }}
-                className={`flex items-center justify-center gap-2 rounded-xl border px-3 py-2.5 text-xs font-semibold transition ${
+                className={`flex min-h-11 items-center justify-center gap-2 rounded-xl border px-3 py-2.5 text-center text-xs font-semibold leading-snug transition ${
                   activeTab === "zalopay"
                     ? "border-[var(--accent-primary)] bg-[var(--accent-primary)]/20 text-white"
                     : "border-white/10 bg-[var(--bg-primary)] text-slate-300 hover:border-white/25 hover:text-white"
                 }`}
               >
                 <QrCode className="h-4 w-4 shrink-0" aria-hidden="true" />
-                <span className="truncate">ZaloPay QR (Tự động)</span>
+                <span>ZaloPay QR (Tự động)</span>
               </button>
             </div>
           )}
@@ -735,16 +786,6 @@ export function DepositClient({
                 cầu đang chờ xử lý. Vui lòng hoàn tất hoặc hủy bớt yêu cầu cũ
                 trước khi tạo mới.
               </span>
-            </div>
-          )}
-
-          {formError && (
-            <div
-              role="alert"
-              className="mt-4 flex items-start gap-2.5 rounded-xl border border-red-500/30 bg-red-500/10 p-3 text-sm text-red-200"
-            >
-              <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-red-400" />
-              <span>{formError}</span>
             </div>
           )}
 
@@ -873,14 +914,22 @@ export function DepositClient({
                 </div>
               ) : (
                 <div className="flex items-start gap-2.5 rounded-xl border border-amber-500/30 bg-amber-500/10 p-3.5 text-xs text-amber-200">
-                  <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-amber-400" />
-                  <div>
+                  <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-amber-400" aria-hidden="true" />
+                  <div className="space-y-1.5">
                     <p className="font-semibold">
                       Kênh chuyển khoản ngân hàng đang được cập nhật
                     </p>
-                    <p className="mt-0.5 text-amber-200/80">
-                      Thông tin số tài khoản và mã VietQR chưa mở lúc này. Bạn có thể chọn ZaloPay hoặc liên hệ Hỗ trợ để được hướng dẫn nạp số dư.
+                    <p className="text-amber-200/85 leading-relaxed">
+                      {zalopayConfigured
+                        ? "Thông tin số tài khoản ngân hàng chưa mở lúc này. Bạn có thể chọn ZaloPay QR hoặc liên hệ Trung tâm hỗ trợ để được hướng dẫn nạp số dư."
+                        : "Thông tin số tài khoản và mã VietQR chưa được bật lúc này, nên nút tạo yêu cầu nạp tiền tạm khóa. Vui lòng liên hệ Trung tâm hỗ trợ để được hướng dẫn trực tiếp."}
                     </p>
+                    <Link
+                      href="/support"
+                      className="inline-flex min-h-9 items-center gap-1.5 rounded-lg border border-amber-400/35 bg-amber-500/15 px-3 py-1.5 text-xs font-semibold text-amber-100 transition hover:bg-amber-500/25"
+                    >
+                      <span>Mở Trung tâm hỗ trợ</span>
+                    </Link>
                   </div>
                 </div>
               )}
@@ -970,7 +1019,7 @@ export function DepositClient({
               )}
 
               {/* Manual Deposit Request Form */}
-              <form onSubmit={handleCreateManualDeposit} className="space-y-4">
+              <form noValidate onSubmit={handleCreateManualDeposit} className="space-y-4">
                 <div className="space-y-2">
                   <label
                     htmlFor="manual-deposit-amount"
@@ -979,6 +1028,7 @@ export function DepositClient({
                     Số tiền muốn nạp (VND)
                   </label>
                   <input
+                    ref={manualAmountInputRef}
                     id="manual-deposit-amount"
                     type="number"
                     inputMode="numeric"
@@ -986,13 +1036,33 @@ export function DepositClient({
                     max={maxAmount}
                     step={1000}
                     value={amountInput}
-                    onChange={(e) => setAmountInput(e.target.value)}
+                    aria-invalid={Boolean(amountTouched && liveAmountError)}
+                    aria-describedby={
+                      amountTouched && liveAmountError
+                        ? "manual-deposit-amount-error"
+                        : undefined
+                    }
+                    onChange={(e) => {
+                      setAmountInput(e.target.value);
+                      setAmountTouched(true);
+                      if (formError) setFormError(null);
+                    }}
                     className="w-full rounded-xl border border-white/10 bg-[var(--bg-primary)] px-3.5 py-2.5 font-mono text-base text-[var(--text-primary)] placeholder:text-slate-500 focus:border-[var(--accent-primary)] focus:outline-none focus:ring-1 focus:ring-[var(--accent-primary)]"
                   />
-                  <p className="text-xs text-slate-400">
-                    Hạn mức: {minAmount.toLocaleString("vi-VN")} ₫ –{" "}
-                    {maxAmount.toLocaleString("vi-VN")} ₫
-                  </p>
+                  {amountTouched && liveAmountError ? (
+                    <p
+                      id="manual-deposit-amount-error"
+                      role="alert"
+                      className="text-xs font-medium text-red-300"
+                    >
+                      {liveAmountError}
+                    </p>
+                  ) : (
+                    <p className="text-xs text-slate-400">
+                      Hạn mức: {minAmount.toLocaleString("vi-VN")} ₫ –{" "}
+                      {maxAmount.toLocaleString("vi-VN")} ₫ (bội số 1.000 ₫)
+                    </p>
+                  )}
                 </div>
 
                 {presetOptions.length > 0 && (
@@ -1007,8 +1077,12 @@ export function DepositClient({
                           <button
                             key={preset}
                             type="button"
-                            onClick={() => setAmountInput(String(preset))}
-                            className={`rounded-xl border px-2.5 py-2 font-mono text-xs font-medium transition ${
+                            onClick={() => {
+                              setAmountInput(String(preset));
+                              setAmountTouched(true);
+                              if (formError) setFormError(null);
+                            }}
+                            className={`min-h-11 rounded-xl border px-2.5 py-2 font-mono text-xs font-medium transition ${
                               selected
                                 ? "border-[var(--accent-primary)] bg-[var(--accent-primary)]/20 text-white"
                                 : "border-white/10 bg-[var(--bg-primary)] text-slate-300 hover:border-white/25"
@@ -1044,12 +1118,32 @@ export function DepositClient({
                   </p>
                 </div>
 
+                {formError && (
+                  <div
+                    ref={formErrorRef}
+                    role="alert"
+                    aria-live="assertive"
+                    className="flex items-start gap-2.5 rounded-xl border border-red-500/30 bg-red-500/10 p-3 text-xs text-red-200 sm:text-sm"
+                  >
+                    <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-red-400" aria-hidden="true" />
+                    <span>{formError}</span>
+                  </div>
+                )}
+
+                {!hasConfiguredBankFields && (
+                  <p className="text-xs font-medium text-amber-300">
+                    Nút tạo yêu cầu đang tạm khóa do kênh chuyển khoản ngân hàng chưa được quản trị viên kích hoạt số tài khoản.
+                  </p>
+                )}
+
                 <button
                   type="submit"
                   disabled={
-                    submitting || pendingCount >= MAX_PENDING_DEPOSITS_PER_USER
+                    submitting ||
+                    !hasConfiguredBankFields ||
+                    pendingCount >= MAX_PENDING_DEPOSITS_PER_USER
                   }
-                  className="inline-flex w-full items-center justify-center gap-2 rounded-xl bg-[var(--accent-primary)] px-4 py-2.5 text-sm font-semibold text-white transition hover:brightness-110 disabled:cursor-not-allowed disabled:opacity-50"
+                  className="inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-xl bg-[var(--accent-solid)] px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-violet-500 disabled:cursor-not-allowed disabled:opacity-50"
                 >
                   {submitting ? (
                     <>
@@ -1058,7 +1152,7 @@ export function DepositClient({
                     </>
                   ) : (
                     <>
-                      <Send className="h-4 w-4" />
+                      <Send className="h-4 w-4" aria-hidden="true" />
                       <span>
                         {bankWebhookConfigured
                           ? "Tạo mã VietQR nạp tiền (Tự động)"
@@ -1093,7 +1187,7 @@ export function DepositClient({
                 </div>
               )}
 
-              <form onSubmit={handleCreateZaloPayDeposit} className="space-y-4">
+              <form noValidate onSubmit={handleCreateZaloPayDeposit} className="space-y-4">
                 <div className="space-y-2">
                   <label
                     htmlFor="deposit-amount"
@@ -1102,6 +1196,7 @@ export function DepositClient({
                     Số tiền muốn nạp (VND)
                   </label>
                   <input
+                    ref={zaloAmountInputRef}
                     id="deposit-amount"
                     type="number"
                     inputMode="numeric"
@@ -1109,13 +1204,33 @@ export function DepositClient({
                     max={maxAmount}
                     step={1000}
                     value={amountInput}
-                    onChange={(e) => setAmountInput(e.target.value)}
+                    aria-invalid={Boolean(amountTouched && liveAmountError)}
+                    aria-describedby={
+                      amountTouched && liveAmountError
+                        ? "zalopay-deposit-amount-error"
+                        : undefined
+                    }
+                    onChange={(e) => {
+                      setAmountInput(e.target.value);
+                      setAmountTouched(true);
+                      if (formError) setFormError(null);
+                    }}
                     className="w-full rounded-xl border border-white/10 bg-[var(--bg-primary)] px-3.5 py-2.5 font-mono text-base text-[var(--text-primary)] placeholder:text-slate-500 focus:border-[var(--accent-primary)] focus:outline-none focus:ring-1 focus:ring-[var(--accent-primary)]"
                   />
-                  <p className="text-xs text-slate-400">
-                    Hạn mức: {minAmount.toLocaleString("vi-VN")} ₫ –{" "}
-                    {maxAmount.toLocaleString("vi-VN")} ₫
-                  </p>
+                  {amountTouched && liveAmountError ? (
+                    <p
+                      id="zalopay-deposit-amount-error"
+                      role="alert"
+                      className="text-xs font-medium text-red-300"
+                    >
+                      {liveAmountError}
+                    </p>
+                  ) : (
+                    <p className="text-xs text-slate-400">
+                      Hạn mức: {minAmount.toLocaleString("vi-VN")} ₫ –{" "}
+                      {maxAmount.toLocaleString("vi-VN")} ₫ (bội số 1.000 ₫)
+                    </p>
+                  )}
                 </div>
 
                 {presetOptions.length > 0 && (
@@ -1130,8 +1245,12 @@ export function DepositClient({
                           <button
                             key={preset}
                             type="button"
-                            onClick={() => setAmountInput(String(preset))}
-                            className={`rounded-xl border px-2.5 py-2 font-mono text-xs font-medium transition ${
+                            onClick={() => {
+                              setAmountInput(String(preset));
+                              setAmountTouched(true);
+                              if (formError) setFormError(null);
+                            }}
+                            className={`min-h-11 rounded-xl border px-2.5 py-2 font-mono text-xs font-medium transition ${
                               selected
                                 ? "border-[var(--accent-primary)] bg-[var(--accent-primary)]/20 text-white"
                                 : "border-white/10 bg-[var(--bg-primary)] text-slate-300 hover:border-white/25"
@@ -1145,6 +1264,18 @@ export function DepositClient({
                   </div>
                 )}
 
+                {formError && (
+                  <div
+                    ref={formErrorRef}
+                    role="alert"
+                    aria-live="assertive"
+                    className="flex items-start gap-2.5 rounded-xl border border-red-500/30 bg-red-500/10 p-3 text-xs text-red-200 sm:text-sm"
+                  >
+                    <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-red-400" aria-hidden="true" />
+                    <span>{formError}</span>
+                  </div>
+                )}
+
                 <button
                   type="submit"
                   disabled={
@@ -1152,7 +1283,7 @@ export function DepositClient({
                     !zalopayConfigured ||
                     pendingCount >= MAX_PENDING_DEPOSITS_PER_USER
                   }
-                  className="inline-flex w-full items-center justify-center gap-2 rounded-xl bg-[var(--accent-primary)] px-4 py-2.5 text-sm font-semibold text-white transition hover:brightness-110 disabled:cursor-not-allowed disabled:opacity-50"
+                  className="inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-xl bg-[var(--accent-solid)] px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-violet-500 disabled:cursor-not-allowed disabled:opacity-50"
                 >
                   {submitting ? (
                     <>
@@ -1161,7 +1292,7 @@ export function DepositClient({
                     </>
                   ) : (
                     <>
-                      <QrCode className="h-4 w-4" />
+                      <QrCode className="h-4 w-4" aria-hidden="true" />
                       <span>Tạo mã nạp ZaloPay</span>
                     </>
                   )}
@@ -1172,14 +1303,20 @@ export function DepositClient({
         </section>
 
         {/* Right column: Active Deposit Detail Panel */}
-        <section className="rounded-2xl border border-white/10 bg-[var(--bg-secondary)] p-5 sm:p-6 lg:col-span-6">
-          <div className="flex items-center justify-between gap-3 border-b border-white/10 pb-4">
+        <section className="min-w-0 rounded-2xl border border-white/10 bg-[var(--bg-secondary)] p-4 sm:p-6 lg:col-span-6">
+          <div className="flex flex-wrap items-center justify-between gap-3 border-b border-white/10 pb-4">
             <h2 className="text-base font-bold text-[var(--text-primary)]">
-              {activeDeposit?.provider === "manual_bank"
-                ? bankWebhookConfigured
-                  ? "Chi tiết nạp VietQR"
-                  : "Chi tiết chuyển khoản duyệt tay"
-                : "Chi tiết thanh toán ZaloPay"}
+              {activeDeposit
+                ? activeDeposit.provider === "manual_bank"
+                  ? bankWebhookConfigured
+                    ? "Chi tiết nạp VietQR"
+                    : "Chi tiết chuyển khoản duyệt tay"
+                  : "Chi tiết thanh toán ZaloPay"
+                : activeTab === "manual_bank"
+                  ? bankWebhookConfigured
+                    ? "Chi tiết chuyển khoản VietQR"
+                    : "Chi tiết chuyển khoản ngân hàng"
+                  : "Chi tiết thanh toán ZaloPay"}
             </h2>
             {activeDeposit && (
               <span
@@ -1191,18 +1328,28 @@ export function DepositClient({
           </div>
 
           {!activeDeposit ? (
-            <div className="flex min-h-[260px] flex-col items-center justify-center text-center">
+            <div className="flex min-h-[260px] flex-col items-center justify-center px-2 text-center">
               <div className="mb-3 flex h-12 w-12 items-center justify-center rounded-2xl border border-white/10 bg-[var(--bg-primary)]">
-                <QrCode className="h-6 w-6 text-[var(--accent-primary)]" />
+                <QrCode className="h-6 w-6 text-[var(--accent-text)]" aria-hidden="true" />
               </div>
               <p className="text-sm font-medium text-slate-200">
                 Chưa có giao dịch đang mở
               </p>
-              <p className="mt-1 max-w-xs text-xs text-slate-400">
-                {zalopayConfigured
-                  ? "Tạo yêu cầu nạp tiền chuyển khoản hoặc mã QR ZaloPay ở cột bên trái, hoặc chọn một giao dịch trong lịch sử bên dưới."
-                  : "Tạo yêu cầu nạp tiền chuyển khoản VietQR ở cột bên trái, hoặc chọn một giao dịch trong lịch sử bên dưới."}
+              <p className="mt-1.5 max-w-sm text-xs leading-relaxed text-slate-400">
+                {activeTab === "zalopay"
+                  ? "Chọn mệnh giá hoặc nhập số tiền ở cột bên trái và bấm Tạo mã nạp ZaloPay để mở mã QR thanh toán tự động (hiệu lực 15 phút), hoặc chọn một giao dịch trong lịch sử bên dưới."
+                  : !hasConfiguredBankFields
+                    ? "Hệ thống đang cập nhật thông tin tài khoản ngân hàng nhận tiền. Sau khi mở kênh nạp, mã VietQR tự điền số tiền và nội dung chuyển khoản sẽ hiển thị tại đây."
+                    : "Nhập số tiền ở cột bên trái và bấm Tạo yêu cầu nạp tiền để nhận mã VietQR kèm nội dung chuyển khoản đối soát, hoặc chọn một giao dịch trong lịch sử bên dưới."}
               </p>
+              {activeTab === "manual_bank" && !hasConfiguredBankFields && (
+                <Link
+                  href="/support"
+                  className="mt-4 inline-flex min-h-11 items-center rounded-xl border border-white/15 bg-[var(--bg-primary)] px-4 py-2 text-xs font-semibold text-zinc-200 transition hover:border-white/30 hover:text-white"
+                >
+                  Liên hệ Trung tâm hỗ trợ
+                </Link>
+              )}
             </div>
           ) : (
             <div className="mt-5 space-y-4">

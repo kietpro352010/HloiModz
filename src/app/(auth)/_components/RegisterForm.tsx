@@ -194,10 +194,10 @@ export function RegisterForm() {
         <button
           type="submit"
           disabled={isPending}
-          className="inline-flex w-full items-center justify-center gap-2 rounded-xl bg-[#8B5CF6] px-4 py-2.5 text-sm font-semibold text-white transition hover:brightness-110 disabled:cursor-not-allowed disabled:opacity-60"
+          className="inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-xl bg-[var(--accent-solid)] px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-violet-500 disabled:cursor-not-allowed disabled:opacity-60"
         >
           <span>{isPending ? "Đang tạo tài khoản..." : "Đăng ký"}</span>
-          <ArrowRight className="h-4 w-4" />
+          <ArrowRight className="h-4 w-4" aria-hidden="true" />
         </button>
       </form>
 
@@ -205,7 +205,7 @@ export function RegisterForm() {
         Đã có tài khoản?{" "}
         <Link
           href="/login"
-          className="font-medium text-[#8B5CF6] hover:text-violet-300"
+          className="font-medium text-[var(--accent-text)] hover:text-violet-300"
         >
           Đăng nhập
         </Link>

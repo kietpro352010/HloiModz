@@ -167,7 +167,7 @@ export function HeroWorkflowVideoPanel({
             aria-hidden="true"
           />
           <p className="truncate text-xs font-medium text-zinc-200">
-            {caption?.trim() || "Quy trình giao Key 1 giây (Studio Loop)"}
+            {caption?.trim() || "Minh họa quy trình mua & nhận Key"}
           </p>
         </div>
 
@@ -176,9 +176,9 @@ export function HeroWorkflowVideoPanel({
             <button
               type="button"
               onClick={onSwitchInteractive}
-              className="rounded-md border border-white/15 bg-white/[0.04] px-2 py-0.5 text-[11px] font-medium text-zinc-200 transition hover:border-white/30 hover:text-white"
+              className="inline-flex min-h-11 items-center rounded-md border border-white/15 bg-white/[0.04] px-2.5 py-1 text-[11px] font-medium text-zinc-200 transition hover:border-white/30 hover:text-white sm:min-h-8"
             >
-              3 Bước tương tác
+              Xem 3 bước
             </button>
           )}
           {!reducedMotion && (
@@ -188,7 +188,7 @@ export function HeroWorkflowVideoPanel({
               aria-label={
                 pausedByUser ? "Phát video quy trình" : "Tạm dừng video quy trình"
               }
-              className="inline-flex items-center gap-1 rounded-md border border-white/15 bg-white/[0.05] px-2 py-0.5 text-[11px] font-medium text-zinc-200 transition hover:border-[var(--accent-primary)]/60 hover:text-white focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent-primary)]"
+              className="inline-flex min-h-11 items-center gap-1 rounded-md border border-white/15 bg-white/[0.05] px-2.5 py-1 text-[11px] font-medium text-zinc-200 transition hover:border-[var(--accent-primary)]/60 hover:text-white focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent-primary)] sm:min-h-8"
             >
               {pausedByUser ? (
                 <>
@@ -290,14 +290,14 @@ export function HeroLivePreview({
   return (
     <div className="relative overflow-hidden rounded-2xl border border-white/[0.1] bg-[var(--bg-secondary)] shadow-2xl shadow-black/50">
       {/* Header Bar */}
-      <div className="flex items-center justify-between gap-2 border-b border-white/[0.08] bg-[var(--bg-primary)]/90 px-4 py-3">
+      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-white/[0.08] bg-[var(--bg-primary)]/90 px-4 py-2.5 sm:py-3">
         <div className="flex min-w-0 items-center gap-2">
-          <div className="flex items-center gap-1.5" aria-hidden="true">
+          <div className="hidden items-center gap-1.5 sm:flex" aria-hidden="true">
             <span className="h-2.5 w-2.5 rounded-full bg-zinc-600" />
             <span className="h-2.5 w-2.5 rounded-full bg-zinc-600" />
             <span className="h-2.5 w-2.5 rounded-full bg-zinc-600" />
           </div>
-          <p className="truncate text-xs font-medium text-zinc-300">
+          <p className="text-xs font-medium text-zinc-200">
             Trải nghiệm mua &amp; nhận License Key
           </p>
         </div>
@@ -306,13 +306,13 @@ export function HeroLivePreview({
           <button
             type="button"
             onClick={() => setViewMode("video")}
-            className="inline-flex items-center gap-1 rounded-md border border-white/15 bg-white/[0.04] px-2 py-0.5 text-[10px] font-semibold text-zinc-200 transition hover:border-[var(--accent-primary)]/50 hover:text-white"
+            className="inline-flex min-h-11 items-center gap-1 rounded-md border border-white/15 bg-white/[0.04] px-2.5 py-1 text-[11px] font-semibold text-zinc-200 transition hover:border-[var(--accent-primary)]/50 hover:text-white sm:min-h-8"
           >
-            <Film className="h-3 w-3 text-[var(--accent-primary)]" aria-hidden="true" />
-            <span>Video Loop</span>
+            <Film className="h-3.5 w-3.5 text-[var(--accent-text)]" aria-hidden="true" />
+            <span>Xem video</span>
           </button>
-          <span className="shrink-0 rounded-md border border-[var(--accent-primary)]/30 bg-[var(--accent-primary)]/15 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wider text-violet-200">
-            24/7 Tự động
+          <span className="shrink-0 rounded-md border border-[var(--accent-primary)]/30 bg-[var(--accent-primary)]/15 px-2 py-1 text-[10px] font-semibold uppercase tracking-wider text-violet-200">
+            Ví &amp; Giao Key
           </span>
         </div>
       </div>
@@ -334,7 +334,7 @@ export function HeroLivePreview({
               aria-selected={isSelected}
               aria-controls={`${baseId}-panel-${tab.key}`}
               onClick={() => setActiveTab(tab.key)}
-              className={`relative min-w-0 whitespace-nowrap rounded-xl px-2 py-2 text-center text-[11px] font-semibold transition-colors ${
+              className={`relative min-h-11 min-w-0 whitespace-nowrap rounded-xl px-2 py-2 text-center text-[11px] font-semibold transition-colors ${
                 isSelected
                   ? "text-white"
                   : "text-zinc-400 hover:bg-white/[0.04] hover:text-zinc-200"
@@ -400,22 +400,22 @@ export function HeroLivePreview({
                   <span>VietQR &amp; ZaloPay tiện lợi</span>
                 </div>
                 <p className="text-sm font-semibold text-[var(--text-primary)]">
-                  Nạp số dư ví nhanh chóng, 0₫ phụ phí
+                  Nạp số dư ví rõ ràng, 0₫ phụ phí
                 </p>
                 <p className="text-xs leading-relaxed text-zinc-400">
-                  Quét mã QR hoặc chuyển khoản theo nội dung gợi ý để nạp ví và sử dụng ngay trên toàn hệ thống.
+                  Hỗ trợ chuyển khoản VietQR (duyệt trong giờ trực 08:00–23:00) hoặc cổng ZaloPay tự động khi mở.
                 </p>
               </div>
             </div>
 
             <div className="grid gap-2 sm:grid-cols-2">
               <div className="flex items-center gap-2 rounded-xl border border-white/[0.08] bg-[var(--bg-primary)]/60 px-3 py-2 text-xs text-zinc-300">
-                <ShieldCheck className="h-4 w-4 shrink-0 text-[var(--accent-primary)]" aria-hidden="true" />
-                <span>Đối soát giao dịch chính xác</span>
+                <ShieldCheck className="h-4 w-4 shrink-0 text-[var(--accent-text)]" aria-hidden="true" />
+                <span>Đối soát mã giao dịch chính xác</span>
               </div>
               <div className="flex items-center gap-2 rounded-xl border border-white/[0.08] bg-[var(--bg-primary)]/60 px-3 py-2 text-xs text-zinc-300">
                 <RefreshCw className="h-4 w-4 shrink-0 text-emerald-400" aria-hidden="true" />
-                <span>Cập nhật số dư 24/7</span>
+                <span>Mua bằng ví giao key 24/7</span>
               </div>
             </div>
           </div>

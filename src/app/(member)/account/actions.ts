@@ -9,6 +9,10 @@ import type { Database } from "@/lib/supabase/types";
 import { getPublicSupabaseEnv } from "@/lib/supabase/url";
 import { checkRateLimit } from "@/lib/utils/rate-limit";
 import {
+  WEAK_PASSWORD_ERROR,
+  isWeakCommonPassword,
+} from "@/lib/validation/auth";
+import {
   profileUpdateSchema,
   type ProfileUpdateInput,
 } from "@/lib/validation/payment";
@@ -46,7 +50,10 @@ const changePasswordSchema = z
       .string()
       .trim()
       .min(8, "Mật khẩu mới phải có ít nhất 8 ký tự.")
-      .max(128, "Mật khẩu mới tối đa 128 ký tự."),
+      .max(128, "Mật khẩu mới tối đa 128 ký tự.")
+      .refine((val) => !isWeakCommonPassword(val), {
+        message: WEAK_PASSWORD_ERROR,
+      }),
     confirmPassword: z
       .string()
       .trim()

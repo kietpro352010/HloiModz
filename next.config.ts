@@ -55,12 +55,17 @@ const nextConfig: NextConfig = {
       {
         source: "/status",
         destination: "/store",
-        permanent: false,
+        permanent: true,
+      },
+      {
+        source: "/free",
+        destination: "/store",
+        permanent: true,
       },
       {
         source: "/free/:slug*",
         destination: "/store",
-        permanent: false,
+        permanent: true,
       },
     ];
   },

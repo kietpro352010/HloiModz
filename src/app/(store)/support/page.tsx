@@ -19,6 +19,7 @@ import {
 import type { Metadata } from "next";
 import Link from "next/link";
 import type { ReactNode } from "react";
+import { BreadcrumbNav } from "@/components/shared/BreadcrumbNav";
 import { MarkdownContent } from "@/components/shared/MarkdownContent";
 import { getSiteSettings } from "@/lib/settings/site-settings";
 
@@ -117,7 +118,7 @@ export default async function SupportPage() {
     {
       href: "/deposit",
       title: "Nạp tiền vào ví",
-      description: "Nạp ví nhanh qua chuyển khoản VietQR hoặc cổng ZaloPay 24/7.",
+      description: "Chuyển khoản VietQR đối soát trong giờ trực hoặc ZaloPay QR tự động (khi bật).",
       icon: Wallet,
       accentClass: "text-emerald-300 border-emerald-500/30 bg-emerald-500/12",
     },
@@ -220,6 +221,14 @@ export default async function SupportPage() {
 
   return (
     <div className="mx-auto max-w-6xl space-y-6 px-4 py-8 sm:px-6 sm:py-10">
+      <BreadcrumbNav
+        items={[
+          { label: "Trang chủ", href: "/" },
+          { label: "Trung tâm hỗ trợ" },
+        ]}
+        includeJsonLd
+      />
+
       {/* Support Hero Header */}
       <section className="rounded-2xl border border-white/[0.08] bg-[var(--bg-secondary)] p-6 sm:p-7">
         <div className="flex flex-col justify-between gap-6 lg:flex-row lg:items-center">

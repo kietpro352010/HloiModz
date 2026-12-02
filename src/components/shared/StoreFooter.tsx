@@ -1,6 +1,6 @@
 "use client";
 
-import { ExternalLink, Mail, Music2, ShieldCheck } from "lucide-react";
+import { ExternalLink, Headphones, LifeBuoy, Mail, Music2, ShieldCheck } from "lucide-react";
 import Image from "next/image";
 import Link from "next/link";
 
@@ -15,6 +15,8 @@ export interface StoreFooterProps {
   youtubeUrl?: string;
   zaloUrl?: string;
   tiktokUrl?: string;
+  workingHoursStart?: string;
+  workingHoursEnd?: string;
   footerSettings?: {
     copyright_text?: string;
     compliance_note?: string;
@@ -57,6 +59,8 @@ export function StoreFooter({
   youtubeUrl = "",
   zaloUrl = "",
   tiktokUrl = "",
+  workingHoursStart = "08:00",
+  workingHoursEnd = "23:00",
   footerSettings,
   hasActiveMusicTracks = false,
   musicWidgetEnabled = false,
@@ -64,8 +68,11 @@ export function StoreFooter({
 }: StoreFooterProps) {
   const safeLogoUrl = isSafeLogoUrl(logoUrl) ? logoUrl : null;
   const customFooterLinks = footerSettings?.custom_links ?? [];
+  const hoursStart = workingHoursStart?.trim() || "08:00";
+  const hoursEnd = workingHoursEnd?.trim() || "23:00";
   const copyrightText =
-    footerSettings?.copyright_text?.trim() || "Giao License Key tự động 24/7.";
+    footerSettings?.copyright_text?.trim() ||
+    `Giao Key tự động qua số dư ví 24/7 · Trực duyệt chuyển khoản & hỗ trợ ${hoursStart}–${hoursEnd} (GMT+7).`;
   const complianceNote =
     footerSettings?.compliance_note?.trim() ||
     "Tuân thủ bảo vệ dữ liệu cá nhân theo Nghị định 13/2023/NĐ-CP.";
@@ -95,7 +102,7 @@ export function StoreFooter({
                   />
                 </span>
               ) : (
-                <ShieldCheck className="h-4 w-4 text-[var(--accent-primary)]" aria-hidden="true" />
+                <ShieldCheck className="h-4 w-4 text-[var(--accent-text)]" aria-hidden="true" />
               )}
               <span>{storeName}</span>
             </Link>
@@ -104,84 +111,74 @@ export function StoreFooter({
               <button
                 type="button"
                 onClick={handleEnableMusic}
-                className="inline-flex items-center gap-1.5 rounded-xl border border-white/10 bg-[var(--bg-primary)] px-3 py-1.5 text-xs font-medium text-slate-300 transition-colors hover:border-[var(--accent-primary)]/50 hover:text-white"
+                className="inline-flex min-h-10 items-center gap-1.5 rounded-xl border border-white/10 bg-[var(--bg-primary)] px-3 py-1.5 text-xs font-medium text-slate-300 transition-colors hover:border-[var(--accent-primary)]/50 hover:text-white"
               >
-                <Music2 className="h-3.5 w-3.5 text-[var(--accent-primary)]" aria-hidden="true" />
+                <Music2 className="h-3.5 w-3.5 text-[var(--accent-text)]" aria-hidden="true" />
                 <span>Mở trình phát nhạc</span>
               </button>
             )}
           </div>
 
-          <div className="space-y-2.5">
+          <div className="space-y-2">
             <h2 className="text-xs font-semibold uppercase tracking-wider text-slate-200">
               Cửa hàng &amp; Ví
             </h2>
-            <ul className="space-y-2 text-xs text-slate-400">
+            <ul className="space-y-0.5 text-xs text-slate-400">
               <li>
-                <Link href="/store" className="transition-colors hover:text-white">
+                <Link href="/store" className="inline-flex min-h-9 items-center py-1 transition-colors hover:text-white">
                   Danh mục License Key
                 </Link>
               </li>
               <li>
-                <Link href="/deposit" className="transition-colors hover:text-white">
+                <Link href="/deposit" className="inline-flex min-h-9 items-center py-1 transition-colors hover:text-white">
                   Nạp tiền vào ví
                 </Link>
               </li>
               <li>
-                <Link href="/orders" className="transition-colors hover:text-white">
+                <Link href="/orders" className="inline-flex min-h-9 items-center py-1 transition-colors hover:text-white">
                   Lịch sử đơn hàng
                 </Link>
               </li>
               <li>
-                <Link href="/library" className="transition-colors hover:text-white">
+                <Link href="/library" className="inline-flex min-h-9 items-center py-1 transition-colors hover:text-white">
                   Kho đã mua &amp; Tải xuống
                 </Link>
               </li>
               <li>
-                <Link href="/account" className="transition-colors hover:text-white">
+                <Link href="/account" className="inline-flex min-h-9 items-center py-1 transition-colors hover:text-white">
                   Tài khoản thành viên
                 </Link>
               </li>
             </ul>
           </div>
 
-          <div className="space-y-2.5">
+          <div className="space-y-2">
             <h2 className="text-xs font-semibold uppercase tracking-wider text-slate-200">
               Chính sách &amp; Pháp lý
             </h2>
-            <ul className="space-y-2 text-xs text-slate-400">
+            <ul className="space-y-0.5 text-xs text-slate-400">
               <li>
-                <Link href="/support" className="transition-colors hover:text-white">
-                  Trung tâm hỗ trợ
-                </Link>
-              </li>
-              <li>
-                <Link href="/tickets" className="transition-colors hover:text-white">
-                  Ticket bảo hành / hỗ trợ
-                </Link>
-              </li>
-              <li>
-                <Link href="/terms" className="transition-colors hover:text-white">
+                <Link href="/terms" className="inline-flex min-h-9 items-center py-1 transition-colors hover:text-white">
                   Điều khoản sử dụng
                 </Link>
               </li>
               <li>
-                <Link href="/privacy" className="transition-colors hover:text-white">
+                <Link href="/privacy" className="inline-flex min-h-9 items-center py-1 transition-colors hover:text-white">
                   Chính sách bảo mật
                 </Link>
               </li>
               <li>
-                <Link href="/refund-policy" className="transition-colors hover:text-white">
+                <Link href="/refund-policy" className="inline-flex min-h-9 items-center py-1 transition-colors hover:text-white">
                   Chính sách hoàn tiền
                 </Link>
               </li>
               <li>
-                <a href="/llms.txt" className="transition-colors hover:text-white">
+                <a href="/llms.txt" className="inline-flex min-h-9 items-center py-1 transition-colors hover:text-white">
                   Tài liệu AI (llms.txt)
                 </a>
               </li>
               <li>
-                <a href="/llms-full.txt" className="transition-colors hover:text-white">
+                <a href="/llms-full.txt" className="inline-flex min-h-9 items-center py-1 transition-colors hover:text-white">
                   Mục lục đầy đủ (llms-full.txt)
                 </a>
               </li>
@@ -192,13 +189,13 @@ export function StoreFooter({
                       href={item.href}
                       target="_blank"
                       rel="noopener noreferrer"
-                      className="inline-flex items-center gap-1 transition-colors hover:text-white"
+                      className="inline-flex min-h-9 items-center gap-1 py-1 transition-colors hover:text-white"
                     >
                       <span>{item.label}</span>
                       <ExternalLink className="h-3 w-3 opacity-70" aria-hidden="true" />
                     </a>
                   ) : (
-                    <Link href={item.href} className="transition-colors hover:text-white">
+                    <Link href={item.href} className="inline-flex min-h-9 items-center py-1 transition-colors hover:text-white">
                       {item.label}
                     </Link>
                   )}
@@ -207,18 +204,30 @@ export function StoreFooter({
             </ul>
           </div>
 
-          <div className="space-y-2.5">
+          <div className="space-y-2">
             <h2 className="text-xs font-semibold uppercase tracking-wider text-slate-200">
               Liên hệ hỗ trợ
             </h2>
-            <ul className="space-y-2 text-xs text-slate-400">
+            <ul className="space-y-0.5 text-xs text-slate-400">
+              <li>
+                <Link href="/support" className="inline-flex min-h-9 items-center gap-1.5 py-1 transition-colors hover:text-white">
+                  <Headphones className="h-3.5 w-3.5 shrink-0 text-[var(--accent-text)]" aria-hidden="true" />
+                  <span>Trung tâm hỗ trợ ({hoursStart}–{hoursEnd})</span>
+                </Link>
+              </li>
+              <li>
+                <Link href="/tickets" className="inline-flex min-h-9 items-center gap-1.5 py-1 transition-colors hover:text-white">
+                  <LifeBuoy className="h-3.5 w-3.5 shrink-0 text-indigo-300" aria-hidden="true" />
+                  <span>Gửi Ticket bảo hành đơn hàng</span>
+                </Link>
+              </li>
               {supportEmail && (
                 <li>
                   <a
                     href={`mailto:${supportEmail}`}
-                    className="inline-flex items-center gap-1.5 transition-colors hover:text-white"
+                    className="inline-flex min-h-9 items-center gap-1.5 py-1 transition-colors hover:text-white"
                   >
-                    <Mail className="h-3.5 w-3.5 text-[var(--accent-primary)]" aria-hidden="true" />
+                    <Mail className="h-3.5 w-3.5 shrink-0 text-[var(--accent-text)]" aria-hidden="true" />
                     <span className="break-all">{supportEmail}</span>
                   </a>
                 </li>
@@ -229,9 +238,9 @@ export function StoreFooter({
                     href={discordUrl}
                     target="_blank"
                     rel="noopener noreferrer"
-                    className="inline-flex items-center gap-1.5 transition-colors hover:text-white"
+                    className="inline-flex min-h-9 items-center gap-1.5 py-1 transition-colors hover:text-white"
                   >
-                    <ExternalLink className="h-3.5 w-3.5 text-[var(--accent-secondary)]" aria-hidden="true" />
+                    <ExternalLink className="h-3.5 w-3.5 shrink-0 text-indigo-300" aria-hidden="true" />
                     <span>Discord cộng đồng</span>
                   </a>
                 </li>
@@ -242,9 +251,9 @@ export function StoreFooter({
                     href={telegramUrl}
                     target="_blank"
                     rel="noopener noreferrer"
-                    className="inline-flex items-center gap-1.5 transition-colors hover:text-white"
+                    className="inline-flex min-h-9 items-center gap-1.5 py-1 transition-colors hover:text-white"
                   >
-                    <ExternalLink className="h-3.5 w-3.5 text-[var(--accent-secondary)]" aria-hidden="true" />
+                    <ExternalLink className="h-3.5 w-3.5 shrink-0 text-indigo-300" aria-hidden="true" />
                     <span>Telegram hỗ trợ</span>
                   </a>
                 </li>
@@ -255,9 +264,9 @@ export function StoreFooter({
                     href={facebookUrl}
                     target="_blank"
                     rel="noopener noreferrer"
-                    className="inline-flex items-center gap-1.5 transition-colors hover:text-white"
+                    className="inline-flex min-h-9 items-center gap-1.5 py-1 transition-colors hover:text-white"
                   >
-                    <ExternalLink className="h-3.5 w-3.5 text-[var(--accent-secondary)]" aria-hidden="true" />
+                    <ExternalLink className="h-3.5 w-3.5 shrink-0 text-indigo-300" aria-hidden="true" />
                     <span>Facebook</span>
                   </a>
                 </li>
@@ -268,9 +277,9 @@ export function StoreFooter({
                     href={youtubeUrl}
                     target="_blank"
                     rel="noopener noreferrer"
-                    className="inline-flex items-center gap-1.5 transition-colors hover:text-white"
+                    className="inline-flex min-h-9 items-center gap-1.5 py-1 transition-colors hover:text-white"
                   >
-                    <ExternalLink className="h-3.5 w-3.5 text-[var(--accent-secondary)]" aria-hidden="true" />
+                    <ExternalLink className="h-3.5 w-3.5 shrink-0 text-indigo-300" aria-hidden="true" />
                     <span>YouTube</span>
                   </a>
                 </li>
@@ -281,9 +290,9 @@ export function StoreFooter({
                     href={zaloUrl}
                     target="_blank"
                     rel="noopener noreferrer"
-                    className="inline-flex items-center gap-1.5 transition-colors hover:text-white"
+                    className="inline-flex min-h-9 items-center gap-1.5 py-1 transition-colors hover:text-white"
                   >
-                    <ExternalLink className="h-3.5 w-3.5 text-[var(--accent-secondary)]" aria-hidden="true" />
+                    <ExternalLink className="h-3.5 w-3.5 shrink-0 text-indigo-300" aria-hidden="true" />
                     <span>Zalo</span>
                   </a>
                 </li>
@@ -294,22 +303,22 @@ export function StoreFooter({
                     href={tiktokUrl}
                     target="_blank"
                     rel="noopener noreferrer"
-                    className="inline-flex items-center gap-1.5 transition-colors hover:text-white"
+                    className="inline-flex min-h-9 items-center gap-1.5 py-1 transition-colors hover:text-white"
                   >
-                    <ExternalLink className="h-3.5 w-3.5 text-[var(--accent-secondary)]" aria-hidden="true" />
+                    <ExternalLink className="h-3.5 w-3.5 shrink-0 text-indigo-300" aria-hidden="true" />
                     <span>TikTok</span>
                   </a>
                 </li>
               )}
               {isAuthenticated ? (
                 <li>
-                  <Link href="/library" className="transition-colors hover:text-white">
+                  <Link href="/library" className="inline-flex min-h-9 items-center py-1 transition-colors hover:text-white">
                     Kho sản phẩm đã mua
                   </Link>
                 </li>
               ) : (
                 <li>
-                  <Link href="/login" className="transition-colors hover:text-white">
+                  <Link href="/login" className="inline-flex min-h-9 items-center py-1 transition-colors hover:text-white">
                     Đăng nhập / Đăng ký
                   </Link>
                 </li>
@@ -318,7 +327,7 @@ export function StoreFooter({
           </div>
         </div>
 
-        <div className="mt-8 flex flex-col items-start justify-between gap-2 border-t border-white/10 pt-6 text-xs text-slate-500 sm:flex-row sm:items-center">
+        <div className="mt-8 flex flex-col items-start justify-between gap-2 border-t border-white/10 pt-6 text-xs text-zinc-400 sm:flex-row sm:items-center">
           <p>
             © 2026 {storeName}. {copyrightText}
           </p>

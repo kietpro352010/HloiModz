@@ -415,7 +415,7 @@ export function ProductCard({
                   ? "border border-white/10 bg-white/5 text-slate-300"
                   : isFreeMode
                     ? "bg-emerald-500 text-zinc-950"
-                    : "bg-[var(--accent-primary)] text-white"
+                    : "bg-[var(--accent-solid)] text-white"
               }`}
             >
               <span>{ctaLabel}</span>
