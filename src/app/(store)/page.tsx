@@ -1,10 +1,13 @@
 import {
   ArrowRight,
   CheckCircle2,
+  Crown,
+  Flame,
   KeyRound,
   Sparkles,
   Star,
   Store,
+  Trophy,
   Wallet,
 } from "lucide-react";
 import Image from "next/image";
@@ -17,8 +20,14 @@ import {
   HeroLivePreview,
   HeroWorkflowVideoPanel,
 } from "@/components/store/HeroLivePreview";
+import {
+  HomeLoopMarquee,
+  HomeScrollProgressBar,
+  HomeScrollReveal,
+} from "@/components/store/HomeMotionEffects";
 import { HomeProductShowcaseTabs } from "@/components/store/HomeProductShowcaseTabs";
 import { NeonParticles } from "@/components/store/NeonParticles";
+import { ProductCard } from "@/components/store/ProductCard";
 import { getHomeCatalogSnapshot } from "@/lib/catalog/store-catalog";
 import {
   buildAbsoluteUrl,
@@ -41,12 +50,14 @@ async function HomeCatalogSections({
   showCatalog,
   showRecentReviews,
   content,
+  prefetchedSnapshot,
 }: {
   showCatalog: boolean;
   showRecentReviews: boolean;
   content: StorefrontContent;
+  prefetchedSnapshot?: Awaited<ReturnType<typeof getHomeCatalogSnapshot>>;
 }) {
-  const data = await getHomeCatalogSnapshot();
+  const data = prefetchedSnapshot ?? (await getHomeCatalogSnapshot());
   const showcasePool =
     data.configured && !data.error
       ? Array.from(
@@ -58,6 +69,12 @@ async function HomeCatalogSections({
           ).values()
         )
       : [];
+  const trendingProducts =
+    data.configured && !data.error ? data.trendingProducts.slice(0, 6) : [];
+  const categoryNameMap = new Map(
+    data.categories.map((cat) => [cat.id, cat.name])
+  );
+  const topUsers = data.configured && !data.error ? data.topUsers : [];
   const recentReviews = data.configured && !data.error ? data.recentReviews : [];
 
   let catalogSection: ReactNode = null;
@@ -160,13 +177,147 @@ async function HomeCatalogSections({
 
   return (
     <>
-      {catalogSection}
+      {trendingProducts.length > 0 && (
+        <HomeScrollReveal>
+          <section
+            aria-labelledby="trending-products-heading"
+            data-testid="home-trending-section"
+            className="mx-auto max-w-7xl px-4 py-8 sm:px-6"
+          >
+            <div className="mb-5 flex flex-wrap items-end justify-between gap-4">
+              <div>
+                <p className="inline-flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wider text-amber-400">
+                  <Flame className="h-3.5 w-3.5" aria-hidden="true" />
+                  <span>Được săn đón nhiều nhất</span>
+                </p>
+                <h2
+                  id="trending-products-heading"
+                  className="mt-1 text-xl font-bold tracking-tight text-[var(--text-primary)] sm:text-2xl"
+                >
+                  Sản phẩm thịnh hành
+                </h2>
+              </div>
+
+              <Link
+                href="/store?sort=best_selling"
+                className="inline-flex h-9 shrink-0 whitespace-nowrap items-center gap-1.5 rounded-lg border border-white/[0.08] bg-[var(--bg-secondary)] px-3.5 text-xs font-medium text-zinc-200 transition-colors hover:border-amber-400/40 hover:text-white"
+              >
+                <span>Xem bán chạy nhất</span>
+                <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
+              </Link>
+            </div>
+
+            <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
+              {trendingProducts.map((product) => (
+                <ProductCard
+                  key={`trending-${product.id}`}
+                  product={product}
+                  categoryName={
+                    product.category_id
+                      ? (categoryNameMap.get(product.category_id) ?? null)
+                      : null
+                  }
+                  referenceNowMs={data.snapshotAtMs}
+                />
+              ))}
+            </div>
+          </section>
+        </HomeScrollReveal>
+      )}
+
+      {catalogSection && <HomeScrollReveal>{catalogSection}</HomeScrollReveal>}
+
+      <HomeScrollReveal delay={0.05}>
+        <section
+          aria-labelledby="top-users-heading"
+          data-testid="home-top-users-section"
+          className="cv-section mx-auto max-w-7xl px-4 py-8 sm:px-6"
+        >
+          <div className="rounded-2xl border border-white/[0.08] bg-[var(--bg-secondary)] p-5 sm:p-7">
+            <div className="mb-5 flex flex-wrap items-end justify-between gap-3">
+              <div>
+                <p className="inline-flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wider text-amber-400">
+                  <Trophy className="h-3.5 w-3.5" aria-hidden="true" />
+                  <span>Bảng xếp hạng thành viên</span>
+                </p>
+                <h2
+                  id="top-users-heading"
+                  className="mt-1 text-xl font-bold tracking-tight text-[var(--text-primary)] sm:text-2xl"
+                >
+                  Top User Nổi Bật
+                </h2>
+              </div>
+              <p className="text-xs text-zinc-400">
+                Vinh danh thành viên có nhiều đơn hàng hoàn tất nhất
+              </p>
+            </div>
+
+            {topUsers.length === 0 ? (
+              <div className="flex flex-col items-start justify-between gap-3 rounded-xl border border-white/[0.08] bg-[var(--bg-primary)]/85 px-4 py-4 text-xs text-zinc-400 sm:flex-row sm:items-center">
+                <span>
+                  Chưa có dữ liệu xếp hạng công khai — hoàn tất đơn hàng đầu tiên để lên bảng Top User!
+                </span>
+                <Link
+                  href="/store"
+                  className="inline-flex min-h-9 shrink-0 items-center gap-1.5 rounded-lg border border-amber-400/35 bg-amber-500/10 px-3 py-1.5 font-semibold text-amber-200 transition hover:bg-amber-500/20"
+                >
+                  <span>Mua ngay</span>
+                  <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
+                </Link>
+              </div>
+            ) : (
+              <div className="grid gap-3.5 sm:grid-cols-2 lg:grid-cols-3">
+                {topUsers.map((entry) => {
+                  const rankBadgeClass =
+                    entry.rank_position === 1
+                      ? "border-amber-400/50 bg-amber-500/20 text-amber-200"
+                      : entry.rank_position === 2
+                        ? "border-slate-300/40 bg-slate-400/15 text-slate-200"
+                        : entry.rank_position === 3
+                          ? "border-orange-400/40 bg-orange-500/15 text-orange-200"
+                          : "border-indigo-400/30 bg-indigo-500/15 text-indigo-200";
+                  return (
+                    <article
+                      key={`${entry.rank_position}-${entry.username}`}
+                      className="flex items-center justify-between gap-3 rounded-xl border border-white/[0.08] bg-[var(--bg-primary)]/90 p-4"
+                    >
+                      <div className="flex min-w-0 items-center gap-3">
+                        <span
+                          className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border font-mono text-sm font-bold ${rankBadgeClass}`}
+                        >
+                          {entry.rank_position === 1 ? (
+                            <Crown className="h-4 w-4 text-amber-300" aria-hidden="true" />
+                          ) : (
+                            `#${entry.rank_position}`
+                          )}
+                        </span>
+                        <div className="min-w-0">
+                          <p className="truncate font-mono text-sm font-bold text-white">
+                            @{entry.username}
+                          </p>
+                          <p className="text-[11px] text-zinc-400 tabular-nums">
+                            {entry.completed_orders} đơn hoàn tất · {entry.total_items} SP
+                          </p>
+                        </div>
+                      </div>
+                      <span className="shrink-0 rounded-full border border-[var(--accent-primary)]/35 bg-[var(--accent-primary)]/15 px-2.5 py-0.5 text-[11px] font-semibold text-violet-200">
+                        {entry.tier_label}
+                      </span>
+                    </article>
+                  );
+                })}
+              </div>
+            )}
+          </div>
+        </section>
+      </HomeScrollReveal>
 
       {showRecentReviews && (
-        <section
-          aria-labelledby="recent-reviews-heading"
-          className="cv-section mx-auto max-w-7xl px-4 py-8 sm:px-6 sm:py-10"
-        >
+        <HomeScrollReveal>
+          <section
+            aria-labelledby="recent-reviews-heading"
+            className="cv-section mx-auto max-w-7xl px-4 py-8 sm:px-6 sm:py-10"
+          >
           <div className="mb-5 flex flex-wrap items-end justify-between gap-4">
             <div>
               {content.reviews_eyebrow && (
@@ -244,7 +395,8 @@ async function HomeCatalogSections({
               ))}
             </div>
           )}
-        </section>
+          </section>
+        </HomeScrollReveal>
       )}
     </>
   );
@@ -364,6 +516,7 @@ export default async function HomePage() {
 
   return (
     <div className="pb-12">
+      <HomeScrollProgressBar />
       <script
         type="application/ld+json"
         dangerouslySetInnerHTML={{
@@ -496,12 +649,19 @@ export default async function HomePage() {
         </section>
       )}
 
+      <HomeLoopMarquee
+        trendingProducts={homeSnapshot.trendingProducts}
+        workingHoursStart={settings.support.working_hours_start}
+        workingHoursEnd={settings.support.working_hours_end}
+      />
+
       {/* 2. Single Buying Guide */}
       {sections.show_how_it_works && content.how_it_works_steps.length > 0 && (
-        <section
-          aria-labelledby="how-it-works-heading"
-          className="cv-section mx-auto max-w-7xl px-4 py-7 sm:px-6 sm:py-9"
-        >
+        <HomeScrollReveal>
+          <section
+            aria-labelledby="how-it-works-heading"
+            className="cv-section mx-auto max-w-7xl px-4 py-7 sm:px-6 sm:py-9"
+          >
           <div className="rounded-2xl border border-white/[0.08] bg-[var(--bg-secondary)] p-5 sm:p-7">
             <div className="mb-5 flex flex-wrap items-end justify-between gap-3">
               <div>
@@ -554,7 +714,8 @@ export default async function HomePage() {
               })}
             </div>
           </div>
-        </section>
+          </section>
+        </HomeScrollReveal>
       )}
 
       {/* 3 & 4. Unified Product List + Verified "Đã mua" Reviews */}
@@ -579,22 +740,25 @@ export default async function HomePage() {
             showCatalog={sections.show_featured_products || sections.show_newest_products}
             showRecentReviews={sections.show_recent_reviews}
             content={content}
+            prefetchedSnapshot={homeSnapshot}
           />
         </Suspense>
       )}
 
       {/* 5. Commercial FAQ */}
       {sections.show_faq && (
-        <div className="cv-section">
-          <CommercialFaqSection
-            items={settings.faq_items}
-            supportEmail={settings.support.email}
-            discordUrl={settings.support.discord_url}
-            eyebrow={content.faq_eyebrow}
-            title={content.faq_title}
-            description={content.faq_description}
-          />
-        </div>
+        <HomeScrollReveal>
+          <div className="cv-section">
+            <CommercialFaqSection
+              items={settings.faq_items}
+              supportEmail={settings.support.email}
+              discordUrl={settings.support.discord_url}
+              eyebrow={content.faq_eyebrow}
+              title={content.faq_title}
+              description={content.faq_description}
+            />
+          </div>
+        </HomeScrollReveal>
       )}
     </div>
   );

@@ -205,11 +205,13 @@ describe("HLoi Mods v9.0 — Streamlined Commercial Storefront, Showcase & 360 A
         balance: 250000,
       })
     );
+    expect(headerHtml).toContain('href="/"');
     expect(headerHtml).toContain('href="/store"');
     expect(headerHtml).toContain('href="/deposit"');
-    expect(headerHtml).toContain('href="/library"');
+    expect(headerHtml).not.toContain('href="/library"');
     expect(headerHtml).toContain('href="/orders"');
     expect(headerHtml).toContain('href="/support"');
+    expect(headerHtml).toContain('href="/account"');
     expect(headerHtml).not.toContain("Key Free");
     expect(headerHtml).not.toContain('href="/status"');
 
@@ -223,7 +225,8 @@ describe("HLoi Mods v9.0 — Streamlined Commercial Storefront, Showcase & 360 A
         isAuthenticated: true,
       })
     );
-    expect(footerHtml).toContain('href="/library"');
+    expect(footerHtml).toContain('href="/orders"');
+    expect(footerHtml).not.toContain('href="/library"');
     expect(footerHtml).not.toContain('href="/status"');
     expect(footerHtml).not.toContain("Mở trình phát nhạc");
 
@@ -236,8 +239,9 @@ describe("HLoi Mods v9.0 — Streamlined Commercial Storefront, Showcase & 360 A
         isStaff: false,
       })
     );
-    expect(sidebarHtml).toContain("Nạp tiền vào ví");
-    expect(sidebarHtml).toContain("Hỗ trợ đơn hàng");
+    expect(sidebarHtml).toContain("Ví &amp; Nạp tiền");
+    expect(sidebarHtml).toContain("Đơn hàng &amp; Key đã mua");
+    expect(sidebarHtml).toContain("Chat hỗ trợ");
     expect(sidebarHtml).not.toContain("Rút tiền");
 
     const depositHtml = renderToStaticMarkup(

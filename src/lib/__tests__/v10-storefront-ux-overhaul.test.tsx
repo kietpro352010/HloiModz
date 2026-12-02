@@ -52,6 +52,7 @@ const MIGRATION_FILES = [
   "supabase/migrations/202612020013_v8_0_hardening.sql",
   "supabase/migrations/202612020014_v8_1_security_and_manual_hardening.sql",
   "supabase/migrations/202612020015_v10_0_product_specs_and_ux.sql",
+  "supabase/migrations/202612030016_v11_0_user_ux_leaderboard_and_wallet.sql",
 ];
 
 async function setupV10PGlite(): Promise<PGlite> {
@@ -375,8 +376,8 @@ describe("v10 Storefront UX Overhaul (Requirements 1-6 + Migration 0015)", () =>
     expect(invoiceHtml).toContain("Tải file .TXT");
     expect(invoiceHtml).toContain("intent=report_issue");
     expect(invoiceHtml).toContain("Báo lỗi");
-    expect(invoiceHtml).toContain("intent=warranty");
-    expect(invoiceHtml).toContain("Yêu cầu bảo hành");
+    expect(invoiceHtml).toContain("intent=support");
+    expect(invoiceHtml).toContain("Chat hỗ trợ");
     expect(invoiceHtml).toContain("HLOI-V10-KEY-9999");
 
     const reportTicketHtml = renderToStaticMarkup(
@@ -400,7 +401,7 @@ describe("v10 Storefront UX Overhaul (Requirements 1-6 + Migration 0015)", () =>
       `Báo lỗi đơn ${SAMPLE_COMPLETED_ORDER.order_code}`
     );
 
-    const warrantyTicketHtml = renderToStaticMarkup(
+    const supportTicketHtml = renderToStaticMarkup(
       React.createElement(MemberTicketsClient, {
         tickets: [],
         orders: [
@@ -414,11 +415,11 @@ describe("v10 Storefront UX Overhaul (Requirements 1-6 + Migration 0015)", () =>
         ],
         initialOrderId: SAMPLE_COMPLETED_ORDER.id,
         initialOrderCode: SAMPLE_COMPLETED_ORDER.order_code,
-        initialIntent: "warranty",
+        initialIntent: "support",
       })
     );
-    expect(warrantyTicketHtml).toContain(
-      `Yêu cầu bảo hành đơn ${SAMPLE_COMPLETED_ORDER.order_code}`
+    expect(supportTicketHtml).toContain(
+      `Hỗ trợ đơn ${SAMPLE_COMPLETED_ORDER.order_code}`
     );
   });
 
@@ -500,16 +501,18 @@ describe("v10 Storefront UX Overhaul (Requirements 1-6 + Migration 0015)", () =>
     expect(homeSource).not.toContain("settings.hero.highlights");
   });
 
-  it("Req 5 (Header Navigation): Primary top nav focuses on /store & /support + /cart while /deposit, /library, /orders live inside AccountDropdownMenu", () => {
+  it("Req 5 (Header Navigation): Primary top nav includes all 6 unified links and AccountDropdownMenu hides legacy /library", () => {
     const guestHtml = renderToStaticMarkup(
       React.createElement(StoreHeader, { storeName: "HLoi Mods" })
     );
+    expect(guestHtml).toContain('href="/"');
     expect(guestHtml).toContain('href="/store"');
+    expect(guestHtml).toContain('href="/orders"');
+    expect(guestHtml).toContain('href="/deposit"');
     expect(guestHtml).toContain('href="/support"');
+    expect(guestHtml).toContain('href="/account"');
     expect(guestHtml).toContain('href="/cart"');
-    expect(guestHtml).not.toContain('href="/deposit"');
     expect(guestHtml).not.toContain('href="/library"');
-    expect(guestHtml).not.toContain('href="/orders"');
 
     const memberHtml = renderToStaticMarkup(
       React.createElement(StoreHeader, {
@@ -524,16 +527,18 @@ describe("v10 Storefront UX Overhaul (Requirements 1-6 + Migration 0015)", () =>
       /<nav aria-label="Điều hướng chính"[\s\S]*?<\/nav>/
     );
     expect(navMatch?.[0]).toBeTruthy();
+    expect(navMatch?.[0]).toContain('href="/"');
     expect(navMatch?.[0]).toContain('href="/store"');
+    expect(navMatch?.[0]).toContain('href="/orders"');
+    expect(navMatch?.[0]).toContain('href="/deposit"');
     expect(navMatch?.[0]).toContain('href="/support"');
-    expect(navMatch?.[0]).not.toContain('href="/deposit"');
+    expect(navMatch?.[0]).toContain('href="/account"');
     expect(navMatch?.[0]).not.toContain('href="/library"');
-    expect(navMatch?.[0]).not.toContain('href="/orders"');
 
     expect(memberHtml).toContain('data-testid="account-menu-trigger"');
     expect(memberHtml).toContain('data-testid="account-dropdown-menu"');
     expect(memberHtml).toContain('href="/deposit"');
-    expect(memberHtml).toContain('href="/library"');
+    expect(memberHtml).not.toContain('href="/library"');
     expect(memberHtml).toContain('href="/orders"');
   });
 

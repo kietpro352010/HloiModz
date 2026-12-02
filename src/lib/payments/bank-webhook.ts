@@ -92,22 +92,30 @@ export function verifyBankWebhookAuth(headers: Headers): boolean {
 }
 
 /**
- * Extracts normalized `HLOI XXXXXX` deposit codes from bank transfer descriptions.
+ * Extracts normalized `HLOI XXXXXX` or 9-digit random numeric deposit codes
+ * from bank transfer descriptions.
  * Tolerates missing/extra whitespace, hyphens, or underscores (e.g. "HLOIAB12CD").
  */
 export function extractHloiTransferCodes(text: string): string[] {
   if (!text) return [];
-  const matches = text.matchAll(/HLOI[\s\-_]*([A-Z0-9]{6})/gi);
   const seen = new Set<string>();
   const codes: string[] = [];
 
-  for (const match of matches) {
+  for (const match of text.matchAll(/HLOI[\s\-_]*([A-Z0-9]{6})/gi)) {
     const suffix = match[1]?.toUpperCase();
     if (!suffix) continue;
     const normalized = `HLOI ${suffix}`;
     if (!seen.has(normalized)) {
       seen.add(normalized);
       codes.push(normalized);
+    }
+  }
+
+  for (const match of text.matchAll(/(?<![0-9])([1-9][0-9]{8})(?![0-9])/g)) {
+    const numericCode = match[1];
+    if (numericCode && !seen.has(numericCode)) {
+      seen.add(numericCode);
+      codes.push(numericCode);
     }
   }
 

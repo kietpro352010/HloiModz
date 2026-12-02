@@ -41,11 +41,10 @@ export const WEAK_PASSWORD_ERROR =
 export const strongPasswordSchema = z
   .string()
   .trim()
-  .min(8, "Mật khẩu phải có ít nhất 8 ký tự.")
+  .min(7, "Mật khẩu phải có trên 6 ký tự (từ 7 ký tự trở lên).")
   .max(128, "Mật khẩu tối đa 128 ký tự.")
-  .refine((val) => !isWeakCommonPassword(val), {
-    message: WEAK_PASSWORD_ERROR,
-  });
+  .regex(/\p{L}/u, "Mật khẩu phải chứa ít nhất 1 chữ cái.")
+  .regex(/[0-9]/, "Mật khẩu phải chứa ít nhất 1 chữ số.");
 
 export const usernameFieldSchema = z
   .string()
@@ -77,15 +76,9 @@ export const registerSchema = z
         message: "Tên đăng nhập 'admin' đã được hệ thống sử dụng.",
       }
     ),
-    fullName: z
-      .string()
-      .trim()
-      .max(80, "Tên hiển thị tối đa 80 ký tự.")
-      .optional(),
     password: strongPasswordSchema,
     confirmPassword: z
       .string()
-      .trim()
       .min(1, "Vui lòng xác nhận mật khẩu."),
     turnstileToken: z.string().trim().optional(),
   })
@@ -104,7 +97,6 @@ export const resetPasswordSchema = z
     password: strongPasswordSchema,
     confirmPassword: z
       .string()
-      .trim()
       .min(1, "Vui lòng xác nhận mật khẩu."),
   })
   .refine((data) => data.password === data.confirmPassword, {

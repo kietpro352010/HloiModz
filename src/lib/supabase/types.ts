@@ -1541,6 +1541,16 @@ export type Database = {
         };
         Returns: Json;
       };
+      get_public_top_users: {
+        Args: { p_limit?: number };
+        Returns: {
+          rank_position: number;
+          username: string;
+          completed_orders: number;
+          total_items: number;
+          tier_label: string;
+        }[];
+      };
       set_support_ticket_status: {
         Args: {
           p_ticket_id: string;
@@ -1553,6 +1563,9 @@ export type Database = {
     CompositeTypes: Record<string, never>;
   };
 };
+
+export type PublicTopUserRow =
+  Database["public"]["Functions"]["get_public_top_users"]["Returns"][number];
 
 export type Profile = Database["public"]["Tables"]["profiles"]["Row"];
 export type Category = Database["public"]["Tables"]["categories"]["Row"];

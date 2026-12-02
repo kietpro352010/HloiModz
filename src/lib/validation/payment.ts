@@ -47,8 +47,13 @@ export const DEPOSIT_STATUS_LABELS: Record<DepositStatus, string> = {
   cancelled: "Đã hủy",
 };
 
+export const DEPOSIT_STEP_VND = 10_000;
+
 export function createDepositAmountSchema(minVnd: number, maxVnd: number) {
-  const safeMin = Math.max(1000, Math.floor(minVnd));
+  const safeMin = Math.max(
+    DEPOSIT_STEP_VND,
+    Math.ceil(minVnd / DEPOSIT_STEP_VND) * DEPOSIT_STEP_VND
+  );
   const safeMax = Math.max(safeMin, Math.floor(maxVnd));
 
   return z
@@ -63,6 +68,10 @@ export function createDepositAmountSchema(minVnd: number, maxVnd: number) {
     .max(
       safeMax,
       `Số tiền nạp tối đa là ${safeMax.toLocaleString("vi-VN")} ₫.`
+    )
+    .refine(
+      (value) => value % DEPOSIT_STEP_VND === 0,
+      "Mệnh giá nạp vào ví phải chẵn hàng chục nghìn (10k, 20k, 50k, 100k...)."
     );
 }
 

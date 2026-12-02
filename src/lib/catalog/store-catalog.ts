@@ -6,6 +6,7 @@ import type {
   OperationalStatus,
   ProductPublic,
   PublicHintCoupon,
+  PublicTopUserRow,
 } from "@/lib/supabase/types";
 import { getPublicSupabaseEnv } from "@/lib/supabase/url";
 import { parseProductGalleryUrls } from "@/lib/utils/product-media";
@@ -136,6 +137,8 @@ export interface HomeCatalogSnapshot {
   categories: Category[];
   featuredProducts: ProductPublic[];
   newestProducts: ProductPublic[];
+  trendingProducts: ProductPublic[];
+  topUsers: PublicTopUserRow[];
   freeProducts: ProductPublic[];
   recentReviews: HomeRecentReview[];
   totalProductsCount: number;
@@ -264,6 +267,8 @@ export async function getHomeCatalogSnapshot(): Promise<HomeCatalogSnapshot> {
       categories: [],
       featuredProducts: [],
       newestProducts: [],
+      trendingProducts: [],
+      topUsers: [],
       freeProducts: [],
       recentReviews: [],
       totalProductsCount: 0,
@@ -375,6 +380,8 @@ export async function getHomeCatalogSnapshot(): Promise<HomeCatalogSnapshot> {
         categories: [],
         featuredProducts: [],
         newestProducts: [],
+        trendingProducts: [],
+        topUsers: [],
         freeProducts: [],
         recentReviews: [],
         totalProductsCount: 0,
@@ -434,12 +441,61 @@ export async function getHomeCatalogSnapshot(): Promise<HomeCatalogSnapshot> {
         };
       });
 
+    const [trendingRes, topUsersRes] = await Promise.all([
+      (async () => {
+        try {
+          return await supabase
+            .from("products_public")
+            .select(PRODUCT_CARD_SELECT)
+            .eq("is_visible", true)
+            .eq("hide_from_store_grid", false)
+            .in("product_mode", [...COMMERCIAL_PRODUCT_MODES])
+            .order("sold_count", { ascending: false })
+            .order("is_featured", { ascending: false })
+            .order("created_at", { ascending: false })
+            .limit(6);
+        } catch {
+          return { data: null, error: null };
+        }
+      })(),
+      (async () => {
+        try {
+          if (typeof supabase.rpc !== "function") {
+            return { data: [] as PublicTopUserRow[], error: null };
+          }
+          return await supabase.rpc("get_public_top_users", { p_limit: 6 });
+        } catch {
+          return { data: [] as PublicTopUserRow[], error: null };
+        }
+      })(),
+    ]);
+
+    const rawTrending = !trendingRes?.error && Array.isArray(trendingRes?.data)
+      ? (trendingRes.data as ProductCardRow[]).map(toCardProductPublic)
+      : [];
+    const fallbackTrending = Array.from(
+      new Map([...featuredProducts, ...newestProducts].map((p) => [p.id, p])).values()
+    )
+      .sort((a, b) => {
+        const diffSold = (b.sold_count ?? 0) - (a.sold_count ?? 0);
+        if (diffSold !== 0) return diffSold;
+        return Number(b.is_featured) - Number(a.is_featured);
+      })
+      .slice(0, 6);
+    const trendingProducts = rawTrending.length > 0 ? rawTrending : fallbackTrending;
+    const topUsers =
+      !topUsersRes?.error && Array.isArray(topUsersRes?.data)
+        ? (topUsersRes.data as PublicTopUserRow[])
+        : [];
+
     return {
       configured: true,
       error: null,
       categories: categoriesRes.data ?? [],
       featuredProducts,
       newestProducts,
+      trendingProducts,
+      topUsers,
       freeProducts,
       recentReviews,
       totalProductsCount: countRes.count ?? featuredProducts.length,
@@ -452,6 +508,8 @@ export async function getHomeCatalogSnapshot(): Promise<HomeCatalogSnapshot> {
       categories: [],
       featuredProducts: [],
       newestProducts: [],
+      trendingProducts: [],
+      topUsers: [],
       freeProducts: [],
       recentReviews: [],
       totalProductsCount: 0,

@@ -318,7 +318,6 @@ async function performRegister(
   }
 
   const internalEmail = usernameToInternalEmail(parsed.data.username);
-  const displayName = (parsed.data.fullName ?? "").trim() || parsed.data.username;
 
   const { data: createdData, error: createError } =
     await adminClient.auth.admin.createUser({
@@ -327,7 +326,7 @@ async function performRegister(
       email_confirm: true,
       user_metadata: {
         username: parsed.data.username,
-        full_name: displayName,
+        full_name: parsed.data.username,
       },
     });
 

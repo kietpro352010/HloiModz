@@ -174,7 +174,7 @@ export async function createManualDepositAction(
       "create_manual_deposit_request",
       {
         p_amount: parsed.data.amount,
-        p_user_note: parsed.data.userNote,
+        p_user_note: "",
       }
     );
 
@@ -207,8 +207,7 @@ export async function createManualDepositAction(
         title: `Yêu cầu nạp ví mới +${deposit.amount.toLocaleString("vi-VN")} ₫`,
         lines: [
           `Thành viên: @${ctx.username || "member"}`,
-          `Mã chuyển khoản: ${deposit.transfer_note ?? deposit.app_trans_id}`,
-          ...(deposit.user_note ? [`Ghi chú khách: ${deposit.user_note}`] : []),
+          `Mã chuyển khoản (ngẫu nhiên): ${deposit.transfer_note ?? deposit.app_trans_id}`,
         ],
       })
     );

@@ -1,5 +1,4 @@
 import {
-  KeyRound,
   LayoutDashboard,
   LifeBuoy,
   LogOut,
@@ -133,7 +132,7 @@ async function StoreHeaderMobileAuth() {
         className="flex min-h-10 items-center gap-2.5 rounded-lg px-3 py-2 text-sm font-medium text-zinc-200 transition-colors hover:bg-white/[0.05]"
       >
         <Wallet className="h-4 w-4 shrink-0 text-[var(--accent-primary)]" aria-hidden="true" />
-        <span>Nạp tiền</span>
+        <span>Ví &amp; Nạp tiền</span>
       </Link>
 
       <Link
@@ -141,15 +140,7 @@ async function StoreHeaderMobileAuth() {
         className="flex min-h-10 items-center gap-2.5 rounded-lg px-3 py-2 text-sm font-medium text-zinc-200 transition-colors hover:bg-white/[0.05]"
       >
         <PackageCheck className="h-4 w-4 shrink-0 text-[var(--accent-primary)]" aria-hidden="true" />
-        <span>Đơn hàng</span>
-      </Link>
-
-      <Link
-        href="/library"
-        className="flex min-h-10 items-center gap-2.5 rounded-lg px-3 py-2 text-sm font-medium text-zinc-200 transition-colors hover:bg-white/[0.05]"
-      >
-        <KeyRound className="h-4 w-4 shrink-0 text-[var(--accent-primary)]" aria-hidden="true" />
-        <span>Kho đã mua</span>
+        <span>Đơn hàng &amp; Key đã mua</span>
       </Link>
 
       <Link
@@ -157,7 +148,7 @@ async function StoreHeaderMobileAuth() {
         className="flex min-h-10 items-center gap-2.5 rounded-lg px-3 py-2 text-sm font-medium text-zinc-200 transition-colors hover:bg-white/[0.05]"
       >
         <LifeBuoy className="h-4 w-4 shrink-0 text-[var(--accent-primary)]" aria-hidden="true" />
-        <span>Ticket bảo hành</span>
+        <span>Chat hỗ trợ</span>
       </Link>
 
       {isStaff && (

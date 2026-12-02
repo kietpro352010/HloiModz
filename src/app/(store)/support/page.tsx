@@ -103,22 +103,22 @@ export default async function SupportPage() {
   const quickActions = [
     {
       href: "/tickets",
-      title: "Ticket bảo hành",
-      description: "Gửi yêu cầu đổi key lỗi, hỗ trợ cài đặt & khiếu nại SLA.",
+      title: "Chat hỗ trợ trực tiếp",
+      description: "Mở khung chat trực tiếp với Admin kèm hình ảnh, mã đơn & nội dung chi tiết.",
       icon: LifeBuoy,
       accentClass: "text-[var(--accent-primary)] border-[var(--accent-primary)]/30 bg-[var(--accent-primary)]/12",
     },
     {
       href: "/orders",
-      title: "Lịch sử đơn hàng",
+      title: "Đơn hàng & Key đã mua",
       description: "Tra cứu mã đơn, hóa đơn và nhận lại License Key đã mua.",
       icon: PackageSearch,
       accentClass: "text-indigo-300 border-indigo-400/30 bg-indigo-500/12",
     },
     {
       href: "/deposit",
-      title: "Nạp tiền vào ví",
-      description: "Vào Ví tạo đơn nạp & quét mã QR ngân hàng VietQR kèm mã đơn đối soát (08:00–23:00).",
+      title: "Ví & Nạp tiền",
+      description: "Vào Ví tạo đơn nạp mệnh giá chẵn 10k & quét VietQR kèm mã số ngẫu nhiên (08:00–23:00).",
       icon: Wallet,
       accentClass: "text-emerald-300 border-emerald-500/30 bg-emerald-500/12",
     },
@@ -134,10 +134,10 @@ export default async function SupportPage() {
   const coreChannels: ChannelRowItem[] = [
     {
       key: "tickets",
-      label: "Ticket bảo hành & Hỗ trợ đơn hàng",
-      subtitle: `Phản hồi 15–60 phút khung ${hoursStart}–${hoursEnd} (GMT+7) · Đăng ký nhanh không cần email.`,
+      label: "Chat hỗ trợ trực tiếp",
+      subtitle: `Nhắn tin 2 chiều với Admin kèm chữ, số & hình ảnh (${hoursStart}–${hoursEnd} GMT+7).`,
       href: "/tickets",
-      actionLabel: "Gửi Ticket",
+      actionLabel: "Mở Chat",
       icon: <LifeBuoy className="h-4 w-4 text-[var(--accent-text)]" aria-hidden="true" />,
       iconBoxClass: "border-[var(--accent-primary)]/30 bg-[var(--accent-primary)]/12",
     },
@@ -291,7 +291,7 @@ export default async function SupportPage() {
               className="inline-flex min-h-11 shrink-0 whitespace-nowrap items-center justify-center gap-2 rounded-xl bg-[var(--accent-solid)] px-4 text-xs font-semibold text-white transition hover:bg-violet-500"
             >
               <LifeBuoy className="h-4 w-4" aria-hidden="true" />
-              <span>Mở Ticket bảo hành</span>
+              <span>Mở Chat hỗ trợ</span>
             </Link>
             <Link
               href="/orders"

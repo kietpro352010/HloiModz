@@ -2,7 +2,6 @@
 
 import {
   ChevronDown,
-  KeyRound,
   LayoutDashboard,
   LifeBuoy,
   LogOut,
@@ -21,11 +20,10 @@ export interface AccountDropdownMenuProps {
 }
 
 const ACCOUNT_MENU_LINKS = [
-  { href: "/deposit", label: "Nạp tiền", icon: Wallet },
-  { href: "/orders", label: "Đơn hàng", icon: PackageCheck },
-  { href: "/library", label: "Kho đã mua", icon: KeyRound },
   { href: "/account", label: "Tài khoản", icon: User },
-  { href: "/tickets", label: "Phiếu hỗ trợ", icon: LifeBuoy },
+  { href: "/orders", label: "Đơn hàng & Key đã mua", icon: PackageCheck },
+  { href: "/deposit", label: "Ví & Nạp tiền", icon: Wallet },
+  { href: "/tickets", label: "Chat hỗ trợ", icon: LifeBuoy },
 ] as const;
 
 export function AccountDropdownMenu({
@@ -100,13 +98,17 @@ export function AccountDropdownMenu({
         }`}
       >
         <div className="mb-1.5 rounded-xl border border-white/[0.08] bg-[var(--bg-primary)] px-3 py-2">
-          <p className="truncate text-xs font-semibold text-white">
+          <p className="truncate font-mono text-xs font-semibold text-white">
             {username || "Tài khoản thành viên"}
           </p>
           {typeof balance === "number" && (
-            <p className="mt-0.5 font-mono text-[11px] text-violet-200 tabular-nums">
+            <Link
+              href="/deposit"
+              onClick={() => setOpen(false)}
+              className="mt-0.5 block font-mono text-[11px] text-violet-200 tabular-nums hover:text-white"
+            >
               Số dư ví: {balance.toLocaleString("vi-VN")} ₫
-            </p>
+            </Link>
           )}
         </div>
 

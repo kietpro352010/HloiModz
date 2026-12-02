@@ -53,7 +53,16 @@ interface DepositClientProps {
   initialRequestedAmount?: number;
 }
 
-const PRESET_AMOUNTS = [20_000, 50_000, 100_000, 200_000, 500_000];
+const PRESET_AMOUNTS = [
+  10_000,
+  20_000,
+  50_000,
+  100_000,
+  200_000,
+  500_000,
+  1_000_000,
+  2_000_000,
+];
 const DEPOSIT_POLL_INTERVAL_MS = 10_000;
 
 function isSafeBankQrUrl(value: string | null | undefined): value is string {
@@ -164,7 +173,6 @@ export function DepositClient({
     );
   });
   const [amountTouched, setAmountTouched] = useState(false);
-  const [userNote, setUserNote] = useState<string>("");
   const [submitting, setSubmitting] = useState(false);
   const [checkingStatus, setCheckingStatus] = useState(false);
   const [cancellingDepositId, setCancellingDepositId] = useState<string | null>(
@@ -458,6 +466,8 @@ export function DepositClient({
     }
   }, [formError]);
 
+  const effectiveMinAmount = Math.max(10_000, Math.ceil(minAmount / 10_000) * 10_000);
+
   const liveAmountError = useMemo(() => {
     const trimmed = amountInput.trim();
     if (!trimmed) {
@@ -467,17 +477,17 @@ export function DepositClient({
     if (!Number.isFinite(numeric) || !Number.isInteger(numeric)) {
       return "Số tiền nạp phải là số nguyên dương (VND).";
     }
-    if (numeric < minAmount) {
-      return `Số tiền nạp tối thiểu là ${minAmount.toLocaleString("vi-VN")} ₫.`;
+    if (numeric < effectiveMinAmount) {
+      return `Số tiền nạp tối thiểu là ${effectiveMinAmount.toLocaleString("vi-VN")} ₫.`;
     }
     if (numeric > maxAmount) {
       return `Số tiền nạp tối đa mỗi giao dịch là ${maxAmount.toLocaleString("vi-VN")} ₫.`;
     }
-    if (numeric % 1000 !== 0) {
-      return "Số tiền nạp cần là bội số của 1.000 ₫.";
+    if (numeric % 10_000 !== 0) {
+      return "Mệnh giá nạp vào ví phải chẵn hàng chục nghìn (10k, 20k, 50k, 100k...).";
     }
     return null;
-  }, [amountInput, minAmount, maxAmount]);
+  }, [amountInput, effectiveMinAmount, maxAmount]);
 
   function parseValidatedAmount(
     inputRef?: React.RefObject<HTMLInputElement | null>
@@ -524,17 +534,11 @@ export function DepositClient({
     const validAmount = parseValidatedAmount(manualAmountInputRef);
     if (validAmount === null) return;
 
-    const trimmedNote = userNote.trim();
-    if (trimmedNote.length > 300) {
-      setFormError("Ghi chú người chuyển tối đa 300 ký tự.");
-      return;
-    }
-
     setSubmitting(true);
     try {
       const res = await createManualDepositAction({
         amount: validAmount,
-        userNote: trimmedNote,
+        userNote: "",
       });
 
       if (!res.ok || !res.deposit) {
@@ -544,7 +548,6 @@ export function DepositClient({
 
       upsertDeposit(res.deposit);
       setActiveDepositId(res.deposit.id);
-      setUserNote("");
       setNowMs(Date.now());
       setStatusNotice({
         type: "success",
@@ -827,9 +830,9 @@ export function DepositClient({
                   id="manual-deposit-amount"
                   type="number"
                   inputMode="numeric"
-                  min={minAmount}
+                  min={effectiveMinAmount}
                   max={maxAmount}
-                  step={1000}
+                  step={10_000}
                   value={amountInput}
                   aria-invalid={Boolean(amountTouched && liveAmountError)}
                   aria-describedby={
@@ -854,8 +857,8 @@ export function DepositClient({
                   </p>
                 ) : (
                   <p className="text-xs text-slate-400">
-                    Hạn mức: {minAmount.toLocaleString("vi-VN")} ₫ –{" "}
-                    {maxAmount.toLocaleString("vi-VN")} ₫ (bội số 1.000 ₫)
+                    Hạn mức: {effectiveMinAmount.toLocaleString("vi-VN")} ₫ –{" "}
+                    {maxAmount.toLocaleString("vi-VN")} ₫ (mệnh giá chẵn 10k, 20k, 50k, 100k...)
                   </p>
                 )}
               </div>
@@ -863,7 +866,7 @@ export function DepositClient({
               {presetOptions.length > 0 && (
                 <div className="space-y-1.5">
                   <p className="text-xs font-medium text-slate-300">
-                    Chọn nhanh mệnh giá
+                    Chọn nhanh mệnh giá chẵn
                   </p>
                   <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
                     {presetOptions.map((preset) => {
@@ -891,25 +894,12 @@ export function DepositClient({
                 </div>
               )}
 
-              <div className="space-y-1.5">
-                <label
-                  htmlFor="manual-deposit-note"
-                  className="block text-sm font-medium text-slate-200"
-                >
-                  Ghi chú người chuyển (tùy chọn)
-                </label>
-                <input
-                  id="manual-deposit-note"
-                  type="text"
-                  maxLength={300}
-                  value={userNote}
-                  onChange={(e) => setUserNote(e.target.value)}
-                  placeholder="VD: Tên chủ TK NGUYEN VAN A · 4 số cuối 1234"
-                  className="w-full rounded-xl border border-white/10 bg-[var(--bg-primary)] px-3.5 py-2.5 text-sm text-[var(--text-primary)] placeholder:text-slate-500 focus:border-[var(--accent-primary)] focus:outline-none focus:ring-1 focus:ring-[var(--accent-primary)]"
-                />
-                <p className="text-xs text-slate-400">
-                  Giúp Admin đối chiếu giao dịch ngân hàng nhanh hơn (tối đa 300
-                  ký tự).
+              <div className="rounded-xl border border-indigo-400/25 bg-indigo-500/[0.07] px-3.5 py-2.5 text-xs text-indigo-100">
+                <p className="font-semibold text-indigo-200">
+                  Nội dung chuyển khoản tự động sinh mã số ngẫu nhiên
+                </p>
+                <p className="mt-1 leading-relaxed text-indigo-100/80">
+                  Sau khi bấm tạo đơn, hệ thống cấp một mã số ngẫu nhiên 9 chữ số gắn sẵn vào mã QR để đối soát chính xác — bạn không cần tự nhập nội dung chuyển khoản.
                 </p>
               </div>
 
@@ -1181,15 +1171,6 @@ export function DepositClient({
                       hệ thống đối soát đúng đơn nạp ví của bạn.
                     </p>
                   </div>
-
-                  {activeDeposit.user_note && (
-                    <div className="rounded-xl border border-white/10 bg-[var(--bg-primary)] p-3 text-xs">
-                      <p className="text-slate-400">Ghi chú bạn đã gửi</p>
-                      <p className="mt-1 text-slate-200">
-                        {activeDeposit.user_note}
-                      </p>
-                    </div>
-                  )}
 
                   <div className="flex flex-wrap gap-2.5">
                     <button

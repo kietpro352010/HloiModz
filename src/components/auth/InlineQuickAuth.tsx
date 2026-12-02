@@ -19,7 +19,6 @@ export function InlineQuickAuth({
 }: InlineQuickAuthProps) {
   const [tab, setTab] = useState<"login" | "register">("login");
   const [username, setUsername] = useState("");
-  const [fullName, setFullName] = useState("");
   const [password, setPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
   const [turnstileToken, setTurnstileToken] = useState("");
@@ -54,7 +53,6 @@ export function InlineQuickAuth({
 
       const res = await inlineRegisterAction({
         username: username.trim(),
-        fullName: fullName.trim() || undefined,
         password,
         confirmPassword,
         turnstileToken,
@@ -138,23 +136,6 @@ export function InlineQuickAuth({
           />
         </div>
 
-        {tab === "register" && (
-          <div>
-            <label className="mb-1 block text-[11px] font-medium text-slate-300">
-              Tên hiển thị (không bắt buộc)
-            </label>
-            <input
-              type="text"
-              maxLength={80}
-              value={fullName}
-              onChange={(e) => setFullName(e.target.value)}
-              placeholder="Tên của bạn..."
-              disabled={isPending}
-              className="w-full rounded-lg border border-white/10 bg-[var(--bg-secondary)] px-3 py-2 text-xs text-white placeholder:text-slate-500"
-            />
-          </div>
-        )}
-
         <div>
           <label className="mb-1 block text-[11px] font-medium text-slate-300">
             Mật khẩu
@@ -162,11 +143,13 @@ export function InlineQuickAuth({
           <input
             type="password"
             required
-            minLength={tab === "register" ? 8 : 6}
+            minLength={tab === "register" ? 7 : 6}
             value={password}
             onChange={(e) => setPassword(e.target.value)}
             placeholder={
-              tab === "register" ? "Tối thiểu 8 ký tự..." : "Nhập mật khẩu..."
+              tab === "register"
+                ? "Trên 6 ký tự, có chữ & số..."
+                : "Nhập mật khẩu..."
             }
             disabled={isPending}
             className="w-full rounded-lg border border-white/10 bg-[var(--bg-secondary)] px-3 py-2 text-xs text-white placeholder:text-slate-500"
@@ -181,7 +164,7 @@ export function InlineQuickAuth({
             <input
               type="password"
               required
-              minLength={8}
+              minLength={7}
               value={confirmPassword}
               onChange={(e) => setConfirmPassword(e.target.value)}
               placeholder="Xác nhận mật khẩu..."

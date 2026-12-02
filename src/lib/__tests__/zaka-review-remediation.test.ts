@@ -78,7 +78,7 @@ describe("Zaka Audit Remediation — SEO URLs, Weak Passwords, Policies, Mobile 
     ).toBe("https://hloimodz.onrender.com");
   });
 
-  it("rejects common weak passwords on register and reset schemas", () => {
+  it("enforces >6 char alphanumeric password rule on register and reset schemas (case-sensitive & special chars allowed)", () => {
     for (const weak of [
       "12345678",
       "123456789",
@@ -89,29 +89,33 @@ describe("Zaka Audit Remediation — SEO URLs, Weak Passwords, Policies, Mobile 
       "aaaaaaaa",
     ]) {
       expect(isWeakCommonPassword(weak)).toBe(true);
+    }
+
+    for (const invalidPw of ["12345678", "123456789", "password", "aaaaaaaa", "Ab1234", "abcdefg"]) {
       expect(
         registerSchema.safeParse({
           username: "clean_member_1",
-          password: weak,
-          confirmPassword: weak,
+          password: invalidPw,
+          confirmPassword: invalidPw,
         }).success
       ).toBe(false);
       expect(
         resetPasswordSchema.safeParse({
-          password: weak,
-          confirmPassword: weak,
+          password: invalidPw,
+          confirmPassword: invalidPw,
         }).success
       ).toBe(false);
     }
 
-    expect(isWeakCommonPassword("KietMod#2026!")).toBe(false);
-    expect(
-      registerSchema.safeParse({
-        username: "clean_member_1",
-        password: "KietMod#2026!",
-        confirmPassword: "KietMod#2026!",
-      }).success
-    ).toBe(true);
+    for (const validPw of ["Abc1234", "hloi99!", "KietMod#2026!"]) {
+      expect(
+        registerSchema.safeParse({
+          username: "clean_member_1",
+          password: validPw,
+          confirmPassword: validPw,
+        }).success
+      ).toBe(true);
+    }
   });
 
   it("auto-upgrades untouched legacy seed placeholders and short policies while keeping custom admin copy", () => {

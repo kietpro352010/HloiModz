@@ -1,0 +1,660 @@
+import fs from "node:fs";
+import path from "node:path";
+import { PGlite } from "@electric-sql/pglite";
+import React from "react";
+import { renderToStaticMarkup } from "react-dom/server";
+import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
+
+vi.mock("server-only", () => ({}));
+
+vi.mock("next/navigation", () => ({
+  useRouter: () => ({
+    push: vi.fn(),
+    replace: vi.fn(),
+    refresh: vi.fn(),
+  }),
+  usePathname: () => "/",
+  useSearchParams: () => new URLSearchParams(),
+}));
+
+import { RegisterForm } from "@/app/(auth)/_components/RegisterForm";
+import { InlineQuickAuth } from "@/components/auth/InlineQuickAuth";
+import { DepositClient } from "@/components/member/DepositClient";
+import { MemberSidebar } from "@/components/member/MemberSidebar";
+import { MemberTicketsClient } from "@/components/member/MemberTicketsClient";
+import { OrderInlineDeliveryPanel } from "@/components/member/OrderInlineDeliveryPanel";
+import { OrderInvoiceClient } from "@/components/member/OrderInvoiceClient";
+import { TicketThreadClient } from "@/components/member/TicketThreadClient";
+import { WalletLedgerSection } from "@/components/member/WalletLedgerSection";
+import { AccountDropdownMenu } from "@/components/shared/AccountDropdownMenu";
+import { StoreFooter } from "@/components/shared/StoreFooter";
+import { StoreHeader } from "@/components/shared/StoreHeader";
+import {
+  HomeLoopMarquee,
+  HomeScrollProgressBar,
+  HomeScrollReveal,
+} from "@/components/store/HomeMotionEffects";
+import { extractHloiTransferCodes } from "@/lib/payments/bank-webhook";
+import type { Order, ProductPublic, SupportTicket } from "@/lib/supabase/types";
+import { detectTicketImageMagic } from "@/lib/utils/ticket-image";
+import {
+  registerSchema,
+  strongPasswordSchema,
+} from "@/lib/validation/auth";
+import {
+  DEPOSIT_STEP_VND,
+  createDepositAmountSchema,
+} from "@/lib/validation/payment";
+import { DEFAULT_BANK_INFO_SETTINGS } from "@/lib/validation/settings";
+import { TICKET_CATEGORY_LABELS } from "@/lib/validation/ticket";
+
+const ROOT = process.cwd();
+const MIGRATION_FILES = [
+  "supabase/migrations/202611280001_schema.sql",
+  "supabase/migrations/202611280002_helpers_and_rpcs.sql",
+  "supabase/migrations/202611280003_rls_and_storage.sql",
+  "supabase/migrations/202611280004_stage5_stage6_rpcs.sql",
+  "supabase/migrations/202611290005_v3_optimizations.sql",
+  "supabase/migrations/202611290006_v4_manual_and_free_modes.sql",
+  "supabase/migrations/202611290007_v4_1_security_and_admin_ux.sql",
+  "supabase/migrations/202611290008_v4_2_username_auth_and_default_admin.sql",
+  "supabase/migrations/202611300009_v5_2_auto_bank_webhook.sql",
+  "supabase/migrations/202611300010_v6_0_coupons_tickets_variants_status.sql",
+  "supabase/migrations/202611300011_v7_0_mini_store_commerce.sql",
+  "supabase/migrations/202612010012_v7_3_audit_fixes.sql",
+  "supabase/migrations/202612020013_v8_0_hardening.sql",
+  "supabase/migrations/202612020014_v8_1_security_and_manual_hardening.sql",
+  "supabase/migrations/202612020015_v10_0_product_specs_and_ux.sql",
+  "supabase/migrations/202612030016_v11_0_user_ux_leaderboard_and_wallet.sql",
+];
+
+async function setupV11PGlite(): Promise<PGlite> {
+  const db = new PGlite();
+  await db.exec(`
+    DO $$
+    BEGIN
+      IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'anon') THEN
+        CREATE ROLE anon NOLOGIN;
+      END IF;
+      IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'authenticated') THEN
+        CREATE ROLE authenticated NOLOGIN;
+      END IF;
+      IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'service_role') THEN
+        CREATE ROLE service_role NOLOGIN BYPASSRLS;
+      END IF;
+    END $$;
+
+    CREATE SCHEMA IF NOT EXISTS auth;
+    CREATE TABLE auth.users (
+      id uuid PRIMARY KEY,
+      email text,
+      raw_user_meta_data jsonb DEFAULT '{}'::jsonb,
+      raw_app_meta_data jsonb DEFAULT '{}'::jsonb,
+      created_at timestamptz DEFAULT now()
+    );
+    CREATE OR REPLACE FUNCTION auth.uid() RETURNS uuid LANGUAGE sql STABLE AS $$
+      SELECT COALESCE(
+        NULLIF(current_setting('request.jwt.claim.sub', true), ''),
+        NULLIF((NULLIF(current_setting('request.jwt.claims', true), '')::jsonb ->> 'sub'), '')
+      )::uuid;
+    $$;
+    CREATE OR REPLACE FUNCTION auth.jwt() RETURNS jsonb LANGUAGE sql STABLE AS $$
+      SELECT COALESCE(
+        NULLIF(current_setting('request.jwt.claims', true), '')::jsonb,
+        '{}'::jsonb
+      );
+    $$;
+    GRANT USAGE ON SCHEMA auth TO anon, authenticated, service_role;
+    GRANT EXECUTE ON FUNCTION auth.uid() TO anon, authenticated, service_role;
+    GRANT EXECUTE ON FUNCTION auth.jwt() TO anon, authenticated, service_role;
+    GRANT USAGE ON SCHEMA public TO anon, authenticated, service_role;
+  `);
+
+  for (const relPath of MIGRATION_FILES) {
+    const sql = fs.readFileSync(path.join(ROOT, relPath), "utf8");
+    await db.exec(sql);
+  }
+
+  await db.exec(`
+    GRANT ALL ON ALL TABLES IN SCHEMA auth TO service_role;
+    GRANT ALL ON ALL TABLES IN SCHEMA public TO service_role;
+    GRANT ALL ON ALL SEQUENCES IN SCHEMA public TO service_role;
+    GRANT ALL ON ALL FUNCTIONS IN SCHEMA public TO service_role;
+  `);
+
+  return db;
+}
+
+async function asRole<T>(
+  db: PGlite,
+  role: "anon" | "authenticated" | "service_role",
+  userId: string | null,
+  fn: () => Promise<T>
+): Promise<T> {
+  await db.exec("BEGIN");
+  try {
+    await db.query("SELECT set_config('request.jwt.claim.sub', $1, true)", [
+      userId ?? "",
+    ]);
+    await db.query("SELECT set_config('request.jwt.claims', $1, true)", [
+      JSON.stringify(userId ? { sub: userId, role } : { role }),
+    ]);
+    await db.exec(`SET LOCAL ROLE ${role}`);
+    const result = await fn();
+    await db.exec("COMMIT");
+    return result;
+  } catch (err) {
+    await db.exec("ROLLBACK");
+    throw err;
+  }
+}
+
+const USER_1_ID = "11111111-1111-4111-8111-111111111001";
+const USER_2_ID = "11111111-1111-4111-8111-111111111002";
+const BANNED_USER_ID = "11111111-1111-4111-8111-111111111003";
+const PRODUCT_ID = "22222222-2222-4222-8222-222222222001";
+
+describe("v11.0 User Experience Overhaul (Navigation, Merged Vault/Wallet, Leaderboard, Auth, Support Chat, Motion)", () => {
+  let db: PGlite;
+
+  beforeAll(async () => {
+    db = await setupV11PGlite();
+
+    await asRole(db, "service_role", null, async () => {
+      await db.query(
+        `INSERT INTO auth.users (id, email, raw_user_meta_data) VALUES
+          ($1, 'vip1@users.hloimods.local', '{"username":"king_hloi"}'::jsonb),
+          ($2, 'vip2@users.hloimods.local', '{"username":"pro_buyer"}'::jsonb),
+          ($3, 'ban@users.hloimods.local', '{"username":"banned_guy"}'::jsonb)`,
+        [USER_1_ID, USER_2_ID, BANNED_USER_ID]
+      );
+
+      await db.query(
+        `UPDATE public.profiles SET username = 'king_hloi', balance = 999000 WHERE id = $1`,
+        [USER_1_ID]
+      );
+      await db.query(
+        `UPDATE public.profiles SET username = 'pro_buyer' WHERE id = $1`,
+        [USER_2_ID]
+      );
+      await db.query(
+        `UPDATE public.profiles SET username = 'banned_guy', is_banned = true WHERE id = $1`,
+        [BANNED_USER_ID]
+      );
+
+      await db.query(
+        `INSERT INTO public.products (id, name, slug, price, is_visible, is_on_sale, product_mode)
+         VALUES ($1::uuid, 'HLoi VIP Key', 'hloi-vip-key', 100000, true, true, 'paid_auto')`,
+        [PRODUCT_ID]
+      );
+
+      await db.query(
+        `INSERT INTO public.orders (order_code, user_id, product_id, quantity, unit_price, total_amount, status, fulfillment_mode, idempotency_key)
+         VALUES
+           ('HLOI-TOP-1', $1, $4::uuid, 3, 250000, 750000, 'completed', 'auto', 'idem-top-1'),
+           ('HLOI-TOP-2', $2, $4::uuid, 1, 120000, 120000, 'completed', 'auto', 'idem-top-2'),
+           ('HLOI-TOP-PENDING', $2, $4::uuid, 5, 500000, 2500000, 'pending_approval', 'manual', 'idem-top-3'),
+           ('HLOI-TOP-BAN', $3, $4::uuid, 10, 500000, 5000000, 'completed', 'auto', 'idem-top-4')`,
+        [USER_1_ID, USER_2_ID, BANNED_USER_ID, PRODUCT_ID]
+      );
+    });
+  });
+
+  afterAll(async () => {
+    await db.close();
+  });
+
+  it("1. DB 0016 & full-setup.sql: get_public_top_users ranks completed non-banned usernames without PII and create_manual_deposit_request enforces 10k denominations + random 9-digit order codes", async () => {
+    const bundleSql = fs.readFileSync(
+      path.join(ROOT, "supabase/full-setup.sql"),
+      "utf8"
+    );
+    expect(bundleSql).toContain("get_public_top_users");
+    expect(bundleSql).toContain("INVALID_AMOUNT_DENOMINATION");
+
+    const topRows = await asRole(db, "anon", null, async () => {
+      const res = await db.query<{
+        rank_position: number;
+        username: string;
+        completed_orders: string;
+        total_items: string;
+        tier_label: string;
+      }>(`SELECT * FROM public.get_public_top_users(6)`);
+      return res.rows;
+    });
+
+    expect(topRows).toHaveLength(2);
+    expect(topRows[0]?.username).toBe("king_hloi");
+    expect(topRows[0]?.rank_position).toBe(1);
+    expect(topRows[0]?.tier_label).toBe("Vàng");
+    expect(topRows[1]?.username).toBe("pro_buyer");
+    expect(topRows[1]?.tier_label).toBe("Bạc");
+    // Banned users and pending orders are excluded; no email or balance columns exposed
+    expect(JSON.stringify(topRows)).not.toContain("banned_guy");
+    expect(JSON.stringify(topRows)).not.toContain("999000");
+
+    // Odd denominations must be rejected
+    await expect(
+      asRole(db, "authenticated", USER_1_ID, async () => {
+        await db.query(
+          `SELECT public.create_manual_deposit_request(15000, 'attacker note')`
+        );
+      })
+    ).rejects.toThrow(/INVALID_AMOUNT_DENOMINATION/);
+
+    // Even 10k denominations succeed and replace caller note with random 9-digit code
+    const depositRow = await asRole(db, "authenticated", USER_1_ID, async () => {
+      const res = await db.query<{
+        dep: {
+          amount: number;
+          transfer_note: string;
+          user_note: string;
+        };
+      }>(
+        `SELECT public.create_manual_deposit_request(50000, 'User Tried To Override') AS dep`
+      );
+      return res.rows[0]?.dep;
+    });
+
+    expect(depositRow?.amount).toBe(50000);
+    expect(depositRow?.transfer_note).toMatch(/^[1-9][0-9]{8}$/);
+    expect(depositRow?.user_note).toBe(depositRow?.transfer_note);
+
+    // Webhook extractor parses standalone 9-digit numeric deposit order codes
+    expect(
+      extractHloiTransferCodes(
+        `MBVCB CT DEN ${depositRow?.transfer_note} GIAO DICH`
+      )
+    ).toContain(depositRow?.transfer_note);
+    expect(extractHloiTransferCodes("HLOI A1B2C3")).toContain("HLOI A1B2C3");
+  });
+
+  it("2. Auth & Profile simplification: >6 chars + letter + digit (case-sensitive & special chars), username-only UI without fullName or avatar", () => {
+    for (const invalid of ["Abc123", "1234567", "abcdefg", "123456"]) {
+      expect(strongPasswordSchema.safeParse(invalid).success).toBe(false);
+    }
+
+    for (const valid of ["Abc1234", "hloi99!", "simple7", "P@ssw0r"]) {
+      const parsed = strongPasswordSchema.safeParse(valid);
+      expect(parsed.success).toBe(true);
+      if (parsed.success) {
+        expect(parsed.data).toBe(valid);
+      }
+    }
+
+    const validReg = registerSchema.safeParse({
+      username: "Tester_V11",
+      password: "hloi99!",
+      confirmPassword: "hloi99!",
+    });
+    expect(validReg.success).toBe(true);
+
+    const regHtml = renderToStaticMarkup(React.createElement(RegisterForm));
+    expect(regHtml).toContain("Tên đăng nhập");
+    expect(regHtml).not.toContain("register-fullname");
+    expect(regHtml).not.toContain("Tên hiển thị");
+
+    const quickAuthHtml = renderToStaticMarkup(
+      React.createElement(InlineQuickAuth, { onAuthenticated: () => {} })
+    );
+    expect(quickAuthHtml).not.toContain("Tên hiển thị");
+
+    const accountPageSource = fs.readFileSync(
+      path.join(ROOT, "src/app/(member)/account/page.tsx"),
+      "utf8"
+    );
+    expect(accountPageSource).not.toContain("AccountProfileForm");
+    expect(accountPageSource).not.toContain("avatar");
+  });
+
+  it("3. Navigation, Unified Orders+Vault & Redirects: Top bar shows 6 links and /library redirects into /orders", () => {
+    const headerHtml = renderToStaticMarkup(
+      React.createElement(StoreHeader, {
+        storeName: "HLoi Mods",
+        isAuthenticated: true,
+        userEmail: "user11",
+        balance: 50000,
+      })
+    );
+    expect(headerHtml).toContain("Trang chủ");
+    expect(headerHtml).toContain('href="/"');
+    expect(headerHtml).toContain('href="/store"');
+    expect(headerHtml).toContain('href="/orders"');
+    expect(headerHtml).toContain('href="/deposit"');
+    expect(headerHtml).toContain('href="/support"');
+    expect(headerHtml).toContain('href="/account"');
+    expect(headerHtml).not.toContain('href="/library"');
+
+    const dropdownHtml = renderToStaticMarkup(
+      React.createElement(AccountDropdownMenu, {
+        username: "user11",
+        balance: 50000,
+      })
+    );
+    expect(dropdownHtml).toContain("Đơn hàng &amp; Key đã mua");
+    expect(dropdownHtml).toContain("Ví &amp; Nạp tiền");
+    expect(dropdownHtml).toContain("Chat hỗ trợ");
+    expect(dropdownHtml).not.toContain('href="/library"');
+
+    const sidebarHtml = renderToStaticMarkup(
+      React.createElement(MemberSidebar, {
+        username: "user11",
+        role: "member",
+        balance: 50000,
+        isStaff: false,
+      })
+    );
+    expect(sidebarHtml).toContain("@user11");
+    expect(sidebarHtml).toContain("Đơn hàng &amp; Key đã mua");
+    expect(sidebarHtml).toContain("Ví &amp; Nạp tiền");
+    expect(sidebarHtml).not.toContain('href="/library"');
+    expect(sidebarHtml).not.toContain('href="/transactions"');
+
+    const footerHtml = renderToStaticMarkup(
+      React.createElement(StoreFooter, {
+        storeName: "HLoi Mods",
+        storeTagline: "Test",
+        supportEmail: "",
+        discordUrl: "",
+        telegramUrl: "",
+        isAuthenticated: true,
+      })
+    );
+    expect(footerHtml).not.toContain('href="/library"');
+
+    const inlineVaultHtml = renderToStaticMarkup(
+      React.createElement(OrderInlineDeliveryPanel, {
+        entry: {
+          orderCode: "HLOI-VAULT-1",
+          productName: "HLoi Aimbot",
+          variantLabel: "30 Ngày",
+          quantity: 1,
+          downloadUrl: "https://cdn.example.com/loader.zip",
+          adminDeliveryNote: null,
+          serviceInputs: [["UID", "998877"]],
+          keys: [
+            {
+              key_id: "k1",
+              key_value: "KEY-INLINE-1122",
+              status: "sold",
+              sold_at: "2026-12-02T00:00:00Z",
+              revoked_at: null,
+            },
+          ],
+        },
+      })
+    );
+    expect(inlineVaultHtml).toContain("KEY-INLINE-1122");
+    expect(inlineVaultHtml).toContain("Tải Loader");
+    expect(inlineVaultHtml).toContain("Tải .TXT");
+
+    const libraryPageSrc = fs.readFileSync(
+      path.join(ROOT, "src/app/(member)/library/page.tsx"),
+      "utf8"
+    );
+    expect(libraryPageSrc).toContain('redirect("/orders")');
+  });
+
+  it("4. Merged Wallet (/deposit) + Even 10k denominations + Random numeric code UI + /transactions redirect", () => {
+    expect(DEPOSIT_STEP_VND).toBe(10_000);
+    const amountSchema = createDepositAmountSchema(10_000, 10_000_000);
+    expect(amountSchema.safeParse(10_000).success).toBe(true);
+    expect(amountSchema.safeParse(20_000).success).toBe(true);
+    expect(amountSchema.safeParse(50_000).success).toBe(true);
+    expect(amountSchema.safeParse(15_000).success).toBe(false);
+    expect(amountSchema.safeParse(25_000).success).toBe(false);
+
+    const depositHtml = renderToStaticMarkup(
+      React.createElement(DepositClient, {
+        initialBalance: 100_000,
+        minAmount: 10_000,
+        maxAmount: 10_000_000,
+        bankWebhookConfigured: false,
+        bankInfo: { ...DEFAULT_BANK_INFO_SETTINGS, enabled: true },
+        initialDeposits: [],
+      })
+    );
+    expect(depositHtml).toContain('step="10000"');
+    expect(depositHtml).toContain("10.000");
+    expect(depositHtml).toContain("20.000");
+    expect(depositHtml).toContain("50.000");
+    expect(depositHtml).not.toContain('id="manual-deposit-note"');
+    expect(depositHtml).toContain("9 chữ số");
+
+    const ledgerHtml = renderToStaticMarkup(
+      React.createElement(WalletLedgerSection, {
+        transactions: [
+          {
+            id: "tx-1",
+            user_id: USER_1_ID,
+            seq: 1,
+            type: "deposit",
+            amount: 50_000,
+            balance_before: 0,
+            balance_after: 50_000,
+            reference_id: "dep-1",
+            note: "Nạp VietQR 482910345",
+            actor_id: null,
+            created_at: "2026-12-02T10:00:00Z",
+          },
+        ],
+      })
+    );
+    expect(ledgerHtml).toContain('id="lich-su-vi"');
+    expect(ledgerHtml).toContain("Nạp VietQR 482910345");
+    expect(ledgerHtml).toContain("50.000");
+
+    const txRedirectSrc = fs.readFileSync(
+      path.join(ROOT, "src/app/(member)/transactions/page.tsx"),
+      "utf8"
+    );
+    expect(txRedirectSrc).toContain('redirect("/deposit#lich-su-vi")');
+  });
+
+  it("5. Direct Support Chat (Text, Numbers, Uploaded Images + Magic Byte Guard) with zero 'bảo hành' labels", () => {
+    expect(TICKET_CATEGORY_LABELS.warranty).not.toMatch(/bảo hành/i);
+
+    // PNG magic bytes accepted
+    const pngBytes = new Uint8Array([
+      0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0, 0, 0, 13,
+    ]);
+    expect(detectTicketImageMagic(pngBytes)?.mime).toBe("image/png");
+
+    // JPEG magic bytes accepted
+    const jpgBytes = new Uint8Array([
+      0xff, 0xd8, 0xff, 0xe0, 0, 0, 0, 0, 0, 0, 0, 0,
+    ]);
+    expect(detectTicketImageMagic(jpgBytes)?.mime).toBe("image/jpeg");
+
+    // Spoofed SVG / HTML / EXE rejected
+    const svgBytes = new TextEncoder().encode("<svg onload=alert(1)>");
+    expect(detectTicketImageMagic(svgBytes)).toBeNull();
+    const exeBytes = new Uint8Array([0x4d, 0x5a, 0x90, 0, 3, 0, 0, 0, 4, 0, 0, 0]);
+    expect(detectTicketImageMagic(exeBytes)).toBeNull();
+
+    const ticketsHtml = renderToStaticMarkup(
+      React.createElement(MemberTicketsClient, {
+        tickets: [],
+        orders: [],
+      })
+    );
+    expect(ticketsHtml).toContain("Chat hỗ trợ trực tiếp");
+    expect(ticketsHtml).toContain("Tải ảnh lên");
+    expect(ticketsHtml).not.toMatch(/bảo hành/i);
+
+    const sampleTicket: SupportTicket = {
+      id: "t11-1",
+      ticket_code: "TCK-V11-001",
+      user_id: USER_1_ID,
+      order_id: null,
+      category: "order_support",
+      priority: "normal",
+      subject: "Kiểm tra đơn 123456789",
+      status: "open",
+      last_message_at: "2026-12-02T12:00:00Z",
+      resolved_at: null,
+      resolved_by: null,
+      created_at: "2026-12-02T12:00:00Z",
+      updated_at: "2026-12-02T12:00:00Z",
+    };
+
+    const threadHtml = renderToStaticMarkup(
+      React.createElement(TicketThreadClient, {
+        ticket: sampleTicket,
+        orderCode: "HLOI-20261202-01",
+        messages: [
+          {
+            id: "msg-1",
+            ticket_id: "t11-1",
+            sender_id: USER_1_ID,
+            sender_role: "member",
+            body: "Mã đơn 482910345 đã chuyển 50000",
+            attachment_url:
+              "https://example.supabase.co/storage/v1/object/public/public-media/tickets/u1/proof.png",
+            created_at: "2026-12-02T12:01:00Z",
+          },
+        ],
+      })
+    );
+    expect(threadHtml).toContain("<img");
+    expect(threadHtml).toContain("proof.png");
+    expect(threadHtml).toContain("Mã đơn 482910345");
+    expect(threadHtml).toContain("Tải ảnh lên");
+    expect(threadHtml).not.toMatch(/bảo hành/i);
+
+    const sampleOrder: Order = {
+      id: "ord-11",
+      order_code: "HLOI-20261202-V11",
+      user_id: USER_1_ID,
+      product_id: PRODUCT_ID,
+      quantity: 1,
+      unit_price: 100000,
+      subtotal_amount: 100000,
+      discount_amount: 0,
+      coupon_id: null,
+      coupon_code: null,
+      total_amount: 100000,
+      status: "completed",
+      fulfillment_mode: "auto",
+      customer_note: "",
+      admin_delivery_note: null,
+      approved_at: "2026-12-02T10:00:00Z",
+      approved_by: null,
+      idempotency_key: "idem-v11",
+      product_snapshot: { id: PRODUCT_ID, name: "HLoi VIP Key", slug: "hloi-vip-key" },
+      refund_reason: null,
+      refunded_at: null,
+      refunded_by: null,
+      batch_code: null,
+      service_inputs: {},
+      sla_deadline_at: null,
+      started_at: null,
+      started_by: null,
+      is_preorder: false,
+      created_at: "2026-12-02T10:00:00Z",
+      updated_at: "2026-12-02T10:00:00Z",
+    };
+    const invoiceHtml = renderToStaticMarkup(
+      React.createElement(OrderInvoiceClient, {
+        order: sampleOrder,
+        buyerEmail: "@king_hloi",
+        keys: [],
+        keysError: null,
+      })
+    );
+    expect(invoiceHtml).toContain("Chat hỗ trợ");
+    expect(invoiceHtml).not.toContain("Yêu cầu bảo hành");
+  });
+
+  it("6. Homepage Trending, Top Users, WCAG Loop Marquee & CSS Scroll Timeline rules", () => {
+    const sampleTrending: ProductPublic[] = [
+      {
+        id: PRODUCT_ID,
+        category_id: null,
+        name: "HLoi Aimbot Pro",
+        slug: "hloi-aimbot-pro",
+        short_description: "Hỗ trợ đa game",
+        description: "",
+        price: 150_000,
+        original_price: 200_000,
+        thumbnail_url: "/media/demo.png",
+        gallery_urls: [],
+        badge_text: "HOT",
+        is_featured: true,
+        is_visible: true,
+        is_on_sale: true,
+        is_demo: false,
+        sort_order: 1,
+        sold_count: 99,
+        available_keys: 10,
+        in_stock: true,
+        created_at: "2026-12-01T00:00:00Z",
+        updated_at: "2026-12-01T00:00:00Z",
+        avg_rating: 5,
+        review_count: 10,
+        product_mode: "paid_auto",
+        bypass_url: null,
+        free_instruction: "",
+        free_direct_code: null,
+        operational_status: "working",
+        version_label: "v11",
+        download_visibility: "buyers_only",
+        public_download_url: null,
+        warranty_label: "",
+        pre_purchase_note: "",
+        variant_group: null,
+        variant_label: "",
+        variant_sort_order: 0,
+        hide_from_store_grid: false,
+        service_fields: [],
+        sla_hours: null,
+        sla_label: "",
+        volume_tiers: [],
+        allow_preorder: false,
+        flash_sale_price: null,
+        flash_sale_ends_at: null,
+        low_stock_threshold: 3,
+        product_specs: {},
+      },
+    ];
+
+    const marqueeHtml = renderToStaticMarkup(
+      React.createElement(HomeLoopMarquee, {
+        trendingProducts: sampleTrending,
+      })
+    );
+    expect(marqueeHtml).toContain('data-testid="home-loop-marquee"');
+    expect(marqueeHtml).toContain("HLoi Aimbot Pro");
+    expect(marqueeHtml).toContain('data-testid="home-marquee-toggle"');
+    expect(marqueeHtml).not.toContain("aria-pressed");
+
+    const progressHtml = renderToStaticMarkup(
+      React.createElement(HomeScrollProgressBar)
+    );
+    expect(progressHtml).toContain('data-testid="home-scroll-progress"');
+
+    const revealHtml = renderToStaticMarkup(
+      React.createElement(HomeScrollReveal, null, React.createElement("span", null, "RevealOK"))
+    );
+    expect(revealHtml).toContain("RevealOK");
+
+    const globalsCss = fs.readFileSync(
+      path.join(ROOT, "src/app/globals.css"),
+      "utf8"
+    );
+    expect(globalsCss).toContain("prefers-reduced-motion: no-preference");
+    expect(globalsCss).toContain("animation-timeline: scroll(root block)");
+    expect(globalsCss).toContain(
+      "@supports ((animation-timeline: view()) and (animation-range: entry))"
+    );
+
+    const homeSource = fs.readFileSync(
+      path.join(ROOT, "src/app/(store)/page.tsx"),
+      "utf8"
+    );
+    expect(homeSource).toContain("HomeScrollProgressBar");
+    expect(homeSource).toContain("HomeLoopMarquee");
+    expect(homeSource).toContain("Sản phẩm thịnh hành");
+    expect(homeSource).toContain("Top User Nổi Bật");
+  });
+});

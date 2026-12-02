@@ -17,22 +17,17 @@ import {
   changePasswordAction,
   type ChangePasswordInput,
 } from "@/app/(member)/account/actions";
+import { strongPasswordSchema } from "@/lib/validation/auth";
 
 const changePasswordFormSchema = z
   .object({
     currentPassword: z
       .string()
-      .trim()
       .min(1, "Vui lòng nhập mật khẩu hiện tại.")
       .max(128, "Mật khẩu tối đa 128 ký tự."),
-    newPassword: z
-      .string()
-      .trim()
-      .min(8, "Mật khẩu mới phải có ít nhất 8 ký tự.")
-      .max(128, "Mật khẩu mới tối đa 128 ký tự."),
+    newPassword: strongPasswordSchema,
     confirmPassword: z
       .string()
-      .trim()
       .min(1, "Vui lòng nhập lại mật khẩu mới.")
       .max(128, "Mật khẩu tối đa 128 ký tự."),
   })
@@ -192,7 +187,7 @@ export function ChangePasswordForm() {
               type={showNew ? "text" : "password"}
               autoComplete="new-password"
               maxLength={128}
-              placeholder="Tối thiểu 8 ký tự"
+              placeholder="Trên 6 ký tự, có ít nhất 1 chữ và 1 số"
               className="w-full rounded-xl border border-white/10 bg-[var(--bg-primary)] py-2.5 pr-11 pl-10 text-sm text-[var(--text-primary)] placeholder:text-slate-500 focus:border-[var(--accent-primary)] focus:outline-none focus:ring-1 focus:ring-[var(--accent-primary)]"
               {...register("newPassword")}
             />

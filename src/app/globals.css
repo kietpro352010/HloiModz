@@ -154,3 +154,71 @@ dialog::backdrop {
     box-shadow: none !important;
   }
 }
+
+
+/* === v11 Homepage Motion, Loop Ticker & Scroll Reveal === */
+@media (prefers-reduced-motion: no-preference) {
+  .home-scroll-progress {
+    transform-origin: left center;
+    transform: scaleX(0);
+    will-change: transform;
+  }
+
+  @supports (animation-timeline: scroll()) {
+    .home-scroll-progress {
+      animation: homeScrollProgressScale linear both;
+      animation-timeline: scroll(root block);
+    }
+
+    @keyframes homeScrollProgressScale {
+      from {
+        transform: scaleX(0);
+      }
+      to {
+        transform: scaleX(1);
+      }
+    }
+  }
+
+  .home-marquee-track {
+    animation: homeMarqueeLoop 36s linear infinite;
+    will-change: transform;
+  }
+
+  .home-marquee-track[data-paused="true"] {
+    animation-play-state: paused;
+  }
+
+  @keyframes homeMarqueeLoop {
+    from {
+      transform: translate3d(0, 0, 0);
+    }
+    to {
+      transform: translate3d(-50%, 0, 0);
+    }
+  }
+
+  .home-scroll-entry {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+
+  @supports ((animation-timeline: view()) and (animation-range: entry)) {
+    .home-scroll-entry {
+      animation: homeScrollEntryReveal linear both;
+      animation-timeline: view();
+      animation-range: entry 0% entry 28%;
+    }
+
+    @keyframes homeScrollEntryReveal {
+      from {
+        opacity: 0.72;
+        transform: translate3d(0, 14px, 0);
+      }
+      to {
+        opacity: 1;
+        transform: translate3d(0, 0, 0);
+      }
+    }
+  }
+}

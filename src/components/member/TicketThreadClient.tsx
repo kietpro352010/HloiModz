@@ -4,7 +4,6 @@ import {
   AlertCircle,
   ArrowLeft,
   CheckCircle2,
-  ExternalLink,
   Loader2,
   Lock,
   RotateCcw,
@@ -19,6 +18,12 @@ import {
   replyTicketAction,
   setMyTicketStatusAction,
 } from "@/app/(member)/tickets/actions";
+import { uploadTicketImageAction } from "@/app/(member)/tickets/upload-action";
+import {
+  TicketAttachmentBubble,
+  TicketImageAttachmentControl,
+} from "@/components/member/TicketImageAttachmentControl";
+import { MAX_TICKET_IMAGE_BYTES } from "@/lib/utils/ticket-image";
 import {
   TicketCategoryBadge,
   TicketPriorityBadge,
@@ -203,15 +208,7 @@ export function TicketThreadClient({
                 </p>
 
                 {msg.attachment_url && msg.attachment_url.startsWith("https://") && (
-                  <a
-                    href={msg.attachment_url}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="mt-2 inline-flex items-center gap-1.5 rounded-lg border border-white/10 bg-black/30 px-2.5 py-1 text-[11px] text-cyan-300 hover:border-cyan-400/50"
-                  >
-                    <ExternalLink className="h-3 w-3" aria-hidden="true" />
-                    <span>Xem ảnh / tài liệu đính kèm</span>
-                  </a>
+                  <TicketAttachmentBubble url={msg.attachment_url} />
                 )}
               </div>
             );
@@ -239,7 +236,7 @@ export function TicketThreadClient({
             htmlFor="member-ticket-reply"
             className="block text-xs font-semibold text-slate-200"
           >
-            Gửi phản hồi bổ sung
+            Nhắn tin trực tiếp (hỗ trợ chữ, số mã đơn &amp; hình ảnh)
           </label>
           <textarea
             id="member-ticket-reply"
@@ -249,17 +246,40 @@ export function TicketThreadClient({
             disabled={isPending}
             value={replyText}
             onChange={(e) => setReplyText(e.target.value)}
-            placeholder="Nhập thông tin trả lời Admin..."
+            onPaste={async (e) => {
+              const items = e.clipboardData?.items;
+              if (!items) return;
+              for (const item of Array.from(items)) {
+                if (item.type.startsWith("image/")) {
+                  const file = item.getAsFile();
+                  if (!file) continue;
+                  e.preventDefault();
+                  setErrorMsg(null);
+                  if (file.size > MAX_TICKET_IMAGE_BYTES) {
+                    setErrorMsg("Ảnh dán vào phải nhỏ hơn 5MB.");
+                    return;
+                  }
+                  const fd = new FormData();
+                  fd.append("file", file);
+                  const res = await uploadTicketImageAction(fd);
+                  if (res.ok) {
+                    setAttachmentUrl(res.url);
+                  } else {
+                    setErrorMsg(res.error);
+                  }
+                  return;
+                }
+              }
+            }}
+            placeholder="Nhập tin nhắn chữ, số (mã đơn, số tiền) hoặc Ctrl+V dán ảnh trực tiếp..."
             className="w-full rounded-xl border border-white/10 bg-[var(--bg-primary)] px-3.5 py-2.5 text-xs text-[var(--text-primary)] placeholder:text-slate-500"
           />
-          <input
-            type="url"
-            maxLength={500}
+          <TicketImageAttachmentControl
+            url={attachmentUrl}
+            onChangeUrl={setAttachmentUrl}
             disabled={isPending}
-            value={attachmentUrl}
-            onChange={(e) => setAttachmentUrl(e.target.value)}
-            placeholder="Link ảnh bằng chứng HTTPS (không bắt buộc)"
-            className="w-full rounded-xl border border-white/10 bg-[var(--bg-primary)] px-3.5 py-2 font-mono text-xs text-[var(--text-primary)] placeholder:font-sans placeholder:text-slate-500"
+            onError={setErrorMsg}
+            inputId="member-ticket-reply-attachment"
           />
 
           {errorMsg && (

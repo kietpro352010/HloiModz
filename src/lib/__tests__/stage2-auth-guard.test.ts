@@ -104,16 +104,22 @@ describe("Stage 2 — Validation, Security Guards, Proxy & Rate Limiter", () => 
       });
       expect(reservedAdmin.success).toBe(false);
 
-      const weakCommon = registerSchema.safeParse({
-        username: "member_01",
-        password: "Password123",
-        confirmPassword: "Password123",
-      });
-      expect(weakCommon.success).toBe(false);
+      const tooShortOrMissingClass = [
+        "Abc123",
+        "1234567",
+        "abcdefg",
+      ];
+      for (const badPw of tooShortOrMissingClass) {
+        const res = registerSchema.safeParse({
+          username: "member_01",
+          password: badPw,
+          confirmPassword: badPw,
+        });
+        expect(res.success).toBe(false);
+      }
 
       const mismatch = registerSchema.safeParse({
         username: "member_01",
-        fullName: "  Nguyen Van A ",
         password: "ValidPass#2026",
         confirmPassword: "OtherPass#2026",
       });
@@ -121,8 +127,8 @@ describe("Stage 2 — Validation, Security Guards, Proxy & Rate Limiter", () => 
 
       const validReg = registerSchema.safeParse({
         username: "Member_02",
-        password: "ValidPass#2026",
-        confirmPassword: "ValidPass#2026",
+        password: "hloi99!",
+        confirmPassword: "hloi99!",
       });
       expect(validReg.success).toBe(true);
 

@@ -1,8 +1,6 @@
 "use client";
 
 import {
-  History,
-  KeyRound,
   LayoutDashboard,
   LifeBuoy,
   LogOut,
@@ -19,7 +17,7 @@ import { cn } from "@/lib/utils/cn";
 
 export interface MemberSidebarProps {
   username: string;
-  fullName: string | null;
+  fullName?: string | null;
   role: UserRole;
   balance: number;
   isStaff: boolean;
@@ -32,17 +30,14 @@ const ROLE_LABELS: Record<UserRole, string> = {
 };
 
 const MEMBER_NAV_ITEMS = [
-  { href: "/account", label: "Tổng quan tài khoản", icon: UserCheck, exact: true },
-  { href: "/library", label: "Kho đã mua", icon: KeyRound, exact: false },
-  { href: "/deposit", label: "Nạp tiền vào ví", icon: Wallet, exact: false },
-  { href: "/orders", label: "Đơn hàng đã mua", icon: ShoppingBag, exact: false },
-  { href: "/tickets", label: "Hỗ trợ đơn hàng", icon: LifeBuoy, exact: false },
-  { href: "/transactions", label: "Lịch sử biến động ví", icon: History, exact: false },
+  { href: "/account", label: "Tài khoản", icon: UserCheck, exact: true },
+  { href: "/orders", label: "Đơn hàng & Key đã mua", icon: ShoppingBag, exact: false },
+  { href: "/deposit", label: "Ví & Nạp tiền", icon: Wallet, exact: false },
+  { href: "/tickets", label: "Chat hỗ trợ", icon: LifeBuoy, exact: false },
 ] as const;
 
 export function MemberSidebar({
   username,
-  fullName,
   role,
   balance,
   isStaff,
@@ -58,11 +53,11 @@ export function MemberSidebar({
       <div className="space-y-3 lg:hidden">
         <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-white/[0.08] bg-[var(--bg-secondary)] p-4">
           <div className="min-w-0">
-            <p className="truncate text-sm font-bold text-[var(--text-primary)]">
-              {fullName || `@${username}`}
+            <p className="truncate font-mono text-sm font-bold text-[var(--text-primary)]">
+              @{username}
             </p>
-            <p className="font-mono text-xs text-[var(--accent-primary)]">
-              @{username} · {ROLE_LABELS[role] ?? role}
+            <p className="text-xs text-[var(--accent-primary)]">
+              {ROLE_LABELS[role] ?? role}
             </p>
           </div>
           <div className="flex items-center gap-2">
@@ -140,11 +135,11 @@ export function MemberSidebar({
             <UserCheck className="h-5 w-5 text-[var(--accent-primary)]" aria-hidden="true" />
           </span>
           <div className="min-w-0">
-            <p className="truncate text-sm font-bold text-[var(--text-primary)]">
-              {fullName || `@${username}`}
+            <p className="truncate font-mono text-sm font-bold text-[var(--text-primary)]">
+              @{username}
             </p>
-            <p className="truncate font-mono text-xs text-zinc-400">
-              @{username} · {ROLE_LABELS[role] ?? role}
+            <p className="truncate text-xs text-zinc-400">
+              {ROLE_LABELS[role] ?? role}
             </p>
           </div>
         </div>

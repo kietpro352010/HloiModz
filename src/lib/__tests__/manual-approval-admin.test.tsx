@@ -334,6 +334,7 @@ describe("Security & persistence hardening (v8.1)", () => {
         "supabase/migrations/202612020013_v8_0_hardening.sql",
         "supabase/migrations/202612020014_v8_1_security_and_manual_hardening.sql",
         "supabase/migrations/202612020015_v10_0_product_specs_and_ux.sql",
+        "supabase/migrations/202612030016_v11_0_user_ux_leaderboard_and_wallet.sql",
       ];
 
       for (const rel of migrationFiles) {
@@ -473,7 +474,6 @@ describe("Security & persistence hardening (v8.1)", () => {
         lines: expect.arrayContaining([
           expect.stringContaining("@khach_vietqr"),
           expect.stringContaining("HLOI A1B2C3"),
-          expect.stringContaining("CK MB Bank"),
         ]),
       })
     );

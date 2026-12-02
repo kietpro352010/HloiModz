@@ -455,11 +455,11 @@ export function OrderInvoiceClient({
             <span>Báo lỗi</span>
           </Link>
           <Link
-            href={`${ticketHref}&intent=warranty`}
+            href={`${ticketHref}&intent=support`}
             className="inline-flex min-h-10 items-center gap-2 rounded-xl border border-white/10 bg-[var(--bg-secondary)] px-3.5 py-2 text-xs font-medium text-slate-200 transition hover:border-[var(--accent-primary)]/50 hover:text-white"
           >
             <LifeBuoy className="h-4 w-4 text-[var(--accent-primary)]" aria-hidden="true" />
-            <span>Yêu cầu bảo hành</span>
+            <span>Chat hỗ trợ</span>
           </Link>
           <button
             type="button"

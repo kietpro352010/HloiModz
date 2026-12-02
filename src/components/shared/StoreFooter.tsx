@@ -147,17 +147,12 @@ export function StoreFooter({
                 </li>
                 <li>
                   <Link href="/deposit" className="inline-flex min-h-9 items-center py-1 transition-colors hover:text-white">
-                    Nạp tiền vào ví
+                    Ví &amp; Nạp tiền
                   </Link>
                 </li>
                 <li>
                   <Link href="/orders" className="inline-flex min-h-9 items-center py-1 transition-colors hover:text-white">
-                    Lịch sử đơn hàng
-                  </Link>
-                </li>
-                <li>
-                  <Link href="/library" className="inline-flex min-h-9 items-center py-1 transition-colors hover:text-white">
-                    Kho đã mua &amp; Tải xuống
+                    Đơn hàng &amp; Key đã mua
                   </Link>
                 </li>
                 <li>
@@ -248,7 +243,7 @@ export function StoreFooter({
               <li>
                 <Link href="/tickets" className="inline-flex min-h-9 items-center gap-1.5 py-1 transition-colors hover:text-white">
                   <LifeBuoy className="h-3.5 w-3.5 shrink-0 text-indigo-300" aria-hidden="true" />
-                  <span>Gửi Ticket bảo hành đơn hàng</span>
+                  <span>Chat hỗ trợ trực tiếp</span>
                 </Link>
               </li>
               {supportEmail && (
@@ -342,8 +337,8 @@ export function StoreFooter({
               )}
               {isAuthenticated ? (
                 <li>
-                  <Link href="/library" className="inline-flex min-h-9 items-center py-1 transition-colors hover:text-white">
-                    Kho sản phẩm đã mua
+                  <Link href="/orders" className="inline-flex min-h-9 items-center py-1 transition-colors hover:text-white">
+                    Đơn hàng &amp; Key đã mua
                   </Link>
                 </li>
               ) : (

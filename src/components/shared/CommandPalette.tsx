@@ -294,19 +294,19 @@ export function CommandPalette({
       },
       {
         id: "deposit",
-        label: "Nạp tiền vào ví",
-        description: "Tạo đơn nạp trong Ví & quét mã VietQR ngân hàng kèm mã đơn (08:00–23:00)",
+        label: "Ví & Nạp tiền",
+        description: "Xem số dư, lịch sử ví & nạp tiền chẵn 10k qua VietQR kèm mã đơn tự động",
         href: "/deposit",
         icon: Wallet,
-        keywords: "nap vi vietqr ngan hang ma don tien qr balance",
+        keywords: "nap vi vietqr ngan hang ma don tien qr balance lich su giao dich",
       },
       {
         id: "orders",
-        label: "Đơn hàng của tôi",
-        description: "Xem lại hóa đơn điện tử và danh sách License Key đã mua",
+        label: "Đơn hàng & Key đã mua",
+        description: "Xem lại hóa đơn điện tử, quản lý License Key và tải xuống từ kho đã mua",
         href: "/orders",
         icon: PackageCheck,
-        keywords: "don hang orders hoa don license key",
+        keywords: "don hang orders hoa don license key kho da mua download",
       },
       {
         id: "cart",
@@ -319,27 +319,19 @@ export function CommandPalette({
       ...(effectiveAuthenticated
         ? [
             {
-              id: "library",
-              label: "Kho sản phẩm đã mua",
-              description: "Truy cập tập trung toàn bộ Key, Tài khoản, Loader & Dịch vụ",
-              href: "/library",
-              icon: KeyRound,
-              keywords: "kho da mua library key tai khoan download dich vu",
-            },
-            {
               id: "tickets",
-              label: "Ticket bảo hành / hỗ trợ",
-              description: "Gửi yêu cầu bảo hành key và trao đổi với đội ngũ Admin",
+              label: "Chat hỗ trợ trực tiếp",
+              description: "Nhắn tin trực tiếp với Admin kèm chữ, số mã đơn và hình ảnh",
               href: "/tickets",
               icon: LifeBuoy,
-              keywords: "ticket bao hanh ho tro loi key warranty",
+              keywords: "ticket chat ho tro truc tiep loi key anh",
             },
           ]
         : []),
       {
         id: "support",
         label: "Hỗ trợ khách hàng",
-        description: "Trung tâm hỗ trợ 08:00–23:00, gửi Ticket bảo hành & chính sách",
+        description: "Trung tâm hỗ trợ 08:00–23:00, mở Chat hỗ trợ trực tiếp & chính sách",
         href: "/support",
         icon: HelpCircle,
         keywords: "ho tro support lien he discord zalo tiktok telegram ticket",

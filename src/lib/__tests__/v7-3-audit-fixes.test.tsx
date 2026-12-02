@@ -668,7 +668,7 @@ describe("v7.3 Audit Fixes — RPC Security, Bonus Guard, Cart Stock & UI Consis
     expect(depositManualHtml).not.toMatch(/zalopay/i);
     expect(depositManualHtml).toContain("Tạo mã VietQR kèm mã đơn (Chờ duyệt)");
 
-    // StoreFooter shows /library instead of /login when authenticated
+    // StoreFooter shows merged /orders ("Đơn hàng & Key đã mua") instead of /login when authenticated
     const footerAuthHtml = renderToStaticMarkup(
       React.createElement(StoreFooter, {
         storeName: "HLoi Mods",
@@ -679,7 +679,7 @@ describe("v7.3 Audit Fixes — RPC Security, Bonus Guard, Cart Stock & UI Consis
         isAuthenticated: true,
       })
     );
-    expect(footerAuthHtml).toContain("Kho sản phẩm đã mua");
+    expect(footerAuthHtml).toContain("Đơn hàng &amp; Key đã mua");
     expect(footerAuthHtml).not.toContain("Đăng nhập / Đăng ký");
   });
 });

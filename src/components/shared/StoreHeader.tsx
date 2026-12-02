@@ -2,7 +2,7 @@
 
 import {
   HelpCircle,
-  KeyRound,
+  Home,
   LayoutDashboard,
   LifeBuoy,
   LogOut,
@@ -41,16 +41,16 @@ export interface StoreHeaderProps {
 }
 
 const PRIMARY_NAV_LINKS = [
+  { href: "/", label: "Trang chủ", icon: Home, desktopTier: "lg" },
   { href: "/store", label: "Cửa hàng", icon: Store, desktopTier: "lg" },
+  { href: "/orders", label: "Đơn hàng", icon: PackageCheck, desktopTier: "lg" },
+  { href: "/deposit", label: "Ví", icon: Wallet, desktopTier: "lg" },
   { href: "/support", label: "Hỗ trợ", icon: HelpCircle, desktopTier: "lg" },
+  { href: "/account", label: "Tài khoản", icon: User, desktopTier: "lg" },
 ] as const;
 
 const ACCOUNT_MOBILE_LINKS = [
-  { href: "/deposit", label: "Nạp tiền", icon: Wallet },
-  { href: "/orders", label: "Đơn hàng", icon: PackageCheck },
-  { href: "/library", label: "Kho đã mua", icon: KeyRound },
-  { href: "/account", label: "Tài khoản", icon: User },
-  { href: "/tickets", label: "Phiếu hỗ trợ", icon: LifeBuoy },
+  { href: "/tickets", label: "Chat hỗ trợ", icon: LifeBuoy },
 ] as const;
 
 function isExternalNavHref(href: string): boolean {

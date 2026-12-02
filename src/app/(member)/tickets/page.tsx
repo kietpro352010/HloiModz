@@ -12,8 +12,9 @@ import { tryCreateClient } from "@/lib/supabase/server";
 import { parseProductSnapshot } from "@/lib/validation/order";
 
 export const metadata: Metadata = {
-  title: "Ticket hỗ trợ & bảo hành",
-  description: "Gửi yêu cầu bảo hành License Key và theo dõi trao đổi với Admin.",
+  title: "Chat hỗ trợ trực tiếp",
+  description:
+    "Mở phòng chat hỗ trợ trực tiếp với Admin kèm chữ, số mã đơn và hình ảnh minh họa.",
 };
 
 type RawSearchParams = Record<string, string | string[] | undefined>;

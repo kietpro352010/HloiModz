@@ -344,12 +344,13 @@ describe("Stage 3 — Theme Engine, Music Widget & Storefront Components", () =>
       );
       expect(guestHtml).toContain('href="/"');
       expect(guestHtml).toContain('href="/store"');
+      expect(guestHtml).toContain('href="/orders"');
+      expect(guestHtml).toContain('href="/deposit"');
       expect(guestHtml).toContain('href="/support"');
+      expect(guestHtml).toContain('href="/account"');
       expect(guestHtml).toContain('href="/cart"');
       expect(guestHtml).toContain('href="/login"');
-      expect(guestHtml).not.toContain('href="/deposit"');
       expect(guestHtml).not.toContain('href="/library"');
-      expect(guestHtml).not.toContain('href="/orders"');
       expect(guestHtml).not.toContain('href="/admin"');
 
       const staffHtml = renderToStaticMarkup(
@@ -364,7 +365,7 @@ describe("Stage 3 — Theme Engine, Music Widget & Storefront Components", () =>
       expect(staffHtml).toContain('data-testid="account-menu-trigger"');
       expect(staffHtml).toContain('data-testid="account-dropdown-menu"');
       expect(staffHtml).toContain('href="/deposit"');
-      expect(staffHtml).toContain('href="/library"');
+      expect(staffHtml).not.toContain('href="/library"');
       expect(staffHtml).toContain('href="/orders"');
       expect(staffHtml).toContain('href="/account"');
       expect(staffHtml).toContain('href="/admin"');

@@ -116,7 +116,9 @@ describe("v5.0 — Quiet Dark Commercial Layout, E-Commerce Sidebar, Unified Mem
     expect(memberHtml).toContain("350.000");
     expect(memberHtml).toContain('href="/deposit"');
     expect(memberHtml).toContain('href="/orders"');
-    expect(memberHtml).toContain('href="/transactions"');
+    expect(memberHtml).toContain('href="/tickets"');
+    expect(memberHtml).not.toContain('href="/library"');
+    expect(memberHtml).not.toContain('href="/transactions"');
     expect(memberHtml).not.toContain('href="/admin"');
 
     const adminHtml = renderToStaticMarkup(

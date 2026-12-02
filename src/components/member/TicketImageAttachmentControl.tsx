@@ -1,0 +1,188 @@
+"use client";
+
+import { ExternalLink, ImagePlus, Loader2, Trash2 } from "lucide-react";
+import { useRef, useState } from "react";
+import { uploadTicketImageAction } from "@/app/(member)/tickets/upload-action";
+import { MAX_TICKET_IMAGE_BYTES } from "@/lib/utils/ticket-image";
+
+export function isTicketAttachmentImageUrl(url: string): boolean {
+  const trimmed = url.trim();
+  if (!trimmed.startsWith("https://")) return false;
+  if (/\/storage\/v1\/object\/public\/public-media\/tickets\//i.test(trimmed)) {
+    return true;
+  }
+  return /\.(png|jpe?g|webp|gif)(?:[?#].*)?$/i.test(trimmed);
+}
+
+export function TicketAttachmentBubble({ url }: { url: string }) {
+  const [imgFailed, setImgFailed] = useState(false);
+  const trimmed = url.trim();
+  if (!trimmed.startsWith("https://")) return null;
+  const showImage = isTicketAttachmentImageUrl(trimmed) && !imgFailed;
+
+  return (
+    <div className="mt-2.5 space-y-1.5">
+      {showImage && (
+        <a
+          href={trimmed}
+          target="_blank"
+          rel="noopener noreferrer"
+          className="block w-fit max-w-full overflow-hidden rounded-xl border border-white/15 bg-black/40 transition hover:border-cyan-400/50"
+        >
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img
+            src={trimmed}
+            alt="Ảnh minh họa trong chat hỗ trợ"
+            loading="lazy"
+            onError={() => setImgFailed(true)}
+            className="max-h-64 max-w-full rounded-xl object-contain"
+          />
+        </a>
+      )}
+      <a
+        href={trimmed}
+        target="_blank"
+        rel="noopener noreferrer"
+        className="inline-flex items-center gap-1.5 rounded-lg border border-white/10 bg-black/30 px-2.5 py-1 text-[11px] text-cyan-300 hover:border-cyan-400/50"
+      >
+        <ExternalLink className="h-3 w-3" aria-hidden="true" />
+        <span>{showImage ? "Mở ảnh kích thước đầy đủ" : "Xem tệp đính kèm"}</span>
+      </a>
+    </div>
+  );
+}
+
+interface TicketImageAttachmentControlProps {
+  url: string;
+  onChangeUrl: (nextUrl: string) => void;
+  disabled?: boolean;
+  onError?: (message: string | null) => void;
+  inputId?: string;
+}
+
+export function TicketImageAttachmentControl({
+  url,
+  onChangeUrl,
+  disabled = false,
+  onError,
+  inputId = "ticket-attachment",
+}: TicketImageAttachmentControlProps) {
+  const fileInputRef = useRef<HTMLInputElement | null>(null);
+  const [uploading, setUploading] = useState(false);
+  const trimmedUrl = url.trim();
+  const isImageUrl = isTicketAttachmentImageUrl(trimmedUrl);
+
+  async function handleFileUpload(file: File | undefined) {
+    if (!file) return;
+    onError?.(null);
+
+    if (file.size <= 0 || file.size > MAX_TICKET_IMAGE_BYTES) {
+      onError?.("Ảnh tải lên phải nhỏ hơn 5MB.");
+      return;
+    }
+
+    setUploading(true);
+    try {
+      const formData = new FormData();
+      formData.append("file", file);
+      const res = await uploadTicketImageAction(formData);
+      if (!res.ok) {
+        onError?.(res.error);
+        return;
+      }
+      onChangeUrl(res.url);
+    } catch {
+      onError?.("Không thể tải ảnh lên lúc này. Vui lòng thử lại.");
+    } finally {
+      setUploading(false);
+      if (fileInputRef.current) {
+        fileInputRef.current.value = "";
+      }
+    }
+  }
+
+  return (
+    <div className="space-y-2 rounded-xl border border-white/10 bg-[var(--bg-primary)]/70 p-3">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <label
+          htmlFor={inputId}
+          className="text-xs font-medium text-slate-200"
+        >
+          Hình ảnh đính kèm (tải trực tiếp hoặc dán link HTTPS)
+        </label>
+
+        <div className="flex items-center gap-2">
+          <input
+            ref={fileInputRef}
+            type="file"
+            accept="image/png,image/jpeg,image/webp,image/gif"
+            disabled={disabled || uploading}
+            aria-label="Chọn ảnh tải lên khung chat hỗ trợ"
+            onChange={(e) => void handleFileUpload(e.target.files?.[0])}
+            className="hidden"
+          />
+          <button
+            type="button"
+            disabled={disabled || uploading}
+            onClick={() => fileInputRef.current?.click()}
+            className="inline-flex min-h-8 items-center gap-1.5 rounded-lg border border-cyan-500/35 bg-cyan-500/15 px-3 py-1 text-[11px] font-semibold text-cyan-100 transition hover:bg-cyan-500/25 disabled:opacity-50"
+          >
+            {uploading ? (
+              <>
+                <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden="true" />
+                <span>Đang tải ảnh...</span>
+              </>
+            ) : (
+              <>
+                <ImagePlus className="h-3.5 w-3.5" aria-hidden="true" />
+                <span>Tải ảnh lên</span>
+              </>
+            )}
+          </button>
+        </div>
+      </div>
+
+      <input
+        id={inputId}
+        type="url"
+        maxLength={500}
+        disabled={disabled || uploading}
+        value={url}
+        onChange={(e) => onChangeUrl(e.target.value)}
+        placeholder="Hoặc dán link ảnh HTTPS (hoặc bấm Ctrl+V ảnh trực tiếp vào khung chat)"
+        className="w-full rounded-lg border border-white/10 bg-[var(--bg-primary)] px-3 py-2 font-mono text-xs text-[var(--text-primary)] placeholder:font-sans placeholder:text-slate-500"
+      />
+
+      {trimmedUrl && (
+        <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-white/10 bg-[var(--bg-secondary)] p-2">
+          {isImageUrl ? (
+            <div className="flex items-center gap-2.5">
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img
+                src={trimmedUrl}
+                alt="Xem trước ảnh sắp gửi"
+                className="h-14 w-14 rounded-lg border border-white/10 object-cover"
+              />
+              <span className="max-w-xs truncate font-mono text-[11px] text-emerald-300">
+                Ảnh đã sẵn sàng đính kèm
+              </span>
+            </div>
+          ) : (
+            <span className="max-w-xs truncate font-mono text-[11px] text-slate-300">
+              {trimmedUrl}
+            </span>
+          )}
+          <button
+            type="button"
+            disabled={disabled || uploading}
+            onClick={() => onChangeUrl("")}
+            className="inline-flex items-center gap-1 rounded-md border border-white/10 px-2 py-1 text-[11px] text-rose-200 hover:bg-rose-500/15"
+          >
+            <Trash2 className="h-3 w-3" aria-hidden="true" />
+            <span>Gỡ ảnh</span>
+          </button>
+        </div>
+      )}
+    </div>
+  );
+}

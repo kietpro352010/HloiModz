@@ -10,7 +10,7 @@ export const TICKET_CATEGORY_VALUES = [
 ] as const satisfies readonly TicketCategory[];
 
 export const TICKET_CATEGORY_LABELS: Record<TicketCategory, string> = {
-  warranty: "Bảo hành key / hết hạn sớm",
+  warranty: "Hỗ trợ key / sản phẩm",
   key_issue: "Lỗi kích hoạt / sai key",
   deposit: "Nạp ví / lỗi chuyển khoản",
   order_support: "Hỗ trợ đơn hàng / Loader",

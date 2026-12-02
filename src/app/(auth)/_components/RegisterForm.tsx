@@ -7,7 +7,6 @@ import {
   AtSign,
   CheckCircle2,
   Lock,
-  User,
 } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
@@ -35,7 +34,6 @@ export function RegisterForm() {
     resolver: zodResolver(registerSchema),
     defaultValues: {
       username: "",
-      fullName: "",
       password: "",
       confirmPassword: "",
     },
@@ -136,29 +134,6 @@ export function RegisterForm() {
 
         <div className="space-y-1.5">
           <label
-            htmlFor="register-fullname"
-            className="block text-sm font-medium text-zinc-200"
-          >
-            Tên hiển thị (tùy chọn)
-          </label>
-          <div className="relative">
-            <User className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-zinc-400" />
-            <input
-              id="register-fullname"
-              type="text"
-              autoComplete="name"
-              placeholder="Bỏ trống sẽ lấy theo tên đăng nhập"
-              className="w-full rounded-xl border border-white/[0.1] bg-[#09090B] py-2.5 pl-10 pr-3.5 text-sm text-[#FAFAFA] placeholder:text-zinc-500 focus:border-[#8B5CF6] focus:outline-none focus:ring-1 focus:ring-[#8B5CF6]"
-              {...register("fullName")}
-            />
-          </div>
-          {errors.fullName && (
-            <p className="text-xs text-red-400">{errors.fullName.message}</p>
-          )}
-        </div>
-
-        <div className="space-y-1.5">
-          <label
             htmlFor="register-password"
             className="block text-sm font-medium text-zinc-200"
           >
@@ -170,7 +145,7 @@ export function RegisterForm() {
               id="register-password"
               type="password"
               autoComplete="new-password"
-              placeholder="Tối thiểu 8 ký tự"
+              placeholder="Trên 6 ký tự, gồm ít nhất 1 chữ và 1 số"
               className="w-full rounded-xl border border-white/[0.1] bg-[#09090B] py-2.5 pl-10 pr-3.5 text-sm text-[#FAFAFA] placeholder:text-zinc-500 focus:border-[#8B5CF6] focus:outline-none focus:ring-1 focus:ring-[#8B5CF6]"
               {...register("password")}
             />

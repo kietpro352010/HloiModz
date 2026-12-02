@@ -15,6 +15,8 @@ const RPC_ERROR_MESSAGES: Record<string, string> = {
   DEPOSIT_NOT_PAYABLE: "Giao dịch nạp tiền không còn ở trạng thái hợp lệ.",
   AMOUNT_MISMATCH: "Số tiền thanh toán không khớp với giao dịch.",
   INVALID_AMOUNT: "Số tiền không hợp lệ.",
+  INVALID_AMOUNT_DENOMINATION:
+    "Mệnh giá nạp tiền phải là số chẵn bội số 10.000 ₫ (10k, 20k, 50k, 100k...).",
   INVALID_PRODUCT: "Sản phẩm không tồn tại.",
   INVALID_KEYS: "Danh sách license key không hợp lệ hoặc trống.",
   USER_NOT_FOUND: "Không tìm thấy tài khoản người dùng.",
