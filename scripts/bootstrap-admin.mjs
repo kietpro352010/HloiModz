@@ -1,3 +1,4 @@
+import crypto from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
@@ -55,7 +56,7 @@ function printUsage() {
     [
       "Cách dùng:",
       "  npm.cmd run bootstrap:admin",
-      "    (Mặc định khởi tạo tài khoản username 'admin' với mật khẩu '@Admin123')",
+      "    (Khởi tạo tài khoản 'admin' từ INITIAL_ADMIN_PASSWORD hoặc sinh mật khẩu một lần ngẫu nhiên)",
       "  npm.cmd run bootstrap:admin -- <username_hoac_email> [password]",
       "",
       "Tham số:",
@@ -153,12 +154,19 @@ async function main() {
     ? rawIdentifier
     : `${username}@${INTERNAL_AUTH_EMAIL_DOMAIN}`;
 
-  const password =
-    args[1] !== undefined
-      ? args[1]
-      : args.length === 0
-        ? "@Admin123"
-        : undefined;
+  const envBootstrapPassword = process.env.INITIAL_ADMIN_PASSWORD?.trim() ?? "";
+  let generatedOneTimePassword = false;
+  let password;
+  if (args[1] !== undefined) {
+    password = args[1];
+  } else if (args.length === 0) {
+    if (envBootstrapPassword.length >= 8) {
+      password = envBootstrapPassword;
+    } else {
+      password = `${crypto.randomBytes(12).toString("base64url")}!A9`;
+      generatedOneTimePassword = true;
+    }
+  }
 
   if (!isEmailInput && !/^[a-z0-9_]{3,32}$/.test(username)) {
     console.error(
@@ -207,6 +215,11 @@ async function main() {
       console.log(
         `[bootstrap:admin] Đã tạo tài khoản Auth mới cho @${username}.`
       );
+      if (generatedOneTimePassword) {
+        console.log(
+          `[bootstrap:admin] Mật khẩu khởi tạo một lần cho @${username}: ${password} (Hãy đổi ngay tại /account)`
+        );
+      }
     }
   }
 

@@ -193,7 +193,25 @@ export async function createManualDepositAction(
       };
     }
 
-    revalidatePath("/deposit");
+    try {
+      revalidatePath("/deposit");
+      revalidatePath("/admin");
+      revalidatePath("/admin/transactions");
+    } catch {
+      // Ignore outside Next.js request context
+    }
+
+    runAfterResponse(() =>
+      dispatchAdminAlert({
+        kind: "deposit",
+        title: `Yêu cầu nạp ví mới +${deposit.amount.toLocaleString("vi-VN")} ₫`,
+        lines: [
+          `Thành viên: @${ctx.username || "member"}`,
+          `Mã chuyển khoản: ${deposit.transfer_note ?? deposit.app_trans_id}`,
+          ...(deposit.user_note ? [`Ghi chú khách: ${deposit.user_note}`] : []),
+        ],
+      })
+    );
 
     const bankWebhookOn = isBankWebhookConfigured();
     return {
@@ -251,7 +269,13 @@ export async function cancelPendingDepositAction(
       };
     }
 
-    revalidatePath("/deposit");
+    try {
+      revalidatePath("/deposit");
+      revalidatePath("/admin");
+      revalidatePath("/admin/transactions");
+    } catch {
+      // Ignore outside Next.js request context
+    }
 
     const record =
       data && typeof data === "object" && !Array.isArray(data)

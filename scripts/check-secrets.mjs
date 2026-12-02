@@ -6,6 +6,10 @@ const staticDir = path.resolve(process.cwd(), ".next", "static");
 
 const FORBIDDEN_IDENTIFIERS = [
   "SUPABASE_SERVICE_ROLE_KEY",
+  "INITIAL_ADMIN_PASSWORD",
+  "BANK_WEBHOOK_SECRET",
+  "SEPAY_WEBHOOK_SECRET",
+  "CASSO_WEBHOOK_SECRET",
   "ZALOPAY_KEY1",
   "ZALOPAY_KEY2",
   "CRON_SECRET",

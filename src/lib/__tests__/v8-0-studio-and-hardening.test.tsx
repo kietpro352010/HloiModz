@@ -55,6 +55,7 @@ const MIGRATION_FILES = [
   "supabase/migrations/202611300011_v7_0_mini_store_commerce.sql",
   "supabase/migrations/202612010012_v7_3_audit_fixes.sql",
   "supabase/migrations/202612020013_v8_0_hardening.sql",
+  "supabase/migrations/202612020014_v8_1_security_and_manual_hardening.sql",
 ];
 
 const MEMBER_ID = "aaaa8000-1111-4111-8111-111111118001";

@@ -300,6 +300,8 @@ export async function updateSiteSettingsSection(
   revalidatePath("/refund-policy");
   revalidatePath("/admin/appearance");
   revalidatePath("/admin/settings");
+  revalidatePath("/admin");
+  revalidatePath("/admin/transactions");
 
   return {
     ok: true,

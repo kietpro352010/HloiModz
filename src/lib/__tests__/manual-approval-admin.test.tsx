@@ -1,6 +1,9 @@
+import fs from "node:fs";
+import path from "node:path";
+import { PGlite } from "@electric-sql/pglite";
 import React from "react";
 import { renderToStaticMarkup } from "react-dom/server";
-import { describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 
 vi.mock("server-only", () => ({}));
 
@@ -14,6 +17,7 @@ vi.mock("next/navigation", () => ({
   useSearchParams: () => new URLSearchParams(),
 }));
 
+import { createManualDepositAction } from "@/app/(member)/deposit/actions";
 import { AdminNav } from "@/components/admin/AdminNav";
 import { AdminQuickApprovalHub } from "@/components/admin/AdminQuickApprovalHub";
 import { OrdersAdminClient } from "@/components/admin/OrdersAdminClient";
@@ -21,6 +25,11 @@ import { ProductsAdminClient } from "@/components/admin/ProductsAdminClient";
 import { SettingsAdminClient } from "@/components/admin/SettingsAdminClient";
 import { TransactionsAdminClient } from "@/components/admin/TransactionsAdminClient";
 import { HeroLivePreview } from "@/components/store/HeroLivePreview";
+import * as authGuards from "@/lib/auth/guards";
+import * as adminAlerts from "@/lib/notifications/admin-alerts";
+import * as siteSettingsModule from "@/lib/settings/site-settings";
+import * as supabaseServer from "@/lib/supabase/server";
+import * as rateLimitModule from "@/lib/utils/rate-limit";
 import {
   DEFAULT_SITE_SETTINGS,
   parseSiteSettingsWithFallback,
@@ -240,5 +249,232 @@ describe("Manual approval workflow & simplified admin UI", () => {
     expect(upgraded.hero.badge).toBe("Duyệt Thủ Công · 08:00–23:00");
     expect(upgraded.hero.subtitle).not.toContain("1 giây");
     expect(upgraded.announcement.text).not.toContain("24/7");
+  });
+});
+
+describe("Security & persistence hardening (v8.1)", () => {
+  afterEach(() => {
+    vi.restoreAllMocks();
+    vi.unstubAllEnvs();
+  });
+
+  it("removes hardcoded default admin credentials from runtime auth and bootstrap script", () => {
+    const root = process.cwd();
+    const authActionsSrc = fs.readFileSync(
+      path.join(root, "src/app/(auth)/actions.ts"),
+      "utf8"
+    );
+    const bootstrapScriptSrc = fs.readFileSync(
+      path.join(root, "scripts/bootstrap-admin.mjs"),
+      "utf8"
+    );
+    const forbiddenLiteral = `@${"Admin123"}`;
+    expect(authActionsSrc).not.toContain(forbiddenLiteral);
+    expect(bootstrapScriptSrc).not.toContain(forbiddenLiteral);
+    expect(authActionsSrc).toContain("INITIAL_ADMIN_PASSWORD");
+    expect(authActionsSrc).toContain("timingSafeEqual");
+  });
+
+  it("blocks bootstrapping another 'admin' once any admin already exists in PGlite (SQL 0014)", async () => {
+    const db = new PGlite();
+    try {
+      await db.exec(`
+        DO $$
+        BEGIN
+          IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'anon') THEN
+            CREATE ROLE anon NOLOGIN;
+          END IF;
+          IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'authenticated') THEN
+            CREATE ROLE authenticated NOLOGIN;
+          END IF;
+          IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'service_role') THEN
+            CREATE ROLE service_role NOLOGIN BYPASSRLS;
+          END IF;
+        END $$;
+
+        CREATE SCHEMA IF NOT EXISTS auth;
+        CREATE TABLE auth.users (
+          id uuid PRIMARY KEY,
+          email text,
+          raw_user_meta_data jsonb DEFAULT '{}'::jsonb,
+          raw_app_meta_data jsonb DEFAULT '{}'::jsonb,
+          created_at timestamptz DEFAULT now()
+        );
+        CREATE OR REPLACE FUNCTION auth.uid() RETURNS uuid LANGUAGE sql STABLE AS $$
+          SELECT COALESCE(
+            NULLIF(current_setting('request.jwt.claim.sub', true), ''),
+            NULLIF((NULLIF(current_setting('request.jwt.claims', true), '')::jsonb ->> 'sub'), '')
+          )::uuid;
+        $$;
+        CREATE OR REPLACE FUNCTION auth.jwt() RETURNS jsonb LANGUAGE sql STABLE AS $$
+          SELECT COALESCE(
+            NULLIF(current_setting('request.jwt.claims', true), '')::jsonb,
+            '{}'::jsonb
+          );
+        $$;
+        GRANT USAGE ON SCHEMA auth TO anon, authenticated, service_role;
+        GRANT EXECUTE ON FUNCTION auth.uid() TO anon, authenticated, service_role;
+        GRANT EXECUTE ON FUNCTION auth.jwt() TO anon, authenticated, service_role;
+        GRANT USAGE ON SCHEMA public TO anon, authenticated, service_role;
+      `);
+
+      const migrationFiles = [
+        "supabase/migrations/202611280001_schema.sql",
+        "supabase/migrations/202611280002_helpers_and_rpcs.sql",
+        "supabase/migrations/202611280003_rls_and_storage.sql",
+        "supabase/migrations/202611280004_stage5_stage6_rpcs.sql",
+        "supabase/migrations/202611290005_v3_optimizations.sql",
+        "supabase/migrations/202611290006_v4_manual_and_free_modes.sql",
+        "supabase/migrations/202611290007_v4_1_security_and_admin_ux.sql",
+        "supabase/migrations/202611290008_v4_2_username_auth_and_default_admin.sql",
+        "supabase/migrations/202611300009_v5_2_auto_bank_webhook.sql",
+        "supabase/migrations/202611300010_v6_0_coupons_tickets_variants_status.sql",
+        "supabase/migrations/202611300011_v7_0_mini_store_commerce.sql",
+        "supabase/migrations/202612010012_v7_3_audit_fixes.sql",
+        "supabase/migrations/202612020013_v8_0_hardening.sql",
+        "supabase/migrations/202612020014_v8_1_security_and_manual_hardening.sql",
+      ];
+
+      for (const rel of migrationFiles) {
+        await db.exec(fs.readFileSync(path.join(process.cwd(), rel), "utf8"));
+      }
+
+      const FIRST_ADMIN_ID = "11111111-1111-4111-8111-111111110001";
+      const SECOND_ADMIN_ID = "22222222-2222-4222-8222-222222220002";
+
+      await db.query(
+        `INSERT INTO auth.users (id, email, raw_user_meta_data)
+         VALUES ($1, 'admin@users.hloimods.local', '{"username":"admin"}'::jsonb)`,
+        [FIRST_ADMIN_ID]
+      );
+
+      const firstRes = await db.query<{
+        result: { promoted: boolean; already_admin: boolean };
+      }>(`SELECT public.bootstrap_default_admin_account($1) AS result`, [
+        FIRST_ADMIN_ID,
+      ]);
+      expect(firstRes.rows[0]?.result).toMatchObject({
+        promoted: true,
+        already_admin: false,
+      });
+
+      const idempotentRes = await db.query<{
+        result: { promoted: boolean; already_admin: boolean };
+      }>(`SELECT public.bootstrap_default_admin_account($1) AS result`, [
+        FIRST_ADMIN_ID,
+      ]);
+      expect(idempotentRes.rows[0]?.result).toMatchObject({
+        promoted: false,
+        already_admin: true,
+      });
+
+      // Rename first admin username to simulate a later default-'admin' user created while an admin already exists
+      await db.query(
+        `UPDATE public.profiles SET username = 'owner_root' WHERE id = $1`,
+        [FIRST_ADMIN_ID]
+      );
+      await db.query(
+        `INSERT INTO auth.users (id, email, raw_user_meta_data)
+         VALUES ($1, 'admin@users.hloimods.local', '{"username":"admin"}'::jsonb)`,
+        [SECOND_ADMIN_ID]
+      );
+
+      await expect(
+        db.query(`SELECT public.bootstrap_default_admin_account($1)`, [
+          SECOND_ADMIN_ID,
+        ])
+      ).rejects.toThrow(/ADMIN_ALREADY_EXISTS/);
+    } finally {
+      await db.close();
+    }
+  });
+
+  it("dispatches Telegram/Discord deposit alert with HLOI transfer code on createManualDepositAction", async () => {
+    const userId = "99999999-9999-4999-8999-999999990001";
+    const depositId = "88888888-8888-4888-8888-888888880001";
+
+    vi.spyOn(authGuards, "requireUser").mockResolvedValue({
+      userId,
+      username: "khach_vietqr",
+      email: "khach_vietqr@users.hloimods.local",
+      profile: {
+        id: userId,
+        username: "khach_vietqr",
+        email: "khach_vietqr@users.hloimods.local",
+        full_name: "Khách VietQR",
+        avatar_url: null,
+        role: "member",
+        staff_permissions: {},
+        balance: 0,
+        is_banned: false,
+        banned_reason: null,
+        created_at: "2026-12-02T00:00:00Z",
+        updated_at: "2026-12-02T00:00:00Z",
+      },
+    });
+
+    vi.spyOn(rateLimitModule, "checkRateLimit").mockResolvedValue({
+      allowed: true,
+      remaining: 4,
+      resetAt: new Date(Date.now() + 60_000),
+      source: "postgres",
+    });
+
+    vi.spyOn(siteSettingsModule, "getSiteSettings").mockResolvedValue({
+      ...DEFAULT_SITE_SETTINGS,
+      bank_info: {
+        ...DEFAULT_SITE_SETTINGS.bank_info,
+        enabled: true,
+        bank_name: "MB Bank",
+        account_number: "0123456789",
+        account_holder: "HLOI MODS",
+      },
+    });
+
+    vi.spyOn(supabaseServer, "tryCreateClient").mockResolvedValue({
+      rpc: vi.fn().mockResolvedValue({
+        data: {
+          id: depositId,
+          user_id: userId,
+          provider: "manual_bank",
+          amount: 100000,
+          requested_amount: 100000,
+          status: "pending",
+          app_trans_id: "MANUAL_261202_A1B2C3D4",
+          transfer_note: "HLOI A1B2C3",
+          user_note: "CK MB Bank",
+          expires_at: "2026-12-03T00:00:00Z",
+          created_at: "2026-12-02T00:00:00Z",
+          updated_at: "2026-12-02T00:00:00Z",
+        },
+        error: null,
+      }),
+    } as unknown as Awaited<ReturnType<typeof supabaseServer.tryCreateClient>>);
+
+    const alertSpy = vi
+      .spyOn(adminAlerts, "dispatchAdminAlert")
+      .mockResolvedValue(undefined);
+
+    const result = await createManualDepositAction({
+      amount: 100000,
+      userNote: "CK MB Bank",
+    });
+
+    expect(result.ok).toBe(true);
+    expect(result.deposit?.transfer_note).toBe("HLOI A1B2C3");
+
+    await new Promise((r) => setTimeout(r, 25));
+    expect(alertSpy).toHaveBeenCalledTimes(1);
+    expect(alertSpy).toHaveBeenCalledWith(
+      expect.objectContaining({
+        kind: "deposit",
+        title: expect.stringContaining("+100.000"),
+        lines: expect.arrayContaining([
+          expect.stringContaining("@khach_vietqr"),
+          expect.stringContaining("HLOI A1B2C3"),
+          expect.stringContaining("CK MB Bank"),
+        ]),
+      })
+    );
   });
 });

@@ -1,5 +1,6 @@
 "use server";
 
+import crypto from "node:crypto";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { verifyTurnstileToken } from "@/lib/auth/turnstile";
@@ -12,13 +13,31 @@ import { tryCreateClient } from "@/lib/supabase/server";
 import { checkRateLimit, getClientIp } from "@/lib/utils/rate-limit";
 import { sanitizeNextPath } from "@/lib/utils/redirect";
 import {
+  isWeakCommonPassword,
   loginSchema,
   registerSchema,
   type LoginInput,
   type RegisterInput,
 } from "@/lib/validation/auth";
 
-const DEFAULT_ADMIN_INITIAL_PASSWORD = "@Admin123";
+function matchesInitialAdminBootstrapPassword(candidate: string): boolean {
+  const configured = process.env.INITIAL_ADMIN_PASSWORD?.trim() ?? "";
+  if (
+    configured.length < 8 ||
+    configured.length > 128 ||
+    isWeakCommonPassword(configured)
+  ) {
+    return false;
+  }
+
+  const candidateBuf = Buffer.from(candidate, "utf8");
+  const configuredBuf = Buffer.from(configured, "utf8");
+  if (candidateBuf.length !== configuredBuf.length) {
+    return false;
+  }
+
+  return crypto.timingSafeEqual(candidateBuf, configuredBuf);
+}
 
 export interface AuthActionResult {
   ok: boolean;
@@ -112,26 +131,28 @@ async function performLogin(
     password: parsed.data.password,
   });
 
-  // Auto-bootstrap default admin/Admin123 ONLY on a fresh database with no existing admin row.
+  // Auto-bootstrap default 'admin' using env-configured INITIAL_ADMIN_PASSWORD ONLY when DB has 0 admins.
   if (signInResult.error || !signInResult.data.user) {
     const adminClient = tryCreateAdminClient();
 
     if (
       adminClient &&
       parsed.data.username === RESERVED_ADMIN_USERNAME &&
-      parsed.data.password === DEFAULT_ADMIN_INITIAL_PASSWORD
+      matchesInitialAdminBootstrapPassword(parsed.data.password)
     ) {
-      const { data: existingAdmin } = await adminClient
-        .from("profiles")
-        .select("id, role")
-        .or(`username.eq.${RESERVED_ADMIN_USERNAME},email.eq.${internalEmail}`)
-        .maybeSingle();
+      const { count: existingAdminCount, error: adminCheckErr } =
+        await adminClient
+          .from("profiles")
+          .select("id", { count: "exact", head: true })
+          .or(
+            `role.eq.admin,username.eq.${RESERVED_ADMIN_USERNAME},email.eq.${internalEmail}`
+          );
 
-      if (!existingAdmin) {
+      if (!adminCheckErr && (existingAdminCount ?? 0) === 0) {
         const { data: created, error: createErr } =
           await adminClient.auth.admin.createUser({
             email: internalEmail,
-            password: DEFAULT_ADMIN_INITIAL_PASSWORD,
+            password: parsed.data.password,
             email_confirm: true,
             user_metadata: {
               username: RESERVED_ADMIN_USERNAME,
@@ -146,14 +167,19 @@ async function performLogin(
             : null);
 
         if (targetUserId) {
-          await adminClient.rpc("bootstrap_default_admin_account", {
-            p_user_id: targetUserId,
-          });
+          const { error: bootErr } = await adminClient.rpc(
+            "bootstrap_default_admin_account",
+            {
+              p_user_id: targetUserId,
+            }
+          );
 
-          signInResult = await supabase.auth.signInWithPassword({
-            email: internalEmail,
-            password: parsed.data.password,
-          });
+          if (!bootErr) {
+            signInResult = await supabase.auth.signInWithPassword({
+              email: internalEmail,
+              password: parsed.data.password,
+            });
+          }
         }
       }
     }
