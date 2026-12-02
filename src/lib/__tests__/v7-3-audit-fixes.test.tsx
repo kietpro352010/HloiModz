@@ -637,7 +637,7 @@ describe("v7.3 Audit Fixes — RPC Security, Bonus Guard, Cart Stock & UI Consis
     expect(statusHtml).toContain("65.000");
     expect(statusHtml).toContain("Đặt trước");
 
-    // DepositClient hides dead ZaloPay tab when unconfigured & bankInfo enabled
+    // DepositClient removes ZaloPay completely & shows VietQR bank button labels
     const depositWebhookHtml = renderToStaticMarkup(
       React.createElement(DepositClient, {
         initialBalance: 0,
@@ -650,9 +650,10 @@ describe("v7.3 Audit Fixes — RPC Security, Bonus Guard, Cart Stock & UI Consis
       })
     );
     expect(depositWebhookHtml).not.toContain('id="tab-zalopay"');
+    expect(depositWebhookHtml).not.toMatch(/zalopay/i);
     expect(depositWebhookHtml).toContain("Tạo mã VietQR nạp tiền (Tự động)");
 
-    const depositBothTabsHtml = renderToStaticMarkup(
+    const depositManualHtml = renderToStaticMarkup(
       React.createElement(DepositClient, {
         initialBalance: 0,
         minAmount: 10_000,
@@ -663,8 +664,9 @@ describe("v7.3 Audit Fixes — RPC Security, Bonus Guard, Cart Stock & UI Consis
         initialDeposits: [],
       })
     );
-    expect(depositBothTabsHtml).toContain('id="tab-zalopay"');
-    expect(depositBothTabsHtml).toContain("Tạo yêu cầu nạp tiền (Chờ duyệt)");
+    expect(depositManualHtml).not.toContain('id="tab-zalopay"');
+    expect(depositManualHtml).not.toMatch(/zalopay/i);
+    expect(depositManualHtml).toContain("Tạo mã VietQR kèm mã đơn (Chờ duyệt)");
 
     // StoreFooter shows /library instead of /login when authenticated
     const footerAuthHtml = renderToStaticMarkup(

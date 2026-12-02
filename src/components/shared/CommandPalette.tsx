@@ -295,10 +295,10 @@ export function CommandPalette({
       {
         id: "deposit",
         label: "Nạp tiền vào ví",
-        description: "VietQR duyệt 08:00–23:00 · ZaloPay tự động 24/7 khi đang bật",
+        description: "Tạo đơn nạp trong Ví & quét mã VietQR ngân hàng kèm mã đơn (08:00–23:00)",
         href: "/deposit",
         icon: Wallet,
-        keywords: "nap vi zalopay vietqr ngan hang tien qr balance",
+        keywords: "nap vi vietqr ngan hang ma don tien qr balance",
       },
       {
         id: "orders",

@@ -4,7 +4,6 @@ import { ErrorState } from "@/components/shared/ErrorState";
 import { PageSectionSkeleton } from "@/components/shared/PageSectionSkeleton";
 import { requireUserOrRedirect } from "@/lib/auth/guards";
 import { isBankWebhookConfigured } from "@/lib/payments/bank-webhook";
-import { isZaloPayConfigured } from "@/lib/payments/zalopay";
 import { getSiteSettings } from "@/lib/settings/site-settings";
 import { tryCreateClient } from "@/lib/supabase/server";
 
@@ -30,7 +29,6 @@ async function DepositContent({
     tryCreateClient(),
     searchParamsPromise,
   ]);
-  const zalopayConfigured = isZaloPayConfigured();
   const bankWebhookConfigured = isBankWebhookConfigured();
   const initialRequestedAmount = parseRequestedAmount(
     sp.amount,
@@ -74,7 +72,7 @@ async function DepositContent({
           Nạp tiền Ví
         </h1>
         <p className="mt-1 text-sm text-zinc-400">
-          Nạp tiền nhanh qua chuyển khoản VietQR Ngân hàng hoặc ZaloPay để thanh toán tự động trong cửa hàng.
+          Tạo đơn nạp trực tiếp trong Ví để nhận mã QR ngân hàng (VietQR) gắn sẵn số tiền và mã đơn đối soát.
         </p>
       </div>
 
@@ -82,7 +80,6 @@ async function DepositContent({
         initialBalance={ctx.profile.balance}
         minAmount={settings.deposit_min_vnd}
         maxAmount={settings.deposit_max_vnd}
-        zalopayConfigured={zalopayConfigured}
         bankWebhookConfigured={bankWebhookConfigured}
         bankInfo={settings.bank_info}
         initialDeposits={deposits ?? []}

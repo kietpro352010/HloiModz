@@ -176,7 +176,7 @@ export const DEFAULT_TRUST_ITEMS: z.infer<typeof TrustItemSchema>[] = [
   {
     title: "Nạp Ví Minh Bạch",
     description:
-      "Chuyển khoản VietQR đối soát trong khung 08:00–23:00 (GMT+7) hoặc ZaloPay tự động khi mở.",
+      "Vào Ví tạo đơn nạp, quét mã QR ngân hàng VietQR gắn sẵn số tiền & mã đơn khung 08:00–23:00 (GMT+7).",
   },
   {
     title: "Bảo Mật Tài Khoản",
@@ -194,7 +194,7 @@ export const DEFAULT_HOW_IT_WORKS_STEPS: z.infer<typeof HowItWorksStepSchema>[] 
   {
     title: "Đăng ký & Nạp số dư ví",
     description:
-      "Tạo tài khoản nhanh chỉ với tên đăng nhập, nạp tiền qua QR Ngân hàng (duyệt khung 08:00–23:00) hoặc ZaloPay (khi bật).",
+      "Tạo tài khoản nhanh chỉ với tên đăng nhập, vào Ví nhận mã QR ngân hàng VietQR kèm mã đơn nạp.",
   },
   {
     title: "Chọn gói License Key phù hợp",
@@ -388,7 +388,7 @@ export const AnnouncementSettingsSchema = z.object({
     .trim()
     .max(240)
     .default(
-      "Mua bằng ví giao Key tự động 24/7 · ZaloPay tự động & VietQR duyệt trong giờ trực 08:00–23:00"
+      "Mua bằng số dư ví giao Key tự động 24/7 · Nạp ví qua VietQR ngân hàng kèm mã đơn (08:00–23:00)"
     ),
   href: SafeHrefSchema.default("/store"),
 });
@@ -469,7 +469,7 @@ export const PoliciesSettingsSchema = z.object({
 export const DEFAULT_ANNOUNCEMENT_SETTINGS = {
   enabled: true,
   badge: "KHO KEY BẢN QUYỀN",
-  text: "Mua bằng ví giao Key tự động 24/7 · ZaloPay tự động & VietQR duyệt trong giờ trực 08:00–23:00",
+  text: "Mua bằng số dư ví giao Key tự động 24/7 · Nạp ví qua VietQR ngân hàng kèm mã đơn (08:00–23:00)",
   href: "/store",
 };
 
@@ -501,7 +501,7 @@ export const DEFAULT_FAQ_ITEMS: z.infer<typeof FaqItemSchema>[] = [
   {
     question: "Nạp ví mất bao lâu để số dư được cộng?",
     answer:
-      "Giao dịch qua cổng ZaloPay QR (khi kích hoạt) được cộng tự động sau vài giây. Với chuyển khoản ngân hàng VietQR duyệt tay, giao dịch sẽ được đối soát và cộng số dư trong khung giờ trực 08:00–23:00 hàng ngày.",
+      "Khi bạn vào trang Ví trên web và tạo đơn nạp tiền, hệ thống tự sinh mã QR ngân hàng (VietQR) gắn sẵn số tiền và mã đơn đối soát. Giao dịch được kiểm tra và cộng số dư trong khung giờ trực 08:00–23:00 (GMT+7) hàng ngày (hoặc tự động sau vài giây khi bật Webhook ngân hàng).",
   },
   {
     question: "Nếu gặp key lỗi kỹ thuật thì chính sách bảo hành thế nào?",
@@ -582,7 +582,7 @@ Sản phẩm trên cửa hàng được chia làm 3 hình thức xử lý minh b
 ## 2. Tài khoản & Ví điện tử thành viên
 - Khách hàng tự chịu trách nhiệm bảo mật tên đăng nhập, mật khẩu và phiên đăng nhập cá nhân. Không sử dụng chung tài khoản để tránh tranh chấp quyền sở hữu License Key.
 - Số dư ví trên hệ thống chỉ được dùng để thanh toán sản phẩm/dịch vụ niêm yết tại HLoi Mods và không hỗ trợ quy đổi ngược thành tiền mặt, trừ trường hợp hoàn tiền theo chính sách bảo hành hợp lệ.
-- Khi nạp tiền qua chuyển khoản ngân hàng VietQR, khách hàng cần nhập **đúng số tiền và nội dung chuyển khoản** hệ thống cấp. Giao dịch chuyển khoản được đối soát và cộng số dư trong khung giờ trực **08:00–23:00 (GMT+7)** (riêng cổng ZaloPay QR tự động 24/7 khi mở).
+- Khi nạp tiền vào Ví trên web qua mã QR ngân hàng (VietQR), khách hàng cần quét đúng mã QR của đơn nạp hoặc nhập **chính xác số tiền và mã đơn chuyển khoản** hệ thống cấp. Giao dịch chuyển khoản được đối soát và cộng số dư trong khung giờ trực **08:00–23:00 (GMT+7)**.
 
 ## 3. Quy tắc sử dụng License Key & Giới hạn thiết bị
 - Mỗi License Key chỉ được cấp độc quyền cho **một đơn hàng duy nhất** sau khi thanh toán thành công.
@@ -611,7 +611,7 @@ Chúng tôi áp dụng nguyên tắc **thu thập tối thiểu** — chỉ lưu
 ## 3. Mục đích sử dụng & Nguyên tắc không chia sẻ
 Dữ liệu của bạn chỉ phục vụ 3 mục đích cốt lõi:
 1. Cấp phát chính xác License Key, hóa đơn điện tử và lưu trữ lịch sử mua hàng trọn đời theo tài khoản.
-2. Đối soát nạp tiền ngân hàng/ZaloPay, xử lý Ticket bảo hành và phòng chống gian lận tài khoản.
+2. Đối soát nạp tiền ngân hàng VietQR theo mã đơn, xử lý Ticket bảo hành và phòng chống gian lận tài khoản.
 3. Nâng cao độ ổn định kỹ thuật và gửi thông báo quan trọng liên quan trực tiếp đến đơn hàng của bạn.
 
 HLoi Mods **không bán, cho thuê hoặc chia sẻ** thông tin tài khoản, lịch sử mua hàng hay dữ liệu cá nhân của khách hàng cho bên thứ ba phục vụ mục đích quảng cáo.
@@ -764,6 +764,16 @@ const LEGACY_SEED_VALUES = {
   announcementText: new Set([
     "Nạp ví nhanh qua VietQR / ZaloPay — Mua & nhận License Key tự động ngay trong hóa đơn",
     "Thanh toán bằng số dư ví nhận License Key ngay · Khám phá danh mục & bảng giá tại Cửa hàng",
+    "Mua bằng ví giao Key tự động 24/7 · ZaloPay tự động & VietQR duyệt trong giờ trực 08:00–23:00",
+  ]),
+  trust2Desc: new Set([
+    "Chuyển khoản VietQR đối soát trong khung 08:00–23:00 (GMT+7) hoặc ZaloPay tự động khi mở.",
+  ]),
+  howStep1Desc: new Set([
+    "Tạo tài khoản nhanh chỉ với tên đăng nhập, nạp tiền qua QR Ngân hàng (duyệt khung 08:00–23:00) hoặc ZaloPay (khi bật).",
+  ]),
+  faq2Answer: new Set([
+    "Giao dịch qua cổng ZaloPay QR (khi kích hoạt) được cộng tự động sau vài giây. Với chuyển khoản ngân hàng VietQR duyệt tay, giao dịch sẽ được đối soát và cộng số dư trong khung giờ trực 08:00–23:00 hàng ngày.",
   ]),
   heroBadge: new Set(["Giao Key Tự Động 24/7"]),
   heroSubtitle: new Set([
@@ -914,12 +924,60 @@ export function upgradeLegacyDefaultSettings(
   }
   if (LEGACY_SEED_VALUES.termsMd.has(next.policies.terms_md.trim())) {
     next.policies.terms_md = DEFAULT_TERMS_MD;
+  } else if (
+    next.policies.terms_md.includes("riêng cổng ZaloPay QR tự động 24/7 khi mở")
+  ) {
+    next.policies.terms_md = next.policies.terms_md.replace(
+      " (riêng cổng ZaloPay QR tự động 24/7 khi mở)",
+      ""
+    );
   }
   if (LEGACY_SEED_VALUES.privacyMd.has(next.policies.privacy_md.trim())) {
     next.policies.privacy_md = DEFAULT_PRIVACY_MD;
+  } else if (
+    next.policies.privacy_md.includes("Đối soát nạp tiền ngân hàng/ZaloPay")
+  ) {
+    next.policies.privacy_md = next.policies.privacy_md.replace(
+      "Đối soát nạp tiền ngân hàng/ZaloPay",
+      "Đối soát nạp tiền ngân hàng VietQR theo mã đơn"
+    );
   }
   if (LEGACY_SEED_VALUES.refundMd.has(next.policies.refund_md.trim())) {
     next.policies.refund_md = DEFAULT_REFUND_MD;
+  }
+  if (
+    next.storefront_content.trust_items[1] &&
+    LEGACY_SEED_VALUES.trust2Desc.has(
+      next.storefront_content.trust_items[1].description.trim()
+    )
+  ) {
+    next.storefront_content.trust_items = next.storefront_content.trust_items.map(
+      (item, idx) =>
+        idx === 1
+          ? { ...item, description: DEFAULT_TRUST_ITEMS[1]!.description }
+          : item
+    );
+  }
+  if (
+    next.storefront_content.how_it_works_steps[0] &&
+    LEGACY_SEED_VALUES.howStep1Desc.has(
+      next.storefront_content.how_it_works_steps[0].description.trim()
+    )
+  ) {
+    next.storefront_content.how_it_works_steps =
+      next.storefront_content.how_it_works_steps.map((step, idx) =>
+        idx === 0
+          ? { ...step, description: DEFAULT_HOW_IT_WORKS_STEPS[0]!.description }
+          : step
+      );
+  }
+  if (
+    next.faq_items[1] &&
+    LEGACY_SEED_VALUES.faq2Answer.has(next.faq_items[1].answer.trim())
+  ) {
+    next.faq_items = next.faq_items.map((item, idx) =>
+      idx === 1 ? { ...item, answer: DEFAULT_FAQ_ITEMS[1]!.answer } : item
+    );
   }
 
   return next;

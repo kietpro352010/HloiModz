@@ -1203,8 +1203,8 @@ export function UsersAdminClient({
                             </p>
                             <p className="text-[11px] text-slate-400">
                               {d.provider === "manual_bank"
-                                ? "Chuyển khoản VietQR"
-                                : "ZaloPay QR"}
+                                ? "VietQR Ngân hàng"
+                                : "Cổng QR cũ"}
                             </p>
                           </div>
                           <div className="text-right">

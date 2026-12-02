@@ -54,7 +54,7 @@ export const STAFF_PERMISSION_LABELS: Record<StaffPermissionKey, string> = {
   manage_keys: "Quản lý kho License Key",
   manage_orders: "Quản lý & hoàn tiền đơn hàng",
   manage_users: "Quản lý thành viên & khóa tài khoản",
-  manage_deposits: "Quản lý nạp ví & đối soát ZaloPay",
+  manage_deposits: "Quản lý nạp ví & đối soát VietQR",
   manage_reviews: "Kiểm duyệt đánh giá",
   manage_theme: "Tùy biến giao diện & Hero",
   manage_music: "Quản lý danh sách nhạc nền",

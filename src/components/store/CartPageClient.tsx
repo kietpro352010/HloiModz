@@ -29,7 +29,6 @@ import {
 } from "@/app/(store)/cart/actions";
 import { InlineQuickAuth } from "@/components/auth/InlineQuickAuth";
 import { ConfettiBurst } from "@/components/motion/ConfettiBurst";
-import { DirectQrCheckoutBox } from "@/components/store/DirectQrCheckoutBox";
 import {
   clearCart,
   getCartItemMaxQuantity,
@@ -236,16 +235,6 @@ export function CartPageClient({
     setPublicCoupons(viewer.publicCoupons);
     router.refresh();
   };
-
-  const handleQrSufficientBalance = useCallback(
-    (newBalance: number) => {
-      setLiveBalance(newBalance);
-      if (!missingRequiredService) {
-        executeCheckout();
-      }
-    },
-    [executeCheckout, missingRequiredService]
-  );
 
   if (checkoutSuccess) {
     return (
@@ -708,17 +697,25 @@ export function CartPageClient({
                 <InlineQuickAuth onAuthenticated={handleAuthenticated} />
               ) : (
                 insufficientBalance && (
-                  <div className="space-y-2.5">
-                    <DirectQrCheckoutBox
-                      shortfallAmount={Math.abs(remainingBalance)}
-                      requiredTotal={totalAmount}
-                      onSufficientBalance={handleQrSufficientBalance}
-                    />
+                  <div className="space-y-3 rounded-xl border border-amber-500/30 bg-amber-500/10 p-3.5 text-xs">
+                    <div className="space-y-1">
+                      <p className="font-semibold text-amber-200">
+                        Số dư ví chưa đủ — còn thiếu{" "}
+                        {Math.abs(remainingBalance).toLocaleString("vi-VN")} ₫
+                      </p>
+                      <p className="text-[11px] leading-relaxed text-amber-100/85">
+                        Vào Ví trên web để tạo đơn nạp và quét mã QR ngân hàng (VietQR) gắn sẵn số tiền kèm mã đơn đối soát.
+                      </p>
+                    </div>
                     <Link
-                      href={`/deposit?amount=${Math.max(10000, Math.abs(remainingBalance))}`}
-                      className="inline-flex min-h-9 w-full items-center justify-center rounded-xl border border-white/10 bg-[var(--bg-primary)] px-3 py-2 text-xs font-medium text-slate-300 transition hover:border-white/25 hover:text-white"
+                      href={`/deposit?amount=${Math.max(10_000, Math.abs(remainingBalance))}`}
+                      className="inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-xl bg-[var(--accent-solid)] px-4 py-2 text-xs font-semibold text-white transition hover:bg-violet-500"
                     >
-                      Hoặc mở trang Nạp ví ({Math.abs(remainingBalance).toLocaleString("vi-VN")} ₫)
+                      <Wallet className="h-4 w-4" aria-hidden="true" />
+                      <span>
+                        Vào Ví nạp thêm{" "}
+                        {Math.abs(remainingBalance).toLocaleString("vi-VN")} ₫ qua VietQR
+                      </span>
                     </Link>
                   </div>
                 )

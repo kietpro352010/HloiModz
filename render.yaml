@@ -28,15 +28,7 @@ services:
         sync: false
       - key: INITIAL_ADMIN_EMAIL
         value: ""
-      - key: ZALOPAY_APP_ID
-        value: ""
-      - key: ZALOPAY_KEY1
-        value: ""
-      - key: ZALOPAY_KEY2
-        value: ""
-      - key: ZALOPAY_ENDPOINT
-        value: https://sb-openapi.zalopay.vn/v2
-      - key: ZALOPAY_CALLBACK_URL
+      - key: BANK_WEBHOOK_SECRET
         value: ""
       - key: CRON_SECRET
         generateValue: true
@@ -48,21 +40,3 @@ services:
         value: ""
       - key: UPSTASH_REDIS_REST_TOKEN
         value: ""
-
-  - type: cron
-    name: hloi-mods-reconcile-deposits
-    runtime: node
-    plan: starter
-    schedule: "*/5 * * * *"
-    buildCommand: echo "Render cron ready"
-    startCommand: node scripts/trigger-reconcile.mjs
-    envVars:
-      - key: NODE_VERSION
-        value: "24"
-      - key: APP_URL
-        sync: false
-      - key: CRON_SECRET
-        fromService:
-          type: web
-          name: hloi-mods-web
-          envVarKey: CRON_SECRET

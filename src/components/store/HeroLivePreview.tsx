@@ -397,13 +397,13 @@ export function HeroLivePreview({
               <div className="min-w-0 flex-1 space-y-2 text-center sm:text-left">
                 <div className="inline-flex items-center gap-1.5 rounded-full border border-emerald-500/30 bg-emerald-500/10 px-2.5 py-0.5 text-[11px] font-semibold text-emerald-300">
                   <QrCode className="h-3 w-3" aria-hidden="true" />
-                  <span>VietQR &amp; ZaloPay tiện lợi</span>
+                  <span>VietQR Ngân hàng kèm mã đơn</span>
                 </div>
                 <p className="text-sm font-semibold text-[var(--text-primary)]">
                   Nạp số dư ví rõ ràng, 0₫ phụ phí
                 </p>
                 <p className="text-xs leading-relaxed text-zinc-400">
-                  Hỗ trợ chuyển khoản VietQR (duyệt trong giờ trực 08:00–23:00) hoặc cổng ZaloPay tự động khi mở.
+                  Vào Ví trên web tạo đơn nạp để nhận mã VietQR gắn sẵn số tiền &amp; mã đơn đối soát (08:00–23:00).
                 </p>
               </div>
             </div>

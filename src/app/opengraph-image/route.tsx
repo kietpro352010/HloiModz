@@ -71,7 +71,7 @@ export async function GET(): Promise<Response> {
               fontWeight: 600,
             }}
           >
-            VietQR &amp; ZaloPay
+            Nạp Ví VietQR
           </div>
         </div>
 

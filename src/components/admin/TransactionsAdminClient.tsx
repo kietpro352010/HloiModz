@@ -245,7 +245,7 @@ export function TransactionsAdminClient({
           Giao dịch Nạp ví, Sổ cái &amp; Nhật ký quản trị
         </h1>
         <p className="text-xs text-slate-400">
-          Theo dõi nạp tiền VietQR &amp; ZaloPay, đối soát chuyển khoản, sổ cái biến động số dư và nhật ký thao tác.
+          Theo dõi nạp tiền VietQR ngân hàng, đối soát chuyển khoản, sổ cái biến động số dư và nhật ký thao tác.
         </p>
       </div>
 
@@ -407,7 +407,7 @@ export function TransactionsAdminClient({
                       ? bankWebhookConfigured
                         ? "Chuyen khoan VietQR"
                         : "Chuyen khoan duyet tay"
-                      : "ZaloPay QR",
+                      : "Cong QR cu",
                     d.transfer_note ?? "",
                     d.userEmail,
                     d.amount,
@@ -493,7 +493,7 @@ export function TransactionsAdminClient({
                                 ? bankWebhookConfigured
                                   ? "Chuyển khoản VietQR"
                                   : "Chuyển khoản duyệt tay"
-                                : "ZaloPay QR"}
+                                : "Cổng QR cũ"}
                             </span>
                           </span>
                           {dep.transfer_note && (
@@ -640,7 +640,7 @@ export function TransactionsAdminClient({
                                     ? bankWebhookConfigured
                                       ? "Chuyển khoản VietQR"
                                       : "Chuyển khoản duyệt tay"
-                                    : "ZaloPay QR"}
+                                    : "Cổng QR cũ"}
                                 </span>
                               </span>
                             </td>

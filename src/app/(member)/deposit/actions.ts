@@ -199,8 +199,8 @@ export async function createManualDepositAction(
     return {
       ok: true,
       message: bankWebhookOn
-        ? "Đã tạo mã VietQR nạp tiền. Vui lòng chuyển khoản đúng số tiền & nội dung, hệ thống sẽ tự cộng ví trong vài giây."
-        : "Đã tạo yêu cầu nạp tiền chuyển khoản. Vui lòng chuyển khoản đúng nội dung để Admin xác nhận cộng ví.",
+        ? "Đã tạo đơn nạp & mã VietQR ngân hàng kèm mã đơn. Quét mã QR để chuyển khoản đúng số tiền & nội dung, hệ thống tự cộng ví sau vài giây."
+        : "Đã tạo đơn nạp & mã VietQR ngân hàng kèm mã đơn. Quét mã QR để chuyển khoản đúng số tiền & mã đơn để Admin xác nhận cộng ví.",
       deposit,
     };
   } catch (err) {

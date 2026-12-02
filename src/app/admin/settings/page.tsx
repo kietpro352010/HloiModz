@@ -3,10 +3,7 @@ import Link from "next/link";
 import { Suspense } from "react";
 import { PageSectionSkeleton } from "@/components/shared/PageSectionSkeleton";
 import { SettingsAdminClient } from "@/components/admin/SettingsAdminClient";
-import {
-  getMaskedBankWebhookStatus,
-  getMaskedZaloPayStatus,
-} from "@/lib/admin/audit";
+import { getMaskedBankWebhookStatus } from "@/lib/admin/audit";
 import { getAdminPageAccessOrRedirect } from "@/lib/auth/guards";
 import { getSiteSettings } from "@/lib/settings/site-settings";
 import { tryCreateClient } from "@/lib/supabase/server";
@@ -84,14 +81,12 @@ async function SettingsAdminContent() {
     }
   }
 
-  const zalopayStatus = getMaskedZaloPayStatus();
   const bankWebhookStatus = getMaskedBankWebhookStatus();
 
   return (
     <SettingsAdminClient
       initialSettings={settings}
       initialAlertSettings={initialAlertSettings}
-      zalopayStatus={zalopayStatus}
       bankWebhookStatus={bankWebhookStatus}
     />
   );

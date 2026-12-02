@@ -1,13 +1,20 @@
 import React from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { afterEach, describe, expect, it, vi } from "vitest";
+
+vi.mock("server-only", () => ({}));
+
 import { ForgotPasswordForm } from "@/app/(auth)/_components/ForgotPasswordForm";
+import { DepositClient } from "@/components/member/DepositClient";
 import { BreadcrumbNav } from "@/components/shared/BreadcrumbNav";
+import { CommandPalette } from "@/components/shared/CommandPalette";
 import { FloatingSocialDock } from "@/components/shared/FloatingSocialDock";
 import { StoreFooter } from "@/components/shared/StoreFooter";
 import { StoreHeader } from "@/components/shared/StoreHeader";
 import { HeroLivePreview, HeroWorkflowVideoPanel } from "@/components/store/HeroLivePreview";
 import { HeroShowcase } from "@/components/store/HeroShowcase";
+import { PurchaseModal } from "@/components/store/PurchaseModal";
+import { buildVietQrImageUrl, resolveVietQrBankId } from "@/lib/payments/vietqr";
 import { getSiteBaseUrl, resolveRequestBaseUrl } from "@/lib/seo/site-url";
 import { isWeakCommonPassword, registerSchema, resetPasswordSchema } from "@/lib/validation/auth";
 import {
@@ -258,5 +265,91 @@ describe("Zaka Audit Remediation — SEO URLs, Weak Passwords, Policies, Mobile 
     );
     expect(verifiedForgotHtml).toContain("https://zalo.me/0900000000");
     expect(verifiedForgotHtml).toContain("mailto:support@hloimods.vn");
+  });
+
+  it("enforces wallet-only VietQR deposit with order code and removes ZaloPay from UI/settings", () => {
+    expect(resolveVietQrBankId("CAKE", "")).toBe("CAKE");
+    expect(
+      buildVietQrImageUrl({
+        bankCode: "TIMO",
+        accountNumber: "9001234567",
+        amount: 100_000,
+        transferNote: "HLOI ABC123",
+      })
+    ).toBe(
+      "https://img.vietqr.io/image/TIMO-9001234567-compact2.png?amount=100000&addInfo=HLOI+ABC123"
+    );
+
+    const depositWithOrderHtml = renderToStaticMarkup(
+      el(DepositClient, {
+        initialBalance: 0,
+        minAmount: 10_000,
+        maxAmount: 10_000_000,
+        bankWebhookConfigured: false,
+        bankInfo: {
+          enabled: true,
+          bank_code: "MB",
+          bank_name: "MB Bank",
+          account_number: "0123456789",
+          account_holder: "NGUYEN VAN A",
+          qr_image_url: null,
+          note: "Chuyển đúng nội dung.",
+        },
+        initialDeposits: [
+          {
+            id: "dep-1",
+            user_id: "user-1",
+            provider: "manual_bank",
+            amount: 50_000,
+            requested_amount: 50_000,
+            status: "pending",
+            app_trans_id: "MANUAL_261202_ABCDEF12",
+            zp_trans_id: null,
+            order_url: null,
+            qr_code: null,
+            raw_callback: null,
+            error_note: null,
+            transfer_note: "HLOI 998877",
+            user_note: null,
+            reviewed_by: null,
+            reviewed_at: null,
+            expires_at: new Date(Date.now() + 3_600_000).toISOString(),
+            paid_at: null,
+            last_queried_at: null,
+            created_at: new Date().toISOString(),
+            updated_at: new Date().toISOString(),
+          },
+        ],
+      })
+    );
+    expect(depositWithOrderHtml).toContain("MB-0123456789-compact2.png");
+    expect(depositWithOrderHtml).toContain("amount=50000");
+    expect(depositWithOrderHtml).toContain("addInfo=HLOI+998877");
+    expect(depositWithOrderHtml).toContain("MANUAL_261202_ABCDEF12");
+    expect(depositWithOrderHtml).toContain("HLOI 998877");
+    expect(depositWithOrderHtml).not.toMatch(/zalopay/i);
+
+    const previewHtml = renderToStaticMarkup(el(HeroLivePreview));
+    expect(previewHtml).not.toMatch(/zalopay/i);
+
+    const paletteHtml = renderToStaticMarkup(
+      el(CommandPalette, { storeName: "HLoi Mods" })
+    );
+    expect(paletteHtml).not.toMatch(/zalopay/i);
+
+    const purchaseHtml = renderToStaticMarkup(
+      el(PurchaseModal, {
+        productId: "prod-1",
+        productName: "Key Pro",
+        productSlug: "key-pro",
+        unitPrice: 50_000,
+        availableKeys: 10,
+        currentBalance: 10_000,
+        isAuthenticated: true,
+      })
+    );
+    expect(purchaseHtml).not.toMatch(/zalopay/i);
+
+    expect(JSON.stringify(DEFAULT_SITE_SETTINGS)).not.toMatch(/zalopay/i);
   });
 });

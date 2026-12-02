@@ -118,7 +118,7 @@ export default async function SupportPage() {
     {
       href: "/deposit",
       title: "Nạp tiền vào ví",
-      description: "Chuyển khoản VietQR đối soát trong giờ trực hoặc ZaloPay QR tự động (khi bật).",
+      description: "Vào Ví tạo đơn nạp & quét mã QR ngân hàng VietQR kèm mã đơn đối soát (08:00–23:00).",
       icon: Wallet,
       accentClass: "text-emerald-300 border-emerald-500/30 bg-emerald-500/12",
     },
@@ -387,7 +387,7 @@ export default async function SupportPage() {
                     Thông tin ngân hàng tham khảo
                   </h2>
                   <p className="text-xs text-zinc-400">
-                    Thông tin đối chiếu chính thức của cửa hàng khi nạp ví qua VietQR ngân hàng hoặc cổng ZaloPay.
+                    Thông tin tài khoản ngân hàng chính thức để đối chiếu khi quét mã VietQR nạp tiền trong Ví.
                   </p>
                 </div>
               </div>

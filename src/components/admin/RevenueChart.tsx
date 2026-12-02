@@ -81,7 +81,7 @@ export default function RevenueChart({ data }: RevenueChartProps) {
             }}
             formatter={(value, name) => [
               formatTooltipVnd(value),
-              name === "revenue" ? "Doanh thu đơn hàng" : "Nạp ví ZaloPay",
+              name === "revenue" ? "Doanh thu đơn hàng" : "Tiền nạp vào ví",
             ]}
           />
           <Area

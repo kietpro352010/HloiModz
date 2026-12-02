@@ -745,7 +745,7 @@ export function AppearanceAdminClient({
                     text: e.target.value,
                   }))
                 }
-                placeholder="Nạp ví ZaloPay xác thực HMAC tức thì..."
+                placeholder="Nạp ví qua mã VietQR ngân hàng kèm mã đơn..."
                 className="w-full rounded-xl border border-white/10 bg-[#09090B] px-3 py-2 text-[#FAFAFA]"
               />
             </div>

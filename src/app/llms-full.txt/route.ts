@@ -97,7 +97,7 @@ export async function GET(request?: Request): Promise<Response> {
     `- Canonical Base URL: ${baseUrl}/`,
     `- Compact Summary: ${abs("/llms.txt")}`,
     `- Currency: VND`,
-    `- Settlement Methods: Ví thành viên — VietQR chuyển khoản ngân hàng (duyệt ${settings.support.working_hours_start}–${settings.support.working_hours_end} GMT+7) & ZaloPay tự động 24/7 (khi đang bật)`,
+    `- Settlement Methods: Ví thành viên — Nạp trong Ví qua mã QR ngân hàng VietQR gắn sẵn số tiền & mã đơn (duyệt ${settings.support.working_hours_start}–${settings.support.working_hours_end} GMT+7)`,
     `- Support Window: ${settings.support.working_hours_start}–${settings.support.working_hours_end} (Asia/Ho_Chi_Minh, GMT+7)`,
     `- Anti-Phishing Notice: ${settings.support.anti_phishing_note}`,
     ...(settings.support.email ? [`- Contact Email: ${settings.support.email}`] : []),

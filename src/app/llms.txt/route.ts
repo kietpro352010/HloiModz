@@ -71,7 +71,7 @@ export async function GET(request?: Request): Promise<Response> {
     "## Store Overview",
     `- Canonical URL: ${baseUrl}/`,
     `- Currency: VND (Vietnamese Dong)`,
-    `- Payment Methods: Ví thành viên — VietQR ngân hàng (duyệt ${settings.support.working_hours_start}–${settings.support.working_hours_end} GMT+7) & ZaloPay tự động 24/7 (khi đang bật)`,
+    `- Payment Methods: Ví thành viên — Quét mã VietQR ngân hàng kèm mã đơn trong Ví (duyệt ${settings.support.working_hours_start}–${settings.support.working_hours_end} GMT+7)`,
     `- Working Hours: ${settings.support.working_hours_start}–${settings.support.working_hours_end} (Asia/Ho_Chi_Minh, GMT+7)`,
     ...(settings.support.email ? [`- Support Email: ${settings.support.email}`] : []),
     "",

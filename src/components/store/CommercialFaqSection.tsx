@@ -18,7 +18,7 @@ export function CommercialFaqSection({
   discordUrl = "",
   eyebrow = "Giải đáp & Cam kết",
   title = "Câu Hỏi Thường Gặp Về Giao Key & Bảo Hành",
-  description = "Thông tin minh bạch về tốc độ xử lý giao dịch, đối soát ZaloPay và quyền lợi hoàn tiền vào số dư ví.",
+  description = "Thông tin minh bạch về tốc độ xử lý giao dịch, nạp ví qua VietQR ngân hàng và quyền lợi hoàn tiền vào số dư ví.",
 }: CommercialFaqSectionProps) {
   if (items.length === 0) {
     return null;
