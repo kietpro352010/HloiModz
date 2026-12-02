@@ -24,7 +24,7 @@ const LEGACY_PRODUCT_CARD_SELECT =
   "id, category_id, name, slug, short_description, price, original_price, thumbnail_url, gallery_urls, badge_text, is_featured, is_visible, is_on_sale, is_demo, sort_order, sold_count, available_keys, in_stock, created_at, updated_at, avg_rating, review_count, product_mode, bypass_url" as const;
 
 const PRODUCT_CARD_SELECT =
-  "id, category_id, name, slug, short_description, price, original_price, thumbnail_url, gallery_urls, badge_text, is_featured, is_visible, is_on_sale, is_demo, sort_order, sold_count, available_keys, in_stock, created_at, updated_at, avg_rating, review_count, product_mode, bypass_url, operational_status, version_label, download_visibility, public_download_url, warranty_label, pre_purchase_note, variant_group, variant_label, variant_sort_order, hide_from_store_grid, service_fields, sla_hours, sla_label, volume_tiers, allow_preorder, flash_sale_price, flash_sale_ends_at, low_stock_threshold" as const;
+  "id, category_id, name, slug, short_description, price, original_price, thumbnail_url, gallery_urls, badge_text, is_featured, is_visible, is_on_sale, is_demo, sort_order, sold_count, available_keys, in_stock, created_at, updated_at, avg_rating, review_count, product_mode, bypass_url, operational_status, version_label, download_visibility, public_download_url, warranty_label, pre_purchase_note, variant_group, variant_label, variant_sort_order, hide_from_store_grid, service_fields, sla_hours, sla_label, volume_tiers, allow_preorder, flash_sale_price, flash_sale_ends_at, low_stock_threshold, product_specs" as const;
 
 type LegacyProductCardRow = Pick<
   ProductPublic,
@@ -76,6 +76,7 @@ type ProductCardRow = LegacyProductCardRow &
       | "flash_sale_price"
       | "flash_sale_ends_at"
       | "low_stock_threshold"
+      | "product_specs"
     >
   >;
 
@@ -114,6 +115,7 @@ function toCardProductPublic(row: ProductCardRow): ProductPublic {
     flash_sale_price: row.flash_sale_price ?? null,
     flash_sale_ends_at: row.flash_sale_ends_at ?? null,
     low_stock_threshold: row.low_stock_threshold ?? 3,
+    product_specs: row.product_specs ?? {},
   };
 }
 
@@ -797,6 +799,7 @@ export async function getProductDetailBySlug(
           | "flash_sale_price"
           | "flash_sale_ends_at"
           | "low_stock_threshold"
+          | "product_specs"
         >
       >;
     const hasV6Columns = typeof productRecord.operational_status === "string";
@@ -820,6 +823,7 @@ export async function getProductDetailBySlug(
       flash_sale_price: productRecord.flash_sale_price ?? null,
       flash_sale_ends_at: productRecord.flash_sale_ends_at ?? null,
       low_stock_threshold: productRecord.low_stock_threshold ?? 3,
+      product_specs: productRecord.product_specs ?? {},
     };
 
     const variantGroup =

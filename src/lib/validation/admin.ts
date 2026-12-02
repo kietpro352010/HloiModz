@@ -167,6 +167,66 @@ export const OPERATIONAL_STATUS_VALUES = [
 
 export const DOWNLOAD_VISIBILITY_VALUES = ["public", "buyers_only"] as const;
 
+export const productSpecsSchema = z
+  .object({
+    preview_video_url: SafeMediaUrlSchema.nullable()
+      .optional()
+      .transform((v) => (!v || v === "" ? null : v)),
+    key_type: z
+      .string()
+      .trim()
+      .max(120, "Loại key tối đa 120 ký tự.")
+      .optional()
+      .default(""),
+    duration_label: z
+      .string()
+      .trim()
+      .max(120, "Thời hạn tối đa 120 ký tự.")
+      .optional()
+      .default(""),
+    device_limit: z
+      .string()
+      .trim()
+      .max(120, "Giới hạn thiết bị tối đa 120 ký tự.")
+      .optional()
+      .default(""),
+    compatibility: z
+      .string()
+      .trim()
+      .max(160, "Hệ điều hành / phiên bản tương thích tối đa 160 ký tự.")
+      .optional()
+      .default(""),
+    activation_method: z
+      .string()
+      .trim()
+      .max(240, "Cách kích hoạt tối đa 240 ký tự.")
+      .optional()
+      .default(""),
+    delivery_time: z
+      .string()
+      .trim()
+      .max(160, "Thời gian giao tối đa 160 ký tự.")
+      .optional()
+      .default(""),
+    warranty_terms: z
+      .string()
+      .trim()
+      .max(240, "Điều kiện bảo hành tối đa 240 ký tự.")
+      .optional()
+      .default(""),
+  })
+  .optional()
+  .default({
+    preview_video_url: null,
+    key_type: "",
+    duration_label: "",
+    device_limit: "",
+    compatibility: "",
+    activation_method: "",
+    delivery_time: "",
+    warranty_terms: "",
+  });
+
 export const productUpsertSchema = z
   .object({
     id: z.string().uuid("Mã sản phẩm không hợp lệ.").optional(),
@@ -334,6 +394,7 @@ export const productUpsertSchema = z
       .max(1_000_000_000, "Giá vốn vượt quá giới hạn.")
       .optional()
       .default(0),
+    product_specs: productSpecsSchema,
     price: z
       .number({ error: "Giá bán phải là số nguyên VND." })
       .int("Giá bán phải là số nguyên VND.")

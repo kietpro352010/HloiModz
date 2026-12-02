@@ -41,6 +41,7 @@ interface MemberTicketsClientProps {
   orders: MemberTicketOrderOption[];
   initialOrderId?: string;
   initialOrderCode?: string;
+  initialIntent?: string;
 }
 
 export function MemberTicketsClient({
@@ -48,6 +49,7 @@ export function MemberTicketsClient({
   orders,
   initialOrderId = "",
   initialOrderCode = "",
+  initialIntent = "",
 }: MemberTicketsClientProps) {
   const router = useRouter();
   const matchedInitialOrder = orders.find(
@@ -55,21 +57,40 @@ export function MemberTicketsClient({
       (initialOrderId && o.id === initialOrderId) ||
       (initialOrderCode && o.order_code === initialOrderCode)
   );
+  const isReportIssueIntent = initialIntent === "report_issue";
+  const isWarrantyIntent = initialIntent === "warranty";
 
   const [showCreateForm, setShowCreateForm] = useState(
-    Boolean(matchedInitialOrder || tickets.length === 0)
+    Boolean(matchedInitialOrder || isReportIssueIntent || isWarrantyIntent || tickets.length === 0)
   );
   const [category, setCategory] = useState<TicketCategory>(
-    matchedInitialOrder ? "warranty" : "order_support"
+    isReportIssueIntent
+      ? "order_support"
+      : isWarrantyIntent || matchedInitialOrder
+        ? "warranty"
+        : "order_support"
   );
   const [orderId, setOrderId] = useState<string>(
     matchedInitialOrder?.id ?? ""
   );
-  const [subject, setSubject] = useState<string>(
-    matchedInitialOrder
-      ? `Hỗ trợ / bảo hành đơn ${matchedInitialOrder.order_code}`
-      : ""
-  );
+  const [subject, setSubject] = useState<string>(() => {
+    if (!matchedInitialOrder) {
+      if (isReportIssueIntent) {
+        return "Báo lỗi đơn hàng / key kích hoạt";
+      }
+      if (isWarrantyIntent) {
+        return "Yêu cầu bảo hành sản phẩm";
+      }
+      return "";
+    }
+    if (isReportIssueIntent) {
+      return `Báo lỗi đơn ${matchedInitialOrder.order_code}`;
+    }
+    if (isWarrantyIntent) {
+      return `Yêu cầu bảo hành đơn ${matchedInitialOrder.order_code}`;
+    }
+    return `Hỗ trợ / bảo hành đơn ${matchedInitialOrder.order_code}`;
+  });
   const [message, setMessage] = useState("");
   const [attachmentUrl, setAttachmentUrl] = useState("");
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
@@ -225,7 +246,13 @@ export function MemberTicketsClient({
               disabled={isPending}
               value={message}
               onChange={(e) => setMessage(e.target.value)}
-              placeholder="Mô tả rõ lỗi gặp phải, phiên bản game/Windows hoặc mã giao dịch để Admin kiểm tra nhanh..."
+              placeholder={
+                isReportIssueIntent
+                  ? "Mô tả rõ lỗi gặp phải (sai key, lỗi kích hoạt, không tương thích OS...) để Admin kiểm tra và hỗ trợ..."
+                  : isWarrantyIntent
+                    ? "Nêu rõ lý do yêu cầu bảo hành, tình trạng key và thiết bị đang dùng để Admin đối chiếu nhanh..."
+                    : "Mô tả rõ lỗi gặp phải, phiên bản game/Windows hoặc mã giao dịch để Admin kiểm tra nhanh..."
+              }
               className="w-full rounded-xl border border-white/10 bg-[var(--bg-primary)] px-3.5 py-2.5 text-xs text-[var(--text-primary)] placeholder:text-slate-500"
             />
           </div>

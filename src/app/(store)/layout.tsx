@@ -1,8 +1,17 @@
-import { LayoutDashboard, LifeBuoy, LogOut, User } from "lucide-react";
+import {
+  KeyRound,
+  LayoutDashboard,
+  LifeBuoy,
+  LogOut,
+  PackageCheck,
+  User,
+  Wallet,
+} from "lucide-react";
 import Link from "next/link";
 import { Suspense, type ReactNode } from "react";
 import { logoutAction } from "@/app/(auth)/actions";
 import Loading from "@/app/loading";
+import { AccountDropdownMenu } from "@/components/shared/AccountDropdownMenu";
 import { AdminQuickBar } from "@/components/shared/AdminQuickBar";
 import { AnnouncementBar } from "@/components/shared/AnnouncementBar";
 import {
@@ -44,29 +53,13 @@ async function StoreHeaderDesktopAuth() {
     <>
       {ctx && <NotificationBell initialNotifications={notifications} />}
 
-      {isStaff && (
-        <Link
-          href="/admin"
-          className="hidden h-9 shrink-0 whitespace-nowrap items-center gap-1.5 rounded-lg border border-[var(--accent-primary)]/35 bg-[var(--accent-primary)]/12 px-3 text-xs font-semibold text-violet-200 transition-colors hover:bg-[var(--accent-primary)]/20 sm:inline-flex"
-        >
-          <LayoutDashboard className="h-3.5 w-3.5" aria-hidden="true" />
-          <span>Quản trị</span>
-        </Link>
-      )}
-
       {ctx ? (
-        <Link
-          href="/account"
-          className="inline-flex h-11 shrink-0 whitespace-nowrap items-center gap-1.5 rounded-lg border border-white/[0.08] bg-[var(--bg-secondary)] px-2 text-xs font-medium text-zinc-200 transition-colors hover:border-white/20 sm:h-10 sm:gap-2 sm:px-3"
-        >
-          <User className="h-3.5 w-3.5 shrink-0 text-[var(--accent-text)]" aria-hidden="true" />
-          <span className="hidden max-w-[130px] truncate sm:inline">
-            {ctx.username ? `@${ctx.username}` : "Tài khoản"}
-          </span>
-          <span className="rounded-md bg-[var(--accent-primary)]/15 px-1.5 py-0.5 font-mono text-[11px] font-semibold text-violet-200 tabular-nums">
-            {ctx.profile.balance.toLocaleString("vi-VN")} ₫
-          </span>
-        </Link>
+        <AccountDropdownMenu
+          username={ctx.username ? `@${ctx.username}` : "Tài khoản"}
+          balance={ctx.profile.balance}
+          isStaff={isStaff}
+          logoutAction={logoutAction}
+        />
       ) : (
         <>
           <Link
@@ -133,6 +126,30 @@ async function StoreHeaderMobileAuth() {
         <span className="shrink-0 font-mono text-xs font-semibold text-violet-200 tabular-nums">
           {ctx.profile.balance.toLocaleString("vi-VN")} ₫
         </span>
+      </Link>
+
+      <Link
+        href="/deposit"
+        className="flex min-h-10 items-center gap-2.5 rounded-lg px-3 py-2 text-sm font-medium text-zinc-200 transition-colors hover:bg-white/[0.05]"
+      >
+        <Wallet className="h-4 w-4 shrink-0 text-[var(--accent-primary)]" aria-hidden="true" />
+        <span>Nạp tiền</span>
+      </Link>
+
+      <Link
+        href="/orders"
+        className="flex min-h-10 items-center gap-2.5 rounded-lg px-3 py-2 text-sm font-medium text-zinc-200 transition-colors hover:bg-white/[0.05]"
+      >
+        <PackageCheck className="h-4 w-4 shrink-0 text-[var(--accent-primary)]" aria-hidden="true" />
+        <span>Đơn hàng</span>
+      </Link>
+
+      <Link
+        href="/library"
+        className="flex min-h-10 items-center gap-2.5 rounded-lg px-3 py-2 text-sm font-medium text-zinc-200 transition-colors hover:bg-white/[0.05]"
+      >
+        <KeyRound className="h-4 w-4 shrink-0 text-[var(--accent-primary)]" aria-hidden="true" />
+        <span>Kho đã mua</span>
       </Link>
 
       <Link

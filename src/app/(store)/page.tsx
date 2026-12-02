@@ -1,28 +1,24 @@
 import {
   ArrowRight,
   CheckCircle2,
-  Headphones,
   KeyRound,
-  ShieldCheck,
   Sparkles,
   Star,
   Store,
   Wallet,
-  Zap,
 } from "lucide-react";
 import Image from "next/image";
 import Link from "next/link";
 import { Suspense, type ReactNode } from "react";
 import { ErrorState } from "@/components/shared/ErrorState";
+import { VerifiedBuyerBadge } from "@/components/shared/VerifiedBuyerBadge";
 import { CommercialFaqSection } from "@/components/store/CommercialFaqSection";
 import {
   HeroLivePreview,
   HeroWorkflowVideoPanel,
 } from "@/components/store/HeroLivePreview";
-import { HeroShowcase } from "@/components/store/HeroShowcase";
 import { HomeProductShowcaseTabs } from "@/components/store/HomeProductShowcaseTabs";
 import { NeonParticles } from "@/components/store/NeonParticles";
-import { ProductCard } from "@/components/store/ProductCard";
 import { getHomeCatalogSnapshot } from "@/lib/catalog/store-catalog";
 import {
   buildAbsoluteUrl,
@@ -42,179 +38,136 @@ function formatReviewDate(iso: string): string {
 }
 
 async function HomeCatalogSections({
-  showFeatured,
-  showNewest,
+  showCatalog,
   showRecentReviews,
   content,
 }: {
-  showFeatured: boolean;
-  showNewest: boolean;
+  showCatalog: boolean;
   showRecentReviews: boolean;
   content: StorefrontContent;
 }) {
   const data = await getHomeCatalogSnapshot();
-  const categoryMap = new Map(data.categories.map((c) => [c.id, c.name]));
+  const showcasePool =
+    data.configured && !data.error
+      ? Array.from(
+          new Map(
+            [...data.featuredProducts, ...data.newestProducts].map((p) => [
+              p.id,
+              p,
+            ])
+          ).values()
+        )
+      : [];
+  const recentReviews = data.configured && !data.error ? data.recentReviews : [];
 
-  if (!data.configured) {
-    if (!showFeatured && !showNewest) {
-      return null;
-    }
+  let catalogSection: ReactNode = null;
+  if (showCatalog) {
+    if (!data.configured) {
+      catalogSection = (
+        <section
+          aria-labelledby="catalog-empty-heading"
+          className="mx-auto max-w-7xl px-4 py-10 sm:px-6"
+        >
+          <div className="flex flex-col items-start justify-between gap-4 rounded-2xl border border-white/[0.08] bg-[var(--bg-secondary)] p-6 sm:flex-row sm:items-center sm:p-8">
+            <div className="flex items-start gap-3.5">
+              <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border border-[var(--accent-primary)]/30 bg-[var(--accent-primary)]/12">
+                <Store className="h-5 w-5 text-[var(--accent-primary)]" aria-hidden="true" />
+              </span>
+              <div>
+                <h2
+                  id="catalog-empty-heading"
+                  className="text-lg font-bold tracking-tight text-[var(--text-primary)]"
+                >
+                  Danh mục sản phẩm đang được cập nhật
+                </h2>
+                <p className="mt-1 text-xs leading-relaxed text-zinc-400 sm:text-sm">
+                  Các gói License Key và công cụ mới đang được đồng bộ lên hệ thống. Vui lòng xem lại sau hoặc liên hệ bộ phận hỗ trợ.
+                </p>
+              </div>
+            </div>
 
-    return (
-      <section
-        aria-labelledby="catalog-empty-heading"
-        className="mx-auto max-w-7xl px-4 py-10 sm:px-6"
-      >
-        <div className="flex flex-col items-start justify-between gap-4 rounded-2xl border border-white/[0.08] bg-[var(--bg-secondary)] p-6 sm:flex-row sm:items-center sm:p-8">
-          <div className="flex items-start gap-3.5">
-            <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border border-[var(--accent-primary)]/30 bg-[var(--accent-primary)]/12">
-              <Store className="h-5 w-5 text-[var(--accent-primary)]" aria-hidden="true" />
-            </span>
-            <div>
-              <h2
-                id="catalog-empty-heading"
-                className="text-lg font-bold tracking-tight text-[var(--text-primary)]"
+            <div className="flex flex-wrap items-center gap-2.5">
+              <Link
+                href="/store"
+                className="inline-flex min-h-11 shrink-0 whitespace-nowrap items-center gap-1.5 rounded-lg bg-[var(--accent-solid)] px-4 text-xs font-semibold text-white transition hover:bg-violet-500"
               >
-                Danh mục sản phẩm đang được cập nhật
-              </h2>
-              <p className="mt-1 text-xs leading-relaxed text-zinc-400 sm:text-sm">
-                Các gói License Key và công cụ mới đang được đồng bộ lên hệ thống. Vui lòng xem lại sau hoặc liên hệ bộ phận hỗ trợ.
-              </p>
+                <span>Xem cửa hàng</span>
+                <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
+              </Link>
+              <Link
+                href="/support"
+                className="inline-flex min-h-11 shrink-0 whitespace-nowrap items-center rounded-lg border border-white/[0.08] bg-[var(--bg-primary)] px-4 text-xs font-medium text-zinc-200 transition-colors hover:border-white/25 hover:text-white"
+              >
+                Trung tâm hỗ trợ
+              </Link>
             </div>
           </div>
-
-          <div className="flex flex-wrap items-center gap-2.5">
-            <Link
-              href="/store"
-              className="inline-flex min-h-11 shrink-0 whitespace-nowrap items-center gap-1.5 rounded-lg bg-[var(--accent-solid)] px-4 text-xs font-semibold text-white transition hover:bg-violet-500"
-            >
-              <span>Xem cửa hàng</span>
-              <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
-            </Link>
-            <Link
-              href="/support"
-              className="inline-flex min-h-11 shrink-0 whitespace-nowrap items-center rounded-lg border border-white/[0.08] bg-[var(--bg-primary)] px-4 text-xs font-medium text-zinc-200 transition-colors hover:border-white/25 hover:text-white"
-            >
-              Trung tâm hỗ trợ
-            </Link>
-          </div>
-        </div>
-      </section>
-    );
-  }
-
-  if (data.error) {
-    return (
-      <section className="mx-auto max-w-7xl px-4 py-10 sm:px-6">
-        <ErrorState
-          title="Không tải được sản phẩm"
-          message={data.error}
-          showHomeLink={false}
+        </section>
+      );
+    } else if (data.error) {
+      catalogSection = (
+        <section className="mx-auto max-w-7xl px-4 py-10 sm:px-6">
+          <ErrorState
+            title="Không tải được sản phẩm"
+            message={data.error}
+            showHomeLink={false}
+          />
+        </section>
+      );
+    } else if (showcasePool.length === 0) {
+      if (data.totalProductsCount === 0) {
+        catalogSection = (
+          <section
+            aria-labelledby="featured-products-heading"
+            className="mx-auto max-w-7xl px-4 py-6 sm:px-6"
+          >
+            <div className="flex flex-col items-start justify-between gap-3 rounded-2xl border border-white/[0.08] bg-[var(--bg-secondary)] px-5 py-4 sm:flex-row sm:items-center">
+              <div className="min-w-0">
+                <h2
+                  id="featured-products-heading"
+                  className="text-sm font-semibold text-[var(--text-primary)] sm:text-base"
+                >
+                  Cửa hàng đang chuẩn bị danh mục mở bán mới
+                </h2>
+                <p className="mt-0.5 text-xs text-zinc-400">
+                  Liên hệ đội ngũ trực hỗ trợ nếu bạn cần tư vấn hoặc đặt gói riêng.
+                </p>
+              </div>
+              <Link
+                href="/support"
+                className="inline-flex min-h-11 shrink-0 whitespace-nowrap items-center gap-1.5 rounded-xl bg-[var(--accent-solid)] px-4 text-xs font-semibold text-white transition hover:bg-violet-500"
+              >
+                <span>Liên hệ hỗ trợ</span>
+                <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
+              </Link>
+            </div>
+          </section>
+        );
+      }
+    } else {
+      catalogSection = (
+        <HomeProductShowcaseTabs
+          products={showcasePool}
+          categories={data.categories}
+          totalProductsCount={data.totalProductsCount}
+          eyebrow={content.featured_eyebrow}
+          title={content.featured_title}
+          referenceNowMs={data.snapshotAtMs}
         />
-      </section>
-    );
+      );
+    }
   }
-
-  const showcasePool = Array.from(
-    new Map(
-      [...data.featuredProducts, ...data.newestProducts].map((p) => [p.id, p])
-    ).values()
-  );
 
   return (
     <>
-      {showFeatured &&
-        (showcasePool.length === 0 ? (
-          data.totalProductsCount === 0 ? (
-            <section
-              aria-labelledby="featured-products-heading"
-              className="mx-auto max-w-7xl px-4 py-6 sm:px-6"
-            >
-              <div className="flex flex-col items-start justify-between gap-3 rounded-2xl border border-white/[0.08] bg-[var(--bg-secondary)] px-5 py-4 sm:flex-row sm:items-center">
-                <div className="min-w-0">
-                  <h2
-                    id="featured-products-heading"
-                    className="text-sm font-semibold text-[var(--text-primary)] sm:text-base"
-                  >
-                    Cửa hàng đang chuẩn bị danh mục mở bán mới
-                  </h2>
-                  <p className="mt-0.5 text-xs text-zinc-400">
-                    Liên hệ đội ngũ trực (08:00–23:00 GMT+7) nếu bạn cần tư vấn hoặc đặt gói riêng.
-                  </p>
-                </div>
-                <Link
-                  href="/support"
-                  className="inline-flex min-h-11 shrink-0 whitespace-nowrap items-center gap-1.5 rounded-xl bg-[var(--accent-solid)] px-4 text-xs font-semibold text-white transition hover:bg-violet-500"
-                >
-                  <span>Liên hệ hỗ trợ</span>
-                  <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
-                </Link>
-              </div>
-            </section>
-          ) : null
-        ) : (
-          <HomeProductShowcaseTabs
-            products={showcasePool}
-            categories={data.categories}
-            totalProductsCount={data.totalProductsCount}
-            eyebrow={content.featured_eyebrow}
-            title={content.featured_title}
-            referenceNowMs={data.snapshotAtMs}
-          />
-        ))}
+      {catalogSection}
 
-      {showNewest && data.newestProducts.length > 0 && (
-        <section
-          aria-labelledby="newest-products-heading"
-          className="cv-section mx-auto max-w-7xl px-4 py-10 sm:px-6"
-        >
-          <div className="mb-6 flex flex-wrap items-end justify-between gap-4">
-            <div>
-              {content.newest_eyebrow && (
-                <p className="text-xs font-semibold uppercase tracking-wider text-indigo-300">
-                  {content.newest_eyebrow}
-                </p>
-              )}
-              <h2
-                id="newest-products-heading"
-                className="mt-1 text-xl font-bold tracking-tight text-[var(--text-primary)] sm:text-2xl"
-              >
-                {content.newest_title}
-              </h2>
-            </div>
-
-            <Link
-              href="/store?sort=newest"
-              className="inline-flex h-9 shrink-0 whitespace-nowrap items-center gap-1.5 rounded-lg border border-white/[0.08] bg-[var(--bg-secondary)] px-3.5 text-xs font-medium text-zinc-200 transition-colors hover:border-white/20 hover:text-white"
-            >
-              <span>Xem sản phẩm mới</span>
-              <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
-            </Link>
-          </div>
-
-          <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
-            {data.newestProducts.map((product) => (
-              <ProductCard
-                key={product.id}
-                product={product}
-                categoryName={
-                  product.category_id
-                    ? categoryMap.get(product.category_id) ?? null
-                    : null
-                }
-                referenceNowMs={data.snapshotAtMs}
-              />
-            ))}
-          </div>
-        </section>
-      )}
-
-      {showRecentReviews && data.recentReviews.length > 0 && (
+      {showRecentReviews && (
         <section
           aria-labelledby="recent-reviews-heading"
-          className="cv-section mx-auto max-w-7xl px-4 py-10 sm:px-6"
+          className="cv-section mx-auto max-w-7xl px-4 py-8 sm:px-6 sm:py-10"
         >
-          <div className="mb-6 flex flex-wrap items-end justify-between gap-4">
+          <div className="mb-5 flex flex-wrap items-end justify-between gap-4">
             <div>
               {content.reviews_eyebrow && (
                 <p className="text-xs font-semibold uppercase tracking-wider text-amber-400">
@@ -228,68 +181,76 @@ async function HomeCatalogSections({
                 {content.reviews_title}
               </h2>
             </div>
+            <VerifiedBuyerBadge />
           </div>
 
-          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-            {data.recentReviews.map((review) => (
-              <article
-                key={review.id}
-                className="commercial-card-glow flex flex-col justify-between gap-4 rounded-2xl border border-white/[0.08] bg-[var(--bg-secondary)] p-5"
-              >
-                <div className="space-y-3">
-                  <div className="flex items-center justify-between gap-2">
-                    <div
-                      className="flex items-center gap-0.5"
-                      aria-label={`${review.rating} trên 5 sao`}
-                    >
-                      {Array.from({ length: 5 }, (_, idx) => (
-                        <Star
-                          key={idx}
-                          className={`h-3.5 w-3.5 ${
-                            idx < review.rating
-                              ? "fill-amber-400 text-amber-400"
-                              : "text-zinc-700"
-                          }`}
-                          aria-hidden="true"
-                        />
-                      ))}
+          {recentReviews.length === 0 ? (
+            <div className="rounded-2xl border border-white/[0.08] bg-[var(--bg-secondary)] px-5 py-6 text-xs text-zinc-400 sm:text-sm">
+              Các đánh giá gắn nhãn “Đã mua” từ khách đã nhận key và hoàn tất đơn hàng sẽ được hiển thị công khai tại đây sau khi duyệt.
+            </div>
+          ) : (
+            <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+              {recentReviews.map((review) => (
+                <article
+                  key={review.id}
+                  className="commercial-card-glow flex flex-col justify-between gap-4 rounded-2xl border border-white/[0.08] bg-[var(--bg-secondary)] p-5"
+                >
+                  <div className="space-y-3">
+                    <div className="flex items-center justify-between gap-2">
+                      <div
+                        className="flex items-center gap-0.5"
+                        aria-label={`${review.rating} trên 5 sao`}
+                      >
+                        {Array.from({ length: 5 }, (_, idx) => (
+                          <Star
+                            key={idx}
+                            className={`h-3.5 w-3.5 ${
+                              idx < review.rating
+                                ? "fill-amber-400 text-amber-400"
+                                : "text-zinc-700"
+                            }`}
+                            aria-hidden="true"
+                          />
+                        ))}
+                      </div>
+                      <time
+                        dateTime={review.created_at}
+                        className="font-mono text-[11px] text-zinc-500"
+                      >
+                        {formatReviewDate(review.created_at)}
+                      </time>
                     </div>
-                    <time
-                      dateTime={review.created_at}
-                      className="font-mono text-[11px] text-zinc-500"
-                    >
-                      {formatReviewDate(review.created_at)}
-                    </time>
+
+                    <p className="line-clamp-3 text-sm leading-relaxed text-zinc-200">
+                      {review.comment}
+                    </p>
                   </div>
 
-                  <p className="line-clamp-3 text-sm leading-relaxed text-zinc-200">
-                    {review.comment}
-                  </p>
-                </div>
-
-                <div className="flex items-center justify-between gap-2 border-t border-white/[0.06] pt-3 text-xs">
-                  <span className="truncate font-medium text-zinc-400">
-                    {review.reviewerLabel}
-                  </span>
-                  <Link
-                    href={`/store/${encodeURIComponent(review.product_slug)}`}
-                    className="truncate font-semibold text-[var(--accent-primary)] hover:underline"
-                  >
-                    {review.product_name}
-                  </Link>
-                </div>
-              </article>
-            ))}
-          </div>
+                  <div className="flex items-center justify-between gap-2 border-t border-white/[0.06] pt-3 text-xs">
+                    <div className="flex min-w-0 items-center gap-1.5">
+                      <span className="truncate font-medium text-zinc-400">
+                        {review.reviewerLabel}
+                      </span>
+                      <VerifiedBuyerBadge />
+                    </div>
+                    <Link
+                      href={`/store/${encodeURIComponent(review.product_slug)}`}
+                      className="truncate font-semibold text-[var(--accent-primary)] hover:underline"
+                    >
+                      {review.product_name}
+                    </Link>
+                  </div>
+                </article>
+              ))}
+            </div>
+          )}
         </section>
       )}
     </>
   );
 }
 
-const TRUST_ICONS = [Zap, Wallet, ShieldCheck, Headphones] as const;
 const HOW_IT_WORKS_ICONS = [Wallet, KeyRound, CheckCircle2, Sparkles] as const;
-const HERO_HIGHLIGHT_ICONS = [KeyRound, Wallet, ShieldCheck, Sparkles] as const;
 
 function isSafeMediaSrc(url: string | null | undefined): url is string {
   if (!url) return false;
@@ -409,11 +370,13 @@ export default async function HomePage() {
           __html: serializeJsonLd(siteJsonLd),
         }}
       />
+
+      {/* 1. Compact Hero Intro */}
       {sections.show_hero && (
         <section className="commercial-grid-bg relative overflow-hidden border-b border-white/[0.08]">
           {sections.show_neon_particles && <NeonParticles />}
 
-          <div className="relative z-10 mx-auto grid max-w-7xl items-center gap-8 px-4 py-8 sm:gap-10 sm:px-6 sm:py-14 lg:grid-cols-12 lg:py-16">
+          <div className="relative z-10 mx-auto grid max-w-7xl items-center gap-8 px-4 py-8 sm:gap-10 sm:px-6 sm:py-12 lg:grid-cols-12 lg:py-14">
             <div
               className={`min-w-0 space-y-4 sm:space-y-5 ${
                 showRightPanel ? "lg:col-span-7" : "lg:col-span-10"
@@ -488,27 +451,6 @@ export default async function HomePage() {
                   </span>
                 </Link>
               </div>
-
-              {settings.hero.highlights.length > 0 && (
-                <div className="hidden items-center gap-2 pt-1 sm:flex sm:flex-wrap">
-                  {settings.hero.highlights.map((chip, idx) => {
-                    const HighlightIcon =
-                      HERO_HIGHLIGHT_ICONS[idx % HERO_HIGHLIGHT_ICONS.length]!;
-                    return (
-                      <span
-                        key={`${idx}-${chip}`}
-                        className="inline-flex items-center gap-1.5 rounded-full border border-white/[0.08] bg-[var(--bg-secondary)] px-3 py-1 text-[11px] font-medium text-zinc-300"
-                      >
-                        <HighlightIcon
-                          className="h-3.5 w-3.5 text-[var(--accent-text)]"
-                          aria-hidden="true"
-                        />
-                        <span>{chip}</span>
-                      </span>
-                    );
-                  })}
-                </div>
-              )}
             </div>
 
             {showRightPanel && (
@@ -554,84 +496,30 @@ export default async function HomePage() {
         </section>
       )}
 
-      {sections.show_trust_bar && content.trust_items.length > 0 && (
-        <section
-          aria-label="Ưu điểm nền tảng"
-          className="border-b border-white/[0.08] bg-[var(--bg-secondary)]/45"
-        >
-          <div className="mx-auto grid max-w-7xl grid-cols-2 gap-2.5 px-4 py-5 sm:gap-4 sm:px-6 sm:py-7 lg:grid-cols-4">
-            {content.trust_items.map((item, idx) => {
-              const TrustIcon = TRUST_ICONS[idx % TRUST_ICONS.length]!;
-              return (
-                <div
-                  key={`${idx}-${item.title}`}
-                  className="flex flex-col gap-2 rounded-xl border border-white/[0.08] bg-[var(--bg-primary)]/75 p-3 sm:flex-row sm:items-start sm:gap-3 sm:p-4"
-                >
-                  <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-[var(--accent-primary)]/25 bg-[var(--accent-primary)]/12 sm:h-9 sm:w-9">
-                    <TrustIcon
-                      className="h-4 w-4 text-[var(--accent-text)]"
-                      aria-hidden="true"
-                    />
-                  </div>
-                  <div className="min-w-0">
-                    <h2 className="text-xs font-semibold text-[var(--text-primary)] sm:text-sm">
-                      {item.title}
-                    </h2>
-                    <p className="mt-1 hidden text-xs leading-relaxed text-zinc-400 sm:block">
-                      {item.description}
-                    </p>
-                  </div>
-                </div>
-              );
-            })}
-          </div>
-        </section>
-      )}
-
-      {(sections.show_featured_products ||
-        sections.show_newest_products ||
-        sections.show_recent_reviews) && (
-        <Suspense
-          fallback={
-            <section className="mx-auto max-w-7xl px-4 py-10 sm:px-6">
-              <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
-                {[1, 2, 3].map((idx) => (
-                  <div
-                    key={idx}
-                    className="h-80 animate-pulse rounded-2xl border border-white/[0.08] bg-[var(--bg-secondary)]"
-                  />
-                ))}
-              </div>
-            </section>
-          }
-        >
-          <HomeCatalogSections
-            showFeatured={sections.show_featured_products}
-            showNewest={sections.show_newest_products}
-            showRecentReviews={sections.show_recent_reviews}
-            content={content}
-          />
-        </Suspense>
-      )}
-
+      {/* 2. Single Buying Guide */}
       {sections.show_how_it_works && content.how_it_works_steps.length > 0 && (
         <section
           aria-labelledby="how-it-works-heading"
-          className="cv-section mx-auto max-w-7xl px-4 py-7 sm:px-6 sm:py-10"
+          className="cv-section mx-auto max-w-7xl px-4 py-7 sm:px-6 sm:py-9"
         >
-          <div className="rounded-2xl border border-white/[0.08] bg-[var(--bg-secondary)] p-5 sm:p-8">
-            <div className="mb-5 max-w-xl sm:mb-7">
-              {content.how_it_works_eyebrow && (
-                <p className="text-xs font-semibold uppercase tracking-wider text-[var(--accent-text)]">
-                  {content.how_it_works_eyebrow}
-                </p>
-              )}
-              <h2
-                id="how-it-works-heading"
-                className="mt-1 text-xl font-bold tracking-tight text-[var(--text-primary)] sm:text-2xl"
-              >
-                {content.how_it_works_title}
-              </h2>
+          <div className="rounded-2xl border border-white/[0.08] bg-[var(--bg-secondary)] p-5 sm:p-7">
+            <div className="mb-5 flex flex-wrap items-end justify-between gap-3">
+              <div>
+                {content.how_it_works_eyebrow && (
+                  <p className="text-xs font-semibold uppercase tracking-wider text-[var(--accent-text)]">
+                    {content.how_it_works_eyebrow}
+                  </p>
+                )}
+                <h2
+                  id="how-it-works-heading"
+                  className="mt-1 text-xl font-bold tracking-tight text-[var(--text-primary)] sm:text-2xl"
+                >
+                  {content.how_it_works_title}
+                </h2>
+              </div>
+              <p className="text-xs text-zinc-400">
+                Hỗ trợ trực tiếp {settings.support.working_hours_start}–{settings.support.working_hours_end} (GMT+7)
+              </p>
             </div>
 
             <div className="grid gap-3.5 sm:gap-5 md:grid-cols-3">
@@ -669,16 +557,33 @@ export default async function HomePage() {
         </section>
       )}
 
-      {sections.show_character_showcase && (
-        <HeroShowcase
-          slots={settings.character_slots}
-          eyebrow={content.showcase_eyebrow}
-          title={content.showcase_title}
-          description={content.showcase_description}
-          isCatalogEmpty={isCatalogEmpty}
-        />
+      {/* 3 & 4. Unified Product List + Verified "Đã mua" Reviews */}
+      {(sections.show_featured_products ||
+        sections.show_newest_products ||
+        sections.show_recent_reviews) && (
+        <Suspense
+          fallback={
+            <section className="mx-auto max-w-7xl px-4 py-10 sm:px-6">
+              <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
+                {[1, 2, 3].map((idx) => (
+                  <div
+                    key={idx}
+                    className="h-80 animate-pulse rounded-2xl border border-white/[0.08] bg-[var(--bg-secondary)]"
+                  />
+                ))}
+              </div>
+            </section>
+          }
+        >
+          <HomeCatalogSections
+            showCatalog={sections.show_featured_products || sections.show_newest_products}
+            showRecentReviews={sections.show_recent_reviews}
+            content={content}
+          />
+        </Suspense>
       )}
 
+      {/* 5. Commercial FAQ */}
       {sections.show_faq && (
         <div className="cv-section">
           <CommercialFaqSection
@@ -690,79 +595,6 @@ export default async function HomePage() {
             description={content.faq_description}
           />
         </div>
-      )}
-
-      {sections.show_bottom_cta && (
-        <section
-          aria-labelledby="bottom-cta-heading"
-          className="cv-section mx-auto max-w-7xl px-4 pt-4 sm:px-6"
-        >
-          <div className="relative overflow-hidden rounded-2xl border border-white/[0.08] bg-[var(--bg-secondary)] p-6 sm:p-8">
-            <div className="relative flex flex-col items-start justify-between gap-6 md:flex-row md:items-center">
-              <div className="max-w-2xl space-y-2">
-                {content.bottom_cta.eyebrow && (
-                  <p className="text-xs font-semibold uppercase tracking-wider text-[var(--accent-text)]">
-                    {content.bottom_cta.eyebrow}
-                  </p>
-                )}
-                <h2
-                  id="bottom-cta-heading"
-                  className="text-xl font-bold tracking-tight text-[var(--text-primary)] sm:text-2xl"
-                >
-                  {content.bottom_cta.title}
-                </h2>
-                {content.bottom_cta.description && (
-                  <p className="text-xs leading-relaxed text-zinc-300 sm:text-sm">
-                    {content.bottom_cta.description}
-                  </p>
-                )}
-              </div>
-
-              <div className="flex flex-wrap items-center gap-3">
-                <Link
-                  href={
-                    isCatalogEmpty
-                      ? "/support"
-                      : content.bottom_cta.primary_cta_href || "/store"
-                  }
-                  className="inline-flex h-11 shrink-0 whitespace-nowrap items-center gap-2 rounded-xl bg-[var(--accent-solid)] px-5 text-sm font-semibold text-white transition hover:bg-violet-500"
-                >
-                  <span>
-                    {isCatalogEmpty
-                      ? "Liên hệ tư vấn đặt gói"
-                      : content.bottom_cta.primary_cta_label}
-                  </span>
-                  <ArrowRight className="h-4 w-4" aria-hidden="true" />
-                </Link>
-                <Link
-                  href={
-                    isCatalogEmpty
-                      ? "/store"
-                      : content.bottom_cta.secondary_cta_href || "/deposit"
-                  }
-                  className="inline-flex h-11 shrink-0 whitespace-nowrap items-center gap-2 rounded-xl border border-white/[0.1] bg-[var(--bg-primary)] px-5 text-sm font-medium text-zinc-100 transition-colors hover:border-white/25"
-                >
-                  {isCatalogEmpty ? (
-                    <Store
-                      className="h-4 w-4 text-[var(--accent-text)]"
-                      aria-hidden="true"
-                    />
-                  ) : (
-                    <Wallet
-                      className="h-4 w-4 text-[var(--accent-text)]"
-                      aria-hidden="true"
-                    />
-                  )}
-                  <span>
-                    {isCatalogEmpty
-                      ? "Xem cửa hàng"
-                      : content.bottom_cta.secondary_cta_label}
-                  </span>
-                </Link>
-              </div>
-            </div>
-          </div>
-        </section>
       )}
     </div>
   );

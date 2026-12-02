@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { Suspense, type ReactNode } from "react";
+import { logoutAction } from "@/app/(auth)/actions";
 import Loading from "@/app/loading";
 import { MemberSidebar } from "@/components/member/MemberSidebar";
 import { AnnouncementBar } from "@/components/shared/AnnouncementBar";
@@ -76,6 +77,7 @@ async function MemberGate({ children }: { children: ReactNode }) {
         notificationSlot={
           <NotificationBell initialNotifications={notifications} />
         }
+        logoutAction={logoutAction}
       />
 
       <div className="mx-auto w-full max-w-7xl flex-1 px-4 py-6 sm:px-6 lg:py-8 print:max-w-none print:p-0">

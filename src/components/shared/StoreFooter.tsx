@@ -48,6 +48,19 @@ function isSafeLogoUrl(url: string | null | undefined): url is string {
   }
 }
 
+function isTechnicalDocFooterLink(href: string): boolean {
+  const normalized = href.trim().toLowerCase().split("#")[0]?.split("?")[0] ?? "";
+  return (
+    normalized === "llms.txt" ||
+    normalized === "llms-full.txt" ||
+    normalized.endsWith("/llms.txt") ||
+    normalized.endsWith("/llms-full.txt") ||
+    normalized.endsWith("/sitemap.xml") ||
+    normalized.endsWith("/robots.txt") ||
+    normalized.startsWith("/api/")
+  );
+}
+
 export function StoreFooter({
   storeName,
   storeTagline,
@@ -67,7 +80,9 @@ export function StoreFooter({
   isAuthenticated = false,
 }: StoreFooterProps) {
   const safeLogoUrl = isSafeLogoUrl(logoUrl) ? logoUrl : null;
-  const customFooterLinks = footerSettings?.custom_links ?? [];
+  const customFooterLinks = (footerSettings?.custom_links ?? []).filter(
+    (item) => !isTechnicalDocFooterLink(item.href)
+  );
   const hoursStart = workingHoursStart?.trim() || "08:00";
   const hoursEnd = workingHoursEnd?.trim() || "23:00";
   const copyrightText =
@@ -121,35 +136,60 @@ export function StoreFooter({
 
           <div className="space-y-2">
             <h2 className="text-xs font-semibold uppercase tracking-wider text-slate-200">
-              Cửa hàng &amp; Ví
+              {isAuthenticated ? "Cửa hàng & Ví" : "Mua sắm nhanh"}
             </h2>
-            <ul className="space-y-0.5 text-xs text-slate-400">
-              <li>
-                <Link href="/store" className="inline-flex min-h-9 items-center py-1 transition-colors hover:text-white">
-                  Danh mục License Key
-                </Link>
-              </li>
-              <li>
-                <Link href="/deposit" className="inline-flex min-h-9 items-center py-1 transition-colors hover:text-white">
-                  Nạp tiền vào ví
-                </Link>
-              </li>
-              <li>
-                <Link href="/orders" className="inline-flex min-h-9 items-center py-1 transition-colors hover:text-white">
-                  Lịch sử đơn hàng
-                </Link>
-              </li>
-              <li>
-                <Link href="/library" className="inline-flex min-h-9 items-center py-1 transition-colors hover:text-white">
-                  Kho đã mua &amp; Tải xuống
-                </Link>
-              </li>
-              <li>
-                <Link href="/account" className="inline-flex min-h-9 items-center py-1 transition-colors hover:text-white">
-                  Tài khoản thành viên
-                </Link>
-              </li>
-            </ul>
+            {isAuthenticated ? (
+              <ul className="space-y-0.5 text-xs text-slate-400">
+                <li>
+                  <Link href="/store" className="inline-flex min-h-9 items-center py-1 transition-colors hover:text-white">
+                    Danh mục License Key
+                  </Link>
+                </li>
+                <li>
+                  <Link href="/deposit" className="inline-flex min-h-9 items-center py-1 transition-colors hover:text-white">
+                    Nạp tiền vào ví
+                  </Link>
+                </li>
+                <li>
+                  <Link href="/orders" className="inline-flex min-h-9 items-center py-1 transition-colors hover:text-white">
+                    Lịch sử đơn hàng
+                  </Link>
+                </li>
+                <li>
+                  <Link href="/library" className="inline-flex min-h-9 items-center py-1 transition-colors hover:text-white">
+                    Kho đã mua &amp; Tải xuống
+                  </Link>
+                </li>
+                <li>
+                  <Link href="/account" className="inline-flex min-h-9 items-center py-1 transition-colors hover:text-white">
+                    Tài khoản thành viên
+                  </Link>
+                </li>
+              </ul>
+            ) : (
+              <ul className="space-y-0.5 text-xs text-slate-400">
+                <li>
+                  <Link href="/store" className="inline-flex min-h-9 items-center py-1 transition-colors hover:text-white">
+                    Danh mục License Key
+                  </Link>
+                </li>
+                <li>
+                  <Link href="/cart" className="inline-flex min-h-9 items-center py-1 transition-colors hover:text-white">
+                    Giỏ hàng &amp; Thanh toán
+                  </Link>
+                </li>
+                <li>
+                  <Link href="/support" className="inline-flex min-h-9 items-center py-1 transition-colors hover:text-white">
+                    Hướng dẫn mua &amp; FAQ
+                  </Link>
+                </li>
+                <li>
+                  <Link href="/login" className="inline-flex min-h-9 items-center py-1 transition-colors hover:text-white">
+                    Đăng nhập thành viên
+                  </Link>
+                </li>
+              </ul>
+            )}
           </div>
 
           <div className="space-y-2">

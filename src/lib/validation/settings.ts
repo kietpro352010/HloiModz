@@ -942,6 +942,20 @@ export function upgradeLegacyDefaultSettings(
   if (LEGACY_SEED_VALUES.footerCopyright.has(next.footer.copyright_text.trim())) {
     next.footer.copyright_text = DEFAULT_FOOTER_SETTINGS.copyright_text;
   }
+  if (Array.isArray(next.footer.custom_links) && next.footer.custom_links.length > 0) {
+    next.footer.custom_links = next.footer.custom_links.filter((link) => {
+      const normalized = link.href.trim().toLowerCase().split("#")[0]?.split("?")[0] ?? "";
+      return !(
+        normalized === "llms.txt" ||
+        normalized === "llms-full.txt" ||
+        normalized.endsWith("/llms.txt") ||
+        normalized.endsWith("/llms-full.txt") ||
+        normalized.endsWith("/sitemap.xml") ||
+        normalized.endsWith("/robots.txt") ||
+        normalized.startsWith("/api/")
+      );
+    });
+  }
   if (LEGACY_SEED_VALUES.termsMd.has(next.policies.terms_md.trim())) {
     next.policies.terms_md = DEFAULT_TERMS_MD;
   } else if (

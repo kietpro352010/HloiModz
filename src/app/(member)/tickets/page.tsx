@@ -90,6 +90,7 @@ async function MemberTicketsContent({
       orders={orders}
       initialOrderId={readParam(params, "orderId")}
       initialOrderCode={readParam(params, "orderCode")}
+      initialIntent={readParam(params, "intent")}
     />
   );
 }

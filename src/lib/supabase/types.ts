@@ -93,6 +93,17 @@ export interface VolumeTierConfig {
   unit_price: number;
 }
 
+export interface ProductSpecsConfig {
+  preview_video_url?: string | null;
+  key_type?: string;
+  duration_label?: string;
+  device_limit?: string;
+  compatibility?: string;
+  activation_method?: string;
+  delivery_time?: string;
+  warranty_terms?: string;
+}
+
 export interface PrivateAlertSettings {
   telegram_enabled: boolean;
   telegram_bot_token: string;
@@ -241,6 +252,7 @@ export type Database = {
           flash_sale_ends_at: string | null;
           low_stock_threshold: number;
           cost_price: number;
+          product_specs?: Json;
           created_at: string;
           updated_at: string;
         };
@@ -285,6 +297,7 @@ export type Database = {
           flash_sale_ends_at?: string | null;
           low_stock_threshold?: number;
           cost_price?: number;
+          product_specs?: Json;
           created_at?: string;
           updated_at?: string;
         };
@@ -329,6 +342,7 @@ export type Database = {
           flash_sale_ends_at?: string | null;
           low_stock_threshold?: number;
           cost_price?: number;
+          product_specs?: Json;
           created_at?: string;
           updated_at?: string;
         };
@@ -1211,6 +1225,7 @@ export type Database = {
           flash_sale_price: number | null;
           flash_sale_ends_at: string | null;
           low_stock_threshold: number;
+          product_specs?: Json;
         };
         Relationships: [
           {

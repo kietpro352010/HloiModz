@@ -17,13 +17,20 @@ import {
   RefreshCw,
   RotateCcw,
   ShieldCheck,
+  Star,
   Wrench,
 } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState, useTransition } from "react";
 import { cancelOverdueServiceOrderAction } from "@/app/(member)/orders/[code]/actions";
+import { submitReviewAction } from "@/app/(store)/store/[slug]/actions";
 import { TactileCopyIcon } from "@/components/motion/MotionPrimitives";
+import {
+  ACTIVATION_REVIEW_CHIPS,
+  VerifiedBuyerBadge,
+  type OwnReviewSummary,
+} from "@/components/store/ReviewSection";
 import type { Order, OrderKeyRow, OrderStatus } from "@/lib/supabase/types";
 import { parseStructuredCredential } from "@/lib/utils/credential-format";
 import {
@@ -36,6 +43,17 @@ export interface OrderInvoiceClientProps {
   buyerEmail: string;
   keys: OrderKeyRow[];
   keysError: string | null;
+  productSlug?: string | null;
+  existingReview?: OwnReviewSummary | null;
+}
+
+function escapeInvoiceHtml(value: string): string {
+  return value
+    .replaceAll("&", "&amp;")
+    .replaceAll("<", "&lt;")
+    .replaceAll(">", "&gt;")
+    .replaceAll('"', "&quot;")
+    .replaceAll("'", "&#39;");
 }
 
 function formatVnDateTime(iso: string | null): string {
@@ -96,19 +114,30 @@ export function OrderInvoiceClient({
   buyerEmail,
   keys,
   keysError,
+  productSlug = null,
+  existingReview = null,
 }: OrderInvoiceClientProps) {
   const router = useRouter();
   const [isRefreshing, startRefreshTransition] = useTransition();
   const [isCancellingSla, startCancelSlaTransition] = useTransition();
+  const [isSubmittingReview, startReviewTransition] = useTransition();
   const [slaActionError, setSlaActionError] = useState<string | null>(null);
   const [slaActionSuccess, setSlaActionSuccess] = useState<string | null>(null);
   const [nowMs, setNowMs] = useState<number | null>(null);
   const [copiedId, setCopiedId] = useState<string | null>(null);
   const [copyError, setCopyError] = useState<string | null>(null);
   const [maskKeys, setMaskKeys] = useState(false);
+  const [submittedReview, setSubmittedReview] = useState<OwnReviewSummary | null>(
+    existingReview
+  );
+  const [reviewRating, setReviewRating] = useState(5);
+  const [reviewComment, setReviewComment] = useState("");
+  const [reviewError, setReviewError] = useState<string | null>(null);
+  const [reviewSuccess, setReviewSuccess] = useState<string | null>(null);
   const copyTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   const snapshot = parseProductSnapshot(order.product_snapshot);
+  const resolvedProductSlug = productSlug ?? snapshot.slug ?? null;
   const isRefunded = order.status === "refunded";
   const isPendingApproval = order.status === "pending_approval";
   const isInProgress = order.status === "in_progress";
@@ -224,6 +253,141 @@ export function OrderInvoiceClient({
     URL.revokeObjectURL(url);
   }
 
+  function handleDownloadInvoiceFile() {
+    const keysHtml =
+      isCompleted && keys.length > 0
+        ? `<h2>Danh sách License Key / Thông tin bàn giao</h2><ul>${keys
+            .map(
+              (k, idx) =>
+                `<li><strong>#${idx + 1}:</strong> <code>${escapeInvoiceHtml(k.key_value)}</code></li>`
+            )
+            .join("")}</ul>`
+        : "";
+    const html = `<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8" />
+<title>Hóa đơn ${escapeInvoiceHtml(order.order_code)} - HLoi Mods</title>
+<style>
+  body { font-family: system-ui, -apple-system, Segoe UI, sans-serif; color: #0f172a; margin: 32px; line-height: 1.5; }
+  .box { max-width: 720px; margin: 0 auto; border: 1px solid #cbd5e1; border-radius: 12px; padding: 24px; }
+  h1 { margin: 0 0 8px; font-size: 20px; }
+  .meta { color: #475569; font-size: 13px; margin-bottom: 16px; }
+  table { width: 100%; border-collapse: collapse; margin: 16px 0; font-size: 14px; }
+  th, td { border-bottom: 1px solid #e2e8f0; padding: 8px 4px; text-align: left; }
+  code { background: #f1f5f9; padding: 2px 6px; border-radius: 4px; font-family: ui-monospace, monospace; }
+</style>
+</head>
+<body>
+  <div class="box">
+    <h1>HÓA ĐƠN ĐIỆN TỬ HLOI MODS</h1>
+    <p class="meta">Mã đơn: <strong>${escapeInvoiceHtml(order.order_code)}</strong> · Trạng thái: <strong>${escapeInvoiceHtml(ORDER_STATUS_LABELS[order.status])}</strong><br/>Ngày mua (GMT+7): ${escapeInvoiceHtml(formatVnDateTime(order.created_at))} · Khách hàng: ${escapeInvoiceHtml(buyerEmail)}</p>
+    <table>
+      <tbody>
+        <tr><th>Sản phẩm</th><td>${escapeInvoiceHtml(snapshot.name)}${snapshot.variant_label ? ` (${escapeInvoiceHtml(snapshot.variant_label)})` : ""}</td></tr>
+        <tr><th>Đơn giá × Số lượng</th><td>${order.unit_price.toLocaleString("vi-VN")} ₫ × ${order.quantity}</td></tr>
+        ${discountAmount > 0 ? `<tr><th>Giảm giá</th><td>-${discountAmount.toLocaleString("vi-VN")} ₫</td></tr>` : ""}
+        <tr><th>Tổng thanh toán</th><td><strong>${order.total_amount.toLocaleString("vi-VN")} ₫</strong></td></tr>
+      </tbody>
+    </table>
+    ${keysHtml}
+    <p class="meta">Tài liệu hóa đơn được tải trực tiếp từ tài khoản khách hàng trên HLoi Mods.</p>
+  </div>
+</body>
+</html>`;
+
+    const blob = new Blob([html], { type: "text/html;charset=utf-8" });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement("a");
+    link.href = url;
+    link.download = `Hoa-don-${order.order_code}.html`;
+    document.body.appendChild(link);
+    link.click();
+    link.remove();
+    URL.revokeObjectURL(url);
+  }
+
+  function handleAppendActivationChip(chip: string) {
+    setReviewComment((prev) => {
+      const trimmed = prev.trim();
+      if (trimmed.includes(chip)) return prev;
+      return trimmed ? `${trimmed}. ${chip}` : `${chip}. `;
+    });
+  }
+
+  function handleSubmitOrderReview(e: React.FormEvent<HTMLFormElement>) {
+    e.preventDefault();
+    if (!resolvedProductSlug || isSubmittingReview) return;
+    setReviewError(null);
+    setReviewSuccess(null);
+
+    startReviewTransition(async () => {
+      const res = await submitReviewAction({
+        productId: order.product_id,
+        productSlug: resolvedProductSlug,
+        orderId: order.id,
+        orderCode: order.order_code,
+        rating: reviewRating,
+        comment: reviewComment,
+      });
+
+      if (!res.ok) {
+        setReviewError(res.error);
+        return;
+      }
+
+      setSubmittedReview({
+        id: `local-${order.id}`,
+        rating: reviewRating,
+        comment: reviewComment.trim(),
+        is_visible: false,
+        created_at: new Date().toISOString(),
+      });
+      setReviewSuccess(res.message);
+      setReviewComment("");
+      router.refresh();
+    });
+  }
+
+  const trackingSteps = [
+    {
+      label: "1. Đã thanh toán ví",
+      state: "done" as const,
+      hint: formatVnDateTime(order.created_at),
+    },
+    {
+      label: "2. Đang xử lý",
+      state:
+        isCompleted || isRefunded
+          ? ("done" as const)
+          : isInProgress
+            ? ("active" as const)
+            : ("waiting" as const),
+      hint: isCompleted
+        ? "Admin đã hoàn tất kiểm duyệt"
+        : isRefunded
+          ? "Đã đóng xử lý"
+          : isInProgress
+            ? "Admin đang xử lý đơn"
+            : "Đang chờ Admin kiểm duyệt",
+    },
+    {
+      label: isRefunded ? "3. Đã hoàn tiền" : "3. Đã giao key",
+      state: isCompleted
+        ? ("done" as const)
+        : isRefunded
+          ? ("refunded" as const)
+          : ("pending" as const),
+      hint: isCompleted
+        ? keys.length > 0
+          ? `Đã bàn giao ${keys.length} key`
+          : "Đã hoàn tất bàn giao"
+        : isRefunded
+          ? "Số dư đã hoàn lại về ví"
+          : "Chờ hoàn tất bàn giao",
+    },
+  ];
+
   return (
     <div className="space-y-5">
       <div className="flex flex-wrap items-center justify-between gap-3 print:hidden">
@@ -244,6 +408,14 @@ export function OrderInvoiceClient({
               Xem trang sản phẩm
             </Link>
           )}
+          <button
+            type="button"
+            onClick={handleDownloadInvoiceFile}
+            className="inline-flex min-h-10 items-center gap-2 rounded-xl border border-white/10 bg-[var(--bg-secondary)] px-3.5 py-2 text-xs font-medium text-slate-200 transition hover:border-[var(--accent-primary)]/50 hover:text-white"
+          >
+            <FileText className="h-4 w-4 text-[var(--accent-primary)]" aria-hidden="true" />
+            <span>Tải hóa đơn</span>
+          </button>
           {isCompleted && keys.length > 0 && !keysError && (
             <button
               type="button"
@@ -276,11 +448,18 @@ export function OrderInvoiceClient({
             )
           )}
           <Link
-            href={ticketHref}
+            href={`${ticketHref}&intent=report_issue`}
+            className="inline-flex min-h-10 items-center gap-2 rounded-xl border border-rose-500/35 bg-rose-500/10 px-3.5 py-2 text-xs font-semibold text-rose-200 transition hover:bg-rose-500/20"
+          >
+            <AlertCircle className="h-4 w-4 text-rose-300" aria-hidden="true" />
+            <span>Báo lỗi</span>
+          </Link>
+          <Link
+            href={`${ticketHref}&intent=warranty`}
             className="inline-flex min-h-10 items-center gap-2 rounded-xl border border-white/10 bg-[var(--bg-secondary)] px-3.5 py-2 text-xs font-medium text-slate-200 transition hover:border-[var(--accent-primary)]/50 hover:text-white"
           >
             <LifeBuoy className="h-4 w-4 text-[var(--accent-primary)]" aria-hidden="true" />
-            <span>Yêu cầu bảo hành / Hỗ trợ đơn này</span>
+            <span>Yêu cầu bảo hành</span>
           </Link>
           <button
             type="button"
@@ -338,6 +517,35 @@ export function OrderInvoiceClient({
             </p>
           </div>
         </header>
+
+        {/* Order Progress Tracker */}
+        <section
+          data-testid="order-tracking-stepper"
+          aria-label="Theo dõi trạng thái đơn hàng"
+          className="grid gap-2.5 sm:grid-cols-3 print:hidden"
+        >
+          {trackingSteps.map((step) => {
+            const cardClass =
+              step.state === "done"
+                ? "border-emerald-500/35 bg-emerald-500/10 text-emerald-200"
+                : step.state === "active"
+                  ? "border-cyan-500/35 bg-cyan-500/10 text-cyan-200"
+                  : step.state === "waiting"
+                    ? "border-amber-500/35 bg-amber-500/10 text-amber-200"
+                    : step.state === "refunded"
+                      ? "border-purple-500/35 bg-purple-500/10 text-purple-200"
+                      : "border-white/10 bg-[var(--bg-primary)]/60 text-slate-400";
+            return (
+              <div
+                key={step.label}
+                className={`rounded-xl border px-3.5 py-2.5 ${cardClass}`}
+              >
+                <p className="text-xs font-bold">{step.label}</p>
+                <p className="mt-0.5 text-[11px] opacity-85">{step.hint}</p>
+              </div>
+            );
+          })}
+        </section>
 
         {/* Product & Payment Summary */}
         <section aria-labelledby="invoice-summary-heading" className="space-y-3">
@@ -871,6 +1079,125 @@ export function OrderInvoiceClient({
               )}
             </section>
           </div>
+        )}
+
+        {isCompleted && resolvedProductSlug && (
+          <section
+            data-testid="order-post-purchase-review"
+            aria-labelledby="order-review-heading"
+            className="space-y-4 rounded-xl border border-white/10 bg-[var(--bg-primary)]/70 p-4 print:hidden"
+          >
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div>
+                <h2
+                  id="order-review-heading"
+                  className="text-sm font-bold text-white"
+                >
+                  Đánh giá &amp; ghi chú kích hoạt sau khi nhận hàng
+                </h2>
+                <p className="text-[11px] text-slate-400">
+                  Đánh giá gắn nhãn “Đã mua” giúp khách sau nắm rõ trải nghiệm kích hoạt thực tế.
+                </p>
+              </div>
+              <VerifiedBuyerBadge />
+            </div>
+
+            {submittedReview ? (
+              <div className="space-y-2 rounded-xl border border-emerald-500/25 bg-emerald-500/5 p-3.5 text-xs">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div className="flex items-center gap-0.5" aria-label={`${submittedReview.rating} trên 5 sao`}>
+                    {Array.from({ length: 5 }, (_, idx) => (
+                      <Star
+                        key={idx}
+                        className={`h-3.5 w-3.5 ${
+                          idx < submittedReview.rating
+                            ? "fill-amber-400 text-amber-400"
+                            : "text-slate-700"
+                        }`}
+                        aria-hidden="true"
+                      />
+                    ))}
+                  </div>
+                  <span className="rounded-full border border-emerald-500/35 bg-emerald-500/15 px-2 py-0.5 text-[10px] font-semibold text-emerald-200">
+                    {submittedReview.is_visible
+                      ? "Đã hiển thị công khai"
+                      : "Đang chờ Admin duyệt hiển thị"}
+                  </span>
+                </div>
+                <p className="text-sm leading-relaxed text-slate-200">
+                  {submittedReview.comment}
+                </p>
+                {reviewSuccess && (
+                  <p role="status" className="text-xs font-medium text-emerald-300">
+                    {reviewSuccess}
+                  </p>
+                )}
+              </div>
+            ) : (
+              <form onSubmit={handleSubmitOrderReview} className="space-y-3">
+                <div className="flex flex-wrap items-center gap-1.5" role="radiogroup" aria-label="Đánh giá sao cho đơn hàng">
+                  {[1, 2, 3, 4, 5].map((star) => (
+                    <button
+                      key={star}
+                      type="button"
+                      role="radio"
+                      aria-checked={reviewRating === star}
+                      aria-label={`${star} sao`}
+                      onClick={() => setReviewRating(star)}
+                      className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-white/10 bg-[var(--bg-secondary)] transition hover:border-[var(--accent-primary)]/50"
+                    >
+                      <Star
+                        className={`h-4 w-4 ${
+                          star <= reviewRating
+                            ? "fill-amber-400 text-amber-400"
+                            : "text-slate-600"
+                        }`}
+                        aria-hidden="true"
+                      />
+                    </button>
+                  ))}
+                </div>
+
+                <div className="flex flex-wrap gap-1.5">
+                  {ACTIVATION_REVIEW_CHIPS.map((chip) => (
+                    <button
+                      key={chip}
+                      type="button"
+                      onClick={() => handleAppendActivationChip(chip)}
+                      className="rounded-lg border border-white/10 bg-[var(--bg-secondary)] px-2.5 py-1 text-[11px] font-medium text-slate-300 transition hover:border-[var(--accent-primary)]/50 hover:text-white"
+                    >
+                      + {chip}
+                    </button>
+                  ))}
+                </div>
+
+                <textarea
+                  rows={2}
+                  required
+                  minLength={5}
+                  maxLength={1000}
+                  value={reviewComment}
+                  onChange={(e) => setReviewComment(e.target.value)}
+                  placeholder="Ghi chú nhanh quá trình kích hoạt, thiết bị sử dụng hoặc chất lượng hỗ trợ..."
+                  className="w-full rounded-xl border border-white/10 bg-[var(--bg-secondary)] px-3 py-2 text-xs text-[var(--text-primary)] placeholder:text-slate-500"
+                />
+
+                {reviewError && (
+                  <p role="alert" className="text-xs font-medium text-rose-400">
+                    {reviewError}
+                  </p>
+                )}
+
+                <button
+                  type="submit"
+                  disabled={isSubmittingReview}
+                  className="inline-flex min-h-9 items-center rounded-xl bg-[var(--accent-primary)] px-3.5 py-1.5 text-xs font-semibold text-white transition hover:brightness-110 disabled:opacity-60"
+                >
+                  {isSubmittingReview ? "Đang gửi..." : "Gửi đánh giá đã mua"}
+                </button>
+              </form>
+            )}
+          </section>
         )}
 
         <footer className="flex flex-wrap items-center justify-between gap-3 border-t border-white/10 pt-4 text-[11px] text-slate-400 print:border-slate-300 print:text-slate-600">

@@ -29,7 +29,16 @@ export interface AdminProductActionResult {
 }
 
 const PRODUCT_ADMIN_SELECT =
+  "id, category_id, name, slug, short_description, description, price, original_price, thumbnail_url, gallery_urls, badge_text, is_featured, is_visible, is_on_sale, is_demo, sort_order, sold_count, created_at, updated_at, product_mode, bypass_url, free_instruction, operational_status, version_label, download_visibility, warranty_label, pre_purchase_note, variant_group, variant_label, variant_sort_order, hide_from_store_grid, service_fields, sla_hours, sla_label, volume_tiers, allow_preorder, flash_sale_price, flash_sale_ends_at, low_stock_threshold, product_specs" as const;
+
+const LEGACY_PRODUCT_ADMIN_SELECT =
   "id, category_id, name, slug, short_description, description, price, original_price, thumbnail_url, gallery_urls, badge_text, is_featured, is_visible, is_on_sale, is_demo, sort_order, sold_count, created_at, updated_at, product_mode, bypass_url, free_instruction, operational_status, version_label, download_visibility, warranty_label, pre_purchase_note, variant_group, variant_label, variant_sort_order, hide_from_store_grid, service_fields, sla_hours, sla_label, volume_tiers, allow_preorder, flash_sale_price, flash_sale_ends_at, low_stock_threshold" as const;
+
+function isMissingProductSpecsError(err: { code?: unknown; message?: unknown } | null | undefined): boolean {
+  if (!err) return false;
+  if (err.code === "42703") return true;
+  return typeof err.message === "string" && err.message.includes("product_specs");
+}
 
 function maskKeyForAudit(keyValue: string): string {
   const trimmed = keyValue.trim();
@@ -87,29 +96,50 @@ export async function upsertProductAction(
       flash_sale_price: isFreeMode ? null : rawFields.flash_sale_price,
       flash_sale_ends_at: isFreeMode ? null : rawFields.flash_sale_ends_at,
       low_stock_threshold: rawFields.low_stock_threshold,
+      product_specs: (rawFields.product_specs ?? {}) as unknown as Json,
       gallery_urls: rawFields.gallery_urls as unknown as Json,
     };
 
     if (id) {
-      const { data: oldRow, error: findErr } = await supabase
+      let oldRes = await supabase
         .from("products")
         .select(PRODUCT_ADMIN_SELECT)
         .eq("id", id)
         .maybeSingle();
 
-      if (findErr || !oldRow) {
-        return { ok: false, message: "Không tìm thấy sản phẩm cần cập nhật." };
+      if (oldRes.error && isMissingProductSpecsError(oldRes.error)) {
+        oldRes = await supabase
+          .from("products")
+          .select(LEGACY_PRODUCT_ADMIN_SELECT)
+          .eq("id", id)
+          .maybeSingle();
       }
 
-      const { data: updated, error: updateErr } = await supabase
+      if (oldRes.error || !oldRes.data) {
+        return { ok: false, message: "Không tìm thấy sản phẩm cần cập nhật." };
+      }
+      const oldRow = oldRes.data;
+
+      let updateRes = await supabase
         .from("products")
         .update(fields)
         .eq("id", id)
         .select(PRODUCT_ADMIN_SELECT)
         .single();
 
-      if (updateErr || !updated) {
-        if (updateErr?.code === "23505") {
+      if (updateRes.error && isMissingProductSpecsError(updateRes.error)) {
+        const legacyFields = { ...fields };
+        delete (legacyFields as { product_specs?: unknown }).product_specs;
+        updateRes = await supabase
+          .from("products")
+          .update(legacyFields)
+          .eq("id", id)
+          .select(LEGACY_PRODUCT_ADMIN_SELECT)
+          .single();
+      }
+
+      if (updateRes.error || !updateRes.data) {
+        if (updateRes.error?.code === "23505") {
           return {
             ok: false,
             message: "Slug sản phẩm đã tồn tại. Vui lòng chọn slug khác.",
@@ -120,6 +150,7 @@ export async function upsertProductAction(
           message: "Không thể cập nhật sản phẩm. Vui lòng thử lại.",
         };
       }
+      const updated = updateRes.data;
 
       await writeAdminAuditLog(supabase, {
         actorId: ctx.userId,
@@ -144,14 +175,24 @@ export async function upsertProductAction(
       return { ok: true, message: "Đã cập nhật sản phẩm thành công." };
     }
 
-    const { data: inserted, error: insertErr } = await supabase
+    let insertRes = await supabase
       .from("products")
       .insert(fields)
       .select(PRODUCT_ADMIN_SELECT)
       .single();
 
-    if (insertErr || !inserted) {
-      if (insertErr?.code === "23505") {
+    if (insertRes.error && isMissingProductSpecsError(insertRes.error)) {
+      const legacyFields = { ...fields };
+      delete (legacyFields as { product_specs?: unknown }).product_specs;
+      insertRes = await supabase
+        .from("products")
+        .insert(legacyFields)
+        .select(LEGACY_PRODUCT_ADMIN_SELECT)
+        .single();
+    }
+
+    if (insertRes.error || !insertRes.data) {
+      if (insertRes.error?.code === "23505") {
         return {
           ok: false,
           message: "Slug sản phẩm đã tồn tại. Vui lòng chọn slug khác.",
@@ -162,6 +203,7 @@ export async function upsertProductAction(
         message: "Không thể tạo sản phẩm mới. Vui lòng thử lại.",
       };
     }
+    const inserted = insertRes.data;
 
     await writeAdminAuditLog(supabase, {
       actorId: ctx.userId,
@@ -210,7 +252,7 @@ export async function deleteProductAction(
 
     const { data: oldRow } = await supabase
       .from("products")
-      .select(PRODUCT_ADMIN_SELECT)
+      .select(LEGACY_PRODUCT_ADMIN_SELECT)
       .eq("id", validId.data)
       .maybeSingle();
 
@@ -718,7 +760,7 @@ export async function toggleProductQuickFlagAction(input: {
 
     const { data: oldRow, error: findErr } = await supabase
       .from("products")
-      .select(PRODUCT_ADMIN_SELECT)
+      .select(LEGACY_PRODUCT_ADMIN_SELECT)
       .eq("id", parsed.data.id)
       .maybeSingle();
 
@@ -734,7 +776,7 @@ export async function toggleProductQuickFlagAction(input: {
       .from("products")
       .update(patch)
       .eq("id", parsed.data.id)
-      .select(PRODUCT_ADMIN_SELECT)
+      .select(LEGACY_PRODUCT_ADMIN_SELECT)
       .single();
 
     if (updateErr || !updated) {

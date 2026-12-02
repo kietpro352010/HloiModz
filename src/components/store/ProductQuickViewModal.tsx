@@ -10,6 +10,7 @@ import {
   Flame,
   KeyRound,
   Package,
+  Play,
   ShieldCheck,
   Sparkles,
   Tag,
@@ -26,7 +27,10 @@ import {
   parseVolumeTiers,
   resolveEffectiveUnitPriceClient,
 } from "@/lib/utils/credential-format";
-import { parseProductGalleryUrls } from "@/lib/utils/product-media";
+import {
+  parseProductMediaItems,
+  resolveBuyerProductSpecs,
+} from "@/lib/utils/product-media";
 
 export interface ProductQuickViewButtonProps {
   product: ProductPublic;
@@ -43,10 +47,16 @@ export function ProductQuickViewButton({
   const [imageIndex, setImageIndex] = useState(0);
   const dialogRef = useRef<HTMLDialogElement | null>(null);
 
-  const gallery = useMemo(
+  const buyerSpecs = useMemo(() => resolveBuyerProductSpecs(product), [product]);
+  const mediaItems = useMemo(
     () =>
-      parseProductGalleryUrls(product.gallery_urls, product.thumbnail_url, 8),
-    [product.gallery_urls, product.thumbnail_url]
+      parseProductMediaItems(
+        product.gallery_urls,
+        product.thumbnail_url,
+        buyerSpecs.previewVideoUrl,
+        8
+      ),
+    [product.gallery_urls, product.thumbnail_url, buyerSpecs.previewVideoUrl]
   );
 
   const mode = product.product_mode ?? "paid_auto";
@@ -88,8 +98,8 @@ export function ProductQuickViewButton({
     isAvailable;
 
   const safeImageIdx =
-    gallery.length > 0 ? Math.min(imageIndex, gallery.length - 1) : 0;
-  const activeImageUrl = gallery[safeImageIdx] ?? null;
+    mediaItems.length > 0 ? Math.min(imageIndex, mediaItems.length - 1) : 0;
+  const activeMedia = mediaItems[safeImageIdx] ?? null;
 
   const closeModal = useCallback(() => {
     setIsOpen(false);
@@ -162,14 +172,25 @@ export function ProductQuickViewButton({
             <div className="grid gap-6 p-5 sm:p-6 md:grid-cols-12">
               <div className="space-y-2.5 md:col-span-6">
                 <div className="relative aspect-[16/10] w-full overflow-hidden rounded-xl border border-white/10 bg-[var(--bg-primary)]">
-                  {activeImageUrl ? (
-                    <Image
-                      src={activeImageUrl}
-                      alt={`${product.name} — ảnh xem nhanh ${safeImageIdx + 1}`}
-                      fill
-                      sizes="(max-width: 768px) 92vw, 420px"
-                      className="object-cover"
-                    />
+                  {activeMedia ? (
+                    activeMedia.kind === "video" ? (
+                      <video
+                        key={activeMedia.url}
+                        src={activeMedia.url}
+                        controls
+                        playsInline
+                        preload="metadata"
+                        className="h-full w-full bg-black object-contain"
+                      />
+                    ) : (
+                      <Image
+                        src={activeMedia.url}
+                        alt={`${product.name} — ảnh xem nhanh ${safeImageIdx + 1}`}
+                        fill
+                        sizes="(max-width: 768px) 92vw, 420px"
+                        className="object-cover"
+                      />
+                    )
                   ) : (
                     <div className="flex h-full w-full flex-col items-center justify-center gap-2 bg-[radial-gradient(circle_at_top,rgba(139,92,246,0.18),transparent_70%)]">
                       <Package
@@ -182,16 +203,16 @@ export function ProductQuickViewButton({
                     </div>
                   )}
 
-                  {gallery.length > 1 && (
+                  {mediaItems.length > 1 && (
                     <>
                       <button
                         type="button"
                         onClick={() =>
                           setImageIndex(
-                            (prev) => (prev - 1 + gallery.length) % gallery.length
+                            (prev) => (prev - 1 + mediaItems.length) % mediaItems.length
                           )
                         }
-                        aria-label="Ảnh trước"
+                        aria-label="Media trước"
                         className="absolute top-1/2 left-2 inline-flex h-8 w-8 -translate-y-1/2 items-center justify-center rounded-full border border-white/15 bg-zinc-950/80 text-white transition hover:border-[var(--accent-primary)]"
                       >
                         <ChevronLeft className="h-4 w-4" aria-hidden="true" />
@@ -199,9 +220,9 @@ export function ProductQuickViewButton({
                       <button
                         type="button"
                         onClick={() =>
-                          setImageIndex((prev) => (prev + 1) % gallery.length)
+                          setImageIndex((prev) => (prev + 1) % mediaItems.length)
                         }
-                        aria-label="Ảnh tiếp theo"
+                        aria-label="Media tiếp theo"
                         className="absolute top-1/2 right-2 inline-flex h-8 w-8 -translate-y-1/2 items-center justify-center rounded-full border border-white/15 bg-zinc-950/80 text-white transition hover:border-[var(--accent-primary)]"
                       >
                         <ChevronRight className="h-4 w-4" aria-hidden="true" />
@@ -210,27 +231,38 @@ export function ProductQuickViewButton({
                   )}
                 </div>
 
-                {gallery.length > 1 && (
+                {mediaItems.length > 1 && (
                   <div className="grid grid-cols-4 gap-2">
-                    {gallery.map((imgUrl, idx) => (
+                    {mediaItems.map((media, idx) => (
                       <button
-                        key={`qv-${imgUrl}`}
+                        key={`qv-${media.kind}-${media.url}`}
                         type="button"
                         onClick={() => setImageIndex(idx)}
-                        aria-label={`Xem ảnh ${idx + 1}`}
+                        aria-label={
+                          media.kind === "video"
+                            ? "Xem video giới thiệu"
+                            : `Xem ảnh ${idx + 1}`
+                        }
                         className={`relative aspect-[16/10] overflow-hidden rounded-lg border transition ${
                           idx === safeImageIdx
                             ? "border-[var(--accent-primary)] ring-2 ring-[var(--accent-primary)]/40"
                             : "border-white/10 opacity-70 hover:opacity-100"
                         }`}
                       >
-                        <Image
-                          src={imgUrl}
-                          alt=""
-                          fill
-                          sizes="96px"
-                          className="object-cover"
-                        />
+                        {media.kind === "video" ? (
+                          <span className="flex h-full w-full items-center justify-center gap-1 bg-zinc-900 text-violet-200">
+                            <Play className="h-3.5 w-3.5 fill-current text-[var(--accent-primary)]" aria-hidden="true" />
+                            <span className="font-mono text-[10px]">Video</span>
+                          </span>
+                        ) : (
+                          <Image
+                            src={media.url}
+                            alt=""
+                            fill
+                            sizes="96px"
+                            className="object-cover"
+                          />
+                        )}
                       </button>
                     ))}
                   </div>
@@ -320,31 +352,53 @@ export function ProductQuickViewButton({
                     )}
                   </div>
 
-                  {(product.version_label ||
-                    product.warranty_label ||
-                    product.pre_purchase_note) && (
-                    <div className="space-y-1.5 text-xs text-zinc-300">
-                      <div className="flex flex-wrap gap-2 text-[11px]">
-                        {product.version_label && (
-                          <span className="inline-flex items-center gap-1 rounded-md border border-white/10 bg-[var(--bg-primary)] px-2 py-1 font-mono text-cyan-300">
-                            <Clock className="h-3 w-3" aria-hidden="true" />
-                            <span>{product.version_label}</span>
-                          </span>
-                        )}
-                        {product.warranty_label && (
-                          <span className="inline-flex items-center gap-1 rounded-md border border-white/10 bg-[var(--bg-primary)] px-2 py-1 text-emerald-300">
-                            <ShieldCheck className="h-3 w-3" aria-hidden="true" />
-                            <span>{product.warranty_label}</span>
-                          </span>
-                        )}
+                  <div className="space-y-1.5 text-xs text-zinc-300">
+                    <dl className="grid grid-cols-2 gap-1.5 text-[11px]">
+                      <div className="rounded-lg border border-white/10 bg-[var(--bg-primary)] px-2.5 py-1.5">
+                        <dt className="text-zinc-400">Loại key</dt>
+                        <dd className="truncate font-medium text-zinc-100">{buyerSpecs.keyType}</dd>
                       </div>
-                      {product.pre_purchase_note && (
-                        <p className="rounded-lg border border-amber-500/25 bg-amber-500/10 px-3 py-2 text-[11px] text-amber-200">
-                          {product.pre_purchase_note}
-                        </p>
+                      <div className="rounded-lg border border-white/10 bg-[var(--bg-primary)] px-2.5 py-1.5">
+                        <dt className="text-zinc-400">Thời hạn</dt>
+                        <dd className="truncate font-medium text-zinc-100">{buyerSpecs.durationLabel}</dd>
+                      </div>
+                      <div className="rounded-lg border border-white/10 bg-[var(--bg-primary)] px-2.5 py-1.5">
+                        <dt className="text-zinc-400">Thiết bị</dt>
+                        <dd className="truncate font-medium text-zinc-100">{buyerSpecs.deviceLimit}</dd>
+                      </div>
+                      <div className="rounded-lg border border-white/10 bg-[var(--bg-primary)] px-2.5 py-1.5">
+                        <dt className="text-zinc-400">Tương thích</dt>
+                        <dd className="truncate font-mono text-cyan-300">{buyerSpecs.compatibility}</dd>
+                      </div>
+                      <div className="rounded-lg border border-white/10 bg-[var(--bg-primary)] px-2.5 py-1.5">
+                        <dt className="text-zinc-400">Thời gian giao</dt>
+                        <dd className="truncate font-medium text-zinc-100">{buyerSpecs.deliveryTime}</dd>
+                      </div>
+                      <div className="rounded-lg border border-white/10 bg-[var(--bg-primary)] px-2.5 py-1.5">
+                        <dt className="text-zinc-400">Bảo hành</dt>
+                        <dd className="truncate font-medium text-emerald-300">{buyerSpecs.warrantyTerms}</dd>
+                      </div>
+                    </dl>
+                    <div className="flex flex-wrap gap-2 text-[11px]">
+                      {product.version_label && (
+                        <span className="inline-flex items-center gap-1 rounded-md border border-white/10 bg-[var(--bg-primary)] px-2 py-1 font-mono text-cyan-300">
+                          <Clock className="h-3 w-3" aria-hidden="true" />
+                          <span>{product.version_label}</span>
+                        </span>
+                      )}
+                      {product.warranty_label && (
+                        <span className="inline-flex items-center gap-1 rounded-md border border-white/10 bg-[var(--bg-primary)] px-2 py-1 text-emerald-300">
+                          <ShieldCheck className="h-3 w-3" aria-hidden="true" />
+                          <span>{product.warranty_label}</span>
+                        </span>
                       )}
                     </div>
-                  )}
+                    {product.pre_purchase_note && (
+                      <p className="rounded-lg border border-amber-500/25 bg-amber-500/10 px-3 py-2 text-[11px] text-amber-200">
+                        {product.pre_purchase_note}
+                      </p>
+                    )}
+                  </div>
                 </div>
 
                 <div className="flex flex-wrap items-center gap-2.5 border-t border-white/10 pt-4">

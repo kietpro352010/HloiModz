@@ -30,6 +30,7 @@ import {
   TicketPercent,
   Trash2,
   Upload,
+  Video,
   Wrench,
   X,
 } from "lucide-react";
@@ -70,8 +71,10 @@ import {
   parseVolumeTiers,
 } from "@/lib/utils/credential-format";
 import { DEFAULT_PAGE_SIZE } from "@/lib/utils/pagination";
+import { parseProductSpecs } from "@/lib/utils/product-media";
 import {
   buildSafeStoragePath,
+  validateHeroMediaFile,
   validateProductImageFile,
 } from "@/lib/validation/admin";
 
@@ -153,6 +156,16 @@ interface ProductFormState {
   flash_sale_ends_at: string;
   low_stock_threshold: string;
   cost_price: string;
+  product_specs: {
+    preview_video_url: string;
+    key_type: string;
+    duration_label: string;
+    device_limit: string;
+    compatibility: string;
+    activation_method: string;
+    delivery_time: string;
+    warranty_terms: string;
+  };
   price: string;
   original_price: string;
   thumbnail_url: string;
@@ -274,6 +287,16 @@ const EMPTY_PRODUCT_FORM: ProductFormState = {
   flash_sale_ends_at: "",
   low_stock_threshold: "3",
   cost_price: "0",
+  product_specs: {
+    preview_video_url: "",
+    key_type: "",
+    duration_label: "",
+    device_limit: "",
+    compatibility: "",
+    activation_method: "",
+    delivery_time: "",
+    warranty_terms: "",
+  },
   price: "0",
   original_price: "",
   thumbnail_url: "",
@@ -519,6 +542,7 @@ export function ProductsAdminClient({
       const rawMode = product.product_mode ?? "paid_auto";
       const mode: ProductMode =
         rawMode === "paid_auto" ? "paid_manual" : rawMode;
+      const parsedSpecs = parseProductSpecs(product.product_specs);
       setProductForm({
         id: product.id,
         category_id: product.category_id ?? "",
@@ -558,6 +582,16 @@ export function ProductsAdminClient({
         flash_sale_ends_at: toVnDatetimeLocal(product.flash_sale_ends_at),
         low_stock_threshold: String(product.low_stock_threshold ?? 3),
         cost_price: "0",
+        product_specs: {
+          preview_video_url: parsedSpecs.preview_video_url ?? "",
+          key_type: parsedSpecs.key_type ?? "",
+          duration_label: parsedSpecs.duration_label ?? "",
+          device_limit: parsedSpecs.device_limit ?? "",
+          compatibility: parsedSpecs.compatibility ?? "",
+          activation_method: parsedSpecs.activation_method ?? "",
+          delivery_time: parsedSpecs.delivery_time ?? "",
+          warranty_terms: parsedSpecs.warranty_terms ?? "",
+        },
         price: String(product.price),
         original_price:
           typeof product.original_price === "number"
@@ -591,6 +625,7 @@ export function ProductsAdminClient({
         rawMode === "paid_auto" ? "paid_manual" : rawMode;
       const baseGroup = (product.variant_group || product.slug).trim();
       const cloneSlug = `${product.slug}-goi-moi`.slice(0, 160);
+      const parsedSpecs = parseProductSpecs(product.product_specs);
       setProductForm({
         ...EMPTY_PRODUCT_FORM,
         category_id: product.category_id ?? "",
@@ -629,6 +664,16 @@ export function ProductsAdminClient({
             : "",
         flash_sale_ends_at: toVnDatetimeLocal(product.flash_sale_ends_at),
         low_stock_threshold: String(product.low_stock_threshold ?? 3),
+        product_specs: {
+          preview_video_url: parsedSpecs.preview_video_url ?? "",
+          key_type: parsedSpecs.key_type ?? "",
+          duration_label: parsedSpecs.duration_label ?? "",
+          device_limit: parsedSpecs.device_limit ?? "",
+          compatibility: parsedSpecs.compatibility ?? "",
+          activation_method: parsedSpecs.activation_method ?? "",
+          delivery_time: parsedSpecs.delivery_time ?? "",
+          warranty_terms: parsedSpecs.warranty_terms ?? "",
+        },
         price: String(product.price),
         original_price:
           typeof product.original_price === "number"
@@ -710,6 +755,68 @@ export function ProductsAdminClient({
       setFeedback({
         type: "success",
         text: "Đã tải ảnh lên kho lưu trữ thành công.",
+      });
+    } finally {
+      setUploadingImage(false);
+    }
+  };
+
+  const handleUploadProductVideo = async (file: File | undefined) => {
+    if (!file) return;
+    const validation = validateHeroMediaFile(file);
+    if (!validation.ok || validation.detectedKind !== "video") {
+      setFeedback({
+        type: "error",
+        text: validation.ok
+          ? "Vui lòng chọn file video MP4 hoặc WebM (tối đa 15 MB)."
+          : validation.error,
+      });
+      return;
+    }
+
+    const supabase = tryCreateClient();
+    if (!supabase) {
+      setFeedback({
+        type: "error",
+        text: "Chưa cấu hình Supabase Storage trên trình duyệt.",
+      });
+      return;
+    }
+
+    setUploadingImage(true);
+    setFeedback(null);
+    try {
+      const storagePath = buildSafeStoragePath("products/video", file.name);
+      const { error } = await supabase.storage
+        .from("public-media")
+        .upload(storagePath, file, {
+          contentType: validation.contentType,
+          cacheControl: "31536000",
+          upsert: false,
+        });
+
+      if (error) {
+        setFeedback({
+          type: "error",
+          text: `Tải video lên thất bại: ${error.message}`,
+        });
+        return;
+      }
+
+      const {
+        data: { publicUrl },
+      } = supabase.storage.from("public-media").getPublicUrl(storagePath);
+
+      setProductForm((prev) => ({
+        ...prev,
+        product_specs: {
+          ...prev.product_specs,
+          preview_video_url: publicUrl,
+        },
+      }));
+      setFeedback({
+        type: "success",
+        text: "Đã tải video xem trước lên kho lưu trữ thành công.",
       });
     } finally {
       setUploadingImage(false);
@@ -902,6 +1009,16 @@ export function ProductsAdminClient({
           : Number.isFinite(parsedCostPrice)
             ? parsedCostPrice
             : 0,
+        product_specs: {
+          preview_video_url: productForm.product_specs.preview_video_url.trim() || null,
+          key_type: productForm.product_specs.key_type.trim(),
+          duration_label: productForm.product_specs.duration_label.trim(),
+          device_limit: productForm.product_specs.device_limit.trim(),
+          compatibility: productForm.product_specs.compatibility.trim(),
+          activation_method: productForm.product_specs.activation_method.trim(),
+          delivery_time: productForm.product_specs.delivery_time.trim(),
+          warranty_terms: productForm.product_specs.warranty_terms.trim(),
+        },
         price: isFreeMode ? 0 : Number.isFinite(parsedPrice) ? parsedPrice : -1,
         original_price: isFreeMode ? null : parsedOrig,
         thumbnail_url: productForm.thumbnail_url || null,
@@ -2467,6 +2584,44 @@ export function ProductsAdminClient({
                   />
                 </div>
 
+                <div className="space-y-2 border-t border-white/10 pt-3">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <label className="inline-flex items-center gap-1.5 font-medium text-slate-200">
+                      <Video className="h-3.5 w-3.5 text-[#c084fc]" />
+                      <span>Video xem trước (.mp4 / .webm)</span>
+                    </label>
+                    <label className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl border border-white/15 bg-[#121217] px-3 py-1 text-[11px] font-medium text-slate-200 hover:border-[#8B5CF6]/40">
+                      <Upload className="h-3 w-3" />
+                      <span>Tải video (≤15MB)</span>
+                      <input
+                        type="file"
+                        accept="video/mp4,video/webm"
+                        className="hidden"
+                        disabled={uploadingImage}
+                        onChange={(e) => {
+                          void handleUploadProductVideo(e.target.files?.[0]);
+                          e.target.value = "";
+                        }}
+                      />
+                    </label>
+                  </div>
+                  <input
+                    type="text"
+                    value={productForm.product_specs.preview_video_url}
+                    onChange={(e) =>
+                      setProductForm((prev) => ({
+                        ...prev,
+                        product_specs: {
+                          ...prev.product_specs,
+                          preview_video_url: e.target.value,
+                        },
+                      }))
+                    }
+                    placeholder="https://... (file .mp4 hoặc .webm)"
+                    className="w-full rounded-xl border border-white/10 bg-[#121217] px-3 py-2 font-mono text-[#FAFAFA]"
+                  />
+                </div>
+
                 {productForm.gallery_urls.length > 0 && (
                   <div className="grid gap-2.5 sm:grid-cols-4">
                     {productForm.gallery_urls.map((url, idx) => {
@@ -2553,6 +2708,125 @@ export function ProductsAdminClient({
                     })}
                   </div>
                 )}
+                <div className="space-y-3 border-t border-white/10 pt-3">
+                  <p className="font-semibold text-slate-200">
+                    Thông số hiển thị trước khi mua (Key · Thời hạn · Thiết bị · Bảo hành)
+                  </p>
+                  <div className="grid gap-3 sm:grid-cols-2">
+                    <div className="space-y-1">
+                      <label className="block font-medium text-slate-200">Loại key / Hình thức</label>
+                      <input
+                        type="text"
+                        maxLength={120}
+                        value={productForm.product_specs.key_type}
+                        onChange={(e) =>
+                          setProductForm((prev) => ({
+                            ...prev,
+                            product_specs: { ...prev.product_specs, key_type: e.target.value },
+                          }))
+                        }
+                        placeholder="VD: License Key cá nhân / Tài khoản riêng"
+                        className="w-full rounded-xl border border-white/10 bg-[#121217] px-3 py-2 text-[#FAFAFA]"
+                      />
+                    </div>
+                    <div className="space-y-1">
+                      <label className="block font-medium text-slate-200">Thời hạn sử dụng</label>
+                      <input
+                        type="text"
+                        maxLength={120}
+                        value={productForm.product_specs.duration_label}
+                        onChange={(e) =>
+                          setProductForm((prev) => ({
+                            ...prev,
+                            product_specs: { ...prev.product_specs, duration_label: e.target.value },
+                          }))
+                        }
+                        placeholder="VD: 30 ngày / Vĩnh viễn theo máy"
+                        className="w-full rounded-xl border border-white/10 bg-[#121217] px-3 py-2 text-[#FAFAFA]"
+                      />
+                    </div>
+                    <div className="space-y-1">
+                      <label className="block font-medium text-slate-200">Số thiết bị hỗ trợ</label>
+                      <input
+                        type="text"
+                        maxLength={120}
+                        value={productForm.product_specs.device_limit}
+                        onChange={(e) =>
+                          setProductForm((prev) => ({
+                            ...prev,
+                            product_specs: { ...prev.product_specs, device_limit: e.target.value },
+                          }))
+                        }
+                        placeholder="VD: 1 PC (gắn HWID) hoặc 2 thiết bị"
+                        className="w-full rounded-xl border border-white/10 bg-[#121217] px-3 py-2 text-[#FAFAFA]"
+                      />
+                    </div>
+                    <div className="space-y-1">
+                      <label className="block font-medium text-slate-200">Phiên bản / Hệ điều hành tương thích</label>
+                      <input
+                        type="text"
+                        maxLength={160}
+                        value={productForm.product_specs.compatibility}
+                        onChange={(e) =>
+                          setProductForm((prev) => ({
+                            ...prev,
+                            product_specs: { ...prev.product_specs, compatibility: e.target.value },
+                          }))
+                        }
+                        placeholder="VD: Windows 10/11 64-bit · Build v4.2"
+                        className="w-full rounded-xl border border-white/10 bg-[#121217] px-3 py-2 text-[#FAFAFA]"
+                      />
+                    </div>
+                    <div className="space-y-1">
+                      <label className="block font-medium text-slate-200">Thời gian giao hàng</label>
+                      <input
+                        type="text"
+                        maxLength={160}
+                        value={productForm.product_specs.delivery_time}
+                        onChange={(e) =>
+                          setProductForm((prev) => ({
+                            ...prev,
+                            product_specs: { ...prev.product_specs, delivery_time: e.target.value },
+                          }))
+                        }
+                        placeholder="VD: 15–30 phút trong khung 08:00–23:00"
+                        className="w-full rounded-xl border border-white/10 bg-[#121217] px-3 py-2 text-[#FAFAFA]"
+                      />
+                    </div>
+                    <div className="space-y-1">
+                      <label className="block font-medium text-slate-200">Điều kiện bảo hành</label>
+                      <input
+                        type="text"
+                        maxLength={240}
+                        value={productForm.product_specs.warranty_terms}
+                        onChange={(e) =>
+                          setProductForm((prev) => ({
+                            ...prev,
+                            product_specs: { ...prev.product_specs, warranty_terms: e.target.value },
+                          }))
+                        }
+                        placeholder="VD: Bảo hành 1-đổi-1 suốt thời hạn key"
+                        className="w-full rounded-xl border border-white/10 bg-[#121217] px-3 py-2 text-[#FAFAFA]"
+                      />
+                    </div>
+                    <div className="space-y-1 sm:col-span-2">
+                      <label className="block font-medium text-slate-200">Cách kích hoạt</label>
+                      <input
+                        type="text"
+                        maxLength={240}
+                        value={productForm.product_specs.activation_method}
+                        onChange={(e) =>
+                          setProductForm((prev) => ({
+                            ...prev,
+                            product_specs: { ...prev.product_specs, activation_method: e.target.value },
+                          }))
+                        }
+                        placeholder="VD: Mở Loader -> Dán License Key -> Bấm Activate"
+                        className="w-full rounded-xl border border-white/10 bg-[#121217] px-3 py-2 text-[#FAFAFA]"
+                      />
+                    </div>
+                  </div>
+                </div>
               </div>
 
               {/* 4. Mô tả ngắn & Mô tả chi tiết */}

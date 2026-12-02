@@ -9,6 +9,7 @@ const SubmitReviewSchema = z.object({
   productId: z.string().uuid("Mã sản phẩm không hợp lệ."),
   productSlug: z.string().trim().min(1).max(200),
   orderId: z.string().uuid("Mã đơn hàng không hợp lệ."),
+  orderCode: z.string().trim().max(80).optional(),
   rating: z.number().int().min(1, "Vui lòng chọn từ 1 đến 5 sao.").max(5),
   comment: z
     .string()
@@ -61,7 +62,7 @@ export async function submitReviewAction(
     };
   }
 
-  const { productId, productSlug, orderId, rating, comment } = parsed.data;
+  const { productId, productSlug, orderId, orderCode, rating, comment } = parsed.data;
 
   // Verify the order belongs to the caller, matches product, and is completed
   const { data: order, error: orderError } = await supabase
@@ -104,7 +105,11 @@ export async function submitReviewAction(
 
   await safeInvalidateCatalogCache();
   try {
+    revalidatePath("/");
     revalidatePath(`/store/${productSlug}`);
+    if (orderCode) {
+      revalidatePath(`/orders/${encodeURIComponent(orderCode)}`);
+    }
   } catch {
     // Ignore outside Next.js request context
   }

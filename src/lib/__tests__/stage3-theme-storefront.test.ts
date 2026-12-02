@@ -338,16 +338,18 @@ describe("Stage 3 — Theme Engine, Music Widget & Storefront Components", () =>
   });
 
   describe("Storefront Chrome, ProductCard & PaginationBar", () => {
-    it("renders StoreHeader links for guests and balance + admin link for staff", () => {
+    it("renders focused StoreHeader links for guests and account dropdown + admin link for staff", () => {
       const guestHtml = renderToStaticMarkup(
         el(StoreHeader, { storeName: "HLoi Mods" })
       );
       expect(guestHtml).toContain('href="/"');
       expect(guestHtml).toContain('href="/store"');
-      expect(guestHtml).toContain('href="/deposit"');
-      expect(guestHtml).toContain('href="/orders"');
       expect(guestHtml).toContain('href="/support"');
+      expect(guestHtml).toContain('href="/cart"');
       expect(guestHtml).toContain('href="/login"');
+      expect(guestHtml).not.toContain('href="/deposit"');
+      expect(guestHtml).not.toContain('href="/library"');
+      expect(guestHtml).not.toContain('href="/orders"');
       expect(guestHtml).not.toContain('href="/admin"');
 
       const staffHtml = renderToStaticMarkup(
@@ -359,6 +361,11 @@ describe("Stage 3 — Theme Engine, Music Widget & Storefront Components", () =>
           isStaff: true,
         })
       );
+      expect(staffHtml).toContain('data-testid="account-menu-trigger"');
+      expect(staffHtml).toContain('data-testid="account-dropdown-menu"');
+      expect(staffHtml).toContain('href="/deposit"');
+      expect(staffHtml).toContain('href="/library"');
+      expect(staffHtml).toContain('href="/orders"');
       expect(staffHtml).toContain('href="/account"');
       expect(staffHtml).toContain('href="/admin"');
       expect(staffHtml).toContain("250.000");

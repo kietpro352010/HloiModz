@@ -3,6 +3,24 @@
 import { CheckCircle2, MessageSquarePlus, Star } from "lucide-react";
 import { useState, useTransition } from "react";
 import { submitReviewAction } from "@/app/(store)/store/[slug]/actions";
+import { VerifiedBuyerBadge } from "@/components/shared/VerifiedBuyerBadge";
+
+export { VerifiedBuyerBadge };
+
+export const ACTIVATION_REVIEW_CHIPS = [
+  "Kích hoạt thành công ngay",
+  "Đúng mô tả & tương thích tốt",
+  "Hướng dẫn kích hoạt dễ hiểu",
+  "Hỗ trợ duyệt đơn nhanh",
+] as const;
+
+export interface OwnReviewSummary {
+  id: string;
+  rating: number;
+  comment: string;
+  is_visible: boolean;
+  created_at: string;
+}
 
 export interface PublicReviewItem {
   id: string;
@@ -18,6 +36,7 @@ interface ReviewSectionProps {
   reviews: PublicReviewItem[];
   eligibleOrderId: string | null;
   hasAlreadyReviewed: boolean;
+  ownReview?: OwnReviewSummary | null;
   isAuthenticated: boolean;
 }
 
@@ -27,6 +46,7 @@ export function ReviewSection({
   reviews,
   eligibleOrderId,
   hasAlreadyReviewed,
+  ownReview = null,
   isAuthenticated,
 }: ReviewSectionProps) {
   const [rating, setRating] = useState(5);
@@ -39,6 +59,14 @@ export function ReviewSection({
     reviews.length > 0
       ? (reviews.reduce((sum, r) => sum + r.rating, 0) / reviews.length).toFixed(1)
       : null;
+
+  const handleAppendActivationChip = (chip: string) => {
+    setComment((prev) => {
+      const trimmed = prev.trim();
+      if (trimmed.includes(chip)) return prev;
+      return trimmed ? `${trimmed}. ${chip}` : `${chip}. `;
+    });
+  };
 
   const handleSubmit = (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();
@@ -134,13 +162,25 @@ export function ReviewSection({
             </div>
           </div>
 
-          <div>
+          <div className="space-y-2">
             <label
               htmlFor="review-comment"
-              className="mb-1.5 block text-xs font-medium text-slate-300"
+              className="block text-xs font-medium text-slate-300"
             >
-              Nhận xét trải nghiệm (tối thiểu 5 ký tự)
+              Ghi chú trải nghiệm kích hoạt &amp; sử dụng (tối thiểu 5 ký tự)
             </label>
+            <div className="flex flex-wrap gap-1.5">
+              {ACTIVATION_REVIEW_CHIPS.map((chip) => (
+                <button
+                  key={chip}
+                  type="button"
+                  onClick={() => handleAppendActivationChip(chip)}
+                  className="rounded-lg border border-white/10 bg-[var(--bg-secondary)] px-2.5 py-1 text-[11px] font-medium text-slate-300 transition hover:border-[var(--accent-primary)]/50 hover:text-white"
+                >
+                  + {chip}
+                </button>
+              ))}
+            </div>
             <textarea
               id="review-comment"
               rows={3}
@@ -149,7 +189,7 @@ export function ReviewSection({
               maxLength={1000}
               value={comment}
               onChange={(e) => setComment(e.target.value)}
-              placeholder="Chia sẻ trải nghiệm kích hoạt key và tốc độ xử lý..."
+              placeholder="Ví dụ: Key kích hoạt nhanh trong 1 phút trên Windows 11, hướng dẫn cài đặt rõ ràng..."
               className="w-full rounded-xl border border-white/10 bg-[var(--bg-secondary)] px-3 py-2 text-sm text-[var(--text-primary)] placeholder:text-slate-500"
             />
           </div>
@@ -180,13 +220,57 @@ export function ReviewSection({
         </div>
       )}
 
-      {!eligibleOrderId && !successMsg && (
+      {hasAlreadyReviewed && !successMsg && (
+        <div className="space-y-2 rounded-xl border border-emerald-500/25 bg-emerald-500/5 p-4 text-xs">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div className="flex items-center gap-2">
+              <span className="font-semibold text-white">Đánh giá của bạn</span>
+              <VerifiedBuyerBadge />
+            </div>
+            <span
+              className={`rounded-full border px-2 py-0.5 text-[10px] font-semibold ${
+                ownReview?.is_visible
+                  ? "border-emerald-500/35 bg-emerald-500/15 text-emerald-200"
+                  : "border-amber-500/35 bg-amber-500/15 text-amber-200"
+              }`}
+            >
+              {ownReview?.is_visible
+                ? "Đã hiển thị công khai"
+                : "Đang chờ Admin duyệt hiển thị"}
+            </span>
+          </div>
+          {ownReview ? (
+            <>
+              <div className="flex items-center gap-0.5" aria-label={`${ownReview.rating} trên 5 sao`}>
+                {Array.from({ length: 5 }, (_, idx) => (
+                  <Star
+                    key={idx}
+                    className={`h-3.5 w-3.5 ${
+                      idx < ownReview.rating
+                        ? "fill-amber-400 text-amber-400"
+                        : "text-slate-700"
+                    }`}
+                    aria-hidden="true"
+                  />
+                ))}
+              </div>
+              <p className="text-sm leading-relaxed text-slate-200">
+                {ownReview.comment}
+              </p>
+            </>
+          ) : (
+            <p className="text-slate-300">
+              Bạn đã gửi đánh giá cho sản phẩm này.
+            </p>
+          )}
+        </div>
+      )}
+
+      {!eligibleOrderId && !hasAlreadyReviewed && !successMsg && (
         <p className="rounded-xl border border-white/10 bg-[var(--bg-primary)]/60 px-4 py-3 text-xs text-slate-400">
-          {hasAlreadyReviewed
-            ? "Bạn đã gửi đánh giá cho sản phẩm này."
-            : isAuthenticated
-              ? "Bạn cần hoàn tất ít nhất 1 đơn hàng sản phẩm này để gửi đánh giá."
-              : "Đăng nhập và mua sản phẩm thành công để gửi đánh giá xác thực."}
+          {isAuthenticated
+            ? "Bạn cần hoàn tất ít nhất 1 đơn hàng sản phẩm này để gửi đánh giá."
+            : "Đăng nhập và mua sản phẩm thành công để gửi đánh giá xác thực."}
         </p>
       )}
 
@@ -202,10 +286,11 @@ export function ReviewSection({
               className="rounded-xl border border-white/10 bg-[var(--bg-primary)]/80 p-4"
             >
               <div className="flex flex-wrap items-center justify-between gap-2">
-                <div className="flex items-center gap-2">
+                <div className="flex flex-wrap items-center gap-2">
                   <span className="text-xs font-semibold text-[var(--text-primary)]">
                     {review.reviewerLabel}
                   </span>
+                  <VerifiedBuyerBadge />
                   <div className="flex items-center gap-0.5" aria-label={`${review.rating} trên 5 sao`}>
                     {Array.from({ length: 5 }, (_, idx) => (
                       <Star

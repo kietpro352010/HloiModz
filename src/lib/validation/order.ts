@@ -9,9 +9,9 @@ export const ORDER_STATUS_VALUES = [
 ] as const satisfies readonly OrderStatus[];
 
 export const ORDER_STATUS_LABELS: Record<OrderStatus, string> = {
-  pending_approval: "Chờ tiếp nhận / duyệt",
-  in_progress: "Đang thực hiện",
-  completed: "Hoàn thành",
+  pending_approval: "Đang xử lý (Chờ duyệt)",
+  in_progress: "Đang xử lý",
+  completed: "Đã giao key",
   refunded: "Đã hoàn tiền",
 };
 

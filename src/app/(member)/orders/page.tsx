@@ -1,6 +1,10 @@
 import {
+  AlertTriangle,
+  Clock,
   Eye,
+  LifeBuoy,
   PackageCheck,
+  QrCode,
   Search,
   ShoppingBag,
 } from "lucide-react";
@@ -23,7 +27,8 @@ import {
 
 export const metadata: Metadata = {
   title: "Đơn hàng của tôi",
-  description: "Danh sách đơn hàng License Key đã mua và hóa đơn chi tiết.",
+  description:
+    "Theo dõi đơn hàng (đang chờ thanh toán, đang xử lý, đã giao key), xem lại key, tải hóa đơn, báo lỗi và bảo hành.",
 };
 
 interface OrdersPageProps {
@@ -34,13 +39,22 @@ interface OrdersPageProps {
   }>;
 }
 
-function parseOrderStatusFilter(raw: string | undefined): OrderStatus | null {
-  if (!raw) return null;
+type OrderFilterValue =
+  | "all"
+  | "awaiting_payment"
+  | "processing"
+  | OrderStatus;
+
+function parseOrderStatusFilter(raw: string | undefined): OrderFilterValue {
+  if (!raw) return "all";
   const trimmed = raw.trim();
-  if (trimmed === "all" || trimmed === "") return null;
+  if (trimmed === "" || trimmed === "all") return "all";
+  if (trimmed === "awaiting_payment" || trimmed === "processing") {
+    return trimmed;
+  }
   return (ORDER_STATUS_VALUES as readonly string[]).includes(trimmed)
     ? (trimmed as OrderStatus)
-    : null;
+    : "all";
 }
 
 function escapeLikeLiteral(input: string): string {
@@ -48,12 +62,12 @@ function escapeLikeLiteral(input: string): string {
 }
 
 function buildOrdersHref(
-  status: OrderStatus | null,
+  status: OrderFilterValue,
   q: string,
   page: number
 ): string {
   const params = new URLSearchParams();
-  if (status) params.set("status", status);
+  if (status !== "all") params.set("status", status);
   if (q.trim().length > 0) params.set("q", q.trim());
   if (page > 1) params.set("page", String(page));
   const query = params.toString();
@@ -79,7 +93,7 @@ async function OrdersContent({ searchParams }: OrdersPageProps) {
     searchParams,
     tryCreateClient(),
   ]);
-  const activeStatus = parseOrderStatusFilter(resolvedParams.status);
+  const activeFilter = parseOrderStatusFilter(resolvedParams.status);
   const searchQuery = (resolvedParams.q ?? "").trim().slice(0, 64);
 
   if (!supabase) {
@@ -105,8 +119,13 @@ async function OrdersContent({ searchParams }: OrdersPageProps) {
       .eq("user_id", ctx.userId)
       .order("created_at", { ascending: false });
 
-    if (activeStatus) {
-      query = query.eq("status", activeStatus);
+    if (activeFilter === "processing") {
+      query = query.in("status", ["pending_approval", "in_progress"]);
+    } else if (
+      activeFilter !== "all" &&
+      activeFilter !== "awaiting_payment"
+    ) {
+      query = query.eq("status", activeFilter);
     }
     if (searchQuery) {
       query = query.ilike(
@@ -117,12 +136,22 @@ async function OrdersContent({ searchParams }: OrdersPageProps) {
     return query;
   };
 
-  const { data: rows, count, error: listError } = await buildListQuery(true).range(
-    initialPagination.from,
-    initialPagination.to
-  );
+  const [ordersRes, pendingDepositsRes] = await Promise.all([
+    activeFilter === "awaiting_payment"
+      ? Promise.resolve({ data: [], count: 0, error: null })
+      : buildListQuery(true).range(initialPagination.from, initialPagination.to),
+    supabase
+      .from("deposits")
+      .select(
+        "id, app_trans_id, amount, transfer_note, created_at, expires_at, status"
+      )
+      .eq("user_id", ctx.userId)
+      .eq("status", "pending")
+      .order("created_at", { ascending: false })
+      .limit(10),
+  ]);
 
-  if (listError) {
+  if (ordersRes.error) {
     return (
       <div className="space-y-6">
         <ErrorState
@@ -133,15 +162,17 @@ async function OrdersContent({ searchParams }: OrdersPageProps) {
     );
   }
 
-  const totalCount = count ?? 0;
+  const pendingDeposits = pendingDepositsRes.data ?? [];
+  const totalCount = ordersRes.count ?? 0;
   const pagination = getPaginationRange(
     resolvedParams.page,
     DEFAULT_PAGE_SIZE,
     totalCount
   );
 
-  let orders = rows ?? [];
+  let orders = ordersRes.data ?? [];
   if (
+    activeFilter !== "awaiting_payment" &&
     totalCount > 0 &&
     orders.length === 0 &&
     pagination.page !== initialPagination.page
@@ -154,104 +185,196 @@ async function OrdersContent({ searchParams }: OrdersPageProps) {
   }
 
   const totalPages = pagination.totalPages ?? 1;
-  const hasActiveFilters = Boolean(activeStatus || searchQuery);
+  const hasActiveFilters = Boolean(activeFilter !== "all" || searchQuery);
+  const showPendingDepositsBlock =
+    activeFilter === "awaiting_payment" ||
+    (activeFilter === "all" && !searchQuery && pendingDeposits.length > 0);
+
+  const filterChips: Array<{
+    key: OrderFilterValue;
+    label: string;
+    badgeCount?: number;
+  }> = [
+    { key: "all", label: "Tất cả" },
+    {
+      key: "awaiting_payment",
+      label: "Đang chờ thanh toán",
+      badgeCount: pendingDeposits.length,
+    },
+    { key: "processing", label: "Đang xử lý" },
+    { key: "completed", label: "Đã giao key" },
+    { key: "refunded", label: "Đã hoàn tiền" },
+  ];
 
   return (
     <div className="space-y-6">
-      <div className="space-y-6">
-        <div className="flex flex-wrap items-end justify-between gap-4">
-          <div>
-            <h1 className="text-2xl font-bold text-[var(--text-primary)]">
-              Đơn hàng của tôi
-            </h1>
-            <p className="mt-1 text-sm text-zinc-400">
-              Theo dõi hóa đơn và nhận License Key đã mua · Hiển thị{" "}
-              {DEFAULT_PAGE_SIZE} đơn/trang
-            </p>
-          </div>
-          <div className="rounded-xl border border-white/[0.08] bg-[var(--bg-secondary)] px-4 py-2.5 text-right">
-            <p className="text-[11px] uppercase tracking-wider text-zinc-400">
-              Số dư hiện tại
-            </p>
-            <p className="font-mono text-base font-bold text-[var(--accent-primary)] tabular-nums">
-              {ctx.profile.balance.toLocaleString("vi-VN")} ₫
-            </p>
-          </div>
+      <div className="flex flex-wrap items-end justify-between gap-4">
+        <div>
+          <h1 className="text-2xl font-bold text-[var(--text-primary)]">
+            Đơn hàng của tôi
+          </h1>
+          <p className="mt-1 text-sm text-zinc-400">
+            Theo dõi trạng thái (đang chờ thanh toán, đang xử lý, đã giao key), xem lại key, tải hóa đơn &amp; gửi bảo hành.
+          </p>
         </div>
+        <div className="rounded-xl border border-white/[0.08] bg-[var(--bg-secondary)] px-4 py-2.5 text-right">
+          <p className="text-[11px] uppercase tracking-wider text-zinc-400">
+            Số dư hiện tại
+          </p>
+          <p className="font-mono text-base font-bold text-[var(--accent-primary)] tabular-nums">
+            {ctx.profile.balance.toLocaleString("vi-VN")} ₫
+          </p>
+        </div>
+      </div>
 
-        <section className="space-y-4 rounded-2xl border border-white/[0.08] bg-[var(--bg-secondary)] p-4 sm:p-5">
-          <form
-            method="GET"
-            action="/orders"
-            className="flex flex-col gap-3 sm:flex-row sm:items-center"
-          >
-            {activeStatus && (
-              <input type="hidden" name="status" value={activeStatus} />
-            )}
-            <div className="relative flex-1">
-              <Search
-                className="pointer-events-none absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 text-zinc-400"
-                aria-hidden="true"
-              />
-              <input
-                type="search"
-                name="q"
-                defaultValue={searchQuery}
-                maxLength={64}
-                aria-label="Tìm kiếm theo mã đơn hàng"
-                placeholder="Tìm theo mã đơn hàng (VD: HLOI-20261128-...)"
-                className="min-h-10 w-full rounded-xl border border-white/[0.08] bg-[var(--bg-primary)] pr-3 pl-9 font-mono text-xs text-[var(--text-primary)] placeholder:font-sans placeholder:text-zinc-500"
-              />
-            </div>
-            <div className="flex items-center gap-2">
-              <button
-                type="submit"
-                className="inline-flex min-h-10 items-center justify-center rounded-lg bg-[var(--accent-primary)] px-4 py-2 text-xs font-semibold text-white transition hover:brightness-110"
-              >
-                Tìm kiếm
-              </button>
-              {hasActiveFilters && (
-                <Link
-                  href="/orders"
-                  className="inline-flex min-h-10 items-center justify-center rounded-xl border border-white/10 bg-[var(--bg-primary)] px-3.5 py-2 text-xs font-medium text-slate-300 transition hover:border-white/25 hover:text-white"
-                >
-                  Đặt lại
-                </Link>
-              )}
-            </div>
-          </form>
-
-          <div
-            aria-label="Lọc theo trạng thái đơn hàng"
-            className="flex flex-wrap items-center gap-2"
-          >
-            <Link
-              href={buildOrdersHref(null, searchQuery, 1)}
-              className={`rounded-xl border px-3 py-1.5 text-xs font-medium transition ${
-                activeStatus === null
-                  ? "border-[var(--accent-primary)] bg-[var(--accent-primary)]/20 text-white"
-                  : "border-white/10 bg-[var(--bg-primary)] text-slate-300 hover:border-white/25"
-              }`}
+      <section className="space-y-4 rounded-2xl border border-white/[0.08] bg-[var(--bg-secondary)] p-4 sm:p-5">
+        <form
+          method="GET"
+          action="/orders"
+          className="flex flex-col gap-3 sm:flex-row sm:items-center"
+        >
+          {activeFilter !== "all" && (
+            <input type="hidden" name="status" value={activeFilter} />
+          )}
+          <div className="relative flex-1">
+            <Search
+              className="pointer-events-none absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 text-zinc-400"
+              aria-hidden="true"
+            />
+            <input
+              type="search"
+              name="q"
+              defaultValue={searchQuery}
+              maxLength={64}
+              aria-label="Tìm kiếm theo mã đơn hàng"
+              placeholder="Tìm theo mã đơn hàng (VD: HLOI-20261128-...)"
+              className="min-h-10 w-full rounded-xl border border-white/[0.08] bg-[var(--bg-primary)] pr-3 pl-9 font-mono text-xs text-[var(--text-primary)] placeholder:font-sans placeholder:text-zinc-500"
+            />
+          </div>
+          <div className="flex items-center gap-2">
+            <button
+              type="submit"
+              className="inline-flex min-h-10 items-center justify-center rounded-lg bg-[var(--accent-primary)] px-4 py-2 text-xs font-semibold text-white transition hover:brightness-110"
             >
-              Tất cả
-            </Link>
-            {ORDER_STATUS_VALUES.map((st) => (
+              Tìm kiếm
+            </button>
+            {hasActiveFilters && (
               <Link
-                key={st}
-                href={buildOrdersHref(st, searchQuery, 1)}
-                className={`rounded-xl border px-3 py-1.5 text-xs font-medium transition ${
-                  activeStatus === st
+                href="/orders"
+                className="inline-flex min-h-10 items-center justify-center rounded-xl border border-white/10 bg-[var(--bg-primary)] px-3.5 py-2 text-xs font-medium text-slate-300 transition hover:border-white/25 hover:text-white"
+              >
+                Đặt lại
+              </Link>
+            )}
+          </div>
+        </form>
+
+        <div
+          aria-label="Lọc theo trạng thái đơn hàng"
+          className="flex flex-wrap items-center gap-2"
+        >
+          {filterChips.map((chip) => {
+            const isActive =
+              activeFilter === chip.key ||
+              (chip.key === "processing" &&
+                (activeFilter === "pending_approval" ||
+                  activeFilter === "in_progress"));
+            return (
+              <Link
+                key={chip.key}
+                href={buildOrdersHref(chip.key, searchQuery, 1)}
+                className={`inline-flex items-center gap-1.5 rounded-xl border px-3 py-1.5 text-xs font-medium transition ${
+                  isActive
                     ? "border-[var(--accent-primary)] bg-[var(--accent-primary)]/20 text-white"
                     : "border-white/10 bg-[var(--bg-primary)] text-slate-300 hover:border-white/25"
                 }`}
               >
-                {ORDER_STATUS_LABELS[st]}
+                <span>{chip.label}</span>
+                {typeof chip.badgeCount === "number" && chip.badgeCount > 0 && (
+                  <span className="rounded-full bg-amber-500/25 px-1.5 py-0.5 font-mono text-[10px] font-bold text-amber-200 tabular-nums">
+                    {chip.badgeCount}
+                  </span>
+                )}
               </Link>
-            ))}
-          </div>
-        </section>
+            );
+          })}
+        </div>
+      </section>
 
-        {orders.length === 0 ? (
+      {showPendingDepositsBlock && (
+        <section
+          aria-labelledby="awaiting-payment-heading"
+          className="space-y-3 rounded-2xl border border-amber-500/30 bg-amber-500/[0.06] p-4 sm:p-5"
+        >
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div className="flex items-center gap-2">
+              <Clock className="h-4 w-4 text-amber-300" aria-hidden="true" />
+              <h2
+                id="awaiting-payment-heading"
+                className="text-sm font-bold text-amber-100"
+              >
+                Đang chờ thanh toán VietQR ({pendingDeposits.length})
+              </h2>
+            </div>
+            <Link
+              href="/deposit"
+              className="inline-flex min-h-9 items-center gap-1.5 rounded-xl bg-amber-500/20 px-3 py-1.5 text-xs font-semibold text-amber-100 transition hover:bg-amber-500/30"
+            >
+              <QrCode className="h-3.5 w-3.5" aria-hidden="true" />
+              <span>Mở trang Ví &amp; Quét QR</span>
+            </Link>
+          </div>
+
+          {pendingDeposits.length === 0 ? (
+            <div className="rounded-xl border border-white/10 bg-[var(--bg-primary)] p-4 text-xs text-slate-300">
+              Hiện không có giao dịch nạp ví nào đang chờ chuyển khoản. Vào mục{" "}
+              <Link href="/deposit" className="font-semibold text-[var(--accent-primary)] hover:underline">
+                Nạp tiền VietQR
+              </Link>{" "}
+              để tạo mã thanh toán mới.
+            </div>
+          ) : (
+            <ul className="grid gap-2.5 sm:grid-cols-2">
+              {pendingDeposits.map((dep) => (
+                <li
+                  key={dep.id}
+                  className="flex items-center justify-between gap-3 rounded-xl border border-white/10 bg-[var(--bg-primary)] p-3.5 text-xs"
+                >
+                  <div className="min-w-0 space-y-1">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <span className="rounded-full border border-amber-500/35 bg-amber-500/15 px-2 py-0.5 text-[10px] font-semibold text-amber-200">
+                        Đang chờ thanh toán
+                      </span>
+                      {dep.transfer_note && (
+                        <span className="font-mono font-semibold text-violet-200">
+                          {dep.transfer_note}
+                        </span>
+                      )}
+                    </div>
+                    <p className="font-mono text-[11px] text-slate-400">
+                      Mã yêu cầu: {dep.app_trans_id}
+                    </p>
+                  </div>
+                  <div className="shrink-0 text-right">
+                    <p className="font-mono text-sm font-bold text-amber-200 tabular-nums">
+                      +{dep.amount.toLocaleString("vi-VN")} ₫
+                    </p>
+                    <Link
+                      href="/deposit"
+                      className="mt-1 inline-block text-[11px] font-semibold text-[var(--accent-primary)] hover:underline"
+                    >
+                      Thanh toán ngay →
+                    </Link>
+                  </div>
+                </li>
+              ))}
+            </ul>
+          )}
+        </section>
+      )}
+
+      {activeFilter !== "awaiting_payment" &&
+        (orders.length === 0 ? (
           <EmptyState
             icon={PackageCheck}
             title={
@@ -276,6 +399,8 @@ async function OrdersContent({ searchParams }: OrdersPageProps) {
               {orders.map((order) => {
                 const snapshot = parseProductSnapshot(order.product_snapshot);
                 const detailHref = `/orders/${encodeURIComponent(order.order_code)}`;
+                const reportHref = `/tickets?orderId=${encodeURIComponent(order.id)}&orderCode=${encodeURIComponent(order.order_code)}&intent=report_issue`;
+                const warrantyHref = `/tickets?orderId=${encodeURIComponent(order.id)}&orderCode=${encodeURIComponent(order.order_code)}&intent=warranty`;
                 return (
                   <article
                     key={order.id}
@@ -309,7 +434,7 @@ async function OrdersContent({ searchParams }: OrdersPageProps) {
                       </span>
                     </div>
 
-                    <div className="flex items-center justify-between border-t border-white/10 pt-2.5 text-[11px] text-slate-400">
+                    <div className="flex flex-wrap items-center justify-between gap-2 border-t border-white/10 pt-2.5 text-[11px] text-slate-400">
                       <time dateTime={order.created_at}>
                         {new Intl.DateTimeFormat("vi-VN", {
                           dateStyle: "short",
@@ -317,19 +442,33 @@ async function OrdersContent({ searchParams }: OrdersPageProps) {
                           timeZone: "Asia/Ho_Chi_Minh",
                         }).format(new Date(order.created_at))}
                       </time>
-                      <Link
-                        href={detailHref}
-                        className="inline-flex items-center gap-1 font-semibold text-purple-200 hover:text-white"
-                      >
-                        <Eye className="h-3.5 w-3.5" aria-hidden="true" />
-                        <span>
-                          {order.status === "completed"
-                            ? "Xem hóa đơn & key"
-                            : order.status === "pending_approval"
-                              ? "Đang chờ duyệt"
-                              : "Xem hóa đơn"}
-                        </span>
-                      </Link>
+                      <div className="flex flex-wrap items-center gap-2">
+                        <Link
+                          href={reportHref}
+                          className="inline-flex items-center gap-1 rounded-lg border border-white/10 px-2 py-1 text-amber-200 hover:border-amber-400/40"
+                        >
+                          <AlertTriangle className="h-3 w-3" aria-hidden="true" />
+                          <span>Báo lỗi</span>
+                        </Link>
+                        <Link
+                          href={warrantyHref}
+                          className="inline-flex items-center gap-1 rounded-lg border border-white/10 px-2 py-1 text-cyan-200 hover:border-cyan-400/40"
+                        >
+                          <LifeBuoy className="h-3 w-3" aria-hidden="true" />
+                          <span>Bảo hành</span>
+                        </Link>
+                        <Link
+                          href={detailHref}
+                          className="inline-flex items-center gap-1 rounded-lg border border-[var(--accent-primary)]/40 bg-[var(--accent-primary)]/15 px-2.5 py-1 font-semibold text-purple-100"
+                        >
+                          <Eye className="h-3.5 w-3.5" aria-hidden="true" />
+                          <span>
+                            {order.status === "completed"
+                              ? "Xem key"
+                              : "Hóa đơn"}
+                          </span>
+                        </Link>
+                      </div>
                     </div>
                   </article>
                 );
@@ -354,6 +493,8 @@ async function OrdersContent({ searchParams }: OrdersPageProps) {
                   {orders.map((order) => {
                     const snapshot = parseProductSnapshot(order.product_snapshot);
                     const detailHref = `/orders/${encodeURIComponent(order.order_code)}`;
+                    const reportHref = `/tickets?orderId=${encodeURIComponent(order.id)}&orderCode=${encodeURIComponent(order.order_code)}&intent=report_issue`;
+                    const warrantyHref = `/tickets?orderId=${encodeURIComponent(order.id)}&orderCode=${encodeURIComponent(order.order_code)}&intent=warranty`;
                     return (
                       <tr key={order.id} className="text-slate-200">
                         <td className="py-3 pr-4 font-mono text-xs font-semibold">
@@ -398,19 +539,33 @@ async function OrdersContent({ searchParams }: OrdersPageProps) {
                           </time>
                         </td>
                         <td className="py-3 text-right">
-                          <Link
-                            href={detailHref}
-                            className="inline-flex items-center gap-1.5 rounded-xl border border-white/10 bg-[var(--bg-primary)] px-3 py-1.5 text-xs font-medium text-slate-200 transition hover:border-[var(--accent-primary)]/50 hover:text-white"
-                          >
-                            <Eye className="h-3.5 w-3.5" aria-hidden="true" />
-                            <span>
-                              {order.status === "completed"
-                                ? "Xem key"
-                                : order.status === "pending_approval"
-                                  ? "Đang chờ duyệt"
-                                  : "Chi tiết"}
-                            </span>
-                          </Link>
+                          <div className="inline-flex flex-wrap items-center justify-end gap-1.5">
+                            <Link
+                              href={reportHref}
+                              className="inline-flex items-center gap-1 rounded-xl border border-white/10 bg-[var(--bg-primary)] px-2.5 py-1.5 text-xs font-medium text-amber-200 transition hover:border-amber-400/45"
+                            >
+                              <AlertTriangle className="h-3 w-3" aria-hidden="true" />
+                              <span>Báo lỗi</span>
+                            </Link>
+                            <Link
+                              href={warrantyHref}
+                              className="inline-flex items-center gap-1 rounded-xl border border-white/10 bg-[var(--bg-primary)] px-2.5 py-1.5 text-xs font-medium text-cyan-200 transition hover:border-cyan-400/45"
+                            >
+                              <LifeBuoy className="h-3 w-3" aria-hidden="true" />
+                              <span>Bảo hành</span>
+                            </Link>
+                            <Link
+                              href={detailHref}
+                              className="inline-flex items-center gap-1.5 rounded-xl border border-[var(--accent-primary)]/40 bg-[var(--accent-primary)]/15 px-3 py-1.5 text-xs font-semibold text-purple-100 transition hover:bg-[var(--accent-primary)]/25"
+                            >
+                              <Eye className="h-3.5 w-3.5" aria-hidden="true" />
+                              <span>
+                                {order.status === "completed"
+                                  ? "Xem key & Hóa đơn"
+                                  : "Xem hóa đơn"}
+                              </span>
+                            </Link>
+                          </div>
                         </td>
                       </tr>
                     );
@@ -428,13 +583,12 @@ async function OrdersContent({ searchParams }: OrdersPageProps) {
                 basePath="/orders"
                 queryParams={{
                   q: searchQuery || undefined,
-                  status: activeStatus ?? undefined,
+                  status: activeFilter !== "all" ? activeFilter : undefined,
                 }}
               />
             </div>
           </section>
-        )}
-      </div>
+        ))}
     </div>
   );
 }

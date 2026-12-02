@@ -31,14 +31,22 @@ import { AddToCartButton } from "@/components/store/AddToCartButton";
 import { FlashSaleCountdown } from "@/components/store/FlashSaleCountdown";
 import { FreeProductClaimBox } from "@/components/store/FreeProductClaimBox";
 import { ProductCard } from "@/components/store/ProductCard";
-import { isSafeProductImageUrl } from "@/lib/utils/product-media";
+import {
+  isSafeProductImageUrl,
+  resolveBuyerProductSpecs,
+} from "@/lib/utils/product-media";
 import { ProductGallery } from "@/components/store/ProductGallery";
 import { PurchaseModal } from "@/components/store/PurchaseModal";
 import {
   RecentlyViewedSection,
   TrackRecentlyViewed,
 } from "@/components/store/RecentlyViewedSection";
-import { ReviewSection, type PublicReviewItem } from "@/components/store/ReviewSection";
+import {
+  ReviewSection,
+  VerifiedBuyerBadge,
+  type OwnReviewSummary,
+  type PublicReviewItem,
+} from "@/components/store/ReviewSection";
 import {
   CopyProductLinkButton,
   SaveProductButton,
@@ -173,6 +181,7 @@ async function ProductDetailContent({
 
   let eligibleOrderId: string | null = null;
   let hasAlreadyReviewed = false;
+  let ownReview: OwnReviewSummary | null = null;
 
   if (ctx && !isFreeMode) {
     const authSupabase = await tryCreateClient();
@@ -180,7 +189,7 @@ async function ProductDetailContent({
       const [ownReviewRes, ownOrderRes] = await Promise.all([
         authSupabase
           .from("reviews")
-          .select("id")
+          .select("id, rating, comment, is_visible, created_at")
           .eq("product_id", product.id)
           .eq("user_id", ctx.userId)
           .maybeSingle(),
@@ -195,12 +204,14 @@ async function ProductDetailContent({
           .maybeSingle(),
       ]);
 
-      hasAlreadyReviewed = Boolean(ownReviewRes.data);
+      ownReview = ownReviewRes.data ?? null;
+      hasAlreadyReviewed = Boolean(ownReview);
       eligibleOrderId = ownOrderRes.data?.id ?? null;
     }
   }
 
   const gallery = parseGalleryUrls(product.gallery_urls, product.thumbnail_url);
+  const buyerSpecs = resolveBuyerProductSpecs(product);
   const isAvailable = isMaintenance
     ? false
     : productMode === "paid_auto"
@@ -373,6 +384,7 @@ async function ProductDetailContent({
           <ProductGallery
             productName={product.name}
             gallery={gallery}
+            previewVideoUrl={buyerSpecs.previewVideoUrl}
             slug={product.slug}
           />
         </div>
@@ -565,87 +577,134 @@ async function ProductDetailContent({
             </div>
           )}
 
-          {(product.warranty_label ||
-            product.version_label ||
-            publicDownloadUrl ||
-            product.download_visibility === "buyers_only" ||
-            product.pre_purchase_note) && (
-            <div className="space-y-3 rounded-2xl border border-white/10 bg-[var(--bg-secondary)] p-4 text-xs">
-              {(product.warranty_label || product.version_label) && (
-                <div className="grid gap-2 sm:grid-cols-2">
-                  {product.version_label && (
-                    <div className="flex items-center justify-between rounded-xl border border-white/10 bg-[var(--bg-primary)] px-3 py-2">
-                      <span className="text-slate-400">Phiên bản</span>
-                      <span className="font-mono font-semibold text-cyan-300">
-                        {product.version_label}
-                      </span>
-                    </div>
-                  )}
-                  {product.warranty_label && (
-                    <div className="flex items-center justify-between rounded-xl border border-white/10 bg-[var(--bg-primary)] px-3 py-2">
-                      <span className="text-slate-400">Bảo hành</span>
-                      <span className="font-semibold text-emerald-300">
-                        {product.warranty_label}
-                      </span>
-                    </div>
-                  )}
-                </div>
-              )}
-
-              {product.pre_purchase_note && (
-                <div className="flex items-start gap-2 rounded-xl border border-amber-500/30 bg-amber-500/10 p-3 text-amber-200">
-                  <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-amber-400" aria-hidden="true" />
-                  <div>
-                    <p className="font-semibold text-amber-100">
-                      Lưu ý trước khi mua
-                    </p>
-                    <p className="mt-0.5 leading-relaxed">
-                      {product.pre_purchase_note}
-                    </p>
-                  </div>
-                </div>
-              )}
-
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                {publicDownloadUrl ? (
-                  isExternalPublicDownload ? (
-                    <a
-                      href={publicDownloadUrl}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="inline-flex items-center gap-1.5 rounded-xl border border-cyan-500/35 bg-cyan-500/10 px-3 py-2 font-semibold text-cyan-200 transition hover:bg-cyan-500/20"
-                    >
-                      <Download className="h-3.5 w-3.5" aria-hidden="true" />
-                      <span>Tải Loader / File cài đặt</span>
-                    </a>
-                  ) : (
-                    <Link
-                      href={publicDownloadUrl}
-                      className="inline-flex items-center gap-1.5 rounded-xl border border-cyan-500/35 bg-cyan-500/10 px-3 py-2 font-semibold text-cyan-200 transition hover:bg-cyan-500/20"
-                    >
-                      <Download className="h-3.5 w-3.5" aria-hidden="true" />
-                      <span>Tải Loader / File cài đặt</span>
-                    </Link>
-                  )
-                ) : !isFreeMode ? (
-                  <span className="inline-flex items-center gap-1.5 text-[11px] text-slate-400">
-                    <Lock className="h-3.5 w-3.5 text-slate-500" aria-hidden="true" />
-                    Link tải Loader riêng chỉ hiển thị trong hóa đơn cho khách đã mua.
-                  </span>
-                ) : (
-                  <span />
-                )}
-
-                <Link
-                  href="/support"
-                  className="inline-flex items-center gap-1 text-[11px] font-medium text-[var(--accent-primary)] hover:underline"
-                >
-                  <ShieldCheck className="h-3.5 w-3.5" aria-hidden="true" />
-                  <span>Cần hỗ trợ sản phẩm?</span>
-                </Link>
-              </div>
+          <section
+            data-testid="product-specs-grid"
+            aria-labelledby="product-specs-heading"
+            className="space-y-3 rounded-2xl border border-white/10 bg-[var(--bg-secondary)] p-4 text-xs"
+          >
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <h2
+                id="product-specs-heading"
+                className="font-semibold uppercase tracking-wider text-slate-200"
+              >
+                Thông số &amp; Quyền lợi trước khi mua
+              </h2>
+              <Link
+                href="/refund-policy"
+                className="text-[11px] font-medium text-[var(--accent-primary)] hover:underline"
+              >
+                Xem chính sách bảo hành
+              </Link>
             </div>
-          )}
+
+            <dl className="grid gap-2 sm:grid-cols-2">
+              <div className="rounded-xl border border-white/10 bg-[var(--bg-primary)] px-3 py-2">
+                <dt className="text-[11px] text-slate-400">Giá niêm yết</dt>
+                <dd className="mt-0.5 font-mono font-semibold text-white tabular-nums">
+                  {isFreeMode
+                    ? "Miễn phí (0 ₫)"
+                    : `${effectiveBasePrice.toLocaleString("vi-VN")} ₫`}
+                </dd>
+              </div>
+              <div className="rounded-xl border border-white/10 bg-[var(--bg-primary)] px-3 py-2">
+                <dt className="text-[11px] text-slate-400">Loại key / Hình thức</dt>
+                <dd className="mt-0.5 font-medium text-slate-100">
+                  {buyerSpecs.keyType}
+                </dd>
+              </div>
+              <div className="rounded-xl border border-white/10 bg-[var(--bg-primary)] px-3 py-2">
+                <dt className="text-[11px] text-slate-400">Thời hạn</dt>
+                <dd className="mt-0.5 font-medium text-slate-100">
+                  {buyerSpecs.durationLabel}
+                </dd>
+              </div>
+              <div className="rounded-xl border border-white/10 bg-[var(--bg-primary)] px-3 py-2">
+                <dt className="text-[11px] text-slate-400">Số thiết bị</dt>
+                <dd className="mt-0.5 font-medium text-slate-100">
+                  {buyerSpecs.deviceLimit}
+                </dd>
+              </div>
+              <div className="rounded-xl border border-white/10 bg-[var(--bg-primary)] px-3 py-2">
+                <dt className="text-[11px] text-slate-400">
+                  Phiên bản / HĐH tương thích
+                </dt>
+                <dd className="mt-0.5 font-medium text-cyan-200">
+                  {buyerSpecs.compatibility}
+                </dd>
+              </div>
+              <div className="rounded-xl border border-white/10 bg-[var(--bg-primary)] px-3 py-2">
+                <dt className="text-[11px] text-slate-400">Thời gian giao</dt>
+                <dd className="mt-0.5 font-medium text-slate-100">
+                  {buyerSpecs.deliveryTime}
+                </dd>
+              </div>
+              <div className="rounded-xl border border-white/10 bg-[var(--bg-primary)] px-3 py-2 sm:col-span-2">
+                <dt className="text-[11px] text-slate-400">Cách kích hoạt</dt>
+                <dd className="mt-0.5 font-medium text-slate-100">
+                  {buyerSpecs.activationMethod}
+                </dd>
+              </div>
+              <div className="rounded-xl border border-white/10 bg-[var(--bg-primary)] px-3 py-2 sm:col-span-2">
+                <dt className="text-[11px] text-slate-400">Điều kiện bảo hành</dt>
+                <dd className="mt-0.5 font-medium text-emerald-300">
+                  {buyerSpecs.warrantyTerms}
+                </dd>
+              </div>
+            </dl>
+
+            {product.pre_purchase_note && (
+              <div className="flex items-start gap-2 rounded-xl border border-amber-500/30 bg-amber-500/10 p-3 text-amber-200">
+                <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-amber-400" aria-hidden="true" />
+                <div>
+                  <p className="font-semibold text-amber-100">
+                    Lưu ý trước khi mua
+                  </p>
+                  <p className="mt-0.5 leading-relaxed">
+                    {product.pre_purchase_note}
+                  </p>
+                </div>
+              </div>
+            )}
+
+            <div className="flex flex-wrap items-center justify-between gap-2 pt-0.5">
+              {publicDownloadUrl ? (
+                isExternalPublicDownload ? (
+                  <a
+                    href={publicDownloadUrl}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="inline-flex items-center gap-1.5 rounded-xl border border-cyan-500/35 bg-cyan-500/10 px-3 py-2 font-semibold text-cyan-200 transition hover:bg-cyan-500/20"
+                  >
+                    <Download className="h-3.5 w-3.5" aria-hidden="true" />
+                    <span>Tải Loader / File cài đặt</span>
+                  </a>
+                ) : (
+                  <Link
+                    href={publicDownloadUrl}
+                    className="inline-flex items-center gap-1.5 rounded-xl border border-cyan-500/35 bg-cyan-500/10 px-3 py-2 font-semibold text-cyan-200 transition hover:bg-cyan-500/20"
+                  >
+                    <Download className="h-3.5 w-3.5" aria-hidden="true" />
+                    <span>Tải Loader / File cài đặt</span>
+                  </Link>
+                )
+              ) : !isFreeMode ? (
+                <span className="inline-flex items-center gap-1.5 text-[11px] text-slate-400">
+                  <Lock className="h-3.5 w-3.5 text-slate-500" aria-hidden="true" />
+                  Link tải Loader riêng chỉ hiển thị trong hóa đơn cho khách đã mua.
+                </span>
+              ) : (
+                <span />
+              )}
+
+              <Link
+                href="/support"
+                className="inline-flex items-center gap-1 text-[11px] font-medium text-[var(--accent-primary)] hover:underline"
+              >
+                <ShieldCheck className="h-3.5 w-3.5" aria-hidden="true" />
+                <span>Cần hỗ trợ sản phẩm?</span>
+              </Link>
+            </div>
+          </section>
 
           {isFreeMode ? (
             <div className="space-y-4 rounded-2xl border border-emerald-500/25 bg-[var(--bg-secondary)] p-5">
@@ -942,10 +1001,11 @@ async function ProductDetailContent({
                   className="rounded-xl border border-white/10 bg-[var(--bg-primary)]/80 p-4"
                 >
                   <div className="flex flex-wrap items-center justify-between gap-2">
-                    <div className="flex items-center gap-2">
+                    <div className="flex flex-wrap items-center gap-2">
                       <span className="text-xs font-semibold text-[var(--text-primary)]">
                         {review.reviewerLabel}
                       </span>
+                      <VerifiedBuyerBadge />
                       <div className="flex items-center gap-0.5" aria-label={`${review.rating} trên 5 sao`}>
                         {Array.from({ length: 5 }, (_, idx) => (
                           <Star
@@ -986,6 +1046,7 @@ async function ProductDetailContent({
           reviews={publicReviews}
           eligibleOrderId={eligibleOrderId}
           hasAlreadyReviewed={hasAlreadyReviewed}
+          ownReview={ownReview}
           isAuthenticated={Boolean(ctx)}
         />
       )}
