@@ -122,7 +122,9 @@ export function getMaskedBankWebhookStatus(): MaskedBankWebhookStatus {
 
 export interface UpdateSiteSettingsSectionInput {
   action: string;
-  patch: Partial<SiteSettings>;
+  patch: Omit<Partial<SiteSettings>, "global_announcement"> & {
+    global_announcement?: Partial<SiteSettings["global_announcement"]>;
+  };
   reason?: string | null;
   supabase?: SupabaseClient<Database>;
 }

@@ -15,6 +15,7 @@ import {
   type AppearanceSettingsInput,
   type MusicTrackUpsertInput,
 } from "@/lib/validation/admin";
+import { GlobalAnnouncementSchema } from "@/lib/validation/settings";
 
 export async function saveAppearanceSettingsAction(
   input: AppearanceSettingsInput
@@ -52,6 +53,54 @@ export async function saveAppearanceSettingsAction(
     return {
       ok: false,
       message: "Lỗi hệ thống khi lưu cấu hình giao diện.",
+    };
+  }
+}
+
+export async function saveDailyAnnouncementAction(
+  input: z.input<typeof GlobalAnnouncementSchema>
+): Promise<{ ok: boolean; message: string }> {
+  try {
+    const ctx = await requirePermission("manage_theme");
+    const parsed = GlobalAnnouncementSchema.safeParse(input);
+    if (!parsed.success) {
+      return {
+        ok: false,
+        message:
+          parsed.error.issues[0]?.message ??
+          "Cấu hình Thông báo hằng ngày không hợp lệ.",
+      };
+    }
+
+    const res = await updateSiteSettingsSection(ctx, {
+      action: "admin_update_daily_announcement",
+      patch: {
+        global_announcement: parsed.data,
+      },
+      reason: "Cập nhật Thông báo hằng ngày toàn trang",
+    });
+
+    if (!res.ok) {
+      return { ok: false, message: res.error };
+    }
+
+    try {
+      revalidatePath("/", "layout");
+    } catch {
+      // Ignore outside Next.js request context
+    }
+
+    return {
+      ok: true,
+      message: "Đã lưu Thông báo hằng ngày thành công.",
+    };
+  } catch (err) {
+    if (err instanceof AuthorizationError) {
+      return { ok: false, message: err.message };
+    }
+    return {
+      ok: false,
+      message: "Lỗi hệ thống khi lưu Thông báo hằng ngày.",
     };
   }
 }

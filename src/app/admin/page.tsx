@@ -20,6 +20,7 @@ import {
   type HubPendingDeposit,
   type HubPendingOrder,
 } from "@/components/admin/AdminQuickApprovalHub";
+import { AdminDailyAnnouncementCard } from "@/components/admin/AdminDailyAnnouncementCard";
 import type { DailyRevenuePoint } from "@/components/admin/RevenueChart";
 import { RevenueChartLoader } from "@/components/admin/RevenueChartLoader";
 import { AnimatedMetricValue } from "@/components/motion/MotionPrimitives";
@@ -27,6 +28,7 @@ import { ErrorState } from "@/components/shared/ErrorState";
 import { PageSectionSkeleton } from "@/components/shared/PageSectionSkeleton";
 import { evaluateStaffAccess, getAdminPageAccessOrRedirect } from "@/lib/auth/guards";
 import { formatAccountHandle } from "@/lib/auth/username";
+import { getSiteSettings } from "@/lib/settings/site-settings";
 import { tryCreateClient } from "@/lib/supabase/server";
 import type { Database } from "@/lib/supabase/types";
 import { parseProductSnapshot } from "@/lib/validation/order";
@@ -372,6 +374,19 @@ async function AdminDashboardContent() {
     access.ctx.profile,
     "manage_products"
   ).ok;
+  const canTheme = evaluateStaffAccess(
+    access.ctx.profile,
+    "manage_theme"
+  ).ok;
+
+  const [snapshot, siteSettings] = await Promise.all([
+    fetchDashboardSnapshot(supabase, {
+      canOrders,
+      canDeposits,
+      canProducts,
+    }),
+    getSiteSettings(),
+  ]);
 
   const {
     discrepancies,
@@ -391,11 +406,7 @@ async function AdminDashboardContent() {
     registeredUsersCount,
     bannedUsersCount,
     series,
-  } = await fetchDashboardSnapshot(supabase, {
-    canOrders,
-    canDeposits,
-    canProducts,
-  });
+  } = snapshot;
 
   return (
     <div className="space-y-6">
@@ -565,6 +576,13 @@ async function AdminDashboardContent() {
           )}
         </div>
       </section>
+
+      {/* Daily Announcement Quick Editor for Admin */}
+      {canTheme && (
+        <AdminDailyAnnouncementCard
+          initialAnnouncement={siteSettings.global_announcement}
+        />
+      )}
 
       {/* 3. Lower Grid: Revenue Chart + Essential Quick Shortcuts */}
       <div className="grid gap-6 lg:grid-cols-12">

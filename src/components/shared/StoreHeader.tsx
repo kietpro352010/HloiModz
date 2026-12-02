@@ -229,8 +229,8 @@ export function StoreHeader({
             <button
               type="button"
               onClick={handleOpenGlobalBroadcast}
-              aria-label="Mở thông báo tổng"
-              title="Thông báo từ cửa hàng"
+              aria-label="Thông báo hằng ngày"
+              title="Thông báo hằng ngày"
               className="relative inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-lg border border-white/[0.08] bg-[var(--bg-secondary)] text-zinc-300 transition-colors hover:border-white/20 hover:text-white sm:h-10 sm:w-10"
             >
               <Megaphone className="h-4 w-4 text-[var(--accent-text)]" aria-hidden="true" />

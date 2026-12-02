@@ -3,13 +3,20 @@
 import {
   AlertTriangle,
   ArrowRight,
+  CalendarDays,
   ExternalLink,
   Info,
   Sparkles,
   X,
 } from "lucide-react";
 import Link from "next/link";
-import { useCallback, useEffect, useId, useRef } from "react";
+import {
+  useCallback,
+  useEffect,
+  useId,
+  useRef,
+  useSyncExternalStore,
+} from "react";
 import { MarkdownContent } from "@/components/shared/MarkdownContent";
 import type { GlobalAnnouncementSettings } from "@/lib/validation/settings";
 
@@ -18,6 +25,24 @@ export const GLOBAL_BROADCAST_OPEN_EVENT = "hloi:open-global-broadcast";
 
 export interface GlobalBroadcastModalProps {
   announcement: GlobalAnnouncementSettings;
+}
+
+export function getVnTodayKey(date: Date = new Date()): string {
+  return new Intl.DateTimeFormat("en-CA", {
+    timeZone: "Asia/Ho_Chi_Minh",
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+  }).format(date);
+}
+
+export function formatVnDisplayDate(date: Date = new Date()): string {
+  return new Intl.DateTimeFormat("vi-VN", {
+    timeZone: "Asia/Ho_Chi_Minh",
+    day: "2-digit",
+    month: "2-digit",
+    year: "numeric",
+  }).format(date);
 }
 
 function isSafeBroadcastHref(href: string | undefined): string | null {
@@ -37,27 +62,49 @@ function isSafeBroadcastHref(href: string | undefined): string | null {
   }
 }
 
-function buildAnnouncementSignature(announcement: GlobalAnnouncementSettings): string {
+export function buildAnnouncementSignature(
+  announcement: Pick<GlobalAnnouncementSettings, "title" | "content_md">
+): string {
   return `${announcement.title.trim()}::${announcement.content_md.trim()}`;
 }
 
-function readDismissedSignature(): string {
-  if (typeof window === "undefined" || !window.localStorage) {
-    return "";
+export function buildAnnouncementDismissToken(
+  announcement: Pick<GlobalAnnouncementSettings, "title" | "content_md" | "frequency">,
+  todayKey: string = getVnTodayKey()
+): string {
+  const baseSig = buildAnnouncementSignature(announcement);
+  const frequency = announcement.frequency ?? "daily";
+  if (frequency === "every_visit") {
+    return `session::${baseSig}`;
   }
+  if (frequency === "once") {
+    return `once::${baseSig}`;
+  }
+  return `daily::${todayKey}::${baseSig}`;
+}
+
+function readDismissedToken(
+  frequency: GlobalAnnouncementSettings["frequency"] | undefined
+): string {
+  if (typeof window === "undefined") return "";
   try {
-    return window.localStorage.getItem(GLOBAL_BROADCAST_STORAGE_KEY) ?? "";
+    const storage =
+      frequency === "every_visit" ? window.sessionStorage : window.localStorage;
+    return storage?.getItem(GLOBAL_BROADCAST_STORAGE_KEY) ?? "";
   } catch {
     return "";
   }
 }
 
-function writeDismissedSignature(signature: string): void {
-  if (typeof window === "undefined" || !window.localStorage) {
-    return;
-  }
+function writeDismissedToken(
+  token: string,
+  frequency: GlobalAnnouncementSettings["frequency"] | undefined
+): void {
+  if (typeof window === "undefined") return;
   try {
-    window.localStorage.setItem(GLOBAL_BROADCAST_STORAGE_KEY, signature);
+    const storage =
+      frequency === "every_visit" ? window.sessionStorage : window.localStorage;
+    storage?.setItem(GLOBAL_BROADCAST_STORAGE_KEY, token);
   } catch {
     // Ignore storage quota or private-mode restrictions
   }
@@ -102,6 +149,9 @@ const LEVEL_STYLES: Record<
   },
 };
 
+const subscribeNoop = () => () => {};
+const getServerEmptyDate = () => "";
+
 export function GlobalBroadcastModal({
   announcement,
 }: GlobalBroadcastModalProps) {
@@ -113,12 +163,23 @@ export function GlobalBroadcastModal({
   const trimmedContent = announcement.content_md.trim();
   const isRenderable =
     announcement.enabled && (trimmedContent.length > 0 || trimmedTitle.length > 0);
-  const signature = buildAnnouncementSignature(announcement);
+  const frequency = announcement.frequency ?? "daily";
+  const showDateBadge = announcement.show_date_badge !== false;
+  const baseSig = buildAnnouncementSignature(announcement);
+  const todayDisplay = useSyncExternalStore(
+    subscribeNoop,
+    () => formatVnDisplayDate(),
+    getServerEmptyDate
+  );
 
   const persistDismissal = useCallback(() => {
     if (!isRenderable) return;
-    writeDismissedSignature(signature);
-  }, [isRenderable, signature]);
+    const token = buildAnnouncementDismissToken(
+      { title: trimmedTitle, content_md: trimmedContent, frequency },
+      getVnTodayKey()
+    );
+    writeDismissedToken(token, frequency);
+  }, [isRenderable, trimmedTitle, trimmedContent, frequency]);
 
   const openModal = useCallback(() => {
     const dialog = dialogRef.current;
@@ -185,7 +246,11 @@ export function GlobalBroadcastModal({
   useEffect(() => {
     if (!isRenderable) return;
 
-    if (readDismissedSignature() !== signature) {
+    const currentToken = buildAnnouncementDismissToken(
+      { title: trimmedTitle, content_md: trimmedContent, frequency },
+      getVnTodayKey()
+    );
+    if (readDismissedToken(frequency) !== currentToken) {
       openModal();
     }
 
@@ -197,7 +262,7 @@ export function GlobalBroadcastModal({
     return () => {
       window.removeEventListener(GLOBAL_BROADCAST_OPEN_EVENT, handleManualOpen);
     };
-  }, [isRenderable, signature, openModal]);
+  }, [isRenderable, frequency, baseSig, trimmedTitle, trimmedContent, openModal]);
 
   if (!isRenderable) {
     return null;
@@ -216,6 +281,7 @@ export function GlobalBroadcastModal({
     <dialog
       ref={dialogRef}
       aria-labelledby={titleId}
+      data-testid="daily-announcement-dialog"
       onClose={persistDismissal}
       className={`m-auto w-[calc(100vw-2rem)] max-w-lg rounded-2xl border bg-[var(--bg-secondary)] p-0 text-[var(--text-primary)] shadow-2xl shadow-black/80 ${theme.accentBorderClass}`}
     >
@@ -225,18 +291,35 @@ export function GlobalBroadcastModal({
         >
           <div className="flex items-start justify-between gap-3">
             <div className="min-w-0 space-y-2">
-              <span
-                className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-0.5 font-mono text-[11px] font-semibold uppercase tracking-wider ${theme.badgeClass}`}
-              >
-                <LevelIcon className={`h-3.5 w-3.5 ${theme.iconClass}`} aria-hidden="true" />
-                <span>{theme.badgeLabel}</span>
-              </span>
+              <div className="flex flex-wrap items-center gap-2">
+                <span
+                  className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-0.5 font-mono text-[11px] font-semibold uppercase tracking-wider ${theme.badgeClass}`}
+                >
+                  <LevelIcon
+                    className={`h-3.5 w-3.5 ${theme.iconClass}`}
+                    aria-hidden="true"
+                  />
+                  <span>{theme.badgeLabel}</span>
+                </span>
+
+                {showDateBadge && (
+                  <span className="inline-flex items-center gap-1 rounded-full border border-white/10 bg-[var(--bg-primary)] px-2.5 py-0.5 font-mono text-[11px] font-medium text-zinc-300">
+                    <CalendarDays
+                      className="h-3 w-3 text-zinc-400"
+                      aria-hidden="true"
+                    />
+                    <span>
+                      Hôm nay{todayDisplay ? ` · ${todayDisplay}` : ""}
+                    </span>
+                  </span>
+                )}
+              </div>
 
               <h2
                 id={titleId}
                 className="text-lg font-bold tracking-tight text-[var(--text-primary)] sm:text-xl"
               >
-                {trimmedTitle || "Thông báo từ Ban Quản Trị"}
+                {trimmedTitle || "Thông báo hằng ngày"}
               </h2>
             </div>
 
@@ -287,10 +370,11 @@ export function GlobalBroadcastModal({
           <button
             ref={ackButtonRef}
             type="button"
+            data-testid="daily-announcement-ack"
             onClick={dismissAndClose}
             className="inline-flex min-h-10 items-center justify-center rounded-xl bg-gradient-to-r from-[var(--accent-primary)] to-[var(--accent-secondary)] px-4 py-2 text-xs font-semibold text-white transition-opacity hover:opacity-95"
           >
-            Đã hiểu / Đóng
+            {frequency === "daily" ? "Đã xem hôm nay" : "Đã hiểu / Đóng"}
           </button>
         </footer>
       </div>

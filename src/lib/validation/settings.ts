@@ -410,12 +410,19 @@ export const BankInfoSettingsSchema = z.object({
 });
 
 export const GlobalAnnouncementSchema = z.object({
-  enabled: z.boolean().default(false),
-  title: z.string().trim().max(120).default("Thông báo từ Ban Quản Trị"),
-  content_md: z.string().max(5000).default(""),
+  enabled: z.boolean().default(true),
+  title: z.string().trim().max(120).default("Thông báo hằng ngày"),
+  content_md: z
+    .string()
+    .max(5000)
+    .default(
+      "- Khung giờ trực duyệt đơn & nạp ví VietQR: **08:00 – 23:00 (GMT+7)** hằng ngày.\n- Nạp ví mệnh giá chẵn **10.000 ₫, 20.000 ₫, 50.000 ₫...** kèm mã số đơn 9 chữ số tự động.\n- Cần hỗ trợ đơn hàng, mở **Chat hỗ trợ trực tiếp** gửi kèm chữ, số mã đơn và hình ảnh."
+    ),
   level: z.enum(["info", "promo", "warning"]).default("info"),
-  cta_label: z.string().trim().max(60).default(""),
-  cta_href: SafeHrefSchema.default(""),
+  frequency: z.enum(["daily", "once", "every_visit"]).default("daily"),
+  show_date_badge: z.boolean().default(true),
+  cta_label: z.string().trim().max(60).default("Khám phá Cửa hàng"),
+  cta_href: SafeHrefSchema.default("/store"),
 });
 
 export const FaqItemSchema = z.object({
@@ -484,12 +491,15 @@ export const DEFAULT_BANK_INFO_SETTINGS = {
 };
 
 export const DEFAULT_GLOBAL_ANNOUNCEMENT_SETTINGS = {
-  enabled: false,
-  title: "Thông báo từ Ban Quản Trị",
-  content_md: "",
+  enabled: true,
+  title: "Thông báo hằng ngày",
+  content_md:
+    "- Khung giờ trực duyệt đơn & nạp ví VietQR: **08:00 – 23:00 (GMT+7)** hằng ngày.\n- Nạp ví mệnh giá chẵn **10.000 ₫, 20.000 ₫, 50.000 ₫...** kèm mã số đơn 9 chữ số tự động.\n- Cần hỗ trợ đơn hàng, mở **Chat hỗ trợ trực tiếp** gửi kèm chữ, số mã đơn và hình ảnh.",
   level: "info" as const,
-  cta_label: "",
-  cta_href: "",
+  frequency: "daily" as const,
+  show_date_badge: true,
+  cta_label: "Khám phá Cửa hàng",
+  cta_href: "/store",
 };
 
 export const DEFAULT_FAQ_ITEMS: z.infer<typeof FaqItemSchema>[] = [

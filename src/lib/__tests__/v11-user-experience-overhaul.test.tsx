@@ -17,6 +17,7 @@ vi.mock("next/navigation", () => ({
   useSearchParams: () => new URLSearchParams(),
 }));
 
+import { AdminDailyAnnouncementCard } from "@/components/admin/AdminDailyAnnouncementCard";
 import { RegisterForm } from "@/app/(auth)/_components/RegisterForm";
 import { InlineQuickAuth } from "@/components/auth/InlineQuickAuth";
 import { DepositClient } from "@/components/member/DepositClient";
@@ -27,6 +28,10 @@ import { OrderInvoiceClient } from "@/components/member/OrderInvoiceClient";
 import { TicketThreadClient } from "@/components/member/TicketThreadClient";
 import { WalletLedgerSection } from "@/components/member/WalletLedgerSection";
 import { AccountDropdownMenu } from "@/components/shared/AccountDropdownMenu";
+import {
+  GlobalBroadcastModal,
+  buildAnnouncementDismissToken,
+} from "@/components/shared/GlobalBroadcastModal";
 import { StoreFooter } from "@/components/shared/StoreFooter";
 import { StoreHeader } from "@/components/shared/StoreHeader";
 import {
@@ -45,7 +50,11 @@ import {
   DEPOSIT_STEP_VND,
   createDepositAmountSchema,
 } from "@/lib/validation/payment";
-import { DEFAULT_BANK_INFO_SETTINGS } from "@/lib/validation/settings";
+import {
+  DEFAULT_BANK_INFO_SETTINGS,
+  DEFAULT_GLOBAL_ANNOUNCEMENT_SETTINGS,
+  GlobalAnnouncementSchema,
+} from "@/lib/validation/settings";
 import { TICKET_CATEGORY_LABELS } from "@/lib/validation/ticket";
 
 const ROOT = process.cwd();
@@ -656,5 +665,61 @@ describe("v11.0 User Experience Overhaul (Navigation, Merged Vault/Wallet, Leade
     expect(homeSource).toContain("HomeLoopMarquee");
     expect(homeSource).toContain("Sản phẩm thịnh hành");
     expect(homeSource).toContain("Top User Nổi Bật");
+  });
+
+  it("7. Daily Announcement: schema defaults, daily dismissal rotation by VN date/content, user popup & Admin editor", () => {
+    const parsed = GlobalAnnouncementSchema.parse({
+      title: "Thông báo hằng ngày",
+      content_md: "Nạp ví VietQR trực **08:00–23:00**.",
+    });
+    expect(parsed.frequency).toBe("daily");
+    expect(parsed.show_date_badge).toBe(true);
+    expect(parsed.enabled).toBe(true);
+
+    const day1Token = buildAnnouncementDismissToken(parsed, "2026-12-02");
+    const day2Token = buildAnnouncementDismissToken(parsed, "2026-12-03");
+    expect(day1Token).not.toBe(day2Token);
+    expect(day1Token.startsWith("daily::2026-12-02::")).toBe(true);
+
+    const editedSameDay = buildAnnouncementDismissToken(
+      { ...parsed, content_md: "Cập nhật khuyến mãi tối!" },
+      "2026-12-02"
+    );
+    expect(editedSameDay).not.toBe(day1Token);
+
+    const onceDay1 = buildAnnouncementDismissToken(
+      { ...parsed, frequency: "once" },
+      "2026-12-02"
+    );
+    const onceDay2 = buildAnnouncementDismissToken(
+      { ...parsed, frequency: "once" },
+      "2026-12-03"
+    );
+    expect(onceDay1).toBe(onceDay2);
+    expect(onceDay1.startsWith("once::")).toBe(true);
+
+    const visitToken = buildAnnouncementDismissToken(
+      { ...parsed, frequency: "every_visit" },
+      "2026-12-02"
+    );
+    expect(visitToken.startsWith("session::")).toBe(true);
+
+    const modalHtml = renderToStaticMarkup(
+      React.createElement(GlobalBroadcastModal, {
+        announcement: DEFAULT_GLOBAL_ANNOUNCEMENT_SETTINGS,
+      })
+    );
+    expect(modalHtml).toContain('data-testid="daily-announcement-dialog"');
+    expect(modalHtml).toContain("Hôm nay");
+    expect(modalHtml).toContain("Đã xem hôm nay");
+
+    const adminCardHtml = renderToStaticMarkup(
+      React.createElement(AdminDailyAnnouncementCard, {
+        initialAnnouncement: DEFAULT_GLOBAL_ANNOUNCEMENT_SETTINGS,
+      })
+    );
+    expect(adminCardHtml).toContain('data-testid="admin-daily-announcement-card"');
+    expect(adminCardHtml).toContain("Thông báo hằng ngày");
+    expect(adminCardHtml).toContain("Chỉnh sửa nội dung");
   });
 });

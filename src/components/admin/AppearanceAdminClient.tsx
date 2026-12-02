@@ -765,11 +765,10 @@ export function AppearanceAdminClient({
                 <Bell className="h-5 w-5 text-[#8B5CF6]" />
                 <div>
                   <h2 className="text-base font-bold text-[#FAFAFA]">
-                    Thông báo tổng toàn trang (Global Broadcast)
+                    Thông báo hằng ngày &amp; Bảng tin toàn trang
                   </h2>
                   <p className="text-[11px] text-slate-400">
-                    Hiển thị hộp thông báo nổi bật trên toàn hệ thống cho tất cả
-                    khách truy cập (có hỗ trợ Markdown &amp; nút CTA).
+                    Hiển thị hộp thông báo tự động theo ngày (hoặc mỗi lần đổi nội dung) cho tất cả khách truy cập, hỗ trợ Markdown &amp; nút CTA.
                   </p>
                 </div>
               </div>
@@ -783,21 +782,56 @@ export function AppearanceAdminClient({
               </button>
             </div>
 
-            <label className="flex items-center gap-2 rounded-xl border border-white/10 bg-[#09090B] p-3 font-medium text-slate-200">
-              <input
-                type="checkbox"
-                checked={globalAnnouncement.enabled}
-                onChange={(e) =>
-                  setGlobalAnnouncement((prev) => ({
-                    ...prev,
-                    enabled: e.target.checked,
-                  }))
-                }
-              />
-              <span>Bật Thông báo tổng toàn trang</span>
-            </label>
+            <div className="grid gap-3 sm:grid-cols-2">
+              <label className="flex items-center gap-2 rounded-xl border border-white/10 bg-[#09090B] p-3 font-medium text-slate-200">
+                <input
+                  type="checkbox"
+                  checked={globalAnnouncement.enabled}
+                  onChange={(e) =>
+                    setGlobalAnnouncement((prev) => ({
+                      ...prev,
+                      enabled: e.target.checked,
+                    }))
+                  }
+                />
+                <span>Bật Thông báo hằng ngày</span>
+              </label>
 
-            <div className="grid gap-4 sm:grid-cols-2">
+              <label className="flex items-center gap-2 rounded-xl border border-white/10 bg-[#09090B] p-3 font-medium text-slate-200">
+                <input
+                  type="checkbox"
+                  checked={globalAnnouncement.show_date_badge !== false}
+                  onChange={(e) =>
+                    setGlobalAnnouncement((prev) => ({
+                      ...prev,
+                      show_date_badge: e.target.checked,
+                    }))
+                  }
+                />
+                <span>Hiện huy hiệu &ldquo;Hôm nay · DD/MM/YYYY&rdquo;</span>
+              </label>
+            </div>
+
+            <div className="grid gap-4 sm:grid-cols-3">
+              <div className="space-y-1">
+                <label className="block font-medium text-slate-200">
+                  Tần suất hiển thị
+                </label>
+                <select
+                  value={globalAnnouncement.frequency ?? "daily"}
+                  onChange={(e) =>
+                    setGlobalAnnouncement((prev) => ({
+                      ...prev,
+                      frequency: e.target.value as "daily" | "once" | "every_visit",
+                    }))
+                  }
+                  className="w-full rounded-xl border border-white/10 bg-[#09090B] px-3 py-2 text-[#FAFAFA]"
+                >
+                  <option value="daily">Mỗi ngày 1 lần (Hằng ngày)</option>
+                  <option value="once">1 lần khi đổi nội dung</option>
+                  <option value="every_visit">Mỗi phiên mở web</option>
+                </select>
+              </div>
               <div className="space-y-1">
                 <label className="block font-medium text-slate-200">
                   Mức độ hiển thị
@@ -831,7 +865,7 @@ export function AppearanceAdminClient({
                       title: e.target.value,
                     }))
                   }
-                  placeholder="Thông báo từ Ban Quản Trị"
+                  placeholder="Thông báo hằng ngày"
                   className="w-full rounded-xl border border-white/10 bg-[#09090B] px-3 py-2 text-[#FAFAFA]"
                 />
               </div>
