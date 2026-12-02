@@ -1,12 +1,9 @@
 "use client";
 
 import {
-  AlertTriangle,
   Bell,
   Building2,
-  Check,
   CheckCircle2,
-  Copy,
   Globe,
   Image as ImageIcon,
   Link2,
@@ -20,7 +17,6 @@ import {
   Trash2,
   Upload,
   X,
-  Zap,
 } from "lucide-react";
 import Image from "next/image";
 import Link from "next/link";
@@ -97,11 +93,9 @@ function isSafePreviewUrl(value: string): boolean {
 export function SettingsAdminClient({
   initialSettings,
   initialAlertSettings = DEFAULT_ALERT_SETTINGS,
-  bankWebhookStatus,
 }: SettingsAdminClientProps) {
   const router = useRouter();
   const [isPending, startTransition] = useTransition();
-  const [copiedWebhook, setCopiedWebhook] = useState(false);
   const [uploadingAsset, setUploadingAsset] = useState<
     "logo" | "qr" | "favicon" | "og" | null
   >(null);
@@ -250,21 +244,21 @@ export function SettingsAdminClient({
   };
 
   const SETTINGS_TABS = [
-    { key: "general", label: "1. Thương hiệu & Chung" },
-    { key: "payment", label: "2. Ngân hàng VietQR & Hạn mức nạp" },
-    { key: "footer", label: "3. Chân trang (Footer)" },
-    { key: "policies", label: "4. Điều khoản & Chính sách" },
-    { key: "alerts", label: "5. Bot Cảnh báo (Telegram / Discord)" },
+    { key: "general", label: "1. Thương hiệu" },
+    { key: "payment", label: "2. Ngân hàng VietQR" },
+    { key: "footer", label: "3. Chân trang" },
+    { key: "policies", label: "4. Chính sách" },
+    { key: "alerts", label: "5. Bot Cảnh báo" },
   ] as const;
 
   return (
     <div className="space-y-6">
       <div>
         <h1 className="text-2xl font-bold tracking-tight text-[#FAFAFA]">
-          Cài đặt Hệ thống, Thanh toán &amp; Chính sách
+          Cài đặt Hệ thống &amp; Ngân hàng VietQR
         </h1>
         <p className="text-xs text-zinc-400">
-          Quản lý thương hiệu, tài khoản ngân hàng &amp; QR, hạn mức nạp ví, Bot cảnh báo Telegram/Discord, chân trang và chính sách.
+          Quản lý thương hiệu, tài khoản nhận chuyển khoản VietQR (duyệt tay), hạn mức nạp ví, Bot cảnh báo, chân trang và chính sách.
         </p>
       </div>
 
@@ -437,150 +431,6 @@ export function SettingsAdminClient({
           </div>
 
           <div className="grid gap-4 sm:grid-cols-2">
-            <div className="space-y-2.5 rounded-xl border border-white/10 bg-[#09090B] p-4">
-              <div className="flex items-center justify-between gap-2">
-                <div className="flex items-center gap-2">
-                  <Globe className="h-4 w-4 text-[#8B5CF6]" />
-                  <span className="font-semibold text-slate-200">
-                    Favicon trình duyệt (favicon_url)
-                  </span>
-                </div>
-                {faviconUrl.trim() !== "" && (
-                  <button
-                    type="button"
-                    onClick={() => setFaviconUrl("")}
-                    className="inline-flex items-center gap-1 rounded-lg border border-red-500/30 bg-red-500/10 px-2 py-0.5 text-[11px] text-red-200 hover:bg-red-500/20"
-                  >
-                    <Trash2 className="h-3 w-3" />
-                    <span>Xóa</span>
-                  </button>
-                )}
-              </div>
-              <div className="flex items-center gap-3">
-                <div className="flex h-11 w-11 shrink-0 items-center justify-center overflow-hidden rounded-xl border border-white/10 bg-[#121217]">
-                  {isSafePreviewUrl(faviconUrl) ? (
-                    <Image
-                      src={faviconUrl.trim()}
-                      alt="Xem trước favicon"
-                      width={44}
-                      height={44}
-                      unoptimized
-                      className="h-full w-full object-contain"
-                    />
-                  ) : (
-                    <Globe className="h-5 w-5 text-slate-500" />
-                  )}
-                </div>
-                <div className="min-w-0 flex-1 space-y-2">
-                  <input
-                    type="text"
-                    value={faviconUrl}
-                    onChange={(e) => setFaviconUrl(e.target.value)}
-                    placeholder="https://... hoặc /favicon.ico"
-                    className="w-full rounded-xl border border-white/10 bg-[#121217] px-3 py-1.5 font-mono text-[#FAFAFA]"
-                  />
-                  <label className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl border border-white/15 bg-[#121217] px-2.5 py-1.5 text-[11px] font-medium text-slate-200 hover:border-[#8B5CF6]/50">
-                    {uploadingAsset === "favicon" ? (
-                      <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                    ) : (
-                      <Upload className="h-3.5 w-3.5" />
-                    )}
-                    <span>Tải Favicon</span>
-                    <input
-                      type="file"
-                      accept="image/jpeg,image/png,image/webp,image/gif"
-                      className="hidden"
-                      disabled={uploadingAsset !== null}
-                      onChange={(e) => {
-                        const f = e.target.files?.[0];
-                        void uploadBrandImage(
-                          "favicon",
-                          "brand/favicon",
-                          f,
-                          "Đã tải Favicon lên bucket public-media. Nhớ bấm Lưu cài đặt hệ thống để áp dụng.",
-                          (publicUrl) => setFaviconUrl(publicUrl)
-                        );
-                        e.target.value = "";
-                      }}
-                    />
-                  </label>
-                </div>
-              </div>
-            </div>
-
-            <div className="space-y-2.5 rounded-xl border border-white/10 bg-[#09090B] p-4">
-              <div className="flex items-center justify-between gap-2">
-                <div className="flex items-center gap-2">
-                  <ImageIcon className="h-4 w-4 text-[#3B82F6]" />
-                  <span className="font-semibold text-slate-200">
-                    Ảnh chia sẻ MXH / OpenGraph (og_image_url)
-                  </span>
-                </div>
-                {ogImageUrl.trim() !== "" && (
-                  <button
-                    type="button"
-                    onClick={() => setOgImageUrl("")}
-                    className="inline-flex items-center gap-1 rounded-lg border border-red-500/30 bg-red-500/10 px-2 py-0.5 text-[11px] text-red-200 hover:bg-red-500/20"
-                  >
-                    <Trash2 className="h-3 w-3" />
-                    <span>Xóa</span>
-                  </button>
-                )}
-              </div>
-              <div className="flex items-center gap-3">
-                <div className="flex h-11 w-16 shrink-0 items-center justify-center overflow-hidden rounded-xl border border-white/10 bg-[#121217]">
-                  {isSafePreviewUrl(ogImageUrl) ? (
-                    <Image
-                      src={ogImageUrl.trim()}
-                      alt="Xem trước ảnh chia sẻ MXH"
-                      width={64}
-                      height={44}
-                      unoptimized
-                      className="h-full w-full object-cover"
-                    />
-                  ) : (
-                    <ImageIcon className="h-5 w-5 text-slate-500" />
-                  )}
-                </div>
-                <div className="min-w-0 flex-1 space-y-2">
-                  <input
-                    type="text"
-                    value={ogImageUrl}
-                    onChange={(e) => setOgImageUrl(e.target.value)}
-                    placeholder="https://... (ảnh thumbnail 1200×630 khi gửi link)"
-                    className="w-full rounded-xl border border-white/10 bg-[#121217] px-3 py-1.5 font-mono text-[#FAFAFA]"
-                  />
-                  <label className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl border border-white/15 bg-[#121217] px-2.5 py-1.5 text-[11px] font-medium text-slate-200 hover:border-[#3B82F6]/50">
-                    {uploadingAsset === "og" ? (
-                      <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                    ) : (
-                      <Upload className="h-3.5 w-3.5" />
-                    )}
-                    <span>Tải ảnh OpenGraph</span>
-                    <input
-                      type="file"
-                      accept="image/jpeg,image/png,image/webp,image/gif"
-                      className="hidden"
-                      disabled={uploadingAsset !== null}
-                      onChange={(e) => {
-                        const f = e.target.files?.[0];
-                        void uploadBrandImage(
-                          "og",
-                          "brand/og",
-                          f,
-                          "Đã tải ảnh OpenGraph lên bucket public-media. Nhớ bấm Lưu cài đặt hệ thống để áp dụng.",
-                          (publicUrl) => setOgImageUrl(publicUrl)
-                        );
-                        e.target.value = "";
-                      }}
-                    />
-                  </label>
-                </div>
-              </div>
-            </div>
-          </div>
-
-          <div className="grid gap-4 sm:grid-cols-2">
             <div className="space-y-1">
               <label className="block font-medium text-slate-200">
                 Tên cửa hàng
@@ -629,95 +479,171 @@ export function SettingsAdminClient({
               />
             </div>
           </div>
+
+          <details className="rounded-xl border border-white/10 bg-[#09090B] p-4">
+            <summary className="cursor-pointer font-semibold text-slate-200 hover:text-white">
+              Tùy chọn nâng cao: Favicon &amp; Ảnh chia sẻ MXH (OpenGraph)
+            </summary>
+            <div className="mt-4 grid gap-4 sm:grid-cols-2">
+              <div className="space-y-2.5 rounded-xl border border-white/10 bg-[#121217] p-4">
+                <div className="flex items-center justify-between gap-2">
+                  <div className="flex items-center gap-2">
+                    <Globe className="h-4 w-4 text-[#8B5CF6]" />
+                    <span className="font-semibold text-slate-200">
+                      Favicon trình duyệt (favicon_url)
+                    </span>
+                  </div>
+                  {faviconUrl.trim() !== "" && (
+                    <button
+                      type="button"
+                      onClick={() => setFaviconUrl("")}
+                      className="inline-flex items-center gap-1 rounded-lg border border-red-500/30 bg-red-500/10 px-2 py-0.5 text-[11px] text-red-200 hover:bg-red-500/20"
+                    >
+                      <Trash2 className="h-3 w-3" />
+                      <span>Xóa</span>
+                    </button>
+                  )}
+                </div>
+                <div className="flex items-center gap-3">
+                  <div className="flex h-11 w-11 shrink-0 items-center justify-center overflow-hidden rounded-xl border border-white/10 bg-[#09090B]">
+                    {isSafePreviewUrl(faviconUrl) ? (
+                      <Image
+                        src={faviconUrl.trim()}
+                        alt="Xem trước favicon"
+                        width={44}
+                        height={44}
+                        unoptimized
+                        className="h-full w-full object-contain"
+                      />
+                    ) : (
+                      <Globe className="h-5 w-5 text-slate-500" />
+                    )}
+                  </div>
+                  <div className="min-w-0 flex-1 space-y-2">
+                    <input
+                      type="text"
+                      value={faviconUrl}
+                      onChange={(e) => setFaviconUrl(e.target.value)}
+                      placeholder="https://... hoặc /favicon.ico"
+                      className="w-full rounded-xl border border-white/10 bg-[#09090B] px-3 py-1.5 font-mono text-[#FAFAFA]"
+                    />
+                    <label className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl border border-white/15 bg-[#09090B] px-2.5 py-1.5 text-[11px] font-medium text-slate-200 hover:border-[#8B5CF6]/50">
+                      {uploadingAsset === "favicon" ? (
+                        <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                      ) : (
+                        <Upload className="h-3.5 w-3.5" />
+                      )}
+                      <span>Tải Favicon</span>
+                      <input
+                        type="file"
+                        accept="image/jpeg,image/png,image/webp,image/gif"
+                        className="hidden"
+                        disabled={uploadingAsset !== null}
+                        onChange={(e) => {
+                          const f = e.target.files?.[0];
+                          void uploadBrandImage(
+                            "favicon",
+                            "brand/favicon",
+                            f,
+                            "Đã tải Favicon lên bucket public-media. Nhớ bấm Lưu cài đặt hệ thống để áp dụng.",
+                            (publicUrl) => setFaviconUrl(publicUrl)
+                          );
+                          e.target.value = "";
+                        }}
+                      />
+                    </label>
+                  </div>
+                </div>
+              </div>
+
+              <div className="space-y-2.5 rounded-xl border border-white/10 bg-[#121217] p-4">
+                <div className="flex items-center justify-between gap-2">
+                  <div className="flex items-center gap-2">
+                    <ImageIcon className="h-4 w-4 text-[#3B82F6]" />
+                    <span className="font-semibold text-slate-200">
+                      Ảnh chia sẻ MXH / OpenGraph (og_image_url)
+                    </span>
+                  </div>
+                  {ogImageUrl.trim() !== "" && (
+                    <button
+                      type="button"
+                      onClick={() => setOgImageUrl("")}
+                      className="inline-flex items-center gap-1 rounded-lg border border-red-500/30 bg-red-500/10 px-2 py-0.5 text-[11px] text-red-200 hover:bg-red-500/20"
+                    >
+                      <Trash2 className="h-3 w-3" />
+                      <span>Xóa</span>
+                    </button>
+                  )}
+                </div>
+                <div className="flex items-center gap-3">
+                  <div className="flex h-11 w-16 shrink-0 items-center justify-center overflow-hidden rounded-xl border border-white/10 bg-[#09090B]">
+                    {isSafePreviewUrl(ogImageUrl) ? (
+                      <Image
+                        src={ogImageUrl.trim()}
+                        alt="Xem trước ảnh chia sẻ MXH"
+                        width={64}
+                        height={44}
+                        unoptimized
+                        className="h-full w-full object-cover"
+                      />
+                    ) : (
+                      <ImageIcon className="h-5 w-5 text-slate-500" />
+                    )}
+                  </div>
+                  <div className="min-w-0 flex-1 space-y-2">
+                    <input
+                      type="text"
+                      value={ogImageUrl}
+                      onChange={(e) => setOgImageUrl(e.target.value)}
+                      placeholder="https://... (ảnh thumbnail 1200×630 khi gửi link)"
+                      className="w-full rounded-xl border border-white/10 bg-[#09090B] px-3 py-1.5 font-mono text-[#FAFAFA]"
+                    />
+                    <label className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl border border-white/15 bg-[#09090B] px-2.5 py-1.5 text-[11px] font-medium text-slate-200 hover:border-[#3B82F6]/50">
+                      {uploadingAsset === "og" ? (
+                        <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                      ) : (
+                        <Upload className="h-3.5 w-3.5" />
+                      )}
+                      <span>Tải ảnh OpenGraph</span>
+                      <input
+                        type="file"
+                        accept="image/jpeg,image/png,image/webp,image/gif"
+                        className="hidden"
+                        disabled={uploadingAsset !== null}
+                        onChange={(e) => {
+                          const f = e.target.files?.[0];
+                          void uploadBrandImage(
+                            "og",
+                            "brand/og",
+                            f,
+                            "Đã tải ảnh OpenGraph lên bucket public-media. Nhớ bấm Lưu cài đặt hệ thống để áp dụng.",
+                            (publicUrl) => setOgImageUrl(publicUrl)
+                          );
+                          e.target.value = "";
+                        }}
+                      />
+                    </label>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </details>
           </section>
         )}
 
         {activeTab === "payment" && (
           <div className="space-y-6">
-            {/* Read-only Masked Auto-Bank Webhook Status Card */}
-            {bankWebhookStatus && (
-              <section
-                aria-label="Trạng thái Ngân hàng tự động SePay Casso"
-                className="space-y-4 rounded-2xl border border-white/[0.08] bg-[#121217] p-5 sm:p-6"
-              >
-                <div className="flex flex-wrap items-center justify-between gap-3 border-b border-white/[0.08] pb-3">
-                  <div className="flex items-center gap-2">
-                    <Zap className="h-5 w-5 text-emerald-400" />
-                    <div>
-                      <h2 className="text-base font-bold text-[#FAFAFA]">
-                        Ngân hàng tự động · Webhook (SePay / Casso)
-                      </h2>
-                      <p className="text-xs text-zinc-400">
-                        Khi khách chuyển khoản VietQR kèm mã <span className="font-mono text-zinc-200">HLOI XXXXXX</span>, Webhook tự động khớp giao dịch và cộng số dư ví sau vài giây.
-                      </p>
-                    </div>
-                  </div>
-
-                  <span
-                    className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-xs font-semibold ${
-                      bankWebhookStatus.configured
-                        ? "border-emerald-500/30 bg-emerald-500/10 text-emerald-300"
-                        : "border-amber-500/30 bg-amber-500/10 text-amber-200"
-                    }`}
-                  >
-                    {bankWebhookStatus.configured ? (
-                      <ShieldCheck className="h-3.5 w-3.5" />
-                    ) : (
-                      <AlertTriangle className="h-3.5 w-3.5" />
-                    )}
-                    <span>
-                      {bankWebhookStatus.configured
-                        ? "Đã kích hoạt tự động"
-                        : "Đang chạy duyệt tay"}
-                    </span>
-                  </span>
-                </div>
-
-                <div className="grid gap-3 text-xs sm:grid-cols-3">
-                  <div className="rounded-xl border border-white/[0.08] bg-[#09090B] p-3">
-                    <p className="text-zinc-400">Biến bí mật (Server-only)</p>
-                    <p className="mt-1 font-mono font-semibold text-emerald-300">
-                      {bankWebhookStatus.providerSource ?? "BANK_WEBHOOK_SECRET (Chưa đặt)"}
-                    </p>
-                  </div>
-                  <div className="rounded-xl border border-white/[0.08] bg-[#09090B] p-3 sm:col-span-2">
-                    <div className="flex items-center justify-between gap-2">
-                      <p className="text-zinc-400">Webhook Endpoint URL</p>
-                      <button
-                        type="button"
-                        onClick={() => {
-                          void navigator.clipboard?.writeText(bankWebhookStatus.webhookUrl);
-                          setCopiedWebhook(true);
-                          setTimeout(() => setCopiedWebhook(false), 1800);
-                        }}
-                        className="inline-flex items-center gap-1 rounded-md border border-white/10 bg-[#121217] px-2 py-0.5 text-[11px] font-medium text-zinc-200 hover:border-white/25"
-                      >
-                        {copiedWebhook ? (
-                          <>
-                            <Check className="h-3 w-3 text-emerald-400" />
-                            <span>Đã chép</span>
-                          </>
-                        ) : (
-                          <>
-                            <Copy className="h-3 w-3" />
-                            <span>Copy URL</span>
-                          </>
-                        )}
-                      </button>
-                    </div>
-                    <p className="mt-1 truncate font-mono text-zinc-200">
-                      {bankWebhookStatus.webhookUrl}
-                    </p>
-                  </div>
-                </div>
-
-                {!bankWebhookStatus.configured && (
-                  <p className="rounded-xl border border-white/[0.08] bg-[#09090B] px-3 py-2 text-xs text-zinc-300">
-                    Đặt biến môi trường <span className="font-mono text-white">BANK_WEBHOOK_SECRET</span> (tối thiểu 8 ký tự) trên Render rồi dán URL + API Key / Secure Token vào dashboard SePay hoặc Casso để bật tự động cộng tiền 24/7.
-                  </p>
-                )}
-              </section>
-            )}
+            <div className="flex items-start gap-3 rounded-2xl border border-emerald-500/30 bg-emerald-500/10 p-4 text-xs text-emerald-100">
+              <ShieldCheck className="mt-0.5 h-5 w-5 shrink-0 text-emerald-400" />
+              <div>
+                <p className="font-bold text-emerald-200">
+                  Quy trình Nạp ví Duyệt thủ công qua VietQR kèm mã đơn
+                </p>
+                <p className="mt-0.5 leading-relaxed text-emerald-100/85">
+                  Khách tạo lệnh nạp trong trang Ví → quét mã VietQR gắn sẵn số tiền &amp; nội dung <span className="font-mono font-semibold text-white">HLOI XXXXXX</span> → Admin kiểm tra sao kê và bấm <strong>Duyệt cộng tiền</strong> tại Trung tâm Duyệt hoặc mục Nạp ví.
+                </p>
+              </div>
+            </div>
 
             <section className="space-y-4 rounded-2xl border border-white/[0.08] bg-[#121217] p-5 sm:p-6">
               <div className="flex items-center gap-2 border-b border-white/[0.08] pb-3">
@@ -1030,7 +956,7 @@ export function SettingsAdminClient({
                     copyright_text: e.target.value,
                   }))
                 }
-                placeholder="Giao License Key tự động 24/7."
+                placeholder="Duyệt đơn & bàn giao trực tiếp qua ví · Hỗ trợ 08:00–23:00 (GMT+7)."
                 className="w-full rounded-xl border border-white/10 bg-[#09090B] px-3 py-2 text-[#FAFAFA]"
               />
             </div>

@@ -3,8 +3,9 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { Suspense, type ReactNode } from "react";
 import Loading from "@/app/loading";
-import { AdminNav } from "@/components/admin/AdminNav";
-import { getAdminPageAccessOrRedirect } from "@/lib/auth/guards";
+import { AdminNav, type AdminNavPendingCounts } from "@/components/admin/AdminNav";
+import { evaluateStaffAccess, getAdminPageAccessOrRedirect } from "@/lib/auth/guards";
+import { tryCreateClient } from "@/lib/supabase/server";
 
 export const metadata: Metadata = {
   robots: {
@@ -58,11 +59,60 @@ async function AdminGate({ children }: { children: ReactNode }) {
     );
   }
 
+  const canOrders = evaluateStaffAccess(access.ctx.profile, "manage_orders").ok;
+  const canDeposits = evaluateStaffAccess(
+    access.ctx.profile,
+    "manage_deposits"
+  ).ok;
+  const pendingCounts: AdminNavPendingCounts = {
+    orders: 0,
+    deposits: 0,
+    tickets: 0,
+  };
+
+  if (canOrders || canDeposits) {
+    const supabase = await tryCreateClient();
+    if (supabase) {
+      const [ordersCountRes, depositsCountRes, ticketsCountRes] =
+        await Promise.all([
+          canOrders
+            ? supabase
+                .from("orders")
+                .select("id", { count: "exact", head: true })
+                .in("status", ["pending_approval", "in_progress"])
+            : Promise.resolve({ count: 0, error: null }),
+          canDeposits
+            ? supabase
+                .from("deposits")
+                .select("id", { count: "exact", head: true })
+                .eq("status", "pending")
+            : Promise.resolve({ count: 0, error: null }),
+          canOrders
+            ? supabase
+                .from("support_tickets")
+                .select("id", { count: "exact", head: true })
+                .in("status", ["open", "member_replied"])
+            : Promise.resolve({ count: 0, error: null }),
+        ]);
+
+      pendingCounts.orders = !ordersCountRes.error
+        ? (ordersCountRes.count ?? 0)
+        : 0;
+      pendingCounts.deposits = !depositsCountRes.error
+        ? (depositsCountRes.count ?? 0)
+        : 0;
+      pendingCounts.tickets = !ticketsCountRes.error
+        ? (ticketsCountRes.count ?? 0)
+        : 0;
+    }
+  }
+
   return (
     <div className="min-h-dvh bg-[#09090B] text-[#FAFAFA]">
       <AdminNav
         role={access.ctx.profile.role}
         email={`@${access.ctx.username}`}
+        pendingCounts={pendingCounts}
       />
 
       <div className="min-w-0 lg:pl-64">

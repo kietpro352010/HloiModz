@@ -3,7 +3,6 @@ import { DepositClient } from "@/components/member/DepositClient";
 import { ErrorState } from "@/components/shared/ErrorState";
 import { PageSectionSkeleton } from "@/components/shared/PageSectionSkeleton";
 import { requireUserOrRedirect } from "@/lib/auth/guards";
-import { isBankWebhookConfigured } from "@/lib/payments/bank-webhook";
 import { getSiteSettings } from "@/lib/settings/site-settings";
 import { tryCreateClient } from "@/lib/supabase/server";
 
@@ -29,7 +28,6 @@ async function DepositContent({
     tryCreateClient(),
     searchParamsPromise,
   ]);
-  const bankWebhookConfigured = isBankWebhookConfigured();
   const initialRequestedAmount = parseRequestedAmount(
     sp.amount,
     settings.deposit_min_vnd,
@@ -80,7 +78,7 @@ async function DepositContent({
         initialBalance={ctx.profile.balance}
         minAmount={settings.deposit_min_vnd}
         maxAmount={settings.deposit_max_vnd}
-        bankWebhookConfigured={bankWebhookConfigured}
+        bankWebhookConfigured={false}
         bankInfo={settings.bank_info}
         initialDeposits={deposits ?? []}
         initialRequestedAmount={initialRequestedAmount}

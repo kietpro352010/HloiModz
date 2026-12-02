@@ -67,7 +67,8 @@ async function OrdersAdminContent({
 
   const q = readParam(params, "q").slice(0, 100);
   const rawStatus = readParam(params, "status");
-  const statusFilter: OrderStatus | "" =
+  const statusFilter: OrderStatus | "actionable" | "" =
+    rawStatus === "actionable" ||
     rawStatus === "pending_approval" ||
     rawStatus === "in_progress" ||
     rawStatus === "completed" ||
@@ -109,7 +110,9 @@ async function OrdersAdminContent({
       }
       query = query.or(orParts.join(","));
     }
-    if (statusFilter) {
+    if (statusFilter === "actionable") {
+      query = query.in("status", ["pending_approval", "in_progress"]);
+    } else if (statusFilter) {
       query = query.eq("status", statusFilter);
     }
     return query;

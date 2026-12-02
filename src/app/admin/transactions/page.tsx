@@ -12,7 +12,6 @@ import {
 import { ErrorState } from "@/components/shared/ErrorState";
 import { evaluateStaffAccess, getAdminPageAccessOrRedirect } from "@/lib/auth/guards";
 import { formatAccountHandle } from "@/lib/auth/username";
-import { isBankWebhookConfigured } from "@/lib/payments/bank-webhook";
 import { tryCreateClient } from "@/lib/supabase/server";
 import type {
   DepositStatus,
@@ -329,7 +328,7 @@ async function TransactionsAdminContent({
       totalPages={clamped.totalPages ?? 1}
       totalItems={totalCount}
       permissions={{ canDeposits, canLedger, canAudit }}
-      bankWebhookConfigured={isBankWebhookConfigured()}
+      bankWebhookConfigured={false}
       deposits={deposits}
       ledger={ledger}
       auditLogs={auditLogs}

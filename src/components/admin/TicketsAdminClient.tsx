@@ -353,6 +353,23 @@ export function TicketsAdminClient({
                   onSubmit={handleReply}
                   className="space-y-3 border-t border-white/10 pt-4 text-xs"
                 >
+                  <div className="flex flex-wrap gap-1.5">
+                    {[
+                      "Đã tiếp nhận yêu cầu của bạn và đang kiểm tra chi tiết.",
+                      "Đã kiểm tra lỗi và cấp lại thông tin/mã mới trong đơn hàng.",
+                      "Vấn đề đã được hỗ trợ hoàn tất, bạn vui lòng kiểm tra lại nhé.",
+                    ].map((tpl) => (
+                      <button
+                        key={tpl}
+                        type="button"
+                        disabled={isPending}
+                        onClick={() => setReplyText(tpl)}
+                        className="rounded-lg border border-white/10 bg-[#09090B] px-2.5 py-1 text-left text-[11px] text-slate-300 transition hover:border-cyan-400/50 hover:text-white"
+                      >
+                        + {tpl.slice(0, 40)}...
+                      </button>
+                    ))}
+                  </div>
                   <textarea
                     rows={3}
                     required
@@ -383,11 +400,21 @@ export function TicketsAdminClient({
                     </div>
                   )}
 
-                  <div className="flex justify-end">
+                  <div className="flex flex-wrap items-center justify-end gap-2">
+                    {selectedTicket.status !== "resolved" && (
+                      <button
+                        type="button"
+                        disabled={isPending}
+                        onClick={() => handleChangeStatus("resolved")}
+                        className="inline-flex items-center gap-1.5 rounded-xl border border-emerald-500/35 bg-emerald-500/15 px-3.5 py-2 font-semibold text-emerald-200 transition hover:bg-emerald-500/25 disabled:opacity-50"
+                      >
+                        <span>Đánh dấu Đã giải quyết</span>
+                      </button>
+                    )}
                     <button
                       type="submit"
                       disabled={isPending || !replyText.trim()}
-                      className="inline-flex items-center gap-2 rounded-xl bg-[#8B5CF6] hover:brightness-110 active:scale-[0.98] px-4 py-2 font-semibold text-white transition hover:brightness-110 disabled:opacity-50"
+                      className="inline-flex items-center gap-2 rounded-xl bg-[#8B5CF6] px-4 py-2 font-semibold text-white transition hover:brightness-110 active:scale-[0.98] disabled:opacity-50"
                     >
                       {isPending ? (
                         <>

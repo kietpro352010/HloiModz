@@ -36,7 +36,7 @@ interface StoreFilterBarProps {
 
 const MODE_OPTIONS: readonly { value: StorePricingMode; label: string }[] = [
   { value: "all", label: "Tất cả sản phẩm" },
-  { value: "paid", label: "Giao ngay & Kho sẵn" },
+  { value: "paid", label: "Sản phẩm & License Key" },
   { value: "service", label: "Dịch vụ theo yêu cầu" },
 ] as const;
 

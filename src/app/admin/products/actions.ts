@@ -57,33 +57,33 @@ export async function upsertProductAction(
     }
 
     const { id, ...rawFields } = parsed.data;
+    const effectiveMode =
+      rawFields.product_mode === "paid_auto"
+        ? "paid_manual"
+        : rawFields.product_mode;
     const isFreeMode =
-      rawFields.product_mode === "free_link" ||
-      rawFields.product_mode === "free_direct";
+      effectiveMode === "free_link" || effectiveMode === "free_direct";
     const supportsSla =
-      rawFields.product_mode === "service" ||
-      rawFields.product_mode === "paid_manual";
+      effectiveMode === "service" || effectiveMode === "paid_manual";
 
     const fields = {
       ...rawFields,
+      product_mode: effectiveMode,
       price: isFreeMode ? 0 : rawFields.price,
       original_price: isFreeMode ? null : rawFields.original_price,
       cost_price: isFreeMode ? 0 : rawFields.cost_price,
       bypass_url:
-        rawFields.product_mode === "free_link" ? rawFields.bypass_url : null,
+        effectiveMode === "free_link" ? rawFields.bypass_url : null,
       free_instruction: isFreeMode ? rawFields.free_instruction : "",
       free_public_code: isFreeMode ? rawFields.free_public_code : null,
       service_fields:
-        (rawFields.product_mode === "service"
+        (effectiveMode === "service"
           ? rawFields.service_fields
           : []) as unknown as Json,
       sla_hours: supportsSla ? rawFields.sla_hours : null,
       sla_label: supportsSla ? rawFields.sla_label : "",
       volume_tiers: (isFreeMode ? [] : rawFields.volume_tiers) as unknown as Json,
-      allow_preorder:
-        rawFields.product_mode === "paid_auto"
-          ? rawFields.allow_preorder
-          : false,
+      allow_preorder: false,
       flash_sale_price: isFreeMode ? null : rawFields.flash_sale_price,
       flash_sale_ends_at: isFreeMode ? null : rawFields.flash_sale_ends_at,
       low_stock_threshold: rawFields.low_stock_threshold,
@@ -779,5 +779,74 @@ export async function toggleProductQuickFlagAction(input: {
       return { ok: false, message: err.message };
     }
     return { ok: false, message: "Lỗi hệ thống khi cập nhật sản phẩm." };
+  }
+}
+
+export async function convertAllProductsToManualAction(): Promise<AdminProductActionResult> {
+  try {
+    const ctx = await requirePermission("manage_products");
+    const supabase = await tryCreateClient();
+    if (!supabase) {
+      return { ok: false, message: "Chưa cấu hình kết nối Supabase." };
+    }
+
+    const { data: legacyRows, error: selectErr } = await supabase
+      .from("products")
+      .select("id, slug, name")
+      .eq("product_mode", "paid_auto");
+
+    if (selectErr) {
+      return { ok: false, message: "Không thể kiểm tra danh sách sản phẩm." };
+    }
+
+    if (!legacyRows || legacyRows.length === 0) {
+      return {
+        ok: true,
+        message: "Toàn bộ sản phẩm hiện đã ở chế độ duyệt thủ công.",
+      };
+    }
+
+    const { error: updateErr } = await supabase
+      .from("products")
+      .update({
+        product_mode: "paid_manual",
+        allow_preorder: false,
+      })
+      .eq("product_mode", "paid_auto");
+
+    if (updateErr) {
+      return {
+        ok: false,
+        message: "Không thể chuyển đổi chế độ duyệt tay cho sản phẩm.",
+      };
+    }
+
+    await writeAdminAuditLog(supabase, {
+      actorId: ctx.userId,
+      action: "admin_convert_products_manual",
+      targetType: "product",
+      targetId: null,
+      oldData: { count: legacyRows.length, slugs: legacyRows.map((r) => r.slug) } as Json,
+      newData: { product_mode: "paid_manual", allow_preorder: false } as Json,
+    });
+
+    invalidateCatalogCache();
+    revalidatePath("/admin/products");
+    revalidatePath("/admin");
+    revalidatePath("/store");
+    revalidatePath("/");
+    for (const row of legacyRows) {
+      revalidatePath(`/store/${row.slug}`);
+    }
+
+    return {
+      ok: true,
+      message: `Đã chuyển ${legacyRows.length} sản phẩm sang chế độ Duyệt thủ công.`,
+    };
+  } catch (err) {
+    if (err instanceof AuthorizationError) {
+      return { ok: false, message: err.message };
+    }
+    return { ok: false, message: "Lỗi hệ thống khi chuyển chế độ sản phẩm." };
   }
 }

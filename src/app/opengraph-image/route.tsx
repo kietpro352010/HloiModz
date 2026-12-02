@@ -4,11 +4,11 @@ import { getSiteSettings } from "@/lib/settings/site-settings";
 export async function GET(): Promise<Response> {
   const settings = await getSiteSettings();
   const accent = settings.theme.accent_primary || "#8B5CF6";
-  const badge = settings.hero.badge || "Giao Key Tự Động 24/7";
+  const badge = settings.hero.badge || "Duyệt Thủ Công · 08:00–23:00";
   const title = settings.store_name || "HLoi Mods";
   const subtitle =
     settings.store_tagline ||
-    "Nền tảng License Key & Sản phẩm số tự động 24/7";
+    "Nền tảng License Key, Công Cụ Số & Dịch Vụ Kỹ Thuật";
 
   return new ImageResponse(
     (
@@ -128,7 +128,7 @@ export async function GET(): Promise<Response> {
                 fontSize: "18px",
               }}
             >
-              Nhận Key 1 giây
+              Duyệt đơn thủ công kỹ
             </div>
             <div
               style={{
@@ -141,7 +141,7 @@ export async function GET(): Promise<Response> {
                 fontSize: "18px",
               }}
             >
-              Hỗ trợ đơn hàng nhanh
+              Trực hỗ trợ 08:00–23:00
             </div>
             <div
               style={{

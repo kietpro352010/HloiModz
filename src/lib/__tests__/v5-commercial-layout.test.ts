@@ -58,7 +58,7 @@ describe("v5.0 — Quiet Dark Commercial Layout, E-Commerce Sidebar, Unified Mem
 
     const previewHtml = renderToStaticMarkup(el(HeroLivePreview));
     expect(previewHtml).toContain("01 · Nạp ví nhanh");
-    expect(previewHtml).toContain("02 · Nhận Key 1s");
+    expect(previewHtml).toContain("02 · Duyệt &amp; Giao Key");
     expect(previewHtml).toContain("03 · Hóa đơn &amp; Bảo hành");
     expect(previewHtml).not.toMatch(/HMAC|SKIP LOCKED|FOR UPDATE/);
   });

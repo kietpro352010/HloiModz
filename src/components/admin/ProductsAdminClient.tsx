@@ -25,19 +25,20 @@ import {
   Plus,
   Search,
   ShieldCheck,
+  Sparkles,
   Star,
-  Tag,
+  TicketPercent,
   Trash2,
   Upload,
   Wrench,
   X,
-  Zap,
 } from "lucide-react";
 import Image from "next/image";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useCallback, useMemo, useState, useTransition } from "react";
 import {
+  convertAllProductsToManualAction,
   deleteAvailableKeyAction,
   deleteCategoryAction,
   deleteProductAction,
@@ -231,21 +232,15 @@ const PRODUCT_MODE_OPTIONS: {
   icon: typeof ShieldCheck;
 }[] = [
   {
-    value: "paid_auto",
-    title: "Giao tự động (Kho Key)",
-    desc: "Trừ ví & xuất key tự động từ kho ngay lập tức.",
-    icon: Zap,
-  },
-  {
     value: "paid_manual",
     title: "Duyệt thủ công",
-    desc: "Trừ ví, tạo đơn chờ quản trị viên kiểm tra & giao kết quả.",
+    desc: "Khách thanh toán bằng ví, Admin kiểm tra đơn & gửi License Key / kết quả.",
     icon: ShieldCheck,
   },
   {
     value: "service",
     title: "Dịch vụ theo yêu cầu",
-    desc: "Khách điền thông tin tài khoản/UID, theo dõi tiến độ & cam kết SLA.",
+    desc: "Khách điền thông tin tài khoản/UID khi đặt, Admin xử lý & cam kết SLA.",
     icon: Wrench,
   },
 ];
@@ -339,9 +334,7 @@ export function ProductsAdminClient({
 
   // Product modal state
   const [productModalOpen, setProductModalOpen] = useState(false);
-  const [productStudioTab, setProductStudioTab] = useState<
-    "info" | "media" | "pricing" | "promo"
-  >("info");
+  const [slugTouched, setSlugTouched] = useState(false);
   const [descriptionPreviewMode, setDescriptionPreviewMode] = useState<
     "edit" | "preview"
   >("edit");
@@ -434,10 +427,19 @@ export function ProductsAdminClient({
     navigateWithParams({ q: searchInput, mode: modeSelect, page: "1" });
   };
 
+  const handleConvertAllToManual = useCallback(() => {
+    setFeedback(null);
+    startTransition(async () => {
+      const res = await convertAllProductsToManualAction();
+      setFeedback({ type: res.ok ? "success" : "error", text: res.message });
+      if (res.ok) router.refresh();
+    });
+  }, [router]);
+
   const openCreateProduct = () => {
     setFeedback(null);
     setLoadingFreeCode(false);
-    setProductStudioTab("info");
+    setSlugTouched(false);
     setDescriptionPreviewMode("edit");
     setProductForm({
       ...EMPTY_PRODUCT_FORM,
@@ -512,9 +514,11 @@ export function ProductsAdminClient({
   const openEditProduct = useCallback(
     (product: ProductPublic) => {
       setFeedback(null);
-      setProductStudioTab("info");
+      setSlugTouched(true);
       setDescriptionPreviewMode("edit");
-      const mode = product.product_mode ?? "paid_auto";
+      const rawMode = product.product_mode ?? "paid_auto";
+      const mode: ProductMode =
+        rawMode === "paid_auto" ? "paid_manual" : rawMode;
       setProductForm({
         id: product.id,
         category_id: product.category_id ?? "",
@@ -546,7 +550,7 @@ export function ProductsAdminClient({
           min_qty: String(tier.min_qty),
           unit_price: String(tier.unit_price),
         })),
-        allow_preorder: Boolean(product.allow_preorder),
+        allow_preorder: false,
         flash_sale_price:
           typeof product.flash_sale_price === "number"
             ? String(product.flash_sale_price)
@@ -581,8 +585,10 @@ export function ProductsAdminClient({
   const openCloneVariantProduct = useCallback(
     (product: ProductPublic) => {
       setFeedback(null);
-      setProductStudioTab("promo");
-      const mode = product.product_mode ?? "paid_auto";
+      setSlugTouched(true);
+      const rawMode = product.product_mode ?? "paid_auto";
+      const mode: ProductMode =
+        rawMode === "paid_auto" ? "paid_manual" : rawMode;
       const baseGroup = (product.variant_group || product.slug).trim();
       const cloneSlug = `${product.slug}-goi-moi`.slice(0, 160);
       setProductForm({
@@ -616,7 +622,7 @@ export function ProductsAdminClient({
           min_qty: String(tier.min_qty),
           unit_price: String(tier.unit_price),
         })),
-        allow_preorder: Boolean(product.allow_preorder),
+        allow_preorder: false,
         flash_sale_price:
           typeof product.flash_sale_price === "number"
             ? String(product.flash_sale_price)
@@ -1061,6 +1067,20 @@ export function ProductsAdminClient({
     [router]
   );
 
+  const hasLegacyAutoProducts = useMemo(
+    () =>
+      products.some(
+        (p) => (p.product_mode ?? "paid_auto") === "paid_auto"
+      ),
+    [products]
+  );
+
+  const showKeysTab =
+    activeTab === "keys" ||
+    keys.length > 0 ||
+    hasLegacyAutoProducts ||
+    products.some((p) => p.available_keys > 0);
+
   const tabs: {
     id: ProductsAdminTab;
     label: string;
@@ -1083,11 +1103,11 @@ export function ProductsAdminClient({
       id: "keys",
       label: "Kho License Key",
       icon: KeyRound,
-      allowed: permissions.canKeys,
+      allowed: permissions.canKeys && showKeysTab,
     },
     {
       id: "reviews",
-      label: "Kiểm duyệt đánh giá",
+      label: "Đánh giá",
       icon: MessageSquare,
       allowed: permissions.canReviews,
     },
@@ -1111,6 +1131,24 @@ export function ProductsAdminClient({
       <section className="rounded-2xl border border-white/10 bg-[#121217] p-4 sm:p-6">
         {activeTab === "products" && (
           <>
+            {hasLegacyAutoProducts && permissions.canProducts && (
+              <div className="mb-4 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-amber-500/35 bg-amber-500/10 px-4 py-3 text-xs text-amber-100">
+                <div className="flex items-center gap-2">
+                  <Sparkles className="h-4 w-4 shrink-0 text-amber-300" />
+                  <span>
+                    Có sản phẩm cũ đang ở chế độ tự động. Bấm để chuyển đồng bộ toàn bộ sang Duyệt thủ công.
+                  </span>
+                </div>
+                <button
+                  type="button"
+                  disabled={isPending}
+                  onClick={handleConvertAllToManual}
+                  className="rounded-lg bg-amber-500 px-3 py-1.5 font-semibold text-zinc-950 transition hover:brightness-110 disabled:opacity-50"
+                >
+                  Chuyển tất cả sang Duyệt tay
+                </button>
+              </div>
+            )}
             {products.length === 0 ? (
               <p className="py-8 text-center text-sm text-slate-400">
                 Không có sản phẩm nào phù hợp.
@@ -1767,6 +1805,7 @@ export function ProductsAdminClient({
     ),
     [
       activeTab,
+      hasLegacyAutoProducts,
       products,
       categories,
       keys,
@@ -1774,11 +1813,13 @@ export function ProductsAdminClient({
       categoryNameMap,
       isPending,
       copiedRowSlug,
+      permissions.canProducts,
       permissions.canKeys,
       currentPage,
       totalPages,
       totalItems,
       baseQueryParams,
+      handleConvertAllToManual,
       openEditProduct,
       openCloneVariantProduct,
       handleToggleVisibility,
@@ -1798,14 +1839,21 @@ export function ProductsAdminClient({
       <div className="flex flex-wrap items-center justify-between gap-4">
         <div>
           <h1 className="text-2xl font-bold text-[#FAFAFA]">
-            Quản lý Sản phẩm, Danh mục, Key &amp; Đánh giá
+            Quản lý Sản phẩm &amp; Danh mục
           </h1>
           <p className="text-xs text-slate-400">
-            Mỗi thao tác ghi đều tạo bản ghi Audit Log và kiểm tra phân quyền chi tiết.
+            Mỗi đơn hàng đều áp dụng quy trình Duyệt thủ công hoặc Dịch vụ theo yêu cầu để Admin kiểm soát 100%.
           </p>
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
+          <Link
+            href="/admin/coupons"
+            className="inline-flex items-center gap-1.5 rounded-xl border border-white/10 bg-[#121217] px-3.5 py-2 text-xs font-medium text-slate-200 transition hover:border-white/25 hover:text-white"
+          >
+            <TicketPercent className="h-3.5 w-3.5 text-violet-300" />
+            <span>Mã giảm giá</span>
+          </Link>
           {permissions.canProducts && activeTab === "products" && (
             <button
               type="button"
@@ -1923,7 +1971,6 @@ export function ProductsAdminClient({
             className="rounded-xl border border-white/10 bg-[#09090B] px-3 py-2 text-xs text-[#FAFAFA]"
           >
             <option value="">Tất cả loại mặt hàng</option>
-            <option value="paid_auto">Giao tự động (Kho Key)</option>
             <option value="paid_manual">Duyệt thủ công</option>
             <option value="service">Dịch vụ theo yêu cầu</option>
           </select>
@@ -1976,7 +2023,7 @@ export function ProductsAdminClient({
       {/* Tab Content */}
       {tabContentSection}
 
-      {/* Product Studio Modal (4 Tabs) */}
+      {/* Simplified Single-Scroll Product Modal */}
       {productModalOpen && (
         <div
           role="dialog"
@@ -1984,14 +2031,14 @@ export function ProductsAdminClient({
           aria-label="Biểu mẫu quản lý sản phẩm"
           className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-4 backdrop-blur-sm"
         >
-          <div className="max-h-[92vh] w-full max-w-4xl overflow-y-auto rounded-2xl border border-white/15 bg-[#121217] p-5 sm:p-6">
+          <div className="max-h-[92vh] w-full max-w-3xl overflow-y-auto rounded-2xl border border-white/15 bg-[#121217] p-5 sm:p-6">
             <div className="mb-4 flex items-center justify-between border-b border-white/10 pb-3">
               <div>
                 <h2 className="text-lg font-bold text-[#FAFAFA]">
                   {productForm.id ? "Cập nhật sản phẩm" : "Thêm sản phẩm mới"}
                 </h2>
                 <p className="text-[11px] text-slate-400">
-                  Thiết lập nội dung trưng bày, bộ sưu tập ảnh, giá bán, tồn kho và gói biến thể.
+                  Mọi đơn hàng đặt mua đều chuyển về hàng đợi Duyệt thủ công của Admin.
                 </p>
               </div>
               <button
@@ -2004,41 +2051,6 @@ export function ProductsAdminClient({
               </button>
             </div>
 
-            <div
-              role="tablist"
-              aria-label="Khu vực thiết lập sản phẩm"
-              className="mb-5 grid grid-cols-2 gap-2 rounded-xl border border-white/10 bg-[#09090B] p-1.5 sm:grid-cols-4"
-            >
-              {(
-                [
-                  { id: "info", label: "1. Thông tin & Nội dung", icon: FileText },
-                  { id: "media", label: "2. Hình ảnh & Trưng bày", icon: ImageIcon },
-                  { id: "pricing", label: "3. Giá bán & Giao hàng", icon: Zap },
-                  { id: "promo", label: "4. Khuyến mãi & Biến thể", icon: Tag },
-                ] as const
-              ).map((tab) => {
-                const TabIcon = tab.icon;
-                const active = productStudioTab === tab.id;
-                return (
-                  <button
-                    key={tab.id}
-                    type="button"
-                    role="tab"
-                    aria-selected={active}
-                    onClick={() => setProductStudioTab(tab.id)}
-                    className={`inline-flex items-center justify-center gap-1.5 rounded-lg px-2.5 py-2 text-[11px] font-semibold transition ${
-                      active
-                        ? "bg-[#8B5CF6] text-white shadow-sm"
-                        : "text-slate-300 hover:bg-white/5 hover:text-white"
-                    }`}
-                  >
-                    <TabIcon className="h-3.5 w-3.5 shrink-0" />
-                    <span className="truncate">{tab.label}</span>
-                  </button>
-                );
-              })}
-            </div>
-
             <form onSubmit={handleSaveProduct} className="space-y-4 text-xs">
               {feedback && feedback.type === "error" && (
                 <div
@@ -2048,8 +2060,175 @@ export function ProductsAdminClient({
                   {feedback.text}
                 </div>
               )}
-              {/* TAB 1: INFO & CONTENT */}
-              <div className={productStudioTab === "info" ? "space-y-4" : "hidden"}>
+
+              {/* 1. Hình thức xử lý đơn */}
+              <div className="space-y-2">
+                <label className="block font-medium text-slate-200">
+                  1. Hình thức duyệt &amp; bàn giao đơn hàng
+                </label>
+                <div className="grid gap-2 sm:grid-cols-2">
+                  {PRODUCT_MODE_OPTIONS.map((opt) => {
+                    const ModeIcon = opt.icon;
+                    const selected = productForm.product_mode === opt.value;
+                    return (
+                      <button
+                        key={opt.value}
+                        type="button"
+                        aria-pressed={selected}
+                        onClick={() =>
+                          setProductForm((prev) => ({
+                            ...prev,
+                            product_mode: opt.value,
+                          }))
+                        }
+                        className={`flex items-start gap-2.5 rounded-xl border p-3 text-left transition ${
+                          selected
+                            ? "border-[#8B5CF6] bg-[#8B5CF6]/15 text-white"
+                            : "border-white/10 bg-[#09090B] text-slate-300 hover:border-white/25"
+                        }`}
+                      >
+                        <ModeIcon
+                          className={`mt-0.5 h-4 w-4 shrink-0 ${
+                            selected ? "text-[#c084fc]" : "text-slate-400"
+                          }`}
+                        />
+                        <div className="min-w-0">
+                          <p className="font-semibold">{opt.title}</p>
+                          <p className="mt-0.5 text-[11px] text-slate-400">
+                            {opt.desc}
+                          </p>
+                        </div>
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+
+              {/* Service custom input fields */}
+              {productForm.product_mode === "service" && (
+                <div className="space-y-2 rounded-xl border border-sky-500/30 bg-sky-500/5 p-3.5">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <span className="font-semibold text-sky-200">
+                      Thông tin khách cần nhập khi đặt dịch vụ (tối đa 6 trường)
+                    </span>
+                    <button
+                      type="button"
+                      disabled={productForm.service_fields.length >= 6}
+                      onClick={() =>
+                        setProductForm((prev) => ({
+                          ...prev,
+                          service_fields: [
+                            ...prev.service_fields,
+                            {
+                              id: `field_${prev.service_fields.length + 1}`,
+                              label: "UID / Tài khoản",
+                              placeholder: "Nhập UID hoặc Email tài khoản",
+                              required: true,
+                            },
+                          ],
+                        }))
+                      }
+                      className="inline-flex items-center gap-1 rounded-lg border border-sky-500/40 bg-sky-500/15 px-2.5 py-1 text-[11px] text-sky-200 disabled:opacity-50"
+                    >
+                      <Plus className="h-3 w-3" />
+                      <span>Thêm trường</span>
+                    </button>
+                  </div>
+                  {productForm.service_fields.map((field, idx) => (
+                    <div
+                      key={idx}
+                      className="grid gap-2 rounded-lg border border-white/10 bg-[#09090B] p-2 sm:grid-cols-[110px_1fr_1fr_auto_auto]"
+                    >
+                      <input
+                        type="text"
+                        maxLength={40}
+                        value={field.id}
+                        onChange={(e) =>
+                          setProductForm((prev) => ({
+                            ...prev,
+                            service_fields: prev.service_fields.map((f, i) =>
+                              i === idx
+                                ? {
+                                    ...f,
+                                    id: e.target.value.replace(/[^a-z0-9_]/gi, ""),
+                                  }
+                                : f
+                            ),
+                          }))
+                        }
+                        placeholder="mã_trường"
+                        className="rounded-lg border border-white/10 bg-[#121217] px-2.5 py-1.5 font-mono text-[#FAFAFA]"
+                      />
+                      <input
+                        type="text"
+                        maxLength={80}
+                        value={field.label}
+                        onChange={(e) =>
+                          setProductForm((prev) => ({
+                            ...prev,
+                            service_fields: prev.service_fields.map((f, i) =>
+                              i === idx ? { ...f, label: e.target.value } : f
+                            ),
+                          }))
+                        }
+                        placeholder="Nhãn hiển thị"
+                        className="rounded-lg border border-white/10 bg-[#121217] px-2.5 py-1.5 text-[#FAFAFA]"
+                      />
+                      <input
+                        type="text"
+                        maxLength={120}
+                        value={field.placeholder ?? ""}
+                        onChange={(e) =>
+                          setProductForm((prev) => ({
+                            ...prev,
+                            service_fields: prev.service_fields.map((f, i) =>
+                              i === idx ? { ...f, placeholder: e.target.value } : f
+                            ),
+                          }))
+                        }
+                        placeholder="Gợi ý nhập..."
+                        className="rounded-lg border border-white/10 bg-[#121217] px-2.5 py-1.5 text-[#FAFAFA]"
+                      />
+                      <label className="inline-flex items-center gap-1.5 px-2 text-slate-200">
+                        <input
+                          type="checkbox"
+                          checked={Boolean(field.required)}
+                          onChange={(e) =>
+                            setProductForm((prev) => ({
+                              ...prev,
+                              service_fields: prev.service_fields.map((f, i) =>
+                                i === idx ? { ...f, required: e.target.checked } : f
+                              ),
+                            }))
+                          }
+                        />
+                        <span>Bắt buộc</span>
+                      </label>
+                      <button
+                        type="button"
+                        onClick={() =>
+                          setProductForm((prev) => ({
+                            ...prev,
+                            service_fields: prev.service_fields.filter(
+                              (_, i) => i !== idx
+                            ),
+                          }))
+                        }
+                        aria-label={`Xóa trường dịch vụ ${idx + 1}`}
+                        className="inline-flex items-center justify-center rounded-lg border border-red-500/30 bg-red-500/10 px-2 py-1.5 text-red-300"
+                      >
+                        <Trash2 className="h-3.5 w-3.5" />
+                      </button>
+                    </div>
+                  ))}
+                </div>
+              )}
+
+              {/* 2. Thông tin chính */}
+              <div className="space-y-3 rounded-xl border border-white/10 bg-[#09090B] p-4">
+                <p className="font-semibold text-slate-200">
+                  2. Thông tin sản phẩm &amp; Giá bán
+                </p>
                 <div className="grid gap-3 sm:grid-cols-2">
                   <div className="space-y-1">
                     <label className="block font-medium text-slate-200">
@@ -2059,45 +2238,53 @@ export function ProductsAdminClient({
                       type="text"
                       required
                       value={productForm.name}
-                      onChange={(e) =>
+                      onChange={(e) => {
+                        const nextName = e.target.value;
                         setProductForm((prev) => ({
                           ...prev,
-                          name: e.target.value,
-                        }))
-                      }
-                      className="w-full rounded-xl border border-white/10 bg-[#09090B] px-3 py-2 text-[#FAFAFA]"
+                          name: nextName,
+                          slug:
+                            !prev.id && !slugTouched
+                              ? toKebabSlug(nextName)
+                              : prev.slug,
+                        }));
+                      }}
+                      placeholder="VD: Windows 11 Pro License Key"
+                      className="w-full rounded-xl border border-white/10 bg-[#121217] px-3 py-2 text-[#FAFAFA]"
                     />
                   </div>
 
                   <div className="space-y-1">
                     <div className="flex items-center justify-between">
                       <label className="font-medium text-slate-200">
-                        Đường dẫn sản phẩm (slug) *
+                        Đường dẫn (slug) *
                       </label>
                       <button
                         type="button"
-                        onClick={() =>
+                        onClick={() => {
+                          setSlugTouched(false);
                           setProductForm((prev) => ({
                             ...prev,
                             slug: toKebabSlug(prev.name),
-                          }))
-                        }
+                          }));
+                        }}
                         className="text-[11px] text-[#c084fc] hover:underline"
                       >
-                        Tạo tự động từ tên
+                        Tạo từ tên
                       </button>
                     </div>
                     <input
                       type="text"
                       required
                       value={productForm.slug}
-                      onChange={(e) =>
+                      onChange={(e) => {
+                        setSlugTouched(true);
                         setProductForm((prev) => ({
                           ...prev,
                           slug: e.target.value,
-                        }))
-                      }
-                      className="w-full rounded-xl border border-white/10 bg-[#09090B] px-3 py-2 font-mono text-[#FAFAFA]"
+                        }));
+                      }}
+                      className="w-full rounded-xl border border-white/10 bg-[#121217] px-3 py-2 font-mono text-[#FAFAFA]"
                     />
                   </div>
                 </div>
@@ -2115,7 +2302,7 @@ export function ProductsAdminClient({
                           category_id: e.target.value,
                         }))
                       }
-                      className="w-full rounded-xl border border-white/10 bg-[#09090B] px-3 py-2 text-[#FAFAFA]"
+                      className="w-full rounded-xl border border-white/10 bg-[#121217] px-3 py-2 text-[#FAFAFA]"
                     >
                       <option value="">Không có danh mục</option>
                       {allCategories.map((c) => (
@@ -2128,149 +2315,42 @@ export function ProductsAdminClient({
 
                   <div className="space-y-1">
                     <label className="block font-medium text-slate-200">
-                      Nhãn nổi bật (VD: HOT, PRO)
-                    </label>
-                    <input
-                      type="text"
-                      value={productForm.badge_text}
-                      onChange={(e) =>
-                        setProductForm((prev) => ({
-                          ...prev,
-                          badge_text: e.target.value,
-                        }))
-                      }
-                      className="w-full rounded-xl border border-white/10 bg-[#09090B] px-3 py-2 text-[#FAFAFA]"
-                    />
-                  </div>
-
-                  <div className="space-y-1">
-                    <label className="block font-medium text-slate-200">
-                      Thứ tự hiển thị
+                      Giá bán (VND) *
                     </label>
                     <input
                       type="number"
                       min={0}
-                      value={productForm.sort_order}
+                      required
+                      value={productForm.price}
                       onChange={(e) =>
                         setProductForm((prev) => ({
                           ...prev,
-                          sort_order: e.target.value,
+                          price: e.target.value,
                         }))
                       }
-                      className="w-full rounded-xl border border-white/10 bg-[#09090B] px-3 py-2 font-mono text-[#FAFAFA]"
+                      className="w-full rounded-xl border border-white/10 bg-[#121217] px-3 py-2 font-mono text-[#FAFAFA]"
                     />
                   </div>
-                </div>
 
-                <div className="space-y-1">
-                  <label className="block font-medium text-slate-200">
-                    Mô tả ngắn (hiển thị trên thẻ sản phẩm)
-                  </label>
-                  <input
-                    type="text"
-                    value={productForm.short_description}
-                    onChange={(e) =>
-                      setProductForm((prev) => ({
-                        ...prev,
-                        short_description: e.target.value,
-                      }))
-                    }
-                    className="w-full rounded-xl border border-white/10 bg-[#09090B] px-3 py-2 text-[#FAFAFA]"
-                  />
-                </div>
-
-                <div className="space-y-1">
-                  <label className="block font-medium text-slate-200">
-                    Lưu ý trước khi mua (hiển thị cạnh nút Mua ngay)
-                  </label>
-                  <input
-                    type="text"
-                    maxLength={600}
-                    value={productForm.pre_purchase_note}
-                    onChange={(e) =>
-                      setProductForm((prev) => ({
-                        ...prev,
-                        pre_purchase_note: e.target.value,
-                      }))
-                    }
-                    placeholder="VD: Yêu cầu Windows 10/11 64-bit, đọc kỹ hướng dẫn trước khi kích hoạt."
-                    className="w-full rounded-xl border border-white/10 bg-[#09090B] px-3 py-2 text-[#FAFAFA]"
-                  />
-                </div>
-
-                <div className="space-y-2 rounded-xl border border-white/10 bg-[#09090B] p-3.5">
-                  <div className="flex flex-wrap items-center justify-between gap-2">
-                    <label className="font-semibold text-slate-200">
-                      Mô tả chi tiết &amp; Hướng dẫn sử dụng (Hỗ trợ định dạng văn bản)
+                  <div className="space-y-1">
+                    <label className="flex items-center gap-1.5 font-medium text-slate-200">
+                      <Clock className="h-3.5 w-3.5 text-sky-400" />
+                      <span>Thời gian duyệt dự kiến</span>
                     </label>
-                    <div className="inline-flex rounded-lg border border-white/10 bg-[#121217] p-0.5">
-                      <button
-                        type="button"
-                        onClick={() => setDescriptionPreviewMode("edit")}
-                        className={`rounded-md px-2.5 py-1 text-[11px] font-medium ${
-                          descriptionPreviewMode === "edit"
-                            ? "bg-[#8B5CF6] text-white"
-                            : "text-slate-300"
-                        }`}
-                      >
-                        Soạn thảo
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => setDescriptionPreviewMode("preview")}
-                        className={`rounded-md px-2.5 py-1 text-[11px] font-medium ${
-                          descriptionPreviewMode === "preview"
-                            ? "bg-[#8B5CF6] text-white"
-                            : "text-slate-300"
-                        }`}
-                      >
-                        Xem trước thực tế
-                      </button>
-                    </div>
+                    <input
+                      type="text"
+                      maxLength={100}
+                      value={productForm.sla_label}
+                      onChange={(e) =>
+                        setProductForm((prev) => ({
+                          ...prev,
+                          sla_label: e.target.value,
+                        }))
+                      }
+                      placeholder="VD: Duyệt trong 15–30 phút"
+                      className="w-full rounded-xl border border-white/10 bg-[#121217] px-3 py-2 text-[#FAFAFA]"
+                    />
                   </div>
-
-                  {descriptionPreviewMode === "edit" ? (
-                    <>
-                      <div className="flex flex-wrap gap-1.5">
-                        {[
-                          { label: "+ Tiêu đề mục", snippet: "## Tính năng nổi bật" },
-                          { label: "+ Chữ in đậm", snippet: "**Điểm quan trọng**" },
-                          { label: "+ Danh sách", snippet: "- Hỗ trợ đa phiên bản\n- Bảo hành trọn hạn" },
-                          { label: "+ Khối mã / lệnh", snippet: "```\nBước 1: Giải nén và chạy\n```" },
-                        ].map((tool) => (
-                          <button
-                            key={tool.label}
-                            type="button"
-                            onClick={() => insertMarkdownSnippet(tool.snippet)}
-                            className="rounded-lg border border-white/10 bg-[#121217] px-2.5 py-1 text-[11px] text-slate-300 hover:border-[#8B5CF6]/50 hover:text-white"
-                          >
-                            {tool.label}
-                          </button>
-                        ))}
-                      </div>
-                      <textarea
-                        rows={7}
-                        value={productForm.description}
-                        onChange={(e) =>
-                          setProductForm((prev) => ({
-                            ...prev,
-                            description: e.target.value,
-                          }))
-                        }
-                        placeholder="Nhập mô tả tính năng, yêu cầu hệ thống, hướng dẫn cài đặt..."
-                        className="w-full rounded-xl border border-white/10 bg-[#121217] px-3 py-2 font-mono text-[#FAFAFA]"
-                      />
-                    </>
-                  ) : (
-                    <div className="min-h-[168px] rounded-xl border border-white/10 bg-[#121217] p-4">
-                      <MarkdownContent
-                        content={
-                          productForm.description.trim() ||
-                          "_Chưa có nội dung mô tả chi tiết._"
-                        }
-                      />
-                    </div>
-                  )}
                 </div>
 
                 <div className="flex flex-wrap gap-4 pt-1">
@@ -2311,37 +2391,26 @@ export function ProductsAdminClient({
                         }))
                       }
                     />
-                    <span>Đưa lên mục Sản phẩm nổi bật</span>
+                    <span>Sản phẩm nổi bật</span>
                   </label>
                 </div>
               </div>
 
-              {/* TAB 2: MEDIA & GALLERY */}
-              <div className={productStudioTab === "media" ? "space-y-4" : "hidden"}>
-                <div className="space-y-2 rounded-xl border border-white/10 bg-[#09090B] p-4">
-                  <label className="block font-medium text-slate-200">
-                    Ảnh đại diện chính (Link HTTPS hoặc tải trực tiếp tối đa 5MB)
-                  </label>
+              {/* 3. Hình ảnh trưng bày */}
+              <div className="space-y-3 rounded-xl border border-white/10 bg-[#09090B] p-4">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <span className="inline-flex items-center gap-1.5 font-semibold text-slate-200">
+                    <ImageIcon className="h-4 w-4 text-[#8B5CF6]" />
+                    <span>3. Ảnh sản phẩm &amp; Thư viện ({productForm.gallery_urls.length}/12)</span>
+                  </span>
                   <div className="flex flex-wrap items-center gap-2">
-                    <input
-                      type="text"
-                      value={productForm.thumbnail_url}
-                      onChange={(e) =>
-                        setProductForm((prev) => ({
-                          ...prev,
-                          thumbnail_url: e.target.value,
-                        }))
-                      }
-                      placeholder="https://..."
-                      className="min-w-[200px] flex-1 rounded-xl border border-white/10 bg-[#121217] px-3 py-2 text-[#FAFAFA]"
-                    />
-                    <label className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl border border-[#8B5CF6]/40 bg-[#8B5CF6]/15 px-3 py-2 font-medium text-purple-200 hover:bg-[#8B5CF6]/25">
+                    <label className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl border border-[#8B5CF6]/40 bg-[#8B5CF6]/15 px-3 py-1.5 text-[11px] font-medium text-purple-200 hover:bg-[#8B5CF6]/25">
                       {uploadingImage ? (
                         <Loader2 className="h-3.5 w-3.5 animate-spin" />
                       ) : (
                         <Upload className="h-3.5 w-3.5" />
                       )}
-                      <span>Tải ảnh đại diện</span>
+                      <span>Tải ảnh chính</span>
                       <input
                         type="file"
                         accept="image/jpeg,image/png,image/webp,image/gif"
@@ -2354,37 +2423,9 @@ export function ProductsAdminClient({
                         }}
                       />
                     </label>
-                  </div>
-                  {productForm.thumbnail_url && (
-                    <div className="relative h-32 w-56 overflow-hidden rounded-xl border border-white/10">
-                      <Image
-                        src={productForm.thumbnail_url}
-                        alt="Xem trước ảnh đại diện"
-                        fill
-                        unoptimized
-                        className="object-cover"
-                      />
-                    </div>
-                  )}
-                </div>
-
-                <div className="space-y-3 rounded-xl border border-white/10 bg-[#09090B] p-4">
-                  <div className="flex flex-wrap items-center justify-between gap-2">
-                    <div>
-                      <span className="font-semibold text-slate-200">
-                        Bộ sưu tập ảnh trưng bày ({productForm.gallery_urls.length}/12)
-                      </span>
-                      <p className="text-[11px] text-slate-400">
-                        Khách hàng có thể chuyển ảnh mượt mà và phóng to xem chi tiết trên trang sản phẩm.
-                      </p>
-                    </div>
-                    <label className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl border border-[#8B5CF6]/40 bg-[#8B5CF6]/15 px-3 py-1.5 text-[11px] font-medium text-purple-200 hover:bg-[#8B5CF6]/25">
-                      {uploadingImage ? (
-                        <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                      ) : (
-                        <Upload className="h-3.5 w-3.5" />
-                      )}
-                      <span>Tải nhiều ảnh cùng lúc</span>
+                    <label className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl border border-white/15 bg-[#121217] px-3 py-1.5 text-[11px] font-medium text-slate-200 hover:border-[#8B5CF6]/40">
+                      <Upload className="h-3.5 w-3.5" />
+                      <span>Thêm ảnh thư viện</span>
                       <input
                         type="file"
                         multiple
@@ -2398,529 +2439,349 @@ export function ProductsAdminClient({
                       />
                     </label>
                   </div>
+                </div>
 
-                  {productForm.gallery_urls.length > 0 && (
-                    <div className="grid gap-3 sm:grid-cols-3 lg:grid-cols-4">
-                      {productForm.gallery_urls.map((url, idx) => {
-                        const isThumb =
-                          productForm.thumbnail_url.trim() === url.trim();
-                        return (
-                          <div
-                            key={`${url}-${idx}`}
-                            className={`overflow-hidden rounded-xl border bg-[#121217] ${
-                              isThumb
-                                ? "border-[#8B5CF6] ring-1 ring-[#8B5CF6]/50"
-                                : "border-white/10"
-                            }`}
-                          >
-                            <div className="relative aspect-[16/10] w-full bg-black">
-                              {isSafeHttpUrl(url) ? (
-                                <Image
-                                  src={url.trim()}
-                                  alt={`Ảnh trưng bày ${idx + 1}`}
-                                  fill
-                                  unoptimized
-                                  className="object-cover"
-                                />
-                              ) : (
-                                <div className="flex h-full w-full items-center justify-center px-1 text-center font-mono text-[10px] text-amber-300">
-                                  Đường dẫn ảnh không hợp lệ
-                                </div>
-                              )}
-                            </div>
-                            <div className="flex items-center justify-between gap-1 border-t border-white/10 px-2 py-1.5">
-                              <div className="flex items-center gap-1">
-                                <button
-                                  type="button"
-                                  disabled={idx === 0}
-                                  onClick={() => moveGalleryImage(idx, -1)}
-                                  aria-label={`Di chuyển ảnh ${idx + 1} sang trái`}
-                                  className="inline-flex h-6 w-6 items-center justify-center rounded border border-white/10 text-slate-300 hover:text-white disabled:opacity-35"
-                                >
-                                  <ChevronLeft className="h-3.5 w-3.5" />
-                                </button>
-                                <button
-                                  type="button"
-                                  disabled={
-                                    idx === productForm.gallery_urls.length - 1
-                                  }
-                                  onClick={() => moveGalleryImage(idx, 1)}
-                                  aria-label={`Di chuyển ảnh ${idx + 1} sang phải`}
-                                  className="inline-flex h-6 w-6 items-center justify-center rounded border border-white/10 text-slate-300 hover:text-white disabled:opacity-35"
-                                >
-                                  <ChevronRight className="h-3.5 w-3.5" />
-                                </button>
-                              </div>
-                              <button
-                                type="button"
-                                onClick={() =>
-                                  setProductForm((prev) => ({
-                                    ...prev,
-                                    thumbnail_url: url.trim(),
-                                  }))
-                                }
-                                title="Đặt làm ảnh đại diện chính"
-                                className={`inline-flex items-center gap-1 rounded px-1.5 py-0.5 text-[10px] font-medium ${
-                                  isThumb
-                                    ? "bg-[#8B5CF6]/25 text-violet-200"
-                                    : "border border-white/10 text-slate-300 hover:text-white"
-                                }`}
-                              >
-                                <Star className="h-3 w-3" />
-                                <span>{isThumb ? "Ảnh chính" : "Đặt chính"}</span>
-                              </button>
-                              <button
-                                type="button"
-                                onClick={() =>
-                                  setProductForm((prev) => ({
-                                    ...prev,
-                                    gallery_urls: prev.gallery_urls.filter(
-                                      (_, i) => i !== idx
-                                    ),
-                                  }))
-                                }
-                                aria-label={`Xóa ảnh thư viện ${idx + 1}`}
-                                className="inline-flex h-6 w-6 items-center justify-center rounded border border-red-500/30 bg-red-500/10 text-red-300 hover:bg-red-500 hover:text-white"
-                              >
-                                <X className="h-3.5 w-3.5" />
-                              </button>
-                            </div>
-                          </div>
-                        );
-                      })}
+                <div className="flex flex-wrap items-center gap-3">
+                  {productForm.thumbnail_url && isSafeHttpUrl(productForm.thumbnail_url) && (
+                    <div className="relative h-14 w-24 shrink-0 overflow-hidden rounded-lg border border-white/10">
+                      <Image
+                        src={productForm.thumbnail_url}
+                        alt="Xem trước ảnh đại diện"
+                        fill
+                        unoptimized
+                        className="object-cover"
+                      />
                     </div>
                   )}
-
-                  <textarea
-                    rows={3}
-                    value={productForm.gallery_urls.join("\n")}
+                  <input
+                    type="text"
+                    value={productForm.thumbnail_url}
                     onChange={(e) =>
                       setProductForm((prev) => ({
                         ...prev,
-                        gallery_urls: e.target.value
-                          .split(/\r?\n/)
-                          .map((s) => s.trim())
-                          .filter(Boolean),
+                        thumbnail_url: e.target.value,
                       }))
                     }
-                    placeholder="Danh sách URL ảnh HTTPS (mỗi dòng 1 ảnh)..."
-                    className="w-full rounded-xl border border-white/10 bg-[#121217] px-3 py-2 font-mono text-[11px] text-[#FAFAFA]"
+                    placeholder="URL ảnh đại diện (https://...)"
+                    className="min-w-[200px] flex-1 rounded-xl border border-white/10 bg-[#121217] px-3 py-2 text-[#FAFAFA]"
                   />
                 </div>
-              </div>
 
-              {/* TAB 3: PRICING, INVENTORY & DELIVERY */}
-              <div className={productStudioTab === "pricing" ? "space-y-4" : "hidden"}>
-                <div className="space-y-2">
-                  <label className="block font-medium text-slate-200">
-                    Hình thức bán &amp; Bàn giao sản phẩm
-                  </label>
-                  <div className="grid gap-2 sm:grid-cols-3">
-                    {PRODUCT_MODE_OPTIONS.map((opt) => {
-                      const ModeIcon = opt.icon;
-                      const selected = productForm.product_mode === opt.value;
+                {productForm.gallery_urls.length > 0 && (
+                  <div className="grid gap-2.5 sm:grid-cols-4">
+                    {productForm.gallery_urls.map((url, idx) => {
+                      const isThumb = productForm.thumbnail_url.trim() === url.trim();
                       return (
-                        <button
-                          key={opt.value}
-                          type="button"
-                          aria-pressed={selected}
-                          onClick={() =>
-                            setProductForm((prev) => ({
-                              ...prev,
-                              product_mode: opt.value,
-                            }))
-                          }
-                          className={`flex items-start gap-2.5 rounded-xl border p-3 text-left transition ${
-                            selected
-                              ? "border-[#8B5CF6] bg-[#8B5CF6]/15 text-white"
-                              : "border-white/10 bg-[#09090B] text-slate-300 hover:border-white/25"
+                        <div
+                          key={`${url}-${idx}`}
+                          className={`overflow-hidden rounded-xl border bg-[#121217] ${
+                            isThumb
+                              ? "border-[#8B5CF6] ring-1 ring-[#8B5CF6]/50"
+                              : "border-white/10"
                           }`}
                         >
-                          <ModeIcon
-                            className={`mt-0.5 h-4 w-4 shrink-0 ${
-                              selected ? "text-[#c084fc]" : "text-slate-400"
-                            }`}
-                          />
-                          <div className="min-w-0">
-                            <p className="font-semibold">{opt.title}</p>
-                            <p className="mt-0.5 text-[11px] text-slate-400">
-                              {opt.desc}
-                            </p>
-                          </div>
-                        </button>
-                      );
-                    })}
-                  </div>
-                </div>
-
-                {(productForm.product_mode === "paid_manual" ||
-                  productForm.product_mode === "paid_auto" ||
-                  productForm.product_mode === "service") && (
-                  <div className="space-y-4 rounded-xl border border-purple-500/25 bg-purple-500/5 p-4">
-                    <div className="flex flex-wrap items-center justify-between gap-2">
-                      <span className="font-semibold text-purple-200">
-                        Giá bán, Giá vốn &amp; Kiểm soát tồn kho
-                      </span>
-                      {(() => {
-                        const sellPrice = Number.parseInt(
-                          productForm.flash_sale_price || productForm.price,
-                          10
-                        );
-                        const costPrice = Number.parseInt(
-                          productForm.cost_price,
-                          10
-                        );
-                        if (
-                          !Number.isFinite(sellPrice) ||
-                          !Number.isFinite(costPrice) ||
-                          sellPrice <= 0
-                        ) {
-                          return null;
-                        }
-                        const profit = sellPrice - costPrice;
-                        const margin = Math.round((profit / sellPrice) * 100);
-                        return (
-                          <span
-                            className={`rounded-full border px-2.5 py-0.5 font-mono text-[11px] ${
-                              profit >= 0
-                                ? "border-emerald-500/35 bg-emerald-500/15 text-emerald-200"
-                                : "border-rose-500/35 bg-rose-500/15 text-rose-200"
-                            }`}
-                          >
-                            Lãi ước tính: {profit.toLocaleString("vi-VN")} ₫ ({margin}%)
-                          </span>
-                        );
-                      })()}
-                    </div>
-
-                    <div className="grid gap-3 sm:grid-cols-4">
-                      <div className="space-y-1">
-                        <label className="block font-medium text-slate-200">
-                          Giá bán (VND) *
-                        </label>
-                        <input
-                          type="number"
-                          min={0}
-                          required
-                          value={productForm.price}
-                          onChange={(e) =>
-                            setProductForm((prev) => ({
-                              ...prev,
-                              price: e.target.value,
-                            }))
-                          }
-                          className="w-full rounded-xl border border-white/10 bg-[#09090B] px-3 py-2 font-mono text-[#FAFAFA]"
-                        />
-                      </div>
-
-                      <div className="space-y-1">
-                        <label className="block font-medium text-slate-200">
-                          Giá gốc (tùy chọn)
-                        </label>
-                        <input
-                          type="number"
-                          min={0}
-                          value={productForm.original_price}
-                          onChange={(e) =>
-                            setProductForm((prev) => ({
-                              ...prev,
-                              original_price: e.target.value,
-                            }))
-                          }
-                          className="w-full rounded-xl border border-white/10 bg-[#09090B] px-3 py-2 font-mono text-[#FAFAFA]"
-                        />
-                      </div>
-
-                      <div className="space-y-1">
-                        <label className="block font-medium text-slate-200">
-                          Giá vốn nội bộ (VND)
-                        </label>
-                        <input
-                          type="number"
-                          min={0}
-                          value={productForm.cost_price}
-                          onChange={(e) =>
-                            setProductForm((prev) => ({
-                              ...prev,
-                              cost_price: e.target.value,
-                            }))
-                          }
-                          className="w-full rounded-xl border border-white/10 bg-[#09090B] px-3 py-2 font-mono text-[#FAFAFA]"
-                        />
-                      </div>
-
-                      <div className="space-y-1">
-                        <label className="block font-medium text-slate-200">
-                          Ngưỡng cảnh báo hết key
-                        </label>
-                        <input
-                          type="number"
-                          min={0}
-                          max={1000}
-                          value={productForm.low_stock_threshold}
-                          onChange={(e) =>
-                            setProductForm((prev) => ({
-                              ...prev,
-                              low_stock_threshold: e.target.value,
-                            }))
-                          }
-                          className="w-full rounded-xl border border-white/10 bg-[#09090B] px-3 py-2 font-mono text-[#FAFAFA]"
-                        />
-                      </div>
-                    </div>
-
-                    {productForm.product_mode === "paid_auto" && (
-                      <label className="inline-flex items-center gap-2 rounded-xl border border-fuchsia-500/30 bg-fuchsia-500/10 px-3 py-2 text-fuchsia-100">
-                        <input
-                          type="checkbox"
-                          checked={productForm.allow_preorder}
-                          onChange={(e) =>
-                            setProductForm((prev) => ({
-                              ...prev,
-                              allow_preorder: e.target.checked,
-                            }))
-                          }
-                        />
-                        <span>
-                          Cho phép đặt trước khi hết kho Key (tạo đơn Chờ Admin duyệt nhập hàng)
-                        </span>
-                      </label>
-                    )}
-                  </div>
-                )}
-
-                {(productForm.product_mode === "service" ||
-                  productForm.product_mode === "paid_manual") && (
-                  <div className="space-y-3 rounded-xl border border-sky-500/30 bg-sky-500/5 p-4">
-                    <div className="flex items-center gap-2 font-semibold text-sky-200">
-                      <Clock className="h-4 w-4" />
-                      <span>Cam kết thời gian xử lý (SLA) &amp; Thông tin khách cần nhập</span>
-                    </div>
-
-                    <div className="grid gap-3 sm:grid-cols-2">
-                      <div className="space-y-1">
-                        <label className="block font-medium text-slate-200">
-                          Thời hạn cam kết tối đa (giờ, để trống nếu không giới hạn)
-                        </label>
-                        <input
-                          type="number"
-                          min={1}
-                          max={720}
-                          value={productForm.sla_hours}
-                          onChange={(e) =>
-                            setProductForm((prev) => ({
-                              ...prev,
-                              sla_hours: e.target.value,
-                            }))
-                          }
-                          placeholder="VD: 24"
-                          className="w-full rounded-xl border border-white/10 bg-[#09090B] px-3 py-2 font-mono text-[#FAFAFA]"
-                        />
-                      </div>
-                      <div className="space-y-1">
-                        <label className="block font-medium text-slate-200">
-                          Nhãn thời gian hiển thị (VD: Giao trong 1–2 giờ)
-                        </label>
-                        <input
-                          type="text"
-                          maxLength={100}
-                          value={productForm.sla_label}
-                          onChange={(e) =>
-                            setProductForm((prev) => ({
-                              ...prev,
-                              sla_label: e.target.value,
-                            }))
-                          }
-                          placeholder="VD: Xử lý trong 2 giờ (08:00 - 23:00)"
-                          className="w-full rounded-xl border border-white/10 bg-[#09090B] px-3 py-2 text-[#FAFAFA]"
-                        />
-                      </div>
-                    </div>
-
-                    {productForm.product_mode === "service" && (
-                      <div className="space-y-2 rounded-lg border border-white/10 bg-[#09090B] p-3">
-                        <div className="flex flex-wrap items-center justify-between gap-2">
-                          <span className="font-medium text-slate-200">
-                            Các trường khách cần điền khi đặt (tối đa 6 trường)
-                          </span>
-                          <button
-                            type="button"
-                            disabled={productForm.service_fields.length >= 6}
-                            onClick={() =>
-                              setProductForm((prev) => ({
-                                ...prev,
-                                service_fields: [
-                                  ...prev.service_fields,
-                                  {
-                                    id: `field_${prev.service_fields.length + 1}`,
-                                    label: "UID / Tài khoản",
-                                    placeholder: "Nhập UID hoặc Email tài khoản",
-                                    required: true,
-                                  },
-                                ],
-                              }))
-                            }
-                            className="inline-flex items-center gap-1 rounded-lg border border-sky-500/40 bg-sky-500/15 px-2.5 py-1 text-[11px] text-sky-200 disabled:opacity-50"
-                          >
-                            <Plus className="h-3 w-3" />
-                            <span>Thêm trường dịch vụ</span>
-                          </button>
-                        </div>
-                        {productForm.service_fields.map((field, idx) => (
-                          <div
-                            key={idx}
-                            className="grid gap-2 rounded-lg border border-white/10 bg-[#121217] p-2.5 sm:grid-cols-[120px_1fr_1fr_auto_auto]"
-                          >
-                            <input
-                              type="text"
-                              maxLength={40}
-                              value={field.id}
-                              onChange={(e) =>
-                                setProductForm((prev) => ({
-                                  ...prev,
-                                  service_fields: prev.service_fields.map(
-                                    (f, i) =>
-                                      i === idx
-                                        ? {
-                                            ...f,
-                                            id: e.target.value.replace(
-                                              /[^a-z0-9_]/gi,
-                                              ""
-                                            ),
-                                          }
-                                        : f
-                                  ),
-                                }))
-                              }
-                              placeholder="mã_trường"
-                              className="rounded-lg border border-white/10 bg-[#09090B] px-2.5 py-1.5 font-mono text-[#FAFAFA]"
-                            />
-                            <input
-                              type="text"
-                              maxLength={80}
-                              value={field.label}
-                              onChange={(e) =>
-                                setProductForm((prev) => ({
-                                  ...prev,
-                                  service_fields: prev.service_fields.map(
-                                    (f, i) =>
-                                      i === idx
-                                        ? { ...f, label: e.target.value }
-                                        : f
-                                  ),
-                                }))
-                              }
-                              placeholder="Nhãn hiển thị"
-                              className="rounded-lg border border-white/10 bg-[#09090B] px-2.5 py-1.5 text-[#FAFAFA]"
-                            />
-                            <input
-                              type="text"
-                              maxLength={120}
-                              value={field.placeholder ?? ""}
-                              onChange={(e) =>
-                                setProductForm((prev) => ({
-                                  ...prev,
-                                  service_fields: prev.service_fields.map(
-                                    (f, i) =>
-                                      i === idx
-                                        ? { ...f, placeholder: e.target.value }
-                                        : f
-                                  ),
-                                }))
-                              }
-                              placeholder="Gợi ý nhập..."
-                              className="rounded-lg border border-white/10 bg-[#09090B] px-2.5 py-1.5 text-[#FAFAFA]"
-                            />
-                            <label className="inline-flex items-center gap-1.5 px-2 text-slate-200">
-                              <input
-                                type="checkbox"
-                                checked={Boolean(field.required)}
-                                onChange={(e) =>
-                                  setProductForm((prev) => ({
-                                    ...prev,
-                                    service_fields: prev.service_fields.map(
-                                      (f, i) =>
-                                        i === idx
-                                          ? { ...f, required: e.target.checked }
-                                          : f
-                                    ),
-                                  }))
-                                }
+                          <div className="relative aspect-[16/10] w-full bg-black">
+                            {isSafeHttpUrl(url) ? (
+                              <Image
+                                src={url.trim()}
+                                alt={`Ảnh trưng bày ${idx + 1}`}
+                                fill
+                                unoptimized
+                                className="object-cover"
                               />
-                              <span>Bắt buộc</span>
-                            </label>
+                            ) : (
+                              <div className="flex h-full w-full items-center justify-center px-1 text-center font-mono text-[10px] text-amber-300">
+                                URL không hợp lệ
+                              </div>
+                            )}
+                          </div>
+                          <div className="flex items-center justify-between gap-1 border-t border-white/10 px-1.5 py-1">
+                            <div className="flex items-center gap-1">
+                              <button
+                                type="button"
+                                disabled={idx === 0}
+                                onClick={() => moveGalleryImage(idx, -1)}
+                                aria-label={`Di chuyển ảnh ${idx + 1} sang trái`}
+                                className="inline-flex h-5 w-5 items-center justify-center rounded border border-white/10 text-slate-300 disabled:opacity-35"
+                              >
+                                <ChevronLeft className="h-3 w-3" />
+                              </button>
+                              <button
+                                type="button"
+                                disabled={idx === productForm.gallery_urls.length - 1}
+                                onClick={() => moveGalleryImage(idx, 1)}
+                                aria-label={`Di chuyển ảnh ${idx + 1} sang phải`}
+                                className="inline-flex h-5 w-5 items-center justify-center rounded border border-white/10 text-slate-300 disabled:opacity-35"
+                              >
+                                <ChevronRight className="h-3 w-3" />
+                              </button>
+                            </div>
                             <button
                               type="button"
                               onClick={() =>
                                 setProductForm((prev) => ({
                                   ...prev,
-                                  service_fields: prev.service_fields.filter(
+                                  thumbnail_url: url.trim(),
+                                }))
+                              }
+                              className={`rounded px-1.5 py-0.5 text-[10px] font-medium ${
+                                isThumb
+                                  ? "bg-[#8B5CF6]/25 text-violet-200"
+                                  : "text-slate-300 hover:text-white"
+                              }`}
+                            >
+                              {isThumb ? "Chính" : "Đặt chính"}
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() =>
+                                setProductForm((prev) => ({
+                                  ...prev,
+                                  gallery_urls: prev.gallery_urls.filter(
                                     (_, i) => i !== idx
                                   ),
                                 }))
                               }
-                              aria-label={`Xóa trường dịch vụ ${idx + 1}`}
-                              className="inline-flex items-center justify-center rounded-lg border border-red-500/30 bg-red-500/10 px-2 py-1.5 text-red-300"
+                              aria-label={`Xóa ảnh thư viện ${idx + 1}`}
+                              className="inline-flex h-5 w-5 items-center justify-center rounded border border-red-500/30 bg-red-500/10 text-red-300"
                             >
-                              <Trash2 className="h-3.5 w-3.5" />
+                              <X className="h-3 w-3" />
                             </button>
                           </div>
+                        </div>
+                      );
+                    })}
+                  </div>
+                )}
+              </div>
+
+              {/* 4. Mô tả ngắn & Mô tả chi tiết */}
+              <div className="space-y-3 rounded-xl border border-white/10 bg-[#09090B] p-4">
+                <div className="space-y-1">
+                  <label className="block font-medium text-slate-200">
+                    4. Mô tả ngắn (hiện trên thẻ sản phẩm)
+                  </label>
+                  <input
+                    type="text"
+                    value={productForm.short_description}
+                    onChange={(e) =>
+                      setProductForm((prev) => ({
+                        ...prev,
+                        short_description: e.target.value,
+                      }))
+                    }
+                    placeholder="VD: Bản quyền chính hãng, hỗ trợ kích hoạt và bảo hành 1-đổi-1."
+                    className="w-full rounded-xl border border-white/10 bg-[#121217] px-3 py-2 text-[#FAFAFA]"
+                  />
+                </div>
+
+                <div className="space-y-2">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <label className="inline-flex items-center gap-1.5 font-semibold text-slate-200">
+                      <FileText className="h-3.5 w-3.5 text-[#8B5CF6]" />
+                      <span>Mô tả chi tiết &amp; Hướng dẫn sử dụng</span>
+                    </label>
+                    <div className="inline-flex rounded-lg border border-white/10 bg-[#121217] p-0.5">
+                      <button
+                        type="button"
+                        onClick={() => setDescriptionPreviewMode("edit")}
+                        className={`rounded-md px-2.5 py-1 text-[11px] font-medium ${
+                          descriptionPreviewMode === "edit"
+                            ? "bg-[#8B5CF6] text-white"
+                            : "text-slate-300"
+                        }`}
+                      >
+                        Soạn thảo
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setDescriptionPreviewMode("preview")}
+                        className={`rounded-md px-2.5 py-1 text-[11px] font-medium ${
+                          descriptionPreviewMode === "preview"
+                            ? "bg-[#8B5CF6] text-white"
+                            : "text-slate-300"
+                        }`}
+                      >
+                        Xem trước
+                      </button>
+                    </div>
+                  </div>
+
+                  {descriptionPreviewMode === "edit" ? (
+                    <>
+                      <div className="flex flex-wrap gap-1.5">
+                        {[
+                          { label: "+ Tiêu đề", snippet: "## Tính năng nổi bật" },
+                          { label: "+ In đậm", snippet: "**Điểm quan trọng**" },
+                          { label: "+ Danh sách", snippet: "- Hỗ trợ đa phiên bản\n- Bảo hành trọn hạn" },
+                        ].map((tool) => (
+                          <button
+                            key={tool.label}
+                            type="button"
+                            onClick={() => insertMarkdownSnippet(tool.snippet)}
+                            className="rounded-lg border border-white/10 bg-[#121217] px-2.5 py-1 text-[11px] text-slate-300 hover:border-[#8B5CF6]/50 hover:text-white"
+                          >
+                            {tool.label}
+                          </button>
                         ))}
                       </div>
-                    )}
-                  </div>
-                )}
-
-                {productForm.product_mode === "free_link" && (
-                  <div className="space-y-3 rounded-xl border border-cyan-500/30 bg-cyan-500/5 p-3.5">
-                    <div className="space-y-1">
-                      <label className="block font-medium text-slate-200">
-                        Đường dẫn vượt link (cấu hình cũ)
-                      </label>
-                      <input
-                        type="text"
-                        required
-                        maxLength={500}
-                        value={productForm.bypass_url}
+                      <textarea
+                        rows={5}
+                        value={productForm.description}
                         onChange={(e) =>
                           setProductForm((prev) => ({
                             ...prev,
-                            bypass_url: e.target.value,
+                            description: e.target.value,
                           }))
                         }
-                        className="w-full rounded-xl border border-white/10 bg-[#09090B] px-3 py-2 font-mono text-[#FAFAFA]"
+                        placeholder="Nhập mô tả tính năng, yêu cầu hệ thống, hướng dẫn cài đặt..."
+                        className="w-full rounded-xl border border-white/10 bg-[#121217] px-3 py-2 font-mono text-[#FAFAFA]"
+                      />
+                    </>
+                  ) : (
+                    <div className="min-h-[128px] rounded-xl border border-white/10 bg-[#121217] p-4">
+                      <MarkdownContent
+                        content={
+                          productForm.description.trim() ||
+                          "_Chưa có nội dung mô tả chi tiết._"
+                        }
                       />
                     </div>
-                  </div>
-                )}
+                  )}
+                </div>
+              </div>
 
-                {productForm.product_mode === "free_direct" && (
-                  <div className="space-y-3 rounded-xl border border-emerald-500/30 bg-emerald-500/5 p-3.5">
+              {/* Legacy read-only free mode fallback if editing an older free product */}
+              {productForm.product_mode === "free_link" && (
+                <div className="space-y-1 rounded-xl border border-cyan-500/30 bg-cyan-500/5 p-3.5">
+                  <label className="block font-medium text-slate-200">
+                    Đường dẫn vượt link (cấu hình cũ)
+                  </label>
+                  <input
+                    type="text"
+                    required
+                    maxLength={500}
+                    value={productForm.bypass_url}
+                    onChange={(e) =>
+                      setProductForm((prev) => ({
+                        ...prev,
+                        bypass_url: e.target.value,
+                      }))
+                    }
+                    className="w-full rounded-xl border border-white/10 bg-[#09090B] px-3 py-2 font-mono text-[#FAFAFA]"
+                  />
+                </div>
+              )}
+
+              {productForm.product_mode === "free_direct" && (
+                <div className="space-y-1 rounded-xl border border-emerald-500/30 bg-emerald-500/5 p-3.5">
+                  <label className="block font-medium text-slate-200">
+                    Mã nhận trực tiếp (cấu hình cũ)
+                  </label>
+                  <input
+                    type="text"
+                    required
+                    maxLength={500}
+                    value={productForm.free_public_code}
+                    onChange={(e) =>
+                      setProductForm((prev) => ({
+                        ...prev,
+                        free_public_code: e.target.value,
+                      }))
+                    }
+                    className="w-full rounded-xl border border-white/10 bg-[#09090B] px-3 py-2 font-mono text-[#FAFAFA]"
+                  />
+                </div>
+              )}
+
+              {/* 5. Tùy chọn nâng cao (thu gọn để giữ giao diện tối giản) */}
+              <details
+                open={Boolean(
+                  productForm.original_price ||
+                    productForm.badge_text ||
+                    productForm.warranty_label ||
+                    productForm.download_url ||
+                    productForm.flash_sale_price ||
+                    productForm.volume_tiers.length > 0 ||
+                    productForm.variant_group ||
+                    productForm.operational_status !== "working"
+                )}
+                className="rounded-xl border border-white/10 bg-[#09090B] p-4"
+              >
+                <summary className="cursor-pointer font-semibold text-slate-200 hover:text-white">
+                  Tùy chọn nâng cao (Giá gạch ngang, Bảo hành, File tải, Flash Sale &amp; Biến thể)
+                </summary>
+
+                <div className="mt-4 space-y-4">
+                  <div className="grid gap-3 sm:grid-cols-4">
                     <div className="space-y-1">
                       <label className="block font-medium text-slate-200">
-                        Mã nhận trực tiếp (cấu hình cũ)
+                        Giá gốc (gạch ngang)
                       </label>
                       <input
-                        type="text"
-                        required
-                        maxLength={500}
-                        value={productForm.free_public_code}
+                        type="number"
+                        min={0}
+                        value={productForm.original_price}
                         onChange={(e) =>
                           setProductForm((prev) => ({
                             ...prev,
-                            free_public_code: e.target.value,
+                            original_price: e.target.value,
                           }))
                         }
-                        className="w-full rounded-xl border border-white/10 bg-[#09090B] px-3 py-2 font-mono text-[#FAFAFA]"
+                        className="w-full rounded-xl border border-white/10 bg-[#121217] px-3 py-2 font-mono text-[#FAFAFA]"
+                      />
+                    </div>
+                    <div className="space-y-1">
+                      <label className="block font-medium text-slate-200">
+                        Giá vốn (VND)
+                      </label>
+                      <input
+                        type="number"
+                        min={0}
+                        value={productForm.cost_price}
+                        onChange={(e) =>
+                          setProductForm((prev) => ({
+                            ...prev,
+                            cost_price: e.target.value,
+                          }))
+                        }
+                        className="w-full rounded-xl border border-white/10 bg-[#121217] px-3 py-2 font-mono text-[#FAFAFA]"
+                      />
+                    </div>
+                    <div className="space-y-1">
+                      <label className="block font-medium text-slate-200">
+                        Nhãn nổi bật (HOT, PRO)
+                      </label>
+                      <input
+                        type="text"
+                        value={productForm.badge_text}
+                        onChange={(e) =>
+                          setProductForm((prev) => ({
+                            ...prev,
+                            badge_text: e.target.value,
+                          }))
+                        }
+                        className="w-full rounded-xl border border-white/10 bg-[#121217] px-3 py-2 text-[#FAFAFA]"
+                      />
+                    </div>
+                    <div className="space-y-1">
+                      <label className="block font-medium text-slate-200">
+                        Thứ tự hiển thị
+                      </label>
+                      <input
+                        type="number"
+                        min={0}
+                        value={productForm.sort_order}
+                        onChange={(e) =>
+                          setProductForm((prev) => ({
+                            ...prev,
+                            sort_order: e.target.value,
+                          }))
+                        }
+                        className="w-full rounded-xl border border-white/10 bg-[#121217] px-3 py-2 font-mono text-[#FAFAFA]"
                       />
                     </div>
                   </div>
-                )}
-
-                <div className="space-y-3 rounded-xl border border-white/10 bg-[#09090B] p-4">
-                  <p className="font-semibold text-cyan-200">
-                    Tình trạng sản phẩm, Bảo hành &amp; File cài đặt
-                  </p>
 
                   <div className="grid gap-3 sm:grid-cols-3">
                     <div className="space-y-1">
@@ -2938,30 +2799,10 @@ export function ProductsAdminClient({
                         className="w-full rounded-xl border border-white/10 bg-[#121217] px-3 py-2 text-[#FAFAFA]"
                       >
                         <option value="working">Hoạt động ổn định</option>
-                        <option value="updating">Đang cập nhật phiên bản</option>
-                        <option value="maintenance">Đang bảo trì — Tạm khóa mua</option>
+                        <option value="updating">Đang cập nhật</option>
+                        <option value="maintenance">Bảo trì — Tạm khóa mua</option>
                       </select>
                     </div>
-
-                    <div className="space-y-1">
-                      <label className="block font-medium text-slate-200">
-                        Phiên bản (VD: v4.2)
-                      </label>
-                      <input
-                        type="text"
-                        maxLength={40}
-                        value={productForm.version_label}
-                        onChange={(e) =>
-                          setProductForm((prev) => ({
-                            ...prev,
-                            version_label: e.target.value,
-                          }))
-                        }
-                        placeholder="v4.2"
-                        className="w-full rounded-xl border border-white/10 bg-[#121217] px-3 py-2 font-mono text-[#FAFAFA]"
-                      />
-                    </div>
-
                     <div className="space-y-1">
                       <label className="block font-medium text-slate-200">
                         Nhãn bảo hành
@@ -2978,6 +2819,64 @@ export function ProductsAdminClient({
                         }
                         placeholder="VD: Bảo hành trọn hạn"
                         className="w-full rounded-xl border border-white/10 bg-[#121217] px-3 py-2 text-[#FAFAFA]"
+                      />
+                    </div>
+                    <div className="space-y-1">
+                      <label className="block font-medium text-slate-200">
+                        Hạn SLA tối đa (giờ)
+                      </label>
+                      <input
+                        type="number"
+                        min={1}
+                        max={720}
+                        value={productForm.sla_hours}
+                        onChange={(e) =>
+                          setProductForm((prev) => ({
+                            ...prev,
+                            sla_hours: e.target.value,
+                          }))
+                        }
+                        placeholder="24"
+                        className="w-full rounded-xl border border-white/10 bg-[#121217] px-3 py-2 font-mono text-[#FAFAFA]"
+                      />
+                    </div>
+                  </div>
+
+                  <div className="grid gap-3 sm:grid-cols-2">
+                    <div className="space-y-1">
+                      <label className="block font-medium text-slate-200">
+                        Lưu ý trước khi mua
+                      </label>
+                      <input
+                        type="text"
+                        maxLength={600}
+                        value={productForm.pre_purchase_note}
+                        onChange={(e) =>
+                          setProductForm((prev) => ({
+                            ...prev,
+                            pre_purchase_note: e.target.value,
+                          }))
+                        }
+                        placeholder="VD: Yêu cầu Windows 10/11 64-bit..."
+                        className="w-full rounded-xl border border-white/10 bg-[#121217] px-3 py-2 text-[#FAFAFA]"
+                      />
+                    </div>
+                    <div className="space-y-1">
+                      <label className="block font-medium text-slate-200">
+                        Phiên bản (VD: v4.2)
+                      </label>
+                      <input
+                        type="text"
+                        maxLength={40}
+                        value={productForm.version_label}
+                        onChange={(e) =>
+                          setProductForm((prev) => ({
+                            ...prev,
+                            version_label: e.target.value,
+                          }))
+                        }
+                        placeholder="v4.2"
+                        className="w-full rounded-xl border border-white/10 bg-[#121217] px-3 py-2 font-mono text-[#FAFAFA]"
                       />
                     </div>
                   </div>
@@ -2997,11 +2896,10 @@ export function ProductsAdminClient({
                             download_url: e.target.value,
                           }))
                         }
-                        placeholder="https://drive.google.com/... hoặc link tải trực tiếp"
+                        placeholder="https://..."
                         className="w-full rounded-xl border border-white/10 bg-[#121217] px-3 py-2 font-mono text-[#FAFAFA]"
                       />
                     </div>
-
                     <div className="space-y-1">
                       <label className="block font-medium text-slate-200">
                         Quyền xem link tải
@@ -3016,30 +2914,16 @@ export function ProductsAdminClient({
                         }
                         className="w-full rounded-xl border border-white/10 bg-[#121217] px-3 py-2 text-[#FAFAFA]"
                       >
-                        <option value="buyers_only">
-                          Chỉ khách đã mua (Hóa đơn &amp; Kho đã mua)
-                        </option>
-                        <option value="public">
-                          Công khai tại trang sản phẩm
-                        </option>
+                        <option value="buyers_only">Chỉ khách đã mua</option>
+                        <option value="public">Công khai</option>
                       </select>
                     </div>
-                  </div>
-                </div>
-              </div>
-
-              {/* TAB 4: PROMOTIONS & VARIANT BUNDLES */}
-              <div className={productStudioTab === "promo" ? "space-y-4" : "hidden"}>
-                <div className="space-y-4 rounded-xl border border-orange-500/25 bg-orange-500/5 p-4">
-                  <div className="flex items-center gap-2 font-semibold text-orange-200">
-                    <Flame className="h-4 w-4 text-orange-400" />
-                    <span>Khuyến mãi chớp nhoáng (Flash Sale)</span>
                   </div>
 
                   <div className="grid gap-3 sm:grid-cols-2">
                     <div className="space-y-1">
                       <label className="block font-medium text-slate-200">
-                        Giá khuyến mãi chớp nhoáng (VND)
+                        Giá Flash Sale (VND)
                       </label>
                       <input
                         type="number"
@@ -3051,14 +2935,13 @@ export function ProductsAdminClient({
                             flash_sale_price: e.target.value,
                           }))
                         }
-                        placeholder="Bỏ trống nếu không bật"
-                        className="w-full rounded-xl border border-white/10 bg-[#09090B] px-3 py-2 font-mono text-[#FAFAFA]"
+                        placeholder="Để trống nếu không bật"
+                        className="w-full rounded-xl border border-white/10 bg-[#121217] px-3 py-2 font-mono text-[#FAFAFA]"
                       />
                     </div>
-
                     <div className="space-y-1">
                       <label className="block font-medium text-slate-200">
-                        Thời gian kết thúc (Giờ Việt Nam)
+                        Kết thúc Flash Sale
                       </label>
                       <input
                         type="datetime-local"
@@ -3069,102 +2952,11 @@ export function ProductsAdminClient({
                             flash_sale_ends_at: e.target.value,
                           }))
                         }
-                        className="w-full rounded-xl border border-white/10 bg-[#09090B] px-3 py-2 font-mono text-[#FAFAFA]"
+                        className="w-full rounded-xl border border-white/10 bg-[#121217] px-3 py-2 font-mono text-[#FAFAFA]"
                       />
                     </div>
                   </div>
-                </div>
 
-                <div className="space-y-2 rounded-xl border border-white/10 bg-[#09090B] p-4">
-                  <div className="flex flex-wrap items-center justify-between gap-2">
-                    <span className="font-medium text-slate-200">
-                      Bảng giá ưu đãi mua nhiều (tối đa 5 mốc, SL 2–10)
-                    </span>
-                    <button
-                      type="button"
-                      disabled={productForm.volume_tiers.length >= 5}
-                      onClick={() =>
-                        setProductForm((prev) => ({
-                          ...prev,
-                          volume_tiers: [
-                            ...prev.volume_tiers,
-                            { min_qty: "3", unit_price: prev.price || "0" },
-                          ],
-                        }))
-                      }
-                      className="inline-flex items-center gap-1 rounded-lg border border-[#8B5CF6]/40 bg-[#8B5CF6]/15 px-2.5 py-1 text-[11px] text-purple-200 disabled:opacity-50"
-                    >
-                      <Plus className="h-3 w-3" />
-                      <span>Thêm mốc giá sỉ</span>
-                    </button>
-                  </div>
-                  {productForm.volume_tiers.length === 0 ? (
-                    <p className="text-[11px] text-slate-400">
-                      Chưa cấu hình mức giảm giá theo số lượng.
-                    </p>
-                  ) : (
-                    productForm.volume_tiers.map((tier, idx) => (
-                      <div
-                        key={idx}
-                        className="grid gap-2 sm:grid-cols-[1fr_1fr_auto]"
-                      >
-                        <input
-                          type="number"
-                          min={2}
-                          max={10}
-                          value={tier.min_qty}
-                          onChange={(e) =>
-                            setProductForm((prev) => ({
-                              ...prev,
-                              volume_tiers: prev.volume_tiers.map((row, i) =>
-                                i === idx ? { ...row, min_qty: e.target.value } : row
-                              ),
-                            }))
-                          }
-                          placeholder="SL tối thiểu (2-10)"
-                          className="rounded-lg border border-white/10 bg-[#121217] px-2.5 py-1.5 font-mono text-[#FAFAFA]"
-                        />
-                        <input
-                          type="number"
-                          min={0}
-                          value={tier.unit_price}
-                          onChange={(e) =>
-                            setProductForm((prev) => ({
-                              ...prev,
-                              volume_tiers: prev.volume_tiers.map((row, i) =>
-                                i === idx
-                                  ? { ...row, unit_price: e.target.value }
-                                  : row
-                              ),
-                            }))
-                          }
-                          placeholder="Đơn giá mỗi sản phẩm (VND)"
-                          className="rounded-lg border border-white/10 bg-[#121217] px-2.5 py-1.5 font-mono text-[#FAFAFA]"
-                        />
-                        <button
-                          type="button"
-                          onClick={() =>
-                            setProductForm((prev) => ({
-                              ...prev,
-                              volume_tiers: prev.volume_tiers.filter(
-                                (_, i) => i !== idx
-                              ),
-                            }))
-                          }
-                          aria-label={`Xóa mốc giá sỉ ${idx + 1}`}
-                          className="inline-flex items-center justify-center rounded-lg border border-red-500/30 bg-red-500/10 px-2.5 py-1.5 text-red-300"
-                        >
-                          <Trash2 className="h-3.5 w-3.5" />
-                        </button>
-                      </div>
-                    ))
-                  )}
-                </div>
-
-                <div className="space-y-3 rounded-xl border border-white/10 bg-[#09090B] p-4">
-                  <p className="font-semibold text-slate-200">
-                    Liên kết nhóm gói thời hạn (Biến thể sản phẩm)
-                  </p>
                   <div className="grid gap-3 sm:grid-cols-3">
                     <div className="space-y-1">
                       <label className="block font-medium text-slate-200">
@@ -3180,14 +2972,13 @@ export function ProductsAdminClient({
                             variant_group: e.target.value.toLowerCase(),
                           }))
                         }
-                        placeholder="vd: goi-vip-30-ngay"
+                        placeholder="vd: goi-vip"
                         className="w-full rounded-xl border border-white/10 bg-[#121217] px-3 py-2 font-mono text-[#FAFAFA]"
                       />
                     </div>
-
                     <div className="space-y-1">
                       <label className="block font-medium text-slate-200">
-                        Nhãn gói (VD: 1 Ngày, 30 Ngày)
+                        Nhãn gói (VD: 30 Ngày)
                       </label>
                       <input
                         type="text"
@@ -3203,10 +2994,9 @@ export function ProductsAdminClient({
                         className="w-full rounded-xl border border-white/10 bg-[#121217] px-3 py-2 text-[#FAFAFA]"
                       />
                     </div>
-
                     <div className="space-y-1">
                       <label className="block font-medium text-slate-200">
-                        Thứ tự gói trong nhóm
+                        Thứ tự gói
                       </label>
                       <input
                         type="number"
@@ -3238,61 +3028,23 @@ export function ProductsAdminClient({
                     <span>Ẩn khỏi lưới cửa hàng chính (chỉ hiện trong trang nhóm gói)</span>
                   </label>
                 </div>
-              </div>
+              </details>
 
-              <div className="flex flex-wrap items-center justify-between gap-2 border-t border-white/10 pt-4">
-                <div className="flex items-center gap-2">
-                  {productStudioTab !== "info" && (
-                    <button
-                      type="button"
-                      onClick={() =>
-                        setProductStudioTab((prev) =>
-                          prev === "promo"
-                            ? "pricing"
-                            : prev === "pricing"
-                              ? "media"
-                              : "info"
-                        )
-                      }
-                      className="rounded-xl border border-white/10 bg-[#09090B] px-3 py-2 text-xs text-slate-200 hover:border-white/25"
-                    >
-                      ← Quay lại
-                    </button>
-                  )}
-                  {productStudioTab !== "promo" && (
-                    <button
-                      type="button"
-                      onClick={() =>
-                        setProductStudioTab((prev) =>
-                          prev === "info"
-                            ? "media"
-                            : prev === "media"
-                              ? "pricing"
-                              : "promo"
-                        )
-                      }
-                      className="rounded-xl border border-[#8B5CF6]/40 bg-[#8B5CF6]/15 px-3 py-2 text-xs font-medium text-violet-200 hover:bg-[#8B5CF6]/25"
-                    >
-                      Tiếp theo →
-                    </button>
-                  )}
-                </div>
-                <div className="flex items-center gap-2">
-                  <button
-                    type="button"
-                    onClick={() => setProductModalOpen(false)}
-                    className="rounded-xl border border-white/10 px-4 py-2 text-slate-300"
-                  >
-                    Hủy
-                  </button>
-                  <button
-                    type="submit"
-                    disabled={isPending || uploadingImage || loadingFreeCode}
-                    className="rounded-xl bg-[#8B5CF6] hover:brightness-110 active:scale-[0.98] px-5 py-2 font-semibold text-white disabled:opacity-50"
-                  >
-                    {isPending ? "Đang lưu..." : "Lưu sản phẩm"}
-                  </button>
-                </div>
+              <div className="flex items-center justify-end gap-2 border-t border-white/10 pt-4">
+                <button
+                  type="button"
+                  onClick={() => setProductModalOpen(false)}
+                  className="rounded-xl border border-white/10 px-4 py-2 text-slate-300"
+                >
+                  Hủy
+                </button>
+                <button
+                  type="submit"
+                  disabled={isPending || uploadingImage || loadingFreeCode}
+                  className="rounded-xl bg-[#8B5CF6] px-5 py-2 font-semibold text-white transition hover:brightness-110 active:scale-[0.98] disabled:opacity-50"
+                >
+                  {isPending ? "Đang lưu..." : "Lưu sản phẩm"}
+                </button>
               </div>
             </form>
           </div>

@@ -297,6 +297,7 @@ export function OrdersAdminClient({
       <div className="flex flex-wrap items-center gap-2">
         {[
           { value: "", label: "Tất cả" },
+          { value: "actionable", label: "Cần xử lý" },
           { value: "pending_approval", label: "Chờ Admin duyệt" },
           { value: "in_progress", label: "Đang xử lý" },
           { value: "completed", label: "Hoàn tất" },
@@ -352,6 +353,7 @@ export function OrdersAdminClient({
           className="rounded-xl border border-white/10 bg-[#09090B] px-3 py-2 text-xs text-[#FAFAFA]"
         >
           <option value="">Tất cả trạng thái</option>
+          <option value="actionable">Cần xử lý (Chờ duyệt + Đang xử lý)</option>
           <option value="pending_approval">Chờ Admin duyệt</option>
           <option value="in_progress">Đang xử lý</option>
           <option value="completed">Hoàn tất</option>
@@ -1003,10 +1005,26 @@ export function OrdersAdminClient({
                 />
               </div>
 
-              <div className="space-y-1">
+              <div className="space-y-1.5">
                 <label className="block font-medium text-slate-200">
                   Ghi chú bàn giao cho khách hàng
                 </label>
+                <div className="flex flex-wrap gap-1.5">
+                  {[
+                    "Đã kiểm tra và bàn giao đầy đủ key/thông tin kích hoạt!",
+                    "Đã hoàn tất xử lý gói dịch vụ theo yêu cầu của bạn.",
+                    "Đã cấp key chính hãng, vui lòng xem hướng dẫn sử dụng kèm theo.",
+                  ].map((tpl) => (
+                    <button
+                      key={tpl}
+                      type="button"
+                      onClick={() => setApproveDeliveryNote(tpl)}
+                      className="rounded-lg border border-white/10 bg-[#09090B] px-2.5 py-1 text-left text-[11px] text-slate-300 hover:border-[#8B5CF6]/50 hover:text-white"
+                    >
+                      + {tpl.slice(0, 42)}...
+                    </button>
+                  ))}
+                </div>
                 <textarea
                   rows={3}
                   maxLength={1000}
@@ -1082,10 +1100,26 @@ export function OrdersAdminClient({
                 </p>
               </div>
 
-              <div className="space-y-1">
+              <div className="space-y-1.5">
                 <label className="block font-medium text-slate-200">
                   Lý do hoàn tiền (tối thiểu 5 ký tự)
                 </label>
+                <div className="flex flex-wrap gap-1.5">
+                  {[
+                    "Tạm hết hàng trong đợt duyệt này, hoàn 100% số dư vào ví.",
+                    "Thông tin dịch vụ chưa đầy đủ hoặc chưa đúng định dạng.",
+                    "Khách hàng yêu cầu hủy đơn trước khi xử lý.",
+                  ].map((reason) => (
+                    <button
+                      key={reason}
+                      type="button"
+                      onClick={() => setRefundReason(reason)}
+                      className="rounded-lg border border-white/10 bg-[#09090B] px-2.5 py-1 text-left text-[11px] text-slate-300 hover:border-amber-400/50 hover:text-white"
+                    >
+                      + {reason.slice(0, 38)}...
+                    </button>
+                  ))}
+                </div>
                 <textarea
                   rows={3}
                   required

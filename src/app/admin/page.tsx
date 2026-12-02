@@ -2,12 +2,8 @@ import {
   AlertTriangle,
   ArrowRight,
   CheckCircle2,
-  Clock,
-  LifeBuoy,
-  Megaphone,
   Package,
   Palette,
-  PiggyBank,
   Settings,
   ShieldCheck,
   ShoppingBag,
@@ -18,15 +14,22 @@ import {
 } from "lucide-react";
 import Link from "next/link";
 import { Suspense } from "react";
-import { PageSectionSkeleton } from "@/components/shared/PageSectionSkeleton";
-import { AnimatedMetricValue } from "@/components/motion/MotionPrimitives";
+import {
+  AdminQuickApprovalHub,
+  type HubOpenTicket,
+  type HubPendingDeposit,
+  type HubPendingOrder,
+} from "@/components/admin/AdminQuickApprovalHub";
 import type { DailyRevenuePoint } from "@/components/admin/RevenueChart";
 import { RevenueChartLoader } from "@/components/admin/RevenueChartLoader";
+import { AnimatedMetricValue } from "@/components/motion/MotionPrimitives";
 import { ErrorState } from "@/components/shared/ErrorState";
-import { getAdminPageAccessOrRedirect } from "@/lib/auth/guards";
+import { PageSectionSkeleton } from "@/components/shared/PageSectionSkeleton";
+import { evaluateStaffAccess, getAdminPageAccessOrRedirect } from "@/lib/auth/guards";
 import { formatAccountHandle } from "@/lib/auth/username";
 import { tryCreateClient } from "@/lib/supabase/server";
 import type { Database } from "@/lib/supabase/types";
+import { parseProductSnapshot } from "@/lib/validation/order";
 import type { SupabaseClient } from "@supabase/supabase-js";
 
 interface AdminDashboardMetrics {
@@ -169,30 +172,172 @@ function parseDashboardMetrics(
   };
 }
 
-async function fetchDashboardSnapshot(supabase: SupabaseClient<Database>) {
+function extractStringRecord(raw: unknown): Record<string, string> {
+  if (!raw || typeof raw !== "object" || Array.isArray(raw)) return {};
+  const result: Record<string, string> = {};
+  for (const [key, val] of Object.entries(raw as Record<string, unknown>)) {
+    if (typeof val === "string" && val.trim()) {
+      result[key] = val.trim();
+    }
+  }
+  return result;
+}
+
+async function fetchDashboardSnapshot(
+  supabase: SupabaseClient<Database>,
+  perms: {
+    canOrders: boolean;
+    canDeposits: boolean;
+    canProducts: boolean;
+  }
+) {
   const nowMs = Date.now();
-  const [integrityRes, metricsRes, openTicketsRes] = await Promise.all([
+  const [
+    integrityRes,
+    metricsRes,
+    openTicketsCountRes,
+    pendingOrdersRes,
+    pendingDepositsRes,
+    openTicketsListRes,
+    legacyAutoRes,
+  ] = await Promise.all([
     supabase.from("wallet_integrity").select("*"),
     supabase.rpc("get_admin_dashboard_metrics"),
-    supabase
-      .from("support_tickets")
-      .select("id", { count: "exact", head: true })
-      .in("status", ["open", "member_replied"]),
+    perms.canOrders
+      ? supabase
+          .from("support_tickets")
+          .select("id", { count: "exact", head: true })
+          .in("status", ["open", "member_replied"])
+      : Promise.resolve({ count: 0, error: null }),
+    perms.canOrders
+      ? supabase
+          .from("orders")
+          .select(
+            "id, order_code, user_id, product_id, quantity, total_amount, status, customer_note, service_inputs, product_snapshot, created_at"
+          )
+          .in("status", ["pending_approval", "in_progress"])
+          .order("created_at", { ascending: false })
+          .limit(8)
+      : Promise.resolve({ data: [], error: null }),
+    perms.canDeposits
+      ? supabase
+          .from("deposits")
+          .select(
+            "id, user_id, amount, transfer_note, user_note, app_trans_id, created_at"
+          )
+          .eq("status", "pending")
+          .order("created_at", { ascending: false })
+          .limit(8)
+      : Promise.resolve({ data: [], error: null }),
+    perms.canOrders
+      ? supabase
+          .from("support_tickets")
+          .select("id, ticket_code, user_id, subject, category, status, last_message_at")
+          .in("status", ["open", "member_replied"])
+          .order("last_message_at", { ascending: false })
+          .limit(6)
+      : Promise.resolve({ data: [], error: null }),
+    perms.canProducts
+      ? supabase
+          .from("products")
+          .select("id", { count: "exact", head: true })
+          .eq("product_mode", "paid_auto")
+      : Promise.resolve({ count: 0, error: null }),
   ]);
+
+  const rawOrders = pendingOrdersRes.data ?? [];
+  const rawDeposits = pendingDepositsRes.data ?? [];
+  const rawTickets = openTicketsListRes.data ?? [];
+
+  const userIds = Array.from(
+    new Set([
+      ...rawOrders.map((o) => o.user_id),
+      ...rawDeposits.map((d) => d.user_id),
+      ...rawTickets.map((t) => t.user_id),
+    ])
+  );
+  const productIds = Array.from(new Set(rawOrders.map((o) => o.product_id)));
+
+  const [profilesRes, productsRes] = await Promise.all([
+    userIds.length > 0
+      ? supabase
+          .from("profiles")
+          .select("id, username, email")
+          .in("id", userIds)
+      : Promise.resolve({ data: [], error: null }),
+    productIds.length > 0
+      ? supabase.from("products").select("id, name").in("id", productIds)
+      : Promise.resolve({ data: [], error: null }),
+  ]);
+
+  const handleMap = new Map(
+    (profilesRes.data ?? []).map((p) => [p.id, formatAccountHandle(p)])
+  );
+  const productMap = new Map(
+    (productsRes.data ?? []).map((p) => [p.id, p.name])
+  );
+
+  const pendingOrders: HubPendingOrder[] = rawOrders.map((o) => {
+    const snap = parseProductSnapshot(o.product_snapshot);
+    const serviceFromCol = extractStringRecord(o.service_inputs);
+    const serviceFromSnap = extractStringRecord(snap.service_inputs);
+    return {
+      id: o.id,
+      order_code: o.order_code,
+      buyerHandle: handleMap.get(o.user_id) ?? "member",
+      productName: productMap.get(o.product_id) ?? snap.name ?? "Sản phẩm số",
+      quantity: o.quantity,
+      total_amount: o.total_amount,
+      status: o.status,
+      customer_note: o.customer_note ?? null,
+      service_inputs:
+        Object.keys(serviceFromCol).length > 0
+          ? serviceFromCol
+          : serviceFromSnap,
+      created_at: o.created_at,
+    };
+  });
+
+  const pendingDeposits: HubPendingDeposit[] = rawDeposits.map((d) => ({
+    id: d.id,
+    buyerHandle: handleMap.get(d.user_id) ?? "member",
+    amount: d.amount,
+    transfer_note: d.transfer_note ?? null,
+    user_note: d.user_note ?? null,
+    app_trans_id: d.app_trans_id,
+    created_at: d.created_at,
+  }));
+
+  const openTickets: HubOpenTicket[] = rawTickets.map((t) => ({
+    id: t.id,
+    ticket_code: t.ticket_code,
+    buyerHandle: handleMap.get(t.user_id) ?? "member",
+    subject: t.subject,
+    category: t.category,
+    status: t.status,
+    last_message_at: t.last_message_at,
+  }));
 
   const discrepancies = integrityRes.data ?? [];
   const metrics = parseDashboardMetrics(
     metricsRes.error ? null : metricsRes.data,
     nowMs
   );
-  const openTicketsCount = !openTicketsRes.error
-    ? (openTicketsRes.count ?? 0)
+  const openTicketsCount = !openTicketsCountRes.error
+    ? (openTicketsCountRes.count ?? 0)
+    : 0;
+  const legacyAutoProductsCount = !legacyAutoRes.error
+    ? (legacyAutoRes.count ?? 0)
     : 0;
 
   return {
     discrepancies,
     metricsError: Boolean(metricsRes.error),
     openTicketsCount,
+    legacyAutoProductsCount,
+    pendingOrders,
+    pendingDeposits,
+    openTickets,
     ...metrics,
   };
 }
@@ -215,26 +360,42 @@ async function AdminDashboardContent() {
     );
   }
 
+  const canOrders = evaluateStaffAccess(
+    access.ctx.profile,
+    "manage_orders"
+  ).ok;
+  const canDeposits = evaluateStaffAccess(
+    access.ctx.profile,
+    "manage_deposits"
+  ).ok;
+  const canProducts = evaluateStaffAccess(
+    access.ctx.profile,
+    "manage_products"
+  ).ok;
+
   const {
     discrepancies,
     metricsError,
     openTicketsCount,
+    legacyAutoProductsCount,
+    pendingOrders,
+    pendingDeposits,
+    openTickets,
     totalRevenue,
-    totalCost,
-    netProfit,
     completedOrdersCount,
     pendingApprovalOrdersCount,
     inProgressOrdersCount,
     refundedOrdersCount,
     totalDepositsPaid,
     pendingDepositsCount,
-    activeProductsCount,
-    outOfStockProductsCount,
-    lowStockProductsCount,
     registeredUsersCount,
     bannedUsersCount,
     series,
-  } = await fetchDashboardSnapshot(supabase);
+  } = await fetchDashboardSnapshot(supabase, {
+    canOrders,
+    canDeposits,
+    canProducts,
+  });
 
   return (
     <div className="space-y-6">
@@ -245,10 +406,10 @@ async function AdminDashboardContent() {
           </div>
           <div>
             <h1 className="text-2xl font-bold tracking-tight text-[#FAFAFA]">
-              Tổng quan quản trị
+              Trung tâm Duyệt &amp; Quản trị
             </h1>
             <p className="text-xs text-zinc-400">
-              Hàng đợi cần duyệt, chỉ số doanh thu và tình trạng vận hành cửa hàng.
+              Kiểm soát tập trung toàn bộ yêu cầu nạp ví VietQR, đơn hàng và hỗ trợ khách hàng.
             </p>
           </div>
         </div>
@@ -267,7 +428,7 @@ async function AdminDashboardContent() {
             href="/admin/transactions?tab=audit"
             className="inline-flex h-9 items-center rounded-lg border border-white/[0.08] bg-[#121217] px-3.5 text-xs font-medium text-zinc-200 transition hover:border-white/25 hover:text-white"
           >
-            Xem nhật ký Audit
+            Nhật ký Audit
           </Link>
         </div>
       </div>
@@ -327,130 +488,24 @@ async function AdminDashboardContent() {
         </section>
       )}
 
-      {/* 1. Action Queue (Pending/In-Progress Orders, Pending Deposits, Stock Warnings, Open Tickets) */}
-      <section aria-label="Hàng đợi cần xử lý" className="grid gap-3 md:grid-cols-2 xl:grid-cols-4">
-        <Link
-          href="/admin/orders?status=pending_approval"
-          className={`flex items-center justify-between gap-3 rounded-2xl border p-4 text-xs transition ${
-            pendingApprovalOrdersCount + inProgressOrdersCount > 0
-              ? "border-[#8B5CF6]/45 bg-[#8B5CF6]/12 text-violet-100 hover:border-[#8B5CF6]/70"
-              : "border-white/[0.08] bg-[#121217] text-zinc-300 hover:border-white/20"
-          }`}
-        >
-          <div className="flex items-start gap-2.5">
-            <Clock
-              className={`mt-0.5 h-4 w-4 shrink-0 ${
-                pendingApprovalOrdersCount + inProgressOrdersCount > 0
-                  ? "text-[#8B5CF6]"
-                  : "text-zinc-500"
-              }`}
-            />
-            <div>
-              <p className="font-semibold text-[#FAFAFA]">
-                {pendingApprovalOrdersCount.toLocaleString("vi-VN")} đơn chờ duyệt
-                {inProgressOrdersCount > 0
-                  ? ` · ${inProgressOrdersCount.toLocaleString("vi-VN")} đang xử lý`
-                  : ""}
-              </p>
-              <p className="mt-0.5 text-zinc-400">
-                {pendingApprovalOrdersCount + inProgressOrdersCount > 0
-                  ? "Nhận xử lý đơn dịch vụ & giao key cho khách."
-                  : "Không có đơn hàng thủ công đang chờ."}
-              </p>
-            </div>
-          </div>
-          <ArrowRight className="h-4 w-4 shrink-0 text-zinc-400" />
-        </Link>
-
-        <Link
-          href="/admin/transactions?tab=deposits&status=pending"
-          className={`flex items-center justify-between gap-3 rounded-2xl border p-4 text-xs transition ${
-            pendingDepositsCount > 0
-              ? "border-amber-500/40 bg-amber-500/10 text-amber-100 hover:border-amber-400/70"
-              : "border-white/[0.08] bg-[#121217] text-zinc-300 hover:border-white/20"
-          }`}
-        >
-          <div className="flex items-start gap-2.5">
-            <Wallet
-              className={`mt-0.5 h-4 w-4 shrink-0 ${
-                pendingDepositsCount > 0 ? "text-amber-400" : "text-zinc-500"
-              }`}
-            />
-            <div>
-              <p className="font-semibold text-[#FAFAFA]">
-                {pendingDepositsCount.toLocaleString("vi-VN")} yêu cầu nạp chờ duyệt
-              </p>
-              <p className="mt-0.5 text-zinc-400">
-                {pendingDepositsCount > 0
-                  ? "Đối soát chuyển khoản ngân hàng & cộng ví."
-                  : "Tất cả yêu cầu nạp ví đã được xử lý."}
-              </p>
-            </div>
-          </div>
-          <ArrowRight className="h-4 w-4 shrink-0 text-zinc-400" />
-        </Link>
-
-        <Link
-          href="/admin/products"
-          className={`flex items-center justify-between gap-3 rounded-2xl border p-4 text-xs transition ${
-            outOfStockProductsCount + lowStockProductsCount > 0
-              ? "border-rose-500/40 bg-rose-500/10 text-rose-100 hover:border-rose-400/70"
-              : "border-white/[0.08] bg-[#121217] text-zinc-300 hover:border-white/20"
-          }`}
-        >
-          <div className="flex items-start gap-2.5">
-            <AlertTriangle
-              className={`mt-0.5 h-4 w-4 shrink-0 ${
-                outOfStockProductsCount + lowStockProductsCount > 0
-                  ? "text-rose-400"
-                  : "text-emerald-400"
-              }`}
-            />
-            <div>
-              <p className="font-semibold text-[#FAFAFA]">
-                {outOfStockProductsCount.toLocaleString("vi-VN")} hết hàng
-                {lowStockProductsCount > 0
-                  ? ` · ${lowStockProductsCount.toLocaleString("vi-VN")} sắp hết`
-                  : ""}
-              </p>
-              <p className="mt-0.5 text-zinc-400">
-                {outOfStockProductsCount + lowStockProductsCount > 0
-                  ? `${lowStockProductsCount.toLocaleString("vi-VN")} sản phẩm chạm ngưỡng cảnh báo tồn kho.`
-                  : "Kho License Key các gói đang sẵn sàng."}
-              </p>
-            </div>
-          </div>
-          <ArrowRight className="h-4 w-4 shrink-0 text-zinc-400" />
-        </Link>
-
-        <Link
-          href="/admin/tickets"
-          className={`flex items-center justify-between gap-3 rounded-2xl border p-4 text-xs transition ${
-            openTicketsCount > 0
-              ? "border-cyan-500/40 bg-cyan-500/10 text-cyan-100 hover:border-cyan-400/70"
-              : "border-white/[0.08] bg-[#121217] text-zinc-300 hover:border-white/20"
-          }`}
-        >
-          <div className="flex items-start gap-2.5">
-            <LifeBuoy
-              className={`mt-0.5 h-4 w-4 shrink-0 ${
-                openTicketsCount > 0 ? "text-cyan-400" : "text-zinc-500"
-              }`}
-            />
-            <div>
-              <p className="font-semibold text-[#FAFAFA]">
-                {openTicketsCount.toLocaleString("vi-VN")} ticket chờ phản hồi
-              </p>
-              <p className="mt-0.5 text-zinc-400">
-                {openTicketsCount > 0
-                  ? "Kiểm tra yêu cầu bảo hành & hỗ trợ khách."
-                  : "Không có ticket bảo hành chưa xử lý."}
-              </p>
-            </div>
-          </div>
-          <ArrowRight className="h-4 w-4 shrink-0 text-zinc-400" />
-        </Link>
-      </section>
+      {/* 1. Interactive Manual Approval Command Center */}
+      <AdminQuickApprovalHub
+        pendingOrders={pendingOrders}
+        pendingDeposits={pendingDeposits}
+        openTickets={openTickets}
+        totalPendingOrdersCount={
+          pendingApprovalOrdersCount + inProgressOrdersCount
+        }
+        totalPendingDepositsCount={pendingDepositsCount}
+        totalOpenTicketsCount={openTicketsCount}
+        legacyAutoProductsCount={legacyAutoProductsCount}
+        permissions={{
+          canOrders,
+          canDeposits,
+          canTickets: canOrders,
+          canProducts,
+        }}
+      />
 
       {metricsError && (
         <div className="rounded-xl border border-red-500/30 bg-red-500/10 p-4 text-xs text-red-200">
@@ -458,8 +513,8 @@ async function AdminDashboardContent() {
         </div>
       )}
 
-      {/* 2. KPI Summary Cards */}
-      <section className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-6">
+      {/* 2. Streamlined 4-Card KPI Summary */}
+      <section className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
         <div className="rounded-2xl border border-white/[0.08] bg-[#121217] p-4">
           <div className="flex items-center justify-between text-xs text-zinc-400">
             <span>Tổng doanh thu</span>
@@ -470,21 +525,13 @@ async function AdminDashboardContent() {
           </p>
         </div>
 
-        <div className="rounded-2xl border border-emerald-500/25 bg-[#121217] p-4">
+        <div className="rounded-2xl border border-white/[0.08] bg-[#121217] p-4">
           <div className="flex items-center justify-between text-xs text-zinc-400">
-            <span>Lợi nhuận ròng ước tính</span>
-            <PiggyBank className="h-4 w-4 text-emerald-400" />
+            <span>Tổng tiền đã nạp ví</span>
+            <Wallet className="h-4 w-4 text-indigo-400" />
           </div>
-          <p
-            className={`mt-2 font-mono text-xl font-bold tabular-nums ${
-              netProfit >= 0 ? "text-emerald-300" : "text-rose-300"
-            }`}
-          >
-            {netProfit < 0 ? "-" : ""}
-            <AnimatedMetricValue value={Math.abs(netProfit)} suffix=" ₫" />
-          </p>
-          <p className="mt-1 font-mono text-[11px] text-zinc-400 tabular-nums">
-            Giá vốn đã xuất: {totalCost.toLocaleString("vi-VN")} ₫
+          <p className="mt-2 font-mono text-xl font-bold text-[#FAFAFA] tabular-nums">
+            <AnimatedMetricValue value={totalDepositsPaid} suffix=" ₫" />
           </p>
         </div>
 
@@ -505,27 +552,7 @@ async function AdminDashboardContent() {
 
         <div className="rounded-2xl border border-white/[0.08] bg-[#121217] p-4">
           <div className="flex items-center justify-between text-xs text-zinc-400">
-            <span>Tổng tiền đã nạp ví</span>
-            <Wallet className="h-4 w-4 text-indigo-400" />
-          </div>
-          <p className="mt-2 font-mono text-xl font-bold text-[#FAFAFA] tabular-nums">
-            <AnimatedMetricValue value={totalDepositsPaid} suffix=" ₫" />
-          </p>
-        </div>
-
-        <div className="rounded-2xl border border-white/[0.08] bg-[#121217] p-4">
-          <div className="flex items-center justify-between text-xs text-zinc-400">
-            <span>Sản phẩm đang bán</span>
-            <Package className="h-4 w-4 text-amber-400" />
-          </div>
-          <p className="mt-2 font-mono text-xl font-bold text-[#FAFAFA] tabular-nums">
-            <AnimatedMetricValue value={activeProductsCount} />
-          </p>
-        </div>
-
-        <div className="rounded-2xl border border-white/[0.08] bg-[#121217] p-4">
-          <div className="flex items-center justify-between text-xs text-zinc-400">
-            <span>Người dùng đã đăng ký</span>
+            <span>Thành viên đăng ký</span>
             <Users className="h-4 w-4 text-violet-300" />
           </div>
           <p className="mt-2 font-mono text-xl font-bold text-[#FAFAFA] tabular-nums">
@@ -539,7 +566,7 @@ async function AdminDashboardContent() {
         </div>
       </section>
 
-      {/* 3. Lower Grid: Revenue Chart + Compact Quick Shortcuts */}
+      {/* 3. Lower Grid: Revenue Chart + Essential Quick Shortcuts */}
       <div className="grid gap-6 lg:grid-cols-12">
         <section className="rounded-2xl border border-white/[0.08] bg-[#121217] p-5 sm:p-6 lg:col-span-8">
           <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
@@ -572,10 +599,10 @@ async function AdminDashboardContent() {
         >
           <div className="border-b border-white/[0.08] pb-3">
             <h2 className="text-sm font-bold text-[#FAFAFA]">
-              Thao tác nhanh
+              Lối tắt quản lý
             </h2>
             <p className="text-[11px] text-zinc-400">
-              Truy cập nhanh các khu vực quản trị thường dùng
+              Các mục thiết lập cửa hàng thường dùng
             </p>
           </div>
 
@@ -583,51 +610,33 @@ async function AdminDashboardContent() {
             {[
               {
                 href: "/admin/products",
-                label: "Quản lý Sản phẩm & Kho Key",
+                label: "Sản phẩm & Danh mục",
                 icon: Package,
                 iconClass: "text-amber-400",
               },
               {
+                href: "/admin/coupons",
+                label: "Mã giảm giá",
+                icon: TicketPercent,
+                iconClass: "text-violet-300",
+              },
+              {
+                href: "/admin/users",
+                label: "Khách hàng & Ví thành viên",
+                icon: Users,
+                iconClass: "text-sky-400",
+              },
+              {
                 href: "/admin/appearance",
-                label: "Chỉnh Giao diện, Hero & Banner",
+                label: "Giao diện, Banner & Kênh hỗ trợ",
                 icon: Palette,
                 iconClass: "text-[#8B5CF6]",
               },
               {
                 href: "/admin/settings",
-                label: "Logo, QR Ngân hàng & Chính sách",
+                label: "Ngân hàng VietQR & Chính sách",
                 icon: Settings,
                 iconClass: "text-indigo-400",
-              },
-              {
-                href: "/admin/users",
-                label: "Quản lý Thành viên & Số dư ví",
-                icon: Users,
-                iconClass: "text-sky-400",
-              },
-              {
-                href: "/admin/orders",
-                label: "Xử lý Đơn hàng & Bảo hành Key",
-                icon: ShoppingBag,
-                iconClass: "text-emerald-400",
-              },
-              {
-                href: "/admin/tickets",
-                label: "Hộp thư Ticket bảo hành",
-                icon: LifeBuoy,
-                iconClass: "text-cyan-400",
-              },
-              {
-                href: "/admin/coupons",
-                label: "Tạo & Quản lý Mã giảm giá",
-                icon: TicketPercent,
-                iconClass: "text-violet-300",
-              },
-              {
-                href: "/admin/appearance#global-broadcast",
-                label: "Thông báo tổng & Link MXH",
-                icon: Megaphone,
-                iconClass: "text-violet-300",
               },
             ].map((item) => {
               const Icon = item.icon;

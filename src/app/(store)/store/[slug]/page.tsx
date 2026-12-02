@@ -72,7 +72,7 @@ export async function generateMetadata({
   const title = product.name;
   const description =
     product.short_description?.trim() ||
-    `Mua ${product.name} — giao tự động 24/7 tại HLoi Mods.`;
+    `Mua ${product.name} — kiểm duyệt & bàn giao nhanh tại HLoi Mods.`;
   const ogImage = isSafeProductImageUrl(product.thumbnail_url)
     ? product.thumbnail_url
     : null;

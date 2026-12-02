@@ -5,11 +5,11 @@ import {
   Building2,
   Check,
   CheckCircle2,
+  Copy,
   Download,
   FileText,
   History,
   QrCode,
-  RefreshCw,
   Search,
   Wallet,
   X,
@@ -20,7 +20,6 @@ import { useState, useTransition } from "react";
 import {
   adminApproveManualDepositAction,
   adminRejectManualDepositAction,
-  reconcileSingleDepositAdminAction,
 } from "@/app/admin/transactions/actions";
 import { PaginationBar } from "@/components/shared/PaginationBar";
 import type {
@@ -106,14 +105,24 @@ export function TransactionsAdminClient({
 }: TransactionsAdminClientProps) {
   const router = useRouter();
   const [isPending, startTransition] = useTransition();
-  const [reconcilingId, setReconcilingId] = useState<string | null>(null);
   const [searchInput, setSearchInput] = useState(searchQuery);
   const [statusSelect, setStatusSelect] = useState(statusFilter);
   const [typeSelect, setTypeSelect] = useState(txTypeFilter);
+  const [copiedTransferCode, setCopiedTransferCode] = useState<string | null>(
+    null
+  );
   const [feedback, setFeedback] = useState<{
     type: "success" | "error";
     text: string;
   } | null>(null);
+
+  const handleCopyTransferCode = (code: string) => {
+    void navigator.clipboard?.writeText(code);
+    setCopiedTransferCode(code);
+    setTimeout(() => {
+      setCopiedTransferCode((prev) => (prev === code ? null : prev));
+    }, 1800);
+  };
 
   // Manual deposit review modals
   const [approveDeposit, setApproveDeposit] =
@@ -146,22 +155,6 @@ export function TransactionsAdminClient({
       router.push(`/admin/transactions?${params.toString()}`, {
         scroll: false,
       });
-    });
-  };
-
-  const handleReconcileNow = (deposit: AdminDepositItem) => {
-    setFeedback(null);
-    setReconcilingId(deposit.id);
-    startTransition(async () => {
-      try {
-        const res = await reconcileSingleDepositAdminAction(deposit.id);
-        setFeedback({ type: res.ok ? "success" : "error", text: res.message });
-        if (res.ok) {
-          router.refresh();
-        }
-      } finally {
-        setReconcilingId(null);
-      }
     });
   };
 
@@ -292,6 +285,38 @@ export function TransactionsAdminClient({
           >
             <X className="h-4 w-4" />
           </button>
+        </div>
+      )}
+
+      {activeTab === "deposits" && (
+        <div className="flex flex-wrap items-center gap-2">
+          {[
+            { value: "", label: "Tất cả" },
+            { value: "pending", label: "Chờ Admin duyệt" },
+            { value: "paid", label: "Đã cộng tiền" },
+            { value: "expired", label: "Hết hạn" },
+            { value: "cancelled", label: "Đã hủy" },
+            { value: "failed", label: "Từ chối" },
+          ].map((pill) => {
+            const active = statusSelect === pill.value;
+            return (
+              <button
+                key={pill.value || "all"}
+                type="button"
+                onClick={() => {
+                  setStatusSelect(pill.value);
+                  pushFilters({ status: pill.value });
+                }}
+                className={`rounded-xl border px-3 py-1.5 text-xs font-medium transition ${
+                  active
+                    ? "border-[#8B5CF6] bg-[#8B5CF6]/20 text-white"
+                    : "border-white/10 bg-[#121217] text-slate-300 hover:border-white/25"
+                }`}
+              >
+                {pill.label}
+              </button>
+            );
+          })}
         </div>
       )}
 
@@ -497,9 +522,21 @@ export function TransactionsAdminClient({
                             </span>
                           </span>
                           {dep.transfer_note && (
-                            <span className="rounded-md border border-amber-500/30 bg-amber-500/10 px-2 py-0.5 font-mono text-[11px] font-semibold text-amber-200">
-                              CK: {dep.transfer_note}
-                            </span>
+                            <button
+                              type="button"
+                              onClick={() =>
+                                handleCopyTransferCode(dep.transfer_note!)
+                              }
+                              aria-label={`Sao chép mã chuyển khoản ${dep.transfer_note}`}
+                              className="inline-flex items-center gap-1 rounded-md border border-amber-500/30 bg-amber-500/10 px-2 py-0.5 font-mono text-[11px] font-semibold text-amber-200 hover:border-amber-400/50"
+                            >
+                              <span>CK: {dep.transfer_note}</span>
+                              {copiedTransferCode === dep.transfer_note ? (
+                                <Check className="h-3 w-3 text-emerald-400" />
+                              ) : (
+                                <Copy className="h-3 w-3" />
+                              )}
+                            </button>
                           )}
                         </div>
                         <p className="font-mono text-[11px] text-slate-400">
@@ -551,21 +588,9 @@ export function TransactionsAdminClient({
                                 </button>
                               </>
                             ) : (
-                              <button
-                                type="button"
-                                disabled={isPending && reconcilingId === dep.id}
-                                onClick={() => handleReconcileNow(dep)}
-                                className="inline-flex w-full items-center justify-center gap-1.5 rounded-lg border border-[#8B5CF6]/40 bg-[#8B5CF6]/20 py-1.5 font-medium text-white"
-                              >
-                                <RefreshCw
-                                  className={`h-3.5 w-3.5 ${
-                                    isPending && reconcilingId === dep.id
-                                      ? "animate-spin"
-                                      : ""
-                                  }`}
-                                />
-                                <span>Đối soát ngay</span>
-                              </button>
+                              <span className="text-[11px] text-slate-400">
+                                Lệnh cổng QR cũ (chỉ tra cứu)
+                              </span>
                             )}
                           </div>
                         )}
@@ -604,9 +629,21 @@ export function TransactionsAdminClient({
                                 </div>
                               )}
                               {dep.transfer_note && (
-                                <div className="mt-1 inline-block rounded-md border border-amber-500/30 bg-amber-500/10 px-2 py-0.5 font-mono text-[11px] font-semibold text-amber-200">
-                                  Mã CK: {dep.transfer_note}
-                                </div>
+                                <button
+                                  type="button"
+                                  onClick={() =>
+                                    handleCopyTransferCode(dep.transfer_note!)
+                                  }
+                                  aria-label={`Sao chép mã chuyển khoản ${dep.transfer_note}`}
+                                  className="mt-1 inline-flex items-center gap-1 rounded-md border border-amber-500/30 bg-amber-500/10 px-2 py-0.5 font-mono text-[11px] font-semibold text-amber-200 hover:border-amber-400/50"
+                                >
+                                  <span>Mã CK: {dep.transfer_note}</span>
+                                  {copiedTransferCode === dep.transfer_note ? (
+                                    <Check className="h-3 w-3 text-emerald-400" />
+                                  ) : (
+                                    <Copy className="h-3 w-3" />
+                                  )}
+                                </button>
                               )}
                               {dep.user_note && (
                                 <p className="mt-1 text-[11px] text-slate-300">
@@ -704,23 +741,9 @@ export function TransactionsAdminClient({
                                     </button>
                                   </div>
                                 ) : (
-                                  <button
-                                    type="button"
-                                    disabled={
-                                      isPending && reconcilingId === dep.id
-                                    }
-                                    onClick={() => handleReconcileNow(dep)}
-                                    className="inline-flex items-center gap-1.5 rounded-lg border border-[#8B5CF6]/40 bg-[#8B5CF6]/20 px-3 py-1.5 font-medium text-white hover:bg-[#8B5CF6]/30 disabled:opacity-50"
-                                  >
-                                    <RefreshCw
-                                      className={`h-3.5 w-3.5 ${
-                                        isPending && reconcilingId === dep.id
-                                          ? "animate-spin"
-                                          : ""
-                                      }`}
-                                    />
-                                    <span>Đối soát ngay</span>
-                                  </button>
+                                  <span className="text-[11px] text-slate-500">
+                                    Cổng QR cũ
+                                  </span>
                                 )
                               ) : (
                                 <span className="text-[11px] text-slate-500">
@@ -942,10 +965,25 @@ export function TransactionsAdminClient({
                 )}
               </div>
 
-              <div className="space-y-1">
+              <div className="space-y-1.5">
                 <label className="block font-medium text-slate-200">
                   Ghi chú xác nhận (tùy chọn)
                 </label>
+                <div className="flex flex-wrap gap-1.5">
+                  {[
+                    "Đã nhận đủ chuyển khoản trên sao kê ngân hàng.",
+                    "Đã đối soát đúng mã giao dịch VietQR.",
+                  ].map((tpl) => (
+                    <button
+                      key={tpl}
+                      type="button"
+                      onClick={() => setApproveNote(tpl)}
+                      className="rounded-lg border border-white/10 bg-[#09090B] px-2.5 py-1 text-left text-[11px] text-slate-300 hover:border-emerald-400/50 hover:text-white"
+                    >
+                      + {tpl.slice(0, 38)}...
+                    </button>
+                  ))}
+                </div>
                 <input
                   type="text"
                   maxLength={500}
@@ -1029,10 +1067,25 @@ export function TransactionsAdminClient({
                 )}
               </div>
 
-              <div className="space-y-1">
+              <div className="space-y-1.5">
                 <label className="block font-medium text-slate-200">
                   Lý do từ chối (tối thiểu 5 ký tự)
                 </label>
+                <div className="flex flex-wrap gap-1.5">
+                  {[
+                    "Chưa nhận được giao dịch chuyển khoản đúng số tiền & mã đối soát.",
+                    "Sai nội dung chuyển khoản hoặc lệnh tạo trùng.",
+                  ].map((reason) => (
+                    <button
+                      key={reason}
+                      type="button"
+                      onClick={() => setRejectReason(reason)}
+                      className="rounded-lg border border-white/10 bg-[#09090B] px-2.5 py-1 text-left text-[11px] text-slate-300 hover:border-red-400/50 hover:text-white"
+                    >
+                      + {reason.slice(0, 38)}...
+                    </button>
+                  ))}
+                </div>
                 <textarea
                   rows={3}
                   required

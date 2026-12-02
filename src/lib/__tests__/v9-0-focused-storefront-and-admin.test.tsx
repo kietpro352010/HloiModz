@@ -264,7 +264,7 @@ describe("HLoi Mods v9.0 — Streamlined Commercial Storefront, Showcase & 360 A
       })
     );
     expect(filterHtml).toContain("Tất cả sản phẩm");
-    expect(filterHtml).toContain("Giao ngay &amp; Kho sẵn");
+    expect(filterHtml).toContain("Sản phẩm &amp; License Key");
     expect(filterHtml).toContain("Dịch vụ theo yêu cầu");
     expect(filterHtml).not.toContain("Key Free");
 
@@ -640,7 +640,7 @@ describe("HLoi Mods v9.0 — Streamlined Commercial Storefront, Showcase & 360 A
         reviews: [],
       })
     );
-    expect(productsAdminHtml).toContain("Giao tự động (Kho Key)");
+    expect(productsAdminHtml).not.toContain("Giao tự động (Kho Key)");
     expect(productsAdminHtml).toContain("Duyệt thủ công");
     expect(productsAdminHtml).toContain("Dịch vụ theo yêu cầu");
     expect(productsAdminHtml).not.toContain("Miễn phí · Vượt link");

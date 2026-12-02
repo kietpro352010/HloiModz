@@ -79,9 +79,9 @@ export const ThemeSettingsSchema = z.object({
 });
 
 export const DEFAULT_HERO_HIGHLIGHTS: string[] = [
-  "Giao key tự động khi thanh toán ví",
-  "Trực hỗ trợ 08:00–23:00 (GMT+7)",
-  "Hóa đơn & bảo hành minh bạch",
+  "Duyệt đơn & giao qua hóa đơn (08:00–23:00)",
+  "Nạp ví VietQR kèm mã đối soát",
+  "Bảo hành 1-đổi-1 & hoàn ví minh bạch",
 ];
 
 export const HeroSettingsSchema = z.object({
@@ -153,13 +153,13 @@ export const BottomCtaSchema = z.object({
     .trim()
     .min(1, "Tiêu đề CTA cuối trang không được trống.")
     .max(160)
-    .default("Chọn Gói License Key Phù Hợp & Nhận Mã Ngay Trong Hóa Đơn"),
+    .default("Chọn Gói Sản Phẩm Phù Hợp & Nhận Bàn Giao Qua Hóa Đơn"),
   description: z
     .string()
     .trim()
     .max(320)
     .default(
-      "Kiểm tra tồn kho key theo thời gian thực, thanh toán bằng số dư ví an toàn và quản lý toàn bộ hóa đơn tập trung."
+      "Nạp số dư ví qua VietQR kèm mã đơn, thanh toán an toàn và được Admin kiểm duyệt bàn giao rõ ràng."
     ),
   primary_cta_label: z.string().trim().min(1).max(60).default("Khám phá cửa hàng"),
   primary_cta_href: SafeHrefSchema.default("/store"),
@@ -169,12 +169,12 @@ export const BottomCtaSchema = z.object({
 
 export const DEFAULT_TRUST_ITEMS: z.infer<typeof TrustItemSchema>[] = [
   {
-    title: "Giao Key Trong 1 Giây",
+    title: "Kiểm Duyệt & Bàn Giao Kỹ",
     description:
-      "Với sản phẩm giao tự động, thanh toán bằng số dư ví sẽ cấp mã ngay trong hóa đơn 24/7.",
+      "Mỗi đơn hàng đều được quản trị viên kiểm tra và gửi License Key hoặc dịch vụ trực tiếp vào hóa đơn.",
   },
   {
-    title: "Nạp Ví Minh Bạch",
+    title: "Nạp Ví VietQR Minh Bạch",
     description:
       "Vào Ví tạo đơn nạp, quét mã QR ngân hàng VietQR gắn sẵn số tiền & mã đơn khung 08:00–23:00 (GMT+7).",
   },
@@ -197,22 +197,22 @@ export const DEFAULT_HOW_IT_WORKS_STEPS: z.infer<typeof HowItWorksStepSchema>[] 
       "Tạo tài khoản nhanh chỉ với tên đăng nhập, vào Ví nhận mã QR ngân hàng VietQR kèm mã đơn nạp.",
   },
   {
-    title: "Chọn gói License Key phù hợp",
+    title: "Chọn gói sản phẩm phù hợp",
     description:
-      "Tìm kiếm theo danh mục, kiểm tra số lượng key còn sẵn và thông số chi tiết trước khi mua.",
+      "Tìm kiếm theo danh mục, xem chi tiết gói bản quyền hoặc nhập thông tin dịch vụ cần hỗ trợ.",
   },
   {
-    title: "Nhận key tức thì tại hóa đơn",
+    title: "Admin duyệt & Bàn giao tại hóa đơn",
     description:
-      "Đơn hàng giao tự động cấp mã sau 1 giây bằng số dư ví; sao chép hoặc tải tệp .txt bất cứ lúc nào.",
+      "Quản trị viên kiểm duyệt đơn trong khung 08:00–23:00 (GMT+7) và gửi Key/kết quả vào Hóa đơn & Kho đã mua.",
   },
 ];
 
 export const DEFAULT_BOTTOM_CTA: z.infer<typeof BottomCtaSchema> = {
-  eyebrow: "Sẵn sàng kích hoạt",
-  title: "Chọn Gói License Key Phù Hợp & Nhận Mã Ngay Trong Hóa Đơn",
+  eyebrow: "Sẵn sàng đặt hàng",
+  title: "Chọn Gói Sản Phẩm Phù Hợp & Theo Dõi Tiến Độ Tại Hóa Đơn",
   description:
-    "Kiểm tra tồn kho key theo thời gian thực, thanh toán bằng số dư ví an toàn và quản lý toàn bộ hóa đơn tập trung.",
+    "Nạp số dư ví qua VietQR kèm mã đơn, thanh toán an toàn và được Admin trực duyệt trong khung 08:00–23:00.",
   primary_cta_label: "Khám phá cửa hàng",
   primary_cta_href: "/store",
   secondary_cta_label: "Nạp số dư ví",
@@ -305,7 +305,7 @@ export const StorefrontContentSchema = z.object({
     .min(1, "Tiêu đề Đánh giá không được trống.")
     .max(120)
     .default("Đánh Giá Từ Khách Hàng Đã Mua"),
-  how_it_works_eyebrow: z.string().trim().max(60).default("Quy trình tự động"),
+  how_it_works_eyebrow: z.string().trim().max(60).default("Quy trình 3 bước"),
   how_it_works_title: z
     .string()
     .trim()
@@ -353,7 +353,7 @@ export const StorefrontContentSchema = z.object({
 
 export const DEFAULT_FOOTER_SETTINGS = {
   copyright_text:
-    "Giao Key tự động qua số dư ví 24/7 · Trực duyệt chuyển khoản & hỗ trợ 08:00–23:00 (GMT+7).",
+    "Duyệt đơn & bàn giao trực tiếp qua ví · Hỗ trợ 08:00–23:00 (GMT+7).",
   compliance_note:
     "Tuân thủ bảo vệ dữ liệu cá nhân theo Nghị định 13/2023/NĐ-CP.",
   custom_links: [] as z.infer<typeof NavLinkItemSchema>[],
@@ -365,7 +365,7 @@ export const FooterSettingsSchema = z.object({
     .trim()
     .max(160)
     .default(
-      "Giao Key tự động qua số dư ví 24/7 · Trực duyệt chuyển khoản & hỗ trợ 08:00–23:00 (GMT+7)."
+      "Duyệt đơn & bàn giao trực tiếp qua ví · Hỗ trợ 08:00–23:00 (GMT+7)."
     ),
   compliance_note: z
     .string()
@@ -382,13 +382,13 @@ export const FooterSettingsSchema = z.object({
 
 export const AnnouncementSettingsSchema = z.object({
   enabled: z.boolean().default(true),
-  badge: z.string().trim().max(40).default("KHO KEY BẢN QUYỀN"),
+  badge: z.string().trim().max(40).default("DUYỆT ĐƠN 08:00–23:00"),
   text: z
     .string()
     .trim()
     .max(240)
     .default(
-      "Mua bằng số dư ví giao Key tự động 24/7 · Nạp ví qua VietQR ngân hàng kèm mã đơn (08:00–23:00)"
+      "Thanh toán bằng số dư ví · Nạp ví VietQR kèm mã đơn · Admin trực duyệt & bàn giao 08:00–23:00"
     ),
   href: SafeHrefSchema.default("/store"),
 });
@@ -468,8 +468,8 @@ export const PoliciesSettingsSchema = z.object({
 
 export const DEFAULT_ANNOUNCEMENT_SETTINGS = {
   enabled: true,
-  badge: "KHO KEY BẢN QUYỀN",
-  text: "Mua bằng số dư ví giao Key tự động 24/7 · Nạp ví qua VietQR ngân hàng kèm mã đơn (08:00–23:00)",
+  badge: "DUYỆT ĐƠN 08:00–23:00",
+  text: "Thanh toán bằng số dư ví · Nạp ví VietQR kèm mã đơn · Admin trực duyệt & bàn giao 08:00–23:00",
   href: "/store",
 };
 
@@ -494,14 +494,14 @@ export const DEFAULT_GLOBAL_ANNOUNCEMENT_SETTINGS = {
 
 export const DEFAULT_FAQ_ITEMS: z.infer<typeof FaqItemSchema>[] = [
   {
-    question: "Sau khi thanh toán bằng ví, bao lâu tôi nhận được License Key?",
+    question: "Sau khi thanh toán bằng ví, bao lâu tôi nhận được đơn hàng?",
     answer:
-      "Ngay lập tức (1 giây, 24/7) đối với sản phẩm giao tự động khi bạn đã có số dư ví. Với đơn duyệt thủ công hoặc gói dịch vụ kỹ thuật, quản trị viên sẽ xử lý trong khung giờ trực 08:00–23:00 (GMT+7).",
+      "Mọi đơn hàng và yêu cầu dịch vụ đều được Admin kiểm duyệt trực tiếp trong khung giờ 08:00–23:00 (GMT+7) để đảm bảo giao đúng Key/tài khoản chuẩn và kèm hướng dẫn cụ thể vào Hóa đơn & Kho đã mua.",
   },
   {
     question: "Nạp ví mất bao lâu để số dư được cộng?",
     answer:
-      "Khi bạn vào trang Ví trên web và tạo đơn nạp tiền, hệ thống tự sinh mã QR ngân hàng (VietQR) gắn sẵn số tiền và mã đơn đối soát. Giao dịch được kiểm tra và cộng số dư trong khung giờ trực 08:00–23:00 (GMT+7) hàng ngày (hoặc tự động sau vài giây khi bật Webhook ngân hàng).",
+      "Khi bạn vào trang Ví trên web và tạo đơn nạp tiền, hệ thống tự sinh mã QR ngân hàng (VietQR) gắn sẵn số tiền và mã đơn đối soát. Giao dịch được kiểm tra và cộng số dư thủ công trong khung giờ trực 08:00–23:00 (GMT+7) hàng ngày.",
   },
   {
     question: "Nếu gặp key lỗi kỹ thuật thì chính sách bảo hành thế nào?",
@@ -574,10 +574,9 @@ export type FooterSettings = z.infer<typeof FooterSettingsSchema>;
 export const DEFAULT_TERMS_MD = `## 1. Phạm vi áp dụng & Phân loại dịch vụ
 Trang web **HLoi Mods** cung cấp nền tảng phân phối License Key bản quyền, công cụ hỗ trợ tối ưu máy tính và gói dịch vụ kỹ thuật số. Khi đăng ký tài khoản hoặc tạo đơn hàng, khách hàng xác nhận đã đọc, hiểu và đồng ý tuân thủ toàn bộ điều khoản dưới đây.
 
-Sản phẩm trên cửa hàng được chia làm 3 hình thức xử lý minh bạch:
-- **Giao tự động (Auto Delivery):** Thanh toán bằng số dư ví để hệ thống xuất License Key ngay tức thì 24/7 trong Hóa đơn và Kho sản phẩm đã mua.
-- **Duyệt thủ công (Manual Order):** Đơn hàng yêu cầu xác minh hoặc cấp phát riêng, được quản trị viên kiểm tra và bàn giao trong khung giờ trực **08:00–23:00 (GMT+7)**.
-- **Dịch vụ theo yêu cầu (Service):** Gói cài đặt 1-1, cấu hình hoặc hỗ trợ kỹ thuật thực hiện theo cam kết thời gian (SLA) ghi rõ trên từng trang sản phẩm.
+Mọi đơn hàng trên cửa hàng đều được quản trị viên **kiểm duyệt thủ công 100%** theo 2 hình thức minh bạch:
+- **Duyệt thủ công (Manual Order):** Khách thanh toán bằng số dư ví, quản trị viên kiểm tra và cấp phát License Key / tài khoản vào Hóa đơn & Kho sản phẩm đã mua trong khung giờ trực **08:00–23:00 (GMT+7)**.
+- **Dịch vụ theo yêu cầu (Service):** Gói cài đặt 1-1, cấu hình hoặc hỗ trợ kỹ thuật thực hiện theo thông tin khách cung cấp và cam kết thời gian (SLA) ghi rõ trên từng trang sản phẩm.
 
 ## 2. Tài khoản & Ví điện tử thành viên
 - Khách hàng tự chịu trách nhiệm bảo mật tên đăng nhập, mật khẩu và phiên đăng nhập cá nhân. Không sử dụng chung tài khoản để tránh tranh chấp quyền sở hữu License Key.
@@ -585,7 +584,7 @@ Sản phẩm trên cửa hàng được chia làm 3 hình thức xử lý minh b
 - Khi nạp tiền vào Ví trên web qua mã QR ngân hàng (VietQR), khách hàng cần quét đúng mã QR của đơn nạp hoặc nhập **chính xác số tiền và mã đơn chuyển khoản** hệ thống cấp. Giao dịch chuyển khoản được đối soát và cộng số dư trong khung giờ trực **08:00–23:00 (GMT+7)**.
 
 ## 3. Quy tắc sử dụng License Key & Giới hạn thiết bị
-- Mỗi License Key chỉ được cấp độc quyền cho **một đơn hàng duy nhất** sau khi thanh toán thành công.
+- Mỗi License Key chỉ được cấp độc quyền cho **một đơn hàng duy nhất** sau khi thanh toán và duyệt đơn thành công.
 - Một số phần mềm áp dụng cơ chế khóa phần cứng (HWID) hoặc giới hạn số máy cài đặt cùng lúc theo quy định của nhà phát hành. Vui lòng đọc kỹ phần **Thông số & Hướng dẫn** trước khi kích hoạt.
 - Khách hàng có trách nhiệm lưu giữ hoặc sao lưu tệp cấu hình cá nhân trước khi cài lại hệ điều hành hay thay đổi phần cứng.
 
@@ -674,10 +673,10 @@ export const DEFAULT_SITE_SETTINGS: SiteSettings = {
   announcement: DEFAULT_ANNOUNCEMENT_SETTINGS,
   global_announcement: DEFAULT_GLOBAL_ANNOUNCEMENT_SETTINGS,
   hero: {
-    badge: "Giao Key Qua Ví · Hỗ Trợ 08:00–23:00",
+    badge: "Duyệt Thủ Công · 08:00–23:00",
     title: "Nền Tảng License Key & Công Cụ Số Cao Cấp",
     subtitle:
-      "Thanh toán bằng số dư ví để nhận License Key tự động sau 1 giây (24/7). Nạp chuyển khoản ngân hàng & dịch vụ kỹ thuật được trực duyệt khung 08:00–23:00 (GMT+7).",
+      "Thanh toán an toàn bằng số dư ví; quản trị viên trực duyệt nạp ví VietQR và bàn giao từng đơn hàng khung 08:00–23:00 (GMT+7).",
     primary_cta_label: "Khám phá cửa hàng",
     primary_cta_href: "/store",
     secondary_cta_label: "Nạp số dư ví",
@@ -693,7 +692,7 @@ export const DEFAULT_SITE_SETTINGS: SiteSettings = {
   character_slots: {
     gojo: {
       label: "License Key & Bản Quyền Số",
-      subtitle: "Từ 29.000 ₫ · Cấp mã tức thì qua ví thành viên",
+      subtitle: "Từ 29.000 ₫ · Kiểm duyệt & giao qua hóa đơn",
       href: "/store",
       media_url: null,
       media_type: "fallback",
@@ -760,11 +759,16 @@ export const DEFAULT_SITE_SETTINGS: SiteSettings = {
 
 const LEGACY_SEED_VALUES = {
   storeTagline: new Set(["License Key & Sản phẩm số tự động 24/7"]),
-  announcementBadge: new Set(["TỰ ĐỘNG 24/7"]),
+  announcementBadge: new Set(["TỰ ĐỘNG 24/7", "KHO KEY BẢN QUYỀN"]),
   announcementText: new Set([
     "Nạp ví nhanh qua VietQR / ZaloPay — Mua & nhận License Key tự động ngay trong hóa đơn",
     "Thanh toán bằng số dư ví nhận License Key ngay · Khám phá danh mục & bảng giá tại Cửa hàng",
     "Mua bằng ví giao Key tự động 24/7 · ZaloPay tự động & VietQR duyệt trong giờ trực 08:00–23:00",
+    "Mua bằng số dư ví giao Key tự động 24/7 · Nạp ví qua VietQR ngân hàng kèm mã đơn (08:00–23:00)",
+  ]),
+  trust1Title: new Set(["Giao Key Trong 1 Giây"]),
+  trust1Desc: new Set([
+    "Với sản phẩm giao tự động, thanh toán bằng số dư ví sẽ cấp mã ngay trong hóa đơn 24/7.",
   ]),
   trust2Desc: new Set([
     "Chuyển khoản VietQR đối soát trong khung 08:00–23:00 (GMT+7) hoặc ZaloPay tự động khi mở.",
@@ -772,18 +776,31 @@ const LEGACY_SEED_VALUES = {
   howStep1Desc: new Set([
     "Tạo tài khoản nhanh chỉ với tên đăng nhập, nạp tiền qua QR Ngân hàng (duyệt khung 08:00–23:00) hoặc ZaloPay (khi bật).",
   ]),
+  howStep3Title: new Set(["Nhận key tức thì tại hóa đơn"]),
+  howStep3Desc: new Set([
+    "Đơn hàng giao tự động cấp mã sau 1 giây bằng số dư ví; sao chép hoặc tải tệp .txt bất cứ lúc nào.",
+  ]),
+  faq1Answer: new Set([
+    "Ngay lập tức (1 giây, 24/7) đối với sản phẩm giao tự động khi bạn đã có số dư ví. Với đơn duyệt thủ công hoặc gói dịch vụ kỹ thuật, quản trị viên sẽ xử lý trong khung giờ trực 08:00–23:00 (GMT+7).",
+  ]),
   faq2Answer: new Set([
     "Giao dịch qua cổng ZaloPay QR (khi kích hoạt) được cộng tự động sau vài giây. Với chuyển khoản ngân hàng VietQR duyệt tay, giao dịch sẽ được đối soát và cộng số dư trong khung giờ trực 08:00–23:00 hàng ngày.",
+    "Khi bạn vào trang Ví trên web và tạo đơn nạp tiền, hệ thống tự sinh mã QR ngân hàng (VietQR) gắn sẵn số tiền và mã đơn đối soát. Giao dịch được kiểm tra và cộng số dư trong khung giờ trực 08:00–23:00 (GMT+7) hàng ngày (hoặc tự động sau vài giây khi bật Webhook ngân hàng).",
   ]),
-  heroBadge: new Set(["Giao Key Tự Động 24/7"]),
+  heroBadge: new Set([
+    "Giao Key Tự Động 24/7",
+    "Giao Key Qua Ví · Hỗ Trợ 08:00–23:00",
+  ]),
   heroSubtitle: new Set([
     "Nạp ví nhanh chóng qua QR Ngân hàng hoặc ZaloPay, thanh toán bằng số dư ví và nhận key ngay sau 1 giây.",
+    "Thanh toán bằng số dư ví để nhận License Key tự động sau 1 giây (24/7). Nạp chuyển khoản ngân hàng & dịch vụ kỹ thuật được trực duyệt khung 08:00–23:00 (GMT+7).",
   ]),
   heroSecondaryCta: new Set(["Nạp ví ngay"]),
   slotGojoLabel: new Set(["Bộ sưu tập nổi bật 01"]),
   slotGojoSubtitle: new Set([
     "Tối ưu hiệu năng & Trải nghiệm",
     "Từ 29.000 ₫ · Cấp mã tức thì qua ví 24/7",
+    "Từ 29.000 ₫ · Cấp mã tức thì qua ví thành viên",
     "",
   ]),
   slotSukunaLabel: new Set(["Bộ sưu tập nổi bật 02"]),
@@ -793,7 +810,10 @@ const LEGACY_SEED_VALUES = {
   showcaseEyebrow: new Set(["Bộ sưu tập nổi bật"]),
   showcaseTitle: new Set(["Danh Mục Chủ Đề Chuyên Dụng"]),
   bottomSecondaryCta: new Set(["Nạp ví ZaloPay"]),
-  footerCopyright: new Set(["Giao License Key tự động 24/7."]),
+  footerCopyright: new Set([
+    "Giao License Key tự động 24/7.",
+    "Giao Key tự động qua số dư ví 24/7 · Trực duyệt chuyển khoản & hỗ trợ 08:00–23:00 (GMT+7).",
+  ]),
   termsMd: new Set([
     "## Điều khoản sử dụng\n\nKhách hàng vui lòng tuân thủ quy định sử dụng License Key hợp lệ trên đúng thiết bị/tài khoản được cấp phép.",
     "",
@@ -946,6 +966,26 @@ export function upgradeLegacyDefaultSettings(
     next.policies.refund_md = DEFAULT_REFUND_MD;
   }
   if (
+    next.storefront_content.trust_items[0] &&
+    (LEGACY_SEED_VALUES.trust1Title.has(
+      next.storefront_content.trust_items[0].title.trim()
+    ) ||
+      LEGACY_SEED_VALUES.trust1Desc.has(
+        next.storefront_content.trust_items[0].description.trim()
+      ))
+  ) {
+    next.storefront_content.trust_items = next.storefront_content.trust_items.map(
+      (item, idx) =>
+        idx === 0
+          ? {
+              ...item,
+              title: DEFAULT_TRUST_ITEMS[0]!.title,
+              description: DEFAULT_TRUST_ITEMS[0]!.description,
+            }
+          : item
+    );
+  }
+  if (
     next.storefront_content.trust_items[1] &&
     LEGACY_SEED_VALUES.trust2Desc.has(
       next.storefront_content.trust_items[1].description.trim()
@@ -970,6 +1010,40 @@ export function upgradeLegacyDefaultSettings(
           ? { ...step, description: DEFAULT_HOW_IT_WORKS_STEPS[0]!.description }
           : step
       );
+  }
+  if (
+    next.storefront_content.how_it_works_steps[2] &&
+    (LEGACY_SEED_VALUES.howStep3Title.has(
+      next.storefront_content.how_it_works_steps[2].title.trim()
+    ) ||
+      LEGACY_SEED_VALUES.howStep3Desc.has(
+        next.storefront_content.how_it_works_steps[2].description.trim()
+      ))
+  ) {
+    next.storefront_content.how_it_works_steps =
+      next.storefront_content.how_it_works_steps.map((step, idx) =>
+        idx === 2
+          ? {
+              ...step,
+              title: DEFAULT_HOW_IT_WORKS_STEPS[2]!.title,
+              description: DEFAULT_HOW_IT_WORKS_STEPS[2]!.description,
+            }
+          : step
+      );
+  }
+  if (
+    next.faq_items[0] &&
+    LEGACY_SEED_VALUES.faq1Answer.has(next.faq_items[0].answer.trim())
+  ) {
+    next.faq_items = next.faq_items.map((item, idx) =>
+      idx === 0
+        ? {
+            ...item,
+            question: DEFAULT_FAQ_ITEMS[0]!.question,
+            answer: DEFAULT_FAQ_ITEMS[0]!.answer,
+          }
+        : item
+    );
   }
   if (
     next.faq_items[1] &&

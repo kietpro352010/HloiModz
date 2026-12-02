@@ -44,8 +44,8 @@ const PREVIEW_TABS: readonly {
   },
   {
     key: "delivery",
-    label: "02 · Nhận Key 1s",
-    shortLabel: "02 · Nhận Key",
+    label: "02 · Duyệt & Giao Key",
+    shortLabel: "02 · Giao Key",
   },
   {
     key: "invoice",
@@ -211,7 +211,7 @@ export function HeroWorkflowVideoPanel({
           // eslint-disable-next-line @next/next/no-img-element
           <img
             src={safePoster}
-            alt="Minh họa quy trình nạp ví và nhận License Key tự động"
+            alt="Minh họa quy trình nạp ví VietQR và duyệt đơn License Key"
             width={1280}
             height={800}
             className="h-full w-full object-cover"
@@ -227,7 +227,7 @@ export function HeroWorkflowVideoPanel({
             loop
             playsInline
             preload="metadata"
-            aria-label="Video minh họa quy trình mua và nhận License Key 24/7"
+            aria-label="Video minh họa quy trình nạp ví VietQR và duyệt giao License Key"
             className="h-full w-full object-cover"
           >
             {isDefaultStudioVideo && (
@@ -415,7 +415,7 @@ export function HeroLivePreview({
               </div>
               <div className="flex items-center gap-2 rounded-xl border border-white/[0.08] bg-[var(--bg-primary)]/60 px-3 py-2 text-xs text-zinc-300">
                 <RefreshCw className="h-4 w-4 shrink-0 text-emerald-400" aria-hidden="true" />
-                <span>Mua bằng ví giao key 24/7</span>
+                <span>Admin duyệt &amp; cộng ví 08:00–23:00</span>
               </div>
             </div>
           </div>
@@ -438,7 +438,7 @@ export function HeroLivePreview({
                     1. Thanh toán 1 chạm bằng số dư ví
                   </p>
                   <p className="text-[11px] leading-snug text-zinc-400">
-                    Kiểm tra số dư và giữ đúng gói bạn đã chọn trước khi xác nhận
+                    Đặt đơn an toàn bằng số dư ví và giữ đúng gói bạn đã chọn
                   </p>
                 </div>
               </div>
@@ -454,10 +454,10 @@ export function HeroLivePreview({
                 </span>
                 <div className="min-w-0">
                   <p className="text-xs font-semibold leading-snug text-[var(--text-primary)]">
-                    2. Giao License Key độc quyền trong 1 giây
+                    2. Admin kiểm duyệt &amp; bàn giao chính chủ
                   </p>
                   <p className="text-[11px] leading-snug text-zinc-400">
-                    Mỗi License Key chỉ bàn giao riêng cho duy nhất một đơn hàng
+                    Kiểm tra kỹ từng đơn và gửi Key / thông tin dịch vụ trực tiếp vào hóa đơn
                   </p>
                 </div>
               </div>
