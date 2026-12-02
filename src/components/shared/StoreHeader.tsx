@@ -43,7 +43,7 @@ const PRIMARY_NAV_LINKS = [
   { href: "/deposit", label: "Nạp tiền", icon: Wallet, desktopTier: "lg" },
   { href: "/library", label: "Kho đã mua", icon: KeyRound, desktopTier: "lg" },
   { href: "/orders", label: "Đơn hàng", icon: PackageCheck, desktopTier: "lg" },
-  { href: "/support", label: "Hỗ trợ", icon: HelpCircle, desktopTier: "xl" },
+  { href: "/support", label: "Hỗ trợ", icon: HelpCircle, desktopTier: "lg" },
 ] as const;
 
 const MOBILE_EXTRA_LINKS: readonly { href: string; label: string; icon: typeof Home }[] = [];
@@ -147,8 +147,8 @@ export function StoreHeader({
                   href={item.href}
                   aria-current={isActive ? "page" : undefined}
                   className={`${
-                    item.desktopTier === "xl" ? "hidden xl:inline-flex" : "inline-flex"
-                  } relative shrink-0 whitespace-nowrap items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-xs font-medium transition-colors xl:px-3 ${
+                    item.desktopTier === "lg" ? "inline-flex" : "hidden xl:inline-flex"
+                  } relative shrink-0 whitespace-nowrap items-center gap-1.5 rounded-lg px-2 py-1.5 text-xs font-medium transition-colors xl:px-3 ${
                     isActive
                       ? "text-white"
                       : "text-zinc-400 hover:bg-white/[0.04] hover:text-zinc-100"

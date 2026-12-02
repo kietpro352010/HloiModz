@@ -3,8 +3,8 @@
 import { zodResolver } from "@hookform/resolvers/zod";
 import { AlertCircle, ArrowRight, Lock, User } from "lucide-react";
 import Link from "next/link";
-import { useSearchParams } from "next/navigation";
-import { useState, useTransition } from "react";
+import { usePathname, useSearchParams } from "next/navigation";
+import { useEffect, useState, useTransition } from "react";
 import { useForm } from "react-hook-form";
 import { loginAction } from "@/app/(auth)/actions";
 import { TurnstileWidget } from "@/components/shared/TurnstileWidget";
@@ -20,6 +20,7 @@ const URL_ERROR_MESSAGES: Record<string, string> = {
 };
 
 export function LoginForm() {
+  const pathname = usePathname();
   const searchParams = useSearchParams();
   const nextPath = sanitizeNextPath(searchParams.get("next"), "/account");
   const urlErrorCode = searchParams.get("error");
@@ -33,6 +34,7 @@ export function LoginForm() {
   const {
     register,
     handleSubmit,
+    clearErrors,
     formState: { errors },
   } = useForm<LoginInput>({
     resolver: zodResolver(loginSchema),
@@ -42,6 +44,18 @@ export function LoginForm() {
       next: nextPath,
     },
   });
+
+  useEffect(() => {
+    const resetTimer = window.setTimeout(() => {
+      clearErrors();
+      setServerError(urlError ?? null);
+    }, 0);
+
+    return () => {
+      window.clearTimeout(resetTimer);
+      clearErrors();
+    };
+  }, [pathname, clearErrors, urlError]);
 
   const onSubmit = (values: LoginInput) => {
     setServerError(null);
@@ -118,7 +132,7 @@ export function LoginForm() {
             </label>
             <Link
               href="/forgot-password"
-              className="text-xs text-[#8B5CF6] hover:text-violet-300"
+              className="text-xs text-[var(--accent-text)] hover:text-violet-300"
             >
               Quên mật khẩu?
             </Link>

@@ -133,36 +133,66 @@ export default async function SupportPage() {
 
   const coreChannels: ChannelRowItem[] = [
     {
-      key: "email",
-      label: "Email hỗ trợ",
-      subtitle: email || "Phản hồi đối soát đơn hàng & giao dịch.",
-      href: email ? `mailto:${email}` : null,
-      actionLabel: "Gửi email",
-      isMailto: true,
-      icon: <Mail className="h-4 w-4 text-[var(--accent-primary)]" aria-hidden="true" />,
+      key: "tickets",
+      label: "Ticket bảo hành & Hỗ trợ đơn hàng",
+      subtitle: `Phản hồi 15–60 phút khung ${hoursStart}–${hoursEnd} (GMT+7) · Đăng ký nhanh không cần email.`,
+      href: "/tickets",
+      actionLabel: "Gửi Ticket",
+      icon: <LifeBuoy className="h-4 w-4 text-[var(--accent-text)]" aria-hidden="true" />,
       iconBoxClass: "border-[var(--accent-primary)]/30 bg-[var(--accent-primary)]/12",
     },
     {
-      key: "discord",
-      label: "Discord cộng đồng",
-      subtitle: "Ticket nhanh, thông báo cập nhật & hỗ trợ kỹ thuật.",
-      href: isSafeExternalUrl(discord_url) ? discord_url : null,
-      actionLabel: "Tham gia",
-      icon: <DiscordGlyph />,
-      iconBoxClass: "border-indigo-400/30 bg-indigo-500/12",
-    },
-    {
-      key: "telegram",
-      label: "Telegram",
-      subtitle: "Hỗ trợ trực tiếp qua tin nhắn Telegram chính thức.",
-      href: isSafeExternalUrl(telegram_url) ? telegram_url : null,
-      actionLabel: "Mở chat",
-      icon: <Send className="h-4 w-4 text-sky-300" aria-hidden="true" />,
-      iconBoxClass: "border-sky-400/30 bg-sky-500/12",
+      key: "orders",
+      label: "Tra cứu Đơn hàng & Nhận lại Key",
+      subtitle: "Xem lịch sử hóa đơn, sao chép hoặc tải lại License Key 24/7.",
+      href: "/orders",
+      actionLabel: "Tra cứu",
+      icon: <PackageSearch className="h-4 w-4 text-emerald-300" aria-hidden="true" />,
+      iconBoxClass: "border-emerald-400/30 bg-emerald-500/12",
     },
   ];
 
   const optionalChannels: ChannelRowItem[] = [
+    ...(email
+      ? [
+          {
+            key: "email",
+            label: "Email hỗ trợ",
+            subtitle: email,
+            href: `mailto:${email}`,
+            actionLabel: "Gửi email",
+            isMailto: true,
+            icon: <Mail className="h-4 w-4 text-[var(--accent-text)]" aria-hidden="true" />,
+            iconBoxClass: "border-[var(--accent-primary)]/30 bg-[var(--accent-primary)]/12",
+          },
+        ]
+      : []),
+    ...(isSafeExternalUrl(discord_url)
+      ? [
+          {
+            key: "discord",
+            label: "Discord cộng đồng",
+            subtitle: "Thông báo cập nhật & thảo luận cộng đồng chính thức.",
+            href: discord_url,
+            actionLabel: "Tham gia",
+            icon: <DiscordGlyph />,
+            iconBoxClass: "border-indigo-400/30 bg-indigo-500/12",
+          },
+        ]
+      : []),
+    ...(isSafeExternalUrl(telegram_url)
+      ? [
+          {
+            key: "telegram",
+            label: "Telegram",
+            subtitle: "Hỗ trợ trực tiếp qua tin nhắn Telegram chính thức.",
+            href: telegram_url,
+            actionLabel: "Mở chat",
+            icon: <Send className="h-4 w-4 text-sky-300" aria-hidden="true" />,
+            iconBoxClass: "border-sky-400/30 bg-sky-500/12",
+          },
+        ]
+      : []),
     ...(isSafeExternalUrl(zalo_url)
       ? [
           {
@@ -258,14 +288,14 @@ export default async function SupportPage() {
           <div className="flex flex-wrap items-center gap-2.5 lg:shrink-0">
             <Link
               href="/tickets"
-              className="inline-flex h-10 shrink-0 whitespace-nowrap items-center justify-center gap-2 rounded-xl bg-[var(--accent-primary)] px-4 text-xs font-semibold text-white transition hover:brightness-110"
+              className="inline-flex min-h-11 shrink-0 whitespace-nowrap items-center justify-center gap-2 rounded-xl bg-[var(--accent-solid)] px-4 text-xs font-semibold text-white transition hover:bg-violet-500"
             >
               <LifeBuoy className="h-4 w-4" aria-hidden="true" />
               <span>Mở Ticket bảo hành</span>
             </Link>
             <Link
               href="/orders"
-              className="inline-flex h-10 shrink-0 whitespace-nowrap items-center justify-center gap-2 rounded-xl border border-white/[0.1] bg-[var(--bg-primary)] px-4 text-xs font-semibold text-zinc-200 transition-colors hover:border-white/25 hover:text-white"
+              className="inline-flex min-h-11 shrink-0 whitespace-nowrap items-center justify-center gap-2 rounded-xl border border-white/[0.1] bg-[var(--bg-primary)] px-4 text-xs font-semibold text-zinc-200 transition-colors hover:border-white/25 hover:text-white"
             >
               <PackageSearch className="h-4 w-4 text-emerald-400" aria-hidden="true" />
               <span>Xem đơn hàng đã mua</span>
@@ -430,7 +460,7 @@ export default async function SupportPage() {
                     <p className="text-xs font-semibold text-[var(--text-primary)]">
                       {ch.label}
                     </p>
-                    <p className="truncate text-[11px] text-zinc-400">
+                    <p className="mt-0.5 text-[11px] leading-relaxed text-zinc-400">
                       {ch.subtitle}
                     </p>
                   </div>
@@ -440,27 +470,31 @@ export default async function SupportPage() {
                   ch.isMailto ? (
                     <a
                       href={ch.href}
-                      className="inline-flex h-8 shrink-0 whitespace-nowrap items-center gap-1 rounded-lg border border-[var(--accent-primary)]/35 bg-[var(--accent-primary)]/12 px-2.5 text-[11px] font-semibold text-violet-200 transition hover:bg-[var(--accent-primary)]/20"
+                      className="inline-flex min-h-9 shrink-0 whitespace-nowrap items-center gap-1 rounded-lg border border-[var(--accent-primary)]/35 bg-[var(--accent-primary)]/12 px-3 text-[11px] font-semibold text-violet-200 transition hover:bg-[var(--accent-primary)]/20"
                     >
                       <span>{ch.actionLabel}</span>
                       <ChevronRight className="h-3 w-3" aria-hidden="true" />
                     </a>
+                  ) : ch.href.startsWith("/") ? (
+                    <Link
+                      href={ch.href}
+                      className="inline-flex min-h-9 shrink-0 whitespace-nowrap items-center gap-1 rounded-lg border border-white/10 bg-[var(--bg-secondary)] px-3 text-[11px] font-semibold text-zinc-200 transition hover:border-[var(--accent-primary)]/45 hover:text-white"
+                    >
+                      <span>{ch.actionLabel}</span>
+                      <ChevronRight className="h-3 w-3" aria-hidden="true" />
+                    </Link>
                   ) : (
                     <a
                       href={ch.href}
                       target="_blank"
                       rel="noopener noreferrer"
-                      className="inline-flex h-8 shrink-0 whitespace-nowrap items-center gap-1 rounded-lg border border-white/10 bg-[var(--bg-secondary)] px-2.5 text-[11px] font-semibold text-zinc-200 transition hover:border-[var(--accent-primary)]/45 hover:text-white"
+                      className="inline-flex min-h-9 shrink-0 whitespace-nowrap items-center gap-1 rounded-lg border border-white/10 bg-[var(--bg-secondary)] px-3 text-[11px] font-semibold text-zinc-200 transition hover:border-[var(--accent-primary)]/45 hover:text-white"
                     >
                       <span>{ch.actionLabel}</span>
                       <ExternalLink className="h-3 w-3" aria-hidden="true" />
                     </a>
                   )
-                ) : (
-                  <span className="inline-flex h-7 shrink-0 whitespace-nowrap items-center rounded-md border border-white/[0.06] bg-white/[0.03] px-2 text-[10px] font-medium text-zinc-500">
-                    Chưa cập nhật
-                  </span>
-                )}
+                ) : null}
               </li>
             ))}
           </ul>

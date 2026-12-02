@@ -311,7 +311,7 @@ export function HeroLivePreview({
             <Film className="h-3.5 w-3.5 text-[var(--accent-text)]" aria-hidden="true" />
             <span>Xem video</span>
           </button>
-          <span className="shrink-0 rounded-md border border-[var(--accent-primary)]/30 bg-[var(--accent-primary)]/15 px-2 py-1 text-[10px] font-semibold uppercase tracking-wider text-violet-200">
+          <span className="hidden shrink-0 rounded-md border border-[var(--accent-primary)]/30 bg-[var(--accent-primary)]/15 px-2 py-1 text-[10px] font-semibold uppercase tracking-wider text-violet-200 xl:inline-flex">
             Ví &amp; Giao Key
           </span>
         </div>
@@ -434,10 +434,10 @@ export function HeroLivePreview({
                   <Lock className="h-4 w-4" aria-hidden="true" />
                 </span>
                 <div className="min-w-0">
-                  <p className="truncate text-xs font-semibold text-[var(--text-primary)]">
+                  <p className="text-xs font-semibold leading-snug text-[var(--text-primary)]">
                     1. Thanh toán 1 chạm bằng số dư ví
                   </p>
-                  <p className="truncate text-[11px] text-zinc-400">
+                  <p className="text-[11px] leading-snug text-zinc-400">
                     Kiểm tra số dư và giữ đúng gói bạn đã chọn trước khi xác nhận
                   </p>
                 </div>
@@ -453,10 +453,10 @@ export function HeroLivePreview({
                   <KeyRound className="h-4 w-4" aria-hidden="true" />
                 </span>
                 <div className="min-w-0">
-                  <p className="truncate text-xs font-semibold text-[var(--text-primary)]">
+                  <p className="text-xs font-semibold leading-snug text-[var(--text-primary)]">
                     2. Giao License Key độc quyền trong 1 giây
                   </p>
-                  <p className="truncate text-[11px] text-zinc-400">
+                  <p className="text-[11px] leading-snug text-zinc-400">
                     Mỗi License Key chỉ bàn giao riêng cho duy nhất một đơn hàng
                   </p>
                 </div>
@@ -472,10 +472,10 @@ export function HeroLivePreview({
                   <FileCheck2 className="h-4 w-4" aria-hidden="true" />
                 </span>
                 <div className="min-w-0">
-                  <p className="truncate text-xs font-semibold text-[var(--text-primary)]">
+                  <p className="text-xs font-semibold leading-snug text-[var(--text-primary)]">
                     3. Lưu lịch sử giao dịch &amp; hóa đơn trọn đời
                   </p>
-                  <p className="truncate text-[11px] text-zinc-400">
+                  <p className="text-[11px] leading-snug text-zinc-400">
                     Xem lại key, hướng dẫn cài đặt và biến động số dư bất cứ lúc nào
                   </p>
                 </div>
@@ -515,7 +515,7 @@ export function HeroLivePreview({
                   <p className="text-[10px] uppercase tracking-wider text-zinc-400">
                     License Key minh họa
                   </p>
-                  <p className="truncate font-mono text-xs font-semibold text-emerald-300 sm:text-sm">
+                  <p className="break-all font-mono text-xs font-semibold text-emerald-300 sm:text-sm">
                     DEMO-XXXX-XXXX-XXXX
                   </p>
                 </div>

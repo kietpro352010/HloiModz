@@ -10,7 +10,8 @@ import {
   User,
 } from "lucide-react";
 import Link from "next/link";
-import { useState, useTransition } from "react";
+import { usePathname } from "next/navigation";
+import { useEffect, useState, useTransition } from "react";
 import { useForm } from "react-hook-form";
 import { registerAction } from "@/app/(auth)/actions";
 import { TurnstileWidget } from "@/components/shared/TurnstileWidget";
@@ -18,6 +19,7 @@ import { isSupabaseConfigured } from "@/lib/supabase/client";
 import { registerSchema, type RegisterInput } from "@/lib/validation/auth";
 
 export function RegisterForm() {
+  const pathname = usePathname();
   const [serverError, setServerError] = useState<string | null>(null);
   const [successMessage, setSuccessMessage] = useState<string | null>(null);
   const [turnstileToken, setTurnstileToken] = useState("");
@@ -27,6 +29,7 @@ export function RegisterForm() {
   const {
     register,
     handleSubmit,
+    clearErrors,
     formState: { errors },
   } = useForm<RegisterInput>({
     resolver: zodResolver(registerSchema),
@@ -37,6 +40,19 @@ export function RegisterForm() {
       confirmPassword: "",
     },
   });
+
+  useEffect(() => {
+    const resetTimer = window.setTimeout(() => {
+      clearErrors();
+      setServerError(null);
+      setSuccessMessage(null);
+    }, 0);
+
+    return () => {
+      window.clearTimeout(resetTimer);
+      clearErrors();
+    };
+  }, [pathname, clearErrors]);
 
   const onSubmit = (values: RegisterInput) => {
     setServerError(null);

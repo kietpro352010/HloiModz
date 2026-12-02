@@ -2,6 +2,7 @@ import React from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { BreadcrumbNav } from "@/components/shared/BreadcrumbNav";
+import { FloatingSocialDock } from "@/components/shared/FloatingSocialDock";
 import { StoreFooter } from "@/components/shared/StoreFooter";
 import { StoreHeader } from "@/components/shared/StoreHeader";
 import { HeroLivePreview, HeroWorkflowVideoPanel } from "@/components/store/HeroLivePreview";
@@ -178,6 +179,7 @@ describe("Zaka Audit Remediation — SEO URLs, Weak Passwords, Policies, Mobile 
     );
     expect(headerGuestHtml).toContain("sm:hidden");
     expect(headerGuestHtml).toContain("h-11 w-11");
+    expect(headerGuestHtml).not.toContain('href="/support" class="hidden xl:inline-flex');
 
     const footerHtml = renderToStaticMarkup(
       el(StoreFooter, {
@@ -191,5 +193,18 @@ describe("Zaka Audit Remediation — SEO URLs, Weak Passwords, Policies, Mobile 
     expect(footerHtml).toContain('href="/support"');
     expect(footerHtml).toContain('href="/tickets"');
     expect(footerHtml).toContain("Trung tâm hỗ trợ (08:00–23:00)");
+    expect(footerHtml).not.toContain("llms.txt");
+    expect(footerHtml).not.toContain("llms-full.txt");
+
+    const dockHtml = renderToStaticMarkup(
+      el(FloatingSocialDock, {
+        discordUrl: "",
+        zaloUrl: "",
+        tiktokUrl: "",
+      })
+    );
+    expect(dockHtml).toContain('data-testid="floating-social-dock"');
+    expect(dockHtml).not.toContain(">Cộng đồng<");
+    expect(dockHtml).toContain("Hỗ trợ");
   });
 });

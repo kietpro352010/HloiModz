@@ -31,6 +31,7 @@ export function getSiteBaseUrl(): string {
     process.env.NEXT_PUBLIC_SITE_URL,
     process.env.APP_URL,
     process.env.RENDER_EXTERNAL_URL,
+    process.env.RENDER_EXTERNAL_HOSTNAME,
     process.env.VERCEL_PROJECT_PRODUCTION_URL,
     process.env.VERCEL_URL,
   ];

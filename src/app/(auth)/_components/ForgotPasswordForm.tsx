@@ -8,7 +8,7 @@ export function ForgotPasswordForm() {
     <div className="space-y-6">
       <div className="space-y-1.5 text-center">
         <div className="mx-auto mb-2 flex h-11 w-11 items-center justify-center rounded-2xl border border-[#8B5CF6]/30 bg-[#8B5CF6]/15">
-          <ShieldCheck className="h-5 w-5 text-[#8B5CF6]" aria-hidden="true" />
+          <ShieldCheck className="h-5 w-5 text-[var(--accent-text)]" aria-hidden="true" />
         </div>
         <h1 className="text-2xl font-bold tracking-tight text-[#FAFAFA]">
           Quên mật khẩu
@@ -23,7 +23,7 @@ export function ForgotPasswordForm() {
           • Nếu bạn đang đăng nhập và muốn tự đổi mật khẩu, hãy vào mục{" "}
           <Link
             href="/account#change-password"
-            className="font-semibold text-[#8B5CF6] underline hover:text-violet-300"
+            className="font-semibold text-[var(--accent-text)] underline hover:text-violet-300"
           >
             Tài khoản → Đổi mật khẩu
           </Link>
@@ -39,7 +39,7 @@ export function ForgotPasswordForm() {
       <div className="space-y-2.5">
         <Link
           href="/support"
-          className="inline-flex w-full items-center justify-center gap-2 rounded-xl bg-[#8B5CF6] px-4 py-2.5 text-sm font-semibold text-white transition hover:brightness-110"
+          className="inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-xl bg-[var(--accent-solid)] px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-violet-500"
         >
           <LifeBuoy className="h-4 w-4" aria-hidden="true" />
           <span>Liên hệ Admin cấp lại mật khẩu</span>

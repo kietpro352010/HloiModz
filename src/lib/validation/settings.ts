@@ -388,7 +388,7 @@ export const AnnouncementSettingsSchema = z.object({
     .trim()
     .max(240)
     .default(
-      "Thanh toán bằng số dư ví nhận License Key ngay · Khám phá danh mục & bảng giá tại Cửa hàng"
+      "Mua bằng ví giao Key tự động 24/7 · ZaloPay tự động & VietQR duyệt trong giờ trực 08:00–23:00"
     ),
   href: SafeHrefSchema.default("/store"),
 });
@@ -469,7 +469,7 @@ export const PoliciesSettingsSchema = z.object({
 export const DEFAULT_ANNOUNCEMENT_SETTINGS = {
   enabled: true,
   badge: "KHO KEY BẢN QUYỀN",
-  text: "Thanh toán bằng số dư ví nhận License Key ngay · Khám phá danh mục & bảng giá tại Cửa hàng",
+  text: "Mua bằng ví giao Key tự động 24/7 · ZaloPay tự động & VietQR duyệt trong giờ trực 08:00–23:00",
   href: "/store",
 };
 
@@ -621,10 +621,11 @@ HLoi Mods **không bán, cho thuê hoặc chia sẻ** thông tin tài khoản, l
 - Dữ liệu đơn hàng và License Key được phân quyền truy cập nghiêm ngặt theo đúng chủ sở hữu tài khoản; thành viên khác không thể xem lịch sử hay khóa bản quyền của bạn.
 - Sổ cái ví và chứng từ đơn hàng được lưu trữ nhằm đảm bảo khả năng tra cứu hóa đơn và đối soát khiếu nại lâu dài.
 
-## 5. Quyền của chủ thể dữ liệu & Liên hệ
+## 5. Quyền của chủ thể dữ liệu & Thời gian phản hồi
 Bạn có toàn quyền:
 - Kiểm tra, cập nhật tên hiển thị hoặc thay đổi mật khẩu bất cứ lúc nào tại trang [Tài khoản](/account).
-- Yêu cầu giải thích, trích xuất lịch sử giao dịch cá nhân hoặc đề nghị khóa tài khoản ngừng sử dụng dịch vụ thông qua [Trung tâm hỗ trợ](/support) trong giờ trực **08:00–23:00 (GMT+7)**.`;
+- Yêu cầu giải thích, trích xuất lịch sử giao dịch cá nhân hoặc đề nghị khóa tài khoản ngừng sử dụng dịch vụ thông qua [Trung tâm hỗ trợ](/support) trong giờ trực **08:00–23:00 (GMT+7)**.
+- Mọi yêu cầu hợp lệ về dữ liệu cá nhân được tiếp nhận và phản hồi chậm nhất trong vòng **72 giờ làm việc** kể từ khi gửi yêu cầu xác thực.`;
 
 export const DEFAULT_REFUND_MD = `## 1. Nguyên tắc chung đối với sản phẩm số & License Key
 Vì **License Key** và phần mềm bản quyền là sản phẩm kỹ thuật số mang tính định danh duy nhất ngay tại thời điểm hiển thị mã kích hoạt, đơn hàng đã bàn giao key thành công mặc định **không hoàn tiền vì lý do thay đổi ý định cá nhân**. Tuy nhiên, HLoi Mods cam kết **bảo hành 1-đổi-1 hoặc hoàn 100% giá trị vào số dư ví** nếu lỗi xuất phát từ sản phẩm hoặc hệ thống.
@@ -642,14 +643,15 @@ Khách hàng được quyền yêu cầu cấp lại key mới miễn phí hoặ
 - Khách hàng mua nhầm sản phẩm khác nhu cầu hoặc thiết bị không đáp ứng cấu hình tối thiểu đã ghi chú rõ trước khi mua.
 - Tài khoản trò chơi/dịch vụ bên thứ ba bị xử phạt do vi phạm quy tắc sử dụng của nhà phát hành game hoặc bên thứ ba.
 
-## 4. Quy trình gửi yêu cầu bảo hành & Thời gian xử lý
+## 4. Quy trình gửi yêu cầu bảo hành & Cam kết thời gian xử lý (SLA)
 1. Truy cập mục [Hỗ trợ đơn hàng](/tickets) hoặc [Trung tâm hỗ trợ](/support).
 2. Cung cấp **Mã đơn hàng ("HLOI-YYYYMMDD-XXXXXX")**, mô tả lỗi và đính kèm ảnh chụp/video màn hình lúc nhập key hoặc thông báo lỗi.
-3. Đội ngũ kỹ thuật tiếp nhận và phản hồi xử lý trong khung giờ trực **08:00–23:00 (GMT+7)** (ưu tiên xử lý nhanh ngay trong ngày đối với lỗi key mới mua).
+3. Đội ngũ kỹ thuật tiếp nhận và phản hồi lần đầu trong **15 – 60 phút** thuộc khung giờ trực **08:00–23:00 (GMT+7)** mỗi ngày (các yêu cầu gửi ngoài giờ sẽ được ưu tiên xử lý ngay từ **08:00** sáng hôm sau).
+4. Sau khi xác minh lỗi hợp lệ, chúng tôi cấp lại key mới hoặc thực hiện hoàn tiền trong vòng **tối đa 2 giờ làm việc**.
 
 ## 5. Phương thức hoàn tiền & Xử lý nạp chuyển khoản nhầm
-- Mọi khoản hoàn tiền hợp lệ được cộng trực tiếp vào **Số dư ví thành viên** và ghi nhận công khai trong Sổ cái ví để bạn đối chiếu tức thì hoặc chọn mua gói sản phẩm thay thế.
-- Trường hợp chuyển khoản ngân hàng sai nội dung đối soát hoặc dư tiền, vui lòng giữ lại biên lai chuyển khoản ngân hàng và gửi qua [Ticket hỗ trợ](/tickets) trong giờ trực **08:00–23:00 (GMT+7)** để được kiểm tra và hỗ trợ cộng bù hoặc xử lý hoàn hợp lệ.`;
+- Mọi khoản hoàn tiền hợp lệ được cộng trực tiếp **ngay lập tức** vào **Số dư ví thành viên** sau khi duyệt hoàn và ghi nhận minh bạch trong Sổ cái ví để bạn đối chiếu hoặc chọn mua gói sản phẩm thay thế.
+- Trường hợp chuyển khoản ngân hàng sai nội dung đối soát hoặc dư tiền, vui lòng giữ lại biên lai chuyển khoản và gửi qua [Ticket hỗ trợ](/tickets); giao dịch đối soát bù được xử lý trong **15 – 60 phút** khung giờ trực **08:00–23:00 (GMT+7)**.`;
 
 export const DEFAULT_SITE_SETTINGS: SiteSettings = {
   store_name: "HLoi Mods",
@@ -761,6 +763,7 @@ const LEGACY_SEED_VALUES = {
   announcementBadge: new Set(["TỰ ĐỘNG 24/7"]),
   announcementText: new Set([
     "Nạp ví nhanh qua VietQR / ZaloPay — Mua & nhận License Key tự động ngay trong hóa đơn",
+    "Thanh toán bằng số dư ví nhận License Key ngay · Khám phá danh mục & bảng giá tại Cửa hàng",
   ]),
   heroBadge: new Set(["Giao Key Tự Động 24/7"]),
   heroSubtitle: new Set([

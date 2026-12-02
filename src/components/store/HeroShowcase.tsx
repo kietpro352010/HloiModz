@@ -494,10 +494,10 @@ export function HeroShowcase({
 
                 <div className="flex items-center justify-between gap-3 px-4 py-3.5">
                   <div className="min-w-0">
-                    <h3 className="truncate text-sm font-semibold text-[var(--text-primary)]">
+                    <h3 className="line-clamp-2 text-sm font-semibold leading-snug text-[var(--text-primary)]">
                       {slot.label}
                     </h3>
-                    <p className="mt-0.5 truncate text-xs text-zinc-400">{subtitle}</p>
+                    <p className="mt-1 line-clamp-2 text-xs leading-snug text-zinc-400">{subtitle}</p>
                   </div>
                   <span className="shrink-0 rounded-lg border border-white/[0.08] bg-[var(--bg-primary)] px-2.5 py-1 text-[11px] font-medium text-zinc-300">
                     Khám phá

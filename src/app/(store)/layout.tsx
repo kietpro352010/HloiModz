@@ -68,11 +68,11 @@ async function StoreHeaderDesktopAuth() {
         <>
           <Link
             href="/login"
-            className="inline-flex h-11 shrink-0 whitespace-nowrap items-center rounded-lg bg-[var(--accent-solid)] px-2.5 text-xs font-semibold text-white transition hover:bg-violet-500 sm:hidden"
+            className="inline-flex h-11 w-[85px] shrink-0 whitespace-nowrap items-center justify-center rounded-lg bg-[var(--accent-solid)] px-2.5 text-xs font-semibold text-white transition hover:bg-violet-500 sm:hidden"
           >
             Đăng nhập
           </Link>
-          <div className="hidden shrink-0 items-center gap-2 sm:flex">
+          <div className="hidden min-w-[180px] shrink-0 items-center justify-end gap-2 sm:flex">
             <Link
               href="/login"
               className="inline-flex h-10 shrink-0 whitespace-nowrap items-center rounded-lg border border-white/[0.08] bg-[var(--bg-secondary)] px-3.5 text-xs font-medium text-zinc-200 transition-colors hover:border-white/20 hover:text-white"
@@ -235,10 +235,13 @@ function StoreChromeShell({
         desktopAuthSlot={
           <Suspense
             fallback={
-              <div
-                className="hidden h-9 w-28 shrink-0 animate-pulse rounded-xl border border-white/10 bg-[var(--bg-secondary)] sm:block"
-                aria-hidden="true"
-              />
+              <div className="flex shrink-0 items-center" aria-hidden="true">
+                <div className="h-11 w-[85px] shrink-0 animate-pulse rounded-lg bg-[var(--bg-secondary)] sm:hidden" />
+                <div className="hidden min-w-[180px] shrink-0 items-center justify-end gap-2 sm:flex">
+                  <span className="h-10 w-[90px] animate-pulse rounded-lg border border-white/[0.08] bg-[var(--bg-secondary)]" />
+                  <span className="h-10 w-[82px] animate-pulse rounded-lg bg-[var(--accent-solid)]/35" />
+                </div>
+              </div>
             }
           >
             <StoreHeaderDesktopAuth />

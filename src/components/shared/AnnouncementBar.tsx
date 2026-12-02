@@ -121,7 +121,7 @@ export function AnnouncementBar({
                 rel="noopener noreferrer"
                 className="group inline-flex min-h-11 min-w-0 items-center gap-1.5 font-medium text-slate-100 transition-colors hover:text-white sm:min-h-0"
               >
-                <span className="truncate">{trimmedText}</span>
+                <span className="truncate sm:whitespace-normal sm:text-center">{trimmedText}</span>
                 <ArrowRight
                   className="h-3.5 w-3.5 shrink-0 text-[var(--accent-text)] transition-transform group-hover:translate-x-0.5"
                   aria-hidden="true"
@@ -132,7 +132,7 @@ export function AnnouncementBar({
                 href={safeHref}
                 className="group inline-flex min-h-11 min-w-0 items-center gap-1.5 font-medium text-slate-100 transition-colors hover:text-white sm:min-h-0"
               >
-                <span className="truncate">{trimmedText}</span>
+                <span className="truncate sm:whitespace-normal sm:text-center">{trimmedText}</span>
                 <ArrowRight
                   className="h-3.5 w-3.5 shrink-0 text-[var(--accent-text)] transition-transform group-hover:translate-x-0.5"
                   aria-hidden="true"

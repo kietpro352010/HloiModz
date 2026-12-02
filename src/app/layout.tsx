@@ -1,7 +1,8 @@
 import type { Metadata } from "next";
 import { Be_Vietnam_Pro, JetBrains_Mono } from "next/font/google";
-import type { CSSProperties } from "react";
+import { Suspense, type CSSProperties } from "react";
 import { AppMotionProvider } from "@/components/motion/MotionPrimitives";
+import { RouteProgressBar } from "@/components/shared/RouteProgressBar";
 import { buildAbsoluteUrl, getSiteBaseUrl } from "@/lib/seo/site-url";
 import { getSafeThemeCssVars, getSiteSettings } from "@/lib/settings/site-settings";
 import "./globals.css";
@@ -84,6 +85,9 @@ export default async function RootLayout({ children }: LayoutProps<"/">) {
       className={`${beVietnamPro.variable} ${jetbrainsMono.variable} h-full antialiased`}
     >
       <body className="min-h-full flex flex-col bg-[var(--bg-primary)] text-[var(--text-primary)] font-sans selection:bg-[var(--accent-primary)]/30 selection:text-white">
+        <Suspense fallback={null}>
+          <RouteProgressBar />
+        </Suspense>
         <AppMotionProvider>{children}</AppMotionProvider>
       </body>
     </html>

@@ -16,6 +16,7 @@ vi.mock("next/navigation", () => ({
     push: vi.fn(),
     refresh: vi.fn(),
   }),
+  usePathname: () => "/",
 }));
 
 vi.mock("@/app/(store)/store/[slug]/purchase-actions", () => ({
@@ -87,7 +88,7 @@ describe("HLoi Mods v5.1 Upgrades", () => {
     expect(isBypassedProxyPath("/api/catalog/search")).toBe(true);
   });
 
-  it("renders FloatingSocialDock as a compact horizontal capsule dock with all 3 accessible channels", () => {
+  it("renders FloatingSocialDock as a compact collapsible FAB button without leaking internal links", () => {
     const html = renderToStaticMarkup(
       <FloatingSocialDock
         discordUrl="https://discord.gg/hloimods"
@@ -98,9 +99,8 @@ describe("HLoi Mods v5.1 Upgrades", () => {
 
     expect(html).toContain('data-testid="floating-social-dock"');
     expect(html).toContain("h-10");
-    expect(html).toContain("Tham gia Discord cộng đồng");
-    expect(html).toContain("Tham gia nhóm Zalo");
-    expect(html).toContain("Theo dõi kênh TikTok");
+    expect(html).toContain("Hỗ trợ");
+    expect(html).toContain("Mở bảng hỗ trợ trực tuyến");
     expect(html).not.toContain("/admin/");
   });
 
