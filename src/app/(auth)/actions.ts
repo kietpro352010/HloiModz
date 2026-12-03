@@ -232,10 +232,9 @@ async function performLogin(
     const isStaffOrAdmin = profile?.role === "admin" || profile?.role === "staff";
     const defaultTarget = isStaffOrAdmin ? "/admin" : "/account";
     const requestedNext = parsed.data.next?.trim();
-    const nextPath =
-      !requestedNext || (requestedNext === "/account" && isStaffOrAdmin)
-        ? defaultTarget
-        : sanitizeNextPath(requestedNext, defaultTarget);
+    const nextPath = requestedNext
+      ? sanitizeNextPath(requestedNext, defaultTarget)
+      : defaultTarget;
 
     redirect(nextPath);
   }
@@ -353,7 +352,11 @@ async function performRegister(
 
   if (!signInError) {
     if (options.redirectOnSuccess) {
-      redirect("/account");
+      const requestedNext = parsed.data.next?.trim();
+      const targetPath = requestedNext
+        ? sanitizeNextPath(requestedNext, "/account")
+        : "/account";
+      redirect(targetPath);
     }
     return {
       ok: true,
@@ -362,8 +365,8 @@ async function performRegister(
   }
 
   return {
-    ok: !options.redirectOnSuccess ? true : true,
-    requiresManualLogin: !options.redirectOnSuccess,
+    ok: true,
+    requiresManualLogin: true,
     message:
       "Tạo tài khoản thành công! Vui lòng đăng nhập bằng tên đăng nhập vừa tạo.",
   };
@@ -385,6 +388,11 @@ export async function logoutAction(): Promise<never> {
   const supabase = await tryCreateClient();
   if (supabase) {
     await supabase.auth.signOut();
+  }
+  try {
+    revalidatePath("/", "layout");
+  } catch {
+    // Ignore outside request scope
   }
   redirect("/login");
 }

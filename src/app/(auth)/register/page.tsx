@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { Suspense } from "react";
 import { RegisterForm } from "../_components/RegisterForm";
 
 export const metadata: Metadata = {
@@ -8,5 +9,15 @@ export const metadata: Metadata = {
 };
 
 export default function RegisterPage() {
-  return <RegisterForm />;
+  return (
+    <Suspense
+      fallback={
+        <div className="space-y-4 py-8 text-center text-sm text-slate-400">
+          Đang tải biểu mẫu đăng ký...
+        </div>
+      }
+    >
+      <RegisterForm />
+    </Suspense>
+  );
 }

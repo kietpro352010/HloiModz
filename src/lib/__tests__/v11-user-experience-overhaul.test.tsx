@@ -45,6 +45,7 @@ import {
 import { extractHloiTransferCodes } from "@/lib/payments/bank-webhook";
 import type { Order, ProductPublic, SupportTicket } from "@/lib/supabase/types";
 import { detectTicketImageMagic } from "@/lib/utils/ticket-image";
+import { resetUserPasswordSchema } from "@/lib/validation/admin";
 import {
   registerSchema,
   strongPasswordSchema,
@@ -726,13 +727,19 @@ describe("v11.0 User Experience Overhaul (Navigation, Merged Vault/Wallet, Leade
     expect(adminCardHtml).toContain("Chỉnh sửa nội dung");
   });
 
-  it("8. Ultra-light /health & HEAD anti-sleep endpoints bypass auth proxy and minimize bandwidth", async () => {
+  it("8. Ultra-light /health, HEAD, and GET ?204=1 (Google Apps Script) anti-sleep endpoints bypass auth proxy and minimize bandwidth", async () => {
     expect(isBypassedProxyPath("/health")).toBe(true);
     expect(isBypassedProxyPath("/api/health")).toBe(true);
 
     const shortGet = await getHealthShortRoute();
     expect(shortGet.status).toBe(200);
     expect(await shortGet.text()).toBe("ok");
+
+    const short204Get = await getHealthShortRoute(
+      new Request("https://hloimodz.onrender.com/health?204=1")
+    );
+    expect(short204Get.status).toBe(204);
+    expect(short204Get.body).toBeNull();
 
     const shortHead = await headHealthShortRoute();
     expect(shortHead.status).toBe(200);
@@ -742,10 +749,67 @@ describe("v11.0 User Experience Overhaul (Navigation, Merged Vault/Wallet, Leade
     expect(apiHead.status).toBe(200);
     expect(apiHead.body).toBeNull();
 
+    const api204Get = await getApiHealthRoute(
+      new Request("https://hloimodz.onrender.com/api/health?204=1")
+    );
+    expect(api204Get.status).toBe(204);
+    expect(api204Get.body).toBeNull();
+
     const apiLiteGet = await getApiHealthRoute(
       new Request("https://hloimodz.onrender.com/api/health?lite=1")
     );
     expect(apiLiteGet.status).toBe(200);
     expect(await apiLiteGet.text()).toBe("ok");
+  });
+
+  it("9. Admin password reset matches strongPasswordSchema, sanitizes errors, syncs GoTrue ban, and auth preserves ?next=", () => {
+    const validUuid = "11111111-1111-4111-8111-111111111111";
+
+    expect(
+      resetUserPasswordSchema.safeParse({
+        targetUserId: validUuid,
+        newPassword: "12345678",
+        reason: "Kiểm tra mật khẩu chỉ toàn số",
+      }).success
+    ).toBe(false);
+
+    expect(
+      resetUserPasswordSchema.safeParse({
+        targetUserId: validUuid,
+        newPassword: "abc123",
+        reason: "Mật khẩu quá ngắn 6 ký tự",
+      }).success
+    ).toBe(false);
+
+    expect(
+      resetUserPasswordSchema.safeParse({
+        targetUserId: validUuid,
+        newPassword: "Hloi123!",
+        reason: "Đặt lại mật khẩu cho khách",
+      }).success
+    ).toBe(true);
+
+    expect(
+      registerSchema.safeParse({
+        username: "next_tester",
+        password: "Hloi123!",
+        confirmPassword: "Hloi123!",
+        next: "/store",
+      }).success
+    ).toBe(true);
+
+    const adminUserActions = fs.readFileSync(
+      path.join(ROOT, "src/app/admin/users/actions.ts"),
+      "utf8"
+    );
+    expect(adminUserActions).toContain("ban_duration");
+    expect(adminUserActions).not.toContain("${updateErr.message}");
+
+    const authActions = fs.readFileSync(
+      path.join(ROOT, "src/app/(auth)/actions.ts"),
+      "utf8"
+    );
+    expect(authActions).not.toContain('requestedNext === "/account" && isStaffOrAdmin');
+    expect(authActions).toContain('revalidatePath("/", "layout")');
   });
 });

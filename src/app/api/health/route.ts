@@ -7,6 +7,17 @@ export async function GET(request?: Request): Promise<Response> {
   if (request) {
     try {
       const url = new URL(request.url);
+      if (
+        url.searchParams.get("204") === "1" ||
+        url.searchParams.get("empty") === "1"
+      ) {
+        return new Response(null, {
+          status: 204,
+          headers: {
+            "Cache-Control": "no-store",
+          },
+        });
+      }
       if (url.searchParams.get("lite") === "1") {
         return new Response("ok", {
           status: 200,

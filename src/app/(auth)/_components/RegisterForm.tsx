@@ -9,16 +9,23 @@ import {
   Lock,
 } from "lucide-react";
 import Link from "next/link";
-import { usePathname } from "next/navigation";
+import { usePathname, useSearchParams } from "next/navigation";
 import { useEffect, useState, useTransition } from "react";
 import { useForm } from "react-hook-form";
 import { registerAction } from "@/app/(auth)/actions";
 import { TurnstileWidget } from "@/components/shared/TurnstileWidget";
 import { isSupabaseConfigured } from "@/lib/supabase/client";
+import { sanitizeNextPath } from "@/lib/utils/redirect";
 import { registerSchema, type RegisterInput } from "@/lib/validation/auth";
 
 export function RegisterForm() {
   const pathname = usePathname();
+  const searchParams = useSearchParams();
+  const rawNext = searchParams.get("next");
+  const explicitNext = rawNext ? sanitizeNextPath(rawNext, "/account") : undefined;
+  const loginHref = explicitNext
+    ? `/login?next=${encodeURIComponent(explicitNext)}`
+    : "/login";
   const [serverError, setServerError] = useState<string | null>(null);
   const [successMessage, setSuccessMessage] = useState<string | null>(null);
   const [turnstileToken, setTurnstileToken] = useState("");
@@ -36,6 +43,7 @@ export function RegisterForm() {
       username: "",
       password: "",
       confirmPassword: "",
+      next: explicitNext,
     },
   });
 
@@ -65,6 +73,7 @@ export function RegisterForm() {
       const result = await registerAction({
         ...values,
         turnstileToken,
+        next: explicitNext,
       });
       if (!result) return;
       if (result.ok) {
@@ -195,7 +204,7 @@ export function RegisterForm() {
       <p className="text-center text-sm text-zinc-400">
         Đã có tài khoản?{" "}
         <Link
-          href="/login"
+          href={loginHref}
           className="font-medium text-[var(--accent-text)] hover:text-violet-300"
         >
           Đăng nhập

@@ -22,7 +22,11 @@ const URL_ERROR_MESSAGES: Record<string, string> = {
 export function LoginForm() {
   const pathname = usePathname();
   const searchParams = useSearchParams();
-  const nextPath = sanitizeNextPath(searchParams.get("next"), "/account");
+  const rawNext = searchParams.get("next");
+  const explicitNext = rawNext ? sanitizeNextPath(rawNext, "/account") : undefined;
+  const registerHref = explicitNext
+    ? `/register?next=${encodeURIComponent(explicitNext)}`
+    : "/register";
   const urlErrorCode = searchParams.get("error");
   const urlError = urlErrorCode ? URL_ERROR_MESSAGES[urlErrorCode] : undefined;
 
@@ -41,7 +45,7 @@ export function LoginForm() {
     defaultValues: {
       username: "",
       password: "",
-      next: nextPath,
+      next: explicitNext,
     },
   });
 
@@ -69,7 +73,7 @@ export function LoginForm() {
       const result = await loginAction({
         ...values,
         turnstileToken,
-        next: nextPath,
+        next: explicitNext,
       });
       if (result && !result.ok) {
         setServerError(result.message ?? "Không thể đăng nhập.");
@@ -168,7 +172,7 @@ export function LoginForm() {
       <p className="text-center text-sm text-zinc-400">
         Chưa có tài khoản?{" "}
         <Link
-          href="/register"
+          href={registerHref}
           className="font-medium text-[var(--accent-text)] hover:text-violet-300"
         >
           Đăng ký ngay

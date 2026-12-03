@@ -3,6 +3,7 @@ import {
   STAFF_PERMISSION_KEYS,
   type StaffPermissionKey,
 } from "@/lib/supabase/types";
+import { strongPasswordSchema } from "@/lib/validation/auth";
 import {
   AnnouncementSettingsSchema,
   BankInfoSettingsSchema,
@@ -587,11 +588,7 @@ export const updateUserRoleSchema = z.object({
 
 export const resetUserPasswordSchema = z.object({
   targetUserId: z.string().uuid("Mã người dùng không hợp lệ."),
-  newPassword: z
-    .string()
-    .trim()
-    .min(8, "Mật khẩu mới tối thiểu 8 ký tự.")
-    .max(128, "Mật khẩu mới tối đa 128 ký tự."),
+  newPassword: strongPasswordSchema,
   reason: z
     .string()
     .trim()

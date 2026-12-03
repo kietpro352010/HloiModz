@@ -79,8 +79,10 @@ export const registerSchema = z
     password: strongPasswordSchema,
     confirmPassword: z
       .string()
+      .trim()
       .min(1, "Vui lòng xác nhận mật khẩu."),
     turnstileToken: z.string().trim().optional(),
+    next: z.string().trim().optional(),
   })
   .refine((data) => data.password === data.confirmPassword, {
     message: "Mật khẩu xác nhận không khớp.",
@@ -97,6 +99,7 @@ export const resetPasswordSchema = z
     password: strongPasswordSchema,
     confirmPassword: z
       .string()
+      .trim()
       .min(1, "Vui lòng xác nhận mật khẩu."),
   })
   .refine((data) => data.password === data.confirmPassword, {

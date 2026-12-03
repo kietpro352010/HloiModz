@@ -70,6 +70,20 @@ export async function adminSetUserBanAction(
       return { ok: false, message: mapRpcErrorToVietnamese(error) };
     }
 
+    const adminClient = tryCreateAdminClient();
+    if (adminClient) {
+      try {
+        await adminClient.auth.admin.updateUserById(
+          parsed.data.targetUserId,
+          {
+            ban_duration: parsed.data.isBanned ? "876000h" : "none",
+          }
+        );
+      } catch {
+        // Best-effort GoTrue session revocation; profiles.is_banned enforces SSR & RPC guards.
+      }
+    }
+
     revalidatePath("/admin/users");
     revalidatePath("/admin/transactions");
 
@@ -250,7 +264,7 @@ export async function adminResetUserPasswordAction(
     if (updateErr) {
       return {
         ok: false,
-        message: `Không thể đặt lại mật khẩu: ${updateErr.message}`,
+        message: "Không thể đặt lại mật khẩu lúc này. Vui lòng kiểm tra lại và thử sau.",
       };
     }
 

@@ -955,25 +955,22 @@ export function UsersAdminClient({
             </div>
             <form onSubmit={handleResetPasswordSubmit} className="space-y-4 text-xs">
               <div className="rounded-xl border border-white/10 bg-[#09090B] p-3">
-                <p className="font-semibold text-[#FAFAFA]">
-                  {pwTarget.full_name || `@${formatAccountHandle(pwTarget)}`}
-                </p>
-                <p className="mt-0.5 font-mono text-slate-400">
+                <p className="font-mono font-semibold text-[#FAFAFA]">
                   @{formatAccountHandle(pwTarget)}
                 </p>
               </div>
               <div className="space-y-1">
                 <label className="block font-medium text-slate-200">
-                  Mật khẩu mới (tối thiểu 8 ký tự)
+                  Mật khẩu mới (trên 6 ký tự, gồm chữ và số)
                 </label>
                 <input
                   type="password"
                   required
-                  minLength={8}
+                  minLength={7}
                   maxLength={128}
                   value={pwNewValue}
                   onChange={(e) => setPwNewValue(e.target.value)}
-                  placeholder="Nhập mật khẩu mới..."
+                  placeholder="Trên 6 ký tự, gồm ít nhất 1 chữ và 1 số"
                   className="w-full rounded-xl border border-white/10 bg-[#09090B] px-3 py-2 text-[#FAFAFA]"
                 />
               </div>
