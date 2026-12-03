@@ -61,6 +61,6 @@ export async function proxy(request: NextRequest): Promise<NextResponse> {
 
 export const config = {
   matcher: [
-    "/((?!_next/static|_next/image|favicon.ico|sitemap.xml|robots.txt|llms\\.txt|llms-full\\.txt|opengraph-image|twitter-image|videos/|.*\\.(?:svg|png|jpg|jpeg|gif|webp|avif|ico|woff|woff2|mp4|webm|mp3|ogg|wav|m4a|vtt)$).*)",
+    "/((?!_next/static|_next/image|health$|api/health$|favicon.ico|sitemap.xml|robots.txt|llms\\.txt|llms-full\\.txt|opengraph-image|twitter-image|videos/|.*\\.(?:svg|png|jpg|jpeg|gif|webp|avif|ico|woff|woff2|mp4|webm|mp3|ogg|wav|m4a|vtt)$).*)",
   ],
 };

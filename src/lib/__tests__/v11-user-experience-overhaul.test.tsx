@@ -18,6 +18,9 @@ vi.mock("next/navigation", () => ({
 }));
 
 import { AdminDailyAnnouncementCard } from "@/components/admin/AdminDailyAnnouncementCard";
+import { GET as getHealthShortRoute, HEAD as headHealthShortRoute } from "@/app/health/route";
+import { GET as getApiHealthRoute, HEAD as headApiHealthRoute } from "@/app/api/health/route";
+import { isBypassedProxyPath } from "@/lib/auth/routes";
 import { RegisterForm } from "@/app/(auth)/_components/RegisterForm";
 import { InlineQuickAuth } from "@/components/auth/InlineQuickAuth";
 import { DepositClient } from "@/components/member/DepositClient";
@@ -721,5 +724,28 @@ describe("v11.0 User Experience Overhaul (Navigation, Merged Vault/Wallet, Leade
     expect(adminCardHtml).toContain('data-testid="admin-daily-announcement-card"');
     expect(adminCardHtml).toContain("Thông báo hằng ngày");
     expect(adminCardHtml).toContain("Chỉnh sửa nội dung");
+  });
+
+  it("8. Ultra-light /health & HEAD anti-sleep endpoints bypass auth proxy and minimize bandwidth", async () => {
+    expect(isBypassedProxyPath("/health")).toBe(true);
+    expect(isBypassedProxyPath("/api/health")).toBe(true);
+
+    const shortGet = await getHealthShortRoute();
+    expect(shortGet.status).toBe(200);
+    expect(await shortGet.text()).toBe("ok");
+
+    const shortHead = await headHealthShortRoute();
+    expect(shortHead.status).toBe(200);
+    expect(shortHead.body).toBeNull();
+
+    const apiHead = await headApiHealthRoute();
+    expect(apiHead.status).toBe(200);
+    expect(apiHead.body).toBeNull();
+
+    const apiLiteGet = await getApiHealthRoute(
+      new Request("https://hloimodz.onrender.com/api/health?lite=1")
+    );
+    expect(apiLiteGet.status).toBe(200);
+    expect(await apiLiteGet.text()).toBe("ok");
   });
 });

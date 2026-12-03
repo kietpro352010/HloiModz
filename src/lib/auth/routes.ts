@@ -13,6 +13,7 @@ export const PROXY_BYPASS_PREFIXES = [
   "/api/payments/bank-webhook",
   "/api/cron/reconcile-deposits",
   "/api/health",
+  "/health",
   "/api/catalog/search",
   "/llms.txt",
   "/llms-full.txt",

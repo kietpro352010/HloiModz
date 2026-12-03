@@ -81,7 +81,7 @@ const nextConfig: NextConfig = {
         ],
       },
       {
-        source: "/(.*)",
+        source: "/((?!health$|api/health$).*)",
         headers: [
           {
             key: "Content-Security-Policy",

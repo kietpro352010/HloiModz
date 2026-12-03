@@ -3,7 +3,24 @@ import { isBankWebhookConfigured } from "@/lib/payments/bank-webhook";
 import { isSupabaseConfigured } from "@/lib/supabase/client";
 import { normalizeSupabaseUrl } from "@/lib/supabase/url";
 
-export async function GET(): Promise<NextResponse> {
+export async function GET(request?: Request): Promise<Response> {
+  if (request) {
+    try {
+      const url = new URL(request.url);
+      if (url.searchParams.get("lite") === "1") {
+        return new Response("ok", {
+          status: 200,
+          headers: {
+            "Content-Type": "text/plain; charset=utf-8",
+            "Cache-Control": "no-store",
+          },
+        });
+      }
+    } catch {
+      // Fallback to JSON health response
+    }
+  }
+
   return NextResponse.json(
     {
       status: "ok",
@@ -23,4 +40,13 @@ export async function GET(): Promise<NextResponse> {
       },
     }
   );
+}
+
+export async function HEAD(): Promise<Response> {
+  return new Response(null, {
+    status: 200,
+    headers: {
+      "Cache-Control": "no-store",
+    },
+  });
 }
