@@ -105,8 +105,12 @@ function createSupabaseRateLimitAdapter(
         .eq("key", key)
         .maybeSingle();
 
-      if (error || !data) return null;
-      return data;
+      if (error) {
+        throw new Error(
+          `rate_limits getRow failed: ${error.code ?? error.message}`
+        );
+      }
+      return data ?? null;
     },
     async insertRow(key, windowStartIso, count) {
       const { error } = await admin.from("rate_limits").insert({
@@ -114,7 +118,11 @@ function createSupabaseRateLimitAdapter(
         window_start: windowStartIso,
         count,
       });
-      return !error;
+      if (!error) return true;
+      if (error.code === "23505") return false;
+      throw new Error(
+        `rate_limits insertRow failed: ${error.code ?? error.message}`
+      );
     },
     async resetWindow(key, previousWindowStartIso, newWindowStartIso) {
       const { data, error } = await admin
@@ -127,7 +135,12 @@ function createSupabaseRateLimitAdapter(
         .eq("window_start", previousWindowStartIso)
         .select("key");
 
-      return !error && Array.isArray(data) && data.length > 0;
+      if (error) {
+        throw new Error(
+          `rate_limits resetWindow failed: ${error.code ?? error.message}`
+        );
+      }
+      return Array.isArray(data) && data.length > 0;
     },
     async incrementCount(key, expectedWindowStartIso, expectedCount) {
       const { data, error } = await admin
@@ -140,7 +153,12 @@ function createSupabaseRateLimitAdapter(
         .eq("count", expectedCount)
         .select("key");
 
-      return !error && Array.isArray(data) && data.length > 0;
+      if (error) {
+        throw new Error(
+          `rate_limits incrementCount failed: ${error.code ?? error.message}`
+        );
+      }
+      return Array.isArray(data) && data.length > 0;
     },
   };
 }

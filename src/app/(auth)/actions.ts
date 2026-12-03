@@ -13,20 +13,29 @@ import { tryCreateClient } from "@/lib/supabase/server";
 import { checkRateLimit, getClientIp } from "@/lib/utils/rate-limit";
 import { sanitizeNextPath } from "@/lib/utils/redirect";
 import {
-  isWeakCommonPassword,
   loginSchema,
   registerSchema,
   type LoginInput,
   type RegisterInput,
 } from "@/lib/validation/auth";
 
-function matchesInitialAdminBootstrapPassword(candidate: string): boolean {
-  const configured = process.env.INITIAL_ADMIN_PASSWORD?.trim() ?? "";
+function readConfiguredAdminBootstrapPassword(): string {
+  const raw =
+    process.env.INITIAL_ADMIN_PASSWORD || process.env.ADMIN_PASSWORD || "";
+  let cleaned = raw.trim();
   if (
-    configured.length < 8 ||
-    configured.length > 128 ||
-    isWeakCommonPassword(configured)
+    cleaned.length >= 2 &&
+    ((cleaned.startsWith('"') && cleaned.endsWith('"')) ||
+      (cleaned.startsWith("'") && cleaned.endsWith("'")))
   ) {
+    cleaned = cleaned.slice(1, -1).trim();
+  }
+  return cleaned;
+}
+
+function matchesInitialAdminBootstrapPassword(candidate: string): boolean {
+  const configured = readConfiguredAdminBootstrapPassword();
+  if (!configured || configured.length > 128) {
     return false;
   }
 
@@ -37,6 +46,32 @@ function matchesInitialAdminBootstrapPassword(candidate: string): boolean {
   }
 
   return crypto.timingSafeEqual(candidateBuf, configuredBuf);
+}
+
+function mapAdminServiceError(err: {
+  message?: string;
+  code?: string;
+  status?: number;
+}): string {
+  const text = `${err.code ?? ""} ${err.message ?? ""}`.toLowerCase();
+  if (
+    err.status === 401 ||
+    err.status === 403 ||
+    text.includes("not_admin") ||
+    text.includes("not allowed") ||
+    text.includes("invalid api key") ||
+    text.includes("invalid jwt") ||
+    text.includes("permission denied")
+  ) {
+    return "Khóa SUPABASE_SERVICE_ROLE_KEY trên máy chủ không hợp lệ hoặc đang dùng nhầm anon key. Hãy dán đúng khóa service_role (secret) từ Supabase vào Render rồi Redeploy.";
+  }
+  if (text.includes("42p01") || text.includes("does not exist")) {
+    return "Cơ sở dữ liệu chưa được khởi tạo đủ bảng (thiếu public.profiles). Hãy chạy lại file supabase/full-setup.sql trên Supabase SQL Editor.";
+  }
+  if (text.includes("password") || text.includes("weak")) {
+    return "Mật khẩu trong INITIAL_ADMIN_PASSWORD không đạt yêu cầu của Supabase Auth (cần tối thiểu 6 ký tự; nếu bạn bật kiểm tra mật khẩu mạnh trên Supabase, hãy đặt mật khẩu gồm chữ và số).";
+  }
+  return "Không thể khởi tạo/đồng bộ tài khoản Admin trên Supabase. Hãy kiểm tra SUPABASE_SERVICE_ROLE_KEY và database Supabase.";
 }
 
 export interface AuthActionResult {
@@ -85,6 +120,152 @@ async function findAuthUserIdByEmail(
   }
 }
 
+async function tryBootstrapOrSyncDefaultAdmin(
+  adminClient: NonNullable<ReturnType<typeof tryCreateAdminClient>>,
+  internalEmail: string,
+  password: string
+): Promise<AuthActionResult> {
+  if (password.length < 6) {
+    return {
+      ok: false,
+      message:
+        "Mật khẩu trong biến INITIAL_ADMIN_PASSWORD quá ngắn (Supabase Auth yêu cầu từ 6 ký tự trở lên).",
+    };
+  }
+
+  const { data: existingAdminProfile, error: profileErr } = await adminClient
+    .from("profiles")
+    .select("id, username, email, role, is_banned")
+    .or(
+      `username.eq.${RESERVED_ADMIN_USERNAME},email.eq.${internalEmail}`
+    )
+    .maybeSingle();
+
+  if (profileErr) {
+    return { ok: false, message: mapAdminServiceError(profileErr) };
+  }
+
+  const { count: otherAdminCount, error: otherCountErr } = await adminClient
+    .from("profiles")
+    .select("id", { count: "exact", head: true })
+    .eq("role", "admin")
+    .neq("username", RESERVED_ADMIN_USERNAME);
+
+  if (otherCountErr) {
+    return { ok: false, message: mapAdminServiceError(otherCountErr) };
+  }
+
+  if (!existingAdminProfile && (otherAdminCount ?? 0) > 0) {
+    return {
+      ok: false,
+      message:
+        "Hệ thống đã có tài khoản Admin khác nên tự động khởi tạo 'admin' mặc định đã khóa. Hãy đăng nhập bằng tài khoản Admin hiện có.",
+    };
+  }
+
+  let targetUserId: string | null = existingAdminProfile?.id ?? null;
+
+  if (existingAdminProfile) {
+    const { error: syncErr } = await adminClient.auth.admin.updateUserById(
+      existingAdminProfile.id,
+      {
+        email: existingAdminProfile.email || internalEmail,
+        password,
+        email_confirm: true,
+        ban_duration: "none",
+      }
+    );
+
+    if (syncErr) {
+      const msg = `${syncErr.message ?? ""}`.toLowerCase();
+      if (msg.includes("not found")) {
+        targetUserId = null;
+      } else {
+        return { ok: false, message: mapAdminServiceError(syncErr) };
+      }
+    } else if (existingAdminProfile.is_banned) {
+      await adminClient
+        .from("profiles")
+        .update({ is_banned: false, banned_reason: null })
+        .eq("id", existingAdminProfile.id);
+    }
+  }
+
+  if (!targetUserId) {
+    const { data: created, error: createErr } =
+      await adminClient.auth.admin.createUser({
+        email: internalEmail,
+        password,
+        email_confirm: true,
+        user_metadata: {
+          username: RESERVED_ADMIN_USERNAME,
+          full_name: "Administrator",
+        },
+      });
+
+    if (!createErr && created?.user?.id) {
+      targetUserId = created.user.id;
+    } else {
+      const foundId = await findAuthUserIdByEmail(adminClient, internalEmail);
+      if (foundId) {
+        const { error: syncErr } = await adminClient.auth.admin.updateUserById(
+          foundId,
+          {
+            password,
+            email_confirm: true,
+            ban_duration: "none",
+          }
+        );
+        if (syncErr) {
+          return { ok: false, message: mapAdminServiceError(syncErr) };
+        }
+        targetUserId = foundId;
+      } else if (createErr) {
+        return { ok: false, message: mapAdminServiceError(createErr) };
+      }
+    }
+  }
+
+  if (!targetUserId) {
+    return {
+      ok: false,
+      message:
+        "Không thể tạo tài khoản Admin trên Supabase Auth. Hãy kiểm tra SUPABASE_SERVICE_ROLE_KEY.",
+    };
+  }
+
+  if (!existingAdminProfile) {
+    const { error: upsertErr } = await adminClient.from("profiles").upsert(
+      {
+        id: targetUserId,
+        username: RESERVED_ADMIN_USERNAME,
+        email: internalEmail,
+        full_name: "Administrator",
+        role: "member",
+      },
+      { onConflict: "id", ignoreDuplicates: true }
+    );
+    if (upsertErr) {
+      return { ok: false, message: mapAdminServiceError(upsertErr) };
+    }
+  }
+
+  if (existingAdminProfile?.role !== "admin") {
+    const { error: bootErr } = await adminClient.rpc(
+      "bootstrap_default_admin_account",
+      {
+        p_user_id: targetUserId,
+      }
+    );
+
+    if (bootErr) {
+      return { ok: false, message: mapAdminServiceError(bootErr) };
+    }
+  }
+
+  return { ok: true };
+}
+
 async function performLogin(
   input: LoginInput,
   options: { redirectOnSuccess: boolean }
@@ -131,55 +312,57 @@ async function performLogin(
     password: parsed.data.password,
   });
 
-  // Auto-bootstrap default 'admin' using env-configured INITIAL_ADMIN_PASSWORD ONLY when DB has 0 admins.
+  // Auto-bootstrap or self-heal default 'admin' using env-configured INITIAL_ADMIN_PASSWORD.
   if (signInResult.error || !signInResult.data.user) {
     const adminClient = tryCreateAdminClient();
 
-    if (
-      adminClient &&
-      parsed.data.username === RESERVED_ADMIN_USERNAME &&
-      matchesInitialAdminBootstrapPassword(parsed.data.password)
-    ) {
-      const { count: existingAdminCount, error: adminCheckErr } =
-        await adminClient
+    if (parsed.data.username === RESERVED_ADMIN_USERNAME) {
+      const configuredBootstrapPw = readConfiguredAdminBootstrapPassword();
+
+      if (matchesInitialAdminBootstrapPassword(parsed.data.password)) {
+        if (!adminClient) {
+          return {
+            ok: false,
+            configured: false,
+            message:
+              "Máy chủ thiếu biến môi trường SUPABASE_SERVICE_ROLE_KEY nên không thể khởi tạo Admin. Hãy thêm khóa service_role (secret) của Supabase trên Render rồi Redeploy.",
+          };
+        }
+
+        const bootstrapRes = await tryBootstrapOrSyncDefaultAdmin(
+          adminClient,
+          internalEmail,
+          parsed.data.password
+        );
+        if (!bootstrapRes.ok) {
+          return bootstrapRes;
+        }
+
+        signInResult = await supabase.auth.signInWithPassword({
+          email: internalEmail,
+          password: parsed.data.password,
+        });
+      } else if (!configuredBootstrapPw) {
+        if (!adminClient) {
+          return {
+            ok: false,
+            configured: false,
+            message:
+              "Máy chủ chưa cấu hình SUPABASE_SERVICE_ROLE_KEY và INITIAL_ADMIN_PASSWORD trên Render (hoặc chưa Redeploy sau khi lưu biến).",
+          };
+        }
+
+        const { count: adminCount, error: countErr } = await adminClient
           .from("profiles")
           .select("id", { count: "exact", head: true })
-          .or(
-            `role.eq.admin,username.eq.${RESERVED_ADMIN_USERNAME},email.eq.${internalEmail}`
-          );
+          .or(`role.eq.admin,username.eq.${RESERVED_ADMIN_USERNAME}`);
 
-      if (!adminCheckErr && (existingAdminCount ?? 0) === 0) {
-        const { data: created, error: createErr } =
-          await adminClient.auth.admin.createUser({
-            email: internalEmail,
-            password: parsed.data.password,
-            email_confirm: true,
-            user_metadata: {
-              username: RESERVED_ADMIN_USERNAME,
-              full_name: "Administrator",
-            },
-          });
-
-        const targetUserId =
-          created?.user?.id ??
-          (createErr
-            ? await findAuthUserIdByEmail(adminClient, internalEmail)
-            : null);
-
-        if (targetUserId) {
-          const { error: bootErr } = await adminClient.rpc(
-            "bootstrap_default_admin_account",
-            {
-              p_user_id: targetUserId,
-            }
-          );
-
-          if (!bootErr) {
-            signInResult = await supabase.auth.signInWithPassword({
-              email: internalEmail,
-              password: parsed.data.password,
-            });
-          }
+        if (!countErr && (adminCount ?? 0) === 0) {
+          return {
+            ok: false,
+            message:
+              "Chưa có tài khoản Admin nào và máy chủ chưa nhận được biến INITIAL_ADMIN_PASSWORD (hãy kiểm tra tên biến trên Render và bấm Manual Deploy sau khi lưu).",
+          };
         }
       }
     }

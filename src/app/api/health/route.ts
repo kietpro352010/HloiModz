@@ -1,7 +1,10 @@
 import { NextResponse } from "next/server";
 import { isBankWebhookConfigured } from "@/lib/payments/bank-webhook";
 import { isSupabaseConfigured } from "@/lib/supabase/client";
-import { normalizeSupabaseUrl } from "@/lib/supabase/url";
+import {
+  normalizeSupabaseKey,
+  normalizeSupabaseUrl,
+} from "@/lib/supabase/url";
 
 export async function GET(request?: Request): Promise<Response> {
   if (request) {
@@ -41,6 +44,13 @@ export async function GET(request?: Request): Promise<Response> {
       supabaseConfigured: isSupabaseConfigured(),
       supabaseUrlValid:
         normalizeSupabaseUrl(process.env.NEXT_PUBLIC_SUPABASE_URL) !== null,
+      supabaseAdminConfigured: Boolean(
+        normalizeSupabaseUrl(process.env.NEXT_PUBLIC_SUPABASE_URL) &&
+          normalizeSupabaseKey(process.env.SUPABASE_SERVICE_ROLE_KEY)
+      ),
+      initialAdminPasswordConfigured: Boolean(
+        (process.env.INITIAL_ADMIN_PASSWORD || process.env.ADMIN_PASSWORD)?.trim()
+      ),
       bankWebhookConfigured: isBankWebhookConfigured(),
       timestamp: new Date().toISOString(),
     },
