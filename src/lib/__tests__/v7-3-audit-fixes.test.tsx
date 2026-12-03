@@ -651,7 +651,7 @@ describe("v7.3 Audit Fixes — RPC Security, Bonus Guard, Cart Stock & UI Consis
     );
     expect(depositWebhookHtml).not.toContain('id="tab-zalopay"');
     expect(depositWebhookHtml).not.toMatch(/zalopay/i);
-    expect(depositWebhookHtml).toContain("Tạo mã VietQR nạp tiền (Tự động)");
+    expect(depositWebhookHtml).toContain("Tôi đã chuyển khoản — Gửi Admin duyệt");
 
     const depositManualHtml = renderToStaticMarkup(
       React.createElement(DepositClient, {
@@ -666,7 +666,7 @@ describe("v7.3 Audit Fixes — RPC Security, Bonus Guard, Cart Stock & UI Consis
     );
     expect(depositManualHtml).not.toContain('id="tab-zalopay"');
     expect(depositManualHtml).not.toMatch(/zalopay/i);
-    expect(depositManualHtml).toContain("Tạo mã VietQR kèm mã đơn (Chờ duyệt)");
+    expect(depositManualHtml).toContain("Tôi đã chuyển khoản — Gửi Admin duyệt");
 
     // StoreFooter shows merged /orders ("Đơn hàng & Key đã mua") instead of /login when authenticated
     const footerAuthHtml = renderToStaticMarkup(

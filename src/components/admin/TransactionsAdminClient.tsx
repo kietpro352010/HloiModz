@@ -1113,10 +1113,14 @@ export function TransactionsAdminClient({
                 <label className="block font-medium text-slate-200">
                   Lý do từ chối (tối thiểu 5 ký tự)
                 </label>
+                <p className="text-[11px] text-slate-400">
+                  Lý do này sẽ được gửi trực tiếp vào Chuông thông báo và lịch sử nạp ví của khách hàng.
+                </p>
                 <div className="flex flex-wrap gap-1.5">
                   {[
-                    "Chưa nhận được giao dịch chuyển khoản đúng số tiền & mã đối soát.",
-                    "Sai nội dung chuyển khoản hoặc lệnh tạo trùng.",
+                    "Chưa nhận được khoản chuyển trên sao kê ngân hàng.",
+                    "Sai nội dung hoặc sai số tiền chuyển khoản.",
+                    "Đơn trùng lặp, vui lòng kiểm tra lại.",
                   ].map((reason) => (
                     <button
                       key={reason}

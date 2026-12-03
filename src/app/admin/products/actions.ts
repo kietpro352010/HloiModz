@@ -31,15 +31,26 @@ export interface AdminProductActionResult {
 }
 
 const PRODUCT_ADMIN_SELECT =
-  "id, category_id, name, slug, short_description, description, price, original_price, thumbnail_url, gallery_urls, badge_text, is_featured, is_visible, is_on_sale, is_demo, sort_order, sold_count, created_at, updated_at, product_mode, bypass_url, free_instruction, operational_status, version_label, download_visibility, warranty_label, pre_purchase_note, variant_group, variant_label, variant_sort_order, hide_from_store_grid, service_fields, sla_hours, sla_label, volume_tiers, allow_preorder, flash_sale_price, flash_sale_ends_at, low_stock_threshold, product_specs" as const;
+  "id, category_id, name, slug, short_description, description, price, original_price, thumbnail_url, gallery_urls, badge_text, is_featured, is_visible, is_on_sale, is_demo, sort_order, sold_count, created_at, updated_at, product_mode, bypass_url, free_instruction, operational_status, version_label, download_visibility, warranty_label, pre_purchase_note, variant_group, variant_label, variant_sort_order, hide_from_store_grid, service_fields, sla_hours, sla_label, volume_tiers, allow_preorder, flash_sale_price, flash_sale_ends_at, low_stock_threshold, stock_limit, product_specs" as const;
 
 const LEGACY_PRODUCT_ADMIN_SELECT =
   "id, category_id, name, slug, short_description, description, price, original_price, thumbnail_url, gallery_urls, badge_text, is_featured, is_visible, is_on_sale, is_demo, sort_order, sold_count, created_at, updated_at, product_mode, bypass_url, free_instruction, operational_status, version_label, download_visibility, warranty_label, pre_purchase_note, variant_group, variant_label, variant_sort_order, hide_from_store_grid, service_fields, sla_hours, sla_label, volume_tiers, allow_preorder, flash_sale_price, flash_sale_ends_at, low_stock_threshold" as const;
 
-function isMissingProductSpecsError(err: { code?: unknown; message?: unknown } | null | undefined): boolean {
+function isMissingProductColumnError(
+  err: { code?: unknown; message?: unknown } | null | undefined,
+  columnName?: string
+): boolean {
   if (!err) return false;
-  if (err.code === "42703") return true;
-  return typeof err.message === "string" && err.message.includes("product_specs");
+  if (err.code === "42703" || err.code === "PGRST204") {
+    if (!columnName) return true;
+    return typeof err.message === "string"
+      ? err.message.includes(columnName)
+      : true;
+  }
+  return (
+    typeof err.message === "string" &&
+    (columnName ? err.message.includes(columnName) : err.message.includes("does not exist"))
+  );
 }
 
 function maskKeyForAudit(keyValue: string): string {
@@ -81,6 +92,15 @@ export async function upsertProductAction(
       rawFields.product_specs?.auto_delivery_kind === "fixed";
     const supportsSla =
       effectiveMode === "service" || effectiveMode === "paid_manual";
+    const resolvedStockLimit =
+      isFixedAuto || effectiveMode === "paid_manual" || effectiveMode === "service"
+        ? (rawFields.stock_limit ?? rawFields.product_specs?.stock_limit ?? null)
+        : null;
+    const syncedSpecs = {
+      ...(rawFields.product_specs ?? {}),
+      auto_delivery_kind: isFixedAuto ? ("fixed" as const) : ("key_pool" as const),
+      stock_limit: resolvedStockLimit,
+    };
 
     const fields = {
       ...rawFields,
@@ -103,13 +123,17 @@ export async function upsertProductAction(
       sla_hours: supportsSla ? rawFields.sla_hours : null,
       sla_label: supportsSla ? rawFields.sla_label : "",
       volume_tiers: (isFreeMode ? [] : rawFields.volume_tiers) as unknown as Json,
-      allow_preorder: isFixedAuto,
+      allow_preorder:
+        isFixedAuto && (resolvedStockLimit === null || resolvedStockLimit > 0),
       flash_sale_price: isFreeMode ? null : rawFields.flash_sale_price,
       flash_sale_ends_at: isFreeMode ? null : rawFields.flash_sale_ends_at,
       low_stock_threshold: rawFields.low_stock_threshold,
-      product_specs: (rawFields.product_specs ?? {}) as unknown as Json,
+      stock_limit: resolvedStockLimit,
+      product_specs: syncedSpecs as unknown as Json,
       gallery_urls: rawFields.gallery_urls as unknown as Json,
     };
+
+    const SELECT_WITHOUT_STOCK_LIMIT = PRODUCT_ADMIN_SELECT.replace(", stock_limit", "");
 
     if (id) {
       let oldRes = await supabase
@@ -118,10 +142,18 @@ export async function upsertProductAction(
         .eq("id", id)
         .maybeSingle();
 
-      if (oldRes.error && isMissingProductSpecsError(oldRes.error)) {
+      if (oldRes.error && isMissingProductColumnError(oldRes.error, "stock_limit")) {
         oldRes = await supabase
           .from("products")
-          .select(LEGACY_PRODUCT_ADMIN_SELECT)
+          .select(SELECT_WITHOUT_STOCK_LIMIT as unknown as typeof PRODUCT_ADMIN_SELECT)
+          .eq("id", id)
+          .maybeSingle();
+      }
+
+      if (oldRes.error && isMissingProductColumnError(oldRes.error, "product_specs")) {
+        oldRes = await supabase
+          .from("products")
+          .select(LEGACY_PRODUCT_ADMIN_SELECT as unknown as typeof PRODUCT_ADMIN_SELECT)
           .eq("id", id)
           .maybeSingle();
       }
@@ -138,14 +170,26 @@ export async function upsertProductAction(
         .select(PRODUCT_ADMIN_SELECT)
         .single();
 
-      if (updateRes.error && isMissingProductSpecsError(updateRes.error)) {
+      if (updateRes.error && isMissingProductColumnError(updateRes.error, "stock_limit")) {
+        const noStockFields = { ...fields };
+        delete (noStockFields as { stock_limit?: unknown }).stock_limit;
+        updateRes = await supabase
+          .from("products")
+          .update(noStockFields)
+          .eq("id", id)
+          .select(SELECT_WITHOUT_STOCK_LIMIT as unknown as typeof PRODUCT_ADMIN_SELECT)
+          .single();
+      }
+
+      if (updateRes.error && isMissingProductColumnError(updateRes.error, "product_specs")) {
         const legacyFields = { ...fields };
+        delete (legacyFields as { stock_limit?: unknown }).stock_limit;
         delete (legacyFields as { product_specs?: unknown }).product_specs;
         updateRes = await supabase
           .from("products")
           .update(legacyFields)
           .eq("id", id)
-          .select(LEGACY_PRODUCT_ADMIN_SELECT)
+          .select(LEGACY_PRODUCT_ADMIN_SELECT as unknown as typeof PRODUCT_ADMIN_SELECT)
           .single();
       }
 
@@ -192,13 +236,24 @@ export async function upsertProductAction(
       .select(PRODUCT_ADMIN_SELECT)
       .single();
 
-    if (insertRes.error && isMissingProductSpecsError(insertRes.error)) {
+    if (insertRes.error && isMissingProductColumnError(insertRes.error, "stock_limit")) {
+      const noStockFields = { ...fields };
+      delete (noStockFields as { stock_limit?: unknown }).stock_limit;
+      insertRes = await supabase
+        .from("products")
+        .insert(noStockFields)
+        .select(SELECT_WITHOUT_STOCK_LIMIT as unknown as typeof PRODUCT_ADMIN_SELECT)
+        .single();
+    }
+
+    if (insertRes.error && isMissingProductColumnError(insertRes.error, "product_specs")) {
       const legacyFields = { ...fields };
+      delete (legacyFields as { stock_limit?: unknown }).stock_limit;
       delete (legacyFields as { product_specs?: unknown }).product_specs;
       insertRes = await supabase
         .from("products")
         .insert(legacyFields)
-        .select(LEGACY_PRODUCT_ADMIN_SELECT)
+        .select(LEGACY_PRODUCT_ADMIN_SELECT as unknown as typeof PRODUCT_ADMIN_SELECT)
         .single();
     }
 
@@ -380,9 +435,22 @@ export async function upsertCategoryAction(
       return { ok: true, message: "Đã cập nhật danh mục thành công." };
     }
 
+    let nextSortOrder = fields.sort_order;
+    if (nextSortOrder === 0) {
+      const { data: maxCategory } = await supabase
+        .from("categories")
+        .select("sort_order")
+        .order("sort_order", { ascending: false })
+        .limit(1)
+        .maybeSingle();
+      if (maxCategory && typeof maxCategory.sort_order === "number") {
+        nextSortOrder = maxCategory.sort_order + 1;
+      }
+    }
+
     const { data: inserted, error } = await supabase
       .from("categories")
-      .insert(fields)
+      .insert({ ...fields, sort_order: nextSortOrder })
       .select("*")
       .single();
 
@@ -416,6 +484,69 @@ export async function upsertCategoryAction(
       return { ok: false, message: err.message };
     }
     return { ok: false, message: "Lỗi hệ thống khi lưu danh mục." };
+  }
+}
+
+export async function reorderCategoryAction(
+  categoryId: string,
+  direction: "up" | "down"
+): Promise<AdminProductActionResult> {
+  try {
+    await requirePermission("manage_products");
+    const validId = z.string().uuid("Mã danh mục không hợp lệ.").safeParse(categoryId);
+    if (!validId.success) {
+      return { ok: false, message: "Mã danh mục không hợp lệ." };
+    }
+
+    const supabase = await tryCreateClient();
+    if (!supabase) {
+      return { ok: false, message: "Chưa cấu hình kết nối Supabase." };
+    }
+
+    const { data: rows, error: listErr } = await supabase
+      .from("categories")
+      .select("id, sort_order")
+      .order("sort_order", { ascending: true })
+      .order("created_at", { ascending: true });
+
+    if (listErr || !rows || rows.length < 2) {
+      return { ok: false, message: "Không thể sắp xếp danh mục lúc này." };
+    }
+
+    const idx = rows.findIndex((r) => r.id === validId.data);
+    if (idx < 0) {
+      return { ok: false, message: "Không tìm thấy danh mục." };
+    }
+
+    const targetIdx = direction === "up" ? idx - 1 : idx + 1;
+    if (targetIdx < 0 || targetIdx >= rows.length) {
+      return { ok: true, message: "Danh mục đang ở vị trí biên." };
+    }
+
+    const reordered = [...rows];
+    const [moved] = reordered.splice(idx, 1);
+    reordered.splice(targetIdx, 0, moved!);
+
+    await Promise.all(
+      reordered.map((cat, position) =>
+        supabase
+          .from("categories")
+          .update({ sort_order: position + 1 })
+          .eq("id", cat.id)
+      )
+    );
+
+    invalidateCatalogCache();
+    revalidatePath("/admin/products");
+    revalidatePath("/store");
+    revalidatePath("/");
+
+    return { ok: true, message: "Đã cập nhật thứ tự danh mục." };
+  } catch (err) {
+    if (err instanceof AuthorizationError) {
+      return { ok: false, message: err.message };
+    }
+    return { ok: false, message: "Lỗi hệ thống khi sắp xếp danh mục." };
   }
 }
 

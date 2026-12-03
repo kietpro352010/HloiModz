@@ -30,7 +30,7 @@ export function ProductGallery({
   const shouldReduceMotion = useShouldReduceMotion();
 
   const mediaItems = useMemo(
-    () => parseProductMediaItems(gallery, undefined, previewVideoUrl, 12),
+    () => parseProductMediaItems(gallery, undefined, previewVideoUrl, 8),
     [gallery, previewVideoUrl]
   );
 

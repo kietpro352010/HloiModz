@@ -465,14 +465,15 @@ export function CartPageClient({
                       <span className="font-semibold text-slate-200">
                         {resolved.unitPrice.toLocaleString("vi-VN")} ₫
                       </span>
-                      {item.productMode === "paid_auto" &&
+                      {((item.productMode === "paid_auto" &&
                         !isFixedAutoLine &&
-                        !item.allowPreorder && (
+                        !item.allowPreorder) ||
+                        item.hasFiniteStock) && (
                         <span className="ml-2 text-[11px] text-slate-500">
-                          (Kho còn {item.availableKeys})
+                          (Còn {item.availableKeys})
                         </span>
                       )}
-                      {isFixedAutoLine && (
+                      {isFixedAutoLine && !item.hasFiniteStock && (
                         <span className="ml-2 text-[11px] text-emerald-300">
                           (Giao tự động tức thì)
                         </span>

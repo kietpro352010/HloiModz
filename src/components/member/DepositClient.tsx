@@ -63,7 +63,11 @@ const PRESET_AMOUNTS = [
   1_000_000,
   2_000_000,
 ];
-const DEPOSIT_POLL_INTERVAL_MS = 10_000;
+const DEPOSIT_POLL_INTERVAL_MS = 20_000;
+
+function generateNineDigitDraftCode(): string {
+  return String(Math.floor(100_000_000 + Math.random() * 900_000_000));
+}
 
 function isSafeBankQrUrl(value: string | null | undefined): value is string {
   if (!value) return false;
@@ -187,6 +191,7 @@ export function DepositClient({
   const [activeDepositId, setActiveDepositId] = useState<string | null>(
     () => initialDeposits.find((d) => d.status === "pending")?.id ?? null
   );
+  const [draftTransferCode, setDraftTransferCode] = useState<string>("");
   const [failedVietQrUrl, setFailedVietQrUrl] = useState<string | null>(null);
   const [nowMs, setNowMs] = useState<number | null>(null);
   const [copiedKey, setCopiedKey] = useState<string | null>(null);
@@ -196,7 +201,11 @@ export function DepositClient({
   const formErrorRef = useRef<HTMLDivElement | null>(null);
 
   useEffect(() => {
+    const hydrateTimer = window.setTimeout(() => {
+      setDraftTransferCode((prev) => prev || generateNineDigitDraftCode());
+    }, 0);
     return () => {
+      window.clearTimeout(hydrateTimer);
       if (copyTimerRef.current) {
         clearTimeout(copyTimerRef.current);
       }
@@ -468,6 +477,33 @@ export function DepositClient({
 
   const effectiveMinAmount = Math.max(10_000, Math.ceil(minAmount / 10_000) * 10_000);
 
+  const parsedDraftAmountNum = Number(amountInput.trim());
+  const isDraftAmountValid =
+    Number.isInteger(parsedDraftAmountNum) &&
+    parsedDraftAmountNum >= effectiveMinAmount &&
+    parsedDraftAmountNum <= maxAmount &&
+    parsedDraftAmountNum % 10_000 === 0;
+
+  const draftVietQrUrl =
+    hasConfiguredBankFields && isDraftAmountValid && resolvedBankInfo.enabled
+      ? buildVietQrImageUrl({
+          bankCode: resolvedBankInfo.bank_code,
+          bankName: resolvedBankInfo.bank_name,
+          accountNumber: resolvedBankInfo.account_number,
+          accountHolder: resolvedBankInfo.account_holder,
+          amount: parsedDraftAmountNum,
+          transferNote: draftTransferCode || null,
+        })
+      : null;
+
+  const draftQrSrc =
+    draftVietQrUrl && failedVietQrUrl !== draftVietQrUrl
+      ? draftVietQrUrl
+      : safeBankQrUrl;
+
+  const isDynamicDraftVietQr =
+    Boolean(draftVietQrUrl) && draftQrSrc === draftVietQrUrl;
+
   const liveAmountError = useMemo(() => {
     const trimmed = amountInput.trim();
     if (!trimmed) {
@@ -538,7 +574,7 @@ export function DepositClient({
     try {
       const res = await createManualDepositAction({
         amount: validAmount,
-        userNote: "",
+        userNote: draftTransferCode,
       });
 
       if (!res.ok || !res.deposit) {
@@ -548,6 +584,7 @@ export function DepositClient({
 
       upsertDeposit(res.deposit);
       setActiveDepositId(res.deposit.id);
+      setDraftTransferCode(generateNineDigitDraftCode());
       setNowMs(Date.now());
       setStatusNotice({
         type: "success",
@@ -896,10 +933,12 @@ export function DepositClient({
 
               <div className="rounded-xl border border-indigo-400/25 bg-indigo-500/[0.07] px-3.5 py-2.5 text-xs text-indigo-100">
                 <p className="font-semibold text-indigo-200">
-                  Nội dung chuyển khoản tự động sinh mã số ngẫu nhiên
+                  Quy trình nạp tiền 2 bước (Duyệt thủ công minh bạch)
                 </p>
                 <p className="mt-1 leading-relaxed text-indigo-100/80">
-                  Sau khi bấm tạo đơn, hệ thống cấp một mã số ngẫu nhiên 9 chữ số gắn sẵn vào mã QR để đối soát chính xác — bạn không cần tự nhập nội dung chuyển khoản.
+                  Bước 1: Quét mã VietQR ở khung bên cạnh và chuyển đúng số tiền cùng mã 9 chữ số. Bước 2: Nhấn{" "}
+                  <strong className="text-white">Tôi đã chuyển khoản — Gửi Admin duyệt</strong>{" "}
+                  để hệ thống gửi đơn xác nhận.
                 </p>
               </div>
 
@@ -920,13 +959,14 @@ export function DepositClient({
 
               {!hasConfiguredBankFields && (
                 <p className="text-xs font-medium text-amber-300">
-                  Nút tạo đơn đang tạm khóa do quản trị viên chưa bật thông tin
-                  tài khoản ngân hàng VietQR.
+                  Nút gửi yêu cầu đang tạm khóa do quản trị viên chưa bật thông
+                  tin tài khoản ngân hàng VietQR.
                 </p>
               )}
 
               <button
                 type="submit"
+                data-testid="confirm-transferred-btn"
                 disabled={
                   submitting ||
                   !hasConfiguredBankFields ||
@@ -937,16 +977,12 @@ export function DepositClient({
                 {submitting ? (
                   <>
                     <Loader2 className="h-4 w-4 animate-spin" />
-                    <span>Đang tạo đơn &amp; mã VietQR...</span>
+                    <span>Đang gửi yêu cầu duyệt nạp...</span>
                   </>
                 ) : (
                   <>
                     <Send className="h-4 w-4" aria-hidden="true" />
-                    <span>
-                      {bankWebhookConfigured
-                        ? "Tạo mã VietQR nạp tiền (Tự động)"
-                        : "Tạo mã VietQR kèm mã đơn (Chờ duyệt)"}
-                    </span>
+                    <span>Tôi đã chuyển khoản — Gửi Admin duyệt</span>
                   </>
                 )}
               </button>
@@ -954,7 +990,7 @@ export function DepositClient({
           </div>
         </section>
 
-        {/* Right column: Active VietQR + Order Code Panel */}
+        {/* Right column: Live VietQR Preview or Active Deposit Order Panel */}
         <section
           ref={detailPanelRef}
           className="min-w-0 rounded-2xl border border-white/10 bg-[var(--bg-secondary)] p-4 sm:p-6 lg:col-span-6"
@@ -963,7 +999,7 @@ export function DepositClient({
             <h2 className="text-base font-bold text-[var(--text-primary)]">
               {activeDeposit
                 ? "Mã VietQR & Mã đơn nạp tiền"
-                : "Chi tiết mã VietQR theo đơn nạp"}
+                : "Mã VietQR xem trước (Bước 1)"}
             </h2>
             {activeDeposit && (
               <span
@@ -975,30 +1011,158 @@ export function DepositClient({
           </div>
 
           {!activeDeposit ? (
-            <div className="flex min-h-[260px] flex-col items-center justify-center px-2 text-center">
-              <div className="mb-3 flex h-12 w-12 items-center justify-center rounded-2xl border border-white/10 bg-[var(--bg-primary)]">
-                <QrCode
-                  className="h-6 w-6 text-[var(--accent-text)]"
-                  aria-hidden="true"
-                />
+            hasConfiguredBankFields && isDraftAmountValid && draftQrSrc ? (
+              <div className="mt-5 space-y-4">
+                <div className="flex flex-col items-center justify-center gap-2.5 rounded-2xl border border-white/10 bg-[var(--bg-primary)] p-4">
+                  <div className="rounded-xl bg-white p-2.5 shadow-md">
+                    <Image
+                      src={draftQrSrc}
+                      alt="Mã VietQR chuyển khoản nạp ví"
+                      width={216}
+                      height={216}
+                      unoptimized
+                      onError={() => {
+                        if (isDynamicDraftVietQr && draftVietQrUrl) {
+                          setFailedVietQrUrl(draftVietQrUrl);
+                        }
+                      }}
+                      className="h-52 w-52 object-contain"
+                    />
+                  </div>
+                  <p className="text-center text-[11px] font-medium text-emerald-300">
+                    {isDynamicDraftVietQr && draftTransferCode
+                      ? `VietQR đã điền sẵn ${parsedDraftAmountNum.toLocaleString("vi-VN")} ₫ & mã ${draftTransferCode}`
+                      : "Quét mã QR và nhập đúng số tiền + mã chuyển khoản 9 số bên dưới"}
+                  </p>
+                </div>
+
+                <div className="space-y-2.5 rounded-xl border border-amber-400/35 bg-[var(--bg-primary)] p-4">
+                  {(resolvedBankInfo.bank_name.trim() ||
+                    resolvedBankInfo.account_number.trim()) && (
+                    <div className="flex flex-wrap items-center justify-between gap-2 border-b border-white/[0.08] pb-2 text-xs">
+                      <span className="text-slate-400">Tài khoản nhận</span>
+                      <span className="font-mono font-semibold text-zinc-100">
+                        {resolvedBankInfo.bank_name || detectedVietQrBankId} ·{" "}
+                        {resolvedBankInfo.account_number}
+                      </span>
+                    </div>
+                  )}
+
+                  <div className="flex flex-wrap items-center justify-between gap-2 border-b border-white/[0.08] pb-2">
+                    <span className="text-xs text-slate-400">
+                      Số tiền chuyển chính xác
+                    </span>
+                    <div className="flex items-center gap-2">
+                      <span className="font-mono text-sm font-bold text-[var(--text-primary)] tabular-nums">
+                        {parsedDraftAmountNum.toLocaleString("vi-VN")} ₫
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() =>
+                          void copyValue(
+                            String(parsedDraftAmountNum),
+                            "draft-amount"
+                          )
+                        }
+                        className="inline-flex items-center gap-1 rounded-lg border border-white/10 bg-[var(--bg-secondary)] px-2 py-1 text-[11px] font-medium text-slate-200 hover:border-white/25"
+                      >
+                        {copiedKey === "draft-amount" ? (
+                          <>
+                            <Check className="h-3 w-3 text-emerald-400" />
+                            <span>Đã chép</span>
+                          </>
+                        ) : (
+                          <>
+                            <Copy className="h-3 w-3" />
+                            <span>Copy</span>
+                          </>
+                        )}
+                      </button>
+                    </div>
+                  </div>
+
+                  <p className="text-xs font-medium text-amber-200">
+                    Nội dung chuyển khoản 9 chữ số
+                  </p>
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <span
+                      data-testid="draft-transfer-code"
+                      className="font-mono text-lg font-bold tracking-wider text-amber-300"
+                    >
+                      {draftTransferCode || "•••••••••"}
+                    </span>
+                    <div className="flex items-center gap-1.5">
+                      <button
+                        type="button"
+                        onClick={() =>
+                          setDraftTransferCode(generateNineDigitDraftCode())
+                        }
+                        className="inline-flex items-center gap-1 rounded-xl border border-white/10 bg-[var(--bg-secondary)] px-2.5 py-1.5 text-[11px] font-medium text-slate-300 hover:border-white/25"
+                      >
+                        <RefreshCw className="h-3 w-3" />
+                        <span>Đổi mã</span>
+                      </button>
+                      <button
+                        type="button"
+                        disabled={!draftTransferCode}
+                        onClick={() =>
+                          void copyValue(
+                            draftTransferCode,
+                            "draft-transfer-code"
+                          )
+                        }
+                        className="inline-flex items-center gap-1.5 rounded-xl border border-amber-400/40 bg-amber-500/15 px-3 py-1.5 text-xs font-semibold text-amber-100 transition hover:bg-amber-500/25 disabled:opacity-50"
+                      >
+                        {copiedKey === "draft-transfer-code" ? (
+                          <>
+                            <Check className="h-3.5 w-3.5 text-emerald-400" />
+                            <span>Đã chép</span>
+                          </>
+                        ) : (
+                          <>
+                            <Copy className="h-3.5 w-3.5" />
+                            <span>Copy mã</span>
+                          </>
+                        )}
+                      </button>
+                    </div>
+                  </div>
+                </div>
+
+                <p className="rounded-xl border border-cyan-500/25 bg-cyan-500/10 px-3.5 py-2.5 text-xs text-cyan-100">
+                  Sau khi chuyển khoản thành công, nhấn{" "}
+                  <strong className="text-white">Tôi đã chuyển khoản — Gửi Admin duyệt</strong>{" "}
+                  để gửi lệnh nạp cho Admin xác nhận cộng ví.
+                </p>
               </div>
-              <p className="text-sm font-medium text-slate-200">
-                Chưa có đơn nạp nào được chọn
-              </p>
-              <p className="mt-1.5 max-w-sm text-xs leading-relaxed text-slate-400">
-                {!hasConfiguredBankFields
-                  ? "Hệ thống đang cập nhật thông tin tài khoản ngân hàng nhận tiền. Sau khi mở kênh nạp, mã VietQR tự điền số tiền và mã đơn sẽ hiển thị tại đây."
-                  : "Nhập số tiền ở khung bên cạnh và bấm nút Tạo mã VietQR để hệ thống sinh mã QR ngân hàng kèm mã đơn nạp riêng cho bạn, hoặc chọn lại một đơn trong lịch sử bên dưới."}
-              </p>
-              {!hasConfiguredBankFields && (
-                <Link
-                  href="/support"
-                  className="mt-4 inline-flex min-h-11 items-center rounded-xl border border-white/15 bg-[var(--bg-primary)] px-4 py-2 text-xs font-semibold text-zinc-200 transition hover:border-white/30 hover:text-white"
-                >
-                  Liên hệ Trung tâm hỗ trợ
-                </Link>
-              )}
-            </div>
+            ) : (
+              <div className="flex min-h-[260px] flex-col items-center justify-center px-2 text-center">
+                <div className="mb-3 flex h-12 w-12 items-center justify-center rounded-2xl border border-white/10 bg-[var(--bg-primary)]">
+                  <QrCode
+                    className="h-6 w-6 text-[var(--accent-text)]"
+                    aria-hidden="true"
+                  />
+                </div>
+                <p className="text-sm font-medium text-slate-200">
+                  {!hasConfiguredBankFields
+                    ? "Kênh ngân hàng đang cập nhật"
+                    : "Nhập số tiền hợp lệ để hiện mã VietQR"}
+                </p>
+                <p className="mt-1.5 max-w-sm text-xs leading-relaxed text-slate-400">
+                  {!hasConfiguredBankFields
+                    ? "Hệ thống đang cập nhật thông tin tài khoản ngân hàng nhận tiền. Vui lòng liên hệ hỗ trợ nếu cần nạp gấp."
+                    : `Nhập số tiền bội số 10.000 ₫ (từ ${effectiveMinAmount.toLocaleString("vi-VN")} ₫) để hiển thị mã VietQR kèm mã đối soát 9 chữ số.`}
+                </p>
+                {!hasConfiguredBankFields && (
+                  <Link
+                    href="/support"
+                    className="mt-4 inline-flex min-h-11 items-center rounded-xl border border-white/15 bg-[var(--bg-primary)] px-4 py-2 text-xs font-semibold text-zinc-200 transition hover:border-white/30 hover:text-white"
+                  >
+                    Liên hệ Trung tâm hỗ trợ
+                  </Link>
+                )}
+              </div>
+            )
           ) : (
             <div className="mt-5 space-y-4">
               <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-white/10 bg-[var(--bg-primary)] p-3.5 text-xs">
@@ -1234,9 +1398,27 @@ export function DepositClient({
 
               {activeDeposit.status !== "pending" &&
                 activeDeposit.status !== "paid" && (
-                  <div className="rounded-xl border border-white/10 bg-[var(--bg-primary)] p-4 text-sm text-slate-300">
-                    {activeDeposit.error_note ||
-                      `Đơn nạp đang ở trạng thái: ${getDepositStatusLabel(activeDeposit, bankWebhookConfigured)}.`}
+                  <div
+                    role="alert"
+                    className={`rounded-xl border p-4 text-sm ${
+                      activeDeposit.status === "failed" ||
+                      activeDeposit.status === "cancelled"
+                        ? "border-rose-500/35 bg-rose-500/10 text-rose-100"
+                        : "border-white/10 bg-[var(--bg-primary)] text-slate-300"
+                    }`}
+                  >
+                    <p className="font-semibold">
+                      Trạng thái:{" "}
+                      {getDepositStatusLabel(
+                        activeDeposit,
+                        bankWebhookConfigured
+                      )}
+                    </p>
+                    <p className="mt-1 text-xs leading-relaxed">
+                      {activeDeposit.error_note
+                        ? `Lý do / Ghi chú từ Admin: ${activeDeposit.error_note}`
+                        : "Đơn nạp này không được cộng tiền vào ví."}
+                    </p>
                   </div>
                 )}
             </div>
@@ -1296,8 +1478,14 @@ export function DepositClient({
                     </div>
 
                     {dep.error_note && (
-                      <p className="rounded-lg border border-white/10 bg-[var(--bg-secondary)] px-2.5 py-1.5 text-[11px] text-slate-300">
-                        Ghi chú: {dep.error_note}
+                      <p
+                        className={`rounded-lg border px-2.5 py-1.5 text-[11px] ${
+                          dep.status === "failed" || dep.status === "cancelled"
+                            ? "border-rose-500/30 bg-rose-500/10 text-rose-200"
+                            : "border-white/10 bg-[var(--bg-secondary)] text-slate-300"
+                        }`}
+                      >
+                        Lý do / Ghi chú: {dep.error_note}
                       </p>
                     )}
 
@@ -1381,7 +1569,15 @@ export function DepositClient({
                       </td>
                       <td className="max-w-xs py-3 pr-4 text-xs text-slate-300">
                         {dep.error_note ? (
-                          <span>{dep.error_note}</span>
+                          <span
+                            className={
+                              dep.status === "failed" || dep.status === "cancelled"
+                                ? "font-medium text-rose-300"
+                                : undefined
+                            }
+                          >
+                            {dep.error_note}
+                          </span>
                         ) : dep.user_note ? (
                           <span className="text-slate-400">
                             {dep.user_note}

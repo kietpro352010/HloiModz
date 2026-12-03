@@ -3,6 +3,7 @@
 import { ExternalLink, ImagePlus, Loader2, Trash2 } from "lucide-react";
 import { useRef, useState } from "react";
 import { uploadTicketImageAction } from "@/app/(member)/tickets/upload-action";
+import { compressImageForUpload } from "@/lib/utils/image-compression";
 import { MAX_TICKET_IMAGE_BYTES } from "@/lib/utils/ticket-image";
 
 export function isTicketAttachmentImageUrl(url: string): boolean {
@@ -83,8 +84,12 @@ export function TicketImageAttachmentControl({
 
     setUploading(true);
     try {
+      const prepared = await compressImageForUpload(file, {
+        maxDimension: 1280,
+        quality: 0.78,
+      });
       const formData = new FormData();
-      formData.append("file", file);
+      formData.append("file", prepared);
       const res = await uploadTicketImageAction(formData);
       if (!res.ok) {
         onError?.(res.error);

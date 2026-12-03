@@ -52,6 +52,7 @@ export interface PurchaseModalProps {
   volumeTiers?: VolumeTierConfig[];
   allowPreorder?: boolean;
   isFixedAuto?: boolean;
+  hasFiniteStock?: boolean;
   flashSalePrice?: number | null;
   flashSaleEndsAt?: string | null;
 }
@@ -77,6 +78,7 @@ export function PurchaseModal({
   volumeTiers = [],
   allowPreorder = false,
   isFixedAuto = false,
+  hasFiniteStock = false,
   flashSalePrice = null,
   flashSaleEndsAt = null,
 }: PurchaseModalProps) {
@@ -112,7 +114,9 @@ export function PurchaseModal({
   const isServiceMode = productMode === "service";
   const effectiveAllowPreorder = !isFixedAuto && allowPreorder;
   const effectiveMax = isManualMode || isServiceMode || isFixedAuto
-    ? Math.max(0, Math.min(maxPerOrder, MAX_PURCHASE_QUANTITY))
+    ? hasFiniteStock
+      ? Math.max(0, Math.min(maxPerOrder, availableKeys, MAX_PURCHASE_QUANTITY))
+      : Math.max(0, Math.min(maxPerOrder, MAX_PURCHASE_QUANTITY))
     : effectiveAllowPreorder
       ? Math.max(0, Math.min(maxPerOrder, MAX_PURCHASE_QUANTITY))
       : Math.max(0, Math.min(maxPerOrder, availableKeys, MAX_PURCHASE_QUANTITY));
@@ -494,11 +498,17 @@ export function PurchaseModal({
                     </span>
                     <span className="text-[11px] text-slate-400 tabular-nums">
                       {isServiceMode
-                        ? `Tối đa ${effectiveMax} gói/lần`
+                        ? hasFiniteStock
+                          ? `Còn ${availableKeys} suất · Tối đa ${effectiveMax}/lần`
+                          : `Tối đa ${effectiveMax} gói/lần`
                         : isManualMode
-                          ? `Tối đa ${effectiveMax} gói/lần (Admin duyệt thủ công)`
+                          ? hasFiniteStock
+                            ? `Còn ${availableKeys} suất · Giao thủ công`
+                            : `Tối đa ${effectiveMax} gói/lần (Giao thủ công)`
                           : isFixedAuto
-                            ? `Tối đa ${effectiveMax} gói/lần (Giao tự động tức thì)`
+                            ? hasFiniteStock
+                              ? `Còn ${availableKeys} suất · Giao tự động tức thì`
+                              : `Tối đa ${effectiveMax} gói/lần (Giao tự động tức thì)`
                             : effectiveAllowPreorder
                               ? `Kho sẵn ${availableKeys} key · Hỗ trợ Đặt trước tối đa ${effectiveMax}`
                               : `Tối đa ${effectiveMax} key/lần (còn ${availableKeys} key)`}
@@ -618,7 +628,7 @@ export function PurchaseModal({
                       htmlFor={noteId}
                       className="text-xs font-medium text-slate-200"
                     >
-                      Ghi chú thêm cho Admin (không bắt buộc)
+                      Dữ liệu / Ghi chú gửi Admin xử lý (không bắt buộc)
                     </label>
                     <span className="font-mono text-[10px] text-slate-400 tabular-nums">
                       {customerNote.length}/500
@@ -631,7 +641,7 @@ export function PurchaseModal({
                     disabled={isPending}
                     value={customerNote}
                     onChange={(e) => setCustomerNote(e.target.value)}
-                    placeholder="Ghi chú riêng cho đơn hàng..."
+                    placeholder="Nhập UID, tên nhân vật, link hoặc thông tin bạn muốn gửi kèm..."
                     className="w-full rounded-xl border border-white/10 bg-[var(--bg-primary)] px-3 py-2 text-xs text-[var(--text-primary)] placeholder:text-slate-500 disabled:opacity-60"
                   />
                 </div>

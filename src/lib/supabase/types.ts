@@ -95,6 +95,7 @@ export interface VolumeTierConfig {
 
 export interface ProductSpecsConfig {
   auto_delivery_kind?: "key_pool" | "fixed";
+  stock_limit?: number | null;
   preview_video_url?: string | null;
   key_type?: string;
   duration_label?: string;
@@ -253,6 +254,7 @@ export type Database = {
           flash_sale_ends_at: string | null;
           low_stock_threshold: number;
           cost_price: number;
+          stock_limit?: number | null;
           product_specs?: Json;
           created_at: string;
           updated_at: string;
@@ -298,6 +300,7 @@ export type Database = {
           flash_sale_ends_at?: string | null;
           low_stock_threshold?: number;
           cost_price?: number;
+          stock_limit?: number | null;
           product_specs?: Json;
           created_at?: string;
           updated_at?: string;
@@ -343,6 +346,7 @@ export type Database = {
           flash_sale_ends_at?: string | null;
           low_stock_threshold?: number;
           cost_price?: number;
+          stock_limit?: number | null;
           product_specs?: Json;
           created_at?: string;
           updated_at?: string;
@@ -1227,6 +1231,7 @@ export type Database = {
           flash_sale_price: number | null;
           flash_sale_ends_at: string | null;
           low_stock_threshold: number;
+          stock_limit?: number | null;
           product_specs?: Json;
         };
         Relationships: [

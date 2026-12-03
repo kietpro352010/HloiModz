@@ -3,6 +3,37 @@
 import { revalidatePath } from "next/cache";
 import { AuthorizationError, requireUser } from "@/lib/auth/guards";
 import { tryCreateClient } from "@/lib/supabase/server";
+import type { UserNotification } from "@/lib/supabase/types";
+
+export async function fetchLatestNotificationsAction(): Promise<{
+  ok: boolean;
+  items: UserNotification[];
+}> {
+  try {
+    await requireUser();
+    const supabase = await tryCreateClient();
+    if (!supabase) {
+      return { ok: false, items: [] };
+    }
+
+    const { data, error } = await supabase
+      .from("user_notifications")
+      .select("id, user_id, kind, title, body, href, is_read, created_at")
+      .order("created_at", { ascending: false })
+      .limit(15);
+
+    if (error || !data) {
+      return { ok: false, items: [] };
+    }
+
+    return { ok: true, items: data };
+  } catch (err) {
+    if (err instanceof AuthorizationError) {
+      return { ok: false, items: [] };
+    }
+    return { ok: false, items: [] };
+  }
+}
 
 export async function markNotificationsReadAction(
   notificationIds?: string[]

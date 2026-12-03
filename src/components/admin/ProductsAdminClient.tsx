@@ -1,11 +1,15 @@
 "use client";
 
 import {
+  ArrowDown,
+  ArrowUp,
   Check,
   CheckCircle2,
   Eye,
   EyeOff,
+  FileUp,
   FolderTree,
+  ImagePlus,
   KeyRound,
   Package,
   Pencil,
@@ -15,7 +19,6 @@ import {
   Star,
   TicketPercent,
   Trash2,
-  Upload,
   X,
   Zap,
 } from "lucide-react";
@@ -30,11 +33,13 @@ import {
   deleteProductAction,
   deleteReviewAction,
   importProductKeysAction,
+  reorderCategoryAction,
   toggleProductQuickFlagAction,
   toggleReviewVisibilityAction,
   upsertCategoryAction,
   upsertProductAction,
 } from "@/app/admin/products/actions";
+import { uploadAdminDeliveryAssetAction } from "@/app/admin/upload-delivery-action";
 import { PaginationBar } from "@/components/shared/PaginationBar";
 import { tryCreateClient } from "@/lib/supabase/client";
 import type {
@@ -51,8 +56,19 @@ import type {
 import { analyzeRawKeyBatch } from "@/lib/utils/admin-tools";
 import { optimizeImageForUpload } from "@/lib/utils/client-image";
 import { parseServiceFields, parseVolumeTiers } from "@/lib/utils/credential-format";
+import {
+  encodeStructuredDeliveryPayload,
+  formatFileLineToken,
+  isSafeDeliveryAssetUrl,
+  parseStructuredDeliveryPayload,
+} from "@/lib/utils/delivery-payload";
+import { compressImageForUpload } from "@/lib/utils/image-compression";
 import { DEFAULT_PAGE_SIZE } from "@/lib/utils/pagination";
-import { isFixedAutoProduct, parseProductSpecs } from "@/lib/utils/product-media";
+import {
+  getRemainingStockLimit,
+  isFixedAutoProduct,
+  parseProductSpecs,
+} from "@/lib/utils/product-media";
 import { buildSafeStoragePath, validateProductImageFile } from "@/lib/validation/admin";
 
 export type ProductsAdminTab = "products" | "categories" | "keys" | "reviews";
@@ -82,6 +98,7 @@ interface ProductsAdminClientProps {
   };
   categories: Category[];
   allCategories: Category[];
+  categoryProductCounts?: Record<string, number>;
   products: ProductPublic[];
   productOptions: { id: string; name: string; product_mode?: ProductMode }[];
   keys: AdminKeyListItem[];
@@ -97,7 +114,10 @@ interface ProductFormState {
   description: string;
   product_mode: ProductMode;
   auto_delivery_kind: "key_pool" | "fixed";
+  stock_limit: string;
   fixed_auto_content: string;
+  fixed_auto_images: string[];
+  fixed_auto_files: Array<{ url: string; name: string }>;
   operational_status: OperationalStatus;
   version_label: string;
   download_url: string;
@@ -183,7 +203,10 @@ function createEmptyProductForm(defaultCategoryId: string): ProductFormState {
     description: "",
     product_mode: "paid_auto",
     auto_delivery_kind: "key_pool",
+    stock_limit: "",
     fixed_auto_content: "",
+    fixed_auto_images: [],
+    fixed_auto_files: [],
     operational_status: "working",
     version_label: "",
     download_url: "",
@@ -242,13 +265,13 @@ const ORDER_SETUP_MODES: readonly {
   {
     value: "paid_auto",
     title: "Hàng tự động",
-    desc: "Tự trừ tiền ví & giao ngay (Kho mã theo thứ tự hoặc Link / Nội dung cố định).",
+    desc: "Khách mua tự trừ tiền & nhận ngay (chữ, số, ảnh, tệp) — có số lượng tồn.",
     icon: Zap,
   },
   {
     value: "paid_manual",
     title: "Hàng thủ công",
-    desc: "Khách thanh toán trừ ví, Admin xử lý & bàn giao sau (có thể thêm ô nhập).",
+    desc: "Khách đặt kèm thông tin/dữ liệu (nếu có), Admin xử lý & giao chữ/ảnh/tệp — có số lượng.",
     icon: ShieldCheck,
   },
 ];
@@ -290,6 +313,7 @@ export function ProductsAdminClient({
   permissions,
   categories,
   allCategories,
+  categoryProductCounts = {},
   products,
   productOptions,
   keys,
@@ -311,6 +335,12 @@ export function ProductsAdminClient({
   const [productModalOpen, setProductModalOpen] = useState(false);
   const [slugTouched, setSlugTouched] = useState(false);
   const [uploadingImage, setUploadingImage] = useState(false);
+  const [galleryUrlInput, setGalleryUrlInput] = useState("");
+  const [fixedImageLinkInput, setFixedImageLinkInput] = useState("");
+  const [fixedFileNameInput, setFixedFileNameInput] = useState("");
+  const [fixedFileUrlInput, setFixedFileUrlInput] = useState("");
+  const [uploadingFixedAsset, setUploadingFixedAsset] = useState(false);
+  const [uploadingKeyAsset, setUploadingKeyAsset] = useState(false);
   const [productForm, setProductForm] = useState<ProductFormState>(() =>
     createEmptyProductForm(allCategories[0]?.id ?? "")
   );
@@ -379,6 +409,9 @@ export function ProductsAdminClient({
           cost_price?: unknown;
           free_public_code?: unknown;
         };
+        const rawFixedNote =
+          typeof rec.free_public_code === "string" ? rec.free_public_code : "";
+        const parsedFixed = parseStructuredDeliveryPayload(rawFixedNote);
         setProductForm((prev) =>
           matchGuard(prev)
             ? {
@@ -387,7 +420,11 @@ export function ProductsAdminClient({
                   ? { download_url: rec.download_url }
                   : {}),
                 ...(typeof rec.free_public_code === "string"
-                  ? { fixed_auto_content: rec.free_public_code }
+                  ? {
+                      fixed_auto_content: parsedFixed.text,
+                      fixed_auto_images: parsedFixed.images,
+                      fixed_auto_files: parsedFixed.files,
+                    }
                   : {}),
                 ...(typeof rec.cost_price === "number" && Number.isFinite(rec.cost_price)
                   ? { cost_price: String(rec.cost_price) }
@@ -403,6 +440,10 @@ export function ProductsAdminClient({
   const openCreateProduct = () => {
     setFeedback(null);
     setSlugTouched(false);
+    setGalleryUrlInput("");
+    setFixedImageLinkInput("");
+    setFixedFileNameInput("");
+    setFixedFileUrlInput("");
     setProductForm(createEmptyProductForm(allCategories[0]?.id ?? ""));
     setProductModalOpen(true);
   };
@@ -410,12 +451,24 @@ export function ProductsAdminClient({
   const openEditProduct = (product: ProductPublic) => {
     setFeedback(null);
     setSlugTouched(true);
+    setGalleryUrlInput("");
+    setFixedImageLinkInput("");
+    setFixedFileNameInput("");
+    setFixedFileUrlInput("");
     const mode: ProductMode = product.product_mode ?? "paid_auto";
     const normalizedMode: "paid_auto" | "paid_manual" =
       mode === "paid_manual" || mode === "service"
         ? "paid_manual"
         : "paid_auto";
     const parsedSpecs = parseProductSpecs(product.product_specs);
+    const finiteStock = getRemainingStockLimit(product);
+    const mergedGallery = Array.from(
+      new Set(
+        [product.thumbnail_url ?? "", ...parseGalleryArray(product.gallery_urls)]
+          .map((u) => u.trim())
+          .filter(Boolean)
+      )
+    ).slice(0, 8);
     setProductForm({
       id: product.id,
       category_id: product.category_id ?? "",
@@ -425,7 +478,10 @@ export function ProductsAdminClient({
       description: product.description,
       product_mode: normalizedMode,
       auto_delivery_kind: parsedSpecs.auto_delivery_kind === "fixed" ? "fixed" : "key_pool",
+      stock_limit: finiteStock !== null ? String(finiteStock) : "",
       fixed_auto_content: "",
+      fixed_auto_images: [],
+      fixed_auto_files: [],
       operational_status: product.operational_status ?? "working",
       version_label: product.version_label ?? "",
       download_url: product.public_download_url ?? "",
@@ -457,8 +513,8 @@ export function ProductsAdminClient({
       },
       price: String(product.price),
       original_price: product.original_price !== null ? String(product.original_price) : "",
-      thumbnail_url: product.thumbnail_url ?? "",
-      gallery_urls: parseGalleryArray(product.gallery_urls),
+      thumbnail_url: mergedGallery[0] ?? "",
+      gallery_urls: mergedGallery,
       badge_text: product.badge_text ?? "",
       is_featured: product.is_featured,
       is_visible: product.is_visible,
@@ -470,49 +526,166 @@ export function ProductsAdminClient({
     void loadPrivateFieldsForProduct(product.id, (prev) => prev.id === product.id);
   };
 
-  const handleUploadThumbnail = async (file: File | undefined) => {
-    if (!file) return;
-    const validation = validateProductImageFile(file);
-    if (!validation.ok) {
-      setFeedback({ type: "error", text: validation.error });
+  const handleUploadGalleryFiles = async (fileList: FileList | null) => {
+    if (!fileList || fileList.length === 0) return;
+    const remainingSlots = 8 - productForm.gallery_urls.length;
+    if (remainingSlots <= 0) {
+      setFeedback({ type: "error", text: "Mỗi sản phẩm tối đa 8 ảnh minh họa." });
       return;
     }
 
-    const supabase = tryCreateClient();
-    if (!supabase) {
-      setFeedback({
-        type: "error",
-        text: "Chưa cấu hình Supabase Storage trên trình duyệt.",
-      });
-      return;
-    }
-
+    const files = Array.from(fileList).slice(0, remainingSlots);
     setUploadingImage(true);
     setFeedback(null);
-    try {
-      const optimized = await optimizeImageForUpload(file, "card");
-      const storagePath = buildSafeStoragePath("products", optimized.file.name);
-      const { error } = await supabase.storage
-        .from("public-media")
-        .upload(storagePath, optimized.file, {
-          contentType: optimized.contentType,
-          cacheControl: "31536000",
-          upsert: false,
-        });
+    const uploadedUrls: string[] = [];
 
-      if (error) {
-        setFeedback({ type: "error", text: "Tải ảnh lên thất bại. Vui lòng thử lại." });
-        return;
+    try {
+      const supabase = tryCreateClient();
+      for (const file of files) {
+        const validation = validateProductImageFile(file);
+        if (!validation.ok) {
+          setFeedback({ type: "error", text: validation.error });
+          continue;
+        }
+
+        const compressedFile = await compressImageForUpload(file, {
+          maxDimension: 1280,
+          quality: 0.78,
+        });
+        const optimized = await optimizeImageForUpload(compressedFile, "banner");
+        let uploadedUrl: string | null = null;
+
+        if (supabase) {
+          const storagePath = buildSafeStoragePath("products", optimized.file.name);
+          const { error } = await supabase.storage
+            .from("public-media")
+            .upload(storagePath, optimized.file, {
+              contentType: optimized.contentType,
+              cacheControl: "31536000",
+              upsert: false,
+            });
+          if (!error) {
+            uploadedUrl = supabase.storage
+              .from("public-media")
+              .getPublicUrl(storagePath).data.publicUrl;
+          }
+        }
+
+        if (!uploadedUrl) {
+          const fd = new FormData();
+          fd.append("file", optimized.file);
+          const fallbackRes = await uploadAdminDeliveryAssetAction(fd);
+          if (fallbackRes.ok) {
+            uploadedUrl = fallbackRes.url;
+          }
+        }
+
+        if (uploadedUrl) {
+          uploadedUrls.push(uploadedUrl);
+        }
       }
 
-      const {
-        data: { publicUrl },
-      } = supabase.storage.from("public-media").getPublicUrl(storagePath);
-
-      setProductForm((prev) => ({ ...prev, thumbnail_url: publicUrl }));
-      setFeedback({ type: "success", text: "Đã tải ảnh sản phẩm lên thành công." });
+      if (uploadedUrls.length > 0) {
+        setProductForm((prev) => {
+          const nextGallery = Array.from(
+            new Set([...prev.gallery_urls, ...uploadedUrls])
+          ).slice(0, 8);
+          return {
+            ...prev,
+            gallery_urls: nextGallery,
+            thumbnail_url: nextGallery[0] ?? prev.thumbnail_url,
+          };
+        });
+        setFeedback({
+          type: "success",
+          text: `Đã tải lên ${uploadedUrls.length} ảnh (tự nén WebP tiết kiệm dung lượng).`,
+        });
+      }
     } finally {
       setUploadingImage(false);
+    }
+  };
+
+  const handleUploadFixedDeliveryAsset = async (
+    file: File | undefined,
+    expected: "image" | "file"
+  ) => {
+    if (!file) return;
+    setUploadingFixedAsset(true);
+    setFeedback(null);
+    try {
+      const preparedFile =
+        expected === "image"
+          ? await compressImageForUpload(file, { maxDimension: 1280, quality: 0.78 })
+          : file;
+      const fd = new FormData();
+      fd.append("file", preparedFile);
+      const res = await uploadAdminDeliveryAssetAction(fd);
+      if (!res.ok) {
+        setFeedback({ type: "error", text: res.error });
+        return;
+      }
+      if (res.kind === "image" && expected === "image") {
+        setProductForm((prev) => ({
+          ...prev,
+          fixed_auto_images: prev.fixed_auto_images.includes(res.url)
+            ? prev.fixed_auto_images
+            : [...prev.fixed_auto_images, res.url].slice(0, 6),
+        }));
+      } else {
+        setProductForm((prev) => ({
+          ...prev,
+          fixed_auto_files: prev.fixed_auto_files.some((f) => f.url === res.url)
+            ? prev.fixed_auto_files
+            : [...prev.fixed_auto_files, { url: res.url, name: res.name }].slice(0, 4),
+          download_url: prev.download_url.trim() || res.url,
+        }));
+      }
+      setFeedback({ type: "success", text: `Đã đính kèm ${res.name}.` });
+    } finally {
+      setUploadingFixedAsset(false);
+    }
+  };
+
+  const handleUploadQueueLineAsset = async (
+    file: File | undefined,
+    target: "initial" | "quick" | "tab"
+  ) => {
+    if (!file) return;
+    setUploadingKeyAsset(true);
+    setFeedback(null);
+    try {
+      const prepared = file.type.startsWith("image/")
+        ? await compressImageForUpload(file, { maxDimension: 1280, quality: 0.78 })
+        : file;
+      const fd = new FormData();
+      fd.append("file", prepared);
+      const res = await uploadAdminDeliveryAssetAction(fd);
+      if (!res.ok) {
+        setFeedback({ type: "error", text: res.error });
+        return;
+      }
+      const lineToAppend =
+        res.kind === "image" ? res.url : formatFileLineToken(res.url, res.name);
+      if (target === "initial") {
+        setProductForm((prev) => ({
+          ...prev,
+          rawInitialKeys: prev.rawInitialKeys.trim()
+            ? `${prev.rawInitialKeys.trimEnd()}\n${lineToAppend}`
+            : lineToAppend,
+        }));
+      } else if (target === "quick") {
+        setQuickRawKeys((prev) =>
+          prev.trim() ? `${prev.trimEnd()}\n${lineToAppend}` : lineToAppend
+        );
+      } else {
+        setRawKeysText((prev) =>
+          prev.trim() ? `${prev.trimEnd()}\n${lineToAppend}` : lineToAppend
+        );
+      }
+      setFeedback({ type: "success", text: `Đã chèn ${res.name} vào danh sách giao.` });
+    } finally {
+      setUploadingKeyAsset(false);
     }
   };
 
@@ -535,6 +708,43 @@ export function ProductsAdminClient({
     const isAutoOrder = productForm.product_mode === "paid_auto";
     const isFixedAuto = isAutoOrder && productForm.auto_delivery_kind === "fixed";
     const isManualOrder = productForm.product_mode === "paid_manual";
+    const rawStockLimitStr = productForm.stock_limit.trim();
+    const parsedStockLimit =
+      (isFixedAuto || isManualOrder) && rawStockLimitStr !== ""
+        ? Number.parseInt(rawStockLimitStr, 10)
+        : null;
+    if (
+      parsedStockLimit !== null &&
+      (!Number.isFinite(parsedStockLimit) || parsedStockLimit < 0)
+    ) {
+      setFeedback({
+        type: "error",
+        text: "Số lượng tồn kho phải là số nguyên không âm (hoặc để trống nếu không giới hạn).",
+      });
+      return;
+    }
+
+    const cleanGallery = productForm.gallery_urls
+      .map((u) => u.trim())
+      .filter((u) => isSafeDeliveryAssetUrl(u))
+      .slice(0, 8);
+    const cleanThumb =
+      cleanGallery[0] ??
+      (isSafeDeliveryAssetUrl(productForm.thumbnail_url.trim())
+        ? productForm.thumbnail_url.trim()
+        : null);
+
+    const encodedFixedContent = isFixedAuto
+      ? encodeStructuredDeliveryPayload({
+          text: productForm.fixed_auto_content,
+          images: productForm.fixed_auto_images,
+          files: productForm.fixed_auto_files,
+        })
+      : "";
+    const resolvedDownloadUrl = isFixedAuto
+      ? productForm.download_url.trim() || productForm.fixed_auto_files[0]?.url || null
+      : productForm.download_url.trim() || null;
+
     const cleanedServiceFields = isManualOrder
       ? productForm.service_fields.map((f, idx) => ({
           id: toSnakeFieldId(f.label || f.id, idx),
@@ -560,12 +770,10 @@ export function ProductsAdminClient({
         product_mode: effectiveSubmitMode,
         bypass_url: null,
         free_instruction: "",
-        free_public_code: isFixedAuto
-          ? productForm.fixed_auto_content.trim() || null
-          : null,
+        free_public_code: isFixedAuto ? encodedFixedContent || null : null,
         operational_status: productForm.operational_status,
         version_label: productForm.version_label.trim(),
-        download_url: productForm.download_url.trim() || null,
+        download_url: resolvedDownloadUrl,
         download_visibility: isFixedAuto ? "buyers_only" : productForm.download_visibility,
         warranty_label: productForm.warranty_label.trim(),
         pre_purchase_note: productForm.pre_purchase_note.trim(),
@@ -577,7 +785,8 @@ export function ProductsAdminClient({
         sla_hours: null,
         sla_label: "",
         volume_tiers: productForm.volume_tiers,
-        allow_preorder: isFixedAuto,
+        allow_preorder:
+          isFixedAuto && (parsedStockLimit === null || parsedStockLimit > 0),
         flash_sale_price:
           parsedFlashPrice !== null && Number.isFinite(parsedFlashPrice)
             ? parsedFlashPrice
@@ -585,8 +794,10 @@ export function ProductsAdminClient({
         flash_sale_ends_at: productForm.flash_sale_ends_at || null,
         low_stock_threshold: Number.isFinite(parsedLowStock) ? parsedLowStock : 3,
         cost_price: Number.isFinite(parsedCostPrice) ? parsedCostPrice : 0,
+        stock_limit: parsedStockLimit,
         product_specs: {
           auto_delivery_kind: isAutoOrder ? productForm.auto_delivery_kind : "key_pool",
+          stock_limit: parsedStockLimit,
           preview_video_url: productForm.product_specs.preview_video_url.trim() || null,
           key_type: productForm.product_specs.key_type.trim(),
           duration_label: productForm.product_specs.duration_label.trim(),
@@ -598,8 +809,8 @@ export function ProductsAdminClient({
         },
         price: Number.isFinite(parsedPrice) ? parsedPrice : -1,
         original_price: parsedOrig,
-        thumbnail_url: productForm.thumbnail_url.trim() || null,
-        gallery_urls: productForm.gallery_urls,
+        thumbnail_url: cleanThumb,
+        gallery_urls: cleanGallery,
         badge_text: productForm.badge_text.trim() || null,
         is_featured: productForm.is_featured,
         is_visible: productForm.is_visible,
@@ -957,6 +1168,7 @@ export function ProductsAdminClient({
                       const isAuto = mode === "paid_auto";
                       const isFixedAuto = isFixedAutoProduct(p);
                       const isManualLike = mode === "paid_manual" || mode === "service";
+                      const finiteStock = getRemainingStockLimit(p);
                       const customFieldsCount = isManualLike
                         ? parseServiceFields(p.service_fields).length
                         : 0;
@@ -1004,8 +1216,16 @@ export function ProductsAdminClient({
                               )}
                               {isAuto && (
                                 isFixedAuto ? (
-                                  <span className="inline-flex items-center gap-1 rounded-lg border border-cyan-500/35 bg-cyan-500/10 px-2 py-0.5 text-[11px] text-cyan-200">
-                                    Link / Nội dung cố định
+                                  <span
+                                    className={`inline-flex items-center gap-1 rounded-lg border px-2 py-0.5 font-mono text-[11px] ${
+                                      finiteStock === 0
+                                        ? "border-red-500/35 bg-red-500/10 text-red-300"
+                                        : "border-cyan-500/35 bg-cyan-500/10 text-cyan-200"
+                                    }`}
+                                  >
+                                    {finiteStock !== null
+                                      ? `Có sẵn · Còn ${finiteStock} suất`
+                                      : "Có sẵn · Không giới hạn"}
                                   </span>
                                 ) : (
                                   <button
@@ -1024,6 +1244,17 @@ export function ProductsAdminClient({
                                     <span>Kho: {p.available_keys} mục (FIFO)</span>
                                   </button>
                                 )
+                              )}
+                              {isManualLike && finiteStock !== null && (
+                                <span
+                                  className={`inline-flex rounded-lg border px-2 py-0.5 font-mono text-[11px] ${
+                                    finiteStock > 0
+                                      ? "border-amber-500/35 bg-amber-500/10 text-amber-200"
+                                      : "border-red-500/35 bg-red-500/10 text-red-300"
+                                  }`}
+                                >
+                                  Còn {finiteStock} suất
+                                </span>
                               )}
                             </div>
                           </td>
@@ -1168,21 +1399,40 @@ export function ProductsAdminClient({
                     </option>
                   ))}
                 </select>
-                <div className="md:col-span-2 flex gap-2">
+                <div className="md:col-span-2 space-y-2">
                   <textarea
                     rows={3}
                     value={rawKeysText}
                     onChange={(e) => setRawKeysText(e.target.value)}
-                    placeholder="Dán danh sách Key (mỗi dòng 1 key)..."
+                    placeholder="Dán danh sách chữ / số / tk|mk / link ảnh / link tệp (mỗi dòng 1 món)..."
                     className="w-full rounded-xl border border-white/10 bg-[#121217] px-3 py-2 font-mono text-[#FAFAFA]"
                   />
-                  <button
-                    type="submit"
-                    disabled={isPending || !importProductId || !rawKeysText.trim()}
-                    className="shrink-0 self-start rounded-xl bg-[#8B5CF6] px-4 py-2 font-semibold text-white hover:brightness-110 disabled:opacity-50"
-                  >
-                    Nạp kho
-                  </button>
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <label className="inline-flex cursor-pointer items-center gap-1.5 rounded-lg border border-white/15 bg-[#121217] px-2.5 py-1.5 text-[11px] font-medium text-slate-200 hover:border-white/30">
+                      <FileUp className="h-3.5 w-3.5 text-cyan-300" />
+                      <span>
+                        {uploadingKeyAsset
+                          ? "Đang tải..."
+                          : "+ Đính kèm ảnh / tệp vào 1 dòng kho (≤4MB)"}
+                      </span>
+                      <input
+                        type="file"
+                        disabled={uploadingKeyAsset}
+                        onChange={(e) => {
+                          void handleUploadQueueLineAsset(e.target.files?.[0], "tab");
+                          e.target.value = "";
+                        }}
+                        className="hidden"
+                      />
+                    </label>
+                    <button
+                      type="submit"
+                      disabled={isPending || !importProductId || !rawKeysText.trim()}
+                      className="shrink-0 rounded-xl bg-[#8B5CF6] px-4 py-2 font-semibold text-white hover:brightness-110 disabled:opacity-50"
+                    >
+                      Nạp kho
+                    </button>
+                  </div>
                 </div>
               </div>
             </form>
@@ -1288,25 +1538,77 @@ export function ProductsAdminClient({
                 <table className="w-full border-collapse text-left">
                   <thead>
                     <tr className="border-b border-white/10 uppercase text-slate-400">
-                      <th className="py-2 pr-4 font-medium">Tên danh mục</th>
-                      <th className="py-2 pr-4 font-medium">Slug</th>
-                      <th className="py-2 pr-4 font-medium">Thứ tự</th>
+                      <th className="py-2 pr-4 font-medium">Danh mục</th>
+                      <th className="py-2 pr-4 font-medium">Sản phẩm</th>
+                      <th className="py-2 pr-4 font-medium">Vị trí hiển thị</th>
                       <th className="py-2 pr-4 font-medium">Hiển thị</th>
                       <th className="py-2 text-right font-medium">Thao tác</th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-white/5">
-                    {categories.map((cat) => (
+                    {categories.map((cat, idx) => (
                       <tr key={cat.id}>
-                        <td className="py-3 pr-4 font-semibold text-[#FAFAFA]">
-                          {cat.name}
-                        </td>
-                        <td className="py-3 pr-4 font-mono text-slate-400">
-                          {cat.slug}
-                        </td>
-                        <td className="py-3 pr-4 font-mono">{cat.sort_order}</td>
                         <td className="py-3 pr-4">
-                          {cat.is_visible ? "Đang hiện" : "Đang ẩn"}
+                          <p className="font-semibold text-[#FAFAFA]">{cat.name}</p>
+                          {cat.description ? (
+                            <p className="mt-0.5 line-clamp-1 text-[11px] text-slate-400">
+                              {cat.description}
+                            </p>
+                          ) : (
+                            <p className="mt-0.5 font-mono text-[11px] text-slate-500">
+                              /{cat.slug}
+                            </p>
+                          )}
+                        </td>
+                        <td className="py-3 pr-4 font-mono text-slate-300 tabular-nums">
+                          {categoryProductCounts[cat.id] ?? 0} SP
+                        </td>
+                        <td className="py-3 pr-4">
+                          <div className="inline-flex items-center gap-1">
+                            <button
+                              type="button"
+                              disabled={isPending || idx === 0}
+                              aria-label={`Đưa ${cat.name} lên trên`}
+                              onClick={() => {
+                                setFeedback(null);
+                                startTransition(async () => {
+                                  const res = await reorderCategoryAction(cat.id, "up");
+                                  setFeedback({ type: res.ok ? "success" : "error", text: res.message });
+                                  if (res.ok) router.refresh();
+                                });
+                              }}
+                              className="inline-flex h-7 w-7 items-center justify-center rounded-lg border border-white/10 bg-[#09090B] text-slate-200 hover:border-white/25 disabled:opacity-35"
+                            >
+                              <ArrowUp className="h-3.5 w-3.5" />
+                            </button>
+                            <button
+                              type="button"
+                              disabled={isPending || idx === categories.length - 1}
+                              aria-label={`Đưa ${cat.name} xuống dưới`}
+                              onClick={() => {
+                                setFeedback(null);
+                                startTransition(async () => {
+                                  const res = await reorderCategoryAction(cat.id, "down");
+                                  setFeedback({ type: res.ok ? "success" : "error", text: res.message });
+                                  if (res.ok) router.refresh();
+                                });
+                              }}
+                              className="inline-flex h-7 w-7 items-center justify-center rounded-lg border border-white/10 bg-[#09090B] text-slate-200 hover:border-white/25 disabled:opacity-35"
+                            >
+                              <ArrowDown className="h-3.5 w-3.5" />
+                            </button>
+                          </div>
+                        </td>
+                        <td className="py-3 pr-4">
+                          <span
+                            className={`inline-flex rounded-full border px-2 py-0.5 text-[11px] ${
+                              cat.is_visible
+                                ? "border-emerald-500/30 bg-emerald-500/10 text-emerald-300"
+                                : "border-white/15 bg-white/5 text-slate-400"
+                            }`}
+                          >
+                            {cat.is_visible ? "Đang hiện" : "Đang ẩn"}
+                          </span>
                         </td>
                         <td className="py-3 text-right">
                           <div className="inline-flex gap-1.5">
@@ -1550,30 +1852,137 @@ export function ProductsAdminClient({
                   </div>
                 </div>
 
-                <div className="space-y-1">
-                  <label className="block font-medium text-slate-200">Ảnh sản phẩm</label>
+                <div className="space-y-2.5">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <label className="block font-medium text-slate-200">
+                      Ảnh sản phẩm (Tối đa 8 ảnh · Ảnh đầu tiên làm ảnh bìa)
+                    </label>
+                    <span className="font-mono text-[11px] text-slate-400">
+                      {productForm.gallery_urls.length}/8 ảnh
+                    </span>
+                  </div>
+
                   <div className="flex flex-wrap gap-2">
-                    <input
-                      type="text"
-                      value={productForm.thumbnail_url}
-                      onChange={(e) =>
-                        setProductForm((prev) => ({ ...prev, thumbnail_url: e.target.value }))
-                      }
-                      placeholder="https://... hoặc /media/..."
-                      className="min-w-0 flex-1 rounded-xl border border-white/10 bg-[#121217] px-3 py-2 font-mono text-[#FAFAFA]"
-                    />
-                    <label className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl border border-white/15 bg-[#121217] px-3 py-2 font-medium text-slate-200 hover:border-white/30">
-                      <Upload className="h-3.5 w-3.5" />
-                      <span>{uploadingImage ? "Đang tải..." : "Tải ảnh"}</span>
+                    <label className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl border border-violet-500/40 bg-violet-500/15 px-3 py-2 font-medium text-violet-200 hover:bg-violet-500/25">
+                      <ImagePlus className="h-3.5 w-3.5" />
+                      <span>
+                        {uploadingImage ? "Đang nén & tải..." : "Tải ảnh lên (nhiều ảnh)"}
+                      </span>
                       <input
                         type="file"
                         accept="image/*"
-                        disabled={uploadingImage}
-                        onChange={(e) => void handleUploadThumbnail(e.target.files?.[0])}
+                        multiple
+                        disabled={uploadingImage || productForm.gallery_urls.length >= 8}
+                        onChange={(e) => {
+                          void handleUploadGalleryFiles(e.target.files);
+                          e.target.value = "";
+                        }}
                         className="hidden"
                       />
                     </label>
+                    <input
+                      type="text"
+                      value={galleryUrlInput}
+                      onChange={(e) => setGalleryUrlInput(e.target.value)}
+                      placeholder="Hoặc dán link ảnh https://... (tiết kiệm dung lượng)"
+                      className="min-w-0 flex-1 rounded-xl border border-white/10 bg-[#121217] px-3 py-2 font-mono text-[#FAFAFA]"
+                    />
+                    <button
+                      type="button"
+                      disabled={
+                        !galleryUrlInput.trim() || productForm.gallery_urls.length >= 8
+                      }
+                      onClick={() => {
+                        const clean = galleryUrlInput.trim();
+                        if (!isSafeDeliveryAssetUrl(clean)) {
+                          setFeedback({
+                            type: "error",
+                            text: "Link ảnh không hợp lệ (cần https:// hoặc đường dẫn /...).",
+                          });
+                          return;
+                        }
+                        setProductForm((prev) => {
+                          const nextGallery = Array.from(
+                            new Set([...prev.gallery_urls, clean])
+                          ).slice(0, 8);
+                          return {
+                            ...prev,
+                            gallery_urls: nextGallery,
+                            thumbnail_url: nextGallery[0] ?? prev.thumbnail_url,
+                          };
+                        });
+                        setGalleryUrlInput("");
+                      }}
+                      className="rounded-xl border border-white/15 bg-[#121217] px-3 py-2 font-medium text-slate-200 hover:border-white/30 disabled:opacity-40"
+                    >
+                      + Thêm link
+                    </button>
                   </div>
+
+                  {productForm.gallery_urls.length > 0 && (
+                    <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+                      {productForm.gallery_urls.map((imgUrl, idx) => (
+                        <div
+                          key={`${imgUrl}-${idx}`}
+                          className="group relative overflow-hidden rounded-xl border border-white/10 bg-[#121217]"
+                        >
+                          <Image
+                            src={imgUrl}
+                            alt={`Ảnh ${idx + 1}`}
+                            width={180}
+                            height={110}
+                            className="h-20 w-full object-cover"
+                          />
+                          {idx === 0 && (
+                            <span className="absolute top-1 left-1 rounded bg-[#8B5CF6] px-1.5 py-0.5 text-[10px] font-bold text-white">
+                              Ảnh bìa
+                            </span>
+                          )}
+                          <div className="flex items-center justify-between gap-1 border-t border-white/10 px-1.5 py-1 text-[10px]">
+                            {idx > 0 ? (
+                              <button
+                                type="button"
+                                onClick={() =>
+                                  setProductForm((prev) => {
+                                    const next = [
+                                      imgUrl,
+                                      ...prev.gallery_urls.filter((_, i) => i !== idx),
+                                    ].slice(0, 8);
+                                    return {
+                                      ...prev,
+                                      gallery_urls: next,
+                                      thumbnail_url: next[0] ?? "",
+                                    };
+                                  })
+                                }
+                                className="text-violet-300 hover:text-white"
+                              >
+                                Đặt bìa
+                              </button>
+                            ) : (
+                              <span className="text-slate-400">#{idx + 1}</span>
+                            )}
+                            <button
+                              type="button"
+                              onClick={() =>
+                                setProductForm((prev) => {
+                                  const next = prev.gallery_urls.filter((_, i) => i !== idx);
+                                  return {
+                                    ...prev,
+                                    gallery_urls: next,
+                                    thumbnail_url: next[0] ?? "",
+                                  };
+                                })
+                              }
+                              className="text-red-300 hover:text-red-200"
+                            >
+                              Xóa
+                            </button>
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                  )}
                 </div>
 
                 <div className="space-y-1">
@@ -1585,20 +1994,22 @@ export function ProductsAdminClient({
                     onChange={(e) =>
                       setProductForm((prev) => ({ ...prev, short_description: e.target.value }))
                     }
-                    placeholder="Tóm tắt 1-2 câu về sản phẩm..."
+                    placeholder="Tóm tắt 1-2 câu hiển thị trên thẻ sản phẩm..."
                     className="w-full rounded-xl border border-white/10 bg-[#121217] px-3 py-2 text-[#FAFAFA]"
                   />
                 </div>
 
                 <div className="space-y-1">
-                  <label className="block font-medium text-slate-200">Mô tả chi tiết</label>
+                  <label className="block font-medium text-slate-200">
+                    Nội dung chi tiết (hiển thị đầy đủ trong trang sản phẩm)
+                  </label>
                   <textarea
-                    rows={3}
+                    rows={5}
                     value={productForm.description}
                     onChange={(e) =>
                       setProductForm((prev) => ({ ...prev, description: e.target.value }))
                     }
-                    placeholder="Tính năng chính, lưu ý sử dụng..."
+                    placeholder="Nhập mô tả chi tiết tính năng, hướng dẫn sử dụng, quy định bảo hành..."
                     className="w-full rounded-xl border border-white/10 bg-[#121217] px-3 py-2 text-[#FAFAFA]"
                   />
                 </div>
@@ -1687,11 +2098,160 @@ export function ProductsAdminClient({
                     </div>
 
                     {productForm.auto_delivery_kind === "fixed" ? (
-                      <div className="space-y-2.5 border-t border-white/10 pt-2.5">
+                      <div className="space-y-3 border-t border-white/10 pt-3">
                         <div className="space-y-1">
                           <label className="block font-medium text-cyan-200">
-                            Link bàn giao cố định (ẩn cho đến khi khách mua xong)
+                            Số lượng có sẵn (để trống nếu bán không giới hạn)
                           </label>
+                          <input
+                            type="number"
+                            min={0}
+                            max={1000000}
+                            value={productForm.stock_limit}
+                            onChange={(e) =>
+                              setProductForm((prev) => ({
+                                ...prev,
+                                stock_limit: e.target.value,
+                              }))
+                            }
+                            placeholder="VD: 50 (trống = không giới hạn)"
+                            className="w-full rounded-xl border border-white/10 bg-[#09090B] px-3 py-2 font-mono text-[#FAFAFA]"
+                          />
+                        </div>
+
+                        <div className="space-y-1">
+                          <label className="block font-medium text-cyan-200">
+                            Chữ / Số / Nội dung giao ngay cho khách
+                          </label>
+                          <textarea
+                            rows={3}
+                            maxLength={3000}
+                            value={productForm.fixed_auto_content}
+                            onChange={(e) =>
+                              setProductForm((prev) => ({
+                                ...prev,
+                                fixed_auto_content: e.target.value,
+                              }))
+                            }
+                            placeholder="VD: Pass giải nén: 123456 · Mã dùng chung / Hướng dẫn sử dụng..."
+                            className="w-full rounded-xl border border-white/10 bg-[#09090B] px-3 py-2 font-mono text-[#FAFAFA]"
+                          />
+                        </div>
+
+                        <div className="space-y-2 rounded-xl border border-white/10 bg-[#09090B] p-3">
+                          <div className="flex flex-wrap items-center justify-between gap-2">
+                            <span className="font-medium text-slate-200">
+                              Ảnh giao kèm ({productForm.fixed_auto_images.length}/6)
+                            </span>
+                            <label className="inline-flex cursor-pointer items-center gap-1 rounded-lg border border-cyan-400/40 bg-cyan-500/15 px-2.5 py-1 text-[11px] font-medium text-cyan-100 hover:bg-cyan-500/25">
+                              <ImagePlus className="h-3.5 w-3.5" />
+                              <span>{uploadingFixedAsset ? "Đang tải..." : "+ Tải ảnh giao"}</span>
+                              <input
+                                type="file"
+                                accept="image/*"
+                                disabled={
+                                  uploadingFixedAsset ||
+                                  productForm.fixed_auto_images.length >= 6
+                                }
+                                onChange={(e) => {
+                                  void handleUploadFixedDeliveryAsset(
+                                    e.target.files?.[0],
+                                    "image"
+                                  );
+                                  e.target.value = "";
+                                }}
+                                className="hidden"
+                              />
+                            </label>
+                          </div>
+                          <div className="flex gap-2">
+                            <input
+                              type="text"
+                              value={fixedImageLinkInput}
+                              onChange={(e) => setFixedImageLinkInput(e.target.value)}
+                              placeholder="Hoặc dán link ảnh https://..."
+                              className="min-w-0 flex-1 rounded-lg border border-white/10 bg-[#121217] px-2.5 py-1.5 font-mono text-[11px] text-[#FAFAFA]"
+                            />
+                            <button
+                              type="button"
+                              disabled={
+                                !fixedImageLinkInput.trim() ||
+                                productForm.fixed_auto_images.length >= 6
+                              }
+                              onClick={() => {
+                                const clean = fixedImageLinkInput.trim();
+                                if (!isSafeDeliveryAssetUrl(clean)) {
+                                  setFeedback({ type: "error", text: "Link ảnh không hợp lệ." });
+                                  return;
+                                }
+                                setProductForm((prev) => ({
+                                  ...prev,
+                                  fixed_auto_images: prev.fixed_auto_images.includes(clean)
+                                    ? prev.fixed_auto_images
+                                    : [...prev.fixed_auto_images, clean].slice(0, 6),
+                                }));
+                                setFixedImageLinkInput("");
+                              }}
+                              className="rounded-lg border border-white/15 px-2.5 py-1 text-[11px] text-slate-200 disabled:opacity-40"
+                            >
+                              + Thêm
+                            </button>
+                          </div>
+                          {productForm.fixed_auto_images.length > 0 && (
+                            <div className="flex flex-wrap gap-2">
+                              {productForm.fixed_auto_images.map((u, idx) => (
+                                <div
+                                  key={`${u}-${idx}`}
+                                  className="flex items-center gap-1.5 rounded-lg border border-white/10 bg-[#121217] px-2 py-1 text-[11px]"
+                                >
+                                  <span className="max-w-[160px] truncate font-mono text-cyan-200">
+                                    Ảnh {idx + 1}
+                                  </span>
+                                  <button
+                                    type="button"
+                                    onClick={() =>
+                                      setProductForm((prev) => ({
+                                        ...prev,
+                                        fixed_auto_images: prev.fixed_auto_images.filter(
+                                          (_, i) => i !== idx
+                                        ),
+                                      }))
+                                    }
+                                    className="text-red-300 hover:text-red-200"
+                                  >
+                                    Xóa
+                                  </button>
+                                </div>
+                              ))}
+                            </div>
+                          )}
+                        </div>
+
+                        <div className="space-y-2 rounded-xl border border-white/10 bg-[#09090B] p-3">
+                          <div className="flex flex-wrap items-center justify-between gap-2">
+                            <span className="font-medium text-slate-200">
+                              Tệp / Link tải (≤4MB hoặc Drive/Mega · {productForm.fixed_auto_files.length}/4)
+                            </span>
+                            <label className="inline-flex cursor-pointer items-center gap-1 rounded-lg border border-cyan-400/40 bg-cyan-500/15 px-2.5 py-1 text-[11px] font-medium text-cyan-100 hover:bg-cyan-500/25">
+                              <FileUp className="h-3.5 w-3.5" />
+                              <span>{uploadingFixedAsset ? "Đang tải..." : "+ Tải tệp ≤4MB"}</span>
+                              <input
+                                type="file"
+                                disabled={
+                                  uploadingFixedAsset ||
+                                  productForm.fixed_auto_files.length >= 4
+                                }
+                                onChange={(e) => {
+                                  void handleUploadFixedDeliveryAsset(
+                                    e.target.files?.[0],
+                                    "file"
+                                  );
+                                  e.target.value = "";
+                                }}
+                                className="hidden"
+                              />
+                            </label>
+                          </div>
                           <input
                             type="text"
                             value={productForm.download_url}
@@ -1701,35 +2261,104 @@ export function ProductsAdminClient({
                                 download_url: e.target.value,
                               }))
                             }
-                            placeholder="https://drive.google.com/... hoặc link file / nhóm tải"
-                            className="w-full rounded-xl border border-white/10 bg-[#09090B] px-3 py-2 font-mono text-[#FAFAFA]"
+                            placeholder="Link tải chính (Google Drive / Mediafire / link trực tiếp)..."
+                            className="w-full rounded-lg border border-white/10 bg-[#121217] px-2.5 py-1.5 font-mono text-[11px] text-[#FAFAFA]"
                           />
-                        </div>
-                        <div className="space-y-1">
-                          <label className="block font-medium text-cyan-200">
-                            Nội dung cố định giao kèm (Pass giải nén / Mã dùng chung / Hướng dẫn — tùy chọn)
-                          </label>
-                          <textarea
-                            rows={3}
-                            maxLength={4000}
-                            value={productForm.fixed_auto_content}
-                            onChange={(e) =>
-                              setProductForm((prev) => ({
-                                ...prev,
-                                fixed_auto_content: e.target.value,
-                              }))
-                            }
-                            placeholder="VD: Pass giải nén: 123456 · Mở file setup.exe rồi chạy quyền Admin..."
-                            className="w-full rounded-xl border border-white/10 bg-[#09090B] px-3 py-2 font-mono text-[#FAFAFA]"
-                          />
+                          <div className="flex flex-wrap gap-2">
+                            <input
+                              type="text"
+                              value={fixedFileNameInput}
+                              onChange={(e) => setFixedFileNameInput(e.target.value)}
+                              placeholder="Tên tệp (tuỳ chọn)"
+                              className="w-36 rounded-lg border border-white/10 bg-[#121217] px-2.5 py-1.5 text-[11px] text-[#FAFAFA]"
+                            />
+                            <input
+                              type="text"
+                              value={fixedFileUrlInput}
+                              onChange={(e) => setFixedFileUrlInput(e.target.value)}
+                              placeholder="Thêm link tệp đính kèm https://..."
+                              className="min-w-0 flex-1 rounded-lg border border-white/10 bg-[#121217] px-2.5 py-1.5 font-mono text-[11px] text-[#FAFAFA]"
+                            />
+                            <button
+                              type="button"
+                              disabled={
+                                !fixedFileUrlInput.trim() ||
+                                productForm.fixed_auto_files.length >= 4
+                              }
+                              onClick={() => {
+                                const cleanUrl = fixedFileUrlInput.trim();
+                                if (!isSafeDeliveryAssetUrl(cleanUrl)) {
+                                  setFeedback({ type: "error", text: "Link tệp không hợp lệ." });
+                                  return;
+                                }
+                                const fileName = fixedFileNameInput.trim() || "Tệp đính kèm";
+                                setProductForm((prev) => ({
+                                  ...prev,
+                                  fixed_auto_files: [
+                                    ...prev.fixed_auto_files,
+                                    { url: cleanUrl, name: fileName },
+                                  ].slice(0, 4),
+                                  download_url: prev.download_url.trim() || cleanUrl,
+                                }));
+                                setFixedFileNameInput("");
+                                setFixedFileUrlInput("");
+                              }}
+                              className="rounded-lg border border-white/15 px-2.5 py-1 text-[11px] text-slate-200 disabled:opacity-40"
+                            >
+                              + Thêm tệp
+                            </button>
+                          </div>
+                          {productForm.fixed_auto_files.length > 0 && (
+                            <div className="flex flex-wrap gap-2">
+                              {productForm.fixed_auto_files.map((f, idx) => (
+                                <div
+                                  key={`${f.url}-${idx}`}
+                                  className="flex items-center gap-1.5 rounded-lg border border-white/10 bg-[#121217] px-2 py-1 text-[11px]"
+                                >
+                                  <span className="max-w-[180px] truncate text-emerald-200">
+                                    {f.name}
+                                  </span>
+                                  <button
+                                    type="button"
+                                    onClick={() =>
+                                      setProductForm((prev) => ({
+                                        ...prev,
+                                        fixed_auto_files: prev.fixed_auto_files.filter(
+                                          (_, i) => i !== idx
+                                        ),
+                                      }))
+                                    }
+                                    className="text-red-300 hover:text-red-200"
+                                  >
+                                    Xóa
+                                  </button>
+                                </div>
+                              ))}
+                            </div>
+                          )}
                         </div>
                       </div>
                     ) : (
                       permissions.canKeys && (
                         <div className="space-y-2 border-t border-white/10 pt-2.5">
-                          <label className="block font-medium text-emerald-200">
-                            Nạp sẵn vào kho (mỗi dòng 1 key / tài khoản — lấy tuần tự, tự lọc trùng)
-                          </label>
+                          <div className="flex flex-wrap items-center justify-between gap-2">
+                            <label className="block font-medium text-emerald-200">
+                              Nạp sẵn vào kho (chữ, số, tk|mk, link ảnh, tệp — mỗi dòng 1 món)
+                            </label>
+                            <label className="inline-flex cursor-pointer items-center gap-1 rounded-lg border border-emerald-400/40 bg-emerald-500/15 px-2.5 py-1 text-[11px] font-medium text-emerald-100 hover:bg-emerald-500/25">
+                              <FileUp className="h-3.5 w-3.5" />
+                              <span>{uploadingKeyAsset ? "Đang tải..." : "+ Đính kèm ảnh / tệp"}</span>
+                              <input
+                                type="file"
+                                disabled={uploadingKeyAsset}
+                                onChange={(e) => {
+                                  void handleUploadQueueLineAsset(e.target.files?.[0], "initial");
+                                  e.target.value = "";
+                                }}
+                                className="hidden"
+                              />
+                            </label>
+                          </div>
                           <textarea
                             rows={3}
                             value={productForm.rawInitialKeys}
@@ -1739,7 +2368,7 @@ export function ProductsAdminClient({
                                 rawInitialKeys: e.target.value,
                               }))
                             }
-                            placeholder="DONG-01&#10;DONG-02&#10;user|pass"
+                            placeholder="DONG-01&#10;SO-123456&#10;user|pass&#10;https://.../anh.webp"
                             className="w-full rounded-xl border border-white/10 bg-[#09090B] px-3 py-2 font-mono text-[#FAFAFA]"
                           />
                           {productForm.rawInitialKeys.trim() && (
@@ -1772,14 +2401,33 @@ export function ProductsAdminClient({
                 )}
 
                 {productForm.product_mode === "paid_manual" && (
-                  <div className="space-y-2 rounded-xl border border-amber-500/25 bg-amber-500/5 p-3">
+                  <div className="space-y-3 rounded-xl border border-amber-500/25 bg-amber-500/5 p-3">
+                    <div className="space-y-1">
+                      <label className="block font-medium text-amber-200">
+                        Số lượng nhận đơn (để trống nếu nhận không giới hạn)
+                      </label>
+                      <input
+                        type="number"
+                        min={0}
+                        max={1000000}
+                        value={productForm.stock_limit}
+                        onChange={(e) =>
+                          setProductForm((prev) => ({
+                            ...prev,
+                            stock_limit: e.target.value,
+                          }))
+                        }
+                        placeholder="VD: 20 (trống = không giới hạn)"
+                        className="w-full rounded-xl border border-white/10 bg-[#09090B] px-3 py-2 font-mono text-[#FAFAFA]"
+                      />
+                    </div>
                     <div className="flex flex-wrap items-center justify-between gap-2">
                       <div>
                         <span className="font-medium text-amber-200">
                           Ô nhập thông tin khách khi đặt (tùy chọn)
                         </span>
                         <p className="text-[11px] text-slate-400">
-                          Để trống nếu khách chỉ bấm mua. Thêm ô nếu cần khách điền UID, tài khoản, link...
+                          Khi mua khách luôn có ô nhập dữ liệu/ghi chú gửi Admin. Thêm ô riêng ở đây nếu cần nhiều mục (UID, tài khoản, link...).
                         </p>
                       </div>
                       <button
@@ -1874,160 +2522,54 @@ export function ProductsAdminClient({
                 )}
               </div>
 
-              {/* 3. Optional Product Specs & Flags (Collapsed by default) */}
-              <details className="rounded-xl border border-white/10 bg-[#09090B] p-4">
-                <summary className="cursor-pointer font-semibold text-slate-200">
-                  3. Thông số trang chi tiết &amp; Cài đặt thêm (tùy chọn)
-                </summary>
-                <div className="mt-3 space-y-3">
-                  <div className="grid gap-3 sm:grid-cols-2">
-                    <input
-                      type="text"
-                      value={productForm.product_specs.key_type}
-                      onChange={(e) =>
-                        setProductForm((prev) => ({
-                          ...prev,
-                          product_specs: { ...prev.product_specs, key_type: e.target.value },
-                        }))
-                      }
-                      placeholder="Loại key (vd: License Key 1 PC)"
-                      className="rounded-xl border border-white/10 bg-[#121217] px-3 py-2 text-[#FAFAFA]"
-                    />
-                    <input
-                      type="text"
-                      value={productForm.product_specs.duration_label}
-                      onChange={(e) =>
-                        setProductForm((prev) => ({
-                          ...prev,
-                          product_specs: { ...prev.product_specs, duration_label: e.target.value },
-                        }))
-                      }
-                      placeholder="Thời hạn (vd: 30 ngày / Vĩnh viễn)"
-                      className="rounded-xl border border-white/10 bg-[#121217] px-3 py-2 text-[#FAFAFA]"
-                    />
-                    <input
-                      type="text"
-                      value={productForm.product_specs.device_limit}
-                      onChange={(e) =>
-                        setProductForm((prev) => ({
-                          ...prev,
-                          product_specs: { ...prev.product_specs, device_limit: e.target.value },
-                        }))
-                      }
-                      placeholder="Số thiết bị (vd: 1 máy tính)"
-                      className="rounded-xl border border-white/10 bg-[#121217] px-3 py-2 text-[#FAFAFA]"
-                    />
-                    <input
-                      type="text"
-                      value={productForm.product_specs.compatibility}
-                      onChange={(e) =>
-                        setProductForm((prev) => ({
-                          ...prev,
-                          product_specs: { ...prev.product_specs, compatibility: e.target.value },
-                        }))
-                      }
-                      placeholder="Tương thích (vd: Windows 10/11 64-bit)"
-                      className="rounded-xl border border-white/10 bg-[#121217] px-3 py-2 text-[#FAFAFA]"
-                    />
-                    <input
-                      type="text"
-                      value={productForm.product_specs.preview_video_url}
-                      onChange={(e) =>
-                        setProductForm((prev) => ({
-                          ...prev,
-                          product_specs: {
-                            ...prev.product_specs,
-                            preview_video_url: e.target.value,
-                          },
-                        }))
-                      }
-                      placeholder="Link video xem trước (.mp4 / .webm)"
-                      className="rounded-xl border border-white/10 bg-[#121217] px-3 py-2 text-[#FAFAFA]"
-                    />
-                    <input
-                      type="text"
-                      value={productForm.download_url}
-                      onChange={(e) =>
-                        setProductForm((prev) => ({ ...prev, download_url: e.target.value }))
-                      }
-                      placeholder="Link tải tool/loader (nếu có)"
-                      className="rounded-xl border border-white/10 bg-[#121217] px-3 py-2 text-[#FAFAFA]"
-                    />
-                    <input
-                      type="text"
-                      value={productForm.product_specs.activation_method}
-                      onChange={(e) =>
-                        setProductForm((prev) => ({
-                          ...prev,
-                          product_specs: {
-                            ...prev.product_specs,
-                            activation_method: e.target.value,
-                          },
-                        }))
-                      }
-                      placeholder="Cách kích hoạt ngắn gọn"
-                      className="rounded-xl border border-white/10 bg-[#121217] px-3 py-2 text-[#FAFAFA]"
-                    />
-                    <input
-                      type="text"
-                      value={productForm.badge_text}
-                      onChange={(e) =>
-                        setProductForm((prev) => ({ ...prev, badge_text: e.target.value }))
-                      }
-                      placeholder="Nhãn nổi bật (vd: HOT / BÁN CHẠY)"
-                      className="rounded-xl border border-white/10 bg-[#121217] px-3 py-2 text-[#FAFAFA]"
-                    />
-                  </div>
-
-                  <div className="flex flex-wrap items-center gap-4 pt-1">
-                    <label className="flex items-center gap-2 text-slate-200">
-                      <input
-                        type="checkbox"
-                        checked={productForm.is_on_sale}
-                        onChange={(e) =>
-                          setProductForm((prev) => ({ ...prev, is_on_sale: e.target.checked }))
-                        }
-                      />
-                      <span>Mở bán</span>
-                    </label>
-                    <label className="flex items-center gap-2 text-slate-200">
-                      <input
-                        type="checkbox"
-                        checked={productForm.is_visible}
-                        onChange={(e) =>
-                          setProductForm((prev) => ({ ...prev, is_visible: e.target.checked }))
-                        }
-                      />
-                      <span>Hiện trên cửa hàng</span>
-                    </label>
-                    <label className="flex items-center gap-2 text-slate-200">
-                      <input
-                        type="checkbox"
-                        checked={productForm.is_featured}
-                        onChange={(e) =>
-                          setProductForm((prev) => ({ ...prev, is_featured: e.target.checked }))
-                        }
-                      />
-                      <span>Ghim thịnh hành trang chủ</span>
-                    </label>
-                    <select
-                      aria-label="Trạng thái vận hành"
-                      value={productForm.operational_status}
-                      onChange={(e) =>
-                        setProductForm((prev) => ({
-                          ...prev,
-                          operational_status: e.target.value as OperationalStatus,
-                        }))
-                      }
-                      className="rounded-lg border border-white/10 bg-[#121217] px-2.5 py-1 text-[#FAFAFA]"
-                    >
-                      <option value="working">Hoạt động ổn</option>
-                      <option value="updating">Đang cập nhật</option>
-                      <option value="maintenance">Tạm bảo trì</option>
-                    </select>
-                  </div>
-                </div>
-              </details>
+              {/* Compact Visibility & Status Controls */}
+              <div className="flex flex-wrap items-center gap-4 rounded-xl border border-white/10 bg-[#09090B] px-4 py-3">
+                <label className="flex items-center gap-2 text-slate-200">
+                  <input
+                    type="checkbox"
+                    checked={productForm.is_on_sale}
+                    onChange={(e) =>
+                      setProductForm((prev) => ({ ...prev, is_on_sale: e.target.checked }))
+                    }
+                  />
+                  <span>Mở bán</span>
+                </label>
+                <label className="flex items-center gap-2 text-slate-200">
+                  <input
+                    type="checkbox"
+                    checked={productForm.is_visible}
+                    onChange={(e) =>
+                      setProductForm((prev) => ({ ...prev, is_visible: e.target.checked }))
+                    }
+                  />
+                  <span>Hiện trên cửa hàng</span>
+                </label>
+                <label className="flex items-center gap-2 text-slate-200">
+                  <input
+                    type="checkbox"
+                    checked={productForm.is_featured}
+                    onChange={(e) =>
+                      setProductForm((prev) => ({ ...prev, is_featured: e.target.checked }))
+                    }
+                  />
+                  <span>Ghim nổi bật trang chủ</span>
+                </label>
+                <select
+                  aria-label="Trạng thái vận hành"
+                  value={productForm.operational_status}
+                  onChange={(e) =>
+                    setProductForm((prev) => ({
+                      ...prev,
+                      operational_status: e.target.value as OperationalStatus,
+                    }))
+                  }
+                  className="ml-auto rounded-lg border border-white/10 bg-[#121217] px-2.5 py-1 text-[#FAFAFA]"
+                >
+                  <option value="working">Hoạt động ổn</option>
+                  <option value="updating">Đang cập nhật</option>
+                  <option value="maintenance">Tạm bảo trì</option>
+                </select>
+              </div>
 
               <div className="flex justify-end gap-2 border-t border-white/10 pt-3">
                 <button
@@ -2078,12 +2620,27 @@ export function ProductsAdminClient({
               </button>
             </div>
             <form onSubmit={handleQuickImportKeys} className="space-y-3">
+              <div className="flex items-center justify-end">
+                <label className="inline-flex cursor-pointer items-center gap-1 rounded-lg border border-emerald-400/40 bg-emerald-500/15 px-2.5 py-1 text-[11px] font-medium text-emerald-100 hover:bg-emerald-500/25">
+                  <FileUp className="h-3.5 w-3.5" />
+                  <span>{uploadingKeyAsset ? "Đang tải..." : "+ Đính kèm ảnh / tệp vào 1 dòng (≤4MB)"}</span>
+                  <input
+                    type="file"
+                    disabled={uploadingKeyAsset}
+                    onChange={(e) => {
+                      void handleUploadQueueLineAsset(e.target.files?.[0], "quick");
+                      e.target.value = "";
+                    }}
+                    className="hidden"
+                  />
+                </label>
+              </div>
               <textarea
                 rows={6}
                 required
                 value={quickRawKeys}
                 onChange={(e) => setQuickRawKeys(e.target.value)}
-                placeholder="Dán danh sách Key mới (mỗi dòng 1 key)..."
+                placeholder="Dán chữ / số / tk|mk / link ảnh / link tệp mới (mỗi dòng 1 món)..."
                 className="w-full rounded-xl border border-white/10 bg-[#09090B] px-3 py-2 font-mono text-[#FAFAFA]"
               />
               {quickRawKeys.trim() && (
@@ -2142,43 +2699,49 @@ export function ProductsAdminClient({
               </button>
             </div>
             <form onSubmit={handleSaveCategory} className="space-y-3">
-              <input
-                type="text"
-                required
-                value={categoryForm.name}
-                onChange={(e) => {
-                  const name = e.target.value;
-                  setCategoryForm((prev) => ({
-                    ...prev,
-                    name,
-                    slug: prev.id ? prev.slug : toKebabSlug(name),
-                  }));
-                }}
-                placeholder="Tên danh mục"
-                className="w-full rounded-xl border border-white/10 bg-[#09090B] px-3 py-2 text-[#FAFAFA]"
-              />
-              <input
-                type="text"
-                required
-                value={categoryForm.slug}
-                onChange={(e) =>
-                  setCategoryForm((prev) => ({
-                    ...prev,
-                    slug: toKebabSlug(e.target.value),
-                  }))
-                }
-                placeholder="slug-danh-muc"
-                className="w-full rounded-xl border border-white/10 bg-[#09090B] px-3 py-2 font-mono text-[#FAFAFA]"
-              />
-              <input
-                type="number"
-                value={categoryForm.sort_order}
-                onChange={(e) =>
-                  setCategoryForm((prev) => ({ ...prev, sort_order: e.target.value }))
-                }
-                placeholder="Thứ tự (0)"
-                className="w-full rounded-xl border border-white/10 bg-[#09090B] px-3 py-2 text-[#FAFAFA]"
-              />
+              <div className="space-y-1">
+                <label className="block font-medium text-slate-200">
+                  Tên danh mục
+                </label>
+                <input
+                  type="text"
+                  required
+                  value={categoryForm.name}
+                  onChange={(e) => {
+                    const name = e.target.value;
+                    setCategoryForm((prev) => ({
+                      ...prev,
+                      name,
+                      slug: prev.id ? prev.slug : toKebabSlug(name),
+                    }));
+                  }}
+                  placeholder="VD: Tài khoản VIP, Tool Mod, Game Pass..."
+                  className="w-full rounded-xl border border-white/10 bg-[#09090B] px-3 py-2 text-[#FAFAFA]"
+                />
+              </div>
+              <div className="space-y-1">
+                <label className="block font-medium text-slate-200">
+                  Mô tả ngắn (tuỳ chọn)
+                </label>
+                <textarea
+                  rows={2}
+                  maxLength={500}
+                  value={categoryForm.description}
+                  onChange={(e) =>
+                    setCategoryForm((prev) => ({
+                      ...prev,
+                      description: e.target.value,
+                    }))
+                  }
+                  placeholder="Mô tả ngắn giúp khách dễ nhận biết danh mục..."
+                  className="w-full rounded-xl border border-white/10 bg-[#09090B] px-3 py-2 text-[#FAFAFA]"
+                />
+              </div>
+              {categoryForm.slug && (
+                <p className="font-mono text-[11px] text-slate-400">
+                  Đường dẫn danh mục: <span className="text-slate-200">/store?category={categoryForm.slug}</span>
+                </p>
+              )}
               <label className="flex items-center gap-2 text-slate-200">
                 <input
                   type="checkbox"

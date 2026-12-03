@@ -27,6 +27,7 @@ export interface CartItem {
   allowPreorder: boolean;
   availableKeys: number;
   autoDeliveryKind?: "key_pool" | "fixed";
+  hasFiniteStock?: boolean;
   quantity: number;
   customerNote: string;
   serviceInputs: Record<string, string>;
@@ -38,7 +39,11 @@ export interface CartItem {
 export function getCartItemMaxQuantity(
   item: Pick<
     CartItem,
-    "productMode" | "allowPreorder" | "availableKeys" | "autoDeliveryKind"
+    | "productMode"
+    | "allowPreorder"
+    | "availableKeys"
+    | "autoDeliveryKind"
+    | "hasFiniteStock"
   >
 ): number {
   if (
@@ -46,6 +51,9 @@ export function getCartItemMaxQuantity(
     item.autoDeliveryKind !== "fixed" &&
     !item.allowPreorder
   ) {
+    return Math.min(MAX_CART_ITEMS, Math.max(0, item.availableKeys));
+  }
+  if (item.hasFiniteStock) {
     return Math.min(MAX_CART_ITEMS, Math.max(0, item.availableKeys));
   }
   return MAX_CART_ITEMS;
@@ -143,6 +151,7 @@ function sanitizeCartItems(raw: unknown): CartItem[] {
       allowPreorder: obj.allowPreorder === true,
       availableKeys,
       autoDeliveryKind: obj.autoDeliveryKind === "fixed" ? "fixed" : "key_pool",
+      hasFiniteStock: obj.hasFiniteStock === true,
       quantity,
       customerNote:
         typeof obj.customerNote === "string"
@@ -386,6 +395,7 @@ export interface CartCatalogSyncSnapshot {
   allowPreorder: boolean;
   availableKeys: number;
   autoDeliveryKind?: "key_pool" | "fixed";
+  hasFiniteStock?: boolean;
   isAvailable: boolean;
   unavailableReason: string | null;
 }
@@ -420,6 +430,7 @@ export function syncCartCatalogProducts(
 
     const autoDeliveryKind =
       snap.autoDeliveryKind ?? entry.autoDeliveryKind ?? "key_pool";
+    const hasFiniteStock = snap.hasFiniteStock ?? entry.hasFiniteStock;
     const maxAllowed = Math.max(
       1,
       getCartItemMaxQuantity({
@@ -427,6 +438,7 @@ export function syncCartCatalogProducts(
         allowPreorder: snap.allowPreorder,
         availableKeys: snap.availableKeys,
         autoDeliveryKind,
+        hasFiniteStock,
       })
     );
     const clampedQty = snap.isAvailable
@@ -449,6 +461,7 @@ export function syncCartCatalogProducts(
       allowPreorder: snap.allowPreorder,
       availableKeys: snap.availableKeys,
       autoDeliveryKind,
+      hasFiniteStock,
       quantity: clampedQty,
       isAvailable: snap.isAvailable,
       unavailableReason: snap.unavailableReason,

@@ -171,6 +171,14 @@ export const DOWNLOAD_VISIBILITY_VALUES = ["public", "buyers_only"] as const;
 export const productSpecsSchema = z
   .object({
     auto_delivery_kind: z.enum(["key_pool", "fixed"]).optional().default("key_pool"),
+    stock_limit: z
+      .number({ error: "Số lượng giới hạn phải là số nguyên." })
+      .int("Số lượng giới hạn phải là số nguyên.")
+      .min(0, "Số lượng không được âm.")
+      .max(1_000_000, "Số lượng tối đa 1.000.000.")
+      .nullable()
+      .optional()
+      .default(null),
     preview_video_url: SafeMediaUrlSchema.nullable()
       .optional()
       .transform((v) => (!v || v === "" ? null : v)),
@@ -220,6 +228,7 @@ export const productSpecsSchema = z
   .optional()
   .default({
     auto_delivery_kind: "key_pool",
+    stock_limit: null,
     preview_video_url: null,
     key_type: "",
     duration_label: "",
@@ -397,6 +406,14 @@ export const productUpsertSchema = z
       .max(1_000_000_000, "Giá vốn vượt quá giới hạn.")
       .optional()
       .default(0),
+    stock_limit: z
+      .number({ error: "Số lượng tồn kho phải là số nguyên." })
+      .int("Số lượng tồn kho phải là số nguyên.")
+      .min(0, "Số lượng tồn kho không được âm.")
+      .max(1_000_000, "Số lượng tồn kho tối đa 1.000.000.")
+      .nullable()
+      .optional()
+      .default(null),
     product_specs: productSpecsSchema,
     price: z
       .number({ error: "Giá bán phải là số nguyên VND." })
@@ -414,7 +431,7 @@ export const productUpsertSchema = z
     thumbnail_url: SafeMediaUrlSchema,
     gallery_urls: z
       .array(SafeRequiredMediaUrlSchema)
-      .max(12, "Tối đa 12 ảnh trong thư viện."),
+      .max(8, "Tối đa 8 ảnh sản phẩm."),
     badge_text: z
       .string()
       .trim()
@@ -532,7 +549,7 @@ export const approveManualOrderSchema = z.object({
   deliveryNote: z
     .string()
     .trim()
-    .max(1000, "Ghi chú bàn giao tối đa 1000 ký tự.")
+    .max(4000, "Nội dung bàn giao tối đa 4000 ký tự.")
     .optional()
     .default(""),
 });

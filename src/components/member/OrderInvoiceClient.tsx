@@ -7,9 +7,11 @@ import {
   Clock,
   Copy,
   Download,
+  ExternalLink,
   Eye,
   EyeOff,
   FileText,
+  Image as ImageIcon,
   KeyRound,
   LifeBuoy,
   Loader2,
@@ -33,6 +35,10 @@ import {
 } from "@/components/store/ReviewSection";
 import type { Order, OrderKeyRow, OrderStatus } from "@/lib/supabase/types";
 import { parseStructuredCredential } from "@/lib/utils/credential-format";
+import {
+  classifySingleDeliveredItem,
+  parseStructuredDeliveryPayload,
+} from "@/lib/utils/delivery-payload";
 import {
   ORDER_STATUS_LABELS,
   parseProductSnapshot,
@@ -181,6 +187,7 @@ export function OrderInvoiceClient({
   const ticketHref = `/tickets?orderId=${encodeURIComponent(order.id)}&orderCode=${encodeURIComponent(order.order_code)}`;
   const customerNote = order.customer_note?.trim() ?? "";
   const adminDeliveryNote = order.admin_delivery_note?.trim() ?? "";
+  const parsedDeliveryNote = parseStructuredDeliveryPayload(adminDeliveryNote);
 
   useEffect(() => {
     const t = window.setTimeout(() => setNowMs(Date.now()), 0);
@@ -231,6 +238,17 @@ export function OrderInvoiceClient({
     if (keys.length === 0 && !completedDownloadUrl && !adminDeliveryNote) {
       return;
     }
+    const deliveryLines: string[] = [];
+    if (parsedDeliveryNote.text) {
+      deliveryLines.push(parsedDeliveryNote.text);
+    }
+    parsedDeliveryNote.images.forEach((imgUrl, idx) => {
+      deliveryLines.push(`Ảnh ${idx + 1}: ${imgUrl}`);
+    });
+    parsedDeliveryNote.files.forEach((fileItem) => {
+      deliveryLines.push(`Tệp (${fileItem.name}): ${fileItem.url}`);
+    });
+
     const lines = [
       `HÓA ĐƠN ĐIỆN TỬ: ${order.order_code}`,
       `Sản phẩm: ${snapshot.name}`,
@@ -240,14 +258,19 @@ export function OrderInvoiceClient({
       ...(completedDownloadUrl
         ? ["", "--- LINK TẢI / TRUY CẬP SẢN PHẨM ---", completedDownloadUrl]
         : []),
-      ...(adminDeliveryNote
-        ? ["", "--- NỘI DUNG BÀN GIAO ---", adminDeliveryNote]
+      ...(deliveryLines.length > 0
+        ? ["", "--- NỘI DUNG BÀN GIAO ---", ...deliveryLines]
         : []),
       ...(keys.length > 0
         ? [
             "",
             "--- DANH SÁCH MÃ / TÀI KHOẢN ---",
-            ...keys.map((k, idx) => `${idx + 1}. ${k.key_value}`),
+            ...keys.map((k, idx) => {
+              const single = classifySingleDeliveredItem(k.key_value);
+              return single.kind === "file"
+                ? `${idx + 1}. [Tệp: ${single.fileName}] ${single.value}`
+                : `${idx + 1}. ${single.value}`;
+            }),
           ]
         : []),
     ];
@@ -268,11 +291,15 @@ export function OrderInvoiceClient({
   function handleDownloadInvoiceFile() {
     const keysHtml =
       isCompleted && keys.length > 0
-        ? `<h2>Danh sách License Key / Thông tin bàn giao</h2><ul>${keys
-            .map(
-              (k, idx) =>
-                `<li><strong>#${idx + 1}:</strong> <code>${escapeInvoiceHtml(k.key_value)}</code></li>`
-            )
+        ? `<h2>Danh sách Key / Tài nguyên đã bàn giao</h2><ul>${keys
+            .map((k, idx) => {
+              const single = classifySingleDeliveredItem(k.key_value);
+              const val =
+                single.kind === "file"
+                  ? `${single.fileName}: ${single.value}`
+                  : single.value;
+              return `<li><strong>#${idx + 1}:</strong> <code>${escapeInvoiceHtml(val)}</code></li>`;
+            })
             .join("")}</ul>`
         : "";
     const html = `<!doctype html>
@@ -832,28 +859,102 @@ export function OrderInvoiceClient({
           </section>
         ) : (
           <div className="space-y-5">
-            {adminDeliveryNote && (
-              <section
-                aria-labelledby="admin-delivery-note-heading"
-                className="space-y-2 rounded-xl border border-emerald-500/30 bg-emerald-500/10 p-4 print:border-slate-400 print:bg-slate-50 print:text-slate-950"
-              >
-                <div className="flex items-center gap-2">
-                  <FileText
-                    className="h-4 w-4 shrink-0 text-emerald-300 print:text-slate-800"
-                    aria-hidden="true"
-                  />
-                  <h2
-                    id="admin-delivery-note-heading"
-                    className="text-sm font-bold text-emerald-100 print:text-slate-950"
-                  >
-                    Ghi chú bàn giao từ Admin
-                  </h2>
-                </div>
-                <p className="whitespace-pre-wrap text-xs leading-relaxed text-emerald-50/90 print:text-slate-900">
-                  {adminDeliveryNote}
-                </p>
-              </section>
-            )}
+            {adminDeliveryNote &&
+              (Boolean(parsedDeliveryNote.text) ||
+                parsedDeliveryNote.images.length > 0 ||
+                parsedDeliveryNote.files.length > 0) && (
+                <section
+                  aria-labelledby="admin-delivery-note-heading"
+                  className="space-y-3 rounded-xl border border-emerald-500/30 bg-emerald-500/10 p-4 print:border-slate-400 print:bg-slate-50 print:text-slate-950"
+                >
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <div className="flex items-center gap-2">
+                      <FileText
+                        className="h-4 w-4 shrink-0 text-emerald-300 print:text-slate-800"
+                        aria-hidden="true"
+                      />
+                      <h2
+                        id="admin-delivery-note-heading"
+                        className="text-sm font-bold text-emerald-100 print:text-slate-950"
+                      >
+                        Nội dung &amp; Tài nguyên bàn giao
+                      </h2>
+                    </div>
+                    {parsedDeliveryNote.text && (
+                      <button
+                        type="button"
+                        onClick={() =>
+                          void copyText(parsedDeliveryNote.text, "delivery-note-text")
+                        }
+                        className="inline-flex items-center gap-1 rounded-lg border border-emerald-400/35 bg-[var(--bg-primary)] px-2.5 py-1 text-[11px] font-medium text-emerald-200 hover:border-emerald-300 print:hidden"
+                      >
+                        <Copy className="h-3 w-3" aria-hidden="true" />
+                        <span>
+                          {copiedId === "delivery-note-text"
+                            ? "Đã chép chữ"
+                            : "Sao chép nội dung"}
+                        </span>
+                      </button>
+                    )}
+                  </div>
+
+                  {parsedDeliveryNote.text && (
+                    <p className="whitespace-pre-wrap break-words text-xs leading-relaxed text-emerald-50/90 print:text-slate-900">
+                      {parsedDeliveryNote.text}
+                    </p>
+                  )}
+
+                  {parsedDeliveryNote.images.length > 0 && (
+                    <div className="space-y-1.5 pt-1">
+                      <p className="inline-flex items-center gap-1.5 text-[11px] font-semibold text-cyan-200">
+                        <ImageIcon className="h-3.5 w-3.5" aria-hidden="true" />
+                        <span>Ảnh bàn giao ({parsedDeliveryNote.images.length})</span>
+                      </p>
+                      <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-3">
+                        {parsedDeliveryNote.images.map((imgUrl, idx) => (
+                          <a
+                            key={`${imgUrl}-${idx}`}
+                            href={imgUrl}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="group relative aspect-video overflow-hidden rounded-lg border border-white/15 bg-black/40"
+                          >
+                            {/* eslint-disable-next-line @next/next/no-img-element */}
+                            <img
+                              src={imgUrl}
+                              alt={`Ảnh bàn giao ${idx + 1}`}
+                              className="h-full w-full object-cover transition group-hover:scale-105"
+                            />
+                          </a>
+                        ))}
+                      </div>
+                    </div>
+                  )}
+
+                  {parsedDeliveryNote.files.length > 0 && (
+                    <div className="space-y-1.5 pt-1">
+                      <p className="text-[11px] font-semibold text-emerald-200">
+                        Tệp đính kèm ({parsedDeliveryNote.files.length})
+                      </p>
+                      <div className="flex flex-wrap gap-2">
+                        {parsedDeliveryNote.files.map((fileItem, idx) => (
+                          <a
+                            key={`${fileItem.url}-${idx}`}
+                            href={fileItem.url}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            download={fileItem.name}
+                            className="inline-flex items-center gap-1.5 rounded-lg border border-emerald-400/35 bg-[var(--bg-primary)] px-3 py-1.5 text-xs font-semibold text-emerald-200 transition hover:bg-emerald-500/20"
+                          >
+                            <Download className="h-3.5 w-3.5" aria-hidden="true" />
+                            <span>{fileItem.name}</span>
+                          </a>
+                        ))}
+                      </div>
+                    </div>
+                  )}
+                </section>
+              )}
 
             <section
               aria-labelledby="delivered-keys-heading"
@@ -1005,6 +1106,97 @@ export function OrderInvoiceClient({
               ) : (
                 <ul className="space-y-2.5">
                   {keys.map((item, idx) => {
+                    const single = classifySingleDeliveredItem(item.key_value);
+
+                    if (single.kind === "image") {
+                      return (
+                        <li
+                          key={item.key_id}
+                          className="space-y-2.5 rounded-xl border border-cyan-500/25 bg-[var(--bg-primary)] p-3.5 print:border-slate-300 print:bg-white"
+                        >
+                          <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] text-slate-400">
+                            <span className="inline-flex items-center gap-1.5 font-semibold text-cyan-200">
+                              <ImageIcon className="h-3.5 w-3.5" aria-hidden="true" />
+                              <span>Ảnh bàn giao #{idx + 1}</span>
+                            </span>
+                            <div className="flex items-center gap-1.5 print:hidden">
+                              <a
+                                href={single.value}
+                                target="_blank"
+                                rel="noopener noreferrer"
+                                className="inline-flex items-center gap-1 rounded-lg border border-white/10 bg-[var(--bg-secondary)] px-2.5 py-1 text-[11px] text-slate-200 hover:border-cyan-400/50"
+                              >
+                                <ExternalLink className="h-3 w-3" aria-hidden="true" />
+                                <span>Mở ảnh</span>
+                              </a>
+                              <button
+                                type="button"
+                                onClick={() => void copyText(single.value, item.key_id)}
+                                className="inline-flex items-center gap-1 rounded-lg border border-white/10 bg-[var(--bg-secondary)] px-2.5 py-1 text-[11px] text-slate-200 hover:border-[var(--accent-primary)]/50"
+                              >
+                                {copiedId === item.key_id ? "Đã chép link" : "Copy link"}
+                              </button>
+                            </div>
+                          </div>
+                          <a
+                            href={single.value}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="block max-w-md overflow-hidden rounded-lg border border-white/10 bg-black/40"
+                          >
+                            {/* eslint-disable-next-line @next/next/no-img-element */}
+                            <img
+                              src={single.value}
+                              alt={`Ảnh bàn giao ${idx + 1}`}
+                              className="max-h-64 w-full object-contain"
+                            />
+                          </a>
+                        </li>
+                      );
+                    }
+
+                    if (single.kind === "file") {
+                      return (
+                        <li
+                          key={item.key_id}
+                          className="flex flex-col justify-between gap-3 rounded-xl border border-emerald-500/25 bg-[var(--bg-primary)] p-3.5 print:border-slate-300 print:bg-white sm:flex-row sm:items-center"
+                        >
+                          <div className="min-w-0 space-y-1">
+                            <div className="flex items-center gap-2 text-[11px] text-slate-400">
+                              <span className="font-mono font-semibold text-emerald-300">
+                                Tệp #{idx + 1}
+                              </span>
+                              {item.sold_at && (
+                                <span>· Giao lúc {formatVnDateTime(item.sold_at)}</span>
+                              )}
+                            </div>
+                            <p className="break-all font-mono text-sm font-semibold text-emerald-200 print:text-slate-950">
+                              {single.fileName}
+                            </p>
+                          </div>
+                          <div className="flex shrink-0 items-center gap-2 print:hidden">
+                            <a
+                              href={single.value}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              download={single.fileName}
+                              className="inline-flex min-h-9 items-center gap-1.5 rounded-xl border border-emerald-500/35 bg-emerald-500/15 px-3 py-1.5 text-xs font-semibold text-emerald-200 hover:bg-emerald-500/25"
+                            >
+                              <Download className="h-3.5 w-3.5" aria-hidden="true" />
+                              <span>Tải tệp</span>
+                            </a>
+                            <button
+                              type="button"
+                              onClick={() => void copyText(single.value, item.key_id)}
+                              className="inline-flex min-h-9 items-center gap-1 rounded-xl border border-white/10 bg-[var(--bg-secondary)] px-2.5 py-1.5 text-xs text-zinc-200 hover:border-white/25"
+                            >
+                              {copiedId === item.key_id ? "Đã chép" : "Copy link"}
+                            </button>
+                          </div>
+                        </li>
+                      );
+                    }
+
                     const structured = parseStructuredCredential(item.key_value);
                     if (structured.isStructured) {
                       return (

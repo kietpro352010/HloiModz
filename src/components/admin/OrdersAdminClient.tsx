@@ -6,11 +6,15 @@ import {
   Clock,
   Copy,
   Download,
+  FileDown,
+  ImagePlus,
   KeyRound,
   MessageSquare,
+  Paperclip,
   RotateCcw,
   Search,
   Send,
+  Trash2,
   Zap,
   X,
 } from "lucide-react";
@@ -21,9 +25,20 @@ import {
   adminRefundOrderAction,
   inspectOrderKeysAction,
 } from "@/app/admin/orders/actions";
+import { uploadAdminDeliveryAssetAction } from "@/app/admin/upload-delivery-action";
 import { PaginationBar } from "@/components/shared/PaginationBar";
 import type { Order, OrderKeyRow, OrderStatus } from "@/lib/supabase/types";
 import { downloadUtf8Csv } from "@/lib/utils/admin-tools";
+import {
+  classifySingleDeliveredItem,
+  encodeStructuredDeliveryPayload,
+  extractFileNameFromUrl,
+  formatFileLineToken,
+  isSafeDeliveryAssetUrl,
+  parseStructuredDeliveryPayload,
+  type DeliveredFileItem,
+} from "@/lib/utils/delivery-payload";
+import { compressImageForUpload } from "@/lib/utils/image-compression";
 import { DEFAULT_PAGE_SIZE } from "@/lib/utils/pagination";
 import { parseProductSnapshot } from "@/lib/validation/order";
 
@@ -117,6 +132,12 @@ export function OrdersAdminClient({
   const [approveOrder, setApproveOrder] = useState<AdminOrderListItem | null>(null);
   const [approveRawKeys, setApproveRawKeys] = useState("");
   const [approveDeliveryNote, setApproveDeliveryNote] = useState("");
+  const [approveImages, setApproveImages] = useState<string[]>([]);
+  const [approveFiles, setApproveFiles] = useState<DeliveredFileItem[]>([]);
+  const [approveExternalFileUrl, setApproveExternalFileUrl] = useState("");
+  const [approveExternalFileName, setApproveExternalFileName] = useState("");
+  const [uploadingDeliveryAsset, setUploadingDeliveryAsset] = useState(false);
+  const [deliveryUploadError, setDeliveryUploadError] = useState<string | null>(null);
 
   // Refund Modal
   const [refundOrder, setRefundOrder] = useState<AdminOrderListItem | null>(null);
@@ -160,21 +181,172 @@ export function OrdersAdminClient({
     });
   };
 
+  const resetApproveModal = (nextOrder: AdminOrderListItem | null) => {
+    setApproveOrder(nextOrder);
+    setApproveRawKeys("");
+    setApproveDeliveryNote("");
+    setApproveImages([]);
+    setApproveFiles([]);
+    setApproveExternalFileUrl("");
+    setApproveExternalFileName("");
+    setDeliveryUploadError(null);
+  };
+
+  const handleUploadDeliveryImage = async (files: FileList | null) => {
+    if (!files || files.length === 0) return;
+    setDeliveryUploadError(null);
+    setUploadingDeliveryAsset(true);
+    try {
+      let currentCount = approveImages.length;
+      for (const rawFile of Array.from(files)) {
+        if (currentCount >= 6) {
+          setDeliveryUploadError("Tối đa 6 ảnh bàn giao cho mỗi đơn hàng.");
+          break;
+        }
+        const compressed = await compressImageForUpload(rawFile, {
+          maxDimension: 1280,
+          quality: 0.78,
+        });
+        const fd = new FormData();
+        fd.append("file", compressed);
+        const res = await uploadAdminDeliveryAssetAction(fd);
+        if (!res.ok) {
+          setDeliveryUploadError(res.error);
+          break;
+        }
+        setApproveImages((prev) =>
+          prev.includes(res.url) || prev.length >= 6 ? prev : [...prev, res.url]
+        );
+        currentCount += 1;
+      }
+    } finally {
+      setUploadingDeliveryAsset(false);
+    }
+  };
+
+  const handleUploadDeliveryFile = async (files: FileList | null) => {
+    if (!files || files.length === 0) return;
+    setDeliveryUploadError(null);
+    setUploadingDeliveryAsset(true);
+    try {
+      let currentCount = approveFiles.length;
+      for (const rawFile of Array.from(files)) {
+        if (currentCount >= 4) {
+          setDeliveryUploadError("Tối đa 4 tệp đính kèm cho mỗi đơn hàng.");
+          break;
+        }
+        if (rawFile.size > 4 * 1024 * 1024) {
+          setDeliveryUploadError(
+            "Tệp vượt quá 4MB. Vui lòng up lên Google Drive / Mega rồi dán link ở bên dưới."
+          );
+          break;
+        }
+        const fd = new FormData();
+        fd.append("file", rawFile);
+        const res = await uploadAdminDeliveryAssetAction(fd);
+        if (!res.ok) {
+          setDeliveryUploadError(res.error);
+          break;
+        }
+        setApproveFiles((prev) =>
+          prev.some((f) => f.url === res.url) || prev.length >= 4
+            ? prev
+            : [...prev, { url: res.url, name: res.name || rawFile.name }]
+        );
+        currentCount += 1;
+      }
+    } finally {
+      setUploadingDeliveryAsset(false);
+    }
+  };
+
+  const handleAddExternalDeliveryFile = () => {
+    setDeliveryUploadError(null);
+    const trimmedUrl = approveExternalFileUrl.trim();
+    if (!isSafeDeliveryAssetUrl(trimmedUrl)) {
+      setDeliveryUploadError("Link tệp phải bắt đầu bằng https:// hoặc http://.");
+      return;
+    }
+    if (approveFiles.length >= 4) {
+      setDeliveryUploadError("Tối đa 4 tệp đính kèm cho mỗi đơn hàng.");
+      return;
+    }
+    const displayName =
+      approveExternalFileName.trim() || extractFileNameFromUrl(trimmedUrl);
+    setApproveFiles((prev) =>
+      prev.some((f) => f.url === trimmedUrl)
+        ? prev
+        : [...prev, { url: trimmedUrl, name: displayName }]
+    );
+    setApproveExternalFileUrl("");
+    setApproveExternalFileName("");
+  };
+
+  const handleUploadKeyLineAsset = async (
+    files: FileList | null,
+    mode: "image" | "file"
+  ) => {
+    if (!files || files.length === 0) return;
+    setDeliveryUploadError(null);
+    setUploadingDeliveryAsset(true);
+    try {
+      const addedLines: string[] = [];
+      for (const rawFile of Array.from(files)) {
+        const prepared =
+          mode === "image"
+            ? await compressImageForUpload(rawFile, {
+                maxDimension: 1280,
+                quality: 0.78,
+              })
+            : rawFile;
+        if (prepared.size > 4 * 1024 * 1024) {
+          setDeliveryUploadError(
+            "Tệp vượt quá 4MB. Vui lòng dùng link Google Drive / Mega."
+          );
+          break;
+        }
+        const fd = new FormData();
+        fd.append("file", prepared);
+        const res = await uploadAdminDeliveryAssetAction(fd);
+        if (!res.ok) {
+          setDeliveryUploadError(res.error);
+          break;
+        }
+        addedLines.push(
+          res.kind === "image"
+            ? res.url
+            : formatFileLineToken(res.url, res.name || rawFile.name)
+        );
+      }
+      if (addedLines.length > 0) {
+        setApproveRawKeys((prev) => {
+          const base = prev.trim();
+          return base ? `${base}\n${addedLines.join("\n")}` : addedLines.join("\n");
+        });
+      }
+    } finally {
+      setUploadingDeliveryAsset(false);
+    }
+  };
+
   const handleApproveSubmit = (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();
     if (!approveOrder) return;
     setFeedback(null);
+    const serializedNote = encodeStructuredDeliveryPayload({
+      text: approveDeliveryNote,
+      images: approveImages,
+      files: approveFiles,
+    });
     startTransition(async () => {
       const res = await adminApproveManualOrderAction({
         orderId: approveOrder.id,
         rawKeys: approveRawKeys,
-        deliveryNote: approveDeliveryNote,
+        deliveryNote: serializedNote,
       });
       setFeedback({ type: res.ok ? "success" : "error", text: res.message });
       if (res.ok) {
-        setApproveOrder(null);
-        setApproveRawKeys("");
-        setApproveDeliveryNote("");
+        resetApproveModal(null);
         router.refresh();
       }
     });
@@ -388,7 +560,7 @@ export function OrdersAdminClient({
                           ) : (
                             <Clock className="h-2.5 w-2.5" />
                           )}
-                          <span>{isAuto ? "Tự động" : "Cần tay"}</span>
+                          <span>{isAuto ? "Tự động" : "Thủ công"}</span>
                         </span>
                       </div>
 
@@ -442,9 +614,7 @@ export function OrdersAdminClient({
                             disabled={isPending}
                             onClick={() => {
                               setFeedback(null);
-                              setApproveOrder(order);
-                              setApproveRawKeys("");
-                              setApproveDeliveryNote("");
+                              resetApproveModal(order);
                             }}
                             className="inline-flex items-center gap-1 rounded-lg bg-[#8B5CF6] px-2.5 py-1.5 font-semibold text-white hover:brightness-110 disabled:opacity-50"
                           >
@@ -526,38 +696,98 @@ export function OrdersAdminClient({
               </button>
             </div>
 
-            {inspectOrder.admin_delivery_note && (
-              <div className="rounded-xl border border-emerald-500/25 bg-emerald-500/10 p-3 text-emerald-100">
-                <p className="font-semibold">Lời nhắn bàn giao:</p>
-                <p className="mt-1 whitespace-pre-wrap">{inspectOrder.admin_delivery_note}</p>
-              </div>
-            )}
+            {inspectOrder.admin_delivery_note &&
+              (() => {
+                const parsedInspectNote = parseStructuredDeliveryPayload(
+                  inspectOrder.admin_delivery_note
+                );
+                return (
+                  <div className="space-y-2 rounded-xl border border-emerald-500/25 bg-emerald-500/10 p-3 text-emerald-100">
+                    <p className="font-semibold">Nội dung bàn giao:</p>
+                    {parsedInspectNote.text && (
+                      <p className="whitespace-pre-wrap">{parsedInspectNote.text}</p>
+                    )}
+                    {parsedInspectNote.images.length > 0 && (
+                      <div className="grid grid-cols-3 gap-2 pt-1">
+                        {parsedInspectNote.images.map((imgUrl, idx) => (
+                          <a
+                            key={`${imgUrl}-${idx}`}
+                            href={imgUrl}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="group relative aspect-video overflow-hidden rounded-lg border border-white/15 bg-black/40"
+                          >
+                            {/* eslint-disable-next-line @next/next/no-img-element */}
+                            <img
+                              src={imgUrl}
+                              alt={`Ảnh bàn giao ${idx + 1}`}
+                              className="h-full w-full object-cover transition group-hover:scale-105"
+                            />
+                          </a>
+                        ))}
+                      </div>
+                    )}
+                    {parsedInspectNote.files.length > 0 && (
+                      <div className="flex flex-wrap gap-1.5 pt-1">
+                        {parsedInspectNote.files.map((fileItem, idx) => (
+                          <a
+                            key={`${fileItem.url}-${idx}`}
+                            href={fileItem.url}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            download={fileItem.name}
+                            className="inline-flex items-center gap-1 rounded-lg border border-emerald-400/35 bg-[#09090B] px-2.5 py-1 text-[11px] font-medium text-emerald-200 hover:bg-emerald-500/15"
+                          >
+                            <FileDown className="h-3 w-3" />
+                            <span>{fileItem.name}</span>
+                          </a>
+                        ))}
+                      </div>
+                    )}
+                  </div>
+                );
+              })()}
 
             {inspectError ? (
               <p className="text-red-300">{inspectError}</p>
             ) : inspectedKeys.length === 0 ? (
               <p className="rounded-xl border border-white/10 bg-[#09090B] p-4 text-center text-slate-400">
-                Đơn hàng này không kèm dòng License Key (đơn dịch vụ / giao qua lời nhắn).
+                Đơn hàng này không kèm dòng Key / Tài nguyên riêng (đã giao qua nội dung bàn giao).
               </p>
             ) : (
               <div className="max-h-64 space-y-2 overflow-y-auto rounded-xl border border-white/10 bg-[#09090B] p-3 font-mono">
-                {inspectedKeys.map((k, idx) => (
-                  <div
-                    key={k.key_id}
-                    className="flex items-center justify-between gap-2 rounded-lg border border-white/5 bg-[#121217] px-3 py-2"
-                  >
-                    <span className="break-all text-emerald-300">
-                      {idx + 1}. {k.key_value}
-                    </span>
-                    <button
-                      type="button"
-                      onClick={() => handleCopy(`k-${k.key_id}`, k.key_value)}
-                      className="shrink-0 rounded border border-white/10 px-2 py-0.5 text-[10px] text-slate-300"
+                {inspectedKeys.map((k, idx) => {
+                  const singleItem = classifySingleDeliveredItem(k.key_value);
+                  return (
+                    <div
+                      key={k.key_id}
+                      className="flex items-center justify-between gap-2 rounded-lg border border-white/5 bg-[#121217] px-3 py-2"
                     >
-                      {copiedToken === `k-${k.key_id}` ? "Đã chép" : "Copy"}
-                    </button>
-                  </div>
-                ))}
+                      <div className="min-w-0 flex-1 break-all text-emerald-300">
+                        <span className="mr-1.5 text-slate-500">{idx + 1}.</span>
+                        {singleItem.kind === "file" ? (
+                          <a
+                            href={singleItem.value}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="underline decoration-emerald-400/60 hover:text-white"
+                          >
+                            [Tệp] {singleItem.fileName}
+                          </a>
+                        ) : (
+                          <span>{singleItem.value}</span>
+                        )}
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => handleCopy(`k-${k.key_id}`, singleItem.value)}
+                        className="shrink-0 rounded border border-white/10 px-2 py-0.5 text-[10px] text-slate-300"
+                      >
+                        {copiedToken === `k-${k.key_id}` ? "Đã chép" : "Copy"}
+                      </button>
+                    </div>
+                  );
+                })}
               </div>
             )}
           </div>
@@ -569,17 +799,17 @@ export function OrdersAdminClient({
         <div
           role="dialog"
           aria-modal="true"
-          aria-label="Giao đơn hàng cần tay"
+          aria-label="Giao đơn hàng thủ công"
           className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-4 backdrop-blur-sm"
         >
-          <div className="max-h-[90vh] w-full max-w-lg overflow-y-auto rounded-2xl border border-white/15 bg-[#121217] p-5 text-xs">
+          <div className="max-h-[92vh] w-full max-w-xl overflow-y-auto rounded-2xl border border-white/15 bg-[#121217] p-5 text-xs">
             <div className="mb-3 flex items-center justify-between border-b border-white/10 pb-3">
               <h3 className="text-base font-bold text-[#FAFAFA]">
                 Giao đơn {approveOrder.order_code}
               </h3>
               <button
                 type="button"
-                onClick={() => setApproveOrder(null)}
+                onClick={() => resetApproveModal(null)}
                 className="rounded-lg p-1 text-slate-400 hover:bg-white/10"
               >
                 <X className="h-4 w-4" />
@@ -587,7 +817,7 @@ export function OrdersAdminClient({
             </div>
 
             <form onSubmit={handleApproveSubmit} className="space-y-3.5">
-              <div className="space-y-1 rounded-xl border border-white/10 bg-[#09090B] p-3">
+              <div className="space-y-2 rounded-xl border border-white/10 bg-[#09090B] p-3">
                 <p>
                   <span className="text-slate-400">Khách:</span>{" "}
                   <span className="font-mono text-white">{approveOrder.buyerEmail}</span>
@@ -598,37 +828,121 @@ export function OrdersAdminClient({
                     {approveOrder.productName} (×{approveOrder.quantity})
                   </strong>
                 </p>
-                {extractServiceInputEntries(approveOrder).map(([k, v]) => (
-                  <p key={k} className="font-mono text-cyan-200">
-                    {k}: {v}
-                  </p>
-                ))}
+                {extractServiceInputEntries(approveOrder).length > 0 && (
+                  <div className="space-y-1.5 border-t border-white/10 pt-2">
+                    <p className="text-[11px] font-semibold text-cyan-300">
+                      Thông tin khách gửi để xử lý:
+                    </p>
+                    {extractServiceInputEntries(approveOrder).map(([k, v]) => (
+                      <div
+                        key={k}
+                        className="flex items-center justify-between gap-2 rounded-lg border border-cyan-500/20 bg-[#121217] px-2.5 py-1.5"
+                      >
+                        <p className="min-w-0 flex-1 break-all font-mono text-cyan-200">
+                          <span className="text-slate-400">{k}:</span> {v}
+                        </p>
+                        <button
+                          type="button"
+                          onClick={() => handleCopy(`modal-svc-${k}`, v)}
+                          className="inline-flex shrink-0 items-center gap-1 rounded border border-white/10 bg-[#09090B] px-2 py-0.5 text-[10px] text-slate-200 hover:border-cyan-400/40"
+                        >
+                          {copiedToken === `modal-svc-${k}` ? (
+                            <>
+                              <Check className="h-3 w-3 text-emerald-400" />
+                              <span>Đã chép</span>
+                            </>
+                          ) : (
+                            <>
+                              <Copy className="h-3 w-3" />
+                              <span>Copy</span>
+                            </>
+                          )}
+                        </button>
+                      </div>
+                    ))}
+                  </div>
+                )}
                 {approveOrder.customer_note && (
-                  <p className="text-blue-200">Ghi chú khách: {approveOrder.customer_note}</p>
+                  <div className="flex items-center justify-between gap-2 rounded-lg border border-blue-500/20 bg-[#121217] px-2.5 py-1.5">
+                    <p className="min-w-0 flex-1 break-words text-blue-200">
+                      <span className="text-slate-400">Ghi chú khách:</span>{" "}
+                      {approveOrder.customer_note}
+                    </p>
+                    <button
+                      type="button"
+                      onClick={() =>
+                        handleCopy("modal-cust-note", approveOrder.customer_note ?? "")
+                      }
+                      className="inline-flex shrink-0 items-center gap-1 rounded border border-white/10 bg-[#09090B] px-2 py-0.5 text-[10px] text-slate-200 hover:border-blue-400/40"
+                    >
+                      {copiedToken === "modal-cust-note" ? (
+                        <>
+                          <Check className="h-3 w-3 text-emerald-400" />
+                          <span>Đã chép</span>
+                        </>
+                      ) : (
+                        <>
+                          <Copy className="h-3 w-3" />
+                          <span>Copy</span>
+                        </>
+                      )}
+                    </button>
+                  </div>
                 )}
               </div>
 
-              <div className="space-y-1">
-                <label className="block font-medium text-slate-200">
-                  Key / Tài khoản bàn giao (mỗi dòng 1 mã — tùy chọn)
-                </label>
+              <div className="space-y-1.5">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <label className="font-medium text-slate-200">
+                    Key / Chữ / Link / Dữ liệu riêng (mỗi dòng 1 mục — tùy chọn)
+                  </label>
+                  <div className="flex items-center gap-1.5">
+                    <label className="inline-flex cursor-pointer items-center gap-1 rounded-lg border border-white/10 bg-[#09090B] px-2 py-1 text-[11px] text-slate-300 hover:border-[#8B5CF6]/50">
+                      <ImagePlus className="h-3 w-3 text-cyan-300" />
+                      <span>+ Ảnh</span>
+                      <input
+                        type="file"
+                        accept="image/*"
+                        disabled={uploadingDeliveryAsset}
+                        onChange={(e) => {
+                          void handleUploadKeyLineAsset(e.target.files, "image");
+                          e.target.value = "";
+                        }}
+                        className="sr-only"
+                      />
+                    </label>
+                    <label className="inline-flex cursor-pointer items-center gap-1 rounded-lg border border-white/10 bg-[#09090B] px-2 py-1 text-[11px] text-slate-300 hover:border-[#8B5CF6]/50">
+                      <Paperclip className="h-3 w-3 text-emerald-300" />
+                      <span>+ Tệp</span>
+                      <input
+                        type="file"
+                        disabled={uploadingDeliveryAsset}
+                        onChange={(e) => {
+                          void handleUploadKeyLineAsset(e.target.files, "file");
+                          e.target.value = "";
+                        }}
+                        className="sr-only"
+                      />
+                    </label>
+                  </div>
+                </div>
                 <textarea
-                  rows={3}
+                  rows={2}
                   value={approveRawKeys}
                   onChange={(e) => setApproveRawKeys(e.target.value)}
-                  placeholder="Dán Key hoặc thông tin tài khoản tại đây (bỏ trống nếu là dịch vụ)..."
+                  placeholder="Dán Key, chữ, số, link hoặc nhấn + Ảnh / + Tệp (bỏ trống nếu trả kết quả ở ô bên dưới)..."
                   className="w-full rounded-xl border border-white/10 bg-[#09090B] px-3 py-2 font-mono text-[#FAFAFA]"
                 />
               </div>
 
               <div className="space-y-1.5">
                 <label className="block font-medium text-slate-200">
-                  Lời nhắn / Kết quả gửi khách
+                  Kết quả / Lời nhắn trả khách (Chữ, số, link, hướng dẫn)
                 </label>
                 <div className="flex flex-wrap gap-1.5">
                   {[
-                    "Đã xử lý xong đơn hàng, cảm ơn bạn đã ủng hộ!",
-                    "Đã gửi Key kèm hướng dẫn kích hoạt, vui lòng kiểm tra.",
+                    "Đã xử lý xong đơn hàng, kiểm tra kết quả bên dưới nhé!",
+                    "Đã hoàn tất bàn giao tài nguyên & hướng dẫn sử dụng.",
                   ].map((tpl) => (
                     <button
                       key={tpl}
@@ -636,31 +950,167 @@ export function OrdersAdminClient({
                       onClick={() => setApproveDeliveryNote(tpl)}
                       className="rounded-lg border border-white/10 bg-[#09090B] px-2.5 py-1 text-[11px] text-slate-300 hover:border-[#8B5CF6]/50"
                     >
-                      + {tpl.slice(0, 38)}...
+                      + {tpl.slice(0, 36)}...
                     </button>
                   ))}
                 </div>
                 <textarea
                   rows={3}
-                  maxLength={1000}
+                  maxLength={2500}
                   value={approveDeliveryNote}
                   onChange={(e) => setApproveDeliveryNote(e.target.value)}
-                  placeholder="Nhập hướng dẫn hoặc ghi chú kết quả..."
+                  placeholder="Nhập chữ, số, tài khoản hoặc hướng dẫn bàn giao..."
                   className="w-full rounded-xl border border-white/10 bg-[#09090B] px-3 py-2 text-[#FAFAFA]"
                 />
+              </div>
+
+              {/* Attach Images & Files to delivery output */}
+              <div className="space-y-2.5 rounded-xl border border-white/10 bg-[#09090B] p-3">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <span className="font-medium text-slate-200">
+                    Đính kèm Ảnh &amp; Tệp bàn giao (Tối ưu Supabase Free)
+                  </span>
+                  <span className="text-[11px] text-slate-400">
+                    Ảnh tự nén WebP · Tệp ≤ 4MB
+                  </span>
+                </div>
+
+                {deliveryUploadError && (
+                  <p role="alert" className="text-[11px] text-red-300">
+                    {deliveryUploadError}
+                  </p>
+                )}
+
+                <div className="flex flex-wrap gap-2">
+                  <label className="inline-flex cursor-pointer items-center gap-1.5 rounded-lg border border-cyan-500/35 bg-cyan-500/10 px-3 py-1.5 text-[11px] font-medium text-cyan-200 hover:bg-cyan-500/20">
+                    <ImagePlus className="h-3.5 w-3.5" />
+                    <span>
+                      {uploadingDeliveryAsset
+                        ? "Đang tải..."
+                        : `Tải ảnh kết quả (${approveImages.length}/6)`}
+                    </span>
+                    <input
+                      type="file"
+                      accept="image/*"
+                      multiple
+                      disabled={uploadingDeliveryAsset || approveImages.length >= 6}
+                      onChange={(e) => {
+                        void handleUploadDeliveryImage(e.target.files);
+                        e.target.value = "";
+                      }}
+                      className="sr-only"
+                    />
+                  </label>
+
+                  <label className="inline-flex cursor-pointer items-center gap-1.5 rounded-lg border border-emerald-500/35 bg-emerald-500/10 px-3 py-1.5 text-[11px] font-medium text-emerald-200 hover:bg-emerald-500/20">
+                    <Paperclip className="h-3.5 w-3.5" />
+                    <span>Tải tệp ≤ 4MB ({approveFiles.length}/4)</span>
+                    <input
+                      type="file"
+                      multiple
+                      disabled={uploadingDeliveryAsset || approveFiles.length >= 4}
+                      onChange={(e) => {
+                        void handleUploadDeliveryFile(e.target.files);
+                        e.target.value = "";
+                      }}
+                      className="sr-only"
+                    />
+                  </label>
+                </div>
+
+                {approveImages.length > 0 && (
+                  <div className="grid grid-cols-3 gap-2">
+                    {approveImages.map((imgUrl, idx) => (
+                      <div
+                        key={`${imgUrl}-${idx}`}
+                        className="group relative aspect-video overflow-hidden rounded-lg border border-white/15 bg-black/40"
+                      >
+                        {/* eslint-disable-next-line @next/next/no-img-element */}
+                        <img
+                          src={imgUrl}
+                          alt={`Ảnh bàn giao ${idx + 1}`}
+                          className="h-full w-full object-cover"
+                        />
+                        <button
+                          type="button"
+                          aria-label={`Xóa ảnh ${idx + 1}`}
+                          onClick={() =>
+                            setApproveImages((prev) =>
+                              prev.filter((_, i) => i !== idx)
+                            )
+                          }
+                          className="absolute right-1 top-1 rounded bg-black/75 p-1 text-red-300 hover:bg-red-500 hover:text-white"
+                        >
+                          <Trash2 className="h-3 w-3" />
+                        </button>
+                      </div>
+                    ))}
+                  </div>
+                )}
+
+                {approveFiles.length > 0 && (
+                  <div className="space-y-1.5">
+                    {approveFiles.map((fileItem, idx) => (
+                      <div
+                        key={`${fileItem.url}-${idx}`}
+                        className="flex items-center justify-between gap-2 rounded-lg border border-white/10 bg-[#121217] px-2.5 py-1.5"
+                      >
+                        <span className="truncate font-mono text-[11px] text-emerald-200">
+                          {fileItem.name}
+                        </span>
+                        <button
+                          type="button"
+                          onClick={() =>
+                            setApproveFiles((prev) =>
+                              prev.filter((_, i) => i !== idx)
+                            )
+                          }
+                          className="shrink-0 text-red-300 hover:text-red-200"
+                        >
+                          <Trash2 className="h-3.5 w-3.5" />
+                        </button>
+                      </div>
+                    ))}
+                  </div>
+                )}
+
+                <div className="grid gap-1.5 pt-1 sm:grid-cols-[1fr_140px_auto]">
+                  <input
+                    type="url"
+                    value={approveExternalFileUrl}
+                    onChange={(e) => setApproveExternalFileUrl(e.target.value)}
+                    placeholder="Hoặc dán link Drive / Mega cho tệp lớn (>4MB)..."
+                    className="rounded-lg border border-white/10 bg-[#121217] px-2.5 py-1.5 text-[11px] text-white"
+                  />
+                  <input
+                    type="text"
+                    value={approveExternalFileName}
+                    onChange={(e) => setApproveExternalFileName(e.target.value)}
+                    placeholder="Tên tệp (tuỳ chọn)"
+                    className="rounded-lg border border-white/10 bg-[#121217] px-2.5 py-1.5 text-[11px] text-white"
+                  />
+                  <button
+                    type="button"
+                    onClick={handleAddExternalDeliveryFile}
+                    disabled={approveFiles.length >= 4}
+                    className="rounded-lg border border-white/15 bg-white/5 px-2.5 py-1.5 text-[11px] font-medium text-slate-200 hover:bg-white/10 disabled:opacity-50"
+                  >
+                    + Link
+                  </button>
+                </div>
               </div>
 
               <div className="flex justify-end gap-2 pt-2">
                 <button
                   type="button"
-                  onClick={() => setApproveOrder(null)}
+                  onClick={() => resetApproveModal(null)}
                   className="rounded-xl border border-white/10 px-4 py-2 text-slate-300"
                 >
                   Hủy
                 </button>
                 <button
                   type="submit"
-                  disabled={isPending}
+                  disabled={isPending || uploadingDeliveryAsset}
                   className="inline-flex items-center gap-1.5 rounded-xl bg-[#8B5CF6] px-4 py-2 font-semibold text-white hover:brightness-110 disabled:opacity-50"
                 >
                   <Send className="h-3.5 w-3.5" />

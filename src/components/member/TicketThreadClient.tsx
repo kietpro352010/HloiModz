@@ -23,6 +23,7 @@ import {
   TicketAttachmentBubble,
   TicketImageAttachmentControl,
 } from "@/components/member/TicketImageAttachmentControl";
+import { compressImageForUpload } from "@/lib/utils/image-compression";
 import { MAX_TICKET_IMAGE_BYTES } from "@/lib/utils/ticket-image";
 import {
   TicketCategoryBadge,
@@ -259,8 +260,12 @@ export function TicketThreadClient({
                     setErrorMsg("Ảnh dán vào phải nhỏ hơn 5MB.");
                     return;
                   }
+                  const prepared = await compressImageForUpload(file, {
+                    maxDimension: 1280,
+                    quality: 0.78,
+                  });
                   const fd = new FormData();
-                  fd.append("file", file);
+                  fd.append("file", prepared);
                   const res = await uploadTicketImageAction(fd);
                   if (res.ok) {
                     setAttachmentUrl(res.url);

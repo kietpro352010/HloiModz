@@ -14,6 +14,7 @@ import { useState, useTransition } from "react";
 import { createTicketAction } from "@/app/(member)/tickets/actions";
 import { uploadTicketImageAction } from "@/app/(member)/tickets/upload-action";
 import { TicketImageAttachmentControl } from "@/components/member/TicketImageAttachmentControl";
+import { compressImageForUpload } from "@/lib/utils/image-compression";
 import { MAX_TICKET_IMAGE_BYTES } from "@/lib/utils/ticket-image";
 import {
   TicketCategoryBadge,
@@ -109,8 +110,12 @@ export function MemberTicketsClient({
           setErrorMsg("Ảnh dán vào phải nhỏ hơn 5MB.");
           return;
         }
+        const prepared = await compressImageForUpload(file, {
+          maxDimension: 1280,
+          quality: 0.78,
+        });
         const formData = new FormData();
-        formData.append("file", file);
+        formData.append("file", prepared);
         const res = await uploadTicketImageAction(formData);
         if (res.ok) {
           setAttachmentUrl(res.url);

@@ -208,6 +208,37 @@ export async function adminRejectManualDepositAction(
       return { ok: false, message: mapRpcErrorToVietnamese(error) };
     }
 
+    // Fallback notification delivery when live DB hasn't yet run SQL migration 0018
+    const adminClient = tryCreateAdminClient();
+    if (adminClient) {
+      const { data: depRow } = await adminClient
+        .from("deposits")
+        .select("user_id, amount, app_trans_id")
+        .eq("id", parsed.data.depositId)
+        .maybeSingle();
+
+      if (depRow?.user_id) {
+        const fiveSecondsAgo = new Date(Date.now() - 5_000).toISOString();
+        const { count } = await adminClient
+          .from("user_notifications")
+          .select("id", { count: "exact", head: true })
+          .eq("user_id", depRow.user_id)
+          .eq("kind", "deposit")
+          .ilike("title", "%không được duyệt%")
+          .gte("created_at", fiveSecondsAgo);
+
+        if (!count || count === 0) {
+          await adminClient.from("user_notifications").insert({
+            user_id: depRow.user_id,
+            kind: "deposit",
+            title: `Yêu cầu nạp ${Number(depRow.amount ?? 0).toLocaleString("vi-VN")} ₫ không được duyệt`,
+            body: `Lý do: ${parsed.data.reason.trim().slice(0, 180)}`,
+            href: "/deposit",
+          });
+        }
+      }
+    }
+
     revalidatePath("/admin/transactions");
     revalidatePath("/admin");
     revalidatePath("/admin/users");

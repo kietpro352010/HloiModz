@@ -41,9 +41,9 @@ async function StoreHeaderDesktopAuth() {
     if (supabase) {
       const { data } = await supabase
         .from("user_notifications")
-        .select("*")
+        .select("id, user_id, kind, title, body, href, is_read, created_at")
         .order("created_at", { ascending: false })
-        .limit(12);
+        .limit(15);
       notifications = data ?? [];
     }
   }

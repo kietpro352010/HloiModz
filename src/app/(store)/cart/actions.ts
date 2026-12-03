@@ -21,7 +21,10 @@ import {
   parseVolumeTiers,
   resolveEffectiveUnitPriceClient,
 } from "@/lib/utils/credential-format";
-import { isFixedAutoProduct } from "@/lib/utils/product-media";
+import {
+  getRemainingStockLimit,
+  isFixedAutoProduct,
+} from "@/lib/utils/product-media";
 import { mapRpcErrorToVietnamese } from "@/lib/utils/errors";
 import { checkRateLimit, getClientIp } from "@/lib/utils/rate-limit";
 import { escapeIlikePattern } from "@/lib/utils/store-search";
@@ -377,6 +380,7 @@ export interface SyncCartProductSnapshot {
   allowPreorder: boolean;
   availableKeys: number;
   autoDeliveryKind?: "key_pool" | "fixed";
+  hasFiniteStock?: boolean;
   isAvailable: boolean;
   unavailableReason: string | null;
 }
@@ -403,14 +407,50 @@ export async function syncCartProductsAction(
     return { ok: false, items: [], missingIds: [] };
   }
 
-  const { data, error } = await client
+  let data: Array<{
+    id: string;
+    slug: string;
+    name: string;
+    thumbnail_url: string | null;
+    product_mode: ProductMode | null;
+    operational_status: string | null;
+    is_on_sale: boolean;
+    available_keys: number | null;
+    stock_limit?: number | null;
+    price: number;
+    flash_sale_price: number | null;
+    flash_sale_ends_at: string | null;
+    volume_tiers: Json;
+    service_fields: Json;
+    sla_hours: number | null;
+    sla_label: string | null;
+    allow_preorder: boolean;
+    product_specs?: Json;
+  }> | null = null;
+
+  const primaryRes = await client
     .from("products_public")
     .select(
-      "id, slug, name, thumbnail_url, product_mode, operational_status, is_on_sale, available_keys, price, flash_sale_price, flash_sale_ends_at, volume_tiers, service_fields, sla_hours, sla_label, allow_preorder, product_specs"
+      "id, slug, name, thumbnail_url, product_mode, operational_status, is_on_sale, available_keys, stock_limit, price, flash_sale_price, flash_sale_ends_at, volume_tiers, service_fields, sla_hours, sla_label, allow_preorder, product_specs"
     )
     .in("id", uniqueIds);
 
-  if (error || !data) {
+  if (primaryRes.error) {
+    const fallbackRes = await client
+      .from("products_public")
+      .select(
+        "id, slug, name, thumbnail_url, product_mode, operational_status, is_on_sale, available_keys, price, flash_sale_price, flash_sale_ends_at, volume_tiers, service_fields, sla_hours, sla_label, allow_preorder, product_specs"
+      )
+      .in("id", uniqueIds);
+    if (fallbackRes.error || !fallbackRes.data) {
+      return { ok: false, items: [], missingIds: [] };
+    }
+    data = fallbackRes.data;
+  } else {
+    data = primaryRes.data;
+  }
+
+  if (!data) {
     return { ok: false, items: [], missingIds: [] };
   }
 
@@ -445,9 +485,13 @@ export async function syncCartProductsAction(
     const opStatus = row.operational_status ?? "working";
     const isFixedAuto = isFixedAutoProduct(row);
     const allowPreorder = row.allow_preorder === true && !isFixedAuto;
-    const availableKeys = isFixedAuto
-      ? Math.max(Number(row.available_keys ?? 0), 999)
-      : Number(row.available_keys ?? 0);
+    const finiteStock = getRemainingStockLimit(row);
+    const availableKeys =
+      finiteStock !== null
+        ? finiteStock
+        : isFixedAuto
+          ? Math.max(Number(row.available_keys ?? 0), 999)
+          : Number(row.available_keys ?? 0);
     let isAvailable = true;
     let unavailableReason: string | null = null;
 
@@ -457,6 +501,9 @@ export async function syncCartProductsAction(
     } else if (!row.is_on_sale) {
       isAvailable = false;
       unavailableReason = "Sản phẩm tạm ngừng kinh doanh.";
+    } else if (finiteStock !== null && finiteStock < 1) {
+      isAvailable = false;
+      unavailableReason = "Sản phẩm tạm hết suất nhận đơn.";
     } else if (
       mode === "paid_auto" &&
       !isFixedAuto &&
@@ -484,6 +531,7 @@ export async function syncCartProductsAction(
       allowPreorder,
       availableKeys,
       autoDeliveryKind: isFixedAuto ? "fixed" : "key_pool",
+      hasFiniteStock: finiteStock !== null,
       isAvailable,
       unavailableReason,
     });

@@ -8,6 +8,8 @@ import {
   Eye,
   EyeOff,
   FileDown,
+  FileText,
+  Image as ImageIcon,
   KeyRound,
   Wrench,
 } from "lucide-react";
@@ -15,6 +17,10 @@ import { useState } from "react";
 import { TactileCopyIcon } from "@/components/motion/MotionPrimitives";
 import type { OrderKeyRow } from "@/lib/supabase/types";
 import { parseStructuredCredential } from "@/lib/utils/credential-format";
+import {
+  classifySingleDeliveredItem,
+  parseStructuredDeliveryPayload,
+} from "@/lib/utils/delivery-payload";
 
 export interface OrderDeliveryVaultEntry {
   orderCode: string;
@@ -56,10 +62,25 @@ export function buildOrderTxtContent(entries: OrderDeliveryVaultEntry[]): string
     }
     if (entry.keys.length > 0) {
       entry.keys.forEach((k, idx) => {
-        lines.push(`  [${idx + 1}] ${k.key_value}`);
+        const single = classifySingleDeliveredItem(k.key_value);
+        if (single.kind === "file") {
+          lines.push(`  [${idx + 1}] [Tệp: ${single.fileName}] ${single.value}`);
+        } else {
+          lines.push(`  [${idx + 1}] ${single.value}`);
+        }
       });
-    } else if (entry.adminDeliveryNote) {
-      lines.push(`  Ban giao: ${entry.adminDeliveryNote}`);
+    }
+    if (entry.adminDeliveryNote) {
+      const parsedNote = parseStructuredDeliveryPayload(entry.adminDeliveryNote);
+      if (parsedNote.text) {
+        lines.push(`  Ban giao: ${parsedNote.text}`);
+      }
+      parsedNote.images.forEach((imgUrl, idx) => {
+        lines.push(`  Anh ${idx + 1}: ${imgUrl}`);
+      });
+      parsedNote.files.forEach((f) => {
+        lines.push(`  Tep (${f.name}): ${f.url}`);
+      });
     }
     lines.push("");
   }
@@ -211,6 +232,92 @@ export function OrderInlineDeliveryPanel({
       {entry.keys.length > 0 && (
         <div className="space-y-2">
           {entry.keys.map((item, idx) => {
+            const single = classifySingleDeliveredItem(item.key_value);
+
+            if (single.kind === "image") {
+              return (
+                <div
+                  key={item.key_id}
+                  className="space-y-2 rounded-lg border border-cyan-500/25 bg-[var(--bg-secondary)] p-2.5"
+                >
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <span className="inline-flex items-center gap-1.5 text-[11px] font-semibold text-cyan-200">
+                      <ImageIcon className="h-3.5 w-3.5" aria-hidden="true" />
+                      <span>Ảnh bàn giao #{idx + 1}</span>
+                    </span>
+                    <div className="flex items-center gap-1.5">
+                      <a
+                        href={single.value}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="inline-flex items-center gap-1 rounded-md border border-white/10 bg-[var(--bg-primary)] px-2 py-1 text-[11px] text-slate-200 hover:border-cyan-400/50"
+                      >
+                        <ExternalLink className="h-3 w-3" aria-hidden="true" />
+                        <span>Mở ảnh</span>
+                      </a>
+                      <button
+                        type="button"
+                        onClick={() => void handleCopy(single.value, item.key_id)}
+                        className="inline-flex items-center gap-1 rounded-md border border-white/10 bg-[var(--bg-primary)] px-2 py-1 text-[11px] text-slate-200 hover:border-[var(--accent-primary)]/50"
+                      >
+                        {copiedId === item.key_id ? "Đã chép link" : "Copy link"}
+                      </button>
+                    </div>
+                  </div>
+                  <a
+                    href={single.value}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="block max-w-xs overflow-hidden rounded-lg border border-white/10 bg-black/40"
+                  >
+                    {/* eslint-disable-next-line @next/next/no-img-element */}
+                    <img
+                      src={single.value}
+                      alt={`Ảnh bàn giao ${idx + 1}`}
+                      className="max-h-48 w-full object-contain"
+                    />
+                  </a>
+                </div>
+              );
+            }
+
+            if (single.kind === "file") {
+              return (
+                <div
+                  key={item.key_id}
+                  className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-emerald-500/25 bg-[var(--bg-secondary)] px-3 py-2"
+                >
+                  <div className="min-w-0 flex-1">
+                    <span className="mr-2 font-mono text-[10px] text-slate-500">
+                      #{idx + 1}
+                    </span>
+                    <span className="break-all font-mono font-semibold text-emerald-200">
+                      {single.fileName}
+                    </span>
+                  </div>
+                  <div className="flex shrink-0 items-center gap-1.5">
+                    <a
+                      href={single.value}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      download={single.fileName}
+                      className="inline-flex items-center gap-1 rounded-lg border border-emerald-500/35 bg-emerald-500/15 px-2.5 py-1 text-[11px] font-semibold text-emerald-200 hover:bg-emerald-500/25"
+                    >
+                      <Download className="h-3 w-3" aria-hidden="true" />
+                      <span>Tải tệp</span>
+                    </a>
+                    <button
+                      type="button"
+                      onClick={() => void handleCopy(single.value, item.key_id)}
+                      className="inline-flex items-center gap-1 rounded-lg border border-white/10 bg-[var(--bg-primary)] px-2 py-1 text-[11px] text-zinc-200"
+                    >
+                      {copiedId === item.key_id ? "Đã chép" : "Copy"}
+                    </button>
+                  </div>
+                </div>
+              );
+            }
+
             const parsed = parseStructuredCredential(item.key_value);
             if (!parsed.isStructured) {
               return (
@@ -342,14 +449,85 @@ export function OrderInlineDeliveryPanel({
         </div>
       )}
 
-      {entry.adminDeliveryNote && (
-        <div className="rounded-lg border border-emerald-500/20 bg-emerald-500/10 p-2.5 text-emerald-100">
-          <p className="font-semibold text-emerald-300">
-            Kết quả bàn giao từ Admin:
-          </p>
-          <p className="mt-0.5 whitespace-pre-wrap">{entry.adminDeliveryNote}</p>
-        </div>
-      )}
+      {entry.adminDeliveryNote &&
+        (() => {
+          const parsedNote = parseStructuredDeliveryPayload(entry.adminDeliveryNote);
+          const hasAnyNoteContent =
+            Boolean(parsedNote.text) ||
+            parsedNote.images.length > 0 ||
+            parsedNote.files.length > 0;
+          if (!hasAnyNoteContent) return null;
+
+          return (
+            <div className="space-y-2 rounded-lg border border-emerald-500/20 bg-emerald-500/10 p-2.5 text-emerald-100">
+              <div className="flex items-center justify-between gap-2">
+                <p className="inline-flex items-center gap-1.5 font-semibold text-emerald-300">
+                  <FileText className="h-3.5 w-3.5" aria-hidden="true" />
+                  <span>Kết quả bàn giao từ Admin</span>
+                </p>
+                {parsedNote.text && (
+                  <button
+                    type="button"
+                    onClick={() =>
+                      void handleCopy(parsedNote.text, `note-${entry.orderCode}`)
+                    }
+                    className="inline-flex items-center gap-1 rounded border border-emerald-400/30 bg-black/25 px-2 py-0.5 text-[10px] text-emerald-100 hover:bg-black/40"
+                  >
+                    <Copy className="h-2.5 w-2.5" aria-hidden="true" />
+                    <span>
+                      {copiedId === `note-${entry.orderCode}` ? "Đã chép" : "Copy chữ"}
+                    </span>
+                  </button>
+                )}
+              </div>
+
+              {parsedNote.text && (
+                <p className="whitespace-pre-wrap break-words text-xs leading-relaxed">
+                  {parsedNote.text}
+                </p>
+              )}
+
+              {parsedNote.images.length > 0 && (
+                <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
+                  {parsedNote.images.map((imgUrl, idx) => (
+                    <a
+                      key={`${imgUrl}-${idx}`}
+                      href={imgUrl}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="group relative aspect-video overflow-hidden rounded-lg border border-white/15 bg-black/40"
+                    >
+                      {/* eslint-disable-next-line @next/next/no-img-element */}
+                      <img
+                        src={imgUrl}
+                        alt={`Ảnh kết quả ${idx + 1}`}
+                        className="h-full w-full object-cover transition group-hover:scale-105"
+                      />
+                    </a>
+                  ))}
+                </div>
+              )}
+
+              {parsedNote.files.length > 0 && (
+                <div className="flex flex-wrap gap-1.5 pt-0.5">
+                  {parsedNote.files.map((fileItem, idx) => (
+                    <a
+                      key={`${fileItem.url}-${idx}`}
+                      href={fileItem.url}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      download={fileItem.name}
+                      className="inline-flex items-center gap-1.5 rounded-lg border border-emerald-400/35 bg-[var(--bg-primary)] px-2.5 py-1 text-[11px] font-semibold text-emerald-200 hover:bg-emerald-500/20"
+                    >
+                      <Download className="h-3 w-3" aria-hidden="true" />
+                      <span>{fileItem.name}</span>
+                    </a>
+                  ))}
+                </div>
+              )}
+            </div>
+          );
+        })()}
     </div>
   );
 }

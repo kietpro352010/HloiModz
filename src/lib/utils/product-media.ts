@@ -46,7 +46,7 @@ export interface ProductMediaItem {
 export function parseProductGalleryUrls(
   raw: unknown,
   thumbnailUrl?: string | null,
-  limit = 12
+  limit = 8
 ): string[] {
   const urls: string[] = [];
   if (isSafeProductImageUrl(thumbnailUrl)) {
@@ -72,7 +72,7 @@ export function parseProductMediaItems(
   rawGallery: unknown,
   thumbnailUrl?: string | null,
   previewVideoUrl?: string | null,
-  limit = 12
+  limit = 8
 ): ProductMediaItem[] {
   const items: ProductMediaItem[] = [];
   const seen = new Set<string>();
@@ -120,8 +120,17 @@ export function parseProductSpecs(raw: unknown): ProductSpecsConfig {
       ? rawVideo.trim()
       : null;
 
+  const rawStockLimit = obj.stock_limit;
+  const stockLimit =
+    typeof rawStockLimit === "number" &&
+    Number.isInteger(rawStockLimit) &&
+    rawStockLimit >= 0
+      ? rawStockLimit
+      : null;
+
   return {
     auto_delivery_kind: obj.auto_delivery_kind === "fixed" ? "fixed" : "key_pool",
+    stock_limit: stockLimit,
     preview_video_url: previewVideoUrl,
     key_type: readStr("key_type", 120),
     duration_label: readStr("duration_label", 120),
@@ -141,6 +150,32 @@ export function isFixedAutoProduct(product: {
     (product.product_mode ?? "paid_auto") === "paid_auto" &&
     parseProductSpecs(product.product_specs).auto_delivery_kind === "fixed"
   );
+}
+
+export function isProductFiniteStockMode(product: {
+  product_mode?: string | null;
+  product_specs?: unknown;
+}): boolean {
+  const mode = product.product_mode ?? "paid_auto";
+  if (mode === "paid_manual" || mode === "service") return true;
+  if (mode === "paid_auto") {
+    return parseProductSpecs(product.product_specs).auto_delivery_kind === "fixed";
+  }
+  return false;
+}
+
+export function getRemainingStockLimit(product: {
+  product_mode?: string | null;
+  stock_limit?: number | null;
+  product_specs?: unknown;
+}): number | null {
+  if (!isProductFiniteStockMode(product)) {
+    return null;
+  }
+  if (typeof product.stock_limit === "number" && Number.isInteger(product.stock_limit)) {
+    return Math.max(0, product.stock_limit);
+  }
+  return parseProductSpecs(product.product_specs).stock_limit ?? null;
 }
 
 export interface ResolvedBuyerProductSpecs {

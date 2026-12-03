@@ -26,6 +26,7 @@ import {
   resolveEffectiveUnitPriceClient,
 } from "@/lib/utils/credential-format";
 import {
+  getRemainingStockLimit,
   isFixedAutoProduct,
   isSafeProductImageUrl,
   parseProductGalleryUrls,
@@ -54,6 +55,9 @@ export function ProductCard({
   const isManualMode = mode === "paid_manual";
   const isServiceMode = mode === "service";
   const isFixedAuto = isFixedAutoProduct(product);
+  const finiteStock = getRemainingStockLimit(product);
+  const effectiveStock =
+    finiteStock !== null ? finiteStock : product.available_keys;
   const allowPreorder = !isFixedAuto && product.allow_preorder === true;
   const isPreorderReady =
     mode === "paid_auto" &&
@@ -66,8 +70,10 @@ export function ProductCard({
     ? false
     : mode === "paid_auto"
       ? product.is_on_sale &&
-        (isFixedAuto || product.available_keys >= 1 || allowPreorder)
-      : product.is_on_sale;
+        (isFixedAuto
+          ? finiteStock === null || finiteStock >= 1
+          : product.available_keys >= 1 || allowPreorder)
+      : product.is_on_sale && (finiteStock === null || finiteStock >= 1);
 
   const resolvedPrice = resolveEffectiveUnitPriceClient(
     product,
@@ -261,24 +267,36 @@ export function ProductCard({
             ) : isServiceMode ? (
               <span
                 className={
-                  product.is_on_sale
-                    ? "inline-flex items-center gap-1 rounded-full border border-cyan-500/35 bg-cyan-500/10 px-2 py-0.5 text-[11px] font-medium text-cyan-200"
+                  isAvailable
+                    ? "inline-flex items-center gap-1 rounded-full border border-cyan-500/35 bg-cyan-500/10 px-2 py-0.5 text-[11px] font-medium text-cyan-200 tabular-nums"
                     : "inline-flex items-center gap-1 rounded-full border border-rose-500/30 bg-rose-500/10 px-2 py-0.5 text-[11px] font-medium text-rose-300"
                 }
               >
                 <Wrench className="h-3 w-3" aria-hidden="true" />
-                {product.is_on_sale ? "Dịch vụ" : "Tạm ngưng"}
+                {!product.is_on_sale
+                  ? "Tạm ngưng"
+                  : !isAvailable
+                    ? "Hết suất"
+                    : finiteStock !== null
+                      ? `Còn ${finiteStock} suất`
+                      : "Thủ công"}
               </span>
             ) : isManualMode ? (
               <span
                 className={
-                  product.is_on_sale
-                    ? "inline-flex items-center gap-1 rounded-full border border-sky-500/30 bg-sky-500/10 px-2 py-0.5 text-[11px] font-medium text-sky-300"
+                  isAvailable
+                    ? "inline-flex items-center gap-1 rounded-full border border-sky-500/30 bg-sky-500/10 px-2 py-0.5 text-[11px] font-medium text-sky-300 tabular-nums"
                     : "inline-flex items-center gap-1 rounded-full border border-rose-500/30 bg-rose-500/10 px-2 py-0.5 text-[11px] font-medium text-rose-300"
                 }
               >
                 <ClipboardCheck className="h-3 w-3" aria-hidden="true" />
-                {product.is_on_sale ? "Duyệt tay" : "Tạm ngưng"}
+                {!product.is_on_sale
+                  ? "Tạm ngưng"
+                  : !isAvailable
+                    ? "Hết suất"
+                    : finiteStock !== null
+                      ? `Còn ${finiteStock} suất`
+                      : "Thủ công"}
               </span>
             ) : isPreorderReady ? (
               <span className="inline-flex items-center gap-1 rounded-full border border-amber-400/35 bg-amber-500/10 px-2 py-0.5 text-[11px] font-medium text-amber-200">
@@ -296,7 +314,9 @@ export function ProductCard({
                 <KeyRound className="h-3 w-3" aria-hidden="true" />
                 {isAvailable
                   ? isFixedAuto
-                    ? "Giao tự động"
+                    ? finiteStock !== null
+                      ? `Giao ngay · Còn ${finiteStock}`
+                      : "Giao tự động"
                     : `Còn ${product.available_keys} key`
                   : "Hết hàng"}
               </span>
@@ -411,8 +431,9 @@ export function ProductCard({
                   slaHours: product.sla_hours,
                   slaLabel: product.sla_label,
                   allowPreorder,
-                  availableKeys: product.available_keys,
+                  availableKeys: effectiveStock,
                   autoDeliveryKind: isFixedAuto ? "fixed" : "key_pool",
+                  hasFiniteStock: finiteStock !== null,
                 }}
               />
             )}

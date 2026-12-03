@@ -54,6 +54,7 @@ import {
 } from "@/components/shared/GlobalBroadcastModal";
 import { StoreFooter } from "@/components/shared/StoreFooter";
 import { StoreHeader } from "@/components/shared/StoreHeader";
+import { NotificationBell } from "@/components/shared/NotificationBell";
 import { HeroShowcase } from "@/components/store/HeroShowcase";
 import { ProductCard } from "@/components/store/ProductCard";
 import { StatusBoardClient } from "@/components/store/StatusBoardClient";
@@ -64,6 +65,13 @@ import {
 } from "@/components/store/HomeMotionEffects";
 import { extractHloiTransferCodes } from "@/lib/payments/bank-webhook";
 import type { Order, ProductPublic, SupportTicket } from "@/lib/supabase/types";
+import {
+  classifySingleDeliveredItem,
+  encodeStructuredDeliveryPayload,
+  formatFileLineToken,
+  parseStructuredDeliveryPayload,
+} from "@/lib/utils/delivery-payload";
+import { getRemainingStockLimit } from "@/lib/utils/product-media";
 import { detectTicketImageMagic } from "@/lib/utils/ticket-image";
 import {
   appearanceSettingsSchema,
@@ -105,6 +113,7 @@ const MIGRATION_FILES = [
   "supabase/migrations/202612020015_v10_0_product_specs_and_ux.sql",
   "supabase/migrations/202612030016_v11_0_user_ux_leaderboard_and_wallet.sql",
   "supabase/migrations/202612030017_v11_3_fifo_keys_and_fixed_auto.sql",
+  "supabase/migrations/202612030018_v11_4_commerce_notifications_and_lean_storage.sql",
 ];
 
 async function setupV11PGlite(): Promise<PGlite> {
@@ -1656,5 +1665,297 @@ describe("v11.0 User Experience Overhaul (Navigation, Merged Vault/Wallet, Leade
     expect(fixedInvoiceHtml).toContain("Copy link");
     expect(fixedInvoiceHtml).toContain("https://cdn.example.com/mod-pack.zip");
     expect(fixedInvoiceHtml).toContain("PASS: HLOI-2026");
+  });
+
+  it("16. v11.4 Multi-format delivery, finite stock_limit + refund restoration, 2-step manual deposit + rejection bell inbox & pruning", async () => {
+    // 1. Multi-format payload round-trip & SSR rendering (never exposes raw marker JSON)
+    const encodedNote = encodeStructuredDeliveryPayload({
+      text: "Huong dan su dung chi tiet",
+      images: ["https://cdn.example.com/proof-1.webp"],
+      files: [{ url: "https://cdn.example.com/pack-v2.zip", name: "pack-v2.zip" }],
+    });
+    expect(encodedNote).toContain("[[HLOI_ATTACHMENTS_V1:");
+
+    const parsedNote = parseStructuredDeliveryPayload(encodedNote);
+    expect(parsedNote.text).toBe("Huong dan su dung chi tiet");
+    expect(parsedNote.images).toEqual(["https://cdn.example.com/proof-1.webp"]);
+    expect(parsedNote.files).toEqual([
+      { url: "https://cdn.example.com/pack-v2.zip", name: "pack-v2.zip" },
+    ]);
+
+    expect(classifySingleDeliveredItem("https://cdn.example.com/screen.png")).toEqual({
+      kind: "image",
+      value: "https://cdn.example.com/screen.png",
+    });
+    expect(
+      classifySingleDeliveredItem(
+        formatFileLineToken("https://cdn.example.com/config.zip", "config.zip")
+      )
+    ).toEqual({
+      kind: "file",
+      value: "https://cdn.example.com/config.zip",
+      fileName: "config.zip",
+    });
+    expect(classifySingleDeliveredItem("KEY-999-888")).toEqual({
+      kind: "text",
+      value: "KEY-999-888",
+    });
+
+    const panelHtml = renderToStaticMarkup(
+      React.createElement(OrderInlineDeliveryPanel, {
+        entry: {
+          orderCode: "HLOI-V114-DELIV",
+          productName: "Dịch vụ Thủ công",
+          variantLabel: null,
+          quantity: 1,
+          downloadUrl: null,
+          adminDeliveryNote: encodedNote,
+          serviceInputs: [],
+          keys: [
+            {
+              key_id: "k-img-1",
+              key_value: "https://cdn.example.com/screen.png",
+              status: "sold",
+              sold_at: "2026-12-03T10:00:00Z",
+              revoked_at: null,
+            },
+          ],
+        },
+      })
+    );
+    expect(panelHtml).toContain("Huong dan su dung chi tiet");
+    expect(panelHtml).toContain("proof-1.webp");
+    expect(panelHtml).toContain("pack-v2.zip");
+    expect(panelHtml).not.toContain("[[HLOI_ATTACHMENTS_V1:");
+
+    // 2. DB 0018: Finite stock_limit on paid_manual & fixed auto + restoration on refund + 9-digit deposit + rejection notification + pruning
+    const ADMIN_V114_ID = "88888888-8888-4888-8888-888888888001";
+    const MANUAL_STOCK_PROD_ID = "88888888-8888-4888-8888-888888888010";
+    const FIXED_STOCK_PROD_ID = "88888888-8888-4888-8888-888888888011";
+
+    await asRole(db, "service_role", null, async () => {
+      await db.query(
+        `INSERT INTO auth.users (id, email, raw_user_meta_data)
+         VALUES ($1, 'admin114@users.hloimods.local', '{"username":"admin114"}'::jsonb)
+         ON CONFLICT (id) DO NOTHING`,
+        [ADMIN_V114_ID]
+      );
+      await db.query(
+        `UPDATE public.profiles SET username = 'admin114', role = 'admin', balance = 500000 WHERE id = $1`,
+        [ADMIN_V114_ID]
+      );
+      await db.query(
+        `UPDATE public.profiles SET balance = 500000 WHERE id = $1`,
+        [USER_1_ID]
+      );
+      await db.query(
+        `INSERT INTO public.products (id, name, slug, price, is_visible, is_on_sale, product_mode, stock_limit)
+         VALUES
+           ($1::uuid, 'Manual Finite Slot', 'manual-finite-slot', 20000, true, true, 'paid_manual', 2),
+           ($2::uuid, 'Fixed Auto Finite', 'fixed-auto-finite', 15000, true, true, 'paid_auto', 1)`,
+        [MANUAL_STOCK_PROD_ID, FIXED_STOCK_PROD_ID]
+      );
+      await db.query(
+        `UPDATE public.products
+         SET product_specs = '{"auto_delivery_kind":"fixed"}'::jsonb,
+             free_public_code = 'PASS-FIXED-888'
+         WHERE id = $1::uuid`,
+        [FIXED_STOCK_PROD_ID]
+      );
+    });
+
+    // Public view exposes stock_limit
+    const viewRow = await asRole(db, "anon", null, async () => {
+      const res = await db.query<{ stock_limit: number | null; available_keys: number }>(
+        `SELECT stock_limit, available_keys FROM public.products_public WHERE id = $1::uuid`,
+        [MANUAL_STOCK_PROD_ID]
+      );
+      return res.rows[0];
+    });
+    expect(viewRow?.stock_limit).toBe(2);
+    expect(
+      getRemainingStockLimit({
+        product_mode: "paid_manual",
+        stock_limit: viewRow?.stock_limit ?? null,
+        product_specs: {},
+      })
+    ).toBe(2);
+
+    // Purchase all 2 manual slots
+    const manualBuyRes = await asRole(db, "authenticated", USER_1_ID, async () => {
+      const res = await db.query<{ res: { order_id: string; order_code: string; status: string } }>(
+        `SELECT public.purchase_product($1::uuid, 2, 'idem-v114-manual-1', 'UID 991122', NULL, '{}'::jsonb) AS res`,
+        [MANUAL_STOCK_PROD_ID]
+      );
+      return res.rows[0]?.res;
+    });
+    expect(manualBuyRes?.status).toBe("pending_approval");
+
+    // Exhausted stock_limit rejects next purchase
+    await expect(
+      asRole(db, "authenticated", USER_1_ID, async () => {
+        await db.query(
+          `SELECT public.purchase_product($1::uuid, 1, 'idem-v114-manual-2', '', NULL, '{}'::jsonb)`,
+          [MANUAL_STOCK_PROD_ID]
+        );
+      })
+    ).rejects.toThrow(/OUT_OF_STOCK/);
+
+    // Admin refund restores manual stock_limit back to 2
+    await asRole(db, "authenticated", ADMIN_V114_ID, async () => {
+      await db.query(
+        `SELECT public.admin_refund_order($1::uuid, 'Khach yeu cau huy don hop le', false)`,
+        [manualBuyRes?.order_id]
+      );
+    });
+    const restoredStock = await asRole(db, "anon", null, async () => {
+      const res = await db.query<{ stock_limit: number }>(
+        `SELECT stock_limit FROM public.products_public WHERE id = $1::uuid`,
+        [MANUAL_STOCK_PROD_ID]
+      );
+      return res.rows[0]?.stock_limit;
+    });
+    expect(restoredStock).toBe(2);
+
+    // Finite fixed auto enforces stock_limit = 1
+    const fixedBuy = await asRole(db, "authenticated", USER_1_ID, async () => {
+      const res = await db.query<{ res: { status: string; order_code: string } }>(
+        `SELECT public.purchase_product($1::uuid, 1, 'idem-v114-fixed-1', '', NULL, '{}'::jsonb) AS res`,
+        [FIXED_STOCK_PROD_ID]
+      );
+      return res.rows[0]?.res;
+    });
+    expect(fixedBuy?.status).toBe("completed");
+    await expect(
+      asRole(db, "authenticated", USER_1_ID, async () => {
+        await db.query(
+          `SELECT public.purchase_product($1::uuid, 1, 'idem-v114-fixed-2', '', NULL, '{}'::jsonb)`,
+          [FIXED_STOCK_PROD_ID]
+        );
+      })
+    ).rejects.toThrow(/OUT_OF_STOCK/);
+
+    // Valid 9-digit draft code from VietQR preview is preserved identically on submit
+    const draftDeposit = await asRole(db, "authenticated", USER_1_ID, async () => {
+      const res = await db.query<{
+        dep: { id: string; transfer_note: string; user_note: string; amount: number };
+      }>(
+        `SELECT public.create_manual_deposit_request(100000, '738291045') AS dep`
+      );
+      return res.rows[0]?.dep;
+    });
+    expect(draftDeposit?.transfer_note).toBe("738291045");
+    expect(draftDeposit?.user_note).toBe("738291045");
+
+    // Admin rejects manual deposit -> emits notification with reason & preserves balance
+    const balBeforeReject = await asRole(db, "service_role", null, async () => {
+      const res = await db.query<{ balance: number }>(
+        `SELECT balance FROM public.profiles WHERE id = $1`,
+        [USER_1_ID]
+      );
+      return Number(res.rows[0]?.balance ?? 0);
+    });
+
+    await asRole(db, "authenticated", ADMIN_V114_ID, async () => {
+      await db.query(
+        `SELECT public.admin_reject_manual_deposit($1::uuid, 'Chua nhan duoc tien tren sao ke ngan hang.')`,
+        [draftDeposit?.id]
+      );
+    });
+
+    const balAfterReject = await asRole(db, "service_role", null, async () => {
+      const res = await db.query<{ balance: number }>(
+        `SELECT balance FROM public.profiles WHERE id = $1`,
+        [USER_1_ID]
+      );
+      return Number(res.rows[0]?.balance ?? 0);
+    });
+    expect(balAfterReject).toBe(balBeforeReject);
+
+    const rejNotifs = await asRole(db, "authenticated", USER_1_ID, async () => {
+      const res = await db.query<{ kind: string; title: string; body: string }>(
+        `SELECT kind, title, body FROM public.user_notifications
+         WHERE user_id = $1 AND kind = 'deposit'
+         ORDER BY created_at DESC LIMIT 1`,
+        [USER_1_ID]
+      );
+      return res.rows;
+    });
+    expect(rejNotifs[0]?.title).toContain("không được duyệt");
+    expect(rejNotifs[0]?.body).toContain("Chua nhan duoc tien tren sao ke ngan hang.");
+
+    // Pruning caps notifications per user cleanly at 30
+    await asRole(db, "service_role", null, async () => {
+      for (let i = 0; i < 36; i += 1) {
+        await db.query(
+          `INSERT INTO public.user_notifications (user_id, kind, title, body, href)
+           VALUES ($1, 'system', $2, 'test', '/orders')`,
+          [USER_1_ID, `Notice ${i}`]
+        );
+      }
+      await db.query(`SELECT public.prune_lean_free_tier_data($1::uuid)`, [USER_1_ID]);
+      const countRes = await db.query<{ total: string }>(
+        `SELECT COUNT(*)::text AS total FROM public.user_notifications WHERE user_id = $1`,
+        [USER_1_ID]
+      );
+      expect(Number(countRes.rows[0]?.total ?? 0)).toBeLessThanOrEqual(30);
+    });
+
+    // 3. UI SSR checks for NotificationBell & DepositClient rejection reason
+    const bellHtml = renderToStaticMarkup(
+      React.createElement(NotificationBell, {
+        initialNotifications: [
+          {
+            id: "notif-rej-1",
+            user_id: USER_1_ID,
+            kind: "deposit",
+            title: "Yêu cầu nạp 100.000 ₫ không được duyệt",
+            body: "Chưa nhận được tiền trên sao kê.",
+            href: "/deposit",
+            is_read: false,
+            created_at: "2026-12-03T12:00:00Z",
+          },
+        ],
+      })
+    );
+    expect(bellHtml).toContain("Thông báo tài khoản");
+
+    const rejectedDepositHtml = renderToStaticMarkup(
+      React.createElement(DepositClient, {
+        initialBalance: 50_000,
+        minAmount: 10_000,
+        maxAmount: 10_000_000,
+        zalopayConfigured: false,
+        bankWebhookConfigured: false,
+        bankInfo: { ...DEFAULT_BANK_INFO_SETTINGS, enabled: true },
+        initialDeposits: [
+          {
+            id: "dep-rej-ui-1",
+            user_id: USER_1_ID,
+            provider: "manual_bank",
+            amount: 100_000,
+            requested_amount: 100_000,
+            status: "failed",
+            app_trans_id: "HLOINAP-TEST01",
+            zp_trans_id: null,
+            order_url: null,
+            qr_code: null,
+            raw_callback: null,
+            error_note: "Sai nội dung chuyển khoản",
+            transfer_note: "738291045",
+            user_note: "738291045",
+            reviewed_by: null,
+            reviewed_at: "2026-12-03T12:00:00Z",
+            expires_at: "2026-12-03T12:30:00Z",
+            paid_at: null,
+            last_queried_at: null,
+            created_at: "2026-12-03T11:50:00Z",
+            updated_at: "2026-12-03T12:00:00Z",
+          },
+        ],
+      })
+    );
+    expect(rejectedDepositHtml).toContain("Tôi đã chuyển khoản — Gửi Admin duyệt");
+    expect(rejectedDepositHtml).toContain("Sai nội dung chuyển khoản");
   });
 });

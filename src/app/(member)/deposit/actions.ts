@@ -170,11 +170,15 @@ export async function createManualDepositAction(
       };
     }
 
+    const draftNineDigitCode = /^[1-9][0-9]{8}$/.test(parsed.data.userNote)
+      ? parsed.data.userNote
+      : "";
+
     const { data, error } = await supabase.rpc(
       "create_manual_deposit_request",
       {
         p_amount: parsed.data.amount,
-        p_user_note: "",
+        p_user_note: draftNineDigitCode,
       }
     );
 

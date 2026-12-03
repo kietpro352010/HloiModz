@@ -9,7 +9,11 @@ import type {
   PublicTopUserRow,
 } from "@/lib/supabase/types";
 import { getPublicSupabaseEnv } from "@/lib/supabase/url";
-import { parseProductGalleryUrls } from "@/lib/utils/product-media";
+import {
+  getRemainingStockLimit,
+  isProductFiniteStockMode,
+  parseProductGalleryUrls,
+} from "@/lib/utils/product-media";
 import { DEFAULT_PAGE_SIZE, getPaginationRange } from "@/lib/utils/pagination";
 import { buildStoreSearchOrFilter } from "@/lib/utils/store-search";
 
@@ -92,10 +96,29 @@ function isMissingColumnError(err: unknown): boolean {
 }
 
 function toCardProductPublic(row: ProductCardRow): ProductPublic {
+  const finiteStock = getRemainingStockLimit({
+    product_mode: row.product_mode,
+    stock_limit: (row as { stock_limit?: number | null }).stock_limit ?? null,
+    product_specs: row.product_specs,
+  });
+  const isFiniteMode = isProductFiniteStockMode(row);
+  const availableKeys =
+    isFiniteMode && finiteStock !== null
+      ? finiteStock
+      : row.available_keys;
+  const inStock =
+    isFiniteMode && finiteStock !== null
+      ? (row.operational_status ?? "working") !== "maintenance" &&
+        row.is_on_sale &&
+        finiteStock > 0
+      : row.in_stock;
+
   return {
     ...row,
     description: "",
     gallery_urls: parseProductGalleryUrls(row.gallery_urls, row.thumbnail_url, 8),
+    available_keys: availableKeys,
+    in_stock: inStock,
     free_instruction: "",
     free_direct_code: null,
     operational_status: row.operational_status ?? "working",
@@ -116,6 +139,7 @@ function toCardProductPublic(row: ProductCardRow): ProductPublic {
     flash_sale_price: row.flash_sale_price ?? null,
     flash_sale_ends_at: row.flash_sale_ends_at ?? null,
     low_stock_threshold: row.low_stock_threshold ?? 3,
+    stock_limit: finiteStock,
     product_specs: row.product_specs ?? {},
   };
 }
@@ -861,8 +885,30 @@ export async function getProductDetailBySlug(
         >
       >;
     const hasV6Columns = typeof productRecord.operational_status === "string";
+    const finiteDetailStock = getRemainingStockLimit({
+      product_mode: productRecord.product_mode,
+      stock_limit:
+        (productRecord as { stock_limit?: number | null }).stock_limit ?? null,
+      product_specs: productRecord.product_specs,
+    });
+    const isFiniteDetailMode = isProductFiniteStockMode(productRecord);
     const product: ProductPublic = {
       ...productRecord,
+      gallery_urls: parseProductGalleryUrls(
+        productRecord.gallery_urls,
+        productRecord.thumbnail_url,
+        8
+      ),
+      available_keys:
+        isFiniteDetailMode && finiteDetailStock !== null
+          ? finiteDetailStock
+          : productRecord.available_keys,
+      in_stock:
+        isFiniteDetailMode && finiteDetailStock !== null
+          ? (productRecord.operational_status ?? "working") !== "maintenance" &&
+            productRecord.is_on_sale &&
+            finiteDetailStock > 0
+          : productRecord.in_stock,
       operational_status: productRecord.operational_status ?? "working",
       version_label: productRecord.version_label ?? "",
       download_visibility: productRecord.download_visibility ?? "buyers_only",
@@ -881,6 +927,7 @@ export async function getProductDetailBySlug(
       flash_sale_price: productRecord.flash_sale_price ?? null,
       flash_sale_ends_at: productRecord.flash_sale_ends_at ?? null,
       low_stock_threshold: productRecord.low_stock_threshold ?? 3,
+      stock_limit: finiteDetailStock,
       product_specs: productRecord.product_specs ?? {},
     };
 

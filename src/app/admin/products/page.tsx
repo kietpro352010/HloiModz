@@ -179,14 +179,26 @@ async function ProductsAdminContent({
       .order("sort_order", { ascending: true }),
     supabase
       .from("products")
-      .select("id, name, product_mode")
+      .select("id, name, product_mode, category_id")
       .order("sort_order", { ascending: true })
       .order("created_at", { ascending: false }),
     buildActiveTabPromise(initialPage.from, initialPage.to, true),
   ]);
 
   const allCategories = allCategoriesRes.data ?? [];
-  const productOptions = productOptionsRes.data ?? [];
+  const rawProductOptions = productOptionsRes.data ?? [];
+  const productOptions = rawProductOptions.map(({ id, name, product_mode }) => ({
+    id,
+    name,
+    product_mode,
+  }));
+  const categoryProductCounts: Record<string, number> = {};
+  for (const prod of rawProductOptions) {
+    if (typeof prod.category_id === "string" && prod.category_id) {
+      categoryProductCounts[prod.category_id] =
+        (categoryProductCounts[prod.category_id] ?? 0) + 1;
+    }
+  }
   const totalCount = initialTabRes.count ?? 0;
   const clamped = getPaginationRange(pageParam, DEFAULT_PAGE_SIZE, totalCount);
   const activeTabRes =
@@ -268,6 +280,7 @@ async function ProductsAdminContent({
       permissions={{ canProducts, canKeys, canReviews }}
       categories={categories}
       allCategories={allCategories}
+      categoryProductCounts={categoryProductCounts}
       products={products}
       productOptions={productOptions}
       keys={keys}

@@ -8,7 +8,6 @@ import {
   Gift,
   KeyRound,
   Link2,
-  Lock,
   ShieldCheck,
   ShoppingBag,
   Star,
@@ -32,9 +31,9 @@ import { FlashSaleCountdown } from "@/components/store/FlashSaleCountdown";
 import { FreeProductClaimBox } from "@/components/store/FreeProductClaimBox";
 import { ProductCard } from "@/components/store/ProductCard";
 import {
+  getRemainingStockLimit,
   isFixedAutoProduct,
   isSafeProductImageUrl,
-  resolveBuyerProductSpecs,
 } from "@/lib/utils/product-media";
 import { ProductGallery } from "@/components/store/ProductGallery";
 import { PurchaseModal } from "@/components/store/PurchaseModal";
@@ -212,14 +211,18 @@ async function ProductDetailContent({
     }
   }
 
-  const gallery = parseGalleryUrls(product.gallery_urls, product.thumbnail_url);
-  const buyerSpecs = resolveBuyerProductSpecs(product);
+  const gallery = parseGalleryUrls(product.gallery_urls, product.thumbnail_url).slice(0, 8);
+  const finiteStock = getRemainingStockLimit(product);
+  const effectiveStock =
+    finiteStock !== null ? finiteStock : product.available_keys;
   const isAvailable = isMaintenance
     ? false
     : productMode === "paid_auto"
       ? product.is_on_sale &&
-        (isFixedAuto || product.available_keys >= 1 || allowPreorder)
-      : product.is_on_sale;
+        (isFixedAuto
+          ? finiteStock === null || finiteStock >= 1
+          : product.available_keys >= 1 || allowPreorder)
+      : product.is_on_sale && (finiteStock === null || finiteStock >= 1);
   const strikePrice = priceResolution.isFlashSaleActive
     ? product.price
     : typeof product.original_price === "number" &&
@@ -387,7 +390,7 @@ async function ProductDetailContent({
           <ProductGallery
             productName={product.name}
             gallery={gallery}
-            previewVideoUrl={buyerSpecs.previewVideoUrl}
+            previewVideoUrl={null}
             slug={product.slug}
           />
         </div>
@@ -427,31 +430,36 @@ async function ProductDetailContent({
               ) : isServiceMode ? (
                 <span
                   className={
-                    product.is_on_sale
-                      ? "inline-flex items-center gap-1 rounded-full border border-cyan-500/35 bg-cyan-500/10 px-2.5 py-0.5 text-xs font-medium text-cyan-200"
+                    isAvailable
+                      ? "inline-flex items-center gap-1 rounded-full border border-cyan-500/35 bg-cyan-500/10 px-2.5 py-0.5 text-xs font-medium text-cyan-200 tabular-nums"
                       : "inline-flex items-center gap-1 rounded-full border border-rose-500/30 bg-rose-500/10 px-2.5 py-0.5 text-xs font-medium text-rose-300"
                   }
                 >
                   <Wrench className="h-3.5 w-3.5" aria-hidden="true" />
-                  {product.is_on_sale
-                    ? product.sla_label ||
-                      (product.sla_hours
-                        ? `Cam kết xử lý ${product.sla_hours}h`
-                        : "Mở nhận đơn (Admin xử lý tay)")
-                    : "Ngừng nhận đơn"}
+                  {!product.is_on_sale
+                    ? "Ngừng nhận đơn"
+                    : !isAvailable
+                      ? "Tạm hết suất"
+                      : finiteStock !== null
+                        ? `Giao thủ công · Còn ${finiteStock} suất`
+                        : "Mở nhận đơn (Giao thủ công)"}
                 </span>
               ) : isManualMode ? (
                 <span
                   className={
-                    product.is_on_sale
-                      ? "inline-flex items-center gap-1 rounded-full border border-sky-500/35 bg-sky-500/10 px-2.5 py-0.5 text-xs font-medium text-sky-300"
+                    isAvailable
+                      ? "inline-flex items-center gap-1 rounded-full border border-sky-500/35 bg-sky-500/10 px-2.5 py-0.5 text-xs font-medium text-sky-300 tabular-nums"
                       : "inline-flex items-center gap-1 rounded-full border border-rose-500/30 bg-rose-500/10 px-2.5 py-0.5 text-xs font-medium text-rose-300"
                   }
                 >
                   <ClipboardCheck className="h-3.5 w-3.5" aria-hidden="true" />
-                  {product.is_on_sale
-                    ? "Mở nhận đơn (Admin duyệt tay)"
-                    : "Ngừng kinh doanh"}
+                  {!product.is_on_sale
+                    ? "Ngừng kinh doanh"
+                    : !isAvailable
+                      ? "Tạm hết suất"
+                      : finiteStock !== null
+                        ? `Giao thủ công · Còn ${finiteStock} suất`
+                        : "Mở nhận đơn (Giao thủ công)"}
                 </span>
               ) : isPreorderReady ? (
                 <span className="inline-flex items-center gap-1 rounded-full border border-amber-400/35 bg-amber-500/10 px-2.5 py-0.5 text-xs font-medium text-amber-200">
@@ -469,7 +477,9 @@ async function ProductDetailContent({
                   <KeyRound className="h-3.5 w-3.5" aria-hidden="true" />
                   {isAvailable
                     ? isFixedAuto
-                      ? "Giao tự động tức thì"
+                      ? finiteStock !== null
+                        ? `Giao tự động · Còn ${finiteStock} suất`
+                        : "Giao tự động tức thì"
                       : `Còn hàng (${product.available_keys} key)`
                     : product.is_on_sale
                       ? "Tạm hết hàng"
@@ -589,134 +599,55 @@ async function ProductDetailContent({
             </div>
           )}
 
-          <section
-            data-testid="product-specs-grid"
-            aria-labelledby="product-specs-heading"
-            className="space-y-3 rounded-2xl border border-white/10 bg-[var(--bg-secondary)] p-4 text-xs"
-          >
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <h2
-                id="product-specs-heading"
-                className="font-semibold uppercase tracking-wider text-slate-200"
-              >
-                Thông số &amp; Quyền lợi trước khi mua
-              </h2>
-              <Link
-                href="/refund-policy"
-                className="text-[11px] font-medium text-[var(--accent-primary)] hover:underline"
-              >
-                Xem chính sách bảo hành
-              </Link>
-            </div>
-
-            <dl className="grid gap-2 sm:grid-cols-2">
-              <div className="rounded-xl border border-white/10 bg-[var(--bg-primary)] px-3 py-2">
-                <dt className="text-[11px] text-slate-400">Giá niêm yết</dt>
-                <dd className="mt-0.5 font-mono font-semibold text-white tabular-nums">
-                  {isFreeMode
-                    ? "Miễn phí (0 ₫)"
-                    : `${effectiveBasePrice.toLocaleString("vi-VN")} ₫`}
-                </dd>
-              </div>
-              <div className="rounded-xl border border-white/10 bg-[var(--bg-primary)] px-3 py-2">
-                <dt className="text-[11px] text-slate-400">Loại key / Hình thức</dt>
-                <dd className="mt-0.5 font-medium text-slate-100">
-                  {buyerSpecs.keyType}
-                </dd>
-              </div>
-              <div className="rounded-xl border border-white/10 bg-[var(--bg-primary)] px-3 py-2">
-                <dt className="text-[11px] text-slate-400">Thời hạn</dt>
-                <dd className="mt-0.5 font-medium text-slate-100">
-                  {buyerSpecs.durationLabel}
-                </dd>
-              </div>
-              <div className="rounded-xl border border-white/10 bg-[var(--bg-primary)] px-3 py-2">
-                <dt className="text-[11px] text-slate-400">Số thiết bị</dt>
-                <dd className="mt-0.5 font-medium text-slate-100">
-                  {buyerSpecs.deviceLimit}
-                </dd>
-              </div>
-              <div className="rounded-xl border border-white/10 bg-[var(--bg-primary)] px-3 py-2">
-                <dt className="text-[11px] text-slate-400">
-                  Phiên bản / HĐH tương thích
-                </dt>
-                <dd className="mt-0.5 font-medium text-cyan-200">
-                  {buyerSpecs.compatibility}
-                </dd>
-              </div>
-              <div className="rounded-xl border border-white/10 bg-[var(--bg-primary)] px-3 py-2">
-                <dt className="text-[11px] text-slate-400">Thời gian giao</dt>
-                <dd className="mt-0.5 font-medium text-slate-100">
-                  {buyerSpecs.deliveryTime}
-                </dd>
-              </div>
-              <div className="rounded-xl border border-white/10 bg-[var(--bg-primary)] px-3 py-2 sm:col-span-2">
-                <dt className="text-[11px] text-slate-400">Cách kích hoạt</dt>
-                <dd className="mt-0.5 font-medium text-slate-100">
-                  {buyerSpecs.activationMethod}
-                </dd>
-              </div>
-              <div className="rounded-xl border border-white/10 bg-[var(--bg-primary)] px-3 py-2 sm:col-span-2">
-                <dt className="text-[11px] text-slate-400">Điều kiện bảo hành</dt>
-                <dd className="mt-0.5 font-medium text-emerald-300">
-                  {buyerSpecs.warrantyTerms}
-                </dd>
-              </div>
-            </dl>
-
-            {product.pre_purchase_note && (
-              <div className="flex items-start gap-2 rounded-xl border border-amber-500/30 bg-amber-500/10 p-3 text-amber-200">
-                <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-amber-400" aria-hidden="true" />
-                <div>
-                  <p className="font-semibold text-amber-100">
-                    Lưu ý trước khi mua
-                  </p>
-                  <p className="mt-0.5 leading-relaxed">
-                    {product.pre_purchase_note}
-                  </p>
+          {(product.pre_purchase_note || publicDownloadUrl) && (
+            <div className="space-y-2.5 rounded-2xl border border-white/10 bg-[var(--bg-secondary)] p-4 text-xs">
+              {product.pre_purchase_note && (
+                <div className="flex items-start gap-2 rounded-xl border border-amber-500/30 bg-amber-500/10 p-3 text-amber-200">
+                  <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-amber-400" aria-hidden="true" />
+                  <div>
+                    <p className="font-semibold text-amber-100">
+                      Lưu ý trước khi mua
+                    </p>
+                    <p className="mt-0.5 leading-relaxed">
+                      {product.pre_purchase_note}
+                    </p>
+                  </div>
                 </div>
-              </div>
-            )}
-
-            <div className="flex flex-wrap items-center justify-between gap-2 pt-0.5">
-              {publicDownloadUrl ? (
-                isExternalPublicDownload ? (
-                  <a
-                    href={publicDownloadUrl}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="inline-flex items-center gap-1.5 rounded-xl border border-cyan-500/35 bg-cyan-500/10 px-3 py-2 font-semibold text-cyan-200 transition hover:bg-cyan-500/20"
-                  >
-                    <Download className="h-3.5 w-3.5" aria-hidden="true" />
-                    <span>Tải Loader / File cài đặt</span>
-                  </a>
-                ) : (
-                  <Link
-                    href={publicDownloadUrl}
-                    className="inline-flex items-center gap-1.5 rounded-xl border border-cyan-500/35 bg-cyan-500/10 px-3 py-2 font-semibold text-cyan-200 transition hover:bg-cyan-500/20"
-                  >
-                    <Download className="h-3.5 w-3.5" aria-hidden="true" />
-                    <span>Tải Loader / File cài đặt</span>
-                  </Link>
-                )
-              ) : !isFreeMode ? (
-                <span className="inline-flex items-center gap-1.5 text-[11px] text-slate-400">
-                  <Lock className="h-3.5 w-3.5 text-slate-500" aria-hidden="true" />
-                  Link tải Loader riêng chỉ hiển thị trong hóa đơn cho khách đã mua.
-                </span>
-              ) : (
-                <span />
               )}
 
-              <Link
-                href="/support"
-                className="inline-flex items-center gap-1 text-[11px] font-medium text-[var(--accent-primary)] hover:underline"
-              >
-                <ShieldCheck className="h-3.5 w-3.5" aria-hidden="true" />
-                <span>Cần hỗ trợ sản phẩm?</span>
-              </Link>
+              {publicDownloadUrl && (
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  {isExternalPublicDownload ? (
+                    <a
+                      href={publicDownloadUrl}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="inline-flex items-center gap-1.5 rounded-xl border border-cyan-500/35 bg-cyan-500/10 px-3 py-2 font-semibold text-cyan-200 transition hover:bg-cyan-500/20"
+                    >
+                      <Download className="h-3.5 w-3.5" aria-hidden="true" />
+                      <span>Tải Loader / Tài nguyên công khai</span>
+                    </a>
+                  ) : (
+                    <Link
+                      href={publicDownloadUrl}
+                      className="inline-flex items-center gap-1.5 rounded-xl border border-cyan-500/35 bg-cyan-500/10 px-3 py-2 font-semibold text-cyan-200 transition hover:bg-cyan-500/20"
+                    >
+                      <Download className="h-3.5 w-3.5" aria-hidden="true" />
+                      <span>Tải Loader / Tài nguyên công khai</span>
+                    </Link>
+                  )}
+
+                  <Link
+                    href="/support"
+                    className="inline-flex items-center gap-1 text-[11px] font-medium text-[var(--accent-primary)] hover:underline"
+                  >
+                    <ShieldCheck className="h-3.5 w-3.5" aria-hidden="true" />
+                    <span>Cần hỗ trợ?</span>
+                  </Link>
+                </div>
+              )}
             </div>
-          </section>
+          )}
 
           {isFreeMode ? (
             <div className="space-y-4 rounded-2xl border border-emerald-500/25 bg-[var(--bg-secondary)] p-5">
@@ -881,7 +812,7 @@ async function ProductDetailContent({
                         productName={product.name}
                         productSlug={product.slug}
                         unitPrice={product.price}
-                        availableKeys={product.available_keys}
+                        availableKeys={effectiveStock}
                         currentBalance={ctx?.profile.balance ?? 0}
                         productMode={
                           isServiceMode
@@ -898,6 +829,7 @@ async function ProductDetailContent({
                         volumeTiers={volumeTiers}
                         allowPreorder={allowPreorder}
                         isFixedAuto={isFixedAuto}
+                        hasFiniteStock={finiteStock !== null}
                         flashSalePrice={product.flash_sale_price}
                         flashSaleEndsAt={product.flash_sale_ends_at}
                       />
@@ -921,8 +853,9 @@ async function ProductDetailContent({
                           slaHours: product.sla_hours,
                           slaLabel: product.sla_label,
                           allowPreorder,
-                          availableKeys: product.available_keys,
+                          availableKeys: effectiveStock,
                           autoDeliveryKind: isFixedAuto ? "fixed" : "key_pool",
+                          hasFiniteStock: finiteStock !== null,
                         }}
                       />
                     </div>
@@ -967,7 +900,7 @@ async function ProductDetailContent({
           id="product-description-heading"
           className="mb-4 border-b border-white/10 pb-3 text-lg font-bold text-[var(--text-primary)]"
         >
-          Mô tả &amp; Hướng dẫn sử dụng
+          Nội dung chi tiết
         </h2>
         <MarkdownContent
           content={

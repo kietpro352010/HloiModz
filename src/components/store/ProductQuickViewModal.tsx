@@ -28,9 +28,9 @@ import {
   resolveEffectiveUnitPriceClient,
 } from "@/lib/utils/credential-format";
 import {
+  getRemainingStockLimit,
   isFixedAutoProduct,
   parseProductMediaItems,
-  resolveBuyerProductSpecs,
 } from "@/lib/utils/product-media";
 
 export interface ProductQuickViewButtonProps {
@@ -48,16 +48,15 @@ export function ProductQuickViewButton({
   const [imageIndex, setImageIndex] = useState(0);
   const dialogRef = useRef<HTMLDialogElement | null>(null);
 
-  const buyerSpecs = useMemo(() => resolveBuyerProductSpecs(product), [product]);
   const mediaItems = useMemo(
     () =>
       parseProductMediaItems(
         product.gallery_urls,
         product.thumbnail_url,
-        buyerSpecs.previewVideoUrl,
+        null,
         8
       ),
-    [product.gallery_urls, product.thumbnail_url, buyerSpecs.previewVideoUrl]
+    [product.gallery_urls, product.thumbnail_url]
   );
 
   const mode = product.product_mode ?? "paid_auto";
@@ -66,13 +65,18 @@ export function ProductQuickViewButton({
   const isServiceMode = mode === "service";
   const isManualMode = mode === "paid_manual";
   const isFixedAuto = isFixedAutoProduct(product);
+  const finiteStock = getRemainingStockLimit(product);
+  const effectiveStock =
+    finiteStock !== null ? finiteStock : product.available_keys;
   const allowPreorder = !isFixedAuto && product.allow_preorder === true;
   const isAvailable = isMaintenance
     ? false
     : mode === "paid_auto"
       ? product.is_on_sale &&
-        (isFixedAuto || product.available_keys >= 1 || allowPreorder)
-      : product.is_on_sale;
+        (isFixedAuto
+          ? finiteStock === null || finiteStock >= 1
+          : product.available_keys >= 1 || allowPreorder)
+      : product.is_on_sale && (finiteStock === null || finiteStock >= 1);
 
   const volumeTiers = useMemo(
     () => parseVolumeTiers(product.volume_tiers),
@@ -281,25 +285,37 @@ export function ProductQuickViewButton({
                       </span>
                     )}
                     {isServiceMode ? (
-                      <span className="inline-flex items-center gap-1 rounded-md border border-cyan-500/35 bg-cyan-500/12 px-2 py-0.5 text-[10px] font-semibold text-cyan-200">
+                      <span className="inline-flex items-center gap-1 rounded-md border border-cyan-500/35 bg-cyan-500/12 px-2 py-0.5 text-[10px] font-semibold text-cyan-200 tabular-nums">
                         <Wrench className="h-3 w-3" aria-hidden="true" />
                         <span>
-                          {product.sla_hours
-                            ? `Dịch vụ · SLA ${product.sla_hours}h`
-                            : "Dịch vụ theo yêu cầu"}
+                          {finiteStock !== null
+                            ? finiteStock > 0
+                              ? `Thủ công · Còn ${finiteStock} suất`
+                              : "Tạm hết suất"
+                            : "Giao thủ công"}
                         </span>
                       </span>
                     ) : isManualMode ? (
-                      <span className="inline-flex items-center gap-1 rounded-md border border-sky-500/35 bg-sky-500/12 px-2 py-0.5 text-[10px] font-semibold text-sky-200">
+                      <span className="inline-flex items-center gap-1 rounded-md border border-sky-500/35 bg-sky-500/12 px-2 py-0.5 text-[10px] font-semibold text-sky-200 tabular-nums">
                         <ClipboardCheck className="h-3 w-3" aria-hidden="true" />
-                        <span>Duyệt thủ công</span>
+                        <span>
+                          {finiteStock !== null
+                            ? finiteStock > 0
+                              ? `Thủ công · Còn ${finiteStock} suất`
+                              : "Tạm hết suất"
+                            : "Giao thủ công"}
+                        </span>
                       </span>
                     ) : (
-                      <span className="inline-flex items-center gap-1 rounded-md border border-emerald-500/35 bg-emerald-500/12 px-2 py-0.5 text-[10px] font-semibold text-emerald-200">
+                      <span className="inline-flex items-center gap-1 rounded-md border border-emerald-500/35 bg-emerald-500/12 px-2 py-0.5 text-[10px] font-semibold text-emerald-200 tabular-nums">
                         <KeyRound className="h-3 w-3" aria-hidden="true" />
                         <span>
                           {isFixedAuto
-                            ? "Giao tự động tức thì"
+                            ? finiteStock !== null
+                              ? finiteStock > 0
+                                ? `Giao tự động · Còn ${finiteStock} suất`
+                                : "Tạm hết hàng"
+                              : "Giao tự động tức thì"
                             : product.available_keys > 0
                               ? `Còn ${product.available_keys} key`
                               : allowPreorder
@@ -357,47 +373,23 @@ export function ProductQuickViewButton({
                     )}
                   </div>
 
-                  <div className="space-y-1.5 text-xs text-zinc-300">
-                    <dl className="grid grid-cols-2 gap-1.5 text-[11px]">
-                      <div className="rounded-lg border border-white/10 bg-[var(--bg-primary)] px-2.5 py-1.5">
-                        <dt className="text-zinc-400">Loại key</dt>
-                        <dd className="truncate font-medium text-zinc-100">{buyerSpecs.keyType}</dd>
+                  <div className="space-y-2 text-xs text-zinc-300">
+                    {(product.version_label || product.warranty_label) && (
+                      <div className="flex flex-wrap gap-2 text-[11px]">
+                        {product.version_label && (
+                          <span className="inline-flex items-center gap-1 rounded-md border border-white/10 bg-[var(--bg-primary)] px-2 py-1 font-mono text-cyan-300">
+                            <Clock className="h-3 w-3" aria-hidden="true" />
+                            <span>{product.version_label}</span>
+                          </span>
+                        )}
+                        {product.warranty_label && (
+                          <span className="inline-flex items-center gap-1 rounded-md border border-white/10 bg-[var(--bg-primary)] px-2 py-1 text-emerald-300">
+                            <ShieldCheck className="h-3 w-3" aria-hidden="true" />
+                            <span>{product.warranty_label}</span>
+                          </span>
+                        )}
                       </div>
-                      <div className="rounded-lg border border-white/10 bg-[var(--bg-primary)] px-2.5 py-1.5">
-                        <dt className="text-zinc-400">Thời hạn</dt>
-                        <dd className="truncate font-medium text-zinc-100">{buyerSpecs.durationLabel}</dd>
-                      </div>
-                      <div className="rounded-lg border border-white/10 bg-[var(--bg-primary)] px-2.5 py-1.5">
-                        <dt className="text-zinc-400">Thiết bị</dt>
-                        <dd className="truncate font-medium text-zinc-100">{buyerSpecs.deviceLimit}</dd>
-                      </div>
-                      <div className="rounded-lg border border-white/10 bg-[var(--bg-primary)] px-2.5 py-1.5">
-                        <dt className="text-zinc-400">Tương thích</dt>
-                        <dd className="truncate font-mono text-cyan-300">{buyerSpecs.compatibility}</dd>
-                      </div>
-                      <div className="rounded-lg border border-white/10 bg-[var(--bg-primary)] px-2.5 py-1.5">
-                        <dt className="text-zinc-400">Thời gian giao</dt>
-                        <dd className="truncate font-medium text-zinc-100">{buyerSpecs.deliveryTime}</dd>
-                      </div>
-                      <div className="rounded-lg border border-white/10 bg-[var(--bg-primary)] px-2.5 py-1.5">
-                        <dt className="text-zinc-400">Bảo hành</dt>
-                        <dd className="truncate font-medium text-emerald-300">{buyerSpecs.warrantyTerms}</dd>
-                      </div>
-                    </dl>
-                    <div className="flex flex-wrap gap-2 text-[11px]">
-                      {product.version_label && (
-                        <span className="inline-flex items-center gap-1 rounded-md border border-white/10 bg-[var(--bg-primary)] px-2 py-1 font-mono text-cyan-300">
-                          <Clock className="h-3 w-3" aria-hidden="true" />
-                          <span>{product.version_label}</span>
-                        </span>
-                      )}
-                      {product.warranty_label && (
-                        <span className="inline-flex items-center gap-1 rounded-md border border-white/10 bg-[var(--bg-primary)] px-2 py-1 text-emerald-300">
-                          <ShieldCheck className="h-3 w-3" aria-hidden="true" />
-                          <span>{product.warranty_label}</span>
-                        </span>
-                      )}
-                    </div>
+                    )}
                     {product.pre_purchase_note && (
                       <p className="rounded-lg border border-amber-500/25 bg-amber-500/10 px-3 py-2 text-[11px] text-amber-200">
                         {product.pre_purchase_note}
@@ -424,8 +416,9 @@ export function ProductQuickViewButton({
                         slaHours: product.sla_hours,
                         slaLabel: product.sla_label,
                         allowPreorder,
-                        availableKeys: product.available_keys,
+                        availableKeys: effectiveStock,
                         autoDeliveryKind: isFixedAuto ? "fixed" : "key_pool",
+                        hasFiniteStock: finiteStock !== null,
                       }}
                     />
                   )}
