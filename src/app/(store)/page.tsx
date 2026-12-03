@@ -20,6 +20,7 @@ import {
   HeroLivePreview,
   HeroWorkflowVideoPanel,
 } from "@/components/store/HeroLivePreview";
+import { HeroShowcase } from "@/components/store/HeroShowcase";
 import {
   HomeLoopMarquee,
   HomeScrollProgressBar,
@@ -35,7 +36,10 @@ import {
   serializeJsonLd,
 } from "@/lib/seo/site-url";
 import { getSiteSettings } from "@/lib/settings/site-settings";
-import type { StorefrontContent } from "@/lib/validation/settings";
+import {
+  countActiveCharacterSlots,
+  type StorefrontContent,
+} from "@/lib/validation/settings";
 
 function formatReviewDate(iso: string): string {
   const date = new Date(iso);
@@ -654,6 +658,19 @@ export default async function HomePage() {
         workingHoursStart={settings.support.working_hours_start}
         workingHoursEnd={settings.support.working_hours_end}
       />
+
+      {sections.show_character_showcase &&
+        countActiveCharacterSlots(settings.character_slots) > 0 && (
+          <HomeScrollReveal>
+            <HeroShowcase
+              slots={settings.character_slots}
+              eyebrow={content.showcase_eyebrow}
+              title={content.showcase_title}
+              description={content.showcase_description}
+              isCatalogEmpty={isCatalogEmpty}
+            />
+          </HomeScrollReveal>
+        )}
 
       {/* 2. Single Buying Guide */}
       {sections.show_how_it_works && content.how_it_works_steps.length > 0 && (

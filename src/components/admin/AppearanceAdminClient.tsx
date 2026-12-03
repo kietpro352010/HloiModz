@@ -12,6 +12,7 @@ import {
   Info,
   Loader2,
   Megaphone,
+  Music,
   Palette,
   Plus,
   RotateCcw,
@@ -37,6 +38,7 @@ import {
 import {
   DEFAULT_STOREFRONT_CONTENT,
   HEX_COLOR_REGEX,
+  countActiveCharacterSlots,
   type SiteSettings,
   type ThemeSettings,
 } from "@/lib/validation/settings";
@@ -164,6 +166,11 @@ function isSafeHttpUrl(value: string | null | undefined): value is string {
 }
 
 const SLOT_KEYS: readonly SlotKey[] = ["gojo", "sukuna", "leon"];
+const SLOT_DISPLAY_NUMBERS: Record<SlotKey, string> = {
+  gojo: "01",
+  sukuna: "02",
+  leon: "03",
+};
 
 export function AppearanceAdminClient({
   initialSettings,
@@ -359,23 +366,26 @@ export function AppearanceAdminClient({
         } = supabase.storage.from("public-media").getPublicUrl(storagePath);
 
         const detectedType =
-          validation.detectedKind === "video"
-            ? "video"
-            : validation.detectedKind === "lottie"
-              ? "lottie"
-              : "image";
+          validation.detectedKind === "audio"
+            ? "audio"
+            : validation.detectedKind === "video"
+              ? "video"
+              : validation.detectedKind === "lottie"
+                ? "lottie"
+                : "image";
 
         setSlots((prev) => ({
           ...prev,
           [slotKey]: {
             ...prev[slotKey],
+            enabled: true,
             media_url: publicUrl,
             media_type: detectedType,
           },
         }));
         setFeedback({
           type: "success",
-          text: `Đã tải media cho slot ${slotKey} lên Storage (public-media). Nhớ bấm Lưu giao diện để áp dụng.`,
+          text: `Đã tải media cho Khối #${SLOT_DISPLAY_NUMBERS[slotKey]} lên Storage (public-media). Nhớ bấm Lưu cấu hình để áp dụng.`,
         });
       } finally {
         setUploadingSlot(null);
@@ -439,7 +449,7 @@ export function AppearanceAdminClient({
         }));
         setFeedback({
           type: "success",
-          text: `Đã tải ảnh poster dự phòng cho slot ${slotKey}. Nhớ bấm Lưu giao diện để áp dụng.`,
+          text: `Đã tải ảnh poster dự phòng cho Khối #${SLOT_DISPLAY_NUMBERS[slotKey]}. Nhớ bấm Lưu cấu hình để áp dụng.`,
         });
       } finally {
         setUploadingPosterSlot(null);
@@ -1341,261 +1351,485 @@ export function AppearanceAdminClient({
     [hero, uploadingHeroBanner, handleUploadHeroBanner]
   );
 
-  const characterMediaSection = useMemo(
-    () => (
+  const characterMediaSection = useMemo(() => {
+    const activeSlotsCount = countActiveCharacterSlots(slots);
+    const layoutHint =
+      activeSlotsCount === 0
+        ? "0/3 khối · Tự động ẩn trên trang chủ"
+        : activeSlotsCount === 1
+          ? "1/3 khối · Tự căn giữa dạng Banner lớn"
+          : activeSlotsCount === 2
+            ? "2/3 khối · Tự chia 2 cột cân đối (50/50)"
+            : "3/3 khối · Tự chia 3 cột đều nhau";
+
+    return (
           <section
             id="character-media"
             className="scroll-mt-24 space-y-4 rounded-2xl border border-white/10 bg-[#121217] p-5 sm:p-6 text-xs"
           >
-            <h2 className="border-b border-white/10 pb-3 text-base font-bold text-[#FAFAFA]">
-              Ảnh &amp; Video Trưng bày 3 Khối Nổi Bật
-            </h2>
-            <p className="text-slate-400">
-              Hỗ trợ ảnh (&le; 5MB) hoặc video MP4/WebM &amp; Lottie JSON (&le; 15MB) tải lên bucket public-media.
-            </p>
+            <div className="flex flex-wrap items-center justify-between gap-2 border-b border-white/10 pb-3">
+              <div>
+                <h2 className="text-base font-bold text-[#FAFAFA]">
+                  Ảnh, Nhạc &amp; Video Trưng bày Khối Nổi Bật (0–3 khối tùy chọn)
+                </h2>
+                <p className="mt-0.5 text-[11px] text-slate-400">
+                  Tự do đặt tên, bật/tắt 1, 2, 3 hoặc 0 khối (trang chủ tự động căn chỉnh lưới cho cân đối). Hỗ trợ Ảnh (&le; 5MB), Video MP4/WebM (&le; 15MB), Nhạc MP3/WAV/OGG (&le; 20MB).
+                </p>
+              </div>
+              <div className="flex flex-wrap items-center gap-2">
+                <span className="rounded-full border border-[#8B5CF6]/40 bg-[#8B5CF6]/15 px-3 py-1 text-[11px] font-medium text-violet-200">
+                  {layoutHint}
+                </span>
+                <button
+                  type="button"
+                  onClick={() =>
+                    setSlots((prev) => ({
+                      gojo: {
+                        ...prev.gojo,
+                        enabled: true,
+                        label: prev.gojo.label?.trim() || "Khối nổi bật 01",
+                      },
+                      sukuna: {
+                        ...prev.sukuna,
+                        enabled: true,
+                        label: prev.sukuna.label?.trim() || "Khối nổi bật 02",
+                      },
+                      leon: {
+                        ...prev.leon,
+                        enabled: true,
+                        label: prev.leon.label?.trim() || "Khối nổi bật 03",
+                      },
+                    }))
+                  }
+                  className="rounded-lg border border-white/10 bg-[#09090B] px-2.5 py-1 text-[11px] text-slate-200 hover:border-white/25"
+                >
+                  Bật cả 3
+                </button>
+                <button
+                  type="button"
+                  onClick={() =>
+                    setSlots((prev) => ({
+                      gojo: { ...prev.gojo, enabled: false },
+                      sukuna: { ...prev.sukuna, enabled: false },
+                      leon: { ...prev.leon, enabled: false },
+                    }))
+                  }
+                  className="rounded-lg border border-red-500/30 bg-red-500/10 px-2.5 py-1 text-[11px] text-red-200 hover:bg-red-500/20"
+                >
+                  Tắt hết (0/3)
+                </button>
+              </div>
+            </div>
+
+            <div className="grid gap-3 rounded-xl border border-white/10 bg-[#09090B] p-4">
+              <label className="flex items-center gap-2 font-medium text-slate-200">
+                <input
+                  type="checkbox"
+                  checked={sections.show_character_showcase}
+                  onChange={(e) =>
+                    setSections((prev) => ({
+                      ...prev,
+                      show_character_showcase: e.target.checked,
+                    }))
+                  }
+                />
+                <span>Hiện khu vực Trưng bày này trên Trang chủ</span>
+              </label>
+
+              <div className="grid gap-3 sm:grid-cols-3">
+                <div className="space-y-1">
+                  <label className="block text-slate-300">Nhãn nhỏ phía trên (tùy chọn)</label>
+                  <input
+                    type="text"
+                    maxLength={60}
+                    value={storefrontContent.showcase_eyebrow}
+                    onChange={(e) =>
+                      setStorefrontContent((prev) => ({
+                        ...prev,
+                        showcase_eyebrow: e.target.value,
+                      }))
+                    }
+                    placeholder="Để trống để ẩn"
+                    className="w-full rounded-xl border border-white/10 bg-[#121217] px-3 py-2 text-[#FAFAFA]"
+                  />
+                </div>
+                <div className="space-y-1">
+                  <label className="block text-slate-300">Tiêu đề khu vực (tùy chọn)</label>
+                  <input
+                    type="text"
+                    maxLength={120}
+                    value={storefrontContent.showcase_title}
+                    onChange={(e) =>
+                      setStorefrontContent((prev) => ({
+                        ...prev,
+                        showcase_title: e.target.value,
+                      }))
+                    }
+                    placeholder="Để trống nếu chỉ hiện thẻ media"
+                    className="w-full rounded-xl border border-white/10 bg-[#121217] px-3 py-2 text-[#FAFAFA]"
+                  />
+                </div>
+                <div className="space-y-1">
+                  <label className="block text-slate-300">Mô tả phụ khu vực (tùy chọn)</label>
+                  <input
+                    type="text"
+                    maxLength={240}
+                    value={storefrontContent.showcase_description}
+                    onChange={(e) =>
+                      setStorefrontContent((prev) => ({
+                        ...prev,
+                        showcase_description: e.target.value,
+                      }))
+                    }
+                    placeholder="Mô tả ngắn hoặc để trống..."
+                    className="w-full rounded-xl border border-white/10 bg-[#121217] px-3 py-2 text-[#FAFAFA]"
+                  />
+                </div>
+              </div>
+            </div>
+
             <div className="grid gap-4 lg:grid-cols-3">
-              {SLOT_KEYS.map((slotKey) => {
+              {SLOT_KEYS.map((slotKey, idx) => {
                 const slot = slots[slotKey];
+                const slotNum = SLOT_DISPLAY_NUMBERS[slotKey];
+                const isEnabled = slot.enabled !== false;
+                const displayHeading = slot.label?.trim() || `Khối nổi bật ${slotNum}`;
+
                 return (
                   <div
                     key={slotKey}
-                    className="space-y-3 rounded-xl border border-white/10 bg-[#09090B] p-4"
+                    className={`space-y-3 rounded-xl border p-4 transition ${
+                      isEnabled
+                        ? "border-white/10 bg-[#09090B]"
+                        : "border-white/5 bg-[#09090B]/50 opacity-75"
+                    }`}
                   >
-                    <div className="flex items-center justify-between gap-2">
-                      <p className="font-mono text-sm font-bold uppercase text-[#c084fc]">
-                        {slotKey}
-                      </p>
-                      {(slot.media_type !== "fallback" ||
-                        Boolean(slot.media_url) ||
-                        Boolean(slot.poster_url)) && (
+                    <div className="flex flex-wrap items-center justify-between gap-2 border-b border-white/10 pb-2.5">
+                      <div className="min-w-0">
+                        <span className="text-[10px] font-semibold uppercase tracking-wider text-slate-400">
+                          Khối {slotNum}
+                        </span>
+                        <p className="truncate text-sm font-bold text-[#c084fc]">
+                          {displayHeading}
+                        </p>
+                      </div>
+                      <div className="flex items-center gap-2">
+                        <label className="inline-flex cursor-pointer items-center gap-1.5 rounded-lg border border-white/10 bg-[#121217] px-2 py-1 text-[11px] text-slate-200">
+                          <input
+                            type="checkbox"
+                            checked={isEnabled}
+                            onChange={(e) =>
+                              setSlots((prev) => ({
+                                ...prev,
+                                [slotKey]: {
+                                  ...prev[slotKey],
+                                  enabled: e.target.checked,
+                                },
+                              }))
+                            }
+                          />
+                          <span>Bật khối</span>
+                        </label>
                         <button
                           type="button"
                           onClick={() =>
                             setSlots((prev) => ({
                               ...prev,
                               [slotKey]: {
-                                ...prev[slotKey],
+                                enabled: false,
+                                badge: "",
+                                label: "",
+                                cta_label: "",
+                                subtitle: "",
+                                href: "",
                                 media_type: "fallback",
                                 media_url: null,
                                 poster_url: null,
                               },
                             }))
                           }
-                          className="inline-flex items-center gap-1 rounded-lg border border-white/10 bg-[#121217] px-2 py-1 text-[11px] text-slate-300 hover:border-white/25 hover:text-white"
+                          className="inline-flex items-center gap-1 rounded-lg border border-red-500/30 bg-red-500/10 px-2 py-1 text-[11px] text-red-200 hover:bg-red-500/20"
                         >
-                          <RotateCcw className="h-3 w-3" />
-                          <span>Đặt về mặc định</span>
+                          <Trash2 className="h-3 w-3" />
+                          <span>Xóa trống</span>
                         </button>
-                      )}
-                    </div>
-                    {slot.media_type === "image" &&
-                    isSafeMediaPreviewUrl(slot.media_url) ? (
-                      <div className="relative h-28 w-full overflow-hidden rounded-xl border border-white/10 bg-[#121217]">
-                        <Image
-                          src={slot.media_url.trim()}
-                          alt={`Xem trước ${slot.label}`}
-                          fill
-                          unoptimized
-                          className="object-cover"
-                        />
                       </div>
+                    </div>
+
+                    {!isEnabled ? (
+                      <p className="rounded-xl border border-dashed border-white/10 bg-[#121217]/60 px-3 py-5 text-center text-[11px] text-slate-400">
+                        Đang tắt — khối này sẽ ẩn hoàn toàn, các khối đang bật khác sẽ tự động căn đều trên trang chủ.
+                      </p>
                     ) : (
-                      <div className="flex h-16 items-center justify-center gap-2 rounded-xl border border-dashed border-white/10 bg-[#121217]/60 text-[11px] text-slate-400">
-                        <ImageIcon className="h-4 w-4 text-slate-500" />
-                        <span>
-                          {slot.media_type === "fallback"
-                            ? "Đang dùng vector mặc định"
-                            : `Media loại ${slot.media_type}`}
-                        </span>
-                      </div>
+                      <>
+                        {slot.media_type === "image" &&
+                        isSafeMediaPreviewUrl(slot.media_url) ? (
+                          <div className="relative h-28 w-full overflow-hidden rounded-xl border border-white/10 bg-[#121217]">
+                            <Image
+                              src={slot.media_url.trim()}
+                              alt={`Xem trước ${displayHeading}`}
+                              fill
+                              unoptimized
+                              className="object-cover"
+                            />
+                          </div>
+                        ) : (
+                          <div className="flex h-16 items-center justify-center gap-2 rounded-xl border border-dashed border-white/10 bg-[#121217]/60 text-[11px] text-slate-400">
+                            {slot.media_type === "audio" ? (
+                              <Music className="h-4 w-4 text-[#c084fc]" />
+                            ) : (
+                              <ImageIcon className="h-4 w-4 text-slate-500" />
+                            )}
+                            <span>
+                              {slot.media_type === "fallback"
+                                ? "Đồ họa nền mặc định (có video mẫu)"
+                                : slot.media_type === "audio"
+                                  ? slot.media_url
+                                    ? "Đã gắn tệp nhạc / âm thanh"
+                                    : "Chế độ Nhạc — dán URL hoặc tải MP3/WAV"
+                                  : `Media loại ${slot.media_type}`}
+                            </span>
+                          </div>
+                        )}
+
+                        <div className="grid gap-2 sm:grid-cols-2">
+                          <div className="space-y-1">
+                            <label className="block text-slate-300">Tên / Tiêu đề khối</label>
+                            <input
+                              type="text"
+                              maxLength={80}
+                              value={slot.label}
+                              onChange={(e) =>
+                                setSlots((prev) => ({
+                                  ...prev,
+                                  [slotKey]: { ...prev[slotKey], label: e.target.value },
+                                }))
+                              }
+                              placeholder={`VD: Khối ${slotNum} (hoặc để trống)`}
+                              className="w-full rounded-xl border border-white/10 bg-[#121217] px-3 py-2 text-[#FAFAFA]"
+                            />
+                          </div>
+                          <div className="space-y-1">
+                            <label className="block text-slate-300">Nhãn góc trên (tùy chọn)</label>
+                            <input
+                              type="text"
+                              maxLength={40}
+                              value={slot.badge ?? ""}
+                              onChange={(e) =>
+                                setSlots((prev) => ({
+                                  ...prev,
+                                  [slotKey]: { ...prev[slotKey], badge: e.target.value },
+                                }))
+                              }
+                              placeholder="VD: HOT / NHẠC / VIDEO"
+                              className="w-full rounded-xl border border-white/10 bg-[#121217] px-3 py-2 text-[#FAFAFA]"
+                            />
+                          </div>
+                        </div>
+
+                        <div className="space-y-1">
+                          <label className="block text-slate-300">Mô tả ngắn (tùy chọn)</label>
+                          <input
+                            type="text"
+                            maxLength={160}
+                            value={slot.subtitle}
+                            onChange={(e) =>
+                              setSlots((prev) => ({
+                                ...prev,
+                                [slotKey]: {
+                                  ...prev[slotKey],
+                                  subtitle: e.target.value,
+                                },
+                              }))
+                            }
+                            placeholder="Để trống nếu muốn ẩn mô tả"
+                            className="w-full rounded-xl border border-white/10 bg-[#121217] px-3 py-2 text-[#FAFAFA]"
+                          />
+                        </div>
+
+                        <div className="grid gap-2 sm:grid-cols-2">
+                          <div className="space-y-1">
+                            <label className="block text-slate-300">
+                              Đường dẫn khi bấm (tùy chọn)
+                            </label>
+                            <input
+                              type="text"
+                              maxLength={500}
+                              value={slot.href}
+                              onChange={(e) =>
+                                setSlots((prev) => ({
+                                  ...prev,
+                                  [slotKey]: { ...prev[slotKey], href: e.target.value },
+                                }))
+                              }
+                              placeholder="/store hoặc để trống"
+                              className="w-full rounded-xl border border-white/10 bg-[#121217] px-3 py-2 font-mono text-[#FAFAFA]"
+                            />
+                          </div>
+                          <div className="space-y-1">
+                            <label className="block text-slate-300">Nhãn nút (tùy chọn)</label>
+                            <input
+                              type="text"
+                              maxLength={40}
+                              value={slot.cta_label ?? ""}
+                              onChange={(e) =>
+                                setSlots((prev) => ({
+                                  ...prev,
+                                  [slotKey]: { ...prev[slotKey], cta_label: e.target.value },
+                                }))
+                              }
+                              placeholder="Khám phá"
+                              className="w-full rounded-xl border border-white/10 bg-[#121217] px-3 py-2 text-[#FAFAFA]"
+                            />
+                          </div>
+                        </div>
+
+                        <div className="space-y-1">
+                          <label className="block text-slate-300">Loại nội dung hiển thị</label>
+                          <select
+                            value={slot.media_type}
+                            onChange={(e) =>
+                              setSlots((prev) => ({
+                                ...prev,
+                                [slotKey]: {
+                                  ...prev[slotKey],
+                                  media_type: e.target.value as
+                                    | "fallback"
+                                    | "image"
+                                    | "video"
+                                    | "lottie"
+                                    | "audio",
+                                },
+                              }))
+                            }
+                            className="w-full rounded-xl border border-white/10 bg-[#121217] px-3 py-2 text-[#FAFAFA]"
+                          >
+                            <option value="fallback">Đồ họa mặc định của hệ thống</option>
+                            <option value="image">Hình ảnh (PNG / JPG / WebP / GIF)</option>
+                            <option value="video">Video lặp lại (MP4 / WebM)</option>
+                            <option value="audio">Nhạc / Âm thanh (MP3 / WAV / OGG)</option>
+                            <option value="lottie">Hoạt ảnh vector Lottie (JSON)</option>
+                          </select>
+                          <button
+                            type="button"
+                            onClick={() =>
+                              setSlots((prev) => ({
+                                ...prev,
+                                [slotKey]: {
+                                  ...prev[slotKey],
+                                  media_type: "video",
+                                  media_url: `/videos/slot-${slotKey}-loop.mp4`,
+                                  poster_url: `/videos/slot-${slotKey}-poster.png`,
+                                },
+                              }))
+                            }
+                            className="mt-1.5 inline-flex w-full items-center justify-center gap-1.5 rounded-lg border border-[var(--accent-primary)]/40 bg-[var(--accent-primary)]/12 px-2.5 py-1.5 text-[11px] font-medium text-violet-200 hover:bg-[var(--accent-primary)]/22"
+                          >
+                            <Film className="h-3.5 w-3.5" />
+                            <span>Dùng Video mẫu #{idx + 1}</span>
+                          </button>
+                        </div>
+
+                        <div className="space-y-1">
+                          <label className="block text-slate-300">
+                            URL Media (Ảnh / Video / Nhạc)
+                          </label>
+                          <input
+                            type="text"
+                            value={slot.media_url ?? ""}
+                            onChange={(e) =>
+                              setSlots((prev) => ({
+                                ...prev,
+                                [slotKey]: {
+                                  ...prev[slotKey],
+                                  media_url: e.target.value || null,
+                                },
+                              }))
+                            }
+                            placeholder="https://... hoặc để trống"
+                            className="w-full rounded-xl border border-white/10 bg-[#121217] px-3 py-2 font-mono text-[#FAFAFA]"
+                          />
+                        </div>
+
+                        <label className="inline-flex w-full cursor-pointer items-center justify-center gap-1.5 rounded-xl border border-[#8B5CF6]/40 bg-[#8B5CF6]/15 px-3 py-2 font-medium text-purple-200 hover:bg-[#8B5CF6]/25">
+                          {uploadingSlot === slotKey ? (
+                            <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                          ) : (
+                            <Upload className="h-3.5 w-3.5" />
+                          )}
+                          <span>Tải Ảnh / Video / Nhạc lên Khối #{slotNum}</span>
+                          <input
+                            type="file"
+                            accept="image/jpeg,image/png,image/webp,image/gif,video/mp4,video/webm,audio/mpeg,audio/mp3,audio/wav,audio/ogg,audio/aac,audio/x-m4a,application/json"
+                            className="hidden"
+                            disabled={uploadingSlot === slotKey}
+                            onChange={(e) => {
+                              const f = e.target.files?.[0];
+                              void handleUploadSlotMedia(slotKey, f);
+                              e.target.value = "";
+                            }}
+                          />
+                        </label>
+
+                        <div className="space-y-1 border-t border-white/10 pt-2">
+                          <label className="block text-slate-300">
+                            Ảnh bìa / Poster dự phòng (tùy chọn)
+                          </label>
+                          <input
+                            type="text"
+                            value={slot.poster_url ?? ""}
+                            onChange={(e) =>
+                              setSlots((prev) => ({
+                                ...prev,
+                                [slotKey]: {
+                                  ...prev[slotKey],
+                                  poster_url: e.target.value || null,
+                                },
+                              }))
+                            }
+                            placeholder="https://... hoặc để trống"
+                            className="w-full rounded-xl border border-white/10 bg-[#121217] px-3 py-2 font-mono text-[#FAFAFA]"
+                          />
+                        </div>
+
+                        <label className="inline-flex w-full cursor-pointer items-center justify-center gap-1.5 rounded-xl border border-white/15 bg-[#121217] px-3 py-2 font-medium text-slate-200 hover:border-white/30">
+                          {uploadingPosterSlot === slotKey ? (
+                            <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                          ) : (
+                            <Upload className="h-3.5 w-3.5" />
+                          )}
+                          <span>Tải ảnh bìa / Poster</span>
+                          <input
+                            type="file"
+                            accept="image/jpeg,image/png,image/webp,image/gif"
+                            className="hidden"
+                            disabled={uploadingPosterSlot === slotKey}
+                            onChange={(e) => {
+                              const f = e.target.files?.[0];
+                              void handleUploadSlotPoster(slotKey, f);
+                              e.target.value = "";
+                            }}
+                          />
+                        </label>
+                      </>
                     )}
-                    <div className="space-y-1">
-                      <label className="block text-slate-300">Nhãn hiển thị</label>
-                      <input
-                        type="text"
-                        required
-                        value={slot.label}
-                        onChange={(e) =>
-                          setSlots((prev) => ({
-                            ...prev,
-                            [slotKey]: { ...prev[slotKey], label: e.target.value },
-                          }))
-                        }
-                        className="w-full rounded-xl border border-white/10 bg-[#121217] px-3 py-2 text-[#FAFAFA]"
-                      />
-                    </div>
-                    <div className="space-y-1">
-                      <label className="block text-slate-300">
-                        Mô tả phụ
-                      </label>
-                      <input
-                        type="text"
-                        maxLength={120}
-                        value={slot.subtitle}
-                        onChange={(e) =>
-                          setSlots((prev) => ({
-                            ...prev,
-                            [slotKey]: {
-                              ...prev[slotKey],
-                              subtitle: e.target.value,
-                            },
-                          }))
-                        }
-                        placeholder="Để trống nếu dùng mô tả mặc định"
-                        className="w-full rounded-xl border border-white/10 bg-[#121217] px-3 py-2 text-[#FAFAFA]"
-                      />
-                    </div>
-                    <div className="space-y-1">
-                      <label className="block text-slate-300">
-                        Đường dẫn khi bấm vào thẻ
-                      </label>
-                      <input
-                        type="text"
-                        maxLength={500}
-                        value={slot.href}
-                        onChange={(e) =>
-                          setSlots((prev) => ({
-                            ...prev,
-                            [slotKey]: { ...prev[slotKey], href: e.target.value },
-                          }))
-                        }
-                        placeholder="/store hoặc https://... (tùy chọn)"
-                        className="w-full rounded-xl border border-white/10 bg-[#121217] px-3 py-2 font-mono text-[#FAFAFA]"
-                      />
-                    </div>
-                    <div className="space-y-1">
-                      <label className="block text-slate-300">Loại nội dung hiển thị</label>
-                      <select
-                        value={slot.media_type}
-                        onChange={(e) =>
-                          setSlots((prev) => ({
-                            ...prev,
-                            [slotKey]: {
-                              ...prev[slotKey],
-                              media_type: e.target.value as
-                                | "fallback"
-                                | "image"
-                                | "video"
-                                | "lottie",
-                            },
-                          }))
-                        }
-                        className="w-full rounded-xl border border-white/10 bg-[#121217] px-3 py-2 text-[#FAFAFA]"
-                      >
-                        <option value="fallback">Đồ họa mặc định của hệ thống</option>
-                        <option value="image">Hình ảnh tĩnh (PNG / JPG / WebP)</option>
-                        <option value="video">Video chuyển động lặp lại (MP4 / WebM)</option>
-                        <option value="lottie">Hoạt ảnh vector Lottie (JSON)</option>
-                      </select>
-                      <button
-                        type="button"
-                        onClick={() =>
-                          setSlots((prev) => ({
-                            ...prev,
-                            [slotKey]: {
-                              ...prev[slotKey],
-                              media_type: "video",
-                              media_url: `/videos/slot-${slotKey}-loop.mp4`,
-                              poster_url: `/videos/slot-${slotKey}-poster.png`,
-                            },
-                          }))
-                        }
-                        className="mt-1.5 inline-flex w-full items-center justify-center gap-1.5 rounded-lg border border-[var(--accent-primary)]/40 bg-[var(--accent-primary)]/12 px-2.5 py-1.5 text-[11px] font-medium text-violet-200 hover:bg-[var(--accent-primary)]/22"
-                      >
-                        <Film className="h-3.5 w-3.5" />
-                        <span>Dùng Video Loop Studio ({slotKey})</span>
-                      </button>
-                    </div>
-                    <div className="space-y-1">
-                      <label className="block text-slate-300">URL media</label>
-                      <input
-                        type="text"
-                        value={slot.media_url ?? ""}
-                        onChange={(e) =>
-                          setSlots((prev) => ({
-                            ...prev,
-                            [slotKey]: {
-                              ...prev[slotKey],
-                              media_url: e.target.value || null,
-                            },
-                          }))
-                        }
-                        placeholder="https://... hoặc để trống"
-                        className="w-full rounded-xl border border-white/10 bg-[#121217] px-3 py-2 font-mono text-[#FAFAFA]"
-                      />
-                    </div>
-                    <label className="inline-flex w-full cursor-pointer items-center justify-center gap-1.5 rounded-xl border border-[#8B5CF6]/40 bg-[#8B5CF6]/15 px-3 py-2 font-medium text-purple-200 hover:bg-[#8B5CF6]/25">
-                      {uploadingSlot === slotKey ? (
-                        <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                      ) : (
-                        <Upload className="h-3.5 w-3.5" />
-                      )}
-                      <span>Tải tệp cho {slotKey}</span>
-                      <input
-                        type="file"
-                        accept="image/jpeg,image/png,image/webp,image/gif,video/mp4,video/webm,application/json"
-                        className="hidden"
-                        disabled={uploadingSlot === slotKey}
-                        onChange={(e) => {
-                          const f = e.target.files?.[0];
-                          void handleUploadSlotMedia(slotKey, f);
-                          e.target.value = "";
-                        }}
-                      />
-                    </label>
-                    <div className="space-y-1 pt-1 border-t border-white/10">
-                      <label className="block text-slate-300">
-                        Ảnh xem trước khi tải Video / Hoạt ảnh
-                      </label>
-                      <input
-                        type="text"
-                        value={slot.poster_url ?? ""}
-                        onChange={(e) =>
-                          setSlots((prev) => ({
-                            ...prev,
-                            [slotKey]: {
-                              ...prev[slotKey],
-                              poster_url: e.target.value || null,
-                            },
-                          }))
-                        }
-                        placeholder="https://... hoặc để trống"
-                        className="w-full rounded-xl border border-white/10 bg-[#121217] px-3 py-2 font-mono text-[#FAFAFA]"
-                      />
-                    </div>
-                    <label className="inline-flex w-full cursor-pointer items-center justify-center gap-1.5 rounded-xl border border-white/15 bg-[#121217] px-3 py-2 font-medium text-slate-200 hover:border-white/30">
-                      {uploadingPosterSlot === slotKey ? (
-                        <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                      ) : (
-                        <Upload className="h-3.5 w-3.5" />
-                      )}
-                      <span>Tải ảnh Poster dự phòng</span>
-                      <input
-                        type="file"
-                        accept="image/jpeg,image/png,image/webp,image/gif"
-                        className="hidden"
-                        disabled={uploadingPosterSlot === slotKey}
-                        onChange={(e) => {
-                          const f = e.target.files?.[0];
-                          void handleUploadSlotPoster(slotKey, f);
-                          e.target.value = "";
-                        }}
-                      />
-                    </label>
                   </div>
                 );
               })}
             </div>
           </section>
-    ),
-    [
-      slots,
-      uploadingSlot,
-      uploadingPosterSlot,
-      handleUploadSlotMedia,
-      handleUploadSlotPoster,
-    ]
-  );
+    );
+  }, [
+    slots,
+    sections.show_character_showcase,
+    storefrontContent.showcase_eyebrow,
+    storefrontContent.showcase_title,
+    storefrontContent.showcase_description,
+    uploadingSlot,
+    uploadingPosterSlot,
+    handleUploadSlotMedia,
+    handleUploadSlotPoster,
+  ]);
 
   const socialSupportSection = useMemo(
     () => (
@@ -1612,7 +1846,7 @@ export function AppearanceAdminClient({
                 { key: "show_hero" as const, label: "Hiện khối Hero" },
                 {
                   key: "show_character_showcase" as const,
-                  label: "Hiện khối Trưng bày 3 thẻ nổi bật",
+                  label: "Hiện khu vực Trưng bày khối nổi bật (0–3 khối)",
                 },
                 {
                   key: "show_featured_products" as const,
@@ -2297,7 +2531,7 @@ export function AppearanceAdminClient({
                   {
                     field: "showcase_title" as const,
                     label: "Tiêu đề Showcase",
-                    required: true,
+                    required: false,
                     max: 120,
                   },
                   {

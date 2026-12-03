@@ -53,6 +53,7 @@ import {
 } from "@/components/shared/GlobalBroadcastModal";
 import { StoreFooter } from "@/components/shared/StoreFooter";
 import { StoreHeader } from "@/components/shared/StoreHeader";
+import { HeroShowcase } from "@/components/store/HeroShowcase";
 import {
   HomeLoopMarquee,
   HomeScrollProgressBar,
@@ -61,7 +62,11 @@ import {
 import { extractHloiTransferCodes } from "@/lib/payments/bank-webhook";
 import type { Order, ProductPublic, SupportTicket } from "@/lib/supabase/types";
 import { detectTicketImageMagic } from "@/lib/utils/ticket-image";
-import { resetUserPasswordSchema } from "@/lib/validation/admin";
+import {
+  appearanceSettingsSchema,
+  resetUserPasswordSchema,
+  validateHeroMediaFile,
+} from "@/lib/validation/admin";
 import {
   registerSchema,
   strongPasswordSchema,
@@ -73,6 +78,7 @@ import {
 import {
   DEFAULT_BANK_INFO_SETTINGS,
   DEFAULT_GLOBAL_ANNOUNCEMENT_SETTINGS,
+  DEFAULT_SITE_SETTINGS,
   GlobalAnnouncementSchema,
 } from "@/lib/validation/settings";
 import { TICKET_CATEGORY_LABELS } from "@/lib/validation/ticket";
@@ -1150,5 +1156,146 @@ describe("v11.0 User Experience Overhaul (Navigation, Merged Vault/Wallet, Leade
     expect(insertedPayloads[0]?.sla_label).toBe("");
     expect(insertedPayloads[1]?.product_mode).toBe("paid_manual");
     expect(insertedPayloads[1]?.service_fields).toEqual([]);
+  });
+
+  it("14. Supports 0, 1, 2, or 3 customizable showcase blocks (image/video/audio) without hardcoded slot names and auto-adapts grid layout", () => {
+    const appearanceSource = fs.readFileSync(
+      path.join(ROOT, "src/components/admin/AppearanceAdminClient.tsx"),
+      "utf8"
+    );
+    expect(appearanceSource).toContain("Ảnh, Nhạc &amp; Video Trưng bày Khối Nổi Bật (0–3 khối tùy chọn)");
+    expect(appearanceSource).not.toContain("Dùng Video Loop Studio ({slotKey})");
+    expect(appearanceSource).not.toContain("Tải tệp cho {slotKey}");
+
+    const audioCheck = validateHeroMediaFile({
+      name: "chill-theme.mp3",
+      type: "audio/mpeg",
+      size: 4 * 1024 * 1024,
+    });
+    expect(audioCheck).toEqual({
+      ok: true,
+      contentType: "audio/mpeg",
+      detectedKind: "audio",
+    });
+
+    const zeroSlotSettings = {
+      theme: DEFAULT_SITE_SETTINGS.theme,
+      hero: DEFAULT_SITE_SETTINGS.hero,
+      homepage_sections: DEFAULT_SITE_SETTINGS.homepage_sections,
+      storefront_content: {
+        ...DEFAULT_SITE_SETTINGS.storefront_content,
+        showcase_title: "",
+      },
+      support: DEFAULT_SITE_SETTINGS.support,
+      music_widget_enabled: false,
+      character_slots: {
+        gojo: {
+          enabled: false,
+          badge: "",
+          label: "",
+          cta_label: "",
+          subtitle: "",
+          href: "",
+          media_url: null,
+          media_type: "fallback" as const,
+          poster_url: null,
+        },
+        sukuna: {
+          enabled: false,
+          badge: "",
+          label: "",
+          cta_label: "",
+          subtitle: "",
+          href: "",
+          media_url: null,
+          media_type: "fallback" as const,
+          poster_url: null,
+        },
+        leon: {
+          enabled: false,
+          badge: "",
+          label: "",
+          cta_label: "",
+          subtitle: "",
+          href: "",
+          media_url: null,
+          media_type: "fallback" as const,
+          poster_url: null,
+        },
+      },
+    };
+    expect(appearanceSettingsSchema.safeParse(zeroSlotSettings).success).toBe(true);
+
+    const zeroHtml = renderToStaticMarkup(
+      React.createElement(HeroShowcase, { slots: zeroSlotSettings.character_slots })
+    );
+    expect(zeroHtml).toBe("");
+
+    const oneSlotHtml = renderToStaticMarkup(
+      React.createElement(HeroShowcase, {
+        slots: {
+          ...zeroSlotSettings.character_slots,
+          sukuna: {
+            enabled: true,
+            badge: "NHẠC NỀN",
+            label: "Mix Lofi Gaming",
+            cta_label: "Mở kho",
+            subtitle: "Âm nhạc thư giãn khi xem sản phẩm",
+            href: "/store",
+            media_url: "https://cdn.example.com/audio/lofi.mp3",
+            media_type: "audio",
+            poster_url: null,
+          },
+        },
+        eyebrow: "",
+        title: "",
+        description: "",
+      })
+    );
+    expect(oneSlotHtml).toContain("max-w-4xl");
+    expect(oneSlotHtml).toContain("Mix Lofi Gaming");
+    expect(oneSlotHtml).toContain("NHẠC NỀN");
+    expect(oneSlotHtml).toContain("Mở kho");
+    expect(oneSlotHtml).toContain("Nghe nhạc");
+    expect((oneSlotHtml.match(/<article/g) ?? []).length).toBe(1);
+
+    const twoSlotHtml = renderToStaticMarkup(
+      React.createElement(HeroShowcase, {
+        slots: {
+          ...zeroSlotSettings.character_slots,
+          gojo: {
+            enabled: true,
+            label: "Video Showcase",
+            subtitle: "Clip giới thiệu mod",
+            href: "/store",
+            media_url: "https://cdn.example.com/video/clip.mp4",
+            media_type: "video",
+            poster_url: null,
+          },
+          leon: {
+            enabled: true,
+            label: "Ảnh Banner Đẹp",
+            subtitle: "",
+            href: "",
+            media_url: "https://cdn.example.com/img/banner.webp",
+            media_type: "image",
+            poster_url: null,
+          },
+        },
+      })
+    );
+    expect(twoSlotHtml).toContain("sm:grid-cols-2");
+    expect(twoSlotHtml).not.toContain("lg:grid-cols-3");
+    expect(twoSlotHtml).toContain("Video Showcase");
+    expect(twoSlotHtml).toContain("Ảnh Banner Đẹp");
+    expect((twoSlotHtml.match(/<article/g) ?? []).length).toBe(2);
+
+    const threeSlotHtml = renderToStaticMarkup(
+      React.createElement(HeroShowcase, {
+        slots: DEFAULT_SITE_SETTINGS.character_slots,
+      })
+    );
+    expect(threeSlotHtml).toContain("lg:grid-cols-3");
+    expect((threeSlotHtml.match(/<article/g) ?? []).length).toBe(3);
   });
 });

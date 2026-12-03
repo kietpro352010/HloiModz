@@ -1,6 +1,6 @@
 "use client";
 
-import { Pause, Play } from "lucide-react";
+import { Music, Pause, Play, Volume2, VolumeX } from "lucide-react";
 import { MotionConfig, motion } from "motion/react";
 import Image from "next/image";
 import Link from "next/link";
@@ -11,12 +11,19 @@ import {
   useSyncExternalStore,
   type ReactNode,
 } from "react";
-import type { CharacterSlot } from "@/lib/validation/settings";
+import {
+  isCharacterSlotActive,
+  type CharacterSlot,
+} from "@/lib/validation/settings";
 
 export type CharacterSlotInput = Omit<
   CharacterSlot,
-  "poster_url" | "subtitle" | "href"
+  "enabled" | "badge" | "label" | "cta_label" | "poster_url" | "subtitle" | "href"
 > & {
+  enabled?: boolean;
+  badge?: string;
+  label?: string;
+  cta_label?: string;
   poster_url?: string | null;
   subtitle?: string;
   href?: string;
@@ -112,6 +119,10 @@ const SLOT_CONFIGS: readonly SlotThemeConfig[] = [
   },
 ] as const;
 
+export function getActiveShowcaseEntries(slots: HeroShowcaseProps["slots"]) {
+  return SLOT_CONFIGS.filter((cfg) => isCharacterSlotActive(slots[cfg.key]));
+}
+
 export function isSafeSlotImageUrl(url: string | null | undefined): url is string {
   if (!url) return false;
   if (url.startsWith("/") && !url.startsWith("//")) return true;
@@ -167,6 +178,7 @@ function FallbackSlotArtwork({
   isLottiePreview = false,
   overlayVideo = false,
   isPaused = false,
+  isMuted = true,
 }: {
   slotKey: SlotKey;
   slotLabel: string;
@@ -175,6 +187,7 @@ function FallbackSlotArtwork({
   isLottiePreview?: boolean;
   overlayVideo?: boolean;
   isPaused?: boolean;
+  isMuted?: boolean;
 }) {
   const studioLoop = DEFAULT_SLOT_VIDEO[slotKey];
 
@@ -283,9 +296,53 @@ function FallbackSlotArtwork({
             poster={studioLoop.poster}
             label={slotLabel}
             paused={isPaused}
+            muted={isMuted}
           />
         </div>
       )}
+    </div>
+  );
+}
+
+function ShowcaseAudioControl({
+  src,
+  label,
+}: {
+  src: string;
+  label: string;
+}) {
+  const audioRef = useRef<HTMLAudioElement | null>(null);
+  const [playing, setPlaying] = useState(false);
+
+  useEffect(() => {
+    const el = audioRef.current;
+    if (!el) return;
+    if (playing) {
+      void el.play().catch(() => {
+        setPlaying(false);
+      });
+    } else {
+      el.pause();
+    }
+  }, [playing, src]);
+
+  return (
+    <div className="absolute top-2.5 right-2.5 z-20 flex items-center gap-1.5">
+      <audio ref={audioRef} src={src} preload="none" loop className="block hidden" />
+      <button
+        type="button"
+        onClick={() => setPlaying((prev) => !prev)}
+        title={playing ? "Tạm dừng nhạc" : "Phát nhạc"}
+        aria-label={playing ? `Tạm dừng nhạc ${label}` : `Phát nhạc ${label}`}
+        className="inline-flex h-11 items-center gap-1.5 rounded-xl border border-white/15 bg-[var(--bg-primary)]/90 px-3 text-xs font-medium text-zinc-100 backdrop-blur-sm transition hover:border-[var(--accent-primary)]/60 hover:text-white focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent-primary)] sm:h-9"
+      >
+        {playing ? (
+          <Pause className="h-3.5 w-3.5 text-[var(--accent-primary)]" aria-hidden="true" />
+        ) : (
+          <Music className="h-3.5 w-3.5 text-[var(--accent-primary)]" aria-hidden="true" />
+        )}
+        <span>{playing ? "Đang phát" : "Nghe nhạc"}</span>
+      </button>
     </div>
   );
 }
@@ -295,11 +352,13 @@ function ShowcaseVideoPlayer({
   poster,
   label,
   paused,
+  muted,
 }: {
   src: string;
   poster?: string;
   label: string;
   paused: boolean;
+  muted: boolean;
 }) {
   const videoRef = useRef<HTMLVideoElement | null>(null);
   const visibleRef = useRef(true);
@@ -307,6 +366,7 @@ function ShowcaseVideoPlayer({
   useEffect(() => {
     const videoEl = videoRef.current;
     if (!videoEl) return;
+    videoEl.muted = muted;
 
     const syncPlayback = () => {
       if (paused || !visibleRef.current || document.hidden) {
@@ -337,7 +397,7 @@ function ShowcaseVideoPlayer({
       observer?.disconnect();
       document.removeEventListener("visibilitychange", syncPlayback);
     };
-  }, [paused, src]);
+  }, [paused, muted, src]);
 
   return (
     <video
@@ -351,8 +411,8 @@ function ShowcaseVideoPlayer({
       playsInline
       loop
       preload="metadata"
-      aria-label={label}
-      className="h-full w-full object-cover"
+      aria-label={label || "Video trưng bày nổi bật"}
+      className="block h-full w-full object-cover"
     />
   );
 }
@@ -365,6 +425,8 @@ function SlotMedia({
   isDesktop,
   reducedMotion,
   isPaused,
+  isMuted,
+  isSingleSpotlight,
 }: {
   slotKey: SlotKey;
   slot: CharacterSlotInput;
@@ -373,18 +435,21 @@ function SlotMedia({
   isDesktop: boolean;
   reducedMotion: boolean;
   isPaused: boolean;
+  isMuted: boolean;
+  isSingleSpotlight: boolean;
 }) {
   const safeUrl = isSafeSlotImageUrl(slot.media_url) ? slot.media_url : null;
   const safePosterUrl = isSafeSlotImageUrl(slot.poster_url) ? slot.poster_url : null;
+  const displayAlt = slot.label?.trim() || "Ảnh trưng bày nổi bật";
 
   if (slot.media_type === "image" && safeUrl) {
     return (
       <Image
         src={safeUrl}
-        alt={slot.label}
+        alt={displayAlt}
         fill
-        sizes="(max-width: 768px) 100vw, 33vw"
-        className="object-cover transition-transform duration-300 group-hover:scale-[1.03]"
+        sizes={isSingleSpotlight ? "(max-width: 768px) 100vw, 896px" : "(max-width: 768px) 100vw, 33vw"}
+        className="block object-cover transition-transform duration-300 group-hover:scale-[1.03]"
       />
     );
   }
@@ -394,8 +459,21 @@ function SlotMedia({
       <ShowcaseVideoPlayer
         src={safeUrl}
         poster={safePosterUrl ?? undefined}
-        label={slot.label}
+        label={displayAlt}
         paused={isPaused}
+        muted={isMuted}
+      />
+    );
+  }
+
+  if (slot.media_type === "audio" && safePosterUrl) {
+    return (
+      <Image
+        src={safePosterUrl}
+        alt={displayAlt}
+        fill
+        sizes={isSingleSpotlight ? "(max-width: 768px) 100vw, 896px" : "(max-width: 768px) 100vw, 33vw"}
+        className="block object-cover transition-transform duration-300 group-hover:scale-[1.03]"
       />
     );
   }
@@ -404,11 +482,12 @@ function SlotMedia({
     return (
       <FallbackSlotArtwork
         slotKey={slotKey}
-        slotLabel={slot.label}
+        slotLabel={displayAlt}
         ringColor={ringColor}
         secondaryColor={secondaryColor}
         overlayVideo={isDesktop && !reducedMotion}
         isPaused={isPaused}
+        isMuted={isMuted}
       />
     );
   }
@@ -416,7 +495,7 @@ function SlotMedia({
   return (
     <FallbackSlotArtwork
       slotKey={slotKey}
-      slotLabel={slot.label}
+      slotLabel={displayAlt}
       ringColor={ringColor}
       secondaryColor={secondaryColor}
       isLottiePreview={slot.media_type === "lottie" && Boolean(safeUrl) && isDesktop}
@@ -442,36 +521,68 @@ export function HeroShowcase({
     getFalseServerSnapshot
   );
   const [pausedSlots, setPausedSlots] = useState<Partial<Record<SlotKey, boolean>>>({});
+  const [unmutedSlots, setUnmutedSlots] = useState<Partial<Record<SlotKey, boolean>>>({});
+
+  const activeEntries = getActiveShowcaseEntries(slots);
+  if (activeEntries.length === 0) {
+    return null;
+  }
+
+  const activeCount = activeEntries.length;
+  const isSingleSpotlight = activeCount === 1;
+  const gridLayoutClass =
+    activeCount === 1
+      ? "mx-auto grid max-w-4xl grid-cols-1 gap-5"
+      : activeCount === 2
+        ? "grid grid-cols-1 gap-5 sm:grid-cols-2"
+        : "grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3";
+  const mediaAspectClass = isSingleSpotlight
+    ? "relative aspect-[16/9] w-full overflow-hidden sm:aspect-[21/9]"
+    : "relative aspect-[16/10] w-full overflow-hidden";
+  const hasSectionHeader = Boolean(
+    eyebrow?.trim() || title?.trim() || description?.trim()
+  );
 
   return (
     <MotionConfig reducedMotion="user">
       <section
-        aria-labelledby="showcase-heading"
+        aria-labelledby={title?.trim() ? "showcase-heading" : undefined}
+        aria-label={!title?.trim() ? "Trưng bày nổi bật" : undefined}
         className="mx-auto max-w-7xl px-4 py-8 sm:px-6 sm:py-10"
       >
-        <div className="mb-5 flex flex-col gap-2 sm:mb-6 sm:flex-row sm:items-end sm:justify-between">
-          <div>
-            <p className="font-mono text-xs uppercase tracking-widest text-[var(--accent-text)]">
-              {eyebrow}
-            </p>
-            <h2
-              id="showcase-heading"
-              className="mt-1 text-xl font-bold tracking-tight text-[var(--text-primary)] sm:text-2xl"
-            >
-              {title}
-            </h2>
+        {hasSectionHeader && (
+          <div className="mb-5 flex flex-col gap-2 sm:mb-6 sm:flex-row sm:items-end sm:justify-between">
+            <div>
+              {eyebrow?.trim() && (
+                <p className="font-mono text-xs uppercase tracking-widest text-[var(--accent-text)]">
+                  {eyebrow}
+                </p>
+              )}
+              {title?.trim() && (
+                <h2
+                  id="showcase-heading"
+                  className="mt-1 text-xl font-bold tracking-tight text-[var(--text-primary)] sm:text-2xl"
+                >
+                  {title}
+                </h2>
+              )}
+            </div>
+            {description?.trim() && (
+              <p className="text-xs text-zinc-400">{description}</p>
+            )}
           </div>
-          {description && (
-            <p className="text-xs text-zinc-400">{description}</p>
-          )}
-        </div>
+        )}
 
-        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-          {SLOT_CONFIGS.map((cfg) => {
+        <div className={gridLayoutClass}>
+          {activeEntries.map((cfg, idx) => {
             const slot = slots[cfg.key];
+            const slotTitle = slot.label?.trim() ?? "";
+            const slotBadge = slot.badge?.trim() ?? "";
             const subtitle = isCatalogEmpty
               ? cfg.emptySubtitle
-              : slot.subtitle?.trim() || cfg.subtitle;
+              : slot.subtitle === undefined
+                ? cfg.subtitle
+                : slot.subtitle.trim();
             const rawTarget = resolveSlotHref(slot.href);
             const linkTarget =
               isCatalogEmpty &&
@@ -488,11 +599,23 @@ export function HeroShowcase({
               !reducedMotion &&
               ((slot.media_type === "video" && Boolean(safeUrl)) ||
                 (slot.media_type === "fallback" && !safeUrl));
+            const hasAudioTrack = slot.media_type === "audio" && Boolean(safeUrl);
             const isPaused = Boolean(pausedSlots[cfg.key]);
+            const isUnmuted = Boolean(unmutedSlots[cfg.key]);
+            const ctaLabel = isCatalogEmpty
+              ? "Sắp mở bán"
+              : slot.cta_label?.trim() || "Khám phá";
+            const showFooter = Boolean(
+              slotTitle || subtitle || linkTarget || slot.cta_label?.trim() || isCatalogEmpty
+            );
+            const colSpanClass =
+              activeCount === 3 && idx === 2 ? "sm:col-span-2 lg:col-span-1" : "";
 
             const cardBody: ReactNode = (
               <>
-                <div className="relative aspect-[16/10] w-full overflow-hidden border-b border-white/10">
+                <div
+                  className={`${mediaAspectClass} ${showFooter ? "border-b border-white/10" : ""}`}
+                >
                   <SlotMedia
                     slotKey={cfg.key}
                     slot={slot}
@@ -501,23 +624,40 @@ export function HeroShowcase({
                     isDesktop={isDesktop}
                     reducedMotion={reducedMotion}
                     isPaused={isPaused}
+                    isMuted={!isUnmuted}
+                    isSingleSpotlight={isSingleSpotlight}
                   />
+                  {slotBadge && (
+                    <span className="pointer-events-none absolute top-3 left-3 z-20 rounded-full border border-white/20 bg-[var(--bg-primary)]/85 px-2.5 py-1 text-[11px] font-semibold text-white backdrop-blur-sm">
+                      {slotBadge}
+                    </span>
+                  )}
                   <div
                     className={`pointer-events-none absolute inset-0 bg-gradient-to-t ${cfg.accentFrom} ${cfg.accentTo} opacity-40`}
                   />
                 </div>
 
-                <div className="flex items-center justify-between gap-3 px-4 py-3.5">
-                  <div className="min-w-0">
-                    <h3 className="line-clamp-2 text-sm font-semibold leading-snug text-[var(--text-primary)]">
-                      {slot.label}
-                    </h3>
-                    <p className="mt-1 line-clamp-2 text-xs leading-snug text-zinc-400">{subtitle}</p>
+                {showFooter && (
+                  <div className="mt-auto flex items-center justify-between gap-3 px-4 py-3.5">
+                    <div className="min-w-0">
+                      {slotTitle && (
+                        <h3 className="line-clamp-2 text-sm font-semibold leading-snug text-[var(--text-primary)]">
+                          {slotTitle}
+                        </h3>
+                      )}
+                      {subtitle && (
+                        <p className="mt-1 line-clamp-2 text-xs leading-snug text-zinc-400">
+                          {subtitle}
+                        </p>
+                      )}
+                    </div>
+                    {(linkTarget || slot.cta_label?.trim() || isCatalogEmpty) && (
+                      <span className="shrink-0 rounded-lg border border-white/[0.08] bg-[var(--bg-primary)] px-2.5 py-1 text-[11px] font-medium text-zinc-300">
+                        {ctaLabel}
+                      </span>
+                    )}
                   </div>
-                  <span className="shrink-0 rounded-lg border border-white/[0.08] bg-[var(--bg-primary)] px-2.5 py-1 text-[11px] font-medium text-zinc-300">
-                    {isCatalogEmpty ? "Sắp mở bán" : "Khám phá"}
-                  </span>
-                </div>
+                )}
               </>
             );
 
@@ -526,31 +666,64 @@ export function HeroShowcase({
                 key={cfg.key}
                 whileHover={{ y: -2 }}
                 transition={{ duration: 0.18, ease: [0.23, 1, 0.32, 1] }}
-                className="group commercial-card-glow relative overflow-hidden rounded-2xl border border-white/10 bg-[var(--bg-secondary)]"
+                className={`group commercial-card-glow relative flex flex-col overflow-hidden rounded-2xl border border-white/10 bg-[var(--bg-secondary)] ${colSpanClass}`}
               >
+                {hasAudioTrack && safeUrl && (
+                  <ShowcaseAudioControl
+                    src={safeUrl}
+                    label={slotTitle || `Bản nhạc #${idx + 1}`}
+                  />
+                )}
+
                 {hasVideoLoop && (
-                  <button
-                    type="button"
-                    onClick={() =>
-                      setPausedSlots((prev) => ({
-                        ...prev,
-                        [cfg.key]: !prev[cfg.key],
-                      }))
-                    }
-                    title={isPaused ? "Phát hiệu ứng" : "Tạm dừng hiệu ứng"}
-                    aria-label={
-                      isPaused
-                        ? `Phát video ${slot.label}`
-                        : `Tạm dừng video ${slot.label}`
-                    }
-                    className="absolute top-2.5 right-2.5 z-20 inline-flex h-11 w-11 items-center justify-center rounded-xl border border-white/15 bg-[var(--bg-primary)]/90 text-zinc-200 backdrop-blur-sm transition hover:border-[var(--accent-primary)]/60 hover:text-white focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent-primary)] sm:h-9 sm:w-9"
-                  >
-                    {isPaused ? (
-                      <Play className="h-3.5 w-3.5" aria-hidden="true" />
-                    ) : (
-                      <Pause className="h-3.5 w-3.5" aria-hidden="true" />
+                  <div className="absolute top-2.5 right-2.5 z-20 flex items-center gap-1.5">
+                    {slot.media_type === "video" && (
+                      <button
+                        type="button"
+                        onClick={() =>
+                          setUnmutedSlots((prev) => ({
+                            ...prev,
+                            [cfg.key]: !prev[cfg.key],
+                          }))
+                        }
+                        title={isUnmuted ? "Tắt tiếng video" : "Bật tiếng video"}
+                        aria-label={
+                          isUnmuted
+                            ? `Tắt tiếng video ${slotTitle || `#${idx + 1}`}`
+                            : `Bật tiếng video ${slotTitle || `#${idx + 1}`}`
+                        }
+                        className="inline-flex h-11 w-11 items-center justify-center rounded-xl border border-white/15 bg-[var(--bg-primary)]/90 text-zinc-200 backdrop-blur-sm transition hover:border-[var(--accent-primary)]/60 hover:text-white focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent-primary)] sm:h-9 sm:w-9"
+                      >
+                        {isUnmuted ? (
+                          <Volume2 className="h-3.5 w-3.5 text-[var(--accent-primary)]" aria-hidden="true" />
+                        ) : (
+                          <VolumeX className="h-3.5 w-3.5" aria-hidden="true" />
+                        )}
+                      </button>
                     )}
-                  </button>
+                    <button
+                      type="button"
+                      onClick={() =>
+                        setPausedSlots((prev) => ({
+                          ...prev,
+                          [cfg.key]: !prev[cfg.key],
+                        }))
+                      }
+                      title={isPaused ? "Phát hiệu ứng" : "Tạm dừng hiệu ứng"}
+                      aria-label={
+                        isPaused
+                          ? `Phát video ${slotTitle || `#${idx + 1}`}`
+                          : `Tạm dừng video ${slotTitle || `#${idx + 1}`}`
+                      }
+                      className="inline-flex h-11 w-11 items-center justify-center rounded-xl border border-white/15 bg-[var(--bg-primary)]/90 text-zinc-200 backdrop-blur-sm transition hover:border-[var(--accent-primary)]/60 hover:text-white focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent-primary)] sm:h-9 sm:w-9"
+                    >
+                      {isPaused ? (
+                        <Play className="h-3.5 w-3.5" aria-hidden="true" />
+                      ) : (
+                        <Pause className="h-3.5 w-3.5" aria-hidden="true" />
+                      )}
+                    </button>
+                  </div>
                 )}
 
                 {linkTarget ? (
@@ -559,20 +732,20 @@ export function HeroShowcase({
                       href={linkTarget.href}
                       target="_blank"
                       rel="noopener noreferrer"
-                      className="block focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent-primary)]"
+                      className="flex flex-1 flex-col focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent-primary)]"
                     >
                       {cardBody}
                     </a>
                   ) : (
                     <Link
                       href={linkTarget.href}
-                      className="block focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent-primary)]"
+                      className="flex flex-1 flex-col focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent-primary)]"
                     >
                       {cardBody}
                     </Link>
                   )
                 ) : (
-                  cardBody
+                  <div className="flex flex-1 flex-col">{cardBody}</div>
                 )}
               </motion.article>
             );

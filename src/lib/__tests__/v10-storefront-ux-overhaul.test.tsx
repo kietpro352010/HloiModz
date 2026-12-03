@@ -495,7 +495,7 @@ describe("v10 Storefront UX Overhaul (Requirements 1-6 + Migration 0015)", () =>
     expect(homeSource).toContain("VerifiedBuyerBadge");
     expect(homeSource).toContain('id="how-it-works-heading"');
     expect(homeSource).not.toContain("show_trust_bar");
-    expect(homeSource).not.toContain("HeroShowcase");
+    expect(homeSource).toContain("HeroShowcase");
     expect(homeSource).not.toContain("bottom-cta-heading");
     expect(homeSource).not.toContain("newest-products-heading");
     expect(homeSource).not.toContain("settings.hero.highlights");

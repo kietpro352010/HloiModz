@@ -62,13 +62,40 @@ export const NavLinkItemSchema = z.object({
 });
 
 export const CharacterSlotSchema = z.object({
-  label: z.string().trim().min(1, "Nhãn nhân vật không được trống.").max(80),
-  subtitle: z.string().trim().max(120).optional().default(""),
+  enabled: z.boolean().optional().default(true),
+  badge: z.string().trim().max(40).optional().default(""),
+  label: z.string().trim().max(80).optional().default(""),
+  cta_label: z.string().trim().max(40).optional().default(""),
+  subtitle: z.string().trim().max(160).optional().default(""),
   href: SafeHrefSchema.optional().default(""),
   media_url: SafeMediaUrlSchema,
-  media_type: z.enum(["fallback", "image", "video", "lottie"]),
+  media_type: z.enum(["fallback", "image", "video", "lottie", "audio"]),
   poster_url: SafeMediaUrlSchema.optional().default(null),
 });
+
+export interface CharacterSlotLike {
+  enabled?: boolean;
+  label?: string;
+  subtitle?: string;
+  media_url?: string | null;
+}
+
+export function isCharacterSlotActive(slot: CharacterSlotLike): boolean {
+  if (slot.enabled === false) return false;
+  return Boolean(
+    slot.label?.trim() || slot.media_url?.trim() || slot.subtitle?.trim()
+  );
+}
+
+export function countActiveCharacterSlots(slots: {
+  gojo: CharacterSlotLike;
+  sukuna: CharacterSlotLike;
+  leon: CharacterSlotLike;
+}): number {
+  return (["gojo", "sukuna", "leon"] as const).filter((k) =>
+    isCharacterSlotActive(slots[k])
+  ).length;
+}
 
 export const ThemeSettingsSchema = z.object({
   bg_primary: HexColorSchema,
@@ -258,7 +285,6 @@ export const StorefrontContentSchema = z.object({
   showcase_title: z
     .string()
     .trim()
-    .min(1, "Tiêu đề Showcase không được trống.")
     .max(120)
     .default("Danh Mục Chủ Đề Chuyên Dụng"),
   showcase_description: z
@@ -701,7 +727,10 @@ export const DEFAULT_SITE_SETTINGS: SiteSettings = {
   },
   character_slots: {
     gojo: {
+      enabled: true,
+      badge: "",
       label: "License Key & Bản Quyền Số",
+      cta_label: "",
       subtitle: "Từ 29.000 ₫ · Kiểm duyệt & giao qua hóa đơn",
       href: "/store",
       media_url: null,
@@ -709,7 +738,10 @@ export const DEFAULT_SITE_SETTINGS: SiteSettings = {
       poster_url: null,
     },
     sukuna: {
+      enabled: true,
+      badge: "",
       label: "Công Cụ & Tiện Ích Tối Ưu PC",
+      cta_label: "",
       subtitle: "Từ 49.000 ₫ · Đóng gói sạch, hướng dẫn chi tiết",
       href: "/store?mode=paid",
       media_url: null,
@@ -717,7 +749,10 @@ export const DEFAULT_SITE_SETTINGS: SiteSettings = {
       poster_url: null,
     },
     leon: {
+      enabled: true,
+      badge: "",
       label: "Gói Dịch Vụ & Cài Đặt 1-1",
+      cta_label: "",
       subtitle: "Từ 99.000 ₫ · Hỗ trợ khung 08:00–23:00",
       href: "/store?mode=service",
       media_url: null,

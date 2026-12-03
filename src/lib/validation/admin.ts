@@ -749,10 +749,24 @@ export function validateHeroMediaFile(
     };
   }
 
+  if ((ALLOWED_MUSIC_AUDIO_MIME_TYPES as readonly string[]).includes(mime)) {
+    if (file.size <= 0 || file.size > MAX_MUSIC_AUDIO_BYTES) {
+      return {
+        ok: false,
+        error: "Dung lượng tệp nhạc tối đa 20 MB.",
+      };
+    }
+    return {
+      ok: true,
+      contentType: mime,
+      detectedKind: "audio",
+    };
+  }
+
   return {
     ok: false,
     error:
-      "Định dạng không hỗ trợ. Chấp nhận ảnh (JPEG/PNG/WebP/GIF <= 5MB), video (MP4/WebM <= 15MB) hoặc Lottie JSON (<= 15MB).",
+      "Định dạng không hỗ trợ. Chấp nhận ảnh (JPEG/PNG/WebP/GIF <= 5MB), video (MP4/WebM <= 15MB), nhạc (MP3/WAV/OGG/AAC <= 20MB) hoặc Lottie JSON (<= 15MB).",
   };
 }
 
