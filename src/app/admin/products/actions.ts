@@ -21,6 +21,7 @@ import {
 export interface AdminProductActionResult {
   ok: boolean;
   message: string;
+  productId?: string;
   summary?: {
     submitted: number;
     inserted: number;
@@ -66,10 +67,7 @@ export async function upsertProductAction(
     }
 
     const { id, ...rawFields } = parsed.data;
-    const effectiveMode =
-      rawFields.product_mode === "paid_auto"
-        ? "paid_manual"
-        : rawFields.product_mode;
+    const effectiveMode = rawFields.product_mode;
     const isFreeMode =
       effectiveMode === "free_link" || effectiveMode === "free_direct";
     const supportsSla =
@@ -172,7 +170,7 @@ export async function upsertProductAction(
       revalidatePath(`/free/${oldRow.slug}`);
       revalidatePath(`/free/${updated.slug}`);
 
-      return { ok: true, message: "Đã cập nhật sản phẩm thành công." };
+      return { ok: true, message: "Đã cập nhật sản phẩm thành công.", productId: updated.id };
     }
 
     let insertRes = await supabase
@@ -223,7 +221,7 @@ export async function upsertProductAction(
     revalidatePath(`/store/${inserted.slug}`);
     revalidatePath(`/free/${inserted.slug}`);
 
-    return { ok: true, message: "Đã tạo sản phẩm mới thành công." };
+    return { ok: true, message: "Đã tạo sản phẩm mới thành công.", productId: inserted.id };
   } catch (err) {
     if (err instanceof AuthorizationError) {
       return { ok: false, message: err.message };
@@ -601,6 +599,63 @@ export async function deleteAvailableKeyAction(
       return { ok: false, message: err.message };
     }
     return { ok: false, message: "Lỗi hệ thống khi xóa key." };
+  }
+}
+
+export async function clearAvailableProductKeysAction(
+  productId: string
+): Promise<AdminProductActionResult> {
+  try {
+    const ctx = await requirePermission("manage_keys");
+    const validId = z.string().uuid("Mã sản phẩm không hợp lệ.").safeParse(productId);
+    if (!validId.success) {
+      return { ok: false, message: "Mã sản phẩm không hợp lệ." };
+    }
+
+    const supabase = await tryCreateClient();
+    if (!supabase) {
+      return { ok: false, message: "Chưa cấu hình kết nối Supabase." };
+    }
+
+    const { data: deletedRows, error } = await supabase
+      .from("product_keys")
+      .delete()
+      .eq("product_id", validId.data)
+      .eq("status", "available")
+      .select("id");
+
+    if (error) {
+      return { ok: false, message: "Không thể xóa danh sách key khả dụng." };
+    }
+
+    const deletedCount = deletedRows?.length ?? 0;
+
+    await writeAdminAuditLog(supabase, {
+      actorId: ctx.userId,
+      action: "admin_clear_available_keys",
+      targetType: "product",
+      targetId: validId.data,
+      oldData: { deleted_available_count: deletedCount },
+      newData: null,
+    });
+
+    invalidateCatalogCache();
+    revalidatePath("/admin/products");
+    revalidatePath("/store");
+    revalidatePath("/");
+
+    return {
+      ok: true,
+      message:
+        deletedCount > 0
+          ? `Đã xóa ${deletedCount} key chưa bán khỏi kho.`
+          : "Không còn key chưa bán nào để xóa.",
+    };
+  } catch (err) {
+    if (err instanceof AuthorizationError) {
+      return { ok: false, message: err.message };
+    }
+    return { ok: false, message: "Lỗi hệ thống khi dọn kho key." };
   }
 }
 

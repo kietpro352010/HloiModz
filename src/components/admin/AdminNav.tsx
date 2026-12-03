@@ -5,15 +5,14 @@ import {
   History,
   KeyRound,
   LayoutDashboard,
-  LifeBuoy,
   Loader2,
   LogOut,
   Menu,
+  MessageSquare,
   Package,
   Palette,
   Settings,
   ShieldCheck,
-  ShoppingBag,
   Users,
   X,
 } from "lucide-react";
@@ -36,64 +35,61 @@ interface AdminNavProps {
   pendingCounts?: AdminNavPendingCounts;
 }
 
-interface AdminNavGroup {
-  groupLabel: string;
-  items: readonly {
-    href: string;
-    label: string;
-    icon: typeof LayoutDashboard;
-    exact: boolean;
-    badgeKey?: "total" | "orders" | "deposits" | "tickets";
-  }[];
+interface AdminNavItem {
+  href: string;
+  label: string;
+  icon: typeof LayoutDashboard;
+  exact: boolean;
+  matchPrefixes?: readonly string[];
+  badgeKey?: "history" | "tickets";
 }
 
-const ADMIN_NAV_GROUPS: readonly AdminNavGroup[] = [
+const ADMIN_NAV_ITEMS: readonly AdminNavItem[] = [
   {
-    groupLabel: "Vận hành",
-    items: [
-      {
-        href: "/admin",
-        label: "Trung tâm duyệt",
-        icon: LayoutDashboard,
-        exact: true,
-        badgeKey: "total",
-      },
-      {
-        href: "/admin/orders",
-        label: "Đơn hàng",
-        icon: ShoppingBag,
-        exact: false,
-        badgeKey: "orders",
-      },
-      {
-        href: "/admin/transactions",
-        label: "Nạp ví & Giao dịch",
-        icon: History,
-        exact: false,
-        badgeKey: "deposits",
-      },
-      {
-        href: "/admin/tickets",
-        label: "Ticket hỗ trợ",
-        icon: LifeBuoy,
-        exact: false,
-        badgeKey: "tickets",
-      },
-    ],
+    href: "/admin",
+    label: "Tổng quan",
+    icon: LayoutDashboard,
+    exact: true,
   },
   {
-    groupLabel: "Hàng hóa & Khách",
-    items: [
-      { href: "/admin/products", label: "Sản phẩm & Danh mục", icon: Package, exact: false },
-      { href: "/admin/users", label: "Khách hàng", icon: Users, exact: false },
-    ],
+    href: "/admin/transactions",
+    label: "Lịch sử",
+    icon: History,
+    exact: false,
+    matchPrefixes: ["/admin/transactions", "/admin/orders"],
+    badgeKey: "history",
   },
   {
-    groupLabel: "Cấu hình cửa hàng",
-    items: [
-      { href: "/admin/appearance", label: "Giao diện & Hỗ trợ", icon: Palette, exact: false },
-      { href: "/admin/settings", label: "Cài đặt & VietQR", icon: Settings, exact: false },
-    ],
+    href: "/admin/tickets",
+    label: "Hỗ trợ",
+    icon: MessageSquare,
+    exact: false,
+    badgeKey: "tickets",
+  },
+  {
+    href: "/admin/products",
+    label: "Sản phẩm",
+    icon: Package,
+    exact: false,
+    matchPrefixes: ["/admin/products", "/admin/coupons"],
+  },
+  {
+    href: "/admin/users",
+    label: "Khách hàng",
+    icon: Users,
+    exact: false,
+  },
+  {
+    href: "/admin/appearance",
+    label: "Giao diện",
+    icon: Palette,
+    exact: false,
+  },
+  {
+    href: "/admin/settings",
+    label: "Cài đặt",
+    icon: Settings,
+    exact: false,
   },
 ] as const;
 
@@ -108,23 +104,13 @@ export function AdminNav({ role, email, pendingCounts }: AdminNavProps) {
   const orderCount = Math.max(0, pendingCounts?.orders ?? 0);
   const depositCount = Math.max(0, pendingCounts?.deposits ?? 0);
   const ticketCount = Math.max(0, pendingCounts?.tickets ?? 0);
-  const totalPendingCount = orderCount + depositCount + ticketCount;
+  const historyPendingCount = orderCount + depositCount;
+  const totalPendingCount = historyPendingCount + ticketCount;
 
-  const resolveBadgeCount = (
-    badgeKey?: "total" | "orders" | "deposits" | "tickets"
-  ): number => {
-    switch (badgeKey) {
-      case "total":
-        return totalPendingCount;
-      case "orders":
-        return orderCount;
-      case "deposits":
-        return depositCount;
-      case "tickets":
-        return ticketCount;
-      default:
-        return 0;
-    }
+  const resolveBadgeCount = (badgeKey?: "history" | "tickets"): number => {
+    if (badgeKey === "history") return historyPendingCount;
+    if (badgeKey === "tickets") return ticketCount;
+    return 0;
   };
 
   const handleNavigate = (
@@ -143,75 +129,71 @@ export function AdminNav({ role, email, pendingCounts }: AdminNavProps) {
     });
   };
 
-  const renderNavGroups = () => (
+  const isItemActive = (item: AdminNavItem): boolean => {
+    if (item.exact) return effectivePath === item.href;
+    const prefixes = item.matchPrefixes ?? [item.href];
+    return prefixes.some(
+      (prefix) => effectivePath === prefix || effectivePath.startsWith(`${prefix}/`)
+    );
+  };
+
+  const renderNavItems = () => (
     <nav
       aria-label="Điều hướng quản trị"
       aria-busy={isPending}
-      className="flex-1 space-y-5 overflow-y-auto px-3 py-4"
+      className="flex-1 space-y-1 overflow-y-auto px-3 py-4"
     >
-      {ADMIN_NAV_GROUPS.map((group) => (
-        <div key={group.groupLabel} className="space-y-1">
-          <p className="px-3 pb-1 text-[10px] font-semibold uppercase tracking-wider text-zinc-500">
-            {group.groupLabel}
-          </p>
-          {group.items.map((item) => {
-            const isActive = item.exact
-              ? effectivePath === item.href
-              : effectivePath === item.href ||
-                effectivePath.startsWith(`${item.href}/`);
-            const isLoadingTab = isPending && optimisticHref === item.href;
-            const Icon = item.icon;
-            const badgeCount = resolveBadgeCount(item.badgeKey);
+      {ADMIN_NAV_ITEMS.map((item) => {
+        const isActive = isItemActive(item);
+        const isLoadingTab = isPending && optimisticHref === item.href;
+        const Icon = item.icon;
+        const badgeCount = resolveBadgeCount(item.badgeKey);
 
-            return (
-              <Link
-                key={item.href}
-                href={item.href}
-                aria-current={isActive ? "page" : undefined}
-                onClick={(e) => handleNavigate(e, item.href)}
+        return (
+          <Link
+            key={item.href}
+            href={item.href}
+            aria-current={isActive ? "page" : undefined}
+            onClick={(e) => handleNavigate(e, item.href)}
+            className={cn(
+              "flex items-center justify-between gap-2 rounded-lg px-3 py-2.5 text-xs font-medium transition-colors",
+              isActive
+                ? "bg-[#8B5CF6]/15 text-white ring-1 ring-inset ring-[#8B5CF6]/35"
+                : "text-zinc-400 hover:bg-white/[0.04] hover:text-zinc-100"
+            )}
+          >
+            <span className="flex min-w-0 items-center gap-2.5">
+              {isLoadingTab ? (
+                <Loader2
+                  className="h-4 w-4 shrink-0 animate-spin text-[#8B5CF6]"
+                  aria-hidden="true"
+                />
+              ) : (
+                <Icon
+                  className={cn(
+                    "h-4 w-4 shrink-0",
+                    isActive ? "text-[#8B5CF6]" : "text-zinc-400"
+                  )}
+                  aria-hidden="true"
+                />
+              )}
+              <span className="truncate">{item.label}</span>
+            </span>
+            {badgeCount > 0 && (
+              <span
                 className={cn(
-                  "flex items-center justify-between gap-2 rounded-lg px-3 py-2 text-xs font-medium transition-colors",
-                  isActive
-                    ? "bg-[#8B5CF6]/15 text-white ring-1 ring-inset ring-[#8B5CF6]/35"
-                    : "text-zinc-400 hover:bg-white/[0.04] hover:text-zinc-100"
+                  "inline-flex min-w-5 shrink-0 items-center justify-center rounded-full border px-1.5 py-0.5 font-mono text-[10px] font-bold tabular-nums",
+                  item.badgeKey === "tickets"
+                    ? "border-cyan-500/40 bg-cyan-500/20 text-cyan-200"
+                    : "border-amber-500/40 bg-amber-500/20 text-amber-200"
                 )}
               >
-                <span className="flex min-w-0 items-center gap-2.5">
-                  {isLoadingTab ? (
-                    <Loader2
-                      className="h-4 w-4 shrink-0 animate-spin text-[#8B5CF6]"
-                      aria-hidden="true"
-                    />
-                  ) : (
-                    <Icon
-                      className={cn(
-                        "h-4 w-4 shrink-0",
-                        isActive ? "text-[#8B5CF6]" : "text-zinc-400"
-                      )}
-                      aria-hidden="true"
-                    />
-                  )}
-                  <span className="truncate">{item.label}</span>
-                </span>
-                {badgeCount > 0 && (
-                  <span
-                    className={cn(
-                      "inline-flex min-w-5 shrink-0 items-center justify-center rounded-full border px-1.5 py-0.5 font-mono text-[10px] font-bold tabular-nums",
-                      item.badgeKey === "deposits"
-                        ? "border-amber-500/40 bg-amber-500/20 text-amber-200"
-                        : item.badgeKey === "tickets"
-                          ? "border-cyan-500/40 bg-cyan-500/20 text-cyan-200"
-                          : "border-[#8B5CF6]/50 bg-[#8B5CF6]/25 text-violet-100"
-                    )}
-                  >
-                    {badgeCount > 99 ? "99+" : badgeCount}
-                  </span>
-                )}
-              </Link>
-            );
-          })}
-        </div>
-      ))}
+                {badgeCount > 99 ? "99+" : badgeCount}
+              </span>
+            )}
+          </Link>
+        );
+      })}
     </nav>
   );
 
@@ -274,7 +256,7 @@ export function AdminNav({ role, email, pendingCounts }: AdminNavProps) {
           </span>
         </div>
 
-        {renderNavGroups()}
+        {renderNavItems()}
         {renderFooter()}
       </aside>
 
@@ -323,7 +305,7 @@ export function AdminNav({ role, email, pendingCounts }: AdminNavProps) {
             id="admin-mobile-drawer"
             className="border-t border-white/[0.08] bg-[#0C0C10]"
           >
-            {renderNavGroups()}
+            {renderNavItems()}
             {renderFooter()}
           </div>
         )}

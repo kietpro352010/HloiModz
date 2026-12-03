@@ -55,8 +55,16 @@ const CUSTOMER_ORDER_STATUS_LABELS: Record<OrderStatus, string> = {
   refunded: "Đã hoàn tiền",
 };
 
+export interface AdminUserSummaryStats {
+  totalDepositedVnd: number;
+  totalSpentVnd: number;
+  completedOrdersCount: number;
+  pendingOrdersCount: number;
+}
+
 interface UsersAdminClientProps {
   users: Profile[];
+  userStats?: Record<string, AdminUserSummaryStats>;
   currentUserId: string;
   isAdmin: boolean;
   searchQuery: string;
@@ -65,6 +73,22 @@ interface UsersAdminClientProps {
   currentPage: number;
   totalPages: number;
   totalItems: number;
+}
+
+const EMPTY_USER_STATS: AdminUserSummaryStats = {
+  totalDepositedVnd: 0,
+  totalSpentVnd: 0,
+  completedOrdersCount: 0,
+  pendingOrdersCount: 0,
+};
+
+function formatShortVnDate(iso: string): string {
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return "—";
+  return new Intl.DateTimeFormat("vi-VN", {
+    dateStyle: "short",
+    timeZone: "Asia/Ho_Chi_Minh",
+  }).format(d);
 }
 
 function buildEmptyPermissions(): Record<StaffPermissionKey, boolean> {
@@ -87,6 +111,7 @@ function normalizePermissions(raw: unknown): Record<StaffPermissionKey, boolean>
 
 export function UsersAdminClient({
   users,
+  userStats = {},
   currentUserId,
   isAdmin,
   searchQuery,
@@ -378,6 +403,7 @@ export function UsersAdminClient({
               {users.map((u) => {
                 const isSelf = u.id === currentUserId;
                 const handle = formatAccountHandle(u);
+                const st = userStats[u.id] ?? EMPTY_USER_STATS;
                 return (
                   <div
                     key={u.id}
@@ -385,16 +411,36 @@ export function UsersAdminClient({
                   >
                     <div className="flex items-start justify-between gap-2">
                       <div className="min-w-0">
-                        <p className="truncate font-semibold text-[#FAFAFA]">
-                          {u.full_name || `@${handle}`}
-                        </p>
-                        <p className="truncate font-mono text-[11px] text-slate-400">
+                        <p className="truncate font-mono font-semibold text-[#FAFAFA]">
                           @{handle}
                         </p>
+                        <p className="mt-0.5 text-[11px] text-slate-400">
+                          Tham gia: {formatShortVnDate(u.created_at)}
+                        </p>
                       </div>
-                      <span className="shrink-0 font-mono font-bold text-[#c084fc]">
+                      <span className="shrink-0 font-mono font-bold text-[#c084fc] tabular-nums">
                         {u.balance.toLocaleString("vi-VN")} ₫
                       </span>
+                    </div>
+                    <div className="grid grid-cols-3 gap-1.5 rounded-lg border border-white/5 bg-[#121217] p-2 text-[11px]">
+                      <div>
+                        <span className="block text-slate-500">Đã nạp</span>
+                        <span className="font-mono text-emerald-300 tabular-nums">
+                          {st.totalDepositedVnd.toLocaleString("vi-VN")} ₫
+                        </span>
+                      </div>
+                      <div>
+                        <span className="block text-slate-500">Đã tiêu</span>
+                        <span className="font-mono text-cyan-300 tabular-nums">
+                          {st.totalSpentVnd.toLocaleString("vi-VN")} ₫
+                        </span>
+                      </div>
+                      <div>
+                        <span className="block text-slate-500">Đơn xong</span>
+                        <span className="font-mono text-white tabular-nums">
+                          {st.completedOrdersCount} đơn
+                        </span>
+                      </div>
                     </div>
                     <div className="flex flex-wrap gap-1.5 text-[11px]">
                       <span className="rounded-full border border-[#8B5CF6]/30 bg-[#8B5CF6]/15 px-2.5 py-0.5 text-purple-200">
@@ -420,13 +466,13 @@ export function UsersAdminClient({
                         <span>Hồ sơ 360°</span>
                       </button>
                       <Link
-                        href={`/admin/orders?q=${encodeURIComponent(handle)}`}
+                        href={`/admin/transactions?tab=orders&q=${encodeURIComponent(handle)}`}
                         className="rounded-lg border border-white/10 bg-[#121217] px-2.5 py-1 text-slate-200 hover:border-white/25"
                       >
                         Đơn hàng
                       </Link>
                       <Link
-                        href={`/admin/transactions?q=${encodeURIComponent(handle)}`}
+                        href={`/admin/transactions?tab=ledger&q=${encodeURIComponent(handle)}`}
                         className="rounded-lg border border-white/10 bg-[#121217] px-2.5 py-1 text-slate-200 hover:border-white/25"
                       >
                         Giao dịch
@@ -495,9 +541,9 @@ export function UsersAdminClient({
                 <thead>
                   <tr className="border-b border-white/10 uppercase text-slate-400">
                     <th className="py-2.5 pr-4 font-medium">Tài khoản</th>
-                    <th className="py-2.5 pr-4 font-medium">Vai trò</th>
                     <th className="py-2.5 pr-4 font-medium">Số dư ví</th>
-                    <th className="py-2.5 pr-4 font-medium">Trạng thái</th>
+                    <th className="py-2.5 pr-4 font-medium">Tổng nạp / Chi tiêu</th>
+                    <th className="py-2.5 pr-4 font-medium">Đơn &amp; Trạng thái</th>
                     <th className="py-2.5 text-right font-medium">Thao tác</th>
                   </tr>
                 </thead>
@@ -505,41 +551,58 @@ export function UsersAdminClient({
                   {users.map((u) => {
                     const isSelf = u.id === currentUserId;
                     const handle = formatAccountHandle(u);
+                    const st = userStats[u.id] ?? EMPTY_USER_STATS;
                     return (
                       <tr key={u.id} className="text-slate-200">
-                        <td className="py-3 pr-4">
-                          <div className="font-semibold text-[#FAFAFA]">
-                            {u.full_name || `@${handle}`}
+                        <td className="py-3 pr-4 align-top">
+                          <div className="flex flex-wrap items-center gap-1.5 font-mono font-semibold text-[#FAFAFA]">
+                            <span>@{handle}</span>
                             {isSelf && (
-                              <span className="ml-2 rounded bg-white/10 px-1.5 py-0.5 text-[10px] text-slate-300">
+                              <span className="rounded bg-white/10 px-1.5 py-0.5 text-[10px] font-sans text-slate-300">
                                 Bạn
                               </span>
                             )}
+                            <span className="rounded-full border border-[#8B5CF6]/30 bg-[#8B5CF6]/15 px-2 py-0.5 font-sans text-[10px] font-medium text-purple-200">
+                              {USER_ROLE_LABELS[u.role]}
+                            </span>
                           </div>
-                          <div className="font-mono text-[11px] text-slate-400">
-                            @{handle}
+                          <div className="mt-0.5 text-[11px] text-slate-400">
+                            Tham gia: {formatShortVnDate(u.created_at)}
                           </div>
                         </td>
-                        <td className="py-3 pr-4">
-                          <span className="rounded-full border border-[#8B5CF6]/30 bg-[#8B5CF6]/15 px-2.5 py-0.5 text-[11px] font-medium text-purple-200">
-                            {USER_ROLE_LABELS[u.role]}
-                          </span>
-                        </td>
-                        <td className="py-3 pr-4 font-mono font-semibold text-[#c084fc] tabular-nums">
+                        <td className="py-3 pr-4 align-top font-mono font-semibold text-[#c084fc] tabular-nums">
                           {u.balance.toLocaleString("vi-VN")} ₫
                         </td>
-                        <td className="py-3 pr-4">
-                          <span
-                            className={`rounded-full border px-2.5 py-0.5 text-[11px] ${
-                              u.is_banned
-                                ? "border-red-500/30 bg-red-500/10 text-red-300"
-                                : "border-emerald-500/30 bg-emerald-500/10 text-emerald-300"
-                            }`}
-                          >
-                            {u.is_banned ? "Bị khóa" : "Hoạt động"}
-                          </span>
+                        <td className="py-3 pr-4 align-top font-mono text-[11px] tabular-nums">
+                          <div className="text-emerald-300">
+                            Nạp: {st.totalDepositedVnd.toLocaleString("vi-VN")} ₫
+                          </div>
+                          <div className="mt-0.5 text-cyan-300">
+                            Tiêu: {st.totalSpentVnd.toLocaleString("vi-VN")} ₫
+                          </div>
                         </td>
-                        <td className="py-3 text-right">
+                        <td className="py-3 pr-4 align-top">
+                          <div className="flex flex-wrap items-center gap-1.5">
+                            <span
+                              className={`rounded-full border px-2 py-0.5 text-[11px] ${
+                                u.is_banned
+                                  ? "border-red-500/30 bg-red-500/10 text-red-300"
+                                  : "border-emerald-500/30 bg-emerald-500/10 text-emerald-300"
+                              }`}
+                            >
+                              {u.is_banned ? "Bị khóa" : "Hoạt động"}
+                            </span>
+                            <span className="font-mono text-[11px] text-slate-300 tabular-nums">
+                              {st.completedOrdersCount} đơn xong
+                            </span>
+                            {st.pendingOrdersCount > 0 && (
+                              <span className="rounded-full border border-amber-500/35 bg-amber-500/15 px-2 py-0.5 text-[10px] text-amber-200">
+                                {st.pendingOrdersCount} chờ
+                              </span>
+                            )}
+                          </div>
+                        </td>
+                        <td className="py-3 text-right align-top">
                           <div className="inline-flex flex-wrap justify-end items-center gap-1.5">
                             <button
                               type="button"
@@ -549,18 +612,6 @@ export function UsersAdminClient({
                               <Eye className="h-3.5 w-3.5" />
                               <span>Chi tiết</span>
                             </button>
-                            <Link
-                              href={`/admin/orders?q=${encodeURIComponent(handle)}`}
-                              className="inline-flex items-center gap-1 rounded-lg border border-white/10 bg-[#09090B] px-2 py-1.5 text-slate-300 hover:border-white/25 hover:text-white"
-                            >
-                              <span>Đơn hàng</span>
-                            </Link>
-                            <Link
-                              href={`/admin/transactions?q=${encodeURIComponent(handle)}`}
-                              className="inline-flex items-center gap-1 rounded-lg border border-white/10 bg-[#09090B] px-2 py-1.5 text-slate-300 hover:border-white/25 hover:text-white"
-                            >
-                              <span>Giao dịch</span>
-                            </Link>
                             <button
                               type="button"
                               disabled={isSelf}
@@ -1022,9 +1073,8 @@ export function UsersAdminClient({
             <div className="mb-4 flex items-start justify-between gap-3 border-b border-white/10 pb-3">
               <div>
                 <div className="flex flex-wrap items-center gap-2">
-                  <h2 className="text-lg font-bold text-[#FAFAFA]">
-                    {profileTarget.full_name ||
-                      `@${formatAccountHandle(profileTarget)}`}
+                  <h2 className="font-mono text-lg font-bold text-[#FAFAFA]">
+                    @{formatAccountHandle(profileTarget)}
                   </h2>
                   <span className="rounded-full border border-[#8B5CF6]/30 bg-[#8B5CF6]/15 px-2.5 py-0.5 text-[11px] font-medium text-purple-200">
                     {USER_ROLE_LABELS[profileTarget.role]}
@@ -1039,10 +1089,15 @@ export function UsersAdminClient({
                     {profileTarget.is_banned ? "Đang bị khóa" : "Hoạt động"}
                   </span>
                 </div>
-                <p className="mt-1 font-mono text-[11px] text-slate-400">
-                  @{formatAccountHandle(profileTarget)} ·{" "}
-                  {profileTarget.email}
+                <p className="mt-1 text-[11px] text-slate-400">
+                  Ngày tham gia: {formatShortVnDate(profileTarget.created_at)} · ID:{" "}
+                  <span className="font-mono">{profileTarget.id}</span>
                 </p>
+                {profileTarget.is_banned && profileTarget.banned_reason && (
+                  <p className="mt-1 text-[11px] text-red-300">
+                    Lý do khóa: {profileTarget.banned_reason}
+                  </p>
+                )}
               </div>
               <button
                 type="button"
@@ -1291,21 +1346,36 @@ export function UsersAdminClient({
                 <div className="flex flex-wrap items-center justify-between gap-2 border-t border-white/10 pt-3">
                   <div className="flex flex-wrap gap-2">
                     <Link
-                      href={`/admin/orders?q=${encodeURIComponent(
+                      href={`/admin/transactions?tab=orders&q=${encodeURIComponent(
                         formatAccountHandle(profileTarget)
                       )}`}
                       className="rounded-xl border border-white/10 bg-[#09090B] px-3 py-2 text-slate-200 hover:border-white/25"
                     >
-                      Mở toàn bộ đơn hàng
+                      Mở lịch sử đơn hàng
                     </Link>
                     <Link
-                      href={`/admin/transactions?q=${encodeURIComponent(
+                      href={`/admin/transactions?tab=deposits&q=${encodeURIComponent(
                         formatAccountHandle(profileTarget)
                       )}`}
                       className="rounded-xl border border-white/10 bg-[#09090B] px-3 py-2 text-slate-200 hover:border-white/25"
                     >
                       Mở lịch sử nạp &amp; ví
                     </Link>
+                    {isAdmin && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          const target = profileTarget;
+                          setProfileTarget(null);
+                          setBalanceTarget(target);
+                          setBalanceDelta("");
+                          setBalanceReason("");
+                        }}
+                        className="rounded-xl border border-blue-500/35 bg-blue-500/15 px-3 py-2 font-medium text-blue-200 hover:bg-blue-500/25"
+                      >
+                        +/- Số dư ví
+                      </button>
+                    )}
                   </div>
                   <button
                     type="button"

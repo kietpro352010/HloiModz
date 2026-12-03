@@ -570,7 +570,7 @@ describe("HLoi Mods v9.0 — Streamlined Commercial Storefront, Showcase & 360 A
         totalItems: 1,
       })
     );
-    expect(ordersHtml).toContain("Chi tiết");
+    expect(ordersHtml).toContain("Giao đơn");
     expect(ordersHtml).not.toContain("pending_approval (");
     expect(ordersHtml).not.toContain("in_progress (");
 
@@ -592,6 +592,14 @@ describe("HLoi Mods v9.0 — Streamlined Commercial Storefront, Showcase & 360 A
             updated_at: "2026-12-01T00:00:00Z",
           },
         ],
+        userStats: {
+          "44444444-4444-4444-8444-444444444401": {
+            totalDepositedVnd: 500000,
+            totalSpentVnd: 300000,
+            completedOrdersCount: 2,
+            pendingOrdersCount: 1,
+          },
+        },
         currentUserId: "99999999-9999-4999-8999-999999999999",
         isAdmin: true,
         searchQuery: "",
@@ -603,7 +611,9 @@ describe("HLoi Mods v9.0 — Streamlined Commercial Storefront, Showcase & 360 A
       })
     );
     expect(usersHtml).toContain("Khách hàng");
-    expect(usersHtml).toContain("Hồ sơ 360°");
+    expect(usersHtml).toContain("Chi tiết");
+    expect(usersHtml).toContain("500.000");
+    expect(usersHtml).toContain("300.000");
     expect(usersHtml).not.toContain(">member<");
 
     const txHtml = renderToStaticMarkup(
@@ -615,14 +625,16 @@ describe("HLoi Mods v9.0 — Streamlined Commercial Storefront, Showcase & 360 A
         currentPage: 1,
         totalPages: 1,
         totalItems: 0,
-        permissions: { canDeposits: true, canLedger: true, canAudit: true },
+        permissions: { canOrders: true, canDeposits: true, canLedger: true, canAudit: true },
         deposits: [],
         ledger: [],
         auditLogs: [],
       })
     );
-    expect(txHtml).toContain("Nạp ví &amp; Chuyển khoản");
-    expect(txHtml).toContain("Sổ cái ví");
+    expect(txHtml).toContain("Đơn hàng");
+    expect(txHtml).toContain("Nạp ví");
+    expect(txHtml).toContain("Giao dịch ví");
+    expect(txHtml).toContain("Nhật ký");
     expect(txHtml).not.toContain("Yêu cầu rút tiền");
     expect(txHtml).not.toContain("pending (");
 
@@ -644,9 +656,10 @@ describe("HLoi Mods v9.0 — Streamlined Commercial Storefront, Showcase & 360 A
         reviews: [],
       })
     );
-    expect(productsAdminHtml).not.toContain("Giao tự động (Kho Key)");
-    expect(productsAdminHtml).toContain("Duyệt thủ công");
-    expect(productsAdminHtml).toContain("Dịch vụ theo yêu cầu");
+    expect(productsAdminHtml).toContain("Tự động (Kho Key)");
+    expect(productsAdminHtml).toContain("Cần xử lý tay");
+    expect(productsAdminHtml).toContain("Dịch vụ");
+    expect(productsAdminHtml).toContain("Nạp Key");
     expect(productsAdminHtml).not.toContain("Miễn phí · Vượt link");
 
     const appearanceHtml = renderToStaticMarkup(

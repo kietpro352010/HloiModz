@@ -79,6 +79,7 @@ async function AdminGate({ children }: { children: ReactNode }) {
             ? supabase
                 .from("orders")
                 .select("id", { count: "exact", head: true })
+                .eq("fulfillment_mode", "manual")
                 .in("status", ["pending_approval", "in_progress"])
             : Promise.resolve({ count: 0, error: null }),
           canDeposits

@@ -155,7 +155,7 @@ export function resolveBuyerProductSpecs(
   > & { product_specs?: unknown }
 ): ResolvedBuyerProductSpecs {
   const parsed = parseProductSpecs(product.product_specs);
-  const mode = product.product_mode ?? "paid_manual";
+  const mode = product.product_mode ?? "paid_auto";
 
   const keyType =
     parsed.key_type ||
@@ -191,9 +191,11 @@ export function resolveBuyerProductSpecs(
   const deliveryTime =
     parsed.delivery_time ||
     product.sla_label?.trim() ||
-    (typeof product.sla_hours === "number" && product.sla_hours > 0
-      ? `Trong vòng ${product.sla_hours} giờ (khung 08:00–23:00 GMT+7)`
-      : "Duyệt & giao trong 15–60 phút (08:00–23:00 GMT+7)");
+    (mode === "paid_auto"
+      ? "Giao key tự động ngay sau khi thanh toán"
+      : typeof product.sla_hours === "number" && product.sla_hours > 0
+        ? `Trong vòng ${product.sla_hours} giờ (khung 08:00–23:00 GMT+7)`
+        : "Duyệt & giao trong 15–60 phút (08:00–23:00 GMT+7)");
 
   const warrantyTerms =
     parsed.warranty_terms ||

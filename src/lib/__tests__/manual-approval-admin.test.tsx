@@ -36,7 +36,7 @@ import {
 } from "@/lib/validation/settings";
 
 describe("Manual approval workflow & simplified admin UI", () => {
-  it("renders AdminNav with live pending badges and streamlined sidebar without standalone coupons item", () => {
+  it("renders AdminNav with 7 streamlined links and live pending badges", () => {
     const html = renderToStaticMarkup(
       React.createElement(AdminNav, {
         role: "admin",
@@ -46,19 +46,19 @@ describe("Manual approval workflow & simplified admin UI", () => {
     );
 
     expect(html).toContain("HLoi Admin");
-    expect(html).toContain("Vận hành");
-    expect(html).toContain("Hàng hóa &amp; Khách");
-    expect(html).toContain("Cấu hình cửa hàng");
-    expect(html).toContain("Trung tâm duyệt");
-    expect(html).toContain("Nạp ví &amp; Giao dịch");
-    expect(html).toContain(">7<");
-    expect(html).toContain(">4<");
-    expect(html).toContain(">2<");
+    expect(html).toContain("Tổng quan");
+    expect(html).toContain("Lịch sử");
+    expect(html).toContain("Hỗ trợ");
+    expect(html).toContain("Sản phẩm");
+    expect(html).toContain("Khách hàng");
+    expect(html).toContain("Giao diện");
+    expect(html).toContain("Cài đặt");
+    expect(html).toContain(">6<");
     expect(html).toContain(">1<");
     expect(html).not.toContain('href="/admin/coupons"');
   });
 
-  it("renders AdminQuickApprovalHub with deposits, orders, service fields, tickets, and legacy conversion banner", () => {
+  it("renders AdminQuickApprovalHub with deposits, manual orders, service fields, and support tickets", () => {
     const html = renderToStaticMarkup(
       React.createElement(AdminQuickApprovalHub, {
         pendingOrders: [
@@ -100,7 +100,6 @@ describe("Manual approval workflow & simplified admin UI", () => {
         totalPendingOrdersCount: 1,
         totalPendingDepositsCount: 1,
         totalOpenTicketsCount: 1,
-        legacyAutoProductsCount: 2,
         permissions: {
           canOrders: true,
           canDeposits: true,
@@ -110,9 +109,9 @@ describe("Manual approval workflow & simplified admin UI", () => {
       })
     );
 
-    expect(html).toContain("Hàng đợi cần duyệt tay ngay");
+    expect(html).toContain("Cần duyệt &amp; xử lý tay");
     expect(html).toContain("3 mục chờ xử lý");
-    expect(html).toContain("Chuyển toàn bộ sang Duyệt tay");
+    expect(html).not.toContain("Chuyển toàn bộ sang Duyệt tay");
     expect(html).toContain("HLOI 556677");
     expect(html).toContain("+200.000");
     expect(html).toContain("Duyệt cộng tiền");
@@ -120,8 +119,8 @@ describe("Manual approval workflow & simplified admin UI", () => {
     expect(html).toContain("uid:");
     expect(html).toContain("987654321");
     expect(html).toContain("Cài giúp bản 64-bit vào tối nay");
-    expect(html).toContain("Nhận xử lý");
-    expect(html).toContain("Duyệt &amp; Giao");
+    expect(html).toContain("Giao đơn");
+    expect(html).toContain("Hoàn tiền");
     expect(html).toContain('href="/admin/tickets?ticketId=33333333-3333-4333-8333-333333333301"');
   });
 
@@ -136,7 +135,7 @@ describe("Manual approval workflow & simplified admin UI", () => {
         totalItems: 0,
       })
     );
-    expect(ordersHtml).toContain("Cần xử lý");
+    expect(ordersHtml).toContain("Cần xử lý tay");
 
     const txHtml = renderToStaticMarkup(
       React.createElement(TransactionsAdminClient, {
@@ -147,7 +146,7 @@ describe("Manual approval workflow & simplified admin UI", () => {
         currentPage: 1,
         totalPages: 1,
         totalItems: 1,
-        permissions: { canDeposits: true, canLedger: true, canAudit: true },
+        permissions: { canOrders: true, canDeposits: true, canLedger: true, canAudit: true },
         bankWebhookConfigured: false,
         deposits: [
           {
@@ -185,7 +184,7 @@ describe("Manual approval workflow & simplified admin UI", () => {
     expect(txHtml).not.toContain("Đối soát ngay");
   });
 
-  it("streamlines ProductsAdminClient and SettingsAdminClient for manual operations", () => {
+  it("streamlines ProductsAdminClient and SettingsAdminClient with auto key vault & manual operations", () => {
     const productsHtml = renderToStaticMarkup(
       React.createElement(ProductsAdminClient, {
         activeTab: "products",
@@ -204,13 +203,13 @@ describe("Manual approval workflow & simplified admin UI", () => {
         reviews: [],
       })
     );
-    expect(productsHtml).toContain("Quản lý Sản phẩm &amp; Danh mục");
+    expect(productsHtml).toContain("Sản phẩm &amp; Kho hàng");
     expect(productsHtml).toContain('href="/admin/coupons"');
     expect(productsHtml).toContain("Mã giảm giá");
-    expect(productsHtml).toContain("Duyệt thủ công");
-    expect(productsHtml).toContain("Dịch vụ theo yêu cầu");
-    expect(productsHtml).not.toContain("Kho License Key");
-    expect(productsHtml).not.toContain("Giao tự động (Kho Key)");
+    expect(productsHtml).toContain("Tự động (Kho Key)");
+    expect(productsHtml).toContain("Cần xử lý tay");
+    expect(productsHtml).toContain("Dịch vụ");
+    expect(productsHtml).toContain("Kho Key tự động");
 
     const settingsHtml = renderToStaticMarkup(
       React.createElement(SettingsAdminClient, {

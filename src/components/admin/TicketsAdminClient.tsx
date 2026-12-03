@@ -2,9 +2,8 @@
 
 import {
   AlertCircle,
-  ExternalLink,
-  LifeBuoy,
   Loader2,
+  MessageSquare,
   Send,
   ShieldCheck,
   ShoppingBag,
@@ -17,6 +16,11 @@ import {
   adminReplyTicketAction,
   adminSetTicketStatusAction,
 } from "@/app/admin/tickets/actions";
+import { uploadTicketImageAction } from "@/app/(member)/tickets/upload-action";
+import {
+  TicketAttachmentBubble,
+  TicketImageAttachmentControl,
+} from "@/components/member/TicketImageAttachmentControl";
 import {
   TicketCategoryBadge,
   TicketPriorityBadge,
@@ -28,6 +32,7 @@ import type {
   SupportTicketMessage,
   TicketStatus,
 } from "@/lib/supabase/types";
+import { MAX_TICKET_IMAGE_BYTES } from "@/lib/utils/ticket-image";
 import {
   TICKET_STATUS_LABELS,
   TICKET_STATUS_VALUES,
@@ -120,14 +125,14 @@ export function TicketsAdminClient({
       <div className="flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-white/10 bg-[#121217] p-5">
         <div className="flex items-center gap-3">
           <div className="flex h-10 w-10 items-center justify-center rounded-xl border border-cyan-500/30 bg-cyan-500/15">
-            <LifeBuoy className="h-5 w-5 text-cyan-300" aria-hidden="true" />
+            <MessageSquare className="h-5 w-5 text-cyan-300" aria-hidden="true" />
           </div>
           <div>
             <h1 className="text-xl font-bold text-[#FAFAFA]">
-              Hộp thư Ticket Bảo hành &amp; Hỗ trợ
+              Hỗ trợ khách hàng
             </h1>
             <p className="text-xs text-slate-400">
-              Trao đổi 2 chiều với khách hàng. Thao tác hoàn tiền / duyệt lại đơn hàng thực hiện trực tiếp tại mục Đơn hàng.
+              Đoạn chat trực tiếp với từng khách hàng (chữ, số mã đơn và hình ảnh). Hoàn tiền đơn thực hiện ở mục Lịch sử → Đơn hàng.
             </p>
           </div>
         </div>
@@ -271,14 +276,14 @@ export function TicketsAdminClient({
 
                   {selectedTicket.orderCode && (
                     <Link
-                      href={`/admin/orders?q=${encodeURIComponent(
+                      href={`/admin/transactions?tab=orders&q=${encodeURIComponent(
                         selectedTicket.orderCode
                       )}`}
                       className="inline-flex items-center gap-1.5 rounded-xl border border-emerald-500/35 bg-emerald-500/15 px-3 py-1.5 text-[11px] font-semibold text-emerald-200 transition hover:bg-emerald-500/25"
                     >
                       <ShoppingBag className="h-3.5 w-3.5" aria-hidden="true" />
                       <span>
-                        Mở đơn {selectedTicket.orderCode} để duyệt/hoàn tiền
+                        Mở đơn {selectedTicket.orderCode}
                       </span>
                     </Link>
                   )}
@@ -329,15 +334,7 @@ export function TicketsAdminClient({
 
                       {msg.attachment_url &&
                         msg.attachment_url.startsWith("https://") && (
-                          <a
-                            href={msg.attachment_url}
-                            target="_blank"
-                            rel="noopener noreferrer"
-                            className="mt-2 inline-flex items-center gap-1 rounded-lg border border-white/10 bg-black/30 px-2.5 py-1 text-[11px] text-cyan-300 hover:border-cyan-400/50"
-                          >
-                            <ExternalLink className="h-3 w-3" />
-                            <span>Xem ảnh bằng chứng</span>
-                          </a>
+                          <TicketAttachmentBubble url={msg.attachment_url} />
                         )}
                     </div>
                   );
@@ -346,7 +343,7 @@ export function TicketsAdminClient({
 
               {selectedTicket.status === "closed" ? (
                 <p className="rounded-xl border border-slate-500/30 bg-slate-500/10 p-3 text-xs text-slate-300">
-                  Ticket đang ở trạng thái Đã đóng. Đổi trạng thái ở góc trên để mở lại nếu cần phản hồi tiếp.
+                  Phiên hỗ trợ đang ở trạng thái Đã đóng. Đổi trạng thái ở góc trên để mở lại nếu cần phản hồi tiếp.
                 </p>
               ) : (
                 <form
@@ -356,8 +353,8 @@ export function TicketsAdminClient({
                   <div className="flex flex-wrap gap-1.5">
                     {[
                       "Đã tiếp nhận yêu cầu của bạn và đang kiểm tra chi tiết.",
-                      "Đã kiểm tra lỗi và cấp lại thông tin/mã mới trong đơn hàng.",
-                      "Vấn đề đã được hỗ trợ hoàn tất, bạn vui lòng kiểm tra lại nhé.",
+                      "Đã kiểm tra và xử lý xong đơn hàng, bạn vui lòng kiểm tra lại nhé.",
+                      "Vấn đề đã được hỗ trợ hoàn tất, cần thêm gì bạn cứ nhắn tại đây.",
                     ].map((tpl) => (
                       <button
                         key={tpl}
@@ -377,17 +374,40 @@ export function TicketsAdminClient({
                     disabled={isPending}
                     value={replyText}
                     onChange={(e) => setReplyText(e.target.value)}
-                    placeholder="Nhập phản hồi gửi tới khách hàng..."
+                    onPaste={async (e) => {
+                      const items = e.clipboardData?.items;
+                      if (!items) return;
+                      for (const item of Array.from(items)) {
+                        if (item.type.startsWith("image/")) {
+                          const file = item.getAsFile();
+                          if (!file) continue;
+                          e.preventDefault();
+                          setErrorMsg(null);
+                          if (file.size > MAX_TICKET_IMAGE_BYTES) {
+                            setErrorMsg("Ảnh dán vào phải nhỏ hơn 5MB.");
+                            return;
+                          }
+                          const fd = new FormData();
+                          fd.append("file", file);
+                          const res = await uploadTicketImageAction(fd);
+                          if (res.ok) {
+                            setAttachmentUrl(res.url);
+                          } else {
+                            setErrorMsg(res.error);
+                          }
+                          return;
+                        }
+                      }
+                    }}
+                    placeholder="Nhập tin nhắn trả lời khách (chữ, số hoặc Ctrl+V dán ảnh trực tiếp)..."
                     className="w-full rounded-xl border border-white/10 bg-[#09090B] px-3 py-2 text-[#FAFAFA] placeholder:text-slate-500"
                   />
-                  <input
-                    type="url"
-                    maxLength={500}
+                  <TicketImageAttachmentControl
+                    url={attachmentUrl}
+                    onChangeUrl={setAttachmentUrl}
                     disabled={isPending}
-                    value={attachmentUrl}
-                    onChange={(e) => setAttachmentUrl(e.target.value)}
-                    placeholder="Link ảnh / file đính kèm HTTPS (tùy chọn)"
-                    className="w-full rounded-xl border border-white/10 bg-[#09090B] px-3 py-2 font-mono text-[#FAFAFA] placeholder:font-sans placeholder:text-slate-500"
+                    onError={setErrorMsg}
+                    inputId="admin-ticket-attachment"
                   />
 
                   {errorMsg && (

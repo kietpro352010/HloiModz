@@ -7,6 +7,14 @@ import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 
 vi.mock("server-only", () => ({}));
 
+vi.mock("next/cache", () => ({
+  cacheLife: vi.fn(),
+  cacheTag: vi.fn(),
+  updateTag: vi.fn(),
+  revalidatePath: vi.fn(),
+  revalidateTag: vi.fn(),
+}));
+
 vi.mock("next/navigation", () => ({
   useRouter: () => ({
     push: vi.fn(),
@@ -18,9 +26,17 @@ vi.mock("next/navigation", () => ({
 }));
 
 import { AdminDailyAnnouncementCard } from "@/components/admin/AdminDailyAnnouncementCard";
+import { AdminNav } from "@/components/admin/AdminNav";
+import { ProductsAdminClient } from "@/components/admin/ProductsAdminClient";
+import { TicketsAdminClient } from "@/components/admin/TicketsAdminClient";
+import { TransactionsAdminClient } from "@/components/admin/TransactionsAdminClient";
+import { UsersAdminClient } from "@/components/admin/UsersAdminClient";
+import { upsertProductAction } from "@/app/admin/products/actions";
 import { GET as getHealthShortRoute, HEAD as headHealthShortRoute } from "@/app/health/route";
 import { GET as getApiHealthRoute, HEAD as headApiHealthRoute } from "@/app/api/health/route";
+import * as authGuards from "@/lib/auth/guards";
 import { isBypassedProxyPath } from "@/lib/auth/routes";
+import * as supabaseServer from "@/lib/supabase/server";
 import { RegisterForm } from "@/app/(auth)/_components/RegisterForm";
 import { InlineQuickAuth } from "@/components/auth/InlineQuickAuth";
 import { DepositClient } from "@/components/member/DepositClient";
@@ -811,5 +827,214 @@ describe("v11.0 User Experience Overhaul (Navigation, Merged Vault/Wallet, Leade
     );
     expect(authActions).not.toContain('requestedNext === "/account" && isStaffOrAdmin');
     expect(authActions).toContain('revalidatePath("/", "layout")');
+  });
+
+  it("10. v11.2 Admin streamline: 7-item nav, restored paid_auto upsert, unified History, image support chat, and detailed Users", async () => {
+    let insertedMode: unknown = null;
+    vi.spyOn(authGuards, "requirePermission").mockResolvedValue({
+      userId: "11111111-1111-4111-8111-111111110001",
+      username: "admin",
+      email: "admin@users.hloimods.local",
+      profile: {
+        id: "11111111-1111-4111-8111-111111110001",
+        username: "admin",
+        email: "admin@users.hloimods.local",
+        full_name: "admin",
+        avatar_url: null,
+        role: "admin",
+        staff_permissions: {},
+        balance: 0,
+        is_banned: false,
+        banned_reason: null,
+        created_at: "2026-12-01T00:00:00Z",
+        updated_at: "2026-12-01T00:00:00Z",
+      },
+    });
+    vi.spyOn(supabaseServer, "tryCreateClient").mockResolvedValue({
+      from: (table: string) => {
+        if (table === "products") {
+          return {
+            insert: (payload: Record<string, unknown>) => {
+              insertedMode = payload.product_mode;
+              return {
+                select: () => ({
+                  single: async () => ({
+                    data: {
+                      id: "22222222-2222-4222-8222-222222220001",
+                      slug: String(payload.slug ?? "auto-key"),
+                      ...payload,
+                    },
+                    error: null,
+                  }),
+                }),
+              };
+            },
+          };
+        }
+        if (table === "admin_audit_logs") {
+          return { insert: async () => ({ error: null }) };
+        }
+        return {};
+      },
+    } as never);
+
+    const saveRes = await upsertProductAction({
+      category_id: null,
+      name: "Auto Key Pack",
+      slug: "auto-key-pack",
+      short_description: "Key tự động",
+      description: "Giao tự động ngay",
+      product_mode: "paid_auto",
+      bypass_url: null,
+      free_instruction: "",
+      free_public_code: null,
+      operational_status: "working",
+      version_label: "",
+      download_url: null,
+      download_visibility: "buyers_only",
+      warranty_label: "",
+      pre_purchase_note: "",
+      variant_group: null,
+      variant_label: "",
+      variant_sort_order: 0,
+      hide_from_store_grid: false,
+      service_fields: [],
+      sla_hours: null,
+      sla_label: "",
+      volume_tiers: [],
+      allow_preorder: false,
+      flash_sale_price: null,
+      flash_sale_ends_at: null,
+      low_stock_threshold: 3,
+      cost_price: 0,
+      price: 100000,
+      original_price: null,
+      thumbnail_url: null,
+      gallery_urls: [],
+      badge_text: null,
+      is_featured: false,
+      is_visible: true,
+      is_on_sale: true,
+      sort_order: 0,
+    });
+    vi.restoreAllMocks();
+
+    expect(saveRes.ok).toBe(true);
+    expect(saveRes.productId).toBe("22222222-2222-4222-8222-222222220001");
+    expect(insertedMode).toBe("paid_auto");
+
+    const navHtml = renderToStaticMarkup(
+      React.createElement(AdminNav, { role: "admin", email: "@admin" })
+    );
+    const orderedLabels = [
+      "Tổng quan",
+      "Lịch sử",
+      "Hỗ trợ",
+      "Sản phẩm",
+      "Khách hàng",
+      "Giao diện",
+      "Cài đặt",
+    ];
+    let prevIdx = -1;
+    for (const label of orderedLabels) {
+      const idx = navHtml.indexOf(label);
+      expect(idx).toBeGreaterThan(prevIdx);
+      prevIdx = idx;
+    }
+
+    const txHtml = renderToStaticMarkup(
+      React.createElement(TransactionsAdminClient, {
+        activeTab: "orders",
+        searchQuery: "",
+        statusFilter: "",
+        txTypeFilter: "",
+        currentPage: 1,
+        totalPages: 1,
+        totalItems: 0,
+        permissions: { canOrders: true, canDeposits: true, canLedger: true, canAudit: true },
+        orders: [],
+        deposits: [],
+        ledger: [],
+        auditLogs: [],
+      })
+    );
+    expect(txHtml).toContain("Đơn hàng");
+    expect(txHtml).toContain("Nạp ví");
+    expect(txHtml).toContain("Giao dịch ví");
+    expect(txHtml).toContain("Nhật ký");
+
+    const ticketsHtml = renderToStaticMarkup(
+      React.createElement(TicketsAdminClient, {
+        tickets: [],
+        selectedTicket: null,
+        messages: [],
+        statusFilter: "",
+        searchQuery: "",
+      })
+    );
+    expect(ticketsHtml).toContain("Hỗ trợ khách hàng");
+    expect(ticketsHtml).not.toContain("Bảo hành");
+
+    const productsHtml = renderToStaticMarkup(
+      React.createElement(ProductsAdminClient, {
+        activeTab: "products",
+        searchQuery: "",
+        modeFilter: "",
+        selectedProductId: "",
+        currentPage: 1,
+        totalPages: 1,
+        totalItems: 0,
+        permissions: { canProducts: true, canKeys: true, canReviews: true },
+        categories: [],
+        allCategories: [],
+        products: [],
+        productOptions: [],
+        keys: [],
+        reviews: [],
+      })
+    );
+    expect(productsHtml).toContain("Tự động (Kho Key)");
+    expect(productsHtml).toContain("Cần xử lý tay");
+    expect(productsHtml).toContain("Dịch vụ");
+
+    const usersHtml = renderToStaticMarkup(
+      React.createElement(UsersAdminClient, {
+        users: [
+          {
+            id: "44444444-4444-4444-8444-444444444401",
+            username: "khach_vip",
+            email: "khach_vip@users.hloimods.local",
+            full_name: "khach_vip",
+            avatar_url: null,
+            role: "member",
+            staff_permissions: {},
+            balance: 120000,
+            is_banned: false,
+            banned_reason: null,
+            created_at: "2026-12-01T00:00:00Z",
+            updated_at: "2026-12-01T00:00:00Z",
+          },
+        ],
+        userStats: {
+          "44444444-4444-4444-8444-444444444401": {
+            totalDepositedVnd: 900000,
+            totalSpentVnd: 780000,
+            completedOrdersCount: 5,
+            pendingOrdersCount: 0,
+          },
+        },
+        currentUserId: "11111111-1111-4111-8111-111111110001",
+        isAdmin: true,
+        searchQuery: "",
+        roleFilter: "",
+        bannedFilter: "",
+        currentPage: 1,
+        totalPages: 1,
+        totalItems: 1,
+      })
+    );
+    expect(usersHtml).toContain("900.000");
+    expect(usersHtml).toContain("780.000");
+    expect(usersHtml).toContain("5 đơn xong");
   });
 });

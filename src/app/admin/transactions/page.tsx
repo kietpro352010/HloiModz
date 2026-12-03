@@ -1,6 +1,7 @@
 import { ShieldAlert } from "lucide-react";
 import Link from "next/link";
 import { Suspense } from "react";
+import type { AdminOrderListItem } from "@/components/admin/OrdersAdminClient";
 import { PageSectionSkeleton } from "@/components/shared/PageSectionSkeleton";
 import {
   TransactionsAdminClient,
@@ -15,6 +16,7 @@ import { formatAccountHandle } from "@/lib/auth/username";
 import { tryCreateClient } from "@/lib/supabase/server";
 import type {
   DepositStatus,
+  OrderStatus,
   WalletTransactionType,
 } from "@/lib/supabase/types";
 import { DEFAULT_PAGE_SIZE, getPaginationRange } from "@/lib/utils/pagination";
@@ -38,6 +40,14 @@ const VALID_DEPOSIT_STATUSES: readonly DepositStatus[] = [
   "cancelled",
 ];
 
+const VALID_ORDER_FILTERS: readonly (OrderStatus | "actionable")[] = [
+  "actionable",
+  "pending_approval",
+  "in_progress",
+  "completed",
+  "refunded",
+];
+
 async function TransactionsAdminContent({
   searchParamsPromise,
 }: {
@@ -52,6 +62,10 @@ async function TransactionsAdminContent({
     return null;
   }
 
+  const canOrders = evaluateStaffAccess(
+    access.ctx.profile,
+    "manage_orders"
+  ).ok;
   const canDeposits = evaluateStaffAccess(
     access.ctx.profile,
     "manage_deposits"
@@ -63,6 +77,7 @@ async function TransactionsAdminContent({
   const rawTab = readParam(params, "tab");
 
   if (
+    (rawTab === "orders" && !canOrders) ||
     (rawTab === "deposits" && !canDeposits) ||
     (rawTab === "ledger" && !canLedger)
   ) {
@@ -76,47 +91,54 @@ async function TransactionsAdminContent({
           403 · Forbidden
         </p>
         <h1 className="text-lg font-bold text-[#FAFAFA]">
-          Không có quyền truy cập mục giao dịch này
+          Không có quyền truy cập mục lịch sử này
         </h1>
         <Link
           href="/admin/transactions?tab=audit"
           className="inline-block rounded-xl border border-white/10 bg-[#09090B] px-4 py-2 text-xs text-slate-200"
         >
-          Xem nhật ký Audit
+          Xem nhật ký thao tác
         </Link>
       </div>
     );
   }
 
   const activeTab: TransactionsAdminTab =
-    rawTab === "deposits" && canDeposits
-      ? "deposits"
-      : rawTab === "ledger" && canLedger
-        ? "ledger"
-        : rawTab === "audit"
-          ? "audit"
-          : canDeposits
-            ? "deposits"
-            : canLedger
-              ? "ledger"
-              : "audit";
+    rawTab === "orders" && canOrders
+      ? "orders"
+      : rawTab === "deposits" && canDeposits
+        ? "deposits"
+        : rawTab === "ledger" && canLedger
+          ? "ledger"
+          : rawTab === "audit"
+            ? "audit"
+            : canOrders
+              ? "orders"
+              : canDeposits
+                ? "deposits"
+                : canLedger
+                  ? "ledger"
+                  : "audit";
 
   if (!supabase) {
     return (
       <ErrorState
         title="Chưa cấu hình cơ sở dữ liệu"
-        message="Không thể tải dữ liệu giao dịch do thiếu cấu hình Supabase."
+        message="Không thể tải dữ liệu lịch sử do thiếu cấu hình Supabase."
       />
     );
   }
 
   const q = readParam(params, "q").slice(0, 100);
   const rawStatus = readParam(params, "status");
-  const statusFilter: string = (
-    VALID_DEPOSIT_STATUSES as readonly string[]
-  ).includes(rawStatus)
-    ? rawStatus
-    : "";
+  const statusFilter: string =
+    activeTab === "orders"
+      ? (VALID_ORDER_FILTERS as readonly string[]).includes(rawStatus)
+        ? rawStatus
+        : ""
+      : (VALID_DEPOSIT_STATUSES as readonly string[]).includes(rawStatus)
+        ? rawStatus
+        : "";
   const rawType = readParam(params, "type");
   const txTypeFilter: WalletTransactionType | "" = (
     WALLET_TRANSACTION_TYPES as readonly string[]
@@ -142,12 +164,90 @@ async function TransactionsAdminContent({
     }
   }
 
+  let orders: AdminOrderListItem[] = [];
   let deposits: AdminDepositItem[] = [];
   let ledger: AdminLedgerItem[] = [];
   let auditLogs: AdminAuditItem[] = [];
   let totalCount = 0;
 
-  if (activeTab === "deposits") {
+  if (activeTab === "orders") {
+    const buildOrdersQuery = (withCount: boolean) => {
+      let query = supabase
+        .from("orders")
+        .select("*", withCount ? { count: "exact" } : undefined)
+        .order("created_at", { ascending: false });
+
+      if (q) {
+        const escaped = `"%${escapeIlikePattern(q)}%"`;
+        const orParts = [
+          `order_code.ilike.${escaped}`,
+          `customer_note.ilike.${escaped}`,
+        ];
+        if (matchedUserIds.length > 0) {
+          orParts.push(`user_id.in.(${matchedUserIds.join(",")})`);
+        }
+        query = query.or(orParts.join(","));
+      }
+      if (statusFilter === "actionable") {
+        query = query
+          .eq("fulfillment_mode", "manual")
+          .in("status", ["pending_approval", "in_progress"]);
+      } else if (statusFilter) {
+        query = query.eq("status", statusFilter as OrderStatus);
+      }
+      return query;
+    };
+
+    const { data, count } = await buildOrdersQuery(true).range(
+      initialPage.from,
+      initialPage.to
+    );
+    let rows = data ?? [];
+    totalCount = count ?? 0;
+    const clampedPage = getPaginationRange(pageParam, DEFAULT_PAGE_SIZE, totalCount);
+    if (totalCount > 0 && clampedPage.page < initialPage.page) {
+      const { data: clampedRows } = await buildOrdersQuery(false).range(
+        clampedPage.from,
+        clampedPage.to
+      );
+      if (clampedRows) rows = clampedRows;
+    }
+
+    const userIds = Array.from(new Set(rows.map((r) => r.user_id)));
+    const productIds = Array.from(new Set(rows.map((r) => r.product_id)));
+    const [profilesRes, productsRes] = await Promise.all([
+      userIds.length > 0
+        ? supabase.from("profiles").select("id, username, email").in("id", userIds)
+        : Promise.resolve({ data: [] }),
+      productIds.length > 0
+        ? supabase.from("products").select("id, name").in("id", productIds)
+        : Promise.resolve({ data: [] }),
+    ]);
+
+    const emailMap = new Map(
+      (profilesRes.data ?? []).map((p) => [p.id, `@${formatAccountHandle(p)}`])
+    );
+    const productMap = new Map(
+      (productsRes.data ?? []).map((p) => [p.id, p.name])
+    );
+
+    orders = rows.map((row) => {
+      const snapName =
+        row.product_snapshot &&
+        typeof row.product_snapshot === "object" &&
+        !Array.isArray(row.product_snapshot) &&
+        typeof (row.product_snapshot as Record<string, unknown>).name === "string"
+          ? ((row.product_snapshot as Record<string, unknown>).name as string)
+          : null;
+
+      return {
+        ...row,
+        buyerEmail: emailMap.get(row.user_id) ?? row.user_id,
+        productName:
+          productMap.get(row.product_id) ?? snapName ?? row.product_id,
+      };
+    });
+  } else if (activeTab === "deposits") {
     const buildDepositsQuery = (withCount: boolean) => {
       let query = supabase
         .from("deposits")
@@ -327,8 +427,9 @@ async function TransactionsAdminContent({
       currentPage={clamped.page}
       totalPages={clamped.totalPages ?? 1}
       totalItems={totalCount}
-      permissions={{ canDeposits, canLedger, canAudit }}
+      permissions={{ canOrders, canDeposits, canLedger, canAudit }}
       bankWebhookConfigured={false}
+      orders={orders}
       deposits={deposits}
       ledger={ledger}
       auditLogs={auditLogs}

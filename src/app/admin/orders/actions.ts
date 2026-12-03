@@ -102,6 +102,7 @@ export async function adminApproveManualOrderAction(
 
     invalidateCatalogCache();
     revalidatePath("/admin/orders");
+    revalidatePath("/admin/transactions");
     revalidatePath("/admin");
     revalidatePath("/admin/products");
     revalidatePath("/orders");
@@ -153,6 +154,7 @@ export async function adminStartOrderProcessingAction(
     }
 
     revalidatePath("/admin/orders");
+    revalidatePath("/admin/transactions");
     revalidatePath("/admin");
     revalidatePath("/orders");
     revalidatePath("/library");
@@ -203,6 +205,7 @@ export async function adminRefundOrderAction(
 
     invalidateCatalogCache();
     revalidatePath("/admin/orders");
+    revalidatePath("/admin/transactions");
     revalidatePath("/admin");
     revalidatePath("/admin/users");
     revalidatePath("/admin/transactions");

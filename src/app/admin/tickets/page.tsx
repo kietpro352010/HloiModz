@@ -143,10 +143,7 @@ async function TicketsAdminContent({
   const userLabelMap = new Map(
     (profilesRes.data ?? []).map((p) => {
       const handle = formatAccountHandle({ username: p.username, email: p.email });
-      const label = p.full_name?.trim()
-        ? `${p.full_name.trim()} (@${handle})`
-        : `@${handle}`;
-      return [p.id, label];
+      return [p.id, `@${handle}`];
     })
   );
   const orderCodeMap = new Map(

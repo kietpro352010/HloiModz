@@ -102,7 +102,7 @@ export function ProductCard({
         ? "Dịch vụ xử lý theo thông tin yêu cầu, có cam kết thời gian hoàn thành (SLA)."
         : isManualMode
           ? "Sản phẩm duyệt thủ công, Admin kiểm tra và cấp mã sau khi thanh toán."
-          : "Sản phẩm số chính hãng, Admin kiểm tra và bàn giao qua hóa đơn.";
+          : "Thanh toán bằng số dư ví, hệ thống tự trừ tiền và nhận key ngay.";
 
   const ctaLabel = isMaintenance
     ? "Bảo trì"

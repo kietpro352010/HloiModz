@@ -9,13 +9,11 @@ import {
   Copy,
   LifeBuoy,
   MessageSquare,
-  Play,
   RefreshCw,
   RotateCcw,
   Send,
   ShieldCheck,
   ShoppingBag,
-  Sparkles,
   Wallet,
   X,
 } from "lucide-react";
@@ -25,9 +23,7 @@ import { useState, useTransition } from "react";
 import {
   adminApproveManualOrderAction,
   adminRefundOrderAction,
-  adminStartOrderProcessingAction,
 } from "@/app/admin/orders/actions";
-import { convertAllProductsToManualAction } from "@/app/admin/products/actions";
 import {
   adminApproveManualDepositAction,
   adminRejectManualDepositAction,
@@ -74,12 +70,12 @@ export interface AdminQuickApprovalHubProps {
   totalPendingOrdersCount: number;
   totalPendingDepositsCount: number;
   totalOpenTicketsCount: number;
-  legacyAutoProductsCount: number;
+  legacyAutoProductsCount?: number;
   permissions: {
     canOrders: boolean;
     canDeposits: boolean;
     canTickets: boolean;
-    canProducts: boolean;
+    canProducts?: boolean;
   };
 }
 
@@ -121,7 +117,6 @@ export function AdminQuickApprovalHub({
   totalPendingOrdersCount,
   totalPendingDepositsCount,
   totalOpenTicketsCount,
-  legacyAutoProductsCount,
   permissions,
 }: AdminQuickApprovalHubProps) {
   const router = useRouter();
@@ -162,15 +157,6 @@ export function AdminQuickApprovalHub({
     }, 1600);
   };
 
-  const handleConvertLegacyProducts = () => {
-    setFeedback(null);
-    startTransition(async () => {
-      const res = await convertAllProductsToManualAction();
-      setFeedback({ type: res.ok ? "success" : "error", text: res.message });
-      if (res.ok) router.refresh();
-    });
-  };
-
   const handleQuickApproveDeposit = (dep: HubPendingDeposit) => {
     setFeedback(null);
     startTransition(async () => {
@@ -200,15 +186,6 @@ export function AdminQuickApprovalHub({
         setRejectDepositReason("");
         router.refresh();
       }
-    });
-  };
-
-  const handleStartOrder = (orderId: string) => {
-    setFeedback(null);
-    startTransition(async () => {
-      const res = await adminStartOrderProcessingAction(orderId);
-      setFeedback({ type: res.ok ? "success" : "error", text: res.message });
-      if (res.ok) router.refresh();
     });
   };
 
@@ -277,7 +254,7 @@ export function AdminQuickApprovalHub({
           <div>
             <div className="flex flex-wrap items-center gap-2">
               <h2 className="text-base font-bold text-[#FAFAFA]">
-                Hàng đợi cần duyệt tay ngay
+                Cần duyệt &amp; xử lý tay
               </h2>
               <span
                 className={`rounded-full border px-2 py-0.5 font-mono text-[11px] font-semibold tabular-nums ${
@@ -290,7 +267,7 @@ export function AdminQuickApprovalHub({
               </span>
             </div>
             <p className="text-[11px] text-zinc-400">
-              Duyệt nạp ví VietQR, nhận xử lý đơn hàng và phản hồi ticket trực tiếp tại đây.
+              Duyệt nạp ví VietQR, giao đơn cần xử lý tay hoặc hoàn tiền đơn (đơn tự động tự trừ tiền &amp; giao key).
             </p>
           </div>
         </div>
@@ -305,25 +282,6 @@ export function AdminQuickApprovalHub({
           <span>Làm mới</span>
         </button>
       </div>
-
-      {legacyAutoProductsCount > 0 && permissions.canProducts && (
-        <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-amber-500/35 bg-amber-500/10 px-4 py-3 text-xs text-amber-100">
-          <div className="flex items-center gap-2">
-            <Sparkles className="h-4 w-4 shrink-0 text-amber-300" aria-hidden="true" />
-            <span>
-              Đang có <strong>{legacyAutoProductsCount}</strong> sản phẩm cũ ở chế độ tự động. Chuyển sang Duyệt thủ công để mọi đơn mới đều qua tay Admin.
-            </span>
-          </div>
-          <button
-            type="button"
-            disabled={isPending}
-            onClick={handleConvertLegacyProducts}
-            className="rounded-lg bg-amber-500 px-3 py-1.5 font-semibold text-zinc-950 transition hover:brightness-110 disabled:opacity-50"
-          >
-            Chuyển toàn bộ sang Duyệt tay
-          </button>
-        </div>
-      )}
 
       {feedback && (
         <div
@@ -512,13 +470,13 @@ export function AdminQuickApprovalHub({
               <div className="flex items-center justify-between text-xs">
                 <span className="inline-flex items-center gap-1.5 font-semibold text-violet-200">
                   <ShoppingBag className="h-3.5 w-3.5" aria-hidden="true" />
-                  <span>Đơn hàng chờ duyệt &amp; đang xử lý ({totalPendingOrdersCount})</span>
+                  <span>Đơn cần xử lý tay ({totalPendingOrdersCount})</span>
                 </span>
                 <Link
-                  href="/admin/orders?status=actionable"
+                  href="/admin/transactions?tab=orders&status=actionable"
                   className="text-[11px] font-medium text-[#c084fc] hover:underline"
                 >
-                  Mở trang Đơn hàng →
+                  Xem tất cả →
                 </Link>
               </div>
 
@@ -607,17 +565,6 @@ export function AdminQuickApprovalHub({
                       </div>
 
                       <div className="flex shrink-0 flex-wrap items-center gap-1.5">
-                        {order.status === "pending_approval" && (
-                          <button
-                            type="button"
-                            disabled={isPending}
-                            onClick={() => handleStartOrder(order.id)}
-                            className="inline-flex items-center gap-1 rounded-lg border border-cyan-500/40 bg-cyan-500/15 px-2.5 py-1.5 font-medium text-cyan-200 hover:bg-cyan-500/25 disabled:opacity-50"
-                          >
-                            <Play className="h-3.5 w-3.5" />
-                            <span>Nhận xử lý</span>
-                          </button>
-                        )}
                         <button
                           type="button"
                           disabled={isPending}
@@ -629,7 +576,7 @@ export function AdminQuickApprovalHub({
                           className="inline-flex items-center gap-1 rounded-lg bg-[#8B5CF6] px-3 py-1.5 font-semibold text-white transition hover:brightness-110 disabled:opacity-50"
                         >
                           <Send className="h-3.5 w-3.5" />
-                          <span>Duyệt &amp; Giao</span>
+                          <span>Giao đơn</span>
                         </button>
                         <button
                           type="button"

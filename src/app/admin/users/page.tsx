@@ -2,7 +2,10 @@ import { ShieldAlert } from "lucide-react";
 import Link from "next/link";
 import { Suspense } from "react";
 import { PageSectionSkeleton } from "@/components/shared/PageSectionSkeleton";
-import { UsersAdminClient } from "@/components/admin/UsersAdminClient";
+import {
+  UsersAdminClient,
+  type AdminUserSummaryStats,
+} from "@/components/admin/UsersAdminClient";
 import { ErrorState } from "@/components/shared/ErrorState";
 import { getAdminPageAccessOrRedirect } from "@/lib/auth/guards";
 import { tryCreateClient } from "@/lib/supabase/server";
@@ -126,12 +129,56 @@ async function UsersAdminContent({
       rows = clampedRows;
     }
   }
+  const userIds = rows.map((r) => r.id);
+  const [ordersRes, depositsRes] = await Promise.all([
+    userIds.length > 0
+      ? supabase
+          .from("orders")
+          .select("user_id, total_amount, status")
+          .in("user_id", userIds)
+      : Promise.resolve({ data: [] }),
+    userIds.length > 0
+      ? supabase
+          .from("deposits")
+          .select("user_id, amount, status")
+          .in("user_id", userIds)
+      : Promise.resolve({ data: [] }),
+  ]);
+
+  const userStats: Record<string, AdminUserSummaryStats> = {};
+  for (const uid of userIds) {
+    userStats[uid] = {
+      totalDepositedVnd: 0,
+      totalSpentVnd: 0,
+      completedOrdersCount: 0,
+      pendingOrdersCount: 0,
+    };
+  }
+  for (const ord of ordersRes.data ?? []) {
+    const entry = userStats[ord.user_id];
+    if (!entry) continue;
+    if (ord.status === "completed") {
+      entry.completedOrdersCount += 1;
+      entry.totalSpentVnd += Number.isFinite(ord.total_amount) ? ord.total_amount : 0;
+    } else if (ord.status === "pending_approval" || ord.status === "in_progress") {
+      entry.pendingOrdersCount += 1;
+    }
+  }
+  for (const dep of depositsRes.data ?? []) {
+    const entry = userStats[dep.user_id];
+    if (!entry) continue;
+    if (dep.status === "paid") {
+      entry.totalDepositedVnd += Number.isFinite(dep.amount) ? dep.amount : 0;
+    }
+  }
+
   const clientKey = `${q}|${roleFilter}|${bannedFilter}|${clamped.page}`;
 
   return (
     <UsersAdminClient
       key={clientKey}
       users={rows}
+      userStats={userStats}
       currentUserId={access.ctx.userId}
       isAdmin={access.ctx.profile.role === "admin"}
       searchQuery={q}

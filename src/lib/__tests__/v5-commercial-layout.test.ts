@@ -125,9 +125,13 @@ describe("v5.0 — Quiet Dark Commercial Layout, E-Commerce Sidebar, Unified Mem
       el(AdminNav, { role: "admin", email: "@admin" })
     );
     expect(adminHtml).toContain("HLoi Admin");
-    expect(adminHtml).toContain("Vận hành");
-    expect(adminHtml).toContain("Hàng hóa &amp; Khách");
-    expect(adminHtml).toContain("Cấu hình cửa hàng");
+    expect(adminHtml).toContain("Tổng quan");
+    expect(adminHtml).toContain("Lịch sử");
+    expect(adminHtml).toContain("Hỗ trợ");
+    expect(adminHtml).toContain("Sản phẩm");
+    expect(adminHtml).toContain("Khách hàng");
+    expect(adminHtml).toContain("Giao diện");
+    expect(adminHtml).toContain("Cài đặt");
     expect(adminHtml).toContain('href="/admin/appearance"');
     expect(adminHtml).toContain('href="/admin/settings"');
   });

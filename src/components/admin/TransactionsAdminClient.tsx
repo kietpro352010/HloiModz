@@ -11,6 +11,7 @@ import {
   History,
   QrCode,
   Search,
+  ShoppingBag,
   Wallet,
   X,
 } from "lucide-react";
@@ -21,6 +22,10 @@ import {
   adminApproveManualDepositAction,
   adminRejectManualDepositAction,
 } from "@/app/admin/transactions/actions";
+import {
+  OrdersAdminClient,
+  type AdminOrderListItem,
+} from "@/components/admin/OrdersAdminClient";
 import { PaginationBar } from "@/components/shared/PaginationBar";
 import type {
   AdminAuditLog,
@@ -39,6 +44,7 @@ import {
 } from "@/lib/validation/payment";
 
 export type TransactionsAdminTab =
+  | "orders"
   | "deposits"
   | "withdrawals"
   | "ledger"
@@ -70,11 +76,13 @@ interface TransactionsAdminClientProps {
   totalPages: number;
   totalItems: number;
   permissions: {
+    canOrders?: boolean;
     canDeposits: boolean;
     canLedger: boolean;
     canAudit: boolean;
   };
   bankWebhookConfigured?: boolean;
+  orders?: AdminOrderListItem[];
   deposits: AdminDepositItem[];
   withdrawals?: AdminWithdrawalItem[];
   ledger: AdminLedgerItem[];
@@ -99,6 +107,7 @@ export function TransactionsAdminClient({
   totalItems,
   permissions,
   bankWebhookConfigured = false,
+  orders = [],
   deposits,
   ledger,
   auditLogs,
@@ -198,6 +207,20 @@ export function TransactionsAdminClient({
     });
   };
 
+  const handleDirectApproveDeposit = (dep: AdminDepositItem) => {
+    setFeedback(null);
+    startTransition(async () => {
+      const res = await adminApproveManualDepositAction({
+        depositId: dep.id,
+        note: dep.transfer_note
+          ? `Đã đối soát CK ${dep.transfer_note}`
+          : "Đã đối soát giao dịch VietQR",
+      });
+      setFeedback({ type: res.ok ? "success" : "error", text: res.message });
+      if (res.ok) router.refresh();
+    });
+  };
+
   const tabs: {
     id: TransactionsAdminTab;
     label: string;
@@ -205,20 +228,26 @@ export function TransactionsAdminClient({
     allowed: boolean;
   }[] = [
     {
+      id: "orders",
+      label: "Đơn hàng",
+      icon: ShoppingBag,
+      allowed: permissions.canOrders ?? true,
+    },
+    {
       id: "deposits",
-      label: "Nạp ví & Chuyển khoản",
+      label: "Nạp ví",
       icon: Wallet,
       allowed: permissions.canDeposits,
     },
     {
       id: "ledger",
-      label: "Sổ cái ví",
+      label: "Giao dịch ví",
       icon: History,
       allowed: permissions.canLedger,
     },
     {
       id: "audit",
-      label: "Nhật ký quản trị",
+      label: "Nhật ký",
       icon: FileText,
       allowed: permissions.canAudit,
     },
@@ -235,10 +264,10 @@ export function TransactionsAdminClient({
     <div className="space-y-6">
       <div>
         <h1 className="text-2xl font-bold text-[#FAFAFA]">
-          Giao dịch Nạp ví, Sổ cái &amp; Nhật ký quản trị
+          Lịch sử Đơn hàng, Nạp ví &amp; Giao dịch
         </h1>
         <p className="text-xs text-slate-400">
-          Theo dõi nạp tiền VietQR ngân hàng, đối soát chuyển khoản, sổ cái biến động số dư và nhật ký thao tác.
+          Theo dõi đơn hàng (tự động / cần tay), duyệt nạp ví VietQR, biến động số dư ví và nhật ký quản trị.
         </p>
       </div>
 
@@ -320,14 +349,29 @@ export function TransactionsAdminClient({
         </div>
       )}
 
-      {/* Search & Filters */}
-      <form
-        onSubmit={(e) => {
-          e.preventDefault();
-          pushFilters();
-        }}
-        className="flex flex-wrap items-center gap-3 rounded-2xl border border-white/10 bg-[#121217] p-4"
-      >
+      {activeTab === "orders" ? (
+        <section className="rounded-2xl border border-white/10 bg-[#121217] p-4 sm:p-6">
+          <OrdersAdminClient
+            embedded
+            basePath="/admin/transactions"
+            orders={orders}
+            searchQuery={searchQuery}
+            statusFilter={statusFilter}
+            currentPage={currentPage}
+            totalPages={totalPages}
+            totalItems={totalItems}
+          />
+        </section>
+      ) : (
+        <>
+          {/* Search & Filters */}
+          <form
+            onSubmit={(e) => {
+              e.preventDefault();
+              pushFilters();
+            }}
+            className="flex flex-wrap items-center gap-3 rounded-2xl border border-white/10 bg-[#121217] p-4"
+          >
         <div className="relative min-w-[200px] flex-1">
           <Search className="pointer-events-none absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 text-slate-400" />
           <input
@@ -566,11 +610,9 @@ export function TransactionsAdminClient({
                               <>
                                 <button
                                   type="button"
-                                  onClick={() => {
-                                    setApproveDeposit(dep);
-                                    setApproveNote("");
-                                  }}
-                                  className="inline-flex flex-1 items-center justify-center gap-1 rounded-lg bg-emerald-600/80 px-3 py-1.5 font-semibold text-white hover:bg-emerald-600"
+                                  disabled={isPending}
+                                  onClick={() => handleDirectApproveDeposit(dep)}
+                                  className="inline-flex flex-1 items-center justify-center gap-1 rounded-lg bg-emerald-600/80 px-3 py-1.5 font-semibold text-white hover:bg-emerald-600 disabled:opacity-50"
                                 >
                                   <Check className="h-3.5 w-3.5" />
                                   <span>Duyệt cộng tiền</span>
@@ -719,11 +761,9 @@ export function TransactionsAdminClient({
                                   <div className="inline-flex flex-wrap justify-end items-center gap-1.5">
                                     <button
                                       type="button"
-                                      onClick={() => {
-                                        setApproveDeposit(dep);
-                                        setApproveNote("");
-                                      }}
-                                      className="inline-flex items-center gap-1 rounded-lg border border-emerald-500/40 bg-emerald-500/20 px-2.5 py-1.5 font-medium text-emerald-200 hover:bg-emerald-500/30"
+                                      disabled={isPending}
+                                      onClick={() => handleDirectApproveDeposit(dep)}
+                                      className="inline-flex items-center gap-1 rounded-lg border border-emerald-500/40 bg-emerald-500/20 px-2.5 py-1.5 font-medium text-emerald-200 hover:bg-emerald-500/30 disabled:opacity-50"
                                     >
                                       <Check className="h-3.5 w-3.5" />
                                       <span>Duyệt cộng tiền</span>
@@ -898,15 +938,17 @@ export function TransactionsAdminClient({
           </>
         )}
 
-        <PaginationBar
-          currentPage={currentPage}
-          totalPages={totalPages}
-          totalItems={totalItems}
-          pageSize={DEFAULT_PAGE_SIZE}
-          basePath="/admin/transactions"
-          queryParams={baseQueryParams}
-        />
-      </section>
+          <PaginationBar
+            currentPage={currentPage}
+            totalPages={totalPages}
+            totalItems={totalItems}
+            pageSize={DEFAULT_PAGE_SIZE}
+            basePath="/admin/transactions"
+            queryParams={baseQueryParams}
+          />
+        </section>
+        </>
+      )}
 
       {/* Approve Manual Deposit Modal */}
       {approveDeposit && (

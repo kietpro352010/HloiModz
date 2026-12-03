@@ -190,7 +190,6 @@ async function fetchDashboardSnapshot(
   perms: {
     canOrders: boolean;
     canDeposits: boolean;
-    canProducts: boolean;
   }
 ) {
   const nowMs = Date.now();
@@ -198,10 +197,10 @@ async function fetchDashboardSnapshot(
     integrityRes,
     metricsRes,
     openTicketsCountRes,
+    pendingOrdersCountRes,
     pendingOrdersRes,
     pendingDepositsRes,
     openTicketsListRes,
-    legacyAutoRes,
   ] = await Promise.all([
     supabase.from("wallet_integrity").select("*"),
     supabase.rpc("get_admin_dashboard_metrics"),
@@ -214,9 +213,17 @@ async function fetchDashboardSnapshot(
     perms.canOrders
       ? supabase
           .from("orders")
+          .select("id", { count: "exact", head: true })
+          .eq("fulfillment_mode", "manual")
+          .in("status", ["pending_approval", "in_progress"])
+      : Promise.resolve({ count: 0, error: null }),
+    perms.canOrders
+      ? supabase
+          .from("orders")
           .select(
             "id, order_code, user_id, product_id, quantity, total_amount, status, customer_note, service_inputs, product_snapshot, created_at"
           )
+          .eq("fulfillment_mode", "manual")
           .in("status", ["pending_approval", "in_progress"])
           .order("created_at", { ascending: false })
           .limit(8)
@@ -239,12 +246,6 @@ async function fetchDashboardSnapshot(
           .order("last_message_at", { ascending: false })
           .limit(6)
       : Promise.resolve({ data: [], error: null }),
-    perms.canProducts
-      ? supabase
-          .from("products")
-          .select("id", { count: "exact", head: true })
-          .eq("product_mode", "paid_auto")
-      : Promise.resolve({ count: 0, error: null }),
   ]);
 
   const rawOrders = pendingOrdersRes.data ?? [];
@@ -328,15 +329,15 @@ async function fetchDashboardSnapshot(
   const openTicketsCount = !openTicketsCountRes.error
     ? (openTicketsCountRes.count ?? 0)
     : 0;
-  const legacyAutoProductsCount = !legacyAutoRes.error
-    ? (legacyAutoRes.count ?? 0)
+  const pendingManualOrdersCount = !pendingOrdersCountRes.error
+    ? (pendingOrdersCountRes.count ?? 0)
     : 0;
 
   return {
     discrepancies,
     metricsError: Boolean(metricsRes.error),
     openTicketsCount,
-    legacyAutoProductsCount,
+    pendingManualOrdersCount,
     pendingOrders,
     pendingDeposits,
     openTickets,
@@ -383,7 +384,6 @@ async function AdminDashboardContent() {
     fetchDashboardSnapshot(supabase, {
       canOrders,
       canDeposits,
-      canProducts,
     }),
     getSiteSettings(),
   ]);
@@ -392,17 +392,18 @@ async function AdminDashboardContent() {
     discrepancies,
     metricsError,
     openTicketsCount,
-    legacyAutoProductsCount,
+    pendingManualOrdersCount,
     pendingOrders,
     pendingDeposits,
     openTickets,
     totalRevenue,
+    netProfit,
     completedOrdersCount,
-    pendingApprovalOrdersCount,
-    inProgressOrdersCount,
     refundedOrdersCount,
     totalDepositsPaid,
     pendingDepositsCount,
+    activeProductsCount,
+    outOfStockProductsCount,
     registeredUsersCount,
     bannedUsersCount,
     series,
@@ -417,10 +418,10 @@ async function AdminDashboardContent() {
           </div>
           <div>
             <h1 className="text-2xl font-bold tracking-tight text-[#FAFAFA]">
-              Trung tâm Duyệt &amp; Quản trị
+              Tổng quan
             </h1>
             <p className="text-xs text-zinc-400">
-              Kiểm soát tập trung toàn bộ yêu cầu nạp ví VietQR, đơn hàng và hỗ trợ khách hàng.
+              Thống kê doanh thu, dòng tiền nạp ví và hàng đợi duyệt nạp / xử lý đơn cần tay.
             </p>
           </div>
         </div>
@@ -439,7 +440,7 @@ async function AdminDashboardContent() {
             href="/admin/transactions?tab=audit"
             className="inline-flex h-9 items-center rounded-lg border border-white/[0.08] bg-[#121217] px-3.5 text-xs font-medium text-zinc-200 transition hover:border-white/25 hover:text-white"
           >
-            Nhật ký Audit
+            Nhật ký hệ thống
           </Link>
         </div>
       </div>
@@ -499,32 +500,13 @@ async function AdminDashboardContent() {
         </section>
       )}
 
-      {/* 1. Interactive Manual Approval Command Center */}
-      <AdminQuickApprovalHub
-        pendingOrders={pendingOrders}
-        pendingDeposits={pendingDeposits}
-        openTickets={openTickets}
-        totalPendingOrdersCount={
-          pendingApprovalOrdersCount + inProgressOrdersCount
-        }
-        totalPendingDepositsCount={pendingDepositsCount}
-        totalOpenTicketsCount={openTicketsCount}
-        legacyAutoProductsCount={legacyAutoProductsCount}
-        permissions={{
-          canOrders,
-          canDeposits,
-          canTickets: canOrders,
-          canProducts,
-        }}
-      />
-
       {metricsError && (
         <div className="rounded-xl border border-red-500/30 bg-red-500/10 p-4 text-xs text-red-200">
           Không thể tải đầy đủ thống kê tổng hợp (get_admin_dashboard_metrics). Đang hiển thị số liệu dự phòng.
         </div>
       )}
 
-      {/* 2. Streamlined 4-Card KPI Summary */}
+      {/* 1. 4-Card KPI Overview */}
       <section className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
         <div className="rounded-2xl border border-white/[0.08] bg-[#121217] p-4">
           <div className="flex items-center justify-between text-xs text-zinc-400">
@@ -533,6 +515,9 @@ async function AdminDashboardContent() {
           </div>
           <p className="mt-2 font-mono text-xl font-bold text-[#FAFAFA] tabular-nums">
             <AnimatedMetricValue value={totalRevenue} suffix=" ₫" />
+          </p>
+          <p className="mt-1 text-[11px] text-zinc-400 tabular-nums">
+            Lợi nhuận ròng: {netProfit.toLocaleString("vi-VN")} ₫
           </p>
         </div>
 
@@ -544,6 +529,11 @@ async function AdminDashboardContent() {
           <p className="mt-2 font-mono text-xl font-bold text-[#FAFAFA] tabular-nums">
             <AnimatedMetricValue value={totalDepositsPaid} suffix=" ₫" />
           </p>
+          {pendingDepositsCount > 0 && (
+            <p className="mt-1 text-[11px] text-amber-300 tabular-nums">
+              Đang chờ duyệt: {pendingDepositsCount.toLocaleString("vi-VN")} lệnh
+            </p>
+          )}
         </div>
 
         <div className="rounded-2xl border border-white/[0.08] bg-[#121217] p-4">
@@ -554,28 +544,43 @@ async function AdminDashboardContent() {
           <p className="mt-2 font-mono text-xl font-bold text-[#FAFAFA] tabular-nums">
             <AnimatedMetricValue value={completedOrdersCount} />
           </p>
-          {refundedOrdersCount > 0 && (
-            <p className="mt-1 text-[11px] text-zinc-400">
-              Đã hoàn tiền: {refundedOrdersCount.toLocaleString("vi-VN")}
-            </p>
-          )}
+          <p className="mt-1 text-[11px] text-zinc-400 tabular-nums">
+            Chờ tay: {pendingManualOrdersCount} · Hoàn tiền: {refundedOrdersCount}
+          </p>
         </div>
 
         <div className="rounded-2xl border border-white/[0.08] bg-[#121217] p-4">
           <div className="flex items-center justify-between text-xs text-zinc-400">
-            <span>Thành viên đăng ký</span>
+            <span>Khách hàng &amp; Kho hàng</span>
             <Users className="h-4 w-4 text-violet-300" />
           </div>
           <p className="mt-2 font-mono text-xl font-bold text-[#FAFAFA] tabular-nums">
-            <AnimatedMetricValue value={registeredUsersCount} />
+            <AnimatedMetricValue value={registeredUsersCount} />{" "}
+            <span className="text-xs font-normal text-zinc-400">khách</span>
           </p>
-          {bannedUsersCount > 0 && (
-            <p className="mt-1 text-[11px] text-red-300">
-              Đang khóa: {bannedUsersCount.toLocaleString("vi-VN")}
-            </p>
-          )}
+          <p className="mt-1 text-[11px] text-zinc-400 tabular-nums">
+            {activeProductsCount} SP đang bán
+            {outOfStockProductsCount > 0 ? ` · ${outOfStockProductsCount} hết key` : ""}
+            {bannedUsersCount > 0 ? ` · ${bannedUsersCount} đang khóa` : ""}
+          </p>
         </div>
       </section>
+
+      {/* 2. Compact Queue: Manual Deposits, Manual Orders, Unread Support */}
+      <AdminQuickApprovalHub
+        pendingOrders={pendingOrders}
+        pendingDeposits={pendingDeposits}
+        openTickets={openTickets}
+        totalPendingOrdersCount={pendingManualOrdersCount}
+        totalPendingDepositsCount={pendingDepositsCount}
+        totalOpenTicketsCount={openTicketsCount}
+        permissions={{
+          canOrders,
+          canDeposits,
+          canTickets: canOrders,
+          canProducts,
+        }}
+      />
 
       {/* Daily Announcement Quick Editor for Admin */}
       {canTheme && (
@@ -627,8 +632,20 @@ async function AdminDashboardContent() {
           <div className="space-y-2 text-xs">
             {[
               {
+                href: "/admin/transactions?tab=orders",
+                label: "Lịch sử đơn hàng & hoàn tiền",
+                icon: ShoppingBag,
+                iconClass: "text-emerald-400",
+              },
+              {
+                href: "/admin/transactions?tab=deposits",
+                label: "Duyệt nạp ví VietQR",
+                icon: Wallet,
+                iconClass: "text-amber-300",
+              },
+              {
                 href: "/admin/products",
-                label: "Sản phẩm & Danh mục",
+                label: "Sản phẩm & Kho Key",
                 icon: Package,
                 iconClass: "text-amber-400",
               },
@@ -646,13 +663,13 @@ async function AdminDashboardContent() {
               },
               {
                 href: "/admin/appearance",
-                label: "Giao diện, Banner & Kênh hỗ trợ",
+                label: "Giao diện & Banner",
                 icon: Palette,
                 iconClass: "text-[#8B5CF6]",
               },
               {
                 href: "/admin/settings",
-                label: "Ngân hàng VietQR & Chính sách",
+                label: "Cài đặt ngân hàng VietQR",
                 icon: Settings,
                 iconClass: "text-indigo-400",
               },
