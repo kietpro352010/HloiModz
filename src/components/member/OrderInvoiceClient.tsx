@@ -228,16 +228,28 @@ export function OrderInvoiceClient({
   }
 
   function handleDownloadKeysTxt() {
-    if (keys.length === 0) return;
+    if (keys.length === 0 && !completedDownloadUrl && !adminDeliveryNote) {
+      return;
+    }
     const lines = [
       `HÓA ĐƠN ĐIỆN TỬ: ${order.order_code}`,
       `Sản phẩm: ${snapshot.name}`,
       `Số lượng: ${order.quantity}`,
       `Ngày mua (GMT+7): ${formatVnDateTime(order.created_at)}`,
       `Khách hàng: ${buyerEmail}`,
-      "",
-      "--- DANH SÁCH LICENSE KEY ---",
-      ...keys.map((k, idx) => `${idx + 1}. ${k.key_value}`),
+      ...(completedDownloadUrl
+        ? ["", "--- LINK TẢI / TRUY CẬP SẢN PHẨM ---", completedDownloadUrl]
+        : []),
+      ...(adminDeliveryNote
+        ? ["", "--- NỘI DUNG BÀN GIAO ---", adminDeliveryNote]
+        : []),
+      ...(keys.length > 0
+        ? [
+            "",
+            "--- DANH SÁCH MÃ / TÀI KHOẢN ---",
+            ...keys.map((k, idx) => `${idx + 1}. ${k.key_value}`),
+          ]
+        : []),
     ];
 
     const blob = new Blob([lines.join("\n")], {
@@ -416,7 +428,11 @@ export function OrderInvoiceClient({
             <FileText className="h-4 w-4 text-[var(--accent-primary)]" aria-hidden="true" />
             <span>Tải hóa đơn</span>
           </button>
-          {isCompleted && keys.length > 0 && !keysError && (
+          {isCompleted &&
+            (keys.length > 0 ||
+              Boolean(completedDownloadUrl) ||
+              Boolean(adminDeliveryNote)) &&
+            !keysError && (
             <button
               type="button"
               onClick={handleDownloadKeysTxt}
@@ -937,10 +953,54 @@ export function OrderInvoiceClient({
                   <span>{keysError}</span>
                 </div>
               ) : keys.length === 0 ? (
-                <div className="rounded-xl border border-white/10 bg-[var(--bg-primary)] p-4 text-xs text-slate-400 print:border-slate-300 print:bg-white print:text-slate-700">
-                  {adminDeliveryNote
-                    ? "Đơn hàng này đã được Admin bàn giao qua ghi chú phía trên."
-                    : "Không có License Key khả dụng cho đơn hàng này."}
+                <div className="space-y-3">
+                  {isCompleted && completedDownloadUrl && (
+                    <div className="rounded-xl border border-emerald-500/30 bg-emerald-500/10 p-4 text-xs">
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <span className="font-semibold text-emerald-200">
+                          Link tải / nội dung bàn giao cố định
+                        </span>
+                        <button
+                          type="button"
+                          onClick={() =>
+                            void copyText(
+                              completedDownloadUrl,
+                              "fixed-download-url"
+                            )
+                          }
+                          className="inline-flex items-center gap-1.5 rounded-lg border border-emerald-400/40 bg-[var(--bg-primary)] px-2.5 py-1 text-[11px] font-semibold text-emerald-200 transition hover:border-emerald-300 hover:text-white"
+                        >
+                          <TactileCopyIcon
+                            copied={copiedId === "fixed-download-url"}
+                            idleIcon={
+                              <Copy className="h-3 w-3" aria-hidden="true" />
+                            }
+                            copiedIcon={
+                              <Check
+                                className="h-3 w-3 text-emerald-400"
+                                aria-hidden="true"
+                              />
+                            }
+                          />
+                          <span>
+                            {copiedId === "fixed-download-url"
+                              ? "Đã copy link"
+                              : "Copy link"}
+                          </span>
+                        </button>
+                      </div>
+                      <p className="mt-2 break-all font-mono text-[11px] text-slate-200">
+                        {completedDownloadUrl}
+                      </p>
+                    </div>
+                  )}
+                  <div className="rounded-xl border border-white/10 bg-[var(--bg-primary)] p-4 text-xs text-slate-400 print:border-slate-300 print:bg-white print:text-slate-700">
+                    {adminDeliveryNote
+                      ? "Đơn hàng này đã được bàn giao qua nội dung phía trên."
+                      : completedDownloadUrl
+                        ? "Sản phẩm bàn giao qua link cố định — dùng nút Tải sản phẩm hoặc Copy link ở trên."
+                        : "Không có License Key khả dụng cho đơn hàng này."}
+                  </div>
                 </div>
               ) : (
                 <ul className="space-y-2.5">

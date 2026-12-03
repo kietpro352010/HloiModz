@@ -148,7 +148,9 @@ async function ProductsAdminContent({
       let query = supabase
         .from("product_keys")
         .select("*", countOpt)
-        .order("created_at", { ascending: false });
+        .order("status", { ascending: true })
+        .order("created_at", { ascending: true })
+        .order("id", { ascending: true });
 
       if (selectedProductId) {
         query = query.eq("product_id", selectedProductId);

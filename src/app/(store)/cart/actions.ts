@@ -3,7 +3,10 @@
 import { z } from "zod";
 import { AuthorizationError, requireUser } from "@/lib/auth/guards";
 import { getOptionalAuthContextFast } from "@/lib/auth/optional-auth";
-import { finalizeCheckoutSideEffects } from "@/lib/orders/post-checkout";
+import {
+  finalizeCheckoutSideEffects,
+  promoteFixedAutoOrdersIfNeeded,
+} from "@/lib/orders/post-checkout";
 import { tryCreateAdminClient } from "@/lib/supabase/admin";
 import { tryCreateClient } from "@/lib/supabase/server";
 import type {
@@ -18,6 +21,7 @@ import {
   parseVolumeTiers,
   resolveEffectiveUnitPriceClient,
 } from "@/lib/utils/credential-format";
+import { isFixedAutoProduct } from "@/lib/utils/product-media";
 import { mapRpcErrorToVietnamese } from "@/lib/utils/errors";
 import { checkRateLimit, getClientIp } from "@/lib/utils/rate-limit";
 import { escapeIlikePattern } from "@/lib/utils/store-search";
@@ -296,15 +300,29 @@ export async function checkoutCartAction(
     };
   }
 
+  const promotedIds = await promoteFixedAutoOrdersIfNeeded(
+    parsedRpc.data.orders.map((o) => ({
+      orderId: o.order_id,
+      productId: o.product_id,
+      status: o.status,
+      quantity: o.quantity,
+    }))
+  );
+  const resolvedOrders = parsedRpc.data.orders.map((o) =>
+    promotedIds.has(o.order_id)
+      ? { ...o, status: "completed" as const, is_preorder: false }
+      : o
+  );
+
   await finalizeCheckoutSideEffects({
     idempotent: parsedRpc.data.idempotent,
     client: supabase,
     orderAlert: {
       kind: "order",
-      title: `Đơn giỏ hàng mới ${parsedRpc.data.batch_code} (${parsedRpc.data.orders.length} món)`,
+      title: `Đơn giỏ hàng mới ${parsedRpc.data.batch_code} (${resolvedOrders.length} món)`,
       lines: [
         `Tổng thanh toán: ${parsedRpc.data.total_amount.toLocaleString("vi-VN")} ₫`,
-        ...parsedRpc.data.orders
+        ...resolvedOrders
           .slice(0, 5)
           .map(
             (o) =>
@@ -312,7 +330,7 @@ export async function checkoutCartAction(
           ),
       ],
     },
-    productIds: parsedRpc.data.orders.map((o) => o.product_id),
+    productIds: resolvedOrders.map((o) => o.product_id),
   });
 
   return {
@@ -320,7 +338,7 @@ export async function checkoutCartAction(
     data: {
       batchCode: parsedRpc.data.batch_code,
       couponCode: parsedRpc.data.coupon_code ?? null,
-      orders: parsedRpc.data.orders.map((o) => ({
+      orders: resolvedOrders.map((o) => ({
         orderId: o.order_id,
         orderCode: o.order_code,
         productId: o.product_id,
@@ -358,6 +376,7 @@ export interface SyncCartProductSnapshot {
   slaLabel: string;
   allowPreorder: boolean;
   availableKeys: number;
+  autoDeliveryKind?: "key_pool" | "fixed";
   isAvailable: boolean;
   unavailableReason: string | null;
 }
@@ -387,7 +406,7 @@ export async function syncCartProductsAction(
   const { data, error } = await client
     .from("products_public")
     .select(
-      "id, slug, name, thumbnail_url, product_mode, operational_status, is_on_sale, available_keys, price, flash_sale_price, flash_sale_ends_at, volume_tiers, service_fields, sla_hours, sla_label, allow_preorder"
+      "id, slug, name, thumbnail_url, product_mode, operational_status, is_on_sale, available_keys, price, flash_sale_price, flash_sale_ends_at, volume_tiers, service_fields, sla_hours, sla_label, allow_preorder, product_specs"
     )
     .in("id", uniqueIds);
 
@@ -424,8 +443,11 @@ export async function syncCartProductsAction(
     }
 
     const opStatus = row.operational_status ?? "working";
-    const allowPreorder = row.allow_preorder === true;
-    const availableKeys = Number(row.available_keys ?? 0);
+    const isFixedAuto = isFixedAutoProduct(row);
+    const allowPreorder = row.allow_preorder === true && !isFixedAuto;
+    const availableKeys = isFixedAuto
+      ? Math.max(Number(row.available_keys ?? 0), 999)
+      : Number(row.available_keys ?? 0);
     let isAvailable = true;
     let unavailableReason: string | null = null;
 
@@ -435,9 +457,14 @@ export async function syncCartProductsAction(
     } else if (!row.is_on_sale) {
       isAvailable = false;
       unavailableReason = "Sản phẩm tạm ngừng kinh doanh.";
-    } else if (mode === "paid_auto" && !allowPreorder && availableKeys < 1) {
+    } else if (
+      mode === "paid_auto" &&
+      !isFixedAuto &&
+      !allowPreorder &&
+      availableKeys < 1
+    ) {
       isAvailable = false;
-      unavailableReason = "Sản phẩm tạm hết key trong kho.";
+      unavailableReason = "Sản phẩm tạm hết hàng trong kho.";
     }
 
     items.push({
@@ -456,6 +483,7 @@ export async function syncCartProductsAction(
       slaLabel: typeof row.sla_label === "string" ? row.sla_label : "",
       allowPreorder,
       availableKeys,
+      autoDeliveryKind: isFixedAuto ? "fixed" : "key_pool",
       isAvailable,
       unavailableReason,
     });

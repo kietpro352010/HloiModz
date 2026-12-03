@@ -94,6 +94,7 @@ export interface VolumeTierConfig {
 }
 
 export interface ProductSpecsConfig {
+  auto_delivery_kind?: "key_pool" | "fixed";
   preview_video_url?: string | null;
   key_type?: string;
   duration_label?: string;
@@ -359,6 +360,7 @@ export type Database = {
       product_keys: {
         Row: {
           id: string;
+          seq?: number;
           product_id: string;
           key_value: string;
           status: ProductKeyStatus;

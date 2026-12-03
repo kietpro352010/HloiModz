@@ -28,6 +28,7 @@ import {
   resolveEffectiveUnitPriceClient,
 } from "@/lib/utils/credential-format";
 import {
+  isFixedAutoProduct,
   parseProductMediaItems,
   resolveBuyerProductSpecs,
 } from "@/lib/utils/product-media";
@@ -64,11 +65,13 @@ export function ProductQuickViewButton({
   const isUpdating = product.operational_status === "updating";
   const isServiceMode = mode === "service";
   const isManualMode = mode === "paid_manual";
-  const allowPreorder = product.allow_preorder === true;
+  const isFixedAuto = isFixedAutoProduct(product);
+  const allowPreorder = !isFixedAuto && product.allow_preorder === true;
   const isAvailable = isMaintenance
     ? false
     : mode === "paid_auto"
-      ? product.is_on_sale && (product.available_keys >= 1 || allowPreorder)
+      ? product.is_on_sale &&
+        (isFixedAuto || product.available_keys >= 1 || allowPreorder)
       : product.is_on_sale;
 
   const volumeTiers = useMemo(
@@ -295,11 +298,13 @@ export function ProductQuickViewButton({
                       <span className="inline-flex items-center gap-1 rounded-md border border-emerald-500/35 bg-emerald-500/12 px-2 py-0.5 text-[10px] font-semibold text-emerald-200">
                         <KeyRound className="h-3 w-3" aria-hidden="true" />
                         <span>
-                          {product.available_keys > 0
-                            ? `Còn ${product.available_keys} key`
-                            : allowPreorder
-                              ? "Nhận đặt trước"
-                              : "Tạm hết hàng"}
+                          {isFixedAuto
+                            ? "Giao tự động tức thì"
+                            : product.available_keys > 0
+                              ? `Còn ${product.available_keys} key`
+                              : allowPreorder
+                                ? "Nhận đặt trước"
+                                : "Tạm hết hàng"}
                         </span>
                       </span>
                     )}
@@ -420,6 +425,7 @@ export function ProductQuickViewButton({
                         slaLabel: product.sla_label,
                         allowPreorder,
                         availableKeys: product.available_keys,
+                        autoDeliveryKind: isFixedAuto ? "fixed" : "key_pool",
                       }}
                     />
                   )}

@@ -372,8 +372,12 @@ export function CartPageClient({
             {itemCalculations.map(({ item, resolved, lineSubtotal }) => {
               const effectiveMaxQty = Math.max(1, getCartItemMaxQuantity(item));
               const isItemUnavailable = item.isAvailable === false;
+              const isFixedAutoLine =
+                item.productMode === "paid_auto" &&
+                item.autoDeliveryKind === "fixed";
               const isPreorderLine =
                 item.productMode === "paid_auto" &&
+                !isFixedAutoLine &&
                 item.allowPreorder &&
                 item.quantity > item.availableKeys;
               const handleQtyStep = (nextQty: number) => {
@@ -461,9 +465,16 @@ export function CartPageClient({
                       <span className="font-semibold text-slate-200">
                         {resolved.unitPrice.toLocaleString("vi-VN")} ₫
                       </span>
-                      {item.productMode === "paid_auto" && !item.allowPreorder && (
+                      {item.productMode === "paid_auto" &&
+                        !isFixedAutoLine &&
+                        !item.allowPreorder && (
                         <span className="ml-2 text-[11px] text-slate-500">
                           (Kho còn {item.availableKeys})
+                        </span>
+                      )}
+                      {isFixedAutoLine && (
+                        <span className="ml-2 text-[11px] text-emerald-300">
+                          (Giao tự động tức thì)
                         </span>
                       )}
                     </p>

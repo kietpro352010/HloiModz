@@ -51,6 +51,7 @@ export interface PurchaseModalProps {
   slaLabel?: string;
   volumeTiers?: VolumeTierConfig[];
   allowPreorder?: boolean;
+  isFixedAuto?: boolean;
   flashSalePrice?: number | null;
   flashSaleEndsAt?: string | null;
 }
@@ -75,6 +76,7 @@ export function PurchaseModal({
   slaLabel = "",
   volumeTiers = [],
   allowPreorder = false,
+  isFixedAuto = false,
   flashSalePrice = null,
   flashSaleEndsAt = null,
 }: PurchaseModalProps) {
@@ -108,16 +110,20 @@ export function PurchaseModal({
 
   const isManualMode = productMode === "paid_manual";
   const isServiceMode = productMode === "service";
-  const effectiveMax = isManualMode || isServiceMode
+  const effectiveAllowPreorder = !isFixedAuto && allowPreorder;
+  const effectiveMax = isManualMode || isServiceMode || isFixedAuto
     ? Math.max(0, Math.min(maxPerOrder, MAX_PURCHASE_QUANTITY))
-    : allowPreorder
+    : effectiveAllowPreorder
       ? Math.max(0, Math.min(maxPerOrder, MAX_PURCHASE_QUANTITY))
       : Math.max(0, Math.min(maxPerOrder, availableKeys, MAX_PURCHASE_QUANTITY));
   const clampedQuantity =
     effectiveMax > 0 ? Math.min(Math.max(1, quantity), effectiveMax) : 1;
 
   const isPreorderFlow =
-    productMode === "paid_auto" && allowPreorder && clampedQuantity > availableKeys;
+    productMode === "paid_auto" &&
+    !isFixedAuto &&
+    effectiveAllowPreorder &&
+    clampedQuantity > availableKeys;
   const isDeferredFulfillment = isManualMode || isServiceMode || isPreorderFlow;
 
   const priceResolution = resolveEffectiveUnitPriceClient(
@@ -425,7 +431,9 @@ export function PurchaseModal({
                       ? "Xác nhận đặt mua (Duyệt tay)"
                       : isPreorderFlow
                         ? "Xác nhận Đặt trước (Pre-order)"
-                        : "Xác nhận mua License Key"}
+                        : isFixedAuto
+                          ? "Xác nhận mua & Nhận tự động"
+                          : "Xác nhận mua License Key"}
                 </h2>
                 <p id={descriptionId} className="mt-1 text-xs text-slate-400">
                   {isServiceMode
@@ -436,7 +444,9 @@ export function PurchaseModal({
                       ? "Thanh toán bằng số dư ví, Admin sẽ kiểm tra và cấp mã thủ công."
                       : isPreorderFlow
                         ? "Kho hiện chưa đủ sẵn — đơn được ưu tiên bàn giao ngay khi có hàng."
-                        : "Thanh toán trực tiếp bằng số dư ví, bàn giao key ngay lập tức."}
+                        : isFixedAuto
+                          ? "Thanh toán bằng số dư ví, nhận link / nội dung bàn giao ngay lập tức."
+                          : "Thanh toán trực tiếp bằng số dư ví, bàn giao key ngay lập tức."}
                 </p>
               </div>
               <button
@@ -487,9 +497,11 @@ export function PurchaseModal({
                         ? `Tối đa ${effectiveMax} gói/lần`
                         : isManualMode
                           ? `Tối đa ${effectiveMax} gói/lần (Admin duyệt thủ công)`
-                          : allowPreorder
-                            ? `Kho sẵn ${availableKeys} key · Hỗ trợ Đặt trước tối đa ${effectiveMax}`
-                            : `Tối đa ${effectiveMax} key/lần (còn ${availableKeys} key)`}
+                          : isFixedAuto
+                            ? `Tối đa ${effectiveMax} gói/lần (Giao tự động tức thì)`
+                            : effectiveAllowPreorder
+                              ? `Kho sẵn ${availableKeys} key · Hỗ trợ Đặt trước tối đa ${effectiveMax}`
+                              : `Tối đa ${effectiveMax} key/lần (còn ${availableKeys} key)`}
                     </span>
                   </div>
                   <div className="flex items-center gap-2">

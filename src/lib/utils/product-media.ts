@@ -121,6 +121,7 @@ export function parseProductSpecs(raw: unknown): ProductSpecsConfig {
       : null;
 
   return {
+    auto_delivery_kind: obj.auto_delivery_kind === "fixed" ? "fixed" : "key_pool",
     preview_video_url: previewVideoUrl,
     key_type: readStr("key_type", 120),
     duration_label: readStr("duration_label", 120),
@@ -130,6 +131,16 @@ export function parseProductSpecs(raw: unknown): ProductSpecsConfig {
     delivery_time: readStr("delivery_time", 160),
     warranty_terms: readStr("warranty_terms", 240),
   };
+}
+
+export function isFixedAutoProduct(product: {
+  product_mode?: string | null;
+  product_specs?: unknown;
+}): boolean {
+  return (
+    (product.product_mode ?? "paid_auto") === "paid_auto" &&
+    parseProductSpecs(product.product_specs).auto_delivery_kind === "fixed"
+  );
 }
 
 export interface ResolvedBuyerProductSpecs {
@@ -159,11 +170,13 @@ export function resolveBuyerProductSpecs(
 
   const keyType =
     parsed.key_type ||
-    (mode === "service"
-      ? "Gói dịch vụ kỹ thuật 1-1"
-      : mode === "free_link" || mode === "free_direct"
-        ? "Mã dùng thử miễn phí"
-        : "License Key / Tài khoản cấp riêng");
+    (isFixedAutoProduct(product)
+      ? "Tài nguyên / Liên kết bàn giao tự động"
+      : mode === "service"
+        ? "Gói dịch vụ kỹ thuật 1-1"
+        : mode === "free_link" || mode === "free_direct"
+          ? "Mã dùng thử miễn phí"
+          : "License Key / Tài khoản cấp riêng");
 
   const durationLabel =
     parsed.duration_label ||
@@ -182,11 +195,13 @@ export function resolveBuyerProductSpecs(
 
   const activationMethod =
     parsed.activation_method ||
-    (mode === "service"
-      ? "Cung cấp thông tin yêu cầu khi đặt đơn, Admin thực hiện trực tiếp"
-      : mode === "free_link" || mode === "free_direct"
-        ? "Nhận mã và nhập trực tiếp theo hướng dẫn trên trang"
-        : "Nhận Key & hướng dẫn kích hoạt chi tiết ngay trong Hóa đơn đơn hàng");
+    (isFixedAutoProduct(product)
+      ? "Mở trực tiếp Link / Nội dung bàn giao ngay trong Hóa đơn sau khi mua"
+      : mode === "service"
+        ? "Cung cấp thông tin yêu cầu khi đặt đơn, Admin thực hiện trực tiếp"
+        : mode === "free_link" || mode === "free_direct"
+          ? "Nhận mã và nhập trực tiếp theo hướng dẫn trên trang"
+          : "Nhận Key & hướng dẫn kích hoạt chi tiết ngay trong Hóa đơn đơn hàng");
 
   const deliveryTime =
     parsed.delivery_time ||

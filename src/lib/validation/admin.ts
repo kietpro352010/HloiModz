@@ -170,6 +170,7 @@ export const DOWNLOAD_VISIBILITY_VALUES = ["public", "buyers_only"] as const;
 
 export const productSpecsSchema = z
   .object({
+    auto_delivery_kind: z.enum(["key_pool", "fixed"]).optional().default("key_pool"),
     preview_video_url: SafeMediaUrlSchema.nullable()
       .optional()
       .transform((v) => (!v || v === "" ? null : v)),
@@ -218,6 +219,7 @@ export const productSpecsSchema = z
   })
   .optional()
   .default({
+    auto_delivery_kind: "key_pool",
     preview_video_url: null,
     key_type: "",
     duration_label: "",
@@ -275,7 +277,7 @@ export const productUpsertSchema = z
     free_public_code: z
       .string()
       .trim()
-      .max(500, "Mã code miễn phí tối đa 500 ký tự.")
+      .max(4000, "Nội dung bàn giao cố định tối đa 4.000 ký tự.")
       .nullable()
       .optional()
       .transform((v) => (!v || v === "" ? null : v)),
@@ -453,7 +455,20 @@ export const productUpsertSchema = z
       ctx.addIssue({
         code: "custom",
         path: ["price"],
-        message: "Đơn cần tay có ô nhập thông tin cần mức giá lớn hơn 0 ₫.",
+        message: "Hàng thủ công có ô nhập thông tin cần mức giá lớn hơn 0 ₫.",
+      });
+    }
+    if (
+      data.product_mode === "paid_auto" &&
+      data.product_specs?.auto_delivery_kind === "fixed" &&
+      !data.download_url &&
+      !data.free_public_code
+    ) {
+      ctx.addIssue({
+        code: "custom",
+        path: ["download_url"],
+        message:
+          "Vui lòng nhập Link bàn giao cố định hoặc Nội dung bàn giao cố định cho Hàng tự động.",
       });
     }
     if (

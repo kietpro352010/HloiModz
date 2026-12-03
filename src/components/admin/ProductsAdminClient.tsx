@@ -52,7 +52,7 @@ import { analyzeRawKeyBatch } from "@/lib/utils/admin-tools";
 import { optimizeImageForUpload } from "@/lib/utils/client-image";
 import { parseServiceFields, parseVolumeTiers } from "@/lib/utils/credential-format";
 import { DEFAULT_PAGE_SIZE } from "@/lib/utils/pagination";
-import { parseProductSpecs } from "@/lib/utils/product-media";
+import { isFixedAutoProduct, parseProductSpecs } from "@/lib/utils/product-media";
 import { buildSafeStoragePath, validateProductImageFile } from "@/lib/validation/admin";
 
 export type ProductsAdminTab = "products" | "categories" | "keys" | "reviews";
@@ -96,6 +96,8 @@ interface ProductFormState {
   short_description: string;
   description: string;
   product_mode: ProductMode;
+  auto_delivery_kind: "key_pool" | "fixed";
+  fixed_auto_content: string;
   operational_status: OperationalStatus;
   version_label: string;
   download_url: string;
@@ -180,6 +182,8 @@ function createEmptyProductForm(defaultCategoryId: string): ProductFormState {
     short_description: "",
     description: "",
     product_mode: "paid_auto",
+    auto_delivery_kind: "key_pool",
+    fixed_auto_content: "",
     operational_status: "working",
     version_label: "",
     download_url: "",
@@ -237,13 +241,13 @@ const ORDER_SETUP_MODES: readonly {
 }[] = [
   {
     value: "paid_auto",
-    title: "Tự động (Kho Key)",
-    desc: "Khách mua tự trừ tiền ví & nhận Key trong kho ngay lập tức.",
+    title: "Hàng tự động",
+    desc: "Tự trừ tiền ví & giao ngay (Kho mã theo thứ tự hoặc Link / Nội dung cố định).",
     icon: Zap,
   },
   {
     value: "paid_manual",
-    title: "Đơn cần tay",
+    title: "Hàng thủ công",
     desc: "Khách thanh toán trừ ví, Admin xử lý & bàn giao sau (có thể thêm ô nhập).",
     icon: ShieldCheck,
   },
@@ -254,15 +258,15 @@ const PRODUCT_MODE_BADGE: Record<
   { label: string; className: string }
 > = {
   paid_auto: {
-    label: "Tự động",
+    label: "Hàng tự động",
     className: "border-violet-500/35 bg-violet-500/15 text-violet-200",
   },
   paid_manual: {
-    label: "Đơn cần tay",
+    label: "Hàng thủ công",
     className: "border-amber-500/35 bg-amber-500/15 text-amber-200",
   },
   service: {
-    label: "Đơn cần tay",
+    label: "Hàng thủ công",
     className: "border-amber-500/35 bg-amber-500/15 text-amber-200",
   },
   free_link: {
@@ -370,13 +374,20 @@ export function ProductsAdminClient({
         p_product_id: productId,
       });
       if (!error && data && typeof data === "object" && !Array.isArray(data)) {
-        const rec = data as { download_url?: unknown; cost_price?: unknown };
+        const rec = data as {
+          download_url?: unknown;
+          cost_price?: unknown;
+          free_public_code?: unknown;
+        };
         setProductForm((prev) =>
           matchGuard(prev)
             ? {
                 ...prev,
                 ...(typeof rec.download_url === "string"
                   ? { download_url: rec.download_url }
+                  : {}),
+                ...(typeof rec.free_public_code === "string"
+                  ? { fixed_auto_content: rec.free_public_code }
                   : {}),
                 ...(typeof rec.cost_price === "number" && Number.isFinite(rec.cost_price)
                   ? { cost_price: String(rec.cost_price) }
@@ -413,6 +424,8 @@ export function ProductsAdminClient({
       short_description: product.short_description,
       description: product.description,
       product_mode: normalizedMode,
+      auto_delivery_kind: parsedSpecs.auto_delivery_kind === "fixed" ? "fixed" : "key_pool",
+      fixed_auto_content: "",
       operational_status: product.operational_status ?? "working",
       version_label: product.version_label ?? "",
       download_url: product.public_download_url ?? "",
@@ -519,6 +532,8 @@ export function ProductsAdminClient({
       ? Number.parseInt(productForm.flash_sale_price, 10)
       : null;
 
+    const isAutoOrder = productForm.product_mode === "paid_auto";
+    const isFixedAuto = isAutoOrder && productForm.auto_delivery_kind === "fixed";
     const isManualOrder = productForm.product_mode === "paid_manual";
     const cleanedServiceFields = isManualOrder
       ? productForm.service_fields.map((f, idx) => ({
@@ -545,11 +560,13 @@ export function ProductsAdminClient({
         product_mode: effectiveSubmitMode,
         bypass_url: null,
         free_instruction: "",
-        free_public_code: null,
+        free_public_code: isFixedAuto
+          ? productForm.fixed_auto_content.trim() || null
+          : null,
         operational_status: productForm.operational_status,
         version_label: productForm.version_label.trim(),
         download_url: productForm.download_url.trim() || null,
-        download_visibility: productForm.download_visibility,
+        download_visibility: isFixedAuto ? "buyers_only" : productForm.download_visibility,
         warranty_label: productForm.warranty_label.trim(),
         pre_purchase_note: productForm.pre_purchase_note.trim(),
         variant_group: productForm.variant_group.trim() || null,
@@ -560,7 +577,7 @@ export function ProductsAdminClient({
         sla_hours: null,
         sla_label: "",
         volume_tiers: productForm.volume_tiers,
-        allow_preorder: false,
+        allow_preorder: isFixedAuto,
         flash_sale_price:
           parsedFlashPrice !== null && Number.isFinite(parsedFlashPrice)
             ? parsedFlashPrice
@@ -569,6 +586,7 @@ export function ProductsAdminClient({
         low_stock_threshold: Number.isFinite(parsedLowStock) ? parsedLowStock : 3,
         cost_price: Number.isFinite(parsedCostPrice) ? parsedCostPrice : 0,
         product_specs: {
+          auto_delivery_kind: isAutoOrder ? productForm.auto_delivery_kind : "key_pool",
           preview_video_url: productForm.product_specs.preview_video_url.trim() || null,
           key_type: productForm.product_specs.key_type.trim(),
           duration_label: productForm.product_specs.duration_label.trim(),
@@ -597,7 +615,8 @@ export function ProductsAdminClient({
       let finalMessage = res.message;
       const trimmedKeys = productForm.rawInitialKeys.trim();
       if (
-        productForm.product_mode === "paid_auto" &&
+        isAutoOrder &&
+        !isFixedAuto &&
         trimmedKeys &&
         res.productId &&
         permissions.canKeys
@@ -608,7 +627,7 @@ export function ProductsAdminClient({
         });
         finalMessage = importRes.ok
           ? `${res.message} ${importRes.message}`
-          : `${res.message} (Nạp key chưa xong: ${importRes.message})`;
+          : `${res.message} (Nạp kho chưa xong: ${importRes.message})`;
       }
 
       setFeedback({ type: "success", text: finalMessage });
@@ -716,7 +735,7 @@ export function ProductsAdminClient({
     allowed: boolean;
   }[] = [
     { id: "products", label: "Sản phẩm", icon: Package, allowed: permissions.canProducts },
-    { id: "keys", label: "Kho Key tự động", icon: KeyRound, allowed: permissions.canKeys },
+    { id: "keys", label: "Kho hàng tự động", icon: KeyRound, allowed: permissions.canKeys },
     { id: "categories", label: "Danh mục", icon: FolderTree, allowed: permissions.canProducts },
     { id: "reviews", label: "Đánh giá", icon: Star, allowed: permissions.canReviews },
   ];
@@ -730,7 +749,7 @@ export function ProductsAdminClient({
             Sản phẩm &amp; Kho hàng
           </h1>
           <p className="text-xs text-slate-400">
-            Thêm, xóa, setup chế độ đơn (Tự động kho key · Đơn cần tay) gọn gàng.
+            Thêm, xóa, setup chế độ đơn (Hàng tự động · Hàng thủ công) gọn gàng.
           </p>
         </div>
 
@@ -810,8 +829,8 @@ export function ProductsAdminClient({
           <div className="flex flex-wrap items-center gap-1.5">
             {[
               { value: "", label: "Tất cả" },
-              { value: "paid_auto", label: "Tự động (Kho Key)" },
-              { value: "paid_manual", label: "Đơn cần tay" },
+              { value: "paid_auto", label: "Hàng tự động" },
+              { value: "paid_manual", label: "Hàng thủ công" },
             ].map((pill) => {
               const active =
                 modeFilter === pill.value ||
@@ -936,6 +955,7 @@ export function ProductsAdminClient({
                       const modeBadge = PRODUCT_MODE_BADGE[mode];
                       const isConfirmingDelete = confirmDeleteProductId === p.id;
                       const isAuto = mode === "paid_auto";
+                      const isFixedAuto = isFixedAutoProduct(p);
                       const isManualLike = mode === "paid_manual" || mode === "service";
                       const customFieldsCount = isManualLike
                         ? parseServiceFields(p.service_fields).length
@@ -983,21 +1003,27 @@ export function ProductsAdminClient({
                                 </span>
                               )}
                               {isAuto && (
-                                <button
-                                  type="button"
-                                  onClick={() => {
-                                    setQuickKeyTarget(p);
-                                    setQuickRawKeys("");
-                                  }}
-                                  className={`inline-flex items-center gap-1 rounded-lg border px-2 py-0.5 font-mono text-[11px] ${
-                                    p.available_keys > 0
-                                      ? "border-emerald-500/35 bg-emerald-500/10 text-emerald-300"
-                                      : "border-red-500/35 bg-red-500/10 text-red-300"
-                                  }`}
-                                >
-                                  <KeyRound className="h-3 w-3" />
-                                  <span>Kho: {p.available_keys} key</span>
-                                </button>
+                                isFixedAuto ? (
+                                  <span className="inline-flex items-center gap-1 rounded-lg border border-cyan-500/35 bg-cyan-500/10 px-2 py-0.5 text-[11px] text-cyan-200">
+                                    Link / Nội dung cố định
+                                  </span>
+                                ) : (
+                                  <button
+                                    type="button"
+                                    onClick={() => {
+                                      setQuickKeyTarget(p);
+                                      setQuickRawKeys("");
+                                    }}
+                                    className={`inline-flex items-center gap-1 rounded-lg border px-2 py-0.5 font-mono text-[11px] ${
+                                      p.available_keys > 0
+                                        ? "border-emerald-500/35 bg-emerald-500/10 text-emerald-300"
+                                        : "border-red-500/35 bg-red-500/10 text-red-300"
+                                    }`}
+                                  >
+                                    <KeyRound className="h-3 w-3" />
+                                    <span>Kho: {p.available_keys} mục (FIFO)</span>
+                                  </button>
+                                )
                               )}
                             </div>
                           </td>
@@ -1052,7 +1078,7 @@ export function ProductsAdminClient({
 
                           <td className="py-3 text-right align-top">
                             <div className="inline-flex flex-wrap justify-end gap-1.5">
-                              {isAuto && permissions.canKeys && (
+                              {isAuto && !isFixedAuto && permissions.canKeys && (
                                 <button
                                   type="button"
                                   onClick={() => {
@@ -1062,7 +1088,7 @@ export function ProductsAdminClient({
                                   className="inline-flex items-center gap-1 rounded-lg border border-emerald-500/35 bg-emerald-500/15 px-2.5 py-1.5 font-medium text-emerald-200 hover:bg-emerald-500/25"
                                 >
                                   <KeyRound className="h-3.5 w-3.5" />
-                                  <span>Nạp Key</span>
+                                  <span>Nạp kho</span>
                                 </button>
                               )}
                               {permissions.canProducts && (
@@ -1115,12 +1141,17 @@ export function ProductsAdminClient({
               className="space-y-3 rounded-xl border border-white/10 bg-[#09090B] p-4"
             >
               <div className="flex flex-wrap items-center justify-between gap-2">
-                <p className="font-semibold text-[#FAFAFA]">
-                  Nạp nhanh Key vào kho giao tự động
-                </p>
+                <div>
+                  <p className="font-semibold text-[#FAFAFA]">
+                    Nạp nhanh vào kho giao tự động (Xuất tuần tự từ trên xuống dưới, tự lọc trùng)
+                  </p>
+                  <p className="text-[11px] text-slate-400">
+                    Hỗ trợ license key, tài khoản <span className="font-mono">user|pass</span> hoặc link dùng một lần (mỗi dòng 1 mục).
+                  </p>
+                </div>
                 {rawKeysText.trim() && (
                   <span className="font-mono text-[11px] text-emerald-300">
-                    {keyStats.validUniqueKeys.length} key hợp lệ · {keyStats.duplicateCount} trùng
+                    {keyStats.validUniqueKeys.length} mục hợp lệ · {keyStats.duplicateCount} trùng
                   </span>
                 )}
               </div>
@@ -1165,15 +1196,19 @@ export function ProductsAdminClient({
                 <table className="w-full border-collapse text-left">
                   <thead>
                     <tr className="border-b border-white/10 uppercase text-slate-400">
+                      <th className="py-2 pr-3 font-medium">Thứ tự</th>
                       <th className="py-2 pr-4 font-medium">Sản phẩm</th>
-                      <th className="py-2 pr-4 font-medium">Mã Key</th>
+                      <th className="py-2 pr-4 font-medium">Nội dung bàn giao</th>
                       <th className="py-2 pr-4 font-medium">Trạng thái</th>
                       <th className="py-2 text-right font-medium">Thao tác</th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-white/5">
-                    {keys.map((k) => (
+                    {keys.map((k, idx) => (
                       <tr key={k.id} className="text-slate-200">
+                        <td className="py-2.5 pr-3 font-mono text-[11px] text-slate-400">
+                          #{idx + 1}
+                        </td>
                         <td className="py-2.5 pr-4">{k.productName}</td>
                         <td className="py-2.5 pr-4 font-mono text-emerald-300">
                           {k.key_value}
@@ -1599,20 +1634,140 @@ export function ProductsAdminClient({
                   })}
                 </div>
 
-                {productForm.product_mode === "paid_auto" && permissions.canKeys && (
-                  <div className="space-y-1.5 rounded-xl border border-emerald-500/25 bg-emerald-500/5 p-3">
-                    <label className="block font-medium text-emerald-200">
-                      Nạp sẵn Key vào kho (mỗi dòng 1 key — tuỳ chọn)
-                    </label>
-                    <textarea
-                      rows={3}
-                      value={productForm.rawInitialKeys}
-                      onChange={(e) =>
-                        setProductForm((prev) => ({ ...prev, rawInitialKeys: e.target.value }))
-                      }
-                      placeholder="HLOI-KEY-001&#10;HLOI-KEY-002"
-                      className="w-full rounded-xl border border-white/10 bg-[#09090B] px-3 py-2 font-mono text-[#FAFAFA]"
-                    />
+                {productForm.product_mode === "paid_auto" && (
+                  <div className="space-y-3 rounded-xl border border-emerald-500/25 bg-emerald-500/5 p-3">
+                    <div className="space-y-1.5">
+                      <p className="font-medium text-emerald-200">
+                        Hình thức giao tự động khi khách mua
+                      </p>
+                      <div className="grid gap-2 sm:grid-cols-2">
+                        <button
+                          type="button"
+                          onClick={() =>
+                            setProductForm((prev) => ({
+                              ...prev,
+                              auto_delivery_kind: "key_pool",
+                            }))
+                          }
+                          className={`rounded-lg border p-2.5 text-left transition ${
+                            productForm.auto_delivery_kind === "key_pool"
+                              ? "border-emerald-400 bg-emerald-500/20 text-white"
+                              : "border-white/10 bg-[#09090B] text-slate-300 hover:border-white/25"
+                          }`}
+                        >
+                          <span className="block font-semibold">
+                            Kho mã / Tài khoản riêng (Lấy theo thứ tự)
+                          </span>
+                          <span className="text-[11px] text-slate-400">
+                            Giao lần lượt từng dòng từ trên xuống dưới, không trùng lặp.
+                          </span>
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() =>
+                            setProductForm((prev) => ({
+                              ...prev,
+                              auto_delivery_kind: "fixed",
+                            }))
+                          }
+                          className={`rounded-lg border p-2.5 text-left transition ${
+                            productForm.auto_delivery_kind === "fixed"
+                              ? "border-cyan-400 bg-cyan-500/20 text-white"
+                              : "border-white/10 bg-[#09090B] text-slate-300 hover:border-white/25"
+                          }`}
+                        >
+                          <span className="block font-semibold">
+                            Link cố định / Nội dung cố định
+                          </span>
+                          <span className="text-[11px] text-slate-400">
+                            Giao ngay 1 link Drive / Loader / Hướng dẫn dùng chung cho nhiều khách.
+                          </span>
+                        </button>
+                      </div>
+                    </div>
+
+                    {productForm.auto_delivery_kind === "fixed" ? (
+                      <div className="space-y-2.5 border-t border-white/10 pt-2.5">
+                        <div className="space-y-1">
+                          <label className="block font-medium text-cyan-200">
+                            Link bàn giao cố định (ẩn cho đến khi khách mua xong)
+                          </label>
+                          <input
+                            type="text"
+                            value={productForm.download_url}
+                            onChange={(e) =>
+                              setProductForm((prev) => ({
+                                ...prev,
+                                download_url: e.target.value,
+                              }))
+                            }
+                            placeholder="https://drive.google.com/... hoặc link file / nhóm tải"
+                            className="w-full rounded-xl border border-white/10 bg-[#09090B] px-3 py-2 font-mono text-[#FAFAFA]"
+                          />
+                        </div>
+                        <div className="space-y-1">
+                          <label className="block font-medium text-cyan-200">
+                            Nội dung cố định giao kèm (Pass giải nén / Mã dùng chung / Hướng dẫn — tùy chọn)
+                          </label>
+                          <textarea
+                            rows={3}
+                            maxLength={4000}
+                            value={productForm.fixed_auto_content}
+                            onChange={(e) =>
+                              setProductForm((prev) => ({
+                                ...prev,
+                                fixed_auto_content: e.target.value,
+                              }))
+                            }
+                            placeholder="VD: Pass giải nén: 123456 · Mở file setup.exe rồi chạy quyền Admin..."
+                            className="w-full rounded-xl border border-white/10 bg-[#09090B] px-3 py-2 font-mono text-[#FAFAFA]"
+                          />
+                        </div>
+                      </div>
+                    ) : (
+                      permissions.canKeys && (
+                        <div className="space-y-2 border-t border-white/10 pt-2.5">
+                          <label className="block font-medium text-emerald-200">
+                            Nạp sẵn vào kho (mỗi dòng 1 key / tài khoản — lấy tuần tự, tự lọc trùng)
+                          </label>
+                          <textarea
+                            rows={3}
+                            value={productForm.rawInitialKeys}
+                            onChange={(e) =>
+                              setProductForm((prev) => ({
+                                ...prev,
+                                rawInitialKeys: e.target.value,
+                              }))
+                            }
+                            placeholder="DONG-01&#10;DONG-02&#10;user|pass"
+                            className="w-full rounded-xl border border-white/10 bg-[#09090B] px-3 py-2 font-mono text-[#FAFAFA]"
+                          />
+                          {productForm.rawInitialKeys.trim() && (
+                            <p className="font-mono text-[11px] text-emerald-300">
+                              {analyzeRawKeyBatch(productForm.rawInitialKeys).validUniqueKeys.length} mục hợp lệ theo thứ tự ·{" "}
+                              {analyzeRawKeyBatch(productForm.rawInitialKeys).duplicateCount} trùng sẽ bỏ qua
+                            </p>
+                          )}
+                          <div className="space-y-1">
+                            <label className="block text-[11px] text-slate-300">
+                              Link tải Loader / Tài liệu đi kèm cố định (chỉ hiện sau khi mua — tùy chọn)
+                            </label>
+                            <input
+                              type="text"
+                              value={productForm.download_url}
+                              onChange={(e) =>
+                                setProductForm((prev) => ({
+                                  ...prev,
+                                  download_url: e.target.value,
+                                }))
+                              }
+                              placeholder="https://... (tùy chọn)"
+                              className="w-full rounded-xl border border-white/10 bg-[#09090B] px-3 py-2 font-mono text-[#FAFAFA]"
+                            />
+                          </div>
+                        </div>
+                      )
+                    )}
                   </div>
                 )}
 
@@ -1908,7 +2063,7 @@ export function ProductsAdminClient({
             <div className="mb-3 flex items-center justify-between border-b border-white/10 pb-3">
               <div>
                 <h3 className="text-base font-bold text-[#FAFAFA]">
-                  Nạp Key · {quickKeyTarget.name}
+                  Nạp kho · {quickKeyTarget.name}
                 </h3>
                 <p className="text-slate-400">
                   Hiện có {quickKeyTarget.available_keys} key sẵn sàng giao tự động.

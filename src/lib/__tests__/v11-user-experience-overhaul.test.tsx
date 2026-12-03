@@ -31,11 +31,12 @@ import { ProductsAdminClient } from "@/components/admin/ProductsAdminClient";
 import { TicketsAdminClient } from "@/components/admin/TicketsAdminClient";
 import { TransactionsAdminClient } from "@/components/admin/TransactionsAdminClient";
 import { UsersAdminClient } from "@/components/admin/UsersAdminClient";
-import { upsertProductAction } from "@/app/admin/products/actions";
+import { upsertProductAction, importProductKeysAction } from "@/app/admin/products/actions";
 import { GET as getHealthShortRoute, HEAD as headHealthShortRoute } from "@/app/health/route";
 import { GET as getApiHealthRoute, HEAD as headApiHealthRoute } from "@/app/api/health/route";
 import * as authGuards from "@/lib/auth/guards";
 import { isBypassedProxyPath } from "@/lib/auth/routes";
+import * as supabaseAdmin from "@/lib/supabase/admin";
 import * as supabaseServer from "@/lib/supabase/server";
 import { RegisterForm } from "@/app/(auth)/_components/RegisterForm";
 import { InlineQuickAuth } from "@/components/auth/InlineQuickAuth";
@@ -54,6 +55,8 @@ import {
 import { StoreFooter } from "@/components/shared/StoreFooter";
 import { StoreHeader } from "@/components/shared/StoreHeader";
 import { HeroShowcase } from "@/components/store/HeroShowcase";
+import { ProductCard } from "@/components/store/ProductCard";
+import { StatusBoardClient } from "@/components/store/StatusBoardClient";
 import {
   HomeLoopMarquee,
   HomeScrollProgressBar,
@@ -101,6 +104,7 @@ const MIGRATION_FILES = [
   "supabase/migrations/202612020014_v8_1_security_and_manual_hardening.sql",
   "supabase/migrations/202612020015_v10_0_product_specs_and_ux.sql",
   "supabase/migrations/202612030016_v11_0_user_ux_leaderboard_and_wallet.sql",
+  "supabase/migrations/202612030017_v11_3_fifo_keys_and_fixed_auto.sql",
 ];
 
 async function setupV11PGlite(): Promise<PGlite> {
@@ -999,8 +1003,8 @@ describe("v11.0 User Experience Overhaul (Navigation, Merged Vault/Wallet, Leade
         reviews: [],
       })
     );
-    expect(productsHtml).toContain("Tự động (Kho Key)");
-    expect(productsHtml).toContain("Đơn cần tay");
+    expect(productsHtml).toContain("Hàng tự động");
+    expect(productsHtml).toContain("Hàng thủ công");
     expect(productsHtml).not.toContain(">Dịch vụ<");
 
     const usersHtml = renderToStaticMarkup(
@@ -1297,5 +1301,360 @@ describe("v11.0 User Experience Overhaul (Navigation, Merged Vault/Wallet, Leade
     );
     expect(threeSlotHtml).toContain("lg:grid-cols-3");
     expect((threeSlotHtml.match(/<article/g) ?? []).length).toBe(3);
+  });
+
+  it("15. Delivers key_pool items in strict FIFO order without duplicates and supports unlimited fixed-link/content auto products", async () => {
+    const ADMIN_FIFO_ID = "11111111-1111-4111-8111-111111111099";
+    const KEY_POOL_PROD_ID = "22222222-2222-4222-8222-222222222091";
+    const FIXED_AUTO_PROD_ID = "22222222-2222-4222-8222-222222222092";
+
+    await asRole(db, "service_role", null, async () => {
+      await db.query(
+        `INSERT INTO auth.users (id, email, raw_user_meta_data)
+         VALUES ($1, 'admin_fifo@users.hloimods.local', '{"username":"admin_fifo"}'::jsonb)
+         ON CONFLICT (id) DO NOTHING`,
+        [ADMIN_FIFO_ID]
+      );
+      await db.query(
+        `UPDATE public.profiles SET username = 'admin_fifo', role = 'admin' WHERE id = $1`,
+        [ADMIN_FIFO_ID]
+      );
+      await db.query(
+        `INSERT INTO public.products (id, name, slug, price, is_visible, is_on_sale, product_mode, product_specs)
+         VALUES ($1::uuid, 'FIFO Key Pool Tool', 'fifo-key-pool-tool', 10000, true, true, 'paid_auto', '{"auto_delivery_kind":"key_pool"}'::jsonb)`,
+        [KEY_POOL_PROD_ID]
+      );
+      await db.query(
+        `INSERT INTO public.products (
+           id, name, slug, price, is_visible, is_on_sale, product_mode,
+           download_url, download_visibility, free_public_code, product_specs
+         )
+         VALUES (
+           $1::uuid, 'Fixed Auto Mod Pack', 'fixed-auto-mod-pack', 20000, true, true, 'paid_auto',
+           'https://cdn.example.com/mod-pack.zip', 'buyers_only', 'PASS: HLOI-2026', '{"auto_delivery_kind":"fixed"}'::jsonb
+         )`,
+        [FIXED_AUTO_PROD_ID]
+      );
+    });
+
+    // 1. Batch 1 import preserves order and drops in-batch duplicate FIFO-01 & empty lines
+    const batch1Res = await asRole(db, "authenticated", ADMIN_FIFO_ID, async () => {
+      const res = await db.query<{ payload: { submitted: number; inserted: number; skipped: number } }>(
+        `SELECT public.admin_import_keys($1::uuid, $2::text[]) AS payload`,
+        [KEY_POOL_PROD_ID, ["FIFO-01", "  FIFO-02 ", "FIFO-01", "", "FIFO-03"]]
+      );
+      return res.rows[0]?.payload;
+    });
+    expect(batch1Res).toEqual({
+      product_id: KEY_POOL_PROD_ID,
+      submitted: 4,
+      inserted: 3,
+      skipped: 1,
+    });
+
+    // 2. Batch 2 skips duplicates already present in product_keys and appends FIFO-04 after FIFO-03
+    const batch2Res = await asRole(db, "authenticated", ADMIN_FIFO_ID, async () => {
+      const res = await db.query<{ payload: { submitted: number; inserted: number; skipped: number } }>(
+        `SELECT public.admin_import_keys($1::uuid, $2::text[]) AS payload`,
+        [KEY_POOL_PROD_ID, ["FIFO-02", "FIFO-04", "FIFO-03"]]
+      );
+      return res.rows[0]?.payload;
+    });
+    expect(batch2Res).toEqual({
+      product_id: KEY_POOL_PROD_ID,
+      submitted: 3,
+      inserted: 1,
+      skipped: 2,
+    });
+
+    // 3. Purchase qty 2 then qty 2 -> strict top-to-bottom FIFO delivery without duplicates
+    const buy1 = await asRole(db, "authenticated", USER_1_ID, async () => {
+      const res = await db.query<{ payload: { order_id: string; status: string } }>(
+        `SELECT public.purchase_product($1::uuid, 2, 'idem-fifo-1', NULL, NULL, '{}'::jsonb) AS payload`,
+        [KEY_POOL_PROD_ID]
+      );
+      return res.rows[0]?.payload;
+    });
+    expect(buy1?.status).toBe("completed");
+    const keys1 = await asRole(db, "authenticated", USER_1_ID, async () => {
+      const res = await db.query<{ key_value: string }>(
+        `SELECT key_value FROM public.get_my_order_keys($1::uuid)`,
+        [buy1?.order_id]
+      );
+      return res.rows.map((r) => r.key_value);
+    });
+    expect(keys1).toEqual(["FIFO-01", "FIFO-02"]);
+
+    const buy2 = await asRole(db, "authenticated", USER_1_ID, async () => {
+      const res = await db.query<{ payload: { order_id: string; status: string } }>(
+        `SELECT public.purchase_product($1::uuid, 2, 'idem-fifo-2', NULL, NULL, '{}'::jsonb) AS payload`,
+        [KEY_POOL_PROD_ID]
+      );
+      return res.rows[0]?.payload;
+    });
+    expect(buy2?.status).toBe("completed");
+    const keys2 = await asRole(db, "authenticated", USER_1_ID, async () => {
+      const res = await db.query<{ key_value: string }>(
+        `SELECT key_value FROM public.get_my_order_keys($1::uuid)`,
+        [buy2?.order_id]
+      );
+      return res.rows.map((r) => r.key_value);
+    });
+    expect(keys2).toEqual(["FIFO-03", "FIFO-04"]);
+
+    // 4. Fixed-link/content auto product hides private payload pre-purchase & completes infinitely
+    const pubFixed = await asRole(db, "anon", null, async () => {
+      const res = await db.query<{
+        in_stock: boolean;
+        public_download_url: string | null;
+        free_direct_code: string | null;
+      }>(
+        `SELECT in_stock, public_download_url, free_direct_code
+         FROM public.products_public WHERE id = $1::uuid`,
+        [FIXED_AUTO_PROD_ID]
+      );
+      return res.rows[0];
+    });
+    expect(pubFixed).toEqual({
+      in_stock: true,
+      public_download_url: null,
+      free_direct_code: null,
+    });
+
+    const fixedBuy1 = await asRole(db, "authenticated", USER_1_ID, async () => {
+      const res = await db.query<{
+        payload: { order_id: string; status: string; is_preorder: boolean };
+      }>(
+        `SELECT public.purchase_product($1::uuid, 1, 'idem-fixed-1', NULL, NULL, '{}'::jsonb) AS payload`,
+        [FIXED_AUTO_PROD_ID]
+      );
+      return res.rows[0]?.payload;
+    });
+    const fixedBuy2 = await asRole(db, "authenticated", USER_1_ID, async () => {
+      const res = await db.query<{
+        payload: { order_id: string; status: string; is_preorder: boolean };
+      }>(
+        `SELECT public.purchase_product($1::uuid, 1, 'idem-fixed-2', NULL, NULL, '{}'::jsonb) AS payload`,
+        [FIXED_AUTO_PROD_ID]
+      );
+      return res.rows[0]?.payload;
+    });
+    expect(fixedBuy1?.status).toBe("completed");
+    expect(fixedBuy1?.is_preorder).toBe(false);
+    expect(fixedBuy2?.status).toBe("completed");
+    expect(fixedBuy2?.is_preorder).toBe(false);
+
+    const fixedOrdersCheck = await asRole(db, "service_role", null, async () => {
+      const ordersRes = await db.query<{
+        status: string;
+        admin_delivery_note: string | null;
+        snap_dl: string | null;
+      }>(
+        `SELECT status, admin_delivery_note, product_snapshot ->> 'download_url' AS snap_dl
+         FROM public.orders WHERE id IN ($1::uuid, $2::uuid)`,
+        [fixedBuy1?.order_id, fixedBuy2?.order_id]
+      );
+      const prodRes = await db.query<{ sold_count: number }>(
+        `SELECT sold_count FROM public.products WHERE id = $1::uuid`,
+        [FIXED_AUTO_PROD_ID]
+      );
+      return { orders: ordersRes.rows, soldCount: prodRes.rows[0]?.sold_count };
+    });
+    expect(fixedOrdersCheck.orders).toEqual([
+      {
+        status: "completed",
+        admin_delivery_note: "PASS: HLOI-2026",
+        snap_dl: "https://cdn.example.com/mod-pack.zip",
+      },
+      {
+        status: "completed",
+        admin_delivery_note: "PASS: HLOI-2026",
+        snap_dl: "https://cdn.example.com/mod-pack.zip",
+      },
+    ]);
+    expect(fixedOrdersCheck.soldCount).toBe(2);
+
+    // 5. App-level importProductKeysAction preserves exact order + monotonic timestamps without duplicates
+    let insertedRows: Array<Record<string, unknown>> = [];
+    vi.spyOn(authGuards, "requirePermission").mockResolvedValue({
+      userId: ADMIN_FIFO_ID,
+      username: "admin_fifo",
+      email: "admin_fifo@users.hloimods.local",
+      profile: {
+        id: ADMIN_FIFO_ID,
+        username: "admin_fifo",
+        email: "admin_fifo@users.hloimods.local",
+        full_name: "admin_fifo",
+        avatar_url: null,
+        role: "admin",
+        staff_permissions: {},
+        balance: 0,
+        is_banned: false,
+        banned_reason: null,
+        created_at: "2026-12-01T00:00:00Z",
+        updated_at: "2026-12-01T00:00:00Z",
+      },
+    });
+    vi.spyOn(supabaseAdmin, "tryCreateAdminClient").mockReturnValue(null);
+    vi.spyOn(supabaseServer, "tryCreateClient").mockResolvedValue({
+      from: (table: string) => {
+        if (table === "product_keys") {
+          return {
+            select: () => ({
+              eq: async () => ({
+                data: [
+                  { key_value: "FIFO-EXISTING", created_at: "2026-12-03T00:00:00.000Z" },
+                ],
+                error: null,
+              }),
+            }),
+            insert: async (rows: Array<Record<string, unknown>>) => {
+              insertedRows = rows;
+              return { error: null };
+            },
+          };
+        }
+        if (table === "admin_audit_logs") {
+          return { insert: async () => ({ error: null }) };
+        }
+        return {};
+      },
+    } as never);
+
+    try {
+      const importRes = await importProductKeysAction({
+        productId: KEY_POOL_PROD_ID,
+        rawKeys: "FIFO-EXISTING\nSEQ-1\nSEQ-2\nSEQ-1\nSEQ-3",
+      });
+      expect(importRes.ok).toBe(true);
+      expect(insertedRows.map((r) => r.key_value)).toEqual([
+        "SEQ-1",
+        "SEQ-2",
+        "SEQ-3",
+      ]);
+      const t0 = Date.parse(String(insertedRows[0]?.created_at ?? ""));
+      const t1 = Date.parse(String(insertedRows[1]?.created_at ?? ""));
+      const t2 = Date.parse(String(insertedRows[2]?.created_at ?? ""));
+      expect(t0).toBeLessThan(t1);
+      expect(t1).toBeLessThan(t2);
+    } finally {
+      vi.restoreAllMocks();
+    }
+
+    // 6. Storefront & Invoice SSR for fixed auto product (never shows "Đặt trước", shows .TXT & Copy link)
+    const sampleFixedPublic: ProductPublic = {
+      id: FIXED_AUTO_PROD_ID,
+      category_id: null,
+      name: "Fixed Auto Mod Pack",
+      slug: "fixed-auto-mod-pack",
+      short_description: "Link cố định tự động",
+      description: "",
+      price: 20_000,
+      original_price: null,
+      thumbnail_url: "/media/demo.png",
+      gallery_urls: [],
+      badge_text: null,
+      is_featured: false,
+      is_visible: true,
+      is_on_sale: true,
+      is_demo: false,
+      sort_order: 1,
+      sold_count: 2,
+      available_keys: 0,
+      in_stock: true,
+      created_at: "2026-12-01T00:00:00Z",
+      updated_at: "2026-12-01T00:00:00Z",
+      avg_rating: 5,
+      review_count: 1,
+      product_mode: "paid_auto",
+      bypass_url: null,
+      free_instruction: "",
+      free_direct_code: null,
+      operational_status: "working",
+      version_label: "v1.0",
+      download_visibility: "buyers_only",
+      public_download_url: null,
+      warranty_label: "",
+      pre_purchase_note: "",
+      variant_group: null,
+      variant_label: "",
+      variant_sort_order: 0,
+      hide_from_store_grid: false,
+      service_fields: [],
+      sla_hours: null,
+      sla_label: "",
+      volume_tiers: [],
+      allow_preorder: true,
+      flash_sale_price: null,
+      flash_sale_ends_at: null,
+      low_stock_threshold: 3,
+      product_specs: { auto_delivery_kind: "fixed" },
+    };
+
+    const cardHtml = renderToStaticMarkup(
+      React.createElement(ProductCard, { product: sampleFixedPublic })
+    );
+    expect(cardHtml).toContain("Giao tự động");
+    expect(cardHtml).not.toContain("Đặt trước");
+
+    const statusHtml = renderToStaticMarkup(
+      React.createElement(StatusBoardClient, {
+        products: [sampleFixedPublic],
+        categories: [],
+      })
+    );
+    expect(statusHtml).toContain("Giao tự động");
+    expect(statusHtml).not.toContain("Đặt trước");
+
+    const fixedOrder: Order = {
+      id: "ord-fixed-11",
+      order_code: "HLOI-20261203-FIX1",
+      user_id: USER_1_ID,
+      product_id: FIXED_AUTO_PROD_ID,
+      quantity: 1,
+      unit_price: 20000,
+      subtotal_amount: 20000,
+      discount_amount: 0,
+      coupon_id: null,
+      coupon_code: null,
+      total_amount: 20000,
+      status: "completed",
+      fulfillment_mode: "auto",
+      customer_note: "",
+      admin_delivery_note: "PASS: HLOI-2026",
+      approved_at: "2026-12-03T10:00:00Z",
+      approved_by: null,
+      idempotency_key: "idem-fixed-11",
+      product_snapshot: {
+        id: FIXED_AUTO_PROD_ID,
+        name: "Fixed Auto Mod Pack",
+        slug: "fixed-auto-mod-pack",
+        download_url: "https://cdn.example.com/mod-pack.zip",
+      },
+      refund_reason: null,
+      refunded_at: null,
+      refunded_by: null,
+      batch_code: null,
+      service_inputs: {},
+      sla_deadline_at: null,
+      started_at: null,
+      started_by: null,
+      is_preorder: false,
+      created_at: "2026-12-03T10:00:00Z",
+      updated_at: "2026-12-03T10:00:00Z",
+    };
+
+    const fixedInvoiceHtml = renderToStaticMarkup(
+      React.createElement(OrderInvoiceClient, {
+        order: fixedOrder,
+        buyerEmail: "@king_hloi",
+        keys: [],
+        keysError: null,
+      })
+    );
+    expect(fixedInvoiceHtml).toContain("Tải file .TXT");
+    expect(fixedInvoiceHtml).toContain("Copy link");
+    expect(fixedInvoiceHtml).toContain("https://cdn.example.com/mod-pack.zip");
+    expect(fixedInvoiceHtml).toContain("PASS: HLOI-2026");
   });
 });

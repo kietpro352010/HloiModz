@@ -135,7 +135,7 @@ describe("Manual approval workflow & simplified admin UI", () => {
         totalItems: 0,
       })
     );
-    expect(ordersHtml).toContain("Cần xử lý tay");
+    expect(ordersHtml).toContain("Hàng thủ công");
 
     const txHtml = renderToStaticMarkup(
       React.createElement(TransactionsAdminClient, {
@@ -206,11 +206,11 @@ describe("Manual approval workflow & simplified admin UI", () => {
     expect(productsHtml).toContain("Sản phẩm &amp; Kho hàng");
     expect(productsHtml).toContain('href="/admin/coupons"');
     expect(productsHtml).toContain("Mã giảm giá");
-    expect(productsHtml).toContain("Tự động (Kho Key)");
-    expect(productsHtml).toContain("Đơn cần tay");
+    expect(productsHtml).toContain("Hàng tự động");
+    expect(productsHtml).toContain("Hàng thủ công");
     expect(productsHtml).not.toContain("Dịch vụ theo yêu cầu");
     expect(productsHtml).not.toContain("Thời gian giao dự kiến");
-    expect(productsHtml).toContain("Kho Key tự động");
+    expect(productsHtml).toContain("Kho hàng tự động");
 
     const settingsHtml = renderToStaticMarkup(
       React.createElement(SettingsAdminClient, {

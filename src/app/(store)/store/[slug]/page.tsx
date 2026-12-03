@@ -32,6 +32,7 @@ import { FlashSaleCountdown } from "@/components/store/FlashSaleCountdown";
 import { FreeProductClaimBox } from "@/components/store/FreeProductClaimBox";
 import { ProductCard } from "@/components/store/ProductCard";
 import {
+  isFixedAutoProduct,
   isSafeProductImageUrl,
   resolveBuyerProductSpecs,
 } from "@/lib/utils/product-media";
@@ -168,7 +169,8 @@ async function ProductDetailContent({
   const isFreeMode = isFreeLink || isFreeDirect;
   const isManualMode = productMode === "paid_manual";
   const isServiceMode = productMode === "service";
-  const allowPreorder = product.allow_preorder === true;
+  const isFixedAuto = isFixedAutoProduct(product);
+  const allowPreorder = !isFixedAuto && product.allow_preorder === true;
   const serviceFields = parseServiceFields(product.service_fields);
   const volumeTiers = parseVolumeTiers(product.volume_tiers);
   const priceResolution = resolveEffectiveUnitPriceClient(product, 1);
@@ -215,7 +217,8 @@ async function ProductDetailContent({
   const isAvailable = isMaintenance
     ? false
     : productMode === "paid_auto"
-      ? product.is_on_sale && (product.available_keys >= 1 || allowPreorder)
+      ? product.is_on_sale &&
+        (isFixedAuto || product.available_keys >= 1 || allowPreorder)
       : product.is_on_sale;
   const strikePrice = priceResolution.isFlashSaleActive
     ? product.price
@@ -465,7 +468,9 @@ async function ProductDetailContent({
                 >
                   <KeyRound className="h-3.5 w-3.5" aria-hidden="true" />
                   {isAvailable
-                    ? `Còn hàng (${product.available_keys} key)`
+                    ? isFixedAuto
+                      ? "Giao tự động tức thì"
+                      : `Còn hàng (${product.available_keys} key)`
                     : product.is_on_sale
                       ? "Tạm hết hàng"
                       : "Ngừng kinh doanh"}
@@ -534,7 +539,9 @@ async function ProductDetailContent({
                   const siblingOnSale = sibling.is_on_sale !== false;
                   const siblingInStock =
                     sibling.product_mode === "paid_auto"
-                      ? sibling.available_keys > 0 || Boolean(sibling.allow_preorder)
+                      ? isFixedAutoProduct(sibling) ||
+                        sibling.available_keys > 0 ||
+                        Boolean(sibling.allow_preorder)
                       : true;
                   const siblingEffectivePrice = siblingFree
                     ? 0
@@ -890,6 +897,7 @@ async function ProductDetailContent({
                         slaLabel={product.sla_label}
                         volumeTiers={volumeTiers}
                         allowPreorder={allowPreorder}
+                        isFixedAuto={isFixedAuto}
                         flashSalePrice={product.flash_sale_price}
                         flashSaleEndsAt={product.flash_sale_ends_at}
                       />
@@ -914,6 +922,7 @@ async function ProductDetailContent({
                           slaLabel: product.sla_label,
                           allowPreorder,
                           availableKeys: product.available_keys,
+                          autoDeliveryKind: isFixedAuto ? "fixed" : "key_pool",
                         }}
                       />
                     </div>

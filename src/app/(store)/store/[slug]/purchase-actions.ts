@@ -2,7 +2,10 @@
 
 import { AuthorizationError, requireUser } from "@/lib/auth/guards";
 import { getOptionalAuthContextFast } from "@/lib/auth/optional-auth";
-import { finalizeCheckoutSideEffects } from "@/lib/orders/post-checkout";
+import {
+  finalizeCheckoutSideEffects,
+  promoteFixedAutoOrdersIfNeeded,
+} from "@/lib/orders/post-checkout";
 import { getSiteSettings } from "@/lib/settings/site-settings";
 import { tryCreateClient } from "@/lib/supabase/server";
 import type { Json } from "@/lib/supabase/types";
@@ -182,6 +185,21 @@ export async function purchaseProductAction(
     };
   }
 
+  const promotedIds = await promoteFixedAutoOrdersIfNeeded([
+    {
+      orderId: parsedRpc.data.order_id,
+      productId: parsed.data.productId,
+      status: parsedRpc.data.status,
+      quantity: parsedRpc.data.quantity,
+    },
+  ]);
+  const finalStatus = promotedIds.has(parsedRpc.data.order_id)
+    ? "completed"
+    : parsedRpc.data.status;
+  const finalIsPreorder = promotedIds.has(parsedRpc.data.order_id)
+    ? false
+    : (parsedRpc.data.is_preorder ?? false);
+
   await finalizeCheckoutSideEffects({
     idempotent: parsedRpc.data.idempotent,
     client: supabase,
@@ -190,7 +208,7 @@ export async function purchaseProductAction(
       title: `Đơn hàng mới ${parsedRpc.data.order_code}`,
       lines: [
         `Số lượng: x${parsedRpc.data.quantity} • Tổng tiền: ${parsedRpc.data.total_amount.toLocaleString("vi-VN")} ₫`,
-        `Trạng thái: ${parsedRpc.data.status}${parsedRpc.data.is_preorder ? " (Đặt trước)" : ""}`,
+        `Trạng thái: ${finalStatus}${finalIsPreorder ? " (Đặt trước)" : ""}`,
       ],
     },
     productIds: [parsed.data.productId],
@@ -202,7 +220,7 @@ export async function purchaseProductAction(
     data: {
       orderId: parsedRpc.data.order_id,
       orderCode: parsedRpc.data.order_code,
-      status: parsedRpc.data.status,
+      status: finalStatus,
       quantity: parsedRpc.data.quantity,
       unitPrice: parsedRpc.data.unit_price,
       subtotalAmount: parsedRpc.data.subtotal_amount ?? parsedRpc.data.total_amount,
@@ -210,7 +228,7 @@ export async function purchaseProductAction(
       couponCode: parsedRpc.data.coupon_code ?? null,
       totalAmount: parsedRpc.data.total_amount,
       balanceAfter: parsedRpc.data.balance_after,
-      isPreorder: parsedRpc.data.is_preorder ?? false,
+      isPreorder: finalIsPreorder,
       slaDeadlineAt: parsedRpc.data.sla_deadline_at ?? null,
       idempotent: parsedRpc.data.idempotent,
     },

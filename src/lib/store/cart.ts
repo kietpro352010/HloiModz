@@ -26,6 +26,7 @@ export interface CartItem {
   slaLabel: string;
   allowPreorder: boolean;
   availableKeys: number;
+  autoDeliveryKind?: "key_pool" | "fixed";
   quantity: number;
   customerNote: string;
   serviceInputs: Record<string, string>;
@@ -35,9 +36,16 @@ export interface CartItem {
 }
 
 export function getCartItemMaxQuantity(
-  item: Pick<CartItem, "productMode" | "allowPreorder" | "availableKeys">
+  item: Pick<
+    CartItem,
+    "productMode" | "allowPreorder" | "availableKeys" | "autoDeliveryKind"
+  >
 ): number {
-  if (item.productMode === "paid_auto" && !item.allowPreorder) {
+  if (
+    item.productMode === "paid_auto" &&
+    item.autoDeliveryKind !== "fixed" &&
+    !item.allowPreorder
+  ) {
     return Math.min(MAX_CART_ITEMS, Math.max(0, item.availableKeys));
   }
   return MAX_CART_ITEMS;
@@ -134,6 +142,7 @@ function sanitizeCartItems(raw: unknown): CartItem[] {
       slaLabel: typeof obj.slaLabel === "string" ? obj.slaLabel : "",
       allowPreorder: obj.allowPreorder === true,
       availableKeys,
+      autoDeliveryKind: obj.autoDeliveryKind === "fixed" ? "fixed" : "key_pool",
       quantity,
       customerNote:
         typeof obj.customerNote === "string"
@@ -304,6 +313,7 @@ export function addToCart(input: AddToCartInput): AddToCartResult {
             slaLabel: input.slaLabel,
             allowPreorder: input.allowPreorder,
             availableKeys: input.availableKeys,
+            autoDeliveryKind: input.autoDeliveryKind ?? entry.autoDeliveryKind ?? "key_pool",
             isAvailable: true,
             unavailableReason: null,
             quantity: Math.min(maxAllowed, entry.quantity + qtyToAdd),
@@ -375,6 +385,7 @@ export interface CartCatalogSyncSnapshot {
   slaLabel: string;
   allowPreorder: boolean;
   availableKeys: number;
+  autoDeliveryKind?: "key_pool" | "fixed";
   isAvailable: boolean;
   unavailableReason: string | null;
 }
@@ -407,12 +418,15 @@ export function syncCartCatalogProducts(
     const snap = byId.get(entry.productId);
     if (!snap) return entry;
 
+    const autoDeliveryKind =
+      snap.autoDeliveryKind ?? entry.autoDeliveryKind ?? "key_pool";
     const maxAllowed = Math.max(
       1,
       getCartItemMaxQuantity({
         productMode: snap.productMode,
         allowPreorder: snap.allowPreorder,
         availableKeys: snap.availableKeys,
+        autoDeliveryKind,
       })
     );
     const clampedQty = snap.isAvailable
@@ -434,6 +448,7 @@ export function syncCartCatalogProducts(
       slaLabel: snap.slaLabel,
       allowPreorder: snap.allowPreorder,
       availableKeys: snap.availableKeys,
+      autoDeliveryKind,
       quantity: clampedQty,
       isAvailable: snap.isAvailable,
       unavailableReason: snap.unavailableReason,

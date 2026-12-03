@@ -26,6 +26,7 @@ import {
   resolveEffectiveUnitPriceClient,
 } from "@/lib/utils/credential-format";
 import {
+  isFixedAutoProduct,
   isSafeProductImageUrl,
   parseProductGalleryUrls,
 } from "@/lib/utils/product-media";
@@ -52,9 +53,11 @@ export function ProductCard({
   const isFreeMode = isFreeLink || isFreeDirect;
   const isManualMode = mode === "paid_manual";
   const isServiceMode = mode === "service";
-  const allowPreorder = product.allow_preorder === true;
+  const isFixedAuto = isFixedAutoProduct(product);
+  const allowPreorder = !isFixedAuto && product.allow_preorder === true;
   const isPreorderReady =
     mode === "paid_auto" &&
+    !isFixedAuto &&
     product.is_on_sale &&
     product.available_keys < 1 &&
     allowPreorder;
@@ -62,7 +65,8 @@ export function ProductCard({
   const isAvailable = isMaintenance
     ? false
     : mode === "paid_auto"
-      ? product.is_on_sale && (product.available_keys >= 1 || allowPreorder)
+      ? product.is_on_sale &&
+        (isFixedAuto || product.available_keys >= 1 || allowPreorder)
       : product.is_on_sale;
 
   const resolvedPrice = resolveEffectiveUnitPriceClient(
@@ -290,7 +294,11 @@ export function ProductCard({
                 }
               >
                 <KeyRound className="h-3 w-3" aria-hidden="true" />
-                {isAvailable ? `Còn ${product.available_keys} key` : "Hết hàng"}
+                {isAvailable
+                  ? isFixedAuto
+                    ? "Giao tự động"
+                    : `Còn ${product.available_keys} key`
+                  : "Hết hàng"}
               </span>
             )}
           </div>
@@ -404,6 +412,7 @@ export function ProductCard({
                   slaLabel: product.sla_label,
                   allowPreorder,
                   availableKeys: product.available_keys,
+                  autoDeliveryKind: isFixedAuto ? "fixed" : "key_pool",
                 }}
               />
             )}

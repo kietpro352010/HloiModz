@@ -13,6 +13,7 @@ import Link from "next/link";
 import { useMemo, useState } from "react";
 import type { Category, OperationalStatus, ProductPublic } from "@/lib/supabase/types";
 import { resolveEffectiveUnitPriceClient } from "@/lib/utils/credential-format";
+import { isFixedAutoProduct } from "@/lib/utils/product-media";
 
 interface StatusBoardClientProps {
   products: ProductPublic[];
@@ -152,6 +153,7 @@ export function StatusBoardClient({
               item.product_mode === "free_direct";
             const isManual = item.product_mode === "paid_manual";
             const isService = item.product_mode === "service";
+            const isFixedAuto = isFixedAutoProduct(item);
             const effectiveUnitPrice = isFree
               ? 0
               : resolveEffectiveUnitPriceClient(item, 1).unitPrice;
@@ -222,7 +224,9 @@ export function StatusBoardClient({
                                   ? "Duyệt tay"
                                   : "Tạm ngưng"
                                 : item.in_stock
-                                  ? `Còn ${item.available_keys} key`
+                                  ? isFixedAuto
+                                    ? "Giao tự động"
+                                    : `Còn ${item.available_keys} key`
                                   : item.allow_preorder
                                     ? "Đặt trước"
                                     : "Hết key"}

@@ -5,13 +5,14 @@ import { z } from "zod";
 import { writeAdminAuditLog } from "@/lib/admin/audit";
 import { AuthorizationError, requirePermission } from "@/lib/auth/guards";
 import { invalidateCatalogCache } from "@/lib/catalog/store-catalog";
+import { tryCreateAdminClient } from "@/lib/supabase/admin";
 import { tryCreateClient } from "@/lib/supabase/server";
 import type { Json } from "@/lib/supabase/types";
+import { analyzeRawKeyBatch } from "@/lib/utils/admin-tools";
 import { mapRpcErrorToVietnamese } from "@/lib/utils/errors";
 import {
   categoryUpsertSchema,
   importKeysSchema,
-  parseRawKeysList,
   productUpsertSchema,
   type CategoryUpsertInput,
   type ImportKeysInput,
@@ -75,6 +76,9 @@ export async function upsertProductAction(
         : rawFields.product_mode;
     const isFreeMode =
       effectiveMode === "free_link" || effectiveMode === "free_direct";
+    const isFixedAuto =
+      effectiveMode === "paid_auto" &&
+      rawFields.product_specs?.auto_delivery_kind === "fixed";
     const supportsSla =
       effectiveMode === "service" || effectiveMode === "paid_manual";
 
@@ -87,7 +91,11 @@ export async function upsertProductAction(
       bypass_url:
         effectiveMode === "free_link" ? rawFields.bypass_url : null,
       free_instruction: isFreeMode ? rawFields.free_instruction : "",
-      free_public_code: isFreeMode ? rawFields.free_public_code : null,
+      free_public_code:
+        isFreeMode || isFixedAuto ? rawFields.free_public_code : null,
+      download_visibility: isFixedAuto
+        ? "buyers_only"
+        : rawFields.download_visibility,
       service_fields:
         (effectiveMode === "service"
           ? rawFields.service_fields
@@ -95,7 +103,7 @@ export async function upsertProductAction(
       sla_hours: supportsSla ? rawFields.sla_hours : null,
       sla_label: supportsSla ? rawFields.sla_label : "",
       volume_tiers: (isFreeMode ? [] : rawFields.volume_tiers) as unknown as Json,
-      allow_preorder: false,
+      allow_preorder: isFixedAuto,
       flash_sale_price: isFreeMode ? null : rawFields.flash_sale_price,
       flash_sale_ends_at: isFreeMode ? null : rawFields.flash_sale_ends_at,
       low_stock_threshold: rawFields.low_stock_threshold,
@@ -472,7 +480,7 @@ export async function importProductKeysAction(
   input: ImportKeysInput
 ): Promise<AdminProductActionResult> {
   try {
-    await requirePermission("manage_keys");
+    const ctx = await requirePermission("manage_keys");
     const parsed = importKeysSchema.safeParse(input);
     if (!parsed.success) {
       return {
@@ -481,17 +489,18 @@ export async function importProductKeysAction(
       };
     }
 
-    const keys = parseRawKeysList(parsed.data.rawKeys);
-    if (keys.length === 0) {
+    const batch = analyzeRawKeyBatch(parsed.data.rawKeys);
+    const submitted = batch.totalNonEmptyLines;
+    if (submitted === 0 || batch.validUniqueKeys.length === 0) {
       return {
         ok: false,
-        message: "Danh sách license key không được để trống.",
+        message: "Danh sách mã / tài khoản không được để trống.",
       };
     }
-    if (keys.length > 5000) {
+    if (submitted > 5000) {
       return {
         ok: false,
-        message: "Mỗi lần nhập tối đa 5.000 license key.",
+        message: "Mỗi lần nhập tối đa 5.000 mục.",
       };
     }
 
@@ -500,23 +509,94 @@ export async function importProductKeysAction(
       return { ok: false, message: "Chưa cấu hình kết nối Supabase." };
     }
 
-    const { data, error } = await supabase.rpc("admin_import_keys", {
-      p_product_id: parsed.data.productId,
-      p_keys: keys,
-    });
+    let inserted = 0;
+    let skipped = batch.duplicateCount;
+    let handledViaTable = false;
 
-    if (error) {
-      return { ok: false, message: mapRpcErrorToVietnamese(error) };
+    const dbClient = tryCreateAdminClient() ?? supabase;
+    const keyTable =
+      typeof dbClient.from === "function" ? dbClient.from("product_keys") : null;
+    if (keyTable && typeof keyTable.select === "function") {
+      const { data: existingRows, error: existingErr } = await dbClient
+        .from("product_keys")
+        .select("key_value, created_at")
+        .eq("product_id", parsed.data.productId);
+
+      if (!existingErr && Array.isArray(existingRows)) {
+        const existingSet = new Set<string>();
+        let maxCreatedMs = 0;
+        for (const row of existingRows) {
+          if (typeof row.key_value === "string") {
+            existingSet.add(row.key_value);
+          }
+          if (typeof row.created_at === "string") {
+            const ms = Date.parse(row.created_at);
+            if (!Number.isNaN(ms) && ms > maxCreatedMs) {
+              maxCreatedMs = ms;
+            }
+          }
+        }
+
+        const newKeys = batch.validUniqueKeys.filter((k) => !existingSet.has(k));
+        if (newKeys.length === 0) {
+          inserted = 0;
+          skipped = submitted;
+          handledViaTable = true;
+        } else {
+          const baseMs = Math.max(Date.now(), maxCreatedMs + 1);
+          const rowsToInsert = newKeys.map((keyVal, idx) => ({
+            product_id: parsed.data.productId,
+            key_value: keyVal,
+            status: "available" as const,
+            created_by: ctx.userId,
+            created_at: new Date(baseMs + idx).toISOString(),
+          }));
+
+          const { error: insertErr } = await dbClient
+            .from("product_keys")
+            .insert(rowsToInsert);
+
+          if (!insertErr) {
+            inserted = newKeys.length;
+            skipped = submitted - inserted;
+            handledViaTable = true;
+
+            await writeAdminAuditLog(dbClient, {
+              actorId: ctx.userId,
+              action: "admin_import_keys",
+              targetType: "product",
+              targetId: parsed.data.productId,
+              oldData: null,
+              newData: {
+                submitted,
+                inserted,
+                skipped,
+                fifo_ordered: true,
+              },
+            });
+          }
+        }
+      }
     }
 
-    const payload = (data ?? {}) as {
-      submitted?: number;
-      inserted?: number;
-      skipped?: number;
-    };
-    const submitted = Number(payload.submitted ?? keys.length);
-    const inserted = Number(payload.inserted ?? 0);
-    const skipped = Number(payload.skipped ?? Math.max(0, submitted - inserted));
+    if (!handledViaTable) {
+      const { data, error } = await supabase.rpc("admin_import_keys", {
+        p_product_id: parsed.data.productId,
+        p_keys: batch.validUniqueKeys,
+      });
+
+      if (error) {
+        return { ok: false, message: mapRpcErrorToVietnamese(error) };
+      }
+
+      const payload = (data ?? {}) as {
+        submitted?: number;
+        inserted?: number;
+        skipped?: number;
+      };
+      inserted = Number(payload.inserted ?? 0);
+      skipped = Math.max(0, submitted - inserted);
+    }
 
     invalidateCatalogCache();
     revalidatePath("/admin/products");
@@ -527,14 +607,14 @@ export async function importProductKeysAction(
 
     return {
       ok: true,
-      message: `Đã nhập ${inserted}/${submitted} key hợp lệ (bỏ qua ${skipped} key trùng).`,
+      message: `Đã nạp ${inserted}/${submitted} mục theo đúng thứ tự (bỏ qua ${skipped} mục trùng).`,
       summary: { submitted, inserted, skipped },
     };
   } catch (err) {
     if (err instanceof AuthorizationError) {
       return { ok: false, message: err.message };
     }
-    return { ok: false, message: "Lỗi hệ thống khi nhập kho key." };
+    return { ok: false, message: "Lỗi hệ thống khi nhập kho hàng tự động." };
   }
 }
 

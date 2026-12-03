@@ -241,7 +241,7 @@ export function OrdersAdminClient({
         <div className="flex flex-wrap items-center gap-1.5 text-xs">
           {[
             { value: "", label: "Tất cả" },
-            { value: "actionable", label: "Cần xử lý tay" },
+            { value: "actionable", label: "Hàng thủ công" },
             { value: "completed", label: "Hoàn tất" },
             { value: "refunded", label: "Đã hoàn tiền" },
           ].map((pill) => {
