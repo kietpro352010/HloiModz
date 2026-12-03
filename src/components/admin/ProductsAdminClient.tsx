@@ -16,7 +16,6 @@ import {
   TicketPercent,
   Trash2,
   Upload,
-  Wrench,
   X,
   Zap,
 } from "lucide-react";
@@ -231,7 +230,7 @@ const EMPTY_CATEGORY_FORM: CategoryFormState = {
 };
 
 const ORDER_SETUP_MODES: readonly {
-  value: "paid_auto" | "paid_manual" | "service";
+  value: "paid_auto" | "paid_manual";
   title: string;
   desc: string;
   icon: typeof Zap;
@@ -245,14 +244,8 @@ const ORDER_SETUP_MODES: readonly {
   {
     value: "paid_manual",
     title: "Đơn cần tay",
-    desc: "Khách thanh toán trừ ví trước, Admin kiểm tra & gửi Key/thông tin sau.",
+    desc: "Khách thanh toán trừ ví, Admin xử lý & bàn giao sau (có thể thêm ô nhập).",
     icon: ShieldCheck,
-  },
-  {
-    value: "service",
-    title: "Dịch vụ theo yêu cầu",
-    desc: "Khách điền UID / thông tin tài khoản khi đặt, Admin xử lý trực tiếp.",
-    icon: Wrench,
   },
 ];
 
@@ -265,12 +258,12 @@ const PRODUCT_MODE_BADGE: Record<
     className: "border-violet-500/35 bg-violet-500/15 text-violet-200",
   },
   paid_manual: {
-    label: "Cần xử lý tay",
+    label: "Đơn cần tay",
     className: "border-amber-500/35 bg-amber-500/15 text-amber-200",
   },
   service: {
-    label: "Dịch vụ",
-    className: "border-sky-500/35 bg-sky-500/15 text-sky-200",
+    label: "Đơn cần tay",
+    className: "border-amber-500/35 bg-amber-500/15 text-amber-200",
   },
   free_link: {
     label: "Miễn phí",
@@ -407,12 +400,10 @@ export function ProductsAdminClient({
     setFeedback(null);
     setSlugTouched(true);
     const mode: ProductMode = product.product_mode ?? "paid_auto";
-    const normalizedMode: "paid_auto" | "paid_manual" | "service" =
-      mode === "paid_manual"
+    const normalizedMode: "paid_auto" | "paid_manual" =
+      mode === "paid_manual" || mode === "service"
         ? "paid_manual"
-        : mode === "service"
-          ? "service"
-          : "paid_auto";
+        : "paid_auto";
     const parsedSpecs = parseProductSpecs(product.product_specs);
     setProductForm({
       id: product.id,
@@ -433,8 +424,8 @@ export function ProductsAdminClient({
       variant_sort_order: String(product.variant_sort_order ?? 0),
       hide_from_store_grid: Boolean(product.hide_from_store_grid),
       service_fields: parseServiceFields(product.service_fields),
-      sla_hours: typeof product.sla_hours === "number" ? String(product.sla_hours) : "",
-      sla_label: product.sla_label ?? "",
+      sla_hours: "",
+      sla_label: "",
       volume_tiers: parseVolumeTiers(product.volume_tiers),
       flash_sale_price:
         typeof product.flash_sale_price === "number" ? String(product.flash_sale_price) : "",
@@ -524,12 +515,24 @@ export function ProductsAdminClient({
     const parsedVariantSort = Number.parseInt(productForm.variant_sort_order, 10);
     const parsedCostPrice = Number.parseInt(productForm.cost_price, 10);
     const parsedLowStock = Number.parseInt(productForm.low_stock_threshold, 10);
-    const parsedSlaHours = productForm.sla_hours.trim()
-      ? Number.parseInt(productForm.sla_hours, 10)
-      : null;
     const parsedFlashPrice = productForm.flash_sale_price.trim()
       ? Number.parseInt(productForm.flash_sale_price, 10)
       : null;
+
+    const isManualOrder = productForm.product_mode === "paid_manual";
+    const cleanedServiceFields = isManualOrder
+      ? productForm.service_fields.map((f, idx) => ({
+          id: toSnakeFieldId(f.label || f.id, idx),
+          label: f.label.trim() || `Thông tin ${idx + 1}`,
+          placeholder: (f.placeholder ?? "").trim(),
+          required: f.required !== false,
+        }))
+      : [];
+    const effectiveSubmitMode: ProductMode = isManualOrder
+      ? cleanedServiceFields.length > 0
+        ? "service"
+        : "paid_manual"
+      : "paid_auto";
 
     startTransition(async () => {
       const res = await upsertProductAction({
@@ -539,7 +542,7 @@ export function ProductsAdminClient({
         slug: productForm.slug,
         short_description: productForm.short_description,
         description: productForm.description,
-        product_mode: productForm.product_mode,
+        product_mode: effectiveSubmitMode,
         bypass_url: null,
         free_instruction: "",
         free_public_code: null,
@@ -553,23 +556,9 @@ export function ProductsAdminClient({
         variant_label: productForm.variant_label.trim(),
         variant_sort_order: Number.isFinite(parsedVariantSort) ? parsedVariantSort : 0,
         hide_from_store_grid: productForm.hide_from_store_grid,
-        service_fields:
-          productForm.product_mode === "service"
-            ? productForm.service_fields.map((f, idx) => ({
-                id: toSnakeFieldId(f.id || f.label, idx),
-                label: f.label.trim() || `Thông tin ${idx + 1}`,
-                placeholder: f.placeholder ?? "",
-                required: f.required !== false,
-              }))
-            : [],
-        sla_hours:
-          productForm.product_mode !== "paid_auto" &&
-          parsedSlaHours !== null &&
-          Number.isFinite(parsedSlaHours)
-            ? parsedSlaHours
-            : null,
-        sla_label:
-          productForm.product_mode !== "paid_auto" ? productForm.sla_label.trim() : "",
+        service_fields: cleanedServiceFields,
+        sla_hours: null,
+        sla_label: "",
         volume_tiers: productForm.volume_tiers,
         allow_preorder: false,
         flash_sale_price:
@@ -741,7 +730,7 @@ export function ProductsAdminClient({
             Sản phẩm &amp; Kho hàng
           </h1>
           <p className="text-xs text-slate-400">
-            Thêm, xóa, setup chế độ đơn (Tự động kho key · Cần xử lý tay · Dịch vụ) gọn gàng.
+            Thêm, xóa, setup chế độ đơn (Tự động kho key · Đơn cần tay) gọn gàng.
           </p>
         </div>
 
@@ -822,10 +811,11 @@ export function ProductsAdminClient({
             {[
               { value: "", label: "Tất cả" },
               { value: "paid_auto", label: "Tự động (Kho Key)" },
-              { value: "paid_manual", label: "Cần xử lý tay" },
-              { value: "service", label: "Dịch vụ" },
+              { value: "paid_manual", label: "Đơn cần tay" },
             ].map((pill) => {
-              const active = modeFilter === pill.value;
+              const active =
+                modeFilter === pill.value ||
+                (pill.value === "paid_manual" && modeFilter === "service");
               return (
                 <button
                   key={pill.value || "all"}
@@ -946,6 +936,10 @@ export function ProductsAdminClient({
                       const modeBadge = PRODUCT_MODE_BADGE[mode];
                       const isConfirmingDelete = confirmDeleteProductId === p.id;
                       const isAuto = mode === "paid_auto";
+                      const isManualLike = mode === "paid_manual" || mode === "service";
+                      const customFieldsCount = isManualLike
+                        ? parseServiceFields(p.service_fields).length
+                        : 0;
 
                       return (
                         <tr key={p.id} className="text-slate-200">
@@ -983,6 +977,11 @@ export function ProductsAdminClient({
                               >
                                 {modeBadge.label}
                               </span>
+                              {customFieldsCount > 0 && (
+                                <span className="inline-flex rounded-md border border-sky-500/30 bg-sky-500/10 px-2 py-0.5 text-[11px] text-sky-200">
+                                  +{customFieldsCount} ô nhập
+                                </span>
+                              )}
                               {isAuto && (
                                 <button
                                   type="button"
@@ -1573,7 +1572,7 @@ export function ProductsAdminClient({
               {/* 2. Setup Order Fulfillment */}
               <div className="space-y-3 rounded-xl border border-white/10 bg-[#09090B] p-4">
                 <p className="font-semibold text-white">2. Setup cách giao đơn hàng</p>
-                <div className="grid gap-2 sm:grid-cols-3">
+                <div className="grid gap-2 sm:grid-cols-2">
                   {ORDER_SETUP_MODES.map((opt) => {
                     const Icon = opt.icon;
                     const active = productForm.product_mode === opt.value;
@@ -1618,30 +1617,19 @@ export function ProductsAdminClient({
                 )}
 
                 {productForm.product_mode === "paid_manual" && (
-                  <div className="space-y-1">
-                    <label className="block font-medium text-slate-200">
-                      Thời gian giao dự kiến
-                    </label>
-                    <input
-                      type="text"
-                      value={productForm.sla_label}
-                      onChange={(e) =>
-                        setProductForm((prev) => ({ ...prev, sla_label: e.target.value }))
-                      }
-                      placeholder="VD: Duyệt & gửi key trong 15-30 phút (08:00-23:00)"
-                      className="w-full rounded-xl border border-white/10 bg-[#121217] px-3 py-2 text-[#FAFAFA]"
-                    />
-                  </div>
-                )}
-
-                {productForm.product_mode === "service" && (
-                  <div className="space-y-2 rounded-xl border border-sky-500/25 bg-sky-500/5 p-3">
-                    <div className="flex items-center justify-between">
-                      <span className="font-medium text-sky-200">
-                        Thông tin khách cần nhập khi đặt
-                      </span>
+                  <div className="space-y-2 rounded-xl border border-amber-500/25 bg-amber-500/5 p-3">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <div>
+                        <span className="font-medium text-amber-200">
+                          Ô nhập thông tin khách khi đặt (tùy chọn)
+                        </span>
+                        <p className="text-[11px] text-slate-400">
+                          Để trống nếu khách chỉ bấm mua. Thêm ô nếu cần khách điền UID, tài khoản, link...
+                        </p>
+                      </div>
                       <button
                         type="button"
+                        disabled={productForm.service_fields.length >= 6}
                         onClick={() =>
                           setProductForm((prev) => ({
                             ...prev,
@@ -1656,7 +1644,7 @@ export function ProductsAdminClient({
                             ],
                           }))
                         }
-                        className="rounded-lg border border-sky-400/40 px-2.5 py-1 text-[11px] text-sky-200"
+                        className="shrink-0 rounded-lg border border-amber-400/40 bg-amber-500/10 px-2.5 py-1 text-[11px] font-medium text-amber-200 hover:bg-amber-500/20 disabled:opacity-40"
                       >
                         + Thêm ô nhập
                       </button>
@@ -1695,8 +1683,24 @@ export function ProductsAdminClient({
                             }));
                           }}
                           placeholder="Gợi ý nhập..."
-                          className="min-w-[140px] flex-1 rounded-lg border border-white/10 bg-[#09090B] px-2.5 py-1.5 text-[#FAFAFA]"
+                          className="min-w-[130px] flex-1 rounded-lg border border-white/10 bg-[#09090B] px-2.5 py-1.5 text-[#FAFAFA]"
                         />
+                        <label className="inline-flex items-center gap-1.5 text-[11px] text-slate-300">
+                          <input
+                            type="checkbox"
+                            checked={field.required !== false}
+                            onChange={(e) => {
+                              const req = e.target.checked;
+                              setProductForm((prev) => ({
+                                ...prev,
+                                service_fields: prev.service_fields.map((f, i) =>
+                                  i === idx ? { ...f, required: req } : f
+                                ),
+                              }));
+                            }}
+                          />
+                          <span>Bắt buộc</span>
+                        </label>
                         <button
                           type="button"
                           onClick={() =>
@@ -1705,7 +1709,7 @@ export function ProductsAdminClient({
                               service_fields: prev.service_fields.filter((_, i) => i !== idx),
                             }))
                           }
-                          className="rounded-lg border border-red-500/30 px-2 py-1.5 text-red-300"
+                          className="rounded-lg border border-red-500/30 px-2 py-1.5 text-red-300 hover:bg-red-500/10"
                         >
                           Xóa
                         </button>

@@ -123,7 +123,9 @@ async function ProductsAdminContent({
       if (orFilter) {
         query = query.or(orFilter);
       }
-      if (modeFilter) {
+      if (modeFilter === "paid_manual") {
+        query = query.in("product_mode", ["paid_manual", "service"]);
+      } else if (modeFilter) {
         query = query.eq("product_mode", modeFilter);
       }
       return query.range(from, to);

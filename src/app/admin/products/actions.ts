@@ -67,7 +67,12 @@ export async function upsertProductAction(
     }
 
     const { id, ...rawFields } = parsed.data;
-    const effectiveMode = rawFields.product_mode;
+    const hasCustomInputs =
+      Array.isArray(rawFields.service_fields) && rawFields.service_fields.length > 0;
+    const effectiveMode =
+      rawFields.product_mode === "paid_manual" && hasCustomInputs
+        ? "service"
+        : rawFields.product_mode;
     const isFreeMode =
       effectiveMode === "free_link" || effectiveMode === "free_direct";
     const supportsSla =

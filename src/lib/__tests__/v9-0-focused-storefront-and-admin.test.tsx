@@ -657,8 +657,9 @@ describe("HLoi Mods v9.0 — Streamlined Commercial Storefront, Showcase & 360 A
       })
     );
     expect(productsAdminHtml).toContain("Tự động (Kho Key)");
-    expect(productsAdminHtml).toContain("Cần xử lý tay");
-    expect(productsAdminHtml).toContain("Dịch vụ");
+    expect(productsAdminHtml).toContain("Đơn cần tay");
+    expect(productsAdminHtml).toContain("+1 ô nhập");
+    expect(productsAdminHtml).not.toContain("Dịch vụ theo yêu cầu");
     expect(productsAdminHtml).toContain("Nạp Key");
     expect(productsAdminHtml).not.toContain("Miễn phí · Vượt link");
 

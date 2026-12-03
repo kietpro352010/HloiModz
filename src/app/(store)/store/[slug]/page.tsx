@@ -431,7 +431,10 @@ async function ProductDetailContent({
                 >
                   <Wrench className="h-3.5 w-3.5" aria-hidden="true" />
                   {product.is_on_sale
-                    ? product.sla_label || "Dịch vụ theo yêu cầu (Có SLA)"
+                    ? product.sla_label ||
+                      (product.sla_hours
+                        ? `Cam kết xử lý ${product.sla_hours}h`
+                        : "Mở nhận đơn (Admin xử lý tay)")
                     : "Ngừng nhận đơn"}
                 </span>
               ) : isManualMode ? (
@@ -499,7 +502,9 @@ async function ProductDetailContent({
                 (isFreeMode
                   ? "Gói miễn phí công khai, không yêu cầu đăng nhập tài khoản."
                   : isServiceMode
-                    ? "Dịch vụ theo yêu cầu (SLA). Điền thông tin thực hiện khi đặt đơn để Admin xử lý đúng tiến độ."
+                    ? product.sla_hours
+                      ? "Dịch vụ theo yêu cầu (SLA). Điền thông tin thực hiện khi đặt đơn để Admin xử lý đúng tiến độ."
+                      : "Điền thông tin yêu cầu khi đặt đơn, Admin kiểm tra và bàn giao trực tiếp vào hóa đơn."
                     : isManualMode
                       ? "Sản phẩm duyệt thủ công, Admin kiểm tra và bàn giao vào hóa đơn sau khi thanh toán bằng số dư ví."
                       : isPreorderReady
@@ -921,7 +926,9 @@ async function ProductDetailContent({
                   <CheckCircle2 className="h-3.5 w-3.5 shrink-0 text-emerald-400" aria-hidden="true" />
                   <span>
                     {isServiceMode
-                      ? "Đơn dịch vụ cam kết SLA: nếu quá thời hạn cam kết, bạn có thể bấm Tự hủy & Hoàn ví 100%."
+                      ? product.sla_hours
+                        ? "Đơn dịch vụ cam kết SLA: nếu quá thời hạn cam kết, bạn có thể bấm Tự hủy & Hoàn ví 100%."
+                        : "Đơn hàng chờ Admin xử lý thủ công sau khi trừ ví, bàn giao trực tiếp vào hóa đơn."
                       : isManualMode
                         ? "Đơn hàng ở trạng thái Chờ Admin duyệt sau khi trừ ví, cấp mã trực tiếp vào hóa đơn."
                         : isPreorderReady

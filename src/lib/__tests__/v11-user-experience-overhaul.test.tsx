@@ -994,8 +994,8 @@ describe("v11.0 User Experience Overhaul (Navigation, Merged Vault/Wallet, Leade
       })
     );
     expect(productsHtml).toContain("Tự động (Kho Key)");
-    expect(productsHtml).toContain("Cần xử lý tay");
-    expect(productsHtml).toContain("Dịch vụ");
+    expect(productsHtml).toContain("Đơn cần tay");
+    expect(productsHtml).not.toContain(">Dịch vụ<");
 
     const usersHtml = renderToStaticMarkup(
       React.createElement(UsersAdminClient, {
@@ -1036,5 +1036,119 @@ describe("v11.0 User Experience Overhaul (Navigation, Merged Vault/Wallet, Leade
     expect(usersHtml).toContain("900.000");
     expect(usersHtml).toContain("780.000");
     expect(usersHtml).toContain("5 đơn xong");
+  });
+
+  it("13. Unifies paid_manual + custom inputs in upsertProductAction while clearing SLA fields", async () => {
+    const insertedPayloads: Record<string, unknown>[] = [];
+    vi.spyOn(authGuards, "requirePermission").mockResolvedValue({
+      userId: "11111111-1111-4111-8111-111111110001",
+      username: "admin",
+      email: "admin@local.hloimods.invalid",
+      profile: {
+        id: "11111111-1111-4111-8111-111111110001",
+        username: "admin",
+        email: "admin@local.hloimods.invalid",
+        full_name: "Admin",
+        avatar_url: null,
+        role: "admin",
+        staff_permissions: {},
+        balance: 0,
+        is_banned: false,
+        banned_reason: null,
+        created_at: "2026-12-01T00:00:00Z",
+        updated_at: "2026-12-01T00:00:00Z",
+      },
+    });
+    vi.spyOn(supabaseServer, "tryCreateClient").mockResolvedValue({
+      from: (table: string) => {
+        if (table === "products") {
+          return {
+            insert: (payload: Record<string, unknown>) => {
+              insertedPayloads.push(payload);
+              return {
+                select: () => ({
+                  single: async () => ({
+                    data: {
+                      id: `22222222-2222-4222-8222-22222222000${insertedPayloads.length}`,
+                      slug: String(payload.slug ?? "manual-pack"),
+                      ...payload,
+                    },
+                    error: null,
+                  }),
+                }),
+              };
+            },
+          };
+        }
+        if (table === "admin_audit_logs") {
+          return { insert: async () => ({ error: null }) };
+        }
+        return {};
+      },
+    } as never);
+
+    const baseManualInput = {
+      category_id: null,
+      name: "Manual Pack",
+      slug: "manual-pack",
+      short_description: "Xử lý thủ công",
+      description: "Admin xử lý tay",
+      product_mode: "paid_manual" as const,
+      bypass_url: null,
+      free_instruction: "",
+      free_public_code: null,
+      operational_status: "working" as const,
+      version_label: "",
+      download_url: null,
+      download_visibility: "buyers_only" as const,
+      warranty_label: "",
+      pre_purchase_note: "",
+      variant_group: null,
+      variant_label: "",
+      variant_sort_order: 0,
+      hide_from_store_grid: false,
+      sla_hours: null,
+      sla_label: "",
+      volume_tiers: [],
+      allow_preorder: false,
+      flash_sale_price: null,
+      flash_sale_ends_at: null,
+      low_stock_threshold: 3,
+      cost_price: 0,
+      price: 120000,
+      original_price: null,
+      thumbnail_url: null,
+      gallery_urls: [],
+      badge_text: null,
+      is_featured: false,
+      is_visible: true,
+      is_on_sale: true,
+      sort_order: 0,
+    };
+
+    const withFieldsRes = await upsertProductAction({
+      ...baseManualInput,
+      slug: "manual-with-uid",
+      service_fields: [
+        { id: "uid_game", label: "UID Game", placeholder: "Nhập UID", required: true },
+      ],
+    });
+    const plainManualRes = await upsertProductAction({
+      ...baseManualInput,
+      slug: "manual-plain",
+      service_fields: [],
+    });
+    vi.restoreAllMocks();
+
+    expect(withFieldsRes.ok).toBe(true);
+    expect(plainManualRes.ok).toBe(true);
+    expect(insertedPayloads[0]?.product_mode).toBe("service");
+    expect(insertedPayloads[0]?.service_fields).toEqual([
+      { id: "uid_game", label: "UID Game", placeholder: "Nhập UID", required: true },
+    ]);
+    expect(insertedPayloads[0]?.sla_hours).toBeNull();
+    expect(insertedPayloads[0]?.sla_label).toBe("");
+    expect(insertedPayloads[1]?.product_mode).toBe("paid_manual");
+    expect(insertedPayloads[1]?.service_fields).toEqual([]);
   });
 });

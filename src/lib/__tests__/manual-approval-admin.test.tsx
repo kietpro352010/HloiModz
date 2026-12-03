@@ -207,8 +207,9 @@ describe("Manual approval workflow & simplified admin UI", () => {
     expect(productsHtml).toContain('href="/admin/coupons"');
     expect(productsHtml).toContain("Mã giảm giá");
     expect(productsHtml).toContain("Tự động (Kho Key)");
-    expect(productsHtml).toContain("Cần xử lý tay");
-    expect(productsHtml).toContain("Dịch vụ");
+    expect(productsHtml).toContain("Đơn cần tay");
+    expect(productsHtml).not.toContain("Dịch vụ theo yêu cầu");
+    expect(productsHtml).not.toContain("Thời gian giao dự kiến");
     expect(productsHtml).toContain("Kho Key tự động");
 
     const settingsHtml = renderToStaticMarkup(

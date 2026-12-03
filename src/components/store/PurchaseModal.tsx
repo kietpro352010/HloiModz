@@ -429,7 +429,9 @@ export function PurchaseModal({
                 </h2>
                 <p id={descriptionId} className="mt-1 text-xs text-slate-400">
                   {isServiceMode
-                    ? "Điền thông tin yêu cầu và thanh toán bằng Ví — có cam kết hoàn thành SLA."
+                    ? slaHours || slaLabel
+                      ? "Điền thông tin yêu cầu và thanh toán bằng Ví — có cam kết hoàn thành SLA."
+                      : "Điền thông tin cần thiết và thanh toán bằng số dư ví, Admin sẽ kiểm tra và xử lý thủ công."
                     : isManualMode
                       ? "Thanh toán bằng số dư ví, Admin sẽ kiểm tra và cấp mã thủ công."
                       : isPreorderFlow
@@ -554,7 +556,7 @@ export function PurchaseModal({
                   <div className="flex items-start gap-2 text-xs text-cyan-200">
                     <Wrench className="mt-0.5 h-4 w-4 shrink-0 text-cyan-400" aria-hidden="true" />
                     <div>
-                      <p className="font-semibold">Thông tin thực hiện dịch vụ</p>
+                      <p className="font-semibold">Thông tin cần cung cấp khi đặt đơn</p>
                       {(slaLabel || slaHours) && (
                         <p className="mt-0.5 inline-flex items-center gap-1 text-[11px] text-cyan-300">
                           <Clock className="h-3 w-3" aria-hidden="true" />

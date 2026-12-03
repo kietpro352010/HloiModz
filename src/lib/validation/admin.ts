@@ -445,11 +445,15 @@ export const productUpsertSchema = z
         message: "Vui lòng nhập mã code miễn phí hiển thị cho khách.",
       });
     }
-    if (data.product_mode === "service" && data.price <= 0) {
+    if (
+      (data.product_mode === "service" ||
+        (data.product_mode === "paid_manual" && data.service_fields.length > 0)) &&
+      data.price <= 0
+    ) {
       ctx.addIssue({
         code: "custom",
         path: ["price"],
-        message: "Dịch vụ theo yêu cầu cần mức giá lớn hơn 0 ₫.",
+        message: "Đơn cần tay có ô nhập thông tin cần mức giá lớn hơn 0 ₫.",
       });
     }
     if (
