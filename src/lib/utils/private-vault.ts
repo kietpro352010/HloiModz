@@ -26,12 +26,21 @@ function sanitizeVaultObjectPath(rawPath: string): string | null {
   const trimmed = rawPath.trim().replace(/^\/+/, "");
   if (
     !trimmed ||
+    trimmed.endsWith("/") ||
+    trimmed.includes("%") ||
     trimmed.includes("\\") ||
     trimmed.includes("..") ||
+    trimmed.includes("//") ||
     /[\u0000-\u001F\u007F]/.test(trimmed)
   ) {
     return null;
   }
+
+  const segments = trimmed.split("/");
+  if (segments.some((seg) => !seg || seg === "." || seg === "..")) {
+    return null;
+  }
+
   return trimmed;
 }
 
@@ -57,6 +66,7 @@ export function extractPrivateVaultObjectPath(
     .NEXT_PUBLIC_SUPABASE_URL
 ): string | null {
   if (!rawUrl) return null;
+  if (/[\u0000-\u001F\u007F\\]/.test(rawUrl)) return null;
   const trimmed = rawUrl.trim();
   if (!trimmed || trimmed.startsWith("/")) return null;
 
@@ -64,6 +74,10 @@ export function extractPrivateVaultObjectPath(
   try {
     parsed = new URL(trimmed);
   } catch {
+    return null;
+  }
+
+  if (parsed.username || parsed.password) {
     return null;
   }
 
@@ -88,8 +102,17 @@ export function extractPrivateVaultObjectPath(
     return null;
   }
 
+  // Block double-URL-encoding (`%252e%252e%252f` -> `%2e%2e%2f`) immediately after single decode
+  if (decodedPath.includes("%")) {
+    return null;
+  }
+
+  const lowerDecodedPath = decodedPath.toLowerCase();
   for (const prefix of PRIVATE_VAULT_PATH_PREFIXES) {
-    if (decodedPath.startsWith(prefix) && decodedPath.length > prefix.length) {
+    if (
+      lowerDecodedPath.startsWith(prefix) &&
+      decodedPath.length > prefix.length
+    ) {
       return sanitizeVaultObjectPath(decodedPath.slice(prefix.length));
     }
   }
@@ -104,19 +127,36 @@ export function extractOwnedTicketVaultPath(
     .NEXT_PUBLIC_SUPABASE_URL
 ): string | null {
   const cleanUserId = userId.trim();
-  if (!/^[0-9a-f-]{36}$/i.test(cleanUserId)) return null;
+  if (
+    !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(
+      cleanUserId
+    )
+  ) {
+    return null;
+  }
+
   const objectPath = extractPrivateVaultObjectPath(
     rawUrl,
     configuredSupabaseUrl
   );
   if (!objectPath) return null;
-  const expectedPrefix = `tickets/${cleanUserId}/`;
+
   if (
-    !objectPath.startsWith(expectedPrefix) ||
-    objectPath.length <= expectedPrefix.length
+    !/^tickets\/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\/[A-Za-z0-9._-]+$/i.test(
+      objectPath
+    )
   ) {
     return null;
   }
+
+  const ownerUuid = objectPath.slice(
+    "tickets/".length,
+    "tickets/".length + 36
+  );
+  if (ownerUuid.toLowerCase() !== cleanUserId.toLowerCase()) {
+    return null;
+  }
+
   return objectPath;
 }
 
@@ -188,6 +228,114 @@ export async function signPrivateVaultAssetUrl(
   return trimmed;
 }
 
+export async function signPrivateVaultBatchUrls(
+  rawUrls: readonly (string | null | undefined)[],
+  expiresInSeconds = DEFAULT_SIGNED_URL_TTL_SECONDS
+): Promise<Map<string, string>> {
+  const signedMap = new Map<string, string>();
+  if (!rawUrls || rawUrls.length === 0) {
+    return signedMap;
+  }
+
+  const urlToPath = new Map<string, string>();
+  const uniquePaths: string[] = [];
+  const seenPaths = new Set<string>();
+
+  for (const raw of rawUrls) {
+    if (!raw) continue;
+    const trimmed = raw.trim();
+    if (!trimmed) continue;
+    const objectPath = extractPrivateVaultObjectPath(trimmed);
+    if (!objectPath) continue;
+    urlToPath.set(trimmed, objectPath);
+    if (!seenPaths.has(objectPath)) {
+      seenPaths.add(objectPath);
+      uniquePaths.push(objectPath);
+    }
+  }
+
+  if (uniquePaths.length === 0) {
+    return signedMap;
+  }
+
+  const admin = tryCreateAdminClient();
+  if (!admin) {
+    return signedMap;
+  }
+
+  const pathToSignedUrl = new Map<string, string>();
+  try {
+    const bucket = admin.storage.from(PRIVATE_VAULT_BUCKET) as {
+      createSignedUrls?: (
+        paths: string[],
+        expiresIn: number
+      ) => Promise<{
+        data: Array<{
+          error?: string | null;
+          path?: string | null;
+          signedUrl?: string | null;
+        }> | null;
+        error: unknown;
+      }>;
+      createSignedUrl?: (
+        path: string,
+        expiresIn: number
+      ) => Promise<{
+        data: { signedUrl?: string | null } | null;
+        error: unknown;
+      }>;
+    };
+
+    if (typeof bucket.createSignedUrls === "function") {
+      const { data, error } = await bucket.createSignedUrls(
+        uniquePaths,
+        expiresInSeconds
+      );
+      if (!error && Array.isArray(data)) {
+        data.forEach((entry, idx) => {
+          const signed =
+            typeof entry?.signedUrl === "string" && entry.signedUrl.trim()
+              ? entry.signedUrl
+              : null;
+          const resolvedPath =
+            (typeof entry?.path === "string" && entry.path) ||
+            uniquePaths[idx] ||
+            null;
+          if (!entry?.error && signed && resolvedPath) {
+            pathToSignedUrl.set(resolvedPath, signed);
+          }
+        });
+      }
+    } else if (typeof bucket.createSignedUrl === "function") {
+      await Promise.all(
+        uniquePaths.map(async (objectPath) => {
+          const { data, error } = await bucket.createSignedUrl!(
+            objectPath,
+            expiresInSeconds
+          );
+          if (!error && data?.signedUrl) {
+            pathToSignedUrl.set(objectPath, data.signedUrl);
+          }
+        })
+      );
+    }
+  } catch {
+    // Fall back safely when storage service is unreachable in unit tests
+  }
+
+  for (const [objectPath, signedUrl] of pathToSignedUrl.entries()) {
+    signedMap.set(objectPath, signedUrl);
+  }
+  for (const [trimmedUrl, objectPath] of urlToPath.entries()) {
+    const signedUrl = pathToSignedUrl.get(objectPath);
+    if (signedUrl) {
+      signedMap.set(trimmedUrl, signedUrl);
+    }
+  }
+
+  return signedMap;
+}
+
 export async function signStructuredDeliveryNoteAssets(
   rawNote: string | null | undefined
 ): Promise<string | null> {
@@ -197,8 +345,10 @@ export async function signStructuredDeliveryNoteAssets(
     return rawNote;
   }
 
-  const [signedImages, signedFiles] = await Promise.all([
-    Promise.all(parsed.images.map((imgUrl) => signPrivateVaultAssetUrl(imgUrl))),
+  const [batchImageMap, signedFiles] = await Promise.all([
+    parsed.images.length > 0
+      ? signPrivateVaultBatchUrls(parsed.images)
+      : Promise.resolve(new Map<string, string>()),
     Promise.all(
       parsed.files.map(async (f) => ({
         name: f.name,
@@ -208,6 +358,14 @@ export async function signStructuredDeliveryNoteAssets(
       }))
     ),
   ]);
+
+  const signedImages = await Promise.all(
+    parsed.images.map(async (imgUrl) => {
+      const fromBatch = batchImageMap.get(imgUrl.trim());
+      if (fromBatch) return fromBatch;
+      return signPrivateVaultAssetUrl(imgUrl);
+    })
+  );
 
   try {
     return encodeStructuredDeliveryPayload({
@@ -225,17 +383,29 @@ export async function signOrderKeysAssets(
   keys: OrderKeyRow[]
 ): Promise<OrderKeyRow[]> {
   if (keys.length === 0) return keys;
-  const needsSigning = keys.some((k) => {
-    const item = classifySingleDeliveredItem(k.key_value);
-    return item.kind === "image" || item.kind === "file";
-  });
+  const classified = keys.map((k) => ({
+    key: k,
+    single: classifySingleDeliveredItem(k.key_value),
+  }));
+  const needsSigning = classified.some(
+    ({ single }) => single.kind === "image" || single.kind === "file"
+  );
   if (!needsSigning) return keys;
 
+  const imageCandidates = classified
+    .filter(({ single }) => single.kind === "image")
+    .map(({ single }) => single.value);
+  const batchImageMap =
+    imageCandidates.length > 0
+      ? await signPrivateVaultBatchUrls(imageCandidates)
+      : new Map<string, string>();
+
   return Promise.all(
-    keys.map(async (k) => {
-      const single = classifySingleDeliveredItem(k.key_value);
+    classified.map(async ({ key: k, single }) => {
       if (single.kind === "image") {
-        const signed = await signPrivateVaultAssetUrl(single.value);
+        const signed =
+          batchImageMap.get(single.value.trim()) ??
+          (await signPrivateVaultAssetUrl(single.value));
         return signed === single.value ? k : { ...k, key_value: signed };
       }
       if (single.kind === "file") {

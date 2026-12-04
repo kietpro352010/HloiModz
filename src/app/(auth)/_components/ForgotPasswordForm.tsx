@@ -79,7 +79,7 @@ export function ForgotPasswordForm({
           • Nếu bạn đang đăng nhập và muốn tự đổi mật khẩu, hãy vào mục{" "}
           <Link
             href="/account#change-password"
-            className="font-semibold text-[var(--accent-text)] underline hover:text-violet-300"
+            className="font-semibold text-[var(--accent-text)] underline hover:text-white"
           >
             Tài khoản → Đổi mật khẩu
           </Link>
@@ -96,14 +96,14 @@ export function ForgotPasswordForm({
             • Nếu bạn chưa thể đăng nhập, hãy tạo nhanh một tài khoản phụ (10 giây) để gửi{" "}
             <Link
               href="/tickets"
-              className="font-semibold text-[var(--accent-text)] underline hover:text-violet-300"
+              className="font-semibold text-[var(--accent-text)] underline hover:text-white"
             >
               Ticket cấp lại mật khẩu
             </Link>{" "}
             hoặc xem kênh hỗ trợ mới nhất tại{" "}
             <Link
               href="/support"
-              className="font-semibold text-[var(--accent-text)] underline hover:text-violet-300"
+              className="font-semibold text-[var(--accent-text)] underline hover:text-white"
             >
               Trung tâm Hỗ trợ
             </Link>

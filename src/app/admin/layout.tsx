@@ -20,7 +20,11 @@ async function AdminGate({ children }: { children: ReactNode }) {
 
   if (!access.allowed) {
     return (
-      <main className="flex min-h-dvh items-center justify-center bg-[#09090B] px-6 py-16 text-[#FAFAFA]">
+      <main
+        id="main-content"
+        tabIndex={-1}
+        className="flex min-h-dvh items-center justify-center bg-[#09090B] px-6 py-16 text-[#FAFAFA] outline-none"
+      >
         <div
           role="alert"
           className="w-full max-w-md space-y-5 rounded-2xl border border-red-500/30 bg-[#121217] p-8 text-center"

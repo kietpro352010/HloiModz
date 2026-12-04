@@ -87,7 +87,7 @@ export function RecentSalesToast({
         {current.product_slug ? (
           <Link
             href={`/store/${current.product_slug}`}
-            className="block truncate text-[11px] text-violet-300 hover:underline"
+            className="block truncate text-[11px] text-[var(--accent-text)] hover:underline"
           >
             {current.product_name}
           </Link>
@@ -102,7 +102,7 @@ export function RecentSalesToast({
         type="button"
         onClick={handleDismiss}
         aria-label="Ẩn thông báo mua hàng"
-        className="inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-lg text-slate-400 hover:bg-white/10 hover:text-white"
+        className="-my-1 -mr-1.5 inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-lg text-slate-400 hover:bg-white/10 hover:text-white sm:h-9 sm:w-9"
       >
         <X className="h-3.5 w-3.5" aria-hidden="true" />
       </button>

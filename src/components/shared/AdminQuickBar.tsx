@@ -13,38 +13,120 @@ import {
   TicketPercent,
   Users,
   Wallet,
+  type LucideIcon,
 } from "lucide-react";
 import Link from "next/link";
-import { useState } from "react";
+import { usePathname } from "next/navigation";
+import { useMemo, useState } from "react";
 
 export interface AdminQuickBarProps {
   isStaff: boolean;
+  role?: string | null;
+  staffPermissions?: Record<string, boolean> | null;
 }
 
-const ADMIN_SHORTCUTS = [
-  { href: "/admin/appearance", label: "Giao diện & MXH", icon: Palette },
-  { href: "/admin/products", label: "Sản phẩm & Vượt link", icon: Package },
-  { href: "/admin/orders", label: "Đơn hàng", icon: ShoppingBag },
-  { href: "/admin/coupons", label: "Mã giảm giá", icon: TicketPercent },
-  { href: "/admin/tickets", label: "Ticket hỗ trợ", icon: LifeBuoy },
-  { href: "/admin/users", label: "Quản lý User", icon: Users },
-  { href: "/admin/transactions", label: "Duyệt nạp", icon: Wallet },
-  { href: "/admin/settings", label: "Logo & Cài đặt", icon: Settings },
-  { href: "/admin", label: "Dashboard", icon: LayoutDashboard },
-] as const;
+interface AdminShortcutItem {
+  href: string;
+  label: string;
+  icon: LucideIcon;
+  requiredAnyPermissions?: readonly string[];
+}
 
-export function AdminQuickBar({ isStaff }: AdminQuickBarProps) {
+const ADMIN_SHORTCUTS: readonly AdminShortcutItem[] = [
+  {
+    href: "/admin/appearance",
+    label: "Giao diện & MXH",
+    icon: Palette,
+    requiredAnyPermissions: ["manage_theme", "manage_music"],
+  },
+  {
+    href: "/admin/products",
+    label: "Sản phẩm & Kho Key",
+    icon: Package,
+    requiredAnyPermissions: ["manage_products", "manage_keys", "manage_reviews"],
+  },
+  {
+    href: "/admin/orders",
+    label: "Đơn hàng",
+    icon: ShoppingBag,
+    requiredAnyPermissions: ["manage_orders"],
+  },
+  {
+    href: "/admin/coupons",
+    label: "Mã giảm giá",
+    icon: TicketPercent,
+    requiredAnyPermissions: ["manage_products"],
+  },
+  {
+    href: "/admin/tickets",
+    label: "Ticket hỗ trợ",
+    icon: LifeBuoy,
+    requiredAnyPermissions: ["manage_orders", "manage_tickets"],
+  },
+  {
+    href: "/admin/users",
+    label: "Quản lý User",
+    icon: Users,
+    requiredAnyPermissions: ["manage_users"],
+  },
+  {
+    href: "/admin/transactions",
+    label: "Duyệt nạp",
+    icon: Wallet,
+    requiredAnyPermissions: ["manage_deposits"],
+  },
+  {
+    href: "/admin/settings",
+    label: "Logo & Cài đặt",
+    icon: Settings,
+    requiredAnyPermissions: ["manage_settings"],
+  },
+  {
+    href: "/admin",
+    label: "Dashboard",
+    icon: LayoutDashboard,
+  },
+];
+
+export function AdminQuickBar({
+  isStaff,
+  role = null,
+  staffPermissions = null,
+}: AdminQuickBarProps) {
+  const pathname = usePathname();
   const [mobileExpanded, setMobileExpanded] = useState(false);
   const [desktopCollapsed, setDesktopCollapsed] = useState(true);
+
+  const visibleShortcuts = useMemo(() => {
+    if (role === "admin" || (role === null && !staffPermissions)) {
+      return ADMIN_SHORTCUTS;
+    }
+    const perms =
+      staffPermissions && typeof staffPermissions === "object"
+        ? staffPermissions
+        : {};
+    return ADMIN_SHORTCUTS.filter((item) => {
+      if (!item.requiredAnyPermissions || item.requiredAnyPermissions.length === 0) {
+        return true;
+      }
+      return item.requiredAnyPermissions.some((key) => perms[key] === true);
+    });
+  }, [role, staffPermissions]);
 
   if (!isStaff) {
     return null;
   }
 
+  const isProductDetailRoute = Boolean(
+    pathname?.startsWith("/store/") && pathname !== "/store"
+  );
+
   return (
     <aside
       aria-label="Thanh công cụ nhanh quản trị viên"
-      className="fixed bottom-4 left-4 z-40 max-w-[calc(100vw-2rem)] print:hidden"
+      className={`fixed left-4 ${
+        isProductDetailRoute ? "bottom-[4.75rem]" : "bottom-4"
+      } z-40 max-w-[calc(100vw-2rem)] sm:bottom-4 print:hidden`}
     >
       {/* Mobile expanded drawer */}
       {mobileExpanded && (
@@ -52,12 +134,12 @@ export function AdminQuickBar({ isStaff }: AdminQuickBarProps) {
           aria-label="Lối tắt quản trị di động"
           className="mb-2 grid grid-cols-2 gap-1.5 rounded-2xl border border-white/[0.1] bg-[var(--bg-secondary)]/95 p-2 shadow-2xl sm:hidden"
         >
-          {ADMIN_SHORTCUTS.map((item) => (
+          {visibleShortcuts.map((item) => (
             <Link
               key={item.href}
               href={item.href}
               onClick={() => setMobileExpanded(false)}
-              className="inline-flex min-h-9 items-center gap-1.5 rounded-xl border border-white/[0.08] bg-[var(--bg-primary)] px-2.5 py-1.5 text-xs font-medium text-zinc-200 transition-colors hover:border-[var(--accent-primary)]/50 hover:text-white"
+              className="inline-flex min-h-10 items-center gap-1.5 rounded-xl border border-white/[0.08] bg-[var(--bg-primary)] px-2.5 py-1.5 text-xs font-medium text-zinc-200 transition-colors hover:border-[var(--accent-primary)]/50 hover:text-white"
             >
               <item.icon className="h-3.5 w-3.5 shrink-0 text-[var(--accent-primary)]" aria-hidden="true" />
               <span className="truncate">{item.label}</span>
@@ -66,10 +148,10 @@ export function AdminQuickBar({ isStaff }: AdminQuickBarProps) {
         </nav>
       )}
 
-      <div className="inline-flex flex-wrap items-center gap-1.5 rounded-full border border-white/[0.12] bg-[var(--bg-secondary)]/95 p-1 shadow-xl shadow-black/60">
+      <div className="inline-flex max-w-[calc(100vw-9.5rem)] flex-wrap items-center gap-1.5 rounded-2xl border border-white/[0.12] bg-[var(--bg-secondary)]/95 p-1 shadow-xl shadow-black/60">
         <Link
           href="/admin"
-          className="inline-flex h-7 items-center gap-1.5 rounded-full bg-[var(--accent-primary)]/15 px-2.5 text-[11px] font-semibold text-violet-200 transition hover:bg-[var(--accent-primary)]/25"
+          className="inline-flex h-7 items-center gap-1.5 rounded-full bg-[var(--accent-primary)]/15 px-2.5 text-[11px] font-semibold text-[var(--accent-text)] transition hover:bg-[var(--accent-primary)]/25"
         >
           <ShieldCheck className="h-3.5 w-3.5 text-[var(--accent-primary)]" aria-hidden="true" />
           <span>Quản trị</span>
@@ -77,8 +159,11 @@ export function AdminQuickBar({ isStaff }: AdminQuickBarProps) {
 
         {/* Desktop shortcuts (collapsible) */}
         {!desktopCollapsed && (
-          <nav aria-label="Lối tắt quản trị" className="hidden items-center gap-1 sm:flex">
-            {ADMIN_SHORTCUTS.map((item) => (
+          <nav
+            aria-label="Lối tắt quản trị"
+            className="hidden max-w-[calc(100vw-10rem)] flex-wrap items-center gap-1 sm:flex"
+          >
+            {visibleShortcuts.map((item) => (
               <Link
                 key={item.href}
                 href={item.href}

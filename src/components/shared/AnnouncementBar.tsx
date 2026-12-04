@@ -105,11 +105,11 @@ export function AnnouncementBar({
         className="pointer-events-none absolute inset-0 bg-gradient-to-r from-[var(--accent-primary)]/12 via-transparent to-[var(--accent-secondary)]/12"
       />
       <div className="relative mx-auto flex max-w-6xl items-center justify-between gap-2 px-3 py-1 sm:gap-3 sm:px-6 sm:py-2">
-        <div className="flex min-w-0 flex-1 items-center gap-2 sm:gap-2.5 sm:justify-center">
+        <div className="flex min-w-0 flex-1 items-center gap-2 overflow-hidden pr-1 sm:gap-2.5 sm:justify-center sm:pr-0">
           {trimmedBadge && (
-            <span className="inline-flex shrink-0 items-center gap-1 rounded-md border border-[var(--accent-primary)]/40 bg-[var(--accent-primary)]/20 px-2 py-0.5 font-mono text-[10px] font-semibold uppercase tracking-wider text-purple-100">
-              <Sparkles className="h-3 w-3 text-[var(--accent-text)]" aria-hidden="true" />
-              <span>{trimmedBadge}</span>
+            <span className="hidden min-[360px]:inline-flex max-w-[9.5rem] shrink-0 items-center gap-1 overflow-hidden rounded-md border border-[var(--accent-primary)]/40 bg-[var(--accent-primary)]/20 px-2 py-0.5 font-mono text-[10px] font-semibold uppercase tracking-wider text-[var(--accent-text)] sm:max-w-none">
+              <Sparkles className="h-3 w-3 shrink-0 text-[var(--accent-text)]" aria-hidden="true" />
+              <span className="truncate">{trimmedBadge}</span>
             </span>
           )}
 
@@ -119,9 +119,9 @@ export function AnnouncementBar({
                 href={safeHref}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="group inline-flex min-h-11 min-w-0 items-center gap-1.5 font-medium text-slate-100 transition-colors hover:text-white sm:min-h-0"
+                className="group inline-flex min-h-11 min-w-0 flex-1 items-center gap-1.5 overflow-hidden font-medium text-slate-100 transition-colors hover:text-white sm:min-h-0 sm:flex-initial"
               >
-                <span className="truncate sm:whitespace-normal sm:text-center">{trimmedText}</span>
+                <span className="min-w-0 flex-1 truncate sm:flex-initial sm:whitespace-normal sm:text-center">{trimmedText}</span>
                 <ArrowRight
                   className="h-3.5 w-3.5 shrink-0 text-[var(--accent-text)] transition-transform group-hover:translate-x-0.5"
                   aria-hidden="true"
@@ -130,9 +130,9 @@ export function AnnouncementBar({
             ) : (
               <Link
                 href={safeHref}
-                className="group inline-flex min-h-11 min-w-0 items-center gap-1.5 font-medium text-slate-100 transition-colors hover:text-white sm:min-h-0"
+                className="group inline-flex min-h-11 min-w-0 flex-1 items-center gap-1.5 overflow-hidden font-medium text-slate-100 transition-colors hover:text-white sm:min-h-0 sm:flex-initial"
               >
-                <span className="truncate sm:whitespace-normal sm:text-center">{trimmedText}</span>
+                <span className="min-w-0 flex-1 truncate sm:flex-initial sm:whitespace-normal sm:text-center">{trimmedText}</span>
                 <ArrowRight
                   className="h-3.5 w-3.5 shrink-0 text-[var(--accent-text)] transition-transform group-hover:translate-x-0.5"
                   aria-hidden="true"
@@ -140,7 +140,7 @@ export function AnnouncementBar({
               </Link>
             )
           ) : (
-            <p className="truncate font-medium text-slate-100">{trimmedText}</p>
+            <p className="min-w-0 flex-1 truncate font-medium text-slate-100 sm:flex-initial">{trimmedText}</p>
           )}
         </div>
 

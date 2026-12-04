@@ -17,6 +17,7 @@ import {
   getMaskedBankWebhookStatus,
   getMaskedZaloPayStatus,
 } from "@/lib/admin/audit";
+import { getCachedAdminPendingCounts } from "@/lib/admin/pending-counts";
 import { evaluateStaffAccess, getAdminPageAccessOrRedirect } from "@/lib/auth/guards";
 import { formatAccountHandle } from "@/lib/auth/username";
 import { tryCreateClient } from "@/lib/supabase/server";
@@ -94,6 +95,7 @@ async function TransactionsAdminContent({
     "manage_deposits"
   ).ok;
   const canUsers = evaluateStaffAccess(access.ctx.profile, "manage_users").ok;
+  const canKeys = evaluateStaffAccess(access.ctx.profile, "manage_keys").ok;
   const canLedger = canDeposits || canUsers;
   const canAudit = isOwnerAdmin;
 
@@ -160,7 +162,7 @@ async function TransactionsAdminContent({
     );
   }
 
-  const q = readParam(params, "q").slice(0, 100);
+  const q = (readParam(params, "q") || readParam(params, "search")).slice(0, 100);
   const rawStatus = readParam(params, "status");
   const statusFilter: string =
     activeTab === "orders"
@@ -225,6 +227,7 @@ async function TransactionsAdminContent({
         const escaped = `"%${escapeIlikePattern(q)}%"`;
         const orParts = [
           `order_code.ilike.${escaped}`,
+          `batch_code.ilike.${escaped}`,
           `customer_note.ilike.${escaped}`,
         ];
         if (matchedUserIds.length > 0) {
@@ -585,6 +588,7 @@ async function TransactionsAdminContent({
   const clientKey = `${activeTab}|${q}|${statusFilter}|${txTypeFilter}|${clamped.page}`;
   const bankWebhookStatus = getMaskedBankWebhookStatus();
   const zaloPayStatus = getMaskedZaloPayStatus();
+  const pendingCounts = await getCachedAdminPendingCounts(canOrders, canDeposits);
 
   return (
     <TransactionsAdminClient
@@ -597,7 +601,15 @@ async function TransactionsAdminContent({
       totalPages={clamped.totalPages ?? 1}
       totalItems={totalCount}
       isOwnerAdmin={isOwnerAdmin}
-      permissions={{ canOrders, canDeposits, canLedger, canAudit }}
+      permissions={{
+        canOrders,
+        canDeposits,
+        canLedger,
+        canAudit,
+        canUsers,
+        canKeys,
+      }}
+      pendingCounts={pendingCounts}
       bankWebhookConfigured={bankWebhookStatus.configured}
       zaloPayConfigured={zaloPayStatus.configured}
       orders={orders}

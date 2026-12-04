@@ -239,6 +239,69 @@ export function AppearanceAdminClient({
     Boolean(initialSettings.music_widget_enabled)
   );
 
+  const initialSnapshotJson = useMemo(
+    () =>
+      JSON.stringify({
+        theme: initialSettings.theme,
+        announcement: initialSettings.announcement,
+        global_announcement: initialSettings.global_announcement,
+        hero: initialSettings.hero,
+        character_slots: initialSettings.character_slots,
+        homepage_sections: initialSettings.homepage_sections,
+        storefront_content: initialSettings.storefront_content,
+        support: initialSettings.support,
+        faq_items: initialSettings.faq_items,
+        music_widget_enabled: Boolean(initialSettings.music_widget_enabled),
+      }),
+    [initialSettings]
+  );
+  const [savedSnapshotJson, setSavedSnapshotJson] = useState(initialSnapshotJson);
+  const [prevInitialSnapshotJson, setPrevInitialSnapshotJson] =
+    useState(initialSnapshotJson);
+  if (prevInitialSnapshotJson !== initialSnapshotJson) {
+    setPrevInitialSnapshotJson(initialSnapshotJson);
+    setSavedSnapshotJson(initialSnapshotJson);
+  }
+
+  const currentSnapshotJson = useMemo(
+    () =>
+      JSON.stringify({
+        theme,
+        announcement,
+        global_announcement: globalAnnouncement,
+        hero,
+        character_slots: slots,
+        homepage_sections: sections,
+        storefront_content: storefrontContent,
+        support,
+        faq_items: faqItems,
+        music_widget_enabled: musicWidgetEnabled,
+      }),
+    [
+      theme,
+      announcement,
+      globalAnnouncement,
+      hero,
+      slots,
+      sections,
+      storefrontContent,
+      support,
+      faqItems,
+      musicWidgetEnabled,
+    ]
+  );
+  const isAppearanceDirty = currentSnapshotJson !== savedSnapshotJson;
+
+  useEffect(() => {
+    if (!isAppearanceDirty || typeof window === "undefined") return;
+    const handleBeforeUnload = (e: BeforeUnloadEvent) => {
+      e.preventDefault();
+      e.returnValue = "";
+    };
+    window.addEventListener("beforeunload", handleBeforeUnload);
+    return () => window.removeEventListener("beforeunload", handleBeforeUnload);
+  }, [isAppearanceDirty]);
+
   type AppearanceTabKey = "theme" | "hero" | "alerts" | "content" | "music";
   const [activeTab, setActiveTab] = useState<AppearanceTabKey>(
     canTheme ? "theme" : "music"
@@ -292,7 +355,10 @@ export function AppearanceAdminClient({
         music_widget_enabled: musicWidgetEnabled,
       });
       setFeedback({ type: res.ok ? "success" : "error", text: res.message });
-      if (res.ok) router.refresh();
+      if (res.ok) {
+        setSavedSnapshotJson(currentSnapshotJson);
+        router.refresh();
+      }
     });
   };
 
@@ -3115,7 +3181,10 @@ export function AppearanceAdminClient({
         is_active: !track.is_active,
       });
       setFeedback({ type: res.ok ? "success" : "error", text: res.message });
-      if (res.ok) router.refresh();
+      if (res.ok) {
+        setSavedSnapshotJson(currentSnapshotJson);
+        router.refresh();
+      }
     });
   };
 
@@ -3429,14 +3498,21 @@ export function AppearanceAdminClient({
 
       <AdminDialog
         open={trackModalOpen}
-        onClose={() => setTrackModalOpen(false)}
+        onClose={() => {
+          setTrackModalOpen(false);
+          setFeedback((prev) => (prev?.type === "error" ? null : prev));
+        }}
         disableBackdropClose={isPending}
         maxWidthClassName="max-w-lg"
         title={trackForm.id ? "Chỉnh sửa bài hát" : "Thêm bài hát mới"}
       >
         <form onSubmit={handleSaveTrack} className="space-y-4 text-xs">
           {feedback?.type === "error" && (
-            <AdminFeedbackBanner feedback={feedback} onDismiss={() => setFeedback(null)} />
+            <AdminFeedbackBanner
+              feedback={feedback}
+              onDismiss={() => setFeedback(null)}
+              inlineOnly
+            />
           )}
           <div className="grid gap-3 sm:grid-cols-2">
             <div className="space-y-1">
@@ -3572,7 +3648,10 @@ export function AppearanceAdminClient({
           <div className="flex justify-end gap-2 border-t border-white/10 pt-3">
             <button
               type="button"
-              onClick={() => setTrackModalOpen(false)}
+              onClick={() => {
+                setTrackModalOpen(false);
+                setFeedback((prev) => (prev?.type === "error" ? null : prev));
+              }}
               className="rounded-xl border border-white/10 px-4 py-2 text-slate-300"
             >
               Hủy
@@ -3590,9 +3669,14 @@ export function AppearanceAdminClient({
 
       <AdminConfirmDialog
         open={Boolean(deleteTrackTarget)}
-        onClose={() => setDeleteTrackTarget(null)}
+        onClose={() => {
+          setDeleteTrackTarget(null);
+          setFeedback((prev) => (prev?.type === "error" ? null : prev));
+        }}
         onConfirm={handleConfirmDeleteTrack}
         title="Xóa bài hát khỏi danh sách phát"
+        feedback={feedback?.type === "error" ? feedback : null}
+        onDismissFeedback={() => setFeedback(null)}
         description={
           deleteTrackTarget ? (
             <p>

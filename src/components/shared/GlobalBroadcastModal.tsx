@@ -133,7 +133,7 @@ const LEVEL_STYLES: Record<
   promo: {
     badgeLabel: "Ưu đãi & Sự kiện",
     badgeClass:
-      "border-[var(--accent-primary)]/45 bg-[var(--accent-primary)]/20 text-purple-100",
+      "border-[var(--accent-primary)]/45 bg-[var(--accent-primary)]/20 text-[var(--accent-text)]",
     accentBorderClass: "border-[var(--accent-primary)]/45",
     headerGlowClass:
       "from-[var(--accent-primary)]/20 via-transparent to-[var(--accent-secondary)]/15",
@@ -248,13 +248,37 @@ export function GlobalBroadcastModal({
   useEffect(() => {
     if (!isRenderable) return;
 
+    let delayTimer: number | null = null;
+    let idleHandle: number | null = null;
+    const winWithIdle = window as Window & {
+      requestIdleCallback?: (
+        cb: () => void,
+        opts?: { timeout: number }
+      ) => number;
+      cancelIdleCallback?: (id: number) => void;
+    };
+
     if (pathname === "/") {
       const currentToken = buildAnnouncementDismissToken(
         { title: trimmedTitle, content_md: trimmedContent, frequency },
         getVnTodayKey()
       );
       if (readDismissedToken(frequency) !== currentToken) {
-        openModal();
+        const scheduleOpen = () => {
+          delayTimer = window.setTimeout(() => {
+            if (readDismissedToken(frequency) !== currentToken) {
+              openModal();
+            }
+          }, 180);
+        };
+
+        if (typeof winWithIdle.requestIdleCallback === "function") {
+          idleHandle = winWithIdle.requestIdleCallback(scheduleOpen, {
+            timeout: 800,
+          });
+        } else {
+          scheduleOpen();
+        }
       }
     }
 
@@ -264,6 +288,15 @@ export function GlobalBroadcastModal({
 
     window.addEventListener(GLOBAL_BROADCAST_OPEN_EVENT, handleManualOpen);
     return () => {
+      if (
+        idleHandle !== null &&
+        typeof winWithIdle.cancelIdleCallback === "function"
+      ) {
+        winWithIdle.cancelIdleCallback(idleHandle);
+      }
+      if (delayTimer !== null) {
+        window.clearTimeout(delayTimer);
+      }
       window.removeEventListener(GLOBAL_BROADCAST_OPEN_EVENT, handleManualOpen);
     };
   }, [
@@ -339,7 +372,7 @@ export function GlobalBroadcastModal({
               type="button"
               onClick={dismissAndClose}
               aria-label="Đóng thông báo"
-              className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-white/10 bg-[var(--bg-primary)] text-slate-300 transition-colors hover:border-white/25 hover:text-white"
+              className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border border-white/10 bg-[var(--bg-primary)] text-slate-300 transition-colors hover:border-white/25 hover:text-white sm:h-9 sm:w-9"
             >
               <X className="h-4 w-4" aria-hidden="true" />
             </button>
@@ -362,7 +395,7 @@ export function GlobalBroadcastModal({
                 target="_blank"
                 rel="noopener noreferrer"
                 onClick={dismissAndClose}
-                className="inline-flex min-h-10 items-center gap-1.5 rounded-xl border border-[var(--accent-primary)]/40 bg-[var(--accent-primary)]/20 px-4 py-2 text-xs font-semibold text-purple-100 transition-colors hover:bg-[var(--accent-primary)]/30"
+                className="inline-flex min-h-10 items-center gap-1.5 rounded-xl border border-[var(--accent-primary)]/40 bg-[var(--accent-primary)]/20 px-4 py-2 text-xs font-semibold text-zinc-100 transition-colors hover:bg-[var(--accent-primary)]/30"
               >
                 <span>{trimmedCtaLabel}</span>
                 <ExternalLink className="h-3.5 w-3.5" aria-hidden="true" />
@@ -371,7 +404,7 @@ export function GlobalBroadcastModal({
               <Link
                 href={safeCtaHref}
                 onClick={dismissAndClose}
-                className="inline-flex min-h-10 items-center gap-1.5 rounded-xl border border-[var(--accent-primary)]/40 bg-[var(--accent-primary)]/20 px-4 py-2 text-xs font-semibold text-purple-100 transition-colors hover:bg-[var(--accent-primary)]/30"
+                className="inline-flex min-h-10 items-center gap-1.5 rounded-xl border border-[var(--accent-primary)]/40 bg-[var(--accent-primary)]/20 px-4 py-2 text-xs font-semibold text-zinc-100 transition-colors hover:bg-[var(--accent-primary)]/30"
               >
                 <span>{trimmedCtaLabel}</span>
                 <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />

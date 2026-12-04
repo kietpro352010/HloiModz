@@ -16,6 +16,7 @@ import {
 } from "lucide-react";
 import Image from "next/image";
 import Link from "next/link";
+import { useEffect, useState } from "react";
 import { AddToCartButton } from "@/components/store/AddToCartButton";
 import { ProductQuickViewButton } from "@/components/store/ProductQuickViewModal";
 import { SaveProductButton } from "@/components/store/SaveProductButton";
@@ -45,6 +46,36 @@ export function ProductCard({
   categoryName,
   referenceNowMs,
 }: ProductCardProps) {
+  const [clientNowMs, setClientNowMs] = useState<number | undefined>(undefined);
+
+  useEffect(() => {
+    if (
+      typeof product.flash_sale_price !== "number" ||
+      !product.flash_sale_ends_at
+    ) {
+      return;
+    }
+    const endMs = Date.parse(product.flash_sale_ends_at);
+    if (Number.isNaN(endMs)) return;
+
+    const initTimer = window.setTimeout(() => {
+      setClientNowMs(Date.now());
+    }, 0);
+
+    let expireTimer: number | null = null;
+    const remaining = endMs - Date.now();
+    if (remaining > 0 && remaining <= 86_400_000) {
+      expireTimer = window.setTimeout(() => {
+        setClientNowMs(Date.now());
+      }, remaining + 60);
+    }
+
+    return () => {
+      window.clearTimeout(initTimer);
+      if (expireTimer !== null) window.clearTimeout(expireTimer);
+    };
+  }, [product.flash_sale_ends_at, product.flash_sale_price]);
+
   const mode = product.product_mode ?? "paid_auto";
   const opStatus = product.operational_status ?? "working";
   const isMaintenance = opStatus === "maintenance";
@@ -78,7 +109,7 @@ export function ProductCard({
   const resolvedPrice = resolveEffectiveUnitPriceClient(
     product,
     1,
-    referenceNowMs
+    clientNowMs ?? referenceNowMs
   );
   const displayPrice = resolvedPrice.unitPrice;
   const strikePrice = resolvedPrice.isFlashSaleActive

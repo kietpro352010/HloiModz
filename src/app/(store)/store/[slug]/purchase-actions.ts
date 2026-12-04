@@ -332,3 +332,60 @@ export async function pollCheckoutWalletStatusAction(
     bankWebhookConfigured: bankWebhookOn,
   };
 }
+
+export async function updatePendingDepositCheckoutIntentAction(
+  depositId: string,
+  checkoutIntent: Json | null
+): Promise<{ ok: boolean; error?: string }> {
+  const parsedId = z.string().uuid().safeParse(depositId);
+  if (!parsedId.success) {
+    return { ok: false, error: "Mã giao dịch nạp chờ không hợp lệ." };
+  }
+
+  if (checkoutIntent !== null) {
+    if (typeof checkoutIntent !== "object" || Array.isArray(checkoutIntent)) {
+      return { ok: false, error: "Dữ liệu đơn hàng đính kèm không hợp lệ." };
+    }
+    if (JSON.stringify(checkoutIntent).length > 8192) {
+      return { ok: false, error: "Dữ liệu đơn hàng đính kèm vượt quá giới hạn." };
+    }
+  }
+
+  let userId: string;
+  try {
+    const ctx = await requireUser();
+    userId = ctx.userId;
+  } catch (err) {
+    if (err instanceof AuthorizationError) {
+      return { ok: false, error: err.message };
+    }
+    return { ok: false, error: "Vui lòng đăng nhập để đồng bộ đơn nạp." };
+  }
+
+  const rl = await checkRateLimit("status", `sync-intent:uid:${userId}`);
+  if (!rl.allowed) {
+    return {
+      ok: false,
+      error: "Bạn cập nhật thông tin quá nhanh. Vui lòng thử lại sau giây lát.",
+    };
+  }
+
+  const supabase = await tryCreateClient();
+  if (!supabase) {
+    return { ok: false, error: "Chưa cấu hình máy chủ dữ liệu." };
+  }
+
+  const { error } = await supabase.rpc(
+    "update_pending_deposit_checkout_intent",
+    {
+      p_deposit_id: parsedId.data,
+      p_checkout_intent: checkoutIntent,
+    }
+  );
+
+  if (error) {
+    return { ok: false, error: mapRpcErrorToVietnamese(error) };
+  }
+
+  return { ok: true };
+}

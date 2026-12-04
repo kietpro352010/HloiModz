@@ -150,7 +150,7 @@ export function HomeLoopMarquee({
                   className="inline-flex items-center gap-1.5 rounded-full border border-white/10 bg-[var(--bg-primary)] px-3 py-1 text-xs text-zinc-200 transition hover:border-[var(--accent-primary)]/45 hover:text-white"
                 >
                   {item.badge && (
-                    <span className="rounded bg-[var(--accent-primary)]/20 px-1.5 py-0.5 font-mono text-[10px] font-bold text-violet-200">
+                    <span className="rounded bg-[var(--accent-primary)]/20 px-1.5 py-0.5 font-mono text-[10px] font-bold text-[var(--accent-text)]">
                       {item.badge}
                     </span>
                   )}

@@ -6,6 +6,7 @@ import {
   parseBankWebhookPayload,
   verifyBankWebhookAuth,
 } from "@/lib/payments/bank-webhook";
+import { handleCheckoutIntentSideEffects } from "@/lib/payments/checkout-intent-side-effects";
 import { tryCreateAdminClient } from "@/lib/supabase/admin";
 import type { Json } from "@/lib/supabase/types";
 import { runAfterResponse } from "@/lib/utils/after-response";
@@ -192,7 +193,22 @@ export async function POST(request: NextRequest) {
       continue;
     }
 
-    const rows = candidateRows ?? [];
+    const codeOrder = new Map(
+      event.codes.map((code, index) => [code.toUpperCase(), index])
+    );
+    const rows = [...(candidateRows ?? [])].sort((a, b) => {
+      const rankA =
+        codeOrder.get((a.transfer_note ?? "").toUpperCase()) ?? 999;
+      const rankB =
+        codeOrder.get((b.transfer_note ?? "").toUpperCase()) ?? 999;
+      if (rankA !== rankB) return rankA - rankB;
+      const timeA = a.created_at ? new Date(a.created_at).getTime() : 0;
+      const timeB = b.created_at ? new Date(b.created_at).getTime() : 0;
+      if (Number.isFinite(timeA) && Number.isFinite(timeB) && timeB !== timeA) {
+        return timeB - timeA;
+      }
+      return 0;
+    });
     if (rows.length === 0) {
       await recordUnmatchedTransferAndAlert(admin, event, "deposit_not_found");
       results.push({
@@ -218,7 +234,16 @@ export async function POST(request: NextRequest) {
 
     if (!pendingDeposit) {
       const paidDeposit = rows.find((row) => row.status === "paid");
-      if (!paidDeposit) {
+      if (paidDeposit) {
+        if (paidDeposit.zp_trans_id !== event.bankRef) {
+          await recordUnmatchedTransferAndAlert(
+            admin,
+            event,
+            "paid_deposit_reused_transfer_note",
+            { depositId: paidDeposit.id, userId: paidDeposit.user_id }
+          );
+        }
+      } else {
         await recordUnmatchedTransferAndAlert(
           admin,
           event,
@@ -312,6 +337,7 @@ export async function POST(request: NextRequest) {
       already_paid?: boolean;
       requested_amount?: number;
       amount_diff?: number;
+      checkout_intent_outcome?: unknown;
     } | null;
     const alreadyPaid = rpcData?.already_paid === true;
     if (!alreadyPaid) {
@@ -324,16 +350,24 @@ export async function POST(request: NextRequest) {
             ? ` (Chuyển thiếu ${Math.abs(diff).toLocaleString("vi-VN")} ₫)`
             : "";
 
-      runAfterResponse(() =>
-        dispatchAdminAlert({
+      runAfterResponse(async () => {
+        await dispatchAdminAlert({
           kind: "deposit",
           title: `Nạp ví tự động +${event.amount.toLocaleString("vi-VN")} ₫${diffTag}`,
           lines: [
             `Kênh: ${event.provider.toUpperCase()} • Mã CK: ${pendingDeposit.transfer_note ?? pendingDeposit.app_trans_id}`,
             `Ref: ${event.bankRef}`,
           ],
-        })
-      );
+        });
+        await handleCheckoutIntentSideEffects(
+          rpcData?.checkout_intent_outcome,
+          {
+            source: `Webhook ${event.provider.toUpperCase()}`,
+            depositId: pendingDeposit.id,
+            amount: event.amount,
+          }
+        );
+      });
     }
 
     results.push({

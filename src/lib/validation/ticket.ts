@@ -38,7 +38,24 @@ function isSafeHttpsAttachmentUrl(value: string): boolean {
   if (/[\u0000-\u001F\u007F\\]/.test(value)) return false;
   try {
     const parsed = new URL(value);
-    return parsed.protocol === "https:";
+    if (parsed.protocol !== "https:") return false;
+    if (parsed.username || parsed.password) return false;
+    const decodedPath = decodeURIComponent(parsed.pathname);
+    if (
+      decodedPath.includes("%") ||
+      decodedPath.includes("..") ||
+      decodedPath.includes("\\") ||
+      decodedPath.includes("//") ||
+      /[\u0000-\u001F\u007F]/.test(decodedPath)
+    ) {
+      return false;
+    }
+    if (/\/private-vault(?:\/|$)/i.test(decodedPath)) {
+      return /^\/storage\/v1\/(?:object|render\/image)\/(?:authenticated|sign)\/private-vault\/tickets\/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\/[A-Za-z0-9._-]+$/i.test(
+        decodedPath
+      );
+    }
+    return true;
   } catch {
     return false;
   }
@@ -46,6 +63,10 @@ function isSafeHttpsAttachmentUrl(value: string): boolean {
 
 export const SafeTicketAttachmentSchema = z
   .string()
+  .refine(
+    (raw) => !/[\u0000-\u001F\u007F\\]/.test(raw),
+    "Link ảnh / bằng chứng chứa ký tự điều khiển không hợp lệ."
+  )
   .trim()
   .max(500, "Link ảnh bằng chứng tối đa 500 ký tự.")
   .refine(

@@ -11,9 +11,12 @@ import {
 } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
+import { useEffect, useState } from "react";
 import { logoutAction } from "@/app/(auth)/actions";
 import type { UserRole } from "@/lib/supabase/types";
 import { cn } from "@/lib/utils/cn";
+
+const WALLET_BALANCE_SYNC_EVENT = "hloi:wallet-balance-sync";
 
 export interface MemberSidebarProps {
   username: string;
@@ -47,6 +50,65 @@ export function MemberSidebar({
 }: MemberSidebarProps) {
   const pathname = usePathname();
   const cleanFullName = fullName?.trim() || null;
+  const [walletOverride, setWalletOverride] = useState<{
+    baseBalance: number;
+    baseBonus: number;
+    balance: number;
+    bonusBalance: number;
+  } | null>(null);
+
+  const liveBalance =
+    walletOverride &&
+    walletOverride.baseBalance === balance &&
+    walletOverride.baseBonus === bonusBalance
+      ? walletOverride.balance
+      : balance;
+  const liveBonusBalance =
+    walletOverride &&
+    walletOverride.baseBalance === balance &&
+    walletOverride.baseBonus === bonusBalance
+      ? walletOverride.bonusBalance
+      : bonusBalance;
+
+  useEffect(() => {
+    const handleWalletSync = (event: Event) => {
+      const custom = event as CustomEvent<{
+        balance?: unknown;
+        bonusBalance?: unknown;
+      }>;
+      const detail = custom.detail;
+      if (detail && typeof detail === "object") {
+        setWalletOverride((prev) => {
+          const currentBal =
+            prev &&
+            prev.baseBalance === balance &&
+            prev.baseBonus === bonusBalance
+              ? prev.balance
+              : balance;
+          const currentBonus =
+            prev &&
+            prev.baseBalance === balance &&
+            prev.baseBonus === bonusBalance
+              ? prev.bonusBalance
+              : bonusBalance;
+          return {
+            baseBalance: balance,
+            baseBonus: bonusBalance,
+            balance:
+              typeof detail.balance === "number" ? detail.balance : currentBal,
+            bonusBalance:
+              typeof detail.bonusBalance === "number"
+                ? detail.bonusBalance
+                : currentBonus,
+          };
+        });
+      }
+    };
+    window.addEventListener(WALLET_BALANCE_SYNC_EVENT, handleWalletSync);
+    return () => {
+      window.removeEventListener(WALLET_BALANCE_SYNC_EVENT, handleWalletSync);
+    };
+  }, [balance, bonusBalance]);
 
   return (
     <aside
@@ -151,11 +213,11 @@ export function MemberSidebar({
         <div className="rounded-xl border border-white/[0.08] bg-[var(--bg-primary)]/85 p-3.5">
           <p className="text-[11px] font-medium text-zinc-400">Số dư ví khả dụng</p>
           <p className="mt-1 font-mono text-lg font-bold text-[var(--text-primary)] tabular-nums">
-            {balance.toLocaleString("vi-VN")} ₫
+            {liveBalance.toLocaleString("vi-VN")} ₫
           </p>
-          {bonusBalance > 0 && (
+          {liveBonusBalance > 0 && (
             <p className="mt-0.5 text-[11px] text-emerald-300 tabular-nums">
-              Thưởng khuyến mãi: {bonusBalance.toLocaleString("vi-VN")} ₫
+              Thưởng khuyến mãi: {liveBonusBalance.toLocaleString("vi-VN")} ₫
             </p>
           )}
           <Link

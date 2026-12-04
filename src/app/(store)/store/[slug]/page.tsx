@@ -13,7 +13,6 @@ import {
   ShieldCheck,
   ShoppingBag,
   Star,
-  Tag,
   TicketPercent,
   Wallet,
   Wrench,
@@ -29,7 +28,7 @@ import { ErrorState } from "@/components/shared/ErrorState";
 import { MarkdownContent } from "@/components/shared/MarkdownContent";
 import { PageSectionSkeleton } from "@/components/shared/PageSectionSkeleton";
 import { AddToCartButton } from "@/components/store/AddToCartButton";
-import { FlashSaleCountdown } from "@/components/store/FlashSaleCountdown";
+import { ProductDetailPriceHeader } from "@/components/store/FlashSaleCountdown";
 import { FreeProductClaimBox } from "@/components/store/FreeProductClaimBox";
 import { ProductCard } from "@/components/store/ProductCard";
 import {
@@ -39,7 +38,10 @@ import {
   resolveBuyerProductSpecs,
 } from "@/lib/utils/product-media";
 import { ProductGallery } from "@/components/store/ProductGallery";
-import { PurchaseModal } from "@/components/store/PurchaseModal";
+import {
+  PurchaseModal,
+  VolumeTierQuickSelect,
+} from "@/components/store/PurchaseModal";
 import { StickyMobileBuyBar } from "@/components/store/StickyMobileBuyBar";
 import {
   RecentlyViewedSection,
@@ -249,15 +251,16 @@ async function ProductDetailContent({
           ? finiteStock === null || finiteStock >= 1
           : product.available_keys >= 1 || allowPreorder)
       : product.is_on_sale && (finiteStock === null || finiteStock >= 1);
-  const strikePrice = priceResolution.isFlashSaleActive
-    ? product.price
-    : typeof product.original_price === "number" &&
-        product.original_price > effectiveBasePrice
-      ? product.original_price
-      : null;
-  const hasDiscount = !isFreeMode && strikePrice !== null && strikePrice > effectiveBasePrice;
   const variantSiblings = snapshot.variantSiblings;
   const publicCoupons = snapshot.publicCoupons;
+  const maxPurchasableQty =
+    isServiceMode || isManualMode || isFixedAuto
+      ? finiteStock !== null
+        ? Math.max(0, Math.min(finiteStock, 10))
+        : 10
+      : allowPreorder
+        ? 10
+        : Math.max(0, Math.min(product.available_keys, 10));
   const publicDownloadUrl = product.public_download_url;
   const isExternalPublicDownload = Boolean(
     publicDownloadUrl &&
@@ -420,6 +423,22 @@ async function ProductDetailContent({
     ],
   };
 
+  const relatedItemListJsonLd =
+    snapshot.relatedProducts.length > 0
+      ? {
+          "@context": "https://schema.org",
+          "@type": "ItemList",
+          name: `Sản phẩm liên quan — ${product.name}`,
+          numberOfItems: snapshot.relatedProducts.length,
+          itemListElement: snapshot.relatedProducts.map((rel, index) => ({
+            "@type": "ListItem",
+            position: index + 1,
+            url: buildAbsoluteUrl(`/store/${encodeURIComponent(rel.slug)}`),
+            name: rel.name,
+          })),
+        }
+      : null;
+
   return (
     <div className="space-y-10">
       <script
@@ -434,6 +453,14 @@ async function ProductDetailContent({
           __html: serializeJsonLd(breadcrumbJsonLd),
         }}
       />
+      {relatedItemListJsonLd && (
+        <script
+          type="application/ld+json"
+          dangerouslySetInnerHTML={{
+            __html: serializeJsonLd(relatedItemListJsonLd),
+          }}
+        />
+      )}
       <TrackRecentlyViewed
         product={{
           id: product.id,
@@ -493,7 +520,7 @@ async function ProductDetailContent({
           <div className="space-y-3">
             <div className="flex flex-wrap items-center gap-2">
               {product.badge_text && (
-                <span className="rounded-lg border border-[var(--accent-primary)]/40 bg-[var(--accent-primary)]/15 px-2.5 py-0.5 font-mono text-xs font-semibold uppercase text-purple-200">
+                <span className="rounded-lg border border-[var(--accent-primary)]/40 bg-[var(--accent-primary)]/15 px-2.5 py-0.5 font-mono text-xs font-semibold uppercase text-[var(--accent-text)]">
                   {product.badge_text}
                 </span>
               )}
@@ -785,59 +812,24 @@ async function ProductDetailContent({
             </div>
           ) : (
             <div className="space-y-4 rounded-2xl border border-white/10 bg-[var(--bg-secondary)] p-5">
-              {priceResolution.isFlashSaleActive && (
-                <FlashSaleCountdown
-                  basePrice={product.price}
-                  flashSalePrice={product.flash_sale_price}
-                  flashSaleEndsAt={product.flash_sale_ends_at}
-                />
-              )}
-
-              <div className="flex flex-wrap items-baseline justify-between gap-3">
-                <div>
-                  <p className="text-xs text-slate-400">
-                    {priceResolution.isFlashSaleActive ? "Giá Flash Sale" : "Giá bán"}
-                  </p>
-                  <div className="mt-1 flex items-baseline gap-2.5">
-                    <span className="font-mono text-2xl font-bold text-[var(--text-primary)] tabular-nums">
-                      {effectiveBasePrice.toLocaleString("vi-VN")} ₫
-                    </span>
-                    {hasDiscount && strikePrice && (
-                      <span className="font-mono text-sm text-slate-500 line-through tabular-nums">
-                        {strikePrice.toLocaleString("vi-VN")} ₫
-                      </span>
-                    )}
-                  </div>
-                </div>
-
-                <div className="text-right">
-                  <p className="text-xs text-slate-400">Đã giao</p>
-                  <p className="mt-1 font-mono text-sm font-semibold text-slate-200 tabular-nums">
-                    {product.sold_count} lượt
-                  </p>
-                </div>
-              </div>
+              <ProductDetailPriceHeader
+                productId={product.id}
+                basePrice={product.price}
+                originalPrice={product.original_price}
+                flashSalePrice={product.flash_sale_price}
+                flashSaleEndsAt={product.flash_sale_ends_at}
+                initialDisplayPrice={effectiveBasePrice}
+                initialIsFlashSale={priceResolution.isFlashSaleActive}
+                soldCount={product.sold_count}
+              />
 
               {volumeTiers.length > 0 && (
-                <div className="space-y-2 rounded-xl border border-violet-500/25 bg-[var(--bg-primary)] p-3 text-xs">
-                  <p className="inline-flex items-center gap-1.5 font-semibold text-violet-200">
-                    <Tag className="h-3.5 w-3.5 text-[var(--accent-primary)]" aria-hidden="true" />
-                    <span>Bảng giá sỉ theo số lượng</span>
-                  </p>
-                  <div className="grid gap-1.5 sm:grid-cols-2">
-                    {volumeTiers.map((tier) => (
-                      <div
-                        key={tier.min_qty}
-                        className="flex items-center justify-between rounded-lg border border-white/10 bg-[var(--bg-secondary)] px-2.5 py-1.5"
-                      >
-                        <span className="text-slate-300">Từ x{tier.min_qty} gói</span>
-                        <span className="font-mono font-bold text-emerald-300 tabular-nums">
-                          {tier.unit_price.toLocaleString("vi-VN")} ₫/gói
-                        </span>
-                      </div>
-                    ))}
-                  </div>
-                </div>
+                <VolumeTierQuickSelect
+                  productId={product.id}
+                  volumeTiers={volumeTiers}
+                  isAvailable={isAvailable}
+                  maxPurchasableQty={maxPurchasableQty}
+                />
               )}
 
               {(isServiceMode && (product.sla_label || product.sla_hours)) && (
@@ -863,7 +855,7 @@ async function ProductDetailContent({
               )}
 
               {publicCoupons.length > 0 && (
-                <div className="flex flex-wrap items-center gap-1.5 rounded-xl border border-[var(--accent-primary)]/30 bg-[var(--accent-primary)]/10 px-3 py-2 text-[11px] text-violet-200">
+                <div className="flex flex-wrap items-center gap-1.5 rounded-xl border border-[var(--accent-primary)]/30 bg-[var(--accent-primary)]/10 px-3 py-2 text-[11px] text-[var(--accent-text)]">
                   <TicketPercent className="h-3.5 w-3.5 shrink-0 text-[var(--accent-primary)]" aria-hidden="true" />
                   <span>Mã giảm giá khả dụng:</span>
                   {publicCoupons.slice(0, 3).map((coupon) => (
@@ -1261,6 +1253,9 @@ async function ProductDetailContent({
           productSlug={product.slug}
           productName={product.name}
           displayPrice={effectiveBasePrice}
+          basePrice={product.price}
+          flashSalePrice={product.flash_sale_price}
+          flashSaleEndsAt={product.flash_sale_ends_at}
           productMode={productMode}
           badgeText={product.badge_text}
           isAvailable={isAvailable}
@@ -1283,7 +1278,7 @@ export default function ProductDetailPage({
   params: Promise<{ slug: string }>;
 }) {
   return (
-    <div className="mx-auto max-w-6xl px-4 py-10 sm:px-6">
+    <div className="mx-auto max-w-6xl px-4 pt-8 pb-24 sm:px-6 sm:py-10">
       <Suspense fallback={<PageSectionSkeleton />}>
         <ProductDetailContent paramsPromise={params} />
       </Suspense>

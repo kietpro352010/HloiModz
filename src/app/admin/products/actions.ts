@@ -972,9 +972,13 @@ export async function clearAvailableProductKeysAction(
       return { ok: false, message: "Chưa cấu hình kết nối Supabase." };
     }
 
-    const { data: deletedRows, error } = await supabase
+    const {
+      data: deletedRows,
+      count,
+      error,
+    } = await supabase
       .from("product_keys")
-      .delete()
+      .delete({ count: "exact" })
       .eq("product_id", validId.data)
       .eq("status", "available")
       .select("id");
@@ -983,7 +987,8 @@ export async function clearAvailableProductKeysAction(
       return { ok: false, message: "Không thể xóa danh sách key khả dụng." };
     }
 
-    const deletedCount = deletedRows?.length ?? 0;
+    const deletedCount =
+      typeof count === "number" ? count : (deletedRows?.length ?? 0);
 
     await writeAdminAuditLog(supabase, {
       actorId: ctx.userId,

@@ -16,13 +16,16 @@ import {
 } from "lucide-react";
 import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
-import { useRef, useState, useTransition } from "react";
+import { useEffect, useRef, useState, useTransition } from "react";
 import { adminReplaceOrderKeyAction } from "@/app/admin/orders/actions";
 import {
   adminReplyTicketAction,
   adminSetTicketStatusAction,
 } from "@/app/admin/tickets/actions";
-import { uploadTicketImageAction } from "@/app/(member)/tickets/upload-action";
+import {
+  deleteDraftTicketImageAction,
+  uploadTicketImageAction,
+} from "@/app/(member)/tickets/upload-action";
 import { AdminConfirmDialog } from "@/components/admin/AdminDialog";
 import { AdminFeedbackBanner } from "@/components/admin/AdminFeedbackBanner";
 import {
@@ -117,6 +120,25 @@ export function TicketsAdminClient({
   const [replaceKeyTarget, setReplaceKeyTarget] = useState<OrderKeyRow | null>(null);
   const [replaceKeyReason, setReplaceKeyReason] = useState("");
   const [isPending, startTransition] = useTransition();
+  const previousSelectedIdRef = useRef<string | null>(selectedTicket?.id ?? null);
+
+  useEffect(() => {
+    const currentId = selectedTicket?.id ?? null;
+    if (
+      currentId &&
+      previousSelectedIdRef.current !== currentId &&
+      typeof window !== "undefined" &&
+      window.innerWidth < 1024
+    ) {
+      window.requestAnimationFrame(() => {
+        threadSectionRef.current?.scrollIntoView({
+          behavior: "smooth",
+          block: "start",
+        });
+      });
+    }
+    previousSelectedIdRef.current = currentId;
+  }, [selectedTicket?.id]);
 
   const navigateWith = (patch: Record<string, string | null>) => {
     const next = new URLSearchParams(searchParams?.toString() ?? "");
@@ -154,10 +176,15 @@ export function TicketsAdminClient({
 
   const handleConfirmWarrantyKeyReplace = () => {
     if (!linkedOrder || !replaceKeyTarget) return;
+    const reasonText = replaceKeyReason.trim();
+    if (reasonText.length < 3) {
+      setFeedback({
+        type: "error",
+        text: "Vui lòng nhập lý do bảo hành tối thiểu 3 ký tự.",
+      });
+      return;
+    }
     const targetKey = replaceKeyTarget;
-    const reasonText =
-      replaceKeyReason.trim() ||
-      `Đổi bảo hành key lỗi tại Ticket ${selectedTicket?.ticket_code ?? ""}`.trim();
     setFeedback(null);
     startTransition(async () => {
       const res = await adminReplaceOrderKeyAction({
@@ -282,14 +309,6 @@ export function TicketsAdminClient({
                   type="button"
                   onClick={() => {
                     navigateWith({ ticketId: t.id });
-                    if (typeof window !== "undefined" && window.innerWidth < 1024) {
-                      window.requestAnimationFrame(() => {
-                        threadSectionRef.current?.scrollIntoView({
-                          behavior: "smooth",
-                          block: "start",
-                        });
-                      });
-                    }
                   }}
                   className={`block w-full rounded-2xl border p-4 text-left transition ${
                     selected
@@ -479,6 +498,7 @@ export function TicketsAdminClient({
                                   type="button"
                                   disabled={isPending}
                                   onClick={() => {
+                                    setFeedback(null);
                                     setReplaceKeyTarget(k);
                                     setReplaceKeyReason(
                                       `Bảo hành đổi key tại Ticket ${selectedTicket.ticket_code}`
@@ -612,6 +632,13 @@ export function TicketsAdminClient({
                             fd.append("file", prepared);
                             const res = await uploadTicketImageAction(fd);
                             if (res.ok) {
+                              if (
+                                attachmentUrl &&
+                                attachmentUrl !== res.url &&
+                                attachmentUrl.includes("/private-vault/")
+                              ) {
+                                void deleteDraftTicketImageAction(attachmentUrl);
+                              }
                               setAttachmentUrl(res.url);
                               setAttachmentPreviewUrl(res.previewUrl);
                             } else {
@@ -694,9 +721,16 @@ export function TicketsAdminClient({
 
       <AdminConfirmDialog
         open={Boolean(replaceKeyTarget)}
-        onClose={() => setReplaceKeyTarget(null)}
+        onClose={() => {
+          setReplaceKeyTarget(null);
+          if (feedback?.type === "error") {
+            setFeedback(null);
+          }
+        }}
         onConfirm={handleConfirmWarrantyKeyReplace}
         title="Đổi key bảo hành tự động (FIFO)"
+        feedback={feedback?.type === "error" ? feedback : null}
+        onDismissFeedback={() => setFeedback(null)}
         description={
           linkedOrder ? (
             <p>

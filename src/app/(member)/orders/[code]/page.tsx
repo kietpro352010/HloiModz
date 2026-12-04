@@ -5,12 +5,15 @@ import { OrderInvoiceClient } from "@/components/member/OrderInvoiceClient";
 import { ErrorState } from "@/components/shared/ErrorState";
 import { PageSectionSkeleton } from "@/components/shared/PageSectionSkeleton";
 import { requireUserOrRedirect } from "@/lib/auth/guards";
+import { isProductHwidLockEnabled } from "@/lib/auth/license";
 import { formatAccountHandle } from "@/lib/auth/username";
+import { tryCreateAdminClient } from "@/lib/supabase/admin";
 import { tryCreateClient } from "@/lib/supabase/server";
 import type { Json, OrderKeyRow } from "@/lib/supabase/types";
 import { mapRpcErrorToVietnamese } from "@/lib/utils/errors";
 import {
   signOrderKeysAssets,
+  signPrivateVaultAssetUrl,
   signStructuredDeliveryNoteAssets,
 } from "@/lib/utils/private-vault";
 import { parseProductSnapshot } from "@/lib/validation/order";
@@ -24,10 +27,39 @@ interface OrderDetailPageProps {
   params: Promise<{ code: string }>;
 }
 
-function detectHwidLockFromSpecs(specs: Json | null | undefined): boolean {
-  if (!specs || typeof specs !== "object" || Array.isArray(specs)) return false;
-  const rec = specs as Record<string, Json | undefined>;
-  return rec.hwid_lock === true || rec.require_hwid === true;
+function resolveOrderHwidLockEnabled(
+  rawSnapshot: Json | null | undefined,
+  liveSpecs?: Json | null | undefined
+): boolean {
+  if (liveSpecs !== undefined && liveSpecs !== null) {
+    return isProductHwidLockEnabled(liveSpecs);
+  }
+  if (
+    !rawSnapshot ||
+    typeof rawSnapshot !== "object" ||
+    Array.isArray(rawSnapshot)
+  ) {
+    return false;
+  }
+  const snapRec = rawSnapshot as Record<string, Json | undefined>;
+  if (typeof snapRec.hwid_lock === "boolean") {
+    if (snapRec.hwid_lock) return true;
+    if (snapRec.product_specs !== undefined) {
+      return isProductHwidLockEnabled(snapRec.product_specs);
+    }
+    return false;
+  }
+  if (snapRec.hwid_lock_enabled === true) {
+    return true;
+  }
+  if (isProductHwidLockEnabled(snapRec.product_specs)) {
+    return true;
+  }
+  return isProductHwidLockEnabled(snapRec);
+}
+
+async function fetchServerSnapshotNowMs(): Promise<number> {
+  return Date.now();
 }
 
 async function OrderDetailContent({
@@ -46,6 +78,7 @@ async function OrderDetailContent({
     requireUserOrRedirect(`/orders/${encodeURIComponent(orderCode)}`),
     tryCreateClient(),
   ]);
+  const serverNowMs = await fetchServerSnapshotNowMs();
 
   if (!orderCode) {
     notFound();
@@ -95,6 +128,8 @@ async function OrderDetailContent({
   let keysError: string | null = null;
   let signedDeliveryNote: string | null =
     order.status === "completed" ? order.admin_delivery_note : null;
+  let signedDownloadUrl: string | null =
+    order.status === "completed" ? snapshot.download_url : null;
   let existingReview: {
     id: string;
     rating: number;
@@ -104,24 +139,33 @@ async function OrderDetailContent({
   } | null = null;
 
   if (order.status === "completed") {
-    const [rpcKeysRes, ownReviewRes, productMetaRes, signedNoteRes] =
-      await Promise.all([
-        supabase.rpc("get_my_order_keys", { p_order_id: order.id }),
-        supabase
-          .from("reviews")
-          .select("id, rating, comment, is_visible, created_at")
-          .eq("product_id", order.product_id)
-          .eq("user_id", ctx.userId)
-          .maybeSingle(),
-        supabase
-          .from("products_public")
-          .select("slug, product_specs")
-          .eq("id", order.product_id)
-          .maybeSingle(),
-        signStructuredDeliveryNoteAssets(order.admin_delivery_note),
-      ]);
+    const [
+      rpcKeysRes,
+      ownReviewRes,
+      productMetaRes,
+      signedNoteRes,
+      signedDownloadRes,
+    ] = await Promise.all([
+      supabase.rpc("get_my_order_keys", { p_order_id: order.id }),
+      supabase
+        .from("reviews")
+        .select("id, rating, comment, is_visible, created_at")
+        .eq("product_id", order.product_id)
+        .eq("user_id", ctx.userId)
+        .maybeSingle(),
+      supabase
+        .from("products_public")
+        .select("slug, product_specs")
+        .eq("id", order.product_id)
+        .maybeSingle(),
+      signStructuredDeliveryNoteAssets(order.admin_delivery_note),
+      snapshot.download_url
+        ? signPrivateVaultAssetUrl(snapshot.download_url)
+        : Promise.resolve(null),
+    ]);
 
     signedDeliveryNote = signedNoteRes;
+    signedDownloadUrl = signedDownloadRes;
 
     if (rpcKeysRes.error) {
       keysError = mapRpcErrorToVietnamese(rpcKeysRes.error);
@@ -131,18 +175,55 @@ async function OrderDetailContent({
     }
 
     existingReview = ownReviewRes.data ?? null;
+    let liveProductSpecs: Json | null | undefined =
+      productMetaRes.data?.product_specs;
     if (!resolvedProductSlug && productMetaRes.data?.slug) {
       resolvedProductSlug = productMetaRes.data.slug;
     }
-    if (productMetaRes.data?.product_specs) {
-      hwidLockEnabled = detectHwidLockFromSpecs(
-        productMetaRes.data.product_specs
-      );
+
+    if (!productMetaRes.data) {
+      const admin = tryCreateAdminClient();
+      if (admin) {
+        try {
+          const { data: hiddenProd } = await admin
+            .from("products")
+            .select("slug, product_specs")
+            .eq("id", order.product_id)
+            .maybeSingle();
+          if (hiddenProd) {
+            liveProductSpecs = hiddenProd.product_specs;
+            if (!resolvedProductSlug && hiddenProd.slug) {
+              resolvedProductSlug = hiddenProd.slug;
+            }
+          }
+        } catch {
+          // Ignore fallback errors in isolated test mocks
+        }
+      }
     }
+
+    hwidLockEnabled = resolveOrderHwidLockEnabled(
+      order.product_snapshot,
+      liveProductSpecs
+    );
   }
+
+  const enrichedSnapshot =
+    order.status === "completed" &&
+    signedDownloadUrl &&
+    signedDownloadUrl !== snapshot.download_url &&
+    order.product_snapshot &&
+    typeof order.product_snapshot === "object" &&
+    !Array.isArray(order.product_snapshot)
+      ? {
+          ...(order.product_snapshot as Record<string, Json | undefined>),
+          download_url: signedDownloadUrl,
+        }
+      : order.product_snapshot;
 
   const safeOrder = {
     ...order,
+    product_snapshot: enrichedSnapshot,
     admin_delivery_note:
       order.status === "completed" ? signedDeliveryNote : null,
   };
@@ -161,6 +242,7 @@ async function OrderDetailContent({
         productSlug={resolvedProductSlug}
         existingReview={existingReview}
         hwidLockEnabled={hwidLockEnabled}
+        serverNowMs={serverNowMs}
       />
     </div>
   );

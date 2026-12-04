@@ -20,7 +20,7 @@ async function OrdersRedirectContent({
   const next = new URLSearchParams();
   next.set("tab", "orders");
 
-  const q = readParam(params, "q");
+  const q = readParam(params, "q") || readParam(params, "search");
   const status = readParam(params, "status");
   const page = readParam(params, "page");
 

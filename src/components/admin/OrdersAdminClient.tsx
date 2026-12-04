@@ -70,6 +70,9 @@ interface OrdersAdminClientProps {
   totalPages: number;
   totalItems: number;
   isOwnerAdmin?: boolean;
+  canUsers?: boolean;
+  canTickets?: boolean;
+  canManageKeys?: boolean;
   embedded?: boolean;
   basePath?: string;
 }
@@ -135,6 +138,9 @@ export function OrdersAdminClient({
   totalPages,
   totalItems,
   isOwnerAdmin = false,
+  canUsers = true,
+  canTickets = true,
+  canManageKeys = true,
   embedded = false,
   basePath = "/admin/transactions",
 }: OrdersAdminClientProps) {
@@ -310,8 +316,11 @@ export function OrdersAdminClient({
     nextOrder: AdminOrderListItem | null,
     discardDrafts = false
   ) => {
-    if (discardDrafts && draftUploadedUrls.length > 0) {
-      cleanupDrafts(draftUploadedUrls);
+    if (discardDrafts) {
+      if (draftUploadedUrls.length > 0) {
+        cleanupDrafts(draftUploadedUrls);
+      }
+      setFeedback((prev) => (prev?.type === "error" ? null : prev));
     }
     setDraftUploadedUrls([]);
     setApproveOrder(nextOrder);
@@ -489,7 +498,7 @@ export function OrdersAdminClient({
     startTransition(async () => {
       const res = await adminApproveManualOrderAction({
         orderId: approveOrder.id,
-        rawKeys: approveRawKeys,
+        rawKeys: canManageKeys ? approveRawKeys : "",
         deliveryNote: serializedNote,
       });
       setFeedback({ type: res.ok ? "success" : "error", text: res.message });
@@ -570,6 +579,8 @@ export function OrdersAdminClient({
           {[
             { value: "", label: "Tất cả" },
             { value: "actionable", label: "Hàng thủ công chờ giao" },
+            { value: "pending_approval", label: "Chờ nhận SLA" },
+            { value: "in_progress", label: "Đang xử lý" },
             { value: "completed", label: "Hoàn tất" },
             { value: "refunded", label: "Đã hoàn tiền" },
           ].map((pill) => {
@@ -605,7 +616,7 @@ export function OrdersAdminClient({
               type="text"
               value={searchInput}
               onChange={(e) => setSearchInput(e.target.value)}
-              placeholder="Mã đơn HLOI-, @username..."
+              placeholder="Mã đơn HLOI-, CART-, @username..."
               className="w-56 rounded-lg border border-white/10 bg-[#09090B] py-1.5 pr-3 pl-8 text-[#FAFAFA] placeholder:text-slate-500"
             />
           </div>
@@ -679,6 +690,15 @@ export function OrdersAdminClient({
                       <p className="mt-0.5 text-[11px] text-slate-400">
                         {formatShortVnTime(order.created_at)}
                       </p>
+                      {order.batch_code && (
+                        <button
+                          type="button"
+                          onClick={() => pushFilters({ q: order.batch_code ?? "" })}
+                          className="mt-1 inline-flex items-center rounded border border-cyan-500/30 bg-cyan-500/10 px-1.5 py-0.5 font-mono text-[10px] text-cyan-200 hover:border-cyan-400/50"
+                        >
+                          Lô: {order.batch_code}
+                        </button>
+                      )}
                     </td>
 
                     <td className="py-3 pr-4 align-top font-mono text-[11px] text-slate-300">
@@ -796,6 +816,7 @@ export function OrdersAdminClient({
                           <button
                             type="button"
                             onClick={() => {
+                              setFeedback(null);
                               setRefundOrder(order);
                               setRefundReason("");
                               setRevokeKeys(true);
@@ -835,8 +856,11 @@ export function OrdersAdminClient({
         onClose={() => {
           setInspectOrder(null);
           setConfirmReplaceKeyId(null);
+          setFeedback(null);
         }}
         maxWidthClassName="max-w-2xl"
+        feedback={feedback}
+        onDismissFeedback={() => setFeedback(null)}
         title={inspectOrder ? `Chi tiết đơn ${inspectOrder.order_code}` : "Chi tiết đơn"}
         subtitle={
           inspectOrder
@@ -872,13 +896,15 @@ export function OrdersAdminClient({
                       <span className="font-mono font-semibold text-white">
                         @{orderDetail.buyer.username}
                       </span>
-                      <Link
-                        href={`/admin/users?q=${encodeURIComponent(orderDetail.buyer.username)}`}
-                        className="inline-flex items-center gap-1 text-[11px] text-cyan-300 hover:underline"
-                      >
-                        <span>Hồ sơ 360°</span>
-                        <ExternalLink className="h-3 w-3" />
-                      </Link>
+                      {canUsers && (
+                        <Link
+                          href={`/admin/users?q=${encodeURIComponent(orderDetail.buyer.username)}`}
+                          className="inline-flex items-center gap-1 text-[11px] text-cyan-300 hover:underline"
+                        >
+                          <span>Hồ sơ 360°</span>
+                          <ExternalLink className="h-3 w-3" />
+                        </Link>
+                      )}
                     </div>
                     <p className="font-mono text-[11px] text-slate-400 tabular-nums">
                       Số dư hiện tại: {orderDetail.buyer.balance.toLocaleString("vi-VN")} ₫
@@ -1074,21 +1100,36 @@ export function OrdersAdminClient({
                 <p className="font-semibold text-slate-200">
                   Ticket hỗ trợ liên quan ({orderDetail!.supportTickets.length}):
                 </p>
-                {orderDetail!.supportTickets.map((t) => (
-                  <Link
-                    key={t.id}
-                    href={`/admin/tickets?ticketId=${encodeURIComponent(t.id)}`}
-                    className="flex items-center justify-between gap-2 rounded-lg border border-white/10 bg-[#121217] px-2.5 py-1.5 text-[11px] hover:border-cyan-400/50"
-                  >
-                    <span className="truncate text-slate-200">
-                      <strong className="font-mono text-cyan-300">{t.ticket_code}</strong> ·{" "}
-                      {t.subject}
-                    </span>
-                    <span className="shrink-0 font-mono text-[10px] text-slate-400">
-                      {t.status}
-                    </span>
-                  </Link>
-                ))}
+                {orderDetail!.supportTickets.map((t) =>
+                  canTickets ? (
+                    <Link
+                      key={t.id}
+                      href={`/admin/tickets?ticketId=${encodeURIComponent(t.id)}`}
+                      className="flex items-center justify-between gap-2 rounded-lg border border-white/10 bg-[#121217] px-2.5 py-1.5 text-[11px] hover:border-cyan-400/50"
+                    >
+                      <span className="truncate text-slate-200">
+                        <strong className="font-mono text-cyan-300">{t.ticket_code}</strong> ·{" "}
+                        {t.subject}
+                      </span>
+                      <span className="shrink-0 font-mono text-[10px] text-slate-400">
+                        {t.status}
+                      </span>
+                    </Link>
+                  ) : (
+                    <div
+                      key={t.id}
+                      className="flex items-center justify-between gap-2 rounded-lg border border-white/10 bg-[#121217] px-2.5 py-1.5 text-[11px]"
+                    >
+                      <span className="truncate text-slate-200">
+                        <strong className="font-mono text-cyan-300">{t.ticket_code}</strong> ·{" "}
+                        {t.subject}
+                      </span>
+                      <span className="shrink-0 font-mono text-[10px] text-slate-400">
+                        {t.status}
+                      </span>
+                    </div>
+                  )
+                )}
               </div>
             )}
           </div>
@@ -1101,6 +1142,8 @@ export function OrdersAdminClient({
         onClose={() => resetApproveModal(null, true)}
         disableBackdropClose={isPending || uploadingDeliveryAsset}
         maxWidthClassName="max-w-xl"
+        feedback={feedback?.type === "error" ? feedback : null}
+        onDismissFeedback={() => setFeedback(null)}
         title={approveOrder ? `Giao đơn ${approveOrder.order_code}` : "Giao đơn"}
         subtitle="Tệp & ảnh bàn giao được bảo vệ trong kho riêng tư private-vault."
       >
@@ -1160,49 +1203,55 @@ export function OrdersAdminClient({
               )}
             </div>
 
-            <div className="space-y-1.5">
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <label className="font-medium text-slate-200">
-                  Key / Chữ / Link / Dữ liệu riêng (mỗi dòng 1 mục — tùy chọn)
-                </label>
-                <div className="flex items-center gap-1.5">
-                  <label className="inline-flex cursor-pointer items-center gap-1 rounded-lg border border-white/10 bg-[#09090B] px-2 py-1 text-[11px] text-slate-300 hover:border-[#8B5CF6]/50">
-                    <ImagePlus className="h-3 w-3 text-cyan-300" />
-                    <span>+ Ảnh</span>
-                    <input
-                      type="file"
-                      accept="image/*"
-                      disabled={uploadingDeliveryAsset}
-                      onChange={(e) => {
-                        void handleUploadKeyLineAsset(e.target.files, "image");
-                        e.target.value = "";
-                      }}
-                      className="sr-only"
-                    />
+            {canManageKeys ? (
+              <div className="space-y-1.5">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <label className="font-medium text-slate-200">
+                    Key / Chữ / Link / Dữ liệu riêng (mỗi dòng 1 mục — tùy chọn)
                   </label>
-                  <label className="inline-flex cursor-pointer items-center gap-1 rounded-lg border border-white/10 bg-[#09090B] px-2 py-1 text-[11px] text-slate-300 hover:border-[#8B5CF6]/50">
-                    <Paperclip className="h-3 w-3 text-emerald-300" />
-                    <span>+ Tệp</span>
-                    <input
-                      type="file"
-                      disabled={uploadingDeliveryAsset}
-                      onChange={(e) => {
-                        void handleUploadKeyLineAsset(e.target.files, "file");
-                        e.target.value = "";
-                      }}
-                      className="sr-only"
-                    />
-                  </label>
+                  <div className="flex items-center gap-1.5">
+                    <label className="inline-flex cursor-pointer items-center gap-1 rounded-lg border border-white/10 bg-[#09090B] px-2 py-1 text-[11px] text-slate-300 hover:border-[#8B5CF6]/50">
+                      <ImagePlus className="h-3 w-3 text-cyan-300" />
+                      <span>+ Ảnh</span>
+                      <input
+                        type="file"
+                        accept="image/*"
+                        disabled={uploadingDeliveryAsset}
+                        onChange={(e) => {
+                          void handleUploadKeyLineAsset(e.target.files, "image");
+                          e.target.value = "";
+                        }}
+                        className="sr-only"
+                      />
+                    </label>
+                    <label className="inline-flex cursor-pointer items-center gap-1 rounded-lg border border-white/10 bg-[#09090B] px-2 py-1 text-[11px] text-slate-300 hover:border-[#8B5CF6]/50">
+                      <Paperclip className="h-3 w-3 text-emerald-300" />
+                      <span>+ Tệp</span>
+                      <input
+                        type="file"
+                        disabled={uploadingDeliveryAsset}
+                        onChange={(e) => {
+                          void handleUploadKeyLineAsset(e.target.files, "file");
+                          e.target.value = "";
+                        }}
+                        className="sr-only"
+                      />
+                    </label>
+                  </div>
                 </div>
+                <textarea
+                  rows={2}
+                  value={approveRawKeys}
+                  onChange={(e) => setApproveRawKeys(e.target.value)}
+                  placeholder="Dán Key, chữ, số, link hoặc nhấn + Ảnh / + Tệp..."
+                  className="w-full rounded-xl border border-white/10 bg-[#09090B] px-3 py-2 font-mono text-[#FAFAFA]"
+                />
               </div>
-              <textarea
-                rows={2}
-                value={approveRawKeys}
-                onChange={(e) => setApproveRawKeys(e.target.value)}
-                placeholder="Dán Key, chữ, số, link hoặc nhấn + Ảnh / + Tệp..."
-                className="w-full rounded-xl border border-white/10 bg-[#09090B] px-3 py-2 font-mono text-[#FAFAFA]"
-              />
-            </div>
+            ) : (
+              <p className="rounded-xl border border-cyan-500/25 bg-cyan-500/10 px-3 py-2 text-[11px] text-cyan-100">
+                Tài khoản xử lý đơn không kiêm quyền Kho Key: vui lòng nhập trực tiếp thông tin bàn giao hoặc đính kèm ảnh &amp; tệp vào ô Kết quả / Ghi chú bàn giao bên dưới.
+              </p>
+            )}
 
             <div className="space-y-1.5">
               <div className="flex flex-wrap items-center justify-between gap-2">
@@ -1422,9 +1471,14 @@ export function OrdersAdminClient({
       {/* Refund Order Modal */}
       <AdminDialog
         open={Boolean(refundOrder)}
-        onClose={() => setRefundOrder(null)}
+        onClose={() => {
+          setRefundOrder(null);
+          setFeedback((prev) => (prev?.type === "error" ? null : prev));
+        }}
         disableBackdropClose={isPending}
         maxWidthClassName="max-w-md"
+        feedback={feedback?.type === "error" ? feedback : null}
+        onDismissFeedback={() => setFeedback(null)}
         title={refundOrder ? `Hoàn tiền đơn ${refundOrder.order_code}` : "Hoàn tiền"}
       >
         {refundOrder && (
@@ -1476,7 +1530,10 @@ export function OrdersAdminClient({
             <div className="flex justify-end gap-2 pt-2">
               <button
                 type="button"
-                onClick={() => setRefundOrder(null)}
+                onClick={() => {
+                  setRefundOrder(null);
+                  setFeedback((prev) => (prev?.type === "error" ? null : prev));
+                }}
                 className="rounded-xl border border-white/10 px-4 py-2 text-slate-300"
               >
                 Hủy

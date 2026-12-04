@@ -10,7 +10,7 @@ import {
   ShieldCheck,
 } from "lucide-react";
 import { useRouter } from "next/navigation";
-import { useState, useTransition } from "react";
+import { useEffect, useState, useTransition } from "react";
 import {
   cancelMyWithdrawalAction,
   createWithdrawalRequestAction,
@@ -18,6 +18,38 @@ import {
 import { VIETQR_SUPPORTED_BANKS } from "@/lib/payments/vietqr";
 import type { WithdrawalRequest, WithdrawalStatus } from "@/lib/supabase/types";
 import { WITHDRAWAL_STATUS_LABELS } from "@/lib/validation/payment";
+
+const WALLET_BALANCE_SYNC_EVENT = "hloi:wallet-balance-sync";
+const LAST_WITHDRAWAL_BANK_STORAGE_KEY = "hloi_last_withdrawal_bank_v1";
+
+function sanitizeWithdrawalAmountDigits(raw: string): string {
+  return raw
+    .replace(/[^\d]/g, "")
+    .replace(/^0+(?=\d)/, "")
+    .slice(0, 10);
+}
+
+function formatWithdrawalAmountDots(rawDigits: string): string {
+  const digits = sanitizeWithdrawalAmountDigits(rawDigits);
+  if (!digits) return "";
+  return digits.replace(/\B(?=(\d{3})+(?!\d))/g, ".");
+}
+
+function dispatchWithdrawalWalletSync(
+  nextBalance: number,
+  bonusBalance: number
+): void {
+  if (typeof window === "undefined") return;
+  try {
+    window.dispatchEvent(
+      new CustomEvent(WALLET_BALANCE_SYNC_EVENT, {
+        detail: { balance: nextBalance, bonusBalance },
+      })
+    );
+  } catch {
+    // Ignore outside browser environments
+  }
+}
 
 export interface WithdrawalTabSectionProps {
   balance: number;
@@ -48,15 +80,59 @@ export function WithdrawalTabSection({
 }: WithdrawalTabSectionProps) {
   const router = useRouter();
   const withdrawableCash = Math.max(0, balance - bonusBalance);
+  const latestSavedWithdrawal = withdrawals[0];
   const [amountInput, setAmountInput] = useState("50000");
-  const [bankName, setBankName] = useState("Vietcombank (VCB)");
-  const [accountNumber, setAccountNumber] = useState("");
-  const [accountHolder, setAccountHolder] = useState("");
+  const [bankName, setBankName] = useState(
+    () => latestSavedWithdrawal?.bank_name || "Vietcombank (VCB)"
+  );
+  const [accountNumber, setAccountNumber] = useState(
+    () => latestSavedWithdrawal?.account_number || ""
+  );
+  const [accountHolder, setAccountHolder] = useState(
+    () => latestSavedWithdrawal?.account_holder || ""
+  );
   const [userNote, setUserNote] = useState("");
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [successMsg, setSuccessMsg] = useState<string | null>(null);
   const [isPending, startTransition] = useTransition();
   const [cancellingId, setCancellingId] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (latestSavedWithdrawal) return;
+    const timer = window.setTimeout(() => {
+      try {
+        const raw = window.localStorage.getItem(
+          LAST_WITHDRAWAL_BANK_STORAGE_KEY
+        );
+        if (!raw) return;
+        const parsed = JSON.parse(raw) as {
+          bankName?: unknown;
+          accountNumber?: unknown;
+          accountHolder?: unknown;
+        };
+        if (typeof parsed.bankName === "string" && parsed.bankName.trim()) {
+          setBankName(parsed.bankName.trim());
+        }
+        if (
+          typeof parsed.accountNumber === "string" &&
+          parsed.accountNumber.trim()
+        ) {
+          setAccountNumber(parsed.accountNumber.trim());
+        }
+        if (
+          typeof parsed.accountHolder === "string" &&
+          parsed.accountHolder.trim()
+        ) {
+          setAccountHolder(parsed.accountHolder.trim().toUpperCase());
+        }
+      } catch {
+        // Ignore storage access errors
+      }
+    }, 0);
+    return () => {
+      window.clearTimeout(timer);
+    };
+  }, [latestSavedWithdrawal]);
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
@@ -99,11 +175,23 @@ export function WithdrawalTabSection({
 
       if (typeof res.balanceAfter === "number") {
         onBalanceChange(res.balanceAfter);
+        dispatchWithdrawalWalletSync(res.balanceAfter, bonusBalance);
       }
       if (res.withdrawal) {
         onWithdrawalsChange([res.withdrawal, ...withdrawals].slice(0, 20));
       }
-      setAccountNumber("");
+      try {
+        window.localStorage.setItem(
+          LAST_WITHDRAWAL_BANK_STORAGE_KEY,
+          JSON.stringify({
+            bankName: bankName.trim(),
+            accountNumber: accountNumber.trim(),
+            accountHolder: accountHolder.trim().toUpperCase(),
+          })
+        );
+      } catch {
+        // Ignore storage quota / privacy mode errors
+      }
       setUserNote("");
       setSuccessMsg(res.message);
       router.refresh();
@@ -124,6 +212,7 @@ export function WithdrawalTabSection({
         }
         if (typeof res.balanceAfter === "number") {
           onBalanceChange(res.balanceAfter);
+          dispatchWithdrawalWalletSync(res.balanceAfter, bonusBalance);
         }
         onWithdrawalsChange(
           withdrawals.map((item) =>
@@ -187,15 +276,17 @@ export function WithdrawalTabSection({
             </label>
             <input
               id="withdraw-amount-input"
-              type="number"
+              type="text"
               inputMode="numeric"
               min={10000}
               max={100000000}
               step={10000}
               required
               disabled={isPending}
-              value={amountInput}
-              onChange={(e) => setAmountInput(e.target.value)}
+              value={formatWithdrawalAmountDots(amountInput)}
+              onChange={(e) =>
+                setAmountInput(sanitizeWithdrawalAmountDigits(e.target.value))
+              }
               className="w-full rounded-xl border border-white/10 bg-[var(--bg-primary)] px-3.5 py-2.5 font-mono text-sm font-semibold text-white tabular-nums"
             />
           </div>

@@ -6,7 +6,11 @@ import { ErrorState } from "@/components/shared/ErrorState";
 import { PageSectionSkeleton } from "@/components/shared/PageSectionSkeleton";
 import { requireUserOrRedirect } from "@/lib/auth/guards";
 import { tryCreateClient } from "@/lib/supabase/server";
-import { signPrivateVaultAssetUrl } from "@/lib/utils/private-vault";
+import {
+  extractOwnedTicketVaultPath,
+  extractPrivateVaultObjectPath,
+  signPrivateVaultAssetUrl,
+} from "@/lib/utils/private-vault";
 
 export const metadata: Metadata = {
   title: "Chi tiết Ticket hỗ trợ",
@@ -15,6 +19,9 @@ export const metadata: Metadata = {
 
 const UUID_REGEX =
   /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+const LEGACY_STAFF_TICKET_VAULT_PATH_REGEX =
+  /^tickets\/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\/[A-Za-z0-9._-]+$/i;
 
 const DEFAULT_THREAD_MESSAGE_LIMIT = 100;
 const EXPANDED_THREAD_MESSAGE_LIMIT = 500;
@@ -93,6 +100,45 @@ async function TicketDetailContent({
   const signedMessages = await Promise.all(
     chronologicalMessages.map(async (msg) => {
       if (!msg.attachment_url) return msg;
+      let decodedAttachment = msg.attachment_url;
+      try {
+        decodedAttachment = decodeURIComponent(msg.attachment_url);
+      } catch {
+        return { ...msg, attachment_url: null };
+      }
+
+      const vaultPath = extractPrivateVaultObjectPath(msg.attachment_url);
+      const isPrivateVaultUrl =
+        vaultPath !== null ||
+        /\/private-vault(?:\/|$)/i.test(decodedAttachment);
+
+      if (isPrivateVaultUrl) {
+        if (decodedAttachment.includes("%") || vaultPath?.includes("%")) {
+          return { ...msg, attachment_url: null };
+        }
+        if (msg.sender_id) {
+          const ownedPath = extractOwnedTicketVaultPath(
+            msg.attachment_url,
+            msg.sender_id
+          );
+          if (!ownedPath || ownedPath.includes("%")) {
+            return { ...msg, attachment_url: null };
+          }
+        } else if (
+          msg.sender_role === "staff" ||
+          msg.sender_role === "admin"
+        ) {
+          if (
+            !vaultPath ||
+            !LEGACY_STAFF_TICKET_VAULT_PATH_REGEX.test(vaultPath)
+          ) {
+            return { ...msg, attachment_url: null };
+          }
+        } else {
+          return { ...msg, attachment_url: null };
+        }
+      }
+
       const signedUrl = await signPrivateVaultAssetUrl(msg.attachment_url);
       return signedUrl === msg.attachment_url
         ? msg

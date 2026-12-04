@@ -107,6 +107,16 @@ test.describe("Stage 5 & 6 — Final Acceptance E2E, Render Health, Guards & Res
         await expect(page.getByText("Đang tải dữ liệu...")).toBeHidden({
           timeout: 15_000,
         });
+        if (target.route === "/") {
+          const broadcastDialog = page.getByTestId("daily-announcement-dialog");
+          try {
+            await broadcastDialog.waitFor({ state: "visible", timeout: 2_500 });
+            await page.getByTestId("daily-announcement-ack").click();
+            await expect(broadcastDialog).toBeHidden();
+          } catch {
+            // Already dismissed in this browser context
+          }
+        }
         if (target.route === "/store") {
           await expect(
             page.getByRole("form", { name: "Bộ lọc sản phẩm" })

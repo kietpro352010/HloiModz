@@ -269,7 +269,12 @@ export function NeonParticles() {
     };
 
     initParticles();
-    startLoop();
+    const initialRect = container.getBoundingClientRect();
+    isVisible =
+      initialRect.bottom > 0 && initialRect.top < window.innerHeight;
+    if (isVisible) {
+      startLoop();
+    }
 
     document.addEventListener("visibilitychange", handleVisibilityChange);
     window.addEventListener("resize", handleResize, { passive: true });
@@ -290,7 +295,7 @@ export function NeonParticles() {
             stopLoop();
           }
         },
-        { threshold: 0.05 }
+        { threshold: 0.01 }
       );
       observer.observe(container);
     }

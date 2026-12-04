@@ -19,6 +19,13 @@ import {
 
 vi.mock("server-only", () => ({}));
 
+vi.mock("next/font/google", () => ({
+  Be_Vietnam_Pro: () => ({ variable: "--font-sans" }),
+  JetBrains_Mono: () => ({ variable: "--font-mono" }),
+}));
+
+vi.mock("@/app/globals.css", () => ({}));
+
 vi.mock("next/cache", () => ({
   cacheLife: vi.fn(),
   cacheTag: vi.fn(),
@@ -83,6 +90,7 @@ vi.mock("@supabase/supabase-js", async (importOriginal) => {
 
 import FreeDestinationRedirectPage from "@/app/(store)/free/[slug]/page";
 import StoreLayout from "@/app/(store)/layout";
+import RootLayout from "@/app/layout";
 import {
   checkoutCartAction,
   getCompletedOrdersKeysBatchAction,
@@ -1205,7 +1213,7 @@ describe("v12.0 Buyer 1 Funnel, Cart/Coupon Math, Mobile 375px, A11y & SEO/GEO V
     );
     expect(balancePillMatch).not.toBeNull();
     expect(balancePillMatch?.[1]).toContain("hidden");
-    expect(balancePillMatch?.[1]).toContain("sm:inline");
+    expect(balancePillMatch?.[1]).toContain("lg:inline");
   });
 
   it("2. Deposit 10k step rounding, HTTP LAN safeRandomUUID fallbacks, and DirectQrCheckoutBox inline VietQR ergonomics", () => {
@@ -1737,13 +1745,12 @@ describe("v12.0 Buyer 1 Funnel, Cart/Coupon Math, Mobile 375px, A11y & SEO/GEO V
       isValidElement(layoutTree) && typeof layoutTree.type === "function"
         ? (layoutTree.type as (props: unknown) => ReactNode)(layoutTree.props)
         : layoutTree;
-    const musicWidgets = collectReactElementsByType<{
+    // MusicWidget lives in RootLayout (not StoreLayout) so audio never restarts across route groups
+    const storeMusicWidgets = collectReactElementsByType<{
       tracks: Array<{ title: string }>;
       settingsEnabled?: boolean;
     }>(chromeSubtree, MusicWidget);
-    expect(musicWidgets).toHaveLength(1);
-    expect(musicWidgets[0]?.props.settingsEnabled).toBe(true);
-    expect(musicWidgets[0]?.props.tracks[0]?.title).toBe("Neon Cyber Drift");
+    expect(storeMusicWidgets).toHaveLength(0);
 
     const storeFooters = collectReactElementsByType<{
       hasActiveMusicTracks?: boolean;
@@ -1753,7 +1760,19 @@ describe("v12.0 Buyer 1 Funnel, Cart/Coupon Math, Mobile 375px, A11y & SEO/GEO V
     expect(storeFooters[0]?.props.hasActiveMusicTracks).toBe(true);
     expect(storeFooters[0]?.props.musicWidgetEnabled).toBe(true);
 
-    const layoutHtml = await renderServerElementToHtml(layoutTree);
+    const rootTree = await RootLayout({
+      children: layoutTree,
+      params: Promise.resolve({}),
+    });
+    const rootMusicWidgets = collectReactElementsByType<{
+      tracks: Array<{ title: string }>;
+      settingsEnabled?: boolean;
+    }>(rootTree, MusicWidget);
+    expect(rootMusicWidgets).toHaveLength(1);
+    expect(rootMusicWidgets[0]?.props.settingsEnabled).toBe(true);
+    expect(rootMusicWidgets[0]?.props.tracks[0]?.title).toBe("Neon Cyber Drift");
+
+    const layoutHtml = await renderServerElementToHtml(rootTree);
     expect(layoutHtml).toContain('data-testid="buyer1-child"');
     expect(layoutHtml).toContain("Neon Cyber Drift");
 

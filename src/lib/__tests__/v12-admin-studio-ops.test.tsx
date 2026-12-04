@@ -550,7 +550,7 @@ function createPGliteSupabaseAdapter(
       or: (expr: string) => {
         const match = expr.match(/username\.ilike\.([^,]+)/);
         if (match?.[1]) {
-          orHandleValue = match[1];
+          orHandleValue = match[1].replace(/^"+|"+$/g, "");
         }
         return builder;
       },

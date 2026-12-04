@@ -1,9 +1,20 @@
-import { expect, test } from "@playwright/test";
+import { expect, test, type Page } from "@playwright/test";
 
 const VIEWPORTS = [
   { name: "mobile-375", width: 375, height: 812 },
   { name: "desktop-1440", width: 1440, height: 900 },
 ] as const;
+
+async function dismissBroadcastDialogIfOpen(page: Page): Promise<void> {
+  const broadcastDialog = page.getByTestId("daily-announcement-dialog");
+  try {
+    await broadcastDialog.waitFor({ state: "visible", timeout: 3_000 });
+    await page.getByTestId("daily-announcement-ack").click();
+    await expect(broadcastDialog).toBeHidden();
+  } catch {
+    // Already dismissed in this browser context or disabled in settings
+  }
+}
 
 test.describe("v3 Upgrades — Storefront Commercial UI, Command Palette, Filters & SEO", () => {
   for (const vp of VIEWPORTS) {
@@ -26,6 +37,7 @@ test.describe("v3 Upgrades — Storefront Commercial UI, Command Palette, Filter
       await expect(page.getByText("Đang tải dữ liệu...")).toBeHidden({
         timeout: 15_000,
       });
+      await dismissBroadcastDialogIfOpen(page);
 
       // 1. AnnouncementBar hiển thị ở đầu trang
       const announcement = page.getByRole("region", {
@@ -64,7 +76,7 @@ test.describe("v3 Upgrades — Storefront Commercial UI, Command Palette, Filter
 
       await expect(tabZaloPay).toHaveAttribute("aria-selected", "true");
       await expect(page.getByRole("tabpanel")).toContainText(
-        "Nạp số dư ví nhanh chóng"
+        "Nạp số dư ví rõ ràng, 0₫ phụ phí"
       );
 
       await tabAtomic.click();
@@ -88,7 +100,7 @@ test.describe("v3 Upgrades — Storefront Commercial UI, Command Palette, Filter
       await firstFaq.locator("summary").click();
       await expect(firstFaq).toHaveJSProperty("open", true);
       await expect(firstFaq).toContainText(
-        "Ngay lập tức đối với sản phẩm giao tự động"
+        "Với sản phẩm giao tự động, hệ thống cấp License Key tức thì 24/7"
       );
 
       // Kiểm tra không tràn ngang trên trang chủ
@@ -140,6 +152,7 @@ test.describe("v3 Upgrades — Storefront Commercial UI, Command Palette, Filter
     await expect(page.getByText("Đang tải dữ liệu...")).toBeHidden({
       timeout: 15_000,
     });
+    await dismissBroadcastDialogIfOpen(page);
 
     // Mở qua nút trên Header rồi đóng lại
     await page.getByRole("button", { name: "Tìm kiếm nhanh (Ctrl+K)" }).click();
@@ -154,7 +167,7 @@ test.describe("v3 Upgrades — Storefront Commercial UI, Command Palette, Filter
     await page.keyboard.press("Control+k");
     await expect(dialog).toBeVisible();
 
-    const searchInput = dialog.getByRole("searchbox");
+    const searchInput = dialog.getByRole("combobox");
     await searchInput.press("ArrowDown");
     await expect(searchInput).toHaveAttribute("aria-activedescendant", /.+/);
 

@@ -116,7 +116,7 @@ test.describe("v4 Store Workflows — Pricing Mode Filters, Public /free Route &
     expect(pageErrors).toEqual([]);
   });
 
-  test("renders bottom-right Discord, Zalo, and TikTok floating dock on desktop and mobile", async ({
+  test("renders bottom-right floating support dock on desktop and mobile and toggles quick-help launcher cleanly", async ({
     page,
   }) => {
     for (const viewport of [
@@ -129,11 +129,17 @@ test.describe("v4 Store Workflows — Pricing Mode Filters, Public /free Route &
         timeout: 15_000,
       });
 
+      const broadcastDialog = page.getByTestId("daily-announcement-dialog");
+      try {
+        await broadcastDialog.waitFor({ state: "visible", timeout: 2_500 });
+        await page.getByTestId("daily-announcement-ack").click();
+        await expect(broadcastDialog).toBeHidden();
+      } catch {
+        // Already dismissed in this browser context
+      }
+
       const dock = page.getByTestId("floating-social-dock");
       await expect(dock).toBeVisible();
-      await expect(dock.getByRole("link", { name: /Discord/i })).toBeVisible();
-      await expect(dock.getByRole("link", { name: /Zalo/i })).toBeVisible();
-      await expect(dock.getByRole("link", { name: /TikTok/i })).toBeVisible();
 
       const box = await dock.boundingBox();
       expect(box).not.toBeNull();
@@ -142,6 +148,29 @@ test.describe("v4 Store Workflows — Pricing Mode Filters, Public /free Route &
         expect(box.y + box.height).toBeLessThanOrEqual(viewport.height);
         expect(box.x).toBeGreaterThan(viewport.width / 2);
       }
+
+      const launcherTrigger = dock.getByRole("button", {
+        name: /Mở bảng hỗ trợ trực tuyến/i,
+      });
+      await expect(launcherTrigger).toBeVisible();
+      await launcherTrigger.click();
+
+      const supportDialog = dock.getByRole("dialog", {
+        name: /Hỗ trợ khách hàng & Giờ trực/i,
+      });
+      await expect(supportDialog).toBeVisible();
+      await expect(
+        supportDialog.getByRole("link", { name: /Gửi Ticket Bảo hành/i })
+      ).toBeVisible();
+      await expect(
+        supportDialog.getByRole("link", { name: /Trung tâm hỗ trợ/i })
+      ).toBeVisible();
+      await expect(
+        supportDialog.getByRole("link", { name: /Xem toàn bộ Cửa hàng/i })
+      ).toBeVisible();
+
+      await page.keyboard.press("Escape");
+      await expect(supportDialog).toBeHidden();
     }
   });
 });

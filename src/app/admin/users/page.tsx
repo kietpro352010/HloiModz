@@ -7,7 +7,7 @@ import {
   type AdminUserSummaryStats,
 } from "@/components/admin/UsersAdminClient";
 import { ErrorState } from "@/components/shared/ErrorState";
-import { getAdminPageAccessOrRedirect } from "@/lib/auth/guards";
+import { evaluateStaffAccess, getAdminPageAccessOrRedirect } from "@/lib/auth/guards";
 import { tryCreateClient } from "@/lib/supabase/server";
 import type { UserRole } from "@/lib/supabase/types";
 import { DEFAULT_PAGE_SIZE, getPaginationRange } from "@/lib/utils/pagination";
@@ -195,6 +195,9 @@ async function UsersAdminContent({
   }
 
   const clientKey = `${q}|${roleFilter}|${bannedFilter}|${clamped.page}`;
+  const isOwnerAdmin = access.ctx.profile.role === "admin";
+  const canOrders = evaluateStaffAccess(access.ctx.profile, "manage_orders").ok;
+  const canDeposits = evaluateStaffAccess(access.ctx.profile, "manage_deposits").ok;
 
   return (
     <UsersAdminClient
@@ -202,7 +205,12 @@ async function UsersAdminContent({
       users={rows}
       userStats={userStats}
       currentUserId={access.ctx.userId}
-      isAdmin={access.ctx.profile.role === "admin"}
+      isAdmin={isOwnerAdmin}
+      permissions={{
+        canOrders,
+        canDeposits,
+        canLedger: true,
+      }}
       searchQuery={q}
       roleFilter={roleFilter}
       bannedFilter={bannedFilter}

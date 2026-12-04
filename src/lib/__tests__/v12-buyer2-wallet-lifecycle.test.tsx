@@ -476,7 +476,7 @@ describe("v12.0 Buyer-2 Wallet, VietQR, TOTP/HWID, Private-Vault, Invoices, SLA 
          (
            $1, 'Key Mod HWID Lock', 'key-mod-hwid-lock', 'Tự động giao key kèm khóa HWID',
            'Chi tiết sản phẩm khóa thiết bị', 50000, true, true, 'paid_auto', 'working',
-           '{"hwid_lock_enabled": true}'::jsonb
+           '{"hwid_lock": true}'::jsonb
          ),
          (
            $2, 'Tài Khoản VIP Thủ Công', 'tai-khoan-vip-thu-cong', 'Giao qua hộp thư bảo mật',

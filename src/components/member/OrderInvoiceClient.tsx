@@ -58,6 +58,7 @@ export interface OrderInvoiceClientProps {
   productSlug?: string | null;
   existingReview?: OwnReviewSummary | null;
   hwidLockEnabled?: boolean;
+  serverNowMs?: number;
 }
 
 const VN_MEDIUM_DTF = new Intl.DateTimeFormat("vi-VN", {
@@ -136,6 +137,7 @@ export function OrderInvoiceClient({
   productSlug = null,
   existingReview = null,
   hwidLockEnabled = false,
+  serverNowMs,
 }: OrderInvoiceClientProps) {
   const router = useRouter();
   const [isRefreshing, startRefreshTransition] = useTransition();
@@ -918,6 +920,7 @@ export function OrderInvoiceClient({
                   <SlaCountdownBadge
                     slaDeadlineAt={order.sla_deadline_at}
                     status={order.status}
+                    serverNowMs={serverNowMs}
                     onOverdueChange={handleOverdueChange}
                   />
                 </div>
@@ -1446,7 +1449,10 @@ export function OrderInvoiceClient({
                                   </div>
                                   {field.totpSecret && (
                                     <div className="print:hidden">
-                                      <LiveTotpBadge secret={field.totpSecret} />
+                                      <LiveTotpBadge
+                                        secret={field.totpSecret}
+                                        serverNowMs={serverNowMs}
+                                      />
                                     </div>
                                   )}
                                 </div>
@@ -1508,24 +1514,22 @@ export function OrderInvoiceClient({
                               </span>
                             </button>
 
-                            <button
-                              type="button"
-                              disabled={isResettingHwid}
-                              onClick={() => handleResetHwid(item.key_id)}
-                              title="Đặt lại khóa thiết bị (HWID) khi đổi máy mới (tối đa 1 lần / 7 ngày)"
-                              className={`inline-flex min-h-10 items-center gap-1.5 rounded-xl border px-3 py-1.5 text-xs font-medium transition disabled:opacity-50 ${
-                                hwidLockEnabled
-                                  ? "border-cyan-500/40 bg-cyan-500/15 text-cyan-100 hover:bg-cyan-500/25"
-                                  : "border-white/10 bg-[var(--bg-secondary)] text-slate-300 hover:border-cyan-400/40 hover:text-cyan-200"
-                              }`}
-                            >
-                              {resettingKeyId === item.key_id ? (
-                                <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                              ) : (
-                                <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />
-                              )}
-                              <span>Đặt lại HWID</span>
-                            </button>
+                            {hwidLockEnabled && (
+                              <button
+                                type="button"
+                                disabled={isResettingHwid}
+                                onClick={() => handleResetHwid(item.key_id)}
+                                title="Đặt lại khóa thiết bị (HWID) khi đổi máy mới (tối đa 1 lần / 7 ngày)"
+                                className="inline-flex min-h-10 items-center gap-1.5 rounded-xl border border-cyan-500/40 bg-cyan-500/15 px-3 py-1.5 text-xs font-medium text-cyan-100 transition hover:bg-cyan-500/25 disabled:opacity-50"
+                              >
+                                {resettingKeyId === item.key_id ? (
+                                  <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                                ) : (
+                                  <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />
+                                )}
+                                <span>Đặt lại HWID</span>
+                              </button>
+                            )}
 
                             <Link
                               href={perKeyWarrantyHref}

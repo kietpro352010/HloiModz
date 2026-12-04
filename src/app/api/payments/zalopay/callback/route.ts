@@ -1,6 +1,7 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { readBoundedJsonBody } from "@/lib/http/request-guard";
 import { dispatchAdminAlert } from "@/lib/notifications/admin-alerts";
+import { handleCheckoutIntentSideEffects } from "@/lib/payments/checkout-intent-side-effects";
 import {
   ZaloPayProvider,
   isZaloPayAmountMismatchError,
@@ -100,6 +101,26 @@ export async function POST(request: NextRequest) {
         const amount = verified.data.amount;
         const reason = isMismatch ? "zalopay_amount_mismatch" : "zalopay_deposit_not_payable";
 
+        let matchedDepositId: string | null = null;
+        let matchedUserId: string | null = null;
+        try {
+          const { data: matchedDep } = await admin
+            .from("deposits")
+            .select("id, user_id")
+            .eq("app_trans_id", appTransId)
+            .maybeSingle();
+          if (matchedDep) {
+            matchedDepositId =
+              typeof matchedDep.id === "string" ? matchedDep.id : null;
+            matchedUserId =
+              typeof matchedDep.user_id === "string"
+                ? matchedDep.user_id
+                : null;
+          }
+        } catch {
+          // Safe fallback for minimal unit-test mocks
+        }
+
         try {
           if (typeof (admin as { rpc?: unknown }).rpc === "function") {
             await admin.rpc("record_unmatched_bank_transfer", {
@@ -109,6 +130,8 @@ export async function POST(request: NextRequest) {
               p_transfer_content: `ZaloPay callback ${appTransId}`,
               p_extracted_codes: [appTransId],
               p_reason: reason,
+              p_matched_deposit_id: matchedDepositId,
+              p_matched_user_id: matchedUserId,
               p_raw_payload: verified.data.rawData as Json,
             });
           }
@@ -142,26 +165,37 @@ export async function POST(request: NextRequest) {
       });
     }
 
-    const alreadyPaid =
+    const rpcRecord =
       rpcData !== null &&
       typeof rpcData === "object" &&
-      !Array.isArray(rpcData) &&
-      (rpcData as Record<string, unknown>).already_paid === true;
+      !Array.isArray(rpcData)
+        ? (rpcData as Record<string, unknown>)
+        : null;
+    const alreadyPaid = rpcRecord?.already_paid === true;
 
     if (!alreadyPaid) {
       const appTransId = verified.data.appTransId;
       const zpTransId = verified.data.zpTransId;
       const amount = verified.data.amount;
-      runAfterResponse(() =>
-        dispatchAdminAlert({
+      const intentOutcome = rpcRecord?.checkout_intent_outcome;
+      const depositId =
+        typeof rpcRecord?.deposit_id === "string" ? rpcRecord.deposit_id : null;
+
+      runAfterResponse(async () => {
+        await dispatchAdminAlert({
           kind: "deposit",
           title: `Nạp ví ZaloPay +${amount.toLocaleString("vi-VN")} ₫`,
           lines: [
             `Mã giao dịch: ${appTransId}`,
             ...(zpTransId ? [`ZaloPay Trans ID: ${zpTransId}`] : []),
           ],
-        })
-      );
+        });
+        await handleCheckoutIntentSideEffects(intentOutcome, {
+          source: "ZaloPay Callback",
+          depositId,
+          amount,
+        });
+      });
     }
 
     return NextResponse.json({

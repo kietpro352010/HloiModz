@@ -10,7 +10,7 @@ import {
 } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useState, useTransition } from "react";
+import { useRef, useState, useTransition } from "react";
 import { createTicketAction } from "@/app/(member)/tickets/actions";
 import { deleteDraftTicketImageAction } from "@/app/(member)/tickets/upload-action";
 import {
@@ -23,7 +23,12 @@ import {
   TicketStatusBadge,
   formatTicketDateTime,
 } from "@/components/shared/TicketBadges";
-import type { SupportTicket, TicketCategory } from "@/lib/supabase/types";
+import type {
+  OrderStatus,
+  SupportTicket,
+  TicketCategory,
+} from "@/lib/supabase/types";
+import { ORDER_STATUS_LABELS } from "@/lib/validation/order";
 import {
   TICKET_CATEGORY_LABELS,
   TICKET_CATEGORY_VALUES,
@@ -32,6 +37,7 @@ import {
 export interface MemberTicketOrderOption {
   id: string;
   order_code: string;
+  status?: OrderStatus;
   total_amount: number;
   created_at: string;
   productName: string;
@@ -90,7 +96,8 @@ export function MemberTicketsClient({
   const [orderId, setOrderId] = useState<string>(
     matchedInitialOrder?.id ?? ""
   );
-  const [subject, setSubject] = useState<string>(() => {
+  const [boundKeyId, setBoundKeyId] = useState<string>(initialKeyId);
+  const initialDraftSubject = (() => {
     const orderRef = matchedInitialOrder?.order_code || initialOrderCode;
     if (cleanKeyIndex && orderRef) {
       return `Bảo hành Key #${cleanKeyIndex} — Đơn ${orderRef}`;
@@ -108,13 +115,51 @@ export function MemberTicketsClient({
       return `Báo lỗi / Bảo hành đơn ${orderRef}`;
     }
     return `Hỗ trợ đơn ${orderRef}`;
-  });
-  const [message, setMessage] = useState<string>(() => {
-    if (initialKeyId) {
-      return `Mã tham chiếu Key cần bảo hành: ${initialKeyId}${cleanKeyIndex ? ` (Key #${cleanKeyIndex})` : ""}\nMô tả tình trạng gặp phải: `;
+  })();
+  const initialDraftMessage = initialKeyId
+    ? `Mã tham chiếu Key cần bảo hành: ${initialKeyId}${cleanKeyIndex ? ` (Key #${cleanKeyIndex})` : ""}\nMô tả tình trạng gặp phải: `
+    : "";
+
+  const [subject, setSubject] = useState<string>(initialDraftSubject);
+  const [message, setMessage] = useState<string>(initialDraftMessage);
+  const autoDraftMessageRef = useRef<string>(initialDraftMessage);
+
+  function handleSelectOrderChange(nextOrderId: string) {
+    if (nextOrderId === orderId) return;
+    const prevKeyId = boundKeyId;
+    setOrderId(nextOrderId);
+    setBoundKeyId("");
+
+    const nextOrder = orders.find((o) => o.id === nextOrderId);
+    if (!nextOrder) {
+      setSubject("");
+    } else if (
+      category === "warranty" ||
+      category === "key_issue" ||
+      isReportIssueIntent ||
+      isWarrantyIntent
+    ) {
+      setSubject(`Báo lỗi / Bảo hành đơn ${nextOrder.order_code}`);
+    } else {
+      setSubject(`Hỗ trợ đơn ${nextOrder.order_code}`);
     }
-    return "";
-  });
+
+    setMessage((prevMsg) => {
+      if (!prevMsg || prevMsg === autoDraftMessageRef.current) {
+        autoDraftMessageRef.current = "";
+        return "";
+      }
+      let cleaned = prevMsg.replace(
+        /^Mã tham chiếu Key cần bảo hành:[^\n]*\n?(?:Mô tả tình trạng gặp phải:\s*)?/i,
+        ""
+      );
+      if (prevKeyId) {
+        cleaned = cleaned.replaceAll(prevKeyId, "").trim();
+      }
+      autoDraftMessageRef.current = "";
+      return cleaned.trim();
+    });
+  }
   const [attachmentUrl, setAttachmentUrl] = useState("");
   const [attachmentPreviewUrl, setAttachmentPreviewUrl] = useState<
     string | null
@@ -166,6 +211,19 @@ export function MemberTicketsClient({
     event.preventDefault();
     if (isPending || isUploadingImage) return;
     setErrorMsg(null);
+
+    const actualDescription = message
+      .replace(
+        /^Mã tham chiếu Key cần bảo hành:[^\n]*\n?(?:Mô tả tình trạng gặp phải:\s*)?/i,
+        ""
+      )
+      .trim();
+    if (actualDescription.length < 5) {
+      setErrorMsg(
+        "Vui lòng nhập mô tả chi tiết tình trạng gặp phải tối thiểu 5 ký tự."
+      );
+      return;
+    }
 
     startTransition(async () => {
       const res = await createTicketAction({
@@ -267,7 +325,7 @@ export function MemberTicketsClient({
                 id="ticket-order"
                 value={orderId}
                 disabled={isPending}
-                onChange={(e) => setOrderId(e.target.value)}
+                onChange={(e) => handleSelectOrderChange(e.target.value)}
                 className="w-full rounded-xl border border-white/10 bg-[var(--bg-primary)] px-3 py-2.5 text-xs text-[var(--text-primary)]"
               >
                 <option value="">-- Không gắn đơn hàng cụ thể --</option>
@@ -275,6 +333,7 @@ export function MemberTicketsClient({
                   <option key={order.id} value={order.id}>
                     {order.order_code} · {order.productName} (
                     {order.total_amount.toLocaleString("vi-VN")} ₫)
+                    {order.status ? ` — ${ORDER_STATUS_LABELS[order.status]}` : ""}
                   </option>
                 ))}
               </select>

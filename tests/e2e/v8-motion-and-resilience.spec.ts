@@ -92,6 +92,14 @@ test.describe("v8.0 Motion, Video Loops, GEO & Landmark Resilience", () => {
     await expect(page.getByText("Đang tải dữ liệu...")).toBeHidden({
       timeout: 15_000,
     });
+    const broadcastDialog = page.getByTestId("daily-announcement-dialog");
+    try {
+      await broadcastDialog.waitFor({ state: "visible", timeout: 3_000 });
+      await page.getByTestId("daily-announcement-ack").click();
+      await expect(broadcastDialog).toBeHidden();
+    } catch {
+      // Already dismissed or disabled
+    }
     const particleAttrs = await page.evaluate(() => {
       const el = document.querySelector('[data-testid="neon-particles"]');
       return el ? el.getAttribute("data-reduced-motion") : null;

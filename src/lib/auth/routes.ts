@@ -16,6 +16,8 @@ export const PROXY_BYPASS_PREFIXES = [
   "/api/health",
   "/health",
   "/api/catalog/search",
+  "/api/catalog/batch",
+  "/api/csp-report",
   "/llms.txt",
   "/llms-full.txt",
   "/opengraph-image",

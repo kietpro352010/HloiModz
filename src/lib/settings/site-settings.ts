@@ -1,5 +1,6 @@
 import { createClient } from "@supabase/supabase-js";
-import { cacheLife, cacheTag, updateTag } from "next/cache";
+import { cacheLife, cacheTag, revalidateTag, updateTag } from "next/cache";
+import { cache } from "react";
 import type { Database } from "@/lib/supabase/types";
 import { getPublicSupabaseEnv } from "@/lib/supabase/url";
 import {
@@ -11,7 +12,7 @@ import {
 
 export const SITE_SETTINGS_CACHE_TAG = "site-settings";
 
-export async function getSiteSettings(): Promise<SiteSettings> {
+async function getSiteSettingsCached(): Promise<SiteSettings> {
   "use cache";
   cacheTag(SITE_SETTINGS_CACHE_TAG);
   cacheLife("days");
@@ -47,8 +48,22 @@ export async function getSiteSettings(): Promise<SiteSettings> {
   }
 }
 
+const getSiteSettingsDeduped = cache(getSiteSettingsCached);
+
+export async function getSiteSettings(): Promise<SiteSettings> {
+  return getSiteSettingsDeduped();
+}
+
 export function invalidateSiteSettings(): void {
-  updateTag(SITE_SETTINGS_CACHE_TAG);
+  try {
+    updateTag(SITE_SETTINGS_CACHE_TAG);
+  } catch {
+    try {
+      revalidateTag(SITE_SETTINGS_CACHE_TAG, { expire: 0 });
+    } catch {
+      // Safe fallback outside Next.js Request/Action AsyncStorage
+    }
+  }
 }
 
 function parseHexRgb(hex: string): [number, number, number] {

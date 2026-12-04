@@ -1,20 +1,29 @@
 "use client";
 
 import {
+  AlertCircle,
   BellRing,
   Check,
   CheckCircle2,
   Copy,
+  Download,
   Loader2,
   QrCode,
   RefreshCw,
+  XCircle,
 } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
 import {
+  cancelPendingDepositAction,
   confirmManualDepositTransferredAction,
   createManualDepositAction,
+  type CreateManualDepositInput,
 } from "@/app/(member)/deposit/actions";
-import { pollCheckoutWalletStatusAction } from "@/app/(store)/store/[slug]/purchase-actions";
+import {
+  pollCheckoutWalletStatusAction,
+  updatePendingDepositCheckoutIntentAction,
+} from "@/app/(store)/store/[slug]/purchase-actions";
+import { downloadVietQrReceiptPng } from "@/components/store/vietqr-receipt-card";
 import { buildVietQrImageUrl } from "@/lib/payments/vietqr";
 import type { Deposit, Json } from "@/lib/supabase/types";
 import { roundUpToDepositStep } from "@/lib/utils/product-media";
@@ -31,32 +40,92 @@ export interface DirectQrCheckoutBoxProps {
   shortfallAmount: number;
   requiredTotal: number;
   checkoutIntent?: Json | null;
+  intentSyncPaused?: boolean;
+  intentPausedReason?: string | null;
+  storeName?: string;
   onSufficientBalance: (newBalance: number) => void | Promise<void>;
   onIntentFulfilled?: (
     payload: FulfilledCheckoutIntentPayload
   ) => void | Promise<void>;
+  onWalletBalanceSync?: (
+    newBalance: number,
+    paidAmount?: number | null
+  ) => void;
+}
+
+function broadcastWalletBalanceSync(balance: number) {
+  if (typeof window === "undefined") return;
+  try {
+    window.dispatchEvent(
+      new CustomEvent("hloi:wallet-balance-sync", {
+        detail: { balance },
+      })
+    );
+  } catch {
+    // Ignore environments without CustomEvent
+  }
 }
 
 export function DirectQrCheckoutBox({
   shortfallAmount,
   requiredTotal,
   checkoutIntent = null,
+  intentSyncPaused = false,
+  intentPausedReason = null,
+  storeName = "HLoi Mods",
   onSufficientBalance,
   onIntentFulfilled,
+  onWalletBalanceSync,
 }: DirectQrCheckoutBoxProps) {
   const [deposit, setDeposit] = useState<Deposit | null>(null);
+  const [liveDepositStatus, setLiveDepositStatus] = useState<string>("pending");
+  const [paidCreditedAmount, setPaidCreditedAmount] = useState<number | null>(
+    null
+  );
   const [bankInfo, setBankInfo] = useState<BankInfoSettings | null>(null);
   const [bankWebhookOn, setBankWebhookOn] = useState(false);
   const [loadedConfig, setLoadedConfig] = useState(false);
   const [minVnd, setMinVnd] = useState(10_000);
   const [creating, setCreating] = useState(false);
+  const [cancelling, setCancelling] = useState(false);
   const [confirmingTransferred, setConfirmingTransferred] = useState(false);
   const [confirmedAt, setConfirmedAt] = useState<string | null>(null);
   const [checking, setChecking] = useState(false);
+  const [downloadingCard, setDownloadingCard] = useState(false);
+  const [downloadedCardDone, setDownloadedCardDone] = useState(false);
   const [statusHint, setStatusHint] = useState<string | null>(null);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [copiedKey, setCopiedKey] = useState<string | null>(null);
+  const [intentSyncState, setIntentSyncState] = useState<
+    "idle" | "syncing" | "synced" | "error"
+  >("idle");
+  const [intentSyncErrorMsg, setIntentSyncErrorMsg] = useState<string | null>(
+    null
+  );
+  const [lastSyncedJson, setLastSyncedJson] = useState<string>("");
+
   const hasAutoTriggeredRef = useRef(false);
+  const lastSyncedIntentJsonRef = useRef<string>("");
+  const requiredTotalRef = useRef(requiredTotal);
+  const onSufficientBalanceRef = useRef(onSufficientBalance);
+  const onIntentFulfilledRef = useRef(onIntentFulfilled);
+  const onWalletBalanceSyncRef = useRef(onWalletBalanceSync);
+
+  useEffect(() => {
+    requiredTotalRef.current = requiredTotal;
+  }, [requiredTotal]);
+
+  useEffect(() => {
+    onSufficientBalanceRef.current = onSufficientBalance;
+  }, [onSufficientBalance]);
+
+  useEffect(() => {
+    onIntentFulfilledRef.current = onIntentFulfilled;
+  }, [onIntentFulfilled]);
+
+  useEffect(() => {
+    onWalletBalanceSyncRef.current = onWalletBalanceSync;
+  }, [onWalletBalanceSync]);
 
   const safeShortfall = Math.max(0, Math.ceil(shortfallAmount));
   const recommendedAmount = roundUpToDepositStep(safeShortfall, minVnd, 10_000);
@@ -68,21 +137,42 @@ export function DirectQrCheckoutBox({
         (bankInfo.qr_image_url ?? "").trim() !== "")
   );
   const depositShortfallStale = Boolean(
-    deposit && deposit.amount < safeShortfall
+    deposit &&
+      liveDepositStatus === "pending" &&
+      deposit.amount < safeShortfall
+  );
+  const depositAmountExcess = Boolean(
+    deposit &&
+      liveDepositStatus === "pending" &&
+      !confirmedAt &&
+      recommendedAmount > 0 &&
+      recommendedAmount < deposit.amount
   );
 
   const handlePollOutcome = useCallback(
     async (res: Awaited<ReturnType<typeof pollCheckoutWalletStatusAction>>) => {
-      if (!res.authenticated || hasAutoTriggeredRef.current) return false;
+      if (!res.authenticated) return false;
+
+      if (res.depositStatus) {
+        setLiveDepositStatus(res.depositStatus);
+      }
+
+      if (hasAutoTriggeredRef.current) return false;
+
       if (
         (res.fulfilledOrderCode ||
           res.fulfilledBatchCode ||
           res.fulfilledOrderId) &&
-        onIntentFulfilled
+        onIntentFulfilledRef.current
       ) {
         hasAutoTriggeredRef.current = true;
+        if (res.depositStatus === "paid") {
+          setPaidCreditedAmount(res.depositAmount ?? null);
+          onWalletBalanceSyncRef.current?.(res.balance, res.depositAmount);
+          broadcastWalletBalanceSync(res.balance);
+        }
         setStatusHint("Đã nhận tiền & tự động chốt đơn thành công!");
-        await onIntentFulfilled({
+        await onIntentFulfilledRef.current({
           fulfilledOrderId: res.fulfilledOrderId,
           fulfilledOrderCode: res.fulfilledOrderCode,
           fulfilledBatchCode: res.fulfilledBatchCode,
@@ -91,25 +181,42 @@ export function DirectQrCheckoutBox({
         return true;
       }
 
-      if (res.balance >= requiredTotal) {
+      if (res.depositStatus === "paid") {
+        setPaidCreditedAmount(res.depositAmount ?? null);
+        onWalletBalanceSyncRef.current?.(res.balance, res.depositAmount);
+        broadcastWalletBalanceSync(res.balance);
+        setStatusHint(
+          `Đã cộng ${(res.depositAmount ?? 0).toLocaleString("vi-VN")} ₫ vào Ví (số dư hiện tại: ${res.balance.toLocaleString("vi-VN")} ₫).`
+        );
+
+        if (res.balance >= requiredTotalRef.current) {
+          hasAutoTriggeredRef.current = true;
+          setStatusHint(
+            "Đã nhận tiền vào Ví — đang tự động hoàn tất đơn hàng..."
+          );
+          await onSufficientBalanceRef.current(res.balance);
+          return true;
+        }
+        return false;
+      }
+
+      if (res.balance >= requiredTotalRef.current) {
         hasAutoTriggeredRef.current = true;
+        onWalletBalanceSyncRef.current?.(res.balance, null);
+        broadcastWalletBalanceSync(res.balance);
         setStatusHint(
           "Đã nhận tiền vào Ví — đang tự động hoàn tất đơn hàng..."
         );
-        await onSufficientBalance(res.balance);
+        await onSufficientBalanceRef.current(res.balance);
         return true;
       }
 
-      if (res.depositStatus === "paid") {
-        setStatusHint(
-          `Đã cộng ${res.depositAmount?.toLocaleString("vi-VN") ?? ""} ₫ vào Ví (số dư hiện tại: ${res.balance.toLocaleString("vi-VN")} ₫).`
-        );
-      }
       return false;
     },
-    [onIntentFulfilled, onSufficientBalance, requiredTotal]
+    []
   );
 
+  // Load bank & deposit config once on mount without resetting when parent re-renders
   useEffect(() => {
     let active = true;
     hasAutoTriggeredRef.current = false;
@@ -121,48 +228,172 @@ export function DirectQrCheckoutBox({
       setLoadedConfig(true);
       if (
         res.authenticated &&
-        res.balance >= requiredTotal &&
+        res.balance >= requiredTotalRef.current &&
         !hasAutoTriggeredRef.current
       ) {
         hasAutoTriggeredRef.current = true;
-        void onSufficientBalance(res.balance);
+        void onSufficientBalanceRef.current(res.balance);
       }
     });
     return () => {
       active = false;
     };
-  }, [requiredTotal, onSufficientBalance]);
+  }, []);
+
+  // Two-stage adaptive poll: 4s for 32s right after confirming transfer or tab focus, otherwise 6s
+  const depositId = deposit?.id ?? null;
+  const [fastPollUntilMs, setFastPollUntilMs] = useState(0);
 
   useEffect(() => {
-    if (!deposit || deposit.status !== "pending") return;
+    if (!depositId || liveDepositStatus !== "pending") return;
 
-    const timer = window.setInterval(() => {
-      void pollCheckoutWalletStatusAction(deposit.id).then((res) => {
+    const handleVisOrFocus = () => {
+      if (document.visibilityState === "hidden") return;
+      setFastPollUntilMs(Date.now() + 32_000);
+      void pollCheckoutWalletStatusAction(depositId).then((res) => {
         void handlePollOutcome(res);
       });
-    }, 6000);
+    };
+
+    window.addEventListener("focus", handleVisOrFocus);
+    document.addEventListener("visibilitychange", handleVisOrFocus);
+    return () => {
+      window.removeEventListener("focus", handleVisOrFocus);
+      document.removeEventListener("visibilitychange", handleVisOrFocus);
+    };
+  }, [depositId, liveDepositStatus, handlePollOutcome]);
+
+  useEffect(() => {
+    if (!depositId || liveDepositStatus !== "pending") return;
+
+    const intervalMs = Date.now() < fastPollUntilMs ? 4000 : 6000;
+    const timer = window.setInterval(() => {
+      void pollCheckoutWalletStatusAction(depositId).then((res) => {
+        void handlePollOutcome(res);
+      });
+    }, intervalMs);
 
     return () => {
       window.clearInterval(timer);
     };
-  }, [deposit, handlePollOutcome]);
+  }, [depositId, liveDepositStatus, fastPollUntilMs, handlePollOutcome]);
 
-  const handleCreateQr = async () => {
+  const serializedCheckoutIntent = JSON.stringify(checkoutIntent ?? null);
+  const depositCoversShortfall = Boolean(
+    deposit && deposit.amount >= safeShortfall
+  );
+
+  const flushIntentSyncNow = useCallback(
+    async (
+      targetDepositId: string,
+      serializedPayload: string
+    ): Promise<boolean> => {
+      setIntentSyncState("syncing");
+      setIntentSyncErrorMsg(null);
+      try {
+        const parsedIntent = JSON.parse(serializedPayload) as Json | null;
+        const res = await updatePendingDepositCheckoutIntentAction(
+          targetDepositId,
+          parsedIntent
+        );
+        if (res.ok) {
+          lastSyncedIntentJsonRef.current = serializedPayload;
+          setLastSyncedJson(serializedPayload);
+          setIntentSyncState("synced");
+          return true;
+        }
+        setIntentSyncState("error");
+        setIntentSyncErrorMsg(
+          res.error || "Không thể đồng bộ thông tin đơn hàng vào mã QR."
+        );
+        return false;
+      } catch {
+        setIntentSyncState("error");
+        setIntentSyncErrorMsg(
+          "Mất kết nối mạng khi đồng bộ ưu đãi vào mã QR. Vui lòng bấm Thử đồng bộ lại."
+        );
+        return false;
+      }
+    },
+    []
+  );
+
+  // Debounce-sync updated checkoutIntent into the active pending deposit (400ms),
+  // pausing safely (never overwriting DB checkout_intent with null) while required fields are mid-edit
+  useEffect(() => {
+    if (
+      !depositId ||
+      liveDepositStatus !== "pending" ||
+      !depositCoversShortfall ||
+      intentSyncPaused
+    ) {
+      return;
+    }
+
+    if (serializedCheckoutIntent === lastSyncedIntentJsonRef.current) {
+      return;
+    }
+
+    let cancelled = false;
+    const timer = window.setTimeout(() => {
+      if (cancelled) return;
+      void flushIntentSyncNow(depositId, serializedCheckoutIntent);
+    }, 400);
+
+    return () => {
+      cancelled = true;
+      window.clearTimeout(timer);
+    };
+  }, [
+    depositId,
+    liveDepositStatus,
+    depositCoversShortfall,
+    intentSyncPaused,
+    serializedCheckoutIntent,
+    flushIntentSyncNow,
+  ]);
+
+  const isIntentDirty = Boolean(
+    depositId &&
+      liveDepositStatus === "pending" &&
+      depositCoversShortfall &&
+      !intentSyncPaused &&
+      (serializedCheckoutIntent !== lastSyncedJson ||
+        intentSyncState === "syncing" ||
+        intentSyncState === "error")
+  );
+
+  const handleCreateQr = async (replaceDepositId?: string) => {
     setCreating(true);
     setErrorMsg(null);
     setStatusHint(null);
+    setIntentSyncState("idle");
+    setIntentSyncErrorMsg(null);
     try {
-      const res = await createManualDepositAction({
+      const effectiveInitialIntent = intentSyncPaused ? null : checkoutIntent;
+      const payload: CreateManualDepositInput & {
+        replacePendingDepositId?: string;
+      } = {
         amount: recommendedAmount,
         userNote: "Nạp nhanh trực tiếp tại màn thanh toán",
-        checkoutIntent,
+        checkoutIntent: effectiveInitialIntent,
         suppressInitialAlert: true,
-      });
+        ...(replaceDepositId
+          ? { replacePendingDepositId: replaceDepositId }
+          : {}),
+      };
+      const res = await createManualDepositAction(payload);
       if (!res.ok || !res.deposit) {
         setErrorMsg(res.message);
         return;
       }
+      const initialSerialized = JSON.stringify(effectiveInitialIntent ?? null);
       hasAutoTriggeredRef.current = false;
+      lastSyncedIntentJsonRef.current = initialSerialized;
+      setLastSyncedJson(initialSerialized);
+      setPaidCreditedAmount(null);
+      setDownloadedCardDone(false);
+      setLiveDepositStatus(res.deposit.status ?? "pending");
       setDeposit(res.deposit);
       setConfirmedAt(res.deposit.user_confirmed_at ?? null);
       const poll = await pollCheckoutWalletStatusAction(res.deposit.id);
@@ -175,17 +406,65 @@ export function DirectQrCheckoutBox({
     }
   };
 
+  const handleCancelCurrentQr = async () => {
+    if (!deposit || confirmedAt || cancelling) return;
+    setCancelling(true);
+    setErrorMsg(null);
+    try {
+      const res = await cancelPendingDepositAction(deposit.id);
+      if (!res.ok) {
+        setErrorMsg(res.message);
+        return;
+      }
+      setDeposit(null);
+      setConfirmedAt(null);
+      setLiveDepositStatus("pending");
+      setIntentSyncState("idle");
+      setIntentSyncErrorMsg(null);
+      setStatusHint("Đã hủy mã VietQR tạm thời.");
+    } catch {
+      setErrorMsg("Không thể hủy mã QR lúc này.");
+    } finally {
+      setCancelling(false);
+    }
+  };
+
   const handleConfirmTransferred = async () => {
     if (!deposit) return;
+    if (intentSyncPaused) {
+      setErrorMsg(
+        intentPausedReason ||
+          "Vui lòng điền đầy đủ thông tin bắt buộc (*) trước khi xác nhận chuyển khoản."
+      );
+      return;
+    }
+
     setConfirmingTransferred(true);
     setErrorMsg(null);
     try {
+      if (
+        depositCoversShortfall &&
+        serializedCheckoutIntent !== lastSyncedIntentJsonRef.current
+      ) {
+        const synced = await flushIntentSyncNow(
+          deposit.id,
+          serializedCheckoutIntent
+        );
+        if (!synced) {
+          setErrorMsg(
+            "Chưa thể đồng bộ thông tin đơn hàng mới vào mã QR. Vui lòng thử lại."
+          );
+          return;
+        }
+      }
+
       const res = await confirmManualDepositTransferredAction(deposit.id);
       if (!res.ok) {
         setErrorMsg(res.message);
         return;
       }
       setConfirmedAt(res.userConfirmedAt ?? new Date().toISOString());
+      setFastPollUntilMs(Date.now() + 32_000);
       setStatusHint(res.message);
       const poll = await pollCheckoutWalletStatusAction(deposit.id);
       await handlePollOutcome(poll);
@@ -203,8 +482,8 @@ export function DirectQrCheckoutBox({
       const res = await pollCheckoutWalletStatusAction(deposit?.id);
       if (!res.authenticated) return;
       const done = await handlePollOutcome(res);
-      if (!done) {
-        const remain = Math.max(0, requiredTotal - res.balance);
+      if (!done && res.depositStatus !== "paid") {
+        const remain = Math.max(0, requiredTotalRef.current - res.balance);
         setStatusHint(
           `Số dư hiện tại: ${res.balance.toLocaleString("vi-VN")} ₫ — còn thiếu ${remain.toLocaleString("vi-VN")} ₫.`
         );
@@ -235,8 +514,12 @@ export function DirectQrCheckoutBox({
     ? (deposit.transfer_note ?? deposit.app_trans_id)
     : "";
 
+  const isDepositPaid = liveDepositStatus === "paid";
+  const isDepositClosed =
+    liveDepositStatus !== "pending" && liveDepositStatus !== "paid";
+
   const qrUrl =
-    deposit && bankInfo?.account_number
+    deposit && !isDepositPaid && !isDepositClosed && bankInfo?.account_number
       ? (buildVietQrImageUrl({
           bankCode: bankInfo.bank_code,
           bankName: bankInfo.bank_name,
@@ -245,9 +528,40 @@ export function DirectQrCheckoutBox({
           amount: deposit.amount,
           transferNote: transferCode,
         }) ?? safeStaticQrUrl)
-      : deposit
+      : deposit && !isDepositPaid && !isDepositClosed
         ? safeStaticQrUrl
         : null;
+
+  const handleDownloadQrCard = async () => {
+    if (!deposit || downloadingCard) return;
+    setDownloadingCard(true);
+    setErrorMsg(null);
+    try {
+      const ok = await downloadVietQrReceiptPng({
+        storeName,
+        bankCode: bankInfo?.bank_code,
+        bankName: bankInfo?.bank_name,
+        accountNumber: bankInfo?.account_number ?? "",
+        accountHolder: bankInfo?.account_holder,
+        amount: deposit.amount,
+        transferCode,
+        expiresAt: deposit.expires_at,
+        qrImageUrl: qrUrl,
+      });
+      if (ok) {
+        setDownloadedCardDone(true);
+        window.setTimeout(() => setDownloadedCardDone(false), 2500);
+      } else {
+        setErrorMsg("Không thể xuất ảnh thẻ QR trên trình duyệt này.");
+      }
+    } catch {
+      setErrorMsg("Không thể tải ảnh thẻ QR lúc này.");
+    } finally {
+      setDownloadingCard(false);
+    }
+  };
+
+  const qrDimmed = creating || isIntentDirty || intentSyncPaused;
 
   return (
     <div
@@ -289,36 +603,153 @@ export function DirectQrCheckoutBox({
           Kênh VietQR chuyển khoản hiện chưa được bật. Vui lòng mở trang Ví &amp; Nạp tiền hoặc liên hệ Admin.
         </div>
       ) : !deposit ? (
-        <button
-          type="button"
-          disabled={creating || !loadedConfig}
-          onClick={() => void handleCreateQr()}
-          className="inline-flex min-h-10 w-full items-center justify-center gap-2 rounded-lg bg-emerald-500 px-3 py-2 text-xs font-bold text-zinc-950 transition hover:bg-emerald-400 disabled:opacity-50"
-        >
-          {creating ? (
-            <>
-              <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden="true" />
-              <span>Đang khóa mã đối soát VietQR...</span>
-            </>
-          ) : (
-            <>
-              <QrCode className="h-3.5 w-3.5" aria-hidden="true" />
-              <span>
-                Lấy mã VietQR {recommendedAmount.toLocaleString("vi-VN")} ₫ ngay tại chỗ
-              </span>
-            </>
+        <div className="space-y-2">
+          {intentSyncPaused && (
+            <p className="rounded-lg border border-amber-500/30 bg-amber-500/10 px-2.5 py-2 text-[11px] text-amber-200">
+              {intentPausedReason ||
+                "Hãy điền đủ thông tin bắt buộc (*) ở trên trước khi tạo mã VietQR tự chốt đơn."}
+            </p>
           )}
-        </button>
+          <button
+            type="button"
+            disabled={creating || !loadedConfig || intentSyncPaused}
+            onClick={() => void handleCreateQr()}
+            className="inline-flex min-h-10 w-full items-center justify-center gap-2 rounded-lg bg-emerald-500 px-3 py-2 text-xs font-bold text-zinc-950 transition hover:bg-emerald-400 disabled:cursor-not-allowed disabled:opacity-50"
+          >
+            {creating ? (
+              <>
+                <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden="true" />
+                <span>Đang khóa mã đối soát VietQR...</span>
+              </>
+            ) : (
+              <>
+                <QrCode className="h-3.5 w-3.5" aria-hidden="true" />
+                <span>
+                  Lấy mã VietQR {recommendedAmount.toLocaleString("vi-VN")} ₫ ngay tại chỗ
+                </span>
+              </>
+            )}
+          </button>
+        </div>
+      ) : isDepositPaid ? (
+        <div className="space-y-2.5 rounded-lg border border-emerald-500/40 bg-emerald-500/10 p-3 text-[11px] text-emerald-100">
+          <p className="flex items-center gap-1.5 font-semibold text-emerald-200">
+            <CheckCircle2
+              className="h-4 w-4 shrink-0 text-emerald-400"
+              aria-hidden="true"
+            />
+            <span>
+              Đã cộng{" "}
+              {(paidCreditedAmount ?? deposit.amount).toLocaleString("vi-VN")} ₫
+              vào Ví an toàn!
+            </span>
+          </p>
+          <p className="leading-relaxed text-zinc-200">
+            Mã chuyển khoản trước đó đã hoàn tất đối soát (đã ẩn QR để tránh quét trùng). Nếu đơn hàng cần nạp bù thêm{" "}
+            <strong className="font-mono text-emerald-200 tabular-nums">
+              {recommendedAmount.toLocaleString("vi-VN")} ₫
+            </strong>
+            , bạn có thể tạo mã VietQR mới bên dưới.
+          </p>
+          {safeShortfall > 0 && (
+            <button
+              type="button"
+              disabled={creating || intentSyncPaused}
+              onClick={() => void handleCreateQr()}
+              className="inline-flex min-h-9 w-full items-center justify-center gap-1.5 rounded-lg bg-emerald-500 px-3 py-1.5 text-[11px] font-bold text-zinc-950 transition hover:bg-emerald-400 disabled:opacity-50"
+            >
+              {creating ? (
+                <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden="true" />
+              ) : (
+                <QrCode className="h-3.5 w-3.5" aria-hidden="true" />
+              )}
+              <span>
+                Lấy mã VietQR mới cho {recommendedAmount.toLocaleString("vi-VN")} ₫
+              </span>
+            </button>
+          )}
+        </div>
+      ) : isDepositClosed ? (
+        <div className="space-y-2 rounded-lg border border-amber-500/35 bg-amber-500/10 p-3 text-[11px] text-amber-200">
+          <p>
+            Đơn nạp trước đó đã kết thúc ({liveDepositStatus}). Vui lòng lấy mã VietQR mới nếu bạn chưa chuyển khoản.
+          </p>
+          <button
+            type="button"
+            disabled={creating || intentSyncPaused}
+            onClick={() => void handleCreateQr()}
+            className="inline-flex min-h-9 w-full items-center justify-center gap-1.5 rounded-md bg-amber-400 px-2.5 py-1 text-[11px] font-bold text-zinc-950 transition hover:brightness-110 disabled:opacity-50"
+          >
+            {creating ? (
+              <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden="true" />
+            ) : (
+              <QrCode className="h-3.5 w-3.5" aria-hidden="true" />
+            )}
+            <span>
+              Lấy mã VietQR mới {recommendedAmount.toLocaleString("vi-VN")} ₫
+            </span>
+          </button>
+        </div>
       ) : (
         <div className="space-y-2.5 rounded-lg border border-white/10 bg-[var(--bg-primary)] p-3">
           {qrUrl && (
-            <div className="flex justify-center">
-              {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img
-                src={qrUrl}
-                alt="Mã VietQR nạp nhanh"
-                className="h-44 w-44 rounded-lg border border-white/10 bg-white p-1.5 object-contain"
-              />
+            <div className="flex flex-col items-center gap-2">
+              <div className="relative aspect-square w-48 overflow-hidden rounded-xl border border-white/15 bg-white p-2">
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img
+                  src={qrUrl}
+                  alt="Mã VietQR nạp nhanh"
+                  className={`h-full w-full object-contain transition duration-150 ${
+                    qrDimmed ? "opacity-35 blur-[1.5px]" : "opacity-100"
+                  }`}
+                />
+                {qrDimmed && (
+                  <div className="absolute inset-0 flex items-center justify-center bg-zinc-950/55 p-2 text-center">
+                    <span className="inline-flex items-center gap-1.5 rounded-lg border border-white/15 bg-zinc-900/95 px-2.5 py-1.5 text-[11px] font-semibold text-zinc-100 shadow-lg">
+                      {creating || intentSyncState === "syncing" ? (
+                        <Loader2
+                          className="h-3.5 w-3.5 shrink-0 animate-spin text-emerald-400"
+                          aria-hidden="true"
+                        />
+                      ) : (
+                        <AlertCircle
+                          className="h-3.5 w-3.5 shrink-0 text-amber-400"
+                          aria-hidden="true"
+                        />
+                      )}
+                      <span>
+                        {creating
+                          ? "Đang đổi mã QR mới..."
+                          : intentSyncPaused
+                            ? "Điền đủ ô bắt buộc (*)"
+                            : intentSyncState === "error"
+                              ? "Cần đồng bộ lại QR"
+                              : "Đang khóa ưu đãi mới..."}
+                      </span>
+                    </span>
+                  </div>
+                )}
+              </div>
+
+              <button
+                type="button"
+                disabled={downloadingCard || qrDimmed || depositShortfallStale}
+                onClick={() => void handleDownloadQrCard()}
+                className="inline-flex min-h-9 w-full items-center justify-center gap-1.5 rounded-lg border border-emerald-500/35 bg-emerald-500/10 px-3 py-1.5 text-[11px] font-semibold text-emerald-200 transition hover:bg-emerald-500/20 disabled:cursor-not-allowed disabled:opacity-50"
+              >
+                {downloadingCard ? (
+                  <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden="true" />
+                ) : downloadedCardDone ? (
+                  <Check className="h-3.5 w-3.5 text-emerald-300" aria-hidden="true" />
+                ) : (
+                  <Download className="h-3.5 w-3.5 text-emerald-300" aria-hidden="true" />
+                )}
+                <span>
+                  {downloadedCardDone
+                    ? "Đã lưu thẻ ảnh VietQR (.PNG) vào máy!"
+                    : "Tải thẻ ảnh QR về máy (Quét từ Ảnh)"}
+                </span>
+              </button>
             </div>
           )}
 
@@ -373,10 +804,68 @@ export function DirectQrCheckoutBox({
             </div>
           )}
 
+          {intentSyncPaused && (
+            <p className="flex items-start gap-1.5 rounded-md border border-amber-500/35 bg-amber-500/10 px-2.5 py-2 text-[11px] text-amber-200">
+              <AlertCircle
+                className="mt-0.5 h-3.5 w-3.5 shrink-0 text-amber-400"
+                aria-hidden="true"
+              />
+              <span>
+                {intentPausedReason ||
+                  "Tạm dừng đồng bộ đơn hàng: vui lòng điền đủ trường thông tin bắt buộc (*) trước khi quét QR."}
+              </span>
+            </p>
+          )}
+
+          {!intentSyncPaused && intentSyncState === "syncing" && (
+            <p className="flex items-center gap-1.5 rounded-md border border-white/10 bg-[var(--bg-secondary)] px-2.5 py-1.5 text-[11px] text-zinc-300">
+              <Loader2 className="h-3 w-3 shrink-0 animate-spin text-emerald-400" aria-hidden="true" />
+              <span>Đang đồng bộ thông tin đơn hàng mới vào mã QR...</span>
+            </p>
+          )}
+          {!intentSyncPaused && intentSyncState === "synced" && !isIntentDirty && (
+            <p className="flex items-center gap-1.5 rounded-md border border-emerald-500/30 bg-emerald-500/10 px-2.5 py-1.5 text-[11px] text-emerald-200">
+              <CheckCircle2 className="h-3.5 w-3.5 shrink-0 text-emerald-400" aria-hidden="true" />
+              <span>Đã khóa đúng ưu đãi / thông tin đơn hàng vào mã QR hiện tại.</span>
+            </p>
+          )}
+          {!intentSyncPaused && intentSyncState === "error" && (
+            <div
+              role="alert"
+              className="flex flex-wrap items-center justify-between gap-2 rounded-md border border-rose-500/35 bg-rose-500/10 px-2.5 py-2 text-[11px] text-rose-200"
+            >
+              <span className="inline-flex items-center gap-1.5">
+                <AlertCircle
+                  className="h-3.5 w-3.5 shrink-0 text-rose-400"
+                  aria-hidden="true"
+                />
+                <span>
+                  {intentSyncErrorMsg ||
+                    "Lỗi mạng khi đồng bộ ưu đãi vào mã QR."}
+                </span>
+              </span>
+              <button
+                type="button"
+                onClick={() =>
+                  void flushIntentSyncNow(deposit.id, serializedCheckoutIntent)
+                }
+                className="inline-flex min-h-7 shrink-0 items-center gap-1 rounded bg-rose-500/25 px-2.5 py-1 font-semibold text-white transition hover:bg-rose-500/40"
+              >
+                <RefreshCw className="h-3 w-3" aria-hidden="true" />
+                <span>Thử đồng bộ lại</span>
+              </button>
+            </div>
+          )}
+
           <div className="grid gap-2 pt-1">
             <button
               type="button"
-              disabled={confirmingTransferred || Boolean(confirmedAt)}
+              disabled={
+                confirmingTransferred ||
+                Boolean(confirmedAt) ||
+                intentSyncPaused ||
+                creating
+              }
               onClick={() => void handleConfirmTransferred()}
               className="inline-flex min-h-10 w-full items-center justify-center gap-1.5 rounded-lg bg-emerald-500 px-3 py-2 text-[11px] font-bold text-zinc-950 transition hover:bg-emerald-400 disabled:opacity-65"
             >
@@ -390,26 +879,71 @@ export function DirectQrCheckoutBox({
               <span>
                 {confirmedAt
                   ? bankWebhookOn
-                    ? "Đã ghi nhận — hệ thống đang tự đối soát sao kê (mỗi 6s)"
-                    : "Đã báo Admin kiểm tra — hệ thống đang tự check (mỗi 6s)"
+                    ? "Đã ghi nhận — hệ thống đang tự đối soát nhanh"
+                    : "Đã báo Admin kiểm tra — hệ thống đang tự check"
                   : "Tôi đã chuyển khoản — Báo hệ thống kiểm tra ngay"}
               </span>
             </button>
 
-            <button
-              type="button"
-              disabled={checking}
-              onClick={() => void handleCheckNow()}
-              className="inline-flex min-h-9 w-full items-center justify-center gap-1.5 rounded-lg border border-white/12 bg-[var(--bg-secondary)] px-3 py-1.5 text-[11px] font-medium text-zinc-200 transition hover:border-emerald-400/40 hover:text-white disabled:opacity-50"
-            >
-              {checking ? (
-                <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden="true" />
-              ) : (
-                <RefreshCw className="h-3.5 w-3.5" aria-hidden="true" />
+            <div className="flex items-center gap-2">
+              <button
+                type="button"
+                disabled={checking || creating}
+                onClick={() => void handleCheckNow()}
+                className="inline-flex min-h-9 flex-1 items-center justify-center gap-1.5 rounded-lg border border-white/12 bg-[var(--bg-secondary)] px-3 py-1.5 text-[11px] font-medium text-zinc-200 transition hover:border-emerald-400/40 hover:text-white disabled:opacity-50"
+              >
+                {checking ? (
+                  <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden="true" />
+                ) : (
+                  <RefreshCw className="h-3.5 w-3.5" aria-hidden="true" />
+                )}
+                <span>Kiểm tra số dư</span>
+              </button>
+
+              {!confirmedAt && (
+                <button
+                  type="button"
+                  disabled={cancelling || creating}
+                  onClick={() => void handleCancelCurrentQr()}
+                  className="inline-flex min-h-9 shrink-0 items-center justify-center gap-1 rounded-lg border border-white/10 bg-[var(--bg-secondary)] px-2.5 py-1.5 text-[11px] font-medium text-zinc-400 transition hover:border-rose-400/40 hover:text-rose-200 disabled:opacity-50"
+                >
+                  {cancelling ? (
+                    <Loader2 className="h-3 w-3 animate-spin" aria-hidden="true" />
+                  ) : (
+                    <XCircle className="h-3.5 w-3.5" aria-hidden="true" />
+                  )}
+                  <span>Hủy mã QR này</span>
+                </button>
               )}
-              <span>Kiểm tra lại số dư ngay</span>
-            </button>
+            </div>
           </div>
+
+          {depositAmountExcess && (
+            <div className="space-y-2 rounded-lg border border-emerald-500/30 bg-emerald-500/10 p-2.5 text-[11px] text-emerald-100">
+              <p>
+                Đơn sau ưu đãi chỉ cần nạp{" "}
+                <strong className="font-mono text-emerald-200 tabular-nums">
+                  {recommendedAmount.toLocaleString("vi-VN")} ₫
+                </strong>{" "}
+                (mã hiện tại {deposit.amount.toLocaleString("vi-VN")} ₫, phần dư giữ trong Ví).
+              </p>
+              <button
+                type="button"
+                disabled={creating || intentSyncPaused}
+                onClick={() => void handleCreateQr(deposit.id)}
+                className="inline-flex min-h-8 w-full items-center justify-center gap-1.5 rounded-md border border-emerald-400/40 bg-emerald-500/20 px-2.5 py-1 text-[11px] font-semibold text-emerald-100 transition hover:bg-emerald-500/30 disabled:opacity-50"
+              >
+                {creating ? (
+                  <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden="true" />
+                ) : (
+                  <QrCode className="h-3.5 w-3.5 text-emerald-300" aria-hidden="true" />
+                )}
+                <span>
+                  Đổi mã QR đúng {recommendedAmount.toLocaleString("vi-VN")} ₫
+                </span>
+              </button>
+            </div>
+          )}
 
           {depositShortfallStale && (
             <div className="space-y-2 rounded-lg border border-amber-500/35 bg-amber-500/10 p-2.5 text-[11px] text-amber-200">
@@ -422,15 +956,17 @@ export function DirectQrCheckoutBox({
               </p>
               <button
                 type="button"
-                disabled={creating}
-                onClick={() => {
-                  setDeposit(null);
-                  setConfirmedAt(null);
-                  void handleCreateQr();
-                }}
+                disabled={creating || intentSyncPaused}
+                onClick={() =>
+                  void handleCreateQr(!confirmedAt ? deposit.id : undefined)
+                }
                 className="inline-flex min-h-9 w-full items-center justify-center gap-1.5 rounded-md bg-amber-400 px-2.5 py-1 text-[11px] font-bold text-zinc-950 transition hover:brightness-110 disabled:opacity-50"
               >
-                <QrCode className="h-3.5 w-3.5" aria-hidden="true" />
+                {creating ? (
+                  <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden="true" />
+                ) : (
+                  <QrCode className="h-3.5 w-3.5" aria-hidden="true" />
+                )}
                 <span>
                   Lấy mã VietQR mới cho {recommendedAmount.toLocaleString("vi-VN")} ₫
                 </span>

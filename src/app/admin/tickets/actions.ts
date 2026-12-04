@@ -6,6 +6,11 @@ import { tryCreateClient } from "@/lib/supabase/server";
 import type { TicketStatus } from "@/lib/supabase/types";
 import { mapRpcErrorToVietnamese } from "@/lib/utils/errors";
 import {
+  buildPrivateVaultReferenceUrl,
+  extractOwnedTicketVaultPath,
+  extractPrivateVaultObjectPath,
+} from "@/lib/utils/private-vault";
+import {
   replyTicketSchema,
   setTicketStatusSchema,
   type ReplyTicketInput,
@@ -32,8 +37,10 @@ function safeRevalidateAdminTicketPaths(ticketId?: string): void {
 export async function adminReplyTicketAction(
   input: ReplyTicketInput
 ): Promise<AdminTicketMutationResult> {
+  let actorUserId: string;
   try {
-    await requirePermission("manage_orders");
+    const ctx = await requirePermission("manage_orders");
+    actorUserId = ctx.userId;
   } catch (err) {
     if (err instanceof AuthorizationError) {
       return { ok: false, error: err.message };
@@ -50,6 +57,59 @@ export async function adminReplyTicketAction(
     };
   }
 
+  const cleanedAttachmentUrl = (parsed.data.attachmentUrl ?? "").trim();
+  let finalAttachmentUrl: string | undefined = cleanedAttachmentUrl || undefined;
+  if (cleanedAttachmentUrl) {
+    let mentionsVault = /private-vault/i.test(cleanedAttachmentUrl);
+    if (!mentionsVault) {
+      try {
+        mentionsVault = /private-vault/i.test(
+          decodeURIComponent(cleanedAttachmentUrl)
+        );
+      } catch {
+        mentionsVault = true;
+      }
+    }
+    const vaultObjPath = extractPrivateVaultObjectPath(cleanedAttachmentUrl);
+    if (mentionsVault || vaultObjPath !== null) {
+      const ownedPath = extractOwnedTicketVaultPath(
+        cleanedAttachmentUrl,
+        actorUserId
+      );
+      const isCleanOwnedTicketFile =
+        ownedPath !== null &&
+        !ownedPath.includes("%") &&
+        !ownedPath.includes("..") &&
+        !ownedPath.includes("\\") &&
+        /^tickets\/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\/[A-Za-z0-9._-]+$/i.test(
+          ownedPath
+        );
+      let canonicalVaultUrl: string | null = null;
+      if (isCleanOwnedTicketFile && ownedPath) {
+        let fallbackOrigin = process.env.NEXT_PUBLIC_SUPABASE_URL;
+        if (!fallbackOrigin) {
+          try {
+            fallbackOrigin = new URL(cleanedAttachmentUrl).origin;
+          } catch {
+            fallbackOrigin = undefined;
+          }
+        }
+        canonicalVaultUrl = buildPrivateVaultReferenceUrl(
+          ownedPath,
+          fallbackOrigin
+        );
+      }
+      if (!canonicalVaultUrl) {
+        return {
+          ok: false,
+          error:
+            "Đường dẫn ảnh đính kèm không hợp lệ hoặc không thuộc phiên tải lên của bạn.",
+        };
+      }
+      finalAttachmentUrl = canonicalVaultUrl;
+    }
+  }
+
   const supabase = await tryCreateClient();
   if (!supabase) {
     return { ok: false, error: "Chưa cấu hình kết nối Supabase." };
@@ -58,7 +118,7 @@ export async function adminReplyTicketAction(
   const { data, error } = await supabase.rpc("reply_support_ticket", {
     p_ticket_id: parsed.data.ticketId,
     p_message: parsed.data.message,
-    p_attachment_url: parsed.data.attachmentUrl,
+    p_attachment_url: finalAttachmentUrl,
   });
 
   if (error) {

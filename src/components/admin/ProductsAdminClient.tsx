@@ -113,13 +113,19 @@ interface ProductsAdminClientProps {
   allCategories: Category[];
   categoryProductCounts?: Record<string, number>;
   products: ProductPublic[];
-  productOptions: { id: string; name: string; product_mode?: ProductMode }[];
+  productOptions: {
+    id: string;
+    name: string;
+    product_mode?: ProductMode;
+    is_fixed_auto?: boolean;
+  }[];
   keys: AdminKeyListItem[];
   reviews: AdminReviewListItem[];
 }
 
 interface ProductFormState {
   id?: string;
+  original_product_mode?: ProductMode;
   category_id: string;
   name: string;
   slug: string;
@@ -211,6 +217,34 @@ function toSnakeFieldId(raw: string, fallbackIdx: number): string {
 function parseGalleryArray(raw: unknown): string[] {
   if (!Array.isArray(raw)) return [];
   return raw.filter((item): item is string => typeof item === "string" && item.trim().length > 0);
+}
+
+function isProductHwidLockEnabledClient(productSpecs: unknown): boolean {
+  if (
+    !productSpecs ||
+    typeof productSpecs !== "object" ||
+    Array.isArray(productSpecs)
+  ) {
+    return false;
+  }
+  const rec = productSpecs as Record<string, unknown>;
+  if (rec.hwid_lock === true || rec.require_hwid === true) {
+    return true;
+  }
+  if (rec.hwid_lock === false) {
+    return false;
+  }
+  const rawDeviceLimit =
+    typeof rec.device_limit === "string"
+      ? rec.device_limit.trim()
+      : typeof rec.device_limit === "number"
+        ? String(rec.device_limit)
+        : "";
+  if (!rawDeviceLimit) return false;
+  if (rawDeviceLimit === "1") return true;
+  return /^(?:1|một|mot)\s*(?:thiết bị|thiet bi|pc|máy|may|device|hwid)(?=$|[^\p{L}\p{N}_])/iu.test(
+    rawDeviceLimit
+  );
 }
 
 function createEmptyProductForm(defaultCategoryId: string): ProductFormState {
@@ -399,6 +433,7 @@ export function ProductsAdminClient({
   // Add/Edit Product Modal
   const [productModalOpen, setProductModalOpen] = useState(false);
   const [slugTouched, setSlugTouched] = useState(false);
+  const [hwidLockTouched, setHwidLockTouched] = useState(false);
   const [uploadingImage, setUploadingImage] = useState(false);
   const [galleryUrlInput, setGalleryUrlInput] = useState("");
   const [fixedImageLinkInput, setFixedImageLinkInput] = useState("");
@@ -422,12 +457,23 @@ export function ProductsAdminClient({
 
   // Keys Tab Import State
   const autoProductOptions = useMemo(
-    () => productOptions.filter((opt) => (opt.product_mode ?? "paid_auto") === "paid_auto"),
+    () =>
+      productOptions.filter(
+        (opt) =>
+          (opt.product_mode ?? "paid_auto") === "paid_auto" &&
+          !opt.is_fixed_auto
+      ),
     [productOptions]
   );
-  const [importProductId, setImportProductId] = useState(
-    selectedProductId || autoProductOptions[0]?.id || productOptions[0]?.id || ""
-  );
+  const [importProductId, setImportProductId] = useState(() => {
+    if (
+      selectedProductId &&
+      autoProductOptions.some((opt) => opt.id === selectedProductId)
+    ) {
+      return selectedProductId;
+    }
+    return autoProductOptions[0]?.id || "";
+  });
   const [rawKeysText, setRawKeysText] = useState("");
 
   const categoryNameMap = useMemo(
@@ -515,6 +561,7 @@ export function ProductsAdminClient({
     cleanupDraftVaultAssets(draftVaultUrls);
     setDraftVaultUrls([]);
     setPrivateFieldsError(null);
+    setFeedback((prev) => (prev?.type === "error" ? null : prev));
     setProductModalOpen(false);
   }, [cleanupDraftVaultAssets, draftVaultUrls]);
 
@@ -525,6 +572,7 @@ export function ProductsAdminClient({
     setDraftVaultUrls([]);
     setPrivatePreviewUrls({});
     setSlugTouched(false);
+    setHwidLockTouched(false);
     setGalleryUrlInput("");
     setFixedImageLinkInput("");
     setFixedFileNameInput("");
@@ -539,6 +587,7 @@ export function ProductsAdminClient({
     setDraftVaultUrls([]);
     setPrivatePreviewUrls({});
     setSlugTouched(true);
+    setHwidLockTouched(true);
     setGalleryUrlInput("");
     setFixedImageLinkInput("");
     setFixedFileNameInput("");
@@ -563,6 +612,7 @@ export function ProductsAdminClient({
     ).slice(0, 8);
     setProductForm({
       id: product.id,
+      original_product_mode: mode,
       category_id: product.category_id ?? "",
       name: product.name,
       slug: product.slug,
@@ -602,7 +652,7 @@ export function ProductsAdminClient({
       cost_price: "0",
       product_specs: {
         preview_video_url: parsedSpecs.preview_video_url ?? "",
-        hwid_lock: Boolean(rawSpecsObj.hwid_lock),
+        hwid_lock: isProductHwidLockEnabledClient(product.product_specs),
         require_hwid: Boolean(rawSpecsObj.require_hwid),
         key_type: parsedSpecs.key_type ?? "",
         duration_label: parsedSpecs.duration_label ?? "",
@@ -905,7 +955,8 @@ export function ProductsAdminClient({
       : isFreeDirect
         ? "free_direct"
         : isManualOrder
-          ? cleanedServiceFields.length > 0
+          ? cleanedServiceFields.length > 0 ||
+            productForm.original_product_mode === "service"
             ? "service"
             : "paid_manual"
           : "paid_auto";
@@ -1387,6 +1438,7 @@ export function ProductsAdminClient({
                                   <button
                                     type="button"
                                     onClick={() => {
+                                      setFeedback(null);
                                       setQuickKeyTarget(p);
                                       setQuickRawKeys("");
                                     }}
@@ -1480,6 +1532,7 @@ export function ProductsAdminClient({
                                 <button
                                   type="button"
                                   onClick={() => {
+                                    setFeedback(null);
                                     setQuickKeyTarget(p);
                                     setQuickRawKeys("");
                                   }}
@@ -1560,11 +1613,17 @@ export function ProductsAdminClient({
                   onChange={(e) => setImportProductId(e.target.value)}
                   className="rounded-xl border border-white/10 bg-[#121217] px-3 py-2 text-[#FAFAFA]"
                 >
-                  {productOptions.map((opt) => (
-                    <option key={opt.id} value={opt.id}>
-                      {opt.name}
+                  {autoProductOptions.length === 0 ? (
+                    <option value="">
+                      Chưa có sản phẩm Kho tự động (FIFO)
                     </option>
-                  ))}
+                  ) : (
+                    autoProductOptions.map((opt) => (
+                      <option key={opt.id} value={opt.id}>
+                        {opt.name}
+                      </option>
+                    ))
+                  )}
                 </select>
                 <div className="md:col-span-2 space-y-2">
                   <textarea
@@ -1844,6 +1903,7 @@ export function ProductsAdminClient({
                             <button
                               type="button"
                               onClick={() => {
+                                setFeedback(null);
                                 setCategoryForm({
                                   id: cat.id,
                                   name: cat.name,
@@ -2044,7 +2104,11 @@ export function ProductsAdminClient({
           )}
 
           {feedback?.type === "error" && (
-            <AdminFeedbackBanner feedback={feedback} onDismiss={() => setFeedback(null)} />
+            <AdminFeedbackBanner
+              feedback={feedback}
+              onDismiss={() => setFeedback(null)}
+              inlineOnly
+            />
           )}
 
           <form onSubmit={handleSaveProduct} className="space-y-5">
@@ -3286,38 +3350,62 @@ export function ProductsAdminClient({
                     <p className="font-medium text-slate-200">
                       Thông số kỹ thuật &amp; Cổng xác thực License / HWID
                     </p>
-                    <div className="flex flex-wrap gap-4">
-                      <label className="inline-flex items-center gap-2 text-cyan-200">
+                    <div className="grid gap-2.5 sm:grid-cols-2">
+                      <label className="flex items-start gap-2 rounded-lg border border-cyan-500/20 bg-[#09090B] p-2.5 text-cyan-100">
                         <input
                           type="checkbox"
                           checked={productForm.product_specs.hwid_lock}
-                          onChange={(e) =>
+                          onChange={(e) => {
+                            const checked = e.target.checked;
+                            setHwidLockTouched(true);
                             setProductForm((prev) => ({
                               ...prev,
                               product_specs: {
                                 ...prev.product_specs,
-                                hwid_lock: e.target.checked,
+                                hwid_lock: checked,
+                                ...(checked ? {} : { require_hwid: false }),
                               },
-                            }))
-                          }
+                            }));
+                          }}
+                          className="mt-0.5"
                         />
-                        <span>Khóa thiết bị HWID (cho phép khách tự Reset HWID 7 ngày/lần)</span>
+                        <span>
+                          <span className="block font-semibold text-cyan-200">
+                            Khóa thiết bị HWID (hwid_lock)
+                          </span>
+                          <span className="text-[11px] text-slate-400">
+                            Ghi nhận HWID khi xác thực có gửi mã máy &amp; cho phép khách tự Reset HWID 7 ngày/lần trong trang Đơn hàng.
+                          </span>
+                        </span>
                       </label>
-                      <label className="inline-flex items-center gap-2 text-cyan-200">
+                      <label className="flex items-start gap-2 rounded-lg border border-cyan-500/20 bg-[#09090B] p-2.5 text-cyan-100">
                         <input
                           type="checkbox"
                           checked={productForm.product_specs.require_hwid}
-                          onChange={(e) =>
+                          onChange={(e) => {
+                            const checked = e.target.checked;
+                            if (checked) {
+                              setHwidLockTouched(true);
+                            }
                             setProductForm((prev) => ({
                               ...prev,
                               product_specs: {
                                 ...prev.product_specs,
-                                require_hwid: e.target.checked,
+                                require_hwid: checked,
+                                ...(checked ? { hwid_lock: true } : {}),
                               },
-                            }))
-                          }
+                            }));
+                          }}
+                          className="mt-0.5"
                         />
-                        <span>Bắt buộc gửi HWID khi gọi API /api/v1/license/verify</span>
+                        <span>
+                          <span className="block font-semibold text-cyan-200">
+                            Bắt buộc gửi HWID trên API (require_hwid)
+                          </span>
+                          <span className="text-[11px] text-slate-400">
+                            Từ chối yêu cầu /api/v1/license/verify nếu thiếu HWID và tự động khóa cố định vào 1 thiết bị.
+                          </span>
+                        </span>
                       </label>
                     </div>
                     <div className="grid gap-2.5 sm:grid-cols-2">
@@ -3372,15 +3460,24 @@ export function ProductsAdminClient({
                         type="text"
                         maxLength={120}
                         value={productForm.product_specs.device_limit}
-                        onChange={(e) =>
+                        onChange={(e) => {
+                          const nextLimit = e.target.value;
                           setProductForm((prev) => ({
                             ...prev,
                             product_specs: {
                               ...prev.product_specs,
-                              device_limit: e.target.value,
+                              device_limit: nextLimit,
+                              hwid_lock:
+                                !prev.id && !hwidLockTouched
+                                  ? isProductHwidLockEnabledClient({
+                                      device_limit: nextLimit,
+                                      require_hwid:
+                                        prev.product_specs.require_hwid,
+                                    })
+                                  : prev.product_specs.hwid_lock,
                             },
-                          }))
-                        }
+                          }));
+                        }}
                         placeholder="Giới hạn thiết bị (vd: 1 Thiết bị)"
                         className="rounded-lg border border-white/10 bg-[#09090B] px-2.5 py-1.5 text-[#FAFAFA]"
                       />
@@ -3414,6 +3511,38 @@ export function ProductsAdminClient({
                           }))
                         }
                         placeholder="Cách kích hoạt..."
+                        className="rounded-lg border border-white/10 bg-[#09090B] px-2.5 py-1.5 text-[#FAFAFA]"
+                      />
+                      <input
+                        type="text"
+                        maxLength={160}
+                        value={productForm.product_specs.delivery_time}
+                        onChange={(e) =>
+                          setProductForm((prev) => ({
+                            ...prev,
+                            product_specs: {
+                              ...prev.product_specs,
+                              delivery_time: e.target.value,
+                            },
+                          }))
+                        }
+                        placeholder="Tốc độ bàn giao (vd: Nhận tự động sau thanh toán)"
+                        className="rounded-lg border border-white/10 bg-[#09090B] px-2.5 py-1.5 text-[#FAFAFA]"
+                      />
+                      <input
+                        type="text"
+                        maxLength={240}
+                        value={productForm.product_specs.warranty_terms}
+                        onChange={(e) =>
+                          setProductForm((prev) => ({
+                            ...prev,
+                            product_specs: {
+                              ...prev.product_specs,
+                              warranty_terms: e.target.value,
+                            },
+                          }))
+                        }
+                        placeholder="Điều khoản bảo hành (vd: 1 đổi 1 suốt thời hạn gói)"
                         className="rounded-lg border border-white/10 bg-[#09090B] px-2.5 py-1.5 text-[#FAFAFA]"
                       />
                     </div>
@@ -3504,7 +3633,10 @@ export function ProductsAdminClient({
       {/* Quick Key Import Modal */}
       <AdminDialog
         open={Boolean(quickKeyTarget)}
-        onClose={() => setQuickKeyTarget(null)}
+        onClose={() => {
+          setQuickKeyTarget(null);
+          setFeedback((prev) => (prev?.type === "error" ? null : prev));
+        }}
         disableBackdropClose={isPending}
         maxWidthClassName="max-w-lg"
         title={quickKeyTarget ? `Nạp kho · ${quickKeyTarget.name}` : "Nạp kho"}
@@ -3517,7 +3649,11 @@ export function ProductsAdminClient({
         {quickKeyTarget && (
           <form onSubmit={handleQuickImportKeys} className="space-y-3 text-xs">
             {feedback?.type === "error" && (
-              <AdminFeedbackBanner feedback={feedback} onDismiss={() => setFeedback(null)} />
+              <AdminFeedbackBanner
+                feedback={feedback}
+                onDismiss={() => setFeedback(null)}
+                inlineOnly
+              />
             )}
             <div className="flex items-center justify-end">
               <label className="inline-flex cursor-pointer items-center gap-1 rounded-lg border border-emerald-400/40 bg-emerald-500/15 px-2.5 py-1 text-[11px] font-medium text-emerald-100 hover:bg-emerald-500/25">
@@ -3561,7 +3697,10 @@ export function ProductsAdminClient({
               <div className="flex gap-2">
                 <button
                   type="button"
-                  onClick={() => setQuickKeyTarget(null)}
+                  onClick={() => {
+                    setQuickKeyTarget(null);
+                    setFeedback((prev) => (prev?.type === "error" ? null : prev));
+                  }}
                   className="rounded-xl border border-white/10 px-4 py-2 text-slate-300"
                 >
                   Đóng
@@ -3582,14 +3721,21 @@ export function ProductsAdminClient({
       {/* Category Modal */}
       <AdminDialog
         open={categoryModalOpen}
-        onClose={() => setCategoryModalOpen(false)}
+        onClose={() => {
+          setCategoryModalOpen(false);
+          setFeedback((prev) => (prev?.type === "error" ? null : prev));
+        }}
         disableBackdropClose={isPending}
         maxWidthClassName="max-w-md"
         title={categoryForm.id ? "Sửa danh mục" : "Thêm danh mục"}
       >
         <form onSubmit={handleSaveCategory} className="space-y-3 text-xs">
           {feedback?.type === "error" && (
-            <AdminFeedbackBanner feedback={feedback} onDismiss={() => setFeedback(null)} />
+            <AdminFeedbackBanner
+              feedback={feedback}
+              onDismiss={() => setFeedback(null)}
+              inlineOnly
+            />
           )}
           <div className="space-y-1">
             <label className="block font-medium text-slate-200">
@@ -3648,7 +3794,10 @@ export function ProductsAdminClient({
           <div className="flex justify-end gap-2 pt-2">
             <button
               type="button"
-              onClick={() => setCategoryModalOpen(false)}
+              onClick={() => {
+                setCategoryModalOpen(false);
+                setFeedback((prev) => (prev?.type === "error" ? null : prev));
+              }}
               className="rounded-xl border border-white/10 px-4 py-2 text-slate-300"
             >
               Hủy

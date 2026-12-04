@@ -68,8 +68,11 @@ export const CharacterSlotSchema = z.object({
   cta_label: z.string().trim().max(40).optional().default(""),
   subtitle: z.string().trim().max(160).optional().default(""),
   href: SafeHrefSchema.optional().default(""),
-  media_url: SafeMediaUrlSchema,
-  media_type: z.enum(["fallback", "image", "video", "lottie", "audio"]),
+  media_url: SafeMediaUrlSchema.optional().default(null),
+  media_type: z
+    .enum(["fallback", "image", "video", "lottie", "audio"])
+    .optional()
+    .default("fallback"),
   poster_url: SafeMediaUrlSchema.optional().default(null),
 });
 
@@ -106,9 +109,9 @@ export const ThemeSettingsSchema = z.object({
 });
 
 export const DEFAULT_HERO_HIGHLIGHTS: string[] = [
-  "Duyệt đơn & giao qua hóa đơn (08:00–23:00)",
-  "Nạp ví VietQR kèm mã đối soát",
-  "Bảo hành 1-đổi-1 & hoàn ví minh bạch",
+  "Giao License Key tự động 24/7 (< 1 Giây)",
+  "Nạp ví VietQR tự động kèm mã HLM đối soát",
+  "Bảo hành 1-đổi-1 & hỗ trợ dịch vụ 08:00–23:00",
 ];
 
 export const HeroSettingsSchema = z.object({
@@ -196,9 +199,9 @@ export const BottomCtaSchema = z.object({
 
 export const DEFAULT_TRUST_ITEMS: z.infer<typeof TrustItemSchema>[] = [
   {
-    title: "Kiểm Duyệt & Bàn Giao Kỹ",
+    title: "Giao Key Tự Động 24/7",
     description:
-      "Mỗi đơn hàng đều được quản trị viên kiểm tra và gửi License Key hoặc dịch vụ trực tiếp vào hóa đơn.",
+      "Sản phẩm giao tự động cấp License Key tức thì ngay sau khi thanh toán; đơn dịch vụ được kiểm duyệt kỹ 08:00–23:00.",
   },
   {
     title: "Nạp Ví VietQR Minh Bạch",
@@ -408,13 +411,13 @@ export const FooterSettingsSchema = z.object({
 
 export const AnnouncementSettingsSchema = z.object({
   enabled: z.boolean().default(true),
-  badge: z.string().trim().max(40).default("DUYỆT ĐƠN 08:00–23:00"),
+  badge: z.string().trim().max(40).default("TỰ ĐỘNG 24/7 · DỊCH VỤ 08:00–23:00"),
   text: z
     .string()
     .trim()
     .max(240)
     .default(
-      "Thanh toán bằng số dư ví · Nạp ví VietQR kèm mã đơn · Admin trực duyệt & bàn giao 08:00–23:00"
+      "Giao Key Tự Động 24/7 (< 1 Giây) · Nạp ví VietQR tự động & hỗ trợ dịch vụ kỹ thuật 08:00–23:00"
     ),
   href: SafeHrefSchema.default("/store"),
 });
@@ -501,8 +504,8 @@ export const PoliciesSettingsSchema = z.object({
 
 export const DEFAULT_ANNOUNCEMENT_SETTINGS = {
   enabled: true,
-  badge: "DUYỆT ĐƠN 08:00–23:00",
-  text: "Thanh toán bằng số dư ví · Nạp ví VietQR kèm mã đơn · Admin trực duyệt & bàn giao 08:00–23:00",
+  badge: "TỰ ĐỘNG 24/7 · DỊCH VỤ 08:00–23:00",
+  text: "Giao Key Tự Động 24/7 (< 1 Giây) · Nạp ví VietQR tự động & hỗ trợ dịch vụ kỹ thuật 08:00–23:00",
   href: "/store",
 };
 
@@ -532,7 +535,7 @@ export const DEFAULT_FAQ_ITEMS: z.infer<typeof FaqItemSchema>[] = [
   {
     question: "Sau khi thanh toán bằng ví, bao lâu tôi nhận được đơn hàng?",
     answer:
-      "Mọi đơn hàng và yêu cầu dịch vụ đều được Admin kiểm duyệt trực tiếp trong khung giờ 08:00–23:00 (GMT+7) để đảm bảo giao đúng Key/tài khoản chuẩn và kèm hướng dẫn cụ thể vào Hóa đơn & Kho đã mua.",
+      "Với sản phẩm giao tự động, hệ thống cấp License Key tức thì 24/7 (< 1 Giây) ngay trong Hóa đơn & Kho đã mua. Với đơn duyệt thủ công hoặc gói dịch vụ kỹ thuật theo SLA, quản trị viên trực xử lý trong khung 08:00–23:00 (GMT+7).",
   },
   {
     question: "Nạp ví mất bao lâu để số dư được cộng?",
@@ -727,10 +730,10 @@ export const DEFAULT_SITE_SETTINGS: SiteSettings = {
   announcement: DEFAULT_ANNOUNCEMENT_SETTINGS,
   global_announcement: DEFAULT_GLOBAL_ANNOUNCEMENT_SETTINGS,
   hero: {
-    badge: "Duyệt Thủ Công · 08:00–23:00",
+    badge: "Giao Key Tự Động 24/7 (< 1 Giây) · Hỗ Trợ Dịch Vụ 08:00–23:00",
     title: "Nền Tảng License Key & Công Cụ Số Cao Cấp",
     subtitle:
-      "Thanh toán an toàn bằng số dư ví; quản trị viên trực duyệt nạp ví VietQR và bàn giao từng đơn hàng khung 08:00–23:00 (GMT+7).",
+      "Thanh toán bằng số dư ví hoặc quét VietQR tự động nhận License Key tức thì 24/7; gói dịch vụ kỹ thuật & bảo hành trực tiếp 08:00–23:00 (GMT+7).",
     primary_cta_label: "Khám phá cửa hàng",
     primary_cta_href: "/store",
     secondary_cta_label: "Nạp số dư ví",
@@ -822,16 +825,22 @@ export const DEFAULT_SITE_SETTINGS: SiteSettings = {
 
 const LEGACY_SEED_VALUES = {
   storeTagline: new Set(["License Key & Sản phẩm số tự động 24/7"]),
-  announcementBadge: new Set(["TỰ ĐỘNG 24/7", "KHO KEY BẢN QUYỀN"]),
+  announcementBadge: new Set([
+    "TỰ ĐỘNG 24/7",
+    "KHO KEY BẢN QUYỀN",
+    "DUYỆT ĐƠN 08:00–23:00",
+  ]),
   announcementText: new Set([
     "Nạp ví nhanh qua VietQR / ZaloPay — Mua & nhận License Key tự động ngay trong hóa đơn",
     "Thanh toán bằng số dư ví nhận License Key ngay · Khám phá danh mục & bảng giá tại Cửa hàng",
     "Mua bằng ví giao Key tự động 24/7 · ZaloPay tự động & VietQR duyệt trong giờ trực 08:00–23:00",
     "Mua bằng số dư ví giao Key tự động 24/7 · Nạp ví qua VietQR ngân hàng kèm mã đơn (08:00–23:00)",
+    "Thanh toán bằng số dư ví · Nạp ví VietQR kèm mã đơn · Admin trực duyệt & bàn giao 08:00–23:00",
   ]),
-  trust1Title: new Set(["Giao Key Trong 1 Giây"]),
+  trust1Title: new Set(["Giao Key Trong 1 Giây", "Kiểm Duyệt & Bàn Giao Kỹ"]),
   trust1Desc: new Set([
     "Với sản phẩm giao tự động, thanh toán bằng số dư ví sẽ cấp mã ngay trong hóa đơn 24/7.",
+    "Mỗi đơn hàng đều được quản trị viên kiểm tra và gửi License Key hoặc dịch vụ trực tiếp vào hóa đơn.",
   ]),
   trust2Desc: new Set([
     "Chuyển khoản VietQR đối soát trong khung 08:00–23:00 (GMT+7) hoặc ZaloPay tự động khi mở.",
@@ -845,6 +854,7 @@ const LEGACY_SEED_VALUES = {
   ]),
   faq1Answer: new Set([
     "Ngay lập tức (1 giây, 24/7) đối với sản phẩm giao tự động khi bạn đã có số dư ví. Với đơn duyệt thủ công hoặc gói dịch vụ kỹ thuật, quản trị viên sẽ xử lý trong khung giờ trực 08:00–23:00 (GMT+7).",
+    "Mọi đơn hàng và yêu cầu dịch vụ đều được Admin kiểm duyệt trực tiếp trong khung giờ 08:00–23:00 (GMT+7) để đảm bảo giao đúng Key/tài khoản chuẩn và kèm hướng dẫn cụ thể vào Hóa đơn & Kho đã mua.",
   ]),
   faq2Answer: new Set([
     "Giao dịch qua cổng ZaloPay QR (khi kích hoạt) được cộng tự động sau vài giây. Với chuyển khoản ngân hàng VietQR duyệt tay, giao dịch sẽ được đối soát và cộng số dư trong khung giờ trực 08:00–23:00 hàng ngày.",
@@ -853,10 +863,12 @@ const LEGACY_SEED_VALUES = {
   heroBadge: new Set([
     "Giao Key Tự Động 24/7",
     "Giao Key Qua Ví · Hỗ Trợ 08:00–23:00",
+    "Duyệt Thủ Công · 08:00–23:00",
   ]),
   heroSubtitle: new Set([
     "Nạp ví nhanh chóng qua QR Ngân hàng hoặc ZaloPay, thanh toán bằng số dư ví và nhận key ngay sau 1 giây.",
     "Thanh toán bằng số dư ví để nhận License Key tự động sau 1 giây (24/7). Nạp chuyển khoản ngân hàng & dịch vụ kỹ thuật được trực duyệt khung 08:00–23:00 (GMT+7).",
+    "Thanh toán an toàn bằng số dư ví; quản trị viên trực duyệt nạp ví VietQR và bàn giao từng đơn hàng khung 08:00–23:00 (GMT+7).",
   ]),
   heroSecondaryCta: new Set(["Nạp ví ngay"]),
   slotGojoLabel: new Set(["Bộ sưu tập nổi bật 01"]),
@@ -1134,8 +1146,49 @@ export function upgradeLegacyDefaultSettings(
   return next;
 }
 
+function isPlainSettingsObject(
+  value: unknown
+): value is Record<string, unknown> {
+  return Boolean(value && typeof value === "object" && !Array.isArray(value));
+}
+
+export function deepMergePlainObjects(
+  base: Record<string, unknown>,
+  override: Record<string, unknown>,
+  maxDepth = 3,
+  currentDepth = 0
+): Record<string, unknown> {
+  const result: Record<string, unknown> = { ...base };
+
+  for (const [key, value] of Object.entries(override)) {
+    if (key === "__proto__" || key === "constructor" || key === "prototype") {
+      continue;
+    }
+    if (value === undefined) {
+      continue;
+    }
+    const baseVal = result[key];
+    if (
+      currentDepth < maxDepth &&
+      isPlainSettingsObject(baseVal) &&
+      isPlainSettingsObject(value)
+    ) {
+      result[key] = deepMergePlainObjects(
+        baseVal,
+        value,
+        maxDepth,
+        currentDepth + 1
+      );
+    } else {
+      result[key] = value;
+    }
+  }
+
+  return result;
+}
+
 export function parseSiteSettingsWithFallback(raw: unknown): SiteSettings {
-  if (!raw || typeof raw !== "object" || Array.isArray(raw)) {
+  if (!isPlainSettingsObject(raw)) {
     return DEFAULT_SITE_SETTINGS;
   }
 
@@ -1144,28 +1197,11 @@ export function parseSiteSettingsWithFallback(raw: unknown): SiteSettings {
     return upgradeLegacyDefaultSettings(parsed.data);
   }
 
-  const rawRecord = raw as Record<string, unknown>;
-  const mergedCandidate: Record<string, unknown> = {
-    ...DEFAULT_SITE_SETTINGS,
-  };
-  for (const [key, value] of Object.entries(rawRecord)) {
-    const baseVal = (DEFAULT_SITE_SETTINGS as Record<string, unknown>)[key];
-    if (
-      value &&
-      typeof value === "object" &&
-      !Array.isArray(value) &&
-      baseVal &&
-      typeof baseVal === "object" &&
-      !Array.isArray(baseVal)
-    ) {
-      mergedCandidate[key] = {
-        ...(baseVal as Record<string, unknown>),
-        ...(value as Record<string, unknown>),
-      };
-    } else if (value !== undefined) {
-      mergedCandidate[key] = value;
-    }
-  }
+  const mergedCandidate = deepMergePlainObjects(
+    DEFAULT_SITE_SETTINGS as unknown as Record<string, unknown>,
+    raw,
+    3
+  );
 
   const mergedParsed = SiteSettingsSchema.safeParse(mergedCandidate);
   if (mergedParsed.success) {

@@ -126,8 +126,7 @@ export async function adminAdjustBalanceAction(
       return { ok: false, message: "Chưa cấu hình kết nối Supabase." };
     }
 
-    const useBonusWallet =
-      parsed.data.amount > 0 ? Boolean(parsed.data.isBonus) : false;
+    const useBonusWallet = Boolean(parsed.data.isBonus);
 
     const { error } = await supabase.rpc("admin_adjust_balance", {
       p_target_user_id: parsed.data.targetUserId,
@@ -143,14 +142,18 @@ export async function adminAdjustBalanceAction(
     revalidatePath("/admin/users");
     revalidatePath("/admin");
     revalidatePath("/admin/transactions");
+    revalidatePath("/deposit");
+    revalidatePath("/transactions");
     revalidatePath("/account");
 
     const walletKindLabel =
       parsed.data.amount > 0
         ? useBonusWallet
           ? " (cộng vào Ví thưởng khuyến mãi)"
-          : " (cộng vào Ví tiền mặt chính)"
-        : "";
+          : " (cộng vào Ví tiền nạp thực)"
+        : useBonusWallet
+          ? " (trừ ưu tiên từ Ví thưởng khuyến mãi)"
+          : " (trừ từ Ví tiền nạp thực)";
 
     return {
       ok: true,

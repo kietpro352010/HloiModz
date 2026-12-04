@@ -28,6 +28,28 @@ export const verifyLicenseRequestSchema = z.object({
 export type VerifyLicenseRequest = z.infer<typeof verifyLicenseRequestSchema>;
 
 /**
+ * Returns true when `/api/v1/license/verify` requires `hwid_hash` on initial activation:
+ * either `require_hwid === true`, OR `isProductHwidLockEnabled(specs)` is true and
+ * `require_hwid` is not explicitly set to `false`.
+ */
+export function isProductHwidRequiredOnVerify(productSpecs: unknown): boolean {
+  if (
+    !productSpecs ||
+    typeof productSpecs !== "object" ||
+    Array.isArray(productSpecs)
+  ) {
+    return false;
+  }
+
+  const rec = productSpecs as Record<string, unknown>;
+  if (rec.require_hwid === true) {
+    return true;
+  }
+
+  return isProductHwidLockEnabled(rec) && rec.require_hwid !== false;
+}
+
+/**
  * Determines whether a product enforces single-device HWID binding based on
  * explicit `product_specs` flags (`hwid_lock`, `require_hwid`) or single-device `device_limit`.
  */
@@ -44,7 +66,7 @@ export function isProductHwidLockEnabled(productSpecs: unknown): boolean {
   if (rec.hwid_lock === true || rec.require_hwid === true) {
     return true;
   }
-  if (rec.hwid_lock === false || rec.require_hwid === false) {
+  if (rec.hwid_lock === false) {
     return false;
   }
 
@@ -58,17 +80,21 @@ export function isProductHwidLockEnabled(productSpecs: unknown): boolean {
   if (!rawDeviceLimit) return false;
   if (rawDeviceLimit === "1") return true;
 
-  return /^(?:1|một|mot)\s*(?:thiết bị|thiet bi|pc|máy|may|device|hwid)\b/i.test(
+  return /^(?:1|một|mot)\s*(?:thiết bị|thiet bi|pc|máy|may|device|hwid)(?=$|[^\p{L}\p{N}_])/iu.test(
     rawDeviceLimit
   );
 }
 
-export function hashHwidIdentifier(rawHwid: string): string {
+export function hashLegacyHwidHex(rawHwid: string): string {
   const salt = process.env.LICENSE_HWID_SALT?.trim() || "hloi-mods-hwid-v12";
   return crypto
     .createHmac("sha256", salt)
     .update(rawHwid.trim().toLowerCase(), "utf8")
     .digest("hex");
+}
+
+export function hashHwidIdentifier(rawHwid: string): string {
+  return `hmac256:${hashLegacyHwidHex(rawHwid)}`;
 }
 
 export function hashLicenseRateKey(rawLicenseKey: string): string {

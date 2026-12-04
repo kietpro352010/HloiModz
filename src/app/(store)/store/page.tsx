@@ -1,4 +1,6 @@
+import { createClient } from "@supabase/supabase-js";
 import type { Metadata } from "next";
+import { cacheLife, cacheTag } from "next/cache";
 import { SearchX, Store } from "lucide-react";
 import { Suspense } from "react";
 import { connection } from "next/server";
@@ -8,14 +10,44 @@ import { ErrorState } from "@/components/shared/ErrorState";
 import { PaginationBar } from "@/components/shared/PaginationBar";
 import { ProductGridAnimated } from "@/components/store/ProductGridAnimated";
 import { StoreFilterBar } from "@/components/store/StoreFilterBar";
-import {
-  getFilteredStoreCatalog,
-  getStoreStatusSnapshot,
-} from "@/lib/catalog/store-catalog";
+import { getFilteredStoreCatalog } from "@/lib/catalog/store-catalog";
 import { buildAbsoluteUrl, serializeJsonLd } from "@/lib/seo/site-url";
 import { getSiteSettings } from "@/lib/settings/site-settings";
+import type { Database } from "@/lib/supabase/types";
+import { getPublicSupabaseEnv } from "@/lib/supabase/url";
 import { resolveEffectiveUnitPriceClient } from "@/lib/utils/credential-format";
 import { DEFAULT_PAGE_SIZE } from "@/lib/utils/pagination";
+
+interface PublicCategoryMeta {
+  id: string;
+  name: string;
+  slug: string;
+  description: string | null;
+}
+
+async function getPublicCategories(): Promise<PublicCategoryMeta[]> {
+  "use cache";
+  cacheLife("minutes");
+  cacheTag("catalog");
+
+  const env = getPublicSupabaseEnv();
+  if (!env) return [];
+
+  try {
+    const supabase = createClient<Database>(env.url, env.anonKey, {
+      auth: { autoRefreshToken: false, persistSession: false },
+    });
+    const { data, error } = await supabase
+      .from("categories")
+      .select("id, name, slug, description")
+      .eq("is_visible", true)
+      .order("sort_order", { ascending: true });
+    if (error || !Array.isArray(data)) return [];
+    return data;
+  } catch {
+    return [];
+  }
+}
 
 type RawSearchParams = Record<string, string | string[] | undefined>;
 
@@ -31,10 +63,9 @@ export async function generateMetadata({
 }: {
   searchParams: Promise<RawSearchParams>;
 }): Promise<Metadata> {
-  const [settings, params, statusSnapshot] = await Promise.all([
+  const [settings, params] = await Promise.all([
     getSiteSettings(),
     searchParams,
-    getStoreStatusSnapshot(),
   ]);
 
   const q = readSingleParam(params, "q");
@@ -58,8 +89,9 @@ export async function generateMetadata({
       (Number.isFinite(pageNum) && pageNum > 1)
   );
 
+  const publicCategories = categorySlug ? await getPublicCategories() : [];
   const matchedCategory = categorySlug
-    ? statusSnapshot.categories.find((c) => c.slug === categorySlug) ?? null
+    ? publicCategories.find((c) => c.slug === categorySlug) ?? null
     : null;
 
   if (categorySlug && !matchedCategory) {
@@ -214,7 +246,7 @@ async function StoreCatalogContent({
       maxPrice !== null ||
       inStockOnly
   );
-  const filterKey = `${q}|${categorySlug}|${sort}|${inStockOnly ? "1" : "0"}|${mode}|${minPriceStr}|${maxPriceStr}`;
+  const filterKey = `${categorySlug}|${sort}|${inStockOnly ? "1" : "0"}|${mode}|${minPriceStr}|${maxPriceStr}`;
 
   const breadcrumbBlock = (
     <BreadcrumbNav
@@ -304,18 +336,18 @@ async function StoreCatalogContent({
             __html: serializeJsonLd(collectionJsonLd),
           }}
         />
-        <StoreFilterBar
-          key={filterKey}
-          categories={[]}
-          initialQuery={q}
-          initialCategory={categorySlug}
-          initialSort={sort}
-          initialInStock={inStockOnly}
-          initialMode={mode}
-          initialMinPrice={minPriceStr}
-          initialMaxPrice={maxPriceStr}
-          totalCount={0}
-        >
+      <StoreFilterBar
+        key={filterKey}
+        categories={[]}
+        initialQuery={q}
+        initialCategory={categorySlug}
+        initialSort={sort}
+        initialInStock={inStockOnly}
+        initialMode={mode}
+        initialMinPrice={minPriceStr}
+        initialMaxPrice={maxPriceStr}
+        totalCount={0}
+      >
           <EmptyState
             icon={Store}
             title="Danh mục sản phẩm đang được cập nhật mở bán"
@@ -485,13 +517,15 @@ export default async function StoreCatalogPage({
                 </div>
               </div>
             </div>
-            <div className="grid gap-6 lg:grid-cols-[260px_minmax(0,1fr)] lg:gap-8">
+            <div className="grid min-h-[620px] gap-6 lg:grid-cols-[260px_minmax(0,1fr)] lg:gap-8">
               <div className="hidden h-96 animate-pulse rounded-2xl border border-white/[0.08] bg-[var(--bg-secondary)] lg:block" />
-              <div className="grid gap-5 sm:grid-cols-2 xl:grid-cols-3">
-                {[1, 2, 3, 4, 5, 6].map((idx) => (
+              <div className="grid content-start gap-5 sm:grid-cols-2 xl:grid-cols-3">
+                {[0, 1, 2, 3, 4, 5].map((idx) => (
                   <div
                     key={idx}
-                    className="h-80 animate-pulse rounded-2xl border border-white/[0.08] bg-[var(--bg-secondary)]"
+                    className={`h-80 animate-pulse rounded-2xl border border-white/[0.08] bg-[var(--bg-secondary)] ${
+                      idx >= 2 ? "hidden sm:block" : ""
+                    }`}
                   />
                 ))}
               </div>

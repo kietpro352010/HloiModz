@@ -67,6 +67,11 @@ interface UsersAdminClientProps {
   userStats?: Record<string, AdminUserSummaryStats>;
   currentUserId: string;
   isAdmin: boolean;
+  permissions?: {
+    canOrders?: boolean;
+    canDeposits?: boolean;
+    canLedger?: boolean;
+  };
   searchQuery: string;
   roleFilter: string;
   bannedFilter: string;
@@ -114,6 +119,7 @@ export function UsersAdminClient({
   userStats = {},
   currentUserId,
   isAdmin,
+  permissions,
   searchQuery,
   roleFilter,
   bannedFilter,
@@ -122,6 +128,9 @@ export function UsersAdminClient({
   totalItems,
 }: UsersAdminClientProps) {
   const router = useRouter();
+  const canOrders = permissions?.canOrders ?? true;
+  const canDeposits = permissions?.canDeposits ?? true;
+  const canLedger = permissions?.canLedger ?? true;
   const [isPending, startTransition] = useTransition();
   const [searchInput, setSearchInput] = useState(searchQuery);
   const [roleSelect, setRoleSelect] = useState(roleFilter);
@@ -235,7 +244,7 @@ export function UsersAdminClient({
         targetUserId: balanceTarget.id,
         amount: Number.isFinite(amount) ? amount : 0,
         reason: balanceReason,
-        isBonus: amount > 0 ? balanceIsBonus : false,
+        isBonus: balanceIsBonus,
       });
       setFeedback({ type: res.ok ? "success" : "error", text: res.message });
       if (res.ok) {
@@ -454,22 +463,27 @@ export function UsersAdminClient({
                         <Eye className="h-3 w-3" />
                         <span>Hồ sơ 360°</span>
                       </button>
-                      <Link
-                        href={`/admin/transactions?tab=orders&q=${encodeURIComponent(handle)}`}
-                        className="rounded-lg border border-white/10 bg-[#121217] px-2.5 py-1 text-slate-200 hover:border-white/25"
-                      >
-                        Đơn hàng
-                      </Link>
-                      <Link
-                        href={`/admin/transactions?tab=ledger&q=${encodeURIComponent(handle)}`}
-                        className="rounded-lg border border-white/10 bg-[#121217] px-2.5 py-1 text-slate-200 hover:border-white/25"
-                      >
-                        Giao dịch
-                      </Link>
+                      {canOrders && (
+                        <Link
+                          href={`/admin/transactions?tab=orders&q=${encodeURIComponent(handle)}`}
+                          className="rounded-lg border border-white/10 bg-[#121217] px-2.5 py-1 text-slate-200 hover:border-white/25"
+                        >
+                          Đơn hàng
+                        </Link>
+                      )}
+                      {canLedger && (
+                        <Link
+                          href={`/admin/transactions?tab=ledger&q=${encodeURIComponent(handle)}`}
+                          className="rounded-lg border border-white/10 bg-[#121217] px-2.5 py-1 text-slate-200 hover:border-white/25"
+                        >
+                          Giao dịch
+                        </Link>
+                      )}
                       <button
                         type="button"
                         disabled={isSelf}
                         onClick={() => {
+                          setFeedback(null);
                           setBanTarget(u);
                           setBanReason("");
                         }}
@@ -482,6 +496,7 @@ export function UsersAdminClient({
                           <button
                             type="button"
                             onClick={() => {
+                              setFeedback(null);
                               setBalanceTarget(u);
                               setBalanceDelta("");
                               setBalanceIsBonus(true);
@@ -494,6 +509,7 @@ export function UsersAdminClient({
                           <button
                             type="button"
                             onClick={() => {
+                              setFeedback(null);
                               setPwTarget(u);
                               setPwNewValue("");
                               setPwReason("");
@@ -506,6 +522,7 @@ export function UsersAdminClient({
                             type="button"
                             disabled={isSelf}
                             onClick={() => {
+                              setFeedback(null);
                               setRoleTarget(u);
                               setNextRole(u.role);
                               setStaffPerms(
@@ -611,6 +628,7 @@ export function UsersAdminClient({
                               type="button"
                               disabled={isSelf}
                               onClick={() => {
+                                setFeedback(null);
                                 setBanTarget(u);
                                 setBanReason("");
                               }}
@@ -629,8 +647,10 @@ export function UsersAdminClient({
                                 <button
                                   type="button"
                                   onClick={() => {
+                                    setFeedback(null);
                                     setBalanceTarget(u);
                                     setBalanceDelta("");
+                                    setBalanceIsBonus(true);
                                     setBalanceReason("");
                                   }}
                                   className="inline-flex items-center gap-1 rounded-lg border border-blue-500/30 bg-blue-500/10 px-2.5 py-1.5 text-blue-200 hover:bg-blue-500/20"
@@ -641,6 +661,7 @@ export function UsersAdminClient({
                                 <button
                                   type="button"
                                   onClick={() => {
+                                    setFeedback(null);
                                     setPwTarget(u);
                                     setPwNewValue("");
                                     setPwReason("");
@@ -654,6 +675,7 @@ export function UsersAdminClient({
                                   type="button"
                                   disabled={isSelf}
                                   onClick={() => {
+                                    setFeedback(null);
                                     setRoleTarget(u);
                                     setNextRole(u.role);
                                     setStaffPerms(
@@ -696,7 +718,10 @@ export function UsersAdminClient({
       {/* Ban / Unban Modal */}
       <AdminDialog
         open={Boolean(banTarget)}
-        onClose={() => setBanTarget(null)}
+        onClose={() => {
+          setBanTarget(null);
+          setFeedback((prev) => (prev?.type === "error" ? null : prev));
+        }}
         disableBackdropClose={isPending}
         maxWidthClassName="max-w-md"
         title={banTarget?.is_banned ? "Mở khóa tài khoản" : "Khóa tài khoản"}
@@ -704,7 +729,11 @@ export function UsersAdminClient({
         {banTarget && (
           <form onSubmit={handleBanSubmit} className="space-y-4 text-xs">
             {feedback?.type === "error" && (
-              <AdminFeedbackBanner feedback={feedback} onDismiss={() => setFeedback(null)} />
+              <AdminFeedbackBanner
+                feedback={feedback}
+                onDismiss={() => setFeedback(null)}
+                inlineOnly
+              />
             )}
             <p className="text-slate-300">
               Tài khoản:{" "}
@@ -730,7 +759,10 @@ export function UsersAdminClient({
             <div className="flex justify-end gap-2 pt-2">
               <button
                 type="button"
-                onClick={() => setBanTarget(null)}
+                onClick={() => {
+                  setBanTarget(null);
+                  setFeedback((prev) => (prev?.type === "error" ? null : prev));
+                }}
                 className="rounded-xl border border-white/10 px-4 py-2 text-slate-300"
               >
                 Hủy
@@ -750,7 +782,10 @@ export function UsersAdminClient({
       {/* Adjust Balance Modal */}
       <AdminDialog
         open={Boolean(balanceTarget)}
-        onClose={() => setBalanceTarget(null)}
+        onClose={() => {
+          setBalanceTarget(null);
+          setFeedback((prev) => (prev?.type === "error" ? null : prev));
+        }}
         disableBackdropClose={isPending}
         maxWidthClassName="max-w-md"
         title="Điều chỉnh số dư ví (Admin)"
@@ -758,7 +793,11 @@ export function UsersAdminClient({
         {balanceTarget && (
           <form onSubmit={handleBalanceSubmit} className="space-y-4 text-xs">
             {feedback?.type === "error" && (
-              <AdminFeedbackBanner feedback={feedback} onDismiss={() => setFeedback(null)} />
+              <AdminFeedbackBanner
+                feedback={feedback}
+                onDismiss={() => setFeedback(null)}
+                inlineOnly
+              />
             )}
             <div className="rounded-xl border border-white/10 bg-[#09090B] p-3">
               <p className="font-mono text-slate-300">
@@ -817,24 +856,137 @@ export function UsersAdminClient({
                 className="w-full rounded-xl border border-white/10 bg-[#09090B] px-3 py-2 font-mono text-[#FAFAFA]"
               />
             </div>
-            {(Number.parseInt(balanceDelta, 10) || 0) >= 0 && (
-              <label className="flex items-start gap-2 rounded-xl border border-amber-500/25 bg-amber-500/10 p-3 text-amber-100">
-                <input
-                  type="checkbox"
-                  checked={balanceIsBonus}
-                  onChange={(e) => setBalanceIsBonus(e.target.checked)}
-                  className="mt-0.5"
-                />
-                <span>
-                  <span className="block font-semibold text-amber-200">
-                    Cộng vào Ví thưởng khuyến mãi (bonus_balance)
-                  </span>
-                  <span className="text-[11px] text-amber-100/80">
-                    Khách dùng mua hàng bình thường nhưng không được phép rút tiền mặt ra ngân hàng (bỏ chọn nếu bù tiền nạp thật).
-                  </span>
-                </span>
-              </label>
-            )}
+
+            {(() => {
+              const parsedDelta = Number.parseInt(balanceDelta, 10);
+              const hasValidDelta =
+                Number.isFinite(parsedDelta) && parsedDelta !== 0;
+              const isSubtracting = hasValidDelta && parsedDelta < 0;
+              const currentTotal = balanceTarget.balance;
+              const currentBonus = Math.min(
+                currentTotal,
+                Math.max(0, balanceTarget.bonus_balance ?? 0)
+              );
+              const currentCash = Math.max(0, currentTotal - currentBonus);
+              const nextTotal = hasValidDelta
+                ? currentTotal + parsedDelta
+                : currentTotal;
+              const exceedsTargetBucket =
+                isSubtracting &&
+                (balanceIsBonus
+                  ? Math.abs(parsedDelta) > currentBonus
+                  : Math.abs(parsedDelta) > currentCash);
+              const nextBonus = !hasValidDelta
+                ? currentBonus
+                : parsedDelta > 0
+                  ? balanceIsBonus
+                    ? Math.min(nextTotal, currentBonus + parsedDelta)
+                    : currentBonus
+                  : balanceIsBonus
+                    ? Math.max(0, currentBonus + parsedDelta)
+                    : currentBonus;
+              const nextCash = Math.max(0, nextTotal - nextBonus);
+
+              return (
+                <div className="space-y-2.5">
+                  <div className="space-y-1.5">
+                    <span className="block font-medium text-slate-200">
+                      Ngăn ví áp dụng ({isSubtracting ? "Trừ số dư" : "Cộng số dư"})
+                    </span>
+                    <div className="grid gap-2 sm:grid-cols-2">
+                      <button
+                        type="button"
+                        aria-pressed={balanceIsBonus}
+                        onClick={() => setBalanceIsBonus(true)}
+                        className={`rounded-xl border p-2.5 text-left transition ${
+                          balanceIsBonus
+                            ? "border-amber-400/60 bg-amber-500/15 text-amber-100"
+                            : "border-white/10 bg-[#09090B] text-slate-300 hover:border-white/25"
+                        }`}
+                      >
+                        <span className="block font-semibold text-amber-200">
+                          Ví thưởng khuyến mãi
+                        </span>
+                        <span className="mt-0.5 block text-[11px] text-slate-300">
+                          {isSubtracting
+                            ? "Ưu tiên trừ Ví KM trước, giữ nguyên tiền mặt rút được của khách."
+                            : "Dùng mua hàng bình thường, không cho rút về ngân hàng."}
+                        </span>
+                      </button>
+
+                      <button
+                        type="button"
+                        aria-pressed={!balanceIsBonus}
+                        onClick={() => setBalanceIsBonus(false)}
+                        className={`rounded-xl border p-2.5 text-left transition ${
+                          !balanceIsBonus
+                            ? "border-emerald-400/60 bg-emerald-500/15 text-emerald-100"
+                            : "border-white/10 bg-[#09090B] text-slate-300 hover:border-white/25"
+                        }`}
+                      >
+                        <span className="block font-semibold text-emerald-200">
+                          Ví tiền nạp thực
+                        </span>
+                        <span className="mt-0.5 block text-[11px] text-slate-300">
+                          {isSubtracting
+                            ? "Ưu tiên trừ tiền nạp thực trước (thu hồi nạp nhầm / hoàn NH)."
+                            : "Bù tiền nạp thật — khách mua hàng hoặc rút ngân hàng 100%."}
+                        </span>
+                      </button>
+                    </div>
+                  </div>
+
+                  {hasValidDelta && (
+                    <div
+                      className={`rounded-xl border p-2.5 text-[11px] ${
+                        nextTotal < 0 || exceedsTargetBucket
+                          ? "border-rose-500/40 bg-rose-500/10 text-rose-200"
+                          : "border-white/10 bg-[#09090B] text-slate-300"
+                      }`}
+                    >
+                      {nextTotal < 0 ? (
+                        <p className="font-medium">
+                          Số tiền trừ vượt quá tổng số dư hiện có của khách hàng.
+                        </p>
+                      ) : exceedsTargetBucket ? (
+                        <p className="font-medium">
+                          {balanceIsBonus
+                            ? `Số tiền trừ vượt quá số dư Ví thưởng KM hiện có (${currentBonus.toLocaleString("vi-VN")} ₫).`
+                            : `Số tiền trừ vượt quá số dư Tiền nạp thực hiện có (${currentCash.toLocaleString("vi-VN")} ₫).`}
+                        </p>
+                      ) : (
+                        <div className="grid grid-cols-3 gap-2 font-mono tabular-nums">
+                          <div>
+                            <span className="block font-sans text-[10px] text-slate-400">
+                              Tổng sau ĐC
+                            </span>
+                            <span className="font-bold text-white">
+                              {nextTotal.toLocaleString("vi-VN")} ₫
+                            </span>
+                          </div>
+                          <div>
+                            <span className="block font-sans text-[10px] text-slate-400">
+                              Rút được
+                            </span>
+                            <span className="font-bold text-emerald-300">
+                              {nextCash.toLocaleString("vi-VN")} ₫
+                            </span>
+                          </div>
+                          <div>
+                            <span className="block font-sans text-[10px] text-slate-400">
+                              Ví thưởng KM
+                            </span>
+                            <span className="font-bold text-amber-300">
+                              {nextBonus.toLocaleString("vi-VN")} ₫
+                            </span>
+                          </div>
+                        </div>
+                      )}
+                    </div>
+                  )}
+                </div>
+              );
+            })()}
             <div className="space-y-1">
               <label className="block font-medium text-slate-200">
                 Lý do điều chỉnh (tối thiểu 5 ký tự)
@@ -853,7 +1005,10 @@ export function UsersAdminClient({
             <div className="flex justify-end gap-2 pt-2">
               <button
                 type="button"
-                onClick={() => setBalanceTarget(null)}
+                onClick={() => {
+                  setBalanceTarget(null);
+                  setFeedback((prev) => (prev?.type === "error" ? null : prev));
+                }}
                 className="rounded-xl border border-white/10 px-4 py-2 text-slate-300"
               >
                 Hủy
@@ -873,7 +1028,10 @@ export function UsersAdminClient({
       {/* Update Role & Permissions Modal */}
       <AdminDialog
         open={Boolean(roleTarget)}
-        onClose={() => setRoleTarget(null)}
+        onClose={() => {
+          setRoleTarget(null);
+          setFeedback((prev) => (prev?.type === "error" ? null : prev));
+        }}
         disableBackdropClose={isPending}
         maxWidthClassName="max-w-lg"
         title="Phân quyền vai trò & Quyền nhân viên"
@@ -881,7 +1039,11 @@ export function UsersAdminClient({
         {roleTarget && (
           <form onSubmit={handleRoleSubmit} className="space-y-4 text-xs">
             {feedback?.type === "error" && (
-              <AdminFeedbackBanner feedback={feedback} onDismiss={() => setFeedback(null)} />
+              <AdminFeedbackBanner
+                feedback={feedback}
+                onDismiss={() => setFeedback(null)}
+                inlineOnly
+              />
             )}
             <p className="font-mono text-slate-300">
               @{formatAccountHandle(roleTarget)}
@@ -957,7 +1119,10 @@ export function UsersAdminClient({
             <div className="flex justify-end gap-2 pt-2">
               <button
                 type="button"
-                onClick={() => setRoleTarget(null)}
+                onClick={() => {
+                  setRoleTarget(null);
+                  setFeedback((prev) => (prev?.type === "error" ? null : prev));
+                }}
                 className="rounded-xl border border-white/10 px-4 py-2 text-slate-300"
               >
                 Hủy
@@ -977,7 +1142,10 @@ export function UsersAdminClient({
       {/* Reset User Password Modal */}
       <AdminDialog
         open={Boolean(pwTarget)}
-        onClose={() => setPwTarget(null)}
+        onClose={() => {
+          setPwTarget(null);
+          setFeedback((prev) => (prev?.type === "error" ? null : prev));
+        }}
         disableBackdropClose={isPending}
         maxWidthClassName="max-w-md"
         title="Đặt lại mật khẩu (Admin)"
@@ -985,7 +1153,11 @@ export function UsersAdminClient({
         {pwTarget && (
           <form onSubmit={handleResetPasswordSubmit} className="space-y-4 text-xs">
             {feedback?.type === "error" && (
-              <AdminFeedbackBanner feedback={feedback} onDismiss={() => setFeedback(null)} />
+              <AdminFeedbackBanner
+                feedback={feedback}
+                onDismiss={() => setFeedback(null)}
+                inlineOnly
+              />
             )}
             <div className="rounded-xl border border-white/10 bg-[#09090B] p-3">
               <p className="font-mono font-semibold text-[#FAFAFA]">
@@ -1025,7 +1197,10 @@ export function UsersAdminClient({
             <div className="flex justify-end gap-2 pt-2">
               <button
                 type="button"
-                onClick={() => setPwTarget(null)}
+                onClick={() => {
+                  setPwTarget(null);
+                  setFeedback((prev) => (prev?.type === "error" ? null : prev));
+                }}
                 className="rounded-xl border border-white/10 px-4 py-2 text-slate-300"
               >
                 Hủy
@@ -1309,12 +1484,14 @@ export function UsersAdminClient({
                               {t.subject}
                             </p>
                           </div>
-                          <Link
-                            href={`/admin/tickets?ticketId=${encodeURIComponent(t.id)}`}
-                            className="shrink-0 text-[11px] text-cyan-300 hover:underline"
-                          >
-                            Xử lý →
-                          </Link>
+                          {canOrders && (
+                            <Link
+                              href={`/admin/tickets?ticketId=${encodeURIComponent(t.id)}`}
+                              className="shrink-0 text-[11px] text-cyan-300 hover:underline"
+                            >
+                              Xử lý →
+                            </Link>
+                          )}
                         </div>
                       ))
                     )}
@@ -1323,27 +1500,43 @@ export function UsersAdminClient({
 
                 <div className="flex flex-wrap items-center justify-between gap-2 border-t border-white/10 pt-3">
                   <div className="flex flex-wrap gap-2">
-                    <Link
-                      href={`/admin/transactions?tab=orders&q=${encodeURIComponent(
-                        formatAccountHandle(profileTarget)
-                      )}`}
-                      className="rounded-xl border border-white/10 bg-[#09090B] px-3 py-2 text-slate-200 hover:border-white/25"
-                    >
-                      Mở lịch sử đơn hàng
-                    </Link>
-                    <Link
-                      href={`/admin/transactions?tab=deposits&q=${encodeURIComponent(
-                        formatAccountHandle(profileTarget)
-                      )}`}
-                      className="rounded-xl border border-white/10 bg-[#09090B] px-3 py-2 text-slate-200 hover:border-white/25"
-                    >
-                      Mở lịch sử nạp &amp; ví
-                    </Link>
+                    {canOrders && (
+                      <Link
+                        href={`/admin/transactions?tab=orders&q=${encodeURIComponent(
+                          formatAccountHandle(profileTarget)
+                        )}`}
+                        className="rounded-xl border border-white/10 bg-[#09090B] px-3 py-2 text-slate-200 hover:border-white/25"
+                      >
+                        Mở lịch sử đơn hàng
+                      </Link>
+                    )}
+                    {canDeposits ? (
+                      <Link
+                        href={`/admin/transactions?tab=deposits&q=${encodeURIComponent(
+                          formatAccountHandle(profileTarget)
+                        )}`}
+                        className="rounded-xl border border-white/10 bg-[#09090B] px-3 py-2 text-slate-200 hover:border-white/25"
+                      >
+                        Mở lịch sử nạp &amp; ví
+                      </Link>
+                    ) : (
+                      canLedger && (
+                        <Link
+                          href={`/admin/transactions?tab=ledger&q=${encodeURIComponent(
+                            formatAccountHandle(profileTarget)
+                          )}`}
+                          className="rounded-xl border border-white/10 bg-[#09090B] px-3 py-2 text-slate-200 hover:border-white/25"
+                        >
+                          Mở sổ cái ví
+                        </Link>
+                      )
+                    )}
                     {isAdmin && (
                       <button
                         type="button"
                         onClick={() => {
                           const target = profileTarget;
+                          setFeedback(null);
                           setProfileTarget(null);
                           setBalanceTarget(target);
                           setBalanceDelta("");

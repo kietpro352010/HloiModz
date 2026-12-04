@@ -58,7 +58,7 @@ export function AddToCartButton({
                   : "Thêm vào giỏ hàng"
         }
         aria-label="Thêm vào giỏ hàng"
-        className={`inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border transition disabled:cursor-not-allowed disabled:opacity-45 ${
+        className={`inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-lg border transition sm:h-9 sm:w-9 disabled:cursor-not-allowed disabled:opacity-45 ${
           feedback === "added"
             ? "border-emerald-400/50 bg-emerald-500/20 text-emerald-200"
             : feedback !== "idle"

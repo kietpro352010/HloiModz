@@ -48,6 +48,61 @@ function verifyCronAuthorization(authHeader: string | null): {
   return { ok: true, status: 200 };
 }
 
+function getVietnamDateKey(now = new Date()): string {
+  const parts = new Intl.DateTimeFormat("en-CA", {
+    timeZone: "Asia/Ho_Chi_Minh",
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+  }).formatToParts(now);
+
+  const year = parts.find((p) => p.type === "year")?.value ?? "0000";
+  const month = parts.find((p) => p.type === "month")?.value ?? "01";
+  const day = parts.find((p) => p.type === "day")?.value ?? "01";
+  return `${year}-${month}-${day}`;
+}
+
+type UntypedRpcCaller = (
+  fn: string,
+  args: Record<string, unknown>
+) => Promise<{ data: unknown; error: { code?: string; message?: string } | null }>;
+
+async function acquireDailySummaryLock(
+  admin: NonNullable<ReturnType<typeof tryCreateAdminClient>>,
+  vnDateKey: string
+): Promise<boolean> {
+  const lockArgs = {
+    p_key: `daily_summary:${vnDateKey}`,
+    p_limit: 1,
+    p_window_seconds: 72_000,
+  };
+
+  const callRpc = admin.rpc.bind(admin) as unknown as UntypedRpcCaller;
+
+  // Try `check_rate_limit` if defined/mocked, falling back seamlessly to `consume_rate_limit`
+  let res = await callRpc("check_rate_limit", lockArgs);
+  if (res.error) {
+    res = await admin.rpc("consume_rate_limit", lockArgs);
+  }
+
+  if (res.error) {
+    return true;
+  }
+
+  if (typeof res.data === "boolean") {
+    return res.data;
+  }
+
+  if (res.data && typeof res.data === "object" && !Array.isArray(res.data)) {
+    const rec = res.data as Record<string, unknown>;
+    if (typeof rec.allowed === "boolean") {
+      return rec.allowed;
+    }
+  }
+
+  return true;
+}
+
 async function handleReconcile(request: NextRequest) {
   const auth = verifyCronAuthorization(request.headers.get("authorization"));
   if (!auth.ok) {
@@ -60,6 +115,9 @@ async function handleReconcile(request: NextRequest) {
     providerFilter: "zalopay",
   });
 
+  const isDailySummary =
+    request.nextUrl.searchParams.get("dailySummary") === "1";
+  let dailySummarySent = false;
   const admin = tryCreateAdminClient();
   if (admin && typeof admin.rpc === "function") {
     try {
@@ -91,19 +149,26 @@ async function handleReconcile(request: NextRequest) {
       // Non-fatal ledger integrity watchdog
     }
 
-    if (request.nextUrl.searchParams.get("dailySummary") === "1") {
+    if (isDailySummary) {
       try {
-        const { data: metrics } = await admin.rpc("get_admin_dashboard_metrics");
-        if (metrics && typeof metrics === "object" && !Array.isArray(metrics)) {
-          const rec = metrics as Record<string, unknown>;
-          await dispatchAdminAlert({
-            kind: "order",
-            title: "Báo cáo tổng kết tài chính HLoi Mods",
-            lines: [
-              `Doanh thu lũy kế: ${Number(rec.total_revenue ?? 0).toLocaleString("vi-VN")} ₫ • Lợi nhuận ròng: ${Number(rec.net_profit ?? 0).toLocaleString("vi-VN")} ₫`,
-              `Đơn chờ duyệt: ${Number(rec.pending_approval_orders_count ?? 0)} • Nạp chờ: ${Number(rec.pending_deposits_count ?? 0)} • CK treo: ${Number(rec.unmatched_transfers_count ?? 0)}`,
-            ],
-          });
+        const vnDateKey = getVietnamDateKey();
+        const allowedToSend = await acquireDailySummaryLock(admin, vnDateKey);
+        if (allowedToSend) {
+          const { data: metrics } = await admin.rpc(
+            "get_admin_dashboard_metrics"
+          );
+          if (metrics && typeof metrics === "object" && !Array.isArray(metrics)) {
+            const rec = metrics as Record<string, unknown>;
+            await dispatchAdminAlert({
+              kind: "order",
+              title: `Báo cáo tổng kết tài chính HLoi Mods (${vnDateKey})`,
+              lines: [
+                `Doanh thu lũy kế: ${Number(rec.total_revenue ?? 0).toLocaleString("vi-VN")} ₫ • Lợi nhuận ròng: ${Number(rec.net_profit ?? 0).toLocaleString("vi-VN")} ₫`,
+                `Đơn chờ duyệt: ${Number(rec.pending_approval_orders_count ?? 0)} • Nạp chờ: ${Number(rec.pending_deposits_count ?? 0)} • CK treo: ${Number(rec.unmatched_transfers_count ?? 0)}`,
+              ],
+            });
+            dailySummarySent = true;
+          }
         }
       } catch {
         // Non-fatal daily digest
@@ -114,6 +179,7 @@ async function handleReconcile(request: NextRequest) {
   return NextResponse.json({
     ok: true,
     ...summary,
+    ...(isDailySummary ? { dailySummarySent } : {}),
   });
 }
 

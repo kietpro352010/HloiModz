@@ -17,6 +17,17 @@ interface SitemapProductRow {
 interface SitemapCategoryRow {
   slug: string;
   created_at: string;
+  updated_at?: string | null;
+}
+
+function isMissingColumnError(err: unknown): boolean {
+  if (!err || typeof err !== "object") return false;
+  const rec = err as { code?: unknown; message?: unknown };
+  if (rec.code === "42703") return true;
+  return (
+    typeof rec.message === "string" &&
+    rec.message.toLowerCase().includes("does not exist")
+  );
 }
 
 const STATIC_PUBLIC_ROUTES: {
@@ -53,26 +64,57 @@ async function getPublicSitemapSnapshot(): Promise<{
       },
     });
 
-    const [productsRes, categoriesRes] = await Promise.all([
+    const [initialProductsRes, initialCategoriesRes] = await Promise.all([
       supabase
         .from("products_public")
         .select("slug, updated_at")
         .eq("is_visible", true)
+        .eq("hide_from_store_grid", false)
         .order("updated_at", { ascending: false })
         .limit(1000),
       supabase
         .from("categories")
-        .select("slug, created_at")
+        .select("slug, created_at, updated_at")
         .eq("is_visible", true)
         .order("sort_order", { ascending: true })
         .limit(100),
     ]);
 
+    let productsData = initialProductsRes.data;
+    if (
+      initialProductsRes.error &&
+      isMissingColumnError(initialProductsRes.error)
+    ) {
+      const fallbackProd = await supabase
+        .from("products_public")
+        .select("slug, updated_at")
+        .eq("is_visible", true)
+        .order("updated_at", { ascending: false })
+        .limit(1000);
+      productsData = fallbackProd.data;
+    }
+
+    let categoriesData = initialCategoriesRes.data as
+      | SitemapCategoryRow[]
+      | null;
+    if (
+      initialCategoriesRes.error &&
+      isMissingColumnError(initialCategoriesRes.error)
+    ) {
+      const fallbackCat = await supabase
+        .from("categories")
+        .select("slug, created_at")
+        .eq("is_visible", true)
+        .order("sort_order", { ascending: true })
+        .limit(100);
+      categoriesData = fallbackCat.data;
+    }
+
     return {
-      products: (productsRes.data ?? []).filter(
+      products: (productsData ?? []).filter(
         (row) => row.slug.trim().length > 0
       ),
-      categories: (categoriesRes.data ?? []).filter(
+      categories: (categoriesData ?? []).filter(
         (row) => row.slug.trim().length > 0
       ),
     };
@@ -96,7 +138,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
 
   const categoryEntries: MetadataRoute.Sitemap = categories.map((cat) => ({
     url: `${baseUrl}/store?category=${encodeURIComponent(cat.slug)}`,
-    lastModified: cat.created_at,
+    lastModified: cat.updated_at || cat.created_at,
     changeFrequency: "daily",
     priority: 0.8,
   }));

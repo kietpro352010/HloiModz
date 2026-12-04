@@ -2,11 +2,13 @@
 
 import { ArrowUpRight, Clock, Gift, KeyRound, Trash2, Wrench } from "lucide-react";
 import Link from "next/link";
-import { useEffect } from "react";
+import { useEffect, useRef } from "react";
 import {
   clearRecentlyViewed,
   recordRecentlyViewed,
+  syncRecentlyViewedCatalogBatch,
   useRecentlyViewed,
+  type LiveCatalogBatchItem,
   type RecentlyViewedItem,
 } from "@/lib/store/recently-viewed";
 import { cn } from "@/lib/utils/cn";
@@ -40,6 +42,52 @@ export function RecentlyViewedSection({
   className?: string;
 }) {
   const items = useRecentlyViewed();
+  const lastSyncedSignatureRef = useRef<string>("");
+
+  useEffect(() => {
+    if (items.length === 0) return;
+    const slugs = items.map((entry) => entry.slug.toLowerCase()).slice(0, 12);
+    const signature = slugs.slice().sort().join(",");
+    if (!signature || lastSyncedSignatureRef.current === signature) {
+      return;
+    }
+    lastSyncedSignatureRef.current = signature;
+
+    const controller = new AbortController();
+    void fetch(
+      `/api/catalog/batch?slugs=${encodeURIComponent(slugs.join(","))}`,
+      { signal: controller.signal }
+    )
+      .then(async (res) => {
+        if (!res.ok) return null;
+        const data = (await res.json()) as {
+          items?: LiveCatalogBatchItem[];
+          degraded?: boolean;
+        };
+        if (data?.degraded) return null;
+        return data;
+      })
+      .then((payload) => {
+        if (!payload || payload.degraded || !Array.isArray(payload.items)) {
+          return;
+        }
+        const map = new Map<string, LiveCatalogBatchItem>();
+        for (const entry of payload.items) {
+          if (entry && typeof entry.slug === "string") {
+            map.set(entry.slug.toLowerCase(), entry);
+          }
+        }
+        syncRecentlyViewedCatalogBatch(map, slugs);
+      })
+      .catch(() => {
+        // Ignore network/abort errors cleanly
+      });
+
+    return () => {
+      controller.abort();
+    };
+  }, [items]);
+
   const visibleItems = excludeSlug
     ? items.filter((entry) => entry.slug !== excludeSlug)
     : items;
@@ -139,7 +187,7 @@ export function RecentlyViewedSection({
                   {isFree ? "MIỄN PHÍ" : `${item.price.toLocaleString("vi-VN")} ₫`}
                 </span>
                 {item.badge_text && (
-                  <span className="truncate rounded border border-[var(--accent-primary)]/35 bg-[var(--accent-primary)]/10 px-1.5 py-0.5 text-[10px] font-semibold text-violet-200">
+                  <span className="truncate rounded border border-[var(--accent-primary)]/35 bg-[var(--accent-primary)]/10 px-1.5 py-0.5 text-[10px] font-semibold text-[var(--accent-text)]">
                     {item.badge_text}
                   </span>
                 )}

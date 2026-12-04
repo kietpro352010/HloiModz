@@ -92,7 +92,7 @@ export function RegisterForm() {
   };
 
   return (
-    <div className="space-y-6">
+    <div className="min-h-[560px] space-y-6">
       <div className="space-y-1.5 text-center">
         <h1 className="text-2xl font-bold tracking-tight text-[#FAFAFA]">
           Tạo tài khoản mới
@@ -213,7 +213,7 @@ export function RegisterForm() {
         Đã có tài khoản?{" "}
         <Link
           href={loginHref}
-          className="font-medium text-[var(--accent-text)] hover:text-violet-300"
+          className="font-medium text-[var(--accent-text)] hover:text-white"
         >
           Đăng nhập
         </Link>

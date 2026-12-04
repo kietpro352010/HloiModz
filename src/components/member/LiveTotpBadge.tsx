@@ -1,49 +1,82 @@
 "use client";
 
 import { Check, Copy, ShieldCheck } from "lucide-react";
-import { memo, useEffect, useState } from "react";
-import { generateTotpCode, type TotpCodeSnapshot } from "@/lib/utils/totp";
+import { memo, useEffect, useRef, useState } from "react";
+import {
+  extractBase32TotpSecret,
+  generateTotpCode,
+  type TotpCodeSnapshot,
+} from "@/lib/utils/totp";
 
 export interface LiveTotpBadgeProps {
   secret: string;
+  serverNowMs?: number;
 }
 
 export const LiveTotpBadge = memo(function LiveTotpBadge({
   secret,
+  serverNowMs,
 }: LiveTotpBadgeProps) {
   const [snapshot, setSnapshot] = useState<TotpCodeSnapshot | null>(null);
   const [copied, setCopied] = useState(false);
+  const clockOffsetRef = useRef(0);
 
   useEffect(() => {
-    let active = true;
+    const normalizedSecret = extractBase32TotpSecret(secret);
+    if (!normalizedSecret) {
+      return;
+    }
 
-    const refresh = async () => {
-      if (typeof document !== "undefined" && document.hidden) return;
-      const res = await generateTotpCode(secret, Date.now());
-      if (active) {
-        setSnapshot(res);
+    clockOffsetRef.current =
+      typeof serverNowMs === "number" && Number.isFinite(serverNowMs)
+        ? serverNowMs - Date.now()
+        : 0;
+
+    let active = true;
+    let timer: number | null = null;
+
+    const stopPolling = () => {
+      if (timer !== null) {
+        window.clearInterval(timer);
+        timer = null;
       }
     };
 
-    void refresh();
-    const timer = window.setInterval(() => {
-      void refresh();
-    }, 1000);
+    const refresh = async (): Promise<boolean> => {
+      if (typeof document !== "undefined" && document.hidden) return true;
+      const syncedNowMs = Date.now() + clockOffsetRef.current;
+      const res = await generateTotpCode(normalizedSecret, syncedNowMs);
+      if (!active) return false;
+      setSnapshot(res);
+      if (!res) {
+        stopPolling();
+        return false;
+      }
+      return true;
+    };
+
     const onVis = () => {
       if (typeof document !== "undefined" && !document.hidden) {
         void refresh();
       }
     };
-    document.addEventListener("visibilitychange", onVis);
+
+    void refresh().then((ok) => {
+      if (!active || !ok) return;
+      timer = window.setInterval(() => {
+        void refresh();
+      }, 1000);
+      document.addEventListener("visibilitychange", onVis);
+    });
 
     return () => {
       active = false;
-      window.clearInterval(timer);
+      stopPolling();
       document.removeEventListener("visibilitychange", onVis);
     };
-  }, [secret]);
+  }, [secret, serverNowMs]);
 
-  if (!snapshot) return null;
+  if (!extractBase32TotpSecret(secret) || !snapshot) return null;
 
   const formattedCode = `${snapshot.code.slice(0, 3)} ${snapshot.code.slice(3)}`;
   const isExpiringSoon = snapshot.remainingSec <= 5;

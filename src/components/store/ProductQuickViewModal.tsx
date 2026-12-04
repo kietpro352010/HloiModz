@@ -47,7 +47,37 @@ export function ProductQuickViewButton({
 }: ProductQuickViewButtonProps) {
   const [isOpen, setIsOpen] = useState(false);
   const [imageIndex, setImageIndex] = useState(0);
+  const [clientNowMs, setClientNowMs] = useState<number | undefined>(undefined);
   const dialogRef = useRef<HTMLDialogElement | null>(null);
+  const pointerDownOnBackdropRef = useRef(false);
+
+  useEffect(() => {
+    if (
+      typeof product.flash_sale_price !== "number" ||
+      !product.flash_sale_ends_at
+    ) {
+      return;
+    }
+    const endMs = Date.parse(product.flash_sale_ends_at);
+    if (Number.isNaN(endMs)) return;
+
+    const initTimer = window.setTimeout(() => {
+      setClientNowMs(Date.now());
+    }, 0);
+
+    let expireTimer: number | null = null;
+    const remaining = endMs - Date.now();
+    if (remaining > 0 && remaining <= 86_400_000) {
+      expireTimer = window.setTimeout(() => {
+        setClientNowMs(Date.now());
+      }, remaining + 60);
+    }
+
+    return () => {
+      window.clearTimeout(initTimer);
+      if (expireTimer !== null) window.clearTimeout(expireTimer);
+    };
+  }, [product.flash_sale_ends_at, product.flash_sale_price]);
 
   const buyerSpecs = useMemo(
     () => resolveBuyerProductSpecs(product),
@@ -93,8 +123,13 @@ export function ProductQuickViewButton({
     [product.service_fields]
   );
   const priceInfo = useMemo(
-    () => resolveEffectiveUnitPriceClient(product, 1, referenceNowMs),
-    [product, referenceNowMs]
+    () =>
+      resolveEffectiveUnitPriceClient(
+        product,
+        1,
+        clientNowMs ?? referenceNowMs
+      ),
+    [product, clientNowMs, referenceNowMs]
   );
 
   const strikePrice = priceInfo.isFlashSaleActive
@@ -145,7 +180,7 @@ export function ProductQuickViewButton({
         onClick={openModal}
         aria-label={`Xem nhanh ${product.name}`}
         title="Xem nhanh ảnh & thông số"
-        className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-white/[0.1] bg-[var(--bg-primary)] text-zinc-300 transition hover:border-[var(--accent-primary)]/50 hover:text-white active:scale-[0.97]"
+        className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-lg border border-white/[0.1] bg-[var(--bg-primary)] text-zinc-300 transition hover:border-[var(--accent-primary)]/50 hover:text-white active:scale-[0.97] sm:h-9 sm:w-9"
       >
         <Eye className="h-4 w-4" aria-hidden="true" />
       </button>
@@ -156,10 +191,17 @@ export function ProductQuickViewButton({
           aria-modal="true"
           aria-label={`Xem nhanh sản phẩm ${product.name}`}
           onClose={closeModal}
+          onPointerDown={(e) => {
+            pointerDownOnBackdropRef.current = e.target === dialogRef.current;
+          }}
           onClick={(e) => {
-            if (e.target === dialogRef.current) {
+            if (
+              e.target === dialogRef.current &&
+              pointerDownOnBackdropRef.current
+            ) {
               closeModal();
             }
+            pointerDownOnBackdropRef.current = false;
           }}
           className="m-auto w-[min(94vw,860px)] max-w-none overflow-hidden rounded-2xl border border-white/15 bg-[var(--bg-secondary)] p-0 text-[var(--text-primary)] shadow-2xl backdrop:bg-black/80 backdrop:backdrop-blur-sm"
         >
@@ -178,7 +220,7 @@ export function ProductQuickViewButton({
                 type="button"
                 onClick={closeModal}
                 aria-label="Đóng xem nhanh"
-                className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-white/10 bg-[var(--bg-primary)] text-zinc-300 transition hover:border-white/25 hover:text-white"
+                className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-lg border border-white/10 bg-[var(--bg-primary)] text-zinc-300 transition hover:border-white/25 hover:text-white sm:h-9 sm:w-9"
               >
                 <X className="h-4 w-4" aria-hidden="true" />
               </button>
@@ -265,7 +307,7 @@ export function ProductQuickViewButton({
                         }`}
                       >
                         {media.kind === "video" ? (
-                          <span className="flex h-full w-full items-center justify-center gap-1 bg-zinc-900 text-violet-200">
+                          <span className="flex h-full w-full flex-col items-center justify-center gap-1 bg-zinc-900 text-[var(--accent-text)]">
                             <Play className="h-3.5 w-3.5 fill-current text-[var(--accent-primary)]" aria-hidden="true" />
                             <span className="font-mono text-[10px]">Video</span>
                           </span>
@@ -288,7 +330,7 @@ export function ProductQuickViewButton({
                 <div className="space-y-3">
                   <div className="flex flex-wrap items-center gap-1.5">
                     {product.badge_text && (
-                      <span className="rounded-md border border-[var(--accent-primary)]/40 bg-[var(--accent-primary)]/15 px-2 py-0.5 text-[10px] font-semibold uppercase text-violet-200">
+                      <span className="rounded-md border border-[var(--accent-primary)]/40 bg-[var(--accent-primary)]/15 px-2 py-0.5 text-[10px] font-semibold uppercase text-[var(--accent-text)]">
                         {product.badge_text}
                       </span>
                     )}
@@ -367,12 +409,12 @@ export function ProductQuickViewButton({
                     </div>
 
                     {volumeTiers.length > 0 && (
-                      <div className="mt-2.5 flex flex-wrap items-center gap-1.5 text-[11px] text-violet-200">
+                      <div className="mt-2.5 flex flex-wrap items-center gap-1.5 text-[11px] text-[var(--accent-text)]">
                         <Tag className="h-3.5 w-3.5 text-[var(--accent-primary)]" aria-hidden="true" />
                         {volumeTiers.map((tier) => (
                           <span
                             key={tier.min_qty}
-                            className="rounded border border-violet-500/30 bg-violet-500/10 px-2 py-0.5 font-mono"
+                            className="rounded border border-[var(--accent-primary)]/30 bg-[var(--accent-primary)]/10 px-2 py-0.5 font-mono"
                           >
                             {tier.min_qty}+ = {tier.unit_price.toLocaleString("vi-VN")} ₫
                           </span>

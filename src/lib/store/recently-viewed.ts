@@ -120,7 +120,7 @@ function handleRecentlyViewedStorageEvent(event: StorageEvent) {
   }
 }
 
-function subscribe(listener: () => void): () => void {
+export function subscribeRecentlyViewed(listener: () => void): () => void {
   listeners.add(listener);
   if (typeof window === "undefined") {
     return () => {
@@ -129,14 +129,14 @@ function subscribe(listener: () => void): () => void {
   }
 
   if (!storageListenerAttached) {
-    window.addEventListener?.("storage", handleRecentlyViewedStorageEvent);
+    window.addEventListener("storage", handleRecentlyViewedStorageEvent);
     storageListenerAttached = true;
   }
 
   return () => {
     listeners.delete(listener);
     if (listeners.size === 0 && storageListenerAttached) {
-      window.removeEventListener?.("storage", handleRecentlyViewedStorageEvent);
+      window.removeEventListener("storage", handleRecentlyViewedStorageEvent);
       storageListenerAttached = false;
     }
   };
@@ -157,7 +157,11 @@ function writeItems(next: RecentlyViewedItem[]): void {
 }
 
 export function useRecentlyViewed(): RecentlyViewedItem[] {
-  return useSyncExternalStore(subscribe, readRecentlyViewed, getServerSnapshot);
+  return useSyncExternalStore(
+    subscribeRecentlyViewed,
+    readRecentlyViewed,
+    getServerSnapshot
+  );
 }
 
 export function recordRecentlyViewed(
@@ -216,6 +220,70 @@ export function syncRecentlyViewedPrices(
     }
     return entry;
   });
+  if (changed) {
+    writeItems(next);
+  }
+}
+
+export interface LiveCatalogBatchItem {
+  id: string;
+  slug: string;
+  name: string;
+  price: number;
+  effective_price?: number;
+  product_mode: ProductMode | null;
+  badge_text: string | null;
+}
+
+export function syncRecentlyViewedCatalogBatch(
+  liveBySlug: ReadonlyMap<string, LiveCatalogBatchItem>,
+  queriedSlugs: readonly string[]
+): void {
+  if (queriedSlugs.length === 0) return;
+  const current = readRecentlyViewed();
+  if (current.length === 0) return;
+
+  const queriedSet = new Set(queriedSlugs.map((s) => s.toLowerCase()));
+  let changed = false;
+  const next: RecentlyViewedItem[] = [];
+
+  for (const entry of current) {
+    const key = entry.slug.toLowerCase();
+    if (!queriedSet.has(key)) {
+      next.push(entry);
+      continue;
+    }
+    const live = liveBySlug.get(key);
+    if (!live) {
+      // Product became hidden or deleted -> prune stale 404 item
+      changed = true;
+      continue;
+    }
+    const resolvedPrice =
+      typeof live.effective_price === "number" &&
+      Number.isFinite(live.effective_price)
+        ? live.effective_price
+        : live.price;
+    if (
+      resolvedPrice !== entry.price ||
+      live.name !== entry.name ||
+      live.product_mode !== entry.product_mode ||
+      live.badge_text !== entry.badge_text
+    ) {
+      changed = true;
+      next.push({
+        ...entry,
+        id: live.id || entry.id,
+        name: live.name,
+        price: resolvedPrice,
+        product_mode: live.product_mode,
+        badge_text: live.badge_text,
+      });
+    } else {
+      next.push(entry);
+    }
+  }
+
   if (changed) {
     writeItems(next);
   }

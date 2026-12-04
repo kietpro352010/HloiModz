@@ -11,6 +11,7 @@ import {
   ShieldCheck,
   ShoppingBag,
   Sparkles,
+  Tag,
   TicketPercent,
   Wallet,
   Wrench,
@@ -78,6 +79,104 @@ function createIdempotencyKey(): string {
   return safeRandomUUID();
 }
 
+export const PURCHASE_MODAL_OPEN_EVENT = "hloi:open-purchase-modal";
+
+export interface VolumeTierQuickSelectProps {
+  productId: string;
+  volumeTiers: VolumeTierConfig[];
+  isAvailable: boolean;
+  maxPurchasableQty?: number | null;
+}
+
+export function VolumeTierQuickSelect({
+  productId,
+  volumeTiers,
+  isAvailable,
+  maxPurchasableQty = null,
+}: VolumeTierQuickSelectProps) {
+  if (volumeTiers.length === 0) return null;
+
+  const handleSelectTier = (minQty: number) => {
+    if (!isAvailable || typeof window === "undefined") return;
+    if (typeof maxPurchasableQty === "number" && minQty > maxPurchasableQty) {
+      return;
+    }
+    window.dispatchEvent(
+      new CustomEvent(PURCHASE_MODAL_OPEN_EVENT, {
+        detail: { productId, quantity: minQty },
+      })
+    );
+  };
+
+  return (
+    <div className="space-y-2 rounded-xl border border-[var(--accent-primary)]/25 bg-[var(--bg-primary)] p-3 text-xs">
+      <div className="flex items-center justify-between gap-2">
+        <p className="inline-flex items-center gap-1.5 font-semibold text-[var(--accent-text)]">
+          <Tag
+            className="h-3.5 w-3.5 text-[var(--accent-primary)]"
+            aria-hidden="true"
+          />
+          <span>Bảng giá sỉ theo số lượng</span>
+        </p>
+        {isAvailable && (
+          <span className="text-[10px] text-zinc-400">
+            Chạm để chọn nhanh số lượng
+          </span>
+        )}
+      </div>
+      <div className="grid gap-1.5 sm:grid-cols-2">
+        {volumeTiers.map((tier) => {
+          const exceedsStock =
+            typeof maxPurchasableQty === "number" &&
+            tier.min_qty > maxPurchasableQty;
+
+          if (!isAvailable || exceedsStock) {
+            return (
+              <button
+                key={tier.min_qty}
+                type="button"
+                disabled
+                aria-disabled="true"
+                className="flex min-h-10 cursor-not-allowed items-center justify-between gap-2 rounded-lg border border-white/[0.06] bg-[var(--bg-secondary)]/60 px-2.5 py-1.5 text-left opacity-55"
+              >
+                <span className="min-w-0">
+                  <span className="block text-zinc-400">
+                    Từ x{tier.min_qty} gói
+                  </span>
+                  {exceedsStock && maxPurchasableQty !== null && (
+                    <span className="block text-[10px] text-amber-300/90 tabular-nums">
+                      (Còn {maxPurchasableQty} sản phẩm)
+                    </span>
+                  )}
+                </span>
+                <span className="shrink-0 font-mono font-bold text-zinc-400 tabular-nums">
+                  {tier.unit_price.toLocaleString("vi-VN")} ₫/gói
+                </span>
+              </button>
+            );
+          }
+
+          return (
+            <button
+              key={tier.min_qty}
+              type="button"
+              onClick={() => handleSelectTier(tier.min_qty)}
+              className="flex min-h-10 items-center justify-between rounded-lg border border-white/10 bg-[var(--bg-secondary)] px-2.5 py-1.5 text-left transition hover:border-[var(--accent-primary)]/50 hover:bg-white/[0.04]"
+            >
+              <span className="font-medium text-zinc-200">
+                Từ x{tier.min_qty} gói
+              </span>
+              <span className="font-mono font-bold text-emerald-300 tabular-nums">
+                {tier.unit_price.toLocaleString("vi-VN")} ₫/gói
+              </span>
+            </button>
+          );
+        })}
+      </div>
+    </div>
+  );
+}
+
 export function PurchaseModal({
   productId,
   productName,
@@ -124,6 +223,9 @@ export function PurchaseModal({
   } | null>(null);
   const [idempotencyKey, setIdempotencyKey] = useState("");
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
+  const [walletCreditedNotice, setWalletCreditedNotice] = useState<
+    string | null
+  >(null);
   const [priceExpiredNotice, setPriceExpiredNotice] = useState<string | null>(
     null
   );
@@ -132,6 +234,7 @@ export function PurchaseModal({
 
   const triggerRef = useRef<HTMLButtonElement | null>(null);
   const dialogRef = useRef<HTMLDivElement | null>(null);
+  const pointerDownOnBackdropRef = useRef(false);
   const submitLockRef = useRef(false);
 
   const isManualMode = productMode === "paid_manual";
@@ -300,22 +403,55 @@ export function PurchaseModal({
     setIdempotencyKey(createIdempotencyKey());
   };
 
+  const openModalWithQuantity = useCallback(
+    (initialQuantity = 1) => {
+      const boundedInitial =
+        effectiveMax > 0
+          ? Math.min(Math.max(1, initialQuantity), effectiveMax)
+          : 1;
+      setLiveAuth(isAuthenticated);
+      setLiveBalance(currentBalance);
+      setQuantity(boundedInitial);
+      setCustomerNote("");
+      setServiceInputs({});
+      setCouponInput("");
+      setAppliedCoupon(null);
+      setCouponMsg(null);
+      setCouponLoading(false);
+      setErrorMsg(null);
+      setWalletCreditedNotice(null);
+      setPriceExpiredNotice(null);
+      setPriceClockTick((n) => n + 1);
+      setIdempotencyKey(createIdempotencyKey());
+      setIsOpen(true);
+    },
+    [effectiveMax, isAuthenticated, currentBalance]
+  );
+
   const openModal = () => {
-    setLiveAuth(isAuthenticated);
-    setLiveBalance(currentBalance);
-    setQuantity(1);
-    setCustomerNote("");
-    setServiceInputs({});
-    setCouponInput("");
-    setAppliedCoupon(null);
-    setCouponMsg(null);
-    setCouponLoading(false);
-    setErrorMsg(null);
-    setPriceExpiredNotice(null);
-    setPriceClockTick((n) => n + 1);
-    setIdempotencyKey(createIdempotencyKey());
-    setIsOpen(true);
+    openModalWithQuantity(1);
   };
+
+  useEffect(() => {
+    if (effectiveMax < 1) return;
+    const handleExternalOpen = (event: Event) => {
+      const custom = event as CustomEvent<{
+        productId?: string;
+        quantity?: number;
+      }>;
+      if (custom.detail?.productId !== productId) return;
+      const requestedQty =
+        typeof custom.detail.quantity === "number" &&
+        Number.isFinite(custom.detail.quantity)
+          ? custom.detail.quantity
+          : 1;
+      openModalWithQuantity(requestedQty);
+    };
+    window.addEventListener(PURCHASE_MODAL_OPEN_EVENT, handleExternalOpen);
+    return () => {
+      window.removeEventListener(PURCHASE_MODAL_OPEN_EVENT, handleExternalOpen);
+    };
+  }, [effectiveMax, productId, openModalWithQuantity]);
 
   const closeModal = useCallback(() => {
     if (isPending || submitLockRef.current) return;
@@ -440,6 +576,13 @@ export function PurchaseModal({
         }
 
         setIsOpen(false);
+        if (typeof window !== "undefined") {
+          window.dispatchEvent(
+            new CustomEvent("hloi:wallet-balance-sync", {
+              detail: { balance: result.data.balanceAfter },
+            })
+          );
+        }
         router.push(`/orders/${result.data.orderCode}`);
       } catch {
         setErrorMsg(
@@ -529,10 +672,17 @@ export function PurchaseModal({
       {isOpen && (
         <div
           className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-4 backdrop-blur-sm"
+          onPointerDown={(e) => {
+            pointerDownOnBackdropRef.current = e.target === e.currentTarget;
+          }}
           onClick={(e) => {
-            if (e.target === e.currentTarget) {
+            if (
+              e.target === e.currentTarget &&
+              pointerDownOnBackdropRef.current
+            ) {
               closeModal();
             }
+            pointerDownOnBackdropRef.current = false;
           }}
         >
           <div
@@ -579,7 +729,7 @@ export function PurchaseModal({
                 onClick={closeModal}
                 disabled={isPending}
                 aria-label="Đóng hộp thoại mua hàng"
-                className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-white/10 bg-[var(--bg-primary)] text-zinc-300 transition-colors hover:border-white/25 hover:text-white disabled:opacity-50"
+                className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border border-white/10 bg-[var(--bg-primary)] text-zinc-300 transition-colors hover:border-white/25 hover:text-white sm:h-9 sm:w-9 disabled:opacity-50"
               >
                 <X className="h-4 w-4" aria-hidden="true" />
               </button>
@@ -891,6 +1041,18 @@ export function PurchaseModal({
                     onChange={(e) =>
                       setCouponInput(e.target.value.toUpperCase())
                     }
+                    onKeyDown={(e) => {
+                      if (e.key === "Enter") {
+                        e.preventDefault();
+                        if (
+                          !isPending &&
+                          !couponLoading &&
+                          couponInput.trim().length > 0
+                        ) {
+                          void applyCouponCode(couponInput);
+                        }
+                      }
+                    }}
                     placeholder="Nhập mã voucher..."
                     className="min-w-0 flex-1 rounded-xl border border-white/10 bg-[var(--bg-secondary)] px-3 py-2 font-mono text-xs uppercase text-[var(--text-primary)] placeholder:normal-case placeholder:text-zinc-500 disabled:opacity-60"
                   />
@@ -988,6 +1150,19 @@ export function PurchaseModal({
                 )}
               </div>
 
+              {walletCreditedNotice && (
+                <div
+                  role="status"
+                  className="flex items-start gap-2 rounded-xl border border-emerald-500/35 bg-emerald-500/10 p-3 text-xs text-emerald-200"
+                >
+                  <CheckCircle2
+                    className="mt-0.5 h-4 w-4 shrink-0 text-emerald-400"
+                    aria-hidden="true"
+                  />
+                  <span>{walletCreditedNotice}</span>
+                </div>
+              )}
+
               {!liveAuth ? (
                 <InlineQuickAuth onAuthenticated={handleQuickAuthenticated} />
               ) : (
@@ -1008,9 +1183,18 @@ export function PurchaseModal({
                     <DirectQrCheckoutBox
                       shortfallAmount={shortfallAbs}
                       requiredTotal={totalAmount}
-                      checkoutIntent={
-                        missingRequiredServiceField ? null : singleCheckoutIntent
-                      }
+                      checkoutIntent={singleCheckoutIntent}
+                      intentSyncPaused={Boolean(missingRequiredServiceField)}
+                      intentPausedReason="Vui lòng điền đủ thông tin dịch vụ bắt buộc (*) ở trên để khóa vào mã QR."
+                      onWalletBalanceSync={(newBalance, paidAmount) => {
+                        setLiveBalance(newBalance);
+                        setWalletCreditedNotice(
+                          paidAmount
+                            ? `Đã cộng +${paidAmount.toLocaleString("vi-VN")} ₫ vào Ví thành công (Số dư hiện tại: ${newBalance.toLocaleString("vi-VN")} ₫). Tiền của bạn đã nằm an toàn trong Ví!`
+                            : `Số dư Ví đã cập nhật: ${newBalance.toLocaleString("vi-VN")} ₫.`
+                        );
+                        router.refresh();
+                      }}
                       onIntentFulfilled={({ fulfilledOrderCode, balance }) => {
                         setLiveBalance(balance);
                         router.refresh();

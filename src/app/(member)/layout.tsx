@@ -11,7 +11,6 @@ import { MaintenanceView } from "@/components/shared/MaintenanceView";
 import { NotificationBell } from "@/components/shared/NotificationBell";
 import { StoreFooter } from "@/components/shared/StoreFooter";
 import { StoreHeader } from "@/components/shared/StoreHeader";
-import { MusicWidget } from "@/components/store/MusicWidget";
 import { evaluateStaffAccess, requireUserOrRedirect } from "@/lib/auth/guards";
 import { getActiveMusicTracks } from "@/lib/catalog/music-tracks";
 import { getSafeThemeCssVars, getSiteSettings } from "@/lib/settings/site-settings";
@@ -37,10 +36,13 @@ async function fetchInitialMemberNotifications(): Promise<UserNotification[]> {
 }
 
 async function MemberGate({ children }: { children: ReactNode }) {
+  const settingsPromise = getSiteSettings();
   const [ctx, settings, activeTracks, notifications] = await Promise.all([
     requireUserOrRedirect("/account"),
-    getSiteSettings(),
-    getActiveMusicTracks(),
+    settingsPromise,
+    settingsPromise.then((s) =>
+      s.music_widget_enabled ? getActiveMusicTracks() : []
+    ),
     fetchInitialMemberNotifications(),
   ]);
   const isStaff = evaluateStaffAccess(ctx.profile).ok;
@@ -134,11 +136,6 @@ async function MemberGate({ children }: { children: ReactNode }) {
           antiPhishingNote={settings.support.anti_phishing_note}
         />
       )}
-
-      <MusicWidget
-        tracks={activeTracks}
-        settingsEnabled={settings.music_widget_enabled}
-      />
     </div>
   );
 }

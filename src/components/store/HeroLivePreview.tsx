@@ -311,7 +311,7 @@ export function HeroLivePreview({
             <Film className="h-3.5 w-3.5 text-[var(--accent-text)]" aria-hidden="true" />
             <span>Xem video</span>
           </button>
-          <span className="hidden shrink-0 rounded-md border border-[var(--accent-primary)]/30 bg-[var(--accent-primary)]/15 px-2 py-1 text-[10px] font-semibold uppercase tracking-wider text-violet-200 xl:inline-flex">
+          <span className="hidden shrink-0 rounded-md border border-[var(--accent-primary)]/30 bg-[var(--accent-primary)]/15 px-2 py-1 text-[10px] font-semibold uppercase tracking-wider text-[var(--accent-text)] xl:inline-flex">
             Ví &amp; Giao Key
           </span>
         </div>
@@ -468,7 +468,7 @@ export function HeroLivePreview({
 
             <div className="flex items-center justify-between gap-3 rounded-xl border border-white/[0.08] bg-[var(--bg-primary)]/85 px-3.5 py-3">
               <div className="flex min-w-0 items-center gap-2.5">
-                <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-violet-400/35 bg-violet-500/15 text-violet-300">
+                <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-[var(--accent-primary)]/35 bg-[var(--accent-primary)]/15 text-[var(--accent-text)]">
                   <FileCheck2 className="h-4 w-4" aria-hidden="true" />
                 </span>
                 <div className="min-w-0">
@@ -480,7 +480,7 @@ export function HeroLivePreview({
                   </p>
                 </div>
               </div>
-              <span className="shrink-0 rounded-md border border-violet-500/30 bg-violet-500/10 px-2 py-0.5 text-[10px] font-semibold text-violet-200">
+              <span className="shrink-0 rounded-md border border-[var(--accent-primary)]/30 bg-[var(--accent-primary)]/10 px-2 py-0.5 text-[10px] font-semibold text-[var(--accent-text)]">
                 Minh bạch
               </span>
             </div>

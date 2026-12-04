@@ -70,8 +70,8 @@ const nextConfig: NextConfig = {
         permanent: true,
       },
       {
-        source: "/free/:slug*",
-        destination: "/store",
+        source: "/free/:slug",
+        destination: "/store/:slug",
         permanent: true,
       },
     ];

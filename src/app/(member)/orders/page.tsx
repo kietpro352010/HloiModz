@@ -22,12 +22,24 @@ import { ErrorState } from "@/components/shared/ErrorState";
 import { PageSectionSkeleton } from "@/components/shared/PageSectionSkeleton";
 import { PaginationBar } from "@/components/shared/PaginationBar";
 import { requireUserOrRedirect } from "@/lib/auth/guards";
+import { isProductHwidLockEnabled } from "@/lib/auth/license";
+import { tryCreateAdminClient } from "@/lib/supabase/admin";
 import { tryCreateClient } from "@/lib/supabase/server";
 import type { Json, OrderKeyRow, OrderStatus } from "@/lib/supabase/types";
+import { normalizeSupabaseUrl } from "@/lib/supabase/url";
+import {
+  classifySingleDeliveredItem,
+  encodeStructuredDeliveryPayload,
+  formatFileLineToken,
+  parseStructuredDeliveryPayload,
+} from "@/lib/utils/delivery-payload";
 import { DEFAULT_PAGE_SIZE, getPaginationRange } from "@/lib/utils/pagination";
 import {
-  signOrderKeysAssets,
-  signStructuredDeliveryNoteAssets,
+  DEFAULT_SIGNED_URL_TTL_SECONDS,
+  PRIVATE_VAULT_BUCKET,
+  PUBLIC_MEDIA_BUCKET,
+  extractPrivateVaultObjectPath,
+  signPrivateVaultAssetUrl,
 } from "@/lib/utils/private-vault";
 import {
   ORDER_STATUS_LABELS,
@@ -130,12 +142,156 @@ function extractServiceInputPairs(
 const ORDER_LIST_SELECT_COLUMNS =
   "id, order_code, user_id, product_id, quantity, unit_price, subtotal_amount, discount_amount, coupon_id, coupon_code, total_amount, status, fulfillment_mode, customer_note, admin_delivery_note, approved_at, batch_code, service_inputs, sla_deadline_at, is_preorder, product_snapshot, refund_reason, refunded_at, created_at";
 
+function resolveOrderHwidLockEnabled(
+  rawSnapshot: Json | null | undefined,
+  liveSpecs?: Json | null | undefined
+): boolean {
+  if (liveSpecs !== undefined && liveSpecs !== null) {
+    return isProductHwidLockEnabled(liveSpecs);
+  }
+  if (
+    !rawSnapshot ||
+    typeof rawSnapshot !== "object" ||
+    Array.isArray(rawSnapshot)
+  ) {
+    return false;
+  }
+  const snapRec = rawSnapshot as Record<string, Json | undefined>;
+  if (typeof snapRec.hwid_lock === "boolean") {
+    if (snapRec.hwid_lock) return true;
+    if (snapRec.product_specs !== undefined) {
+      return isProductHwidLockEnabled(snapRec.product_specs);
+    }
+    return false;
+  }
+  if (snapRec.hwid_lock_enabled === true) {
+    return true;
+  }
+  if (isProductHwidLockEnabled(snapRec.product_specs)) {
+    return true;
+  }
+  return isProductHwidLockEnabled(snapRec);
+}
+
+function appendDownloadQueryParam(
+  rawUrl: string,
+  downloadFileName?: string
+): string {
+  if (!downloadFileName) return rawUrl;
+  try {
+    const parsed = new URL(rawUrl);
+    const ownOrigin = normalizeSupabaseUrl(process.env.NEXT_PUBLIC_SUPABASE_URL);
+    const isOwnOrigin =
+      Boolean(ownOrigin) &&
+      parsed.origin.toLowerCase() === ownOrigin!.toLowerCase();
+    const isLocalDev =
+      process.env.NODE_ENV !== "production" &&
+      (parsed.hostname === "127.0.0.1" || parsed.hostname === "localhost") &&
+      parsed.port === "54321";
+
+    if (
+      (isOwnOrigin || isLocalDev) &&
+      (parsed.pathname.includes(`/${PRIVATE_VAULT_BUCKET}/`) ||
+        parsed.pathname.startsWith(
+          `/storage/v1/object/public/${PUBLIC_MEDIA_BUCKET}/`
+        )) &&
+      !parsed.searchParams.has("download")
+    ) {
+      parsed.searchParams.set("download", downloadFileName);
+      return parsed.toString();
+    }
+  } catch {
+    // Keep original URL if parse fails
+  }
+  return rawUrl;
+}
+
+async function buildOrdersSignedVaultMap(
+  rawUrls: string[]
+): Promise<Map<string, string>> {
+  const pathByRawUrl = new Map<string, string>();
+  const uniquePaths = new Set<string>();
+
+  for (const url of rawUrls) {
+    const trimmed = url.trim();
+    if (!trimmed || pathByRawUrl.has(trimmed)) continue;
+    const objPath = extractPrivateVaultObjectPath(trimmed);
+    if (objPath) {
+      pathByRawUrl.set(trimmed, objPath);
+      uniquePaths.add(objPath);
+    }
+  }
+
+  const signedByRawUrl = new Map<string, string>();
+  if (uniquePaths.size === 0) {
+    return signedByRawUrl;
+  }
+
+  const admin = tryCreateAdminClient();
+  if (!admin) {
+    return signedByRawUrl;
+  }
+
+  const pathsArray = Array.from(uniquePaths);
+  const bucketApi = admin.storage.from(PRIVATE_VAULT_BUCKET) as {
+    createSignedUrls?: (
+      paths: string[],
+      expiresIn: number
+    ) => Promise<{
+      data: Array<{ path?: string | null; signedUrl?: string | null }> | null;
+      error: unknown;
+    }>;
+  };
+
+  if (typeof bucketApi.createSignedUrls === "function") {
+    try {
+      const { data, error } = await bucketApi.createSignedUrls(
+        pathsArray,
+        DEFAULT_SIGNED_URL_TTL_SECONDS
+      );
+      if (!error && Array.isArray(data)) {
+        const signedByPath = new Map<string, string>();
+        data.forEach((entry, idx) => {
+          const p = entry.path ?? pathsArray[idx];
+          if (p && entry.signedUrl) {
+            signedByPath.set(p, entry.signedUrl);
+          }
+        });
+        for (const [rawUrl, objPath] of pathByRawUrl.entries()) {
+          const signed = signedByPath.get(objPath);
+          if (signed) {
+            signedByRawUrl.set(rawUrl, signed);
+          }
+        }
+        return signedByRawUrl;
+      }
+    } catch {
+      // Fall back to individual signing if batch signing fails in mock environments
+    }
+  }
+
+  await Promise.all(
+    Array.from(pathByRawUrl.keys()).map(async (rawUrl) => {
+      const signed = await signPrivateVaultAssetUrl(rawUrl);
+      if (signed !== rawUrl) {
+        signedByRawUrl.set(rawUrl, signed);
+      }
+    })
+  );
+  return signedByRawUrl;
+}
+
+async function fetchServerSnapshotNowMs(): Promise<number> {
+  return Date.now();
+}
+
 async function OrdersContent({ searchParams }: OrdersPageProps) {
   const [ctx, resolvedParams, supabase] = await Promise.all([
     requireUserOrRedirect("/orders"),
     searchParams,
     tryCreateClient(),
   ]);
+  const serverNowMs = await fetchServerSnapshotNowMs();
   const activeFilter = parseOrderStatusFilter(resolvedParams.status);
   const searchQuery = (resolvedParams.q ?? "").trim().slice(0, 64);
   const safeOrPattern = sanitizePostgrestOrSearchLiteral(searchQuery);
@@ -193,6 +349,7 @@ async function OrdersContent({ searchParams }: OrdersPageProps) {
       )
       .eq("user_id", ctx.userId)
       .eq("status", "pending")
+      .or(`expires_at.is.null,expires_at.gt.${new Date(serverNowMs).toISOString()}`)
       .order("created_at", { ascending: false })
       .limit(10),
   ]);
@@ -208,7 +365,11 @@ async function OrdersContent({ searchParams }: OrdersPageProps) {
     );
   }
 
-  const pendingDeposits = pendingDepositsRes.data ?? [];
+  const pendingDeposits = (pendingDepositsRes.data ?? []).filter((dep) => {
+    if (!dep.expires_at) return true;
+    const expMs = Date.parse(dep.expires_at);
+    return !Number.isFinite(expMs) || expMs > serverNowMs;
+  });
   const totalCount = ordersRes.count ?? 0;
   const pagination = getPaginationRange(
     resolvedParams.page,
@@ -230,17 +391,62 @@ async function OrdersContent({ searchParams }: OrdersPageProps) {
     orders = clampedRows ?? [];
   }
 
-  const completedOrderIds = orders
+  const completedOrders = orders
     .filter((order) => order.status === "completed")
-    .slice(0, 50)
-    .map((order) => order.id);
+    .slice(0, 50);
+  const completedOrderIds = completedOrders.map((order) => order.id);
+  const completedProductIds = Array.from(
+    new Set(completedOrders.map((order) => order.product_id))
+  );
 
   const keysByOrderId = new Map<string, OrderKeyRow[]>();
+  const liveSpecsByProductId = new Map<string, Json | null>();
   if (completedOrderIds.length > 0) {
-    const { data: batchRows, error: batchError } = await supabase.rpc(
-      "get_my_orders_keys_batch",
-      { p_order_ids: completedOrderIds }
+    const [batchKeysRes, liveSpecsRes] = await Promise.all([
+      supabase.rpc("get_my_orders_keys_batch", {
+        p_order_ids: completedOrderIds,
+      }),
+      completedProductIds.length > 0
+        ? Promise.resolve(
+            supabase
+              .from("products_public")
+              .select("id, product_specs")
+              .in("id", completedProductIds)
+          ).catch(() => ({ data: null, error: null }))
+        : Promise.resolve({ data: null, error: null }),
+    ]);
+
+    if (Array.isArray(liveSpecsRes?.data)) {
+      for (const prod of liveSpecsRes.data) {
+        if (prod && typeof prod.id === "string") {
+          liveSpecsByProductId.set(prod.id, prod.product_specs ?? null);
+        }
+      }
+    }
+
+    const hiddenProductIds = completedProductIds.filter(
+      (pid) => !liveSpecsByProductId.has(pid)
     );
+    if (hiddenProductIds.length > 0) {
+      const admin = tryCreateAdminClient();
+      if (admin) {
+        try {
+          const { data: hiddenRows } = await admin
+            .from("products")
+            .select("id, product_specs")
+            .in("id", hiddenProductIds);
+          for (const row of hiddenRows ?? []) {
+            if (row && typeof row.id === "string") {
+              liveSpecsByProductId.set(row.id, row.product_specs ?? null);
+            }
+          }
+        } catch {
+          // Ignore fallback errors in isolated test mocks
+        }
+      }
+    }
+
+    const { data: batchRows, error: batchError } = batchKeysRes;
     if (!batchError && Array.isArray(batchRows)) {
       for (const row of batchRows) {
         if (row.status !== "sold") continue;
@@ -272,44 +478,130 @@ async function OrdersContent({ searchParams }: OrdersPageProps) {
     }
   }
 
-  const vaultPairs = await Promise.all(
-    orders.map(async (order) => {
-      const snapshot = parseProductSnapshot(order.product_snapshot);
-      const isCompleted = order.status === "completed";
-      const rawKeys = isCompleted ? (keysByOrderId.get(order.id) ?? []) : [];
-      const rawNote = isCompleted ? (order.admin_delivery_note ?? null) : null;
+  // Collect all private-vault asset URLs across completed orders and sign in 1 single batch RTT
+  const allCandidateAssetUrls: string[] = [];
+  for (const order of orders) {
+    if (order.status !== "completed") continue;
+    const snap = parseProductSnapshot(order.product_snapshot);
+    if (snap.download_url) {
+      allCandidateAssetUrls.push(snap.download_url);
+    }
+    if (order.admin_delivery_note) {
+      const parsedNote = parseStructuredDeliveryPayload(
+        order.admin_delivery_note
+      );
+      allCandidateAssetUrls.push(...parsedNote.images);
+      for (const f of parsedNote.files) {
+        allCandidateAssetUrls.push(f.url);
+      }
+    }
+    for (const k of keysByOrderId.get(order.id) ?? []) {
+      const single = classifySingleDeliveredItem(k.key_value);
+      if (single.kind === "image" || single.kind === "file") {
+        allCandidateAssetUrls.push(single.value);
+      }
+    }
+  }
 
-      const [signedKeys, signedNote] = isCompleted
-        ? await Promise.all([
-            signOrderKeysAssets(rawKeys),
-            signStructuredDeliveryNoteAssets(rawNote),
-          ])
-        : [rawKeys, null];
-
-      const entry: OrderDeliveryVaultEntry = {
-        orderId: order.id,
-        orderCode: order.order_code,
-        productName: snapshot.name,
-        variantLabel: snapshot.variant_label,
-        quantity: order.quantity,
-        downloadUrl: isCompleted ? snapshot.download_url : null,
-        adminDeliveryNote: signedNote,
-        serviceInputs: extractServiceInputPairs(
-          order.service_inputs,
-          snapshot.service_inputs
-        ),
-        keys: signedKeys,
-        customerNote: order.customer_note ?? null,
-        couponCode: order.coupon_code ?? snapshot.coupon_code ?? null,
-        discountAmount: order.discount_amount ?? snapshot.discount_amount ?? 0,
-        batchCode: order.batch_code ?? snapshot.batch_code ?? null,
-        refundReason: order.refund_reason ?? null,
-        status: order.status,
-      };
-
-      return [order.id, entry] as const;
-    })
+  const batchSignedUrlMap = await buildOrdersSignedVaultMap(
+    allCandidateAssetUrls
   );
+  const resolveSignedAssetUrl = (
+    rawUrl: string,
+    downloadFileName?: string
+  ): string => {
+    const trimmed = rawUrl.trim();
+    const baseSigned = batchSignedUrlMap.get(trimmed) ?? trimmed;
+    return appendDownloadQueryParam(baseSigned, downloadFileName);
+  };
+
+  const vaultPairs = orders.map((order) => {
+    const snapshot = parseProductSnapshot(order.product_snapshot);
+    const isCompleted = order.status === "completed";
+    const rawKeys = isCompleted ? (keysByOrderId.get(order.id) ?? []) : [];
+    const rawNote = isCompleted ? (order.admin_delivery_note ?? null) : null;
+    const liveSpecs = isCompleted
+      ? liveSpecsByProductId.get(order.product_id)
+      : undefined;
+    const hwidLockEnabled = isCompleted
+      ? resolveOrderHwidLockEnabled(order.product_snapshot, liveSpecs)
+      : false;
+
+    const signedKeys: OrderKeyRow[] = isCompleted
+      ? rawKeys.map((k) => {
+          const single = classifySingleDeliveredItem(k.key_value);
+          if (single.kind === "image") {
+            const signed = resolveSignedAssetUrl(single.value);
+            return signed === single.value ? k : { ...k, key_value: signed };
+          }
+          if (single.kind === "file") {
+            const signed = resolveSignedAssetUrl(
+              single.value,
+              single.fileName
+            );
+            return signed === single.value
+              ? k
+              : {
+                  ...k,
+                  key_value: formatFileLineToken(signed, single.fileName),
+                };
+          }
+          return k;
+        })
+      : rawKeys;
+
+    let signedNote: string | null = null;
+    if (isCompleted && rawNote && rawNote.trim()) {
+      const parsedNote = parseStructuredDeliveryPayload(rawNote);
+      if (parsedNote.images.length === 0 && parsedNote.files.length === 0) {
+        signedNote = rawNote;
+      } else {
+        try {
+          signedNote = encodeStructuredDeliveryPayload({
+            text: parsedNote.text,
+            images: parsedNote.images.map((u) => resolveSignedAssetUrl(u)),
+            files: parsedNote.files.map((f) => ({
+              name: f.name,
+              url: resolveSignedAssetUrl(f.url, f.name),
+            })),
+            allowSignedUrlOverflow: true,
+          });
+        } catch {
+          signedNote = rawNote;
+        }
+      }
+    }
+
+    const signedDownloadUrl =
+      isCompleted && snapshot.download_url
+        ? resolveSignedAssetUrl(snapshot.download_url)
+        : null;
+
+    const entry: OrderDeliveryVaultEntry = {
+      orderId: order.id,
+      orderCode: order.order_code,
+      productName: snapshot.name,
+      variantLabel: snapshot.variant_label,
+      quantity: order.quantity,
+      downloadUrl: signedDownloadUrl,
+      adminDeliveryNote: signedNote,
+      serviceInputs: extractServiceInputPairs(
+        order.service_inputs,
+        snapshot.service_inputs
+      ),
+      keys: signedKeys,
+      customerNote: order.customer_note ?? null,
+      couponCode: order.coupon_code ?? snapshot.coupon_code ?? null,
+      discountAmount: order.discount_amount ?? snapshot.discount_amount ?? 0,
+      batchCode: order.batch_code ?? snapshot.batch_code ?? null,
+      refundReason: order.refund_reason ?? null,
+      status: order.status,
+      hwidLockEnabled,
+      serverNowMs,
+    };
+
+    return [order.id, entry] as const;
+  });
 
   const vaultByOrderId = new Map<string, OrderDeliveryVaultEntry>(vaultPairs);
   const allVaultEntries = Array.from(vaultByOrderId.values());
@@ -538,7 +830,7 @@ async function OrdersContent({ searchParams }: OrdersPageProps) {
               {orders.map((order) => {
                 const snapshot = parseProductSnapshot(order.product_snapshot);
                 const detailHref = `/orders/${encodeURIComponent(order.order_code)}`;
-                const reportHref = `/tickets?orderId=${encodeURIComponent(order.id)}&orderCode=${encodeURIComponent(order.order_code)}&intent=warranty`;
+                const reportHref = `/tickets?orderId=${encodeURIComponent(order.id)}&orderCode=${encodeURIComponent(order.order_code)}&intent=report_issue`;
                 const supportHref = `/tickets?orderId=${encodeURIComponent(order.id)}&orderCode=${encodeURIComponent(order.order_code)}&intent=support`;
                 const vaultEntry = vaultByOrderId.get(order.id);
                 return (
@@ -575,6 +867,8 @@ async function OrdersContent({ searchParams }: OrdersPageProps) {
                           <SlaCountdownBadge
                             slaDeadlineAt={order.sla_deadline_at}
                             status={order.status}
+                            overdueHref={detailHref}
+                            serverNowMs={serverNowMs}
                           />
                         )}
                     </div>
@@ -655,7 +949,7 @@ async function OrdersContent({ searchParams }: OrdersPageProps) {
                   {orders.map((order) => {
                     const snapshot = parseProductSnapshot(order.product_snapshot);
                     const detailHref = `/orders/${encodeURIComponent(order.order_code)}`;
-                    const reportHref = `/tickets?orderId=${encodeURIComponent(order.id)}&orderCode=${encodeURIComponent(order.order_code)}&intent=warranty`;
+                    const reportHref = `/tickets?orderId=${encodeURIComponent(order.id)}&orderCode=${encodeURIComponent(order.order_code)}&intent=report_issue`;
                     const supportHref = `/tickets?orderId=${encodeURIComponent(order.id)}&orderCode=${encodeURIComponent(order.order_code)}&intent=support`;
                     const vaultEntry = vaultByOrderId.get(order.id);
                     const hasInlineDelivery = Boolean(
@@ -712,6 +1006,8 @@ async function OrdersContent({ searchParams }: OrdersPageProps) {
                                   <SlaCountdownBadge
                                     slaDeadlineAt={order.sla_deadline_at}
                                     status={order.status}
+                                    overdueHref={detailHref}
+                                    serverNowMs={serverNowMs}
                                   />
                                 )}
                             </div>

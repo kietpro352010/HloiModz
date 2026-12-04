@@ -66,7 +66,7 @@ export async function GET(request: NextRequest) {
 
     const { data: latestProfile } = await admin
       .from("profiles")
-      .select("balance")
+      .select("balance, bonus_balance")
       .eq("id", ctx.userId)
       .maybeSingle();
 
@@ -76,6 +76,8 @@ export async function GET(request: NextRequest) {
         raw_callback: null,
       },
       balance: latestProfile?.balance ?? ctx.profile.balance,
+      bonusBalance:
+        latestProfile?.bonus_balance ?? ctx.profile.bonus_balance ?? 0,
       queried: outcome.queried,
       credited: outcome.credited,
     });

@@ -53,6 +53,10 @@ export function roundUpRequestedDepositAmount(
 const SAFE_DEPOSIT_SELECT_COLUMNS =
   "id, user_id, provider, amount, requested_amount, status, app_trans_id, zp_trans_id, order_url, qr_code, error_note, transfer_note, user_note, checkout_intent, fulfilled_order_id, fulfilled_batch_code, user_confirmed_at, reviewed_by, reviewed_at, expires_at, paid_at, last_queried_at, created_at, updated_at";
 
+async function fetchServerSnapshotNowMs(): Promise<number> {
+  return Date.now();
+}
+
 async function DepositContent({
   searchParamsPromise,
 }: {
@@ -69,6 +73,7 @@ async function DepositContent({
     tryCreateClient(),
     searchParamsPromise,
   ]);
+  const serverNowMs = await fetchServerSnapshotNowMs();
 
   const { roundedAmount, roundedFromRaw } = roundUpRequestedDepositAmount(
     sp.amount,
@@ -104,10 +109,7 @@ async function DepositContent({
       .limit(20),
     supabase
       .from("wallet_transactions")
-      .select(
-        "id, seq, user_id, type, amount, balance_before, balance_after, reference_id, note, actor_id, created_at",
-        { count: "exact" }
-      )
+      .select("*", { count: "exact" })
       .eq("user_id", ctx.userId)
       .order("seq", { ascending: false })
       .range(initialTxRange.from, initialTxRange.to),
@@ -170,6 +172,8 @@ async function DepositContent({
         maxAmount={settings.deposit_max_vnd}
         bankWebhookConfigured={bankWebhookOn}
         bankInfo={settings.bank_info}
+        storeName={settings.store_name}
+        serverNowMs={serverNowMs}
         initialDeposits={safeDeposits}
         initialWithdrawals={withdrawalsRes.data ?? []}
         withdrawalsEnabled={withdrawalsEnabled}
@@ -178,7 +182,11 @@ async function DepositContent({
         requestedAmountRoundedFrom={roundedFromRaw}
       />
 
-      <WalletLedgerSection transactions={ledgerRes.data ?? []} />
+      <WalletLedgerSection
+        transactions={ledgerRes.data ?? []}
+        balance={ctx.profile.balance}
+        bonusBalance={ctx.profile.bonus_balance ?? 0}
+      />
 
       {totalLedgerItems > LEDGER_PAGE_SIZE && (
         <PaginationBar

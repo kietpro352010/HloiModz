@@ -32,8 +32,10 @@ import {
 } from "react";
 import type { QuickSearchProductItem } from "@/lib/catalog/store-catalog";
 import {
+  syncRecentlyViewedCatalogBatch,
   syncRecentlyViewedPrices,
   useRecentlyViewed,
+  type LiveCatalogBatchItem,
 } from "@/lib/store/recently-viewed";
 import {
   removeSavedProduct,
@@ -118,6 +120,44 @@ interface PaletteShortcut {
 
 const MAX_SEARCH_CACHE_ENTRIES = 50;
 
+function matchOrderCode(raw: string): string | null {
+  const candidate = raw.trim().replace(/^#+/, "").toUpperCase();
+  return /^HLOI-[A-Z0-9-]{4,36}$/.test(candidate) ? candidate : null;
+}
+
+function matchBatchCode(raw: string): string | null {
+  const candidate = raw.trim().replace(/^#+/, "").toUpperCase();
+  return /^CART-[A-Z0-9-]{4,36}$/.test(candidate) ? candidate : null;
+}
+
+function matchDepositCode(raw: string): string | null {
+  const candidate = raw.trim().replace(/^#+/, "").toUpperCase();
+  return /^(HLM[1-9]\d{8}|[1-9]\d{8}|HLOI[A-Z0-9]{6})$/.test(candidate)
+    ? candidate
+    : null;
+}
+
+function CommandPaletteLocalStoresSync({
+  onSavedChange,
+  onRecentChange,
+}: {
+  onSavedChange: (items: ReturnType<typeof useSavedProducts>) => void;
+  onRecentChange: (items: ReturnType<typeof useRecentlyViewed>) => void;
+}) {
+  const saved = useSavedProducts();
+  const recent = useRecentlyViewed();
+
+  useEffect(() => {
+    onSavedChange(saved);
+  }, [saved, onSavedChange]);
+
+  useEffect(() => {
+    onRecentChange(recent);
+  }, [recent, onRecentChange]);
+
+  return null;
+}
+
 export function CommandPalette({
   storeName,
   isAuthenticated = false,
@@ -140,12 +180,18 @@ export function CommandPalette({
   const searchCacheRef = useRef<Map<string, QuickSearchProductItem[]>>(
     new Map()
   );
+  const syncedSlugsRef = useRef<Set<string>>(new Set());
 
+  const [isOpen, setIsOpen] = useState(false);
   const [query, setQuery] = useState("");
   const [activeIndex, setActiveIndex] = useState(-1);
   const [focusSavedSection, setFocusSavedSection] = useState(false);
-  const savedProducts = useSavedProducts();
-  const recentlyViewed = useRecentlyViewed();
+  const [savedProducts, setSavedProducts] = useState<
+    ReturnType<typeof useSavedProducts>
+  >([]);
+  const [recentlyViewed, setRecentlyViewed] = useState<
+    ReturnType<typeof useRecentlyViewed>
+  >([]);
   const [liveState, setLiveState] = useState<{
     query: string;
     items: QuickSearchProductItem[];
@@ -157,6 +203,8 @@ export function CommandPalette({
   });
 
   const closeDialog = useCallback(() => {
+    syncedSlugsRef.current = new Set();
+    setIsOpen(false);
     const dialog = dialogRef.current;
     if (dialog?.open) {
       dialog.close();
@@ -166,6 +214,8 @@ export function CommandPalette({
   const openDialog = useCallback((section?: "saved") => {
     const dialog = dialogRef.current;
     if (!dialog) return;
+    syncedSlugsRef.current = new Set();
+    setIsOpen(true);
     setQuery("");
     setActiveIndex(-1);
     setFocusSavedSection(section === "saved");
@@ -179,6 +229,7 @@ export function CommandPalette({
   }, []);
 
   useEffect(() => {
+    if (!isOpen) return;
     const dialog = dialogRef.current;
     if (!dialog) return;
 
@@ -205,7 +256,7 @@ export function CommandPalette({
     return () => {
       dialog.removeEventListener("click", handleFallbackLightDismiss);
     };
-  }, []);
+  }, [isOpen]);
 
   useEffect(() => {
     const handleGlobalKeyDown = (event: KeyboardEvent) => {
@@ -233,9 +284,121 @@ export function CommandPalette({
     };
   }, [openDialog, closeDialog]);
 
+  useEffect(() => {
+    if (!isOpen) return;
+    const slugs = Array.from(
+      new Set(
+        [...savedProducts.map((p) => p.slug), ...recentlyViewed.map((p) => p.slug)]
+          .map((s) => s.trim())
+          .filter(Boolean)
+      )
+    ).slice(0, 12);
+    if (slugs.length === 0 || typeof fetch !== "function") return;
+    const hasUnsyncedSlug = slugs.some(
+      (s) => !syncedSlugsRef.current.has(s.toLowerCase())
+    );
+    if (!hasUnsyncedSlug) return;
+
+    const controller = new AbortController();
+    void (async () => {
+      try {
+        let res = await fetch(
+          `/api/catalog/batch?slugs=${encodeURIComponent(slugs.join(","))}`,
+          { signal: controller.signal }
+        );
+        if (res.status === 405) {
+          res = await fetch("/api/catalog/batch", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ slugs }),
+            signal: controller.signal,
+          });
+        }
+        if (!res.ok) return;
+        const payload = (await res.json()) as {
+          items?: QuickSearchProductItem[];
+          products?: QuickSearchProductItem[];
+          degraded?: boolean;
+        };
+        if (payload.degraded) return;
+        const list = Array.isArray(payload.items)
+          ? payload.items
+          : Array.isArray(payload.products)
+            ? payload.products
+            : null;
+        if (!list) return;
+
+        for (const s of slugs) {
+          syncedSlugsRef.current.add(s.toLowerCase());
+        }
+
+        const visibleSlugsLower = new Set<string>();
+        const latestPrices = new Map<string, number>();
+        const liveBySlugLower = new Map<string, LiveCatalogBatchItem>();
+        for (const entry of list) {
+          if (!entry || typeof entry.slug !== "string") continue;
+          const lowerSlug = entry.slug.toLowerCase();
+          visibleSlugsLower.add(lowerSlug);
+          const batchRecord = entry as QuickSearchProductItem & {
+            effective_price?: number;
+          };
+          const isFreeItem =
+            entry.product_mode === "free_link" ||
+            entry.product_mode === "free_direct";
+          const priceVal = isFreeItem
+            ? 0
+            : typeof batchRecord.effective_price === "number" &&
+                Number.isFinite(batchRecord.effective_price)
+              ? batchRecord.effective_price
+              : resolveEffectiveUnitPriceClient(
+                  {
+                    price: entry.price,
+                    flash_sale_price: entry.flash_sale_price ?? null,
+                    flash_sale_ends_at: entry.flash_sale_ends_at ?? null,
+                    volume_tiers: [],
+                  },
+                  1
+                ).unitPrice;
+          latestPrices.set(entry.slug, priceVal);
+          liveBySlugLower.set(lowerSlug, {
+            id: entry.id,
+            slug: entry.slug,
+            name: entry.name,
+            price: entry.price,
+            effective_price: priceVal,
+            product_mode: entry.product_mode ?? null,
+            badge_text: entry.badge_text ?? null,
+          });
+        }
+
+        if (latestPrices.size > 0) {
+          syncSavedProductPrices(latestPrices);
+        }
+        syncRecentlyViewedCatalogBatch(liveBySlugLower, slugs);
+
+        const requestedSavedSlugs = new Set(
+          savedProducts.map((p) => p.slug.toLowerCase())
+        );
+        for (const s of slugs) {
+          const lower = s.toLowerCase();
+          if (requestedSavedSlugs.has(lower) && !visibleSlugsLower.has(lower)) {
+            removeSavedProduct(s);
+          }
+        }
+      } catch {
+        // Ignore network/abort errors during background catalog sync
+      }
+    })();
+
+    return () => {
+      controller.abort();
+    };
+  }, [isOpen, savedProducts, recentlyViewed]);
+
   const normalizedQuery = query.trim().toLowerCase();
 
   useEffect(() => {
+    if (!isOpen) return;
     const trimmed = query.trim();
     if (trimmed.length < 2) {
       return;
@@ -309,7 +472,7 @@ export function CommandPalette({
       window.clearTimeout(timer);
       controller.abort();
     };
-  }, [query]);
+  }, [isOpen, query]);
 
   const navigateTo = useCallback(
     (href: string) => {
@@ -443,17 +606,9 @@ export function CommandPalette({
     [focusSavedSection, normalizedQuery.length, recentlyViewed]
   );
 
-  const detectedOrderCode = useMemo(() => {
-    const candidate = query.trim().replace(/^#+/, "").toUpperCase();
-    return /^HLOI-[A-Z0-9-]{4,36}$/.test(candidate) ? candidate : null;
-  }, [query]);
-
-  const detectedDepositCode = useMemo(() => {
-    const candidate = query.trim().replace(/^#+/, "").toUpperCase();
-    return /^(HLM[1-9]\d{8}|[1-9]\d{8}|HLOI[A-Z0-9]{6})$/.test(candidate)
-      ? candidate
-      : null;
-  }, [query]);
+  const detectedOrderCode = useMemo(() => matchOrderCode(query), [query]);
+  const detectedBatchCode = useMemo(() => matchBatchCode(query), [query]);
+  const detectedDepositCode = useMemo(() => matchDepositCode(query), [query]);
 
   const selectableOptions = useMemo(() => {
     const list: Array<{ id: string; href: string }> = [];
@@ -469,6 +624,18 @@ export function CommandPalette({
         });
       }
     }
+    if (detectedBatchCode) {
+      list.push({
+        id: `${titleId}-opt-batch-code`,
+        href: `/orders?q=${encodeURIComponent(detectedBatchCode)}`,
+      });
+      if (effectiveStaff) {
+        list.push({
+          id: `${titleId}-opt-admin-batch-code`,
+          href: `/admin/orders?q=${encodeURIComponent(detectedBatchCode)}`,
+        });
+      }
+    }
     if (detectedDepositCode) {
       list.push({
         id: `${titleId}-opt-deposit-code`,
@@ -477,7 +644,7 @@ export function CommandPalette({
       if (effectiveStaff) {
         list.push({
           id: `${titleId}-opt-admin-deposit-code`,
-          href: `/admin/deposits?q=${encodeURIComponent(detectedDepositCode)}`,
+          href: `/admin/transactions?tab=deposits&search=${encodeURIComponent(detectedDepositCode)}`,
         });
       }
     }
@@ -515,6 +682,7 @@ export function CommandPalette({
     }
     return list;
   }, [
+    detectedBatchCode,
     detectedDepositCode,
     detectedOrderCode,
     effectiveStaff,
@@ -547,11 +715,46 @@ export function CommandPalette({
     const domValue = inputRef.current?.value ?? "";
     const resolvedQuery = (domValue.trim() ? domValue : query).trim();
     if (resolvedQuery) {
+      const preferAdminRoute =
+        effectiveStaff &&
+        typeof window !== "undefined" &&
+        window.location.pathname.startsWith("/admin");
+
+      const matchedOrder = matchOrderCode(resolvedQuery);
+      if (matchedOrder) {
+        navigateTo(
+          preferAdminRoute
+            ? `/admin/orders?q=${encodeURIComponent(matchedOrder)}`
+            : `/orders/${encodeURIComponent(matchedOrder)}`
+        );
+        return;
+      }
+
+      const matchedBatch = matchBatchCode(resolvedQuery);
+      if (matchedBatch) {
+        navigateTo(
+          preferAdminRoute
+            ? `/admin/orders?q=${encodeURIComponent(matchedBatch)}`
+            : `/orders?q=${encodeURIComponent(matchedBatch)}`
+        );
+        return;
+      }
+
+      const matchedDeposit = matchDepositCode(resolvedQuery);
+      if (matchedDeposit) {
+        navigateTo(
+          preferAdminRoute
+            ? `/admin/transactions?tab=deposits&search=${encodeURIComponent(matchedDeposit)}`
+            : "/deposit"
+        );
+        return;
+      }
+
       navigateTo(`/store?q=${encodeURIComponent(resolvedQuery)}`);
     } else {
       navigateTo("/store");
     }
-  }, [activeOption, navigateTo, query]);
+  }, [activeOption, effectiveStaff, navigateTo, query]);
 
   const handleSubmit = (event: React.FormEvent<HTMLFormElement>) => {
     event.preventDefault();
@@ -593,8 +796,18 @@ export function CommandPalette({
     <dialog
       ref={dialogRef}
       aria-labelledby={titleId}
+      onClose={() => {
+        syncedSlugsRef.current = new Set();
+        setIsOpen(false);
+      }}
       className="m-auto w-[calc(100vw-2rem)] max-w-xl rounded-2xl border border-white/15 bg-[var(--bg-secondary)] p-0 text-[var(--text-primary)] shadow-2xl shadow-black/80"
     >
+      {isOpen && (
+        <CommandPaletteLocalStoresSync
+          onSavedChange={setSavedProducts}
+          onRecentChange={setRecentlyViewed}
+        />
+      )}
       <div className="flex flex-col">
         <div className="flex items-center justify-between border-b border-white/10 px-4 py-3">
           <h2 id={titleId} className="text-xs font-semibold uppercase tracking-wider text-slate-400">
@@ -604,7 +817,7 @@ export function CommandPalette({
             type="button"
             onClick={closeDialog}
             aria-label="Đóng hộp thoại tìm kiếm nhanh"
-            className="inline-flex h-9 w-9 items-center justify-center rounded-lg border border-white/10 bg-[var(--bg-primary)] text-slate-300 transition-colors hover:border-white/25 hover:text-white"
+            className="inline-flex h-11 w-11 items-center justify-center rounded-lg border border-white/10 bg-[var(--bg-primary)] text-slate-300 transition-colors hover:border-white/25 hover:text-white sm:h-9 sm:w-9"
           >
             <X className="h-4 w-4" aria-hidden="true" />
           </button>
@@ -663,7 +876,7 @@ export function CommandPalette({
             <button
               type="submit"
               data-testid="command-palette-submit"
-              className="absolute right-2 inline-flex items-center gap-1 rounded-lg bg-[var(--accent-primary)]/20 px-2.5 py-1 text-[11px] font-semibold text-purple-100 transition-colors hover:bg-[var(--accent-primary)]/35"
+              className="absolute right-2 inline-flex items-center gap-1 rounded-lg bg-[var(--accent-primary)]/20 px-2.5 py-1 text-[11px] font-semibold text-[var(--accent-text)] transition-colors hover:bg-[var(--accent-primary)]/35"
             >
               <span>Tìm</span>
               <CornerDownLeft className="h-3 w-3" aria-hidden="true" />
@@ -729,6 +942,58 @@ export function CommandPalette({
             </div>
           )}
 
+          {detectedBatchCode && (
+            <div className="space-y-1.5" role="presentation">
+              <button
+                id={`${titleId}-opt-batch-code`}
+                type="button"
+                role="option"
+                aria-selected={activeOption?.id === `${titleId}-opt-batch-code`}
+                onClick={() => navigateTo(`/orders?q=${encodeURIComponent(detectedBatchCode)}`)}
+                className={`flex w-full items-center justify-between gap-3 rounded-xl border px-3.5 py-2.5 text-left transition-colors ${
+                  activeOption?.id === `${titleId}-opt-batch-code`
+                    ? "border-emerald-400 bg-emerald-500/20"
+                    : "border-emerald-500/35 bg-emerald-500/10 hover:bg-emerald-500/20"
+                }`}
+              >
+                <div className="flex min-w-0 items-center gap-3">
+                  <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-emerald-500/20 text-emerald-200">
+                    <PackageCheck className="h-4 w-4" aria-hidden="true" />
+                  </span>
+                  <div className="min-w-0">
+                    <p className="truncate font-mono text-sm font-semibold text-white">
+                      Mở lô đơn giỏ hàng {detectedBatchCode}
+                    </p>
+                    <p className="text-[11px] text-emerald-200/90">
+                      Xem toàn bộ các đơn hàng thuộc lô thanh toán giỏ hàng này
+                    </p>
+                  </div>
+                </div>
+                <ArrowRight className="h-4 w-4 shrink-0 text-emerald-300" aria-hidden="true" />
+              </button>
+
+              {effectiveStaff && (
+                <button
+                  id={`${titleId}-opt-admin-batch-code`}
+                  type="button"
+                  role="option"
+                  aria-selected={activeOption?.id === `${titleId}-opt-admin-batch-code`}
+                  onClick={() => navigateTo(`/admin/orders?q=${encodeURIComponent(detectedBatchCode)}`)}
+                  className={`flex w-full items-center justify-between gap-3 rounded-xl border px-3.5 py-2 text-left transition-colors ${
+                    activeOption?.id === `${titleId}-opt-admin-batch-code`
+                      ? "border-cyan-400 bg-cyan-500/20"
+                      : "border-cyan-500/30 bg-cyan-500/10 hover:bg-cyan-500/20"
+                  }`}
+                >
+                  <span className="truncate font-mono text-xs font-semibold text-cyan-100">
+                    Tra cứu lô {detectedBatchCode} trong Quản trị Đơn hàng
+                  </span>
+                  <ArrowRight className="h-3.5 w-3.5 shrink-0 text-cyan-300" aria-hidden="true" />
+                </button>
+              )}
+            </div>
+          )}
+
           {detectedDepositCode && (
             <div className="space-y-1.5" role="presentation">
               <button
@@ -765,7 +1030,7 @@ export function CommandPalette({
                   type="button"
                   role="option"
                   aria-selected={activeOption?.id === `${titleId}-opt-admin-deposit-code`}
-                  onClick={() => navigateTo(`/admin/deposits?q=${encodeURIComponent(detectedDepositCode)}`)}
+                  onClick={() => navigateTo(`/admin/transactions?tab=deposits&search=${encodeURIComponent(detectedDepositCode)}`)}
                   className={`flex w-full items-center justify-between gap-3 rounded-xl border px-3.5 py-2 text-left transition-colors ${
                     activeOption?.id === `${titleId}-opt-admin-deposit-code`
                       ? "border-cyan-400 bg-cyan-500/20"
@@ -795,7 +1060,7 @@ export function CommandPalette({
               }`}
             >
               <div className="flex min-w-0 items-center gap-3">
-                <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-[var(--accent-primary)]/25 text-purple-100">
+                <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-[var(--accent-primary)]/25 text-[var(--accent-text)]">
                   <Search className="h-4 w-4" aria-hidden="true" />
                 </span>
                 <div className="min-w-0">

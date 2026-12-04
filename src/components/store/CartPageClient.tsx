@@ -7,6 +7,7 @@ import {
   CheckCircle2,
   Clock,
   Copy,
+  Download,
   Eye,
   EyeOff,
   Flame,
@@ -72,6 +73,96 @@ export interface CartPageClientProps {
   initialPublicCoupons: PublicHintCoupon[];
 }
 
+const CART_SERVICE_DRAFT_KEY = "hloi_cart_service_draft_v1";
+const CART_SERVICE_DRAFT_TTL_MS = 30 * 60 * 1000;
+const SENSITIVE_FIELD_RE =
+  /pass|mat[_-\s]*khau|secret|otp|token|cookie|2fa|auth|pin/i;
+
+function isSensitiveServiceField(id: string, label?: string): boolean {
+  return SENSITIVE_FIELD_RE.test(id) || SENSITIVE_FIELD_RE.test(label ?? "");
+}
+
+interface StoredCartServiceDraft {
+  savedAt: number;
+  byProductId: Record<
+    string,
+    {
+      customerNote?: string;
+      serviceInputs?: Record<string, string>;
+    }
+  >;
+}
+
+function readCartServiceDraft(): StoredCartServiceDraft["byProductId"] {
+  if (typeof window === "undefined" || !window.sessionStorage) return {};
+  try {
+    const raw = window.sessionStorage.getItem(CART_SERVICE_DRAFT_KEY);
+    if (!raw) return {};
+    const parsed = JSON.parse(raw) as Partial<StoredCartServiceDraft>;
+    if (
+      typeof parsed.savedAt !== "number" ||
+      Date.now() - parsed.savedAt > CART_SERVICE_DRAFT_TTL_MS ||
+      !parsed.byProductId ||
+      typeof parsed.byProductId !== "object"
+    ) {
+      window.sessionStorage.removeItem(CART_SERVICE_DRAFT_KEY);
+      return {};
+    }
+    return parsed.byProductId;
+  } catch {
+    return {};
+  }
+}
+
+function writeCartServiceDraft(items: readonly CartItem[]): void {
+  if (typeof window === "undefined" || !window.sessionStorage) return;
+  try {
+    const byProductId: StoredCartServiceDraft["byProductId"] = {
+      ...readCartServiceDraft(),
+    };
+    for (const item of items) {
+      const safeInputs: Record<string, string> = {};
+      for (const field of item.serviceFields) {
+        if (isSensitiveServiceField(field.id, field.label)) continue;
+        const val = item.serviceInputs[field.id];
+        if (typeof val === "string" && val.length > 0) {
+          safeInputs[field.id] = val.slice(0, 500);
+        }
+      }
+      const note = item.customerNote?.slice(0, 500) ?? "";
+      if (note || Object.keys(safeInputs).length > 0) {
+        byProductId[item.productId] = {
+          ...(note ? { customerNote: note } : {}),
+          ...(Object.keys(safeInputs).length > 0
+            ? { serviceInputs: safeInputs }
+            : {}),
+        };
+      } else {
+        delete byProductId[item.productId];
+      }
+    }
+    if (Object.keys(byProductId).length === 0) {
+      window.sessionStorage.removeItem(CART_SERVICE_DRAFT_KEY);
+      return;
+    }
+    window.sessionStorage.setItem(
+      CART_SERVICE_DRAFT_KEY,
+      JSON.stringify({ savedAt: Date.now(), byProductId })
+    );
+  } catch {
+    // Ignore storage quota or private mode failures
+  }
+}
+
+function clearCartServiceDraft(): void {
+  if (typeof window === "undefined" || !window.sessionStorage) return;
+  try {
+    window.sessionStorage.removeItem(CART_SERVICE_DRAFT_KEY);
+  } catch {
+    // Ignore storage access errors
+  }
+}
+
 export function CartPageClient({
   initialAuthenticated,
   initialBalance,
@@ -94,6 +185,9 @@ export function CartPageClient({
   const [couponLoading, setCouponLoading] = useState(false);
   const [idempotencyKey, setIdempotencyKey] = useState(() => safeRandomUUID());
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
+  const [walletCreditedNotice, setWalletCreditedNotice] = useState<
+    string | null
+  >(null);
   const [priceExpiredNotice, setPriceExpiredNotice] = useState<string | null>(
     null
   );
@@ -106,6 +200,8 @@ export function CartPageClient({
   const [deliveredNotesByOrder, setDeliveredNotesByOrder] = useState<
     Record<string, string>
   >({});
+  const [deliveredDownloadUrlsByOrder, setDeliveredDownloadUrlsByOrder] =
+    useState<Record<string, string>>({});
   const [revealedOrders, setRevealedOrders] = useState<Record<string, boolean>>(
     {}
   );
@@ -113,6 +209,87 @@ export function CartPageClient({
   const [celebrateTrigger, setCelebrateTrigger] = useState(0);
   const [isPending, startTransition] = useTransition();
   const syncedProductIdsRef = useRef<Set<string>>(new Set());
+  const restoredDraftIdsRef = useRef<Set<string>>(new Set());
+  const hasHydratedDraftRef = useRef(false);
+  const lastAutoCouponSyncKeyRef = useRef<string>("");
+  const itemsRef = useRef<CartItem[]>(items);
+  const lastFocusSyncAtRef = useRef(0);
+
+  useEffect(() => {
+    itemsRef.current = items;
+  }, [items]);
+
+  // Restore non-sensitive 30-minute serviceInputs/customerNote draft BEFORE persisting
+  useEffect(() => {
+    const currentIds = new Set(items.map((entry) => entry.productId));
+    for (const id of Array.from(restoredDraftIdsRef.current)) {
+      if (!currentIds.has(id)) {
+        restoredDraftIdsRef.current.delete(id);
+      }
+    }
+
+    if (items.length === 0) {
+      return;
+    }
+
+    const drafts = readCartServiceDraft();
+    let restoredAnyItem = false;
+
+    for (const item of items) {
+      if (restoredDraftIdsRef.current.has(item.productId)) continue;
+      restoredDraftIdsRef.current.add(item.productId);
+      const saved = drafts[item.productId];
+      if (!saved) continue;
+
+      const patch: {
+        customerNote?: string;
+        serviceInputs?: Record<string, string>;
+      } = {};
+      if (!item.customerNote && saved.customerNote) {
+        patch.customerNote = saved.customerNote;
+      }
+      if (saved.serviceInputs) {
+        const mergedInputs = { ...item.serviceInputs };
+        let restoredAny = false;
+        for (const field of item.serviceFields) {
+          if (isSensitiveServiceField(field.id, field.label)) continue;
+          if (!mergedInputs[field.id] && saved.serviceInputs[field.id]) {
+            mergedInputs[field.id] = saved.serviceInputs[field.id]!;
+            restoredAny = true;
+          }
+        }
+        if (restoredAny) {
+          patch.serviceInputs = mergedInputs;
+        }
+      }
+      if (patch.customerNote !== undefined || patch.serviceInputs !== undefined) {
+        restoredAnyItem = true;
+        updateCartItem(item.productId, patch);
+      }
+    }
+
+    if (restoredAnyItem) {
+      hasHydratedDraftRef.current = false;
+      return;
+    }
+    hasHydratedDraftRef.current = true;
+  }, [items]);
+
+  useEffect(() => {
+    if (!hasHydratedDraftRef.current || items.length === 0) return;
+    writeCartServiceDraft(items);
+  }, [items]);
+
+  const refreshCartCatalog = useCallback(async () => {
+    const currentProductIds = itemsRef.current.map((entry) => entry.productId);
+    if (currentProductIds.length === 0) return;
+    const res = await syncCartProductsAction(currentProductIds);
+    if (res.ok) {
+      syncCartCatalogProducts(res.items, res.missingIds);
+      setPriceClockTick((n) => n + 1);
+      setIdempotencyKey(safeRandomUUID());
+    }
+  }, []);
 
   useEffect(() => {
     const unsyncedIds = items
@@ -122,14 +299,22 @@ export function CartPageClient({
     for (const id of unsyncedIds) {
       syncedProductIdsRef.current.add(id);
     }
-    void syncCartProductsAction(items.map((entry) => entry.productId)).then(
-      (res) => {
-        if (res.ok) {
-          syncCartCatalogProducts(res.items, res.missingIds);
-        }
-      }
-    );
-  }, [items]);
+    void refreshCartCatalog();
+  }, [items, refreshCartCatalog]);
+
+  useEffect(() => {
+    const handleWindowFocus = () => {
+      if (itemsRef.current.length === 0) return;
+      const now = Date.now();
+      if (now - lastFocusSyncAtRef.current < 5000) return;
+      lastFocusSyncAtRef.current = now;
+      void refreshCartCatalog();
+    };
+    window.addEventListener("focus", handleWindowFocus);
+    return () => {
+      window.removeEventListener("focus", handleWindowFocus);
+    };
+  }, [refreshCartCatalog]);
 
   // Load delivered license keys immediately when checkout succeeds
   useEffect(() => {
@@ -144,6 +329,7 @@ export function CartPageClient({
       if (!active || !res.ok) return;
       setDeliveredKeysByOrder(res.keysByOrderId);
       setDeliveredNotesByOrder(res.notesByOrderId);
+      setDeliveredDownloadUrlsByOrder(res.downloadUrlsByOrderId);
     });
     return () => {
       active = false;
@@ -242,6 +428,35 @@ export function CartPageClient({
     [items]
   );
 
+  // Automatically re-validate appliedCoupon whenever subtotalAmount shifts dynamically
+  // (e.g., cross-tab storage update, tab focus catalog sync, or Flash Sale expiry)
+  useEffect(() => {
+    if (!appliedCoupon || couponLoading) {
+      lastAutoCouponSyncKeyRef.current = "";
+      return;
+    }
+    if (appliedCoupon.subtotalAmount === subtotalAmount && subtotalAmount > 0) {
+      lastAutoCouponSyncKeyRef.current = `${appliedCoupon.code}:${subtotalAmount}`;
+      return;
+    }
+    const syncKey = `${appliedCoupon.code}:${subtotalAmount}`;
+    if (lastAutoCouponSyncKeyRef.current === syncKey) {
+      return;
+    }
+    lastAutoCouponSyncKeyRef.current = syncKey;
+    const timer = window.setTimeout(() => {
+      if (subtotalAmount <= 0) {
+        setAppliedCoupon(null);
+        setCouponMsg(null);
+        return;
+      }
+      void applyCoupon(appliedCoupon.code);
+    }, 0);
+    return () => {
+      window.clearTimeout(timer);
+    };
+  }, [appliedCoupon, couponLoading, subtotalAmount, applyCoupon]);
+
   // Schedule exact recomputation when the earliest active Flash Sale in cart expires
   const earliestFlashEndMs = useMemo(() => {
     let minEnd: number | null = null;
@@ -327,12 +542,21 @@ export function CartPageClient({
         setPriceClockTick((n) => n + 1);
         setIdempotencyKey(safeRandomUUID());
         setErrorMsg(res.error);
+        void refreshCartCatalog();
         router.refresh();
         return;
       }
 
       clearCart();
+      clearCartServiceDraft();
       setLiveBalance(res.data.balanceAfter);
+      if (typeof window !== "undefined") {
+        window.dispatchEvent(
+          new CustomEvent("hloi:wallet-balance-sync", {
+            detail: { balance: res.data.balanceAfter },
+          })
+        );
+      }
       setCheckoutSuccess(res.data);
       setCelebrateTrigger((n) => n + 1);
       router.refresh();
@@ -345,6 +569,7 @@ export function CartPageClient({
     idempotencyKey,
     appliedCoupon,
     totalAmount,
+    refreshCartCatalog,
     router,
   ]);
 
@@ -357,12 +582,13 @@ export function CartPageClient({
   };
 
   const cartCheckoutIntent = useMemo<Json | null>(() => {
-    if (hasUnavailableItems || missingRequiredService || items.length === 0) {
+    const availableCartItems = items.filter((i) => i.isAvailable !== false);
+    if (availableCartItems.length === 0) {
       return null;
     }
     return {
       kind: "cart",
-      items: items.map((i) => ({
+      items: availableCartItems.map((i) => ({
         product_id: i.productId,
         quantity: i.quantity,
         customer_note: i.customerNote,
@@ -371,13 +597,7 @@ export function CartPageClient({
       coupon_code: appliedCoupon?.code ?? null,
       expected_total_amount: totalAmount,
     };
-  }, [
-    hasUnavailableItems,
-    missingRequiredService,
-    items,
-    appliedCoupon,
-    totalAmount,
-  ]);
+  }, [items, appliedCoupon, totalAmount]);
 
   const copyText = async (tokenKey: string, text: string) => {
     try {
@@ -424,6 +644,8 @@ export function CartPageClient({
             {checkoutSuccess.orders.map((ord) => {
               const keys = deliveredKeysByOrder[ord.orderId] ?? [];
               const deliveryNote = deliveredNotesByOrder[ord.orderId] ?? "";
+              const downloadUrl =
+                deliveredDownloadUrlsByOrder[ord.orderId] ?? "";
               const isRevealed = Boolean(revealedOrders[ord.orderId]);
               return (
                 <li
@@ -456,7 +678,7 @@ export function CartPageClient({
                     </div>
                   </div>
 
-                  {(keys.length > 0 || deliveryNote) && (
+                  {(keys.length > 0 || deliveryNote || downloadUrl) && (
                     <div className="space-y-2 rounded-lg border border-emerald-500/25 bg-emerald-500/5 p-3">
                       <div className="flex items-center justify-between gap-2">
                         <span className="inline-flex items-center gap-1.5 font-semibold text-emerald-200">
@@ -467,28 +689,30 @@ export function CartPageClient({
                               : "Nội dung bàn giao tự động"}
                           </span>
                         </span>
-                        <button
-                          type="button"
-                          onClick={() =>
-                            setRevealedOrders((prev) => ({
-                              ...prev,
-                              [ord.orderId]: !prev[ord.orderId],
-                            }))
-                          }
-                          className="inline-flex min-h-8 items-center gap-1 rounded-md border border-white/10 bg-[var(--bg-secondary)] px-2.5 py-1 text-[11px] font-medium text-zinc-200 hover:text-white"
-                        >
-                          {isRevealed ? (
-                            <>
-                              <EyeOff className="h-3 w-3" aria-hidden="true" />
-                              <span>Ẩn mã</span>
-                            </>
-                          ) : (
-                            <>
-                              <Eye className="h-3 w-3" aria-hidden="true" />
-                              <span>Hiện mã</span>
-                            </>
-                          )}
-                        </button>
+                        {(keys.length > 0 || deliveryNote) && (
+                          <button
+                            type="button"
+                            onClick={() =>
+                              setRevealedOrders((prev) => ({
+                                ...prev,
+                                [ord.orderId]: !prev[ord.orderId],
+                              }))
+                            }
+                            className="inline-flex min-h-8 items-center gap-1 rounded-md border border-white/10 bg-[var(--bg-secondary)] px-2.5 py-1 text-[11px] font-medium text-zinc-200 hover:text-white"
+                          >
+                            {isRevealed ? (
+                              <>
+                                <EyeOff className="h-3 w-3" aria-hidden="true" />
+                                <span>Ẩn mã</span>
+                              </>
+                            ) : (
+                              <>
+                                <Eye className="h-3 w-3" aria-hidden="true" />
+                                <span>Hiện mã</span>
+                              </>
+                            )}
+                          </button>
+                        )}
                       </div>
 
                       {keys.map((keyVal, idx) => {
@@ -552,6 +776,23 @@ export function CartPageClient({
                           </button>
                         </div>
                       )}
+
+                      {downloadUrl && (
+                        <div className="flex flex-wrap items-center justify-between gap-2 rounded-md border border-cyan-500/30 bg-cyan-500/10 px-2.5 py-2">
+                          <span className="text-[11px] font-medium text-cyan-100">
+                            Tài nguyên / Bộ cài đi kèm đơn hàng:
+                          </span>
+                          <a
+                            href={downloadUrl}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="inline-flex min-h-8 shrink-0 items-center gap-1.5 rounded-lg bg-cyan-500 px-3 py-1 text-[11px] font-bold text-zinc-950 transition hover:bg-cyan-400"
+                          >
+                            <Download className="h-3.5 w-3.5" aria-hidden="true" />
+                            <span>Tải tài nguyên</span>
+                          </a>
+                        </div>
+                      )}
                     </div>
                   )}
                 </li>
@@ -580,7 +821,7 @@ export function CartPageClient({
   }
 
   return (
-    <div className="space-y-6">
+    <div className="min-h-[440px] space-y-6">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
           <Link
@@ -605,6 +846,7 @@ export function CartPageClient({
             disabled={isPending}
             onClick={() => {
               clearCart();
+              clearCartServiceDraft();
               setAppliedCoupon(null);
               setCouponMsg(null);
             }}
@@ -630,7 +872,7 @@ export function CartPageClient({
       )}
 
       {items.length === 0 ? (
-        <div className="rounded-2xl border border-white/10 bg-[var(--bg-secondary)] p-10 text-center">
+        <div className="flex min-h-[340px] flex-col items-center justify-center rounded-2xl border border-white/10 bg-[var(--bg-secondary)] p-10 text-center">
           <Package
             className="mx-auto h-10 w-10 text-[var(--accent-primary)]/75"
             aria-hidden="true"
@@ -1000,6 +1242,18 @@ export function CartPageClient({
                     onChange={(e) =>
                       setCouponInput(e.target.value.toUpperCase())
                     }
+                    onKeyDown={(e) => {
+                      if (e.key === "Enter") {
+                        e.preventDefault();
+                        if (
+                          !isPending &&
+                          !couponLoading &&
+                          couponInput.trim().length > 0
+                        ) {
+                          void applyCoupon(couponInput);
+                        }
+                      }
+                    }}
                     placeholder="Nhập mã giảm giá..."
                     className="min-w-0 flex-1 rounded-xl border border-white/10 bg-[var(--bg-secondary)] px-3 py-2 font-mono text-xs uppercase text-white placeholder:normal-case placeholder:text-zinc-500"
                   />
@@ -1080,6 +1334,19 @@ export function CartPageClient({
                 )}
               </div>
 
+              {walletCreditedNotice && (
+                <div
+                  role="status"
+                  className="flex items-start gap-2 rounded-xl border border-emerald-500/35 bg-emerald-500/10 p-3 text-xs text-emerald-200"
+                >
+                  <CheckCircle2
+                    className="mt-0.5 h-4 w-4 shrink-0 text-emerald-400"
+                    aria-hidden="true"
+                  />
+                  <span>{walletCreditedNotice}</span>
+                </div>
+              )}
+
               {!liveAuth ? (
                 <InlineQuickAuth onAuthenticated={handleAuthenticated} />
               ) : (
@@ -1101,23 +1368,50 @@ export function CartPageClient({
                       shortfallAmount={shortfallAbs}
                       requiredTotal={totalAmount}
                       checkoutIntent={cartCheckoutIntent}
+                      intentSyncPaused={
+                        hasUnavailableItems || missingRequiredService
+                      }
+                      intentPausedReason={
+                        hasUnavailableItems
+                          ? "Vui lòng xóa sản phẩm hết hàng / ngừng bán khỏi giỏ trước khi quét QR."
+                          : "Vui lòng điền đủ thông tin dịch vụ bắt buộc (*) trong giỏ để khóa vào mã QR."
+                      }
+                      onWalletBalanceSync={(newBalance, paidAmount) => {
+                        setLiveBalance(newBalance);
+                        setWalletCreditedNotice(
+                          paidAmount
+                            ? `Đã cộng +${paidAmount.toLocaleString("vi-VN")} ₫ vào Ví thành công (Số dư hiện tại: ${newBalance.toLocaleString("vi-VN")} ₫). Tiền của bạn đã nằm an toàn trong Ví!`
+                            : `Số dư Ví đã cập nhật: ${newBalance.toLocaleString("vi-VN")} ₫.`
+                        );
+                        router.refresh();
+                      }}
                       onIntentFulfilled={async ({
                         fulfilledBatchCode,
                         balance,
                       }) => {
                         setLiveBalance(balance);
                         if (fulfilledBatchCode) {
-                          const summary =
-                            await getFulfilledCartBatchSummaryAction(
-                              fulfilledBatchCode
-                            );
-                          if (summary.ok && summary.data) {
-                            clearCart();
-                            setCheckoutSuccess(summary.data);
-                            setCelebrateTrigger((n) => n + 1);
-                            router.refresh();
-                            return;
+                          clearCart();
+                          clearCartServiceDraft();
+                          try {
+                            const summary =
+                              await getFulfilledCartBatchSummaryAction(
+                                fulfilledBatchCode
+                              );
+                            if (summary.ok && summary.data) {
+                              setCheckoutSuccess(summary.data);
+                              setCelebrateTrigger((n) => n + 1);
+                              router.refresh();
+                              return;
+                            }
+                          } catch {
+                            // Fall back to orders list filtered by batchCode below
                           }
+                          router.refresh();
+                          router.push(
+                            `/orders?q=${encodeURIComponent(fulfilledBatchCode)}`
+                          );
+                          return;
                         }
                         router.refresh();
                       }}

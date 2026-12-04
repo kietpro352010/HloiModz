@@ -11,6 +11,7 @@ import {
 import { ErrorState } from "@/components/shared/ErrorState";
 import { evaluateStaffAccess, getAdminPageAccessOrRedirect } from "@/lib/auth/guards";
 import { formatAccountHandle } from "@/lib/auth/username";
+import { tryCreateAdminClient } from "@/lib/supabase/admin";
 import { tryCreateClient } from "@/lib/supabase/server";
 import type { Category, ProductPublic } from "@/lib/supabase/types";
 import { DEFAULT_PAGE_SIZE, getPaginationRange } from "@/lib/utils/pagination";
@@ -183,7 +184,7 @@ async function ProductsAdminContent({
       .order("sort_order", { ascending: true }),
     supabase
       .from("products")
-      .select("id, name, product_mode, category_id")
+      .select("id, name, product_mode, product_specs, category_id")
       .order("sort_order", { ascending: true })
       .order("created_at", { ascending: false }),
     buildActiveTabPromise(initialPage.from, initialPage.to, true),
@@ -191,11 +192,22 @@ async function ProductsAdminContent({
 
   const allCategories = allCategoriesRes.data ?? [];
   const rawProductOptions = productOptionsRes.data ?? [];
-  const productOptions = rawProductOptions.map(({ id, name, product_mode }) => ({
-    id,
-    name,
-    product_mode,
-  }));
+  const productOptions = rawProductOptions.map(
+    ({ id, name, product_mode, product_specs }) => {
+      const specsRec =
+        product_specs &&
+        typeof product_specs === "object" &&
+        !Array.isArray(product_specs)
+          ? (product_specs as Record<string, unknown>)
+          : {};
+      return {
+        id,
+        name,
+        product_mode,
+        is_fixed_auto: specsRec.auto_delivery_kind === "fixed",
+      };
+    }
+  );
   const categoryProductCounts: Record<string, number> = {};
   for (const prod of rawProductOptions) {
     if (typeof prod.category_id === "string" && prod.category_id) {
@@ -242,12 +254,13 @@ async function ProductsAdminContent({
     const userIds = Array.from(new Set(rows.map((r) => r.user_id)));
     const productIds = Array.from(new Set(rows.map((r) => r.product_id)));
 
+    const adminDb = tryCreateAdminClient() ?? supabase;
     const [profilesRes, revProductsRes] = await Promise.all([
       userIds.length > 0
         ? supabase.from("profiles").select("id, username, email").in("id", userIds)
         : Promise.resolve({ data: [] }),
       productIds.length > 0
-        ? supabase.from("products").select("id, name, slug").in("id", productIds)
+        ? adminDb.from("products").select("id, name, slug").in("id", productIds)
         : Promise.resolve({ data: [] }),
     ]);
 

@@ -59,18 +59,58 @@ function buildRuntimeEnv(baseEnv = process.env) {
 }
 
 function ensureStandaloneStaticAssets(rootDir, standaloneDir) {
-  const publicSrc = path.join(rootDir, "public");
-  const publicDest = path.join(standaloneDir, "public");
-  if (fs.existsSync(publicSrc) && !fs.existsSync(publicDest)) {
-    fs.cpSync(publicSrc, publicDest, { recursive: true });
+  const buildIdPath = path.join(rootDir, ".next", "BUILD_ID");
+  let currentBuildId = "";
+  if (fs.existsSync(buildIdPath)) {
+    try {
+      currentBuildId = fs.readFileSync(buildIdPath, "utf8").trim();
+    } catch {
+      currentBuildId = "";
+    }
   }
 
+  const sentinelPath = path.join(standaloneDir, ".copied-build-id");
+  const publicSrc = path.join(rootDir, "public");
+  const publicDest = path.join(standaloneDir, "public");
   const staticSrc = path.join(rootDir, ".next", "static");
   const staticDest = path.join(standaloneDir, ".next", "static");
+
+  if (
+    currentBuildId.length > 0 &&
+    fs.existsSync(sentinelPath) &&
+    (!fs.existsSync(publicSrc) || fs.existsSync(publicDest)) &&
+    (!fs.existsSync(staticSrc) || fs.existsSync(staticDest))
+  ) {
+    try {
+      const syncedBuildId = fs.readFileSync(sentinelPath, "utf8").trim();
+      if (syncedBuildId === currentBuildId) {
+        return { skipped: true, buildId: currentBuildId, sentinelPath };
+      }
+    } catch {
+      // Proceed with copy if sentinel cannot be read
+    }
+  }
+
+  if (fs.existsSync(publicSrc)) {
+    fs.mkdirSync(path.dirname(publicDest), { recursive: true });
+    fs.cpSync(publicSrc, publicDest, { recursive: true, force: true });
+  }
+
   if (fs.existsSync(staticSrc)) {
     fs.mkdirSync(path.dirname(staticDest), { recursive: true });
     fs.cpSync(staticSrc, staticDest, { recursive: true, force: true });
   }
+
+  if (currentBuildId.length > 0) {
+    try {
+      fs.mkdirSync(standaloneDir, { recursive: true });
+      fs.writeFileSync(sentinelPath, `${currentBuildId}\n`, "utf8");
+    } catch {
+      // Non-fatal on read-only container root filesystems
+    }
+  }
+
+  return { skipped: false, buildId: currentBuildId, sentinelPath };
 }
 
 /**
@@ -85,6 +125,7 @@ function startServer() {
 
   process.env.PORT = config.port;
   process.env.HOSTNAME = config.host;
+  process.env.NODE_OPTIONS = runtimeEnv.NODE_OPTIONS;
   process.env.UV_THREADPOOL_SIZE = runtimeEnv.UV_THREADPOOL_SIZE;
   if (!process.env.NODE_ENV) {
     process.env.NODE_ENV = "production";
@@ -157,5 +198,6 @@ if (require.main === module) {
 module.exports = {
   resolveRenderRuntimeConfig,
   buildRuntimeEnv,
+  ensureStandaloneStaticAssets,
   startServer,
 };

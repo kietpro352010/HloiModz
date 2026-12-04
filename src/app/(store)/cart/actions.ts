@@ -23,12 +23,21 @@ import {
   getRemainingStockLimit,
   isFixedAutoProduct,
 } from "@/lib/utils/product-media";
+import {
+  classifySingleDeliveredItem,
+  formatFileLineToken,
+} from "@/lib/utils/delivery-payload";
 import { mapRpcErrorToVietnamese } from "@/lib/utils/errors";
+import {
+  signPrivateVaultAssetUrl,
+  signStructuredDeliveryNoteAssets,
+} from "@/lib/utils/private-vault";
 import { checkRateLimit, getClientIp } from "@/lib/utils/rate-limit";
 import { escapeIlikePattern } from "@/lib/utils/store-search";
 import {
   checkoutCartRpcResultSchema,
   checkoutCartSchema,
+  parseProductSnapshot,
   type CheckoutCartActionResult,
   type CheckoutCartActionSuccessData,
   type CouponPreviewActionResult,
@@ -393,10 +402,16 @@ export async function getCompletedOrdersKeysBatchAction(
   ok: boolean;
   keysByOrderId: Record<string, string[]>;
   notesByOrderId: Record<string, string>;
+  downloadUrlsByOrderId: Record<string, string>;
 }> {
   const parsed = z.array(z.string().uuid()).min(1).max(20).safeParse(orderIds);
   if (!parsed.success) {
-    return { ok: false, keysByOrderId: {}, notesByOrderId: {} };
+    return {
+      ok: false,
+      keysByOrderId: {},
+      notesByOrderId: {},
+      downloadUrlsByOrderId: {},
+    };
   }
 
   let userId: string;
@@ -404,12 +419,22 @@ export async function getCompletedOrdersKeysBatchAction(
     const ctx = await requireUser();
     userId = ctx.userId;
   } catch {
-    return { ok: false, keysByOrderId: {}, notesByOrderId: {} };
+    return {
+      ok: false,
+      keysByOrderId: {},
+      notesByOrderId: {},
+      downloadUrlsByOrderId: {},
+    };
   }
 
   const supabase = await tryCreateClient();
   if (!supabase) {
-    return { ok: false, keysByOrderId: {}, notesByOrderId: {} };
+    return {
+      ok: false,
+      keysByOrderId: {},
+      notesByOrderId: {},
+      downloadUrlsByOrderId: {},
+    };
   }
 
   const uniqueOrderIds = Array.from(new Set(parsed.data));
@@ -419,7 +444,7 @@ export async function getCompletedOrdersKeysBatchAction(
     }),
     supabase
       .from("orders")
-      .select("id, status, admin_delivery_note")
+      .select("id, status, admin_delivery_note, product_snapshot")
       .eq("user_id", userId)
       .in("id", uniqueOrderIds),
   ]);
@@ -431,33 +456,74 @@ export async function getCompletedOrdersKeysBatchAction(
   );
 
   const notesByOrderId: Record<string, string> = {};
-  for (const row of ordersRes.data ?? []) {
-    if (
-      row.status === "completed" &&
-      typeof row.admin_delivery_note === "string" &&
-      row.admin_delivery_note.trim() !== ""
-    ) {
-      notesByOrderId[row.id] = row.admin_delivery_note.trim();
-    }
-  }
+  const downloadUrlsByOrderId: Record<string, string> = {};
+
+  await Promise.all(
+    (ordersRes.data ?? []).map(async (row) => {
+      if (row.status !== "completed") return;
+      if (
+        typeof row.admin_delivery_note === "string" &&
+        row.admin_delivery_note.trim() !== ""
+      ) {
+        const signedNote = await signStructuredDeliveryNoteAssets(
+          row.admin_delivery_note
+        );
+        notesByOrderId[row.id] = signedNote ?? row.admin_delivery_note.trim();
+      }
+      const snapshot = parseProductSnapshot(row.product_snapshot);
+      if (snapshot.download_url) {
+        downloadUrlsByOrderId[row.id] = await signPrivateVaultAssetUrl(
+          snapshot.download_url
+        );
+      }
+    })
+  );
 
   const keysByOrderId: Record<string, string[]> = {};
   if (!keysRes.error && Array.isArray(keysRes.data)) {
-    for (const item of keysRes.data) {
-      if (
-        !completedSet.has(item.order_id) ||
-        item.status === "revoked" ||
-        !item.key_value
-      ) {
-        continue;
-      }
-      const list = keysByOrderId[item.order_id] ?? [];
-      list.push(item.key_value);
-      keysByOrderId[item.order_id] = list;
+    const validItems = keysRes.data.filter(
+      (item) =>
+        completedSet.has(item.order_id) &&
+        item.status !== "revoked" &&
+        Boolean(item.key_value)
+    );
+    const signedEntries = await Promise.all(
+      validItems.map(async (item) => {
+        const single = classifySingleDeliveredItem(item.key_value);
+        if (single.kind === "image") {
+          return {
+            orderId: item.order_id,
+            value: await signPrivateVaultAssetUrl(single.value),
+          };
+        }
+        if (single.kind === "file") {
+          const signedFileUrl = await signPrivateVaultAssetUrl(single.value, {
+            downloadFileName: single.fileName,
+          });
+          return {
+            orderId: item.order_id,
+            value:
+              signedFileUrl === single.value
+                ? item.key_value
+                : formatFileLineToken(signedFileUrl, single.fileName),
+          };
+        }
+        return { orderId: item.order_id, value: item.key_value };
+      })
+    );
+    for (const entry of signedEntries) {
+      const list = keysByOrderId[entry.orderId] ?? [];
+      list.push(entry.value);
+      keysByOrderId[entry.orderId] = list;
     }
   }
 
-  return { ok: true, keysByOrderId, notesByOrderId };
+  return {
+    ok: true,
+    keysByOrderId,
+    notesByOrderId,
+    downloadUrlsByOrderId,
+  };
 }
 
 export async function getFulfilledCartBatchSummaryAction(

@@ -46,6 +46,7 @@ export interface OrderDeliveryVaultEntry {
   refundReason?: string | null;
   status?: OrderStatus;
   hwidLockEnabled?: boolean;
+  serverNowMs?: number;
 }
 
 function triggerTextDownload(filename: string, content: string) {
@@ -129,7 +130,9 @@ export function BulkOrderKeysDownloadButton({
   const withDeliverables = entries.filter(
     (item) =>
       (item.status === undefined || item.status === "completed") &&
-      (item.keys.length > 0 || Boolean(item.adminDeliveryNote))
+      (item.keys.length > 0 ||
+        Boolean(item.adminDeliveryNote) ||
+        Boolean(item.downloadUrl))
   );
   if (withDeliverables.length === 0) return null;
 
@@ -268,7 +271,9 @@ export function OrderInlineDeliveryPanel({
             </a>
           )}
 
-          {(safeKeys.length > 0 || safeDeliveryNote) && (
+          {(safeKeys.length > 0 ||
+            Boolean(safeDeliveryNote) ||
+            Boolean(safeDownloadUrl)) && (
             <button
               type="button"
               onClick={() =>
@@ -461,6 +466,7 @@ export function OrderInlineDeliveryPanel({
                           type="button"
                           disabled={isResettingHwid}
                           onClick={() => handleResetHwid(item.key_id)}
+                          title="Đặt lại khóa thiết bị (HWID) khi đổi máy mới (tối đa 1 lần / 7 ngày)"
                           className="inline-flex min-h-9 items-center gap-1 rounded-lg border border-cyan-500/35 bg-cyan-500/10 px-2.5 py-1.5 text-[11px] font-medium text-cyan-200 hover:bg-cyan-500/20 disabled:opacity-50"
                         >
                           {resettingKeyId === item.key_id ? (
@@ -468,7 +474,7 @@ export function OrderInlineDeliveryPanel({
                           ) : (
                             <RotateCcw className="h-3 w-3" aria-hidden="true" />
                           )}
-                          <span>Reset HWID</span>
+                          <span>Đặt lại HWID</span>
                         </button>
                       )}
 
@@ -600,7 +606,10 @@ export function OrderInlineDeliveryPanel({
                           </div>
                         </div>
                         {field.totpSecret && (
-                          <LiveTotpBadge secret={field.totpSecret} />
+                          <LiveTotpBadge
+                            secret={field.totpSecret}
+                            serverNowMs={entry.serverNowMs}
+                          />
                         )}
                       </div>
                     );

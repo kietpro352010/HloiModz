@@ -79,6 +79,8 @@ export function StoreFilterBar({
   const [isPending, startTransition] = useTransition();
   const [mobileFiltersOpen, setMobileFiltersOpen] = useState(false);
   const mobileDialogRef = useRef<HTMLDialogElement | null>(null);
+  const mobileBackdropDownRef = useRef(false);
+  const lastCommittedQueryRef = useRef(initialQuery.trim());
   const [query, setQuery] = useState(initialQuery);
   const [category, setCategory] = useState(initialCategory);
   const [sort, setSort] = useState(initialSort);
@@ -121,6 +123,7 @@ export function StoreFilterBar({
 
   const handleSubmit = (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();
+    lastCommittedQueryRef.current = query.trim();
     navigateWithFilters({
       q: query,
       category,
@@ -133,6 +136,7 @@ export function StoreFilterBar({
   };
 
   const handleReset = () => {
+    lastCommittedQueryRef.current = "";
     setQuery("");
     setCategory("");
     setSort("featured");
@@ -144,6 +148,78 @@ export function StoreFilterBar({
       router.push("/store", { scroll: false });
     });
   };
+
+  const filterStateRef = useRef({
+    category,
+    sort,
+    inStock,
+    mode,
+    minPrice,
+    maxPrice,
+  });
+  useEffect(() => {
+    filterStateRef.current = {
+      category,
+      sort,
+      inStock,
+      mode,
+      minPrice,
+      maxPrice,
+    };
+  }, [category, sort, inStock, mode, minPrice, maxPrice]);
+
+  const navigateRef = useRef(navigateWithFilters);
+  useEffect(() => {
+    navigateRef.current = navigateWithFilters;
+  });
+
+  // Sync external URL query changes (Back/Forward or Reset link) without stealing focus mid-typing
+  const prevInitialQueryRef = useRef(initialQuery);
+  useEffect(() => {
+    if (prevInitialQueryRef.current === initialQuery) return;
+    prevInitialQueryRef.current = initialQuery;
+
+    if (
+      typeof document !== "undefined" &&
+      document.activeElement?.id === "store-search-q"
+    ) {
+      return;
+    }
+
+    const nextQuery = initialQuery;
+    lastCommittedQueryRef.current = nextQuery.trim();
+    const syncTimer = window.setTimeout(() => {
+      if (
+        typeof document !== "undefined" &&
+        document.activeElement?.id === "store-search-q"
+      ) {
+        return;
+      }
+      setQuery(nextQuery);
+    }, 0);
+
+    return () => {
+      window.clearTimeout(syncTimer);
+    };
+  }, [initialQuery]);
+
+  // Debounce live search input by 350ms on mobile & desktop
+  useEffect(() => {
+    const trimmed = query.trim();
+    if (trimmed === lastCommittedQueryRef.current) return;
+
+    const timer = window.setTimeout(() => {
+      lastCommittedQueryRef.current = trimmed;
+      navigateRef.current({
+        q: query,
+        ...filterStateRef.current,
+      });
+    }, 350);
+
+    return () => {
+      window.clearTimeout(timer);
+    };
+  }, [query]);
 
   const cleanMin = normalizePriceValue(minPrice);
   const cleanMax = normalizePriceValue(maxPrice);
@@ -475,7 +551,7 @@ export function StoreFilterBar({
       onSubmit={handleSubmit}
       aria-label="Bộ lọc sản phẩm"
       aria-busy={isPending}
-      className="grid gap-6 lg:grid-cols-[260px_minmax(0,1fr)] lg:items-start lg:gap-8"
+      className="grid min-h-[620px] gap-6 lg:grid-cols-[260px_minmax(0,1fr)] lg:items-start lg:gap-8"
     >
       {/* Left E-Commerce Sidebar (Desktop) */}
       <aside
@@ -492,10 +568,18 @@ export function StoreFilterBar({
           aria-modal="true"
           aria-label="Bộ lọc sản phẩm di động"
           onClose={() => setMobileFiltersOpen(false)}
+          onPointerDown={(e) => {
+            mobileBackdropDownRef.current =
+              e.target === mobileDialogRef.current;
+          }}
           onClick={(e) => {
-            if (e.target === mobileDialogRef.current) {
+            if (
+              e.target === mobileDialogRef.current &&
+              mobileBackdropDownRef.current
+            ) {
               setMobileFiltersOpen(false);
             }
+            mobileBackdropDownRef.current = false;
           }}
           className="fixed inset-x-0 bottom-0 top-auto m-0 w-full max-w-none rounded-t-3xl border-t border-white/15 bg-[var(--bg-secondary)] p-0 text-[var(--text-primary)] shadow-2xl lg:hidden"
         >
@@ -572,9 +656,33 @@ export function StoreFilterBar({
                 type="search"
                 value={query}
                 onChange={(e) => setQuery(e.target.value)}
-                placeholder="Tìm kiếm License Key, phần mềm, tiện ích..."
-                className="h-10 w-full rounded-lg border border-white/[0.08] bg-[var(--bg-primary)] pr-3 pl-9 text-sm text-[var(--text-primary)] placeholder:text-zinc-400"
+                placeholder="Tìm License Key, phần mềm..."
+                className={`h-10 w-full rounded-lg border border-white/[0.08] bg-[var(--bg-primary)] ${
+                  query.length > 0 ? "pr-9" : "pr-3"
+                } pl-9 text-sm text-[var(--text-primary)] placeholder:text-zinc-400 [&::-webkit-search-cancel-button]:hidden`}
               />
+              {query.length > 0 && (
+                <button
+                  type="button"
+                  aria-label="Xóa từ khóa tìm kiếm"
+                  onClick={() => {
+                    lastCommittedQueryRef.current = "";
+                    setQuery("");
+                    navigateWithFilters({
+                      q: "",
+                      category,
+                      sort,
+                      inStock,
+                      mode,
+                      minPrice,
+                      maxPrice,
+                    });
+                  }}
+                  className="absolute top-1/2 right-1.5 inline-flex h-8 w-8 -translate-y-1/2 items-center justify-center rounded-md text-zinc-400 transition-colors hover:bg-white/10 hover:text-white"
+                >
+                  <X className="h-3.5 w-3.5" aria-hidden="true" />
+                </button>
+              )}
             </div>
 
             <div className="flex flex-wrap items-center justify-between gap-2 sm:flex-nowrap sm:justify-end">
@@ -689,6 +797,7 @@ export function StoreFilterBar({
                 <button
                   type="button"
                   onClick={() => {
+                    lastCommittedQueryRef.current = "";
                     setQuery("");
                     navigateWithFilters({
                       q: "",

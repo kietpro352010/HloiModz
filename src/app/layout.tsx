@@ -3,6 +3,8 @@ import { Be_Vietnam_Pro, JetBrains_Mono } from "next/font/google";
 import { Suspense, type CSSProperties } from "react";
 import { AppMotionProvider } from "@/components/motion/MotionPrimitives";
 import { RouteProgressBar } from "@/components/shared/RouteProgressBar";
+import { MusicWidget } from "@/components/store/MusicWidget";
+import { getActiveMusicTracks } from "@/lib/catalog/music-tracks";
 import { buildAbsoluteUrl, getSiteBaseUrl } from "@/lib/seo/site-url";
 import { getSafeThemeCssVars, getSiteSettings } from "@/lib/settings/site-settings";
 import "./globals.css";
@@ -74,7 +76,11 @@ export async function generateMetadata(): Promise<Metadata> {
 }
 
 export default async function RootLayout({ children }: LayoutProps<"/">) {
-  const settings = await getSiteSettings();
+  const [settings, activeTracks] = await Promise.all([
+    getSiteSettings(),
+    getActiveMusicTracks(),
+  ]);
+  const musicTracks = settings.music_widget_enabled ? activeTracks : [];
   const themeVars = getSafeThemeCssVars(settings);
 
   return (
@@ -87,7 +93,15 @@ export default async function RootLayout({ children }: LayoutProps<"/">) {
         <Suspense fallback={null}>
           <RouteProgressBar />
         </Suspense>
-        <AppMotionProvider>{children}</AppMotionProvider>
+        <AppMotionProvider>
+          {children}
+          <Suspense fallback={null}>
+            <MusicWidget
+              tracks={musicTracks}
+              settingsEnabled={settings.music_widget_enabled}
+            />
+          </Suspense>
+        </AppMotionProvider>
       </body>
     </html>
   );

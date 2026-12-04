@@ -1,13 +1,17 @@
 "use client";
 
 import { Flame } from "lucide-react";
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
+import { resolveEffectiveUnitPriceClient } from "@/lib/utils/credential-format";
+
+export const FLASH_SALE_EXPIRED_EVENT = "hloi:flash-sale-expired";
 
 export interface FlashSaleCountdownProps {
   basePrice: number;
   flashSalePrice: number | null;
   flashSaleEndsAt: string | null;
   compact?: boolean;
+  productId?: string;
   onExpire?: () => void;
 }
 
@@ -30,10 +34,16 @@ export function FlashSaleCountdown({
   flashSalePrice,
   flashSaleEndsAt,
   compact = false,
+  productId,
   onExpire,
 }: FlashSaleCountdownProps) {
   const [nowMs, setNowMs] = useState<number | null>(null);
   const expiredNotifiedRef = useRef(false);
+  const onExpireRef = useRef(onExpire);
+
+  useEffect(() => {
+    onExpireRef.current = onExpire;
+  }, [onExpire]);
 
   const endMs =
     flashSaleEndsAt && flashSaleEndsAt.trim() !== ""
@@ -55,7 +65,14 @@ export function FlashSaleCountdown({
         !expiredNotifiedRef.current
       ) {
         expiredNotifiedRef.current = true;
-        onExpire?.();
+        onExpireRef.current?.();
+        if (typeof window !== "undefined") {
+          window.dispatchEvent(
+            new CustomEvent(FLASH_SALE_EXPIRED_EVENT, {
+              detail: { productId: productId ?? null },
+            })
+          );
+        }
       }
     };
     const initTimer = window.setTimeout(tick, 0);
@@ -65,7 +82,7 @@ export function FlashSaleCountdown({
       window.clearTimeout(initTimer);
       window.clearInterval(interval);
     };
-  }, [endMs, onExpire]);
+  }, [endMs, productId]);
 
   if (
     typeof flashSalePrice !== "number" ||
@@ -90,7 +107,9 @@ export function FlashSaleCountdown({
         ? "Đang diễn ra"
         : "Số lượng có hạn";
 
-  const savePercent = Math.round(((basePrice - flashSalePrice) / basePrice) * 100);
+  const savePercent = Math.round(
+    ((basePrice - flashSalePrice) / basePrice) * 100
+  );
 
   if (compact) {
     return (
@@ -111,5 +130,104 @@ export function FlashSaleCountdown({
         {endMs !== null ? `Còn ${remainingLabel}` : remainingLabel}
       </span>
     </div>
+  );
+}
+
+export interface ProductDetailPriceHeaderProps {
+  productId: string;
+  basePrice: number;
+  originalPrice: number | null;
+  flashSalePrice: number | null;
+  flashSaleEndsAt: string | null;
+  initialDisplayPrice: number;
+  initialIsFlashSale: boolean;
+  soldCount: number;
+}
+
+export function ProductDetailPriceHeader({
+  productId,
+  basePrice,
+  originalPrice,
+  flashSalePrice,
+  flashSaleEndsAt,
+  initialDisplayPrice,
+  initialIsFlashSale,
+  soldCount,
+}: ProductDetailPriceHeaderProps) {
+  const [clientNowMs, setClientNowMs] = useState<number | null>(null);
+
+  const refreshClock = useCallback(() => {
+    setClientNowMs(Date.now());
+  }, []);
+
+  useEffect(() => {
+    const timer = window.setTimeout(() => {
+      setClientNowMs(Date.now());
+    }, 0);
+    return () => window.clearTimeout(timer);
+  }, [flashSaleEndsAt, flashSalePrice]);
+
+  const resolved =
+    clientNowMs !== null
+      ? resolveEffectiveUnitPriceClient(
+          {
+            price: basePrice,
+            flash_sale_price: flashSalePrice,
+            flash_sale_ends_at: flashSaleEndsAt,
+            volume_tiers: [],
+          },
+          1,
+          clientNowMs
+        )
+      : {
+          unitPrice: initialDisplayPrice,
+          isFlashSaleActive: initialIsFlashSale,
+        };
+
+  const displayPrice = resolved.unitPrice;
+  const isFlashSaleActive = resolved.isFlashSaleActive;
+  const strikePrice = isFlashSaleActive
+    ? basePrice
+    : typeof originalPrice === "number" && originalPrice > displayPrice
+      ? originalPrice
+      : null;
+
+  return (
+    <>
+      {isFlashSaleActive && (
+        <FlashSaleCountdown
+          productId={productId}
+          basePrice={basePrice}
+          flashSalePrice={flashSalePrice}
+          flashSaleEndsAt={flashSaleEndsAt}
+          onExpire={refreshClock}
+        />
+      )}
+
+      <div className="flex flex-wrap items-baseline justify-between gap-3">
+        <div>
+          <p className="text-xs text-slate-400">
+            {isFlashSaleActive ? "Giá Flash Sale" : "Giá bán"}
+          </p>
+          <div className="mt-1 flex items-baseline gap-2.5">
+            <span className="font-mono text-2xl font-bold text-[var(--text-primary)] tabular-nums">
+              {displayPrice.toLocaleString("vi-VN")} ₫
+            </span>
+            {strikePrice !== null && strikePrice > displayPrice && (
+              <span className="font-mono text-sm text-slate-500 line-through tabular-nums">
+                {strikePrice.toLocaleString("vi-VN")} ₫
+              </span>
+            )}
+          </div>
+        </div>
+
+        <div className="text-right">
+          <p className="text-xs text-slate-400">Đã giao</p>
+          <p className="mt-1 font-mono text-sm font-semibold text-slate-200 tabular-nums">
+            {soldCount} lượt
+          </p>
+        </div>
+      </div>
+    </>
   );
 }

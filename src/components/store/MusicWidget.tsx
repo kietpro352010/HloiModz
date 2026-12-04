@@ -12,12 +12,21 @@ import {
   VolumeX,
   X,
 } from "lucide-react";
+import { usePathname } from "next/navigation";
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
 
 export const MUSIC_PREFS_STORAGE_KEY = "hloi_music_prefs_v1";
 export const PAUSE_OTHER_AUDIO_EVENT = "hloi:pause-other-audio";
 const MUSIC_PREFS_CHANGE_EVENT = "hloi:music-prefs-change";
 const MUSIC_ENABLE_EVENT = "hloi:music-enable";
+
+const HIDDEN_MUSIC_ROUTE_PREFIXES = [
+  "/admin",
+  "/login",
+  "/register",
+  "/forgot-password",
+  "/reset-password",
+] as const;
 
 export interface PublicMusicTrack {
   id: string;
@@ -31,6 +40,7 @@ export interface MusicPrefs {
   enabled: boolean;
   volume: number;
   trackIndex: number;
+  minimized?: boolean;
 }
 
 export function clampTrackIndex(index: number, trackCount: number): number {
@@ -69,6 +79,7 @@ export function readMusicPrefs(
         typeof parsed.trackIndex === "number"
           ? clampTrackIndex(parsed.trackIndex, trackCount)
           : 0,
+      ...(parsed.minimized === true ? { minimized: true } : {}),
     };
   } catch {
     return fallback;
@@ -80,7 +91,13 @@ export function writeMusicPrefs(prefs: MusicPrefs): void {
     return;
   }
   try {
-    window.localStorage.setItem(MUSIC_PREFS_STORAGE_KEY, JSON.stringify(prefs));
+    const normalized: MusicPrefs = {
+      enabled: prefs.enabled,
+      volume: prefs.volume,
+      trackIndex: prefs.trackIndex,
+      ...(prefs.minimized === true ? { minimized: true } : {}),
+    };
+    window.localStorage.setItem(MUSIC_PREFS_STORAGE_KEY, JSON.stringify(normalized));
   } catch {
     // Ignore storage quota or private-mode failures
   }
@@ -160,6 +177,7 @@ function parseSerializedPrefs(
         typeof parsed.trackIndex === "number"
           ? clampTrackIndex(parsed.trackIndex, trackCount)
           : 0,
+      ...(parsed.minimized === true ? { minimized: true } : {}),
     };
   } catch {
     return { enabled: defaultEnabled, volume: 0.5, trackIndex: 0 };
@@ -172,10 +190,10 @@ interface MusicWidgetProps {
 }
 
 export function MusicWidget({ tracks, settingsEnabled }: MusicWidgetProps) {
+  const pathname = usePathname();
   const audioRef = useRef<HTMLAudioElement | null>(null);
   const [hasUserClickedPlay, setHasUserClickedPlay] = useState(false);
   const [isPlaying, setIsPlaying] = useState(false);
-  const [isMinimized, setIsMinimized] = useState(false);
 
   const rawPrefs = useSyncExternalStore(
     subscribeMusicStorage,
@@ -184,6 +202,7 @@ export function MusicWidget({ tracks, settingsEnabled }: MusicWidgetProps) {
   );
 
   const prefs = parseSerializedPrefs(rawPrefs, settingsEnabled, tracks.length);
+  const isMinimized = prefs.minimized === true;
 
   const updatePrefs = useCallback(
     (updater: (prev: MusicPrefs) => MusicPrefs) => {
@@ -197,10 +216,28 @@ export function MusicWidget({ tracks, settingsEnabled }: MusicWidgetProps) {
     [settingsEnabled, tracks.length]
   );
 
+  const setMinimizedPersisted = useCallback(
+    (nextMinimized: boolean) => {
+      updatePrefs((prev) => {
+        const next: MusicPrefs = {
+          enabled: prev.enabled,
+          volume: prev.volume,
+          trackIndex: prev.trackIndex,
+          ...(nextMinimized ? { minimized: true } : {}),
+        };
+        return next;
+      });
+    },
+    [updatePrefs]
+  );
+
   useEffect(() => {
     const handleReEnable = () => {
-      setIsMinimized(false);
-      updatePrefs((prev) => ({ ...prev, enabled: true }));
+      updatePrefs((prev) => ({
+        enabled: true,
+        volume: prev.volume,
+        trackIndex: prev.trackIndex,
+      }));
     };
     const handlePauseOther = (event: Event) => {
       const custom = event as CustomEvent<{ source?: string }>;
@@ -235,6 +272,18 @@ export function MusicWidget({ tracks, settingsEnabled }: MusicWidgetProps) {
     return null;
   }
 
+  const isHiddenRoute = Boolean(
+    pathname &&
+      HIDDEN_MUSIC_ROUTE_PREFIXES.some(
+        (prefix) => pathname === prefix || pathname.startsWith(`${prefix}/`)
+      )
+  );
+  if (isHiddenRoute && !hasUserClickedPlay) {
+    return null;
+  }
+  const isProductDetailRoute = Boolean(
+    pathname?.startsWith("/store/") && pathname !== "/store"
+  );
   const audioSrc = resolveAudioSrc(tracks, activeIndex, hasUserClickedPlay);
 
   const handleTogglePlay = async () => {
@@ -319,9 +368,14 @@ export function MusicWidget({ tracks, settingsEnabled }: MusicWidgetProps) {
     <aside
       aria-label="Trình phát nhạc nền"
       data-testid="music-widget"
-      className={`fixed right-3 bottom-16 z-30 max-w-[calc(100vw-1.5rem)] pb-[env(safe-area-inset-bottom)] text-[var(--text-primary)] print:hidden sm:right-4 sm:bottom-[68px] ${
-        isMinimized ? "w-auto" : "w-[300px]"
-      }`}
+      hidden={isHiddenRoute}
+      className={`${
+        isHiddenRoute
+          ? "hidden"
+          : `fixed right-3 ${
+              isProductDetailRoute ? "bottom-32" : "bottom-16"
+            } z-30 max-w-[calc(100vw-1.5rem)] pb-[env(safe-area-inset-bottom)] text-[var(--text-primary)] print:hidden sm:right-4 sm:bottom-[68px]`
+      } ${isMinimized ? "w-auto" : "w-[300px]"}`}
     >
       <audio
         ref={audioRef}
@@ -362,7 +416,7 @@ export function MusicWidget({ tracks, settingsEnabled }: MusicWidgetProps) {
 
           <button
             type="button"
-            onClick={() => setIsMinimized(false)}
+            onClick={() => setMinimizedPersisted(false)}
             aria-label="Mở rộng trình phát nhạc"
             className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-slate-300 transition-colors hover:bg-white/10 hover:text-white"
           >
@@ -403,7 +457,7 @@ export function MusicWidget({ tracks, settingsEnabled }: MusicWidgetProps) {
             <div className="flex shrink-0 items-center gap-0.5">
               <button
                 type="button"
-                onClick={() => setIsMinimized(true)}
+                onClick={() => setMinimizedPersisted(true)}
                 aria-label="Thu gọn trình phát nhạc"
                 className="inline-flex h-9 w-9 items-center justify-center rounded-lg text-slate-400 transition-colors hover:bg-white/10 hover:text-white"
               >

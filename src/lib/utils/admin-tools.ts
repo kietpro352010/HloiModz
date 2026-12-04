@@ -43,14 +43,15 @@ export function analyzeRawKeyBatch(raw: string): KeyBatchAnalysis {
 }
 
 /**
- * Escapes a single CSV cell and guards against spreadsheet formula injection (=, +, -, @, tab, CR).
+ * Escapes a single CSV cell and guards against spreadsheet formula injection
+ * (=, +, -, @, |, tab, CR), including cells prefixed with leading whitespace.
  */
 export function escapeCsvCell(value: unknown): string {
   if (value === null || value === undefined) {
     return '""';
   }
   let text = String(value);
-  if (/^[=+\-@\t\r]/.test(text)) {
+  if (/^[\s]*[=+\-@|\t\r]/.test(text)) {
     text = `'${text}`;
   }
   const escaped = text.replace(/"/g, '""');

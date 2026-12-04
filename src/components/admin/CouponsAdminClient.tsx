@@ -397,14 +397,21 @@ export function CouponsAdminClient({
 
       <AdminDialog
         open={modalOpen}
-        onClose={() => setModalOpen(false)}
+        onClose={() => {
+          setModalOpen(false);
+          setFeedback((prev) => (prev?.type === "error" ? null : prev));
+        }}
         disableBackdropClose={isPending}
         maxWidthClassName="max-w-xl"
         title={form.id ? "Chỉnh sửa mã giảm giá" : "Tạo mã giảm giá mới"}
       >
         <form onSubmit={handleSave} className="space-y-4 text-xs">
           {feedback?.type === "error" && (
-            <AdminFeedbackBanner feedback={feedback} onDismiss={() => setFeedback(null)} />
+            <AdminFeedbackBanner
+              feedback={feedback}
+              onDismiss={() => setFeedback(null)}
+              inlineOnly
+            />
           )}
               <div className="grid gap-3 sm:grid-cols-2">
                 <div className="space-y-1">
@@ -639,7 +646,10 @@ export function CouponsAdminClient({
               <div className="flex justify-end gap-2 border-t border-white/10 pt-4">
                 <button
                   type="button"
-                  onClick={() => setModalOpen(false)}
+                  onClick={() => {
+                    setModalOpen(false);
+                    setFeedback((prev) => (prev?.type === "error" ? null : prev));
+                  }}
                   className="rounded-xl border border-white/10 px-4 py-2 text-slate-300"
                 >
                   Hủy
@@ -657,9 +667,14 @@ export function CouponsAdminClient({
 
       <AdminConfirmDialog
         open={Boolean(deleteTarget)}
-        onClose={() => setDeleteTarget(null)}
+        onClose={() => {
+          setDeleteTarget(null);
+          setFeedback((prev) => (prev?.type === "error" ? null : prev));
+        }}
         onConfirm={handleConfirmDelete}
         title="Xóa mã giảm giá"
+        feedback={feedback?.type === "error" ? feedback : null}
+        onDismissFeedback={() => setFeedback(null)}
         description={
           deleteTarget ? (
             <p>

@@ -19,6 +19,8 @@ export interface AccountDropdownMenuProps {
   logoutAction?: () => Promise<void>;
 }
 
+const WALLET_BALANCE_SYNC_EVENT = "hloi:wallet-balance-sync";
+
 const ACCOUNT_MENU_LINKS = [
   { href: "/account", label: "Tài khoản", icon: User },
   { href: "/orders", label: "Đơn hàng & Key đã mua", icon: PackageCheck },
@@ -33,15 +35,76 @@ export function AccountDropdownMenu({
   logoutAction,
 }: AccountDropdownMenuProps) {
   const [open, setOpen] = useState(false);
+  const [balanceOverride, setBalanceOverride] = useState<{
+    propSnapshot: number | null;
+    value: number;
+  } | null>(null);
+  const liveBalance =
+    balanceOverride && balanceOverride.propSnapshot === balance
+      ? balanceOverride.value
+      : balance;
   const menuId = useId();
   const containerRef = useRef<HTMLDivElement>(null);
+  const triggerRef = useRef<HTMLButtonElement>(null);
+  const menuRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    const handleWalletSync = (event: Event) => {
+      const custom = event as CustomEvent<{ balance?: unknown }>;
+      if (custom.detail && typeof custom.detail.balance === "number") {
+        const nextVal = custom.detail.balance;
+        setBalanceOverride({ propSnapshot: balance, value: nextVal });
+      }
+    };
+    window.addEventListener(WALLET_BALANCE_SYNC_EVENT, handleWalletSync);
+    return () => {
+      window.removeEventListener(WALLET_BALANCE_SYNC_EVENT, handleWalletSync);
+    };
+  }, [balance]);
+
+  function getMenuItems(): HTMLElement[] {
+    if (!menuRef.current) return [];
+    return Array.from(
+      menuRef.current.querySelectorAll<HTMLElement>('[role="menuitem"]')
+    );
+  }
 
   useEffect(() => {
     if (!open) return;
 
     const handleKeyDown = (event: KeyboardEvent) => {
       if (event.key === "Escape") {
+        event.preventDefault();
         setOpen(false);
+        triggerRef.current?.focus();
+        return;
+      }
+
+      if (
+        event.key === "ArrowDown" ||
+        event.key === "ArrowUp" ||
+        event.key === "Home" ||
+        event.key === "End"
+      ) {
+        const items = getMenuItems();
+        if (items.length === 0) return;
+        event.preventDefault();
+        const activeEl = document.activeElement as HTMLElement | null;
+        const currentIdx = activeEl ? items.indexOf(activeEl) : -1;
+
+        if (event.key === "Home") {
+          items[0]?.focus();
+        } else if (event.key === "End") {
+          items[items.length - 1]?.focus();
+        } else if (event.key === "ArrowDown") {
+          const nextIdx =
+            currentIdx < 0 ? 0 : (currentIdx + 1) % items.length;
+          items[nextIdx]?.focus();
+        } else if (event.key === "ArrowUp") {
+          const prevIdx =
+            currentIdx <= 0 ? items.length - 1 : currentIdx - 1;
+          items[prevIdx]?.focus();
+        }
       }
     };
     const handlePointerDown = (event: PointerEvent) => {
@@ -62,9 +125,24 @@ export function AccountDropdownMenu({
     };
   }, [open]);
 
+  function handleTriggerKeyDown(event: React.KeyboardEvent<HTMLButtonElement>) {
+    if (!open && (event.key === "ArrowDown" || event.key === "ArrowUp")) {
+      event.preventDefault();
+      const focusLast = event.key === "ArrowUp";
+      setOpen(true);
+      window.requestAnimationFrame(() => {
+        const items = getMenuItems();
+        if (items.length > 0) {
+          (focusLast ? items[items.length - 1] : items[0])?.focus();
+        }
+      });
+    }
+  }
+
   return (
     <div ref={containerRef} className="relative">
       <button
+        ref={triggerRef}
         type="button"
         data-testid="account-menu-trigger"
         aria-label={username ? `Menu tài khoản ${username}` : "Menu tài khoản"}
@@ -72,15 +150,16 @@ export function AccountDropdownMenu({
         aria-haspopup="menu"
         aria-controls={menuId}
         onClick={() => setOpen((prev) => !prev)}
+        onKeyDown={handleTriggerKeyDown}
         className="inline-flex h-10 w-10 shrink-0 whitespace-nowrap items-center justify-center gap-1.5 rounded-lg border border-white/[0.08] bg-[var(--bg-secondary)] text-xs font-medium text-zinc-200 transition-colors hover:border-white/20 sm:w-auto sm:gap-2 sm:px-3"
       >
         <User className="h-4 w-4 shrink-0 text-[var(--accent-text)] sm:h-3.5 sm:w-3.5" aria-hidden="true" />
-        <span className="hidden max-w-[120px] truncate sm:inline">
+        <span className="hidden max-w-[110px] truncate sm:inline lg:max-w-[130px]">
           {username || "Tài khoản"}
         </span>
-        {typeof balance === "number" && (
-          <span className="hidden rounded-md bg-[var(--accent-primary)]/15 px-1.5 py-0.5 font-mono text-[11px] font-semibold text-[var(--accent-text)] tabular-nums sm:inline">
-            {balance.toLocaleString("vi-VN")} ₫
+        {typeof liveBalance === "number" && (
+          <span className="hidden rounded-md bg-[var(--accent-primary)]/15 px-1.5 py-0.5 font-mono text-[11px] font-semibold text-[var(--accent-text)] tabular-nums lg:inline">
+            {liveBalance.toLocaleString("vi-VN")} ₫
           </span>
         )}
         <ChevronDown
@@ -90,6 +169,7 @@ export function AccountDropdownMenu({
       </button>
 
       <div
+        ref={menuRef}
         id={menuId}
         role="menu"
         data-testid="account-dropdown-menu"
@@ -102,13 +182,14 @@ export function AccountDropdownMenu({
           <p className="truncate font-mono text-xs font-semibold text-white">
             {username || "Tài khoản thành viên"}
           </p>
-          {typeof balance === "number" && (
+          {typeof liveBalance === "number" && (
             <Link
               href="/deposit"
+              role="menuitem"
               onClick={() => setOpen(false)}
               className="mt-0.5 block font-mono text-[11px] text-[var(--accent-text)] tabular-nums hover:text-white"
             >
-              Số dư ví: {balance.toLocaleString("vi-VN")} ₫
+              Số dư ví: {liveBalance.toLocaleString("vi-VN")} ₫
             </Link>
           )}
         </div>

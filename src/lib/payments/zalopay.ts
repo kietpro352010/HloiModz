@@ -1,6 +1,8 @@
 import "server-only";
 import crypto from "node:crypto";
 import type { SupabaseClient } from "@supabase/supabase-js";
+import { dispatchAdminAlert } from "@/lib/notifications/admin-alerts";
+import { handleCheckoutIntentSideEffects } from "./checkout-intent-side-effects";
 import { tryCreateAdminClient } from "@/lib/supabase/admin";
 import type { Database, Deposit, Json } from "@/lib/supabase/types";
 import type {
@@ -604,7 +606,7 @@ export async function reconcileDepositRecord(
 
       if (queryResult.status === "paid") {
         const creditAmount = queryResult.amount ?? currentDeposit.amount;
-        const { error: creditError } = await admin.rpc(
+        const { data: creditData, error: creditError } = await admin.rpc(
           "credit_wallet_from_zalopay",
           {
             p_app_trans_id: currentDeposit.app_trans_id,
@@ -615,6 +617,24 @@ export async function reconcileDepositRecord(
         );
 
         if (!creditError) {
+          const creditRecord =
+            creditData &&
+            typeof creditData === "object" &&
+            !Array.isArray(creditData)
+              ? (creditData as Record<string, unknown>)
+              : null;
+
+          if (creditRecord?.already_paid !== true) {
+            await handleCheckoutIntentSideEffects(
+              creditRecord?.checkout_intent_outcome,
+              {
+                source: "ZaloPay Reconcile",
+                depositId: currentDeposit.id,
+                amount: creditAmount,
+              }
+            );
+          }
+
           const { data: paidRow } = await admin
             .from("deposits")
             .select("*")
@@ -652,6 +672,61 @@ export async function reconcileDepositRecord(
           } catch {
             currentDeposit = { ...currentDeposit, error_note: mismatchNote };
           }
+
+          let newlyRecorded = true;
+          const bankRef = String(
+            queryResult.zpTransId || currentDeposit.app_trans_id
+          );
+          try {
+            if (typeof (admin as { rpc?: unknown }).rpc === "function") {
+              const { data: recData } = await admin.rpc(
+                "record_unmatched_bank_transfer",
+                {
+                  p_provider: "zalopay",
+                  p_bank_ref: bankRef,
+                  p_amount: creditAmount,
+                  p_transfer_content: `ZaloPay ${currentDeposit.app_trans_id} (Yêu cầu: ${currentDeposit.amount}đ, Thực thu: ${creditAmount}đ)`,
+                  p_extracted_codes: [currentDeposit.app_trans_id],
+                  p_reason: "zalopay_amount_mismatch",
+                  p_matched_deposit_id: currentDeposit.id,
+                  p_matched_user_id: currentDeposit.user_id,
+                  p_raw_payload: (queryResult.raw ?? {}) as Json,
+                }
+              );
+              if (
+                recData &&
+                typeof recData === "object" &&
+                !Array.isArray(recData) &&
+                (recData as Record<string, unknown>).recorded === false
+              ) {
+                newlyRecorded = false;
+              }
+            }
+          } catch {
+            // Non-fatal fallback for lightweight mocks
+          }
+
+          if (newlyRecorded) {
+            try {
+              await dispatchAdminAlert({
+                kind: "deposit",
+                title: `ZaloPay thu tiền lệch mệnh giá (+${creditAmount.toLocaleString("vi-VN")} ₫)`,
+                lines: [
+                  `Mã GD: ${currentDeposit.app_trans_id} • Ref: ${bankRef}`,
+                  `Yêu cầu: ${currentDeposit.amount.toLocaleString("vi-VN")} ₫ • Thực thu: ${creditAmount.toLocaleString("vi-VN")} ₫`,
+                ],
+              });
+            } catch {
+              // Non-fatal alert failure
+            }
+          }
+
+          return {
+            deposit: currentDeposit,
+            action: "pending",
+            queried: true,
+            credited: false,
+          };
         }
       }
 

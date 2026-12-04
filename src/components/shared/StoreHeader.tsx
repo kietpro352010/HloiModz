@@ -24,6 +24,7 @@ import { usePathname } from "next/navigation";
 import { useState, type ReactNode } from "react";
 import { GlidingPillIndicator } from "@/components/motion/MotionPrimitives";
 import { AccountDropdownMenu } from "@/components/shared/AccountDropdownMenu";
+import { usePaletteAuth } from "@/components/shared/CommandPalette";
 import { useCartItemCount } from "@/lib/store/cart";
 import { useSavedProducts } from "@/lib/store/wishlist";
 
@@ -52,8 +53,13 @@ const PRIMARY_NAV_LINKS = [
 ] as const;
 
 const ACCOUNT_MOBILE_LINKS = [
+  { href: "/account", label: "Tài khoản", icon: User },
+  { href: "/deposit", label: "Ví & Nạp tiền", icon: Wallet },
+  { href: "/orders", label: "Đơn hàng & Key đã mua", icon: PackageCheck },
   { href: "/tickets", label: "Chat hỗ trợ", icon: LifeBuoy },
 ] as const;
+
+const AUTH_DEDUPED_HREFS = new Set(["/orders", "/deposit", "/account"]);
 
 function isExternalNavHref(href: string): boolean {
   try {
@@ -91,6 +97,11 @@ export function StoreHeader({
 }: StoreHeaderProps) {
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const pathname = usePathname();
+  const syncedAuth = usePaletteAuth();
+  const effectiveAuthenticated = isAuthenticated || syncedAuth.isAuthenticated;
+  const mobilePrimaryNavLinks = effectiveAuthenticated
+    ? PRIMARY_NAV_LINKS.filter((item) => !AUTH_DEDUPED_HREFS.has(item.href))
+    : PRIMARY_NAV_LINKS;
   const cartCount = useCartItemCount();
   const savedProducts = useSavedProducts();
   const savedCount = savedProducts.length;
@@ -118,7 +129,7 @@ export function StoreHeader({
   }
 
   return (
-    <header className="sticky top-0 z-30 border-b border-white/[0.08] bg-[var(--bg-primary)]/95 backdrop-blur-md print:hidden">
+    <header className="sticky top-0 z-50 border-b border-white/[0.08] bg-[var(--bg-primary)]/95 backdrop-blur-md print:hidden">
       <a
         href="#main-content"
         className="visually-hidden fixed top-3 left-3 z-50 rounded-xl bg-[var(--accent-solid)] px-4 py-2 text-xs font-semibold text-white shadow-lg"
@@ -130,7 +141,7 @@ export function StoreHeader({
         <div className="flex min-w-0 flex-1 items-center gap-2.5 lg:gap-5">
           <Link
             href="/"
-            className="inline-flex min-h-10 min-w-0 items-center gap-1.5 rounded-lg py-1 text-sm font-bold tracking-tight text-[var(--text-primary)] transition-colors hover:text-white sm:gap-2.5"
+            className="inline-flex min-h-10 min-w-0 items-center gap-1.5 rounded-lg py-1 text-sm font-bold tracking-tight text-[var(--text-primary)] transition-colors hover:text-white sm:shrink-0 sm:gap-2.5"
           >
             {safeLogoUrl ? (
               <span className="relative flex h-7 w-7 shrink-0 overflow-hidden rounded-lg border border-white/[0.1] bg-[var(--bg-secondary)] sm:h-8 sm:w-8">
@@ -282,7 +293,7 @@ export function StoreHeader({
             <>
               <Link
                 href="/login"
-                className="inline-flex h-10 shrink-0 whitespace-nowrap items-center rounded-lg bg-[var(--accent-solid)] px-2.5 text-xs font-semibold text-white transition hover:opacity-90 sm:hidden"
+                className="inline-flex h-10 w-[85px] shrink-0 whitespace-nowrap items-center justify-center rounded-lg bg-[var(--accent-solid)] px-2.5 text-xs font-semibold text-white transition hover:opacity-90 sm:hidden"
               >
                 Đăng nhập
               </Link>
@@ -324,7 +335,7 @@ export function StoreHeader({
         <nav
           id="store-mobile-nav"
           aria-label="Menu di động"
-          className="border-t border-white/[0.08] bg-[var(--bg-secondary)] px-4 py-3 lg:hidden"
+          className="scroll-panel relative z-50 max-h-[calc(100dvh-7.25rem)] overflow-y-auto overscroll-contain border-t border-white/[0.08] bg-[var(--bg-secondary)] px-4 py-3 lg:hidden"
         >
           <ul className="space-y-1">
             {hasGlobalBroadcast && (
@@ -370,7 +381,7 @@ export function StoreHeader({
                 )}
               </button>
             </li>
-            {PRIMARY_NAV_LINKS.map((item) => (
+            {mobilePrimaryNavLinks.map((item) => (
               <li key={item.href}>
                 <Link
                   href={item.href}

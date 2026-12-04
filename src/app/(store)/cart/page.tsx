@@ -32,7 +32,7 @@ async function CartPageContent() {
 export default function CartPage() {
   return (
     <div className="mx-auto max-w-6xl space-y-10 px-4 py-10 sm:px-6">
-      <Suspense fallback={<PageSectionSkeleton />}>
+      <Suspense fallback={<PageSectionSkeleton className="min-h-[440px] py-2" />}>
         <CartPageContent />
       </Suspense>
       <RecentlyViewedSection />

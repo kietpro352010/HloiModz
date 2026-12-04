@@ -664,6 +664,7 @@ export type Database = {
           reference_id: string | null;
           note: string;
           actor_id: string | null;
+          is_bonus?: boolean;
           created_at: string;
         };
         Insert: {
@@ -676,6 +677,7 @@ export type Database = {
           reference_id?: string | null;
           note?: string;
           actor_id?: string | null;
+          is_bonus?: boolean;
           created_at?: string;
         };
         Update: {
@@ -688,6 +690,7 @@ export type Database = {
           reference_id?: string | null;
           note?: string;
           actor_id?: string | null;
+          is_bonus?: boolean;
           created_at?: string;
         };
         Relationships: [
@@ -1617,8 +1620,15 @@ export type Database = {
           p_amount: number;
           p_user_note?: string;
           p_checkout_intent?: Json | null;
+          p_replace_deposit_id?: string | null;
         };
         Returns: Json;
+      };
+      is_owner_admin: {
+        Args: {
+          p_uid?: string;
+        };
+        Returns: boolean;
       };
       confirm_manual_deposit_transferred: {
         Args: {
@@ -1757,14 +1767,29 @@ export type Database = {
           p_target_user_id?: string | null;
           p_deposit_id?: string | null;
           p_note?: string;
+          p_ignore_matched_deposit?: boolean;
         };
         Returns: Json;
+      };
+      update_pending_deposit_checkout_intent: {
+        Args: {
+          p_deposit_id: string;
+          p_checkout_intent?: Json | null;
+        };
+        Returns: Json;
+      };
+      is_product_hwid_lock_enabled: {
+        Args: {
+          p_specs: Json | null;
+        };
+        Returns: boolean;
       };
       verify_license_key: {
         Args: {
           p_key_value: string;
           p_hwid_hash?: string | null;
           p_product_slug?: string | null;
+          p_product_id?: string | null;
         };
         Returns: Json;
       };

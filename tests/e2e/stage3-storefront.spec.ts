@@ -76,7 +76,12 @@ test.describe("Stage 3 — Theme Engine, Music Widget & Public Storefront Pages"
     await page.getByLabel("Sắp xếp").selectOption("price_asc");
     await page.getByRole("button", { name: "Lọc" }).click();
 
-    await page.waitForURL(/\/store\?/);
+    await page.waitForURL(
+      (url) =>
+        url.pathname === "/store" &&
+        url.searchParams.get("q") === "neon" &&
+        url.searchParams.get("sort") === "price_asc"
+    );
     const currentUrl = new URL(page.url());
     expect(currentUrl.pathname).toBe("/store");
     expect(currentUrl.searchParams.get("q")).toBe("neon");

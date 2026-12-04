@@ -31,6 +31,13 @@ export function AdminDailyAnnouncementCard({
   const [form, setForm] = useState<GlobalAnnouncementSettings>(
     initialAnnouncement
   );
+  const serializedInitial = JSON.stringify(initialAnnouncement);
+  const [prevSerializedInitial, setPrevSerializedInitial] =
+    useState(serializedInitial);
+  if (prevSerializedInitial !== serializedInitial) {
+    setPrevSerializedInitial(serializedInitial);
+    setForm(initialAnnouncement);
+  }
   const [expanded, setExpanded] = useState(false);
   const [feedback, setFeedback] = useState<{
     type: "success" | "error";

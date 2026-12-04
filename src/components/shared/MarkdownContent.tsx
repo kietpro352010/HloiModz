@@ -106,7 +106,7 @@ const markdownComponents: Components = {
       );
     }
     return (
-      <code className="rounded bg-white/10 px-1.5 py-0.5 font-mono text-xs text-[var(--accent-primary)]">
+      <code className="rounded bg-white/10 px-1.5 py-0.5 font-mono text-xs text-[var(--accent-text)]">
         {children}
       </code>
     );
@@ -124,7 +124,7 @@ const markdownComponents: Components = {
         href={safeHref}
         target={isExternal ? "_blank" : undefined}
         rel={isExternal ? "noopener noreferrer" : undefined}
-        className="font-medium text-[var(--accent-primary)] underline underline-offset-4 transition-colors hover:text-[var(--accent-secondary)]"
+        className="font-medium text-[var(--accent-text)] underline underline-offset-4 transition-colors hover:text-white"
       >
         {children}
       </a>

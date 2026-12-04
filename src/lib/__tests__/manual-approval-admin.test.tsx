@@ -222,33 +222,40 @@ describe("Manual approval workflow & simplified admin UI", () => {
     expect(settingsHtml).not.toContain("SePay / Casso");
   });
 
-  it("ensures storefront defaults, HeroLivePreview, and legacy upgrader reflect manual approval copy without 1-second claims", () => {
+  it("ensures storefront defaults, HeroLivePreview, and legacy upgrader reflect v12.1 24/7 auto-key + 08:00–23:00 service SLA copy", () => {
     const previewHtml = renderToStaticMarkup(
       React.createElement(HeroLivePreview)
     );
     expect(previewHtml).toContain("02 · Duyệt &amp; Giao Key");
-    expect(previewHtml).not.toContain("1 giây");
-    expect(previewHtml).not.toContain("24/7");
 
-    expect(JSON.stringify(DEFAULT_SITE_SETTINGS)).not.toContain("1 giây");
+    expect(DEFAULT_SITE_SETTINGS.hero.badge).toBe(
+      "Giao Key Tự Động 24/7 (< 1 Giây) · Hỗ Trợ Dịch Vụ 08:00–23:00"
+    );
+    expect(DEFAULT_SITE_SETTINGS.announcement.text).toContain(
+      "Giao Key Tự Động 24/7 (< 1 Giây)"
+    );
 
     const upgraded = parseSiteSettingsWithFallback({
       ...DEFAULT_SITE_SETTINGS,
       hero: {
         ...DEFAULT_SITE_SETTINGS.hero,
-        badge: "Giao Key Qua Ví · Hỗ Trợ 08:00–23:00",
+        badge: "Duyệt Thủ Công · 08:00–23:00",
         subtitle:
-          "Thanh toán bằng số dư ví để nhận License Key tự động sau 1 giây (24/7). Nạp chuyển khoản ngân hàng & dịch vụ kỹ thuật được trực duyệt khung 08:00–23:00 (GMT+7).",
+          "Thanh toán an toàn bằng số dư ví; quản trị viên trực duyệt nạp ví VietQR và bàn giao từng đơn hàng khung 08:00–23:00 (GMT+7).",
       },
       announcement: {
         ...DEFAULT_SITE_SETTINGS.announcement,
         badge: "KHO KEY BẢN QUYỀN",
-        text: "Mua bằng số dư ví giao Key tự động 24/7 · Nạp ví qua VietQR ngân hàng kèm mã đơn (08:00–23:00)",
+        text: "Thanh toán bằng số dư ví · Nạp ví VietQR kèm mã đơn · Admin trực duyệt & bàn giao 08:00–23:00",
       },
     });
-    expect(upgraded.hero.badge).toBe("Duyệt Thủ Công · 08:00–23:00");
-    expect(upgraded.hero.subtitle).not.toContain("1 giây");
-    expect(upgraded.announcement.text).not.toContain("24/7");
+    expect(upgraded.hero.badge).toBe(
+      "Giao Key Tự Động 24/7 (< 1 Giây) · Hỗ Trợ Dịch Vụ 08:00–23:00"
+    );
+    expect(upgraded.hero.subtitle).toBe(DEFAULT_SITE_SETTINGS.hero.subtitle);
+    expect(upgraded.announcement.text).toBe(
+      DEFAULT_SITE_SETTINGS.announcement.text
+    );
   });
 });
 

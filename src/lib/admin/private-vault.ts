@@ -1,82 +1,35 @@
 import "server-only";
 import { tryCreateAdminClient } from "@/lib/supabase/admin";
-import { getPublicSupabaseEnv, normalizeSupabaseUrl } from "@/lib/supabase/url";
+import { normalizeSupabaseUrl } from "@/lib/supabase/url";
 import {
   classifySingleDeliveredItem,
   encodeStructuredDeliveryPayload,
   formatFileLineToken,
   parseStructuredDeliveryPayload,
 } from "@/lib/utils/delivery-payload";
+import {
+  buildPrivateVaultReferenceUrl,
+  extractPrivateVaultObjectPath as extractUnifiedPrivateVaultObjectPath,
+  signPrivateVaultAssetUrl,
+} from "@/lib/utils/private-vault";
 
-const PRIVATE_VAULT_MARKER = "/private-vault/";
 const PUBLIC_MEDIA_MARKER = "/storage/v1/object/public/public-media/";
 const MUSIC_BUCKET_MARKER = "/storage/v1/object/public/music/";
 
-export function buildCanonicalPrivateVaultUrl(objectPath: string): string | null {
-  const cleanPath = objectPath.replace(/^\/+/, "").trim();
-  if (!cleanPath || cleanPath.includes("..")) return null;
-  const env = getPublicSupabaseEnv();
-  if (!env) return null;
-  try {
-    const origin = new URL(env.url).origin;
-    return `${origin}/storage/v1/object/authenticated/private-vault/${cleanPath}`;
-  } catch {
-    return null;
-  }
+export function buildCanonicalPrivateVaultUrl(
+  objectPath: string,
+  configuredSupabaseUrl: string | null | undefined = process.env
+    .NEXT_PUBLIC_SUPABASE_URL
+): string | null {
+  return buildPrivateVaultReferenceUrl(objectPath, configuredSupabaseUrl);
 }
 
 export function extractPrivateVaultObjectPath(
-  rawUrl: string | null | undefined
+  rawUrl: string | null | undefined,
+  configuredSupabaseUrl: string | null | undefined = process.env
+    .NEXT_PUBLIC_SUPABASE_URL
 ): string | null {
-  if (!rawUrl) return null;
-  const trimmed = rawUrl.trim();
-  if (!trimmed) return null;
-
-  let pathname = trimmed;
-  if (trimmed.startsWith("http://") || trimmed.startsWith("https://")) {
-    try {
-      const parsed = new URL(trimmed);
-      const normalizedOwnOrigin = normalizeSupabaseUrl(
-        process.env.NEXT_PUBLIC_SUPABASE_URL
-      );
-      const isLocalDev =
-        process.env.NODE_ENV !== "production" &&
-        (parsed.hostname === "127.0.0.1" || parsed.hostname === "localhost") &&
-        parsed.port === "54321";
-      if (
-        normalizedOwnOrigin &&
-        parsed.origin.toLowerCase() !== normalizedOwnOrigin.toLowerCase() &&
-        !isLocalDev
-      ) {
-        return null;
-      }
-      pathname = parsed.pathname;
-    } catch {
-      return null;
-    }
-  } else {
-    pathname = trimmed.split("?")[0]?.split("#")[0] ?? "";
-  }
-
-  let rawSegment = "";
-  const idx = pathname.indexOf(PRIVATE_VAULT_MARKER);
-  if (idx >= 0) {
-    rawSegment = pathname.slice(idx + PRIVATE_VAULT_MARKER.length);
-  } else if (pathname.startsWith("private-vault/")) {
-    rawSegment = pathname.slice("private-vault/".length);
-  } else {
-    return null;
-  }
-
-  try {
-    const decoded = decodeURIComponent(rawSegment).replace(/^\/+/, "").trim();
-    if (!decoded || decoded.includes("..") || decoded.includes("\\")) {
-      return null;
-    }
-    return decoded;
-  } catch {
-    return null;
-  }
+  return extractUnifiedPrivateVaultObjectPath(rawUrl, configuredSupabaseUrl);
 }
 
 export async function signPrivateVaultUrl(
@@ -84,31 +37,10 @@ export async function signPrivateVaultUrl(
   options?: { expiresInSeconds?: number; downloadFileName?: string }
 ): Promise<string | null> {
   if (!rawUrl) return null;
-  const objectPath = extractPrivateVaultObjectPath(rawUrl);
-  if (!objectPath) {
-    return rawUrl;
-  }
-
-  const admin = tryCreateAdminClient();
-  if (!admin) {
-    return rawUrl;
-  }
-
-  const expiresIn = options?.expiresInSeconds ?? 3600;
-  const { data, error } = await admin.storage
-    .from("private-vault")
-    .createSignedUrl(
-      objectPath,
-      expiresIn,
-      options?.downloadFileName
-        ? { download: options.downloadFileName }
-        : undefined
-    );
-
-  if (error || !data?.signedUrl) {
-    return rawUrl;
-  }
-  return data.signedUrl;
+  return signPrivateVaultAssetUrl(rawUrl, {
+    expiresInSec: options?.expiresInSeconds,
+    downloadFileName: options?.downloadFileName,
+  });
 }
 
 export async function signAdminDeliveryNoteForView(
@@ -203,14 +135,40 @@ function extractBucketObjectPath(
     const parsed = trimmed.startsWith("/")
       ? new URL(trimmed, "https://local.invalid")
       : new URL(trimmed);
-    const idx = parsed.pathname.indexOf(marker);
+    if (!trimmed.startsWith("/")) {
+      const normalizedOwnOrigin = normalizeSupabaseUrl(
+        process.env.NEXT_PUBLIC_SUPABASE_URL
+      );
+      const isLocalDev =
+        process.env.NODE_ENV !== "production" &&
+        (parsed.hostname === "127.0.0.1" || parsed.hostname === "localhost") &&
+        parsed.port === "54321";
+      if (
+        normalizedOwnOrigin &&
+        parsed.origin.toLowerCase() !== normalizedOwnOrigin.toLowerCase() &&
+        !isLocalDev
+      ) {
+        return null;
+      }
+    }
+    const decodedPathname = decodeURIComponent(parsed.pathname);
+    if (decodedPathname.includes("%")) {
+      return null;
+    }
+    const idx = decodedPathname.toLowerCase().indexOf(marker.toLowerCase());
     if (idx < 0) return null;
-    const objectPath = decodeURIComponent(
-      parsed.pathname.slice(idx + marker.length)
-    )
+    const objectPath = decodedPathname
+      .slice(idx + marker.length)
       .replace(/^\/+/, "")
       .trim();
-    if (!objectPath || objectPath.includes("..") || objectPath.includes("\\")) {
+    if (
+      !objectPath ||
+      objectPath.includes("%") ||
+      objectPath.includes("..") ||
+      objectPath.includes("\\") ||
+      objectPath.includes("//") ||
+      /[\u0000-\u001F\u007F]/.test(objectPath)
+    ) {
       return null;
     }
     return objectPath;

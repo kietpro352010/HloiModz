@@ -43,6 +43,9 @@ function describeProductAvailability(product: ProductPublic): string {
   if (product.available_keys > 0) {
     return `Giao tự động 24/7 · Còn ${product.available_keys} key`;
   }
+  if (product.in_stock) {
+    return "Giao tự động 24/7 (Còn hàng)";
+  }
   return product.allow_preorder ? "Nhận đặt trước" : "Tạm hết hàng";
 }
 
@@ -68,7 +71,7 @@ export async function GET(request?: Request): Promise<Response> {
   const baseUrl = resolveRequestBaseUrl(request);
   const abs = (pathname: string) => buildAbsoluteUrlForBase(baseUrl, pathname);
   const allVisibleProducts = statusSnapshot.products.filter(
-    (p) => !p.hide_from_store_grid
+    (p) => !p.hide_from_store_grid && !p.is_demo
   );
   const highlightedProducts = allVisibleProducts.slice(0, 24);
   const workingCount = allVisibleProducts.filter(
@@ -146,6 +149,15 @@ export async function GET(request?: Request): Promise<Response> {
       lines.push("");
     }
   }
+
+  lines.push("## Optional");
+  lines.push(
+    `- [Full AI Product & Pricing Index](${abs("/llms-full.txt")}): Toàn bộ sản phẩm công khai, bậc giá mua sỉ, Flash Sale & hướng dẫn kỹ thuật`
+  );
+  lines.push(
+    `- [XML Sitemap](${abs("/sitemap.xml")}): Danh mục URL chuẩn lập chỉ mục tự động`
+  );
+  lines.push("");
 
   return new Response(lines.join("\n"), {
     status: 200,

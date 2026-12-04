@@ -286,7 +286,7 @@ function FallbackSlotArtwork({
       )}
 
       {isLottiePreview && (
-        <span className="absolute right-3 bottom-3 inline-flex items-center gap-1 rounded-lg border border-[var(--accent-primary)]/40 bg-[var(--bg-primary)]/90 px-2 py-0.5 font-mono text-[10px] font-semibold uppercase text-violet-200">
+        <span className="absolute right-3 bottom-3 inline-flex items-center gap-1 rounded-lg border border-[var(--accent-primary)]/40 bg-[var(--bg-primary)]/90 px-2 py-0.5 font-mono text-[10px] font-semibold uppercase text-[var(--accent-text)]">
           Lottie
         </span>
       )}
@@ -346,7 +346,7 @@ function ShowcaseAudioControl({
   }, [playing, src, sourceId]);
 
   return (
-    <div className="absolute top-2.5 right-2.5 z-20 flex items-center gap-1.5">
+    <div className="absolute right-2.5 bottom-2.5 z-20 flex items-center gap-1.5">
       <audio ref={audioRef} src={src} preload="none" loop className="block hidden" />
       <button
         type="button"
@@ -787,7 +787,7 @@ export function HeroShowcase({
                 )}
 
                 {showClickToPlayVideoButton && (
-                  <div className="absolute top-2.5 right-2.5 z-20">
+                  <div className="absolute right-2.5 bottom-2.5 z-20">
                     <button
                       type="button"
                       onClick={() =>
@@ -806,7 +806,7 @@ export function HeroShowcase({
                 )}
 
                 {hasVideoLoop && (
-                  <div className="absolute top-2.5 right-2.5 z-20 flex items-center gap-1.5">
+                  <div className="absolute right-2.5 bottom-2.5 z-20 flex items-center gap-1.5">
                     {slot.media_type === "video" && (
                       <button
                         type="button"

@@ -65,21 +65,27 @@ async function MemberTicketsContent({
       .range(initialRange.from, initialRange.to),
     supabase
       .from("orders")
-      .select("id, order_code, total_amount, created_at, product_snapshot")
+      .select(
+        "id, order_code, status, total_amount, created_at, product_snapshot"
+      )
       .eq("user_id", ctx.userId)
       .order("created_at", { ascending: false })
       .limit(30),
     requestedOrderId && UUID_REGEX.test(requestedOrderId)
       ? supabase
           .from("orders")
-          .select("id, order_code, total_amount, created_at, product_snapshot")
+          .select(
+            "id, order_code, status, total_amount, created_at, product_snapshot"
+          )
           .eq("id", requestedOrderId)
           .eq("user_id", ctx.userId)
           .maybeSingle()
       : requestedOrderCode
         ? supabase
             .from("orders")
-            .select("id, order_code, total_amount, created_at, product_snapshot")
+            .select(
+              "id, order_code, status, total_amount, created_at, product_snapshot"
+            )
             .eq("order_code", requestedOrderCode)
             .eq("user_id", ctx.userId)
             .maybeSingle()
@@ -98,22 +104,14 @@ async function MemberTicketsContent({
   const totalCount = ticketsRes.count ?? 0;
   const pagination = getPaginationRange(rawPage, DEFAULT_PAGE_SIZE, totalCount);
 
-  const mergedOrdersMap = new Map<
-    string,
-    {
-      id: string;
-      order_code: string;
-      total_amount: number;
-      created_at: string;
-      productName: string;
-    }
-  >();
+  const mergedOrdersMap = new Map<string, MemberTicketOrderOption>();
 
   if (explicitOrderRes.data) {
     const eo = explicitOrderRes.data;
     mergedOrdersMap.set(eo.id, {
       id: eo.id,
       order_code: eo.order_code,
+      status: eo.status,
       total_amount: eo.total_amount,
       created_at: eo.created_at,
       productName: parseProductSnapshot(eo.product_snapshot).name,
@@ -125,6 +123,7 @@ async function MemberTicketsContent({
       mergedOrdersMap.set(o.id, {
         id: o.id,
         order_code: o.order_code,
+        status: o.status,
         total_amount: o.total_amount,
         created_at: o.created_at,
         productName: parseProductSnapshot(o.product_snapshot).name,
@@ -169,6 +168,10 @@ async function MemberTicketsContent({
       : null,
   }));
 
+  const requestedIntent = readParam(params, "intent");
+  const requestedKeyId = readParam(params, "keyId");
+  const requestedKeyIndex = readParam(params, "keyIndex");
+
   return (
     <div className="space-y-6">
       <MemberTicketsClient
@@ -177,9 +180,9 @@ async function MemberTicketsContent({
         totalCount={totalCount}
         initialOrderId={requestedOrderId}
         initialOrderCode={requestedOrderCode}
-        initialIntent={readParam(params, "intent")}
-        initialKeyId={readParam(params, "keyId")}
-        initialKeyIndex={readParam(params, "keyIndex")}
+        initialIntent={requestedIntent}
+        initialKeyId={requestedKeyId}
+        initialKeyIndex={requestedKeyIndex}
       />
 
       {totalCount > DEFAULT_PAGE_SIZE && (
@@ -189,6 +192,13 @@ async function MemberTicketsContent({
           totalItems={totalCount}
           pageSize={DEFAULT_PAGE_SIZE}
           basePath="/tickets"
+          queryParams={{
+            orderId: requestedOrderId || undefined,
+            orderCode: requestedOrderCode || undefined,
+            intent: requestedIntent || undefined,
+            keyId: requestedKeyId || undefined,
+            keyIndex: requestedKeyIndex || undefined,
+          }}
         />
       )}
     </div>

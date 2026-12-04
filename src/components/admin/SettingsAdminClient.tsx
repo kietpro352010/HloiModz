@@ -20,7 +20,7 @@ import {
 import Image from "next/image";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useState, useTransition } from "react";
+import { useEffect, useState, useTransition } from "react";
 import {
   saveGeneralSettingsAction,
   savePrivateAlertSettingsAction,
@@ -132,6 +132,17 @@ export function SettingsAdminClient({
   const [pendingTabSwitch, setPendingTabSwitch] = useState<SettingsTabKey | null>(
     null
   );
+  const hasUnsavedChanges = generalDirty || alertsDirty;
+
+  useEffect(() => {
+    if (!hasUnsavedChanges || typeof window === "undefined") return;
+    const handleBeforeUnload = (e: BeforeUnloadEvent) => {
+      e.preventDefault();
+      e.returnValue = "";
+    };
+    window.addEventListener("beforeunload", handleBeforeUnload);
+    return () => window.removeEventListener("beforeunload", handleBeforeUnload);
+  }, [hasUnsavedChanges]);
 
   const [storeName, setStoreName] = useState(initialSettings.store_name);
   const [storeTagline, setStoreTagline] = useState(

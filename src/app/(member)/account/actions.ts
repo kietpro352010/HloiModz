@@ -190,25 +190,27 @@ export async function changePasswordAction(
       },
     });
 
-    const { data: verifyData, error: verifyError } =
-      await verifierClient.auth.signInWithPassword({
-        email: ctx.email,
-        password: parsed.data.currentPassword,
-      });
+    try {
+      const { data: verifyData, error: verifyError } =
+        await verifierClient.auth.signInWithPassword({
+          email: ctx.email,
+          password: parsed.data.currentPassword,
+        });
 
-    if (verifyError || !verifyData.user) {
-      return {
-        ok: false,
-        message: "Mật khẩu hiện tại không chính xác.",
-        fieldErrors: {
-          currentPassword: ["Mật khẩu hiện tại không chính xác."],
-        },
-      };
+      if (verifyError || !verifyData.user) {
+        return {
+          ok: false,
+          message: "Mật khẩu hiện tại không chính xác.",
+          fieldErrors: {
+            currentPassword: ["Mật khẩu hiện tại không chính xác."],
+          },
+        };
+      }
+    } finally {
+      await verifierClient.auth
+        .signOut({ scope: "local" })
+        .catch(() => undefined);
     }
-
-    await verifierClient.auth
-      .signOut({ scope: "local" })
-      .catch(() => undefined);
 
     const supabase = await tryCreateClient();
     if (!supabase) {

@@ -155,6 +155,7 @@ export function FloatingSocialDock({
   const [launcherOpen, setLauncherOpen] = useState(false);
   const [isOnline, setIsOnline] = useState<boolean | null>(null);
   const containerRef = useRef<HTMLElement | null>(null);
+  const fabButtonRef = useRef<HTMLButtonElement | null>(null);
 
   useEffect(() => {
     const updateTimer = window.setTimeout(() => {
@@ -175,6 +176,9 @@ export function FloatingSocialDock({
     const handleKeyDown = (event: KeyboardEvent) => {
       if (event.key === "Escape") {
         setLauncherOpen(false);
+        requestAnimationFrame(() => {
+          fabButtonRef.current?.focus();
+        });
       }
     };
     const handleOutsideClick = (event: MouseEvent) => {
@@ -249,19 +253,24 @@ export function FloatingSocialDock({
   ];
 
   const hasTelegram = isSafeExternalHref(telegramUrl);
+  const isProductDetailRoute = Boolean(
+    pathname?.startsWith("/store/") && pathname !== "/store"
+  );
 
   return (
     <aside
       ref={containerRef}
       aria-label="Trung tâm hỗ trợ nhanh & Cộng đồng"
       data-testid="floating-social-dock"
-      className="fixed right-3 bottom-3 z-40 flex flex-col items-end gap-2 pb-[env(safe-area-inset-bottom)] sm:right-5 sm:bottom-5 print:hidden"
+      className={`fixed right-3 ${
+        isProductDetailRoute ? "bottom-[4.75rem]" : "bottom-3"
+      } z-40 flex max-h-[calc(100dvh-1.5rem)] flex-col items-end gap-2 pb-[env(safe-area-inset-bottom)] sm:right-5 sm:bottom-5 print:hidden`}
     >
       {launcherOpen && (
         <div
           role="dialog"
           aria-label="Hỗ trợ khách hàng & Giờ trực"
-          className="w-72 rounded-2xl border border-white/15 bg-[var(--bg-secondary)]/95 p-4 text-xs shadow-2xl shadow-black/80 backdrop-blur-md"
+          className="scroll-panel max-h-[calc(100dvh-6.5rem)] w-[min(18rem,calc(100vw-1.5rem))] overflow-y-auto overscroll-contain rounded-2xl border border-white/15 bg-[var(--bg-secondary)]/95 p-4 text-xs shadow-2xl shadow-black/80 backdrop-blur-md"
         >
           <div className="flex items-start justify-between gap-2 border-b border-white/10 pb-2.5">
             <div>
@@ -286,9 +295,14 @@ export function FloatingSocialDock({
             </div>
             <button
               type="button"
-              onClick={() => setLauncherOpen(false)}
+              onClick={() => {
+                setLauncherOpen(false);
+                requestAnimationFrame(() => {
+                  fabButtonRef.current?.focus();
+                });
+              }}
               aria-label="Đóng bảng hỗ trợ nhanh"
-              className="inline-flex h-8 w-8 items-center justify-center rounded-lg text-slate-400 hover:bg-white/10 hover:text-white"
+              className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-lg text-slate-400 hover:bg-white/10 hover:text-white sm:h-9 sm:w-9"
             >
               <X className="h-4 w-4" aria-hidden="true" />
             </button>
@@ -298,7 +312,7 @@ export function FloatingSocialDock({
             <Link
               href="/tickets"
               onClick={() => setLauncherOpen(false)}
-              className="flex min-h-10 items-center justify-between rounded-xl border border-[var(--accent-primary)]/40 bg-[var(--accent-primary)]/15 px-3 py-2 font-semibold text-violet-100 transition hover:bg-[var(--accent-primary)]/25"
+              className="flex min-h-10 items-center justify-between rounded-xl border border-[var(--accent-primary)]/40 bg-[var(--accent-primary)]/15 px-3 py-2 font-semibold text-zinc-100 transition hover:bg-[var(--accent-primary)]/25"
             >
               <span className="inline-flex items-center gap-2">
                 <LifeBuoy className="h-3.5 w-3.5 text-[var(--accent-text)]" aria-hidden="true" />
@@ -386,12 +400,13 @@ export function FloatingSocialDock({
 
       {/* Compact Floating Action Button (FAB) */}
       <button
+        ref={fabButtonRef}
         type="button"
         onClick={() => setLauncherOpen((v) => !v)}
         aria-expanded={launcherOpen}
         aria-label="Mở bảng hỗ trợ trực tuyến & chống giả mạo"
         title="Trung tâm hỗ trợ nhanh"
-        className="relative inline-flex h-11 w-11 items-center justify-center gap-2 rounded-full border border-[var(--accent-primary)]/45 bg-[var(--bg-secondary)]/95 text-xs font-semibold text-violet-100 shadow-[0_10px_28px_rgba(0,0,0,0.65)] backdrop-blur-md transition hover:border-[var(--accent-primary)] hover:bg-[var(--bg-secondary)] sm:h-10 sm:w-auto sm:px-3.5"
+        className="relative inline-flex h-11 w-11 items-center justify-center gap-2 rounded-full border border-[var(--accent-primary)]/45 bg-[var(--bg-secondary)]/95 text-xs font-semibold text-zinc-100 shadow-[0_10px_28px_rgba(0,0,0,0.65)] backdrop-blur-md transition hover:border-[var(--accent-primary)] hover:bg-[var(--bg-secondary)] sm:h-10 sm:w-auto sm:px-3.5"
       >
         <span
           aria-hidden="true"

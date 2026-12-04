@@ -362,6 +362,38 @@ export async function peekRateLimit(
     };
   }
 
+  if (isUpstashConfigured()) {
+    try {
+      const limiter = getUpstashLimiter(preset);
+      if (typeof limiter.getRemaining === "function") {
+        const rem = await limiter.getRemaining(scopedKey);
+        const remaining = Math.max(0, Math.floor(rem.remaining));
+        const effectiveLimit =
+          typeof rem.limit === "number" && rem.limit > 0
+            ? rem.limit
+            : preset.limit;
+        const allowed = remaining > 0;
+        const resetAt =
+          typeof rem.reset === "number" && Number.isFinite(rem.reset)
+            ? new Date(rem.reset)
+            : fallbackReset;
+        return syncL2ResultToL1(
+          scopedKey,
+          { limit: effectiveLimit, windowSeconds: preset.windowSeconds },
+          {
+            allowed,
+            remaining,
+            resetAt,
+            source: "upstash",
+          },
+          nowMs
+        );
+      }
+    } catch {
+      // Fall through to Postgres / L1 fallback if Upstash is temporarily unreachable
+    }
+  }
+
   const admin = tryCreateAdminClient();
   if (admin && typeof admin.from === "function") {
     try {

@@ -41,7 +41,7 @@ describe("Render root entrypoint (index.js) & Supabase URL Resilience", () => {
     };
 
     expect(pkg.main).toBe("index.js");
-    expect(pkg.scripts?.start).toBe("next start");
+    expect(pkg.scripts?.start).toBe("node --max-old-space-size=384 index.js");
     expect(fs.existsSync(path.join(ROOT, "index.js"))).toBe(true);
   });
 

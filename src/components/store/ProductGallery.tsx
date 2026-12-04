@@ -104,7 +104,7 @@ export function ProductGallery({
                   aria-label={`${productName} — video xem trước`}
                   className="h-full w-full object-contain"
                 />
-                <span className="pointer-events-none absolute top-3 left-3 z-10 inline-flex items-center gap-1 rounded-full border border-white/15 bg-zinc-950/80 px-2.5 py-0.5 text-[11px] font-semibold text-violet-200 backdrop-blur-md">
+                <span className="pointer-events-none absolute top-3 left-3 z-10 inline-flex items-center gap-1 rounded-full border border-white/15 bg-zinc-950/80 px-2.5 py-0.5 text-[11px] font-semibold text-[var(--accent-text)] backdrop-blur-md">
                   <Video className="h-3 w-3 text-[var(--accent-primary)]" aria-hidden="true" />
                   <span>Video xem trước</span>
                 </span>
@@ -243,7 +243,7 @@ export function ProductGallery({
                     />
                   )}
                   {item.kind === "video" ? (
-                    <span className="flex h-full w-full flex-col items-center justify-center gap-1 bg-zinc-900/95 text-violet-200">
+                    <span className="flex h-full w-full flex-col items-center justify-center gap-1 bg-zinc-900/95 text-[var(--accent-text)]">
                       <Play className="h-4 w-4 fill-current text-[var(--accent-primary)]" aria-hidden="true" />
                       <span className="font-mono text-[10px] font-semibold uppercase">Video</span>
                     </span>
@@ -290,7 +290,7 @@ export function ProductGallery({
                 type="button"
                 onClick={closeLightbox}
                 aria-label="Đóng trình xem media"
-                className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-white/10 bg-white/5 text-zinc-300 transition hover:border-white/25 hover:text-white"
+                className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border border-white/10 bg-white/5 text-zinc-300 transition hover:border-white/25 hover:text-white sm:h-9 sm:w-9"
               >
                 <X className="h-4 w-4" aria-hidden="true" />
               </button>
@@ -355,7 +355,7 @@ export function ProductGallery({
                       }`}
                     >
                       {item.kind === "video" ? (
-                        <span className="flex h-full w-full items-center justify-center gap-1 bg-zinc-900 text-violet-200">
+                        <span className="flex h-full w-full items-center justify-center gap-1 bg-zinc-900 text-[var(--accent-text)]">
                           <Play className="h-3.5 w-3.5 fill-current text-[var(--accent-primary)]" aria-hidden="true" />
                           <span className="font-mono text-[10px]">Video</span>
                         </span>

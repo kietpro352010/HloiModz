@@ -2,6 +2,10 @@
 
 import { AlertTriangle, X } from "lucide-react";
 import { useEffect, useId, useRef, type ReactNode } from "react";
+import {
+  AdminFeedbackBanner,
+  type AdminFeedbackState,
+} from "@/components/admin/AdminFeedbackBanner";
 
 export interface AdminDialogProps {
   open: boolean;
@@ -10,6 +14,8 @@ export interface AdminDialogProps {
   subtitle?: ReactNode;
   maxWidthClassName?: string;
   disableBackdropClose?: boolean;
+  feedback?: AdminFeedbackState | null;
+  onDismissFeedback?: () => void;
   children: ReactNode;
   footer?: ReactNode;
 }
@@ -26,14 +32,18 @@ export function AdminDialog({
   subtitle,
   maxWidthClassName = "max-w-lg",
   disableBackdropClose = false,
+  feedback = null,
+  onDismissFeedback,
   children,
   footer,
 }: AdminDialogProps) {
   const dialogRef = useRef<HTMLDialogElement | null>(null);
   const titleId = useId();
   const previousFocusRef = useRef<HTMLElement | null>(null);
+  const pointerDownOnBackdropRef = useRef(false);
 
   useEffect(() => {
+    pointerDownOnBackdropRef.current = false;
     const dialog = dialogRef.current;
     if (!dialog) return;
 
@@ -67,8 +77,17 @@ export function AdminDialog({
           onClose();
         }
       }}
+      onPointerDown={(e) => {
+        pointerDownOnBackdropRef.current = e.target === dialogRef.current;
+      }}
       onClick={(e) => {
-        if (!disableBackdropClose && e.target === dialogRef.current) {
+        const startedOnBackdrop = pointerDownOnBackdropRef.current;
+        pointerDownOnBackdropRef.current = false;
+        if (
+          !disableBackdropClose &&
+          startedOnBackdrop &&
+          e.target === dialogRef.current
+        ) {
           onClose();
         }
       }}
@@ -99,6 +118,16 @@ export function AdminDialog({
           {children}
         </div>
 
+        {feedback && (
+          <div className="border-t border-white/10 bg-zinc-950/95 px-5 py-2.5">
+            <AdminFeedbackBanner
+              feedback={feedback}
+              onDismiss={onDismissFeedback}
+              inlineOnly
+            />
+          </div>
+        )}
+
         {footer && (
           <div className="flex flex-wrap items-center justify-end gap-2 border-t border-white/10 bg-zinc-950/95 px-5 py-3.5">
             {footer}
@@ -119,6 +148,8 @@ export interface AdminConfirmDialogProps {
   cancelLabel?: string;
   tone?: "danger" | "warning" | "primary";
   isPending?: boolean;
+  feedback?: AdminFeedbackState | null;
+  onDismissFeedback?: () => void;
   children?: ReactNode;
 }
 
@@ -132,6 +163,8 @@ export function AdminConfirmDialog({
   cancelLabel = "Hủy bỏ",
   tone = "danger",
   isPending = false,
+  feedback = null,
+  onDismissFeedback,
   children,
 }: AdminConfirmDialogProps) {
   const toneButtonClass =
@@ -147,6 +180,8 @@ export function AdminConfirmDialog({
       onClose={onClose}
       disableBackdropClose={isPending}
       maxWidthClassName="max-w-md"
+      feedback={feedback}
+      onDismissFeedback={onDismissFeedback}
       title={
         <span className="inline-flex items-center gap-2">
           <AlertTriangle

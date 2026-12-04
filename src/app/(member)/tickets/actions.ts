@@ -7,6 +7,11 @@ import { tryCreateClient } from "@/lib/supabase/server";
 import type { TicketStatus } from "@/lib/supabase/types";
 import { runAfterResponse } from "@/lib/utils/after-response";
 import { mapRpcErrorToVietnamese } from "@/lib/utils/errors";
+import {
+  buildPrivateVaultReferenceUrl,
+  extractOwnedTicketVaultPath,
+  extractPrivateVaultObjectPath,
+} from "@/lib/utils/private-vault";
 import { checkRateLimit } from "@/lib/utils/rate-limit";
 import {
   TICKET_CATEGORY_LABELS,
@@ -37,6 +42,59 @@ function safeRevalidateTicketPaths(ticketId?: string): void {
   } catch {
     // Ignore outside Next.js request context
   }
+}
+
+function resolveSanitizedMemberTicketAttachment(
+  rawUrl: string | null | undefined,
+  userId: string
+): { ok: true; url: string | null } | { ok: false; error: string } {
+  if (!rawUrl) {
+    return { ok: true, url: null };
+  }
+  if (/[\u0000-\u001F\u007F\\]/.test(rawUrl)) {
+    return {
+      ok: false,
+      error: "Đường dẫn ảnh đính kèm chứa ký tự không hợp lệ.",
+    };
+  }
+  let decoded = rawUrl;
+  try {
+    decoded = decodeURIComponent(rawUrl);
+  } catch {
+    return {
+      ok: false,
+      error: "Đường dẫn ảnh đính kèm không hợp lệ.",
+    };
+  }
+  const pointsToPrivateVault =
+    extractPrivateVaultObjectPath(rawUrl) !== null ||
+    /\/private-vault(?:\/|$)/i.test(decoded);
+  if (!pointsToPrivateVault) {
+    return { ok: true, url: rawUrl };
+  }
+  if (decoded.includes("%")) {
+    return {
+      ok: false,
+      error:
+        "Ảnh đính kèm két bảo mật không thuộc quyền sở hữu của tài khoản bạn.",
+    };
+  }
+  const ownedPath = extractOwnedTicketVaultPath(rawUrl, userId);
+  if (!ownedPath || ownedPath.includes("%")) {
+    return {
+      ok: false,
+      error:
+        "Ảnh đính kèm két bảo mật không thuộc quyền sở hữu của tài khoản bạn.",
+    };
+  }
+  const canonicalUrl = buildPrivateVaultReferenceUrl(ownedPath);
+  if (!canonicalUrl) {
+    return {
+      ok: false,
+      error: "Không thể chuẩn hóa đường dẫn ảnh đính kèm két bảo mật.",
+    };
+  }
+  return { ok: true, url: canonicalUrl };
 }
 
 export async function createTicketAction(
@@ -72,6 +130,17 @@ export async function createTicketAction(
     };
   }
 
+  const sanitizedAttachment = resolveSanitizedMemberTicketAttachment(
+    parsed.data.attachmentUrl,
+    userId
+  );
+  if (!sanitizedAttachment.ok) {
+    return {
+      ok: false,
+      error: sanitizedAttachment.error,
+    };
+  }
+
   const supabase = await tryCreateClient();
   if (!supabase) {
     return {
@@ -85,7 +154,7 @@ export async function createTicketAction(
     p_subject: parsed.data.subject,
     p_message: parsed.data.message,
     p_order_id: parsed.data.orderId,
-    p_attachment_url: parsed.data.attachmentUrl,
+    p_attachment_url: sanitizedAttachment.url,
   });
 
   if (error) {
@@ -155,6 +224,17 @@ export async function replyTicketAction(
     };
   }
 
+  const sanitizedReplyAttachment = resolveSanitizedMemberTicketAttachment(
+    parsed.data.attachmentUrl,
+    userId
+  );
+  if (!sanitizedReplyAttachment.ok) {
+    return {
+      ok: false,
+      error: sanitizedReplyAttachment.error,
+    };
+  }
+
   const supabase = await tryCreateClient();
   if (!supabase) {
     return {
@@ -166,7 +246,7 @@ export async function replyTicketAction(
   const { data, error } = await supabase.rpc("reply_support_ticket", {
     p_ticket_id: parsed.data.ticketId,
     p_message: parsed.data.message,
-    p_attachment_url: parsed.data.attachmentUrl,
+    p_attachment_url: sanitizedReplyAttachment.url,
   });
 
   if (error) {
@@ -201,13 +281,26 @@ export async function replyTicketAction(
 export async function setMyTicketStatusAction(
   input: SetTicketStatusInput
 ): Promise<TicketMutationResult> {
+  let userId: string;
+  let username: string;
   try {
-    await requireUser();
+    const ctx = await requireUser();
+    userId = ctx.userId;
+    username = ctx.username || "member";
   } catch (err) {
     if (err instanceof AuthorizationError) {
       return { ok: false, error: err.message };
     }
     return { ok: false, error: "Vui lòng đăng nhập để cập nhật ticket." };
+  }
+
+  const rl = await checkRateLimit("purchase", `ticket-status:${userId}`);
+  if (!rl.allowed) {
+    return {
+      ok: false,
+      error:
+        "Bạn cập nhật trạng thái ticket quá nhanh. Vui lòng thử lại sau giây lát.",
+    };
   }
 
   const parsed = setTicketStatusSchema.safeParse(input);
@@ -234,6 +327,19 @@ export async function setMyTicketStatusAction(
 
   if (error) {
     return { ok: false, error: mapRpcErrorToVietnamese(error) };
+  }
+
+  if (parsed.data.status === "open") {
+    runAfterResponse(() =>
+      dispatchAdminAlert({
+        kind: "ticket",
+        title: `Khách @${username} vừa mở lại Ticket hỗ trợ`,
+        lines: [
+          `Mã phiên: ${parsed.data.ticketId}`,
+          `Mở nhanh: /admin/tickets?ticketId=${parsed.data.ticketId}`,
+        ],
+      })
+    );
   }
 
   safeRevalidateTicketPaths(parsed.data.ticketId);

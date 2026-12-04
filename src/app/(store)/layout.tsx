@@ -23,7 +23,7 @@ import { MaintenanceView } from "@/components/shared/MaintenanceView";
 import { NotificationBell } from "@/components/shared/NotificationBell";
 import { StoreFooter } from "@/components/shared/StoreFooter";
 import { StoreHeader } from "@/components/shared/StoreHeader";
-import { MusicWidget, type PublicMusicTrack } from "@/components/store/MusicWidget";
+import type { PublicMusicTrack } from "@/components/store/MusicWidget";
 import { RecentSalesToast } from "@/components/store/RecentSalesToast";
 import { evaluateStaffAccess } from "@/lib/auth/guards";
 import { getOptionalAuthContextFast } from "@/lib/auth/optional-auth";
@@ -66,7 +66,7 @@ async function StoreHeaderDesktopAuth() {
         <>
           <Link
             href="/login"
-            className="inline-flex h-10 shrink-0 whitespace-nowrap items-center justify-center rounded-lg bg-[var(--accent-solid)] px-2.5 text-xs font-semibold text-white transition hover:opacity-90 sm:hidden"
+            className="inline-flex h-10 w-[85px] shrink-0 whitespace-nowrap items-center justify-center rounded-lg bg-[var(--accent-solid)] px-2.5 text-xs font-semibold text-white transition hover:opacity-90 sm:hidden"
           >
             Đăng nhập
           </Link>
@@ -196,7 +196,19 @@ async function StoreDynamicWidgets({
         isAuthenticated={Boolean(ctx)}
         isStaff={isStaff}
       />
-      {isStaff && <AdminQuickBar isStaff={isStaff} />}
+      {isStaff && (
+        <AdminQuickBar
+          isStaff={isStaff}
+          role={ctx?.profile.role ?? null}
+          staffPermissions={
+            ctx?.profile.staff_permissions &&
+            typeof ctx.profile.staff_permissions === "object" &&
+            !Array.isArray(ctx.profile.staff_permissions)
+              ? (ctx.profile.staff_permissions as Record<string, boolean>)
+              : null
+          }
+        />
+      )}
       {showRecentSalesToast && (
         <RecentSalesToast
           sales={recentSales}
@@ -240,7 +252,7 @@ function StoreChromeShell({
           <Suspense
             fallback={
               <div className="flex shrink-0 items-center" aria-hidden="true">
-                <div className="h-10 w-[74px] shrink-0 animate-pulse rounded-lg bg-[var(--bg-secondary)] sm:hidden" />
+                <div className="h-10 w-[85px] shrink-0 animate-pulse rounded-lg bg-[var(--bg-secondary)] sm:hidden" />
                 <div className="hidden shrink-0 items-center justify-end gap-2 sm:flex">
                   <span className="h-10 w-[90px] animate-pulse rounded-lg border border-white/[0.08] bg-[var(--bg-secondary)]" />
                   <span className="h-10 w-[82px] animate-pulse rounded-lg bg-[var(--accent-solid)]/35" />
@@ -258,7 +270,7 @@ function StoreChromeShell({
         }
       />
 
-      <main id="main-content" className="flex-1 min-w-0">
+      <main id="main-content" tabIndex={-1} className="flex-1 min-w-0 outline-none">
         {children}
       </main>
 
@@ -281,11 +293,6 @@ function StoreChromeShell({
       />
 
       <CommandPalette storeName={settings.store_name} />
-
-      <MusicWidget
-        tracks={musicTracks}
-        settingsEnabled={settings.music_widget_enabled}
-      />
 
       <Suspense fallback={null}>
         <StoreDynamicWidgets
@@ -336,10 +343,11 @@ async function MaintenanceProtectedShell({
 }
 
 export default async function StoreLayout({ children }: { children: ReactNode }) {
-  const settings = await getSiteSettings();
-  const musicTracks = settings.music_widget_enabled
-    ? await getActiveMusicTracks()
-    : [];
+  const [settings, activeTracks] = await Promise.all([
+    getSiteSettings(),
+    getActiveMusicTracks(),
+  ]);
+  const musicTracks = settings.music_widget_enabled ? activeTracks : [];
 
   if (settings.maintenance_mode) {
     return (

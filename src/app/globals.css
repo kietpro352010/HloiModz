@@ -28,6 +28,10 @@
   --font-mono: var(--font-mono);
 }
 
+html {
+  scroll-padding-top: 5rem;
+}
+
 html,
 body {
   background-color: var(--bg-primary);
@@ -129,6 +133,11 @@ dialog::backdrop {
 .cv-section {
   content-visibility: auto;
   contain-intrinsic-size: auto 480px;
+}
+
+.content-visibility-auto {
+  content-visibility: auto;
+  contain-intrinsic-size: auto 520px;
 }
 
 @media (prefers-reduced-motion: no-preference) {

@@ -17,6 +17,10 @@ import { formatAccountHandle } from "@/lib/auth/username";
 import { tryCreateClient } from "@/lib/supabase/server";
 import type { SupportTicket, SupportTicketMessage } from "@/lib/supabase/types";
 import { DEFAULT_PAGE_SIZE, getPaginationRange } from "@/lib/utils/pagination";
+import {
+  extractOwnedTicketVaultPath,
+  extractPrivateVaultObjectPath,
+} from "@/lib/utils/private-vault";
 import { escapeIlikePattern } from "@/lib/utils/store-search";
 import { parseProductSnapshot } from "@/lib/validation/order";
 
@@ -264,13 +268,63 @@ async function TicketsAdminContent({
     })(),
   ]);
 
+  const VALID_TICKET_VAULT_PATH_RE =
+    /^tickets\/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\/[A-Za-z0-9._-]+$/i;
+
   const signedMessages = await Promise.all(
-    ((messagesRes.data ?? []) as SupportTicketMessage[]).map(async (msg) => ({
-      ...msg,
-      attachment_url: msg.attachment_url
-        ? ((await signPrivateVaultUrl(msg.attachment_url)) ?? msg.attachment_url)
-        : null,
-    }))
+    ((messagesRes.data ?? []) as SupportTicketMessage[]).map(async (msg) => {
+      const rawTrimmed = msg.attachment_url?.trim() ?? "";
+      if (!rawTrimmed) {
+        return { ...msg, attachment_url: null };
+      }
+
+      let mentionsPrivateVault = /private-vault/i.test(rawTrimmed);
+      if (!mentionsPrivateVault) {
+        try {
+          mentionsPrivateVault = /private-vault/i.test(
+            decodeURIComponent(rawTrimmed)
+          );
+        } catch {
+          return { ...msg, attachment_url: null };
+        }
+      }
+
+      const vaultObjectPath = extractPrivateVaultObjectPath(rawTrimmed);
+      if (mentionsPrivateVault || vaultObjectPath !== null) {
+        if (
+          !vaultObjectPath ||
+          vaultObjectPath.includes("%") ||
+          vaultObjectPath.includes("..") ||
+          vaultObjectPath.includes("\\") ||
+          !VALID_TICKET_VAULT_PATH_RE.test(vaultObjectPath)
+        ) {
+          return { ...msg, attachment_url: null };
+        }
+
+        if (msg.sender_id) {
+          const ownedTicketPath = extractOwnedTicketVaultPath(
+            rawTrimmed,
+            msg.sender_id
+          );
+          if (!ownedTicketPath || !VALID_TICKET_VAULT_PATH_RE.test(ownedTicketPath)) {
+            return { ...msg, attachment_url: null };
+          }
+        } else if (
+          msg.sender_role !== "staff" &&
+          msg.sender_role !== "admin"
+        ) {
+          return { ...msg, attachment_url: null };
+        }
+
+        const signedVaultUrl = await signPrivateVaultUrl(rawTrimmed);
+        return { ...msg, attachment_url: signedVaultUrl ?? null };
+      }
+
+      return {
+        ...msg,
+        attachment_url: rawTrimmed.startsWith("https://") ? rawTrimmed : null,
+      };
+    })
   );
 
   return (

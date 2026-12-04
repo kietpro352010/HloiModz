@@ -719,7 +719,7 @@ describe("HLoi Mods v12.0 Red-Team Security, 20x Cross-RPC Concurrency & RBAC/Va
             '{"auto_delivery_kind":"fixed"}'::jsonb),
            ($5::uuid, 'HWID Locked Loader Pro', 'hwid-locked-loader-pro', 100000, 30000, true, true,
             'paid_auto', NULL, 1, NULL, NULL, NULL,
-            '{"auto_delivery_kind":"key_pool","hwid_lock":true,"device_limit":"1 PC"}'::jsonb)`,
+            '{"auto_delivery_kind":"key_pool","hwid_lock":true,"require_hwid":true,"device_limit":"1 PC"}'::jsonb)`,
         [
           PROD_RACE_FIFO_ID,
           PROD_RACE_MANUAL_ID,
@@ -749,9 +749,9 @@ describe("HLoi Mods v12.0 Red-Team Security, 20x Cross-RPC Concurrency & RBAC/Va
   });
 
   it("1. 20x Cross-RPC Concurrency Storm & Canonical Lock Hierarchy: 0 deadlocks (40P01), 0 negative balances, 0 duplicate FIFO keys, and 0 wallet_integrity discrepancies", async () => {
-    expect(migrationsLoaded.length).toBeGreaterThanOrEqual(20);
+    expect(migrationsLoaded.length).toBeGreaterThanOrEqual(22);
     expect(migrationsLoaded.at(-1)).toBe(
-      "202612040020_v12_0_master_remediation_and_growth.sql"
+      "202612050022_v12_2_final_hardening_perf_and_polish.sql"
     );
 
     // 1A. Verify live pg_proc FOR UPDATE lock acquisition hierarchy across all mutating order/key RPCs:

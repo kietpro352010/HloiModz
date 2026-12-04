@@ -8,6 +8,7 @@ import { isBankWebhookConfigured } from "@/lib/payments/bank-webhook";
 import { getSiteSettings } from "@/lib/settings/site-settings";
 import { tryCreateClient } from "@/lib/supabase/server";
 import type {
+  Database,
   Deposit,
   DepositStatus,
   Json,
@@ -35,6 +36,7 @@ export interface CreateManualDepositInput {
   userNote?: string;
   checkoutIntent?: Json | null;
   suppressInitialAlert?: boolean;
+  replacePendingDepositId?: string | null;
 }
 
 export interface CreateManualDepositActionResult {
@@ -178,6 +180,25 @@ export async function createManualDepositAction(
       };
     }
 
+    let validReplaceDepositId: string | undefined;
+    if (
+      typeof input.replacePendingDepositId === "string" &&
+      input.replacePendingDepositId.trim().length > 0
+    ) {
+      const parsedReplace = depositIdSchema.safeParse(
+        input.replacePendingDepositId
+      );
+      if (!parsedReplace.success) {
+        return {
+          ok: false,
+          message:
+            parsedReplace.error.issues[0]?.message ??
+            "Mã đơn nạp cũ cần thay thế không hợp lệ.",
+        };
+      }
+      validReplaceDepositId = parsedReplace.data;
+    }
+
     const supabase = await tryCreateClient();
     if (!supabase) {
       return {
@@ -190,6 +211,7 @@ export async function createManualDepositAction(
       p_amount: number;
       p_user_note: string;
       p_checkout_intent?: Json | null;
+      p_replace_deposit_id?: string | null;
     } = {
       p_amount: parsed.data.amount,
       p_user_note: parsed.data.userNote,
@@ -197,10 +219,13 @@ export async function createManualDepositAction(
     if (input.checkoutIntent !== undefined && input.checkoutIntent !== null) {
       rpcArgs.p_checkout_intent = input.checkoutIntent;
     }
+    if (validReplaceDepositId) {
+      rpcArgs.p_replace_deposit_id = validReplaceDepositId;
+    }
 
     const { data, error } = await supabase.rpc(
       "create_manual_deposit_request",
-      rpcArgs
+      rpcArgs as unknown as Database["public"]["Functions"]["create_manual_deposit_request"]["Args"]
     );
 
     if (error) {

@@ -57,7 +57,7 @@ export function SaveProductButton({
         isSaved ? `Bỏ lưu ${product.name}` : `Lưu ${product.name} vào yêu thích`
       }
       title={isSaved ? "Bỏ khỏi danh sách đã lưu" : "Lưu xem sau"}
-      className={`inline-flex h-9 w-9 items-center justify-center rounded-lg border backdrop-blur-sm transition-colors ${
+      className={`inline-flex h-11 w-11 items-center justify-center rounded-lg border backdrop-blur-sm transition-colors sm:h-9 sm:w-9 ${
         isSaved
           ? "border-rose-400/50 bg-rose-500/20 text-rose-300 hover:bg-rose-500/30"
           : "border-white/15 bg-[var(--bg-primary)]/85 text-zinc-300 hover:border-white/30 hover:text-white"

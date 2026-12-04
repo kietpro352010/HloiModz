@@ -107,6 +107,15 @@ interface TransactionsAdminClientProps {
     canDeposits: boolean;
     canLedger: boolean;
     canAudit: boolean;
+    canUsers?: boolean;
+    canKeys?: boolean;
+  };
+  pendingCounts?: {
+    orders?: number;
+    deposits?: number;
+    withdrawals?: number;
+    unmatchedTransfers?: number;
+    tickets?: number;
   };
   bankWebhookConfigured?: boolean;
   zaloPayConfigured?: boolean;
@@ -166,6 +175,12 @@ const UNMATCHED_STATUS_LABELS: Record<
   },
 };
 
+const DETACHED_RECONCILIATION_REASONS = new Set([
+  "paid_deposit_reused_transfer_note",
+  "deposit_cancelled_or_stale",
+  "zalopay_deposit_not_payable",
+]);
+
 export function TransactionsAdminClient({
   activeTab,
   searchQuery,
@@ -176,6 +191,7 @@ export function TransactionsAdminClient({
   totalItems,
   isOwnerAdmin = false,
   permissions,
+  pendingCounts,
   bankWebhookConfigured = false,
   zaloPayConfigured = false,
   orders = [],
@@ -333,17 +349,28 @@ export function TransactionsAdminClient({
   ) => {
     e.preventDefault();
     if (!resolveUnmatched) return;
+    const trimmedIdentifier = unmatchedTargetIdentifier.trim();
+    const trimmedDepositId = unmatchedDepositId.trim();
+    if (
+      resolveUnmatched.action === "credit" &&
+      !trimmedIdentifier &&
+      !trimmedDepositId
+    ) {
+      setFeedback({
+        type: "error",
+        text: "Vui lòng nhập tài khoản nhận ví (@username, email hoặc UUID) hoặc mã UUID đơn nạp liên kết.",
+      });
+      return;
+    }
     setFeedback(null);
     startTransition(async () => {
       const res = await resolveUnmatchedBankTransferAction({
         transferId: resolveUnmatched.item.id,
         action: resolveUnmatched.action,
-        targetUserId: resolveUnmatched.item.matched_user_id ?? null,
-        targetIdentifier: unmatchedTargetIdentifier,
-        depositId:
-          unmatchedDepositId.trim() ||
-          resolveUnmatched.item.matched_deposit_id ||
-          null,
+        targetUserId: null,
+        targetIdentifier: trimmedIdentifier,
+        depositId: trimmedDepositId || null,
+        ignoreMatchedDeposit: trimmedDepositId === "",
         note: unmatchedNote,
       });
       setFeedback({ type: res.ok ? "success" : "error", text: res.message });
@@ -358,7 +385,7 @@ export function TransactionsAdminClient({
   };
 
   const handleServerExportCsv = (
-    tab: "deposits" | "withdrawals" | "ledger"
+    tab: "deposits" | "withdrawals" | "unmatched" | "ledger"
   ) => {
     setFeedback(null);
     startTransition(async () => {
@@ -384,30 +411,40 @@ export function TransactionsAdminClient({
     label: string;
     icon: typeof Wallet;
     allowed: boolean;
+    badgeCount?: number;
+    badgeClassName?: string;
   }[] = [
     {
       id: "orders",
       label: "Đơn hàng",
       icon: ShoppingBag,
       allowed: permissions.canOrders ?? true,
+      badgeCount: pendingCounts?.orders ?? 0,
+      badgeClassName: "border-amber-400/40 bg-amber-500/20 text-amber-200",
     },
     {
       id: "deposits",
       label: "Nạp ví",
       icon: Wallet,
       allowed: permissions.canDeposits,
+      badgeCount: pendingCounts?.deposits ?? 0,
+      badgeClassName: "border-emerald-400/40 bg-emerald-500/20 text-emerald-200",
     },
     {
       id: "withdrawals",
       label: "Rút ví",
       icon: ArrowDownToLine,
       allowed: permissions.canDeposits,
+      badgeCount: pendingCounts?.withdrawals ?? 0,
+      badgeClassName: "border-amber-400/40 bg-amber-500/20 text-amber-200",
     },
     {
       id: "unmatched",
       label: "Đối soát lệch",
       icon: AlertTriangle,
       allowed: permissions.canDeposits,
+      badgeCount: pendingCounts?.unmatchedTransfers ?? 0,
+      badgeClassName: "border-rose-400/40 bg-rose-500/20 text-rose-200",
     },
     {
       id: "ledger",
@@ -465,6 +502,16 @@ export function TransactionsAdminClient({
               >
                 <Icon className="h-3.5 w-3.5" />
                 <span>{t.label}</span>
+                {(t.badgeCount ?? 0) > 0 && (
+                  <span
+                    className={`rounded-full border px-1.5 py-0.5 font-mono text-[10px] leading-none font-bold tabular-nums ${
+                      t.badgeClassName ??
+                      "border-white/20 bg-white/10 text-white"
+                    }`}
+                  >
+                    {t.badgeCount}
+                  </span>
+                )}
               </Link>
             );
           })}
@@ -573,6 +620,9 @@ export function TransactionsAdminClient({
           <OrdersAdminClient
             embedded
             isOwnerAdmin={isOwnerAdmin}
+            canUsers={permissions.canUsers ?? isOwnerAdmin}
+            canTickets={permissions.canOrders ?? true}
+            canManageKeys={permissions.canKeys ?? true}
             basePath="/admin/transactions"
             orders={orders}
             searchQuery={searchQuery}
@@ -674,6 +724,7 @@ export function TransactionsAdminClient({
 
             {(activeTab === "deposits" ||
               activeTab === "withdrawals" ||
+              activeTab === "unmatched" ||
               activeTab === "ledger") && (
               <button
                 type="button"
@@ -816,6 +867,7 @@ export function TransactionsAdminClient({
                                         type="button"
                                         disabled={isPending}
                                         onClick={() => {
+                                          setFeedback(null);
                                           setApproveDeposit(dep);
                                           setApproveNote("");
                                         }}
@@ -827,6 +879,7 @@ export function TransactionsAdminClient({
                                       <button
                                         type="button"
                                         onClick={() => {
+                                          setFeedback(null);
                                           setRejectDeposit(dep);
                                           setRejectReason("");
                                         }}
@@ -857,6 +910,7 @@ export function TransactionsAdminClient({
                                     type="button"
                                     disabled={isPending}
                                     onClick={() => {
+                                      setFeedback(null);
                                       setApproveDeposit(dep);
                                       setApproveNote(
                                         "Duyệt cứu đơn chuyển khoản muộn sau khi hết hạn 24h"
@@ -890,7 +944,111 @@ export function TransactionsAdminClient({
                     Chưa có yêu cầu rút ví nào phù hợp.
                   </p>
                 ) : (
-                  <div className="overflow-x-auto">
+                  <>
+                    {/* Mobile cards */}
+                    <div className="space-y-3 md:hidden">
+                      {withdrawals.map((w) => {
+                        const statusBadge = WITHDRAWAL_STATUS_LABELS[w.status];
+                        return (
+                          <div
+                            key={w.id}
+                            className="space-y-2.5 rounded-xl border border-white/10 bg-[#09090B] p-3.5 text-xs"
+                          >
+                            <div className="flex items-start justify-between gap-2">
+                              <div className="min-w-0">
+                                <p className="truncate font-mono font-semibold text-white">
+                                  {w.userEmail}
+                                </p>
+                                <p className="mt-0.5 text-[11px] text-slate-400">
+                                  {new Intl.DateTimeFormat("vi-VN", {
+                                    dateStyle: "short",
+                                    timeStyle: "short",
+                                    timeZone: "Asia/Ho_Chi_Minh",
+                                  }).format(new Date(w.created_at))}
+                                </p>
+                              </div>
+                              <div className="shrink-0 text-right">
+                                <span className="block font-mono text-sm font-bold text-amber-300 tabular-nums">
+                                  {w.amount.toLocaleString("vi-VN")} ₫
+                                </span>
+                                <span
+                                  className={`mt-1 inline-block rounded-full border px-2 py-0.5 text-[10px] font-medium ${statusBadge.className}`}
+                                >
+                                  {statusBadge.label}
+                                </span>
+                              </div>
+                            </div>
+
+                            <div className="rounded-lg border border-white/5 bg-[#121217] p-2.5">
+                              <div className="font-semibold text-white">
+                                {w.bank_name} ·{" "}
+                                <button
+                                  type="button"
+                                  onClick={() => handleCopyTransferCode(w.account_number)}
+                                  className="inline-flex items-center gap-1 font-mono text-cyan-300 hover:underline"
+                                >
+                                  <span>{w.account_number}</span>
+                                  {copiedTransferCode === w.account_number ? (
+                                    <Check className="h-3 w-3 text-emerald-400" />
+                                  ) : (
+                                    <Copy className="h-3 w-3" />
+                                  )}
+                                </button>
+                              </div>
+                              <p className="mt-0.5 text-[11px] uppercase text-slate-300">
+                                Chủ TK: {w.account_holder}
+                              </p>
+                              {w.user_note && (
+                                <p className="mt-1 text-[11px] text-slate-400">
+                                  Khách nhắn: {w.user_note}
+                                </p>
+                              )}
+                              {w.admin_note && (
+                                <p className="mt-1 text-[11px] text-violet-300">
+                                  Ghi chú Admin: {w.admin_note}
+                                </p>
+                              )}
+                            </div>
+
+                            {w.status === "pending" && (
+                              <div className="flex flex-wrap gap-2 pt-1">
+                                <button
+                                  type="button"
+                                  disabled={isPending}
+                                  onClick={() => {
+                                    setFeedback(null);
+                                    setReviewWithdrawal({ item: w, action: "approve" });
+                                    setWithdrawalAdminNote(
+                                      `Đã chuyển khoản giải ngân về ${w.bank_name} - ${w.account_number}`
+                                    );
+                                  }}
+                                  className="inline-flex flex-1 items-center justify-center gap-1 rounded-lg bg-emerald-600 px-2.5 py-2 font-semibold text-white hover:bg-emerald-500 disabled:opacity-50"
+                                >
+                                  <Check className="h-3.5 w-3.5" />
+                                  <span>Xác nhận đã CK</span>
+                                </button>
+                                <button
+                                  type="button"
+                                  disabled={isPending}
+                                  onClick={() => {
+                                    setFeedback(null);
+                                    setReviewWithdrawal({ item: w, action: "reject" });
+                                    setWithdrawalAdminNote("");
+                                  }}
+                                  className="inline-flex flex-1 items-center justify-center gap-1 rounded-lg border border-red-500/35 bg-red-500/10 px-2.5 py-2 font-medium text-red-200 hover:bg-red-500/20"
+                                >
+                                  <Ban className="h-3.5 w-3.5" />
+                                  <span>Từ chối &amp; Hoàn ví</span>
+                                </button>
+                              </div>
+                            )}
+                          </div>
+                        );
+                      })}
+                    </div>
+
+                    {/* Desktop table */}
+                    <div className="hidden overflow-x-auto md:block">
                     <table className="w-full border-collapse text-left text-xs">
                       <thead>
                         <tr className="border-b border-white/10 uppercase text-slate-400">
@@ -964,6 +1122,7 @@ export function TransactionsAdminClient({
                                       type="button"
                                       disabled={isPending}
                                       onClick={() => {
+                                        setFeedback(null);
                                         setReviewWithdrawal({ item: w, action: "approve" });
                                         setWithdrawalAdminNote(
                                           `Đã chuyển khoản giải ngân về ${w.bank_name} - ${w.account_number}`
@@ -978,6 +1137,7 @@ export function TransactionsAdminClient({
                                       type="button"
                                       disabled={isPending}
                                       onClick={() => {
+                                        setFeedback(null);
                                         setReviewWithdrawal({ item: w, action: "reject" });
                                         setWithdrawalAdminNote("");
                                       }}
@@ -997,6 +1157,7 @@ export function TransactionsAdminClient({
                       </tbody>
                     </table>
                   </div>
+                  </>
                 )}
               </>
             )}
@@ -1008,7 +1169,107 @@ export function TransactionsAdminClient({
                     Tuyệt vời! Không có giao dịch ngân hàng lệch mã / lệch tiền nào.
                   </p>
                 ) : (
-                  <div className="overflow-x-auto">
+                  <>
+                    {/* Mobile cards */}
+                    <div className="space-y-3 md:hidden">
+                      {unmatchedTransfers.map((u) => {
+                        const badge = UNMATCHED_STATUS_LABELS[u.status];
+                        return (
+                          <div
+                            key={u.id}
+                            className="space-y-2.5 rounded-xl border border-white/10 bg-[#09090B] p-3.5 text-xs"
+                          >
+                            <div className="flex items-start justify-between gap-2">
+                              <div className="min-w-0">
+                                <p className="truncate font-mono font-semibold text-white">
+                                  {u.bank_ref}
+                                </p>
+                                <p className="mt-0.5 text-[11px] uppercase text-slate-400">
+                                  Kênh: {u.provider} ·{" "}
+                                  {new Intl.DateTimeFormat("vi-VN", {
+                                    dateStyle: "short",
+                                    timeStyle: "short",
+                                    timeZone: "Asia/Ho_Chi_Minh",
+                                  }).format(new Date(u.created_at))}
+                                </p>
+                              </div>
+                              <div className="shrink-0 text-right">
+                                <span className="block font-mono text-sm font-bold text-emerald-300 tabular-nums">
+                                  +{u.amount.toLocaleString("vi-VN")} ₫
+                                </span>
+                                <span
+                                  className={`mt-1 inline-block rounded-full border px-2 py-0.5 text-[10px] font-medium ${badge.className}`}
+                                >
+                                  {badge.label}
+                                </span>
+                              </div>
+                            </div>
+
+                            <div className="space-y-1 rounded-lg border border-white/5 bg-[#121217] p-2.5">
+                              <p className="break-words font-mono text-amber-200">
+                                {u.transfer_content || "(Không có nội dung CK)"}
+                              </p>
+                              <p className="text-[11px] text-rose-300">
+                                Lý do: {u.reason}
+                              </p>
+                              {u.matchedUserEmail && (
+                                <p className="font-mono text-[11px] text-cyan-300">
+                                  Gợi ý khách: {u.matchedUserEmail}
+                                </p>
+                              )}
+                              {u.admin_note && (
+                                <p className="text-[11px] text-slate-400">
+                                  Ghi chú: {u.admin_note}
+                                </p>
+                              )}
+                            </div>
+
+                            {u.status === "unmatched" && (
+                              <div className="flex flex-wrap gap-2 pt-1">
+                                <button
+                                  type="button"
+                                  disabled={isPending}
+                                  onClick={() => {
+                                    setFeedback(null);
+                                    setResolveUnmatched({ item: u, action: "credit" });
+                                    setUnmatchedTargetIdentifier(
+                                      u.matchedUserEmail ?? ""
+                                    );
+                                    setUnmatchedDepositId(
+                                      DETACHED_RECONCILIATION_REASONS.has(u.reason)
+                                        ? ""
+                                        : (u.matched_deposit_id ?? "")
+                                    );
+                                    setUnmatchedNote(
+                                      `Đối soát thủ công mã NH ${u.bank_ref}`
+                                    );
+                                  }}
+                                  className="inline-flex flex-1 items-center justify-center gap-1 rounded-lg bg-emerald-600 px-2.5 py-2 font-semibold text-white hover:bg-emerald-500"
+                                >
+                                  <Check className="h-3.5 w-3.5" />
+                                  <span>Khớp &amp; Cộng ví</span>
+                                </button>
+                                <button
+                                  type="button"
+                                  disabled={isPending}
+                                  onClick={() => {
+                                    setFeedback(null);
+                                    setResolveUnmatched({ item: u, action: "ignore" });
+                                    setUnmatchedNote("");
+                                  }}
+                                  className="rounded-lg border border-white/15 bg-[#121217] px-3 py-2 text-slate-300 hover:border-white/30"
+                                >
+                                  Bỏ qua
+                                </button>
+                              </div>
+                            )}
+                          </div>
+                        );
+                      })}
+                    </div>
+
+                    {/* Desktop table */}
+                    <div className="hidden overflow-x-auto md:block">
                     <table className="w-full border-collapse text-left text-xs">
                       <thead>
                         <tr className="border-b border-white/10 uppercase text-slate-400">
@@ -1075,11 +1336,16 @@ export function TransactionsAdminClient({
                                       type="button"
                                       disabled={isPending}
                                       onClick={() => {
+                                        setFeedback(null);
                                         setResolveUnmatched({ item: u, action: "credit" });
                                         setUnmatchedTargetIdentifier(
                                           u.matchedUserEmail ?? ""
                                         );
-                                        setUnmatchedDepositId(u.matched_deposit_id ?? "");
+                                        setUnmatchedDepositId(
+                                          DETACHED_RECONCILIATION_REASONS.has(u.reason)
+                                            ? ""
+                                            : (u.matched_deposit_id ?? "")
+                                        );
                                         setUnmatchedNote(
                                           `Đối soát thủ công mã NH ${u.bank_ref}`
                                         );
@@ -1093,6 +1359,7 @@ export function TransactionsAdminClient({
                                       type="button"
                                       disabled={isPending}
                                       onClick={() => {
+                                        setFeedback(null);
                                         setResolveUnmatched({ item: u, action: "ignore" });
                                         setUnmatchedNote("");
                                       }}
@@ -1111,6 +1378,7 @@ export function TransactionsAdminClient({
                       </tbody>
                     </table>
                   </div>
+                  </>
                 )}
               </>
             )}
@@ -1266,9 +1534,14 @@ export function TransactionsAdminClient({
       {/* Approve Manual Deposit Modal */}
       <AdminDialog
         open={Boolean(approveDeposit)}
-        onClose={() => setApproveDeposit(null)}
+        onClose={() => {
+          setApproveDeposit(null);
+          setFeedback((prev) => (prev?.type === "error" ? null : prev));
+        }}
         disableBackdropClose={isPending}
         maxWidthClassName="max-w-md"
+        feedback={feedback?.type === "error" ? feedback : null}
+        onDismissFeedback={() => setFeedback(null)}
         title={
           approveDeposit?.status === "expired"
             ? "Duyệt cứu đơn chuyển khoản muộn"
@@ -1328,7 +1601,10 @@ export function TransactionsAdminClient({
             <div className="flex justify-end gap-2 border-t border-white/10 pt-3">
               <button
                 type="button"
-                onClick={() => setApproveDeposit(null)}
+                onClick={() => {
+                  setApproveDeposit(null);
+                  setFeedback((prev) => (prev?.type === "error" ? null : prev));
+                }}
                 className="rounded-xl border border-white/10 px-4 py-2 text-slate-300"
               >
                 Hủy
@@ -1351,9 +1627,14 @@ export function TransactionsAdminClient({
       {/* Reject Manual Deposit Modal */}
       <AdminDialog
         open={Boolean(rejectDeposit)}
-        onClose={() => setRejectDeposit(null)}
+        onClose={() => {
+          setRejectDeposit(null);
+          setFeedback((prev) => (prev?.type === "error" ? null : prev));
+        }}
         disableBackdropClose={isPending}
         maxWidthClassName="max-w-md"
+        feedback={feedback?.type === "error" ? feedback : null}
+        onDismissFeedback={() => setFeedback(null)}
         title="Từ chối yêu cầu nạp tiền"
       >
         {rejectDeposit && (
@@ -1395,7 +1676,10 @@ export function TransactionsAdminClient({
             <div className="flex justify-end gap-2 border-t border-white/10 pt-3">
               <button
                 type="button"
-                onClick={() => setRejectDeposit(null)}
+                onClick={() => {
+                  setRejectDeposit(null);
+                  setFeedback((prev) => (prev?.type === "error" ? null : prev));
+                }}
                 className="rounded-xl border border-white/10 px-4 py-2 text-slate-300"
               >
                 Hủy
@@ -1416,9 +1700,14 @@ export function TransactionsAdminClient({
       {/* Review Withdrawal Modal */}
       <AdminDialog
         open={Boolean(reviewWithdrawal)}
-        onClose={() => setReviewWithdrawal(null)}
+        onClose={() => {
+          setReviewWithdrawal(null);
+          setFeedback((prev) => (prev?.type === "error" ? null : prev));
+        }}
         disableBackdropClose={isPending}
         maxWidthClassName="max-w-md"
+        feedback={feedback?.type === "error" ? feedback : null}
+        onDismissFeedback={() => setFeedback(null)}
         title={
           reviewWithdrawal?.action === "approve"
             ? "Xác nhận đã chuyển khoản giải ngân"
@@ -1473,7 +1762,10 @@ export function TransactionsAdminClient({
             <div className="flex justify-end gap-2 pt-2">
               <button
                 type="button"
-                onClick={() => setReviewWithdrawal(null)}
+                onClick={() => {
+                  setReviewWithdrawal(null);
+                  setFeedback((prev) => (prev?.type === "error" ? null : prev));
+                }}
                 className="rounded-xl border border-white/10 px-4 py-2 text-slate-300"
               >
                 Hủy
@@ -1501,9 +1793,14 @@ export function TransactionsAdminClient({
       {/* Resolve Unmatched Bank Transfer Modal */}
       <AdminDialog
         open={Boolean(resolveUnmatched)}
-        onClose={() => setResolveUnmatched(null)}
+        onClose={() => {
+          setResolveUnmatched(null);
+          setFeedback((prev) => (prev?.type === "error" ? null : prev));
+        }}
         disableBackdropClose={isPending}
         maxWidthClassName="max-w-md"
+        feedback={feedback?.type === "error" ? feedback : null}
+        onDismissFeedback={() => setFeedback(null)}
         title={
           resolveUnmatched?.action === "credit"
             ? "Đối soát khớp lệnh & Cộng ví"
@@ -1542,7 +1839,7 @@ export function TransactionsAdminClient({
                   </label>
                   <input
                     type="text"
-                    required={!resolveUnmatched.item.matched_user_id}
+                    required={!unmatchedDepositId.trim()}
                     value={unmatchedTargetIdentifier}
                     onChange={(e) => setUnmatchedTargetIdentifier(e.target.value)}
                     placeholder="VD: @nguyenvana"
@@ -1589,7 +1886,10 @@ export function TransactionsAdminClient({
             <div className="flex justify-end gap-2 pt-2">
               <button
                 type="button"
-                onClick={() => setResolveUnmatched(null)}
+                onClick={() => {
+                  setResolveUnmatched(null);
+                  setFeedback((prev) => (prev?.type === "error" ? null : prev));
+                }}
                 className="rounded-xl border border-white/10 px-4 py-2 text-slate-300"
               >
                 Hủy

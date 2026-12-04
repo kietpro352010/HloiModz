@@ -1,5 +1,6 @@
 import { createClient } from "@supabase/supabase-js";
-import { cacheLife, cacheTag, updateTag } from "next/cache";
+import { cacheLife, cacheTag, revalidateTag, updateTag } from "next/cache";
+import { cache } from "react";
 import type {
   Category,
   Database,
@@ -292,27 +293,75 @@ function getAnonSupabase() {
   }
 }
 
+export function expireCatalogTag(tag: string): void {
+  try {
+    updateTag(tag);
+  } catch {
+    try {
+      revalidateTag(tag, { expire: 0 });
+    } catch {
+      // Safe fallback outside Next.js Request/Action AsyncStorage (e.g. unit tests)
+    }
+  }
+}
+
 export function invalidateCatalogCache(): void {
-  updateTag(CATALOG_CACHE_TAG);
-  updateTag(CATALOG_LIST_TAG);
-  updateTag(CATALOG_SITEMAP_TAG);
-  updateTag(CATALOG_RECENT_SALES_TAG);
+  expireCatalogTag(CATALOG_CACHE_TAG);
+  expireCatalogTag(CATALOG_LIST_TAG);
+  expireCatalogTag(CATALOG_SITEMAP_TAG);
+  expireCatalogTag(CATALOG_RECENT_SALES_TAG);
 }
 
 export function invalidateProductCatalogCache(
   slugs?: readonly string[]
 ): void {
-  updateTag(CATALOG_LIST_TAG);
-  updateTag(CATALOG_SITEMAP_TAG);
-  updateTag(CATALOG_RECENT_SALES_TAG);
-  if (slugs) {
-    for (const rawSlug of slugs) {
-      const clean = rawSlug.trim();
-      if (clean) {
-        updateTag(getProductCacheTag(clean));
-      }
+  const cleanedSlugs = (slugs ?? [])
+    .map((rawSlug) => rawSlug.trim().toLowerCase())
+    .filter((s) => s.length > 0);
+
+  expireCatalogTag(CATALOG_LIST_TAG);
+  expireCatalogTag(CATALOG_RECENT_SALES_TAG);
+
+  if (cleanedSlugs.length > 0) {
+    for (const clean of cleanedSlugs) {
+      expireCatalogTag(getProductCacheTag(clean));
     }
+  } else {
+    expireCatalogTag(CATALOG_CACHE_TAG);
   }
+}
+
+async function getPublicCategoriesCached(): Promise<Category[]> {
+  "use cache";
+  cacheTag(CATALOG_CACHE_TAG, CATALOG_SITEMAP_TAG);
+  cacheLife("days");
+
+  const supabase = getAnonSupabase();
+  if (!supabase) {
+    return [];
+  }
+
+  try {
+    const { data, error } = await supabase
+      .from("categories")
+      .select("*")
+      .eq("is_visible", true)
+      .order("sort_order", { ascending: true });
+
+    if (error || !Array.isArray(data)) {
+      return [];
+    }
+
+    return data;
+  } catch {
+    return [];
+  }
+}
+
+const getPublicCategoriesDeduped = cache(getPublicCategoriesCached);
+
+export async function getPublicCategories(): Promise<Category[]> {
+  return getPublicCategoriesDeduped();
 }
 
 export async function getHomeCatalogSnapshot(): Promise<HomeCatalogSnapshot> {
@@ -568,7 +617,76 @@ export async function getHomeCatalogSnapshot(): Promise<HomeCatalogSnapshot> {
   }
 }
 
+const ALLOWED_STORE_SORTS = new Set([
+  "featured",
+  "price_asc",
+  "price_desc",
+  "newest",
+  "best_selling",
+]);
+
+function normalizeStoreCatalogFilterInput(
+  filters: StoreCatalogFilterInput
+): StoreCatalogFilterInput {
+  const q = (filters.q ?? "").trim().toLowerCase().slice(0, 120);
+  const categorySlug = (filters.categorySlug ?? "")
+    .trim()
+    .toLowerCase()
+    .slice(0, 120);
+  const rawSort = (filters.sort ?? "").trim().toLowerCase();
+  const sort = ALLOWED_STORE_SORTS.has(rawSort) ? rawSort : "featured";
+  const inStockOnly = Boolean(filters.inStockOnly);
+  const mode: StorePricingFilterMode =
+    filters.mode === "paid" ||
+    filters.mode === "service" ||
+    filters.mode === "free"
+      ? filters.mode
+      : "all";
+
+  let minPrice =
+    typeof filters.minPrice === "number" &&
+    Number.isFinite(filters.minPrice) &&
+    filters.minPrice >= 0
+      ? Math.min(1_000_000_000, Math.floor(filters.minPrice))
+      : null;
+  let maxPrice =
+    typeof filters.maxPrice === "number" &&
+    Number.isFinite(filters.maxPrice) &&
+    filters.maxPrice >= 0
+      ? Math.min(1_000_000_000, Math.floor(filters.maxPrice))
+      : null;
+  if (minPrice !== null && maxPrice !== null && minPrice > maxPrice) {
+    [minPrice, maxPrice] = [maxPrice, minPrice];
+  }
+
+  const parsedPageNum = Number.parseInt(filters.pageParam || "1", 10);
+  const pageParam = String(
+    Number.isFinite(parsedPageNum) && parsedPageNum > 0
+      ? Math.min(500, parsedPageNum)
+      : 1
+  );
+
+  return {
+    q,
+    categorySlug,
+    sort,
+    inStockOnly,
+    mode,
+    minPrice,
+    maxPrice,
+    pageParam,
+  };
+}
+
 export async function getFilteredStoreCatalog(
+  filters: StoreCatalogFilterInput
+): Promise<FilteredStoreCatalogResult> {
+  return getFilteredStoreCatalogCached(
+    normalizeStoreCatalogFilterInput(filters)
+  );
+}
+
+async function getFilteredStoreCatalogCached(
   filters: StoreCatalogFilterInput
 ): Promise<FilteredStoreCatalogResult> {
   "use cache";
@@ -856,6 +974,25 @@ export async function getFilteredStoreCatalog(
 }
 
 export async function getProductDetailBySlug(
+  slug: string
+): Promise<ProductDetailSnapshot> {
+  const normalizedSlug = (slug ?? "").trim().toLowerCase().slice(0, 160);
+  if (!normalizedSlug) {
+    return {
+      configured: Boolean(getPublicSupabaseEnv()),
+      error: null,
+      product: null,
+      category: null,
+      reviews: [],
+      relatedProducts: [],
+      variantSiblings: [],
+      publicCoupons: [],
+    };
+  }
+  return getProductDetailBySlugCached(normalizedSlug);
+}
+
+async function getProductDetailBySlugCached(
   slug: string
 ): Promise<ProductDetailSnapshot> {
   "use cache";
@@ -1273,6 +1410,20 @@ export async function getStoreStatusSnapshot(): Promise<StoreStatusSnapshot> {
 export async function searchQuickProducts(
   rawQuery: string
 ): Promise<QuickSearchProductItem[]> {
+  const normalizedQuery = (rawQuery ?? "").trim().toLowerCase().slice(0, 80);
+  if (normalizedQuery.length < 2) {
+    return [];
+  }
+  const orFilter = buildStoreSearchOrFilter(normalizedQuery);
+  if (!orFilter) {
+    return [];
+  }
+  return searchQuickProductsCached(normalizedQuery);
+}
+
+async function searchQuickProductsCached(
+  rawQuery: string
+): Promise<QuickSearchProductItem[]> {
   "use cache";
   cacheTag(CATALOG_CACHE_TAG, CATALOG_LIST_TAG);
   cacheLife("hours");
@@ -1371,6 +1522,16 @@ export async function searchQuickProducts(
 
 export async function getCachedRecentAnonymizedSales(
   limit = 8
+): Promise<RecentAnonymizedSale[]> {
+  const safeLimit = Math.max(
+    1,
+    Math.min(20, Math.floor(Number.isFinite(limit) ? limit : 8))
+  );
+  return getCachedRecentAnonymizedSalesInner(safeLimit);
+}
+
+async function getCachedRecentAnonymizedSalesInner(
+  limit: number
 ): Promise<RecentAnonymizedSale[]> {
   "use cache";
   cacheTag(CATALOG_CACHE_TAG, CATALOG_RECENT_SALES_TAG);

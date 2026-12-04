@@ -85,7 +85,7 @@ export function LoginForm() {
   };
 
   return (
-    <div className="space-y-6">
+    <div className="min-h-[480px] space-y-6">
       <div className="space-y-1.5 text-center">
         <h1 className="text-2xl font-bold tracking-tight text-[#FAFAFA]">
           Đăng nhập tài khoản
@@ -139,7 +139,7 @@ export function LoginForm() {
             </label>
             <Link
               href="/forgot-password"
-              className="text-xs text-[var(--accent-text)] hover:text-violet-300"
+              className="text-xs text-[var(--accent-text)] hover:text-white"
             >
               Quên mật khẩu?
             </Link>
@@ -179,7 +179,7 @@ export function LoginForm() {
         Chưa có tài khoản?{" "}
         <Link
           href={registerHref}
-          className="font-medium text-[var(--accent-text)] hover:text-violet-300"
+          className="font-medium text-[var(--accent-text)] hover:text-white"
         >
           Đăng ký ngay
         </Link>

@@ -1,14 +1,15 @@
 import { createClient } from "@supabase/supabase-js";
 import { cacheLife, cacheTag } from "next/cache";
+import { cache } from "react";
 import type { PublicMusicTrack } from "@/components/store/MusicWidget";
 import type { Database } from "@/lib/supabase/types";
 import { getPublicSupabaseEnv } from "@/lib/supabase/url";
 
 /**
- * Fetches active storefront music tracks using Next.js cached read path.
- * Uses a cookie-free Supabase client so it is safe across cached and dynamic routes.
+ * Fetches active storefront music tracks using Next.js cached read path,
+ * deduplicated per RSC request via `React.cache()`.
  */
-export async function getActiveMusicTracks(): Promise<PublicMusicTrack[]> {
+async function getActiveMusicTracksCached(): Promise<PublicMusicTrack[]> {
   "use cache";
   cacheTag("music-tracks");
   cacheLife("days");
@@ -37,4 +38,10 @@ export async function getActiveMusicTracks(): Promise<PublicMusicTrack[]> {
   } catch {
     return [];
   }
+}
+
+const getActiveMusicTracksDeduped = cache(getActiveMusicTracksCached);
+
+export async function getActiveMusicTracks(): Promise<PublicMusicTrack[]> {
+  return getActiveMusicTracksDeduped();
 }

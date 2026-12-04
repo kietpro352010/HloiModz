@@ -40,6 +40,27 @@ export function DeliveryImageLightbox({
     }
   }, [isOpen]);
 
+  // Keyboard navigation (`ArrowLeft` / `ArrowRight`) across multi-image delivery galleries
+  useEffect(() => {
+    if (!isOpen || images.length <= 1 || activeIndex === null) return;
+    const totalCount = images.length;
+
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key === "ArrowLeft") {
+        event.preventDefault();
+        onSelectIndex((activeIndex - 1 + totalCount) % totalCount);
+      } else if (event.key === "ArrowRight") {
+        event.preventDefault();
+        onSelectIndex((activeIndex + 1) % totalCount);
+      }
+    };
+
+    window.addEventListener("keydown", handleKeyDown);
+    return () => {
+      window.removeEventListener("keydown", handleKeyDown);
+    };
+  }, [activeIndex, images.length, isOpen, onSelectIndex]);
+
   // Fallback light-dismiss for browsers without native `<dialog closedby="any">` support
   useEffect(() => {
     const dialog = dialogRef.current;
@@ -107,7 +128,7 @@ export function DeliveryImageLightbox({
               type="submit"
               autoFocus
               aria-label="Đóng khung xem ảnh"
-              className="inline-flex h-9 w-9 items-center justify-center rounded-lg border border-white/10 bg-[var(--bg-primary)] text-slate-200 hover:border-white/30 hover:text-white"
+              className="inline-flex h-11 w-11 items-center justify-center rounded-xl border border-white/10 bg-[var(--bg-primary)] text-slate-200 transition hover:border-white/30 hover:text-white"
             >
               <X className="h-4 w-4" aria-hidden="true" />
             </button>
@@ -133,7 +154,7 @@ export function DeliveryImageLightbox({
               onClick={() =>
                 onSelectIndex((activeIndex - 1 + total) % total)
               }
-              className="absolute top-1/2 left-3 inline-flex h-10 w-10 -translate-y-1/2 items-center justify-center rounded-full border border-white/20 bg-black/70 text-white hover:bg-black/90"
+              className="absolute top-1/2 left-3 inline-flex h-11 w-11 -translate-y-1/2 items-center justify-center rounded-full border border-white/20 bg-black/70 text-white transition hover:bg-black/90"
             >
               <ChevronLeft className="h-5 w-5" aria-hidden="true" />
             </button>
@@ -141,7 +162,7 @@ export function DeliveryImageLightbox({
               type="button"
               aria-label="Ảnh tiếp theo"
               onClick={() => onSelectIndex((activeIndex + 1) % total)}
-              className="absolute top-1/2 right-3 inline-flex h-10 w-10 -translate-y-1/2 items-center justify-center rounded-full border border-white/20 bg-black/70 text-white hover:bg-black/90"
+              className="absolute top-1/2 right-3 inline-flex h-11 w-11 -translate-y-1/2 items-center justify-center rounded-full border border-white/20 bg-black/70 text-white transition hover:bg-black/90"
             >
               <ChevronRight className="h-5 w-5" aria-hidden="true" />
             </button>

@@ -102,6 +102,7 @@ export interface AdminQuickApprovalHubProps {
     canDeposits: boolean;
     canTickets: boolean;
     canProducts?: boolean;
+    canKeys?: boolean;
   };
 }
 
@@ -234,6 +235,7 @@ export function AdminQuickApprovalHub({
     setApproveOrderFiles([]);
     setApproveOrderTarget(null);
     setHubUploadError(null);
+    setFeedback((prev) => (prev?.type === "error" ? null : prev));
   };
 
   const handleQuickApproveDeposit = (dep: HubPendingDeposit) => {
@@ -384,9 +386,10 @@ export function AdminQuickApprovalHub({
       files: approveOrderFiles,
     });
     startTransition(async () => {
+      const canManageKeys = permissions.canKeys ?? true;
       const res = await adminApproveManualOrderAction({
         orderId: approveOrderTarget.id,
-        rawKeys: approveOrderKeys,
+        rawKeys: canManageKeys ? approveOrderKeys : "",
         deliveryNote: encodedNote,
       });
       setFeedback({ type: res.ok ? "success" : "error", text: res.message });
@@ -664,6 +667,7 @@ export function AdminQuickApprovalHub({
                           type="button"
                           disabled={isPending}
                           onClick={() => {
+                            setFeedback(null);
                             setRejectDepositTarget(dep);
                             setRejectDepositReason("");
                           }}
@@ -797,6 +801,7 @@ export function AdminQuickApprovalHub({
                           type="button"
                           disabled={isPending}
                           onClick={() => {
+                            setFeedback(null);
                             setApproveOrderTarget(order);
                             setApproveOrderKeys("");
                             setApproveOrderNote("");
@@ -814,6 +819,7 @@ export function AdminQuickApprovalHub({
                           type="button"
                           disabled={isPending}
                           onClick={() => {
+                            setFeedback(null);
                             setRefundOrderTarget(order);
                             setRefundOrderReason("");
                             setRefundRevokeKeys(true);
@@ -887,6 +893,8 @@ export function AdminQuickApprovalHub({
         onClose={handleCloseApproveOrderModal}
         disableBackdropClose={isPending || uploadingHubAsset}
         maxWidthClassName="max-w-lg"
+        feedback={feedback?.type === "error" ? feedback : null}
+        onDismissFeedback={() => setFeedback(null)}
         title={`Duyệt & Giao đơn ${approveOrderTarget?.order_code ?? ""}`}
         subtitle="Tệp & ảnh bàn giao được mã hóa trong kho riêng tư private-vault."
       >
@@ -949,18 +957,24 @@ export function AdminQuickApprovalHub({
               ))}
             </div>
 
-            <div className="space-y-1">
-              <label className="block font-medium text-slate-200">
-                License Key / Tài khoản bàn giao (mỗi dòng 1 mục, tùy chọn)
-              </label>
-              <textarea
-                rows={3}
-                value={approveOrderKeys}
-                onChange={(e) => setApproveOrderKeys(e.target.value)}
-                placeholder="Dán Key hoặc thông tin tài khoản tại đây..."
-                className="w-full rounded-xl border border-white/10 bg-[#09090B] px-3 py-2 font-mono text-[#FAFAFA]"
-              />
-            </div>
+            {(permissions.canKeys ?? true) ? (
+              <div className="space-y-1">
+                <label className="block font-medium text-slate-200">
+                  License Key / Tài khoản bàn giao (mỗi dòng 1 mục, tùy chọn)
+                </label>
+                <textarea
+                  rows={3}
+                  value={approveOrderKeys}
+                  onChange={(e) => setApproveOrderKeys(e.target.value)}
+                  placeholder="Dán Key hoặc thông tin tài khoản tại đây..."
+                  className="w-full rounded-xl border border-white/10 bg-[#09090B] px-3 py-2 font-mono text-[#FAFAFA]"
+                />
+              </div>
+            ) : (
+              <p className="rounded-xl border border-cyan-500/25 bg-cyan-500/10 px-3 py-2 text-[11px] text-cyan-100">
+                Tài khoản xử lý đơn không kiêm quyền Kho Key: vui lòng nhập trực tiếp thông tin bàn giao hoặc đính kèm ảnh &amp; tệp vào ô Ghi chú bàn giao bên dưới.
+              </p>
+            )}
 
             <div className="space-y-1.5">
               <div className="flex items-center justify-between gap-2">
@@ -1133,9 +1147,14 @@ export function AdminQuickApprovalHub({
       {/* Quick Refund Order Modal */}
       <AdminDialog
         open={Boolean(refundOrderTarget)}
-        onClose={() => setRefundOrderTarget(null)}
+        onClose={() => {
+          setRefundOrderTarget(null);
+          setFeedback((prev) => (prev?.type === "error" ? null : prev));
+        }}
         disableBackdropClose={isPending}
         maxWidthClassName="max-w-md"
+        feedback={feedback?.type === "error" ? feedback : null}
+        onDismissFeedback={() => setFeedback(null)}
         title={`Hoàn tiền đơn ${refundOrderTarget?.order_code ?? ""}`}
       >
         {refundOrderTarget && (
@@ -1177,7 +1196,10 @@ export function AdminQuickApprovalHub({
             <div className="flex justify-end gap-2 pt-2">
               <button
                 type="button"
-                onClick={() => setRefundOrderTarget(null)}
+                onClick={() => {
+                  setRefundOrderTarget(null);
+                  setFeedback((prev) => (prev?.type === "error" ? null : prev));
+                }}
                 className="rounded-xl border border-white/10 px-4 py-2 text-zinc-300"
               >
                 Hủy
@@ -1197,9 +1219,14 @@ export function AdminQuickApprovalHub({
       {/* Quick Approve Deposit Confirmation Modal */}
       <AdminDialog
         open={Boolean(approveDepositTarget)}
-        onClose={() => setApproveDepositTarget(null)}
+        onClose={() => {
+          setApproveDepositTarget(null);
+          setFeedback((prev) => (prev?.type === "error" ? null : prev));
+        }}
         disableBackdropClose={isPending}
         maxWidthClassName="max-w-md"
+        feedback={feedback?.type === "error" ? feedback : null}
+        onDismissFeedback={() => setFeedback(null)}
         title={
           approveDepositTarget
             ? `Xác nhận cộng +${approveDepositTarget.amount.toLocaleString("vi-VN")} ₫`
@@ -1238,7 +1265,10 @@ export function AdminQuickApprovalHub({
             <div className="flex justify-end gap-2 pt-2">
               <button
                 type="button"
-                onClick={() => setApproveDepositTarget(null)}
+                onClick={() => {
+                  setApproveDepositTarget(null);
+                  setFeedback((prev) => (prev?.type === "error" ? null : prev));
+                }}
                 className="rounded-xl border border-white/10 px-4 py-2 text-zinc-300"
               >
                 Hủy
@@ -1259,9 +1289,14 @@ export function AdminQuickApprovalHub({
       {/* Quick Reject Deposit Modal */}
       <AdminDialog
         open={Boolean(rejectDepositTarget)}
-        onClose={() => setRejectDepositTarget(null)}
+        onClose={() => {
+          setRejectDepositTarget(null);
+          setFeedback((prev) => (prev?.type === "error" ? null : prev));
+        }}
         disableBackdropClose={isPending}
         maxWidthClassName="max-w-md"
+        feedback={feedback?.type === "error" ? feedback : null}
+        onDismissFeedback={() => setFeedback(null)}
         title={
           rejectDepositTarget
             ? `Từ chối nạp ${rejectDepositTarget.amount.toLocaleString("vi-VN")} ₫`
@@ -1295,7 +1330,10 @@ export function AdminQuickApprovalHub({
             <div className="flex justify-end gap-2 pt-2">
               <button
                 type="button"
-                onClick={() => setRejectDepositTarget(null)}
+                onClick={() => {
+                  setRejectDepositTarget(null);
+                  setFeedback((prev) => (prev?.type === "error" ? null : prev));
+                }}
                 className="rounded-xl border border-white/10 px-4 py-2 text-zinc-300"
               >
                 Hủy

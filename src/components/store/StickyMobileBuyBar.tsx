@@ -2,8 +2,10 @@
 
 import { ShoppingBag } from "lucide-react";
 import { useEffect, useState } from "react";
+import { FLASH_SALE_EXPIRED_EVENT } from "@/components/store/FlashSaleCountdown";
 import { SaveProductButton } from "@/components/store/SaveProductButton";
 import type { ProductMode } from "@/lib/supabase/types";
+import { resolveEffectiveUnitPriceClient } from "@/lib/utils/credential-format";
 
 export interface StickyMobileBuyBarProps {
   targetElementId: string;
@@ -11,6 +13,9 @@ export interface StickyMobileBuyBarProps {
   productSlug: string;
   productName: string;
   displayPrice: number;
+  basePrice?: number;
+  flashSalePrice?: number | null;
+  flashSaleEndsAt?: string | null;
   productMode: ProductMode;
   badgeText: string | null;
   isAvailable: boolean;
@@ -23,12 +28,16 @@ export function StickyMobileBuyBar({
   productSlug,
   productName,
   displayPrice,
+  basePrice,
+  flashSalePrice = null,
+  flashSaleEndsAt = null,
   productMode,
   badgeText,
   isAvailable,
   ctaLabel,
 }: StickyMobileBuyBarProps) {
   const [visible, setVisible] = useState(false);
+  const [clientNowMs, setClientNowMs] = useState<number | null>(null);
 
   useEffect(() => {
     const target = document.getElementById(targetElementId);
@@ -49,9 +58,57 @@ export function StickyMobileBuyBar({
     return () => observer.disconnect();
   }, [targetElementId]);
 
+  useEffect(() => {
+    if (typeof basePrice !== "number") return;
+    const initTimer = window.setTimeout(() => {
+      setClientNowMs(Date.now());
+    }, 0);
+
+    let expireTimer: number | null = null;
+    if (flashSaleEndsAt) {
+      const endMs = Date.parse(flashSaleEndsAt);
+      if (!Number.isNaN(endMs)) {
+        const delay = Math.max(0, endMs - Date.now()) + 60;
+        if (delay <= 86_400_000) {
+          expireTimer = window.setTimeout(() => {
+            setClientNowMs(Date.now());
+          }, delay);
+        }
+      }
+    }
+
+    const handleExpiredEvent = (event: Event) => {
+      const custom = event as CustomEvent<{ productId?: string | null }>;
+      if (!custom.detail?.productId || custom.detail.productId === productId) {
+        setClientNowMs(Date.now());
+      }
+    };
+
+    window.addEventListener(FLASH_SALE_EXPIRED_EVENT, handleExpiredEvent);
+    return () => {
+      window.clearTimeout(initTimer);
+      if (expireTimer !== null) window.clearTimeout(expireTimer);
+      window.removeEventListener(FLASH_SALE_EXPIRED_EVENT, handleExpiredEvent);
+    };
+  }, [basePrice, flashSaleEndsAt, productId]);
+
   if (!visible) {
     return null;
   }
+
+  const effectivePrice =
+    clientNowMs !== null && typeof basePrice === "number"
+      ? resolveEffectiveUnitPriceClient(
+          {
+            price: basePrice,
+            flash_sale_price: flashSalePrice,
+            flash_sale_ends_at: flashSaleEndsAt,
+            volume_tiers: [],
+          },
+          1,
+          clientNowMs
+        ).unitPrice
+      : displayPrice;
 
   const handleQuickTrigger = () => {
     const container = document.getElementById(targetElementId);
@@ -76,7 +133,7 @@ export function StickyMobileBuyBar({
             {productName}
           </p>
           <p className="font-mono text-sm font-bold text-white tabular-nums">
-            {displayPrice.toLocaleString("vi-VN")} ₫
+            {effectivePrice.toLocaleString("vi-VN")} ₫
           </p>
         </div>
 
@@ -97,7 +154,7 @@ export function StickyMobileBuyBar({
               id: productId,
               slug: productSlug,
               name: productName,
-              price: displayPrice,
+              price: effectivePrice,
               product_mode: productMode,
               badge_text: badgeText,
             }}

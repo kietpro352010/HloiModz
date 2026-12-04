@@ -13,6 +13,10 @@ const RPC_ERROR_MESSAGES: Record<string, string> = {
   ORDER_NOT_FOUND: "Không tìm thấy đơn hàng yêu cầu.",
   DEPOSIT_NOT_FOUND: "Không tìm thấy giao dịch nạp tiền.",
   DEPOSIT_NOT_PAYABLE: "Giao dịch nạp tiền không còn ở trạng thái hợp lệ.",
+  DEPOSIT_NOT_PENDING:
+    "Phiếu nạp tiền này đã được xử lý trước đó hoặc không còn ở trạng thái chờ.",
+  DEPOSIT_USER_MISMATCH:
+    "Phiếu nạp liên kết thuộc về tài khoản khác với người nhận đã chọn. Vui lòng xóa ô Mã UUID đơn nạp nếu muốn cộng cho người nhận mới.",
   AMOUNT_MISMATCH: "Số tiền thanh toán không khớp với giao dịch.",
   INVALID_AMOUNT: "Số tiền không hợp lệ.",
   INVALID_AMOUNT_DENOMINATION:
@@ -58,12 +62,35 @@ const RPC_ERROR_MESSAGES: Record<string, string> = {
   DUPLICATE_CART_PRODUCT: "Giỏ hàng có sản phẩm bị lặp dòng. Vui lòng gộp số lượng trên cùng một sản phẩm.",
   ORDER_NOT_COMPLETED: "Đơn hàng này đang chờ xử lý, chưa hoàn tất bàn giao.",
   KEY_ALREADY_REVOKED: "Mã key này đã được thu hồi hoặc đổi bảo hành trước đó.",
+  KEY_REVOKED: "Mã License Key này đã bị thu hồi hoặc đổi bảo hành.",
+  KEY_NOT_ACTIVE: "Mã License Key này hiện không ở trạng thái kích hoạt hợp lệ.",
+  ORDER_NOT_ACTIVE: "Đơn hàng tương ứng đã hoàn tiền hoặc không còn hiệu lực.",
+  HWID_REQUIRED:
+    "Sản phẩm này bắt buộc gửi kèm mã thiết bị (HWID) khi xác thực License.",
+  HWID_MISMATCH:
+    "Mã License Key này đã được khóa cố định trên một thiết bị (HWID) khác.",
   WITHDRAWAL_NOT_FOUND: "Không tìm thấy yêu cầu rút tiền tương ứng.",
   INVALID_WITHDRAWAL_ACTION: "Thao tác xử lý yêu cầu rút tiền không hợp lệ.",
   INVALID_BANK_INFO: "Vui lòng nhập đầy đủ tên ngân hàng, số tài khoản và tên chủ tài khoản hợp lệ.",
   INVALID_SETTINGS_PATCH: "Dữ liệu cập nhật cấu hình hệ thống không hợp lệ.",
   TOO_MANY_ITEMS: "Số lượng mục truy vấn vượt quá giới hạn cho phép (tối đa 100).",
   HWID_RESET_COOLDOWN: "Bạn vừa đặt lại thiết bị (HWID) gần đây. Mỗi key chỉ được tự reset tối đa 1 lần sau mỗi 7 ngày.",
+  HWID_NOT_BOUND:
+    "Mã License Key này chưa từng gắn thiết bị (HWID) nào nên không cần đặt lại (lượt reset 7 ngày của bạn vẫn được giữ nguyên).",
+  INSUFFICIENT_BONUS_BALANCE:
+    "Số dư Ví thưởng khuyến mãi hiện tại không đủ để thu hồi (có thể thành viên đang giữ thưởng trong đơn chờ duyệt — hãy hủy hoặc hoàn đơn trước).",
+  INSUFFICIENT_CASH_BALANCE:
+    "Số dư Ví tiền nạp thực hiện tại không đủ để trừ mức này (hệ thống không trừ lẹm sang Ví thưởng khuyến mãi).",
+  INVALID_DEPOSIT_PROVIDER:
+    "Thao tác xác nhận chuyển khoản thủ công chỉ áp dụng cho đơn nạp VietQR ngân hàng.",
+  INVALID_DEPOSIT_STATUS:
+    "Phiếu nạp liên kết không còn ở trạng thái chờ hoặc hết hạn nên không thể ghi đè đối soát.",
+  FORBIDDEN_COST_PRICE:
+    "Chỉ Chủ cửa hàng (Owner Admin) mới có quyền xem hoặc chỉnh sửa Giá vốn sản phẩm.",
+  FORBIDDEN_EXPIRED_DEPOSIT_RESCUE:
+    "Chỉ Chủ cửa hàng (Owner Admin) mới có quyền duyệt cứu hoặc đối soát phiếu nạp đã hết hạn.",
+  INTENT_EXPIRED_CREDITED_TO_WALLET:
+    "Đơn nạp tạo quá 2 giờ nên hệ thống đã cộng an toàn 100% tiền vào Ví mà không tự mua lại đơn cũ.",
   DUPLICATE_BANK_REF: "Mã tham chiếu giao dịch ngân hàng này đã được đối soát cộng ví trước đó.",
   ADMIN_ALREADY_EXISTS: "Hệ thống đã có tài khoản Quản trị viên khởi tạo.",
   INVALID_DEFAULT_ADMIN: "Tài khoản không hợp lệ để kích hoạt quyền Quản trị mặc định.",

@@ -131,7 +131,12 @@ export async function deleteDraftTicketImageAction(
   try {
     const ctx = await requireUser();
     const ownedPath = extractOwnedTicketVaultPath(rawUrl, ctx.userId);
-    if (!ownedPath) {
+    if (!ownedPath || ownedPath.includes("%")) {
+      return { ok: false };
+    }
+
+    const canonicalUrl = buildPrivateVaultReferenceUrl(ownedPath);
+    if (!canonicalUrl) {
       return { ok: false };
     }
 
@@ -143,11 +148,31 @@ export async function deleteDraftTicketImageAction(
     const { data: referencedRows } = await admin
       .from("support_ticket_messages")
       .select("id")
-      .eq("attachment_url", rawUrl.trim())
+      .eq("attachment_url", canonicalUrl)
       .limit(1);
 
     if (Array.isArray(referencedRows) && referencedRows.length > 0) {
       return { ok: false };
+    }
+
+    const escapedOwnedPath = ownedPath.replace(/[\\%_]/g, "\\$&");
+    const fuzzySelect = admin
+      .from("support_ticket_messages")
+      .select("id") as unknown as {
+      ilike?: (
+        col: string,
+        pattern: string
+      ) => {
+        limit: (n: number) => Promise<{ data: Array<{ id: string }> | null }>;
+      };
+    };
+    if (typeof fuzzySelect.ilike === "function") {
+      const { data: variantRows } = await fuzzySelect
+        .ilike("attachment_url", `%/${escapedOwnedPath}%`)
+        .limit(1);
+      if (Array.isArray(variantRows) && variantRows.length > 0) {
+        return { ok: false };
+      }
     }
 
     await admin.storage.from(PRIVATE_VAULT_BUCKET).remove([ownedPath]);

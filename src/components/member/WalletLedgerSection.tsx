@@ -19,7 +19,7 @@ function getTypeBadgeClass(type: WalletTransactionType): string {
     case "deposit":
       return "border-emerald-500/35 bg-emerald-500/15 text-emerald-200";
     case "purchase":
-      return "border-violet-500/35 bg-violet-500/15 text-violet-200";
+      return "border-indigo-500/35 bg-indigo-500/15 text-indigo-200";
     case "refund":
       return "border-cyan-500/35 bg-cyan-500/15 text-cyan-200";
     default:
@@ -27,10 +27,110 @@ function getTypeBadgeClass(type: WalletTransactionType): string {
   }
 }
 
+function resolveLedgerPoolAnnotation(tx: WalletTransaction): {
+  label: string;
+  className: string;
+} {
+  const explicitIsBonus = (
+    tx as WalletTransaction & { is_bonus?: boolean | null }
+  ).is_bonus;
+  const note = tx.note ?? "";
+
+  switch (tx.type) {
+    case "deposit":
+      if (explicitIsBonus === true) {
+        return {
+          label: "Thưởng nạp KM (Mua hàng)",
+          className: "border-amber-500/35 bg-amber-500/15 text-amber-200",
+        };
+      }
+      return {
+        label: "Tiền nạp (Rút được)",
+        className: "border-emerald-500/30 bg-emerald-500/10 text-emerald-300",
+      };
+    case "withdrawal":
+    case "withdrawal_refund":
+      return {
+        label: "Ngăn tiền nạp",
+        className: "border-cyan-500/30 bg-cyan-500/10 text-cyan-200",
+      };
+    case "admin_credit":
+      if (typeof explicitIsBonus === "boolean") {
+        return explicitIsBonus
+          ? {
+              label: "Thưởng KM (Chỉ mua hàng)",
+              className: "border-amber-500/35 bg-amber-500/15 text-amber-200",
+            }
+          : {
+              label: "Tiền mặt cộng ví (Rút được)",
+              className:
+                "border-emerald-500/30 bg-emerald-500/10 text-emerald-300",
+            };
+      }
+      if (/thưởng|bonus|khuyến mãi|km\b|vip|sự kiện/i.test(note)) {
+        return {
+          label: "Thưởng KM (Chỉ mua hàng)",
+          className: "border-amber-500/35 bg-amber-500/15 text-amber-200",
+        };
+      }
+      return {
+        label: "Tiền mặt cộng ví (Rút được)",
+        className: "border-emerald-500/30 bg-emerald-500/10 text-emerald-300",
+      };
+    case "admin_debit":
+      if (typeof explicitIsBonus === "boolean") {
+        return explicitIsBonus
+          ? {
+              label: "Thu hồi Ví thưởng KM",
+              className: "border-amber-500/35 bg-amber-500/15 text-amber-200",
+            }
+          : {
+              label: "Trừ Ví tiền nạp thực",
+              className: "border-rose-500/30 bg-rose-500/10 text-rose-200",
+            };
+      }
+      return {
+        label: "Điều chỉnh trừ ví",
+        className: "border-rose-500/30 bg-rose-500/10 text-rose-200",
+      };
+    case "refund":
+      if (typeof explicitIsBonus === "boolean" && explicitIsBonus) {
+        return {
+          label: "Hoàn về Ví thưởng KM",
+          className: "border-amber-500/35 bg-amber-500/15 text-amber-200",
+        };
+      }
+      return {
+        label: "Hoàn đúng ngăn gốc",
+        className: "border-cyan-500/30 bg-cyan-500/10 text-cyan-200",
+      };
+    case "purchase":
+      return {
+        label: "Trừ Thưởng trước → Tiền nạp",
+        className: "border-white/10 bg-white/[0.04] text-slate-300",
+      };
+    default:
+      if (explicitIsBonus === true) {
+        return {
+          label: "Thưởng KM (Chỉ mua hàng)",
+          className: "border-amber-500/35 bg-amber-500/15 text-amber-200",
+        };
+      }
+      return {
+        label: "Tiền nạp (Rút được)",
+        className: "border-emerald-500/30 bg-emerald-500/10 text-emerald-300",
+      };
+  }
+}
+
 export function WalletLedgerSection({
   transactions,
+  balance,
+  bonusBalance = 0,
 }: {
   transactions: WalletTransaction[];
+  balance?: number;
+  bonusBalance?: number;
 }) {
   const [activeType, setActiveType] = useState<WalletTransactionType | null>(
     null
@@ -93,6 +193,30 @@ export function WalletLedgerSection({
         </div>
       </div>
 
+      <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-white/10 bg-[var(--bg-primary)] px-3.5 py-2.5 text-xs text-slate-300">
+        <p className="leading-relaxed">
+          <strong className="text-emerald-300">Tiền nạp thực</strong> rút về ngân hàng 100%;{" "}
+          <strong className="text-amber-200">Tiền thưởng KM</strong> dùng mua hàng (khi thanh toán hệ thống tự ưu tiên trừ Ví thưởng trước).
+        </p>
+        {typeof balance === "number" && (
+          <p className="font-mono text-[11px] text-slate-300 tabular-nums">
+            Trần rút hiện tại:{" "}
+            <strong className="text-emerald-300">
+              {Math.max(0, balance - bonusBalance).toLocaleString("vi-VN")} ₫
+            </strong>
+            {bonusBalance > 0 && (
+              <>
+                {" "}
+                · Thưởng KM:{" "}
+                <strong className="text-amber-200">
+                  {bonusBalance.toLocaleString("vi-VN")} ₫
+                </strong>
+              </>
+            )}
+          </p>
+        )}
+      </div>
+
       {filteredTransactions.length === 0 ? (
         <p className="rounded-xl border border-white/10 bg-[var(--bg-primary)] p-5 text-center text-xs text-slate-400">
           {activeType
@@ -104,17 +228,25 @@ export function WalletLedgerSection({
           <div className="space-y-2.5 md:hidden">
             {filteredTransactions.map((tx) => {
               const isPositive = tx.amount >= 0;
+              const poolTag = resolveLedgerPoolAnnotation(tx);
               return (
                 <div
                   key={tx.id}
                   className="space-y-1.5 rounded-xl border border-white/10 bg-[var(--bg-primary)] p-3.5 text-xs"
                 >
-                  <div className="flex items-center justify-between gap-2">
-                    <span
-                      className={`rounded-full border px-2 py-0.5 text-[11px] font-medium ${getTypeBadgeClass(tx.type)}`}
-                    >
-                      {WALLET_TRANSACTION_TYPE_LABELS[tx.type]}
-                    </span>
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <div className="flex flex-wrap items-center gap-1.5">
+                      <span
+                        className={`rounded-full border px-2 py-0.5 text-[11px] font-medium ${getTypeBadgeClass(tx.type)}`}
+                      >
+                        {WALLET_TRANSACTION_TYPE_LABELS[tx.type]}
+                      </span>
+                      <span
+                        className={`rounded border px-1.5 py-0.5 text-[10px] font-medium ${poolTag.className}`}
+                      >
+                        {poolTag.label}
+                      </span>
+                    </div>
                     <span
                       className={`font-mono text-sm font-bold tabular-nums ${
                         isPositive ? "text-emerald-400" : "text-red-400"
@@ -153,14 +285,22 @@ export function WalletLedgerSection({
               <tbody className="divide-y divide-white/5">
                 {filteredTransactions.map((tx) => {
                   const isPositive = tx.amount >= 0;
+                  const poolTag = resolveLedgerPoolAnnotation(tx);
                   return (
                     <tr key={tx.id} className="text-slate-200">
                       <td className="py-3 pr-4">
-                        <span
-                          className={`inline-flex rounded-full border px-2.5 py-0.5 text-xs font-medium ${getTypeBadgeClass(tx.type)}`}
-                        >
-                          {WALLET_TRANSACTION_TYPE_LABELS[tx.type]}
-                        </span>
+                        <div className="flex flex-col items-start gap-1">
+                          <span
+                            className={`inline-flex rounded-full border px-2.5 py-0.5 text-xs font-medium ${getTypeBadgeClass(tx.type)}`}
+                          >
+                            {WALLET_TRANSACTION_TYPE_LABELS[tx.type]}
+                          </span>
+                          <span
+                            className={`inline-flex rounded border px-1.5 py-0.5 text-[10px] font-medium ${poolTag.className}`}
+                          >
+                            {poolTag.label}
+                          </span>
+                        </div>
                       </td>
                       <td
                         className={`py-3 pr-4 font-mono font-bold tabular-nums ${

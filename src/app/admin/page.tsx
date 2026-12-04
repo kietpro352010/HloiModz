@@ -742,6 +742,7 @@ async function AdminDashboardContent({
           canDeposits,
           canTickets: canOrders,
           canProducts,
+          canKeys,
         }}
       />
 
