@@ -12,6 +12,7 @@ export const PROXY_BYPASS_PREFIXES = [
   "/api/payments/zalopay/callback",
   "/api/payments/bank-webhook",
   "/api/cron/reconcile-deposits",
+  "/api/v1/license",
   "/api/health",
   "/health",
   "/api/catalog/search",

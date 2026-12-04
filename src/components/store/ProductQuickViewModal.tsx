@@ -31,6 +31,7 @@ import {
   getRemainingStockLimit,
   isFixedAutoProduct,
   parseProductMediaItems,
+  resolveBuyerProductSpecs,
 } from "@/lib/utils/product-media";
 
 export interface ProductQuickViewButtonProps {
@@ -48,15 +49,20 @@ export function ProductQuickViewButton({
   const [imageIndex, setImageIndex] = useState(0);
   const dialogRef = useRef<HTMLDialogElement | null>(null);
 
+  const buyerSpecs = useMemo(
+    () => resolveBuyerProductSpecs(product),
+    [product]
+  );
+
   const mediaItems = useMemo(
     () =>
       parseProductMediaItems(
         product.gallery_urls,
         product.thumbnail_url,
-        null,
+        buyerSpecs.previewVideoUrl,
         8
       ),
-    [product.gallery_urls, product.thumbnail_url]
+    [product.gallery_urls, product.thumbnail_url, buyerSpecs.previewVideoUrl]
   );
 
   const mode = product.product_mode ?? "paid_auto";
@@ -98,11 +104,13 @@ export function ProductQuickViewButton({
       ? product.original_price
       : null;
 
+  const hasVariantGroup = Boolean(product.variant_group?.trim());
   const canQuickAdd =
     mode !== "free_link" &&
     mode !== "free_direct" &&
     !isMaintenance &&
-    isAvailable;
+    isAvailable &&
+    !hasVariantGroup;
 
   const safeImageIdx =
     mediaItems.length > 0 ? Math.min(imageIndex, mediaItems.length - 1) : 0;
@@ -142,19 +150,19 @@ export function ProductQuickViewButton({
         <Eye className="h-4 w-4" aria-hidden="true" />
       </button>
 
-      <dialog
-        ref={dialogRef}
-        aria-modal="true"
-        aria-label={`Xem nhanh sản phẩm ${product.name}`}
-        onClose={closeModal}
-        onClick={(e) => {
-          if (e.target === dialogRef.current) {
-            closeModal();
-          }
-        }}
-        className="m-auto w-[min(94vw,860px)] max-w-none overflow-hidden rounded-2xl border border-white/15 bg-[var(--bg-secondary)] p-0 text-[var(--text-primary)] shadow-2xl backdrop:bg-black/80 backdrop:backdrop-blur-sm"
-      >
-        {isOpen && (
+      {isOpen && (
+        <dialog
+          ref={dialogRef}
+          aria-modal="true"
+          aria-label={`Xem nhanh sản phẩm ${product.name}`}
+          onClose={closeModal}
+          onClick={(e) => {
+            if (e.target === dialogRef.current) {
+              closeModal();
+            }
+          }}
+          className="m-auto w-[min(94vw,860px)] max-w-none overflow-hidden rounded-2xl border border-white/15 bg-[var(--bg-secondary)] p-0 text-[var(--text-primary)] shadow-2xl backdrop:bg-black/80 backdrop:backdrop-blur-sm"
+        >
           <div className="flex max-h-[90vh] flex-col overflow-y-auto">
             <div className="flex items-center justify-between gap-3 border-b border-white/10 px-5 py-3.5">
               <div className="flex min-w-0 items-center gap-2">
@@ -390,6 +398,32 @@ export function ProductQuickViewButton({
                         )}
                       </div>
                     )}
+                    <dl className="grid grid-cols-2 gap-2 rounded-xl border border-white/[0.08] bg-[var(--bg-primary)]/80 p-3 text-[11px]">
+                      <div>
+                        <dt className="text-zinc-400">Hình thức cấp</dt>
+                        <dd className="mt-0.5 truncate font-medium text-zinc-100">
+                          {buyerSpecs.keyType}
+                        </dd>
+                      </div>
+                      <div>
+                        <dt className="text-zinc-400">Thời hạn</dt>
+                        <dd className="mt-0.5 truncate font-medium text-zinc-100">
+                          {buyerSpecs.durationLabel}
+                        </dd>
+                      </div>
+                      <div>
+                        <dt className="text-zinc-400">Tương thích</dt>
+                        <dd className="mt-0.5 truncate font-medium text-zinc-100">
+                          {buyerSpecs.compatibility}
+                        </dd>
+                      </div>
+                      <div>
+                        <dt className="text-zinc-400">Bảo hành</dt>
+                        <dd className="mt-0.5 truncate font-medium text-emerald-300">
+                          {buyerSpecs.warrantyTerms}
+                        </dd>
+                      </div>
+                    </dl>
                     {product.pre_purchase_note && (
                       <p className="rounded-lg border border-amber-500/25 bg-amber-500/10 px-3 py-2 text-[11px] text-amber-200">
                         {product.pre_purchase_note}
@@ -425,17 +459,21 @@ export function ProductQuickViewButton({
                   <Link
                     href={`/store/${product.slug}`}
                     onClick={closeModal}
-                    className="inline-flex h-10 flex-1 items-center justify-center gap-1.5 rounded-xl bg-[var(--accent-primary)] px-4 text-xs font-semibold text-white transition hover:brightness-110"
+                    className="inline-flex h-10 flex-1 items-center justify-center gap-1.5 rounded-xl bg-[var(--accent-solid)] px-4 text-xs font-semibold text-white transition hover:opacity-95"
                   >
-                    <span>Xem chi tiết &amp; Mua ngay</span>
+                    <span>
+                      {hasVariantGroup
+                        ? "Chọn gói & Mua ngay"
+                        : "Xem chi tiết & Mua ngay"}
+                    </span>
                     <ArrowUpRight className="h-4 w-4" aria-hidden="true" />
                   </Link>
                 </div>
               </div>
             </div>
           </div>
-        )}
-      </dialog>
+        </dialog>
+      )}
     </>
   );
 }

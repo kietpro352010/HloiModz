@@ -97,6 +97,8 @@ export interface ProductSpecsConfig {
   auto_delivery_kind?: "key_pool" | "fixed";
   stock_limit?: number | null;
   preview_video_url?: string | null;
+  hwid_lock?: boolean;
+  require_hwid?: boolean;
   key_type?: string;
   duration_label?: string;
   device_limit?: string;
@@ -109,9 +111,13 @@ export interface ProductSpecsConfig {
 export interface PrivateAlertSettings {
   telegram_enabled: boolean;
   telegram_bot_token: string;
+  has_telegram_bot_token?: boolean;
+  masked_telegram_bot_token?: string;
   telegram_chat_id: string;
   discord_enabled: boolean;
   discord_webhook_url: string;
+  has_discord_webhook_url?: boolean;
+  masked_discord_webhook_url?: string;
   notify_on_order: boolean;
   notify_on_deposit: boolean;
   notify_on_withdrawal: boolean;
@@ -144,6 +150,7 @@ export type Database = {
           role: UserRole;
           staff_permissions: Json;
           balance: number;
+          bonus_balance?: number;
           is_banned: boolean;
           banned_reason: string | null;
           created_at: string;
@@ -158,6 +165,7 @@ export type Database = {
           role?: UserRole;
           staff_permissions?: Json;
           balance?: number;
+          bonus_balance?: number;
           is_banned?: boolean;
           banned_reason?: string | null;
           created_at?: string;
@@ -172,6 +180,7 @@ export type Database = {
           role?: UserRole;
           staff_permissions?: Json;
           balance?: number;
+          bonus_balance?: number;
           is_banned?: boolean;
           banned_reason?: string | null;
           created_at?: string;
@@ -372,6 +381,10 @@ export type Database = {
           sold_to: string | null;
           sold_at: string | null;
           revoked_at: string | null;
+          hwid_hash?: string | null;
+          hwid_bound_at?: string | null;
+          hwid_reset_count?: number;
+          hwid_last_reset_at?: string | null;
           created_by: string | null;
           created_at: string;
           updated_at: string;
@@ -385,6 +398,10 @@ export type Database = {
           sold_to?: string | null;
           sold_at?: string | null;
           revoked_at?: string | null;
+          hwid_hash?: string | null;
+          hwid_bound_at?: string | null;
+          hwid_reset_count?: number;
+          hwid_last_reset_at?: string | null;
           created_by?: string | null;
           created_at?: string;
           updated_at?: string;
@@ -398,6 +415,10 @@ export type Database = {
           sold_to?: string | null;
           sold_at?: string | null;
           revoked_at?: string | null;
+          hwid_hash?: string | null;
+          hwid_bound_at?: string | null;
+          hwid_reset_count?: number;
+          hwid_last_reset_at?: string | null;
           created_by?: string | null;
           created_at?: string;
           updated_at?: string;
@@ -432,6 +453,8 @@ export type Database = {
           coupon_id: string | null;
           coupon_code: string | null;
           total_amount: number;
+          cash_paid?: number;
+          bonus_paid?: number;
           status: OrderStatus;
           fulfillment_mode: OrderFulfillmentMode;
           customer_note: string;
@@ -464,6 +487,8 @@ export type Database = {
           coupon_id?: string | null;
           coupon_code?: string | null;
           total_amount: number;
+          cash_paid?: number;
+          bonus_paid?: number;
           status?: OrderStatus;
           fulfillment_mode?: OrderFulfillmentMode;
           customer_note?: string;
@@ -496,6 +521,8 @@ export type Database = {
           coupon_id?: string | null;
           coupon_code?: string | null;
           total_amount?: number;
+          cash_paid?: number;
+          bonus_paid?: number;
           status?: OrderStatus;
           fulfillment_mode?: OrderFulfillmentMode;
           customer_note?: string;
@@ -549,6 +576,10 @@ export type Database = {
           error_note: string | null;
           transfer_note: string | null;
           user_note: string | null;
+          checkout_intent?: Json | null;
+          fulfilled_order_id?: string | null;
+          fulfilled_batch_code?: string | null;
+          user_confirmed_at?: string | null;
           reviewed_by: string | null;
           reviewed_at: string | null;
           expires_at: string;
@@ -572,6 +603,10 @@ export type Database = {
           error_note?: string | null;
           transfer_note?: string | null;
           user_note?: string | null;
+          checkout_intent?: Json | null;
+          fulfilled_order_id?: string | null;
+          fulfilled_batch_code?: string | null;
+          user_confirmed_at?: string | null;
           reviewed_by?: string | null;
           reviewed_at?: string | null;
           expires_at: string;
@@ -595,6 +630,10 @@ export type Database = {
           error_note?: string | null;
           transfer_note?: string | null;
           user_note?: string | null;
+          checkout_intent?: Json | null;
+          fulfilled_order_id?: string | null;
+          fulfilled_batch_code?: string | null;
+          user_confirmed_at?: string | null;
           reviewed_by?: string | null;
           reviewed_at?: string | null;
           expires_at?: string;
@@ -1182,6 +1221,63 @@ export type Database = {
         };
         Relationships: [];
       };
+      unmatched_bank_transfers: {
+        Row: {
+          id: string;
+          provider: string;
+          bank_ref: string;
+          amount: number;
+          transfer_content: string;
+          extracted_codes: string[];
+          reason: string;
+          raw_payload: Json | null;
+          status: "unmatched" | "resolved" | "ignored";
+          matched_user_id: string | null;
+          matched_deposit_id: string | null;
+          admin_note: string | null;
+          resolved_by: string | null;
+          resolved_at: string | null;
+          created_at: string;
+          updated_at: string;
+        };
+        Insert: {
+          id?: string;
+          provider: string;
+          bank_ref: string;
+          amount: number;
+          transfer_content?: string;
+          extracted_codes?: string[];
+          reason?: string;
+          raw_payload?: Json | null;
+          status?: "unmatched" | "resolved" | "ignored";
+          matched_user_id?: string | null;
+          matched_deposit_id?: string | null;
+          admin_note?: string | null;
+          resolved_by?: string | null;
+          resolved_at?: string | null;
+          created_at?: string;
+          updated_at?: string;
+        };
+        Update: {
+          id?: string;
+          provider?: string;
+          bank_ref?: string;
+          amount?: number;
+          transfer_content?: string;
+          extracted_codes?: string[];
+          reason?: string;
+          raw_payload?: Json | null;
+          status?: "unmatched" | "resolved" | "ignored";
+          matched_user_id?: string | null;
+          matched_deposit_id?: string | null;
+          admin_note?: string | null;
+          resolved_by?: string | null;
+          resolved_at?: string | null;
+          created_at?: string;
+          updated_at?: string;
+        };
+        Relationships: [];
+      };
     };
     Views: {
       products_public: {
@@ -1233,6 +1329,7 @@ export type Database = {
           low_stock_threshold: number;
           stock_limit?: number | null;
           product_specs?: Json;
+          effective_price?: number;
         };
         Relationships: [
           {
@@ -1281,6 +1378,7 @@ export type Database = {
           p_customer_note?: string;
           p_coupon_code?: string | null;
           p_service_inputs?: Json;
+          p_expected_total_amount?: number | null;
         };
         Returns: Json;
       };
@@ -1308,6 +1406,7 @@ export type Database = {
           p_items: Json;
           p_idempotency_key: string;
           p_coupon_code?: string | null;
+          p_expected_total_amount?: number | null;
         };
         Returns: Json;
       };
@@ -1380,6 +1479,7 @@ export type Database = {
           p_target_user_id: string;
           p_amount: number;
           p_reason: string;
+          p_is_bonus?: boolean;
         };
         Returns: Json;
       };
@@ -1417,6 +1517,51 @@ export type Database = {
           sold_at: string | null;
           revoked_at: string | null;
         }[];
+      };
+      get_my_orders_keys_batch: {
+        Args: { p_order_ids: string[] };
+        Returns: {
+          order_id: string;
+          key_id: string;
+          key_value: string;
+          status: ProductKeyStatus;
+          sold_at: string | null;
+          revoked_at: string | null;
+        }[];
+      };
+      admin_replace_order_key: {
+        Args: {
+          p_order_id: string;
+          p_old_key_id: string;
+          p_reason?: string;
+        };
+        Returns: Json;
+      };
+      admin_get_users_summary_stats: {
+        Args: { p_user_ids: string[] };
+        Returns: {
+          user_id: string;
+          total_deposited_vnd: number;
+          total_spent_vnd: number;
+          completed_orders_count: number;
+          pending_orders_count: number;
+          total_orders_count: number;
+          open_tickets_count: number;
+        }[];
+      };
+      increment_product_sold_count: {
+        Args: {
+          p_product_id: string;
+          p_delta?: number;
+        };
+        Returns: undefined;
+      };
+      prune_lean_free_tier_data: {
+        Args: {
+          p_user_id?: string | null;
+          p_include_global?: boolean;
+        };
+        Returns: undefined;
       };
       admin_import_keys: {
         Args: {
@@ -1470,14 +1615,32 @@ export type Database = {
       create_manual_deposit_request: {
         Args: {
           p_amount: number;
-          p_user_note: string;
+          p_user_note?: string;
+          p_checkout_intent?: Json | null;
+        };
+        Returns: Json;
+      };
+      confirm_manual_deposit_transferred: {
+        Args: {
+          p_deposit_id: string;
+        };
+        Returns: Json;
+      };
+      create_zalopay_deposit_request: {
+        Args: {
+          p_user_id: string;
+          p_amount: number;
+          p_app_trans_id: string;
+          p_ttl_seconds?: number;
+          p_grace_seconds?: number;
+          p_checkout_intent?: Json | null;
         };
         Returns: Json;
       };
       admin_approve_manual_deposit: {
         Args: {
           p_deposit_id: string;
-          p_note: string;
+          p_note?: string;
         };
         Returns: Json;
       };
@@ -1565,6 +1728,53 @@ export type Database = {
         };
         Returns: Json;
       };
+      admin_patch_site_settings_section: {
+        Args: {
+          p_section: string;
+          p_patch: Json;
+          p_reason?: string;
+        };
+        Returns: Json;
+      };
+      record_unmatched_bank_transfer: {
+        Args: {
+          p_provider: string;
+          p_bank_ref: string;
+          p_amount: number;
+          p_transfer_content?: string;
+          p_extracted_codes?: string[];
+          p_reason?: string;
+          p_matched_deposit_id?: string | null;
+          p_matched_user_id?: string | null;
+          p_raw_payload?: Json | null;
+        };
+        Returns: Json;
+      };
+      admin_resolve_unmatched_transfer: {
+        Args: {
+          p_transfer_id: string;
+          p_action: string;
+          p_target_user_id?: string | null;
+          p_deposit_id?: string | null;
+          p_note?: string;
+        };
+        Returns: Json;
+      };
+      verify_license_key: {
+        Args: {
+          p_key_value: string;
+          p_hwid_hash?: string | null;
+          p_product_slug?: string | null;
+        };
+        Returns: Json;
+      };
+      member_reset_order_key_hwid: {
+        Args: {
+          p_order_id: string;
+          p_key_id: string;
+        };
+        Returns: Json;
+      };
     };
     Enums: Record<string, never>;
     CompositeTypes: Record<string, never>;
@@ -1605,3 +1815,5 @@ export type UserNotification =
   Database["public"]["Tables"]["user_notifications"]["Row"];
 export type WithdrawalRequest =
   Database["public"]["Tables"]["withdrawal_requests"]["Row"];
+export type UnmatchedBankTransfer =
+  Database["public"]["Tables"]["unmatched_bank_transfers"]["Row"];

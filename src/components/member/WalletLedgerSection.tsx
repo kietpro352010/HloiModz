@@ -8,6 +8,12 @@ import {
   WALLET_TRANSACTION_TYPE_LABELS,
 } from "@/lib/validation/payment";
 
+const VN_LEDGER_DTF = new Intl.DateTimeFormat("vi-VN", {
+  dateStyle: "short",
+  timeStyle: "short",
+  timeZone: "Asia/Ho_Chi_Minh",
+});
+
 function getTypeBadgeClass(type: WalletTransactionType): string {
   switch (type) {
     case "deposit":
@@ -125,11 +131,7 @@ export function WalletLedgerSection({
                       {tx.balance_after.toLocaleString("vi-VN")} ₫
                     </span>
                     <span>
-                      {new Intl.DateTimeFormat("vi-VN", {
-                        dateStyle: "short",
-                        timeStyle: "short",
-                        timeZone: "Asia/Ho_Chi_Minh",
-                      }).format(new Date(tx.created_at))}
+                      {VN_LEDGER_DTF.format(new Date(tx.created_at))}
                     </span>
                   </div>
                 </div>
@@ -178,11 +180,7 @@ export function WalletLedgerSection({
                         {tx.note || "—"}
                       </td>
                       <td className="py-3 text-right text-xs text-slate-400">
-                        {new Intl.DateTimeFormat("vi-VN", {
-                          dateStyle: "short",
-                          timeStyle: "short",
-                          timeZone: "Asia/Ho_Chi_Minh",
-                        }).format(new Date(tx.created_at))}
+                        {VN_LEDGER_DTF.format(new Date(tx.created_at))}
                       </td>
                     </tr>
                   );

@@ -3,12 +3,18 @@ import { getSiteSettings } from "@/lib/settings/site-settings";
 
 export async function GET(): Promise<Response> {
   const settings = await getSiteSettings();
+  const bgPrimary = settings.theme.bg_primary || "#09090B";
+  const bgSecondary = settings.theme.bg_secondary || "#121217";
   const accent = settings.theme.accent_primary || "#8B5CF6";
-  const badge = settings.hero.badge || "Duyệt Thủ Công · 08:00–23:00";
+  const textPrimary = settings.theme.text_primary || "#FAFAFA";
+  const hoursStart = settings.support.working_hours_start || "08:00";
+  const hoursEnd = settings.support.working_hours_end || "23:00";
+  const badge =
+    settings.hero.badge || `Giao Key Tự Động 24/7 · Hỗ Trợ ${hoursStart}–${hoursEnd}`;
   const title = settings.store_name || "HLoi Mods";
   const subtitle =
     settings.store_tagline ||
-    "Nền tảng License Key, Công Cụ Số & Dịch Vụ Kỹ Thuật";
+    "Nền tảng License Key Bản Quyền, Công Cụ Số & Dịch Vụ Kỹ Thuật Cam Kết SLA";
 
   return new ImageResponse(
     (
@@ -20,11 +26,10 @@ export async function GET(): Promise<Response> {
           flexDirection: "column",
           justifyContent: "space-between",
           padding: "56px",
-          backgroundColor: "#09090B",
-          color: "#FAFAFA",
+          backgroundColor: bgPrimary,
+          color: textPrimary,
           fontFamily: "sans-serif",
-          backgroundImage:
-            "radial-gradient(circle at 88% 14%, rgba(139, 92, 246, 0.22), transparent 46%), radial-gradient(circle at 12% 88%, rgba(16, 185, 129, 0.12), transparent 42%)",
+          backgroundImage: `radial-gradient(circle at 88% 14%, ${accent}38, transparent 46%), radial-gradient(circle at 12% 88%, rgba(16, 185, 129, 0.14), transparent 42%)`,
         }}
       >
         <div
@@ -41,9 +46,9 @@ export async function GET(): Promise<Response> {
               gap: "12px",
               padding: "10px 20px",
               borderRadius: "999px",
-              backgroundColor: "#121217",
-              border: "1px solid rgba(139, 92, 246, 0.45)",
-              color: "#DDD6FE",
+              backgroundColor: bgSecondary,
+              border: `1px solid ${accent}70`,
+              color: textPrimary,
               fontSize: "20px",
               fontWeight: 600,
             }}
@@ -64,14 +69,14 @@ export async function GET(): Promise<Response> {
               display: "flex",
               padding: "10px 18px",
               borderRadius: "12px",
-              backgroundColor: "#121217",
+              backgroundColor: bgSecondary,
               border: "1px solid rgba(16, 185, 129, 0.4)",
               color: "#6EE7B7",
               fontSize: "18px",
               fontWeight: 600,
             }}
           >
-            Nạp Ví VietQR
+            Nạp Ví VietQR Tự Động
           </div>
         </div>
 
@@ -82,7 +87,7 @@ export async function GET(): Promise<Response> {
             gap: "18px",
             padding: "40px 44px",
             borderRadius: "24px",
-            backgroundColor: "#121217",
+            backgroundColor: bgSecondary,
             border: "1px solid rgba(255, 255, 255, 0.12)",
           }}
         >
@@ -92,7 +97,7 @@ export async function GET(): Promise<Response> {
               fontSize: "64px",
               fontWeight: 800,
               letterSpacing: "-0.02em",
-              color: "#FAFAFA",
+              color: textPrimary,
             }}
           >
             {title}
@@ -122,39 +127,39 @@ export async function GET(): Promise<Response> {
                 display: "flex",
                 padding: "10px 18px",
                 borderRadius: "12px",
-                backgroundColor: "#121217",
+                backgroundColor: bgSecondary,
                 border: "1px solid rgba(255, 255, 255, 0.1)",
                 color: "#E4E4E7",
                 fontSize: "18px",
               }}
             >
-              Duyệt đơn thủ công kỹ
+              Giao Key tự động 24/7
             </div>
             <div
               style={{
                 display: "flex",
                 padding: "10px 18px",
                 borderRadius: "12px",
-                backgroundColor: "#121217",
+                backgroundColor: bgSecondary,
                 border: "1px solid rgba(255, 255, 255, 0.1)",
                 color: "#E4E4E7",
                 fontSize: "18px",
               }}
             >
-              Trực hỗ trợ 08:00–23:00
+              {`Trực hỗ trợ ${hoursStart}–${hoursEnd}`}
             </div>
             <div
               style={{
                 display: "flex",
                 padding: "10px 18px",
                 borderRadius: "12px",
-                backgroundColor: "#121217",
+                backgroundColor: bgSecondary,
                 border: "1px solid rgba(255, 255, 255, 0.1)",
                 color: "#E4E4E7",
                 fontSize: "18px",
               }}
             >
-              Bảo hành SLA minh bạch
+              Bảo hành SLA hoàn ví 100%
             </div>
           </div>
 
@@ -169,7 +174,7 @@ export async function GET(): Promise<Response> {
               fontWeight: 700,
             }}
           >
-            Vào cửa hàng →
+            Khám phá ngay →
           </div>
         </div>
       </div>

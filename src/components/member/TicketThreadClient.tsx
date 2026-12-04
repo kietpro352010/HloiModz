@@ -6,6 +6,7 @@ import {
   CheckCircle2,
   Loader2,
   Lock,
+  RefreshCw,
   RotateCcw,
   Send,
   ShieldCheck,
@@ -18,13 +19,12 @@ import {
   replyTicketAction,
   setMyTicketStatusAction,
 } from "@/app/(member)/tickets/actions";
-import { uploadTicketImageAction } from "@/app/(member)/tickets/upload-action";
+import { deleteDraftTicketImageAction } from "@/app/(member)/tickets/upload-action";
 import {
   TicketAttachmentBubble,
   TicketImageAttachmentControl,
+  prepareAndUploadTicketImageFile,
 } from "@/components/member/TicketImageAttachmentControl";
-import { compressImageForUpload } from "@/lib/utils/image-compression";
-import { MAX_TICKET_IMAGE_BYTES } from "@/lib/utils/ticket-image";
 import {
   TicketCategoryBadge,
   TicketPriorityBadge,
@@ -40,26 +40,74 @@ interface TicketThreadClientProps {
   ticket: SupportTicket;
   messages: SupportTicketMessage[];
   orderCode: string | null;
+  hasOlderMessages?: boolean;
 }
 
 export function TicketThreadClient({
   ticket,
   messages,
   orderCode,
+  hasOlderMessages = false,
 }: TicketThreadClientProps) {
   const router = useRouter();
   const [replyText, setReplyText] = useState("");
   const [attachmentUrl, setAttachmentUrl] = useState("");
+  const [attachmentPreviewUrl, setAttachmentPreviewUrl] = useState<
+    string | null
+  >(null);
+  const [isUploadingImage, setIsUploadingImage] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
+  const [statusFeedback, setStatusFeedback] = useState<string | null>(null);
   const [isPending, startTransition] = useTransition();
+  const [isRefreshing, startRefreshTransition] = useTransition();
 
   const isClosed = ticket.status === "closed";
   const isResolved = ticket.status === "resolved";
 
+  async function handlePasteImage(
+    event: React.ClipboardEvent<HTMLTextAreaElement>
+  ) {
+    const items = event.clipboardData?.items;
+    if (!items || isUploadingImage || isPending || isClosed) return;
+    for (const item of Array.from(items)) {
+      if (item.type.startsWith("image/")) {
+        const file = item.getAsFile();
+        if (!file) continue;
+        event.preventDefault();
+        setErrorMsg(null);
+        setIsUploadingImage(true);
+        try {
+          const res = await prepareAndUploadTicketImageFile(file);
+          if (res.ok) {
+            if (
+              attachmentUrl &&
+              attachmentUrl !== res.url &&
+              attachmentUrl.includes("/private-vault/tickets/")
+            ) {
+              void deleteDraftTicketImageAction(attachmentUrl).catch(
+                () => undefined
+              );
+            }
+            setAttachmentUrl(res.url);
+            setAttachmentPreviewUrl(res.previewUrl);
+          } else {
+            setErrorMsg(res.error);
+          }
+        } catch {
+          setErrorMsg("Không thể tải ảnh dán từ khay nhớ tạm.");
+        } finally {
+          setIsUploadingImage(false);
+        }
+        return;
+      }
+    }
+  }
+
   const handleReply = (event: React.FormEvent<HTMLFormElement>) => {
     event.preventDefault();
-    if (isPending || isClosed) return;
+    if (isPending || isUploadingImage || isClosed) return;
     setErrorMsg(null);
+    setStatusFeedback(null);
 
     startTransition(async () => {
       const res = await replyTicketAction({
@@ -75,6 +123,7 @@ export function TicketThreadClient({
 
       setReplyText("");
       setAttachmentUrl("");
+      setAttachmentPreviewUrl(null);
       router.refresh();
     });
   };
@@ -82,6 +131,7 @@ export function TicketThreadClient({
   const handleStatusToggle = (nextStatus: "resolved" | "open") => {
     if (isPending || isClosed) return;
     setErrorMsg(null);
+    setStatusFeedback(null);
 
     startTransition(async () => {
       const res = await setMyTicketStatusAction({
@@ -94,6 +144,11 @@ export function TicketThreadClient({
         return;
       }
 
+      setStatusFeedback(
+        nextStatus === "resolved"
+          ? "Đã đánh dấu yêu cầu hỗ trợ hoàn tất."
+          : "Đã mở lại phiên hỗ trợ."
+      );
       router.refresh();
     });
   };
@@ -103,29 +158,46 @@ export function TicketThreadClient({
       <div className="flex flex-wrap items-center justify-between gap-3">
         <Link
           href="/tickets"
-          className="inline-flex items-center gap-2 rounded-xl border border-white/10 bg-[var(--bg-secondary)] px-3.5 py-2 text-xs font-medium text-slate-200 transition hover:border-white/25 hover:text-white"
+          className="inline-flex min-h-10 items-center gap-2 rounded-xl border border-white/10 bg-[var(--bg-secondary)] px-3.5 py-2 text-xs font-medium text-slate-200 transition hover:border-white/25 hover:text-white"
         >
           <ArrowLeft className="h-4 w-4" aria-hidden="true" />
           <span>Danh sách Ticket</span>
         </Link>
 
         <div className="flex flex-wrap items-center gap-2">
+          <button
+            type="button"
+            disabled={isRefreshing}
+            onClick={() =>
+              startRefreshTransition(() => {
+                router.refresh();
+              })
+            }
+            className="inline-flex min-h-10 items-center gap-1.5 rounded-xl border border-white/10 bg-[var(--bg-secondary)] px-3 py-2 text-xs font-medium text-slate-200 transition hover:border-white/25 hover:text-white disabled:opacity-50"
+          >
+            <RefreshCw
+              className={`h-3.5 w-3.5 ${isRefreshing ? "animate-spin" : ""}`}
+              aria-hidden="true"
+            />
+            <span>Làm mới tin nhắn</span>
+          </button>
+
           {orderCode && (
             <Link
               href={`/orders/${encodeURIComponent(orderCode)}`}
-              className="inline-flex items-center gap-1.5 rounded-xl border border-white/10 bg-[var(--bg-secondary)] px-3.5 py-2 font-mono text-xs text-cyan-300 transition hover:border-cyan-400/50"
+              className="inline-flex min-h-10 items-center gap-1.5 rounded-xl border border-white/10 bg-[var(--bg-secondary)] px-3.5 py-2 font-mono text-xs text-cyan-300 transition hover:border-cyan-400/50"
             >
               <span>Đơn {orderCode}</span>
             </Link>
           )}
 
-          {!isClosed && (
-            isResolved ? (
+          {!isClosed &&
+            (isResolved ? (
               <button
                 type="button"
                 disabled={isPending}
                 onClick={() => handleStatusToggle("open")}
-                className="inline-flex items-center gap-1.5 rounded-xl border border-amber-500/35 bg-amber-500/15 px-3.5 py-2 text-xs font-semibold text-amber-200 transition hover:bg-amber-500/25 disabled:opacity-50"
+                className="inline-flex min-h-10 items-center gap-1.5 rounded-xl border border-amber-500/35 bg-amber-500/15 px-3.5 py-2 text-xs font-semibold text-amber-200 transition hover:bg-amber-500/25 disabled:opacity-50"
               >
                 <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />
                 <span>Mở lại Ticket</span>
@@ -135,15 +207,24 @@ export function TicketThreadClient({
                 type="button"
                 disabled={isPending}
                 onClick={() => handleStatusToggle("resolved")}
-                className="inline-flex items-center gap-1.5 rounded-xl border border-emerald-500/35 bg-emerald-500/15 px-3.5 py-2 text-xs font-semibold text-emerald-200 transition hover:bg-emerald-500/25 disabled:opacity-50"
+                className="inline-flex min-h-10 items-center gap-1.5 rounded-xl border border-emerald-500/35 bg-emerald-500/15 px-3.5 py-2 text-xs font-semibold text-emerald-200 transition hover:bg-emerald-500/25 disabled:opacity-50"
               >
                 <CheckCircle2 className="h-3.5 w-3.5" aria-hidden="true" />
                 <span>Đánh dấu đã giải quyết</span>
               </button>
-            )
-          )}
+            ))}
         </div>
       </div>
+
+      {statusFeedback && (
+        <div
+          role="status"
+          className="flex items-center gap-2 rounded-xl border border-emerald-500/30 bg-emerald-500/10 p-3 text-xs text-emerald-200"
+        >
+          <CheckCircle2 className="h-4 w-4 shrink-0 text-emerald-400" aria-hidden="true" />
+          <span>{statusFeedback}</span>
+        </div>
+      )}
 
       <section className="space-y-3 rounded-2xl border border-white/10 bg-[var(--bg-secondary)] p-5">
         <div className="flex flex-wrap items-center gap-2">
@@ -164,9 +245,19 @@ export function TicketThreadClient({
       </section>
 
       <section className="space-y-3 rounded-2xl border border-white/10 bg-[var(--bg-secondary)] p-5">
-        <h2 className="border-b border-white/10 pb-2 text-xs font-semibold uppercase tracking-wider text-slate-300">
-          Lịch sử trao đổi ({messages.length})
-        </h2>
+        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-white/10 pb-2">
+          <h2 className="text-xs font-semibold uppercase tracking-wider text-slate-300">
+            Lịch sử trao đổi ({messages.length} tin gần nhất)
+          </h2>
+          {hasOlderMessages && (
+            <Link
+              href={`/tickets/${encodeURIComponent(ticket.id)}?all=1`}
+              className="text-[11px] font-semibold text-cyan-300 hover:underline"
+            >
+              Xem toàn bộ tin nhắn cũ hơn →
+            </Link>
+          )}
+        </div>
 
         <div className="space-y-3">
           {messages.map((msg) => {
@@ -194,7 +285,7 @@ export function TicketThreadClient({
                       </>
                     ) : (
                       <>
-                        <User className="h-3.5 w-3.5 text-violet-300" aria-hidden="true" />
+                        <User className="h-3.5 w-3.5 text-[var(--accent-text,var(--accent-primary))]" aria-hidden="true" />
                         <span className="text-slate-200">Bạn</span>
                       </>
                     )}
@@ -208,7 +299,7 @@ export function TicketThreadClient({
                   {msg.body}
                 </p>
 
-                {msg.attachment_url && msg.attachment_url.startsWith("https://") && (
+                {msg.attachment_url && (
                   <TicketAttachmentBubble url={msg.attachment_url} />
                 )}
               </div>
@@ -247,42 +338,20 @@ export function TicketThreadClient({
             disabled={isPending}
             value={replyText}
             onChange={(e) => setReplyText(e.target.value)}
-            onPaste={async (e) => {
-              const items = e.clipboardData?.items;
-              if (!items) return;
-              for (const item of Array.from(items)) {
-                if (item.type.startsWith("image/")) {
-                  const file = item.getAsFile();
-                  if (!file) continue;
-                  e.preventDefault();
-                  setErrorMsg(null);
-                  if (file.size > MAX_TICKET_IMAGE_BYTES) {
-                    setErrorMsg("Ảnh dán vào phải nhỏ hơn 5MB.");
-                    return;
-                  }
-                  const prepared = await compressImageForUpload(file, {
-                    maxDimension: 1280,
-                    quality: 0.78,
-                  });
-                  const fd = new FormData();
-                  fd.append("file", prepared);
-                  const res = await uploadTicketImageAction(fd);
-                  if (res.ok) {
-                    setAttachmentUrl(res.url);
-                  } else {
-                    setErrorMsg(res.error);
-                  }
-                  return;
-                }
-              }
-            }}
+            onPaste={(e) => void handlePasteImage(e)}
             placeholder="Nhập tin nhắn chữ, số (mã đơn, số tiền) hoặc Ctrl+V dán ảnh trực tiếp..."
             className="w-full rounded-xl border border-white/10 bg-[var(--bg-primary)] px-3.5 py-2.5 text-xs text-[var(--text-primary)] placeholder:text-slate-500"
           />
           <TicketImageAttachmentControl
             url={attachmentUrl}
-            onChangeUrl={setAttachmentUrl}
+            previewUrl={attachmentPreviewUrl}
+            onChangeAttachment={(nextUrl, nextPreview) => {
+              setAttachmentUrl(nextUrl);
+              setAttachmentPreviewUrl(nextPreview ?? null);
+            }}
             disabled={isPending}
+            externalUploading={isUploadingImage}
+            onUploadingChange={setIsUploadingImage}
             onError={setErrorMsg}
             inputId="member-ticket-reply-attachment"
           />
@@ -292,7 +361,10 @@ export function TicketThreadClient({
               role="alert"
               className="flex items-start gap-2 rounded-xl border border-rose-500/35 bg-rose-500/10 p-3 text-xs text-rose-200"
             >
-              <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-rose-400" aria-hidden="true" />
+              <AlertCircle
+                className="mt-0.5 h-4 w-4 shrink-0 text-rose-400"
+                aria-hidden="true"
+              />
               <span>{errorMsg}</span>
             </div>
           )}
@@ -300,10 +372,15 @@ export function TicketThreadClient({
           <div className="flex justify-end">
             <button
               type="submit"
-              disabled={isPending || !replyText.trim()}
-              className="inline-flex items-center gap-2 rounded-xl bg-[var(--accent-primary)] px-4 py-2 text-xs font-semibold text-white transition hover:brightness-110 disabled:opacity-50"
+              disabled={isPending || isUploadingImage || !replyText.trim()}
+              className="inline-flex min-h-10 items-center gap-2 rounded-xl bg-[var(--accent-solid,var(--accent-primary))] px-4 py-2 text-xs font-semibold text-white transition hover:brightness-110 disabled:opacity-50"
             >
-              {isPending ? (
+              {isUploadingImage ? (
+                <>
+                  <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
+                  <span>Đang tải ảnh đính kèm...</span>
+                </>
+              ) : isPending ? (
                 <>
                   <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
                   <span>Đang gửi...</span>

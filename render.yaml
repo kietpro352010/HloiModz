@@ -3,8 +3,8 @@ services:
     name: hloi-mods-web
     runtime: node
     plan: starter
-    buildCommand: npm ci && npm run build
-    startCommand: npm run start
+    buildCommand: npm ci && npm run build && npm run check:secrets
+    startCommand: node index.js
     healthCheckPath: /api/health
     autoDeployTrigger: commit
     envVars:
@@ -16,6 +16,14 @@ services:
         value: "10000"
       - key: HOSTNAME
         value: 0.0.0.0
+      - key: NODE_OPTIONS
+        value: "--max-old-space-size=384"
+      - key: UV_THREADPOOL_SIZE
+        value: "4"
+      - key: TRUST_CLOUDFLARE_HEADERS
+        value: "false"
+      - key: TRUSTED_PROXY_HOPS
+        value: "1"
       - key: NEXT_PUBLIC_SITE_URL
         sync: false
       - key: APP_URL
@@ -32,6 +40,10 @@ services:
         value: ""
       - key: BANK_WEBHOOK_SECRET
         value: ""
+      - key: SEPAY_WEBHOOK_SECRET
+        value: ""
+      - key: CASSO_WEBHOOK_SECRET
+        value: ""
       - key: CRON_SECRET
         generateValue: true
       - key: NEXT_PUBLIC_TURNSTILE_SITE_KEY
@@ -42,3 +54,24 @@ services:
         value: ""
       - key: UPSTASH_REDIS_REST_TOKEN
         value: ""
+
+  - type: cron
+    name: hloi-mods-reconcile-deposits
+    runtime: node
+    schedule: "*/10 * * * *"
+    buildCommand: npm ci --ignore-scripts
+    startCommand: node scripts/trigger-reconcile.mjs
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: NODE_VERSION
+        value: "24"
+      - key: APP_URL
+        sync: false
+      - key: NEXT_PUBLIC_SITE_URL
+        sync: false
+      - key: CRON_SECRET
+        fromService:
+          type: web
+          name: hloi-mods-web
+          envVarKey: CRON_SECRET

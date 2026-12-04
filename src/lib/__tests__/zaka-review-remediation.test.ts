@@ -213,7 +213,7 @@ describe("Zaka Audit Remediation — SEO URLs, Weak Passwords, Policies, Mobile 
       el(StoreHeader, { storeName: "HLoi Mods", isAuthenticated: false })
     );
     expect(headerGuestHtml).toContain("sm:hidden");
-    expect(headerGuestHtml).toContain("h-11 w-11");
+    expect(headerGuestHtml).toContain("h-10 w-10");
     expect(headerGuestHtml).not.toContain('href="/support" class="hidden xl:inline-flex');
 
     const footerHtml = renderToStaticMarkup(

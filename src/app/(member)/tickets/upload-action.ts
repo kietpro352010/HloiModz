@@ -3,6 +3,12 @@
 import { randomUUID } from "node:crypto";
 import { AuthorizationError, requireUser } from "@/lib/auth/guards";
 import { tryCreateAdminClient } from "@/lib/supabase/admin";
+import { normalizeSupabaseUrl } from "@/lib/supabase/url";
+import {
+  PRIVATE_VAULT_BUCKET,
+  buildPrivateVaultReferenceUrl,
+  extractOwnedTicketVaultPath,
+} from "@/lib/utils/private-vault";
 import { checkRateLimit } from "@/lib/utils/rate-limit";
 import {
   MAX_TICKET_IMAGE_BYTES,
@@ -10,7 +16,7 @@ import {
 } from "@/lib/utils/ticket-image";
 
 export type UploadTicketImageResult =
-  | { ok: true; url: string; mime: string }
+  | { ok: true; url: string; previewUrl: string; mime: string }
   | { ok: false; error: string };
 
 export async function uploadTicketImageAction(
@@ -57,7 +63,10 @@ export async function uploadTicketImageAction(
   }
 
   const admin = tryCreateAdminClient();
-  if (!admin) {
+  const supabaseOrigin = normalizeSupabaseUrl(
+    process.env.NEXT_PUBLIC_SUPABASE_URL
+  );
+  if (!admin || !supabaseOrigin) {
     return {
       ok: false,
       error: "Hệ thống lưu trữ chưa được cấu hình lúc này.",
@@ -66,34 +75,84 @@ export async function uploadTicketImageAction(
 
   const storagePath = `tickets/${userId}/${Date.now()}-${randomUUID()}.${detected.ext}`;
   const { error: uploadError } = await admin.storage
-    .from("public-media")
-    .upload(storagePath, Buffer.from(bytes), {
+    .from(PRIVATE_VAULT_BUCKET)
+    .upload(storagePath, bytes, {
       contentType: detected.mime,
-      cacheControl: "31536000",
+      cacheControl: "3600",
       upsert: false,
     });
 
   if (uploadError) {
     return {
       ok: false,
-      error: "Không thể tải ảnh lên kho lưu trữ. Vui lòng thử lại sau.",
+      error: "Không thể tải ảnh lên két lưu trữ bảo mật. Vui lòng thử lại sau.",
     };
   }
 
-  const {
-    data: { publicUrl },
-  } = admin.storage.from("public-media").getPublicUrl(storagePath);
-
-  if (!publicUrl || !publicUrl.startsWith("https://")) {
+  const canonicalUrl = buildPrivateVaultReferenceUrl(
+    storagePath,
+    supabaseOrigin
+  );
+  if (!canonicalUrl || !canonicalUrl.startsWith("https://")) {
+    await admin.storage.from(PRIVATE_VAULT_BUCKET).remove([storagePath]);
     return {
       ok: false,
-      error: "Không lấy được đường dẫn ảnh công khai hợp lệ.",
+      error: "Không tạo được đường dẫn tham chiếu két bảo mật hợp lệ.",
     };
+  }
+
+  let previewUrl = canonicalUrl;
+  try {
+    const { data: signed } = await admin.storage
+      .from(PRIVATE_VAULT_BUCKET)
+      .createSignedUrl(storagePath, 3600);
+    if (signed?.signedUrl) {
+      previewUrl = signed.signedUrl;
+    }
+  } catch {
+    // Keep canonicalUrl if signing fails in non-standard environments
   }
 
   return {
     ok: true,
-    url: publicUrl,
+    url: canonicalUrl,
+    previewUrl,
     mime: detected.mime,
   };
+}
+
+/**
+ * Deletes an unsubmitted draft image from `private-vault/tickets/<userId>/*` when the member
+ * clicks "Gỡ ảnh" or replaces a pasted screenshot, protecting the 1GB Supabase Free storage cap.
+ */
+export async function deleteDraftTicketImageAction(
+  rawUrl: string
+): Promise<{ ok: boolean }> {
+  try {
+    const ctx = await requireUser();
+    const ownedPath = extractOwnedTicketVaultPath(rawUrl, ctx.userId);
+    if (!ownedPath) {
+      return { ok: false };
+    }
+
+    const admin = tryCreateAdminClient();
+    if (!admin) {
+      return { ok: false };
+    }
+
+    const { data: referencedRows } = await admin
+      .from("support_ticket_messages")
+      .select("id")
+      .eq("attachment_url", rawUrl.trim())
+      .limit(1);
+
+    if (Array.isArray(referencedRows) && referencedRows.length > 0) {
+      return { ok: false };
+    }
+
+    await admin.storage.from(PRIVATE_VAULT_BUCKET).remove([ownedPath]);
+    return { ok: true };
+  } catch {
+    return { ok: false };
+  }
 }

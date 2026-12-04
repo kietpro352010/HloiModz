@@ -2,6 +2,8 @@
 
 import {
   AlertCircle,
+  ArrowDownToLine,
+  ArrowRight,
   Ban,
   Building2,
   Check,
@@ -9,6 +11,7 @@ import {
   Clock,
   Copy,
   Loader2,
+  PackageCheck,
   QrCode,
   RefreshCw,
   Send,
@@ -16,11 +19,14 @@ import {
 } from "lucide-react";
 import Image from "next/image";
 import Link from "next/link";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useRouter } from "next/navigation";
+import { memo, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   cancelPendingDepositAction,
+  confirmManualDepositTransferredAction,
   createManualDepositAction,
 } from "@/app/(member)/deposit/actions";
+import { WithdrawalTabSection } from "@/components/member/WithdrawalTabSection";
 import {
   buildVietQrImageUrl,
   resolveVietQrBankId,
@@ -40,8 +46,9 @@ import {
   type BankInfoSettings,
 } from "@/lib/validation/settings";
 
-interface DepositClientProps {
+export interface DepositClientProps {
   initialBalance: number;
+  initialBonusBalance?: number;
   minAmount: number;
   maxAmount: number;
   zalopayConfigured?: boolean;
@@ -49,8 +56,10 @@ interface DepositClientProps {
   bankInfo?: BankInfoSettings;
   initialDeposits: Deposit[];
   initialWithdrawals?: WithdrawalRequest[];
+  withdrawalsEnabled?: boolean;
   initialWalletSection?: "deposit" | "withdraw";
   initialRequestedAmount?: number;
+  requestedAmountRoundedFrom?: number;
 }
 
 const PRESET_AMOUNTS = [
@@ -63,11 +72,13 @@ const PRESET_AMOUNTS = [
   1_000_000,
   2_000_000,
 ];
-const DEPOSIT_POLL_INTERVAL_MS = 20_000;
+const DEPOSIT_POLL_INTERVAL_MS = 15_000;
 
-function generateNineDigitDraftCode(): string {
-  return String(Math.floor(100_000_000 + Math.random() * 900_000_000));
-}
+const VN_SHORT_DTF = new Intl.DateTimeFormat("vi-VN", {
+  dateStyle: "short",
+  timeStyle: "short",
+  timeZone: "Asia/Ho_Chi_Minh",
+});
 
 function isSafeBankQrUrl(value: string | null | undefined): value is string {
   if (!value) return false;
@@ -100,7 +111,10 @@ function getDepositStatusLabel(
   bankWebhookConfigured = false
 ): string {
   if (dep.provider === "manual_bank" && dep.status === "pending") {
-    return bankWebhookConfigured ? "Chờ quét VietQR" : "Chờ Admin duyệt";
+    if (dep.user_confirmed_at) {
+      return bankWebhookConfigured ? "Đang đối soát sao kê" : "Chờ Admin duyệt";
+    }
+    return bankWebhookConfigured ? "Chờ quét VietQR" : "Chờ chuyển khoản";
   }
   return DEPOSIT_STATUS_LABELS[dep.status];
 }
@@ -136,22 +150,61 @@ function formatCountdown(expiresAtIso: string, nowMs: number | null): string {
 function formatVnShortDateTime(iso: string): string {
   const d = new Date(iso);
   if (Number.isNaN(d.getTime())) return "—";
-  return new Intl.DateTimeFormat("vi-VN", {
-    dateStyle: "short",
-    timeStyle: "short",
-    timeZone: "Asia/Ho_Chi_Minh",
-  }).format(d);
+  return VN_SHORT_DTF.format(d);
 }
+
+/**
+ * Isolated leaf countdown badge so 1s ticks never re-render the parent 1,000+ line DepositClient tree.
+ */
+const DepositExpiryCountdown = memo(function DepositExpiryCountdown({
+  expiresAt,
+}: {
+  expiresAt: string;
+}) {
+  const [nowMs, setNowMs] = useState<number | null>(null);
+
+  useEffect(() => {
+    const init = window.setTimeout(() => setNowMs(Date.now()), 0);
+    const timer = window.setInterval(() => {
+      if (typeof document === "undefined" || !document.hidden) {
+        setNowMs(Date.now());
+      }
+    }, 1000);
+    const onVis = () => {
+      if (typeof document !== "undefined" && !document.hidden) {
+        setNowMs(Date.now());
+      }
+    };
+    document.addEventListener("visibilitychange", onVis);
+    return () => {
+      window.clearTimeout(init);
+      window.clearInterval(timer);
+      document.removeEventListener("visibilitychange", onVis);
+    };
+  }, [expiresAt]);
+
+  return (
+    <span className="font-mono text-sm font-bold tabular-nums">
+      {formatCountdown(expiresAt, nowMs)}
+    </span>
+  );
+});
 
 export function DepositClient({
   initialBalance,
+  initialBonusBalance = 0,
   minAmount,
   maxAmount,
   bankWebhookConfigured = false,
   bankInfo,
   initialDeposits,
+  initialWithdrawals = [],
+  withdrawalsEnabled = true,
+  initialWalletSection = "deposit",
   initialRequestedAmount,
+  requestedAmountRoundedFrom,
 }: DepositClientProps) {
+  const router = useRouter();
   const resolvedBankInfo = useMemo<BankInfoSettings>(
     () => ({
       ...DEFAULT_BANK_INFO_SETTINGS,
@@ -160,24 +213,59 @@ export function DepositClient({
     [bankInfo]
   );
 
+  const effectiveMinAmount = Math.max(
+    10_000,
+    Math.ceil(minAmount / 10_000) * 10_000
+  );
+  const effectiveMaxAmount = Math.max(
+    effectiveMinAmount,
+    Math.floor(maxAmount / 10_000) * 10_000
+  );
+
+  const [walletTab, setWalletTab] = useState<"deposit" | "withdraw">(
+    withdrawalsEnabled && initialWalletSection === "withdraw"
+      ? "withdraw"
+      : "deposit"
+  );
   const [balance, setBalance] = useState(initialBalance);
   const [deposits, setDeposits] = useState<Deposit[]>(initialDeposits);
+  const [withdrawals, setWithdrawals] =
+    useState<WithdrawalRequest[]>(initialWithdrawals);
+
+  // Sync local state when server props refresh via router.refresh()
+  const prevServerSigRef = useRef(
+    `${initialBalance}|${initialDeposits.map((d) => `${d.id}:${d.status}:${d.user_confirmed_at ?? ""}`).join(",")}`
+  );
+  useEffect(() => {
+    const nextSig = `${initialBalance}|${initialDeposits.map((d) => `${d.id}:${d.status}:${d.user_confirmed_at ?? ""}`).join(",")}`;
+    if (prevServerSigRef.current !== nextSig) {
+      prevServerSigRef.current = nextSig;
+      setBalance(initialBalance);
+      setDeposits(initialDeposits);
+    }
+  }, [initialBalance, initialDeposits]);
+
   const [amountInput, setAmountInput] = useState<string>(() => {
     if (
       typeof initialRequestedAmount === "number" &&
       Number.isFinite(initialRequestedAmount) &&
       initialRequestedAmount > 0
     ) {
+      const rounded = Math.ceil(initialRequestedAmount / 10_000) * 10_000;
       return String(
-        Math.min(maxAmount, Math.max(minAmount, initialRequestedAmount))
+        Math.min(effectiveMaxAmount, Math.max(effectiveMinAmount, rounded))
       );
     }
     return String(
-      Math.max(minAmount, 50_000 <= maxAmount ? 50_000 : minAmount)
+      Math.max(
+        effectiveMinAmount,
+        50_000 <= effectiveMaxAmount ? 50_000 : effectiveMinAmount
+      )
     );
   });
   const [amountTouched, setAmountTouched] = useState(false);
   const [submitting, setSubmitting] = useState(false);
+  const [confirmingTransferred, setConfirmingTransferred] = useState(false);
   const [checkingStatus, setCheckingStatus] = useState(false);
   const [cancellingDepositId, setCancellingDepositId] = useState<string | null>(
     null
@@ -191,9 +279,7 @@ export function DepositClient({
   const [activeDepositId, setActiveDepositId] = useState<string | null>(
     () => initialDeposits.find((d) => d.status === "pending")?.id ?? null
   );
-  const [draftTransferCode, setDraftTransferCode] = useState<string>("");
   const [failedVietQrUrl, setFailedVietQrUrl] = useState<string | null>(null);
-  const [nowMs, setNowMs] = useState<number | null>(null);
   const [copiedKey, setCopiedKey] = useState<string | null>(null);
   const copyTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const manualAmountInputRef = useRef<HTMLInputElement | null>(null);
@@ -201,11 +287,7 @@ export function DepositClient({
   const formErrorRef = useRef<HTMLDivElement | null>(null);
 
   useEffect(() => {
-    const hydrateTimer = window.setTimeout(() => {
-      setDraftTransferCode((prev) => prev || generateNineDigitDraftCode());
-    }, 0);
     return () => {
-      window.clearTimeout(hydrateTimer);
       if (copyTimerRef.current) {
         clearTimeout(copyTimerRef.current);
       }
@@ -256,8 +338,11 @@ export function DepositClient({
   );
 
   const presetOptions = useMemo(
-    () => PRESET_AMOUNTS.filter((val) => val >= minAmount && val <= maxAmount),
-    [minAmount, maxAmount]
+    () =>
+      PRESET_AMOUNTS.filter(
+        (val) => val >= effectiveMinAmount && val <= effectiveMaxAmount
+      ),
+    [effectiveMinAmount, effectiveMaxAmount]
   );
 
   const upsertDeposit = useCallback((updated: Deposit) => {
@@ -310,18 +395,21 @@ export function DepositClient({
               type: "success",
               text: `Nạp thành công ${payload.deposit.amount.toLocaleString("vi-VN")} ₫ vào ví!`,
             });
+            router.refresh();
           } else if (payload.deposit.status === "expired") {
             setStatusNotice({
               type: "info",
               text: "Đơn nạp tiền đã hết hạn thanh toán.",
             });
+            router.refresh();
           } else if (payload.deposit.status === "failed") {
             setStatusNotice({
               type: "error",
               text:
                 payload.deposit.error_note ||
-                "Đơn nạp tiền không thành công.",
+                "Đơn nạp tiền không được duyệt.",
             });
+            router.refresh();
           } else if (payload.deposit.status === "cancelled") {
             setStatusNotice({
               type: "info",
@@ -329,10 +417,11 @@ export function DepositClient({
                 payload.deposit.error_note ||
                 "Đơn nạp tiền đang chờ đã được hủy.",
             });
+            router.refresh();
           } else if (manual) {
             setStatusNotice({
               type: "info",
-              text: "Chưa ghi nhận chuyển khoản khớp mã đơn lúc này. Nếu bạn vừa chuyển khoản, hãy chờ ít giây hoặc liên hệ Hỗ trợ kèm mã đơn.",
+              text: "Chưa ghi nhận biến động khớp mã đối soát lúc này. Nếu bạn vừa chuyển khoản, hãy bấm nút Báo Admin duyệt hoặc chờ ít giây.",
             });
           }
         }
@@ -347,10 +436,10 @@ export function DepositClient({
         if (manual) setCheckingStatus(false);
       }
     },
-    [upsertDeposit]
+    [router, upsertDeposit]
   );
 
-  // Countdown tick & live status polling while active deposit is pending (stops when tab hidden)
+  // Adaptive live polling ONLY while active deposit is pending and tab is visible
   const activeDepositIdForPoll = activeDeposit?.id ?? null;
   const activeDepositStatusForPoll = activeDeposit?.status ?? null;
 
@@ -359,24 +448,22 @@ export function DepositClient({
       return;
     }
 
-    const initTimer = window.setTimeout(() => {
-      setNowMs(Date.now());
-    }, 0);
-
-    const tickTimer = setInterval(() => {
-      setNowMs(Date.now());
-    }, 1000);
-
-    const pollTimer = setInterval(() => {
+    const pollTimer = window.setInterval(() => {
       if (typeof document === "undefined" || !document.hidden) {
         void pollDepositStatus(activeDepositIdForPoll, false);
       }
     }, DEPOSIT_POLL_INTERVAL_MS);
 
+    const handleVisibility = () => {
+      if (typeof document !== "undefined" && !document.hidden) {
+        void pollDepositStatus(activeDepositIdForPoll, false);
+      }
+    };
+    document.addEventListener("visibilitychange", handleVisibility);
+
     return () => {
-      window.clearTimeout(initTimer);
-      clearInterval(tickTimer);
-      clearInterval(pollTimer);
+      window.clearInterval(pollTimer);
+      document.removeEventListener("visibilitychange", handleVisibility);
     };
   }, [activeDepositIdForPoll, activeDepositStatusForPoll, pollDepositStatus]);
 
@@ -411,6 +498,7 @@ export function DepositClient({
         type: "info",
         text: res.message,
       });
+      router.refresh();
     } catch {
       setStatusNotice({
         type: "error",
@@ -418,6 +506,47 @@ export function DepositClient({
       });
     } finally {
       setCancellingDepositId(null);
+    }
+  }
+
+  async function handleConfirmTransferred(depositId: string) {
+    setFormError(null);
+    setStatusNotice(null);
+    setConfirmingTransferred(true);
+    try {
+      const res = await confirmManualDepositTransferredAction(depositId);
+      if (!res.ok) {
+        setStatusNotice({ type: "error", text: res.message });
+        return;
+      }
+
+      setDeposits((prev) =>
+        prev.map((d) =>
+          d.id === depositId
+            ? {
+                ...d,
+                status: res.alreadyPaid ? "paid" : d.status,
+                user_confirmed_at:
+                  res.userConfirmedAt ?? new Date().toISOString(),
+              }
+            : d
+        )
+      );
+
+      setStatusNotice({
+        type: "success",
+        text: res.message,
+      });
+
+      void pollDepositStatus(depositId, false);
+      router.refresh();
+    } catch {
+      setStatusNotice({
+        type: "error",
+        text: "Lỗi kết nối khi gửi xác nhận chuyển khoản.",
+      });
+    } finally {
+      setConfirmingTransferred(false);
     }
   }
 
@@ -475,35 +604,6 @@ export function DepositClient({
     }
   }, [formError]);
 
-  const effectiveMinAmount = Math.max(10_000, Math.ceil(minAmount / 10_000) * 10_000);
-
-  const parsedDraftAmountNum = Number(amountInput.trim());
-  const isDraftAmountValid =
-    Number.isInteger(parsedDraftAmountNum) &&
-    parsedDraftAmountNum >= effectiveMinAmount &&
-    parsedDraftAmountNum <= maxAmount &&
-    parsedDraftAmountNum % 10_000 === 0;
-
-  const draftVietQrUrl =
-    hasConfiguredBankFields && isDraftAmountValid && resolvedBankInfo.enabled
-      ? buildVietQrImageUrl({
-          bankCode: resolvedBankInfo.bank_code,
-          bankName: resolvedBankInfo.bank_name,
-          accountNumber: resolvedBankInfo.account_number,
-          accountHolder: resolvedBankInfo.account_holder,
-          amount: parsedDraftAmountNum,
-          transferNote: draftTransferCode || null,
-        })
-      : null;
-
-  const draftQrSrc =
-    draftVietQrUrl && failedVietQrUrl !== draftVietQrUrl
-      ? draftVietQrUrl
-      : safeBankQrUrl;
-
-  const isDynamicDraftVietQr =
-    Boolean(draftVietQrUrl) && draftQrSrc === draftVietQrUrl;
-
   const liveAmountError = useMemo(() => {
     const trimmed = amountInput.trim();
     if (!trimmed) {
@@ -516,14 +616,14 @@ export function DepositClient({
     if (numeric < effectiveMinAmount) {
       return `Số tiền nạp tối thiểu là ${effectiveMinAmount.toLocaleString("vi-VN")} ₫.`;
     }
-    if (numeric > maxAmount) {
-      return `Số tiền nạp tối đa mỗi giao dịch là ${maxAmount.toLocaleString("vi-VN")} ₫.`;
+    if (numeric > effectiveMaxAmount) {
+      return `Số tiền nạp tối đa mỗi giao dịch là ${effectiveMaxAmount.toLocaleString("vi-VN")} ₫.`;
     }
     if (numeric % 10_000 !== 0) {
       return "Mệnh giá nạp vào ví phải chẵn hàng chục nghìn (10k, 20k, 50k, 100k...).";
     }
     return null;
-  }, [amountInput, effectiveMinAmount, maxAmount]);
+  }, [amountInput, effectiveMinAmount, effectiveMaxAmount]);
 
   function parseValidatedAmount(
     inputRef?: React.RefObject<HTMLInputElement | null>
@@ -561,7 +661,7 @@ export function DepositClient({
 
     if (pendingCount >= MAX_PENDING_DEPOSITS_PER_USER) {
       setFormError(
-        `Bạn đang có ${pendingCount} đơn nạp chờ xử lý (tối đa ${MAX_PENDING_DEPOSITS_PER_USER}).`
+        `Bạn đang có ${pendingCount} đơn nạp chờ xử lý (tối đa ${MAX_PENDING_DEPOSITS_PER_USER}). Vui lòng mở đơn cũ bên dưới hoặc hủy bớt trước khi tạo mới.`
       );
       return;
     }
@@ -572,9 +672,10 @@ export function DepositClient({
 
     setSubmitting(true);
     try {
+      // DB-first: lock `HLM` + 9 digits in Postgres BEFORE rendering QR; suppress Telegram spam until Step 2
       const res = await createManualDepositAction({
         amount: validAmount,
-        userNote: draftTransferCode,
+        suppressInitialAlert: !bankWebhookConfigured,
       });
 
       if (!res.ok || !res.deposit) {
@@ -584,8 +685,6 @@ export function DepositClient({
 
       upsertDeposit(res.deposit);
       setActiveDepositId(res.deposit.id);
-      setDraftTransferCode(generateNineDigitDraftCode());
-      setNowMs(Date.now());
       setStatusNotice({
         type: "success",
         text: res.message,
@@ -606,685 +705,578 @@ export function DepositClient({
     }
   }
 
+  const withdrawableCash = Math.max(0, balance - initialBonusBalance);
+
   return (
     <div className="space-y-6">
-      <div className="grid gap-6 lg:grid-cols-12">
-        {/* Left column: Bank Account & Deposit Order Creation Form */}
-        <section className="min-w-0 rounded-2xl border border-white/10 bg-[var(--bg-secondary)] p-4 sm:p-6 lg:col-span-6">
-          <div className="flex items-start justify-between gap-4 border-b border-white/10 pb-4">
-            <div className="min-w-0">
-              <p className="text-xs font-medium uppercase tracking-wider text-slate-400">
-                Số dư ví hiện tại
-              </p>
-              <p
-                data-testid="wallet-balance"
-                className="mt-1 font-mono text-2xl font-bold text-[var(--accent-text)] tabular-nums"
-              >
-                {balance.toLocaleString("vi-VN")} ₫
-              </p>
-            </div>
-            <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border border-[var(--accent-primary)]/30 bg-[var(--accent-primary)]/15">
-              <Wallet
-                className="h-5 w-5 text-[var(--accent-text)]"
-                aria-hidden="true"
-              />
-            </div>
-          </div>
+      {withdrawalsEnabled && (
+        <div
+          role="tablist"
+          aria-label="Chuyển đổi Nạp ví và Rút tiền"
+          className="inline-flex flex-wrap items-center gap-2 rounded-2xl border border-white/10 bg-[var(--bg-secondary)] p-1.5"
+        >
+          <button
+            type="button"
+            role="tab"
+            aria-selected={walletTab === "deposit"}
+            onClick={() => setWalletTab("deposit")}
+            className={`inline-flex min-h-10 items-center gap-2 rounded-xl px-4 py-2 text-xs font-semibold transition ${
+              walletTab === "deposit"
+                ? "bg-[var(--accent-solid,var(--accent-primary))] text-white"
+                : "text-slate-300 hover:bg-white/[0.06] hover:text-white"
+            }`}
+          >
+            <QrCode className="h-4 w-4" aria-hidden="true" />
+            <span>Nạp tiền VietQR</span>
+          </button>
+          <button
+            type="button"
+            role="tab"
+            aria-selected={walletTab === "withdraw"}
+            onClick={() => setWalletTab("withdraw")}
+            className={`inline-flex min-h-10 items-center gap-2 rounded-xl px-4 py-2 text-xs font-semibold transition ${
+              walletTab === "withdraw"
+                ? "bg-[var(--accent-solid,var(--accent-primary))] text-white"
+                : "text-slate-300 hover:bg-white/[0.06] hover:text-white"
+            }`}
+          >
+            <ArrowDownToLine className="h-4 w-4" aria-hidden="true" />
+            <span>Rút tiền về Ngân hàng</span>
+          </button>
+        </div>
+      )}
 
-          {pendingCount >= MAX_PENDING_DEPOSITS_PER_USER && (
-            <div className="mt-4 flex items-start gap-2.5 rounded-xl border border-amber-500/30 bg-amber-500/10 p-3 text-xs text-amber-200">
-              <Clock className="mt-0.5 h-4 w-4 shrink-0 text-amber-400" />
-              <span>
-                Bạn đang có {pendingCount}/{MAX_PENDING_DEPOSITS_PER_USER} đơn
-                nạp chờ xử lý. Vui lòng hoàn tất hoặc hủy bớt đơn cũ trước khi
-                tạo mới.
-              </span>
-            </div>
-          )}
-
-          {statusNotice && (
-            <div
-              role={statusNotice.type === "error" ? "alert" : "status"}
-              className={`mt-4 flex items-start gap-2.5 rounded-xl border p-3 text-sm ${
-                statusNotice.type === "success"
-                  ? "border-emerald-500/30 bg-emerald-500/10 text-emerald-200"
-                  : statusNotice.type === "error"
-                    ? "border-red-500/30 bg-red-500/10 text-red-200"
-                    : "border-blue-500/30 bg-blue-500/10 text-blue-200"
-              }`}
-            >
-              {statusNotice.type === "success" ? (
-                <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-emerald-400" />
-              ) : (
-                <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-blue-400" />
-              )}
-              <span>{statusNotice.text}</span>
-            </div>
-          )}
-
-          <div className="mt-4 space-y-4">
-            {/* Official Receiving Bank Summary */}
-            {hasConfiguredBankFields ? (
-              <div className="space-y-3 rounded-xl border border-blue-500/25 bg-[var(--bg-primary)] p-4 text-xs">
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                  <div className="flex items-center gap-2 font-semibold text-blue-200">
-                    <Building2 className="h-4 w-4 text-blue-400" />
-                    <span>Tài khoản ngân hàng nhận tiền (VietQR)</span>
-                  </div>
-                  {detectedVietQrBankId && (
-                    <span className="rounded-md border border-indigo-400/30 bg-indigo-500/15 px-2 py-0.5 font-mono text-[10px] font-semibold text-indigo-200">
-                      VietQR · {detectedVietQrBankId}
-                    </span>
+      {withdrawalsEnabled && walletTab === "withdraw" ? (
+        <WithdrawalTabSection
+          balance={balance}
+          bonusBalance={initialBonusBalance}
+          withdrawals={withdrawals}
+          onBalanceChange={setBalance}
+          onWithdrawalsChange={setWithdrawals}
+        />
+      ) : (
+        <>
+          <div className="grid gap-6 lg:grid-cols-12">
+            {/* Left column: Bank Account & DB-First Deposit Creation Form */}
+            <section className="min-w-0 rounded-2xl border border-white/10 bg-[var(--bg-secondary)] p-4 sm:p-6 lg:col-span-6">
+              <div className="flex items-start justify-between gap-4 border-b border-white/10 pb-4">
+                <div className="min-w-0">
+                  <p className="text-xs font-medium uppercase tracking-wider text-slate-400">
+                    Số dư ví hiện tại
+                  </p>
+                  <p
+                    data-testid="wallet-balance"
+                    className="mt-1 font-mono text-2xl font-bold text-[var(--accent-text,var(--accent-primary))] tabular-nums"
+                  >
+                    {balance.toLocaleString("vi-VN")} ₫
+                  </p>
+                  {initialBonusBalance > 0 && (
+                    <p className="mt-1 text-[11px] text-slate-400 tabular-nums">
+                      Tiền nạp rút được: {withdrawableCash.toLocaleString("vi-VN")} ₫ · Thưởng mua hàng:{" "}
+                      <span className="text-emerald-300">
+                        {initialBonusBalance.toLocaleString("vi-VN")} ₫
+                      </span>
+                    </p>
                   )}
                 </div>
+                <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border border-[var(--accent-primary)]/30 bg-[var(--accent-primary)]/15">
+                  <Wallet
+                    className="h-5 w-5 text-[var(--accent-text,var(--accent-primary))]"
+                    aria-hidden="true"
+                  />
+                </div>
+              </div>
 
-                <div className="grid gap-3 sm:grid-cols-2">
-                  {resolvedBankInfo.bank_name.trim() && (
-                    <div>
-                      <p className="text-slate-400">Ngân hàng</p>
-                      <p className="mt-0.5 font-semibold text-[var(--text-primary)]">
-                        {resolvedBankInfo.bank_name}
-                      </p>
-                    </div>
+              {typeof requestedAmountRoundedFrom === "number" &&
+                typeof initialRequestedAmount === "number" && (
+                  <div className="mt-4 flex items-start gap-2.5 rounded-xl border border-cyan-500/30 bg-cyan-500/10 p-3 text-xs text-cyan-100">
+                    <CheckCircle2
+                      className="mt-0.5 h-4 w-4 shrink-0 text-cyan-300"
+                      aria-hidden="true"
+                    />
+                    <span>
+                      Số tiền cần nạp{" "}
+                      <strong>
+                        {requestedAmountRoundedFrom.toLocaleString("vi-VN")} ₫
+                      </strong>{" "}
+                      đã được làm tròn lên mệnh giá chẵn{" "}
+                      <strong>
+                        {initialRequestedAmount.toLocaleString("vi-VN")} ₫
+                      </strong>{" "}
+                      (phần dư giữ nguyên trong Ví để mua đơn tiếp theo).
+                    </span>
+                  </div>
+                )}
+
+              {pendingCount >= MAX_PENDING_DEPOSITS_PER_USER && (
+                <div className="mt-4 flex items-start gap-2.5 rounded-xl border border-amber-500/30 bg-amber-500/10 p-3 text-xs text-amber-200">
+                  <Clock className="mt-0.5 h-4 w-4 shrink-0 text-amber-400" />
+                  <span>
+                    Bạn đang có {pendingCount}/{MAX_PENDING_DEPOSITS_PER_USER} đơn
+                    nạp chờ xử lý. Vui lòng hoàn tất hoặc hủy bớt đơn cũ trước khi
+                    tạo mới.
+                  </span>
+                </div>
+              )}
+
+              {statusNotice && (
+                <div
+                  role={statusNotice.type === "error" ? "alert" : "status"}
+                  className={`mt-4 flex items-start gap-2.5 rounded-xl border p-3 text-sm ${
+                    statusNotice.type === "success"
+                      ? "border-emerald-500/30 bg-emerald-500/10 text-emerald-200"
+                      : statusNotice.type === "error"
+                        ? "border-red-500/30 bg-red-500/10 text-red-200"
+                        : "border-blue-500/30 bg-blue-500/10 text-blue-200"
+                  }`}
+                >
+                  {statusNotice.type === "success" ? (
+                    <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-emerald-400" />
+                  ) : statusNotice.type === "error" ? (
+                    <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-red-400" />
+                  ) : (
+                    <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-blue-400" />
                   )}
+                  <span>{statusNotice.text}</span>
+                </div>
+              )}
 
-                  {resolvedBankInfo.account_holder.trim() && (
-                    <div>
-                      <p className="text-slate-400">Chủ tài khoản</p>
-                      <p className="mt-0.5 font-semibold uppercase text-[var(--text-primary)]">
-                        {resolvedBankInfo.account_holder}
-                      </p>
+              <div className="mt-4 space-y-4">
+                {hasConfiguredBankFields ? (
+                  <div className="space-y-3 rounded-xl border border-blue-500/25 bg-[var(--bg-primary)] p-4 text-xs">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <div className="flex items-center gap-2 font-semibold text-blue-200">
+                        <Building2 className="h-4 w-4 text-blue-400" />
+                        <span>
+                          Tài khoản nhận tiền (
+                          {bankWebhookConfigured
+                            ? "VietQR Tự động"
+                            : "VietQR Duyệt nhanh"}
+                          )
+                        </span>
+                      </div>
+                      {detectedVietQrBankId && (
+                        <span className="rounded-md border border-indigo-400/30 bg-indigo-500/15 px-2 py-0.5 font-mono text-[10px] font-semibold text-indigo-200">
+                          VietQR · {detectedVietQrBankId}
+                        </span>
+                      )}
                     </div>
-                  )}
 
-                  {resolvedBankInfo.account_number.trim() && (
-                    <div className="sm:col-span-2">
-                      <p className="text-slate-400">Số tài khoản</p>
-                      <div className="mt-0.5 flex flex-wrap items-center gap-2">
-                        <span className="font-mono text-sm font-bold text-[var(--accent-primary)]">
-                          {resolvedBankInfo.account_number}
+                    <div className="grid gap-3 sm:grid-cols-2">
+                      {resolvedBankInfo.bank_name.trim() && (
+                        <div>
+                          <p className="text-slate-400">Ngân hàng</p>
+                          <p className="mt-0.5 font-semibold text-[var(--text-primary)]">
+                            {resolvedBankInfo.bank_name}
+                          </p>
+                        </div>
+                      )}
+
+                      {resolvedBankInfo.account_holder.trim() && (
+                        <div>
+                          <p className="text-slate-400">Chủ tài khoản</p>
+                          <p className="mt-0.5 font-semibold uppercase text-[var(--text-primary)]">
+                            {resolvedBankInfo.account_holder}
+                          </p>
+                        </div>
+                      )}
+
+                      {resolvedBankInfo.account_number.trim() && (
+                        <div className="sm:col-span-2">
+                          <p className="text-slate-400">Số tài khoản</p>
+                          <div className="mt-0.5 flex flex-wrap items-center gap-2">
+                            <span className="font-mono text-sm font-bold text-[var(--accent-text,var(--accent-primary))]">
+                              {resolvedBankInfo.account_number}
+                            </span>
+                            <button
+                              type="button"
+                              onClick={() =>
+                                void copyValue(
+                                  resolvedBankInfo.account_number,
+                                  "bank-account-number"
+                                )
+                              }
+                              className="inline-flex min-h-8 items-center gap-1 rounded-lg border border-white/10 bg-[var(--bg-secondary)] px-2.5 py-1 text-[11px] font-medium text-slate-200 transition hover:border-white/25"
+                            >
+                              {copiedKey === "bank-account-number" ? (
+                                <>
+                                  <Check className="h-3 w-3 text-emerald-400" />
+                                  <span>Đã chép</span>
+                                </>
+                              ) : (
+                                <>
+                                  <Copy className="h-3 w-3" />
+                                  <span>Copy</span>
+                                </>
+                              )}
+                            </button>
+                          </div>
+                        </div>
+                      )}
+                    </div>
+
+                    <p className="rounded-lg border border-white/10 bg-[var(--bg-secondary)] px-3 py-2 text-[11px] leading-relaxed text-slate-300">
+                      Chọn mệnh giá và bấm tạo mã — hệ thống khóa cứng{" "}
+                      <strong className="text-white">
+                        mã đối soát HLM + 9 chữ số
+                      </strong>{" "}
+                      trên máy chủ trước khi hiển thị QR, không bao giờ đổi mã khi tải lại trang trên điện thoại.
+                    </p>
+
+                    {resolvedBankInfo.note.trim() && (
+                      <p className="text-[11px] text-slate-400">
+                        Lưu ý từ Shop: {resolvedBankInfo.note}
+                      </p>
+                    )}
+                  </div>
+                ) : (
+                  <div className="flex items-start gap-2.5 rounded-xl border border-amber-500/30 bg-amber-500/10 p-3.5 text-xs text-amber-200">
+                    <AlertCircle
+                      className="mt-0.5 h-4 w-4 shrink-0 text-amber-400"
+                      aria-hidden="true"
+                    />
+                    <div className="space-y-1.5">
+                      <p className="font-semibold">
+                        Kênh chuyển khoản VietQR đang được cập nhật
+                      </p>
+                      <p className="leading-relaxed text-amber-200/85">
+                        Thông tin số tài khoản ngân hàng chưa được bật lúc này, nên
+                        nút tạo đơn nạp tiền tạm khóa. Vui lòng mở Chat hỗ trợ để
+                        được hướng dẫn trực tiếp.
+                      </p>
+                      <Link
+                        href="/tickets"
+                        className="inline-flex min-h-10 items-center gap-1.5 rounded-xl border border-amber-400/35 bg-amber-500/15 px-3 py-1.5 text-xs font-semibold text-amber-100 transition hover:bg-amber-500/25"
+                      >
+                        <span>Mở Chat hỗ trợ trực tiếp</span>
+                      </Link>
+                    </div>
+                  </div>
+                )}
+
+                {pendingManualDeposit && (
+                  <div className="space-y-3 rounded-xl border border-amber-400/40 bg-amber-500/10 p-4 text-xs">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <span className="font-semibold text-amber-200">
+                        Đơn nạp đang chờ chuyển khoản (
+                        {pendingManualDeposit.amount.toLocaleString("vi-VN")} ₫)
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setActiveDepositId(pendingManualDeposit.id);
+                        }}
+                        className="font-medium text-amber-100 underline hover:text-white"
+                      >
+                        Mở mã VietQR
+                      </button>
+                    </div>
+
+                    <div className="rounded-lg border border-amber-400/30 bg-[var(--bg-primary)] p-3">
+                      <p className="text-[11px] text-slate-400">
+                        Mã chuyển khoản đã khóa trên hệ thống
+                      </p>
+                      <div className="mt-1 flex flex-wrap items-center justify-between gap-2">
+                        <span
+                          data-testid="manual-transfer-note"
+                          className="font-mono text-base font-bold tracking-wide text-amber-300"
+                        >
+                          {pendingManualDeposit.transfer_note ||
+                            pendingManualDeposit.app_trans_id}
                         </span>
                         <button
                           type="button"
                           onClick={() =>
                             void copyValue(
-                              resolvedBankInfo.account_number,
-                              "bank-account-number"
+                              pendingManualDeposit.transfer_note ||
+                                pendingManualDeposit.app_trans_id,
+                              `manual-note-banner-${pendingManualDeposit.id}`
                             )
                           }
-                          className="inline-flex items-center gap-1 rounded-lg border border-white/10 bg-[var(--bg-secondary)] px-2 py-1 text-[11px] font-medium text-slate-200 transition hover:border-white/25"
+                          className="inline-flex min-h-9 items-center gap-1 rounded-lg border border-amber-400/40 bg-amber-500/15 px-2.5 py-1 text-[11px] font-semibold text-amber-100 hover:bg-amber-500/25"
                         >
-                          {copiedKey === "bank-account-number" ? (
+                          {copiedKey ===
+                          `manual-note-banner-${pendingManualDeposit.id}` ? (
                             <>
-                              <Check className="h-3 w-3 text-emerald-400" />
+                              <Check className="h-3.5 w-3.5 text-emerald-400" />
                               <span>Đã chép</span>
                             </>
                           ) : (
                             <>
-                              <Copy className="h-3 w-3" />
-                              <span>Copy</span>
+                              <Copy className="h-3.5 w-3.5" />
+                              <span>Copy nội dung</span>
                             </>
                           )}
                         </button>
                       </div>
                     </div>
-                  )}
-                </div>
 
-                <p className="rounded-lg border border-white/10 bg-[var(--bg-secondary)] px-3 py-2 text-[11px] leading-relaxed text-slate-300">
-                  Nhập số tiền bên dưới và bấm tạo đơn — hệ thống sẽ tạo{" "}
-                  <strong className="text-white">mã VietQR riêng kèm mã đơn</strong>{" "}
-                  ở khung bên cạnh để bạn quét chính xác, tránh chuyển khoản không rõ nội dung.
-                </p>
-
-                {resolvedBankInfo.note.trim() && (
-                  <p className="text-[11px] text-slate-400">
-                    Lưu ý từ Shop: {resolvedBankInfo.note}
-                  </p>
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <span className="text-[11px] text-amber-200/80">
+                        Mã đơn nạp: {pendingManualDeposit.app_trans_id}
+                      </span>
+                      <button
+                        type="button"
+                        disabled={
+                          cancellingDepositId === pendingManualDeposit.id
+                        }
+                        onClick={() =>
+                          void handleCancelPendingDeposit(
+                            pendingManualDeposit.id
+                          )
+                        }
+                        className="inline-flex min-h-9 items-center gap-1 rounded-lg border border-red-500/30 bg-red-500/10 px-2.5 py-1 text-[11px] font-medium text-red-200 transition hover:bg-red-500/20 disabled:opacity-50"
+                      >
+                        <Ban className="h-3.5 w-3.5" />
+                        <span>
+                          {cancellingDepositId === pendingManualDeposit.id
+                            ? "Đang hủy..."
+                            : "Hủy đơn chờ"}
+                        </span>
+                      </button>
+                    </div>
+                  </div>
                 )}
-              </div>
-            ) : (
-              <div className="flex items-start gap-2.5 rounded-xl border border-amber-500/30 bg-amber-500/10 p-3.5 text-xs text-amber-200">
-                <AlertCircle
-                  className="mt-0.5 h-4 w-4 shrink-0 text-amber-400"
-                  aria-hidden="true"
-                />
-                <div className="space-y-1.5">
-                  <p className="font-semibold">
-                    Kênh chuyển khoản VietQR đang được cập nhật
-                  </p>
-                  <p className="leading-relaxed text-amber-200/85">
-                    Thông tin số tài khoản ngân hàng chưa được bật lúc này, nên
-                    nút tạo đơn nạp tiền tạm khóa. Vui lòng liên hệ Trung tâm hỗ
-                    trợ để được hướng dẫn trực tiếp.
-                  </p>
-                  <Link
-                    href="/support"
-                    className="inline-flex min-h-9 items-center gap-1.5 rounded-lg border border-amber-400/35 bg-amber-500/15 px-3 py-1.5 text-xs font-semibold text-amber-100 transition hover:bg-amber-500/25"
-                  >
-                    <span>Mở Trung tâm hỗ trợ</span>
-                  </Link>
-                </div>
-              </div>
-            )}
 
-            {/* Prominent Pending Order Banner */}
-            {pendingManualDeposit && (
-              <div className="space-y-3 rounded-xl border border-amber-400/40 bg-amber-500/10 p-4 text-xs">
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                  <span className="font-semibold text-amber-200">
-                    Đơn nạp đang chờ chuyển khoản (
-                    {pendingManualDeposit.amount.toLocaleString("vi-VN")} ₫)
-                  </span>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setActiveDepositId(pendingManualDeposit.id);
-                    }}
-                    className="font-medium text-amber-100 underline hover:text-white"
-                  >
-                    Mở mã VietQR
-                  </button>
-                </div>
-
-                <div className="rounded-lg border border-amber-400/30 bg-[var(--bg-primary)] p-3">
-                  <p className="text-[11px] text-slate-400">
-                    Mã chuyển khoản bắt buộc (kèm đơn)
-                  </p>
-                  <div className="mt-1 flex flex-wrap items-center justify-between gap-2">
-                    <span
-                      data-testid="manual-transfer-note"
-                      className="font-mono text-base font-bold tracking-wide text-amber-300"
+                <form
+                  noValidate
+                  onSubmit={handleCreateManualDeposit}
+                  className="space-y-4"
+                >
+                  <div className="space-y-2">
+                    <label
+                      htmlFor="manual-deposit-amount"
+                      className="block text-sm font-medium text-slate-200"
                     >
-                      {pendingManualDeposit.transfer_note ||
-                        pendingManualDeposit.app_trans_id}
-                    </span>
-                    <button
-                      type="button"
-                      onClick={() =>
-                        void copyValue(
-                          pendingManualDeposit.transfer_note ||
-                            pendingManualDeposit.app_trans_id,
-                          `manual-note-banner-${pendingManualDeposit.id}`
-                        )
+                      Số tiền muốn nạp vào Ví (VND)
+                    </label>
+                    <input
+                      ref={manualAmountInputRef}
+                      id="manual-deposit-amount"
+                      type="number"
+                      inputMode="numeric"
+                      min={effectiveMinAmount}
+                      max={effectiveMaxAmount}
+                      step={10_000}
+                      value={amountInput}
+                      aria-invalid={Boolean(
+                        (amountTouched || Boolean(liveAmountError)) &&
+                          liveAmountError
+                      )}
+                      aria-describedby={
+                        liveAmountError
+                          ? "manual-deposit-amount-error"
+                          : undefined
                       }
-                      className="inline-flex items-center gap-1 rounded-lg border border-amber-400/40 bg-amber-500/15 px-2.5 py-1 text-[11px] font-semibold text-amber-100 hover:bg-amber-500/25"
-                    >
-                      {copiedKey ===
-                      `manual-note-banner-${pendingManualDeposit.id}` ? (
+                      onChange={(e) => {
+                        setAmountInput(e.target.value);
+                        setAmountTouched(true);
+                        if (formError) setFormError(null);
+                      }}
+                      className="w-full rounded-xl border border-white/10 bg-[var(--bg-primary)] px-3.5 py-2.5 font-mono text-base text-[var(--text-primary)] tabular-nums placeholder:text-slate-500 focus:border-[var(--accent-primary)] focus:outline-none focus:ring-1 focus:ring-[var(--accent-primary)]"
+                    />
+                    {liveAmountError ? (
+                      <p
+                        id="manual-deposit-amount-error"
+                        role="alert"
+                        className="text-xs font-medium text-red-300"
+                      >
+                        {liveAmountError}
+                      </p>
+                    ) : (
+                      <p className="text-xs text-slate-400">
+                        Hạn mức: {effectiveMinAmount.toLocaleString("vi-VN")} ₫ –{" "}
+                        {effectiveMaxAmount.toLocaleString("vi-VN")} ₫ (mệnh giá chẵn 10k, 20k, 50k, 100k...)
+                      </p>
+                    )}
+                  </div>
+
+                  {presetOptions.length > 0 && (
+                    <div className="space-y-1.5">
+                      <p className="text-xs font-medium text-slate-300">
+                        Chọn nhanh mệnh giá chẵn
+                      </p>
+                      <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+                        {presetOptions.map((preset) => {
+                          const selected = Number(amountInput) === preset;
+                          return (
+                            <button
+                              key={preset}
+                              type="button"
+                              onClick={() => {
+                                setAmountInput(String(preset));
+                                setAmountTouched(true);
+                                if (formError) setFormError(null);
+                              }}
+                              className={`min-h-11 rounded-xl border px-2.5 py-2 font-mono text-xs font-medium tabular-nums transition ${
+                                selected
+                                  ? "border-[var(--accent-primary)] bg-[var(--accent-primary)]/20 text-white"
+                                  : "border-white/10 bg-[var(--bg-primary)] text-slate-300 hover:border-white/25"
+                              }`}
+                            >
+                              {preset.toLocaleString("vi-VN")} ₫
+                            </button>
+                          );
+                        })}
+                      </div>
+                    </div>
+                  )}
+
+                  <div className="rounded-xl border border-indigo-400/25 bg-indigo-500/[0.07] px-3.5 py-2.5 text-xs text-indigo-100">
+                    <p className="font-semibold text-indigo-200">
+                      {bankWebhookConfigured
+                        ? "Quy trình nạp VietQR tự động 24/7"
+                        : "Quy trình nạp VietQR 2 pha an toàn (Khóa mã trước — Báo duyệt sau)"}
+                    </p>
+                    <p className="mt-1 leading-relaxed text-indigo-100/80">
+                      {bankWebhookConfigured ? (
                         <>
-                          <Check className="h-3.5 w-3.5 text-emerald-400" />
-                          <span>Đã chép</span>
+                          Nhấn nút bên dưới để hệ thống cấp{" "}
+                          <strong className="text-white">
+                            mã VietQR kèm mã HLM + 9 chữ số
+                          </strong>
+                          . Khi bạn chuyển đúng số tiền và nội dung, hệ thống tự động cộng ví trong vài giây.
                         </>
                       ) : (
                         <>
-                          <Copy className="h-3.5 w-3.5" />
-                          <span>Copy nội dung</span>
+                          Bước 1: Nhấn tạo đơn để hệ thống khóa cứng{" "}
+                          <strong className="text-white">
+                            mã HLM + 9 chữ số
+                          </strong>{" "}
+                          và hiển thị mã VietQR. Bước 2: Sau khi quét QR chuyển khoản xong, nhấn{" "}
+                          <strong className="text-white">
+                            Tôi đã chuyển khoản — Gửi Admin duyệt
+                          </strong>{" "}
+                          ở khung bên cạnh.
                         </>
                       )}
-                    </button>
+                    </p>
                   </div>
-                </div>
 
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                  <span className="text-[11px] text-amber-200/80">
-                    Mã đơn nạp: {pendingManualDeposit.app_trans_id}
-                  </span>
+                  {formError && (
+                    <div
+                      ref={formErrorRef}
+                      role="alert"
+                      aria-live="assertive"
+                      className="flex items-start gap-2.5 rounded-xl border border-red-500/30 bg-red-500/10 p-3 text-xs text-red-200 sm:text-sm"
+                    >
+                      <AlertCircle
+                        className="mt-0.5 h-4 w-4 shrink-0 text-red-400"
+                        aria-hidden="true"
+                      />
+                      <span>{formError}</span>
+                    </div>
+                  )}
+
                   <button
-                    type="button"
-                    disabled={cancellingDepositId === pendingManualDeposit.id}
-                    onClick={() =>
-                      void handleCancelPendingDeposit(pendingManualDeposit.id)
+                    type="submit"
+                    data-testid="create-vietqr-btn"
+                    disabled={
+                      submitting ||
+                      !hasConfiguredBankFields ||
+                      pendingCount >= MAX_PENDING_DEPOSITS_PER_USER ||
+                      Boolean(liveAmountError)
                     }
-                    className="inline-flex items-center gap-1 rounded-lg border border-red-500/30 bg-red-500/10 px-2.5 py-1 text-[11px] font-medium text-red-200 transition hover:bg-red-500/20 disabled:opacity-50"
+                    className="inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-xl bg-[var(--accent-solid,var(--accent-primary))] px-4 py-2.5 text-sm font-semibold text-white transition hover:brightness-110 disabled:cursor-not-allowed disabled:opacity-50"
                   >
-                    <Ban className="h-3.5 w-3.5" />
-                    <span>
-                      {cancellingDepositId === pendingManualDeposit.id
-                        ? "Đang hủy..."
-                        : "Hủy đơn chờ"}
-                    </span>
+                    {submitting ? (
+                      <>
+                        <Loader2 className="h-4 w-4 animate-spin" />
+                        <span>Đang khóa mã đối soát &amp; tạo VietQR...</span>
+                      </>
+                    ) : (
+                      <>
+                        <QrCode className="h-4 w-4" aria-hidden="true" />
+                        <span>
+                          Lấy mã VietQR thanh toán{" "}
+                          {!liveAmountError
+                            ? `${Number(amountInput).toLocaleString("vi-VN")} ₫`
+                            : ""}
+                        </span>
+                      </>
+                    )}
                   </button>
-                </div>
+                </form>
               </div>
-            )}
+            </section>
 
-            {/* Deposit Order Form */}
-            <form
-              noValidate
-              onSubmit={handleCreateManualDeposit}
-              className="space-y-4"
+            {/* Right column: Active DB-Locked Deposit Order Panel */}
+            <section
+              ref={detailPanelRef}
+              className="min-w-0 rounded-2xl border border-white/10 bg-[var(--bg-secondary)] p-4 sm:p-6 lg:col-span-6"
             >
-              <div className="space-y-2">
-                <label
-                  htmlFor="manual-deposit-amount"
-                  className="block text-sm font-medium text-slate-200"
-                >
-                  Số tiền muốn nạp vào Ví (VND)
-                </label>
-                <input
-                  ref={manualAmountInputRef}
-                  id="manual-deposit-amount"
-                  type="number"
-                  inputMode="numeric"
-                  min={effectiveMinAmount}
-                  max={maxAmount}
-                  step={10_000}
-                  value={amountInput}
-                  aria-invalid={Boolean(amountTouched && liveAmountError)}
-                  aria-describedby={
-                    amountTouched && liveAmountError
-                      ? "manual-deposit-amount-error"
-                      : undefined
-                  }
-                  onChange={(e) => {
-                    setAmountInput(e.target.value);
-                    setAmountTouched(true);
-                    if (formError) setFormError(null);
-                  }}
-                  className="w-full rounded-xl border border-white/10 bg-[var(--bg-primary)] px-3.5 py-2.5 font-mono text-base text-[var(--text-primary)] placeholder:text-slate-500 focus:border-[var(--accent-primary)] focus:outline-none focus:ring-1 focus:ring-[var(--accent-primary)]"
-                />
-                {amountTouched && liveAmountError ? (
-                  <p
-                    id="manual-deposit-amount-error"
-                    role="alert"
-                    className="text-xs font-medium text-red-300"
+              <div className="flex flex-wrap items-center justify-between gap-3 border-b border-white/10 pb-4">
+                <h2 className="text-base font-bold text-[var(--text-primary)]">
+                  {activeDeposit
+                    ? "Mã VietQR & Mã đối soát của đơn nạp"
+                    : "Khung nhận mã VietQR thanh toán"}
+                </h2>
+                {activeDeposit && (
+                  <span
+                    className={`rounded-full border px-2.5 py-0.5 text-xs font-medium ${getStatusBadgeClass(activeDeposit.status)}`}
                   >
-                    {liveAmountError}
-                  </p>
-                ) : (
-                  <p className="text-xs text-slate-400">
-                    Hạn mức: {effectiveMinAmount.toLocaleString("vi-VN")} ₫ –{" "}
-                    {maxAmount.toLocaleString("vi-VN")} ₫ (mệnh giá chẵn 10k, 20k, 50k, 100k...)
-                  </p>
+                    {getDepositStatusLabel(activeDeposit, bankWebhookConfigured)}
+                  </span>
                 )}
               </div>
 
-              {presetOptions.length > 0 && (
-                <div className="space-y-1.5">
-                  <p className="text-xs font-medium text-slate-300">
-                    Chọn nhanh mệnh giá chẵn
-                  </p>
-                  <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
-                    {presetOptions.map((preset) => {
-                      const selected = Number(amountInput) === preset;
-                      return (
-                        <button
-                          key={preset}
-                          type="button"
-                          onClick={() => {
-                            setAmountInput(String(preset));
-                            setAmountTouched(true);
-                            if (formError) setFormError(null);
-                          }}
-                          className={`min-h-11 rounded-xl border px-2.5 py-2 font-mono text-xs font-medium transition ${
-                            selected
-                              ? "border-[var(--accent-primary)] bg-[var(--accent-primary)]/20 text-white"
-                              : "border-white/10 bg-[var(--bg-primary)] text-slate-300 hover:border-white/25"
-                          }`}
-                        >
-                          {preset.toLocaleString("vi-VN")} ₫
-                        </button>
-                      );
-                    })}
-                  </div>
-                </div>
-              )}
-
-              <div className="rounded-xl border border-indigo-400/25 bg-indigo-500/[0.07] px-3.5 py-2.5 text-xs text-indigo-100">
-                <p className="font-semibold text-indigo-200">
-                  Quy trình nạp tiền 2 bước (Duyệt thủ công minh bạch)
-                </p>
-                <p className="mt-1 leading-relaxed text-indigo-100/80">
-                  Bước 1: Quét mã VietQR ở khung bên cạnh và chuyển đúng số tiền cùng mã 9 chữ số. Bước 2: Nhấn{" "}
-                  <strong className="text-white">Tôi đã chuyển khoản — Gửi Admin duyệt</strong>{" "}
-                  để hệ thống gửi đơn xác nhận.
-                </p>
-              </div>
-
-              {formError && (
-                <div
-                  ref={formErrorRef}
-                  role="alert"
-                  aria-live="assertive"
-                  className="flex items-start gap-2.5 rounded-xl border border-red-500/30 bg-red-500/10 p-3 text-xs text-red-200 sm:text-sm"
-                >
-                  <AlertCircle
-                    className="mt-0.5 h-4 w-4 shrink-0 text-red-400"
-                    aria-hidden="true"
-                  />
-                  <span>{formError}</span>
-                </div>
-              )}
-
-              {!hasConfiguredBankFields && (
-                <p className="text-xs font-medium text-amber-300">
-                  Nút gửi yêu cầu đang tạm khóa do quản trị viên chưa bật thông
-                  tin tài khoản ngân hàng VietQR.
-                </p>
-              )}
-
-              <button
-                type="submit"
-                data-testid="confirm-transferred-btn"
-                disabled={
-                  submitting ||
-                  !hasConfiguredBankFields ||
-                  pendingCount >= MAX_PENDING_DEPOSITS_PER_USER
-                }
-                className="inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-xl bg-[var(--accent-solid)] px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-violet-500 disabled:cursor-not-allowed disabled:opacity-50"
-              >
-                {submitting ? (
-                  <>
-                    <Loader2 className="h-4 w-4 animate-spin" />
-                    <span>Đang gửi yêu cầu duyệt nạp...</span>
-                  </>
-                ) : (
-                  <>
-                    <Send className="h-4 w-4" aria-hidden="true" />
-                    <span>Tôi đã chuyển khoản — Gửi Admin duyệt</span>
-                  </>
-                )}
-              </button>
-            </form>
-          </div>
-        </section>
-
-        {/* Right column: Live VietQR Preview or Active Deposit Order Panel */}
-        <section
-          ref={detailPanelRef}
-          className="min-w-0 rounded-2xl border border-white/10 bg-[var(--bg-secondary)] p-4 sm:p-6 lg:col-span-6"
-        >
-          <div className="flex flex-wrap items-center justify-between gap-3 border-b border-white/10 pb-4">
-            <h2 className="text-base font-bold text-[var(--text-primary)]">
-              {activeDeposit
-                ? "Mã VietQR & Mã đơn nạp tiền"
-                : "Mã VietQR xem trước (Bước 1)"}
-            </h2>
-            {activeDeposit && (
-              <span
-                className={`rounded-full border px-2.5 py-0.5 text-xs font-medium ${getStatusBadgeClass(activeDeposit.status)}`}
-              >
-                {getDepositStatusLabel(activeDeposit, bankWebhookConfigured)}
-              </span>
-            )}
-          </div>
-
-          {!activeDeposit ? (
-            hasConfiguredBankFields && isDraftAmountValid && draftQrSrc ? (
-              <div className="mt-5 space-y-4">
-                <div className="flex flex-col items-center justify-center gap-2.5 rounded-2xl border border-white/10 bg-[var(--bg-primary)] p-4">
-                  <div className="rounded-xl bg-white p-2.5 shadow-md">
-                    <Image
-                      src={draftQrSrc}
-                      alt="Mã VietQR chuyển khoản nạp ví"
-                      width={216}
-                      height={216}
-                      unoptimized
-                      onError={() => {
-                        if (isDynamicDraftVietQr && draftVietQrUrl) {
-                          setFailedVietQrUrl(draftVietQrUrl);
-                        }
-                      }}
-                      className="h-52 w-52 object-contain"
+              {!activeDeposit ? (
+                <div className="flex min-h-[280px] flex-col items-center justify-center px-3 text-center">
+                  <div className="mb-3 flex h-12 w-12 items-center justify-center rounded-2xl border border-white/10 bg-[var(--bg-primary)]">
+                    <QrCode
+                      className="h-6 w-6 text-[var(--accent-text,var(--accent-primary))]"
+                      aria-hidden="true"
                     />
                   </div>
-                  <p className="text-center text-[11px] font-medium text-emerald-300">
-                    {isDynamicDraftVietQr && draftTransferCode
-                      ? `VietQR đã điền sẵn ${parsedDraftAmountNum.toLocaleString("vi-VN")} ₫ & mã ${draftTransferCode}`
-                      : "Quét mã QR và nhập đúng số tiền + mã chuyển khoản 9 số bên dưới"}
+                  <p className="text-sm font-semibold text-slate-200">
+                    {!hasConfiguredBankFields
+                      ? "Kênh ngân hàng đang cập nhật"
+                      : "Bấm “Lấy mã VietQR thanh toán” ở cột trái để hiện QR"}
                   </p>
-                </div>
-
-                <div className="space-y-2.5 rounded-xl border border-amber-400/35 bg-[var(--bg-primary)] p-4">
-                  {(resolvedBankInfo.bank_name.trim() ||
-                    resolvedBankInfo.account_number.trim()) && (
-                    <div className="flex flex-wrap items-center justify-between gap-2 border-b border-white/[0.08] pb-2 text-xs">
-                      <span className="text-slate-400">Tài khoản nhận</span>
-                      <span className="font-mono font-semibold text-zinc-100">
-                        {resolvedBankInfo.bank_name || detectedVietQrBankId} ·{" "}
-                        {resolvedBankInfo.account_number}
-                      </span>
-                    </div>
+                  <p className="mt-1.5 max-w-sm text-xs leading-relaxed text-slate-400">
+                    {!hasConfiguredBankFields
+                      ? "Hệ thống đang cập nhật thông tin tài khoản ngân hàng nhận tiền. Vui lòng mở Chat hỗ trợ nếu cần nạp gấp."
+                      : "Mã VietQR chỉ hiển thị sau khi hệ thống lưu mã HLM + 9 chữ số vào cơ sở dữ liệu — giúp bạn chuyển sang App Ngân hàng trên điện thoại không bao giờ bị mất hoặc lệch mã đối soát."}
+                  </p>
+                  {!hasConfiguredBankFields && (
+                    <Link
+                      href="/tickets"
+                      className="mt-4 inline-flex min-h-11 items-center rounded-xl border border-white/15 bg-[var(--bg-primary)] px-4 py-2 text-xs font-semibold text-zinc-200 transition hover:border-white/30 hover:text-white"
+                    >
+                      Mở Chat hỗ trợ trực tiếp
+                    </Link>
                   )}
-
-                  <div className="flex flex-wrap items-center justify-between gap-2 border-b border-white/[0.08] pb-2">
-                    <span className="text-xs text-slate-400">
-                      Số tiền chuyển chính xác
-                    </span>
-                    <div className="flex items-center gap-2">
-                      <span className="font-mono text-sm font-bold text-[var(--text-primary)] tabular-nums">
-                        {parsedDraftAmountNum.toLocaleString("vi-VN")} ₫
-                      </span>
-                      <button
-                        type="button"
-                        onClick={() =>
-                          void copyValue(
-                            String(parsedDraftAmountNum),
-                            "draft-amount"
-                          )
-                        }
-                        className="inline-flex items-center gap-1 rounded-lg border border-white/10 bg-[var(--bg-secondary)] px-2 py-1 text-[11px] font-medium text-slate-200 hover:border-white/25"
-                      >
-                        {copiedKey === "draft-amount" ? (
-                          <>
-                            <Check className="h-3 w-3 text-emerald-400" />
-                            <span>Đã chép</span>
-                          </>
-                        ) : (
-                          <>
-                            <Copy className="h-3 w-3" />
-                            <span>Copy</span>
-                          </>
+                </div>
+              ) : (
+                <div className="mt-5 space-y-4">
+                  <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-white/10 bg-[var(--bg-primary)] p-3.5 text-xs">
+                    <div className="min-w-0">
+                      <p className="text-slate-400">
+                        Mã đơn nạp ·{" "}
+                        {getProviderLabel(
+                          activeDeposit.provider,
+                          bankWebhookConfigured
                         )}
-                      </button>
-                    </div>
-                  </div>
-
-                  <p className="text-xs font-medium text-amber-200">
-                    Nội dung chuyển khoản 9 chữ số
-                  </p>
-                  <div className="flex flex-wrap items-center justify-between gap-2">
-                    <span
-                      data-testid="draft-transfer-code"
-                      className="font-mono text-lg font-bold tracking-wider text-amber-300"
-                    >
-                      {draftTransferCode || "•••••••••"}
-                    </span>
-                    <div className="flex items-center gap-1.5">
-                      <button
-                        type="button"
-                        onClick={() =>
-                          setDraftTransferCode(generateNineDigitDraftCode())
-                        }
-                        className="inline-flex items-center gap-1 rounded-xl border border-white/10 bg-[var(--bg-secondary)] px-2.5 py-1.5 text-[11px] font-medium text-slate-300 hover:border-white/25"
-                      >
-                        <RefreshCw className="h-3 w-3" />
-                        <span>Đổi mã</span>
-                      </button>
-                      <button
-                        type="button"
-                        disabled={!draftTransferCode}
-                        onClick={() =>
-                          void copyValue(
-                            draftTransferCode,
-                            "draft-transfer-code"
-                          )
-                        }
-                        className="inline-flex items-center gap-1.5 rounded-xl border border-amber-400/40 bg-amber-500/15 px-3 py-1.5 text-xs font-semibold text-amber-100 transition hover:bg-amber-500/25 disabled:opacity-50"
-                      >
-                        {copiedKey === "draft-transfer-code" ? (
-                          <>
-                            <Check className="h-3.5 w-3.5 text-emerald-400" />
-                            <span>Đã chép</span>
-                          </>
-                        ) : (
-                          <>
-                            <Copy className="h-3.5 w-3.5" />
-                            <span>Copy mã</span>
-                          </>
-                        )}
-                      </button>
-                    </div>
-                  </div>
-                </div>
-
-                <p className="rounded-xl border border-cyan-500/25 bg-cyan-500/10 px-3.5 py-2.5 text-xs text-cyan-100">
-                  Sau khi chuyển khoản thành công, nhấn{" "}
-                  <strong className="text-white">Tôi đã chuyển khoản — Gửi Admin duyệt</strong>{" "}
-                  để gửi lệnh nạp cho Admin xác nhận cộng ví.
-                </p>
-              </div>
-            ) : (
-              <div className="flex min-h-[260px] flex-col items-center justify-center px-2 text-center">
-                <div className="mb-3 flex h-12 w-12 items-center justify-center rounded-2xl border border-white/10 bg-[var(--bg-primary)]">
-                  <QrCode
-                    className="h-6 w-6 text-[var(--accent-text)]"
-                    aria-hidden="true"
-                  />
-                </div>
-                <p className="text-sm font-medium text-slate-200">
-                  {!hasConfiguredBankFields
-                    ? "Kênh ngân hàng đang cập nhật"
-                    : "Nhập số tiền hợp lệ để hiện mã VietQR"}
-                </p>
-                <p className="mt-1.5 max-w-sm text-xs leading-relaxed text-slate-400">
-                  {!hasConfiguredBankFields
-                    ? "Hệ thống đang cập nhật thông tin tài khoản ngân hàng nhận tiền. Vui lòng liên hệ hỗ trợ nếu cần nạp gấp."
-                    : `Nhập số tiền bội số 10.000 ₫ (từ ${effectiveMinAmount.toLocaleString("vi-VN")} ₫) để hiển thị mã VietQR kèm mã đối soát 9 chữ số.`}
-                </p>
-                {!hasConfiguredBankFields && (
-                  <Link
-                    href="/support"
-                    className="mt-4 inline-flex min-h-11 items-center rounded-xl border border-white/15 bg-[var(--bg-primary)] px-4 py-2 text-xs font-semibold text-zinc-200 transition hover:border-white/30 hover:text-white"
-                  >
-                    Liên hệ Trung tâm hỗ trợ
-                  </Link>
-                )}
-              </div>
-            )
-          ) : (
-            <div className="mt-5 space-y-4">
-              <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-white/10 bg-[var(--bg-primary)] p-3.5 text-xs">
-                <div className="min-w-0">
-                  <p className="text-slate-400">
-                    Mã đơn nạp ·{" "}
-                    {getProviderLabel(
-                      activeDeposit.provider,
-                      bankWebhookConfigured
-                    )}
-                  </p>
-                  <div className="mt-0.5 flex flex-wrap items-center gap-2">
-                    <p
-                      data-testid="active-deposit-order-code"
-                      className="break-all font-mono font-semibold text-[var(--text-primary)]"
-                    >
-                      {activeDeposit.app_trans_id}
-                    </p>
-                    <button
-                      type="button"
-                      onClick={() =>
-                        void copyValue(
-                          activeDeposit.app_trans_id,
-                          `detail-order-code-${activeDeposit.id}`
-                        )
-                      }
-                      className="inline-flex items-center gap-1 rounded-md border border-white/10 bg-[var(--bg-secondary)] px-1.5 py-0.5 text-[10px] font-medium text-slate-300 hover:border-white/25"
-                    >
-                      {copiedKey ===
-                      `detail-order-code-${activeDeposit.id}` ? (
-                        <>
-                          <Check className="h-3 w-3 text-emerald-400" />
-                          <span>Đã chép</span>
-                        </>
-                      ) : (
-                        <>
-                          <Copy className="h-3 w-3" />
-                          <span>Copy mã đơn</span>
-                        </>
-                      )}
-                    </button>
-                  </div>
-                </div>
-                <div className="text-right">
-                  <p className="text-slate-400">Số tiền</p>
-                  <p className="mt-0.5 font-mono text-sm font-bold text-[var(--accent-primary)] tabular-nums">
-                    {activeDeposit.amount.toLocaleString("vi-VN")} ₫
-                  </p>
-                </div>
-              </div>
-
-              {activeDeposit.status === "pending" && (
-                <>
-                  <div className="flex items-center justify-between rounded-xl border border-amber-500/25 bg-amber-500/10 px-3.5 py-2.5 text-xs text-amber-200">
-                    <span className="inline-flex items-center gap-1.5">
-                      <Clock className="h-4 w-4 text-amber-400" />
-                      <span>Hiệu lực đơn nạp còn lại</span>
-                    </span>
-                    <span className="font-mono text-sm font-bold tabular-nums">
-                      {formatCountdown(activeDeposit.expires_at, nowMs)}
-                    </span>
-                  </div>
-
-                  {activeManualQrSrc && (
-                    <div className="flex flex-col items-center justify-center gap-2.5 rounded-2xl border border-white/10 bg-[var(--bg-primary)] p-4">
-                      <div className="rounded-xl bg-white p-2.5 shadow-md">
-                        <Image
-                          src={activeManualQrSrc}
-                          alt={`Mã VietQR đơn ${activeDeposit.app_trans_id}`}
-                          width={216}
-                          height={216}
-                          unoptimized
-                          onError={() => {
-                            if (
-                              isDynamicActiveVietQr &&
-                              activeManualVietQrUrl
-                            ) {
-                              setFailedVietQrUrl(activeManualVietQrUrl);
-                            }
-                          }}
-                          className="h-52 w-52 object-contain"
-                        />
-                      </div>
-                      <p className="text-center text-[11px] font-medium text-emerald-300">
-                        {isDynamicActiveVietQr
-                          ? `Mã VietQR đã gắn sẵn ${activeDeposit.amount.toLocaleString("vi-VN")} ₫ & mã ${activeDepositTransferCode}`
-                          : "Quét mã QR ngân hàng và nhập đúng số tiền & nội dung chuyển khoản bên dưới"}
                       </p>
-                    </div>
-                  )}
-
-                  <div className="space-y-2.5 rounded-xl border border-amber-400/40 bg-[var(--bg-primary)] p-4">
-                    {(resolvedBankInfo.bank_name.trim() ||
-                      resolvedBankInfo.account_number.trim()) && (
-                      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-white/[0.08] pb-2 text-xs">
-                        <span className="text-slate-400">Tài khoản nhận</span>
-                        <span className="font-mono font-semibold text-zinc-100">
-                          {resolvedBankInfo.bank_name || detectedVietQrBankId} ·{" "}
-                          {resolvedBankInfo.account_number}
-                        </span>
-                      </div>
-                    )}
-
-                    <div className="flex flex-wrap items-center justify-between gap-2 border-b border-white/[0.08] pb-2">
-                      <span className="text-xs text-slate-400">
-                        Số tiền chuyển chính xác
-                      </span>
-                      <div className="flex items-center gap-2">
-                        <span className="font-mono text-sm font-bold text-[var(--text-primary)] tabular-nums">
-                          {activeDeposit.amount.toLocaleString("vi-VN")} ₫
-                        </span>
+                      <div className="mt-0.5 flex flex-wrap items-center gap-2">
+                        <p
+                          data-testid="active-deposit-order-code"
+                          className="break-all font-mono font-semibold text-[var(--text-primary)]"
+                        >
+                          {activeDeposit.app_trans_id}
+                        </p>
                         <button
                           type="button"
                           onClick={() =>
                             void copyValue(
-                              String(activeDeposit.amount),
-                              `detail-amount-${activeDeposit.id}`
+                              activeDeposit.app_trans_id,
+                              `detail-order-code-${activeDeposit.id}`
                             )
                           }
-                          className="inline-flex items-center gap-1 rounded-lg border border-white/10 bg-[var(--bg-secondary)] px-2 py-1 text-[11px] font-medium text-slate-200 hover:border-white/25"
+                          className="inline-flex min-h-8 items-center gap-1 rounded-md border border-white/10 bg-[var(--bg-secondary)] px-2 py-0.5 text-[10px] font-medium text-slate-300 hover:border-white/25"
                         >
-                          {copiedKey === `detail-amount-${activeDeposit.id}` ? (
+                          {copiedKey ===
+                          `detail-order-code-${activeDeposit.id}` ? (
                             <>
                               <Check className="h-3 w-3 text-emerald-400" />
                               <span>Đã chép</span>
@@ -1292,340 +1284,526 @@ export function DepositClient({
                           ) : (
                             <>
                               <Copy className="h-3 w-3" />
-                              <span>Copy</span>
+                              <span>Copy mã đơn</span>
                             </>
                           )}
                         </button>
                       </div>
                     </div>
-
-                    <p className="text-xs font-medium text-amber-200">
-                      Nội dung chuyển khoản bắt buộc (kèm mã đơn)
-                    </p>
-                    <div className="flex flex-wrap items-center justify-between gap-2">
-                      <span className="font-mono text-lg font-bold tracking-wider text-amber-300">
-                        {activeDepositTransferCode}
-                      </span>
-                      <button
-                        type="button"
-                        onClick={() =>
-                          void copyValue(
-                            activeDepositTransferCode ??
-                              activeDeposit.app_trans_id,
-                            `detail-transfer-${activeDeposit.id}`
-                          )
-                        }
-                        className="inline-flex items-center gap-1.5 rounded-xl border border-amber-400/40 bg-amber-500/15 px-3 py-1.5 text-xs font-semibold text-amber-100 transition hover:bg-amber-500/25"
-                      >
-                        {copiedKey === `detail-transfer-${activeDeposit.id}` ? (
-                          <>
-                            <Check className="h-3.5 w-3.5 text-emerald-400" />
-                            <span>Đã chép</span>
-                          </>
-                        ) : (
-                          <>
-                            <Copy className="h-3.5 w-3.5" />
-                            <span>Copy nội dung</span>
-                          </>
-                        )}
-                      </button>
-                    </div>
-                    <p className="text-[11px] text-slate-400">
-                      Vui lòng giữ nguyên mã nội dung trên khi chuyển khoản để
-                      hệ thống đối soát đúng đơn nạp ví của bạn.
-                    </p>
-                  </div>
-
-                  <div className="flex flex-wrap gap-2.5">
-                    <button
-                      type="button"
-                      disabled={checkingStatus}
-                      onClick={() =>
-                        void pollDepositStatus(activeDeposit.id, true)
-                      }
-                      className="inline-flex min-h-11 flex-1 items-center justify-center gap-2 rounded-xl border border-emerald-500/35 bg-emerald-500/15 px-4 py-2.5 text-xs font-semibold text-emerald-200 transition hover:bg-emerald-500/25 disabled:opacity-50"
-                    >
-                      <RefreshCw
-                        className={`h-4 w-4 ${checkingStatus ? "animate-spin" : ""}`}
-                      />
-                      <span>Tôi đã chuyển khoản — Kiểm tra ngay</span>
-                    </button>
-
-                    <button
-                      type="button"
-                      disabled={cancellingDepositId === activeDeposit.id}
-                      onClick={() =>
-                        void handleCancelPendingDeposit(activeDeposit.id)
-                      }
-                      className="inline-flex min-h-11 items-center justify-center gap-1.5 rounded-xl border border-red-500/30 bg-red-500/10 px-4 py-2.5 text-xs font-medium text-red-200 transition hover:bg-red-500/20 disabled:opacity-50"
-                    >
-                      {cancellingDepositId === activeDeposit.id ? (
-                        <Loader2 className="h-4 w-4 animate-spin" />
-                      ) : (
-                        <Ban className="h-4 w-4" />
-                      )}
-                      <span>
-                        {cancellingDepositId === activeDeposit.id
-                          ? "Đang hủy..."
-                          : "Hủy đơn chờ"}
-                      </span>
-                    </button>
-                  </div>
-
-                  {bankWebhookConfigured && (
-                    <p className="text-center text-xs text-emerald-300/90">
-                      Ngân hàng tự động đang bật: tiền thường vào ví sau vài giây
-                      khi chuyển đúng số tiền &amp; mã nội dung.
-                    </p>
-                  )}
-                </>
-              )}
-
-              {activeDeposit.status === "paid" && (
-                <div className="space-y-2 rounded-xl border border-emerald-500/30 bg-emerald-500/10 p-4 text-sm text-emerald-200">
-                  <p>
-                    {bankWebhookConfigured
-                      ? "Đơn nạp VietQR đã được xác nhận và cộng vào ví thành công."
-                      : "Đơn nạp VietQR đã được Admin duyệt và cộng vào ví thành công."}
-                  </p>
-                  {activeDeposit.transfer_note && (
-                    <p className="font-mono text-xs text-emerald-300/90">
-                      Nội dung CK: {activeDeposit.transfer_note}
-                    </p>
-                  )}
-                </div>
-              )}
-
-              {activeDeposit.status !== "pending" &&
-                activeDeposit.status !== "paid" && (
-                  <div
-                    role="alert"
-                    className={`rounded-xl border p-4 text-sm ${
-                      activeDeposit.status === "failed" ||
-                      activeDeposit.status === "cancelled"
-                        ? "border-rose-500/35 bg-rose-500/10 text-rose-100"
-                        : "border-white/10 bg-[var(--bg-primary)] text-slate-300"
-                    }`}
-                  >
-                    <p className="font-semibold">
-                      Trạng thái:{" "}
-                      {getDepositStatusLabel(
-                        activeDeposit,
-                        bankWebhookConfigured
-                      )}
-                    </p>
-                    <p className="mt-1 text-xs leading-relaxed">
-                      {activeDeposit.error_note
-                        ? `Lý do / Ghi chú từ Admin: ${activeDeposit.error_note}`
-                        : "Đơn nạp này không được cộng tiền vào ví."}
-                    </p>
-                  </div>
-                )}
-            </div>
-          )}
-        </section>
-      </div>
-
-      {/* Recent Deposits History (20 rows) */}
-      <section className="rounded-2xl border border-white/10 bg-[var(--bg-secondary)] p-5 sm:p-6">
-        <h2 className="text-base font-bold text-[var(--text-primary)]">
-          Đơn nạp ví gần đây
-        </h2>
-
-        {deposits.length === 0 ? (
-          <p className="mt-4 text-sm text-slate-400">
-            Bạn chưa có đơn nạp ví nào.
-          </p>
-        ) : (
-          <>
-            {/* Mobile card list (zero horizontal scroll at 375px) */}
-            <div className="mt-4 space-y-3 md:hidden">
-              {deposits.map((dep) => {
-                const displayCode = dep.transfer_note || dep.app_trans_id;
-                return (
-                  <div
-                    key={dep.id}
-                    className="space-y-2 rounded-xl border border-white/10 bg-[var(--bg-primary)] p-3.5 text-xs"
-                  >
-                    <div className="flex items-center justify-between gap-2">
-                      <span className="inline-flex items-center rounded-lg border border-white/10 bg-[var(--bg-secondary)] px-2 py-0.5 text-[11px] font-medium text-slate-300">
-                        {getProviderLabel(dep.provider, bankWebhookConfigured)}
-                      </span>
-                      <span
-                        className={`shrink-0 rounded-full border px-2 py-0.5 text-[11px] font-medium ${getStatusBadgeClass(dep.status)}`}
-                      >
-                        {getDepositStatusLabel(dep, bankWebhookConfigured)}
-                      </span>
-                    </div>
-
-                    <div className="space-y-0.5">
-                      <p className="break-all font-mono font-semibold text-[var(--text-primary)]">
-                        {displayCode}
+                    <div className="text-right">
+                      <p className="text-slate-400">Số tiền</p>
+                      <p className="mt-0.5 font-mono text-sm font-bold text-[var(--accent-text,var(--accent-primary))] tabular-nums">
+                        {activeDeposit.amount.toLocaleString("vi-VN")} ₫
                       </p>
-                      {dep.transfer_note &&
-                        dep.transfer_note !== dep.app_trans_id && (
-                          <p className="break-all font-mono text-[11px] text-slate-400">
-                            Mã đơn: {dep.app_trans_id}
-                          </p>
-                        )}
                     </div>
-
-                    <div className="flex items-center justify-between text-slate-400">
-                      <span className="font-mono text-sm font-semibold text-[var(--accent-primary)] tabular-nums">
-                        {dep.amount.toLocaleString("vi-VN")} ₫
-                      </span>
-                      <span>{formatVnShortDateTime(dep.created_at)}</span>
-                    </div>
-
-                    {dep.error_note && (
-                      <p
-                        className={`rounded-lg border px-2.5 py-1.5 text-[11px] ${
-                          dep.status === "failed" || dep.status === "cancelled"
-                            ? "border-rose-500/30 bg-rose-500/10 text-rose-200"
-                            : "border-white/10 bg-[var(--bg-secondary)] text-slate-300"
-                        }`}
-                      >
-                        Lý do / Ghi chú: {dep.error_note}
-                      </p>
-                    )}
-
-                    {dep.status === "pending" && (
-                      <div className="grid grid-cols-2 gap-2 pt-1">
-                        <button
-                          type="button"
-                          onClick={() => {
-                            setActiveDepositId(dep.id);
-                          }}
-                          className="rounded-lg border border-[var(--accent-primary)]/30 bg-[var(--accent-primary)]/15 py-1.5 text-center font-medium text-[var(--text-primary)]"
-                        >
-                          Xem QR &amp; Mã CK
-                        </button>
-                        <button
-                          type="button"
-                          disabled={cancellingDepositId === dep.id}
-                          onClick={() => void handleCancelPendingDeposit(dep.id)}
-                          className="rounded-lg border border-red-500/30 bg-red-500/10 py-1.5 text-center font-medium text-red-200 disabled:opacity-50"
-                        >
-                          {cancellingDepositId === dep.id
-                            ? "Đang hủy..."
-                            : "Hủy đơn"}
-                        </button>
-                      </div>
-                    )}
                   </div>
-                );
-              })}
-            </div>
 
-            {/* Desktop table */}
-            <div className="mt-4 hidden overflow-x-auto md:block">
-              <table className="w-full border-collapse text-left text-sm">
-                <thead>
-                  <tr className="border-b border-white/10 text-xs uppercase text-slate-400">
-                    <th className="py-2.5 pr-4 font-medium">Kênh nạp</th>
-                    <th className="py-2.5 pr-4 font-medium">
-                      Mã chuyển khoản / Mã đơn
-                    </th>
-                    <th className="py-2.5 pr-4 font-medium">Số tiền</th>
-                    <th className="py-2.5 pr-4 font-medium">Trạng thái</th>
-                    <th className="py-2.5 pr-4 font-medium">
-                      Ghi chú / Phản hồi
-                    </th>
-                    <th className="py-2.5 pr-4 font-medium">Thời gian</th>
-                    <th className="py-2.5 text-right font-medium">Thao tác</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-white/5">
-                  {deposits.map((dep) => (
-                    <tr key={dep.id} className="text-slate-200">
-                      <td className="py-3 pr-4 text-xs font-medium text-slate-300">
-                        {getProviderLabel(dep.provider, bankWebhookConfigured)}
-                      </td>
-                      <td className="py-3 pr-4 font-mono text-xs">
-                        <p className="font-semibold text-[var(--text-primary)]">
-                          {dep.transfer_note || dep.app_trans_id}
-                        </p>
-                        {dep.transfer_note && (
-                          <p className="text-[11px] text-slate-400">
-                            {dep.app_trans_id}
-                          </p>
-                        )}
-                      </td>
-                      <td className="py-3 pr-4 font-mono font-semibold text-[var(--accent-primary)] tabular-nums">
-                        <span>{dep.amount.toLocaleString("vi-VN")} ₫</span>
-                        {typeof dep.requested_amount === "number" &&
-                          dep.requested_amount !== dep.amount && (
-                            <span className="block text-[10px] font-normal text-amber-300">
-                              (Yêu cầu {dep.requested_amount.toLocaleString("vi-VN")} ₫)
-                            </span>
-                          )}
-                      </td>
-                      <td className="py-3 pr-4">
-                        <span
-                          className={`inline-flex rounded-full border px-2.5 py-0.5 text-xs font-medium ${getStatusBadgeClass(dep.status)}`}
-                        >
-                          {getDepositStatusLabel(dep, bankWebhookConfigured)}
+                  {activeDeposit.status === "pending" && (
+                    <>
+                      <div className="flex items-center justify-between rounded-xl border border-amber-500/25 bg-amber-500/10 px-3.5 py-2.5 text-xs text-amber-200">
+                        <span className="inline-flex items-center gap-1.5">
+                          <Clock className="h-4 w-4 text-amber-400" />
+                          <span>Hiệu lực đơn nạp còn lại</span>
                         </span>
-                      </td>
-                      <td className="max-w-xs py-3 pr-4 text-xs text-slate-300">
-                        {dep.error_note ? (
-                          <span
-                            className={
-                              dep.status === "failed" || dep.status === "cancelled"
-                                ? "font-medium text-rose-300"
-                                : undefined
-                            }
-                          >
-                            {dep.error_note}
-                          </span>
-                        ) : dep.user_note ? (
-                          <span className="text-slate-400">
-                            {dep.user_note}
-                          </span>
-                        ) : (
-                          <span className="text-slate-500">—</span>
+                        <DepositExpiryCountdown
+                          expiresAt={activeDeposit.expires_at}
+                        />
+                      </div>
+
+                      {activeManualQrSrc && (
+                        <div className="flex flex-col items-center justify-center gap-2.5 rounded-2xl border border-white/10 bg-[var(--bg-primary)] p-4">
+                          <div className="rounded-xl bg-white p-2.5 shadow-md">
+                            <Image
+                              src={activeManualQrSrc}
+                              alt={`Mã VietQR đơn ${activeDeposit.app_trans_id}`}
+                              width={216}
+                              height={216}
+                              unoptimized
+                              onError={() => {
+                                if (
+                                  isDynamicActiveVietQr &&
+                                  activeManualVietQrUrl
+                                ) {
+                                  setFailedVietQrUrl(activeManualVietQrUrl);
+                                }
+                              }}
+                              className="h-52 w-52 object-contain"
+                            />
+                          </div>
+                          <p className="text-center text-[11px] font-medium text-emerald-300">
+                            {isDynamicActiveVietQr
+                              ? `Mã VietQR đã gắn sẵn ${activeDeposit.amount.toLocaleString("vi-VN")} ₫ & mã ${activeDepositTransferCode}`
+                              : "Quét mã QR ngân hàng và nhập đúng số tiền & nội dung chuyển khoản bên dưới"}
+                          </p>
+                        </div>
+                      )}
+
+                      <div className="space-y-2.5 rounded-xl border border-amber-400/40 bg-[var(--bg-primary)] p-4">
+                        {(resolvedBankInfo.bank_name.trim() ||
+                          resolvedBankInfo.account_number.trim()) && (
+                          <div className="flex flex-wrap items-center justify-between gap-2 border-b border-white/[0.08] pb-2 text-xs">
+                            <span className="text-slate-400">
+                              Tài khoản nhận
+                            </span>
+                            <span className="font-mono font-semibold text-zinc-100">
+                              {resolvedBankInfo.bank_name ||
+                                detectedVietQrBankId}{" "}
+                              · {resolvedBankInfo.account_number}
+                            </span>
+                          </div>
                         )}
-                      </td>
-                      <td className="py-3 pr-4 text-xs text-slate-400">
-                        {formatVnShortDateTime(dep.created_at)}
-                      </td>
-                      <td className="py-3 text-right">
-                        <div className="inline-flex items-center justify-end gap-2">
+
+                        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-white/[0.08] pb-2">
+                          <span className="text-xs text-slate-400">
+                            Số tiền chuyển chính xác
+                          </span>
+                          <div className="flex items-center gap-2">
+                            <span className="font-mono text-sm font-bold text-[var(--text-primary)] tabular-nums">
+                              {activeDeposit.amount.toLocaleString("vi-VN")} ₫
+                            </span>
+                            <button
+                              type="button"
+                              onClick={() =>
+                                void copyValue(
+                                  String(activeDeposit.amount),
+                                  `detail-amount-${activeDeposit.id}`
+                                )
+                              }
+                              className="inline-flex min-h-8 items-center gap-1 rounded-lg border border-white/10 bg-[var(--bg-secondary)] px-2.5 py-1 text-[11px] font-medium text-slate-200 hover:border-white/25"
+                            >
+                              {copiedKey ===
+                              `detail-amount-${activeDeposit.id}` ? (
+                                <>
+                                  <Check className="h-3 w-3 text-emerald-400" />
+                                  <span>Đã chép</span>
+                                </>
+                              ) : (
+                                <>
+                                  <Copy className="h-3 w-3" />
+                                  <span>Copy</span>
+                                </>
+                              )}
+                            </button>
+                          </div>
+                        </div>
+
+                        <p className="text-xs font-medium text-amber-200">
+                          Nội dung chuyển khoản bắt buộc (mã HLM + 9 chữ số)
+                        </p>
+                        <div className="flex flex-wrap items-center justify-between gap-2">
+                          <span className="font-mono text-lg font-bold tracking-wider text-amber-300">
+                            {activeDepositTransferCode}
+                          </span>
                           <button
                             type="button"
-                            onClick={() => {
-                              setActiveDepositId(dep.id);
-                            }}
-                            className="rounded-lg border border-white/10 bg-[var(--bg-primary)] px-3 py-1 text-xs font-medium text-slate-200 transition hover:border-[var(--accent-primary)]/50"
+                            onClick={() =>
+                              void copyValue(
+                                activeDepositTransferCode ??
+                                  activeDeposit.app_trans_id,
+                                `detail-transfer-${activeDeposit.id}`
+                              )
+                            }
+                            className="inline-flex min-h-10 items-center gap-1.5 rounded-xl border border-amber-400/40 bg-amber-500/15 px-3.5 py-1.5 text-xs font-semibold text-amber-100 transition hover:bg-amber-500/25"
                           >
-                            {dep.status === "pending"
-                              ? "Mở QR & Mã CK"
-                              : "Chi tiết"}
+                            {copiedKey ===
+                            `detail-transfer-${activeDeposit.id}` ? (
+                              <>
+                                <Check className="h-3.5 w-3.5 text-emerald-400" />
+                                <span>Đã chép</span>
+                              </>
+                            ) : (
+                              <>
+                                <Copy className="h-3.5 w-3.5" />
+                                <span>Copy nội dung</span>
+                              </>
+                            )}
                           </button>
-                          {dep.status === "pending" && (
+                        </div>
+                        <p className="text-[11px] text-slate-400">
+                          Giữ nguyên chính xác mã nội dung trên khi chuyển khoản để
+                          hệ thống đối soát đúng đơn nạp ví của bạn.
+                        </p>
+                      </div>
+
+                      {activeDeposit.user_confirmed_at && (
+                        <div className="flex items-start gap-2 rounded-xl border border-emerald-500/30 bg-emerald-500/10 p-3 text-xs text-emerald-200">
+                          <CheckCircle2
+                            className="mt-0.5 h-4 w-4 shrink-0 text-emerald-400"
+                            aria-hidden="true"
+                          />
+                          <span>
+                            Đã gửi thông báo xác nhận chuyển khoản lúc{" "}
+                            {formatVnShortDateTime(
+                              activeDeposit.user_confirmed_at
+                            )}
+                            . Hệ thống sẽ tự động báo tại Chuông ngay khi tiền được cộng.
+                          </span>
+                        </div>
+                      )}
+
+                      <div className="space-y-2.5">
+                        {!activeDeposit.user_confirmed_at ? (
+                          <button
+                            type="button"
+                            data-testid="confirm-transferred-btn"
+                            disabled={confirmingTransferred}
+                            onClick={() =>
+                              void handleConfirmTransferred(activeDeposit.id)
+                            }
+                            className="inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-xl bg-emerald-500 px-4 py-2.5 text-xs font-bold text-slate-950 transition hover:brightness-110 disabled:opacity-50"
+                          >
+                            {confirmingTransferred ? (
+                              <>
+                                <Loader2 className="h-4 w-4 animate-spin" />
+                                <span>Đang gửi xác nhận tới Admin...</span>
+                              </>
+                            ) : (
+                              <>
+                                <Send className="h-4 w-4" aria-hidden="true" />
+                                <span>
+                                  Tôi đã chuyển khoản — Gửi Admin duyệt
+                                </span>
+                              </>
+                            )}
+                          </button>
+                        ) : null}
+
+                        <div className="flex flex-wrap gap-2.5">
+                          <button
+                            type="button"
+                            disabled={checkingStatus}
+                            onClick={() =>
+                              void pollDepositStatus(activeDeposit.id, true)
+                            }
+                            className="inline-flex min-h-11 flex-1 items-center justify-center gap-2 rounded-xl border border-emerald-500/35 bg-emerald-500/15 px-4 py-2.5 text-xs font-semibold text-emerald-200 transition hover:bg-emerald-500/25 disabled:opacity-50"
+                          >
+                            <RefreshCw
+                              className={`h-4 w-4 ${checkingStatus ? "animate-spin" : ""}`}
+                            />
+                            <span>Kiểm tra trạng thái ngay</span>
+                          </button>
+
+                          <button
+                            type="button"
+                            disabled={cancellingDepositId === activeDeposit.id}
+                            onClick={() =>
+                              void handleCancelPendingDeposit(activeDeposit.id)
+                            }
+                            className="inline-flex min-h-11 items-center justify-center gap-1.5 rounded-xl border border-red-500/30 bg-red-500/10 px-4 py-2.5 text-xs font-medium text-red-200 transition hover:bg-red-500/20 disabled:opacity-50"
+                          >
+                            {cancellingDepositId === activeDeposit.id ? (
+                              <Loader2 className="h-4 w-4 animate-spin" />
+                            ) : (
+                              <Ban className="h-4 w-4" />
+                            )}
+                            <span>
+                              {cancellingDepositId === activeDeposit.id
+                                ? "Đang hủy..."
+                                : "Hủy đơn chờ"}
+                            </span>
+                          </button>
+                        </div>
+                      </div>
+
+                      {bankWebhookConfigured && (
+                        <p className="text-center text-xs text-emerald-300/90">
+                          Đối soát ngân hàng tự động đang bật: tiền thường vào ví sau vài giây khi chuyển đúng số tiền &amp; mã nội dung.
+                        </p>
+                      )}
+                    </>
+                  )}
+
+                  {activeDeposit.status === "paid" && (
+                    <div className="space-y-3 rounded-xl border border-emerald-500/30 bg-emerald-500/10 p-4 text-sm text-emerald-200">
+                      <p>
+                        {bankWebhookConfigured
+                          ? "Đơn nạp VietQR đã được đối soát tự động và cộng vào ví thành công."
+                          : "Đơn nạp VietQR đã được Admin duyệt và cộng vào ví thành công."}
+                      </p>
+                      {activeDeposit.transfer_note && (
+                        <p className="font-mono text-xs text-emerald-300/90">
+                          Nội dung CK: {activeDeposit.transfer_note}
+                        </p>
+                      )}
+                      {(activeDeposit.fulfilled_order_id ||
+                        activeDeposit.fulfilled_batch_code) && (
+                        <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-emerald-400/40 bg-black/30 p-3 text-xs">
+                          <span className="inline-flex items-center gap-1.5 font-semibold text-white">
+                            <PackageCheck className="h-4 w-4 text-emerald-400" />
+                            <span>
+                              Đơn hàng chờ của bạn đã được tự động thanh toán!
+                            </span>
+                          </span>
+                          <Link
+                            href={
+                              activeDeposit.fulfilled_order_id
+                                ? `/orders/${encodeURIComponent(activeDeposit.fulfilled_order_id)}`
+                                : "/orders"
+                            }
+                            className="inline-flex min-h-9 items-center gap-1 rounded-lg bg-emerald-500 px-3 py-1.5 font-bold text-slate-950 hover:brightness-110"
+                          >
+                            <span>Nhận Key ngay</span>
+                            <ArrowRight className="h-3.5 w-3.5" />
+                          </Link>
+                        </div>
+                      )}
+                    </div>
+                  )}
+
+                  {activeDeposit.status !== "pending" &&
+                    activeDeposit.status !== "paid" && (
+                      <div
+                        role="alert"
+                        className={`rounded-xl border p-4 text-sm ${
+                          activeDeposit.status === "failed" ||
+                          activeDeposit.status === "cancelled"
+                            ? "border-rose-500/35 bg-rose-500/10 text-rose-100"
+                            : "border-white/10 bg-[var(--bg-primary)] text-slate-300"
+                        }`}
+                      >
+                        <p className="font-semibold">
+                          Trạng thái:{" "}
+                          {getDepositStatusLabel(
+                            activeDeposit,
+                            bankWebhookConfigured
+                          )}
+                        </p>
+                        <p className="mt-1 text-xs leading-relaxed">
+                          {activeDeposit.error_note
+                            ? `Lý do / Ghi chú từ Admin: ${activeDeposit.error_note}`
+                            : "Đơn nạp này không được cộng tiền vào ví."}
+                        </p>
+                      </div>
+                    )}
+                </div>
+              )}
+            </section>
+          </div>
+
+          {/* Recent Deposits History */}
+          <section className="rounded-2xl border border-white/10 bg-[var(--bg-secondary)] p-5 sm:p-6">
+            <h2 className="text-base font-bold text-[var(--text-primary)]">
+              Đơn nạp ví gần đây
+            </h2>
+
+            {deposits.length === 0 ? (
+              <p className="mt-4 text-sm text-slate-400">
+                Bạn chưa có đơn nạp ví nào.
+              </p>
+            ) : (
+              <>
+                <div className="mt-4 space-y-3 md:hidden">
+                  {deposits.map((dep) => {
+                    const displayCode = dep.transfer_note || dep.app_trans_id;
+                    return (
+                      <div
+                        key={dep.id}
+                        className="space-y-2 rounded-xl border border-white/10 bg-[var(--bg-primary)] p-3.5 text-xs"
+                      >
+                        <div className="flex items-center justify-between gap-2">
+                          <span className="inline-flex items-center rounded-lg border border-white/10 bg-[var(--bg-secondary)] px-2 py-0.5 text-[11px] font-medium text-slate-300">
+                            {getProviderLabel(
+                              dep.provider,
+                              bankWebhookConfigured
+                            )}
+                          </span>
+                          <span
+                            className={`shrink-0 rounded-full border px-2 py-0.5 text-[11px] font-medium ${getStatusBadgeClass(dep.status)}`}
+                          >
+                            {getDepositStatusLabel(dep, bankWebhookConfigured)}
+                          </span>
+                        </div>
+
+                        <div className="space-y-0.5">
+                          <p className="break-all font-mono font-semibold text-[var(--text-primary)]">
+                            {displayCode}
+                          </p>
+                          {dep.transfer_note &&
+                            dep.transfer_note !== dep.app_trans_id && (
+                              <p className="break-all font-mono text-[11px] text-slate-400">
+                                Mã đơn: {dep.app_trans_id}
+                              </p>
+                            )}
+                        </div>
+
+                        <div className="flex items-center justify-between text-slate-400">
+                          <span className="font-mono text-sm font-semibold text-[var(--accent-text,var(--accent-primary))] tabular-nums">
+                            {dep.amount.toLocaleString("vi-VN")} ₫
+                          </span>
+                          <span>{formatVnShortDateTime(dep.created_at)}</span>
+                        </div>
+
+                        {dep.error_note && (
+                          <p
+                            className={`rounded-lg border px-2.5 py-1.5 text-[11px] ${
+                              dep.status === "failed" ||
+                              dep.status === "cancelled"
+                                ? "border-rose-500/30 bg-rose-500/10 text-rose-200"
+                                : "border-white/10 bg-[var(--bg-secondary)] text-slate-300"
+                            }`}
+                          >
+                            Lý do / Ghi chú: {dep.error_note}
+                          </p>
+                        )}
+
+                        {dep.status === "pending" && (
+                          <div className="grid grid-cols-2 gap-2 pt-1">
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setActiveDepositId(dep.id);
+                              }}
+                              className="min-h-10 rounded-xl border border-[var(--accent-primary)]/30 bg-[var(--accent-primary)]/15 py-1.5 text-center font-medium text-[var(--text-primary)]"
+                            >
+                              Xem QR &amp; Mã CK
+                            </button>
                             <button
                               type="button"
                               disabled={cancellingDepositId === dep.id}
                               onClick={() =>
                                 void handleCancelPendingDeposit(dep.id)
                               }
-                              className="rounded-lg border border-red-500/30 bg-red-500/10 px-3 py-1 text-xs font-medium text-red-200 transition hover:bg-red-500/20 disabled:opacity-50"
+                              className="min-h-10 rounded-xl border border-red-500/30 bg-red-500/10 py-1.5 text-center font-medium text-red-200 disabled:opacity-50"
                             >
                               {cancellingDepositId === dep.id
                                 ? "Đang hủy..."
                                 : "Hủy đơn"}
                             </button>
-                          )}
-                        </div>
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-          </>
-        )}
-      </section>
+                          </div>
+                        )}
+                      </div>
+                    );
+                  })}
+                </div>
+
+                <div className="mt-4 hidden overflow-x-auto md:block">
+                  <table className="w-full border-collapse text-left text-sm">
+                    <thead>
+                      <tr className="border-b border-white/10 text-xs uppercase text-slate-400">
+                        <th className="py-2.5 pr-4 font-medium">Kênh nạp</th>
+                        <th className="py-2.5 pr-4 font-medium">
+                          Mã chuyển khoản / Mã đơn
+                        </th>
+                        <th className="py-2.5 pr-4 font-medium">Số tiền</th>
+                        <th className="py-2.5 pr-4 font-medium">Trạng thái</th>
+                        <th className="py-2.5 pr-4 font-medium">
+                          Ghi chú / Phản hồi
+                        </th>
+                        <th className="py-2.5 pr-4 font-medium">Thời gian</th>
+                        <th className="py-2.5 text-right font-medium">
+                          Thao tác
+                        </th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-white/5">
+                      {deposits.map((dep) => (
+                        <tr key={dep.id} className="text-slate-200">
+                          <td className="py-3 pr-4 text-xs font-medium text-slate-300">
+                            {getProviderLabel(
+                              dep.provider,
+                              bankWebhookConfigured
+                            )}
+                          </td>
+                          <td className="py-3 pr-4 font-mono text-xs">
+                            <p className="font-semibold text-[var(--text-primary)]">
+                              {dep.transfer_note || dep.app_trans_id}
+                            </p>
+                            {dep.transfer_note && (
+                              <p className="text-[11px] text-slate-400">
+                                {dep.app_trans_id}
+                              </p>
+                            )}
+                          </td>
+                          <td className="py-3 pr-4 font-mono font-semibold text-[var(--accent-text,var(--accent-primary))] tabular-nums">
+                            <span>{dep.amount.toLocaleString("vi-VN")} ₫</span>
+                            {typeof dep.requested_amount === "number" &&
+                              dep.requested_amount !== dep.amount && (
+                                <span className="block text-[10px] font-normal text-amber-300">
+                                  (Yêu cầu{" "}
+                                  {dep.requested_amount.toLocaleString("vi-VN")}{" "}
+                                  ₫)
+                                </span>
+                              )}
+                          </td>
+                          <td className="py-3 pr-4">
+                            <span
+                              className={`inline-flex rounded-full border px-2.5 py-0.5 text-xs font-medium ${getStatusBadgeClass(dep.status)}`}
+                            >
+                              {getDepositStatusLabel(
+                                dep,
+                                bankWebhookConfigured
+                              )}
+                            </span>
+                          </td>
+                          <td className="max-w-xs py-3 pr-4 text-xs text-slate-300">
+                            {dep.error_note ? (
+                              <span
+                                className={
+                                  dep.status === "failed" ||
+                                  dep.status === "cancelled"
+                                    ? "font-medium text-rose-300"
+                                    : undefined
+                                }
+                              >
+                                {dep.error_note}
+                              </span>
+                            ) : dep.fulfilled_order_id ? (
+                              <Link
+                                href={`/orders/${encodeURIComponent(dep.fulfilled_order_id)}`}
+                                className="font-semibold text-emerald-300 hover:underline"
+                              >
+                                Đã tự mua đơn →
+                              </Link>
+                            ) : dep.user_note ? (
+                              <span className="text-slate-400">
+                                {dep.user_note}
+                              </span>
+                            ) : (
+                              <span className="text-slate-500">—</span>
+                            )}
+                          </td>
+                          <td className="py-3 pr-4 text-xs text-slate-400">
+                            {formatVnShortDateTime(dep.created_at)}
+                          </td>
+                          <td className="py-3 text-right">
+                            <div className="inline-flex items-center justify-end gap-2">
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  setActiveDepositId(dep.id);
+                                }}
+                                className="min-h-9 rounded-lg border border-white/10 bg-[var(--bg-primary)] px-3 py-1.5 text-xs font-medium text-slate-200 transition hover:border-[var(--accent-primary)]/50"
+                              >
+                                {dep.status === "pending"
+                                  ? "Mở QR & Mã CK"
+                                  : "Chi tiết"}
+                              </button>
+                              {dep.status === "pending" && (
+                                <button
+                                  type="button"
+                                  disabled={cancellingDepositId === dep.id}
+                                  onClick={() =>
+                                    void handleCancelPendingDeposit(dep.id)
+                                  }
+                                  className="min-h-9 rounded-lg border border-red-500/30 bg-red-500/10 px-3 py-1.5 text-xs font-medium text-red-200 transition hover:bg-red-500/20 disabled:opacity-50"
+                                >
+                                  {cancellingDepositId === dep.id
+                                    ? "Đang hủy..."
+                                    : "Hủy đơn"}
+                                </button>
+                              )}
+                            </div>
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              </>
+            )}
+          </section>
+        </>
+      )}
     </div>
   );
 }

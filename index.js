@@ -2,7 +2,7 @@
 
 const fs = require("node:fs");
 const path = require("node:path");
-const { spawn, spawnSync } = require("node:child_process");
+const { spawnSync } = require("node:child_process");
 
 /**
  * Resolve runtime configuration for Render / Node entrypoint (`node index.js`).
@@ -23,13 +23,18 @@ function resolveRenderRuntimeConfig(env = process.env, rootDir = __dirname) {
   const host = rawHost.length > 0 ? rawHost : "0.0.0.0";
 
   const nextBin = path.join(rootDir, "node_modules", "next", "dist", "bin", "next");
+  const standaloneDir = path.join(rootDir, ".next", "standalone");
+  const standaloneServerPath = path.join(standaloneDir, "server.js");
   const buildIdPath = path.join(rootDir, ".next", "BUILD_ID");
-  const needsBuild = !fs.existsSync(buildIdPath);
+  const needsBuild =
+    !fs.existsSync(buildIdPath) && !fs.existsSync(standaloneServerPath);
 
   return {
     port,
     host,
     nextBin,
+    standaloneDir,
+    standaloneServerPath,
     buildIdPath,
     needsBuild,
   };
@@ -53,19 +58,46 @@ function buildRuntimeEnv(baseEnv = process.env) {
   };
 }
 
+function ensureStandaloneStaticAssets(rootDir, standaloneDir) {
+  const publicSrc = path.join(rootDir, "public");
+  const publicDest = path.join(standaloneDir, "public");
+  if (fs.existsSync(publicSrc) && !fs.existsSync(publicDest)) {
+    fs.cpSync(publicSrc, publicDest, { recursive: true });
+  }
+
+  const staticSrc = path.join(rootDir, ".next", "static");
+  const staticDest = path.join(standaloneDir, ".next", "static");
+  if (fs.existsSync(staticSrc)) {
+    fs.mkdirSync(path.dirname(staticDest), { recursive: true });
+    fs.cpSync(staticSrc, staticDest, { recursive: true, force: true });
+  }
+}
+
+/**
+ * Single-process server launcher: boots Next.js standalone `server.js` (or Next CLI)
+ * directly inside the current Node process without spawning a duplicate child V8 process,
+ * saving ~60-70MB RSS on Render Free 512MB containers.
+ */
 function startServer() {
   const rootDir = __dirname;
-  const config = resolveRenderRuntimeConfig(process.env, rootDir);
+  let config = resolveRenderRuntimeConfig(process.env, rootDir);
   const runtimeEnv = buildRuntimeEnv(process.env);
 
-  if (!fs.existsSync(config.nextBin)) {
-    console.error(
-      `[hloi-mods] Next.js CLI binary not found at ${config.nextBin}. Run "npm install" first.`
-    );
-    process.exit(1);
+  process.env.PORT = config.port;
+  process.env.HOSTNAME = config.host;
+  process.env.UV_THREADPOOL_SIZE = runtimeEnv.UV_THREADPOOL_SIZE;
+  if (!process.env.NODE_ENV) {
+    process.env.NODE_ENV = "production";
   }
 
   if (config.needsBuild) {
+    if (!fs.existsSync(config.nextBin)) {
+      console.error(
+        `[hloi-mods] Next.js CLI binary not found at ${config.nextBin}. Run "npm install" first.`
+      );
+      process.exit(1);
+    }
+
     console.log(
       "[hloi-mods] .next/BUILD_ID not found — running production build first..."
     );
@@ -85,41 +117,37 @@ function startServer() {
       }
       process.exit(buildResult.status ?? 1);
     }
+
+    config = resolveRenderRuntimeConfig(process.env, rootDir);
   }
 
   console.log(
-    `[hloi-mods] Starting Next.js production server on http://${config.host}:${config.port}`
+    `[hloi-mods] Starting Next.js single-process server on http://${config.host}:${config.port}`
   );
 
-  const child = spawn(
-    process.execPath,
-    [config.nextBin, "start", "-p", config.port, "-H", config.host],
-    {
-      cwd: rootDir,
-      stdio: "inherit",
-      env: runtimeEnv,
-    }
-  );
+  if (fs.existsSync(config.standaloneServerPath)) {
+    ensureStandaloneStaticAssets(rootDir, config.standaloneDir);
+    process.chdir(config.standaloneDir);
+    return require(config.standaloneServerPath);
+  }
 
-  const forwardSignal = (signal) => {
-    if (!child.killed) {
-      child.kill(signal);
-    }
-  };
-
-  process.on("SIGTERM", () => forwardSignal("SIGTERM"));
-  process.on("SIGINT", () => forwardSignal("SIGINT"));
-
-  child.on("error", (err) => {
-    console.error("[hloi-mods] Failed to launch Next.js server:", err);
+  if (!fs.existsSync(config.nextBin)) {
+    console.error(
+      `[hloi-mods] Next.js CLI binary not found at ${config.nextBin}. Run "npm install" first.`
+    );
     process.exit(1);
-  });
+  }
 
-  child.on("exit", (code) => {
-    process.exit(code ?? 0);
-  });
-
-  return child;
+  process.argv = [
+    process.execPath,
+    config.nextBin,
+    "start",
+    "-p",
+    config.port,
+    "-H",
+    config.host,
+  ];
+  return require(config.nextBin);
 }
 
 if (require.main === module) {
@@ -128,5 +156,6 @@ if (require.main === module) {
 
 module.exports = {
   resolveRenderRuntimeConfig,
+  buildRuntimeEnv,
   startServer,
 };

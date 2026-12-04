@@ -4,31 +4,64 @@ import { DepositClient } from "@/components/member/DepositClient";
 import { WalletLedgerSection } from "@/components/member/WalletLedgerSection";
 import { ErrorState } from "@/components/shared/ErrorState";
 import { PageSectionSkeleton } from "@/components/shared/PageSectionSkeleton";
+import { PaginationBar } from "@/components/shared/PaginationBar";
 import { requireUserOrRedirect } from "@/lib/auth/guards";
+import { isBankWebhookConfigured } from "@/lib/payments/bank-webhook";
 import { getSiteSettings } from "@/lib/settings/site-settings";
 import { tryCreateClient } from "@/lib/supabase/server";
+import type { Deposit } from "@/lib/supabase/types";
+import { getPaginationRange } from "@/lib/utils/pagination";
+import { DEPOSIT_STEP_VND } from "@/lib/validation/payment";
 
 export const metadata: Metadata = {
-  title: "Ví & Nạp tiền",
+  title: "Ví, Nạp & Rút tiền",
   description:
-    "Quản lý số dư ví, xem lịch sử biến động và nạp tiền mệnh giá chẵn 10k qua VietQR kèm mã đơn ngẫu nhiên.",
+    "Quản lý số dư ví, nạp tiền mệnh giá chẵn 10k qua VietQR kèm mã đối soát HLM + 9 số, rút tiền về ngân hàng và theo dõi lịch sử biến động.",
 };
 
-function parseRequestedAmount(
+const LEDGER_PAGE_SIZE = 20;
+
+export function roundUpRequestedDepositAmount(
   rawAmount: string | undefined,
   minAmount: number,
   maxAmount: number
-): number | undefined {
-  if (!rawAmount) return undefined;
-  const parsed = Number.parseInt(rawAmount, 10);
-  if (!Number.isFinite(parsed) || parsed <= 0) return undefined;
-  return Math.min(maxAmount, Math.max(minAmount, parsed));
+): {
+  roundedAmount?: number;
+  roundedFromRaw?: number;
+} {
+  if (!rawAmount) return {};
+  const parsed = Number.parseInt(rawAmount.trim(), 10);
+  if (!Number.isFinite(parsed) || parsed <= 0) return {};
+
+  const safeMin = Math.max(
+    DEPOSIT_STEP_VND,
+    Math.ceil(minAmount / DEPOSIT_STEP_VND) * DEPOSIT_STEP_VND
+  );
+  const safeMax = Math.max(
+    safeMin,
+    Math.floor(maxAmount / DEPOSIT_STEP_VND) * DEPOSIT_STEP_VND
+  );
+  const roundedUp = Math.ceil(parsed / DEPOSIT_STEP_VND) * DEPOSIT_STEP_VND;
+  const clamped = Math.min(safeMax, Math.max(safeMin, roundedUp));
+
+  return {
+    roundedAmount: clamped,
+    roundedFromRaw: clamped !== parsed ? parsed : undefined,
+  };
 }
+
+const SAFE_DEPOSIT_SELECT_COLUMNS =
+  "id, user_id, provider, amount, requested_amount, status, app_trans_id, zp_trans_id, order_url, qr_code, error_note, transfer_note, user_note, checkout_intent, fulfilled_order_id, fulfilled_batch_code, user_confirmed_at, reviewed_by, reviewed_at, expires_at, paid_at, last_queried_at, created_at, updated_at";
 
 async function DepositContent({
   searchParamsPromise,
 }: {
-  searchParamsPromise: Promise<{ amount?: string }>;
+  searchParamsPromise: Promise<{
+    amount?: string;
+    tab?: string;
+    page?: string;
+    txPage?: string;
+  }>;
 }) {
   const [ctx, settings, supabase, sp] = await Promise.all([
     requireUserOrRedirect("/deposit"),
@@ -36,11 +69,17 @@ async function DepositContent({
     tryCreateClient(),
     searchParamsPromise,
   ]);
-  const initialRequestedAmount = parseRequestedAmount(
+
+  const { roundedAmount, roundedFromRaw } = roundUpRequestedDepositAmount(
     sp.amount,
     settings.deposit_min_vnd,
     settings.deposit_max_vnd
   );
+  const bankWebhookOn = isBankWebhookConfigured();
+  const withdrawalsEnabled =
+    (settings as Record<string, unknown>).withdrawals_enabled !== false;
+  const initialWalletSection =
+    sp.tab === "withdraw" && withdrawalsEnabled ? "withdraw" : "deposit";
 
   if (!supabase) {
     return (
@@ -53,23 +92,36 @@ async function DepositContent({
     );
   }
 
-  const [{ data: deposits, error }, { data: walletTransactions }] =
-    await Promise.all([
-      supabase
-        .from("deposits")
-        .select("*")
-        .eq("user_id", ctx.userId)
-        .order("created_at", { ascending: false })
-        .limit(20),
-      supabase
-        .from("wallet_transactions")
-        .select("*")
-        .eq("user_id", ctx.userId)
-        .order("seq", { ascending: false })
-        .limit(30),
-    ]);
+  const rawLedgerPage = sp.page ?? sp.txPage;
+  const initialTxRange = getPaginationRange(rawLedgerPage, LEDGER_PAGE_SIZE);
 
-  if (error) {
+  const [depositsRes, ledgerRes, withdrawalsRes] = await Promise.all([
+    supabase
+      .from("deposits")
+      .select(SAFE_DEPOSIT_SELECT_COLUMNS)
+      .eq("user_id", ctx.userId)
+      .order("created_at", { ascending: false })
+      .limit(20),
+    supabase
+      .from("wallet_transactions")
+      .select(
+        "id, seq, user_id, type, amount, balance_before, balance_after, reference_id, note, actor_id, created_at",
+        { count: "exact" }
+      )
+      .eq("user_id", ctx.userId)
+      .order("seq", { ascending: false })
+      .range(initialTxRange.from, initialTxRange.to),
+    withdrawalsEnabled
+      ? supabase
+          .from("withdrawal_requests")
+          .select("*")
+          .eq("user_id", ctx.userId)
+          .order("created_at", { ascending: false })
+          .limit(20)
+      : Promise.resolve({ data: [], error: null }),
+  ]);
+
+  if (depositsRes.error) {
     return (
       <div className="space-y-6">
         <ErrorState
@@ -80,6 +132,18 @@ async function DepositContent({
     );
   }
 
+  const safeDeposits: Deposit[] = (depositsRes.data ?? []).map((row) => ({
+    ...row,
+    raw_callback: null,
+  }));
+
+  const totalLedgerItems = ledgerRes.count ?? 0;
+  const ledgerPagination = getPaginationRange(
+    rawLedgerPage,
+    LEDGER_PAGE_SIZE,
+    totalLedgerItems
+  );
+
   return (
     <div className="space-y-6">
       <div className="flex flex-wrap items-end justify-between gap-3">
@@ -88,12 +152,12 @@ async function DepositContent({
             Ví &amp; Nạp tiền
           </h1>
           <p className="mt-1 text-sm text-zinc-400">
-            Theo dõi số dư, nạp tiền mệnh giá chẵn 10k qua VietQR kèm mã số ngẫu nhiên tự động và xem lịch sử biến động ví tại một nơi.
+            Nạp tiền mệnh giá chẵn 10k qua VietQR kèm mã đối soát HLM + 9 chữ số khóa trực tiếp trên hệ thống, rút số dư tiền nạp và tra cứu sổ cái minh bạch.
           </p>
         </div>
         <a
           href="#lich-su-vi"
-          className="inline-flex min-h-9 items-center rounded-xl border border-white/10 bg-[var(--bg-secondary)] px-3 py-1.5 text-xs font-medium text-slate-200 transition hover:border-[var(--accent-primary)]/40 hover:text-white"
+          className="inline-flex min-h-10 items-center rounded-xl border border-white/10 bg-[var(--bg-secondary)] px-3.5 py-2 text-xs font-medium text-slate-200 transition hover:border-[var(--accent-primary)]/40 hover:text-white"
         >
           Lịch sử số dư ↓
         </a>
@@ -101,15 +165,34 @@ async function DepositContent({
 
       <DepositClient
         initialBalance={ctx.profile.balance}
+        initialBonusBalance={ctx.profile.bonus_balance ?? 0}
         minAmount={settings.deposit_min_vnd}
         maxAmount={settings.deposit_max_vnd}
-        bankWebhookConfigured={false}
+        bankWebhookConfigured={bankWebhookOn}
         bankInfo={settings.bank_info}
-        initialDeposits={deposits ?? []}
-        initialRequestedAmount={initialRequestedAmount}
+        initialDeposits={safeDeposits}
+        initialWithdrawals={withdrawalsRes.data ?? []}
+        withdrawalsEnabled={withdrawalsEnabled}
+        initialWalletSection={initialWalletSection}
+        initialRequestedAmount={roundedAmount}
+        requestedAmountRoundedFrom={roundedFromRaw}
       />
 
-      <WalletLedgerSection transactions={walletTransactions ?? []} />
+      <WalletLedgerSection transactions={ledgerRes.data ?? []} />
+
+      {totalLedgerItems > LEDGER_PAGE_SIZE && (
+        <PaginationBar
+          currentPage={ledgerPagination.page}
+          totalPages={ledgerPagination.totalPages ?? 1}
+          totalItems={totalLedgerItems}
+          pageSize={LEDGER_PAGE_SIZE}
+          basePath="/deposit"
+          queryParams={{
+            tab: initialWalletSection === "withdraw" ? "withdraw" : undefined,
+            amount: sp.amount,
+          }}
+        />
+      )}
     </div>
   );
 }
@@ -117,7 +200,12 @@ async function DepositContent({
 export default function DepositPage({
   searchParams,
 }: {
-  searchParams: Promise<{ amount?: string; tab?: string }>;
+  searchParams: Promise<{
+    amount?: string;
+    tab?: string;
+    page?: string;
+    txPage?: string;
+  }>;
 }) {
   return (
     <Suspense fallback={<PageSectionSkeleton />}>

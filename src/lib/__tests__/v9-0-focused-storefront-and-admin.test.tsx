@@ -255,7 +255,7 @@ describe("HLoi Mods v9.0 — Streamlined Commercial Storefront, Showcase & 360 A
         initialDeposits: [],
       })
     );
-    expect(depositHtml).not.toContain("Rút tiền về Ngân hàng");
+    expect(depositHtml).toContain("Rút tiền về Ngân hàng");
 
     const filterHtml = renderToStaticMarkup(
       React.createElement(StoreFilterBar, {
@@ -270,6 +270,7 @@ describe("HLoi Mods v9.0 — Streamlined Commercial Storefront, Showcase & 360 A
     expect(filterHtml).toContain("Tất cả sản phẩm");
     expect(filterHtml).toContain("Sản phẩm &amp; License Key");
     expect(filterHtml).toContain("Dịch vụ theo yêu cầu");
+    expect(filterHtml).toContain("Miễn phí (0 ₫)");
     expect(filterHtml).not.toContain("Key Free");
 
     const safeGallery = parseProductGalleryUrls(
@@ -320,7 +321,7 @@ describe("HLoi Mods v9.0 — Streamlined Commercial Storefront, Showcase & 360 A
     );
     expect(tabsHtml).toContain("Tất cả nổi bật");
     expect(tabsHtml).toContain("Giao ngay 1s");
-    expect(tabsHtml).toContain("Dịch vụ SLA");
+    expect(tabsHtml).toContain("Dịch vụ theo yêu cầu");
     expect(tabsHtml).toContain("Mod Menu Cao Cấp");
     expect(tabsHtml).toContain("HLoi Ultra Key 30 Ngày");
   });
@@ -484,16 +485,33 @@ describe("HLoi Mods v9.0 — Streamlined Commercial Storefront, Showcase & 360 A
 
     supabaseServerMock.tryCreateClient.mockResolvedValue({
       from: (table: string) => makeBuilder(table),
-      rpc: vi.fn().mockResolvedValue({
-        data: [
-          {
-            key_id: "key-1",
-            key_value: "HLOI-ULTRA-XXXX-YYYY",
-            status: "sold",
-            sold_at: "2026-12-01T10:00:00Z",
-          },
-        ],
-        error: null,
+      rpc: vi.fn(async (fnName: string) => {
+        if (fnName === "admin_get_users_summary_stats") {
+          return {
+            data: [
+              {
+                user_id: mockBuyer.id,
+                total_orders_count: 1,
+                completed_orders_count: 1,
+                total_spent_vnd: 150000,
+                total_deposited_vnd: 350000,
+                open_tickets_count: 1,
+              },
+            ],
+            error: null,
+          };
+        }
+        return {
+          data: [
+            {
+              key_id: "key-1",
+              key_value: "HLOI-ULTRA-XXXX-YYYY",
+              status: "sold",
+              sold_at: "2026-12-01T10:00:00Z",
+            },
+          ],
+          error: null,
+        };
       }),
     });
 
@@ -633,9 +651,9 @@ describe("HLoi Mods v9.0 — Streamlined Commercial Storefront, Showcase & 360 A
     );
     expect(txHtml).toContain("Đơn hàng");
     expect(txHtml).toContain("Nạp ví");
-    expect(txHtml).toContain("Giao dịch ví");
+    expect(txHtml).toContain("Rút ví");
+    expect(txHtml).toContain("Sổ cái ví");
     expect(txHtml).toContain("Nhật ký");
-    expect(txHtml).not.toContain("Yêu cầu rút tiền");
     expect(txHtml).not.toContain("pending (");
 
     const productsAdminHtml = renderToStaticMarkup(

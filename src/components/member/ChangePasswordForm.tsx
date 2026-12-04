@@ -153,7 +153,7 @@ export function ChangePasswordForm() {
               showCurrent ? "Ẩn mật khẩu hiện tại" : "Hiện mật khẩu hiện tại"
             }
             aria-pressed={showCurrent}
-            className="absolute top-1/2 right-2 flex h-8 w-8 -translate-y-1/2 items-center justify-center rounded-lg text-slate-400 transition hover:bg-white/5 hover:text-slate-200"
+            className="absolute top-1/2 right-1.5 flex h-9 w-9 -translate-y-1/2 items-center justify-center rounded-lg text-slate-400 transition hover:bg-white/5 hover:text-slate-200"
           >
             {showCurrent ? (
               <EyeOff className="h-4 w-4" aria-hidden="true" />
@@ -196,7 +196,7 @@ export function ChangePasswordForm() {
               onClick={() => setShowNew((prev) => !prev)}
               aria-label={showNew ? "Ẩn mật khẩu mới" : "Hiện mật khẩu mới"}
               aria-pressed={showNew}
-              className="absolute top-1/2 right-2 flex h-8 w-8 -translate-y-1/2 items-center justify-center rounded-lg text-slate-400 transition hover:bg-white/5 hover:text-slate-200"
+              className="absolute top-1/2 right-1.5 flex h-9 w-9 -translate-y-1/2 items-center justify-center rounded-lg text-slate-400 transition hover:bg-white/5 hover:text-slate-200"
             >
               {showNew ? (
                 <EyeOff className="h-4 w-4" aria-hidden="true" />
@@ -240,7 +240,7 @@ export function ChangePasswordForm() {
                   : "Hiện mật khẩu xác nhận"
               }
               aria-pressed={showConfirm}
-              className="absolute top-1/2 right-2 flex h-8 w-8 -translate-y-1/2 items-center justify-center rounded-lg text-slate-400 transition hover:bg-white/5 hover:text-slate-200"
+              className="absolute top-1/2 right-1.5 flex h-9 w-9 -translate-y-1/2 items-center justify-center rounded-lg text-slate-400 transition hover:bg-white/5 hover:text-slate-200"
             >
               {showConfirm ? (
                 <EyeOff className="h-4 w-4" aria-hidden="true" />
@@ -261,7 +261,7 @@ export function ChangePasswordForm() {
         <button
           type="submit"
           disabled={isPending}
-          className="inline-flex min-h-10 items-center gap-2 rounded-xl bg-gradient-to-r from-[var(--accent-primary)] to-[var(--accent-secondary)] px-4 py-2.5 text-sm font-semibold text-white transition hover:opacity-95 disabled:cursor-not-allowed disabled:opacity-50"
+          className="inline-flex min-h-11 items-center gap-2 rounded-xl bg-[var(--accent-solid,var(--accent-primary))] px-4 py-2.5 text-sm font-semibold text-white transition hover:brightness-110 disabled:cursor-not-allowed disabled:opacity-50"
         >
           {isPending ? (
             <>

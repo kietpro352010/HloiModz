@@ -11,6 +11,13 @@
   color-scheme: dark;
 }
 
+@supports (color: color-mix(in oklch, #8B5CF6 80%, black)) {
+  html {
+    --accent-solid: color-mix(in oklch, var(--accent-primary) 86%, black);
+    --accent-text: color-mix(in oklch, var(--accent-primary) 78%, white);
+  }
+}
+
 @theme inline {
   --color-background: var(--bg-primary);
   --color-surface: var(--bg-secondary);
@@ -69,7 +76,6 @@ blockquote,
 .flex-balance-row {
   display: flex;
   flex-wrap: wrap;
-  flex-wrap: balance;
 }
 
 .scroll-panel {

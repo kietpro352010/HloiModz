@@ -12,6 +12,18 @@ export const metadata: Metadata = {
   alternates: {
     canonical: "/privacy",
   },
+  openGraph: {
+    title: "Chính sách bảo mật",
+    description:
+      "Cam kết bảo vệ dữ liệu cá nhân theo Nghị định 13/2023/NĐ-CP tại HLoi Mods.",
+    url: "/privacy",
+  },
+  twitter: {
+    card: "summary_large_image",
+    title: "Chính sách bảo mật",
+    description:
+      "Cam kết bảo vệ dữ liệu cá nhân theo Nghị định 13/2023/NĐ-CP tại HLoi Mods.",
+  },
 };
 
 export default async function PrivacyPage() {

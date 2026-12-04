@@ -426,13 +426,22 @@ describe("v8.0 Hardening, HyperFrames Loops, Motion & GEO", () => {
   });
 
   it("6. Serves v8.0 /api/health, /llms-full.txt, /opengraph-image and non-empty public/videos assets", async () => {
-    const healthRes = await getHealthRoute();
+    const publicHealthRes = await getHealthRoute();
+    expect(publicHealthRes.status).toBe(200);
+    expect(await publicHealthRes.json()).toEqual({ status: "ok" });
+
+    vi.stubEnv("CRON_SECRET", "v12-health-diag-secret");
+    const healthRes = await getHealthRoute(
+      new Request("http://localhost:3000/api/health", {
+        headers: { authorization: "Bearer v12-health-diag-secret" },
+      })
+    );
     expect(healthRes.status).toBe(200);
     const healthJson = (await healthRes.json()) as {
       version: string;
       uptimeSeconds: number;
     };
-    expect(healthJson.version).toBe("8.0.0");
+    expect(healthJson.version).toBe("12.0.0");
     expect(typeof healthJson.uptimeSeconds).toBe("number");
 
     const llmsRes = await getLlmsFullRoute();

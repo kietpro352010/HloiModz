@@ -398,7 +398,7 @@ describe("v10 Storefront UX Overhaul (Requirements 1-6 + Migration 0015)", () =>
       })
     );
     expect(reportTicketHtml).toContain(
-      `Báo lỗi đơn ${SAMPLE_COMPLETED_ORDER.order_code}`
+      `Báo lỗi / Bảo hành đơn ${SAMPLE_COMPLETED_ORDER.order_code}`
     );
 
     const supportTicketHtml = renderToStaticMarkup(

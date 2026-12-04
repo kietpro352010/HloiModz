@@ -205,6 +205,15 @@ function emitCartChange() {
   }
 }
 
+let storageListenerAttached = false;
+
+function handleCartStorageEvent(event: StorageEvent) {
+  if (event.key === STORAGE_KEY || event.key === null) {
+    cachedRaw = null;
+    emitCartChange();
+  }
+}
+
 function subscribeCart(listener: () => void): () => void {
   listeners.add(listener);
   if (typeof window === "undefined") {
@@ -213,17 +222,17 @@ function subscribeCart(listener: () => void): () => void {
     };
   }
 
-  const handleStorage = (event: StorageEvent) => {
-    if (event.key === STORAGE_KEY || event.key === null) {
-      cachedRaw = null;
-      listener();
-    }
-  };
+  if (!storageListenerAttached) {
+    window.addEventListener("storage", handleCartStorageEvent);
+    storageListenerAttached = true;
+  }
 
-  window.addEventListener("storage", handleStorage);
   return () => {
     listeners.delete(listener);
-    window.removeEventListener("storage", handleStorage);
+    if (listeners.size === 0 && storageListenerAttached) {
+      window.removeEventListener("storage", handleCartStorageEvent);
+      storageListenerAttached = false;
+    }
   };
 }
 
@@ -323,6 +332,7 @@ export function addToCart(input: AddToCartInput): AddToCartResult {
             allowPreorder: input.allowPreorder,
             availableKeys: input.availableKeys,
             autoDeliveryKind: input.autoDeliveryKind ?? entry.autoDeliveryKind ?? "key_pool",
+            hasFiniteStock: input.hasFiniteStock ?? entry.hasFiniteStock,
             isAvailable: true,
             unavailableReason: null,
             quantity: Math.min(maxAllowed, entry.quantity + qtyToAdd),

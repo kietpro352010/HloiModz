@@ -2,10 +2,10 @@
 
 import { useShouldReduceMotion } from "@animate-ui/react/utils/motion";
 import { Flame, Pause, Play, Sparkles } from "lucide-react";
-import { motion } from "motion/react";
 import Link from "next/link";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import type { ProductPublic } from "@/lib/supabase/types";
+import { resolveEffectiveUnitPriceClient } from "@/lib/utils/credential-format";
 
 export function HomeScrollProgressBar() {
   const barRef = useRef<HTMLDivElement | null>(null);
@@ -116,12 +116,19 @@ export function HomeLoopMarquee({
     },
   ];
 
-  const productChips: TickerChip[] = trendingProducts.slice(0, 5).map((p, i) => ({
-    id: `trend-${p.id}`,
-    badge: `#${i + 1} THỊNH HÀNH`,
-    label: `${p.name} · ${p.price === 0 ? "Miễn phí" : `${p.price.toLocaleString("vi-VN")} ₫`}`,
-    href: `/store/${encodeURIComponent(p.slug)}`,
-  }));
+  const productChips: TickerChip[] = trendingProducts.slice(0, 5).map((p, i) => {
+    const isFree =
+      p.product_mode === "free_link" || p.product_mode === "free_direct";
+    const effective = isFree
+      ? 0
+      : resolveEffectiveUnitPriceClient(p, 1).unitPrice;
+    return {
+      id: `trend-${p.id}`,
+      badge: `#${i + 1} THỊNH HÀNH`,
+      label: `${p.name} · ${effective === 0 ? "Miễn phí" : `${effective.toLocaleString("vi-VN")} ₫`}`,
+      href: `/store/${encodeURIComponent(p.slug)}`,
+    };
+  });
 
   const items = [...productChips, ...staticHighlights];
 
@@ -216,7 +223,7 @@ export function HomeLoopMarquee({
                 : "Tạm dừng bảng tin chạy ngang"
             }
             data-testid="home-marquee-toggle"
-            className="inline-flex min-h-8 shrink-0 items-center gap-1 rounded-lg border border-white/10 bg-[var(--bg-primary)] px-2.5 py-1 text-[11px] font-medium text-zinc-300 transition hover:border-white/25 hover:text-white"
+            className="inline-flex min-h-9 shrink-0 items-center gap-1 rounded-lg border border-white/10 bg-[var(--bg-primary)] px-2.5 py-1 text-[11px] font-medium text-zinc-300 transition hover:border-white/25 hover:text-white"
           >
             {isUserPaused ? (
               <>
@@ -245,6 +252,7 @@ export function HomeScrollReveal({
   className?: string;
   delay?: number;
 }) {
+  void delay;
   const shouldReduceMotion = useShouldReduceMotion();
 
   if (shouldReduceMotion) {
@@ -252,14 +260,6 @@ export function HomeScrollReveal({
   }
 
   return (
-    <motion.div
-      initial={{ opacity: 0, y: 18 }}
-      whileInView={{ opacity: 1, y: 0 }}
-      viewport={{ once: true, amount: "some" }}
-      transition={{ duration: 0.45, delay, ease: [0.22, 1, 0.36, 1] }}
-      className={`home-scroll-entry ${className}`}
-    >
-      {children}
-    </motion.div>
+    <div className={`home-scroll-entry ${className}`.trim()}>{children}</div>
   );
 }

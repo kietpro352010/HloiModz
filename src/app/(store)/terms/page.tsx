@@ -11,6 +11,18 @@ export const metadata: Metadata = {
   alternates: {
     canonical: "/terms",
   },
+  openGraph: {
+    title: "Điều khoản sử dụng",
+    description:
+      "Quy định sử dụng tài khoản, ví điện tử và License Key tại HLoi Mods.",
+    url: "/terms",
+  },
+  twitter: {
+    card: "summary_large_image",
+    title: "Điều khoản sử dụng",
+    description:
+      "Quy định sử dụng tài khoản, ví điện tử và License Key tại HLoi Mods.",
+  },
 };
 
 export default async function TermsPage() {

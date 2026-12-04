@@ -9,6 +9,7 @@ import {
   Loader2,
   ShieldCheck,
 } from "lucide-react";
+import { useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
 import {
   cancelMyWithdrawalAction,
@@ -20,6 +21,7 @@ import { WITHDRAWAL_STATUS_LABELS } from "@/lib/validation/payment";
 
 export interface WithdrawalTabSectionProps {
   balance: number;
+  bonusBalance?: number;
   withdrawals: WithdrawalRequest[];
   onBalanceChange: (nextBalance: number) => void;
   onWithdrawalsChange: (nextRows: WithdrawalRequest[]) => void;
@@ -39,10 +41,13 @@ function getWithdrawalBadgeClass(status: WithdrawalStatus): string {
 
 export function WithdrawalTabSection({
   balance,
+  bonusBalance = 0,
   withdrawals,
   onBalanceChange,
   onWithdrawalsChange,
 }: WithdrawalTabSectionProps) {
+  const router = useRouter();
+  const withdrawableCash = Math.max(0, balance - bonusBalance);
   const [amountInput, setAmountInput] = useState("50000");
   const [bankName, setBankName] = useState("Vietcombank (VCB)");
   const [accountNumber, setAccountNumber] = useState("");
@@ -61,6 +66,20 @@ export function WithdrawalTabSection({
     const parsedAmount = Number.parseInt(amountInput.replace(/[^\d]/g, ""), 10);
     if (!Number.isFinite(parsedAmount) || parsedAmount < 10_000) {
       setErrorMsg("Số tiền rút tối thiểu là 10.000 ₫.");
+      return;
+    }
+    if (parsedAmount % 10_000 !== 0) {
+      setErrorMsg(
+        "Số tiền rút phải là bội số chẵn 10.000 ₫ (10k, 20k, 50k, 100k...)."
+      );
+      return;
+    }
+    if (parsedAmount > withdrawableCash) {
+      setErrorMsg(
+        bonusBalance > 0
+          ? `Số dư tiền nạp thực có thể rút là ${withdrawableCash.toLocaleString("vi-VN")} ₫ (không bao gồm ${bonusBalance.toLocaleString("vi-VN")} ₫ thưởng mua hàng).`
+          : "Số dư ví khả dụng không đủ để rút mức này."
+      );
       return;
     }
 
@@ -87,6 +106,7 @@ export function WithdrawalTabSection({
       setAccountNumber("");
       setUserNote("");
       setSuccessMsg(res.message);
+      router.refresh();
     });
   };
 
@@ -117,6 +137,7 @@ export function WithdrawalTabSection({
           )
         );
         setSuccessMsg(res.message);
+        router.refresh();
       } finally {
         setCancellingId(null);
       }
@@ -129,13 +150,22 @@ export function WithdrawalTabSection({
         <div className="flex items-start justify-between gap-4 border-b border-white/10 pb-4">
           <div>
             <p className="text-xs font-medium uppercase tracking-wider text-slate-400">
-              Số dư có thể rút
+              Số dư tiền nạp có thể rút
             </p>
-            <p className="mt-1 font-mono text-2xl font-bold text-[var(--accent-primary)] tabular-nums">
-              {balance.toLocaleString("vi-VN")} ₫
+            <p className="mt-1 font-mono text-2xl font-bold text-[var(--accent-text,var(--accent-primary))] tabular-nums">
+              {withdrawableCash.toLocaleString("vi-VN")} ₫
             </p>
+            {bonusBalance > 0 && (
+              <p className="mt-1 text-[11px] text-slate-400 tabular-nums">
+                Tổng ví: {balance.toLocaleString("vi-VN")} ₫ (riêng{" "}
+                <span className="text-emerald-300">
+                  {bonusBalance.toLocaleString("vi-VN")} ₫ thưởng
+                </span>{" "}
+                chỉ dùng để mua sản phẩm)
+              </p>
+            )}
           </div>
-          <span className="flex h-11 w-11 items-center justify-center rounded-xl border border-cyan-500/35 bg-cyan-500/10 text-cyan-300">
+          <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border border-cyan-500/35 bg-cyan-500/10 text-cyan-300">
             <ArrowDownToLine className="h-5 w-5" aria-hidden="true" />
           </span>
         </div>
@@ -143,33 +173,42 @@ export function WithdrawalTabSection({
         <div className="flex items-start gap-2 rounded-xl border border-emerald-500/25 bg-emerald-500/5 p-3 text-xs text-emerald-200">
           <ShieldCheck className="mt-0.5 h-4 w-4 shrink-0 text-emerald-400" aria-hidden="true" />
           <span>
-            Khi gửi yêu cầu, số tiền sẽ được <strong>tạm giữ ngay</strong> để đảm bảo đối soát. Nếu bạn tự hủy hoặc Admin từ chối, 100% số tiền được hoàn lại vào Ví ngay lập tức.
+            Khi gửi yêu cầu, số tiền chẵn 10k sẽ được <strong>tạm giữ ngay</strong> để đối soát. Nếu bạn tự hủy hoặc Admin từ chối, 100% số tiền hoàn lại vào Ví ngay lập tức.
           </span>
         </div>
 
-        <form onSubmit={handleSubmit} className="space-y-3.5 text-xs">
+        <form onSubmit={handleSubmit} className="space-y-3.5 text-xs" noValidate>
           <div>
-            <label className="mb-1 block font-medium text-slate-200">
-              Số tiền muốn rút (tối thiểu 10.000 ₫)
+            <label
+              htmlFor="withdraw-amount-input"
+              className="mb-1 block font-medium text-slate-200"
+            >
+              Số tiền muốn rút (bội số chẵn 10.000 ₫)
             </label>
             <input
+              id="withdraw-amount-input"
               type="number"
+              inputMode="numeric"
               min={10000}
               max={100000000}
-              step={1000}
+              step={10000}
               required
               disabled={isPending}
               value={amountInput}
               onChange={(e) => setAmountInput(e.target.value)}
-              className="w-full rounded-xl border border-white/10 bg-[var(--bg-primary)] px-3 py-2.5 font-mono text-sm font-semibold text-white"
+              className="w-full rounded-xl border border-white/10 bg-[var(--bg-primary)] px-3.5 py-2.5 font-mono text-sm font-semibold text-white tabular-nums"
             />
           </div>
 
           <div>
-            <label className="mb-1 block font-medium text-slate-200">
+            <label
+              htmlFor="withdraw-bank-select"
+              className="mb-1 block font-medium text-slate-200"
+            >
               Ngân hàng nhận tiền
             </label>
             <select
+              id="withdraw-bank-select"
               value={bankName}
               disabled={isPending}
               onChange={(e) => setBankName(e.target.value)}
@@ -185,10 +224,14 @@ export function WithdrawalTabSection({
 
           <div className="grid gap-3 sm:grid-cols-2">
             <div>
-              <label className="mb-1 block font-medium text-slate-200">
+              <label
+                htmlFor="withdraw-account-number"
+                className="mb-1 block font-medium text-slate-200"
+              >
                 Số tài khoản
               </label>
               <input
+                id="withdraw-account-number"
                 type="text"
                 required
                 minLength={4}
@@ -201,10 +244,14 @@ export function WithdrawalTabSection({
               />
             </div>
             <div>
-              <label className="mb-1 block font-medium text-slate-200">
+              <label
+                htmlFor="withdraw-account-holder"
+                className="mb-1 block font-medium text-slate-200"
+              >
                 Chủ tài khoản (IN HOA)
               </label>
               <input
+                id="withdraw-account-holder"
                 type="text"
                 required
                 minLength={2}
@@ -219,17 +266,21 @@ export function WithdrawalTabSection({
           </div>
 
           <div>
-            <label className="mb-1 block font-medium text-slate-200">
+            <label
+              htmlFor="withdraw-user-note"
+              className="mb-1 block font-medium text-slate-200"
+            >
               Ghi chú (không bắt buộc)
             </label>
             <input
+              id="withdraw-user-note"
               type="text"
               maxLength={300}
               disabled={isPending}
               value={userNote}
               onChange={(e) => setUserNote(e.target.value)}
               placeholder="Ghi chú thêm cho Admin nếu có..."
-              className="w-full rounded-xl border border-white/10 bg-[var(--bg-primary)] px-3 py-2 text-xs text-white placeholder:text-slate-500"
+              className="w-full rounded-xl border border-white/10 bg-[var(--bg-primary)] px-3 py-2.5 text-xs text-white placeholder:text-slate-500"
             />
           </div>
 
@@ -238,22 +289,25 @@ export function WithdrawalTabSection({
               role="alert"
               className="flex items-start gap-2 rounded-xl border border-rose-500/30 bg-rose-500/10 p-3 text-rose-200"
             >
-              <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
+              <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-rose-400" aria-hidden="true" />
               <span>{errorMsg}</span>
             </div>
           )}
 
           {successMsg && (
-            <div className="flex items-start gap-2 rounded-xl border border-emerald-500/30 bg-emerald-500/10 p-3 text-emerald-200">
-              <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
+            <div
+              role="status"
+              className="flex items-start gap-2 rounded-xl border border-emerald-500/30 bg-emerald-500/10 p-3 text-emerald-200"
+            >
+              <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-emerald-400" aria-hidden="true" />
               <span>{successMsg}</span>
             </div>
           )}
 
           <button
             type="submit"
-            disabled={isPending || balance < 10_000}
-            className="inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-xl bg-[var(--accent-primary)] px-4 py-2.5 text-xs font-bold text-white transition hover:brightness-110 disabled:cursor-not-allowed disabled:opacity-50"
+            disabled={isPending || withdrawableCash < 10_000}
+            className="inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-xl bg-[var(--accent-solid,var(--accent-primary))] px-4 py-2.5 text-xs font-bold text-white transition hover:brightness-110 disabled:cursor-not-allowed disabled:opacity-50"
           >
             {isPending ? (
               <>
@@ -287,7 +341,7 @@ export function WithdrawalTabSection({
                 className="space-y-2 rounded-xl border border-white/10 bg-[var(--bg-primary)] p-3.5 text-xs"
               >
                 <div className="flex flex-wrap items-center justify-between gap-2">
-                  <span className="font-mono font-bold text-violet-300">
+                  <span className="font-mono font-bold text-[var(--accent-text,var(--accent-primary))]">
                     {req.request_code}
                   </span>
                   <span
@@ -322,7 +376,7 @@ export function WithdrawalTabSection({
                       type="button"
                       disabled={isPending && cancellingId === req.id}
                       onClick={() => handleCancel(req.id)}
-                      className="inline-flex items-center gap-1.5 rounded-lg border border-rose-500/35 bg-rose-500/10 px-3 py-1.5 text-[11px] font-semibold text-rose-200 hover:bg-rose-500/20 disabled:opacity-50"
+                      className="inline-flex min-h-10 items-center gap-1.5 rounded-xl border border-rose-500/35 bg-rose-500/10 px-3.5 py-2 text-xs font-semibold text-rose-200 hover:bg-rose-500/20 disabled:opacity-50"
                     >
                       {isPending && cancellingId === req.id ? (
                         <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden="true" />

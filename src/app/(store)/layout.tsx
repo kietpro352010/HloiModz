@@ -23,10 +23,13 @@ import { MaintenanceView } from "@/components/shared/MaintenanceView";
 import { NotificationBell } from "@/components/shared/NotificationBell";
 import { StoreFooter } from "@/components/shared/StoreFooter";
 import { StoreHeader } from "@/components/shared/StoreHeader";
+import { MusicWidget, type PublicMusicTrack } from "@/components/store/MusicWidget";
 import { RecentSalesToast } from "@/components/store/RecentSalesToast";
 import { evaluateStaffAccess } from "@/lib/auth/guards";
 import { getOptionalAuthContextFast } from "@/lib/auth/optional-auth";
-import { getSafeThemeCssVars, getSiteSettings } from "@/lib/settings/site-settings";
+import { getActiveMusicTracks } from "@/lib/catalog/music-tracks";
+import { getCachedRecentAnonymizedSales } from "@/lib/catalog/store-catalog";
+import { getSiteSettings } from "@/lib/settings/site-settings";
 import { tryCreateClient } from "@/lib/supabase/server";
 import type { RecentAnonymizedSale, UserNotification } from "@/lib/supabase/types";
 import type { SiteSettings } from "@/lib/validation/settings";
@@ -63,11 +66,11 @@ async function StoreHeaderDesktopAuth() {
         <>
           <Link
             href="/login"
-            className="inline-flex h-11 w-[85px] shrink-0 whitespace-nowrap items-center justify-center rounded-lg bg-[var(--accent-solid)] px-2.5 text-xs font-semibold text-white transition hover:bg-violet-500 sm:hidden"
+            className="inline-flex h-10 shrink-0 whitespace-nowrap items-center justify-center rounded-lg bg-[var(--accent-solid)] px-2.5 text-xs font-semibold text-white transition hover:opacity-90 sm:hidden"
           >
             Đăng nhập
           </Link>
-          <div className="hidden min-w-[180px] shrink-0 items-center justify-end gap-2 sm:flex">
+          <div className="hidden shrink-0 items-center justify-end gap-2 sm:flex">
             <Link
               href="/login"
               className="inline-flex h-10 shrink-0 whitespace-nowrap items-center rounded-lg border border-white/[0.08] bg-[var(--bg-secondary)] px-3.5 text-xs font-medium text-zinc-200 transition-colors hover:border-white/20 hover:text-white"
@@ -76,7 +79,7 @@ async function StoreHeaderDesktopAuth() {
             </Link>
             <Link
               href="/register"
-              className="inline-flex h-10 shrink-0 whitespace-nowrap items-center rounded-lg bg-[var(--accent-solid)] px-3.5 text-xs font-semibold text-white transition hover:bg-violet-500"
+              className="inline-flex h-10 shrink-0 whitespace-nowrap items-center rounded-lg bg-[var(--accent-solid)] px-3.5 text-xs font-semibold text-white transition hover:opacity-90"
             >
               Đăng ký
             </Link>
@@ -102,7 +105,7 @@ async function StoreHeaderMobileAuth() {
         </Link>
         <Link
           href="/register"
-          className="flex min-h-11 items-center justify-center rounded-lg bg-[var(--accent-solid)] px-3 py-2 text-xs font-semibold text-white transition hover:bg-violet-500"
+          className="flex min-h-11 items-center justify-center rounded-lg bg-[var(--accent-solid)] px-3 py-2 text-xs font-semibold text-white transition hover:opacity-90"
         >
           Đăng ký
         </Link>
@@ -122,7 +125,7 @@ async function StoreHeaderMobileAuth() {
             {ctx.username ? `@${ctx.username}` : "Tài khoản"}
           </span>
         </span>
-        <span className="shrink-0 font-mono text-xs font-semibold text-violet-200 tabular-nums">
+        <span className="shrink-0 font-mono text-xs font-semibold text-[var(--accent-text)] tabular-nums">
           {ctx.profile.balance.toLocaleString("vi-VN")} ₫
         </span>
       </Link>
@@ -154,7 +157,7 @@ async function StoreHeaderMobileAuth() {
       {isStaff && (
         <Link
           href="/admin"
-          className="flex min-h-10 items-center gap-2.5 rounded-lg px-3 py-2 text-sm font-semibold text-violet-200 transition-colors hover:bg-white/[0.05]"
+          className="flex min-h-10 items-center gap-2.5 rounded-lg px-3 py-2 text-sm font-semibold text-[var(--accent-text)] transition-colors hover:bg-white/[0.05]"
         >
           <LayoutDashboard className="h-4 w-4 shrink-0 text-[var(--accent-primary)]" aria-hidden="true" />
           <span>Trang quản trị</span>
@@ -184,15 +187,7 @@ async function StoreDynamicWidgets({
   let recentSales: RecentAnonymizedSale[] = [];
 
   if (showRecentSalesToast) {
-    const supabase = await tryCreateClient();
-    if (supabase) {
-      const { data } = await supabase.rpc("get_recent_anonymized_sales", {
-        p_limit: 8,
-      });
-      if (Array.isArray(data)) {
-        recentSales = data;
-      }
-    }
+    recentSales = await getCachedRecentAnonymizedSales(8);
   }
 
   return (
@@ -215,19 +210,20 @@ async function StoreDynamicWidgets({
 
 function StoreChromeShell({
   settings,
+  musicTracks,
   children,
 }: {
   settings: SiteSettings;
+  musicTracks: PublicMusicTrack[];
   children: ReactNode;
 }) {
-  const themeVars = getSafeThemeCssVars(settings);
   const hasGlobalBroadcast =
     settings.global_announcement.enabled &&
     (Boolean(settings.global_announcement.content_md.trim()) ||
       Boolean(settings.global_announcement.title.trim()));
 
   return (
-    <div style={themeVars} className="flex min-h-dvh flex-col bg-[var(--bg-primary)] text-[var(--text-primary)]">
+    <div className="flex min-h-dvh flex-col bg-[var(--bg-primary)] text-[var(--text-primary)]">
       <AnnouncementBar
         enabled={settings.announcement.enabled}
         badge={settings.announcement.badge}
@@ -244,8 +240,8 @@ function StoreChromeShell({
           <Suspense
             fallback={
               <div className="flex shrink-0 items-center" aria-hidden="true">
-                <div className="h-11 w-[85px] shrink-0 animate-pulse rounded-lg bg-[var(--bg-secondary)] sm:hidden" />
-                <div className="hidden min-w-[180px] shrink-0 items-center justify-end gap-2 sm:flex">
+                <div className="h-10 w-[74px] shrink-0 animate-pulse rounded-lg bg-[var(--bg-secondary)] sm:hidden" />
+                <div className="hidden shrink-0 items-center justify-end gap-2 sm:flex">
                   <span className="h-10 w-[90px] animate-pulse rounded-lg border border-white/[0.08] bg-[var(--bg-secondary)]" />
                   <span className="h-10 w-[82px] animate-pulse rounded-lg bg-[var(--accent-solid)]/35" />
                 </div>
@@ -280,9 +276,16 @@ function StoreChromeShell({
         workingHoursStart={settings.support.working_hours_start}
         workingHoursEnd={settings.support.working_hours_end}
         footerSettings={settings.footer}
+        hasActiveMusicTracks={musicTracks.length > 0}
+        musicWidgetEnabled={settings.music_widget_enabled}
       />
 
       <CommandPalette storeName={settings.store_name} />
+
+      <MusicWidget
+        tracks={musicTracks}
+        settingsEnabled={settings.music_widget_enabled}
+      />
 
       <Suspense fallback={null}>
         <StoreDynamicWidgets
@@ -311,9 +314,11 @@ function StoreChromeShell({
 
 async function MaintenanceProtectedShell({
   settings,
+  musicTracks,
   children,
 }: {
   settings: SiteSettings;
+  musicTracks: PublicMusicTrack[];
   children: ReactNode;
 }) {
   const ctx = await getOptionalAuthContextFast();
@@ -323,21 +328,32 @@ async function MaintenanceProtectedShell({
     return <MaintenanceView settings={settings} />;
   }
 
-  return <StoreChromeShell settings={settings}>{children}</StoreChromeShell>;
+  return (
+    <StoreChromeShell settings={settings} musicTracks={musicTracks}>
+      {children}
+    </StoreChromeShell>
+  );
 }
 
 export default async function StoreLayout({ children }: { children: ReactNode }) {
   const settings = await getSiteSettings();
+  const musicTracks = settings.music_widget_enabled
+    ? await getActiveMusicTracks()
+    : [];
 
   if (settings.maintenance_mode) {
     return (
       <Suspense fallback={<Loading />}>
-        <MaintenanceProtectedShell settings={settings}>
+        <MaintenanceProtectedShell settings={settings} musicTracks={musicTracks}>
           {children}
         </MaintenanceProtectedShell>
       </Suspense>
     );
   }
 
-  return <StoreChromeShell settings={settings}>{children}</StoreChromeShell>;
+  return (
+    <StoreChromeShell settings={settings} musicTracks={musicTracks}>
+      {children}
+    </StoreChromeShell>
+  );
 }

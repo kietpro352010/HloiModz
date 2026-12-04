@@ -16,12 +16,12 @@ const BUNDLE_HEADER = [
   "--   2. Dán toàn bộ nội dung file này vào trình soạn thảo -> bấm Run.",
   "-- Lưu ý:",
   "--   * Mặc định script sẽ XÓA SẠCH toàn bộ bảng, view, function, trigger, enum cũ trong schema public",
-  "--     và cài đặt lại từ đầu theo đúng 15 migration mới nhất (0001 -> 0015), ĐỒNG THỜI giữ nguyên",
+  "--     và cài đặt lại từ đầu theo đúng 20 migration mới nhất (0001 -> 0020), ĐỒNG THỜI giữ nguyên",
   "--     tài khoản trong auth.users (tự đồng bộ lại sang public.profiles ở cuối script) và file Storage.",
   "--   * Nếu muốn xóa sạch cả toàn bộ tài khoản đăng nhập cũ và metadata Storage, hãy bỏ dấu '--'",
   "--     ở 2 dòng tùy chọn bên dưới trước khi bấm Run:",
   "-- DELETE FROM auth.users;",
-  "-- DELETE FROM storage.objects WHERE bucket_id IN ('public-media', 'music');",
+  "-- DELETE FROM storage.objects WHERE bucket_id IN ('public-media', 'music', 'private-vault');",
 ].join("\n");
 
 const RESET_PREAMBLE = [
@@ -51,13 +51,16 @@ const RESET_PREAMBLE = [
   "    WHERE table_schema = 'storage'",
   "      AND table_name = 'objects'",
   "  ) THEN",
-  '    EXECUTE \'DROP POLICY IF EXISTS "public_media_and_music_select" ON storage.objects\';',
-  '    EXECUTE \'DROP POLICY IF EXISTS "public_media_insert_staff" ON storage.objects\';',
-  '    EXECUTE \'DROP POLICY IF EXISTS "public_media_update_staff" ON storage.objects\';',
-  '    EXECUTE \'DROP POLICY IF EXISTS "public_media_delete_staff" ON storage.objects\';',
-  '    EXECUTE \'DROP POLICY IF EXISTS "music_insert_staff" ON storage.objects\';',
-  '    EXECUTE \'DROP POLICY IF EXISTS "music_update_staff" ON storage.objects\';',
-  '    EXECUTE \'DROP POLICY IF EXISTS "music_delete_staff" ON storage.objects\';',
+    '    EXECUTE \'DROP POLICY IF EXISTS "public_media_and_music_select" ON storage.objects\';',
+    '    EXECUTE \'DROP POLICY IF EXISTS "music_public_select" ON storage.objects\';',
+    '    EXECUTE \'DROP POLICY IF EXISTS "public_media_staff_select" ON storage.objects\';',
+    '    EXECUTE \'DROP POLICY IF EXISTS "private_vault_admin_select" ON storage.objects\';',
+    '    EXECUTE \'DROP POLICY IF EXISTS "public_media_insert_staff" ON storage.objects\';',
+    '    EXECUTE \'DROP POLICY IF EXISTS "public_media_update_staff" ON storage.objects\';',
+    '    EXECUTE \'DROP POLICY IF EXISTS "public_media_delete_staff" ON storage.objects\';',
+    '    EXECUTE \'DROP POLICY IF EXISTS "music_insert_staff" ON storage.objects\';',
+    '    EXECUTE \'DROP POLICY IF EXISTS "music_update_staff" ON storage.objects\';',
+    '    EXECUTE \'DROP POLICY IF EXISTS "music_delete_staff" ON storage.objects\';',
   "  END IF;",
   "END",
   "$$;",
@@ -302,6 +305,26 @@ function main() {
   sections.push(FINALIZATION_BLOCK);
 
   const outputContent = `${sections.join("\n\n")}\n`;
+  const checkOnly = process.argv.includes("--check");
+
+  if (checkOnly) {
+    if (!fs.existsSync(OUTPUT_FILE)) {
+      console.error(`[db:bundle] Chưa tồn tại file bundle: ${path.relative(ROOT_DIR, OUTPUT_FILE)}`);
+      process.exit(1);
+    }
+    const existing = fs.readFileSync(OUTPUT_FILE, "utf8").replace(/\r\n/g, "\n");
+    if (existing !== outputContent) {
+      console.error(
+        `[db:bundle] supabase/full-setup.sql đang lệch với supabase/migrations/. Hãy chạy: npm run db:bundle`
+      );
+      process.exit(1);
+    }
+    console.log(
+      `[db:bundle] OK — ${path.relative(ROOT_DIR, OUTPUT_FILE)} đồng bộ 100% với ${sqlFiles.length} file migration.`
+    );
+    return;
+  }
+
   fs.writeFileSync(OUTPUT_FILE, outputContent, { encoding: "utf8" });
 
   console.log(

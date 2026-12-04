@@ -116,7 +116,11 @@ export const withdrawalRequestSchema = z.object({
     .number({ error: "Số tiền rút phải là số nguyên VND." })
     .int("Số tiền rút phải là số nguyên VND.")
     .min(10_000, "Số tiền rút tối thiểu 10.000 ₫.")
-    .max(100_000_000, "Số tiền rút tối đa 100.000.000 ₫."),
+    .max(100_000_000, "Số tiền rút tối đa 100.000.000 ₫.")
+    .refine(
+      (value) => value % 10_000 === 0,
+      "Số tiền rút phải là bội số chẵn 10.000 ₫ (10k, 20k, 50k...)."
+    ),
   bankName: z
     .string({ error: "Vui lòng nhập tên ngân hàng." })
     .trim()

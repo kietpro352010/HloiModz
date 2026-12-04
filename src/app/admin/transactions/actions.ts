@@ -3,19 +3,37 @@
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { writeAdminAuditLog } from "@/lib/admin/audit";
-import { AuthorizationError, requirePermission } from "@/lib/auth/guards";
+import {
+  AuthorizationError,
+  evaluateStaffAccess,
+  requirePermission,
+  requireStaff,
+} from "@/lib/auth/guards";
+import { formatAccountHandle } from "@/lib/auth/username";
 import { reconcileDepositRecord } from "@/lib/payments/zalopay";
 import { tryCreateAdminClient } from "@/lib/supabase/admin";
 import { tryCreateClient } from "@/lib/supabase/server";
+import type {
+  DepositStatus,
+  OrderStatus,
+  WalletTransactionType,
+} from "@/lib/supabase/types";
 import { mapRpcErrorToVietnamese } from "@/lib/utils/errors";
+import { escapeIlikePattern } from "@/lib/utils/store-search";
 import {
   adminWithdrawalReviewSchema,
   approveManualDepositSchema,
   rejectManualDepositSchema,
+  resolveUnmatchedTransferSchema,
   type AdminWithdrawalReviewInput,
   type ApproveManualDepositInput,
   type RejectManualDepositInput,
+  type ResolveUnmatchedTransferInput,
 } from "@/lib/validation/admin";
+import {
+  DEPOSIT_STATUS_LABELS,
+  WALLET_TRANSACTION_TYPE_LABELS,
+} from "@/lib/validation/payment";
 
 export interface ReconcileDepositAdminResult {
   ok: boolean;
@@ -208,37 +226,6 @@ export async function adminRejectManualDepositAction(
       return { ok: false, message: mapRpcErrorToVietnamese(error) };
     }
 
-    // Fallback notification delivery when live DB hasn't yet run SQL migration 0018
-    const adminClient = tryCreateAdminClient();
-    if (adminClient) {
-      const { data: depRow } = await adminClient
-        .from("deposits")
-        .select("user_id, amount, app_trans_id")
-        .eq("id", parsed.data.depositId)
-        .maybeSingle();
-
-      if (depRow?.user_id) {
-        const fiveSecondsAgo = new Date(Date.now() - 5_000).toISOString();
-        const { count } = await adminClient
-          .from("user_notifications")
-          .select("id", { count: "exact", head: true })
-          .eq("user_id", depRow.user_id)
-          .eq("kind", "deposit")
-          .ilike("title", "%không được duyệt%")
-          .gte("created_at", fiveSecondsAgo);
-
-        if (!count || count === 0) {
-          await adminClient.from("user_notifications").insert({
-            user_id: depRow.user_id,
-            kind: "deposit",
-            title: `Yêu cầu nạp ${Number(depRow.amount ?? 0).toLocaleString("vi-VN")} ₫ không được duyệt`,
-            body: `Lý do: ${parsed.data.reason.trim().slice(0, 180)}`,
-            href: "/deposit",
-          });
-        }
-      }
-    }
-
     revalidatePath("/admin/transactions");
     revalidatePath("/admin");
     revalidatePath("/admin/users");
@@ -310,5 +297,420 @@ export async function reviewWithdrawalRequestAction(
       ok: false,
       message: "Lỗi hệ thống khi xử lý yêu cầu rút tiền.",
     };
+  }
+}
+
+export async function resolveUnmatchedBankTransferAction(
+  input: ResolveUnmatchedTransferInput & { targetIdentifier?: string }
+): Promise<{ ok: boolean; message: string }> {
+  try {
+    await requirePermission("manage_deposits");
+    const supabase = await tryCreateClient();
+    if (!supabase) {
+      return { ok: false, message: "Chưa cấu hình kết nối Supabase." };
+    }
+
+    let resolvedTargetUserId = input.targetUserId ?? null;
+    const rawIdentifier = (input.targetIdentifier ?? "").trim();
+
+    if (input.action === "credit" && !resolvedTargetUserId && rawIdentifier) {
+      const uuidCheck = z.string().uuid().safeParse(rawIdentifier);
+      if (uuidCheck.success) {
+        resolvedTargetUserId = uuidCheck.data;
+      } else {
+        const cleanHandle = rawIdentifier.replace(/^@+/, "").toLowerCase();
+        const { data: matchedProfile } = await supabase
+          .from("profiles")
+          .select("id")
+          .or(`username.ilike.${escapeIlikePattern(cleanHandle)},email.ilike.${escapeIlikePattern(cleanHandle)}`)
+          .limit(1)
+          .maybeSingle();
+
+        if (!matchedProfile) {
+          return {
+            ok: false,
+            message: `Không tìm thấy tài khoản thành viên khớp với "${rawIdentifier}".`,
+          };
+        }
+        resolvedTargetUserId = matchedProfile.id;
+      }
+    }
+
+    const parsed = resolveUnmatchedTransferSchema.safeParse({
+      transferId: input.transferId,
+      action: input.action,
+      targetUserId: resolvedTargetUserId,
+      depositId: input.depositId ?? null,
+      note: input.note ?? "",
+    });
+
+    if (!parsed.success) {
+      return {
+        ok: false,
+        message:
+          parsed.error.issues[0]?.message ??
+          "Dữ liệu đối soát giao dịch treo không hợp lệ.",
+      };
+    }
+
+    const { data, error } = await supabase.rpc(
+      "admin_resolve_unmatched_transfer",
+      {
+        p_transfer_id: parsed.data.transferId,
+        p_action: parsed.data.action,
+        p_target_user_id: parsed.data.targetUserId,
+        p_deposit_id: parsed.data.depositId,
+        p_note: parsed.data.note,
+      }
+    );
+
+    if (error) {
+      return { ok: false, message: mapRpcErrorToVietnamese(error) };
+    }
+
+    const rec =
+      data && typeof data === "object" && !Array.isArray(data)
+        ? (data as Record<string, unknown>)
+        : {};
+    const creditedAmount = Number(rec.amount ?? 0);
+
+    revalidatePath("/admin/transactions");
+    revalidatePath("/admin");
+    revalidatePath("/admin/users");
+    revalidatePath("/deposit");
+    revalidatePath("/transactions");
+
+    return {
+      ok: true,
+      message:
+        parsed.data.action === "credit"
+          ? `Đã đối soát thành công và cộng +${creditedAmount.toLocaleString("vi-VN")} ₫ vào ví thành viên.`
+          : "Đã đánh dấu bỏ qua giao dịch ngân hàng treo.",
+    };
+  } catch (err) {
+    if (err instanceof AuthorizationError) {
+      return { ok: false, message: err.message };
+    }
+    return {
+      ok: false,
+      message: "Lỗi hệ thống khi đối soát giao dịch ngân hàng treo.",
+    };
+  }
+}
+
+export interface ExportAdminCsvResult {
+  ok: boolean;
+  message?: string;
+  filename?: string;
+  headers?: string[];
+  rows?: Array<Array<string | number | null | undefined>>;
+}
+
+export async function exportAdminRecordsCsvAction(input: {
+  tab: "orders" | "deposits" | "withdrawals" | "ledger";
+  q?: string;
+  status?: string;
+  type?: string;
+}): Promise<ExportAdminCsvResult> {
+  try {
+    const ctx = await requireStaff();
+    const canOrders = evaluateStaffAccess(ctx.profile, "manage_orders").ok;
+    const canDeposits = evaluateStaffAccess(ctx.profile, "manage_deposits").ok;
+    const canUsers = evaluateStaffAccess(ctx.profile, "manage_users").ok;
+
+    if (input.tab === "orders" && !canOrders) {
+      return { ok: false, message: "Bạn không có quyền xuất dữ liệu đơn hàng." };
+    }
+    if (
+      (input.tab === "deposits" || input.tab === "withdrawals") &&
+      !canDeposits
+    ) {
+      return {
+        ok: false,
+        message: "Bạn không có quyền xuất dữ liệu nạp / rút ví.",
+      };
+    }
+    if (input.tab === "ledger" && !canDeposits && !canUsers) {
+      return {
+        ok: false,
+        message: "Bạn không có quyền xuất dữ liệu sổ cái ví.",
+      };
+    }
+
+    const supabase = await tryCreateClient();
+    if (!supabase) {
+      return { ok: false, message: "Chưa cấu hình kết nối Supabase." };
+    }
+
+    const q = (input.q ?? "").trim().slice(0, 100);
+    const status = (input.status ?? "").trim();
+    const txType = (input.type ?? "").trim();
+
+    let matchedUserIds: string[] = [];
+    if (q) {
+      const needle = q.startsWith("@") ? q.slice(1).trim() : q;
+      if (needle) {
+        const esc = `"%${escapeIlikePattern(needle)}%"`;
+        const { data: uRows } = await supabase
+          .from("profiles")
+          .select("id")
+          .or(`username.ilike.${esc},email.ilike.${esc},full_name.ilike.${esc}`)
+          .limit(50);
+        matchedUserIds = (uRows ?? []).map((u) => u.id);
+      }
+    }
+
+    const dateTag = new Date().toISOString().slice(0, 10);
+
+    if (input.tab === "orders") {
+      let query = supabase
+        .from("orders")
+        .select(
+          "id, order_code, user_id, product_id, fulfillment_mode, quantity, total_amount, cash_paid, bonus_paid, status, created_at"
+        )
+        .order("created_at", { ascending: false })
+        .limit(2000);
+
+      if (q) {
+        const esc = `"%${escapeIlikePattern(q)}%"`;
+        const orParts = [`order_code.ilike.${esc}`, `customer_note.ilike.${esc}`];
+        if (matchedUserIds.length > 0) {
+          orParts.push(`user_id.in.(${matchedUserIds.join(",")})`);
+        }
+        query = query.or(orParts.join(","));
+      }
+      if (status === "actionable") {
+        query = query
+          .eq("fulfillment_mode", "manual")
+          .in("status", ["pending_approval", "in_progress"]);
+      } else if (status) {
+        query = query.eq("status", status as OrderStatus);
+      }
+
+      const { data: rows, error } = await query;
+      if (error) return { ok: false, message: "Không thể truy vấn danh sách đơn hàng." };
+      const list = rows ?? [];
+      const uIds = Array.from(new Set(list.map((r) => r.user_id)));
+      const pIds = Array.from(new Set(list.map((r) => r.product_id)));
+      const [uRes, pRes] = await Promise.all([
+        uIds.length > 0
+          ? supabase.from("profiles").select("id, username, email").in("id", uIds)
+          : Promise.resolve({ data: [] }),
+        pIds.length > 0
+          ? supabase.from("products").select("id, name").in("id", pIds)
+          : Promise.resolve({ data: [] }),
+      ]);
+      const uMap = new Map(
+        (uRes.data ?? []).map((u) => [u.id, `@${formatAccountHandle(u)}`])
+      );
+      const pMap = new Map((pRes.data ?? []).map((p) => [p.id, p.name]));
+
+      return {
+        ok: true,
+        filename: `hloi-orders-${dateTag}.csv`,
+        headers: [
+          "Mã đơn",
+          "Khách hàng",
+          "Sản phẩm",
+          "Chế độ",
+          "SL",
+          "Tổng tiền (VND)",
+          "Tiền mặt (VND)",
+          "Tiền thưởng (VND)",
+          "Trạng thái",
+          "Thời gian tạo",
+        ],
+        rows: list.map((o) => [
+          o.order_code,
+          uMap.get(o.user_id) ?? o.user_id,
+          pMap.get(o.product_id) ?? o.product_id,
+          o.fulfillment_mode === "auto" ? "Tự động" : "Thủ công",
+          o.quantity,
+          o.total_amount,
+          o.cash_paid ?? o.total_amount,
+          o.bonus_paid ?? 0,
+          o.status,
+          o.created_at,
+        ]),
+      };
+    }
+
+    if (input.tab === "deposits") {
+      let query = supabase
+        .from("deposits")
+        .select(
+          "id, app_trans_id, provider, transfer_note, user_id, amount, status, error_note, user_note, created_at"
+        )
+        .order("created_at", { ascending: false })
+        .limit(2000);
+
+      if (q) {
+        const esc = `"%${escapeIlikePattern(q)}%"`;
+        const orParts = [
+          `app_trans_id.ilike.${esc}`,
+          `transfer_note.ilike.${esc}`,
+        ];
+        if (matchedUserIds.length > 0) {
+          orParts.push(`user_id.in.(${matchedUserIds.join(",")})`);
+        }
+        query = query.or(orParts.join(","));
+      }
+      if (status) {
+        query = query.eq("status", status as DepositStatus);
+      }
+
+      const { data: rows, error } = await query;
+      if (error) return { ok: false, message: "Không thể truy vấn lịch sử nạp ví." };
+      const list = rows ?? [];
+      const uIds = Array.from(new Set(list.map((r) => r.user_id)));
+      const { data: uRows } =
+        uIds.length > 0
+          ? await supabase.from("profiles").select("id, username, email").in("id", uIds)
+          : { data: [] };
+      const uMap = new Map(
+        (uRows ?? []).map((u) => [u.id, `@${formatAccountHandle(u)}`])
+      );
+
+      return {
+        ok: true,
+        filename: `hloi-deposits-${dateTag}.csv`,
+        headers: [
+          "Mã GD",
+          "Kênh nạp",
+          "Mã CK",
+          "Người dùng",
+          "Số tiền (VND)",
+          "Trạng thái",
+          "Ghi chú",
+          "Thời gian tạo",
+        ],
+        rows: list.map((d) => [
+          d.app_trans_id,
+          d.provider,
+          d.transfer_note ?? "",
+          uMap.get(d.user_id) ?? d.user_id,
+          d.amount,
+          DEPOSIT_STATUS_LABELS[d.status],
+          d.error_note ?? d.user_note ?? "",
+          d.created_at,
+        ]),
+      };
+    }
+
+    if (input.tab === "withdrawals") {
+      let query = supabase
+        .from("withdrawal_requests")
+        .select(
+          "id, user_id, amount, bank_name, account_number, account_holder, status, user_note, admin_note, created_at"
+        )
+        .order("created_at", { ascending: false })
+        .limit(2000);
+
+      if (status) {
+        query = query.eq(
+          "status",
+          status as "pending" | "completed" | "rejected" | "cancelled"
+        );
+      }
+
+      const { data: rows, error } = await query;
+      if (error) return { ok: false, message: "Không thể truy vấn yêu cầu rút tiền." };
+      const list = rows ?? [];
+      const uIds = Array.from(new Set(list.map((r) => r.user_id)));
+      const { data: uRows } =
+        uIds.length > 0
+          ? await supabase.from("profiles").select("id, username, email").in("id", uIds)
+          : { data: [] };
+      const uMap = new Map(
+        (uRows ?? []).map((u) => [u.id, `@${formatAccountHandle(u)}`])
+      );
+
+      return {
+        ok: true,
+        filename: `hloi-withdrawals-${dateTag}.csv`,
+        headers: [
+          "Người dùng",
+          "Số tiền rút (VND)",
+          "Ngân hàng",
+          "Số tài khoản",
+          "Chủ tài khoản",
+          "Trạng thái",
+          "Ghi chú xử lý",
+          "Thời gian tạo",
+        ],
+        rows: list.map((w) => [
+          uMap.get(w.user_id) ?? w.user_id,
+          w.amount,
+          w.bank_name,
+          w.account_number,
+          w.account_holder,
+          w.status,
+          w.admin_note || w.user_note || "",
+          w.created_at,
+        ]),
+      };
+    }
+
+    let ledgerQuery = supabase
+      .from("wallet_transactions")
+      .select(
+        "seq, user_id, type, amount, balance_before, balance_after, note, created_at"
+      )
+      .order("seq", { ascending: false })
+      .limit(2000);
+
+    if (q) {
+      const esc = `"%${escapeIlikePattern(q)}%"`;
+      const orParts = [`note.ilike.${esc}`];
+      if (matchedUserIds.length > 0) {
+        orParts.push(`user_id.in.(${matchedUserIds.join(",")})`);
+      }
+      ledgerQuery = ledgerQuery.or(orParts.join(","));
+    }
+    if (txType) {
+      ledgerQuery = ledgerQuery.eq("type", txType as WalletTransactionType);
+    }
+
+    const { data: lRows, error: lErr } = await ledgerQuery;
+    if (lErr) return { ok: false, message: "Không thể truy vấn sổ cái ví." };
+    const lList = lRows ?? [];
+    const uIds = Array.from(new Set(lList.map((r) => r.user_id)));
+    const { data: uRows } =
+      uIds.length > 0
+        ? await supabase.from("profiles").select("id, username, email").in("id", uIds)
+        : { data: [] };
+    const uMap = new Map(
+      (uRows ?? []).map((u) => [u.id, `@${formatAccountHandle(u)}`])
+    );
+
+    return {
+      ok: true,
+      filename: `hloi-ledger-${dateTag}.csv`,
+      headers: [
+        "Seq",
+        "Người dùng",
+        "Loại GD",
+        "Biến động (VND)",
+        "Trước (VND)",
+        "Sau (VND)",
+        "Ghi chú",
+        "Thời gian",
+      ],
+      rows: lList.map((tx) => [
+        tx.seq,
+        uMap.get(tx.user_id) ?? tx.user_id,
+        WALLET_TRANSACTION_TYPE_LABELS[tx.type],
+        tx.amount,
+        tx.balance_before,
+        tx.balance_after,
+        tx.note ?? "",
+        tx.created_at,
+      ]),
+    };
+  } catch (err) {
+    if (err instanceof AuthorizationError) {
+      return { ok: false, message: err.message };
+    }
+    return { ok: false, message: "Lỗi hệ thống khi xuất tệp CSV." };
   }
 }

@@ -1,7 +1,4 @@
-import {
-  getHomeCatalogSnapshot,
-  getStoreStatusSnapshot,
-} from "@/lib/catalog/store-catalog";
+import { getStoreStatusSnapshot } from "@/lib/catalog/store-catalog";
 import {
   buildAbsoluteUrlForBase,
   resolveRequestBaseUrl,
@@ -9,6 +6,10 @@ import {
 import { getSiteSettings } from "@/lib/settings/site-settings";
 import type { ProductPublic } from "@/lib/supabase/types";
 import { resolveEffectiveUnitPriceClient } from "@/lib/utils/credential-format";
+import {
+  getRemainingStockLimit,
+  isFixedAutoProduct,
+} from "@/lib/utils/product-media";
 
 function describeProductAvailability(product: ProductPublic): string {
   const op = product.operational_status ?? "working";
@@ -19,24 +20,36 @@ function describeProductAvailability(product: ProductPublic): string {
   if (mode === "free_link" || mode === "free_direct") {
     return product.is_on_sale ? "Miễn phí công khai" : "Tạm ngưng";
   }
-  if (mode === "service") {
-    return product.is_on_sale
-      ? `Dịch vụ${product.sla_hours ? ` (SLA ${product.sla_hours}h)` : ""}`
-      : "Tạm ngưng";
-  }
-  if (mode === "paid_manual") {
-    return product.is_on_sale ? "Duyệt thủ công" : "Tạm ngưng";
-  }
   if (!product.is_on_sale) {
     return "Ngừng bán";
   }
+  const finiteStock = getRemainingStockLimit(product);
+  if (mode === "service") {
+    if (finiteStock !== null && finiteStock < 1) return "Tạm hết suất";
+    return `Dịch vụ${product.sla_hours ? ` (SLA ${product.sla_hours}h)` : ""}`;
+  }
+  if (mode === "paid_manual") {
+    if (finiteStock !== null && finiteStock < 1) return "Tạm hết suất";
+    return "Duyệt thủ công";
+  }
+  if (isFixedAutoProduct(product)) {
+    if (finiteStock !== null) {
+      return finiteStock > 0
+        ? `Giao tự động 24/7 · Còn ${finiteStock} suất`
+        : "Tạm hết suất";
+    }
+    return "Giao tự động 24/7 (Còn hàng)";
+  }
   if (product.available_keys > 0) {
-    return `Còn ${product.available_keys} key`;
+    return `Giao tự động 24/7 · Còn ${product.available_keys} key`;
   }
   return product.allow_preorder ? "Nhận đặt trước" : "Tạm hết hàng";
 }
 
-function formatPriceText(product: ProductPublic, referenceNowMs: number): string {
+function formatPriceText(
+  product: ProductPublic,
+  referenceNowMs: number
+): string {
   const mode = product.product_mode ?? "paid_auto";
   if (mode === "free_link" || mode === "free_direct") {
     return "0 VND (Miễn phí)";
@@ -46,22 +59,27 @@ function formatPriceText(product: ProductPublic, referenceNowMs: number): string
 }
 
 export async function GET(request?: Request): Promise<Response> {
-  const [settings, homeCatalog, statusSnapshot] = await Promise.all([
+  const [settings, statusSnapshot] = await Promise.all([
     getSiteSettings(),
-    getHomeCatalogSnapshot(),
     getStoreStatusSnapshot(),
   ]);
 
+  const referenceNowMs = Date.now();
   const baseUrl = resolveRequestBaseUrl(request);
   const abs = (pathname: string) => buildAbsoluteUrlForBase(baseUrl, pathname);
-  const visibleProducts = statusSnapshot.products
-    .filter(
-      (p) =>
-        !p.hide_from_store_grid &&
-        p.product_mode !== "free_link" &&
-        p.product_mode !== "free_direct"
-    )
-    .slice(0, 24);
+  const allVisibleProducts = statusSnapshot.products.filter(
+    (p) => !p.hide_from_store_grid
+  );
+  const highlightedProducts = allVisibleProducts.slice(0, 24);
+  const workingCount = allVisibleProducts.filter(
+    (p) => (p.operational_status ?? "working") === "working"
+  ).length;
+  const updatingCount = allVisibleProducts.filter(
+    (p) => p.operational_status === "updating"
+  ).length;
+  const maintenanceCount = allVisibleProducts.filter(
+    (p) => p.operational_status === "maintenance"
+  ).length;
 
   const lines: string[] = [
     `# ${settings.store_name}`,
@@ -71,14 +89,16 @@ export async function GET(request?: Request): Promise<Response> {
     "## Store Overview",
     `- Canonical URL: ${baseUrl}/`,
     `- Currency: VND (Vietnamese Dong)`,
-    `- Payment Methods: Ví thành viên — Nạp trong Ví qua mã QR ngân hàng VietQR gắn sẵn số tiền & mã đơn đối soát (Admin duyệt 08:00–23:00 GMT+7)`,
-    `- Fulfillment Model: Duyệt đơn & bàn giao thủ công bởi quản trị viên vào Hóa đơn và Kho đã mua`,
+    `- Payment Methods: Ví thành viên — Nạp qua mã VietQR gắn mã đối soát HLM+9 số (tự động cộng ví & tự chốt đơn khi bật Webhook, hoặc Admin duyệt nhanh ${settings.support.working_hours_start}–${settings.support.working_hours_end} GMT+7) và cổng ZaloPay`,
+    `- Fulfillment Model: Đa mô hình — Giao License Key & tài nguyên tự động tức thì 24/7 (<1 giây qua kho FIFO hoặc gói cố định) + Dịch vụ kỹ thuật / Duyệt thủ công cam kết SLA hoàn ví 100%`,
     `- Working Hours: ${settings.support.working_hours_start}–${settings.support.working_hours_end} (Asia/Ho_Chi_Minh, GMT+7)`,
-    ...(settings.support.email ? [`- Support Email: ${settings.support.email}`] : []),
+    ...(settings.support.email
+      ? [`- Support Email: ${settings.support.email}`]
+      : []),
     "",
     "## Key Public Pages",
     `- [Trang chủ](${abs("/")}): Giới thiệu, sản phẩm nổi bật & FAQ`,
-    `- [Cửa hàng sản phẩm số](${abs("/store")}): Danh mục License Key, phần mềm & gói dịch vụ SLA`,
+    `- [Cửa hàng sản phẩm số](${abs("/store")}): Danh mục License Key giao tự động 24/7, phần mềm & gói dịch vụ SLA`,
     `- [Trung tâm hỗ trợ](${abs("/support")}): Kênh liên hệ chính thức & tra cứu đơn hàng`,
     `- [Chính sách hoàn tiền](${abs("/refund-policy")}): Quy định bảo hành & hoàn ví 100% khi lỗi kỹ thuật hoặc quá hạn SLA`,
     `- [Điều khoản sử dụng](${abs("/terms")}): Quy định tài khoản & giao dịch`,
@@ -87,9 +107,9 @@ export async function GET(request?: Request): Promise<Response> {
     "",
   ];
 
-  if (homeCatalog.categories.length > 0) {
+  if (statusSnapshot.categories.length > 0) {
     lines.push("## Product Categories");
-    for (const cat of homeCatalog.categories) {
+    for (const cat of statusSnapshot.categories) {
       lines.push(
         `- [${cat.name}](${abs(`/store?category=${encodeURIComponent(cat.slug)}`)})`
       );
@@ -97,18 +117,18 @@ export async function GET(request?: Request): Promise<Response> {
     lines.push("");
   }
 
-  if (statusSnapshot.configured && visibleProducts.length > 0) {
+  if (statusSnapshot.configured && allVisibleProducts.length > 0) {
     lines.push("## Live Service Status Summary");
     lines.push(
-      `- Tổng sản phẩm công khai: ${visibleProducts.length} | Hoạt động: ${statusSnapshot.stats.working} | Đang cập nhật: ${statusSnapshot.stats.updating} | Bảo trì: ${statusSnapshot.stats.maintenance}`
+      `- Tổng sản phẩm công khai: ${allVisibleProducts.length} | Hoạt động: ${workingCount} | Đang cập nhật: ${updatingCount} | Bảo trì: ${maintenanceCount}`
     );
     lines.push("");
   }
 
-  if (visibleProducts.length > 0) {
+  if (highlightedProducts.length > 0) {
     lines.push("## Public Catalog Highlights");
-    for (const product of visibleProducts) {
-      const priceText = formatPriceText(product, homeCatalog.snapshotAtMs);
+    for (const product of highlightedProducts) {
+      const priceText = formatPriceText(product, referenceNowMs);
       const statusText = describeProductAvailability(product);
       const summary = product.short_description.trim();
       lines.push(
@@ -133,6 +153,7 @@ export async function GET(request?: Request): Promise<Response> {
       "Content-Type": "text/plain; charset=utf-8",
       "Cache-Control":
         "public, max-age=300, s-maxage=3600, stale-while-revalidate=86400",
+      Vary: "Host, X-Forwarded-Host",
     },
   });
 }

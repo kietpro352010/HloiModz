@@ -1,8 +1,10 @@
 import {
   AlertTriangle,
+  BellPlus,
   CheckCircle2,
   ClipboardCheck,
   Clock,
+  Cpu,
   Database as DatabaseIcon,
   Download,
   Gift,
@@ -34,9 +36,11 @@ import {
   getRemainingStockLimit,
   isFixedAutoProduct,
   isSafeProductImageUrl,
+  resolveBuyerProductSpecs,
 } from "@/lib/utils/product-media";
 import { ProductGallery } from "@/components/store/ProductGallery";
 import { PurchaseModal } from "@/components/store/PurchaseModal";
+import { StickyMobileBuyBar } from "@/components/store/StickyMobileBuyBar";
 import {
   RecentlyViewedSection,
   TrackRecentlyViewed,
@@ -70,9 +74,13 @@ export async function generateMetadata({
   const snapshot = await getProductDetailBySlug(slug);
   if (!snapshot.product) {
     return {
-      title: "Chi tiết sản phẩm",
+      title: "Không tìm thấy sản phẩm",
       description:
-        "Thông tin License Key, tồn kho thực tế và đánh giá từ người mua.",
+        "Sản phẩm không tồn tại hoặc đã ngừng hiển thị trên cửa hàng.",
+      robots: {
+        index: false,
+        follow: false,
+      },
     };
   }
 
@@ -80,21 +88,35 @@ export async function generateMetadata({
   const title = product.name;
   const description =
     product.short_description?.trim() ||
-    `Mua ${product.name} — kiểm duyệt & bàn giao nhanh tại HLoi Mods.`;
-  const ogImage = isSafeProductImageUrl(product.thumbnail_url)
-    ? product.thumbnail_url
+    `Mua ${product.name} — bàn giao nhanh, bảo hành minh bạch tại HLoi Mods.`;
+  const rawThumb = isSafeProductImageUrl(product.thumbnail_url)
+    ? product.thumbnail_url.trim()
     : null;
+  const ogImageUrl = rawThumb
+    ? rawThumb.startsWith("/")
+      ? buildAbsoluteUrl(rawThumb)
+      : rawThumb
+    : buildAbsoluteUrl("/opengraph-image");
+  const canonicalPath = `/store/${encodeURIComponent(product.slug)}`;
 
   return {
     title,
     description,
     alternates: {
-      canonical: `/store/${product.slug}`,
+      canonical: canonicalPath,
     },
     openGraph: {
+      type: "website",
       title,
       description,
-      ...(ogImage ? { images: [ogImage] } : {}),
+      url: canonicalPath,
+      images: [{ url: ogImageUrl, alt: product.name }],
+    },
+    twitter: {
+      card: "summary_large_image",
+      title,
+      description,
+      images: [ogImageUrl],
     },
   };
 }
@@ -212,6 +234,10 @@ async function ProductDetailContent({
   }
 
   const gallery = parseGalleryUrls(product.gallery_urls, product.thumbnail_url).slice(0, 8);
+  const absoluteGallery = gallery.map((itemUrl) =>
+    itemUrl.startsWith("/") ? buildAbsoluteUrl(itemUrl) : itemUrl
+  );
+  const buyerSpecs = resolveBuyerProductSpecs(product);
   const finiteStock = getRemainingStockLimit(product);
   const effectiveStock =
     finiteStock !== null ? finiteStock : product.available_keys;
@@ -239,7 +265,84 @@ async function ProductDetailContent({
         publicDownloadUrl.startsWith("http://"))
   );
 
-  const canonicalProductUrl = buildAbsoluteUrl(`/store/${product.slug}`);
+  const canonicalProductUrl = buildAbsoluteUrl(
+    `/store/${encodeURIComponent(product.slug)}`
+  );
+  const baseShippingAndReturn = {
+    shippingDetails: {
+      "@type": "OfferShippingDetails",
+      shippingRate: {
+        "@type": "MonetaryAmount",
+        value: 0,
+        currency: "VND",
+      },
+      shippingDestination: {
+        "@type": "DefinedRegion",
+        addressCountry: "VN",
+      },
+    },
+    hasMerchantReturnPolicy: {
+      "@type": "MerchantReturnPolicy",
+      applicableCountry: "VN",
+      merchantReturnLink: buildAbsoluteUrl("/refund-policy"),
+    },
+  };
+
+  const siblingEffectivePrices =
+    variantSiblings.length > 1
+      ? variantSiblings.map((sib) =>
+          sib.product_mode === "free_link" || sib.product_mode === "free_direct"
+            ? 0
+            : resolveEffectiveUnitPriceClient(
+                {
+                  price: sib.price,
+                  flash_sale_price: sib.flash_sale_price ?? null,
+                  flash_sale_ends_at: sib.flash_sale_ends_at ?? null,
+                  volume_tiers: [],
+                },
+                1
+              ).unitPrice
+        )
+      : [];
+
+  const offersJsonLd =
+    variantSiblings.length > 1 && siblingEffectivePrices.length > 1
+      ? {
+          "@type": "AggregateOffer",
+          url: canonicalProductUrl,
+          priceCurrency: "VND",
+          lowPrice: Math.min(...siblingEffectivePrices),
+          highPrice: Math.max(...siblingEffectivePrices),
+          offerCount: variantSiblings.length,
+          availability: variantSiblings.some((s) => s.in_stock)
+            ? "https://schema.org/InStock"
+            : "https://schema.org/OutOfStock",
+          offers: variantSiblings.map((sib, idx) => ({
+            "@type": "Offer",
+            name: sib.variant_label.trim() || sib.name,
+            url: buildAbsoluteUrl(`/store/${encodeURIComponent(sib.slug)}`),
+            priceCurrency: "VND",
+            price: siblingEffectivePrices[idx] ?? sib.price,
+            availability: sib.in_stock
+              ? "https://schema.org/InStock"
+              : "https://schema.org/OutOfStock",
+            ...baseShippingAndReturn,
+          })),
+        }
+      : {
+          "@type": "Offer",
+          url: canonicalProductUrl,
+          priceCurrency: "VND",
+          price: isFreeMode ? 0 : effectiveBasePrice,
+          availability: isAvailable
+            ? "https://schema.org/InStock"
+            : "https://schema.org/OutOfStock",
+          ...(priceResolution.isFlashSaleActive && product.flash_sale_ends_at
+            ? { priceValidUntil: product.flash_sale_ends_at }
+            : {}),
+          ...baseShippingAndReturn,
+        };
+
   const productJsonLd = {
     "@context": "https://schema.org",
     "@type": "Product",
@@ -247,37 +350,9 @@ async function ProductDetailContent({
     description: product.short_description || product.name,
     sku: product.slug,
     url: canonicalProductUrl,
-    ...(gallery.length > 0 ? { image: gallery } : {}),
+    ...(absoluteGallery.length > 0 ? { image: absoluteGallery } : {}),
     ...(category ? { category: category.name } : {}),
-    offers: {
-      "@type": "Offer",
-      url: canonicalProductUrl,
-      priceCurrency: "VND",
-      price: isFreeMode ? 0 : effectiveBasePrice,
-      availability: isAvailable
-        ? "https://schema.org/InStock"
-        : "https://schema.org/OutOfStock",
-      ...(priceResolution.isFlashSaleActive && product.flash_sale_ends_at
-        ? { priceValidUntil: product.flash_sale_ends_at }
-        : {}),
-      shippingDetails: {
-        "@type": "OfferShippingDetails",
-        shippingRate: {
-          "@type": "MonetaryAmount",
-          value: 0,
-          currency: "VND",
-        },
-        shippingDestination: {
-          "@type": "DefinedRegion",
-          addressCountry: "VN",
-        },
-      },
-      hasMerchantReturnPolicy: {
-        "@type": "MerchantReturnPolicy",
-        applicableCountry: "VN",
-        merchantReturnLink: buildAbsoluteUrl("/refund-policy"),
-      },
-    },
+    offers: offersJsonLd,
     ...(product.review_count > 0
       ? {
           aggregateRating: {
@@ -285,6 +360,25 @@ async function ProductDetailContent({
             ratingValue: Number(product.avg_rating),
             reviewCount: product.review_count,
           },
+        }
+      : {}),
+    ...(publicReviews.length > 0
+      ? {
+          review: publicReviews.slice(0, 5).map((r) => ({
+            "@type": "Review",
+            author: {
+              "@type": "Person",
+              name: r.reviewerLabel,
+            },
+            datePublished: r.created_at,
+            reviewBody: r.comment,
+            reviewRating: {
+              "@type": "Rating",
+              ratingValue: r.rating,
+              bestRating: 5,
+              worstRating: 1,
+            },
+          })),
         }
       : {}),
   };
@@ -390,7 +484,7 @@ async function ProductDetailContent({
           <ProductGallery
             productName={product.name}
             gallery={gallery}
-            previewVideoUrl={null}
+            previewVideoUrl={buyerSpecs.previewVideoUrl}
             slug={product.slug}
           />
         </div>
@@ -548,11 +642,10 @@ async function ProductDetailContent({
                     sibling.operational_status === "maintenance";
                   const siblingOnSale = sibling.is_on_sale !== false;
                   const siblingInStock =
-                    sibling.product_mode === "paid_auto"
-                      ? isFixedAutoProduct(sibling) ||
-                        sibling.available_keys > 0 ||
-                        Boolean(sibling.allow_preorder)
-                      : true;
+                    Boolean(sibling.in_stock) ||
+                    (sibling.product_mode === "paid_auto" &&
+                      !isFixedAutoProduct(sibling) &&
+                      Boolean(sibling.allow_preorder));
                   const siblingEffectivePrice = siblingFree
                     ? 0
                     : resolveEffectiveUnitPriceClient(
@@ -564,6 +657,16 @@ async function ProductDetailContent({
                         },
                         1
                       ).unitPrice;
+                  const siblingSavePercent =
+                    !siblingFree &&
+                    typeof sibling.original_price === "number" &&
+                    sibling.original_price > siblingEffectivePrice
+                      ? Math.round(
+                          ((sibling.original_price - siblingEffectivePrice) /
+                            sibling.original_price) *
+                            100
+                        )
+                      : 0;
                   const label = sibling.variant_label.trim() || sibling.name;
                   return (
                     <Link
@@ -573,11 +676,16 @@ async function ProductDetailContent({
                       className={`flex items-center justify-between gap-2 rounded-xl border px-3 py-2.5 text-xs transition ${
                         isActive
                           ? "border-[var(--accent-primary)] bg-[var(--accent-primary)]/15 text-white"
-                          : "border-white/10 bg-[var(--bg-primary)] text-slate-300 hover:border-white/25 hover:text-white"
+                          : "border-white/10 bg-[var(--bg-primary)] text-zinc-300 hover:border-white/25 hover:text-white"
                       }`}
                     >
-                      <span className="min-w-0 truncate font-semibold">
-                        {label}
+                      <span className="flex min-w-0 items-center gap-1.5">
+                        <span className="truncate font-semibold">{label}</span>
+                        {siblingSavePercent > 0 && (
+                          <span className="shrink-0 rounded bg-emerald-500/20 px-1.5 py-0.5 font-mono text-[10px] font-bold text-emerald-300 tabular-nums">
+                            -{siblingSavePercent}%
+                          </span>
+                        )}
                       </span>
                       <span className="shrink-0 font-mono text-[11px] font-bold tabular-nums">
                         {siblingMaintenance ? (
@@ -783,27 +891,62 @@ async function ProductDetailContent({
                 <div className="flex items-start gap-2 rounded-xl border border-rose-500/35 bg-rose-500/10 p-3 text-xs text-rose-200">
                   <Wrench className="mt-0.5 h-4 w-4 shrink-0 text-rose-400" aria-hidden="true" />
                   <span>
-                    Sản phẩm đang tạm khóa thanh toán để bảo trì kỹ thuật. Theo dõi tiến độ trực tiếp tại trang Trạng thái.
+                    Sản phẩm đang tạm khóa thanh toán để bảo trì kỹ thuật. Nếu cần hỗ trợ khẩn, vui lòng liên hệ{" "}
+                    <Link href="/support" className="font-semibold underline hover:text-white">
+                      Trung tâm hỗ trợ
+                    </Link>
+                    .
                   </span>
                 </div>
               )}
 
-              <div data-testid="purchase-cta" className="space-y-2.5">
+              <div
+                id="product-primary-cta"
+                data-testid="purchase-cta"
+                className="space-y-2.5"
+              >
                 {!isAvailable ? (
-                  <button
-                    type="button"
-                    disabled
-                    className="flex min-h-11 w-full cursor-not-allowed items-center justify-center gap-2 rounded-xl border border-white/10 bg-white/5 px-4 py-2.5 text-sm font-semibold text-slate-400"
-                  >
-                    <ShoppingBag className="h-4 w-4" aria-hidden="true" />
-                    <span>
-                      {isMaintenance
-                        ? "Đang bảo trì — Tạm khóa mua"
-                        : product.is_on_sale && !isManualMode && !isServiceMode
-                          ? "Tạm hết hàng"
-                          : "Ngừng kinh doanh"}
-                    </span>
-                  </button>
+                  <div className="space-y-2.5">
+                    <button
+                      type="button"
+                      disabled
+                      className="flex min-h-11 w-full cursor-not-allowed items-center justify-center gap-2 rounded-xl border border-white/10 bg-white/5 px-4 py-2.5 text-sm font-semibold text-zinc-400"
+                    >
+                      <ShoppingBag className="h-4 w-4" aria-hidden="true" />
+                      <span>
+                        {isMaintenance
+                          ? "Đang bảo trì — Tạm khóa mua"
+                          : !product.is_on_sale
+                            ? "Ngừng kinh doanh"
+                            : isServiceMode || isManualMode || finiteStock !== null
+                              ? "Tạm hết suất nhận đơn"
+                              : "Tạm hết hàng"}
+                      </span>
+                    </button>
+
+                    {!isMaintenance && product.is_on_sale && (
+                      <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-white/10 bg-[var(--bg-primary)] p-3 text-xs text-zinc-300">
+                        <span className="inline-flex items-center gap-1.5">
+                          <BellPlus
+                            className="h-4 w-4 shrink-0 text-[var(--accent-text)]"
+                            aria-hidden="true"
+                          />
+                          <span>Lưu sản phẩm để kiểm tra nhanh ngay khi nạp thêm kho:</span>
+                        </span>
+                        <SaveProductButton
+                          variant="pill"
+                          product={{
+                            id: product.id,
+                            slug: product.slug,
+                            name: product.name,
+                            price: effectiveBasePrice,
+                            product_mode: productMode,
+                            badge_text: product.badge_text,
+                          }}
+                        />
+                      </div>
+                    )}
+                  </div>
                 ) : (
                   <>
                     <div className="grid gap-2 sm:grid-cols-[minmax(0,1fr)_auto]">
@@ -891,6 +1034,70 @@ async function ProductDetailContent({
           )}
         </div>
       </div>
+
+      <section
+        aria-labelledby="product-specs-heading"
+        data-testid="product-specs-matrix"
+        className="rounded-2xl border border-white/10 bg-[var(--bg-secondary)] p-5 sm:p-6"
+      >
+        <div className="mb-4 flex items-center gap-2.5 border-b border-white/10 pb-3">
+          <Cpu
+            className="h-5 w-5 shrink-0 text-[var(--accent-text)]"
+            aria-hidden="true"
+          />
+          <h2
+            id="product-specs-heading"
+            className="text-lg font-bold text-[var(--text-primary)]"
+          >
+            Thông số kỹ thuật &amp; Tương thích
+          </h2>
+        </div>
+
+        <dl className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+          <div className="rounded-xl border border-white/[0.08] bg-[var(--bg-primary)] p-3.5 text-xs">
+            <dt className="text-zinc-400">Hình thức bàn giao</dt>
+            <dd className="mt-1 font-semibold text-zinc-100">
+              {buyerSpecs.keyType}
+            </dd>
+          </div>
+          <div className="rounded-xl border border-white/[0.08] bg-[var(--bg-primary)] p-3.5 text-xs">
+            <dt className="text-zinc-400">Thời hạn gói</dt>
+            <dd className="mt-1 font-semibold text-zinc-100">
+              {buyerSpecs.durationLabel}
+            </dd>
+          </div>
+          <div className="rounded-xl border border-white/[0.08] bg-[var(--bg-primary)] p-3.5 text-xs">
+            <dt className="text-zinc-400">Giới hạn thiết bị</dt>
+            <dd className="mt-1 font-semibold text-zinc-100">
+              {buyerSpecs.deviceLimit}
+            </dd>
+          </div>
+          <div className="rounded-xl border border-white/[0.08] bg-[var(--bg-primary)] p-3.5 text-xs">
+            <dt className="text-zinc-400">Hệ điều hành / Tương thích</dt>
+            <dd className="mt-1 font-semibold text-cyan-200">
+              {buyerSpecs.compatibility}
+            </dd>
+          </div>
+          <div className="rounded-xl border border-white/[0.08] bg-[var(--bg-primary)] p-3.5 text-xs">
+            <dt className="text-zinc-400">Thời gian nhận hàng</dt>
+            <dd className="mt-1 font-semibold text-zinc-100">
+              {buyerSpecs.deliveryTime}
+            </dd>
+          </div>
+          <div className="rounded-xl border border-white/[0.08] bg-[var(--bg-primary)] p-3.5 text-xs">
+            <dt className="text-zinc-400">Chính sách bảo hành</dt>
+            <dd className="mt-1 font-semibold text-emerald-300">
+              {buyerSpecs.warrantyTerms}
+            </dd>
+          </div>
+          <div className="rounded-xl border border-white/[0.08] bg-[var(--bg-primary)] p-3.5 text-xs sm:col-span-2 lg:col-span-3">
+            <dt className="text-zinc-400">Phương thức kích hoạt &amp; sử dụng</dt>
+            <dd className="mt-1 font-medium leading-relaxed text-zinc-200">
+              {buyerSpecs.activationMethod}
+            </dd>
+          </div>
+        </dl>
+      </section>
 
       <section
         aria-labelledby="product-description-heading"
@@ -1046,6 +1253,26 @@ async function ProductDetailContent({
       )}
 
       <RecentlyViewedSection excludeSlug={product.slug} />
+
+      {!isFreeMode && (
+        <StickyMobileBuyBar
+          targetElementId="product-primary-cta"
+          productId={product.id}
+          productSlug={product.slug}
+          productName={product.name}
+          displayPrice={effectiveBasePrice}
+          productMode={productMode}
+          badgeText={product.badge_text}
+          isAvailable={isAvailable}
+          ctaLabel={
+            isServiceMode
+              ? "Đặt dịch vụ"
+              : isPreorderReady
+                ? "Đặt trước"
+                : "Mua ngay"
+          }
+        />
+      )}
     </div>
   );
 }

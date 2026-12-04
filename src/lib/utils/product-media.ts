@@ -38,6 +38,88 @@ export function isVideoMediaUrl(
   }
 }
 
+export function isSupabaseStorageUrl(
+  url: string | null | undefined
+): boolean {
+  if (!isSafeProductImageUrl(url)) return false;
+  const trimmed = url.trim();
+  if (trimmed.startsWith("/")) return false;
+  try {
+    const parsed = new URL(trimmed);
+    return (
+      parsed.hostname.toLowerCase().endsWith(".supabase.co") &&
+      parsed.pathname.includes("/storage/")
+    );
+  } catch {
+    return false;
+  }
+}
+
+export function canOptimizeNextImageSrc(
+  url: string | null | undefined
+): boolean {
+  if (!isSafeProductImageUrl(url)) return false;
+  const trimmed = url.trim();
+  if (trimmed.startsWith("/") && !trimmed.startsWith("//")) {
+    return true;
+  }
+  try {
+    const parsed = new URL(trimmed);
+    return parsed.hostname.toLowerCase().endsWith(".supabase.co");
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * Tạo UUID v4 an toàn trên cả môi trường HTTPS và HTTP LAN (192.168.x.x)
+ * nơi `crypto.randomUUID()` có thể không tồn tại.
+ */
+export function safeRandomUUID(): string {
+  if (typeof crypto !== "undefined") {
+    if (typeof crypto.randomUUID === "function") {
+      try {
+        return crypto.randomUUID();
+      } catch {
+        // Fallback sang getRandomValues khi chạy trên non-secure context
+      }
+    }
+    if (typeof crypto.getRandomValues === "function") {
+      const bytes = new Uint8Array(16);
+      crypto.getRandomValues(bytes);
+      bytes[6] = ((bytes[6] ?? 0) & 0x0f) | 0x40;
+      bytes[8] = ((bytes[8] ?? 0) & 0x3f) | 0x80;
+      const hex = Array.from(bytes, (b) => b.toString(16).padStart(2, "0"));
+      return `${hex.slice(0, 4).join("")}-${hex.slice(4, 6).join("")}-${hex.slice(6, 8).join("")}-${hex.slice(8, 10).join("")}-${hex.slice(10, 16).join("")}`;
+    }
+  }
+  return "xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx".replace(/[xy]/g, (ch) => {
+    const r = Math.floor(Math.random() * 16);
+    const v = ch === "x" ? r : (r & 0x3) | 0x8;
+    return v.toString(16);
+  });
+}
+
+/**
+ * Làm tròn số tiền thiếu lên bội số mệnh giá nạp (mặc định 10.000 ₫)
+ * để khớp quy tắc mệnh giá nạp tối thiểu / chẵn bước của hệ thống Ví.
+ */
+export function roundUpToDepositStep(
+  shortfallAmount: number,
+  minVnd = 10_000,
+  step = 10_000
+): number {
+  const safeStep = Math.max(1, Math.floor(step));
+  const safeMin = Math.max(safeStep, Math.ceil(minVnd / safeStep) * safeStep);
+  const safeShortfall = Number.isFinite(shortfallAmount)
+    ? Math.max(0, Math.ceil(shortfallAmount))
+    : 0;
+  if (safeShortfall <= safeMin) {
+    return safeMin;
+  }
+  return Math.ceil(safeShortfall / safeStep) * safeStep;
+}
+
 export interface ProductMediaItem {
   url: string;
   kind: "image" | "video";

@@ -17,10 +17,11 @@ export interface BankWebhookSecretConfig {
 }
 
 /**
- * Resolves the configured auto-bank webhook secret from server environment variables.
- * Requires at least 8 characters to prevent trivial placeholder secrets.
+ * Resolves all configured auto-bank webhook secrets from server environment variables.
+ * Supports running SePay and Casso webhooks simultaneously with distinct secrets.
+ * Requires at least 8 characters per secret to prevent trivial placeholder secrets.
  */
-export function getBankWebhookSecretConfig(): BankWebhookSecretConfig | null {
+export function getBankWebhookSecretConfigs(): BankWebhookSecretConfig[] {
   const candidates: Array<{
     source: BankWebhookSecretConfig["source"];
     raw: string | undefined;
@@ -30,21 +31,26 @@ export function getBankWebhookSecretConfig(): BankWebhookSecretConfig | null {
     { source: "CASSO_WEBHOOK_SECRET", raw: process.env.CASSO_WEBHOOK_SECRET },
   ];
 
+  const configs: BankWebhookSecretConfig[] = [];
   for (const item of candidates) {
     const trimmed = item.raw?.trim() ?? "";
     if (trimmed.length >= MIN_WEBHOOK_SECRET_LENGTH) {
-      return {
+      configs.push({
         secret: trimmed,
         source: item.source,
-      };
+      });
     }
   }
 
-  return null;
+  return configs;
+}
+
+export function getBankWebhookSecretConfig(): BankWebhookSecretConfig | null {
+  return getBankWebhookSecretConfigs()[0] ?? null;
 }
 
 export function isBankWebhookConfigured(): boolean {
-  return getBankWebhookSecretConfig() !== null;
+  return getBankWebhookSecretConfigs().length > 0;
 }
 
 export function getBankWebhookUrl(): string {
@@ -80,26 +86,49 @@ function extractCandidateSecret(headers: Headers): string | null {
  * using constant-time SHA-256 digest comparison.
  */
 export function verifyBankWebhookAuth(headers: Headers): boolean {
-  const cfg = getBankWebhookSecretConfig();
-  if (!cfg) return false;
+  const configs = getBankWebhookSecretConfigs();
+  if (configs.length === 0) return false;
 
   const candidate = extractCandidateSecret(headers);
   if (!candidate) return false;
 
-  const expectedDigest = crypto.createHash("sha256").update(cfg.secret).digest();
   const actualDigest = crypto.createHash("sha256").update(candidate).digest();
-  return crypto.timingSafeEqual(expectedDigest, actualDigest);
+  let matched = false;
+
+  for (const cfg of configs) {
+    const expectedDigest = crypto
+      .createHash("sha256")
+      .update(cfg.secret)
+      .digest();
+    if (crypto.timingSafeEqual(expectedDigest, actualDigest)) {
+      matched = true;
+    }
+  }
+
+  return matched;
 }
 
 /**
- * Extracts normalized `HLOI XXXXXX` or 9-digit random numeric deposit codes
- * from bank transfer descriptions.
- * Tolerates missing/extra whitespace, hyphens, or underscores (e.g. "HLOIAB12CD").
+ * Extracts normalized `HLM` + 9-digit, legacy `HLOI XXXXXX`, or legacy 9-digit numeric
+ * deposit codes from bank transfer descriptions.
+ * Tolerates missing/extra whitespace, hyphens, or underscores (e.g. "HLM-123456789", "HLOIAB12CD").
  */
 export function extractHloiTransferCodes(text: string): string[] {
   if (!text) return [];
   const seen = new Set<string>();
+  const hlmDigitsSeen = new Set<string>();
   const codes: string[] = [];
+
+  for (const match of text.matchAll(/HLM[\s\-_]*([1-9][0-9]{8})(?![0-9])/gi)) {
+    const digits = match[1];
+    if (!digits) continue;
+    hlmDigitsSeen.add(digits);
+    const normalized = `HLM${digits}`;
+    if (!seen.has(normalized)) {
+      seen.add(normalized);
+      codes.push(normalized);
+    }
+  }
 
   for (const match of text.matchAll(/HLOI[\s\-_]*([A-Z0-9]{6})/gi)) {
     const suffix = match[1]?.toUpperCase();
@@ -111,9 +140,13 @@ export function extractHloiTransferCodes(text: string): string[] {
     }
   }
 
-  for (const match of text.matchAll(/(?<![0-9])([1-9][0-9]{8})(?![0-9])/g)) {
+  for (const match of text.matchAll(/(?<![A-Za-z0-9])([1-9][0-9]{8})(?![0-9])/g)) {
     const numericCode = match[1];
-    if (numericCode && !seen.has(numericCode)) {
+    if (
+      numericCode &&
+      !hlmDigitsSeen.has(numericCode) &&
+      !seen.has(numericCode)
+    ) {
       seen.add(numericCode);
       codes.push(numericCode);
     }
@@ -156,10 +189,10 @@ export function parseBankWebhookPayload(
 
   const record = payload as Record<string, unknown>;
 
-  // Casso batch payload format: { error: 0, data: [...] }
+  // Casso batch payload format: { error: 0, data: [...] } (bounded at 50 items per webhook batch)
   if (Array.isArray(record.data)) {
     const events: NormalizedBankTransferEvent[] = [];
-    for (const item of record.data) {
+    for (const item of record.data.slice(0, 50)) {
       if (!item || typeof item !== "object" || Array.isArray(item)) continue;
       const row = item as Record<string, unknown>;
       const amount = parsePositiveIntegerAmount(row.amount);

@@ -371,7 +371,7 @@ describe("Stage 6 — Admin CMS Validation, Audit, Masked ZaloPay Status & PGlit
         "invalidateSiteSettings"
       );
 
-      let insertedAudit: Record<string, unknown> | null = null;
+      let rpcCallArgs: Record<string, unknown> | null = null;
       const fakeSupabase = {
         from: vi.fn((table: string) => {
           if (table === "site_settings") {
@@ -384,18 +384,24 @@ describe("Stage 6 — Admin CMS Validation, Audit, Masked ZaloPay Status & PGlit
                   }),
                 }),
               }),
-              upsert: vi.fn().mockResolvedValue({ error: null }),
-            };
-          }
-          if (table === "admin_audit_logs") {
-            return {
-              insert: vi.fn(async (payload: Record<string, unknown>) => {
-                insertedAudit = payload;
-                return { error: null };
-              }),
             };
           }
           throw new Error(`Unexpected table: ${table}`);
+        }),
+        rpc: vi.fn(async (fnName: string, args: Record<string, unknown>) => {
+          expect(fnName).toBe("admin_patch_site_settings_section");
+          rpcCallArgs = args;
+          return {
+            data: {
+              id: 1,
+              section: args.p_section,
+              data: {
+                ...DEFAULT_SITE_SETTINGS,
+                ...(args.p_patch as Record<string, unknown>),
+              },
+            },
+            error: null,
+          };
         }),
       };
 
@@ -414,11 +420,10 @@ describe("Stage 6 — Admin CMS Validation, Audit, Masked ZaloPay Status & PGlit
         expect(res.settings.store_name).toBe("HLoi Mods Pro");
       }
       expect(invalidateSpy).toHaveBeenCalledTimes(1);
-      expect(insertedAudit).toMatchObject({
-        actor_id: ADMIN_ID,
-        action: "admin_update_general_settings",
-        target_type: "site_settings",
-        target_id: "1",
+      expect(rpcCallArgs).toEqual({
+        p_section: "general",
+        p_patch: { store_name: "HLoi Mods Pro" },
+        p_reason: "Đổi tên cửa hàng",
       });
     });
 

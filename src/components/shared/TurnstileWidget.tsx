@@ -15,6 +15,7 @@ declare global {
           "error-callback"?: () => void;
         }
       ) => string;
+      reset?: (widgetId?: string) => void;
       remove: (widgetId: string) => void;
     };
   }
@@ -22,19 +23,41 @@ declare global {
 
 interface TurnstileWidgetProps {
   onTokenChange: (token: string) => void;
+  resetKey?: number;
 }
 
 const TURNSTILE_SCRIPT_ID = "cf-turnstile-script";
 
-export function TurnstileWidget({ onTokenChange }: TurnstileWidgetProps) {
+export function TurnstileWidget({
+  onTokenChange,
+  resetKey = 0,
+}: TurnstileWidgetProps) {
   const siteKey = process.env.NEXT_PUBLIC_TURNSTILE_SITE_KEY;
   const containerRef = useRef<HTMLDivElement | null>(null);
   const widgetIdRef = useRef<string | null>(null);
   const callbackRef = useRef(onTokenChange);
+  const prevResetKeyRef = useRef(resetKey);
 
   useEffect(() => {
     callbackRef.current = onTokenChange;
   }, [onTokenChange]);
+
+  useEffect(() => {
+    if (prevResetKeyRef.current === resetKey) return;
+    prevResetKeyRef.current = resetKey;
+    callbackRef.current("");
+    if (
+      widgetIdRef.current &&
+      typeof window !== "undefined" &&
+      typeof window.turnstile?.reset === "function"
+    ) {
+      try {
+        window.turnstile.reset(widgetIdRef.current);
+      } catch {
+        // Ignore transient widget reset errors before script finishes loading
+      }
+    }
+  }, [resetKey]);
 
   useEffect(() => {
     if (!siteKey) return;

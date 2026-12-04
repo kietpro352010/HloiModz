@@ -3,11 +3,13 @@ import type {
   ServiceFieldConfig,
   VolumeTierConfig,
 } from "@/lib/supabase/types";
+import { extractBase32TotpSecret } from "@/lib/utils/totp";
 
 export interface StructuredCredentialField {
   label: string;
   value: string;
   isSecret: boolean;
+  totpSecret?: string | null;
 }
 
 export interface ParsedCredentialResult {
@@ -46,10 +48,12 @@ export function parseStructuredCredential(
     });
   }
   if (parts[2]) {
+    const totpSecret = extractBase32TotpSecret(parts[2]);
     fields.push({
-      label: "Mã 2FA / Backup",
+      label: totpSecret ? "Khóa 2FA (TOTP 6 số)" : "Mã 2FA / Backup",
       value: parts[2],
       isSecret: true,
+      totpSecret,
     });
   }
   const trailingNote = parts

@@ -26,6 +26,8 @@ interface WebhookProcessItemResult {
   depositId?: string;
 }
 
+const EXPIRED_DEPOSIT_WEBHOOK_GRACE_MS = 48 * 60 * 60 * 1000;
+
 function isMissingBankWebhookRpcError(err: unknown): boolean {
   if (!err || typeof err !== "object") return false;
   const record = err as Record<string, unknown>;
@@ -35,6 +37,50 @@ function isMissingBankWebhookRpcError(err: unknown): boolean {
     code === "PGRST202" ||
     code === "42883" ||
     message.includes("credit_wallet_from_bank_webhook")
+  );
+}
+
+async function recordUnmatchedTransferAndAlert(
+  admin: NonNullable<ReturnType<typeof tryCreateAdminClient>>,
+  event: {
+    provider: "sepay" | "casso";
+    bankRef: string;
+    amount: number;
+    content: string;
+    codes: string[];
+    raw: Record<string, unknown>;
+  },
+  reason: string,
+  matched?: { depositId?: string | null; userId?: string | null }
+): Promise<void> {
+  try {
+    if (typeof (admin as { rpc?: unknown }).rpc === "function") {
+      await admin.rpc("record_unmatched_bank_transfer", {
+        p_provider: event.provider,
+        p_bank_ref: event.bankRef,
+        p_amount: event.amount,
+        p_transfer_content: event.content.slice(0, 500),
+        p_extracted_codes: event.codes,
+        p_reason: reason,
+        p_matched_deposit_id: matched?.depositId ?? null,
+        p_matched_user_id: matched?.userId ?? null,
+        p_raw_payload: event.raw as Json,
+      });
+    }
+  } catch {
+    // Non-fatal fallback on older schemas/unit mocks
+  }
+
+  runAfterResponse(() =>
+    dispatchAdminAlert({
+      kind: "deposit",
+      title: `Giao dịch ngân hàng cần đối soát tay (+${event.amount.toLocaleString("vi-VN")} ₫)`,
+      lines: [
+        `Kênh: ${event.provider.toUpperCase()} • Lý do: ${reason}`,
+        `Ref: ${event.bankRef}`,
+        ...(event.content ? [`Nội dung CK: ${event.content.slice(0, 140)}`] : []),
+      ],
+    })
   );
 }
 
@@ -92,6 +138,7 @@ export async function POST(request: NextRequest) {
 
   for (const event of events) {
     if (event.codes.length === 0) {
+      await recordUnmatchedTransferAndAlert(admin, event, "no_transfer_code");
       results.push({
         bankRef: event.bankRef,
         provider: event.provider,
@@ -126,7 +173,9 @@ export async function POST(request: NextRequest) {
 
     const { data: candidateRows, error: queryError } = await admin
       .from("deposits")
-      .select("*")
+      .select(
+        "id, user_id, provider, amount, status, app_trans_id, zp_trans_id, transfer_note, expires_at, created_at"
+      )
       .eq("provider", "manual_bank")
       .in("transfer_note", event.codes)
       .order("created_at", { ascending: false })
@@ -145,6 +194,7 @@ export async function POST(request: NextRequest) {
 
     const rows = candidateRows ?? [];
     if (rows.length === 0) {
+      await recordUnmatchedTransferAndAlert(admin, event, "deposit_not_found");
       results.push({
         bankRef: event.bankRef,
         provider: event.provider,
@@ -155,9 +205,27 @@ export async function POST(request: NextRequest) {
       continue;
     }
 
-    const pendingDeposit = rows.find((row) => row.status === "pending");
+    const nowMs = Date.now();
+    const pendingDeposit =
+      rows.find((row) => row.status === "pending") ??
+      rows.find(
+        (row) =>
+          row.status === "expired" &&
+          Number.isFinite(new Date(row.expires_at).getTime()) &&
+          nowMs - new Date(row.expires_at).getTime() <=
+            EXPIRED_DEPOSIT_WEBHOOK_GRACE_MS
+      );
+
     if (!pendingDeposit) {
       const paidDeposit = rows.find((row) => row.status === "paid");
+      if (!paidDeposit) {
+        await recordUnmatchedTransferAndAlert(
+          admin,
+          event,
+          "deposit_cancelled_or_stale",
+          { depositId: rows[0]?.id ?? null, userId: rows[0]?.user_id ?? null }
+        );
+      }
       results.push({
         bankRef: event.bankRef,
         provider: event.provider,
@@ -170,6 +238,12 @@ export async function POST(request: NextRequest) {
     }
 
     if (event.amount < 1_000 || event.amount > 500_000_000) {
+      await recordUnmatchedTransferAndAlert(
+        admin,
+        event,
+        "amount_out_of_bounds",
+        { depositId: pendingDeposit.id, userId: pendingDeposit.user_id }
+      );
       results.push({
         bankRef: event.bankRef,
         provider: event.provider,
@@ -211,14 +285,22 @@ export async function POST(request: NextRequest) {
 
     if (rpcRes.error) {
       const msg = `${rpcRes.error.message ?? ""} ${rpcRes.error.details ?? ""}`;
+      const isDuplicateRef = msg.includes("DUPLICATE_BANK_REF");
+      const isMismatch = msg.includes("AMOUNT_MISMATCH");
+      if (isMismatch) {
+        await recordUnmatchedTransferAndAlert(admin, event, "amount_mismatch", {
+          depositId: pendingDeposit.id,
+          userId: pendingDeposit.user_id,
+        });
+      }
       results.push({
         bankRef: event.bankRef,
         provider: event.provider,
         amount: event.amount,
         codes: event.codes,
-        outcome: msg.includes("DUPLICATE_BANK_REF")
+        outcome: isDuplicateRef
           ? "duplicate_bank_ref"
-          : msg.includes("AMOUNT_MISMATCH")
+          : isMismatch
             ? "amount_mismatch"
             : "error",
         depositId: pendingDeposit.id,

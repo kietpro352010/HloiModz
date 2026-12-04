@@ -4,24 +4,11 @@ import { PGlite } from "@electric-sql/pglite";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
 const ROOT = process.cwd();
-const MIGRATION_FILES = [
-  "supabase/migrations/202611280001_schema.sql",
-  "supabase/migrations/202611280002_helpers_and_rpcs.sql",
-  "supabase/migrations/202611280003_rls_and_storage.sql",
-  "supabase/migrations/202611280004_stage5_stage6_rpcs.sql",
-  "supabase/migrations/202611290005_v3_optimizations.sql",
-  "supabase/migrations/202611290006_v4_manual_and_free_modes.sql",
-  "supabase/migrations/202611290007_v4_1_security_and_admin_ux.sql",
-  "supabase/migrations/202611290008_v4_2_username_auth_and_default_admin.sql",
-  "supabase/migrations/202611300009_v5_2_auto_bank_webhook.sql",
-  "supabase/migrations/202611300010_v6_0_coupons_tickets_variants_status.sql",
-  "supabase/migrations/202611300011_v7_0_mini_store_commerce.sql",
-  "supabase/migrations/202612010012_v7_3_audit_fixes.sql",
-  "supabase/migrations/202612020013_v8_0_hardening.sql",
-  "supabase/migrations/202612020014_v8_1_security_and_manual_hardening.sql",
-  "supabase/migrations/202612020015_v10_0_product_specs_and_ux.sql",
-  "supabase/migrations/202612030016_v11_0_user_ux_leaderboard_and_wallet.sql",
-];
+const MIGRATION_FILES = fs
+  .readdirSync(path.join(ROOT, "supabase/migrations"))
+  .filter((f) => f.endsWith(".sql"))
+  .sort()
+  .map((f) => `supabase/migrations/${f}`);
 const SEED_FILE = "supabase/seed.sql";
 
 const MEMBER_A_ID = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaa1";
@@ -118,6 +105,26 @@ describe("HLoi Mods Database Schema, RLS, and 6 Atomic RPCs (PGlite)", () => {
       GRANT EXECUTE ON FUNCTION auth.uid() TO anon, authenticated, service_role;
       GRANT EXECUTE ON FUNCTION auth.jwt() TO anon, authenticated, service_role;
       GRANT USAGE ON SCHEMA public TO anon, authenticated, service_role;
+
+      CREATE SCHEMA IF NOT EXISTS storage;
+      CREATE TABLE storage.buckets (
+        id text PRIMARY KEY,
+        name text NOT NULL,
+        public boolean NOT NULL DEFAULT false,
+        file_size_limit bigint,
+        allowed_mime_types text[]
+      );
+      CREATE TABLE storage.objects (
+        id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+        bucket_id text NOT NULL REFERENCES storage.buckets(id) ON DELETE CASCADE,
+        name text NOT NULL,
+        owner uuid,
+        created_at timestamptz NOT NULL DEFAULT now()
+      );
+      ALTER TABLE storage.objects ENABLE ROW LEVEL SECURITY;
+      GRANT USAGE ON SCHEMA storage TO anon, authenticated, service_role;
+      GRANT SELECT ON storage.buckets TO anon, authenticated, service_role;
+      GRANT SELECT, INSERT, UPDATE, DELETE ON storage.objects TO anon, authenticated, service_role;
     `);
 
     for (const relPath of MIGRATION_FILES) {
@@ -127,7 +134,9 @@ describe("HLoi Mods Database Schema, RLS, and 6 Atomic RPCs (PGlite)", () => {
 
     // Mirror Supabase default service_role table privileges
     await db.exec(`
+      GRANT ALL ON ALL TABLES IN SCHEMA auth TO service_role;
       GRANT ALL ON ALL TABLES IN SCHEMA public TO service_role;
+      GRANT ALL ON ALL TABLES IN SCHEMA storage TO service_role;
       GRANT ALL ON ALL SEQUENCES IN SCHEMA public TO service_role;
       GRANT ALL ON ALL FUNCTIONS IN SCHEMA public TO service_role;
     `);

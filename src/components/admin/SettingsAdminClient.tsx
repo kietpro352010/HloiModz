@@ -3,7 +3,7 @@
 import {
   Bell,
   Building2,
-  CheckCircle2,
+  Gift,
   Globe,
   Image as ImageIcon,
   Link2,
@@ -16,7 +16,6 @@ import {
   ShieldCheck,
   Trash2,
   Upload,
-  X,
 } from "lucide-react";
 import Image from "next/image";
 import Link from "next/link";
@@ -27,6 +26,8 @@ import {
   savePrivateAlertSettingsAction,
   testAdminAlertAction,
 } from "@/app/admin/settings/actions";
+import { AdminConfirmDialog } from "@/components/admin/AdminDialog";
+import { AdminFeedbackBanner } from "@/components/admin/AdminFeedbackBanner";
 import {
   VIETQR_SUPPORTED_BANKS,
   buildVietQrImageUrl,
@@ -39,7 +40,7 @@ import {
   buildSafeStoragePath,
   validateProductImageFile,
 } from "@/lib/validation/admin";
-import type { SiteSettings } from "@/lib/validation/settings";
+import type { SiteSettings, TopupBonusTier } from "@/lib/validation/settings";
 
 export interface MaskedZaloPayStatusView {
   configured: boolean;
@@ -59,8 +60,27 @@ export interface MaskedBankWebhookStatusView {
   webhookUrl: string;
 }
 
+export interface MaskedPrivateAlertView {
+  telegram_enabled: boolean;
+  has_telegram_bot_token: boolean;
+  masked_telegram_bot_token: string;
+  telegram_chat_id: string;
+  discord_enabled: boolean;
+  has_discord_webhook_url: boolean;
+  masked_discord_webhook_url: string;
+  notify_on_order: boolean;
+  notify_on_deposit: boolean;
+  notify_on_withdrawal: boolean;
+  notify_on_ticket: boolean;
+  notify_on_low_stock: boolean;
+}
+
+type SettingsTabKey = "general" | "payment" | "footer" | "policies" | "alerts";
+
 interface SettingsAdminClientProps {
   initialSettings: SiteSettings;
+  isOwnerAdmin?: boolean;
+  maskedAlertView?: MaskedPrivateAlertView;
   initialAlertSettings?: PrivateAlertSettings;
   zalopayStatus?: MaskedZaloPayStatusView;
   bankWebhookStatus?: MaskedBankWebhookStatusView;
@@ -92,7 +112,10 @@ function isSafePreviewUrl(value: string): boolean {
 
 export function SettingsAdminClient({
   initialSettings,
+  isOwnerAdmin = true,
+  maskedAlertView,
   initialAlertSettings = DEFAULT_ALERT_SETTINGS,
+  bankWebhookStatus,
 }: SettingsAdminClientProps) {
   const router = useRouter();
   const [isPending, startTransition] = useTransition();
@@ -103,6 +126,12 @@ export function SettingsAdminClient({
     type: "success" | "error";
     text: string;
   } | null>(null);
+
+  const [generalDirty, setGeneralDirty] = useState(false);
+  const [alertsDirty, setAlertsDirty] = useState(false);
+  const [pendingTabSwitch, setPendingTabSwitch] = useState<SettingsTabKey | null>(
+    null
+  );
 
   const [storeName, setStoreName] = useState(initialSettings.store_name);
   const [storeTagline, setStoreTagline] = useState(
@@ -121,6 +150,12 @@ export function SettingsAdminClient({
   const [depositMax, setDepositMax] = useState(
     String(initialSettings.deposit_max_vnd)
   );
+  const [topupBonusTiers, setTopupBonusTiers] = useState<TopupBonusTier[]>(
+    initialSettings.topup_bonus_tiers ?? []
+  );
+  const [vipTiersEnabled, setVipTiersEnabled] = useState<boolean>(
+    initialSettings.vip_tiers_enabled !== false
+  );
   const [maintenanceMode, setMaintenanceMode] = useState(
     initialSettings.maintenance_mode
   );
@@ -130,11 +165,57 @@ export function SettingsAdminClient({
   const [bankInfo, setBankInfo] = useState(initialSettings.bank_info);
   const [footer, setFooter] = useState(initialSettings.footer);
   const [policies, setPolicies] = useState(initialSettings.policies);
-  const [alertSettings, setAlertSettings] =
-    useState<PrivateAlertSettings>(initialAlertSettings);
-  const [activeTab, setActiveTab] = useState<
-    "general" | "payment" | "footer" | "policies" | "alerts"
-  >("general");
+
+  const hasExistingTelegramToken =
+    maskedAlertView?.has_telegram_bot_token ??
+    Boolean(initialAlertSettings.telegram_bot_token.trim());
+  const maskedTelegramPlaceholder =
+    maskedAlertView?.masked_telegram_bot_token ||
+    (hasExistingTelegramToken ? "•••••••••••• (Đã lưu bảo mật)" : "");
+  const hasExistingDiscordWebhook =
+    maskedAlertView?.has_discord_webhook_url ??
+    Boolean(initialAlertSettings.discord_webhook_url.trim());
+  const maskedDiscordPlaceholder =
+    maskedAlertView?.masked_discord_webhook_url ||
+    (hasExistingDiscordWebhook
+      ? "https://discord.com/api/webhooks/•••••••• (Đã lưu)"
+      : "");
+
+  const [clearTelegramToken, setClearTelegramToken] = useState(false);
+  const [clearDiscordWebhook, setClearDiscordWebhook] = useState(false);
+  const [alertSettings, setAlertSettings] = useState<PrivateAlertSettings>(() =>
+    maskedAlertView
+      ? {
+          telegram_enabled: maskedAlertView.telegram_enabled,
+          telegram_bot_token: "",
+          telegram_chat_id: maskedAlertView.telegram_chat_id,
+          discord_enabled: maskedAlertView.discord_enabled,
+          discord_webhook_url: "",
+          notify_on_order: maskedAlertView.notify_on_order,
+          notify_on_deposit: maskedAlertView.notify_on_deposit,
+          notify_on_withdrawal: maskedAlertView.notify_on_withdrawal,
+          notify_on_ticket: maskedAlertView.notify_on_ticket,
+          notify_on_low_stock: maskedAlertView.notify_on_low_stock,
+        }
+      : {
+          ...initialAlertSettings,
+          telegram_bot_token: "",
+          discord_webhook_url: "",
+        }
+  );
+  const [activeTab, setActiveTab] = useState<SettingsTabKey>("general");
+
+  const handleSelectTab = (nextTab: SettingsTabKey) => {
+    if (nextTab === activeTab) return;
+    const crossingFormBoundary =
+      (activeTab === "alerts" && nextTab !== "alerts" && alertsDirty) ||
+      (activeTab !== "alerts" && nextTab === "alerts" && generalDirty);
+    if (crossingFormBoundary) {
+      setPendingTabSwitch(nextTab);
+      return;
+    }
+    setActiveTab(nextTab);
+  };
 
   const uploadBrandImage = async (
     assetKind: "logo" | "qr" | "favicon" | "og",
@@ -164,7 +245,12 @@ export function SettingsAdminClient({
     try {
       const preset =
         assetKind === "og" ? "banner" : assetKind === "qr" ? "card" : "icon";
-      const optimized = await optimizeImageForUpload(file, preset);
+      let optimized: { file: File; contentType: string };
+      try {
+        optimized = await optimizeImageForUpload(file, preset);
+      } catch {
+        optimized = { file, contentType: validation.contentType };
+      }
       const storagePath = buildSafeStoragePath(prefix, optimized.file.name);
       const { error } = await supabase.storage
         .from("public-media")
@@ -187,6 +273,7 @@ export function SettingsAdminClient({
       } = supabase.storage.from("public-media").getPublicUrl(storagePath);
 
       onSuccess(publicUrl);
+      setGeneralDirty(true);
       setFeedback({ type: "success", text: successMessage });
     } finally {
       setUploadingAsset(null);
@@ -207,28 +294,57 @@ export function SettingsAdminClient({
         logo_url: logoUrl.trim() || null,
         favicon_url: faviconUrl.trim() || null,
         og_image_url: ogImageUrl.trim() || null,
-        deposit_min_vnd: Number.isFinite(parsedMin) ? parsedMin : 0,
-        deposit_max_vnd: Number.isFinite(parsedMax) ? parsedMax : 0,
+        deposit_min_vnd: Number.isFinite(parsedMin)
+          ? parsedMin
+          : initialSettings.deposit_min_vnd,
+        deposit_max_vnd: Number.isFinite(parsedMax)
+          ? parsedMax
+          : initialSettings.deposit_max_vnd,
         maintenance_mode: maintenanceMode,
         maintenance_message: maintenanceMessage,
-        bank_info: {
-          ...bankInfo,
-          qr_image_url: bankInfo.qr_image_url?.trim() || null,
-        },
+        ...(isOwnerAdmin
+          ? {
+              topup_bonus_tiers: topupBonusTiers,
+              vip_tiers_enabled: vipTiersEnabled,
+              bank_info: {
+                ...bankInfo,
+                qr_image_url: bankInfo.qr_image_url?.trim() || null,
+              },
+            }
+          : {}),
         footer,
         policies,
       });
       setFeedback({ type: res.ok ? "success" : "error", text: res.message });
-      if (res.ok) router.refresh();
+      if (res.ok) {
+        setGeneralDirty(false);
+        router.refresh();
+      }
     });
   };
 
   const handleSaveAlerts = () => {
     setFeedback(null);
     startTransition(async () => {
-      const res = await savePrivateAlertSettingsAction(alertSettings);
+      const res = await savePrivateAlertSettingsAction({
+        ...alertSettings,
+        has_existing_telegram_token: hasExistingTelegramToken,
+        clear_telegram_bot_token: clearTelegramToken,
+        has_existing_discord_webhook: hasExistingDiscordWebhook,
+        clear_discord_webhook_url: clearDiscordWebhook,
+      });
       setFeedback({ type: res.ok ? "success" : "error", text: res.message });
-      if (res.ok) router.refresh();
+      if (res.ok) {
+        setAlertsDirty(false);
+        setClearTelegramToken(false);
+        setClearDiscordWebhook(false);
+        setAlertSettings((prev) => ({
+          ...prev,
+          telegram_bot_token: "",
+          discord_webhook_url: "",
+        }));
+        router.refresh();
+      }
     });
   };
 
@@ -237,19 +353,29 @@ export function SettingsAdminClient({
     startTransition(async () => {
       const res = await testAdminAlertAction({
         channel,
-        settings: alertSettings,
+        settings: {
+          ...alertSettings,
+          has_existing_telegram_token: hasExistingTelegramToken,
+          clear_telegram_bot_token: clearTelegramToken,
+          has_existing_discord_webhook: hasExistingDiscordWebhook,
+          clear_discord_webhook_url: clearDiscordWebhook,
+        },
       });
       setFeedback({ type: res.ok ? "success" : "error", text: res.message });
     });
   };
 
-  const SETTINGS_TABS = [
+  const SETTINGS_TABS: { key: SettingsTabKey; label: string }[] = [
     { key: "general", label: "1. Thương hiệu" },
-    { key: "payment", label: "2. Ngân hàng VietQR" },
+    ...(isOwnerAdmin
+      ? ([{ key: "payment", label: "2. Ngân hàng VietQR" }] as const)
+      : []),
     { key: "footer", label: "3. Chân trang" },
     { key: "policies", label: "4. Chính sách" },
-    { key: "alerts", label: "5. Bot Cảnh báo" },
-  ] as const;
+    ...(isOwnerAdmin
+      ? ([{ key: "alerts", label: "5. Bot Cảnh báo" }] as const)
+      : []),
+  ];
 
   return (
     <div className="space-y-6">
@@ -262,28 +388,7 @@ export function SettingsAdminClient({
         </p>
       </div>
 
-      {feedback && (
-        <div
-          role={feedback.type === "error" ? "alert" : "status"}
-          className={`flex items-center justify-between gap-3 rounded-xl border px-4 py-3 text-sm ${
-            feedback.type === "error"
-              ? "border-red-500/30 bg-red-500/10 text-red-200"
-              : "border-emerald-500/30 bg-emerald-500/10 text-emerald-200"
-          }`}
-        >
-          <span className="flex items-center gap-2">
-            <CheckCircle2 className="h-4 w-4 shrink-0" />
-            <span>{feedback.text}</span>
-          </span>
-          <button
-            type="button"
-            onClick={() => setFeedback(null)}
-            className="text-xs opacity-70 hover:opacity-100"
-          >
-            <X className="h-4 w-4" />
-          </button>
-        </div>
-      )}
+      <AdminFeedbackBanner feedback={feedback} onDismiss={() => setFeedback(null)} />
 
       <div className="sticky top-14 z-20 flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-white/[0.08] bg-[#121217]/95 px-3.5 py-2.5 text-xs shadow-lg shadow-black/40 backdrop-blur-md">
         <div
@@ -299,7 +404,7 @@ export function SettingsAdminClient({
                 type="button"
                 role="tab"
                 aria-selected={isSelected}
-                onClick={() => setActiveTab(tab.key)}
+                onClick={() => handleSelectTab(tab.key)}
                 className={`rounded-lg px-3 py-1.5 text-[11px] font-semibold transition ${
                   isSelected
                     ? "bg-[#8B5CF6]/20 text-white ring-1 ring-inset ring-[#8B5CF6]/45"
@@ -312,33 +417,41 @@ export function SettingsAdminClient({
           })}
         </div>
 
-        {activeTab === "alerts" ? (
-          <button
-            type="button"
-            disabled={isPending}
-            onClick={handleSaveAlerts}
-            className="inline-flex h-8 items-center gap-1.5 rounded-lg bg-[#8B5CF6] px-4 font-semibold text-white transition hover:brightness-110 disabled:opacity-50"
-          >
-            <Save className="h-3.5 w-3.5" />
-            <span>{isPending ? "Đang lưu..." : "Lưu Bot cảnh báo"}</span>
-          </button>
-        ) : (
-          <button
-            type="submit"
-            form="general-settings-form"
-            disabled={isPending}
-            className="inline-flex h-8 items-center gap-1.5 rounded-lg bg-[#8B5CF6] px-4 font-semibold text-white transition hover:brightness-110 disabled:opacity-50"
-          >
-            <Save className="h-3.5 w-3.5" />
-            <span>{isPending ? "Đang lưu..." : "Lưu cài đặt hệ thống"}</span>
-          </button>
-        )}
+        <div className="flex items-center gap-2">
+          {(activeTab === "alerts" ? alertsDirty : generalDirty) && (
+            <span className="rounded-full border border-amber-500/35 bg-amber-500/15 px-2.5 py-0.5 text-[10px] font-medium text-amber-200">
+              Chưa lưu thay đổi
+            </span>
+          )}
+          {activeTab === "alerts" && isOwnerAdmin ? (
+            <button
+              type="button"
+              disabled={isPending}
+              onClick={handleSaveAlerts}
+              className="inline-flex h-8 items-center gap-1.5 rounded-lg bg-[#8B5CF6] px-4 font-semibold text-white transition hover:brightness-110 disabled:opacity-50"
+            >
+              <Save className="h-3.5 w-3.5" />
+              <span>{isPending ? "Đang lưu..." : "Lưu Bot cảnh báo"}</span>
+            </button>
+          ) : (
+            <button
+              type="submit"
+              form="general-settings-form"
+              disabled={isPending}
+              className="inline-flex h-8 items-center gap-1.5 rounded-lg bg-[#8B5CF6] px-4 font-semibold text-white transition hover:brightness-110 disabled:opacity-50"
+            >
+              <Save className="h-3.5 w-3.5" />
+              <span>{isPending ? "Đang lưu..." : "Lưu cài đặt hệ thống"}</span>
+            </button>
+          )}
+        </div>
       </div>
 
       {/* General Settings & Policies Form */}
       <form
         id="general-settings-form"
         onSubmit={handleSubmit}
+        onChange={() => setGeneralDirty(true)}
         className="space-y-6 text-xs"
       >
 
@@ -631,17 +744,26 @@ export function SettingsAdminClient({
           </section>
         )}
 
-        {activeTab === "payment" && (
+        {activeTab === "payment" && isOwnerAdmin && (
           <div className="space-y-6">
             <div className="flex items-start gap-3 rounded-2xl border border-emerald-500/30 bg-emerald-500/10 p-4 text-xs text-emerald-100">
               <ShieldCheck className="mt-0.5 h-5 w-5 shrink-0 text-emerald-400" />
               <div>
                 <p className="font-bold text-emerald-200">
-                  Quy trình Nạp ví Duyệt thủ công qua VietQR kèm mã đơn
+                  Quy trình Nạp ví VietQR DB-First (Khóa quyền Chủ shop)
                 </p>
                 <p className="mt-0.5 leading-relaxed text-emerald-100/85">
-                  Khách tạo lệnh nạp trong trang Ví → quét mã VietQR gắn sẵn số tiền &amp; nội dung <span className="font-mono font-semibold text-white">HLOI XXXXXX</span> → Admin kiểm tra sao kê và bấm <strong>Duyệt cộng tiền</strong> tại Trung tâm Duyệt hoặc mục Nạp ví.
+                  Khách tạo lệnh nạp trong trang Ví → quét mã VietQR gắn sẵn số tiền &amp; mã nội dung <span className="font-mono font-semibold text-white">HLM + 9 số</span> → Tự động khớp qua Webhook Ngân hàng (nếu đã cấu hình biến môi trường) hoặc Admin bấm <strong>Duyệt cộng tiền</strong>.
                 </p>
+                {bankWebhookStatus && (
+                  <p className="mt-1.5 font-mono text-[11px] text-emerald-200">
+                    Trạng thái Webhook Ngân hàng:{" "}
+                    {bankWebhookStatus.configured
+                      ? `Đang bật (${bankWebhookStatus.providerSource})`
+                      : "Chưa cấu hình (đang chạy chế độ duyệt tay)"}{" "}
+                    · Endpoint: {bankWebhookStatus.webhookUrl}
+                  </p>
+                )}
               </div>
             </div>
 
@@ -924,6 +1046,125 @@ export function SettingsAdminClient({
             );
           })()}
             </section>
+
+            {/* Topup Bonus Tiers & VIP Loyalty Toggle (Owner Only) */}
+            <section className="space-y-4 rounded-2xl border border-white/[0.08] bg-[#121217] p-5 sm:p-6">
+              <div className="flex flex-wrap items-center justify-between gap-2 border-b border-white/[0.08] pb-3">
+                <div className="flex items-center gap-2">
+                  <Gift className="h-5 w-5 text-amber-300" />
+                  <div>
+                    <h2 className="text-base font-bold text-[#FAFAFA]">
+                      Thưởng Nạp Ví Khuyến Mãi &amp; Bậc Thành Viên VIP
+                    </h2>
+                    <p className="text-[11px] text-zinc-400">
+                      Tiền thưởng nạp được hạch toán riêng vào <span className="font-mono text-amber-200">bonus_balance</span> (dùng mua hàng, không cho rút tiền mặt).
+                    </p>
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  disabled={topupBonusTiers.length >= 6}
+                  onClick={() => {
+                    setGeneralDirty(true);
+                    setTopupBonusTiers((prev) => [
+                      ...prev,
+                      { min_amount: 100_000, bonus_percent: 5 },
+                    ]);
+                  }}
+                  className="inline-flex items-center gap-1 rounded-xl border border-amber-400/40 bg-amber-500/15 px-3 py-1.5 font-medium text-amber-200 hover:bg-amber-500/25 disabled:opacity-40"
+                >
+                  <Plus className="h-3.5 w-3.5" />
+                  <span>Thêm bậc thưởng nạp</span>
+                </button>
+              </div>
+
+              <label className="flex items-center gap-2 rounded-xl border border-white/10 bg-[#09090B] p-3 font-medium text-slate-200">
+                <input
+                  type="checkbox"
+                  checked={vipTiersEnabled}
+                  onChange={(e) => {
+                    setGeneralDirty(true);
+                    setVipTiersEnabled(e.target.checked);
+                  }}
+                />
+                <span>
+                  Bật huy hiệu &amp; quyền lợi bậc thành viên VIP theo tổng chi tiêu tích lũy
+                </span>
+              </label>
+
+              {topupBonusTiers.length === 0 ? (
+                <p className="text-[11px] text-slate-400">
+                  Hiện chưa bật bậc thưởng nạp tự động. Nhấn &ldquo;Thêm bậc thưởng nạp&rdquo; để khuyến khích khách nạp gói lớn.
+                </p>
+              ) : (
+                <div className="space-y-2.5">
+                  {topupBonusTiers.map((tier, idx) => (
+                    <div
+                      key={idx}
+                      className="flex flex-wrap items-center gap-2 rounded-xl border border-white/10 bg-[#09090B] p-3"
+                    >
+                      <span className="text-slate-300">Nạp từ</span>
+                      <input
+                        type="number"
+                        min={10000}
+                        step={10000}
+                        value={tier.min_amount}
+                        onChange={(e) => {
+                          const val = Number.parseInt(e.target.value, 10);
+                          setGeneralDirty(true);
+                          setTopupBonusTiers((prev) =>
+                            prev.map((row, i) =>
+                              i === idx
+                                ? {
+                                    ...row,
+                                    min_amount: Number.isFinite(val) ? val : 10000,
+                                  }
+                                : row
+                            )
+                          );
+                        }}
+                        className="w-36 rounded-lg border border-white/10 bg-[#121217] px-3 py-1.5 font-mono text-[#FAFAFA]"
+                      />
+                      <span className="text-slate-300">₫ → Tặng thêm</span>
+                      <input
+                        type="number"
+                        min={1}
+                        max={50}
+                        value={tier.bonus_percent}
+                        onChange={(e) => {
+                          const val = Number.parseInt(e.target.value, 10);
+                          setGeneralDirty(true);
+                          setTopupBonusTiers((prev) =>
+                            prev.map((row, i) =>
+                              i === idx
+                                ? {
+                                    ...row,
+                                    bonus_percent: Number.isFinite(val) ? val : 1,
+                                  }
+                                : row
+                            )
+                          );
+                        }}
+                        className="w-20 rounded-lg border border-white/10 bg-[#121217] px-3 py-1.5 font-mono text-amber-200"
+                      />
+                      <span className="text-slate-300">% vào Ví thưởng</span>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setGeneralDirty(true);
+                          setTopupBonusTiers((prev) =>
+                            prev.filter((_, i) => i !== idx)
+                          );
+                        }}
+                        className="ml-auto rounded-lg border border-red-500/30 bg-red-500/10 px-2.5 py-1 text-red-300 hover:bg-red-500/20"
+                      >
+                        Xóa
+                      </button>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </section>
           </div>
         )}
 
@@ -1134,8 +1375,11 @@ export function SettingsAdminClient({
         )}
       </form>
 
-      {activeTab === "alerts" && (
-        <div className="space-y-6 text-xs">
+      {activeTab === "alerts" && isOwnerAdmin && (
+        <div
+          onChange={() => setAlertsDirty(true)}
+          className="space-y-6 text-xs"
+        >
           {/* Private Telegram / Discord Alerts */}
           <section className="space-y-4 rounded-2xl border border-white/[0.08] bg-[#121217] p-5 sm:p-6">
             <div className="flex flex-wrap items-center justify-between gap-2 border-b border-white/[0.08] pb-3">
@@ -1143,10 +1387,10 @@ export function SettingsAdminClient({
                 <Bell className="h-5 w-5 text-[#8B5CF6]" />
                 <div>
                   <h2 className="text-base font-bold text-[#FAFAFA]">
-                    Cảnh báo Telegram Bot &amp; Discord Webhook (Bảo mật Server)
+                    Cảnh báo Telegram Bot &amp; Discord Webhook (Chỉ Chủ shop · Che kín khóa)
                   </h2>
                   <p className="text-[11px] text-zinc-400">
-                    Token và Webhook URL được lưu riêng trong bảng bảo mật admin_private_settings, không bao giờ gửi ra storefront công khai.
+                    Token và Webhook URL được cất riêng trên Server, không bao giờ trả chuỗi gốc xuống trình duyệt. Để trống ô nhập nếu muốn giữ nguyên khóa cũ.
                   </p>
                 </div>
               </div>
@@ -1168,12 +1412,13 @@ export function SettingsAdminClient({
                     <input
                       type="checkbox"
                       checked={alertSettings.telegram_enabled}
-                      onChange={(e) =>
+                      onChange={(e) => {
+                        setAlertsDirty(true);
                         setAlertSettings((prev) => ({
                           ...prev,
                           telegram_enabled: e.target.checked,
-                        }))
-                      }
+                        }));
+                      }}
                     />
                     <span>Bật Telegram Bot Alert</span>
                   </label>
@@ -1189,21 +1434,48 @@ export function SettingsAdminClient({
                 </div>
 
                 <div className="space-y-1">
-                  <label className="block font-medium text-slate-200">
-                    Bot Token (@BotFather)
-                  </label>
+                  <div className="flex items-center justify-between gap-2">
+                    <label className="block font-medium text-slate-200">
+                      Bot Token (@BotFather)
+                    </label>
+                    {hasExistingTelegramToken && !clearTelegramToken && (
+                      <span className="rounded border border-emerald-500/30 bg-emerald-500/10 px-2 py-0.5 font-mono text-[10px] text-emerald-300">
+                        Đã lưu: {maskedTelegramPlaceholder}
+                      </span>
+                    )}
+                  </div>
                   <input
                     type="password"
+                    autoComplete="new-password"
                     value={alertSettings.telegram_bot_token}
-                    onChange={(e) =>
+                    onChange={(e) => {
+                      setAlertsDirty(true);
+                      if (e.target.value) setClearTelegramToken(false);
                       setAlertSettings((prev) => ({
                         ...prev,
                         telegram_bot_token: e.target.value,
-                      }))
+                      }));
+                    }}
+                    placeholder={
+                      hasExistingTelegramToken && !clearTelegramToken
+                        ? "Để trống để giữ nguyên Token hiện tại, hoặc dán Token mới..."
+                        : "123456789:ABCdefGHIjklMNO..."
                     }
-                    placeholder="123456789:ABCdefGHIjklMNO..."
                     className="w-full rounded-xl border border-white/10 bg-[#121217] px-3 py-2 font-mono text-[#FAFAFA]"
                   />
+                  {hasExistingTelegramToken && (
+                    <label className="inline-flex items-center gap-1.5 pt-1 text-[11px] text-rose-300">
+                      <input
+                        type="checkbox"
+                        checked={clearTelegramToken}
+                        onChange={(e) => {
+                          setAlertsDirty(true);
+                          setClearTelegramToken(e.target.checked);
+                        }}
+                      />
+                      <span>Xóa Bot Token đã lưu trên máy chủ khi bấm Lưu</span>
+                    </label>
+                  )}
                 </div>
 
                 <div className="space-y-1">
@@ -1213,12 +1485,13 @@ export function SettingsAdminClient({
                   <input
                     type="text"
                     value={alertSettings.telegram_chat_id}
-                    onChange={(e) =>
+                    onChange={(e) => {
+                      setAlertsDirty(true);
                       setAlertSettings((prev) => ({
                         ...prev,
                         telegram_chat_id: e.target.value,
-                      }))
-                    }
+                      }));
+                    }}
                     placeholder="-1001234567890"
                     className="w-full rounded-xl border border-white/10 bg-[#121217] px-3 py-2 font-mono text-[#FAFAFA]"
                   />
@@ -1231,12 +1504,13 @@ export function SettingsAdminClient({
                     <input
                       type="checkbox"
                       checked={alertSettings.discord_enabled}
-                      onChange={(e) =>
+                      onChange={(e) => {
+                        setAlertsDirty(true);
                         setAlertSettings((prev) => ({
                           ...prev,
                           discord_enabled: e.target.checked,
-                        }))
-                      }
+                        }));
+                      }}
                     />
                     <span>Bật Discord Webhook Alert</span>
                   </label>
@@ -1252,21 +1526,51 @@ export function SettingsAdminClient({
                 </div>
 
                 <div className="space-y-1">
-                  <label className="block font-medium text-slate-200">
-                    Discord Webhook URL (https://discord.com/api/webhooks/...)
-                  </label>
+                  <div className="flex items-center justify-between gap-2">
+                    <label className="block font-medium text-slate-200">
+                      Discord Webhook URL
+                    </label>
+                    {hasExistingDiscordWebhook && !clearDiscordWebhook && (
+                      <span
+                        title={maskedDiscordPlaceholder}
+                        className="max-w-[220px] truncate rounded border border-emerald-500/30 bg-emerald-500/10 px-2 py-0.5 font-mono text-[10px] text-emerald-300"
+                      >
+                        Đã lưu: {maskedDiscordPlaceholder}
+                      </span>
+                    )}
+                  </div>
                   <input
                     type="password"
+                    autoComplete="new-password"
                     value={alertSettings.discord_webhook_url}
-                    onChange={(e) =>
+                    onChange={(e) => {
+                      setAlertsDirty(true);
+                      if (e.target.value) setClearDiscordWebhook(false);
                       setAlertSettings((prev) => ({
                         ...prev,
                         discord_webhook_url: e.target.value,
-                      }))
+                      }));
+                    }}
+                    placeholder={
+                      hasExistingDiscordWebhook && !clearDiscordWebhook
+                        ? "Để trống để giữ nguyên Webhook đã lưu, hoặc dán URL mới..."
+                        : "https://discord.com/api/webhooks/..."
                     }
-                    placeholder="https://discord.com/api/webhooks/..."
                     className="w-full rounded-xl border border-white/10 bg-[#121217] px-3 py-2 font-mono text-[#FAFAFA]"
                   />
+                  {hasExistingDiscordWebhook && (
+                    <label className="inline-flex items-center gap-1.5 pt-1 text-[11px] text-rose-300">
+                      <input
+                        type="checkbox"
+                        checked={clearDiscordWebhook}
+                        onChange={(e) => {
+                          setAlertsDirty(true);
+                          setClearDiscordWebhook(e.target.checked);
+                        }}
+                      />
+                      <span>Xóa Discord Webhook đã lưu trên máy chủ khi bấm Lưu</span>
+                    </label>
+                  )}
                 </div>
               </div>
             </div>
@@ -1328,6 +1632,22 @@ export function SettingsAdminClient({
           </section>
         </div>
       )}
+
+      <AdminConfirmDialog
+        open={Boolean(pendingTabSwitch)}
+        onClose={() => setPendingTabSwitch(null)}
+        onConfirm={() => {
+          if (pendingTabSwitch) {
+            setActiveTab(pendingTabSwitch);
+            setPendingTabSwitch(null);
+          }
+        }}
+        title="Chưa lưu thay đổi ở phân khu hiện tại"
+        description="Bạn có thay đổi chưa bấm nút Lưu. Chuyển sang phân khu khác sẽ chưa tự động lưu các mục vừa sửa — bạn vẫn muốn chuyển tab?"
+        confirmLabel="Vẫn chuyển tab"
+        cancelLabel="Ở lại để bấm Lưu"
+        tone="warning"
+      />
     </div>
   );
 }

@@ -1,6 +1,7 @@
 "use client";
 
 import {
+  AlertTriangle,
   Check,
   Copy,
   Download,
@@ -11,11 +12,17 @@ import {
   FileText,
   Image as ImageIcon,
   KeyRound,
+  Loader2,
+  RotateCcw,
   Wrench,
 } from "lucide-react";
-import { useState } from "react";
+import Link from "next/link";
+import { useState, useTransition } from "react";
+import { resetOrderKeyHwidAction } from "@/app/(member)/orders/[code]/actions";
+import { DeliveryImageLightbox } from "@/components/member/DeliveryImageLightbox";
+import { LiveTotpBadge } from "@/components/member/LiveTotpBadge";
 import { TactileCopyIcon } from "@/components/motion/MotionPrimitives";
-import type { OrderKeyRow } from "@/lib/supabase/types";
+import type { OrderKeyRow, OrderStatus } from "@/lib/supabase/types";
 import { parseStructuredCredential } from "@/lib/utils/credential-format";
 import {
   classifySingleDeliveredItem,
@@ -23,6 +30,7 @@ import {
 } from "@/lib/utils/delivery-payload";
 
 export interface OrderDeliveryVaultEntry {
+  orderId?: string;
   orderCode: string;
   productName: string;
   variantLabel: string | null;
@@ -31,14 +39,22 @@ export interface OrderDeliveryVaultEntry {
   adminDeliveryNote: string | null;
   serviceInputs: Array<[string, string]>;
   keys: OrderKeyRow[];
+  customerNote?: string | null;
+  couponCode?: string | null;
+  discountAmount?: number | null;
+  batchCode?: string | null;
+  refundReason?: string | null;
+  status?: OrderStatus;
+  hwidLockEnabled?: boolean;
 }
 
 function triggerTextDownload(filename: string, content: string) {
+  const safeName = filename.replace(/[^A-Za-z0-9._-]/g, "_") || "keys.txt";
   const blob = new Blob([content], { type: "text/plain;charset=utf-8" });
   const url = URL.createObjectURL(blob);
   const anchor = document.createElement("a");
   anchor.href = url;
-  anchor.download = filename;
+  anchor.download = safeName;
   document.body.appendChild(anchor);
   anchor.click();
   anchor.remove();
@@ -54,11 +70,25 @@ export function buildOrderTxtContent(entries: OrderDeliveryVaultEntry[]): string
   ];
 
   for (const entry of entries) {
+    const batchSuffix = entry.batchCode ? ` | Lo: ${entry.batchCode}` : "";
+    const couponSuffix =
+      entry.couponCode && (entry.discountAmount ?? 0) > 0
+        ? ` | Ma giam gia: ${entry.couponCode} (-${(entry.discountAmount ?? 0).toLocaleString("vi-VN")} ₫)`
+        : "";
     lines.push(
-      `Don hang: ${entry.orderCode} | San pham: ${entry.productName}${entry.variantLabel ? ` (${entry.variantLabel})` : ""} | SL: ${entry.quantity}`
+      `Don hang: ${entry.orderCode} | San pham: ${entry.productName}${entry.variantLabel ? ` (${entry.variantLabel})` : ""} | SL: ${entry.quantity}${batchSuffix}${couponSuffix}`
     );
+    if (entry.serviceInputs.length > 0) {
+      lines.push("  Thong tin dich vu da gui:");
+      for (const [label, value] of entry.serviceInputs) {
+        lines.push(`    - ${label}: ${value}`);
+      }
+    }
+    if (entry.customerNote && entry.customerNote.trim()) {
+      lines.push(`  Ghi chu khach hang: ${entry.customerNote.trim()}`);
+    }
     if (entry.downloadUrl) {
-      lines.push(`Link tai / Loader: ${entry.downloadUrl}`);
+      lines.push(`  Link tai / Loader: ${entry.downloadUrl}`);
     }
     if (entry.keys.length > 0) {
       entry.keys.forEach((k, idx) => {
@@ -82,6 +112,9 @@ export function buildOrderTxtContent(entries: OrderDeliveryVaultEntry[]): string
         lines.push(`  Tep (${f.name}): ${f.url}`);
       });
     }
+    if (entry.status === "refunded" && entry.refundReason) {
+      lines.push(`  Ly do hoan tien: ${entry.refundReason}`);
+    }
     lines.push("");
   }
 
@@ -94,7 +127,9 @@ export function BulkOrderKeysDownloadButton({
   entries: OrderDeliveryVaultEntry[];
 }) {
   const withDeliverables = entries.filter(
-    (item) => item.keys.length > 0 || Boolean(item.adminDeliveryNote)
+    (item) =>
+      (item.status === undefined || item.status === "completed") &&
+      (item.keys.length > 0 || Boolean(item.adminDeliveryNote))
   );
   if (withDeliverables.length === 0) return null;
 
@@ -108,7 +143,7 @@ export function BulkOrderKeysDownloadButton({
           buildOrderTxtContent(withDeliverables)
         );
       }}
-      className="inline-flex min-h-9 items-center gap-1.5 rounded-xl border border-emerald-500/35 bg-emerald-500/15 px-3 py-1.5 text-xs font-semibold text-emerald-200 transition hover:bg-emerald-500/25 active:scale-[0.98]"
+      className="inline-flex min-h-10 items-center gap-1.5 rounded-xl border border-emerald-500/35 bg-emerald-500/15 px-3.5 py-2 text-xs font-semibold text-emerald-200 transition hover:bg-emerald-500/25 active:scale-[0.98]"
     >
       <FileDown className="h-3.5 w-3.5" aria-hidden="true" />
       <span>Tải tất cả key (.TXT)</span>
@@ -125,11 +160,30 @@ export function OrderInlineDeliveryPanel({
   const [revealedSecrets, setRevealedSecrets] = useState<Set<string>>(
     () => new Set()
   );
+  const [lightboxState, setLightboxState] = useState<{
+    images: string[];
+    index: number;
+  } | null>(null);
+  const [hwidFeedback, setHwidFeedback] = useState<{
+    keyId: string;
+    ok: boolean;
+    message: string;
+  } | null>(null);
+  const [resettingKeyId, setResettingKeyId] = useState<string | null>(null);
+  const [isResettingHwid, startResetHwidTransition] = useTransition();
+
+  const isCompleted =
+    entry.status === undefined || entry.status === "completed";
+  const safeKeys = isCompleted
+    ? entry.keys.filter((k) => k.status !== "revoked")
+    : [];
+  const safeDownloadUrl = isCompleted ? entry.downloadUrl : null;
+  const safeDeliveryNote = isCompleted ? entry.adminDeliveryNote : null;
 
   const hasContent =
-    entry.keys.length > 0 ||
-    Boolean(entry.downloadUrl) ||
-    Boolean(entry.adminDeliveryNote) ||
+    safeKeys.length > 0 ||
+    Boolean(safeDownloadUrl) ||
+    Boolean(safeDeliveryNote) ||
     entry.serviceInputs.length > 0;
 
   if (!hasContent) return null;
@@ -158,6 +212,28 @@ export function OrderInlineDeliveryPanel({
     });
   }
 
+  function handleResetHwid(keyId: string) {
+    if (!entry.orderId || isResettingHwid) return;
+    setHwidFeedback(null);
+    setResettingKeyId(keyId);
+    startResetHwidTransition(async () => {
+      try {
+        const res = await resetOrderKeyHwidAction({
+          orderId: entry.orderId!,
+          keyId,
+          orderCode: entry.orderCode,
+        });
+        setHwidFeedback({
+          keyId,
+          ok: res.ok,
+          message: res.message,
+        });
+      } finally {
+        setResettingKeyId(null);
+      }
+    });
+  }
+
   return (
     <div
       data-testid={`order-inline-keys-${entry.orderCode}`}
@@ -171,17 +247,20 @@ export function OrderInlineDeliveryPanel({
         <span className="inline-flex items-center gap-1.5 font-semibold text-emerald-300">
           <KeyRound className="h-3.5 w-3.5" aria-hidden="true" />
           <span>
-            Key &amp; Tài nguyên đã giao ({entry.keys.length > 0 ? `${entry.keys.length} mục` : "Thông tin bàn giao"})
+            {isCompleted
+              ? `Key & Tài nguyên đã giao (${safeKeys.length > 0 ? `${safeKeys.length} mục` : "Thông tin bàn giao"})`
+              : "Thông tin dịch vụ đã gửi"}
           </span>
         </span>
 
         <div className="flex flex-wrap items-center gap-1.5">
-          {entry.downloadUrl && (
+          {safeDownloadUrl && (
             <a
-              href={entry.downloadUrl}
+              href={safeDownloadUrl}
               target="_blank"
               rel="noopener noreferrer"
-              className="inline-flex items-center gap-1 rounded-lg border border-cyan-500/35 bg-cyan-500/15 px-2.5 py-1 text-[11px] font-semibold text-cyan-200 transition hover:bg-cyan-500/25"
+              referrerPolicy="no-referrer"
+              className="inline-flex min-h-9 items-center gap-1 rounded-lg border border-cyan-500/35 bg-cyan-500/15 px-2.5 py-1.5 text-[11px] font-semibold text-cyan-200 transition hover:bg-cyan-500/25"
             >
               <Download className="h-3 w-3" aria-hidden="true" />
               <span>Tải Loader</span>
@@ -189,16 +268,23 @@ export function OrderInlineDeliveryPanel({
             </a>
           )}
 
-          {(entry.keys.length > 0 || entry.adminDeliveryNote) && (
+          {(safeKeys.length > 0 || safeDeliveryNote) && (
             <button
               type="button"
               onClick={() =>
                 triggerTextDownload(
                   `${entry.orderCode.toLowerCase()}-keys.txt`,
-                  buildOrderTxtContent([entry])
+                  buildOrderTxtContent([
+                    {
+                      ...entry,
+                      keys: safeKeys,
+                      downloadUrl: safeDownloadUrl,
+                      adminDeliveryNote: safeDeliveryNote,
+                    },
+                  ])
                 )
               }
-              className="inline-flex items-center gap-1 rounded-lg border border-white/10 bg-[var(--bg-secondary)] px-2.5 py-1 text-[11px] font-medium text-slate-200 transition hover:border-white/25"
+              className="inline-flex min-h-9 items-center gap-1 rounded-lg border border-white/10 bg-[var(--bg-secondary)] px-2.5 py-1.5 text-[11px] font-medium text-slate-200 transition hover:border-white/25"
             >
               <FileDown className="h-3 w-3 text-emerald-300" aria-hidden="true" />
               <span>Tải .TXT</span>
@@ -214,9 +300,9 @@ export function OrderInlineDeliveryPanel({
             <span>Thông tin dịch vụ đã gửi</span>
           </p>
           <dl className="grid gap-1.5 sm:grid-cols-2">
-            {entry.serviceInputs.map(([label, value]) => (
+            {entry.serviceInputs.map(([label, value], sIdx) => (
               <div
-                key={label}
+                key={`${label}-${sIdx}`}
                 className="rounded border border-white/10 bg-[var(--bg-secondary)] px-2 py-1"
               >
                 <dt className="text-[10px] text-slate-400">{label}</dt>
@@ -229,10 +315,13 @@ export function OrderInlineDeliveryPanel({
         </div>
       )}
 
-      {entry.keys.length > 0 && (
+      {safeKeys.length > 0 && (
         <div className="space-y-2">
-          {entry.keys.map((item, idx) => {
+          {safeKeys.map((item, idx) => {
             const single = classifySingleDeliveredItem(item.key_value);
+            const warrantyHref = entry.orderId
+              ? `/tickets?orderId=${encodeURIComponent(entry.orderId)}&orderCode=${encodeURIComponent(entry.orderCode)}&keyId=${encodeURIComponent(item.key_id)}&keyIndex=${idx + 1}&intent=warranty`
+              : null;
 
             if (single.kind === "image") {
               return (
@@ -246,37 +335,48 @@ export function OrderInlineDeliveryPanel({
                       <span>Ảnh bàn giao #{idx + 1}</span>
                     </span>
                     <div className="flex items-center gap-1.5">
-                      <a
-                        href={single.value}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        className="inline-flex items-center gap-1 rounded-md border border-white/10 bg-[var(--bg-primary)] px-2 py-1 text-[11px] text-slate-200 hover:border-cyan-400/50"
+                      <button
+                        type="button"
+                        onClick={() =>
+                          setLightboxState({
+                            images: [single.value],
+                            index: 0,
+                          })
+                        }
+                        className="inline-flex min-h-8 items-center gap-1 rounded-md border border-white/10 bg-[var(--bg-primary)] px-2.5 py-1 text-[11px] text-slate-200 hover:border-cyan-400/50"
                       >
-                        <ExternalLink className="h-3 w-3" aria-hidden="true" />
-                        <span>Mở ảnh</span>
-                      </a>
+                        <Eye className="h-3 w-3" aria-hidden="true" />
+                        <span>Phóng to</span>
+                      </button>
                       <button
                         type="button"
                         onClick={() => void handleCopy(single.value, item.key_id)}
-                        className="inline-flex items-center gap-1 rounded-md border border-white/10 bg-[var(--bg-primary)] px-2 py-1 text-[11px] text-slate-200 hover:border-[var(--accent-primary)]/50"
+                        className="inline-flex min-h-8 items-center gap-1 rounded-md border border-white/10 bg-[var(--bg-primary)] px-2.5 py-1 text-[11px] text-slate-200 hover:border-[var(--accent-primary)]/50"
                       >
                         {copiedId === item.key_id ? "Đã chép link" : "Copy link"}
                       </button>
                     </div>
                   </div>
-                  <a
-                    href={single.value}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="block max-w-xs overflow-hidden rounded-lg border border-white/10 bg-black/40"
+                  <button
+                    type="button"
+                    onClick={() =>
+                      setLightboxState({
+                        images: [single.value],
+                        index: 0,
+                      })
+                    }
+                    className="block max-w-xs overflow-hidden rounded-lg border border-white/10 bg-black/40 text-left"
                   >
                     {/* eslint-disable-next-line @next/next/no-img-element */}
                     <img
                       src={single.value}
                       alt={`Ảnh bàn giao ${idx + 1}`}
+                      loading="lazy"
+                      decoding="async"
+                      referrerPolicy="no-referrer"
                       className="max-h-48 w-full object-contain"
                     />
-                  </a>
+                  </button>
                 </div>
               );
             }
@@ -288,7 +388,7 @@ export function OrderInlineDeliveryPanel({
                   className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-emerald-500/25 bg-[var(--bg-secondary)] px-3 py-2"
                 >
                   <div className="min-w-0 flex-1">
-                    <span className="mr-2 font-mono text-[10px] text-slate-500">
+                    <span className="mr-2 font-mono text-[10px] text-slate-400">
                       #{idx + 1}
                     </span>
                     <span className="break-all font-mono font-semibold text-emerald-200">
@@ -300,8 +400,9 @@ export function OrderInlineDeliveryPanel({
                       href={single.value}
                       target="_blank"
                       rel="noopener noreferrer"
+                      referrerPolicy="no-referrer"
                       download={single.fileName}
-                      className="inline-flex items-center gap-1 rounded-lg border border-emerald-500/35 bg-emerald-500/15 px-2.5 py-1 text-[11px] font-semibold text-emerald-200 hover:bg-emerald-500/25"
+                      className="inline-flex min-h-9 items-center gap-1 rounded-lg border border-emerald-500/35 bg-emerald-500/15 px-2.5 py-1 text-[11px] font-semibold text-emerald-200 hover:bg-emerald-500/25"
                     >
                       <Download className="h-3 w-3" aria-hidden="true" />
                       <span>Tải tệp</span>
@@ -309,7 +410,7 @@ export function OrderInlineDeliveryPanel({
                     <button
                       type="button"
                       onClick={() => void handleCopy(single.value, item.key_id)}
-                      className="inline-flex items-center gap-1 rounded-lg border border-white/10 bg-[var(--bg-primary)] px-2 py-1 text-[11px] text-zinc-200"
+                      className="inline-flex min-h-9 items-center gap-1 rounded-lg border border-white/10 bg-[var(--bg-primary)] px-2.5 py-1 text-[11px] text-zinc-200"
                     >
                       {copiedId === item.key_id ? "Đã chép" : "Copy"}
                     </button>
@@ -323,33 +424,75 @@ export function OrderInlineDeliveryPanel({
               return (
                 <div
                   key={item.key_id}
-                  className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-white/10 bg-[var(--bg-secondary)] px-3 py-2"
+                  className="space-y-1.5 rounded-lg border border-white/10 bg-[var(--bg-secondary)] px-3 py-2"
                 >
-                  <div className="min-w-0 flex-1">
-                    <span className="mr-2 font-mono text-[10px] text-slate-500">
-                      #{idx + 1}
-                    </span>
-                    <span className="select-all break-all font-mono font-semibold text-emerald-300">
-                      {item.key_value}
-                    </span>
-                  </div>
-                  <button
-                    type="button"
-                    onClick={() => void handleCopy(item.key_value, item.key_id)}
-                    className="inline-flex items-center gap-1 rounded-lg border border-white/10 bg-[var(--bg-primary)] px-2.5 py-1 text-[11px] font-medium text-zinc-200 hover:border-[var(--accent-primary)]/50 active:scale-[0.98]"
-                  >
-                    <TactileCopyIcon
-                      copied={copiedId === item.key_id}
-                      idleIcon={<Copy className="h-3 w-3" aria-hidden="true" />}
-                      copiedIcon={
-                        <Check
-                          className="h-3 w-3 text-emerald-400"
-                          aria-hidden="true"
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <div className="min-w-0 flex-1">
+                      <span className="mr-2 font-mono text-[10px] text-slate-400">
+                        #{idx + 1}
+                      </span>
+                      <span className="select-all break-all font-mono font-semibold text-emerald-300">
+                        {item.key_value}
+                      </span>
+                    </div>
+                    <div className="flex flex-wrap items-center gap-1.5">
+                      <button
+                        type="button"
+                        onClick={() => void handleCopy(item.key_value, item.key_id)}
+                        className="inline-flex min-h-9 items-center gap-1 rounded-lg border border-white/10 bg-[var(--bg-primary)] px-2.5 py-1.5 text-[11px] font-medium text-zinc-200 hover:border-[var(--accent-primary)]/50 active:scale-[0.98]"
+                      >
+                        <TactileCopyIcon
+                          copied={copiedId === item.key_id}
+                          idleIcon={<Copy className="h-3 w-3" aria-hidden="true" />}
+                          copiedIcon={
+                            <Check
+                              className="h-3 w-3 text-emerald-400"
+                              aria-hidden="true"
+                            />
+                          }
                         />
-                      }
-                    />
-                    <span>{copiedId === item.key_id ? "Đã chép" : "Sao chép"}</span>
-                  </button>
+                        <span>
+                          {copiedId === item.key_id ? "Đã chép" : "Sao chép"}
+                        </span>
+                      </button>
+
+                      {entry.orderId && entry.hwidLockEnabled && (
+                        <button
+                          type="button"
+                          disabled={isResettingHwid}
+                          onClick={() => handleResetHwid(item.key_id)}
+                          className="inline-flex min-h-9 items-center gap-1 rounded-lg border border-cyan-500/35 bg-cyan-500/10 px-2.5 py-1.5 text-[11px] font-medium text-cyan-200 hover:bg-cyan-500/20 disabled:opacity-50"
+                        >
+                          {resettingKeyId === item.key_id ? (
+                            <Loader2 className="h-3 w-3 animate-spin" />
+                          ) : (
+                            <RotateCcw className="h-3 w-3" aria-hidden="true" />
+                          )}
+                          <span>Reset HWID</span>
+                        </button>
+                      )}
+
+                      {warrantyHref && (
+                        <Link
+                          href={warrantyHref}
+                          className="inline-flex min-h-9 items-center gap-1 rounded-lg border border-amber-500/30 bg-amber-500/10 px-2.5 py-1.5 text-[11px] font-medium text-amber-200 hover:border-amber-400/50"
+                        >
+                          <AlertTriangle className="h-3 w-3" aria-hidden="true" />
+                          <span>Bảo hành</span>
+                        </Link>
+                      )}
+                    </div>
+                  </div>
+                  {hwidFeedback && hwidFeedback.keyId === item.key_id && (
+                    <p
+                      role={hwidFeedback.ok ? "status" : "alert"}
+                      className={`text-[11px] font-medium ${
+                        hwidFeedback.ok ? "text-emerald-300" : "text-rose-300"
+                      }`}
+                    >
+                      {hwidFeedback.message}
+                    </p>
+                  )}
                 </div>
               );
             }
@@ -357,34 +500,45 @@ export function OrderInlineDeliveryPanel({
             return (
               <div
                 key={item.key_id}
-                className="space-y-1.5 rounded-lg border border-emerald-500/20 bg-[var(--bg-secondary)] p-2.5"
+                className="space-y-2 rounded-lg border border-emerald-500/20 bg-[var(--bg-secondary)] p-2.5"
               >
-                <div className="flex items-center justify-between gap-2">
+                <div className="flex flex-wrap items-center justify-between gap-2">
                   <span className="font-mono text-[11px] font-semibold text-emerald-300">
                     Tài khoản / Gói #{idx + 1}
                   </span>
-                  <button
-                    type="button"
-                    onClick={() =>
-                      void handleCopy(item.key_value, `${item.key_id}-all`)
-                    }
-                    className="inline-flex items-center gap-1 rounded-md border border-white/10 bg-[var(--bg-primary)] px-2 py-0.5 text-[11px] text-slate-200 hover:border-white/25"
-                  >
-                    {copiedId === `${item.key_id}-all` ? (
-                      <>
-                        <Check
-                          className="h-3 w-3 text-emerald-400"
-                          aria-hidden="true"
-                        />
-                        <span>Đã chép chuỗi</span>
-                      </>
-                    ) : (
-                      <>
-                        <Copy className="h-3 w-3" aria-hidden="true" />
-                        <span>Copy nguyên dòng</span>
-                      </>
+                  <div className="flex flex-wrap items-center gap-1.5">
+                    <button
+                      type="button"
+                      onClick={() =>
+                        void handleCopy(item.key_value, `${item.key_id}-all`)
+                      }
+                      className="inline-flex min-h-8 items-center gap-1 rounded-md border border-white/10 bg-[var(--bg-primary)] px-2.5 py-1 text-[11px] text-slate-200 hover:border-white/25"
+                    >
+                      {copiedId === `${item.key_id}-all` ? (
+                        <>
+                          <Check
+                            className="h-3 w-3 text-emerald-400"
+                            aria-hidden="true"
+                          />
+                          <span>Đã chép chuỗi</span>
+                        </>
+                      ) : (
+                        <>
+                          <Copy className="h-3 w-3" aria-hidden="true" />
+                          <span>Copy nguyên dòng</span>
+                        </>
+                      )}
+                    </button>
+                    {warrantyHref && (
+                      <Link
+                        href={warrantyHref}
+                        className="inline-flex min-h-8 items-center gap-1 rounded-md border border-amber-500/30 bg-amber-500/10 px-2.5 py-1 text-[11px] font-medium text-amber-200 hover:border-amber-400/50"
+                      >
+                        <AlertTriangle className="h-3 w-3" aria-hidden="true" />
+                        <span>Bảo hành</span>
+                      </Link>
                     )}
-                  </button>
+                  </div>
                 </div>
 
                 <div className="grid gap-1.5 sm:grid-cols-2">
@@ -394,51 +548,60 @@ export function OrderInlineDeliveryPanel({
                     return (
                       <div
                         key={secretKey}
-                        className="flex items-center justify-between gap-2 rounded border border-white/10 bg-[var(--bg-primary)] px-2.5 py-1.5"
+                        className="space-y-1 rounded border border-white/10 bg-[var(--bg-primary)] px-2.5 py-2"
                       >
-                        <div className="min-w-0 flex-1">
-                          <p className="text-[10px] text-slate-400">
-                            {field.label}
-                          </p>
-                          <p className="truncate font-mono text-[11px] font-semibold text-white">
-                            {field.isSecret && !isRevealed
-                              ? "•".repeat(Math.min(12, field.value.length))
-                              : field.value}
-                          </p>
-                        </div>
-                        <div className="flex shrink-0 items-center gap-1">
-                          {field.isSecret && (
+                        <div className="flex items-center justify-between gap-2">
+                          <div className="min-w-0 flex-1">
+                            <p className="text-[10px] text-slate-400">
+                              {field.label}
+                            </p>
+                            <p className="truncate font-mono text-[11px] font-semibold text-white">
+                              {field.isSecret && !isRevealed
+                                ? "•".repeat(Math.min(12, field.value.length))
+                                : field.value}
+                            </p>
+                          </div>
+                          <div className="flex shrink-0 items-center gap-1">
+                            {field.isSecret && (
+                              <button
+                                type="button"
+                                onClick={() => toggleSecret(secretKey)}
+                                aria-label={
+                                  isRevealed
+                                    ? `Ẩn ${field.label}`
+                                    : `Hiện ${field.label}`
+                                }
+                                className="inline-flex h-9 w-9 items-center justify-center rounded-lg text-slate-400 hover:bg-white/10 hover:text-white"
+                              >
+                                {isRevealed ? (
+                                  <EyeOff className="h-3.5 w-3.5" aria-hidden="true" />
+                                ) : (
+                                  <Eye className="h-3.5 w-3.5" aria-hidden="true" />
+                                )}
+                              </button>
+                            )}
                             <button
                               type="button"
-                              onClick={() => toggleSecret(secretKey)}
-                              aria-label={isRevealed ? "Ẩn" : "Hiện"}
-                              className="inline-flex h-7 w-7 items-center justify-center rounded text-slate-400 hover:bg-white/10 hover:text-white"
+                              onClick={() =>
+                                void handleCopy(field.value, secretKey)
+                              }
+                              aria-label={`Copy ${field.label}`}
+                              className="inline-flex h-9 w-9 items-center justify-center rounded-lg text-slate-300 hover:bg-white/10 hover:text-white"
                             >
-                              {isRevealed ? (
-                                <EyeOff className="h-3.5 w-3.5" aria-hidden="true" />
+                              {copiedId === secretKey ? (
+                                <Check
+                                  className="h-3.5 w-3.5 text-emerald-400"
+                                  aria-hidden="true"
+                                />
                               ) : (
-                                <Eye className="h-3.5 w-3.5" aria-hidden="true" />
+                                <Copy className="h-3.5 w-3.5" aria-hidden="true" />
                               )}
                             </button>
-                          )}
-                          <button
-                            type="button"
-                            onClick={() =>
-                              void handleCopy(field.value, secretKey)
-                            }
-                            aria-label={`Copy ${field.label}`}
-                            className="inline-flex h-7 w-7 items-center justify-center rounded text-slate-300 hover:bg-white/10 hover:text-white"
-                          >
-                            {copiedId === secretKey ? (
-                              <Check
-                                className="h-3.5 w-3.5 text-emerald-400"
-                                aria-hidden="true"
-                              />
-                            ) : (
-                              <Copy className="h-3.5 w-3.5" aria-hidden="true" />
-                            )}
-                          </button>
+                          </div>
                         </div>
+                        {field.totpSecret && (
+                          <LiveTotpBadge secret={field.totpSecret} />
+                        )}
                       </div>
                     );
                   })}
@@ -449,9 +612,9 @@ export function OrderInlineDeliveryPanel({
         </div>
       )}
 
-      {entry.adminDeliveryNote &&
+      {safeDeliveryNote &&
         (() => {
-          const parsedNote = parseStructuredDeliveryPayload(entry.adminDeliveryNote);
+          const parsedNote = parseStructuredDeliveryPayload(safeDeliveryNote);
           const hasAnyNoteContent =
             Boolean(parsedNote.text) ||
             parsedNote.images.length > 0 ||
@@ -471,11 +634,13 @@ export function OrderInlineDeliveryPanel({
                     onClick={() =>
                       void handleCopy(parsedNote.text, `note-${entry.orderCode}`)
                     }
-                    className="inline-flex items-center gap-1 rounded border border-emerald-400/30 bg-black/25 px-2 py-0.5 text-[10px] text-emerald-100 hover:bg-black/40"
+                    className="inline-flex min-h-8 items-center gap-1 rounded border border-emerald-400/30 bg-black/25 px-2.5 py-1 text-[11px] text-emerald-100 hover:bg-black/40"
                   >
-                    <Copy className="h-2.5 w-2.5" aria-hidden="true" />
+                    <Copy className="h-3 w-3" aria-hidden="true" />
                     <span>
-                      {copiedId === `note-${entry.orderCode}` ? "Đã chép" : "Copy chữ"}
+                      {copiedId === `note-${entry.orderCode}`
+                        ? "Đã chép"
+                        : "Copy chữ"}
                     </span>
                   </button>
                 )}
@@ -490,20 +655,28 @@ export function OrderInlineDeliveryPanel({
               {parsedNote.images.length > 0 && (
                 <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
                   {parsedNote.images.map((imgUrl, idx) => (
-                    <a
+                    <button
                       key={`${imgUrl}-${idx}`}
-                      href={imgUrl}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="group relative aspect-video overflow-hidden rounded-lg border border-white/15 bg-black/40"
+                      type="button"
+                      onClick={() =>
+                        setLightboxState({
+                          images: parsedNote.images,
+                          index: idx,
+                        })
+                      }
+                      aria-label={`Phóng to ảnh kết quả ${idx + 1}`}
+                      className="group relative aspect-video overflow-hidden rounded-lg border border-white/15 bg-black/40 text-left"
                     >
                       {/* eslint-disable-next-line @next/next/no-img-element */}
                       <img
                         src={imgUrl}
                         alt={`Ảnh kết quả ${idx + 1}`}
+                        loading="lazy"
+                        decoding="async"
+                        referrerPolicy="no-referrer"
                         className="h-full w-full object-cover transition group-hover:scale-105"
                       />
-                    </a>
+                    </button>
                   ))}
                 </div>
               )}
@@ -516,8 +689,9 @@ export function OrderInlineDeliveryPanel({
                       href={fileItem.url}
                       target="_blank"
                       rel="noopener noreferrer"
+                      referrerPolicy="no-referrer"
                       download={fileItem.name}
-                      className="inline-flex items-center gap-1.5 rounded-lg border border-emerald-400/35 bg-[var(--bg-primary)] px-2.5 py-1 text-[11px] font-semibold text-emerald-200 hover:bg-emerald-500/20"
+                      className="inline-flex min-h-9 items-center gap-1.5 rounded-lg border border-emerald-400/35 bg-[var(--bg-primary)] px-2.5 py-1.5 text-[11px] font-semibold text-emerald-200 hover:bg-emerald-500/20"
                     >
                       <Download className="h-3 w-3" aria-hidden="true" />
                       <span>{fileItem.name}</span>
@@ -528,6 +702,19 @@ export function OrderInlineDeliveryPanel({
             </div>
           );
         })()}
+
+      {lightboxState && (
+        <DeliveryImageLightbox
+          images={lightboxState.images}
+          activeIndex={lightboxState.index}
+          onClose={() => setLightboxState(null)}
+          onSelectIndex={(nextIndex) =>
+            setLightboxState((prev) =>
+              prev ? { ...prev, index: nextIndex } : null
+            )
+          }
+        />
+      )}
     </div>
   );
 }

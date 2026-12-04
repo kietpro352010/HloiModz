@@ -19,6 +19,7 @@ import {
   StorefrontContentSchema,
   SupportSettingsSchema,
   ThemeSettingsSchema,
+  TopupBonusTierSchema,
 } from "@/lib/validation/settings";
 
 export const KEBAB_SLUG_REGEX = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
@@ -182,6 +183,8 @@ export const productSpecsSchema = z
     preview_video_url: SafeMediaUrlSchema.nullable()
       .optional()
       .transform((v) => (!v || v === "" ? null : v)),
+    hwid_lock: z.boolean().optional().default(false),
+    require_hwid: z.boolean().optional().default(false),
     key_type: z
       .string()
       .trim()
@@ -230,6 +233,8 @@ export const productSpecsSchema = z
     auto_delivery_kind: "key_pool",
     stock_limit: null,
     preview_video_url: null,
+    hwid_lock: false,
+    require_hwid: false,
     key_type: "",
     duration_label: "",
     device_limit: "",
@@ -588,7 +593,49 @@ export const adjustBalanceSchema = z.object({
     .trim()
     .min(5, "Lý do điều chỉnh số dư tối thiểu 5 ký tự.")
     .max(500, "Lý do điều chỉnh tối đa 500 ký tự."),
+  isBonus: z.boolean().optional().default(true),
 });
+
+export const replaceOrderKeySchema = z.object({
+  orderId: z.string().uuid("Mã đơn hàng không hợp lệ."),
+  oldKeyId: z.string().uuid("Mã key cần đổi không hợp lệ."),
+  reason: z
+    .string()
+    .trim()
+    .min(3, "Vui lòng nhập lý do đổi bảo hành tối thiểu 3 ký tự.")
+    .max(500, "Lý do đổi bảo hành tối đa 500 ký tự."),
+});
+
+export const resolveUnmatchedTransferSchema = z
+  .object({
+    transferId: z.string().uuid("Mã giao dịch treo không hợp lệ."),
+    action: z.enum(["credit", "ignore"], {
+      error: "Thao tác xử lý không hợp lệ.",
+    }),
+    targetUserId: z
+      .union([z.string().uuid("Mã người dùng không hợp lệ."), z.literal(""), z.null()])
+      .optional()
+      .transform((v) => (!v || v === "" ? null : v)),
+    depositId: z
+      .union([z.string().uuid("Mã đơn nạp không hợp lệ."), z.literal(""), z.null()])
+      .optional()
+      .transform((v) => (!v || v === "" ? null : v)),
+    note: z
+      .string()
+      .trim()
+      .max(500, "Ghi chú xử lý tối đa 500 ký tự.")
+      .optional()
+      .default(""),
+  })
+  .superRefine((data, ctx) => {
+    if (data.action === "ignore" && data.note.length < 5) {
+      ctx.addIssue({
+        code: "custom",
+        path: ["note"],
+        message: "Vui lòng nhập lý do bỏ qua tối thiểu 5 ký tự.",
+      });
+    }
+  });
 
 export const setUserBanSchema = z.object({
   targetUserId: z.string().uuid("Mã người dùng không hợp lệ."),
@@ -701,6 +748,8 @@ export const generalSettingsSchema = z
       .trim()
       .min(1, "Thông báo bảo trì không được để trống.")
       .max(500, "Thông báo bảo trì tối đa 500 ký tự."),
+    topup_bonus_tiers: z.array(TopupBonusTierSchema).max(6).optional(),
+    vip_tiers_enabled: z.boolean().optional(),
     bank_info: BankInfoSettingsSchema.optional(),
     footer: FooterSettingsSchema.optional(),
     policies: PoliciesSettingsSchema,
@@ -782,10 +831,10 @@ export function validateHeroMediaFile(
   }
 
   if ((ALLOWED_MUSIC_AUDIO_MIME_TYPES as readonly string[]).includes(mime)) {
-    if (file.size <= 0 || file.size > MAX_MUSIC_AUDIO_BYTES) {
+    if (file.size <= 0 || file.size > MAX_HERO_MEDIA_BYTES) {
       return {
         ok: false,
-        error: "Dung lượng tệp nhạc tối đa 20 MB.",
+        error: "Dung lượng tệp nhạc Showcase tối đa 15 MB (giới hạn kho public-media).",
       };
     }
     return {
@@ -798,7 +847,7 @@ export function validateHeroMediaFile(
   return {
     ok: false,
     error:
-      "Định dạng không hỗ trợ. Chấp nhận ảnh (JPEG/PNG/WebP/GIF <= 5MB), video (MP4/WebM <= 15MB), nhạc (MP3/WAV/OGG/AAC <= 20MB) hoặc Lottie JSON (<= 15MB).",
+      "Định dạng không hỗ trợ. Chấp nhận ảnh (JPEG/PNG/WebP/GIF <= 5MB), video (MP4/WebM <= 15MB), nhạc (MP3/WAV/OGG/AAC <= 15MB) hoặc Lottie JSON (<= 15MB).",
   };
 }
 
@@ -835,7 +884,11 @@ export function buildSafeStoragePath(prefix: string, fileName: string): string {
     .replace(/^-+|-+$/g, "")
     .slice(0, 48);
   const baseName = rawBase || "asset";
-  const uniqueSuffix = `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
+  const randomToken =
+    typeof globalThis.crypto?.randomUUID === "function"
+      ? globalThis.crypto.randomUUID()
+      : `${Math.random().toString(36).slice(2, 10)}-${Math.random().toString(36).slice(2, 10)}`;
+  const uniqueSuffix = `${Date.now()}-${randomToken}`;
   return `${cleanPrefix}/${uniqueSuffix}-${baseName}${safeExt ? `.${safeExt}` : ""}`;
 }
 
@@ -977,7 +1030,13 @@ export const privateAlertSettingsSchema = z
       .string()
       .trim()
       .max(200, "Bot Token tối đa 200 ký tự.")
+      .refine(
+        (v) => v === "" || !/[\s/?#\\]/.test(v),
+        "Định dạng Bot Token Telegram không hợp lệ."
+      )
       .default(""),
+    has_existing_telegram_token: z.boolean().optional().default(false),
+    clear_telegram_bot_token: z.boolean().optional().default(false),
     telegram_chat_id: z
       .string()
       .trim()
@@ -993,6 +1052,8 @@ export const privateAlertSettingsSchema = z
         "Discord Webhook URL phải là HTTPS thuộc domain discord.com/api/webhooks/..."
       )
       .default(""),
+    has_existing_discord_webhook: z.boolean().optional().default(false),
+    clear_discord_webhook_url: z.boolean().optional().default(false),
     notify_on_order: z.boolean().default(true),
     notify_on_deposit: z.boolean().default(true),
     notify_on_withdrawal: z.boolean().default(true),
@@ -1000,9 +1061,12 @@ export const privateAlertSettingsSchema = z
     notify_on_low_stock: z.boolean().default(true),
   })
   .superRefine((data, ctx) => {
+    const hasEffectiveTelegramToken =
+      Boolean(data.telegram_bot_token) ||
+      (data.has_existing_telegram_token && !data.clear_telegram_bot_token);
     if (
       data.telegram_enabled &&
-      (!data.telegram_bot_token || !data.telegram_chat_id)
+      (!hasEffectiveTelegramToken || !data.telegram_chat_id)
     ) {
       ctx.addIssue({
         code: "custom",
@@ -1011,7 +1075,10 @@ export const privateAlertSettingsSchema = z
           "Vui lòng nhập đầy đủ Bot Token và Chat ID khi bật cảnh báo Telegram.",
       });
     }
-    if (data.discord_enabled && !data.discord_webhook_url) {
+    const hasEffectiveDiscordWebhook =
+      Boolean(data.discord_webhook_url) ||
+      (data.has_existing_discord_webhook && !data.clear_discord_webhook_url);
+    if (data.discord_enabled && !hasEffectiveDiscordWebhook) {
       ctx.addIssue({
         code: "custom",
         path: ["discord_webhook_url"],
@@ -1059,3 +1126,58 @@ export type AppearanceSettingsInput = z.input<typeof appearanceSettingsSchema>;
 export type GeneralSettingsInput = z.input<typeof generalSettingsSchema>;
 export type PrivateAlertSettingsInput = z.input<typeof privateAlertSettingsSchema>;
 export type AdminWithdrawalReviewInput = z.input<typeof adminWithdrawalReviewSchema>;
+export type ReplaceOrderKeyInput = z.input<typeof replaceOrderKeySchema>;
+export type ResolveUnmatchedTransferInput = z.input<
+  typeof resolveUnmatchedTransferSchema
+>;
+
+export function measureStructuredDeliveryBudget(input: {
+  text?: string | null;
+  images?: string[];
+  files?: Array<{ url: string; name?: string }>;
+}): {
+  usedChars: number;
+  maxTextChars: number;
+  textChars: number;
+  overBy: number;
+  ok: boolean;
+} {
+  const cleanText = (input.text ?? "").trim();
+  const cleanImages = (input.images ?? []).map((u) => u.trim()).filter(Boolean).slice(0, 6);
+  const cleanFiles = (input.files ?? [])
+    .filter((f) => Boolean(f?.url?.trim()))
+    .slice(0, 4)
+    .map((f) => ({
+      url: f.url.trim(),
+      name: (f.name ?? "").trim().slice(0, 80) || "tep-dinh-kem",
+    }));
+
+  if (cleanImages.length === 0 && cleanFiles.length === 0) {
+    const maxTextChars = 3000;
+    const overBy = Math.max(0, cleanText.length - maxTextChars);
+    return {
+      usedChars: cleanText.length,
+      maxTextChars,
+      textChars: cleanText.length,
+      overBy,
+      ok: overBy === 0,
+    };
+  }
+
+  const marker = `[[HLOI_ATTACHMENTS_V1:${JSON.stringify({
+    images: cleanImages,
+    files: cleanFiles,
+  })}]]`;
+  const maxTextChars = Math.min(3000, Math.max(0, 4000 - marker.length - 1));
+  const overBy = Math.max(0, cleanText.length - maxTextChars);
+  const usedChars =
+    cleanText.length > 0 ? cleanText.length + 1 + marker.length : marker.length;
+
+  return {
+    usedChars,
+    maxTextChars,
+    textChars: cleanText.length,
+    overBy,
+    ok: overBy === 0 && usedChars <= 4000,
+  };
+}

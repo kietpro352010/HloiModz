@@ -1,14 +1,18 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
-import { PageSectionSkeleton } from "@/components/shared/PageSectionSkeleton";
 import { OrderInvoiceClient } from "@/components/member/OrderInvoiceClient";
 import { ErrorState } from "@/components/shared/ErrorState";
+import { PageSectionSkeleton } from "@/components/shared/PageSectionSkeleton";
 import { requireUserOrRedirect } from "@/lib/auth/guards";
 import { formatAccountHandle } from "@/lib/auth/username";
 import { tryCreateClient } from "@/lib/supabase/server";
-import type { OrderKeyRow } from "@/lib/supabase/types";
+import type { Json, OrderKeyRow } from "@/lib/supabase/types";
 import { mapRpcErrorToVietnamese } from "@/lib/utils/errors";
+import {
+  signOrderKeysAssets,
+  signStructuredDeliveryNoteAssets,
+} from "@/lib/utils/private-vault";
 import { parseProductSnapshot } from "@/lib/validation/order";
 
 export const metadata: Metadata = {
@@ -18,6 +22,12 @@ export const metadata: Metadata = {
 
 interface OrderDetailPageProps {
   params: Promise<{ code: string }>;
+}
+
+function detectHwidLockFromSpecs(specs: Json | null | undefined): boolean {
+  if (!specs || typeof specs !== "object" || Array.isArray(specs)) return false;
+  const rec = specs as Record<string, Json | undefined>;
+  return rec.hwid_lock === true || rec.require_hwid === true;
 }
 
 async function OrderDetailContent({
@@ -80,8 +90,11 @@ async function OrderDetailContent({
 
   const snapshot = parseProductSnapshot(order.product_snapshot);
   let resolvedProductSlug: string | null = snapshot.slug ?? null;
+  let hwidLockEnabled = false;
   let keys: OrderKeyRow[] = [];
   let keysError: string | null = null;
+  let signedDeliveryNote: string | null =
+    order.status === "completed" ? order.admin_delivery_note : null;
   let existingReview: {
     id: string;
     rating: number;
@@ -91,39 +104,53 @@ async function OrderDetailContent({
   } | null = null;
 
   if (order.status === "completed") {
-    const [rpcKeysRes, ownReviewRes, fallbackSlugRes] = await Promise.all([
-      supabase.rpc("get_my_order_keys", { p_order_id: order.id }),
-      supabase
-        .from("reviews")
-        .select("id, rating, comment, is_visible, created_at")
-        .eq("product_id", order.product_id)
-        .eq("user_id", ctx.userId)
-        .maybeSingle(),
-      resolvedProductSlug
-        ? Promise.resolve({ data: null as { slug: string } | null })
-        : supabase
-            .from("products_public")
-            .select("slug")
-            .eq("id", order.product_id)
-            .maybeSingle(),
-    ]);
+    const [rpcKeysRes, ownReviewRes, productMetaRes, signedNoteRes] =
+      await Promise.all([
+        supabase.rpc("get_my_order_keys", { p_order_id: order.id }),
+        supabase
+          .from("reviews")
+          .select("id, rating, comment, is_visible, created_at")
+          .eq("product_id", order.product_id)
+          .eq("user_id", ctx.userId)
+          .maybeSingle(),
+        supabase
+          .from("products_public")
+          .select("slug, product_specs")
+          .eq("id", order.product_id)
+          .maybeSingle(),
+        signStructuredDeliveryNoteAssets(order.admin_delivery_note),
+      ]);
+
+    signedDeliveryNote = signedNoteRes;
 
     if (rpcKeysRes.error) {
       keysError = mapRpcErrorToVietnamese(rpcKeysRes.error);
     } else if (Array.isArray(rpcKeysRes.data)) {
-      keys = rpcKeysRes.data;
+      const soldOnly = rpcKeysRes.data.filter((k) => k.status === "sold");
+      keys = await signOrderKeysAssets(soldOnly);
     }
 
     existingReview = ownReviewRes.data ?? null;
-    if (!resolvedProductSlug && fallbackSlugRes.data?.slug) {
-      resolvedProductSlug = fallbackSlugRes.data.slug;
+    if (!resolvedProductSlug && productMetaRes.data?.slug) {
+      resolvedProductSlug = productMetaRes.data.slug;
+    }
+    if (productMetaRes.data?.product_specs) {
+      hwidLockEnabled = detectHwidLockFromSpecs(
+        productMetaRes.data.product_specs
+      );
     }
   }
+
+  const safeOrder = {
+    ...order,
+    admin_delivery_note:
+      order.status === "completed" ? signedDeliveryNote : null,
+  };
 
   return (
     <div className="print:max-w-none print:p-0">
       <OrderInvoiceClient
-        order={order}
+        order={safeOrder}
         buyerEmail={
           ctx.username
             ? `@${ctx.username}`
@@ -133,6 +160,7 @@ async function OrderDetailContent({
         keysError={keysError}
         productSlug={resolvedProductSlug}
         existingReview={existingReview}
+        hwidLockEnabled={hwidLockEnabled}
       />
     </div>
   );

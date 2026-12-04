@@ -236,6 +236,19 @@ export function verifyCallbackPayload(
     return { valid: false, reason: "invalid_transaction_fields" };
   }
 
+  const configuredAppIdRaw = process.env.ZALOPAY_APP_ID?.trim() ?? "";
+  if (configuredAppIdRaw && rawData.app_id !== undefined) {
+    const expectedAppId = Number.parseInt(configuredAppIdRaw, 10);
+    if (
+      Number.isSafeInteger(expectedAppId) &&
+      expectedAppId > 0 &&
+      String(expectedAppId) === configuredAppIdRaw &&
+      appId !== expectedAppId
+    ) {
+      return { valid: false, reason: "app_id_mismatch" };
+    }
+  }
+
   return {
     valid: true,
     data: {
@@ -737,6 +750,13 @@ export async function reconcilePendingDeposits(
 
   const limit = Math.min(200, Math.max(1, options.limit ?? 50));
   const targetProvider = options.providerFilter ?? "zalopay";
+  const now = options.now ?? new Date();
+  const throttleMs = options.throttleMs ?? ZALOPAY_QUERY_THROTTLE_MS;
+  const throttleCutoffIso = new Date(now.getTime() - throttleMs).toISOString();
+  const expireCutoffIso = new Date(
+    now.getTime() - ZALOPAY_EXPIRE_GRACE_MS
+  ).toISOString();
+
   const baseQuery = admin
     .from("deposits")
     .select("*")
@@ -751,7 +771,18 @@ export async function reconcilePendingDeposits(
         ).eq("provider", targetProvider)
       : baseQuery;
 
-  const { data: pendingRows, error } = await providerQuery
+  const filteredQuery =
+    typeof (providerQuery as unknown as { or?: unknown }).or === "function"
+      ? (
+          providerQuery as unknown as {
+            or: (filters: string) => typeof providerQuery;
+          }
+        ).or(
+          `expires_at.lte.${expireCutoffIso},last_queried_at.is.null,last_queried_at.lte.${throttleCutoffIso}`
+        )
+      : providerQuery;
+
+  const { data: pendingRows, error } = await filteredQuery
     .order("created_at", { ascending: true })
     .limit(limit);
 
@@ -779,18 +810,29 @@ export async function reconcilePendingDeposits(
     errors: 0,
   };
 
-  for (const row of eligibleRows) {
-    try {
-      const res = await reconcileDepositRecord(row, {
-        ...options,
-        admin,
-      });
+  const CONCURRENCY = 4;
+  for (let i = 0; i < eligibleRows.length; i += CONCURRENCY) {
+    const chunk = eligibleRows.slice(i, i + CONCURRENCY);
+    const outcomes = await Promise.allSettled(
+      chunk.map((row) =>
+        reconcileDepositRecord(row, {
+          ...options,
+          admin,
+          now,
+        })
+      )
+    );
+
+    for (const settled of outcomes) {
+      if (settled.status === "rejected") {
+        summary.errors += 1;
+        continue;
+      }
+      const res = settled.value;
       if (res.action === "credited") summary.credited += 1;
       else if (res.action === "expired") summary.expired += 1;
       else if (res.action === "failed") summary.failed += 1;
       else if (res.action === "pending") summary.stillPending += 1;
-    } catch {
-      summary.errors += 1;
     }
   }
 

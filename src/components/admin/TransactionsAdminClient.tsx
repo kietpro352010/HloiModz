@@ -1,19 +1,20 @@
 "use client";
 
 import {
+  AlertTriangle,
+  ArrowDownToLine,
   Ban,
   Building2,
   Check,
-  CheckCircle2,
   Copy,
   Download,
   FileText,
   History,
   QrCode,
+  RefreshCw,
   Search,
   ShoppingBag,
   Wallet,
-  X,
 } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -21,7 +22,16 @@ import { useState, useTransition } from "react";
 import {
   adminApproveManualDepositAction,
   adminRejectManualDepositAction,
+  exportAdminRecordsCsvAction,
+  reconcileSingleDepositAdminAction,
+  resolveUnmatchedBankTransferAction,
+  reviewWithdrawalRequestAction,
 } from "@/app/admin/transactions/actions";
+import { AdminDialog } from "@/components/admin/AdminDialog";
+import {
+  AdminFeedbackBanner,
+  type AdminFeedbackState,
+} from "@/components/admin/AdminFeedbackBanner";
 import {
   OrdersAdminClient,
   type AdminOrderListItem,
@@ -31,6 +41,7 @@ import type {
   AdminAuditLog,
   Deposit,
   DepositStatus,
+  UnmatchedBankTransfer,
   WalletTransaction,
   WalletTransactionType,
   WithdrawalRequest,
@@ -47,15 +58,30 @@ export type TransactionsAdminTab =
   | "orders"
   | "deposits"
   | "withdrawals"
+  | "unmatched"
   | "ledger"
   | "audit";
 
-export interface AdminDepositItem extends Deposit {
-  userEmail: string;
-}
+export type AdminDepositItem = Omit<
+  Deposit,
+  | "raw_callback"
+  | "qr_code"
+  | "order_url"
+  | "checkout_intent"
+  | "fulfilled_order_id"
+  | "fulfilled_batch_code"
+  | "user_confirmed_at"
+> &
+  Partial<Deposit> & {
+    userEmail: string;
+  };
 
 export interface AdminWithdrawalItem extends WithdrawalRequest {
   userEmail: string;
+}
+
+export interface AdminUnmatchedTransferItem extends UnmatchedBankTransfer {
+  matchedUserEmail: string | null;
 }
 
 export interface AdminLedgerItem extends WalletTransaction {
@@ -75,6 +101,7 @@ interface TransactionsAdminClientProps {
   currentPage: number;
   totalPages: number;
   totalItems: number;
+  isOwnerAdmin?: boolean;
   permissions: {
     canOrders?: boolean;
     canDeposits: boolean;
@@ -82,9 +109,11 @@ interface TransactionsAdminClientProps {
     canAudit: boolean;
   };
   bankWebhookConfigured?: boolean;
+  zaloPayConfigured?: boolean;
   orders?: AdminOrderListItem[];
   deposits: AdminDepositItem[];
   withdrawals?: AdminWithdrawalItem[];
+  unmatchedTransfers?: AdminUnmatchedTransferItem[];
   ledger: AdminLedgerItem[];
   auditLogs: AdminAuditItem[];
 }
@@ -97,6 +126,46 @@ const DEPOSIT_STATUSES: readonly DepositStatus[] = [
   "cancelled",
 ];
 
+const WITHDRAWAL_STATUS_LABELS: Record<
+  WithdrawalRequest["status"],
+  { label: string; className: string }
+> = {
+  pending: {
+    label: "Chờ giải ngân",
+    className: "border-amber-500/35 bg-amber-500/15 text-amber-200",
+  },
+  completed: {
+    label: "Đã chuyển khoản",
+    className: "border-emerald-500/35 bg-emerald-500/15 text-emerald-300",
+  },
+  rejected: {
+    label: "Từ chối (đã hoàn ví)",
+    className: "border-rose-500/35 bg-rose-500/15 text-rose-200",
+  },
+  cancelled: {
+    label: "Khách tự hủy",
+    className: "border-slate-500/30 bg-slate-500/10 text-slate-400",
+  },
+};
+
+const UNMATCHED_STATUS_LABELS: Record<
+  UnmatchedBankTransfer["status"],
+  { label: string; className: string }
+> = {
+  unmatched: {
+    label: "Chờ đối soát",
+    className: "border-rose-500/40 bg-rose-500/15 text-rose-200",
+  },
+  resolved: {
+    label: "Đã khớp cộng ví",
+    className: "border-emerald-500/35 bg-emerald-500/15 text-emerald-300",
+  },
+  ignored: {
+    label: "Đã bỏ qua",
+    className: "border-slate-500/30 bg-slate-500/10 text-slate-400",
+  },
+};
+
 export function TransactionsAdminClient({
   activeTab,
   searchQuery,
@@ -105,10 +174,14 @@ export function TransactionsAdminClient({
   currentPage,
   totalPages,
   totalItems,
+  isOwnerAdmin = false,
   permissions,
   bankWebhookConfigured = false,
+  zaloPayConfigured = false,
   orders = [],
   deposits,
+  withdrawals = [],
+  unmatchedTransfers = [],
   ledger,
   auditLogs,
 }: TransactionsAdminClientProps) {
@@ -120,10 +193,7 @@ export function TransactionsAdminClient({
   const [copiedTransferCode, setCopiedTransferCode] = useState<string | null>(
     null
   );
-  const [feedback, setFeedback] = useState<{
-    type: "success" | "error";
-    text: string;
-  } | null>(null);
+  const [feedback, setFeedback] = useState<AdminFeedbackState | null>(null);
 
   const handleCopyTransferCode = (code: string) => {
     void navigator.clipboard?.writeText(code);
@@ -142,6 +212,22 @@ export function TransactionsAdminClient({
   );
   const [rejectReason, setRejectReason] = useState("");
 
+  // Withdrawal review modal
+  const [reviewWithdrawal, setReviewWithdrawal] = useState<{
+    item: AdminWithdrawalItem;
+    action: "approve" | "reject";
+  } | null>(null);
+  const [withdrawalAdminNote, setWithdrawalAdminNote] = useState("");
+
+  // Unmatched bank transfer resolution modal
+  const [resolveUnmatched, setResolveUnmatched] = useState<{
+    item: AdminUnmatchedTransferItem;
+    action: "credit" | "ignore";
+  } | null>(null);
+  const [unmatchedTargetIdentifier, setUnmatchedTargetIdentifier] = useState("");
+  const [unmatchedDepositId, setUnmatchedDepositId] = useState("");
+  const [unmatchedNote, setUnmatchedNote] = useState("");
+
   const pushFilters = (overrides?: {
     tab?: TransactionsAdminTab;
     q?: string;
@@ -156,7 +242,12 @@ export function TransactionsAdminClient({
 
     params.set("tab", tabVal);
     if (qVal) params.set("q", qVal);
-    if (tabVal === "deposits" && statusVal) {
+    if (
+      (tabVal === "deposits" ||
+        tabVal === "withdrawals" ||
+        tabVal === "unmatched") &&
+      statusVal
+    ) {
       params.set("status", statusVal);
     }
     if (tabVal === "ledger" && typeVal) params.set("type", typeVal);
@@ -207,17 +298,84 @@ export function TransactionsAdminClient({
     });
   };
 
-  const handleDirectApproveDeposit = (dep: AdminDepositItem) => {
+  const handleReconcileZaloPay = (depositId: string) => {
     setFeedback(null);
     startTransition(async () => {
-      const res = await adminApproveManualDepositAction({
-        depositId: dep.id,
-        note: dep.transfer_note
-          ? `Đã đối soát CK ${dep.transfer_note}`
-          : "Đã đối soát giao dịch VietQR",
-      });
+      const res = await reconcileSingleDepositAdminAction(depositId);
       setFeedback({ type: res.ok ? "success" : "error", text: res.message });
       if (res.ok) router.refresh();
+    });
+  };
+
+  const handleReviewWithdrawalSubmit = (
+    e: React.FormEvent<HTMLFormElement>
+  ) => {
+    e.preventDefault();
+    if (!reviewWithdrawal) return;
+    setFeedback(null);
+    startTransition(async () => {
+      const res = await reviewWithdrawalRequestAction({
+        requestId: reviewWithdrawal.item.id,
+        action: reviewWithdrawal.action,
+        adminNote: withdrawalAdminNote,
+      });
+      setFeedback({ type: res.ok ? "success" : "error", text: res.message });
+      if (res.ok) {
+        setReviewWithdrawal(null);
+        setWithdrawalAdminNote("");
+        router.refresh();
+      }
+    });
+  };
+
+  const handleResolveUnmatchedSubmit = (
+    e: React.FormEvent<HTMLFormElement>
+  ) => {
+    e.preventDefault();
+    if (!resolveUnmatched) return;
+    setFeedback(null);
+    startTransition(async () => {
+      const res = await resolveUnmatchedBankTransferAction({
+        transferId: resolveUnmatched.item.id,
+        action: resolveUnmatched.action,
+        targetUserId: resolveUnmatched.item.matched_user_id ?? null,
+        targetIdentifier: unmatchedTargetIdentifier,
+        depositId:
+          unmatchedDepositId.trim() ||
+          resolveUnmatched.item.matched_deposit_id ||
+          null,
+        note: unmatchedNote,
+      });
+      setFeedback({ type: res.ok ? "success" : "error", text: res.message });
+      if (res.ok) {
+        setResolveUnmatched(null);
+        setUnmatchedTargetIdentifier("");
+        setUnmatchedDepositId("");
+        setUnmatchedNote("");
+        router.refresh();
+      }
+    });
+  };
+
+  const handleServerExportCsv = (
+    tab: "deposits" | "withdrawals" | "ledger"
+  ) => {
+    setFeedback(null);
+    startTransition(async () => {
+      const res = await exportAdminRecordsCsvAction({
+        tab,
+        q: searchQuery,
+        status: statusFilter,
+        type: txTypeFilter,
+      });
+      if (!res.ok || !res.filename || !res.headers || !res.rows) {
+        setFeedback({
+          type: "error",
+          text: res.message ?? "Không thể xuất tệp CSV.",
+        });
+        return;
+      }
+      downloadUtf8Csv(res.filename, res.headers, res.rows);
     });
   };
 
@@ -240,8 +398,20 @@ export function TransactionsAdminClient({
       allowed: permissions.canDeposits,
     },
     {
+      id: "withdrawals",
+      label: "Rút ví",
+      icon: ArrowDownToLine,
+      allowed: permissions.canDeposits,
+    },
+    {
+      id: "unmatched",
+      label: "Đối soát lệch",
+      icon: AlertTriangle,
+      allowed: permissions.canDeposits,
+    },
+    {
       id: "ledger",
-      label: "Giao dịch ví",
+      label: "Sổ cái ví",
       icon: History,
       allowed: permissions.canLedger,
     },
@@ -256,7 +426,13 @@ export function TransactionsAdminClient({
   const baseQueryParams: Record<string, string | undefined> = {
     tab: activeTab,
     q: searchQuery || undefined,
-    status: activeTab === "deposits" && statusFilter ? statusFilter : undefined,
+    status:
+      (activeTab === "deposits" ||
+        activeTab === "withdrawals" ||
+        activeTab === "unmatched") &&
+      statusFilter
+        ? statusFilter
+        : undefined,
     type: activeTab === "ledger" && txTypeFilter ? txTypeFilter : undefined,
   };
 
@@ -264,10 +440,10 @@ export function TransactionsAdminClient({
     <div className="space-y-6">
       <div>
         <h1 className="text-2xl font-bold text-[#FAFAFA]">
-          Lịch sử Đơn hàng, Nạp ví &amp; Giao dịch
+          Lịch sử Đơn hàng, Nạp / Rút ví &amp; Đối soát
         </h1>
         <p className="text-xs text-slate-400">
-          Theo dõi đơn hàng (tự động / cần tay), duyệt nạp ví VietQR, biến động số dư ví và nhật ký quản trị.
+          Theo dõi đơn hàng, duyệt nạp ví VietQR, giải ngân rút ví, đối soát giao dịch lệch mã và sổ cái biến động.
         </p>
       </div>
 
@@ -294,28 +470,10 @@ export function TransactionsAdminClient({
           })}
       </div>
 
-      {feedback && (
-        <div
-          role={feedback.type === "error" ? "alert" : "status"}
-          className={`flex items-center justify-between gap-3 rounded-xl border px-4 py-3 text-sm ${
-            feedback.type === "error"
-              ? "border-red-500/30 bg-red-500/10 text-red-200"
-              : "border-emerald-500/30 bg-emerald-500/10 text-emerald-200"
-          }`}
-        >
-          <span className="flex items-center gap-2">
-            <CheckCircle2 className="h-4 w-4 shrink-0" />
-            <span>{feedback.text}</span>
-          </span>
-          <button
-            type="button"
-            onClick={() => setFeedback(null)}
-            className="text-xs opacity-70 hover:opacity-100"
-          >
-            <X className="h-4 w-4" />
-          </button>
-        </div>
-      )}
+      <AdminFeedbackBanner
+        feedback={feedback}
+        onDismiss={() => setFeedback(null)}
+      />
 
       {activeTab === "deposits" && (
         <div className="flex flex-wrap items-center gap-2">
@@ -323,9 +481,70 @@ export function TransactionsAdminClient({
             { value: "", label: "Tất cả" },
             { value: "pending", label: "Chờ Admin duyệt" },
             { value: "paid", label: "Đã cộng tiền" },
-            { value: "expired", label: "Hết hạn" },
+            { value: "expired", label: "Hết hạn (có thể cứu đơn)" },
             { value: "cancelled", label: "Đã hủy" },
             { value: "failed", label: "Từ chối" },
+          ].map((pill) => {
+            const active = statusSelect === pill.value;
+            return (
+              <button
+                key={pill.value || "all"}
+                type="button"
+                onClick={() => {
+                  setStatusSelect(pill.value);
+                  pushFilters({ status: pill.value });
+                }}
+                className={`rounded-xl border px-3 py-1.5 text-xs font-medium transition ${
+                  active
+                    ? "border-[#8B5CF6] bg-[#8B5CF6]/20 text-white"
+                    : "border-white/10 bg-[#121217] text-slate-300 hover:border-white/25"
+                }`}
+              >
+                {pill.label}
+              </button>
+            );
+          })}
+        </div>
+      )}
+
+      {activeTab === "withdrawals" && (
+        <div className="flex flex-wrap items-center gap-2">
+          {[
+            { value: "", label: "Tất cả" },
+            { value: "pending", label: "Chờ giải ngân" },
+            { value: "completed", label: "Đã chuyển khoản" },
+            { value: "rejected", label: "Đã từ chối" },
+            { value: "cancelled", label: "Khách tự hủy" },
+          ].map((pill) => {
+            const active = statusSelect === pill.value;
+            return (
+              <button
+                key={pill.value || "all"}
+                type="button"
+                onClick={() => {
+                  setStatusSelect(pill.value);
+                  pushFilters({ status: pill.value });
+                }}
+                className={`rounded-xl border px-3 py-1.5 text-xs font-medium transition ${
+                  active
+                    ? "border-[#8B5CF6] bg-[#8B5CF6]/20 text-white"
+                    : "border-white/10 bg-[#121217] text-slate-300 hover:border-white/25"
+                }`}
+              >
+                {pill.label}
+              </button>
+            );
+          })}
+        </div>
+      )}
+
+      {activeTab === "unmatched" && (
+        <div className="flex flex-wrap items-center gap-2">
+          {[
+            { value: "", label: "Tất cả" },
+            { value: "unmatched", label: "Chờ đối soát" },
+            { value: "resolved", label: "Đã khớp cộng ví" },
+            { value: "ignored", label: "Đã bỏ qua" },
           ].map((pill) => {
             const active = statusSelect === pill.value;
             return (
@@ -353,6 +572,7 @@ export function TransactionsAdminClient({
         <section className="rounded-2xl border border-white/10 bg-[#121217] p-4 sm:p-6">
           <OrdersAdminClient
             embedded
+            isOwnerAdmin={isOwnerAdmin}
             basePath="/admin/transactions"
             orders={orders}
             searchQuery={searchQuery}
@@ -372,801 +592,1027 @@ export function TransactionsAdminClient({
             }}
             className="flex flex-wrap items-center gap-3 rounded-2xl border border-white/10 bg-[#121217] p-4"
           >
-        <div className="relative min-w-[200px] flex-1">
-          <Search className="pointer-events-none absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 text-slate-400" />
-          <input
-            type="search"
-            value={searchInput}
-            onChange={(e) => setSearchInput(e.target.value)}
-            placeholder={
-              activeTab === "deposits"
-                ? "Tìm theo mã giao dịch, nội dung chuyển khoản hoặc tài khoản..."
-                : activeTab === "ledger"
-                  ? "Tìm theo nội dung biến động số dư..."
-                  : "Tìm theo thao tác hoặc lý do..."
-            }
-            className="w-full rounded-xl border border-white/10 bg-[#09090B] py-2 pr-3 pl-9 text-xs text-[#FAFAFA] placeholder:text-slate-500"
-          />
-        </div>
+            <div className="relative min-w-[200px] flex-1">
+              <Search className="pointer-events-none absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 text-slate-400" />
+              <input
+                type="search"
+                value={searchInput}
+                onChange={(e) => setSearchInput(e.target.value)}
+                placeholder={
+                  activeTab === "deposits"
+                    ? "Tìm theo mã giao dịch, mã CK HLM... hoặc @username..."
+                    : activeTab === "withdrawals"
+                      ? "Tìm theo ngân hàng, số tài khoản, chủ TK hoặc @username..."
+                      : activeTab === "unmatched"
+                        ? "Tìm theo mã tham chiếu ngân hàng, nội dung CK..."
+                        : activeTab === "ledger"
+                          ? "Tìm theo nội dung biến động số dư hoặc @username..."
+                          : "Tìm theo thao tác quản trị hoặc lý do..."
+                }
+                className="w-full rounded-xl border border-white/10 bg-[#09090B] py-2 pr-3 pl-9 text-xs text-[#FAFAFA] placeholder:text-slate-500"
+              />
+            </div>
 
-        {activeTab === "deposits" && (
-          <select
-            aria-label="Lọc trạng thái nạp ví"
-            value={statusSelect}
-            onChange={(e) => {
-              setStatusSelect(e.target.value);
-              pushFilters({ status: e.target.value });
-            }}
-            className="rounded-xl border border-white/10 bg-[#09090B] px-3 py-2 text-xs text-[#FAFAFA]"
-          >
-            <option value="">Tất cả trạng thái</option>
-            {DEPOSIT_STATUSES.map((st) => (
-              <option key={st} value={st}>
-                {DEPOSIT_STATUS_LABELS[st]}
-              </option>
-            ))}
-          </select>
-        )}
+            {activeTab === "deposits" && (
+              <select
+                aria-label="Lọc trạng thái nạp ví"
+                value={statusSelect}
+                onChange={(e) => {
+                  setStatusSelect(e.target.value);
+                  pushFilters({ status: e.target.value });
+                }}
+                className="rounded-xl border border-white/10 bg-[#09090B] px-3 py-2 text-xs text-[#FAFAFA]"
+              >
+                <option value="">Tất cả trạng thái</option>
+                {DEPOSIT_STATUSES.map((st) => (
+                  <option key={st} value={st}>
+                    {DEPOSIT_STATUS_LABELS[st]}
+                  </option>
+                ))}
+              </select>
+            )}
 
-        {activeTab === "ledger" && (
-          <select
-            aria-label="Lọc loại giao dịch sổ cái"
-            value={typeSelect}
-            onChange={(e) => {
-              setTypeSelect(e.target.value);
-              pushFilters({ type: e.target.value });
-            }}
-            className="rounded-xl border border-white/10 bg-[#09090B] px-3 py-2 text-xs text-[#FAFAFA]"
-          >
-            <option value="">Tất cả loại giao dịch</option>
-            {WALLET_TRANSACTION_TYPES.map((t: WalletTransactionType) => (
-              <option key={t} value={t}>
-                {WALLET_TRANSACTION_TYPE_LABELS[t]}
-              </option>
-            ))}
-          </select>
-        )}
+            {activeTab === "ledger" && (
+              <select
+                aria-label="Lọc loại giao dịch sổ cái"
+                value={typeSelect}
+                onChange={(e) => {
+                  setTypeSelect(e.target.value);
+                  pushFilters({ type: e.target.value });
+                }}
+                className="rounded-xl border border-white/10 bg-[#09090B] px-3 py-2 text-xs text-[#FAFAFA]"
+              >
+                <option value="">Tất cả loại giao dịch</option>
+                {WALLET_TRANSACTION_TYPES.map((t: WalletTransactionType) => (
+                  <option key={t} value={t}>
+                    {WALLET_TRANSACTION_TYPE_LABELS[t]}
+                  </option>
+                ))}
+              </select>
+            )}
 
-        <button
-          type="submit"
-          className="rounded-xl border border-[#8B5CF6]/40 bg-[#8B5CF6]/20 px-4 py-2 text-xs font-semibold text-white"
-        >
-          Lọc
-        </button>
+            <button
+              type="submit"
+              className="rounded-xl border border-[#8B5CF6]/40 bg-[#8B5CF6]/20 px-4 py-2 text-xs font-semibold text-white"
+            >
+              Lọc
+            </button>
 
-        {(searchQuery || statusFilter || txTypeFilter) && (
-          <Link
-            href={`/admin/transactions?tab=${activeTab}`}
-            onClick={() => {
-              setSearchInput("");
-              setStatusSelect("");
-              setTypeSelect("");
-            }}
-            className="rounded-xl border border-white/10 bg-[#09090B] px-3 py-2 text-xs text-slate-300"
-          >
-            Đặt lại
-          </Link>
-        )}
+            {(searchQuery || statusFilter || txTypeFilter) && (
+              <Link
+                href={`/admin/transactions?tab=${activeTab}`}
+                onClick={() => {
+                  setSearchInput("");
+                  setStatusSelect("");
+                  setTypeSelect("");
+                }}
+                className="rounded-xl border border-white/10 bg-[#09090B] px-3 py-2 text-xs text-slate-300"
+              >
+                Đặt lại
+              </Link>
+            )}
 
-        {(activeTab === "deposits" || activeTab === "ledger") && (
-          <button
-            type="button"
-            disabled={
-              activeTab === "deposits"
-                ? deposits.length === 0
-                : ledger.length === 0
-            }
-            onClick={() => {
-              if (activeTab === "deposits") {
-                downloadUtf8Csv(
-                  `hloi-deposits-page-${currentPage}.csv`,
-                  [
-                    "Ma GD",
-                    "Kenh nap",
-                    "Noi dung CK",
-                    "Nguoi dung",
-                    "So tien (VND)",
-                    "Trang thai",
-                    "Ghi chu",
-                    "Thoi gian tao",
-                  ],
-                  deposits.map((d) => [
-                    d.app_trans_id,
-                    d.provider === "manual_bank"
-                      ? bankWebhookConfigured
-                        ? "Chuyen khoan VietQR"
-                        : "Chuyen khoan duyet tay"
-                      : "Cong QR cu",
-                    d.transfer_note ?? "",
-                    d.userEmail,
-                    d.amount,
-                    DEPOSIT_STATUS_LABELS[d.status],
-                    d.error_note ?? d.user_note ?? "",
-                    d.created_at,
-                  ])
-                );
-              } else {
-                downloadUtf8Csv(
-                  `hloi-ledger-page-${currentPage}.csv`,
-                  [
-                    "Seq",
-                    "Nguoi dung",
-                    "Loai GD",
-                    "Bien dong (VND)",
-                    "Truoc (VND)",
-                    "Sau (VND)",
-                    "Ghi chu",
-                    "Thoi gian",
-                  ],
-                  ledger.map((tx) => [
-                    tx.seq,
-                    tx.userEmail,
-                    WALLET_TRANSACTION_TYPE_LABELS[tx.type],
-                    tx.amount,
-                    tx.balance_before,
-                    tx.balance_after,
-                    tx.note ?? "",
-                    tx.created_at,
-                  ])
-                );
-              }
-            }}
-            className="inline-flex items-center gap-1.5 rounded-xl border border-white/10 bg-[#09090B] px-3 py-2 text-xs font-medium text-slate-200 transition hover:border-white/25 disabled:cursor-not-allowed disabled:opacity-45"
-          >
-            <Download className="h-3.5 w-3.5 text-emerald-400" aria-hidden="true" />
-            <span>Xuất CSV</span>
-          </button>
-        )}
-      </form>
+            {(activeTab === "deposits" ||
+              activeTab === "withdrawals" ||
+              activeTab === "ledger") && (
+              <button
+                type="button"
+                disabled={isPending || totalItems === 0}
+                onClick={() => handleServerExportCsv(activeTab)}
+                className="inline-flex items-center gap-1.5 rounded-xl border border-white/10 bg-[#09090B] px-3 py-2 text-xs font-medium text-slate-200 transition hover:border-white/25 disabled:cursor-not-allowed disabled:opacity-45"
+              >
+                <Download className="h-3.5 w-3.5 text-emerald-400" aria-hidden="true" />
+                <span>Xuất CSV ({totalItems > 2000 ? "2.000" : totalItems})</span>
+              </button>
+            )}
+          </form>
 
-      <section className="rounded-2xl border border-white/10 bg-[#121217] p-4 sm:p-6">
-        {activeTab === "deposits" && (
-          <>
-            {deposits.length === 0 ? (
-              <p className="py-8 text-center text-sm text-slate-400">
-                Chưa có giao dịch nạp ví nào phù hợp.
-              </p>
-            ) : (
+          <section className="rounded-2xl border border-white/10 bg-[#121217] p-4 sm:p-6">
+            {activeTab === "deposits" && (
               <>
-                <div className="space-y-3 md:hidden">
-                  {deposits.map((dep) => {
-                    const isManual = dep.provider === "manual_bank";
-                    return (
-                      <div
-                        key={dep.id}
-                        className="space-y-2 rounded-xl border border-white/10 bg-[#09090B] p-3.5 text-xs"
-                      >
-                        <div className="flex items-center justify-between gap-2">
-                          <span className="truncate font-mono font-semibold text-[#FAFAFA]">
-                            {dep.app_trans_id}
-                          </span>
-                          <span className="shrink-0 rounded-full border border-white/15 px-2 py-0.5 text-[11px]">
-                            {DEPOSIT_STATUS_LABELS[dep.status]}
-                          </span>
-                        </div>
-                        <div className="flex flex-wrap items-center gap-1.5">
-                          <span
-                            className={`inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-[10px] font-medium ${
-                              isManual
-                                ? "border-cyan-500/30 bg-cyan-500/10 text-cyan-200"
-                                : "border-purple-500/30 bg-purple-500/10 text-purple-200"
-                            }`}
-                          >
-                            {isManual ? (
-                              <Building2 className="h-3 w-3" />
-                            ) : (
-                              <QrCode className="h-3 w-3" />
-                            )}
-                            <span>
-                              {isManual
-                                ? bankWebhookConfigured
-                                  ? "Chuyển khoản VietQR"
-                                  : "Chuyển khoản duyệt tay"
-                                : "Cổng QR cũ"}
-                            </span>
-                          </span>
-                          {dep.transfer_note && (
-                            <button
-                              type="button"
-                              onClick={() =>
-                                handleCopyTransferCode(dep.transfer_note!)
-                              }
-                              aria-label={`Sao chép mã chuyển khoản ${dep.transfer_note}`}
-                              className="inline-flex items-center gap-1 rounded-md border border-amber-500/30 bg-amber-500/10 px-2 py-0.5 font-mono text-[11px] font-semibold text-amber-200 hover:border-amber-400/50"
-                            >
-                              <span>CK: {dep.transfer_note}</span>
-                              {copiedTransferCode === dep.transfer_note ? (
-                                <Check className="h-3 w-3 text-emerald-400" />
-                              ) : (
-                                <Copy className="h-3 w-3" />
-                              )}
-                            </button>
-                          )}
-                        </div>
-                        <p className="font-mono text-[11px] text-slate-400">
-                          {dep.userEmail} ·{" "}
-                          {dep.amount.toLocaleString("vi-VN")} ₫
-                        </p>
-                        {dep.requested_amount !== null &&
-                          dep.requested_amount !== dep.amount && (
-                            <p className="rounded-lg border border-amber-500/30 bg-amber-500/10 px-2 py-1 font-mono text-[11px] text-amber-200">
-                              Lệnh tạo: {dep.requested_amount.toLocaleString("vi-VN")} ₫ · Thực nhận: {dep.amount.toLocaleString("vi-VN")} ₫
-                            </p>
-                          )}
-                        {dep.user_note && (
-                          <p className="rounded-lg border border-white/10 bg-[#121217] px-2.5 py-1.5 text-[11px] text-slate-300">
-                            <span className="text-slate-400">Ghi chú khách:</span>{" "}
-                            {dep.user_note}
-                          </p>
-                        )}
-                        {dep.error_note && (
-                          <p className="text-[11px] text-red-300">
-                            Ghi chú lỗi/hủy: {dep.error_note}
-                          </p>
-                        )}
-                        {dep.status === "pending" && (
-                          <div className="flex flex-wrap gap-2 pt-1">
-                            {isManual ? (
-                              <>
-                                <button
-                                  type="button"
-                                  disabled={isPending}
-                                  onClick={() => handleDirectApproveDeposit(dep)}
-                                  className="inline-flex flex-1 items-center justify-center gap-1 rounded-lg bg-emerald-600/80 px-3 py-1.5 font-semibold text-white hover:bg-emerald-600 disabled:opacity-50"
-                                >
-                                  <Check className="h-3.5 w-3.5" />
-                                  <span>Duyệt cộng tiền</span>
-                                </button>
-                                <button
-                                  type="button"
-                                  onClick={() => {
-                                    setRejectDeposit(dep);
-                                    setRejectReason("");
-                                  }}
-                                  className="inline-flex items-center justify-center gap-1 rounded-lg border border-red-500/35 bg-red-500/10 px-3 py-1.5 font-medium text-red-200"
-                                >
-                                  <Ban className="h-3.5 w-3.5" />
-                                  <span>Từ chối</span>
-                                </button>
-                              </>
-                            ) : (
-                              <span className="text-[11px] text-slate-400">
-                                Lệnh cổng QR cũ (chỉ tra cứu)
-                              </span>
-                            )}
-                          </div>
-                        )}
-                      </div>
-                    );
-                  })}
-                </div>
-
-                <div className="hidden overflow-x-auto md:block">
-                  <table className="w-full border-collapse text-left text-xs">
-                    <thead>
-                      <tr className="border-b border-white/10 uppercase text-slate-400">
-                        <th className="py-2.5 pr-4 font-medium">
-                          Mã giao dịch &amp; Nội dung CK
-                        </th>
-                        <th className="py-2.5 pr-4 font-medium">Kênh nạp</th>
-                        <th className="py-2.5 pr-4 font-medium">Người dùng</th>
-                        <th className="py-2.5 pr-4 font-medium">Số tiền</th>
-                        <th className="py-2.5 pr-4 font-medium">Trạng thái</th>
-                        <th className="py-2.5 pr-4 font-medium">Thời gian</th>
-                        <th className="py-2.5 text-right font-medium">Thao tác</th>
-                      </tr>
-                    </thead>
-                    <tbody className="divide-y divide-white/5">
-                      {deposits.map((dep) => {
-                        const isManual = dep.provider === "manual_bank";
-                        return (
-                          <tr key={dep.id} className="text-slate-200">
-                            <td className="max-w-xs py-3 pr-4 align-top">
-                              <div className="font-mono font-semibold text-[#FAFAFA]">
-                                {dep.app_trans_id}
-                              </div>
-                              {dep.zp_trans_id && (
-                                <div className="font-mono text-[11px] text-slate-400">
-                                  ZP: {dep.zp_trans_id}
+                {deposits.length === 0 ? (
+                  <p className="py-8 text-center text-sm text-slate-400">
+                    Chưa có giao dịch nạp ví nào phù hợp.
+                  </p>
+                ) : (
+                  <div className="overflow-x-auto">
+                    <table className="w-full border-collapse text-left text-xs">
+                      <thead>
+                        <tr className="border-b border-white/10 uppercase text-slate-400">
+                          <th className="py-2.5 pr-4 font-medium">
+                            Mã giao dịch &amp; Nội dung CK
+                          </th>
+                          <th className="py-2.5 pr-4 font-medium">Kênh nạp</th>
+                          <th className="py-2.5 pr-4 font-medium">Người dùng</th>
+                          <th className="py-2.5 pr-4 font-medium">Số tiền</th>
+                          <th className="py-2.5 pr-4 font-medium">Trạng thái</th>
+                          <th className="py-2.5 pr-4 font-medium">Thời gian</th>
+                          <th className="py-2.5 text-right font-medium">Thao tác</th>
+                        </tr>
+                      </thead>
+                      <tbody className="divide-y divide-white/5">
+                        {deposits.map((dep) => {
+                          const isManual = dep.provider === "manual_bank";
+                          const canRescueExpired =
+                            dep.status === "expired" && isManual && isOwnerAdmin;
+                          return (
+                            <tr key={dep.id} className="text-slate-200">
+                              <td className="max-w-xs py-3 pr-4 align-top">
+                                <div className="font-mono font-semibold text-[#FAFAFA]">
+                                  {dep.app_trans_id}
                                 </div>
-                              )}
-                              {dep.transfer_note && (
-                                <button
-                                  type="button"
-                                  onClick={() =>
-                                    handleCopyTransferCode(dep.transfer_note!)
-                                  }
-                                  aria-label={`Sao chép mã chuyển khoản ${dep.transfer_note}`}
-                                  className="mt-1 inline-flex items-center gap-1 rounded-md border border-amber-500/30 bg-amber-500/10 px-2 py-0.5 font-mono text-[11px] font-semibold text-amber-200 hover:border-amber-400/50"
-                                >
-                                  <span>Mã CK: {dep.transfer_note}</span>
-                                  {copiedTransferCode === dep.transfer_note ? (
-                                    <Check className="h-3 w-3 text-emerald-400" />
-                                  ) : (
-                                    <Copy className="h-3 w-3" />
-                                  )}
-                                </button>
-                              )}
-                              {dep.user_note && (
-                                <p className="mt-1 text-[11px] text-slate-300">
-                                  <span className="text-slate-400">
-                                    Ghi chú khách:
-                                  </span>{" "}
-                                  {dep.user_note}
-                                </p>
-                              )}
-                              {dep.error_note && (
-                                <p className="mt-1 text-[11px] text-red-300">
-                                  {dep.error_note}
-                                </p>
-                              )}
-                            </td>
-                            <td className="py-3 pr-4 align-top">
-                              <span
-                                className={`inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-[11px] font-medium ${
-                                  isManual
-                                    ? "border-cyan-500/30 bg-cyan-500/10 text-cyan-200"
-                                    : "border-purple-500/30 bg-purple-500/10 text-purple-200"
-                                }`}
-                              >
-                                {isManual ? (
-                                  <Building2 className="h-3 w-3" />
-                                ) : (
-                                  <QrCode className="h-3 w-3" />
-                                )}
-                                <span>
-                                  {isManual
-                                    ? bankWebhookConfigured
-                                      ? "Chuyển khoản VietQR"
-                                      : "Chuyển khoản duyệt tay"
-                                    : "Cổng QR cũ"}
-                                </span>
-                              </span>
-                            </td>
-                            <td className="py-3 pr-4 align-top font-mono text-[11px] text-slate-300">
-                              {dep.userEmail}
-                            </td>
-                            <td className="py-3 pr-4 align-top font-mono font-semibold text-[#c084fc] tabular-nums">
-                              <div>{dep.amount.toLocaleString("vi-VN")} ₫</div>
-                              {dep.requested_amount !== null &&
-                                dep.requested_amount !== dep.amount && (
-                                  <div className="mt-0.5 text-[10px] font-normal text-amber-300">
-                                    Lệnh gốc: {dep.requested_amount.toLocaleString("vi-VN")} ₫
+                                {dep.zp_trans_id && (
+                                  <div className="font-mono text-[11px] text-slate-400">
+                                    Ref: {dep.zp_trans_id}
                                   </div>
                                 )}
-                            </td>
-                            <td className="py-3 pr-4 align-top">
-                              <span
-                                className={`rounded-full border px-2.5 py-0.5 text-[11px] ${
-                                  dep.status === "paid"
-                                    ? "border-emerald-500/30 bg-emerald-500/10 text-emerald-300"
-                                    : dep.status === "pending"
-                                      ? "border-amber-500/30 bg-amber-500/10 text-amber-200"
-                                      : "border-slate-500/30 bg-slate-500/10 text-slate-300"
-                                }`}
-                              >
-                                {DEPOSIT_STATUS_LABELS[dep.status]}
-                              </span>
-                            </td>
-                            <td className="py-3 pr-4 align-top text-slate-400">
-                              {new Intl.DateTimeFormat("vi-VN", {
-                                dateStyle: "short",
-                                timeStyle: "short",
-                                timeZone: "Asia/Ho_Chi_Minh",
-                              }).format(new Date(dep.created_at))}
-                            </td>
-                            <td className="py-3 text-right align-top">
-                              {dep.status === "pending" ? (
-                                isManual ? (
-                                  <div className="inline-flex flex-wrap justify-end items-center gap-1.5">
+                                {dep.transfer_note && (
+                                  <button
+                                    type="button"
+                                    onClick={() =>
+                                      handleCopyTransferCode(dep.transfer_note!)
+                                    }
+                                    className="mt-1 inline-flex items-center gap-1 rounded-md border border-amber-500/30 bg-amber-500/10 px-2 py-0.5 font-mono text-[11px] font-semibold text-amber-200 hover:border-amber-400/50"
+                                  >
+                                    <span>Mã CK: {dep.transfer_note}</span>
+                                    {copiedTransferCode === dep.transfer_note ? (
+                                      <Check className="h-3 w-3 text-emerald-400" />
+                                    ) : (
+                                      <Copy className="h-3 w-3" />
+                                    )}
+                                  </button>
+                                )}
+                                {dep.user_note && (
+                                  <p className="mt-1 text-[11px] text-slate-300">
+                                    <span className="text-slate-400">Ghi chú khách:</span>{" "}
+                                    {dep.user_note}
+                                  </p>
+                                )}
+                                {dep.error_note && (
+                                  <p className="mt-1 text-[11px] text-red-300">
+                                    {dep.error_note}
+                                  </p>
+                                )}
+                              </td>
+                              <td className="py-3 pr-4 align-top">
+                                <span
+                                  className={`inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-[11px] font-medium ${
+                                    isManual
+                                      ? "border-cyan-500/30 bg-cyan-500/10 text-cyan-200"
+                                      : "border-purple-500/30 bg-purple-500/10 text-purple-200"
+                                  }`}
+                                >
+                                  {isManual ? (
+                                    <Building2 className="h-3 w-3" />
+                                  ) : (
+                                    <QrCode className="h-3 w-3" />
+                                  )}
+                                  <span>
+                                    {isManual
+                                      ? bankWebhookConfigured
+                                        ? "VietQR (Auto Webhook)"
+                                        : "VietQR (Duyệt tay)"
+                                      : "ZaloPay QR"}
+                                  </span>
+                                </span>
+                              </td>
+                              <td className="py-3 pr-4 align-top font-mono text-[11px] text-slate-300">
+                                {dep.userEmail}
+                              </td>
+                              <td className="py-3 pr-4 align-top font-mono font-semibold text-[#c084fc] tabular-nums">
+                                <div>{dep.amount.toLocaleString("vi-VN")} ₫</div>
+                                {dep.requested_amount !== null &&
+                                  dep.requested_amount !== dep.amount && (
+                                    <div className="mt-0.5 text-[10px] font-normal text-amber-300">
+                                      Lệnh gốc: {dep.requested_amount.toLocaleString("vi-VN")} ₫
+                                    </div>
+                                  )}
+                              </td>
+                              <td className="py-3 pr-4 align-top">
+                                <span
+                                  className={`rounded-full border px-2.5 py-0.5 text-[11px] ${
+                                    dep.status === "paid"
+                                      ? "border-emerald-500/30 bg-emerald-500/10 text-emerald-300"
+                                      : dep.status === "pending"
+                                        ? "border-amber-500/30 bg-amber-500/10 text-amber-200"
+                                        : "border-slate-500/30 bg-slate-500/10 text-slate-300"
+                                  }`}
+                                >
+                                  {DEPOSIT_STATUS_LABELS[dep.status]}
+                                </span>
+                              </td>
+                              <td className="py-3 pr-4 align-top text-slate-400">
+                                {new Intl.DateTimeFormat("vi-VN", {
+                                  dateStyle: "short",
+                                  timeStyle: "short",
+                                  timeZone: "Asia/Ho_Chi_Minh",
+                                }).format(new Date(dep.created_at))}
+                              </td>
+                              <td className="py-3 text-right align-top">
+                                {dep.status === "pending" ? (
+                                  isManual ? (
+                                    <div className="inline-flex flex-wrap items-center justify-end gap-1.5">
+                                      <button
+                                        type="button"
+                                        disabled={isPending}
+                                        onClick={() => {
+                                          setApproveDeposit(dep);
+                                          setApproveNote("");
+                                        }}
+                                        className="inline-flex items-center gap-1 rounded-lg border border-emerald-500/40 bg-emerald-500/20 px-2.5 py-1.5 font-medium text-emerald-200 hover:bg-emerald-500/30 disabled:opacity-50"
+                                      >
+                                        <Check className="h-3.5 w-3.5" />
+                                        <span>Duyệt cộng tiền</span>
+                                      </button>
+                                      <button
+                                        type="button"
+                                        onClick={() => {
+                                          setRejectDeposit(dep);
+                                          setRejectReason("");
+                                        }}
+                                        className="inline-flex items-center gap-1 rounded-lg border border-red-500/35 bg-red-500/10 px-2.5 py-1.5 font-medium text-red-200 hover:bg-red-500/20"
+                                      >
+                                        <Ban className="h-3.5 w-3.5" />
+                                        <span>Từ chối</span>
+                                      </button>
+                                    </div>
+                                  ) : (
+                                    <button
+                                      type="button"
+                                      disabled={isPending || !zaloPayConfigured}
+                                      onClick={() => handleReconcileZaloPay(dep.id)}
+                                      title={
+                                        zaloPayConfigured
+                                          ? "Truy vấn trực tiếp trạng thái ZaloPay"
+                                          : "Chưa cấu hình biến môi trường ZaloPay"
+                                      }
+                                      className="inline-flex items-center gap-1 rounded-lg border border-purple-500/35 bg-purple-500/15 px-2.5 py-1.5 font-medium text-purple-200 hover:bg-purple-500/25 disabled:opacity-45"
+                                    >
+                                      <RefreshCw className="h-3 w-3" />
+                                      <span>Đối soát ZaloPay</span>
+                                    </button>
+                                  )
+                                ) : canRescueExpired ? (
+                                  <button
+                                    type="button"
+                                    disabled={isPending}
+                                    onClick={() => {
+                                      setApproveDeposit(dep);
+                                      setApproveNote(
+                                        "Duyệt cứu đơn chuyển khoản muộn sau khi hết hạn 24h"
+                                      );
+                                    }}
+                                    className="inline-flex items-center gap-1 rounded-lg border border-amber-500/40 bg-amber-500/15 px-2.5 py-1.5 font-medium text-amber-200 hover:bg-amber-500/25"
+                                  >
+                                    <Check className="h-3.5 w-3.5" />
+                                    <span>Duyệt cứu đơn muộn</span>
+                                  </button>
+                                ) : (
+                                  <span className="text-[11px] text-slate-500">
+                                    Đã chốt
+                                  </span>
+                                )}
+                              </td>
+                            </tr>
+                          );
+                        })}
+                      </tbody>
+                    </table>
+                  </div>
+                )}
+              </>
+            )}
+
+            {activeTab === "withdrawals" && (
+              <>
+                {withdrawals.length === 0 ? (
+                  <p className="py-8 text-center text-sm text-slate-400">
+                    Chưa có yêu cầu rút ví nào phù hợp.
+                  </p>
+                ) : (
+                  <div className="overflow-x-auto">
+                    <table className="w-full border-collapse text-left text-xs">
+                      <thead>
+                        <tr className="border-b border-white/10 uppercase text-slate-400">
+                          <th className="py-2.5 pr-4 font-medium">Thành viên</th>
+                          <th className="py-2.5 pr-4 font-medium">Số tiền rút</th>
+                          <th className="py-2.5 pr-4 font-medium">Tài khoản nhận tiền</th>
+                          <th className="py-2.5 pr-4 font-medium">Trạng thái</th>
+                          <th className="py-2.5 pr-4 font-medium">Thời gian</th>
+                          <th className="py-2.5 text-right font-medium">Thao tác</th>
+                        </tr>
+                      </thead>
+                      <tbody className="divide-y divide-white/5">
+                        {withdrawals.map((w) => {
+                          const statusBadge = WITHDRAWAL_STATUS_LABELS[w.status];
+                          return (
+                            <tr key={w.id} className="text-slate-200">
+                              <td className="py-3 pr-4 align-top font-mono text-[11px]">
+                                {w.userEmail}
+                              </td>
+                              <td className="py-3 pr-4 align-top font-mono font-bold text-amber-300 tabular-nums">
+                                {w.amount.toLocaleString("vi-VN")} ₫
+                              </td>
+                              <td className="max-w-sm py-3 pr-4 align-top">
+                                <div className="font-semibold text-white">
+                                  {w.bank_name} ·{" "}
+                                  <button
+                                    type="button"
+                                    onClick={() => handleCopyTransferCode(w.account_number)}
+                                    className="inline-flex items-center gap-1 font-mono text-cyan-300 hover:underline"
+                                  >
+                                    <span>{w.account_number}</span>
+                                    {copiedTransferCode === w.account_number ? (
+                                      <Check className="h-3 w-3 text-emerald-400" />
+                                    ) : (
+                                      <Copy className="h-3 w-3" />
+                                    )}
+                                  </button>
+                                </div>
+                                <div className="mt-0.5 text-[11px] uppercase text-slate-300">
+                                  Chủ TK: {w.account_holder}
+                                </div>
+                                {w.user_note && (
+                                  <p className="mt-1 text-[11px] text-slate-400">
+                                    Khách nhắn: {w.user_note}
+                                  </p>
+                                )}
+                                {w.admin_note && (
+                                  <p className="mt-1 text-[11px] text-violet-300">
+                                    Ghi chú Admin: {w.admin_note}
+                                  </p>
+                                )}
+                              </td>
+                              <td className="py-3 pr-4 align-top">
+                                <span
+                                  className={`rounded-full border px-2.5 py-0.5 text-[11px] font-medium ${statusBadge.className}`}
+                                >
+                                  {statusBadge.label}
+                                </span>
+                              </td>
+                              <td className="py-3 pr-4 align-top text-slate-400">
+                                {new Intl.DateTimeFormat("vi-VN", {
+                                  dateStyle: "short",
+                                  timeStyle: "short",
+                                  timeZone: "Asia/Ho_Chi_Minh",
+                                }).format(new Date(w.created_at))}
+                              </td>
+                              <td className="py-3 text-right align-top">
+                                {w.status === "pending" ? (
+                                  <div className="inline-flex flex-wrap justify-end gap-1.5">
                                     <button
                                       type="button"
                                       disabled={isPending}
-                                      onClick={() => handleDirectApproveDeposit(dep)}
-                                      className="inline-flex items-center gap-1 rounded-lg border border-emerald-500/40 bg-emerald-500/20 px-2.5 py-1.5 font-medium text-emerald-200 hover:bg-emerald-500/30 disabled:opacity-50"
+                                      onClick={() => {
+                                        setReviewWithdrawal({ item: w, action: "approve" });
+                                        setWithdrawalAdminNote(
+                                          `Đã chuyển khoản giải ngân về ${w.bank_name} - ${w.account_number}`
+                                        );
+                                      }}
+                                      className="inline-flex items-center gap-1 rounded-lg bg-emerald-600 px-2.5 py-1.5 font-semibold text-white hover:bg-emerald-500 disabled:opacity-50"
                                     >
                                       <Check className="h-3.5 w-3.5" />
-                                      <span>Duyệt cộng tiền</span>
+                                      <span>Xác nhận đã CK</span>
                                     </button>
                                     <button
                                       type="button"
+                                      disabled={isPending}
                                       onClick={() => {
-                                        setRejectDeposit(dep);
-                                        setRejectReason("");
+                                        setReviewWithdrawal({ item: w, action: "reject" });
+                                        setWithdrawalAdminNote("");
                                       }}
-                                      className="inline-flex items-center gap-1 rounded-lg border border-red-500/35 bg-red-500/10 px-2.5 py-1.5 font-medium text-red-200 hover:bg-red-500/20"
+                                      className="inline-flex items-center gap-1 rounded-lg border border-red-500/35 bg-red-500/10 px-2.5 py-1.5 text-red-200 hover:bg-red-500/20"
                                     >
                                       <Ban className="h-3.5 w-3.5" />
-                                      <span>Từ chối</span>
+                                      <span>Từ chối &amp; Hoàn ví</span>
                                     </button>
                                   </div>
                                 ) : (
-                                  <span className="text-[11px] text-slate-500">
-                                    Cổng QR cũ
-                                  </span>
-                                )
-                              ) : (
-                                <span className="text-[11px] text-slate-500">
-                                  Đã chốt
-                                </span>
-                              )}
-                            </td>
-                          </tr>
-                        );
-                      })}
-                    </tbody>
-                  </table>
-                </div>
+                                  <span className="text-[11px] text-slate-500">Đã chốt</span>
+                                )}
+                              </td>
+                            </tr>
+                          );
+                        })}
+                      </tbody>
+                    </table>
+                  </div>
+                )}
               </>
             )}
-          </>
-        )}
 
-        {activeTab === "ledger" && (
-          <>
-            {ledger.length === 0 ? (
-              <p className="py-8 text-center text-sm text-slate-400">
-                Chưa có biến động sổ cái ví nào phù hợp.
-              </p>
-            ) : (
-              <div className="overflow-x-auto">
-                <table className="w-full border-collapse text-left text-xs">
-                  <thead>
-                    <tr className="border-b border-white/10 uppercase text-slate-400">
-                      <th className="py-2.5 pr-4 font-medium">#Seq</th>
-                      <th className="py-2.5 pr-4 font-medium">Người dùng</th>
-                      <th className="py-2.5 pr-4 font-medium">Loại</th>
-                      <th className="py-2.5 pr-4 font-medium">Biến động</th>
-                      <th className="py-2.5 pr-4 font-medium">Trước → Sau</th>
-                      <th className="py-2.5 pr-4 font-medium">Ghi chú</th>
-                      <th className="py-2.5 text-right font-medium">Thời gian</th>
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y divide-white/5">
-                    {ledger.map((tx) => {
-                      const pos = tx.amount >= 0;
-                      return (
-                        <tr key={tx.id} className="text-slate-200">
-                          <td className="py-3 pr-4 font-mono text-slate-400">
-                            {tx.seq}
-                          </td>
-                          <td className="py-3 pr-4 font-mono text-[11px]">
-                            {tx.userEmail}
-                          </td>
-                          <td className="py-3 pr-4">
-                            <span className="rounded-full border border-white/15 bg-white/5 px-2 py-0.5 text-[11px]">
-                              {WALLET_TRANSACTION_TYPE_LABELS[tx.type]}
+            {activeTab === "unmatched" && (
+              <>
+                {unmatchedTransfers.length === 0 ? (
+                  <p className="py-8 text-center text-sm text-slate-400">
+                    Tuyệt vời! Không có giao dịch ngân hàng lệch mã / lệch tiền nào.
+                  </p>
+                ) : (
+                  <div className="overflow-x-auto">
+                    <table className="w-full border-collapse text-left text-xs">
+                      <thead>
+                        <tr className="border-b border-white/10 uppercase text-slate-400">
+                          <th className="py-2.5 pr-4 font-medium">Mã tham chiếu NH</th>
+                          <th className="py-2.5 pr-4 font-medium">Số tiền thực nhận</th>
+                          <th className="py-2.5 pr-4 font-medium">Nội dung CK &amp; Lý do treo</th>
+                          <th className="py-2.5 pr-4 font-medium">Trạng thái</th>
+                          <th className="py-2.5 pr-4 font-medium">Thời gian</th>
+                          <th className="py-2.5 text-right font-medium">Thao tác</th>
+                        </tr>
+                      </thead>
+                      <tbody className="divide-y divide-white/5">
+                        {unmatchedTransfers.map((u) => {
+                          const badge = UNMATCHED_STATUS_LABELS[u.status];
+                          return (
+                            <tr key={u.id} className="text-slate-200">
+                              <td className="py-3 pr-4 align-top">
+                                <div className="font-mono font-semibold text-white">
+                                  {u.bank_ref}
+                                </div>
+                                <div className="text-[11px] uppercase text-slate-400">
+                                  Kênh: {u.provider}
+                                </div>
+                              </td>
+                              <td className="py-3 pr-4 align-top font-mono font-bold text-emerald-300 tabular-nums">
+                                +{u.amount.toLocaleString("vi-VN")} ₫
+                              </td>
+                              <td className="max-w-sm py-3 pr-4 align-top">
+                                <p className="font-mono text-amber-200">
+                                  {u.transfer_content || "(Không có nội dung CK)"}
+                                </p>
+                                <p className="mt-0.5 text-[11px] text-rose-300">
+                                  Lý do: {u.reason}
+                                </p>
+                                {u.matchedUserEmail && (
+                                  <p className="mt-0.5 font-mono text-[11px] text-cyan-300">
+                                    Gợi ý khách: {u.matchedUserEmail}
+                                  </p>
+                                )}
+                                {u.admin_note && (
+                                  <p className="mt-0.5 text-[11px] text-slate-400">
+                                    Ghi chú: {u.admin_note}
+                                  </p>
+                                )}
+                              </td>
+                              <td className="py-3 pr-4 align-top">
+                                <span
+                                  className={`rounded-full border px-2.5 py-0.5 text-[11px] font-medium ${badge.className}`}
+                                >
+                                  {badge.label}
+                                </span>
+                              </td>
+                              <td className="py-3 pr-4 align-top text-slate-400">
+                                {new Intl.DateTimeFormat("vi-VN", {
+                                  dateStyle: "short",
+                                  timeStyle: "short",
+                                  timeZone: "Asia/Ho_Chi_Minh",
+                                }).format(new Date(u.created_at))}
+                              </td>
+                              <td className="py-3 text-right align-top">
+                                {u.status === "unmatched" ? (
+                                  <div className="inline-flex flex-wrap justify-end gap-1.5">
+                                    <button
+                                      type="button"
+                                      disabled={isPending}
+                                      onClick={() => {
+                                        setResolveUnmatched({ item: u, action: "credit" });
+                                        setUnmatchedTargetIdentifier(
+                                          u.matchedUserEmail ?? ""
+                                        );
+                                        setUnmatchedDepositId(u.matched_deposit_id ?? "");
+                                        setUnmatchedNote(
+                                          `Đối soát thủ công mã NH ${u.bank_ref}`
+                                        );
+                                      }}
+                                      className="inline-flex items-center gap-1 rounded-lg bg-emerald-600 px-2.5 py-1.5 font-semibold text-white hover:bg-emerald-500"
+                                    >
+                                      <Check className="h-3.5 w-3.5" />
+                                      <span>Khớp &amp; Cộng ví</span>
+                                    </button>
+                                    <button
+                                      type="button"
+                                      disabled={isPending}
+                                      onClick={() => {
+                                        setResolveUnmatched({ item: u, action: "ignore" });
+                                        setUnmatchedNote("");
+                                      }}
+                                      className="rounded-lg border border-white/15 bg-[#09090B] px-2.5 py-1.5 text-slate-300 hover:border-white/30"
+                                    >
+                                      Bỏ qua
+                                    </button>
+                                  </div>
+                                ) : (
+                                  <span className="text-[11px] text-slate-500">Đã chốt</span>
+                                )}
+                              </td>
+                            </tr>
+                          );
+                        })}
+                      </tbody>
+                    </table>
+                  </div>
+                )}
+              </>
+            )}
+
+            {activeTab === "ledger" && (
+              <>
+                {ledger.length === 0 ? (
+                  <p className="py-8 text-center text-sm text-slate-400">
+                    Chưa có biến động sổ cái ví nào phù hợp.
+                  </p>
+                ) : (
+                  <div className="overflow-x-auto">
+                    <table className="w-full border-collapse text-left text-xs">
+                      <thead>
+                        <tr className="border-b border-white/10 uppercase text-slate-400">
+                          <th className="py-2.5 pr-4 font-medium">#Seq</th>
+                          <th className="py-2.5 pr-4 font-medium">Người dùng</th>
+                          <th className="py-2.5 pr-4 font-medium">Loại</th>
+                          <th className="py-2.5 pr-4 font-medium">Biến động</th>
+                          <th className="py-2.5 pr-4 font-medium">Trước → Sau</th>
+                          <th className="py-2.5 pr-4 font-medium">Ghi chú</th>
+                          <th className="py-2.5 text-right font-medium">Thời gian</th>
+                        </tr>
+                      </thead>
+                      <tbody className="divide-y divide-white/5">
+                        {ledger.map((tx) => {
+                          const pos = tx.amount >= 0;
+                          return (
+                            <tr key={tx.id} className="text-slate-200">
+                              <td className="py-3 pr-4 font-mono text-slate-400">
+                                {tx.seq}
+                              </td>
+                              <td className="py-3 pr-4 font-mono text-[11px]">
+                                {tx.userEmail}
+                              </td>
+                              <td className="py-3 pr-4">
+                                <span className="rounded-full border border-white/15 bg-white/5 px-2 py-0.5 text-[11px]">
+                                  {WALLET_TRANSACTION_TYPE_LABELS[tx.type]}
+                                </span>
+                              </td>
+                              <td
+                                className={`py-3 pr-4 font-mono font-bold tabular-nums ${
+                                  pos ? "text-emerald-400" : "text-red-400"
+                                }`}
+                              >
+                                {pos ? "+" : ""}
+                                {tx.amount.toLocaleString("vi-VN")} ₫
+                              </td>
+                              <td className="py-3 pr-4 font-mono text-[11px] text-slate-300 tabular-nums">
+                                {tx.balance_before.toLocaleString("vi-VN")} →{" "}
+                                {tx.balance_after.toLocaleString("vi-VN")} ₫
+                              </td>
+                              <td className="max-w-xs py-3 pr-4 text-slate-300">
+                                {tx.note || "—"}
+                              </td>
+                              <td className="py-3 text-right text-slate-400">
+                                {new Intl.DateTimeFormat("vi-VN", {
+                                  dateStyle: "short",
+                                  timeStyle: "short",
+                                  timeZone: "Asia/Ho_Chi_Minh",
+                                }).format(new Date(tx.created_at))}
+                              </td>
+                            </tr>
+                          );
+                        })}
+                      </tbody>
+                    </table>
+                  </div>
+                )}
+              </>
+            )}
+
+            {activeTab === "audit" && (
+              <>
+                {auditLogs.length === 0 ? (
+                  <p className="py-8 text-center text-sm text-slate-400">
+                    Chưa có bản ghi Audit Log nào phù hợp.
+                  </p>
+                ) : (
+                  <div className="space-y-3">
+                    {auditLogs.map((log) => (
+                      <div
+                        key={log.id}
+                        className="space-y-2 rounded-xl border border-white/10 bg-[#09090B] p-4 text-xs"
+                      >
+                        <div className="flex flex-wrap items-center justify-between gap-2">
+                          <div className="flex flex-wrap items-center gap-2">
+                            <span className="rounded-lg border border-[#8B5CF6]/30 bg-[#8B5CF6]/15 px-2 py-0.5 font-mono font-semibold text-purple-200">
+                              {log.action}
                             </span>
-                          </td>
-                          <td
-                            className={`py-3 pr-4 font-mono font-bold tabular-nums ${
-                              pos ? "text-emerald-400" : "text-red-400"
-                            }`}
-                          >
-                            {pos ? "+" : ""}
-                            {tx.amount.toLocaleString("vi-VN")} ₫
-                          </td>
-                          <td className="py-3 pr-4 font-mono text-[11px] text-slate-300 tabular-nums">
-                            {tx.balance_before.toLocaleString("vi-VN")} →{" "}
-                            {tx.balance_after.toLocaleString("vi-VN")} ₫
-                          </td>
-                          <td className="max-w-xs py-3 pr-4 text-slate-300">
-                            {tx.note || "—"}
-                          </td>
-                          <td className="py-3 text-right text-slate-400">
+                            <span className="font-mono text-slate-300">
+                              {log.target_type}
+                              {log.target_id ? `:${log.target_id}` : ""}
+                            </span>
+                            {log.actorEmail && (
+                              <span className="text-slate-400">
+                                bởi{" "}
+                                <span className="font-mono text-slate-200">
+                                  {log.actorEmail}
+                                </span>
+                              </span>
+                            )}
+                          </div>
+                          <span className="text-[11px] text-slate-400">
                             {new Intl.DateTimeFormat("vi-VN", {
                               dateStyle: "short",
-                              timeStyle: "short",
+                              timeStyle: "medium",
                               timeZone: "Asia/Ho_Chi_Minh",
-                            }).format(new Date(tx.created_at))}
-                          </td>
-                        </tr>
-                      );
-                    })}
-                  </tbody>
-                </table>
-              </div>
-            )}
-          </>
-        )}
-
-        {activeTab === "audit" && (
-          <>
-            {auditLogs.length === 0 ? (
-              <p className="py-8 text-center text-sm text-slate-400">
-                Chưa có bản ghi Audit Log nào phù hợp.
-              </p>
-            ) : (
-              <div className="space-y-3">
-                {auditLogs.map((log) => (
-                  <div
-                    key={log.id}
-                    className="space-y-2 rounded-xl border border-white/10 bg-[#09090B] p-4 text-xs"
-                  >
-                    <div className="flex flex-wrap items-center justify-between gap-2">
-                      <div className="flex flex-wrap items-center gap-2">
-                        <span className="rounded-lg border border-[#8B5CF6]/30 bg-[#8B5CF6]/15 px-2 py-0.5 font-mono font-semibold text-purple-200">
-                          {log.action}
-                        </span>
-                        <span className="font-mono text-slate-300">
-                          {log.target_type}
-                          {log.target_id ? `:${log.target_id}` : ""}
-                        </span>
-                        {log.actorEmail && (
-                          <span className="text-slate-400">
-                            bởi{" "}
-                            <span className="font-mono text-slate-200">
-                              {log.actorEmail}
-                            </span>
+                            }).format(new Date(log.created_at))}
                           </span>
+                        </div>
+
+                        {log.reason && (
+                          <p className="text-slate-300">
+                            <span className="text-slate-400">Lý do:</span> {log.reason}
+                          </p>
+                        )}
+
+                        {(log.old_data || log.new_data) && (
+                          <details className="rounded-lg border border-white/5 bg-[#121217] p-2">
+                            <summary className="cursor-pointer text-[11px] text-slate-400 hover:text-slate-200">
+                              Xem dữ liệu thay đổi (old_data / new_data)
+                            </summary>
+                            <div className="mt-2 grid gap-2 sm:grid-cols-2">
+                              <pre className="overflow-x-auto rounded bg-[#09090B] p-2 font-mono text-[10px] text-slate-300">
+                                {JSON.stringify(log.old_data, null, 2)}
+                              </pre>
+                              <pre className="overflow-x-auto rounded bg-[#09090B] p-2 font-mono text-[10px] text-slate-300">
+                                {JSON.stringify(log.new_data, null, 2)}
+                              </pre>
+                            </div>
+                          </details>
                         )}
                       </div>
-                      <span className="text-[11px] text-slate-400">
-                        {new Intl.DateTimeFormat("vi-VN", {
-                          dateStyle: "short",
-                          timeStyle: "medium",
-                          timeZone: "Asia/Ho_Chi_Minh",
-                        }).format(new Date(log.created_at))}
-                      </span>
-                    </div>
-
-                    {log.reason && (
-                      <p className="text-slate-300">
-                        <span className="text-slate-400">Lý do:</span> {log.reason}
-                      </p>
-                    )}
-
-                    {(log.old_data || log.new_data) && (
-                      <details className="rounded-lg border border-white/5 bg-[#121217] p-2">
-                        <summary className="cursor-pointer text-[11px] text-slate-400 hover:text-slate-200">
-                          Xem dữ liệu thay đổi (old_data / new_data)
-                        </summary>
-                        <div className="mt-2 grid gap-2 sm:grid-cols-2">
-                          <pre className="overflow-x-auto rounded bg-[#09090B] p-2 font-mono text-[10px] text-slate-300">
-                            {JSON.stringify(log.old_data, null, 2)}
-                          </pre>
-                          <pre className="overflow-x-auto rounded bg-[#09090B] p-2 font-mono text-[10px] text-slate-300">
-                            {JSON.stringify(log.new_data, null, 2)}
-                          </pre>
-                        </div>
-                      </details>
-                    )}
+                    ))}
                   </div>
-                ))}
-              </div>
+                )}
+              </>
             )}
-          </>
-        )}
 
-          <PaginationBar
-            currentPage={currentPage}
-            totalPages={totalPages}
-            totalItems={totalItems}
-            pageSize={DEFAULT_PAGE_SIZE}
-            basePath="/admin/transactions"
-            queryParams={baseQueryParams}
-          />
-        </section>
+            <PaginationBar
+              currentPage={currentPage}
+              totalPages={totalPages}
+              totalItems={totalItems}
+              pageSize={DEFAULT_PAGE_SIZE}
+              basePath="/admin/transactions"
+              queryParams={baseQueryParams}
+            />
+          </section>
         </>
       )}
 
       {/* Approve Manual Deposit Modal */}
-      {approveDeposit && (
-        <div
-          role="dialog"
-          aria-modal="true"
-          aria-label="Duyệt nạp tiền chuyển khoản ngân hàng"
-          className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-4 backdrop-blur-sm"
-        >
-          <div className="w-full max-w-md rounded-2xl border border-white/15 bg-[#121217] p-6">
-            <div className="mb-4 flex items-center justify-between border-b border-white/10 pb-3">
-              <h2 className="text-base font-bold text-[#FAFAFA]">
-                Duyệt cộng tiền chuyển khoản
-              </h2>
+      <AdminDialog
+        open={Boolean(approveDeposit)}
+        onClose={() => setApproveDeposit(null)}
+        disableBackdropClose={isPending}
+        maxWidthClassName="max-w-md"
+        title={
+          approveDeposit?.status === "expired"
+            ? "Duyệt cứu đơn chuyển khoản muộn"
+            : "Duyệt cộng tiền chuyển khoản"
+        }
+      >
+        {approveDeposit && (
+          <form
+            onSubmit={handleApproveManualDepositSubmit}
+            className="space-y-4 text-xs"
+          >
+            {approveDeposit.status === "expired" && (
+              <div
+                role="alert"
+                className="rounded-xl border border-amber-500/40 bg-amber-500/10 p-3 text-amber-100"
+              >
+                <strong>Cảnh báo đơn hết hạn:</strong> Lệnh nạp này đã quá 24h (`expired`). Hãy đối chiếu kỹ sao kê ngân hàng và hộp thư Đối soát lệch trước khi xác nhận cộng ví.
+              </div>
+            )}
+            <div className="space-y-1.5 rounded-xl border border-white/10 bg-[#09090B] p-3">
+              <p className="text-slate-300">
+                Thành viên:{" "}
+                <span className="font-mono text-[#FAFAFA]">
+                  {approveDeposit.userEmail}
+                </span>
+              </p>
+              <p className="text-slate-300">
+                Số tiền cộng:{" "}
+                <span className="font-mono font-bold text-emerald-300">
+                  +{approveDeposit.amount.toLocaleString("vi-VN")} ₫
+                </span>
+              </p>
+              {approveDeposit.transfer_note && (
+                <p className="text-slate-300">
+                  Nội dung chuyển khoản:{" "}
+                  <span className="font-mono font-semibold text-amber-200">
+                    {approveDeposit.transfer_note}
+                  </span>
+                </p>
+              )}
+            </div>
+
+            <div className="space-y-1.5">
+              <label className="block font-medium text-slate-200">
+                Ghi chú xác nhận (tùy chọn)
+              </label>
+              <input
+                type="text"
+                maxLength={500}
+                value={approveNote}
+                onChange={(e) => setApproveNote(e.target.value)}
+                placeholder="VD: Đã kiểm tra sao kê ngân hàng..."
+                className="w-full rounded-xl border border-white/10 bg-[#09090B] px-3 py-2 text-[#FAFAFA]"
+              />
+            </div>
+
+            <div className="flex justify-end gap-2 border-t border-white/10 pt-3">
               <button
                 type="button"
                 onClick={() => setApproveDeposit(null)}
-                className="rounded-lg p-1 text-slate-400 hover:bg-white/10"
+                className="rounded-xl border border-white/10 px-4 py-2 text-slate-300"
               >
-                <X className="h-4 w-4" />
+                Hủy
+              </button>
+              <button
+                type="submit"
+                disabled={isPending}
+                className="inline-flex items-center gap-1.5 rounded-xl bg-emerald-600 px-4 py-2 font-semibold text-white hover:bg-emerald-500 disabled:opacity-50"
+              >
+                <Check className="h-3.5 w-3.5" />
+                <span>
+                  {isPending ? "Đang cộng tiền..." : "Xác nhận cộng tiền"}
+                </span>
               </button>
             </div>
-
-            <form
-              onSubmit={handleApproveManualDepositSubmit}
-              className="space-y-4 text-xs"
-            >
-              <div className="space-y-1.5 rounded-xl border border-white/10 bg-[#09090B] p-3">
-                <p className="text-slate-300">
-                  Thành viên:{" "}
-                  <span className="font-mono text-[#FAFAFA]">
-                    {approveDeposit.userEmail}
-                  </span>
-                </p>
-                <p className="text-slate-300">
-                  Số tiền cộng:{" "}
-                  <span className="font-mono font-bold text-emerald-300">
-                    +{approveDeposit.amount.toLocaleString("vi-VN")} ₫
-                  </span>
-                </p>
-                {approveDeposit.transfer_note && (
-                  <p className="text-slate-300">
-                    Nội dung chuyển khoản:{" "}
-                    <span className="font-mono font-semibold text-amber-200">
-                      {approveDeposit.transfer_note}
-                    </span>
-                  </p>
-                )}
-                {approveDeposit.user_note && (
-                  <p className="text-slate-300">
-                    Ghi chú của khách:{" "}
-                    <span className="text-slate-100">
-                      {approveDeposit.user_note}
-                    </span>
-                  </p>
-                )}
-              </div>
-
-              <div className="space-y-1.5">
-                <label className="block font-medium text-slate-200">
-                  Ghi chú xác nhận (tùy chọn)
-                </label>
-                <div className="flex flex-wrap gap-1.5">
-                  {[
-                    "Đã nhận đủ chuyển khoản trên sao kê ngân hàng.",
-                    "Đã đối soát đúng mã giao dịch VietQR.",
-                  ].map((tpl) => (
-                    <button
-                      key={tpl}
-                      type="button"
-                      onClick={() => setApproveNote(tpl)}
-                      className="rounded-lg border border-white/10 bg-[#09090B] px-2.5 py-1 text-left text-[11px] text-slate-300 hover:border-emerald-400/50 hover:text-white"
-                    >
-                      + {tpl.slice(0, 38)}...
-                    </button>
-                  ))}
-                </div>
-                <input
-                  type="text"
-                  maxLength={500}
-                  value={approveNote}
-                  onChange={(e) => setApproveNote(e.target.value)}
-                  placeholder="VD: Đã kiểm tra sao kê MB Bank lúc 14:20"
-                  className="w-full rounded-xl border border-white/10 bg-[#09090B] px-3 py-2 text-[#FAFAFA]"
-                />
-              </div>
-
-              <div className="flex justify-end gap-2 border-t border-white/10 pt-3">
-                <button
-                  type="button"
-                  onClick={() => setApproveDeposit(null)}
-                  className="rounded-xl border border-white/10 px-4 py-2 text-slate-300"
-                >
-                  Hủy
-                </button>
-                <button
-                  type="submit"
-                  disabled={isPending}
-                  className="inline-flex items-center gap-1.5 rounded-xl bg-emerald-600 px-4 py-2 font-semibold text-white hover:bg-emerald-500 disabled:opacity-50"
-                >
-                  <Check className="h-3.5 w-3.5" />
-                  <span>
-                    {isPending ? "Đang cộng tiền..." : "Xác nhận cộng tiền"}
-                  </span>
-                </button>
-              </div>
-            </form>
-          </div>
-        </div>
-      )}
+          </form>
+        )}
+      </AdminDialog>
 
       {/* Reject Manual Deposit Modal */}
-      {rejectDeposit && (
-        <div
-          role="dialog"
-          aria-modal="true"
-          aria-label="Từ chối yêu cầu nạp tiền chuyển khoản"
-          className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-4 backdrop-blur-sm"
-        >
-          <div className="w-full max-w-md rounded-2xl border border-white/15 bg-[#121217] p-6">
-            <div className="mb-4 flex items-center justify-between border-b border-white/10 pb-3">
-              <h2 className="text-base font-bold text-[#FAFAFA]">
-                Từ chối yêu cầu nạp tiền
-              </h2>
+      <AdminDialog
+        open={Boolean(rejectDeposit)}
+        onClose={() => setRejectDeposit(null)}
+        disableBackdropClose={isPending}
+        maxWidthClassName="max-w-md"
+        title="Từ chối yêu cầu nạp tiền"
+      >
+        {rejectDeposit && (
+          <form
+            onSubmit={handleRejectManualDepositSubmit}
+            className="space-y-4 text-xs"
+          >
+            <div className="space-y-1.5 rounded-xl border border-white/10 bg-[#09090B] p-3">
+              <p className="text-slate-300">
+                Thành viên:{" "}
+                <span className="font-mono text-[#FAFAFA]">
+                  {rejectDeposit.userEmail}
+                </span>
+              </p>
+              <p className="text-slate-300">
+                Số tiền yêu cầu:{" "}
+                <span className="font-mono font-bold text-[#c084fc]">
+                  {rejectDeposit.amount.toLocaleString("vi-VN")} ₫
+                </span>
+              </p>
+            </div>
+
+            <div className="space-y-1.5">
+              <label className="block font-medium text-slate-200">
+                Lý do từ chối (tối thiểu 5 ký tự)
+              </label>
+              <textarea
+                rows={3}
+                required
+                minLength={5}
+                maxLength={500}
+                value={rejectReason}
+                onChange={(e) => setRejectReason(e.target.value)}
+                placeholder="VD: Chưa nhận được giao dịch chuyển khoản trên sao kê..."
+                className="w-full rounded-xl border border-white/10 bg-[#09090B] px-3 py-2 text-[#FAFAFA]"
+              />
+            </div>
+
+            <div className="flex justify-end gap-2 border-t border-white/10 pt-3">
               <button
                 type="button"
                 onClick={() => setRejectDeposit(null)}
-                className="rounded-lg p-1 text-slate-400 hover:bg-white/10"
+                className="rounded-xl border border-white/10 px-4 py-2 text-slate-300"
               >
-                <X className="h-4 w-4" />
+                Hủy
+              </button>
+              <button
+                type="submit"
+                disabled={isPending}
+                className="inline-flex items-center gap-1.5 rounded-xl bg-red-600 px-4 py-2 font-semibold text-white hover:bg-red-500 disabled:opacity-50"
+              >
+                <Ban className="h-3.5 w-3.5" />
+                <span>{isPending ? "Đang xử lý..." : "Xác nhận từ chối"}</span>
               </button>
             </div>
+          </form>
+        )}
+      </AdminDialog>
 
-            <form
-              onSubmit={handleRejectManualDepositSubmit}
-              className="space-y-4 text-xs"
-            >
-              <div className="space-y-1.5 rounded-xl border border-white/10 bg-[#09090B] p-3">
-                <p className="text-slate-300">
-                  Thành viên:{" "}
-                  <span className="font-mono text-[#FAFAFA]">
-                    {rejectDeposit.userEmail}
-                  </span>
-                </p>
-                <p className="text-slate-300">
-                  Số tiền yêu cầu:{" "}
-                  <span className="font-mono font-bold text-[#c084fc]">
-                    {rejectDeposit.amount.toLocaleString("vi-VN")} ₫
-                  </span>
-                </p>
-                {rejectDeposit.transfer_note && (
-                  <p className="text-slate-300">
-                    Mã CK:{" "}
-                    <span className="font-mono text-amber-200">
-                      {rejectDeposit.transfer_note}
-                    </span>
-                  </p>
-                )}
-              </div>
+      {/* Review Withdrawal Modal */}
+      <AdminDialog
+        open={Boolean(reviewWithdrawal)}
+        onClose={() => setReviewWithdrawal(null)}
+        disableBackdropClose={isPending}
+        maxWidthClassName="max-w-md"
+        title={
+          reviewWithdrawal?.action === "approve"
+            ? "Xác nhận đã chuyển khoản giải ngân"
+            : "Từ chối & Hoàn trả số dư về ví"
+        }
+      >
+        {reviewWithdrawal && (
+          <form onSubmit={handleReviewWithdrawalSubmit} className="space-y-3.5 text-xs">
+            <div className="space-y-1.5 rounded-xl border border-white/10 bg-[#09090B] p-3">
+              <p className="text-slate-300">
+                Thành viên:{" "}
+                <strong className="font-mono text-white">
+                  {reviewWithdrawal.item.userEmail}
+                </strong>
+              </p>
+              <p className="text-slate-300">
+                Số tiền rút:{" "}
+                <strong className="font-mono text-amber-300">
+                  {reviewWithdrawal.item.amount.toLocaleString("vi-VN")} ₫
+                </strong>
+              </p>
+              <p className="text-slate-300">
+                Nhận tại:{" "}
+                <strong className="text-white">
+                  {reviewWithdrawal.item.bank_name} · {reviewWithdrawal.item.account_number} ({reviewWithdrawal.item.account_holder})
+                </strong>
+              </p>
+            </div>
 
-              <div className="space-y-1.5">
-                <label className="block font-medium text-slate-200">
-                  Lý do từ chối (tối thiểu 5 ký tự)
-                </label>
-                <p className="text-[11px] text-slate-400">
-                  Lý do này sẽ được gửi trực tiếp vào Chuông thông báo và lịch sử nạp ví của khách hàng.
-                </p>
-                <div className="flex flex-wrap gap-1.5">
-                  {[
-                    "Chưa nhận được khoản chuyển trên sao kê ngân hàng.",
-                    "Sai nội dung hoặc sai số tiền chuyển khoản.",
-                    "Đơn trùng lặp, vui lòng kiểm tra lại.",
-                  ].map((reason) => (
-                    <button
-                      key={reason}
-                      type="button"
-                      onClick={() => setRejectReason(reason)}
-                      className="rounded-lg border border-white/10 bg-[#09090B] px-2.5 py-1 text-left text-[11px] text-slate-300 hover:border-red-400/50 hover:text-white"
-                    >
-                      + {reason.slice(0, 38)}...
-                    </button>
-                  ))}
+            <div className="space-y-1">
+              <label className="block font-medium text-slate-200">
+                {reviewWithdrawal.action === "approve"
+                  ? "Mã giao dịch ngân hàng / Ghi chú giải ngân"
+                  : "Lý do từ chối (bắt buộc tối thiểu 5 ký tự)"}
+              </label>
+              <textarea
+                rows={3}
+                required={reviewWithdrawal.action === "reject"}
+                minLength={reviewWithdrawal.action === "reject" ? 5 : undefined}
+                maxLength={500}
+                value={withdrawalAdminNote}
+                onChange={(e) => setWithdrawalAdminNote(e.target.value)}
+                placeholder={
+                  reviewWithdrawal.action === "approve"
+                    ? "VD: Đã chuyển khoản thành công mã FT26..."
+                    : "VD: Sai số tài khoản hoặc tên chủ tài khoản ngân hàng..."
+                }
+                className="w-full rounded-xl border border-white/10 bg-[#09090B] px-3 py-2 text-[#FAFAFA]"
+              />
+            </div>
+
+            <div className="flex justify-end gap-2 pt-2">
+              <button
+                type="button"
+                onClick={() => setReviewWithdrawal(null)}
+                className="rounded-xl border border-white/10 px-4 py-2 text-slate-300"
+              >
+                Hủy
+              </button>
+              <button
+                type="submit"
+                disabled={isPending}
+                className={`rounded-xl px-4 py-2 font-semibold text-white disabled:opacity-50 ${
+                  reviewWithdrawal.action === "approve"
+                    ? "bg-emerald-600 hover:bg-emerald-500"
+                    : "bg-red-600 hover:bg-red-500"
+                }`}
+              >
+                {isPending
+                  ? "Đang xử lý..."
+                  : reviewWithdrawal.action === "approve"
+                    ? "Xác nhận đã giải ngân"
+                    : "Từ chối & Hoàn ví"}
+              </button>
+            </div>
+          </form>
+        )}
+      </AdminDialog>
+
+      {/* Resolve Unmatched Bank Transfer Modal */}
+      <AdminDialog
+        open={Boolean(resolveUnmatched)}
+        onClose={() => setResolveUnmatched(null)}
+        disableBackdropClose={isPending}
+        maxWidthClassName="max-w-md"
+        title={
+          resolveUnmatched?.action === "credit"
+            ? "Đối soát khớp lệnh & Cộng ví"
+            : "Bỏ qua giao dịch ngân hàng treo"
+        }
+      >
+        {resolveUnmatched && (
+          <form onSubmit={handleResolveUnmatchedSubmit} className="space-y-3.5 text-xs">
+            <div className="space-y-1.5 rounded-xl border border-white/10 bg-[#09090B] p-3">
+              <p className="text-slate-300">
+                Mã NH:{" "}
+                <strong className="font-mono text-white">
+                  {resolveUnmatched.item.bank_ref}
+                </strong>{" "}
+                ({resolveUnmatched.item.provider})
+              </p>
+              <p className="text-slate-300">
+                Số tiền thực nhận:{" "}
+                <strong className="font-mono text-emerald-300">
+                  +{resolveUnmatched.item.amount.toLocaleString("vi-VN")} ₫
+                </strong>
+              </p>
+              <p className="text-slate-300">
+                Nội dung CK:{" "}
+                <span className="font-mono text-amber-200">
+                  {resolveUnmatched.item.transfer_content || "—"}
+                </span>
+              </p>
+            </div>
+
+            {resolveUnmatched.action === "credit" && (
+              <>
+                <div className="space-y-1">
+                  <label className="block font-medium text-slate-200">
+                    Tài khoản nhận ví (@username, email hoặc UUID)
+                  </label>
+                  <input
+                    type="text"
+                    required={!resolveUnmatched.item.matched_user_id}
+                    value={unmatchedTargetIdentifier}
+                    onChange={(e) => setUnmatchedTargetIdentifier(e.target.value)}
+                    placeholder="VD: @nguyenvana"
+                    className="w-full rounded-xl border border-white/10 bg-[#09090B] px-3 py-2 font-mono text-[#FAFAFA]"
+                  />
                 </div>
-                <textarea
-                  rows={3}
-                  required
-                  minLength={5}
-                  maxLength={500}
-                  value={rejectReason}
-                  onChange={(e) => setRejectReason(e.target.value)}
-                  placeholder="VD: Chưa nhận được giao dịch chuyển khoản sau 30 phút kiểm tra..."
-                  className="w-full rounded-xl border border-white/10 bg-[#09090B] px-3 py-2 text-[#FAFAFA]"
-                />
-              </div>
+                <div className="space-y-1">
+                  <label className="block font-medium text-slate-200">
+                    Mã UUID đơn nạp liên kết (tùy chọn — để trống sẽ tạo phiếu đối soát mới)
+                  </label>
+                  <input
+                    type="text"
+                    value={unmatchedDepositId}
+                    onChange={(e) => setUnmatchedDepositId(e.target.value)}
+                    placeholder="Để trống nếu khách chuyển khoản không tạo lệnh trước"
+                    className="w-full rounded-xl border border-white/10 bg-[#09090B] px-3 py-2 font-mono text-[#FAFAFA]"
+                  />
+                </div>
+              </>
+            )}
 
-              <div className="flex justify-end gap-2 border-t border-white/10 pt-3">
-                <button
-                  type="button"
-                  onClick={() => setRejectDeposit(null)}
-                  className="rounded-xl border border-white/10 px-4 py-2 text-slate-300"
-                >
-                  Hủy
-                </button>
-                <button
-                  type="submit"
-                  disabled={isPending}
-                  className="inline-flex items-center gap-1.5 rounded-xl bg-red-600 px-4 py-2 font-semibold text-white hover:bg-red-500 disabled:opacity-50"
-                >
-                  <Ban className="h-3.5 w-3.5" />
-                  <span>
-                    {isPending ? "Đang từ chối..." : "Xác nhận từ chối"}
-                  </span>
-                </button>
-              </div>
-            </form>
-          </div>
-        </div>
-      )}
+            <div className="space-y-1">
+              <label className="block font-medium text-slate-200">
+                {resolveUnmatched.action === "credit"
+                  ? "Ghi chú đối soát (tùy chọn)"
+                  : "Lý do bỏ qua (bắt buộc tối thiểu 5 ký tự)"}
+              </label>
+              <textarea
+                rows={2}
+                required={resolveUnmatched.action === "ignore"}
+                minLength={resolveUnmatched.action === "ignore" ? 5 : undefined}
+                maxLength={500}
+                value={unmatchedNote}
+                onChange={(e) => setUnmatchedNote(e.target.value)}
+                placeholder={
+                  resolveUnmatched.action === "credit"
+                    ? "VD: Khách chuyển nhầm nội dung, đã xác minh biên lai..."
+                    : "VD: Giao dịch nội bộ không phải khách nạp ví..."
+                }
+                className="w-full rounded-xl border border-white/10 bg-[#09090B] px-3 py-2 text-[#FAFAFA]"
+              />
+            </div>
+
+            <div className="flex justify-end gap-2 pt-2">
+              <button
+                type="button"
+                onClick={() => setResolveUnmatched(null)}
+                className="rounded-xl border border-white/10 px-4 py-2 text-slate-300"
+              >
+                Hủy
+              </button>
+              <button
+                type="submit"
+                disabled={isPending}
+                className={`rounded-xl px-4 py-2 font-semibold text-white disabled:opacity-50 ${
+                  resolveUnmatched.action === "credit"
+                    ? "bg-emerald-600 hover:bg-emerald-500"
+                    : "bg-zinc-700 hover:bg-zinc-600"
+                }`}
+              >
+                {isPending
+                  ? "Đang xử lý..."
+                  : resolveUnmatched.action === "credit"
+                    ? "Xác nhận cộng ví"
+                    : "Xác nhận bỏ qua"}
+              </button>
+            </div>
+          </form>
+        )}
+      </AdminDialog>
     </div>
   );
 }

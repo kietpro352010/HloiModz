@@ -10,6 +10,7 @@ import {
   X,
 } from "lucide-react";
 import Link from "next/link";
+import { usePathname } from "next/navigation";
 import {
   useCallback,
   useEffect,
@@ -155,6 +156,7 @@ const getServerEmptyDate = () => "";
 export function GlobalBroadcastModal({
   announcement,
 }: GlobalBroadcastModalProps) {
+  const pathname = usePathname();
   const titleId = useId();
   const dialogRef = useRef<HTMLDialogElement | null>(null);
   const ackButtonRef = useRef<HTMLButtonElement | null>(null);
@@ -246,12 +248,14 @@ export function GlobalBroadcastModal({
   useEffect(() => {
     if (!isRenderable) return;
 
-    const currentToken = buildAnnouncementDismissToken(
-      { title: trimmedTitle, content_md: trimmedContent, frequency },
-      getVnTodayKey()
-    );
-    if (readDismissedToken(frequency) !== currentToken) {
-      openModal();
+    if (pathname === "/") {
+      const currentToken = buildAnnouncementDismissToken(
+        { title: trimmedTitle, content_md: trimmedContent, frequency },
+        getVnTodayKey()
+      );
+      if (readDismissedToken(frequency) !== currentToken) {
+        openModal();
+      }
     }
 
     const handleManualOpen = () => {
@@ -262,7 +266,15 @@ export function GlobalBroadcastModal({
     return () => {
       window.removeEventListener(GLOBAL_BROADCAST_OPEN_EVENT, handleManualOpen);
     };
-  }, [isRenderable, frequency, baseSig, trimmedTitle, trimmedContent, openModal]);
+  }, [
+    isRenderable,
+    pathname,
+    frequency,
+    baseSig,
+    trimmedTitle,
+    trimmedContent,
+    openModal,
+  ]);
 
   if (!isRenderable) {
     return null;
@@ -372,7 +384,7 @@ export function GlobalBroadcastModal({
             type="button"
             data-testid="daily-announcement-ack"
             onClick={dismissAndClose}
-            className="inline-flex min-h-10 items-center justify-center rounded-xl bg-gradient-to-r from-[var(--accent-primary)] to-[var(--accent-secondary)] px-4 py-2 text-xs font-semibold text-white transition-opacity hover:opacity-95"
+            className="inline-flex min-h-10 items-center justify-center rounded-xl bg-[var(--accent-solid)] px-4 py-2 text-xs font-semibold text-white transition-opacity hover:opacity-90"
           >
             {frequency === "daily" ? "Đã xem hôm nay" : "Đã hiểu / Đóng"}
           </button>

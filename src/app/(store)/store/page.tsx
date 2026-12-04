@@ -8,22 +8,14 @@ import { ErrorState } from "@/components/shared/ErrorState";
 import { PaginationBar } from "@/components/shared/PaginationBar";
 import { ProductGridAnimated } from "@/components/store/ProductGridAnimated";
 import { StoreFilterBar } from "@/components/store/StoreFilterBar";
-import { getFilteredStoreCatalog } from "@/lib/catalog/store-catalog";
+import {
+  getFilteredStoreCatalog,
+  getStoreStatusSnapshot,
+} from "@/lib/catalog/store-catalog";
 import { buildAbsoluteUrl, serializeJsonLd } from "@/lib/seo/site-url";
 import { getSiteSettings } from "@/lib/settings/site-settings";
 import { resolveEffectiveUnitPriceClient } from "@/lib/utils/credential-format";
 import { DEFAULT_PAGE_SIZE } from "@/lib/utils/pagination";
-
-export async function generateMetadata(): Promise<Metadata> {
-  const settings = await getSiteSettings();
-  return {
-    title: settings.storefront_content.store_title,
-    description: settings.storefront_content.store_subtitle,
-    alternates: {
-      canonical: "/store",
-    },
-  };
-}
 
 type RawSearchParams = Record<string, string | string[] | undefined>;
 
@@ -32,6 +24,120 @@ function readSingleParam(params: RawSearchParams, key: string): string {
   if (typeof raw === "string") return raw.trim();
   if (Array.isArray(raw) && typeof raw[0] === "string") return raw[0].trim();
   return "";
+}
+
+export async function generateMetadata({
+  searchParams,
+}: {
+  searchParams: Promise<RawSearchParams>;
+}): Promise<Metadata> {
+  const [settings, params, statusSnapshot] = await Promise.all([
+    getSiteSettings(),
+    searchParams,
+    getStoreStatusSnapshot(),
+  ]);
+
+  const q = readSingleParam(params, "q");
+  const categorySlug = readSingleParam(params, "category");
+  const rawSort = readSingleParam(params, "sort");
+  const inStockParam = readSingleParam(params, "in_stock");
+  const rawMode = readSingleParam(params, "mode");
+  const minPrice = readSingleParam(params, "min_price");
+  const maxPrice = readSingleParam(params, "max_price");
+  const pageRaw = readSingleParam(params, "page");
+  const pageNum = Number.parseInt(pageRaw || "1", 10);
+
+  const hasSecondaryFilters = Boolean(
+    q ||
+      (rawSort && rawSort !== "featured") ||
+      inStockParam === "1" ||
+      inStockParam === "true" ||
+      (rawMode && rawMode !== "all") ||
+      minPrice ||
+      maxPrice ||
+      (Number.isFinite(pageNum) && pageNum > 1)
+  );
+
+  const matchedCategory = categorySlug
+    ? statusSnapshot.categories.find((c) => c.slug === categorySlug) ?? null
+    : null;
+
+  if (categorySlug && !matchedCategory) {
+    return {
+      title: settings.storefront_content.store_title,
+      description: settings.storefront_content.store_subtitle,
+      alternates: {
+        canonical: "/store",
+      },
+      robots: {
+        index: false,
+        follow: true,
+      },
+    };
+  }
+
+  if (matchedCategory) {
+    const catTitle = `${matchedCategory.name} — ${settings.storefront_content.store_title}`;
+    const catDescription =
+      matchedCategory.description?.trim() ||
+      `Danh mục ${matchedCategory.name} chính hãng, giao License Key tự động 24/7 và dịch vụ cam kết SLA tại ${settings.store_name}.`;
+    const canonicalCatPath = `/store?category=${encodeURIComponent(matchedCategory.slug)}`;
+
+    return {
+      title: catTitle,
+      description: catDescription,
+      alternates: {
+        canonical: canonicalCatPath,
+      },
+      openGraph: {
+        title: catTitle,
+        description: catDescription,
+        url: canonicalCatPath,
+      },
+      twitter: {
+        card: "summary_large_image",
+        title: catTitle,
+        description: catDescription,
+      },
+      ...(hasSecondaryFilters
+        ? {
+            robots: {
+              index: false,
+              follow: true,
+            },
+          }
+        : {}),
+    };
+  }
+
+  const baseTitle = settings.storefront_content.store_title;
+  const baseDesc = settings.storefront_content.store_subtitle;
+
+  return {
+    title: baseTitle,
+    description: baseDesc,
+    alternates: {
+      canonical: "/store",
+    },
+    openGraph: {
+      title: baseTitle,
+      description: baseDesc,
+      url: "/store",
+    },
+    twitter: {
+      card: "summary_large_image",
+      title: baseTitle,
+      description: baseDesc,
+    },
+    ...(hasSecondaryFilters
+      ? {
+          robots: {
+            index: false,
+            follow: true,
+          },
+        }
+      : {}),
+  };
 }
 
 function parsePriceParam(raw: string): number | null {
@@ -146,8 +252,12 @@ async function StoreCatalogContent({
   const collectionJsonLd = {
     "@context": "https://schema.org",
     "@type": "CollectionPage",
-    name: "Cửa hàng License Key",
-    url: buildAbsoluteUrl("/store"),
+    name: activeCategoryName ? `${activeCategoryName} — ${storeTitle}` : storeTitle,
+    url: buildAbsoluteUrl(
+      activeCategoryName && categorySlug
+        ? `/store?category=${encodeURIComponent(categorySlug)}`
+        : "/store"
+    ),
     mainEntity: {
       "@type": "ItemList",
       numberOfItems: result.configured ? result.totalCount : 0,
@@ -159,12 +269,7 @@ async function StoreCatalogContent({
           const effective = isFree
             ? 0
             : resolveEffectiveUnitPriceClient(product, 1).unitPrice;
-          const inStock =
-            product.is_on_sale &&
-            product.operational_status !== "maintenance" &&
-            (pMode !== "paid_auto" ||
-              product.available_keys > 0 ||
-              product.allow_preorder);
+          const inStock = Boolean(product.in_stock);
 
           return {
             "@type": "ListItem",

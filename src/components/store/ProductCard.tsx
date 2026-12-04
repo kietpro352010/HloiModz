@@ -114,19 +114,24 @@ export function ProductCard({
           ? "Sản phẩm duyệt thủ công, Admin kiểm tra và cấp mã sau khi thanh toán."
           : "Thanh toán bằng số dư ví, hệ thống tự trừ tiền và nhận key ngay.";
 
+  const hasVariantGroup = Boolean(product.variant_group?.trim());
+
   const ctaLabel = isMaintenance
     ? "Bảo trì"
     : isFreeLink
       ? "Vượt link"
       : isFreeDirect
         ? "Nhận mã"
-        : isServiceMode
-          ? "Đặt dịch vụ"
-          : isPreorderReady
-            ? "Đặt trước"
-            : "Chi tiết";
+        : hasVariantGroup
+          ? "Chọn gói"
+          : isServiceMode
+            ? "Đặt dịch vụ"
+            : isPreorderReady
+              ? "Đặt trước"
+              : "Chi tiết";
 
-  const canQuickAddToCart = !isFreeMode && !isMaintenance && isAvailable;
+  const canQuickAddToCart =
+    !isFreeMode && !isMaintenance && isAvailable && !hasVariantGroup;
 
   const thumbnailBadges: Array<{ key: string; node: React.ReactNode }> = [];
   if (isMaintenance) {
@@ -163,7 +168,7 @@ export function ProductCard({
     thumbnailBadges.push({
       key: "badge",
       node: (
-        <span className="rounded-md border border-[var(--accent-primary)]/35 bg-[var(--bg-primary)]/90 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-violet-200">
+        <span className="rounded-md border border-[var(--accent-primary)]/35 bg-[var(--bg-primary)]/90 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-[var(--accent-text)]">
           {product.badge_text}
         </span>
       ),
@@ -182,40 +187,42 @@ export function ProductCard({
 
   return (
     <article className="group commercial-card-glow flex min-w-0 flex-col overflow-hidden rounded-2xl border border-white/[0.08] bg-[var(--bg-secondary)] hover:-translate-y-0.5">
-      <Link
-        href={`/store/${product.slug}`}
-        className="relative block aspect-[16/10] w-full overflow-hidden border-b border-white/[0.06] bg-[var(--bg-primary)]"
-      >
-        {isSafeProductImageUrl(product.thumbnail_url) ? (
-          <Image
-            src={product.thumbnail_url}
-            alt={product.name}
-            fill
-            sizes="(max-width: 640px) 100vw, (max-width: 1024px) 50vw, 33vw"
-            className="object-cover transition-transform duration-300 group-hover:scale-[1.03]"
-          />
-        ) : (
-          <div className="flex h-full w-full items-center justify-center bg-[radial-gradient(circle_at_top,rgba(139,92,246,0.16),transparent_68%)]">
-            <Package className="h-10 w-10 text-[var(--accent-primary)]/75" aria-hidden="true" />
+      <div className="relative aspect-[16/10] w-full overflow-hidden border-b border-white/[0.06] bg-[var(--bg-primary)]">
+        <Link
+          href={`/store/${product.slug}`}
+          className="relative block h-full w-full"
+        >
+          {isSafeProductImageUrl(product.thumbnail_url) ? (
+            <Image
+              src={product.thumbnail_url}
+              alt={product.name}
+              fill
+              sizes="(max-width: 640px) 100vw, (max-width: 1024px) 50vw, 33vw"
+              className="object-cover transition-transform duration-300 group-hover:scale-[1.03]"
+            />
+          ) : (
+            <div className="flex h-full w-full items-center justify-center bg-[radial-gradient(circle_at_top,rgba(139,92,246,0.16),transparent_68%)]">
+              <Package className="h-10 w-10 text-[var(--accent-primary)]/75" aria-hidden="true" />
+            </div>
+          )}
+
+          <div className="pointer-events-none absolute top-3 left-3 flex max-w-[calc(100%-7rem)] flex-wrap gap-1.5">
+            {thumbnailBadges.slice(0, 2).map((b) => (
+              <span key={b.key}>{b.node}</span>
+            ))}
           </div>
-        )}
 
-        <div className="absolute top-3 left-3 flex max-w-[calc(100%-6.5rem)] flex-wrap gap-1.5">
-          {thumbnailBadges.slice(0, 2).map((b) => (
-            <span key={b.key}>{b.node}</span>
-          ))}
-        </div>
-
-        {galleryUrls.length > 1 && (
-          <span className="pointer-events-none absolute bottom-2.5 left-3 inline-flex items-center gap-1 rounded-full border border-white/15 bg-zinc-950/75 px-2 py-0.5 font-mono text-[10px] font-medium text-zinc-200 backdrop-blur-sm tabular-nums">
-            <Images className="h-3 w-3 text-[var(--accent-primary)]" aria-hidden="true" />
-            <span>{galleryUrls.length} ảnh</span>
-          </span>
-        )}
+          {galleryUrls.length > 1 && (
+            <span className="pointer-events-none absolute bottom-2.5 left-3 inline-flex items-center gap-1 rounded-full border border-white/15 bg-zinc-950/75 px-2 py-0.5 font-mono text-[10px] font-medium text-zinc-200 backdrop-blur-sm tabular-nums">
+              <Images className="h-3 w-3 text-[var(--accent-primary)]" aria-hidden="true" />
+              <span>{galleryUrls.length} ảnh</span>
+            </span>
+          )}
+        </Link>
 
         <div className="absolute top-3 right-3 z-10 flex items-center gap-1.5">
           {hasDiscount && discountPercent > 0 && (
-            <span className="rounded-md bg-rose-500 px-2 py-1 font-mono text-[11px] font-bold text-white tabular-nums">
+            <span className="pointer-events-none rounded-md bg-rose-500 px-2 py-1 font-mono text-[11px] font-bold text-white tabular-nums">
               -{discountPercent}%
             </span>
           )}
@@ -230,7 +237,7 @@ export function ProductCard({
             }}
           />
         </div>
-      </Link>
+      </div>
 
       <div className="flex flex-1 flex-col justify-between gap-4 p-4">
         <div className="space-y-2.5">
@@ -240,7 +247,7 @@ export function ProductCard({
                 {categoryName}
               </span>
             ) : (
-              <span className="text-[11px] font-medium text-zinc-500">
+              <span className="text-[11px] font-medium text-zinc-400">
                 Sản phẩm số
               </span>
             )}
@@ -354,7 +361,7 @@ export function ProductCard({
                 </span>
               )}
               {volumeTiers.length > 0 && (
-                <span className="rounded border border-violet-500/30 bg-violet-500/10 px-1.5 py-0.5 text-[10px] text-violet-200">
+                <span className="rounded border border-[var(--accent-primary)]/30 bg-[var(--accent-primary)]/10 px-1.5 py-0.5 text-[10px] text-[var(--accent-text)]">
                   Có giá sỉ
                 </span>
               )}
@@ -397,7 +404,7 @@ export function ProductCard({
                   {displayPrice.toLocaleString("vi-VN")} ₫
                 </p>
                 {hasDiscount && strikePrice && (
-                  <p className="font-mono text-xs text-zinc-500 line-through tabular-nums">
+                  <p className="font-mono text-xs text-zinc-400 line-through tabular-nums">
                     {strikePrice.toLocaleString("vi-VN")} ₫
                   </p>
                 )}

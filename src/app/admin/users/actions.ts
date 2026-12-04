@@ -126,10 +126,14 @@ export async function adminAdjustBalanceAction(
       return { ok: false, message: "Chưa cấu hình kết nối Supabase." };
     }
 
+    const useBonusWallet =
+      parsed.data.amount > 0 ? Boolean(parsed.data.isBonus) : false;
+
     const { error } = await supabase.rpc("admin_adjust_balance", {
       p_target_user_id: parsed.data.targetUserId,
       p_amount: parsed.data.amount,
       p_reason: parsed.data.reason,
+      p_is_bonus: useBonusWallet,
     });
 
     if (error) {
@@ -141,9 +145,16 @@ export async function adminAdjustBalanceAction(
     revalidatePath("/admin/transactions");
     revalidatePath("/account");
 
+    const walletKindLabel =
+      parsed.data.amount > 0
+        ? useBonusWallet
+          ? " (cộng vào Ví thưởng khuyến mãi)"
+          : " (cộng vào Ví tiền mặt chính)"
+        : "";
+
     return {
       ok: true,
-      message: `Đã điều chỉnh số dư ${parsed.data.amount > 0 ? "+" : ""}${parsed.data.amount.toLocaleString("vi-VN")} ₫.`,
+      message: `Đã điều chỉnh số dư ${parsed.data.amount > 0 ? "+" : ""}${parsed.data.amount.toLocaleString("vi-VN")} ₫${walletKindLabel}.`,
     };
   } catch (err) {
     if (err instanceof AuthorizationError) {
@@ -312,7 +323,22 @@ export interface AdminCustomerOverview {
     fulfillment_mode: OrderFulfillmentMode;
     created_at: string;
   }>;
-  recentDeposits: Deposit[];
+  recentDeposits: Array<
+    Pick<
+      Deposit,
+      | "id"
+      | "user_id"
+      | "amount"
+      | "provider"
+      | "app_trans_id"
+      | "zp_trans_id"
+      | "status"
+      | "transfer_note"
+      | "paid_at"
+      | "created_at"
+      | "updated_at"
+    >
+  >;
   recentTransactions: WalletTransaction[];
   recentTickets: Array<{
     id: string;
@@ -342,35 +368,42 @@ export async function getAdminCustomerOverviewAction(
       return { ok: false, message: "Chưa cấu hình kết nối Supabase." };
     }
 
-    const [profileRes, ordersRes, depositsRes, txRes, ticketsRes] =
+    const adminClient = tryCreateAdminClient();
+    const historyDb = adminClient ?? supabase;
+
+    const [profileRes, rpcStatsRes, ordersRes, depositsRes, txRes, ticketsRes] =
       await Promise.all([
         supabase
           .from("profiles")
           .select("*")
           .eq("id", validId.data)
           .maybeSingle(),
-        supabase
+        supabase.rpc("admin_get_users_summary_stats", {
+          p_user_ids: [validId.data],
+        }),
+        historyDb
           .from("orders")
           .select(
-            "id, order_code, product_snapshot, quantity, total_amount, status, fulfillment_mode, created_at",
-            { count: "exact" }
+            "id, order_code, product_snapshot, quantity, total_amount, status, fulfillment_mode, created_at"
           )
           .eq("user_id", validId.data)
           .order("created_at", { ascending: false })
-          .limit(100),
-        supabase
+          .limit(10),
+        historyDb
           .from("deposits")
-          .select("*")
+          .select(
+            "id, user_id, amount, provider, app_trans_id, zp_trans_id, status, transfer_note, paid_at, created_at, updated_at"
+          )
           .eq("user_id", validId.data)
           .order("created_at", { ascending: false })
-          .limit(100),
-        supabase
+          .limit(10),
+        historyDb
           .from("wallet_transactions")
           .select("*")
           .eq("user_id", validId.data)
           .order("created_at", { ascending: false })
           .limit(15),
-        supabase
+        historyDb
           .from("support_tickets")
           .select("id, ticket_code, subject, status, priority, created_at")
           .eq("user_id", validId.data)
@@ -387,33 +420,50 @@ export async function getAdminCustomerOverviewAction(
       };
     }
 
-    const allOrders = ordersRes.data ?? [];
-    const completedOrders = allOrders.filter((o) => o.status === "completed");
-    const totalSpentVnd = completedOrders.reduce(
-      (sum, o) => sum + (Number.isFinite(o.total_amount) ? o.total_amount : 0),
-      0
-    );
-    const allDeposits = depositsRes.data ?? [];
-    const totalDepositedVnd = allDeposits
-      .filter((d) => d.status === "paid")
-      .reduce((sum, d) => sum + (Number.isFinite(d.amount) ? d.amount : 0), 0);
-    const allTickets = ticketsRes.data ?? [];
-    const openTicketsCount = allTickets.filter(
-      (t) => t.status !== "closed" && t.status !== "resolved"
-    ).length;
+    const recentOrderRows = ordersRes.data ?? [];
+    const recentDepositRows = depositsRes.data ?? [];
+    const recentTicketRows = ticketsRes.data ?? [];
+    const statsRow = Array.isArray(rpcStatsRes.data)
+      ? rpcStatsRes.data[0]
+      : undefined;
+
+    const totalOrdersCount = statsRow
+      ? Number(statsRow.total_orders_count ?? 0)
+      : recentOrderRows.length;
+    const completedOrdersCount = statsRow
+      ? Number(statsRow.completed_orders_count ?? 0)
+      : recentOrderRows.filter((o) => o.status === "completed").length;
+    const totalSpentVnd = statsRow
+      ? Number(statsRow.total_spent_vnd ?? 0)
+      : recentOrderRows
+          .filter((o) => o.status === "completed")
+          .reduce(
+            (sum, o) => sum + (Number.isFinite(o.total_amount) ? o.total_amount : 0),
+            0
+          );
+    const totalDepositedVnd = statsRow
+      ? Number(statsRow.total_deposited_vnd ?? 0)
+      : recentDepositRows
+          .filter((d) => d.status === "paid")
+          .reduce((sum, d) => sum + (Number.isFinite(d.amount) ? d.amount : 0), 0);
+    const openTicketsCount = statsRow
+      ? Number(statsRow.open_tickets_count ?? 0)
+      : recentTicketRows.filter(
+          (t) => t.status !== "closed" && t.status !== "resolved"
+        ).length;
 
     return {
       ok: true,
       overview: {
         profile: profileRes.data,
         metrics: {
-          totalOrdersCount: ordersRes.count ?? allOrders.length,
-          completedOrdersCount: completedOrders.length,
+          totalOrdersCount,
+          completedOrdersCount,
           totalSpentVnd,
           totalDepositedVnd,
           openTicketsCount,
         },
-        recentOrders: allOrders.slice(0, 10).map((row) => ({
+        recentOrders: recentOrderRows.map((row) => ({
           id: row.id,
           order_code: row.order_code,
           productName:
@@ -424,9 +474,9 @@ export async function getAdminCustomerOverviewAction(
           fulfillment_mode: row.fulfillment_mode,
           created_at: row.created_at,
         })),
-        recentDeposits: allDeposits.slice(0, 10),
+        recentDeposits: recentDepositRows,
         recentTransactions: txRes.data ?? [],
-        recentTickets: allTickets,
+        recentTickets: recentTicketRows,
       },
     };
   } catch (err) {

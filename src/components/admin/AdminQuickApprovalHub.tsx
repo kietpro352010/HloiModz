@@ -1,34 +1,55 @@
 "use client";
 
 import {
+  AlertTriangle,
+  ArrowUpRight,
   Ban,
   Building2,
   Check,
   CheckCircle2,
   Clock,
   Copy,
+  ImagePlus,
   LifeBuoy,
   MessageSquare,
+  Paperclip,
+  Play,
   RefreshCw,
   RotateCcw,
   Send,
   ShieldCheck,
   ShoppingBag,
+  Trash2,
   Wallet,
-  X,
 } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useState, useTransition } from "react";
+import { useMemo, useState, useTransition } from "react";
 import {
   adminApproveManualOrderAction,
   adminRefundOrderAction,
+  adminStartOrderProcessingAction,
 } from "@/app/admin/orders/actions";
 import {
   adminApproveManualDepositAction,
   adminRejectManualDepositAction,
 } from "@/app/admin/transactions/actions";
+import {
+  deleteAdminDraftDeliveryAssetsAction,
+  uploadAdminDeliveryAssetAction,
+} from "@/app/admin/upload-delivery-action";
+import { AdminDialog } from "@/components/admin/AdminDialog";
+import {
+  AdminFeedbackBanner,
+  type AdminFeedbackState,
+} from "@/components/admin/AdminFeedbackBanner";
 import type { OrderStatus, TicketStatus } from "@/lib/supabase/types";
+import {
+  encodeStructuredDeliveryPayload,
+  type DeliveredFileItem,
+} from "@/lib/utils/delivery-payload";
+import { compressImageForUpload } from "@/lib/utils/image-compression";
+import { measureStructuredDeliveryBudget } from "@/lib/validation/admin";
 
 export interface HubPendingOrder {
   id: string;
@@ -70,6 +91,11 @@ export interface AdminQuickApprovalHubProps {
   totalPendingOrdersCount: number;
   totalPendingDepositsCount: number;
   totalOpenTicketsCount: number;
+  pendingWithdrawalsCount?: number;
+  unmatchedTransfersCount?: number;
+  initialApproveDepositId?: string;
+  initialDeliverOrderId?: string;
+  isOwnerAdmin?: boolean;
   legacyAutoProductsCount?: number;
   permissions: {
     canOrders: boolean;
@@ -117,36 +143,75 @@ export function AdminQuickApprovalHub({
   totalPendingOrdersCount,
   totalPendingDepositsCount,
   totalOpenTicketsCount,
+  pendingWithdrawalsCount = 0,
+  unmatchedTransfersCount = 0,
+  initialApproveDepositId,
+  initialDeliverOrderId,
+  isOwnerAdmin = false,
   permissions,
 }: AdminQuickApprovalHubProps) {
   const router = useRouter();
   const [isPending, startTransition] = useTransition();
   const [activeTab, setActiveTab] = useState<HubFilterTab>("all");
   const [copiedToken, setCopiedToken] = useState<string | null>(null);
-  const [feedback, setFeedback] = useState<{
-    type: "success" | "error";
-    text: string;
-  } | null>(null);
+  const [feedback, setFeedback] = useState<AdminFeedbackState | null>(null);
 
   // Order approve modal
   const [approveOrderTarget, setApproveOrderTarget] =
-    useState<HubPendingOrder | null>(null);
+    useState<HubPendingOrder | null>(() => {
+      if (!initialDeliverOrderId || !permissions.canOrders) return null;
+      return pendingOrders.find((o) => o.id === initialDeliverOrderId) ?? null;
+    });
   const [approveOrderKeys, setApproveOrderKeys] = useState("");
   const [approveOrderNote, setApproveOrderNote] = useState("");
+  const [approveOrderImages, setApproveOrderImages] = useState<string[]>([]);
+  const [approveOrderFiles, setApproveOrderFiles] = useState<DeliveredFileItem[]>([]);
+  const [previewUrls, setPreviewUrls] = useState<Record<string, string>>({});
+  const [draftUploadedUrls, setDraftUploadedUrls] = useState<string[]>([]);
+  const [uploadingHubAsset, setUploadingHubAsset] = useState(false);
+  const [hubUploadError, setHubUploadError] = useState<string | null>(null);
 
   // Order refund modal
   const [refundOrderTarget, setRefundOrderTarget] =
     useState<HubPendingOrder | null>(null);
   const [refundOrderReason, setRefundOrderReason] = useState("");
+  const [refundRevokeKeys, setRefundRevokeKeys] = useState(true);
 
-  // Deposit reject modal
+  // Deposit approve & reject modals (supporting deep-link ?approveDeposit=<id>)
+  const [approveDepositTarget, setApproveDepositTarget] =
+    useState<HubPendingDeposit | null>(() => {
+      if (!initialApproveDepositId || !permissions.canDeposits) return null;
+      return (
+        pendingDeposits.find((d) => d.id === initialApproveDepositId) ?? null
+      );
+    });
+  const [approveDepositNote, setApproveDepositNote] = useState(() => {
+    if (!initialApproveDepositId || !permissions.canDeposits) return "";
+    const target = pendingDeposits.find((d) => d.id === initialApproveDepositId);
+    if (!target) return "";
+    return target.transfer_note
+      ? `Đã đối soát CK ${target.transfer_note}`
+      : "Đã đối soát giao dịch VietQR";
+  });
   const [rejectDepositTarget, setRejectDepositTarget] =
     useState<HubPendingDeposit | null>(null);
   const [rejectDepositReason, setRejectDepositReason] = useState("");
 
+  const deliveryBudget = useMemo(
+    () =>
+      measureStructuredDeliveryBudget({
+        text: approveOrderNote,
+        images: approveOrderImages,
+        files: approveOrderFiles,
+      }),
+    [approveOrderNote, approveOrderImages, approveOrderFiles]
+  );
+
   const totalActionable =
     (permissions.canOrders ? totalPendingOrdersCount : 0) +
-    (permissions.canDeposits ? totalPendingDepositsCount : 0) +
+    (permissions.canDeposits
+      ? totalPendingDepositsCount + pendingWithdrawalsCount + unmatchedTransfersCount
+      : 0) +
     (permissions.canTickets ? totalOpenTicketsCount : 0);
 
   const handleCopy = (token: string, value: string) => {
@@ -157,18 +222,132 @@ export function AdminQuickApprovalHub({
     }, 1600);
   };
 
+  const cleanupDraftUrls = (urls: string[]) => {
+    if (urls.length === 0) return;
+    void deleteAdminDraftDeliveryAssetsAction(urls);
+  };
+
+  const handleCloseApproveOrderModal = () => {
+    cleanupDraftUrls(draftUploadedUrls);
+    setDraftUploadedUrls([]);
+    setApproveOrderImages([]);
+    setApproveOrderFiles([]);
+    setApproveOrderTarget(null);
+    setHubUploadError(null);
+  };
+
   const handleQuickApproveDeposit = (dep: HubPendingDeposit) => {
+    setFeedback(null);
+    setApproveDepositTarget(dep);
+    setApproveDepositNote(
+      dep.transfer_note
+        ? `Đã đối soát CK ${dep.transfer_note}`
+        : "Đã đối soát giao dịch VietQR"
+    );
+  };
+
+  const handleStartOrderProcessing = (order: HubPendingOrder) => {
+    setFeedback(null);
+    startTransition(async () => {
+      const res = await adminStartOrderProcessingAction(order.id);
+      setFeedback({ type: res.ok ? "success" : "error", text: res.message });
+      if (res.ok) {
+        router.refresh();
+      }
+    });
+  };
+
+  const handleConfirmApproveDepositSubmit = (
+    e: React.FormEvent<HTMLFormElement>
+  ) => {
+    e.preventDefault();
+    if (!approveDepositTarget) return;
     setFeedback(null);
     startTransition(async () => {
       const res = await adminApproveManualDepositAction({
-        depositId: dep.id,
-        note: dep.transfer_note
-          ? `Đã đối soát CK ${dep.transfer_note}`
-          : "Đã đối soát giao dịch VietQR",
+        depositId: approveDepositTarget.id,
+        note: approveDepositNote,
       });
       setFeedback({ type: res.ok ? "success" : "error", text: res.message });
-      if (res.ok) router.refresh();
+      if (res.ok) {
+        setApproveDepositTarget(null);
+        setApproveDepositNote("");
+        router.refresh();
+      }
     });
+  };
+
+  const handleHubUploadImages = async (files: FileList | null) => {
+    if (!files || files.length === 0) return;
+    setHubUploadError(null);
+    setUploadingHubAsset(true);
+    try {
+      let count = approveOrderImages.length;
+      for (const rawFile of Array.from(files)) {
+        if (count >= 6) {
+          setHubUploadError("Tối đa 6 ảnh bàn giao cho mỗi đơn.");
+          break;
+        }
+        const compressed = await compressImageForUpload(rawFile, {
+          maxDimension: 1280,
+          quality: 0.78,
+        });
+        const fd = new FormData();
+        fd.append("file", compressed);
+        const res = await uploadAdminDeliveryAssetAction(fd);
+        if (!res.ok) {
+          setHubUploadError(res.error);
+          break;
+        }
+        setPreviewUrls((prev) => ({ ...prev, [res.url]: res.previewUrl }));
+        setDraftUploadedUrls((prev) =>
+          prev.includes(res.url) ? prev : [...prev, res.url]
+        );
+        setApproveOrderImages((prev) =>
+          prev.includes(res.url) || prev.length >= 6 ? prev : [...prev, res.url]
+        );
+        count += 1;
+      }
+    } finally {
+      setUploadingHubAsset(false);
+    }
+  };
+
+  const handleHubUploadFiles = async (files: FileList | null) => {
+    if (!files || files.length === 0) return;
+    setHubUploadError(null);
+    setUploadingHubAsset(true);
+    try {
+      let count = approveOrderFiles.length;
+      for (const rawFile of Array.from(files)) {
+        if (count >= 4) {
+          setHubUploadError("Tối đa 4 tệp đính kèm (≤4MB/tệp).");
+          break;
+        }
+        if (rawFile.size > 4 * 1024 * 1024) {
+          setHubUploadError("Tệp vượt quá 4MB. Vui lòng dán link Drive ở ô lời nhắn.");
+          break;
+        }
+        const fd = new FormData();
+        fd.append("file", rawFile);
+        const res = await uploadAdminDeliveryAssetAction(fd);
+        if (!res.ok) {
+          setHubUploadError(res.error);
+          break;
+        }
+        setDraftUploadedUrls((prev) =>
+          prev.includes(res.url) ? prev : [...prev, res.url]
+        );
+        setApproveOrderFiles((prev) =>
+          prev.some((f) => f.url === res.url) || prev.length >= 4
+            ? prev
+            : [...prev, { url: res.url, name: res.name || rawFile.name }]
+        );
+        count += 1;
+      }
+    } finally {
+      setUploadingHubAsset(false);
+    }
   };
 
   const handleRejectDepositSubmit = (e: React.FormEvent<HTMLFormElement>) => {
@@ -192,18 +371,39 @@ export function AdminQuickApprovalHub({
   const handleApproveOrderSubmit = (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();
     if (!approveOrderTarget) return;
+    if (!deliveryBudget.ok) {
+      setHubUploadError(
+        `Nội dung bàn giao vượt quá giới hạn ${deliveryBudget.overBy} ký tự. Vui lòng rút gọn lời nhắn hoặc bớt tệp đính kèm.`
+      );
+      return;
+    }
     setFeedback(null);
+    const encodedNote = encodeStructuredDeliveryPayload({
+      text: approveOrderNote,
+      images: approveOrderImages,
+      files: approveOrderFiles,
+    });
     startTransition(async () => {
       const res = await adminApproveManualOrderAction({
         orderId: approveOrderTarget.id,
         rawKeys: approveOrderKeys,
-        deliveryNote: approveOrderNote,
+        deliveryNote: encodedNote,
       });
       setFeedback({ type: res.ok ? "success" : "error", text: res.message });
       if (res.ok) {
+        const usedSet = new Set([
+          ...approveOrderImages,
+          ...approveOrderFiles.map((f) => f.url),
+        ]);
+        const unusedDrafts = draftUploadedUrls.filter((u) => !usedSet.has(u));
+        cleanupDraftUrls(unusedDrafts);
+        setDraftUploadedUrls([]);
         setApproveOrderTarget(null);
         setApproveOrderKeys("");
         setApproveOrderNote("");
+        setApproveOrderImages([]);
+        setApproveOrderFiles([]);
+        setHubUploadError(null);
         router.refresh();
       }
     });
@@ -217,7 +417,7 @@ export function AdminQuickApprovalHub({
       const res = await adminRefundOrderAction({
         orderId: refundOrderTarget.id,
         reason: refundOrderReason,
-        revokeKeys: false,
+        revokeKeys: isOwnerAdmin ? refundRevokeKeys : true,
       });
       setFeedback({ type: res.ok ? "success" : "error", text: res.message });
       if (res.ok) {
@@ -267,7 +467,7 @@ export function AdminQuickApprovalHub({
               </span>
             </div>
             <p className="text-[11px] text-zinc-400">
-              Duyệt nạp ví VietQR, giao đơn cần xử lý tay hoặc hoàn tiền đơn (đơn tự động tự trừ tiền &amp; giao key).
+              Duyệt nạp ví VietQR, nhận xử lý khóa SLA, giao đơn bảo mật (private-vault) hoặc hoàn ví.
             </p>
           </div>
         </div>
@@ -283,29 +483,45 @@ export function AdminQuickApprovalHub({
         </button>
       </div>
 
-      {feedback && (
-        <div
-          role={feedback.type === "error" ? "alert" : "status"}
-          className={`flex items-center justify-between gap-3 rounded-xl border px-3.5 py-2.5 text-xs ${
-            feedback.type === "error"
-              ? "border-red-500/30 bg-red-500/10 text-red-200"
-              : "border-emerald-500/30 bg-emerald-500/10 text-emerald-200"
-          }`}
-        >
-          <span className="flex items-center gap-2">
-            <CheckCircle2 className="h-4 w-4 shrink-0" />
-            <span>{feedback.text}</span>
-          </span>
-          <button
-            type="button"
-            onClick={() => setFeedback(null)}
-            aria-label="Đóng thông báo duyệt nhanh"
-            className="opacity-70 hover:opacity-100"
-          >
-            <X className="h-3.5 w-3.5" />
-          </button>
-        </div>
-      )}
+      <AdminFeedbackBanner
+        feedback={feedback}
+        onDismiss={() => setFeedback(null)}
+      />
+
+      {/* Alert Banners for Pending Withdrawals & Unmatched Bank Transfers */}
+      {permissions.canDeposits &&
+        (pendingWithdrawalsCount > 0 || unmatchedTransfersCount > 0) && (
+          <div className="grid gap-2 sm:grid-cols-2">
+            {pendingWithdrawalsCount > 0 && (
+              <Link
+                href="/admin/transactions?tab=withdrawals&status=pending"
+                className="flex items-center justify-between gap-3 rounded-xl border border-amber-500/35 bg-amber-500/10 px-3.5 py-2.5 text-xs text-amber-100 transition hover:border-amber-400/60"
+              >
+                <span className="flex items-center gap-2 font-medium">
+                  <Wallet className="h-4 w-4 shrink-0 text-amber-300" />
+                  <span>
+                    Có <strong>{pendingWithdrawalsCount}</strong> yêu cầu rút tiền về ngân hàng đang chờ duyệt
+                  </span>
+                </span>
+                <ArrowUpRight className="h-4 w-4 shrink-0 text-amber-300" />
+              </Link>
+            )}
+            {unmatchedTransfersCount > 0 && (
+              <Link
+                href="/admin/transactions?tab=unmatched&status=unmatched"
+                className="flex items-center justify-between gap-3 rounded-xl border border-rose-500/35 bg-rose-500/10 px-3.5 py-2.5 text-xs text-rose-100 transition hover:border-rose-400/60"
+              >
+                <span className="flex items-center gap-2 font-medium">
+                  <AlertTriangle className="h-4 w-4 shrink-0 text-rose-300" />
+                  <span>
+                    Có <strong>{unmatchedTransfersCount}</strong> giao dịch ngân hàng lệch mã / lệch tiền chờ đối soát
+                  </span>
+                </span>
+                <ArrowUpRight className="h-4 w-4 shrink-0 text-rose-300" />
+              </Link>
+            )}
+          </div>
+        )}
 
       {/* Filter Pills */}
       <div className="flex flex-wrap items-center gap-1.5 text-xs">
@@ -357,7 +573,7 @@ export function AdminQuickApprovalHub({
         <div className="flex flex-col items-center justify-center gap-1.5 rounded-xl border border-white/[0.06] bg-[#09090B] px-4 py-7 text-center text-xs">
           <CheckCircle2 className="h-7 w-7 text-emerald-400" aria-hidden="true" />
           <p className="font-semibold text-[#FAFAFA]">
-            Tuyệt vời! Hiện không có yêu cầu nào đang chờ duyệt.
+            Tuyệt vời! Hiện không có yêu cầu nào đang chờ duyệt trong bộ lọc này.
           </p>
           <p className="text-zinc-400">
             Khi khách tạo lệnh nạp VietQR, đặt hàng hoặc gửi Ticket mới, mục cần duyệt sẽ hiện ngay tại đây.
@@ -504,7 +720,7 @@ export function AdminQuickApprovalHub({
                             <span>
                               {order.status === "pending_approval"
                                 ? "Chờ Admin duyệt"
-                                : "Đang xử lý"}
+                                : "Đang xử lý (đã khóa SLA)"}
                             </span>
                           </span>
                           <span className="font-mono text-zinc-400">
@@ -565,6 +781,18 @@ export function AdminQuickApprovalHub({
                       </div>
 
                       <div className="flex shrink-0 flex-wrap items-center gap-1.5">
+                        {order.status === "pending_approval" && (
+                          <button
+                            type="button"
+                            disabled={isPending}
+                            onClick={() => handleStartOrderProcessing(order)}
+                            title="Khóa quyền tự hủy SLA của khách trong lúc đang cài đặt / chuẩn bị hàng"
+                            className="inline-flex items-center gap-1 rounded-lg border border-cyan-500/35 bg-cyan-500/15 px-2.5 py-1.5 font-medium text-cyan-200 transition hover:bg-cyan-500/25 disabled:opacity-50"
+                          >
+                            <Play className="h-3.5 w-3.5" />
+                            <span>Nhận xử lý</span>
+                          </button>
+                        )}
                         <button
                           type="button"
                           disabled={isPending}
@@ -572,8 +800,12 @@ export function AdminQuickApprovalHub({
                             setApproveOrderTarget(order);
                             setApproveOrderKeys("");
                             setApproveOrderNote("");
+                            setApproveOrderImages([]);
+                            setApproveOrderFiles([]);
+                            setDraftUploadedUrls([]);
+                            setHubUploadError(null);
                           }}
-                          className="inline-flex items-center gap-1 rounded-lg bg-[#8B5CF6] px-3 py-1.5 font-semibold text-white transition hover:brightness-110 disabled:opacity-50"
+                          className="inline-flex items-center gap-1 rounded-lg bg-[var(--accent-solid)] px-3 py-1.5 font-semibold text-white transition hover:brightness-110 disabled:opacity-50"
                         >
                           <Send className="h-3.5 w-3.5" />
                           <span>Giao đơn</span>
@@ -584,6 +816,7 @@ export function AdminQuickApprovalHub({
                           onClick={() => {
                             setRefundOrderTarget(order);
                             setRefundOrderReason("");
+                            setRefundRevokeKeys(true);
                           }}
                           className="inline-flex items-center gap-1 rounded-lg border border-red-500/35 bg-red-500/10 px-2.5 py-1.5 text-red-200 hover:bg-red-500/20 disabled:opacity-50"
                         >
@@ -649,243 +882,435 @@ export function AdminQuickApprovalHub({
       )}
 
       {/* Quick Approve Order Modal */}
-      {approveOrderTarget && (
-        <div
-          role="dialog"
-          aria-modal="true"
-          aria-label="Duyệt và giao đơn hàng nhanh"
-          className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-4 backdrop-blur-sm"
-        >
-          <div className="max-h-[90vh] w-full max-w-lg overflow-y-auto rounded-2xl border border-white/15 bg-[#121217] p-5 text-xs">
-            <div className="mb-3 flex items-center justify-between border-b border-white/10 pb-3">
-              <h3 className="text-base font-bold text-[#FAFAFA]">
-                Duyệt &amp; Giao đơn {approveOrderTarget.order_code}
-              </h3>
-              <button
-                type="button"
-                onClick={() => setApproveOrderTarget(null)}
-                className="rounded-lg p-1 text-zinc-400 hover:bg-white/10"
-              >
-                <X className="h-4 w-4" />
-              </button>
+      <AdminDialog
+        open={Boolean(approveOrderTarget)}
+        onClose={handleCloseApproveOrderModal}
+        disableBackdropClose={isPending || uploadingHubAsset}
+        maxWidthClassName="max-w-lg"
+        title={`Duyệt & Giao đơn ${approveOrderTarget?.order_code ?? ""}`}
+        subtitle="Tệp & ảnh bàn giao được mã hóa trong kho riêng tư private-vault."
+      >
+        {approveOrderTarget && (
+          <form onSubmit={handleApproveOrderSubmit} className="space-y-3.5 text-xs">
+            <div className="space-y-1 rounded-xl border border-white/10 bg-[#09090B] p-3">
+              <p>
+                <span className="text-zinc-400">Khách:</span>{" "}
+                <span className="font-mono text-white">
+                  @{approveOrderTarget.buyerHandle}
+                </span>
+              </p>
+              <p>
+                <span className="text-zinc-400">Sản phẩm:</span>{" "}
+                <strong className="text-white">
+                  {approveOrderTarget.productName} (x{approveOrderTarget.quantity})
+                </strong>
+              </p>
+              {approveOrderTarget.customer_note && (
+                <div className="mt-1 flex items-center justify-between gap-2 rounded-lg border border-blue-500/20 bg-[#121217] px-2.5 py-1">
+                  <span className="text-blue-200">
+                    Ghi chú khách: {approveOrderTarget.customer_note}
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() =>
+                      handleCopy(
+                        `hub-modal-note-${approveOrderTarget.id}`,
+                        approveOrderTarget.customer_note ?? ""
+                      )
+                    }
+                    className="inline-flex shrink-0 items-center gap-1 rounded border border-white/10 px-1.5 py-0.5 text-[10px] text-slate-300"
+                  >
+                    {copiedToken === `hub-modal-note-${approveOrderTarget.id}`
+                      ? "Đã chép"
+                      : "Copy"}
+                  </button>
+                </div>
+              )}
+              {Object.entries(approveOrderTarget.service_inputs).map(([k, v]) => (
+                <div
+                  key={k}
+                  className="mt-1 flex items-center justify-between gap-2 rounded-lg border border-purple-500/20 bg-[#121217] px-2.5 py-1 font-mono text-purple-200"
+                >
+                  <span className="break-all">
+                    {k}: {v}
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() =>
+                      handleCopy(`hub-modal-svc-${approveOrderTarget.id}-${k}`, v)
+                    }
+                    className="inline-flex shrink-0 items-center gap-1 rounded border border-white/10 px-1.5 py-0.5 font-sans text-[10px] text-slate-300"
+                  >
+                    {copiedToken === `hub-modal-svc-${approveOrderTarget.id}-${k}`
+                      ? "Đã chép"
+                      : "Copy"}
+                  </button>
+                </div>
+              ))}
             </div>
 
-            <form onSubmit={handleApproveOrderSubmit} className="space-y-3.5">
-              <div className="space-y-1 rounded-xl border border-white/10 bg-[#09090B] p-3">
-                <p>
-                  <span className="text-zinc-400">Khách:</span>{" "}
-                  <span className="font-mono text-white">
-                    @{approveOrderTarget.buyerHandle}
-                  </span>
-                </p>
-                <p>
-                  <span className="text-zinc-400">Sản phẩm:</span>{" "}
-                  <strong className="text-white">
-                    {approveOrderTarget.productName} (x{approveOrderTarget.quantity})
-                  </strong>
-                </p>
-                {approveOrderTarget.customer_note && (
-                  <p className="mt-1 text-blue-200">
-                    Ghi chú khách: {approveOrderTarget.customer_note}
-                  </p>
-                )}
-                {Object.entries(approveOrderTarget.service_inputs).map(([k, v]) => (
-                  <p key={k} className="font-mono text-purple-200">
-                    {k}: {v}
-                  </p>
-                ))}
-              </div>
+            <div className="space-y-1">
+              <label className="block font-medium text-slate-200">
+                License Key / Tài khoản bàn giao (mỗi dòng 1 mục, tùy chọn)
+              </label>
+              <textarea
+                rows={3}
+                value={approveOrderKeys}
+                onChange={(e) => setApproveOrderKeys(e.target.value)}
+                placeholder="Dán Key hoặc thông tin tài khoản tại đây..."
+                className="w-full rounded-xl border border-white/10 bg-[#09090B] px-3 py-2 font-mono text-[#FAFAFA]"
+              />
+            </div>
 
-              <div className="space-y-1">
-                <label className="block font-medium text-slate-200">
-                  License Key / Tài khoản bàn giao (mỗi dòng 1 mục, tùy chọn)
-                </label>
-                <textarea
-                  rows={3}
-                  value={approveOrderKeys}
-                  onChange={(e) => setApproveOrderKeys(e.target.value)}
-                  placeholder="Dán Key hoặc thông tin tài khoản tại đây..."
-                  className="w-full rounded-xl border border-white/10 bg-[#09090B] px-3 py-2 font-mono text-[#FAFAFA]"
-                />
-              </div>
-
-              <div className="space-y-1.5">
+            <div className="space-y-1.5">
+              <div className="flex items-center justify-between gap-2">
                 <label className="block font-medium text-slate-200">
                   Ghi chú bàn giao nhanh
                 </label>
+                <span
+                  className={`font-mono text-[11px] tabular-nums ${
+                    deliveryBudget.ok ? "text-zinc-400" : "font-bold text-rose-400"
+                  }`}
+                >
+                  {deliveryBudget.textChars}/{deliveryBudget.maxTextChars} ký tự
+                </span>
+              </div>
+              <div className="flex flex-wrap gap-1.5">
+                {QUICK_ORDER_DELIVERY_TEMPLATES.map((tpl) => (
+                  <button
+                    key={tpl}
+                    type="button"
+                    onClick={() => setApproveOrderNote(tpl)}
+                    className="rounded-lg border border-white/10 bg-[#09090B] px-2.5 py-1 text-left text-[11px] text-zinc-300 hover:border-[#8B5CF6]/50 hover:text-white"
+                  >
+                    + {tpl.slice(0, 42)}...
+                  </button>
+                ))}
+              </div>
+              <textarea
+                rows={3}
+                value={approveOrderNote}
+                onChange={(e) => setApproveOrderNote(e.target.value)}
+                placeholder="Nhập hướng dẫn kích hoạt hoặc lời nhắn bàn giao cho khách..."
+                className="w-full rounded-xl border border-white/10 bg-[#09090B] px-3 py-2 text-[#FAFAFA]"
+              />
+            </div>
+
+            <div className="space-y-2 rounded-xl border border-white/10 bg-[#09090B] p-3">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <span className="font-medium text-slate-200">
+                  Đính kèm Ảnh / Tệp kết quả (lưu private-vault, tệp ≤ 4MB)
+                </span>
                 <div className="flex flex-wrap gap-1.5">
-                  {QUICK_ORDER_DELIVERY_TEMPLATES.map((tpl) => (
-                    <button
-                      key={tpl}
-                      type="button"
-                      onClick={() => setApproveOrderNote(tpl)}
-                      className="rounded-lg border border-white/10 bg-[#09090B] px-2.5 py-1 text-left text-[11px] text-zinc-300 hover:border-[#8B5CF6]/50 hover:text-white"
+                  <label className="inline-flex cursor-pointer items-center gap-1 rounded-lg border border-cyan-500/35 bg-cyan-500/10 px-2.5 py-1 text-[11px] font-medium text-cyan-200 hover:bg-cyan-500/20">
+                    <ImagePlus className="h-3.5 w-3.5" />
+                    <span>
+                      {uploadingHubAsset
+                        ? "Đang tải..."
+                        : `+ Ảnh (${approveOrderImages.length}/6)`}
+                    </span>
+                    <input
+                      type="file"
+                      accept="image/*"
+                      multiple
+                      disabled={uploadingHubAsset || approveOrderImages.length >= 6}
+                      onChange={(e) => {
+                        void handleHubUploadImages(e.target.files);
+                        e.target.value = "";
+                      }}
+                      className="sr-only"
+                    />
+                  </label>
+                  <label className="inline-flex cursor-pointer items-center gap-1 rounded-lg border border-emerald-500/35 bg-emerald-500/10 px-2.5 py-1 text-[11px] font-medium text-emerald-200 hover:bg-emerald-500/20">
+                    <Paperclip className="h-3.5 w-3.5" />
+                    <span>+ Tệp ≤ 4MB ({approveOrderFiles.length}/4)</span>
+                    <input
+                      type="file"
+                      multiple
+                      disabled={uploadingHubAsset || approveOrderFiles.length >= 4}
+                      onChange={(e) => {
+                        void handleHubUploadFiles(e.target.files);
+                        e.target.value = "";
+                      }}
+                      className="sr-only"
+                    />
+                  </label>
+                </div>
+              </div>
+              {hubUploadError && (
+                <p role="alert" className="text-[11px] text-rose-300">
+                  {hubUploadError}
+                </p>
+              )}
+              {approveOrderImages.length > 0 && (
+                <div className="grid grid-cols-3 gap-2">
+                  {approveOrderImages.map((imgUrl, idx) => (
+                    <div
+                      key={`${imgUrl}-${idx}`}
+                      className="relative aspect-video overflow-hidden rounded-lg border border-white/15 bg-black/40"
                     >
-                      + {tpl.slice(0, 42)}...
-                    </button>
+                      {/* eslint-disable-next-line @next/next/no-img-element */}
+                      <img
+                        src={previewUrls[imgUrl] ?? imgUrl}
+                        alt={`Ảnh bàn giao ${idx + 1}`}
+                        className="h-full w-full object-cover"
+                      />
+                      <button
+                        type="button"
+                        onClick={() => {
+                          if (draftUploadedUrls.includes(imgUrl)) {
+                            cleanupDraftUrls([imgUrl]);
+                            setDraftUploadedUrls((prev) =>
+                              prev.filter((u) => u !== imgUrl)
+                            );
+                          }
+                          setApproveOrderImages((prev) =>
+                            prev.filter((_, i) => i !== idx)
+                          );
+                        }}
+                        className="absolute top-1 right-1 rounded bg-black/75 p-1 text-red-300 hover:bg-red-500 hover:text-white"
+                      >
+                        <Trash2 className="h-3 w-3" />
+                      </button>
+                    </div>
                   ))}
                 </div>
-                <textarea
-                  rows={3}
-                  maxLength={1000}
-                  value={approveOrderNote}
-                  onChange={(e) => setApproveOrderNote(e.target.value)}
-                  placeholder="Nhập hướng dẫn kích hoạt hoặc lời nhắn bàn giao cho khách..."
-                  className="w-full rounded-xl border border-white/10 bg-[#09090B] px-3 py-2 text-[#FAFAFA]"
-                />
-              </div>
+              )}
+              {approveOrderFiles.length > 0 && (
+                <div className="space-y-1">
+                  {approveOrderFiles.map((f, idx) => (
+                    <div
+                      key={`${f.url}-${idx}`}
+                      className="flex items-center justify-between gap-2 rounded-lg border border-white/10 bg-[#121217] px-2.5 py-1"
+                    >
+                      <span className="truncate font-mono text-[11px] text-emerald-200">
+                        {f.name}
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          if (draftUploadedUrls.includes(f.url)) {
+                            cleanupDraftUrls([f.url]);
+                            setDraftUploadedUrls((prev) =>
+                              prev.filter((u) => u !== f.url)
+                            );
+                          }
+                          setApproveOrderFiles((prev) =>
+                            prev.filter((_, i) => i !== idx)
+                          );
+                        }}
+                        className="text-red-300 hover:text-red-200"
+                      >
+                        <Trash2 className="h-3 w-3" />
+                      </button>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
 
-              <div className="flex justify-end gap-2 border-t border-white/10 pt-3">
-                <button
-                  type="button"
-                  onClick={() => setApproveOrderTarget(null)}
-                  className="rounded-xl border border-white/10 px-4 py-2 text-zinc-300"
-                >
-                  Hủy
-                </button>
-                <button
-                  type="submit"
-                  disabled={isPending}
-                  className="inline-flex items-center gap-1.5 rounded-xl bg-[#8B5CF6] px-4 py-2 font-semibold text-white hover:brightness-110 disabled:opacity-50"
-                >
-                  <Send className="h-3.5 w-3.5" />
-                  <span>{isPending ? "Đang duyệt..." : "Xác nhận giao đơn"}</span>
-                </button>
-              </div>
-            </form>
-          </div>
-        </div>
-      )}
+            <div className="flex justify-end gap-2 border-t border-white/10 pt-3">
+              <button
+                type="button"
+                onClick={handleCloseApproveOrderModal}
+                className="rounded-xl border border-white/10 px-4 py-2 text-zinc-300 hover:bg-white/[0.05]"
+              >
+                Hủy
+              </button>
+              <button
+                type="submit"
+                disabled={isPending || uploadingHubAsset || !deliveryBudget.ok}
+                className="inline-flex items-center gap-1.5 rounded-xl bg-[var(--accent-solid)] px-4 py-2 font-semibold text-white hover:brightness-110 disabled:opacity-50"
+              >
+                <Send className="h-3.5 w-3.5" />
+                <span>{isPending ? "Đang duyệt..." : "Xác nhận giao đơn"}</span>
+              </button>
+            </div>
+          </form>
+        )}
+      </AdminDialog>
 
       {/* Quick Refund Order Modal */}
-      {refundOrderTarget && (
-        <div
-          role="dialog"
-          aria-modal="true"
-          aria-label="Từ chối và hoàn tiền đơn hàng"
-          className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-4 backdrop-blur-sm"
-        >
-          <div className="w-full max-w-md rounded-2xl border border-white/15 bg-[#121217] p-5 text-xs">
-            <div className="mb-3 flex items-center justify-between border-b border-white/10 pb-3">
-              <h3 className="text-base font-bold text-[#FAFAFA]">
-                Hoàn tiền đơn {refundOrderTarget.order_code}
-              </h3>
+      <AdminDialog
+        open={Boolean(refundOrderTarget)}
+        onClose={() => setRefundOrderTarget(null)}
+        disableBackdropClose={isPending}
+        maxWidthClassName="max-w-md"
+        title={`Hoàn tiền đơn ${refundOrderTarget?.order_code ?? ""}`}
+      >
+        {refundOrderTarget && (
+          <form onSubmit={handleRefundOrderSubmit} className="space-y-3 text-xs">
+            <div className="flex flex-wrap gap-1.5">
+              {QUICK_REFUND_REASONS.map((reason) => (
+                <button
+                  key={reason}
+                  type="button"
+                  onClick={() => setRefundOrderReason(reason)}
+                  className="rounded-lg border border-white/10 bg-[#09090B] px-2.5 py-1 text-left text-[11px] text-zinc-300 hover:border-amber-400/50"
+                >
+                  + {reason.slice(0, 38)}...
+                </button>
+              ))}
+            </div>
+            <textarea
+              rows={3}
+              required
+              minLength={5}
+              maxLength={500}
+              value={refundOrderReason}
+              onChange={(e) => setRefundOrderReason(e.target.value)}
+              placeholder="Nhập lý do hoàn tiền về ví khách (tối thiểu 5 ký tự)..."
+              className="w-full rounded-xl border border-white/10 bg-[#09090B] px-3 py-2 text-[#FAFAFA]"
+            />
+            <label className="flex items-center gap-2 text-zinc-300">
+              <input
+                type="checkbox"
+                checked={isOwnerAdmin ? refundRevokeKeys : true}
+                disabled={!isOwnerAdmin}
+                onChange={(e) => setRefundRevokeKeys(e.target.checked)}
+              />
+              <span>
+                Thu hồi toàn bộ License Key của đơn này
+                {!isOwnerAdmin ? " (bắt buộc với Nhân viên)" : ""}
+              </span>
+            </label>
+            <div className="flex justify-end gap-2 pt-2">
               <button
                 type="button"
                 onClick={() => setRefundOrderTarget(null)}
-                className="rounded-lg p-1 text-zinc-400 hover:bg-white/10"
+                className="rounded-xl border border-white/10 px-4 py-2 text-zinc-300"
               >
-                <X className="h-4 w-4" />
+                Hủy
+              </button>
+              <button
+                type="submit"
+                disabled={isPending}
+                className="rounded-xl bg-red-600 px-4 py-2 font-semibold text-white hover:bg-red-500 disabled:opacity-50"
+              >
+                {isPending ? "Đang hoàn..." : "Xác nhận hoàn ví"}
               </button>
             </div>
-            <form onSubmit={handleRefundOrderSubmit} className="space-y-3">
-              <div className="flex flex-wrap gap-1.5">
-                {QUICK_REFUND_REASONS.map((reason) => (
-                  <button
-                    key={reason}
-                    type="button"
-                    onClick={() => setRefundOrderReason(reason)}
-                    className="rounded-lg border border-white/10 bg-[#09090B] px-2.5 py-1 text-left text-[11px] text-zinc-300 hover:border-amber-400/50"
-                  >
-                    + {reason.slice(0, 38)}...
-                  </button>
-                ))}
-              </div>
-              <textarea
-                rows={3}
-                required
-                minLength={5}
+          </form>
+        )}
+      </AdminDialog>
+
+      {/* Quick Approve Deposit Confirmation Modal */}
+      <AdminDialog
+        open={Boolean(approveDepositTarget)}
+        onClose={() => setApproveDepositTarget(null)}
+        disableBackdropClose={isPending}
+        maxWidthClassName="max-w-md"
+        title={
+          approveDepositTarget
+            ? `Xác nhận cộng +${approveDepositTarget.amount.toLocaleString("vi-VN")} ₫`
+            : "Xác nhận cộng tiền"
+        }
+      >
+        {approveDepositTarget && (
+          <form onSubmit={handleConfirmApproveDepositSubmit} className="space-y-3 text-xs">
+            <div className="space-y-1 rounded-xl border border-white/10 bg-[#09090B] p-3">
+              <p className="text-zinc-300">
+                Khách hàng:{" "}
+                <strong className="font-mono text-white">
+                  @{approveDepositTarget.buyerHandle}
+                </strong>
+              </p>
+              <p className="text-zinc-300">
+                Mã chuyển khoản:{" "}
+                <strong className="font-mono text-amber-200">
+                  {approveDepositTarget.transfer_note || approveDepositTarget.app_trans_id}
+                </strong>
+              </p>
+            </div>
+            <div className="space-y-1">
+              <label className="block font-medium text-slate-200">
+                Ghi chú duyệt (gửi tới chuông thông báo khách)
+              </label>
+              <input
+                type="text"
                 maxLength={500}
-                value={refundOrderReason}
-                onChange={(e) => setRefundOrderReason(e.target.value)}
-                placeholder="Nhập lý do hoàn tiền về ví khách (tối thiểu 5 ký tự)..."
+                value={approveDepositNote}
+                onChange={(e) => setApproveDepositNote(e.target.value)}
+                placeholder="Đã nhận chuyển khoản trên sao kê ngân hàng..."
                 className="w-full rounded-xl border border-white/10 bg-[#09090B] px-3 py-2 text-[#FAFAFA]"
               />
-              <div className="flex justify-end gap-2 pt-2">
-                <button
-                  type="button"
-                  onClick={() => setRefundOrderTarget(null)}
-                  className="rounded-xl border border-white/10 px-4 py-2 text-zinc-300"
-                >
-                  Hủy
-                </button>
-                <button
-                  type="submit"
-                  disabled={isPending}
-                  className="rounded-xl bg-red-600 px-4 py-2 font-semibold text-white hover:bg-red-500 disabled:opacity-50"
-                >
-                  {isPending ? "Đang hoàn..." : "Xác nhận hoàn ví"}
-                </button>
-              </div>
-            </form>
-          </div>
-        </div>
-      )}
+            </div>
+            <div className="flex justify-end gap-2 pt-2">
+              <button
+                type="button"
+                onClick={() => setApproveDepositTarget(null)}
+                className="rounded-xl border border-white/10 px-4 py-2 text-zinc-300"
+              >
+                Hủy
+              </button>
+              <button
+                type="submit"
+                disabled={isPending}
+                className="inline-flex items-center gap-1.5 rounded-xl bg-emerald-600 px-4 py-2 font-semibold text-white hover:bg-emerald-500 disabled:opacity-50"
+              >
+                <Check className="h-3.5 w-3.5" />
+                <span>{isPending ? "Đang cộng..." : "Xác nhận cộng ví"}</span>
+              </button>
+            </div>
+          </form>
+        )}
+      </AdminDialog>
 
       {/* Quick Reject Deposit Modal */}
-      {rejectDepositTarget && (
-        <div
-          role="dialog"
-          aria-modal="true"
-          aria-label="Từ chối lệnh nạp VietQR"
-          className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-4 backdrop-blur-sm"
-        >
-          <div className="w-full max-w-md rounded-2xl border border-white/15 bg-[#121217] p-5 text-xs">
-            <div className="mb-3 flex items-center justify-between border-b border-white/10 pb-3">
-              <h3 className="text-base font-bold text-[#FAFAFA]">
-                Từ chối nạp {rejectDepositTarget.amount.toLocaleString("vi-VN")} ₫
-              </h3>
+      <AdminDialog
+        open={Boolean(rejectDepositTarget)}
+        onClose={() => setRejectDepositTarget(null)}
+        disableBackdropClose={isPending}
+        maxWidthClassName="max-w-md"
+        title={
+          rejectDepositTarget
+            ? `Từ chối nạp ${rejectDepositTarget.amount.toLocaleString("vi-VN")} ₫`
+            : "Từ chối lệnh nạp"
+        }
+      >
+        {rejectDepositTarget && (
+          <form onSubmit={handleRejectDepositSubmit} className="space-y-3 text-xs">
+            <div className="flex flex-wrap gap-1.5">
+              {QUICK_DEPOSIT_REJECT_REASONS.map((reason) => (
+                <button
+                  key={reason}
+                  type="button"
+                  onClick={() => setRejectDepositReason(reason)}
+                  className="rounded-lg border border-white/10 bg-[#09090B] px-2.5 py-1 text-left text-[11px] text-zinc-300 hover:border-red-400/50"
+                >
+                  + {reason.slice(0, 38)}...
+                </button>
+              ))}
+            </div>
+            <textarea
+              rows={3}
+              required
+              minLength={5}
+              maxLength={500}
+              value={rejectDepositReason}
+              onChange={(e) => setRejectDepositReason(e.target.value)}
+              placeholder="Nhập lý do từ chối lệnh nạp (tối thiểu 5 ký tự)..."
+              className="w-full rounded-xl border border-white/10 bg-[#09090B] px-3 py-2 text-[#FAFAFA]"
+            />
+            <div className="flex justify-end gap-2 pt-2">
               <button
                 type="button"
                 onClick={() => setRejectDepositTarget(null)}
-                className="rounded-lg p-1 text-zinc-400 hover:bg-white/10"
+                className="rounded-xl border border-white/10 px-4 py-2 text-zinc-300"
               >
-                <X className="h-4 w-4" />
+                Hủy
+              </button>
+              <button
+                type="submit"
+                disabled={isPending}
+                className="rounded-xl bg-red-600 px-4 py-2 font-semibold text-white hover:bg-red-500 disabled:opacity-50"
+              >
+                {isPending ? "Đang xử lý..." : "Xác nhận từ chối"}
               </button>
             </div>
-            <form onSubmit={handleRejectDepositSubmit} className="space-y-3">
-              <div className="flex flex-wrap gap-1.5">
-                {QUICK_DEPOSIT_REJECT_REASONS.map((reason) => (
-                  <button
-                    key={reason}
-                    type="button"
-                    onClick={() => setRejectDepositReason(reason)}
-                    className="rounded-lg border border-white/10 bg-[#09090B] px-2.5 py-1 text-left text-[11px] text-zinc-300 hover:border-red-400/50"
-                  >
-                    + {reason.slice(0, 38)}...
-                  </button>
-                ))}
-              </div>
-              <textarea
-                rows={3}
-                required
-                minLength={5}
-                maxLength={500}
-                value={rejectDepositReason}
-                onChange={(e) => setRejectDepositReason(e.target.value)}
-                placeholder="Nhập lý do từ chối lệnh nạp (tối thiểu 5 ký tự)..."
-                className="w-full rounded-xl border border-white/10 bg-[#09090B] px-3 py-2 text-[#FAFAFA]"
-              />
-              <div className="flex justify-end gap-2 pt-2">
-                <button
-                  type="button"
-                  onClick={() => setRejectDepositTarget(null)}
-                  className="rounded-xl border border-white/10 px-4 py-2 text-zinc-300"
-                >
-                  Hủy
-                </button>
-                <button
-                  type="submit"
-                  disabled={isPending}
-                  className="rounded-xl bg-red-600 px-4 py-2 font-semibold text-white hover:bg-red-500 disabled:opacity-50"
-                >
-                  {isPending ? "Đang xử lý..." : "Xác nhận từ chối"}
-                </button>
-              </div>
-            </form>
-          </div>
-        </div>
-      )}
+          </form>
+        )}
+      </AdminDialog>
     </section>
   );
 }

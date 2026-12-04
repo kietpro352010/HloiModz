@@ -3,15 +3,22 @@ import Link from "next/link";
 import { Suspense } from "react";
 import {
   TicketsAdminClient,
+  type AdminTicketLinkedOrderSummary,
   type AdminTicketListItem,
 } from "@/components/admin/TicketsAdminClient";
 import { ErrorState } from "@/components/shared/ErrorState";
 import { PageSectionSkeleton } from "@/components/shared/PageSectionSkeleton";
+import {
+  signDeliveredKeyLineForView,
+  signPrivateVaultUrl,
+} from "@/lib/admin/private-vault";
 import { getAdminPageAccessOrRedirect } from "@/lib/auth/guards";
 import { formatAccountHandle } from "@/lib/auth/username";
 import { tryCreateClient } from "@/lib/supabase/server";
 import type { SupportTicket, SupportTicketMessage } from "@/lib/supabase/types";
+import { DEFAULT_PAGE_SIZE, getPaginationRange } from "@/lib/utils/pagination";
 import { escapeIlikePattern } from "@/lib/utils/store-search";
+import { parseProductSnapshot } from "@/lib/validation/order";
 
 type RawSearchParams = Record<string, string | string[] | undefined>;
 
@@ -67,27 +74,11 @@ async function TicketsAdminContent({
   const statusFilter = readParam(params, "status");
   const q = readParam(params, "q").slice(0, 100);
   const requestedTicketId = readParam(params, "ticketId");
+  const pageParam = readParam(params, "page");
 
-  let query = supabase
-    .from("support_tickets")
-    .select("*")
-    .order("last_message_at", { ascending: false })
-    .limit(60);
-
-  if (statusFilter === "pending") {
-    query = query.in("status", ["open", "member_replied"]);
-  } else if (
-    statusFilter === "staff_replied" ||
-    statusFilter === "resolved" ||
-    statusFilter === "closed"
-  ) {
-    query = query.eq("status", statusFilter);
-  }
-
+  let matchedUserIds: string[] = [];
   if (q) {
-    const escaped = `"%${escapeIlikePattern(q)}%"`;
     const userNeedle = q.startsWith("@") ? q.slice(1).trim() : q;
-    let matchedUserIds: string[] = [];
     if (userNeedle.length > 0) {
       const userEscaped = `"%${escapeIlikePattern(userNeedle)}%"`;
       const { data: matchedUsers } = await supabase
@@ -99,16 +90,43 @@ async function TicketsAdminContent({
         .limit(50);
       matchedUserIds = (matchedUsers ?? []).map((u) => u.id);
     }
-    const orParts = [`ticket_code.ilike.${escaped}`, `subject.ilike.${escaped}`];
-    if (matchedUserIds.length > 0) {
-      orParts.push(`user_id.in.(${matchedUserIds.join(",")})`);
-    }
-    query = query.or(orParts.join(","));
   }
 
-  const { data: rawTickets, error: ticketsError } = await query;
+  const buildTicketsQuery = (withCount: boolean) => {
+    let query = supabase
+      .from("support_tickets")
+      .select("*", withCount ? { count: "exact" } : undefined)
+      .order("last_message_at", { ascending: false });
 
-  if (ticketsError) {
+    if (statusFilter === "pending") {
+      query = query.in("status", ["open", "member_replied"]);
+    } else if (
+      statusFilter === "staff_replied" ||
+      statusFilter === "resolved" ||
+      statusFilter === "closed"
+    ) {
+      query = query.eq("status", statusFilter);
+    }
+
+    if (q) {
+      const escaped = `"%${escapeIlikePattern(q)}%"`;
+      const orParts = [`ticket_code.ilike.${escaped}`, `subject.ilike.${escaped}`];
+      if (matchedUserIds.length > 0) {
+        orParts.push(`user_id.in.(${matchedUserIds.join(",")})`);
+      }
+      query = query.or(orParts.join(","));
+    }
+
+    return query;
+  };
+
+  const initialPage = getPaginationRange(pageParam, DEFAULT_PAGE_SIZE);
+  const initialRes = await buildTicketsQuery(true).range(
+    initialPage.from,
+    initialPage.to
+  );
+
+  if (initialRes.error) {
     return (
       <ErrorState
         title="Chưa tải được hộp thư ticket"
@@ -117,7 +135,30 @@ async function TicketsAdminContent({
     );
   }
 
-  const ticketRows = (rawTickets ?? []) as SupportTicket[];
+  const totalCount = initialRes.count ?? 0;
+  const clamped = getPaginationRange(pageParam, DEFAULT_PAGE_SIZE, totalCount);
+  const pageRes =
+    totalCount > 0 && clamped.page < initialPage.page
+      ? await buildTicketsQuery(false).range(clamped.from, clamped.to)
+      : initialRes;
+
+  let ticketRows = (pageRes.data ?? []) as SupportTicket[];
+  if (
+    requestedTicketId &&
+    /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(
+      requestedTicketId
+    ) &&
+    !ticketRows.some((t) => t.id === requestedTicketId)
+  ) {
+    const { data: pinnedTicket } = await supabase
+      .from("support_tickets")
+      .select("*")
+      .eq("id", requestedTicketId)
+      .maybeSingle();
+    if (pinnedTicket) {
+      ticketRows = [pinnedTicket as SupportTicket, ...ticketRows];
+    }
+  }
   const userIds = Array.from(new Set(ticketRows.map((t) => t.user_id)));
   const orderIds = Array.from(
     new Set(
@@ -159,22 +200,90 @@ async function TicketsAdminContent({
   const selectedTicket =
     tickets.find((t) => t.id === requestedTicketId) ?? tickets[0] ?? null;
 
-  const messagesRes = selectedTicket
-    ? await supabase
-        .from("support_ticket_messages")
-        .select("*")
-        .eq("ticket_id", selectedTicket.id)
-        .order("created_at", { ascending: true })
-        .order("id", { ascending: true })
-    : { data: [] as SupportTicketMessage[], error: null };
+  const [messagesRes, linkedOrder] = await Promise.all([
+    selectedTicket
+      ? supabase
+          .from("support_ticket_messages")
+          .select("*")
+          .eq("ticket_id", selectedTicket.id)
+          .order("created_at", { ascending: true })
+          .order("id", { ascending: true })
+          .limit(200)
+      : Promise.resolve({ data: [] as SupportTicketMessage[], error: null }),
+    (async (): Promise<AdminTicketLinkedOrderSummary | null> => {
+      if (!selectedTicket?.order_id) return null;
+      const { data: orderRow } = await supabase
+        .from("orders")
+        .select(
+          "id, order_code, product_id, product_snapshot, quantity, total_amount, status"
+        )
+        .eq("id", selectedTicket.order_id)
+        .maybeSingle();
+      if (!orderRow) return null;
+
+      const [productRes, keysRes] = await Promise.all([
+        supabase
+          .from("products")
+          .select("name, product_mode, product_specs")
+          .eq("id", orderRow.product_id)
+          .maybeSingle(),
+        supabase.rpc("get_my_order_keys", {
+          p_order_id: orderRow.id,
+        }),
+      ]);
+
+      const signedKeys = await Promise.all(
+        (keysRes.data ?? []).map(async (row) => ({
+          ...row,
+          key_value: await signDeliveredKeyLineForView(row.key_value),
+        }))
+      );
+
+      const snapshot = parseProductSnapshot(orderRow.product_snapshot);
+      const specsObj =
+        productRes.data?.product_specs &&
+        typeof productRes.data.product_specs === "object" &&
+        !Array.isArray(productRes.data.product_specs)
+          ? (productRes.data.product_specs as Record<string, unknown>)
+          : {};
+      const canReplaceFifoKey =
+        orderRow.status === "completed" &&
+        productRes.data?.product_mode === "paid_auto" &&
+        specsObj.auto_delivery_kind !== "fixed";
+
+      return {
+        id: orderRow.id,
+        order_code: orderRow.order_code,
+        productName: snapshot.name || productRes.data?.name || "Sản phẩm",
+        quantity: orderRow.quantity,
+        total_amount: orderRow.total_amount,
+        status: orderRow.status,
+        canReplaceFifoKey,
+        deliveredKeys: signedKeys,
+      };
+    })(),
+  ]);
+
+  const signedMessages = await Promise.all(
+    ((messagesRes.data ?? []) as SupportTicketMessage[]).map(async (msg) => ({
+      ...msg,
+      attachment_url: msg.attachment_url
+        ? ((await signPrivateVaultUrl(msg.attachment_url)) ?? msg.attachment_url)
+        : null,
+    }))
+  );
 
   return (
     <TicketsAdminClient
       tickets={tickets}
       selectedTicket={selectedTicket}
-      messages={(messagesRes.data ?? []) as SupportTicketMessage[]}
+      linkedOrder={linkedOrder}
+      messages={signedMessages}
       statusFilter={statusFilter}
       searchQuery={q}
+      currentPage={clamped.page}
+      totalPages={clamped.totalPages ?? 1}
+      totalItems={totalCount}
     />
   );
 }

@@ -1,3 +1,6 @@
+import { detectTicketImageMagic } from "@/lib/utils/ticket-image";
+import { validateProductImageFile } from "@/lib/validation/admin";
+
 export type ImageUploadPreset = "banner" | "card" | "icon";
 
 const PRESET_CONFIG: Record<
@@ -19,23 +22,42 @@ function replaceFileExtensionWithWebp(name: string): string {
 }
 
 /**
- * Compresses & scales static admin uploads (JPEG/PNG/WebP) to WebP on the client
- * before hitting Supabase Storage to slash Free-Tier 5GB egress and storage overhead.
+ * Validates MIME, file size, and binary magic bytes BEFORE compressing static admin
+ * uploads (JPEG/PNG/WebP) to WebP on the client so <=30KB non-image files (SVG/HTML/JSON)
+ * can never bypass validation and slip directly into Supabase Storage.
  */
 export async function optimizeImageForUpload(
   file: File,
   preset: ImageUploadPreset
 ): Promise<{ file: File; contentType: string }> {
-  const originalType = file.type.trim().toLowerCase() || "application/octet-stream";
+  const validation = validateProductImageFile(file);
+  if (!validation.ok) {
+    throw new Error(validation.error);
+  }
+
+  let verifiedMime = validation.contentType;
+  if (typeof file.slice === "function") {
+    const headerSlice = file.slice(0, 12);
+    if (typeof headerSlice.arrayBuffer === "function") {
+      const headerBytes = new Uint8Array(await headerSlice.arrayBuffer());
+      const detected = detectTicketImageMagic(headerBytes);
+      if (!detected) {
+        throw new Error(
+          "Nội dung tệp không phải hình ảnh PNG, JPG, WEBP hoặc GIF hợp lệ."
+        );
+      }
+      verifiedMime = detected.mime;
+    }
+  }
 
   if (
-    originalType === "image/gif" ||
+    verifiedMime === "image/gif" ||
     file.size <= MIN_BYTES_TO_COMPRESS ||
     typeof window === "undefined" ||
     typeof document === "undefined" ||
     typeof createImageBitmap !== "function"
   ) {
-    return { file, contentType: originalType };
+    return { file, contentType: verifiedMime };
   }
 
   let bitmap: ImageBitmap | null = null;
@@ -56,7 +78,7 @@ export async function optimizeImageForUpload(
 
     const ctx = canvas.getContext("2d");
     if (!ctx) {
-      return { file, contentType: originalType };
+      return { file, contentType: verifiedMime };
     }
 
     ctx.drawImage(bitmap, 0, 0, targetWidth, targetHeight);
@@ -66,7 +88,7 @@ export async function optimizeImageForUpload(
     });
 
     if (!webpBlob || webpBlob.size <= 0 || webpBlob.size >= file.size) {
-      return { file, contentType: originalType };
+      return { file, contentType: verifiedMime };
     }
 
     const optimizedFile = new File(
@@ -76,7 +98,9 @@ export async function optimizeImageForUpload(
     );
     return { file: optimizedFile, contentType: "image/webp" };
   } catch {
-    return { file, contentType: originalType };
+    throw new Error(
+      "Không thể giải mã tệp hình ảnh. Vui lòng chọn ảnh JPEG, PNG hoặc WebP hợp lệ."
+    );
   } finally {
     if (bitmap && typeof bitmap.close === "function") {
       bitmap.close();

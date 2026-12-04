@@ -1,5 +1,9 @@
+import "server-only";
+import { cacheLife, cacheTag, updateTag } from "next/cache";
 import { tryCreateAdminClient } from "@/lib/supabase/admin";
 import type { PrivateAlertSettings } from "@/lib/supabase/types";
+
+export const PRIVATE_ALERT_SETTINGS_CACHE_TAG = "private-alert-settings";
 
 export type AdminAlertKind =
   | "order"
@@ -144,12 +148,14 @@ function shouldNotifyKind(
   }
 }
 
-export async function dispatchAdminAlert(
-  payload: AdminAlertPayload
-): Promise<void> {
+export async function getCachedPrivateAlertSettings(): Promise<PrivateAlertSettings | null> {
+  "use cache";
+  cacheTag(PRIVATE_ALERT_SETTINGS_CACHE_TAG);
+  cacheLife("minutes");
+
   try {
     const admin = tryCreateAdminClient();
-    if (!admin) return;
+    if (!admin) return null;
 
     const { data, error } = await admin
       .from("admin_private_settings")
@@ -157,7 +163,34 @@ export async function dispatchAdminAlert(
       .eq("id", 1)
       .maybeSingle();
 
-    if (error || !data) return;
+    if (error || !data) return null;
+    return {
+      telegram_enabled: data.telegram_enabled,
+      telegram_bot_token: data.telegram_bot_token,
+      telegram_chat_id: data.telegram_chat_id,
+      discord_enabled: data.discord_enabled,
+      discord_webhook_url: data.discord_webhook_url,
+      notify_on_order: data.notify_on_order,
+      notify_on_deposit: data.notify_on_deposit,
+      notify_on_withdrawal: data.notify_on_withdrawal,
+      notify_on_ticket: data.notify_on_ticket,
+      notify_on_low_stock: data.notify_on_low_stock,
+    };
+  } catch {
+    return null;
+  }
+}
+
+export function invalidatePrivateAlertSettings(): void {
+  updateTag(PRIVATE_ALERT_SETTINGS_CACHE_TAG);
+}
+
+export async function dispatchAdminAlert(
+  payload: AdminAlertPayload
+): Promise<void> {
+  try {
+    const data = await getCachedPrivateAlertSettings();
+    if (!data) return;
     if (!shouldNotifyKind(data, payload.kind)) return;
 
     const formattedText = [
@@ -199,8 +232,12 @@ export async function dispatchAdminAlert(
 
 export async function sendTestAdminAlert(
   channel: "telegram" | "discord",
-  settings: PrivateAlertSettings
+  settings: Pick<
+    PrivateAlertSettings,
+    "telegram_bot_token" | "telegram_chat_id" | "discord_webhook_url"
+  >
 ): Promise<{ ok: boolean; message: string }> {
+  const stored = await getCachedPrivateAlertSettings();
   const title = "Kiểm tra kết nối cảnh báo HLoi Mods";
   const lines = [
     "Đây là tin nhắn thử nghiệm từ trang Quản trị /admin/settings.",
@@ -210,9 +247,13 @@ export async function sendTestAdminAlert(
   ];
 
   if (channel === "telegram") {
+    const effectiveToken =
+      settings.telegram_bot_token.trim() || stored?.telegram_bot_token?.trim() || "";
+    const effectiveChatId =
+      settings.telegram_chat_id.trim() || stored?.telegram_chat_id?.trim() || "";
     const res = await postTelegramMessage(
-      settings.telegram_bot_token,
-      settings.telegram_chat_id,
+      effectiveToken,
+      effectiveChatId,
       `[HLoi Mods] ${title}\n${lines.join("\n")}`
     );
     return res.ok
@@ -220,7 +261,9 @@ export async function sendTestAdminAlert(
       : { ok: false, message: res.error ?? "Gửi thử Telegram thất bại." };
   }
 
-  const res = await postDiscordWebhook(settings.discord_webhook_url, title, lines);
+  const effectiveWebhook =
+    settings.discord_webhook_url.trim() || stored?.discord_webhook_url?.trim() || "";
+  const res = await postDiscordWebhook(effectiveWebhook, title, lines);
   return res.ok
     ? { ok: true, message: "Đã gửi tin nhắn thử tới Discord Webhook thành công." }
     : { ok: false, message: res.error ?? "Gửi thử Discord thất bại." };

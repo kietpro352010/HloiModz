@@ -1,4 +1,4 @@
-# Dockerfile multi-stage chuẩn cho Next.js 16 (không dùng output standalone) trên Node 24 Alpine
+# Dockerfile multi-stage chuẩn cho Next.js 16 Standalone trên Node 24 Alpine (tối ưu Render Free 512MB RAM)
 
 # -----------------------------------------------------------------------------
 # Stage 1: Cài đặt đầy đủ dependencies để build
@@ -10,34 +10,34 @@ COPY package.json package-lock.json ./
 RUN npm ci
 
 # -----------------------------------------------------------------------------
-# Stage 2: Build ứng dụng Next.js và tỉa bỏ devDependencies cho production
+# Stage 2: Build ứng dụng Next.js Standalone & kiểm tra chống rò rỉ khóa bí mật
 # -----------------------------------------------------------------------------
 FROM node:24-alpine AS builder
 WORKDIR /app
 
-# Cho phép truyền các biến công khai NEXT_PUBLIC_* tại thời điểm build Docker
 ARG NEXT_PUBLIC_SITE_URL
 ARG NEXT_PUBLIC_SUPABASE_URL
 ARG NEXT_PUBLIC_SUPABASE_ANON_KEY
 ARG NEXT_PUBLIC_TURNSTILE_SITE_KEY
-ARG RENDER=false
+ARG RENDER=true
 
+ENV NODE_ENV=production
 ENV NEXT_TELEMETRY_DISABLED=1
 ENV NEXT_PUBLIC_SITE_URL=$NEXT_PUBLIC_SITE_URL
 ENV NEXT_PUBLIC_SUPABASE_URL=$NEXT_PUBLIC_SUPABASE_URL
 ENV NEXT_PUBLIC_SUPABASE_ANON_KEY=$NEXT_PUBLIC_SUPABASE_ANON_KEY
 ENV NEXT_PUBLIC_TURNSTILE_SITE_KEY=$NEXT_PUBLIC_TURNSTILE_SITE_KEY
 ENV RENDER=$RENDER
-ENV RAYON_NUM_THREADS=2
+ENV RAYON_NUM_THREADS=1
 ENV UV_THREADPOOL_SIZE=4
 
 COPY --from=deps /app/node_modules ./node_modules
 COPY . .
 
-RUN npm run build && npm prune --omit=dev
+RUN npm run build && node scripts/check-secrets.mjs --require-build
 
 # -----------------------------------------------------------------------------
-# Stage 3: Runner gọn nhẹ chạy bằng tài khoản non-root nextjs
+# Stage 3: Runner gọn nhẹ single-process standalone chạy bằng tài khoản non-root
 # -----------------------------------------------------------------------------
 FROM node:24-alpine AS runner
 WORKDIR /app
@@ -52,16 +52,16 @@ ENV UV_THREADPOOL_SIZE=4
 RUN addgroup --system --gid 1001 nodejs \
   && adduser --system --uid 1001 nextjs
 
-COPY --from=builder --chown=nextjs:nodejs /app/package.json ./package.json
-COPY --from=builder --chown=nextjs:nodejs /app/index.js ./index.js
-COPY --from=builder --chown=nextjs:nodejs /app/next.config.ts ./next.config.ts
 COPY --from=builder --chown=nextjs:nodejs /app/public ./public
-COPY --from=builder --chown=nextjs:nodejs /app/.next ./.next
-COPY --from=builder --chown=nextjs:nodejs /app/node_modules ./node_modules
+COPY --from=builder --chown=nextjs:nodejs /app/.next/standalone ./
+COPY --from=builder --chown=nextjs:nodejs /app/.next/static ./.next/static
 COPY --from=builder --chown=nextjs:nodejs /app/scripts ./scripts
 
 USER nextjs
 
 EXPOSE 10000
 
-CMD ["node", "index.js"]
+HEALTHCHECK --interval=30s --timeout=5s --start-period=20s --retries=3 \
+  CMD wget -qO- http://127.0.0.1:10000/api/health?lite=1 || exit 1
+
+CMD ["node", "server.js"]

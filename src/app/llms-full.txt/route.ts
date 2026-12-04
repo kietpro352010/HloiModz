@@ -1,7 +1,4 @@
-import {
-  getHomeCatalogSnapshot,
-  getStoreStatusSnapshot,
-} from "@/lib/catalog/store-catalog";
+import { getStoreStatusSnapshot } from "@/lib/catalog/store-catalog";
 import {
   buildAbsoluteUrlForBase,
   resolveRequestBaseUrl,
@@ -12,6 +9,10 @@ import {
   parseVolumeTiers,
   resolveEffectiveUnitPriceClient,
 } from "@/lib/utils/credential-format";
+import {
+  getRemainingStockLimit,
+  isFixedAutoProduct,
+} from "@/lib/utils/product-media";
 
 function describeProductLine(
   product: ProductPublic,
@@ -28,18 +29,35 @@ function describeProductLine(
       ? `${effective.unitPrice.toLocaleString("vi-VN")} VND (Flash Sale từ ${effective.basePrice.toLocaleString("vi-VN")} VND)`
       : `${effective.unitPrice.toLocaleString("vi-VN")} VND`;
 
+  const finiteStock = getRemainingStockLimit(product);
   let statusLabel = op === "maintenance" ? "Bảo trì" : "Hoạt động";
   if (op !== "maintenance") {
     if (!product.is_on_sale) {
       statusLabel = "Tạm ngưng";
     } else if (isFree) {
-      statusLabel = mode === "free_link" ? "Miễn phí vượt link" : "Miễn phí trực tiếp";
+      statusLabel =
+        mode === "free_link" ? "Miễn phí vượt link" : "Miễn phí trực tiếp";
     } else if (mode === "service") {
-      statusLabel = `Dịch vụ SLA ${product.sla_hours ?? 24}h`;
+      statusLabel =
+        finiteStock !== null && finiteStock < 1
+          ? "Tạm hết suất"
+          : product.sla_hours
+            ? `Dịch vụ SLA ${product.sla_hours}h`
+            : "Dịch vụ theo yêu cầu";
     } else if (mode === "paid_manual") {
-      statusLabel = "Duyệt thủ công";
+      statusLabel =
+        finiteStock !== null && finiteStock < 1
+          ? "Tạm hết suất"
+          : "Duyệt thủ công";
+    } else if (isFixedAutoProduct(product)) {
+      statusLabel =
+        finiteStock !== null
+          ? finiteStock > 0
+            ? `Giao tự động 24/7 · Còn ${finiteStock} suất`
+            : "Tạm hết suất"
+          : "Giao tự động 24/7 (Còn hàng)";
     } else if (product.available_keys > 0) {
-      statusLabel = `Còn ${product.available_keys} key`;
+      statusLabel = `Giao tự động 24/7 · Còn ${product.available_keys} key`;
     } else {
       statusLabel = product.allow_preorder ? "Đặt trước" : "Hết hàng";
     }
@@ -49,7 +67,9 @@ function describeProductLine(
   const tierText =
     tiers.length > 0
       ? ` | Giá sỉ: ${tiers
-          .map((t) => `${t.min_qty}+ => ${t.unit_price.toLocaleString("vi-VN")} VND`)
+          .map(
+            (t) => `${t.min_qty}+ => ${t.unit_price.toLocaleString("vi-VN")} VND`
+          )
           .join(", ")}`
       : "";
   const warrantyText = product.warranty_label?.trim()
@@ -60,24 +80,31 @@ function describeProductLine(
 }
 
 export async function GET(request?: Request): Promise<Response> {
-  const [settings, homeCatalog, statusSnapshot] = await Promise.all([
+  const [settings, statusSnapshot] = await Promise.all([
     getSiteSettings(),
-    getHomeCatalogSnapshot(),
     getStoreStatusSnapshot(),
   ]);
 
+  const referenceNowMs = Date.now();
   const baseUrl = resolveRequestBaseUrl(request);
   const abs = (pathname: string) => buildAbsoluteUrlForBase(baseUrl, pathname);
   const categoriesMap = new Map(
-    homeCatalog.categories.map((cat) => [cat.id, cat.name])
+    statusSnapshot.categories.map((cat) => [cat.id, cat.name])
   );
 
   const visibleProducts = statusSnapshot.products.filter(
-    (p) =>
-      !p.hide_from_store_grid &&
-      p.product_mode !== "free_link" &&
-      p.product_mode !== "free_direct"
+    (p) => !p.hide_from_store_grid
   );
+  const workingCount = visibleProducts.filter(
+    (p) => (p.operational_status ?? "working") === "working"
+  ).length;
+  const updatingCount = visibleProducts.filter(
+    (p) => p.operational_status === "updating"
+  ).length;
+  const maintenanceCount = visibleProducts.filter(
+    (p) => p.operational_status === "maintenance"
+  ).length;
+
   const grouped = new Map<string, ProductPublic[]>();
   for (const product of visibleProducts) {
     const groupName = product.category_id
@@ -97,15 +124,17 @@ export async function GET(request?: Request): Promise<Response> {
     `- Canonical Base URL: ${baseUrl}/`,
     `- Compact Summary: ${abs("/llms.txt")}`,
     `- Currency: VND`,
-    `- Settlement Methods: Ví thành viên — Nạp trong Ví qua mã QR ngân hàng VietQR gắn sẵn số tiền & mã đơn (Admin duyệt ${settings.support.working_hours_start}–${settings.support.working_hours_end} GMT+7)`,
-    `- Fulfillment Policy: Kiểm duyệt thủ công 100% từng đơn hàng & yêu cầu dịch vụ trong giờ trực, hoàn ví 100% nếu chưa thể xử lý`,
+    `- Settlement Methods: Ví thành viên — Nạp qua mã VietQR gắn mã đối soát HLM+9 số (tự động cộng ví & tự chốt đơn khi bật Webhook, hoặc Admin duyệt ${settings.support.working_hours_start}–${settings.support.working_hours_end} GMT+7) và cổng ZaloPay`,
+    `- Fulfillment Policy: Đa mô hình — Giao License Key & tài nguyên tự động tức thì 24/7 (<1 giây qua kho FIFO hoặc gói cố định) + Dịch vụ kỹ thuật / Duyệt thủ công cam kết SLA hoàn ví 100%`,
     `- Support Window: ${settings.support.working_hours_start}–${settings.support.working_hours_end} (Asia/Ho_Chi_Minh, GMT+7)`,
     `- Anti-Phishing Notice: ${settings.support.anti_phishing_note}`,
-    ...(settings.support.email ? [`- Contact Email: ${settings.support.email}`] : []),
+    ...(settings.support.email
+      ? [`- Contact Email: ${settings.support.email}`]
+      : []),
     "",
     "## Public Service Status",
     statusSnapshot.configured
-      ? `- Total Public Products: ${visibleProducts.length} | Working: ${statusSnapshot.stats.working} | Updating: ${statusSnapshot.stats.updating} | Maintenance: ${statusSnapshot.stats.maintenance}`
+      ? `- Total Public Products: ${visibleProducts.length} | Working: ${workingCount} | Updating: ${updatingCount} | Maintenance: ${maintenanceCount}`
       : "- Catalog status: Default seed preview mode.",
     "",
   ];
@@ -115,7 +144,7 @@ export async function GET(request?: Request): Promise<Response> {
     for (const [categoryName, items] of grouped.entries()) {
       lines.push(`### ${categoryName} (${items.length})`);
       for (const product of items) {
-        lines.push(describeProductLine(product, homeCatalog.snapshotAtMs, baseUrl));
+        lines.push(describeProductLine(product, referenceNowMs, baseUrl));
       }
       lines.push("");
     }
@@ -144,6 +173,7 @@ export async function GET(request?: Request): Promise<Response> {
       "Content-Type": "text/plain; charset=utf-8",
       "Cache-Control":
         "public, max-age=3600, s-maxage=3600, stale-while-revalidate=86400",
+      Vary: "Host, X-Forwarded-Host",
     },
   });
 }

@@ -6,6 +6,7 @@ import { ErrorState } from "@/components/shared/ErrorState";
 import { PageSectionSkeleton } from "@/components/shared/PageSectionSkeleton";
 import { requireUserOrRedirect } from "@/lib/auth/guards";
 import { tryCreateClient } from "@/lib/supabase/server";
+import { signPrivateVaultAssetUrl } from "@/lib/utils/private-vault";
 
 export const metadata: Metadata = {
   title: "Chi tiết Ticket hỗ trợ",
@@ -15,12 +16,17 @@ export const metadata: Metadata = {
 const UUID_REGEX =
   /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
+const DEFAULT_THREAD_MESSAGE_LIMIT = 100;
+const EXPANDED_THREAD_MESSAGE_LIMIT = 500;
+
 async function TicketDetailContent({
   paramsPromise,
+  searchParamsPromise,
 }: {
   paramsPromise: Promise<{ id: string }>;
+  searchParamsPromise: Promise<{ all?: string }>;
 }) {
-  const { id } = await paramsPromise;
+  const [{ id }, sp] = await Promise.all([paramsPromise, searchParamsPromise]);
   const cleanId = id.trim();
   if (!UUID_REGEX.test(cleanId)) {
     notFound();
@@ -60,13 +66,19 @@ async function TicketDetailContent({
     notFound();
   }
 
+  const fetchLimit =
+    sp.all === "1"
+      ? EXPANDED_THREAD_MESSAGE_LIMIT
+      : DEFAULT_THREAD_MESSAGE_LIMIT;
+
   const [messagesRes, orderRes] = await Promise.all([
     supabase
       .from("support_ticket_messages")
-      .select("*")
+      .select("*", { count: "exact" })
       .eq("ticket_id", ticket.id)
-      .order("created_at", { ascending: true })
-      .order("id", { ascending: true }),
+      .order("created_at", { ascending: false })
+      .order("id", { ascending: false })
+      .limit(fetchLimit),
     ticket.order_id
       ? supabase
           .from("orders")
@@ -77,24 +89,45 @@ async function TicketDetailContent({
       : Promise.resolve({ data: null, error: null }),
   ]);
 
+  const chronologicalMessages = [...(messagesRes.data ?? [])].reverse();
+  const signedMessages = await Promise.all(
+    chronologicalMessages.map(async (msg) => {
+      if (!msg.attachment_url) return msg;
+      const signedUrl = await signPrivateVaultAssetUrl(msg.attachment_url);
+      return signedUrl === msg.attachment_url
+        ? msg
+        : { ...msg, attachment_url: signedUrl };
+    })
+  );
+
+  const totalMessagesCount = messagesRes.count ?? signedMessages.length;
+
   return (
     <TicketThreadClient
       ticket={ticket}
-      messages={messagesRes.data ?? []}
+      messages={signedMessages}
       orderCode={orderRes.data?.order_code ?? null}
+      hasOlderMessages={
+        sp.all !== "1" && totalMessagesCount > signedMessages.length
+      }
     />
   );
 }
 
 export default function TicketDetailPage({
   params,
+  searchParams,
 }: {
   params: Promise<{ id: string }>;
+  searchParams: Promise<{ all?: string }>;
 }) {
   return (
     <div className="space-y-6">
       <Suspense fallback={<PageSectionSkeleton />}>
-        <TicketDetailContent paramsPromise={params} />
+        <TicketDetailContent
+          paramsPromise={params}
+          searchParamsPromise={searchParams}
+        />
       </Suspense>
     </div>
   );

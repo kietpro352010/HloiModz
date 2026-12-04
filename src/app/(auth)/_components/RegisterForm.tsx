@@ -29,6 +29,7 @@ export function RegisterForm() {
   const [serverError, setServerError] = useState<string | null>(null);
   const [successMessage, setSuccessMessage] = useState<string | null>(null);
   const [turnstileToken, setTurnstileToken] = useState("");
+  const [turnstileResetKey, setTurnstileResetKey] = useState(0);
   const [isPending, startTransition] = useTransition();
   const supabaseReady = isSupabaseConfigured();
 
@@ -80,8 +81,12 @@ export function RegisterForm() {
         setSuccessMessage(
           result.message ?? "Đăng ký thành công! Bạn có thể đăng nhập ngay."
         );
+        setTurnstileToken("");
+        setTurnstileResetKey((prev) => prev + 1);
       } else {
         setServerError(result.message ?? "Không thể hoàn tất đăng ký.");
+        setTurnstileToken("");
+        setTurnstileResetKey((prev) => prev + 1);
       }
     });
   };
@@ -189,7 +194,10 @@ export function RegisterForm() {
           )}
         </div>
 
-        <TurnstileWidget onTokenChange={setTurnstileToken} />
+        <TurnstileWidget
+          onTokenChange={setTurnstileToken}
+          resetKey={turnstileResetKey}
+        />
 
         <button
           type="submit"

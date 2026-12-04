@@ -25,14 +25,16 @@ test.describe("v4 Store Workflows — Pricing Mode Filters, Public /free Route &
     await expect(modeGroup).toBeVisible();
 
     const allBtn = modeGroup.getByRole("button", { name: "Tất cả sản phẩm" });
-    const paidBtn = modeGroup.getByRole("button", { name: "Giao ngay & Kho sẵn" });
+    const paidBtn = modeGroup.getByRole("button", { name: "Sản phẩm & License Key" });
     const serviceBtn = modeGroup.getByRole("button", {
       name: "Dịch vụ theo yêu cầu",
     });
+    const freeBtn = modeGroup.getByRole("button", { name: "Miễn phí (0 ₫)" });
 
     await expect(allBtn).toBeVisible();
     await expect(paidBtn).toBeVisible();
     await expect(serviceBtn).toBeVisible();
+    await expect(freeBtn).toBeVisible();
     await expect(
       modeGroup.getByRole("button", { name: "Key Free" })
     ).toHaveCount(0);
@@ -68,14 +70,18 @@ test.describe("v4 Store Workflows — Pricing Mode Filters, Public /free Route &
       pageErrors.push(err.message);
     });
 
-    for (const legacyPath of ["/status", "/free/non-existent-demo"]) {
-      await page.goto(legacyPath, { waitUntil: "load" });
-      await page.waitForURL((url) => url.pathname === "/store");
-      await expect(page.getByText("Đang tải dữ liệu...")).toBeHidden({
-        timeout: 15_000,
-      });
-      await expect(page.getByRole("heading").first()).toBeVisible();
-    }
+    await page.goto("/status", { waitUntil: "load" });
+    await page.waitForURL((url) => url.pathname === "/store");
+    await expect(page.getByText("Đang tải dữ liệu...")).toBeHidden({
+      timeout: 15_000,
+    });
+    await expect(page.getByRole("heading").first()).toBeVisible();
+
+    const freeRedirectRes = await page.goto("/free/non-existent-demo", {
+      waitUntil: "load",
+    });
+    expect(new URL(page.url()).pathname).toBe("/store/non-existent-demo");
+    expect(freeRedirectRes?.status()).not.toBe(500);
 
     expect(consoleErrors).toEqual([]);
     expect(pageErrors).toEqual([]);

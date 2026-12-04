@@ -1,7 +1,6 @@
 "use server";
 
 import crypto from "node:crypto";
-import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { verifyTurnstileToken } from "@/lib/auth/turnstile";
 import {
@@ -10,7 +9,11 @@ import {
 } from "@/lib/auth/username";
 import { tryCreateAdminClient } from "@/lib/supabase/admin";
 import { tryCreateClient } from "@/lib/supabase/server";
-import { checkRateLimit, getClientIp } from "@/lib/utils/rate-limit";
+import {
+  checkRateLimit,
+  getClientIp,
+  peekRateLimit,
+} from "@/lib/utils/rate-limit";
 import { sanitizeNextPath } from "@/lib/utils/redirect";
 import {
   loginSchema,
@@ -99,25 +102,35 @@ async function findAuthUserIdByEmail(
   adminClient: NonNullable<ReturnType<typeof tryCreateAdminClient>>,
   email: string
 ): Promise<string | null> {
-  let page = 1;
-  const perPage = 200;
   const target = email.trim().toLowerCase();
+  if (!target) return null;
 
-  while (true) {
-    const { data, error } = await adminClient.auth.admin.listUsers({
-      page,
-      perPage,
-    });
-    if (error) return null;
+  // O(1) indexed lookup on public.profiles first (avoids O(N) listUsers scan at 10k+ users)
+  try {
+    const { data: profileMatch, error: profileErr } = await adminClient
+      .from("profiles")
+      .select("id")
+      .or(`email.eq.${target},username.eq.${RESERVED_ADMIN_USERNAME}`)
+      .maybeSingle();
 
-    const users = data?.users ?? [];
-    const match = users.find(
-      (u) => (u.email ?? "").trim().toLowerCase() === target
-    );
-    if (match) return match.id;
-    if (users.length < perPage) return null;
-    page += 1;
+    if (!profileErr && profileMatch?.id) {
+      return profileMatch.id;
+    }
+  } catch {
+    // Fall back to bounded single-page GoTrue lookup during initial bootstrap
   }
+
+  const { data, error } = await adminClient.auth.admin.listUsers({
+    page: 1,
+    perPage: 50,
+  });
+  if (error) return null;
+
+  const users = data?.users ?? [];
+  const match = users.find(
+    (u) => (u.email ?? "").trim().toLowerCase() === target
+  );
+  return match?.id ?? null;
 }
 
 async function tryBootstrapOrSyncDefaultAdmin(
@@ -143,6 +156,14 @@ async function tryBootstrapOrSyncDefaultAdmin(
 
   if (profileErr) {
     return { ok: false, message: mapAdminServiceError(profileErr) };
+  }
+
+  if (existingAdminProfile?.role === "admin") {
+    return {
+      ok: false,
+      message:
+        "Sai tên đăng nhập hoặc mật khẩu. (Tài khoản Admin đã kích hoạt — nếu đã đổi mật khẩu, vui lòng dùng mật khẩu mới và gỡ biến INITIAL_ADMIN_PASSWORD trên Render).",
+    };
   }
 
   const { count: otherAdminCount, error: otherCountErr } = await adminClient
@@ -250,17 +271,15 @@ async function tryBootstrapOrSyncDefaultAdmin(
     }
   }
 
-  if (existingAdminProfile?.role !== "admin") {
-    const { error: bootErr } = await adminClient.rpc(
-      "bootstrap_default_admin_account",
-      {
-        p_user_id: targetUserId,
-      }
-    );
-
-    if (bootErr) {
-      return { ok: false, message: mapAdminServiceError(bootErr) };
+  const { error: bootErr } = await adminClient.rpc(
+    "bootstrap_default_admin_account",
+    {
+      p_user_id: targetUserId,
     }
+  );
+
+  if (bootErr) {
+    return { ok: false, message: mapAdminServiceError(bootErr) };
   }
 
   return { ok: true };
@@ -288,11 +307,24 @@ async function performLogin(
     };
   }
 
+  // Verify Turnstile BEFORE per-account rate-limit check so 0-CAPTCHA bots cannot lock out 'admin'/VIP accounts
   const turnstile = await verifyTurnstileToken(parsed.data.turnstileToken, ip);
   if (!turnstile.success) {
     return {
       ok: false,
       message: turnstile.errorMessage ?? "Xác minh bảo mật thất bại.",
+    };
+  }
+
+  const preAcctRl = await peekRateLimit(
+    "auth",
+    `login:acct:${parsed.data.username}`
+  );
+  if (!preAcctRl.allowed) {
+    return {
+      ok: false,
+      message:
+        "Tài khoản này đang có quá nhiều lần thử đăng nhập. Vui lòng thử lại sau 1 phút.",
     };
   }
 
@@ -385,6 +417,17 @@ async function performLogin(
   }
 
   if (signInResult.error || !signInResult.data.user) {
+    const failedAcctRl = await checkRateLimit(
+      "auth",
+      `login:acct:${parsed.data.username}`
+    );
+    if (!failedAcctRl.allowed) {
+      return {
+        ok: false,
+        message:
+          "Tài khoản này đang có quá nhiều lần thử đăng nhập. Vui lòng thử lại sau 1 phút.",
+      };
+    }
     return {
       ok: false,
       message: "Tên đăng nhập hoặc mật khẩu không chính xác.",
@@ -403,12 +446,6 @@ async function performLogin(
       ok: false,
       message: "Tài khoản của bạn đã bị khóa. Vui lòng liên hệ hỗ trợ.",
     };
-  }
-
-  try {
-    revalidatePath("/", "layout");
-  } catch {
-    // Ignore outside request scope
   }
 
   if (options.redirectOnSuccess) {
@@ -527,12 +564,6 @@ async function performRegister(
     password: parsed.data.password,
   });
 
-  try {
-    revalidatePath("/", "layout");
-  } catch {
-    // Ignore outside request scope
-  }
-
   if (!signInError) {
     if (options.redirectOnSuccess) {
       const requestedNext = parsed.data.next?.trim();
@@ -571,11 +602,6 @@ export async function logoutAction(): Promise<never> {
   const supabase = await tryCreateClient();
   if (supabase) {
     await supabase.auth.signOut();
-  }
-  try {
-    revalidatePath("/", "layout");
-  } catch {
-    // Ignore outside request scope
   }
   redirect("/login");
 }

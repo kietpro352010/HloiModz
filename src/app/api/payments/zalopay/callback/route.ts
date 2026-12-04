@@ -74,7 +74,11 @@ export async function POST(request: NextRequest) {
     );
 
     if (error) {
-      if (isZaloPayAmountMismatchError(error)) {
+      const errText = `${String(error.message ?? "")} ${String(error.details ?? "")}`;
+      const isMismatch = isZaloPayAmountMismatchError(error);
+      const isNotPayable = errText.includes("DEPOSIT_NOT_PAYABLE");
+
+      if (isMismatch) {
         try {
           await admin
             .from("deposits")
@@ -88,6 +92,42 @@ export async function POST(request: NextRequest) {
         } catch {
           // Không làm gián đoạn mã phản hồi chuẩn ZaloPay khi cập nhật ghi chú
         }
+      }
+
+      if (isMismatch || isNotPayable) {
+        const appTransId = verified.data.appTransId;
+        const zpTransId = verified.data.zpTransId || appTransId;
+        const amount = verified.data.amount;
+        const reason = isMismatch ? "zalopay_amount_mismatch" : "zalopay_deposit_not_payable";
+
+        try {
+          if (typeof (admin as { rpc?: unknown }).rpc === "function") {
+            await admin.rpc("record_unmatched_bank_transfer", {
+              p_provider: "zalopay",
+              p_bank_ref: zpTransId,
+              p_amount: amount,
+              p_transfer_content: `ZaloPay callback ${appTransId}`,
+              p_extracted_codes: [appTransId],
+              p_reason: reason,
+              p_raw_payload: verified.data.rawData as Json,
+            });
+          }
+        } catch {
+          // Bỏ qua lỗi ghi inbox phụ trợ để giữ phản hồi chuẩn ZaloPay
+        }
+
+        runAfterResponse(() =>
+          dispatchAdminAlert({
+            kind: "deposit",
+            title: `Cảnh báo ZaloPay cần đối soát (+${amount.toLocaleString("vi-VN")} ₫)`,
+            lines: [
+              `Mã GD: ${appTransId} • Lý do: ${reason}`,
+              ...(verified.data?.zpTransId
+                ? [`ZaloPay Trans ID: ${verified.data.zpTransId}`]
+                : []),
+            ],
+          })
+        );
       }
 
       if (isDeterministicRpcError(error)) {

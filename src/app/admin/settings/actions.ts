@@ -1,18 +1,23 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
-import { updateSiteSettingsSection } from "@/lib/admin/audit";
+import { requireAdmin, updateSiteSettingsSection } from "@/lib/admin/audit";
 import { AuthorizationError, requirePermission } from "@/lib/auth/guards";
-import { sendTestAdminAlert } from "@/lib/notifications/admin-alerts";
+import {
+  invalidatePrivateAlertSettings,
+  sendTestAdminAlert,
+} from "@/lib/notifications/admin-alerts";
 import { tryCreateClient } from "@/lib/supabase/server";
 import type { Json } from "@/lib/supabase/types";
 import { mapRpcErrorToVietnamese } from "@/lib/utils/errors";
+import { checkRateLimit } from "@/lib/utils/rate-limit";
 import {
   generalSettingsSchema,
   privateAlertSettingsSchema,
   type GeneralSettingsInput,
   type PrivateAlertSettingsInput,
 } from "@/lib/validation/admin";
+import type { SiteSettings } from "@/lib/validation/settings";
 
 export async function saveGeneralSettingsAction(
   input: GeneralSettingsInput
@@ -28,9 +33,37 @@ export async function saveGeneralSettingsAction(
       };
     }
 
+    const isOwnerAdmin = ctx.profile.role === "admin";
+    if (
+      !isOwnerAdmin &&
+      (input.bank_info !== undefined ||
+        input.topup_bonus_tiers !== undefined ||
+        input.vip_tiers_enabled !== undefined)
+    ) {
+      return {
+        ok: false,
+        message:
+          "Chỉ Quản trị viên chính (Owner Admin) mới có quyền thay đổi tài khoản ngân hàng VietQR hoặc bậc thưởng nạp ví.",
+      };
+    }
+
+    const scopedPatch: Partial<SiteSettings> = isOwnerAdmin
+      ? parsed.data
+      : {
+          store_name: parsed.data.store_name,
+          store_tagline: parsed.data.store_tagline,
+          logo_url: parsed.data.logo_url,
+          favicon_url: parsed.data.favicon_url,
+          og_image_url: parsed.data.og_image_url,
+          maintenance_mode: parsed.data.maintenance_mode,
+          maintenance_message: parsed.data.maintenance_message,
+          footer: parsed.data.footer,
+          policies: parsed.data.policies,
+        };
+
     const res = await updateSiteSettingsSection(ctx, {
       action: "admin_update_general_settings",
-      patch: parsed.data,
+      patch: scopedPatch,
       reason:
         "Cập nhật thông tin cửa hàng, logo, hạn mức nạp, bảo trì, ngân hàng tham khảo và chính sách",
     });
@@ -58,7 +91,7 @@ export async function savePrivateAlertSettingsAction(
   input: PrivateAlertSettingsInput
 ): Promise<{ ok: boolean; message: string }> {
   try {
-    await requirePermission("manage_settings");
+    await requireAdmin();
     const parsed = privateAlertSettingsSchema.safeParse(input);
     if (!parsed.success) {
       return {
@@ -81,6 +114,7 @@ export async function savePrivateAlertSettingsAction(
       return { ok: false, message: mapRpcErrorToVietnamese(error) };
     }
 
+    invalidatePrivateAlertSettings();
     revalidatePath("/admin/settings");
     return {
       ok: true,
@@ -102,7 +136,15 @@ export async function testAdminAlertAction(input: {
   settings: PrivateAlertSettingsInput;
 }): Promise<{ ok: boolean; message: string }> {
   try {
-    await requirePermission("manage_settings");
+    const ctx = await requireAdmin();
+    const rl = await checkRateLimit("purchase", `admin-test-alert:${ctx.userId}`);
+    if (!rl.allowed) {
+      return {
+        ok: false,
+        message:
+          "Bạn đang gửi thử thông báo quá nhanh. Vui lòng đợi khoảng 1 phút rồi thử lại.",
+      };
+    }
     const channel = input.channel === "discord" ? "discord" : "telegram";
     const parsed = privateAlertSettingsSchema.safeParse(input.settings);
     if (!parsed.success) {

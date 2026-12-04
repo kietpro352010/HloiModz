@@ -100,7 +100,7 @@ test.describe("v8.0 Motion, Video Loops, GEO & Landmark Resilience", () => {
       expect(particleAttrs).toBe("true");
     }
 
-    await page.getByRole("button", { name: "Video Loop" }).click();
+    await page.getByRole("button", { name: "Xem video" }).click();
     const videoPanel = page.getByTestId("hero-workflow-video-panel");
     await expect(videoPanel).toBeVisible();
     await expect(videoPanel.locator("video")).toHaveCount(0);

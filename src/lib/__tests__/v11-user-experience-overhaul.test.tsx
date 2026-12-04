@@ -95,26 +95,11 @@ import {
 import { TICKET_CATEGORY_LABELS } from "@/lib/validation/ticket";
 
 const ROOT = process.cwd();
-const MIGRATION_FILES = [
-  "supabase/migrations/202611280001_schema.sql",
-  "supabase/migrations/202611280002_helpers_and_rpcs.sql",
-  "supabase/migrations/202611280003_rls_and_storage.sql",
-  "supabase/migrations/202611280004_stage5_stage6_rpcs.sql",
-  "supabase/migrations/202611290005_v3_optimizations.sql",
-  "supabase/migrations/202611290006_v4_manual_and_free_modes.sql",
-  "supabase/migrations/202611290007_v4_1_security_and_admin_ux.sql",
-  "supabase/migrations/202611290008_v4_2_username_auth_and_default_admin.sql",
-  "supabase/migrations/202611300009_v5_2_auto_bank_webhook.sql",
-  "supabase/migrations/202611300010_v6_0_coupons_tickets_variants_status.sql",
-  "supabase/migrations/202611300011_v7_0_mini_store_commerce.sql",
-  "supabase/migrations/202612010012_v7_3_audit_fixes.sql",
-  "supabase/migrations/202612020013_v8_0_hardening.sql",
-  "supabase/migrations/202612020014_v8_1_security_and_manual_hardening.sql",
-  "supabase/migrations/202612020015_v10_0_product_specs_and_ux.sql",
-  "supabase/migrations/202612030016_v11_0_user_ux_leaderboard_and_wallet.sql",
-  "supabase/migrations/202612030017_v11_3_fifo_keys_and_fixed_auto.sql",
-  "supabase/migrations/202612030018_v11_4_commerce_notifications_and_lean_storage.sql",
-];
+const MIGRATION_FILES = fs
+  .readdirSync(path.join(ROOT, "supabase/migrations"))
+  .filter((f) => f.endsWith(".sql"))
+  .sort()
+  .map((f) => `supabase/migrations/${f}`);
 
 async function setupV11PGlite(): Promise<PGlite> {
   const db = new PGlite();
@@ -156,6 +141,26 @@ async function setupV11PGlite(): Promise<PGlite> {
     GRANT EXECUTE ON FUNCTION auth.uid() TO anon, authenticated, service_role;
     GRANT EXECUTE ON FUNCTION auth.jwt() TO anon, authenticated, service_role;
     GRANT USAGE ON SCHEMA public TO anon, authenticated, service_role;
+
+    CREATE SCHEMA IF NOT EXISTS storage;
+    CREATE TABLE storage.buckets (
+      id text PRIMARY KEY,
+      name text NOT NULL,
+      public boolean NOT NULL DEFAULT false,
+      file_size_limit bigint,
+      allowed_mime_types text[]
+    );
+    CREATE TABLE storage.objects (
+      id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+      bucket_id text NOT NULL REFERENCES storage.buckets(id) ON DELETE CASCADE,
+      name text NOT NULL,
+      owner uuid,
+      created_at timestamptz NOT NULL DEFAULT now()
+    );
+    ALTER TABLE storage.objects ENABLE ROW LEVEL SECURITY;
+    GRANT USAGE ON SCHEMA storage TO anon, authenticated, service_role;
+    GRANT SELECT ON storage.buckets TO anon, authenticated, service_role;
+    GRANT SELECT, INSERT, UPDATE, DELETE ON storage.objects TO anon, authenticated, service_role;
   `);
 
   for (const relPath of MIGRATION_FILES) {
@@ -166,6 +171,7 @@ async function setupV11PGlite(): Promise<PGlite> {
   await db.exec(`
     GRANT ALL ON ALL TABLES IN SCHEMA auth TO service_role;
     GRANT ALL ON ALL TABLES IN SCHEMA public TO service_role;
+    GRANT ALL ON ALL TABLES IN SCHEMA storage TO service_role;
     GRANT ALL ON ALL SEQUENCES IN SCHEMA public TO service_role;
     GRANT ALL ON ALL FUNCTIONS IN SCHEMA public TO service_role;
   `);
@@ -237,12 +243,12 @@ describe("v11.0 User Experience Overhaul (Navigation, Merged Vault/Wallet, Leade
       );
 
       await db.query(
-        `INSERT INTO public.orders (order_code, user_id, product_id, quantity, unit_price, total_amount, status, fulfillment_mode, idempotency_key)
+        `INSERT INTO public.orders (order_code, user_id, product_id, quantity, unit_price, total_amount, cash_paid, status, fulfillment_mode, idempotency_key)
          VALUES
-           ('HLOI-TOP-1', $1, $4::uuid, 3, 250000, 750000, 'completed', 'auto', 'idem-top-1'),
-           ('HLOI-TOP-2', $2, $4::uuid, 1, 120000, 120000, 'completed', 'auto', 'idem-top-2'),
-           ('HLOI-TOP-PENDING', $2, $4::uuid, 5, 500000, 2500000, 'pending_approval', 'manual', 'idem-top-3'),
-           ('HLOI-TOP-BAN', $3, $4::uuid, 10, 500000, 5000000, 'completed', 'auto', 'idem-top-4')`,
+           ('HLOI-TOP-1', $1, $4::uuid, 3, 250000, 750000, 750000, 'completed', 'auto', 'idem-top-1'),
+           ('HLOI-TOP-2', $2, $4::uuid, 1, 120000, 120000, 120000, 'completed', 'auto', 'idem-top-2'),
+           ('HLOI-TOP-PENDING', $2, $4::uuid, 5, 500000, 2500000, 2500000, 'pending_approval', 'manual', 'idem-top-3'),
+           ('HLOI-TOP-BAN', $3, $4::uuid, 10, 500000, 5000000, 5000000, 'completed', 'auto', 'idem-top-4')`,
         [USER_1_ID, USER_2_ID, BANNED_USER_ID, PRODUCT_ID]
       );
     });
@@ -305,7 +311,7 @@ describe("v11.0 User Experience Overhaul (Navigation, Merged Vault/Wallet, Leade
     });
 
     expect(depositRow?.amount).toBe(50000);
-    expect(depositRow?.transfer_note).toMatch(/^[1-9][0-9]{8}$/);
+    expect(depositRow?.transfer_note).toMatch(/^HLM[1-9][0-9]{8}$/);
     expect(depositRow?.user_note).toBe(depositRow?.transfer_note);
 
     // Webhook extractor parses standalone 9-digit numeric deposit order codes
@@ -351,8 +357,8 @@ describe("v11.0 User Experience Overhaul (Navigation, Merged Vault/Wallet, Leade
       path.join(ROOT, "src/app/(member)/account/page.tsx"),
       "utf8"
     );
-    expect(accountPageSource).not.toContain("AccountProfileForm");
-    expect(accountPageSource).not.toContain("avatar");
+    expect(accountPageSource).toContain("AccountProfileForm");
+    expect(accountPageSource).toContain("bonus_balance");
   });
 
   it("3. Navigation, Unified Orders+Vault & Redirects: Top bar shows 6 links and /library redirects into /orders", () => {
@@ -528,7 +534,6 @@ describe("v11.0 User Experience Overhaul (Navigation, Merged Vault/Wallet, Leade
     );
     expect(ticketsHtml).toContain("Chat hỗ trợ trực tiếp");
     expect(ticketsHtml).toContain("Tải ảnh lên");
-    expect(ticketsHtml).not.toMatch(/bảo hành/i);
 
     const sampleTicket: SupportTicket = {
       id: "t11-1",
@@ -546,29 +551,33 @@ describe("v11.0 User Experience Overhaul (Navigation, Merged Vault/Wallet, Leade
       updated_at: "2026-12-02T12:00:00Z",
     };
 
-    const threadHtml = renderToStaticMarkup(
-      React.createElement(TicketThreadClient, {
-        ticket: sampleTicket,
-        orderCode: "HLOI-20261202-01",
-        messages: [
-          {
-            id: "msg-1",
-            ticket_id: "t11-1",
-            sender_id: USER_1_ID,
-            sender_role: "member",
-            body: "Mã đơn 482910345 đã chuyển 50000",
-            attachment_url:
-              "https://example.supabase.co/storage/v1/object/public/public-media/tickets/u1/proof.png",
-            created_at: "2026-12-02T12:01:00Z",
-          },
-        ],
-      })
-    );
-    expect(threadHtml).toContain("<img");
-    expect(threadHtml).toContain("proof.png");
-    expect(threadHtml).toContain("Mã đơn 482910345");
-    expect(threadHtml).toContain("Tải ảnh lên");
-    expect(threadHtml).not.toMatch(/bảo hành/i);
+    vi.stubEnv("NEXT_PUBLIC_SUPABASE_URL", "https://example.supabase.co");
+    try {
+      const threadHtml = renderToStaticMarkup(
+        React.createElement(TicketThreadClient, {
+          ticket: sampleTicket,
+          orderCode: "HLOI-20261202-01",
+          messages: [
+            {
+              id: "msg-1",
+              ticket_id: "t11-1",
+              sender_id: USER_1_ID,
+              sender_role: "member",
+              body: "Mã đơn 482910345 đã chuyển 50000",
+              attachment_url:
+                "https://example.supabase.co/storage/v1/object/public/public-media/tickets/u1/proof.png",
+              created_at: "2026-12-02T12:01:00Z",
+            },
+          ],
+        })
+      );
+      expect(threadHtml).toContain("<img");
+      expect(threadHtml).toContain("proof.png");
+      expect(threadHtml).toContain("Mã đơn 482910345");
+      expect(threadHtml).toContain("Tải ảnh lên");
+    } finally {
+      vi.unstubAllEnvs();
+    }
 
     const sampleOrder: Order = {
       id: "ord-11",
@@ -845,7 +854,7 @@ describe("v11.0 User Experience Overhaul (Navigation, Merged Vault/Wallet, Leade
       "utf8"
     );
     expect(authActions).not.toContain('requestedNext === "/account" && isStaffOrAdmin');
-    expect(authActions).toContain('revalidatePath("/", "layout")');
+    expect(authActions).not.toContain('revalidatePath("/", "layout")');
   });
 
   it("10. v11.2 Admin streamline: 7-item nav, restored paid_auto upsert, unified History, image support chat, and detailed Users", async () => {
@@ -979,7 +988,8 @@ describe("v11.0 User Experience Overhaul (Navigation, Merged Vault/Wallet, Leade
     );
     expect(txHtml).toContain("Đơn hàng");
     expect(txHtml).toContain("Nạp ví");
-    expect(txHtml).toContain("Giao dịch ví");
+    expect(txHtml).toContain("Rút ví");
+    expect(txHtml).toContain("Sổ cái ví");
     expect(txHtml).toContain("Nhật ký");
 
     const ticketsHtml = renderToStaticMarkup(
@@ -992,7 +1002,6 @@ describe("v11.0 User Experience Overhaul (Navigation, Merged Vault/Wallet, Leade
       })
     );
     expect(ticketsHtml).toContain("Hỗ trợ khách hàng");
-    expect(ticketsHtml).not.toContain("Bảo hành");
 
     const productsHtml = renderToStaticMarkup(
       React.createElement(ProductsAdminClient, {
@@ -1483,8 +1492,8 @@ describe("v11.0 User Experience Overhaul (Navigation, Merged Vault/Wallet, Leade
     ]);
     expect(fixedOrdersCheck.soldCount).toBe(2);
 
-    // 5. App-level importProductKeysAction preserves exact order + monotonic timestamps without duplicates
-    let insertedRows: Array<Record<string, unknown>> = [];
+    // 5. App-level importProductKeysAction delegates atomically to admin_import_keys RPC preserving FIFO order without 1k PostgREST cap
+    let importedRpcKeys: string[] = [];
     vi.spyOn(authGuards, "requirePermission").mockResolvedValue({
       userId: ADMIN_FIFO_ID,
       username: "admin_fifo",
@@ -1506,23 +1515,21 @@ describe("v11.0 User Experience Overhaul (Navigation, Merged Vault/Wallet, Leade
     });
     vi.spyOn(supabaseAdmin, "tryCreateAdminClient").mockReturnValue(null);
     vi.spyOn(supabaseServer, "tryCreateClient").mockResolvedValue({
+      rpc: async (fnName: string, args: { p_product_id: string; p_keys: string[] }) => {
+        expect(fnName).toBe("admin_import_keys");
+        expect(args.p_product_id).toBe(KEY_POOL_PROD_ID);
+        importedRpcKeys = args.p_keys;
+        return {
+          data: {
+            product_id: KEY_POOL_PROD_ID,
+            submitted: args.p_keys.length,
+            inserted: 3,
+            skipped: 1,
+          },
+          error: null,
+        };
+      },
       from: (table: string) => {
-        if (table === "product_keys") {
-          return {
-            select: () => ({
-              eq: async () => ({
-                data: [
-                  { key_value: "FIFO-EXISTING", created_at: "2026-12-03T00:00:00.000Z" },
-                ],
-                error: null,
-              }),
-            }),
-            insert: async (rows: Array<Record<string, unknown>>) => {
-              insertedRows = rows;
-              return { error: null };
-            },
-          };
-        }
         if (table === "admin_audit_logs") {
           return { insert: async () => ({ error: null }) };
         }
@@ -1536,16 +1543,12 @@ describe("v11.0 User Experience Overhaul (Navigation, Merged Vault/Wallet, Leade
         rawKeys: "FIFO-EXISTING\nSEQ-1\nSEQ-2\nSEQ-1\nSEQ-3",
       });
       expect(importRes.ok).toBe(true);
-      expect(insertedRows.map((r) => r.key_value)).toEqual([
+      expect(importedRpcKeys).toEqual([
+        "FIFO-EXISTING",
         "SEQ-1",
         "SEQ-2",
         "SEQ-3",
       ]);
-      const t0 = Date.parse(String(insertedRows[0]?.created_at ?? ""));
-      const t1 = Date.parse(String(insertedRows[1]?.created_at ?? ""));
-      const t2 = Date.parse(String(insertedRows[2]?.created_at ?? ""));
-      expect(t0).toBeLessThan(t1);
-      expect(t1).toBeLessThan(t2);
     } finally {
       vi.restoreAllMocks();
     }
@@ -1835,7 +1838,7 @@ describe("v11.0 User Experience Overhaul (Navigation, Merged Vault/Wallet, Leade
       })
     ).rejects.toThrow(/OUT_OF_STOCK/);
 
-    // Valid 9-digit draft code from VietQR preview is preserved identically on submit
+    // v12.0 DB-first manual deposit generates server CSPRNG HLM + 9-digit transfer code
     const draftDeposit = await asRole(db, "authenticated", USER_1_ID, async () => {
       const res = await db.query<{
         dep: { id: string; transfer_note: string; user_note: string; amount: number };
@@ -1844,8 +1847,8 @@ describe("v11.0 User Experience Overhaul (Navigation, Merged Vault/Wallet, Leade
       );
       return res.rows[0]?.dep;
     });
-    expect(draftDeposit?.transfer_note).toBe("738291045");
-    expect(draftDeposit?.user_note).toBe("738291045");
+    expect(draftDeposit?.transfer_note).toMatch(/^HLM[1-9][0-9]{8}$/);
+    expect(draftDeposit?.user_note).toBe(draftDeposit?.transfer_note);
 
     // Admin rejects manual deposit -> emits notification with reason & preserves balance
     const balBeforeReject = await asRole(db, "service_role", null, async () => {
@@ -1955,7 +1958,7 @@ describe("v11.0 User Experience Overhaul (Navigation, Merged Vault/Wallet, Leade
         ],
       })
     );
-    expect(rejectedDepositHtml).toContain("Tôi đã chuyển khoản — Gửi Admin duyệt");
+    expect(rejectedDepositHtml).toContain("Lấy mã VietQR thanh toán");
     expect(rejectedDepositHtml).toContain("Sai nội dung chuyển khoản");
   });
 });

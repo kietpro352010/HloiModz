@@ -7,8 +7,10 @@ import {
 } from "@/components/member/MemberTicketsClient";
 import { ErrorState } from "@/components/shared/ErrorState";
 import { PageSectionSkeleton } from "@/components/shared/PageSectionSkeleton";
+import { PaginationBar } from "@/components/shared/PaginationBar";
 import { requireUserOrRedirect } from "@/lib/auth/guards";
 import { tryCreateClient } from "@/lib/supabase/server";
+import { DEFAULT_PAGE_SIZE, getPaginationRange } from "@/lib/utils/pagination";
 import { parseProductSnapshot } from "@/lib/validation/order";
 
 export const metadata: Metadata = {
@@ -18,6 +20,9 @@ export const metadata: Metadata = {
 };
 
 type RawSearchParams = Record<string, string | string[] | undefined>;
+
+const UUID_REGEX =
+  /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 function readParam(params: RawSearchParams, key: string): string {
   const val = params[key];
@@ -46,19 +51,39 @@ async function MemberTicketsContent({
     );
   }
 
-  const [ticketsRes, ordersRes] = await Promise.all([
+  const rawPage = readParam(params, "page");
+  const requestedOrderId = readParam(params, "orderId");
+  const requestedOrderCode = readParam(params, "orderCode");
+  const initialRange = getPaginationRange(rawPage, DEFAULT_PAGE_SIZE);
+
+  const [ticketsRes, recentOrdersRes, explicitOrderRes] = await Promise.all([
     supabase
       .from("support_tickets")
-      .select("*")
+      .select("*", { count: "exact" })
       .eq("user_id", ctx.userId)
       .order("last_message_at", { ascending: false })
-      .limit(50),
+      .range(initialRange.from, initialRange.to),
     supabase
       .from("orders")
       .select("id, order_code, total_amount, created_at, product_snapshot")
       .eq("user_id", ctx.userId)
       .order("created_at", { ascending: false })
       .limit(30),
+    requestedOrderId && UUID_REGEX.test(requestedOrderId)
+      ? supabase
+          .from("orders")
+          .select("id, order_code, total_amount, created_at, product_snapshot")
+          .eq("id", requestedOrderId)
+          .eq("user_id", ctx.userId)
+          .maybeSingle()
+      : requestedOrderCode
+        ? supabase
+            .from("orders")
+            .select("id, order_code, total_amount, created_at, product_snapshot")
+            .eq("order_code", requestedOrderCode)
+            .eq("user_id", ctx.userId)
+            .maybeSingle()
+        : Promise.resolve({ data: null, error: null }),
   ]);
 
   if (ticketsRes.error) {
@@ -70,29 +95,103 @@ async function MemberTicketsContent({
     );
   }
 
-  const rawOrders = ordersRes.data ?? [];
-  const orderCodeById = new Map(rawOrders.map((o) => [o.id, o.order_code]));
-  const orders: MemberTicketOrderOption[] = rawOrders.map((o) => ({
-    id: o.id,
-    order_code: o.order_code,
-    total_amount: o.total_amount,
-    created_at: o.created_at,
-    productName: parseProductSnapshot(o.product_snapshot).name,
-  }));
+  const totalCount = ticketsRes.count ?? 0;
+  const pagination = getPaginationRange(rawPage, DEFAULT_PAGE_SIZE, totalCount);
 
-  const tickets: MemberTicketRowItem[] = (ticketsRes.data ?? []).map((t) => ({
+  const mergedOrdersMap = new Map<
+    string,
+    {
+      id: string;
+      order_code: string;
+      total_amount: number;
+      created_at: string;
+      productName: string;
+    }
+  >();
+
+  if (explicitOrderRes.data) {
+    const eo = explicitOrderRes.data;
+    mergedOrdersMap.set(eo.id, {
+      id: eo.id,
+      order_code: eo.order_code,
+      total_amount: eo.total_amount,
+      created_at: eo.created_at,
+      productName: parseProductSnapshot(eo.product_snapshot).name,
+    });
+  }
+
+  for (const o of recentOrdersRes.data ?? []) {
+    if (!mergedOrdersMap.has(o.id)) {
+      mergedOrdersMap.set(o.id, {
+        id: o.id,
+        order_code: o.order_code,
+        total_amount: o.total_amount,
+        created_at: o.created_at,
+        productName: parseProductSnapshot(o.product_snapshot).name,
+      });
+    }
+  }
+
+  const rawTickets = ticketsRes.data ?? [];
+  const missingTicketOrderIds = Array.from(
+    new Set(
+      rawTickets
+        .map((t) => t.order_id)
+        .filter(
+          (oid): oid is string =>
+            Boolean(oid && !mergedOrdersMap.has(oid))
+        )
+    )
+  );
+
+  const extraOrderCodeById = new Map<string, string>();
+  if (missingTicketOrderIds.length > 0) {
+    const { data: extraOrders } = await supabase
+      .from("orders")
+      .select("id, order_code")
+      .eq("user_id", ctx.userId)
+      .in("id", missingTicketOrderIds);
+    for (const row of extraOrders ?? []) {
+      extraOrderCodeById.set(row.id, row.order_code);
+    }
+  }
+
+  const orders: MemberTicketOrderOption[] = Array.from(
+    mergedOrdersMap.values()
+  );
+
+  const tickets: MemberTicketRowItem[] = rawTickets.map((t) => ({
     ...t,
-    orderCode: t.order_id ? (orderCodeById.get(t.order_id) ?? null) : null,
+    orderCode: t.order_id
+      ? (mergedOrdersMap.get(t.order_id)?.order_code ??
+        extraOrderCodeById.get(t.order_id) ??
+        null)
+      : null,
   }));
 
   return (
-    <MemberTicketsClient
-      tickets={tickets}
-      orders={orders}
-      initialOrderId={readParam(params, "orderId")}
-      initialOrderCode={readParam(params, "orderCode")}
-      initialIntent={readParam(params, "intent")}
-    />
+    <div className="space-y-6">
+      <MemberTicketsClient
+        tickets={tickets}
+        orders={orders}
+        totalCount={totalCount}
+        initialOrderId={requestedOrderId}
+        initialOrderCode={requestedOrderCode}
+        initialIntent={readParam(params, "intent")}
+        initialKeyId={readParam(params, "keyId")}
+        initialKeyIndex={readParam(params, "keyIndex")}
+      />
+
+      {totalCount > DEFAULT_PAGE_SIZE && (
+        <PaginationBar
+          currentPage={pagination.page}
+          totalPages={pagination.totalPages ?? 1}
+          totalItems={totalCount}
+          pageSize={DEFAULT_PAGE_SIZE}
+          basePath="/tickets"
+        />
+      )}
+    </div>
   );
 }
 

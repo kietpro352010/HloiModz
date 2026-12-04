@@ -4,6 +4,7 @@ import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { AuthorizationError, requireUser } from "@/lib/auth/guards";
 import { tryCreateClient } from "@/lib/supabase/server";
+import { checkRateLimit } from "@/lib/utils/rate-limit";
 
 const SubmitReviewSchema = z.object({
   productId: z.string().uuid("Mã sản phẩm không hợp lệ."),
@@ -52,6 +53,14 @@ export async function submitReviewAction(
       return { ok: false, error: err.message };
     }
     return { ok: false, error: "Vui lòng đăng nhập để gửi đánh giá." };
+  }
+
+  const rateLimit = await checkRateLimit("purchase", `review:${userId}`);
+  if (!rateLimit.allowed) {
+    return {
+      ok: false,
+      error: "Bạn gửi đánh giá quá nhanh. Vui lòng thử lại sau ít phút.",
+    };
   }
 
   const supabase = await tryCreateClient();
@@ -103,9 +112,9 @@ export async function submitReviewAction(
     };
   }
 
-  await safeInvalidateCatalogCache();
+  // Pending review (`is_visible: false`) does not alter public catalog aggregates until approved by Admin.
+  void safeInvalidateCatalogCache;
   try {
-    revalidatePath("/");
     revalidatePath(`/store/${productSlug}`);
     if (orderCode) {
       revalidatePath(`/orders/${encodeURIComponent(orderCode)}`);

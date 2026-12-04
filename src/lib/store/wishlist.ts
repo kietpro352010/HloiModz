@@ -101,6 +101,15 @@ function emitWishlistChange() {
   }
 }
 
+let storageListenerAttached = false;
+
+function handleWishlistStorageEvent(event: StorageEvent) {
+  if (event.key === STORAGE_KEY || event.key === null) {
+    cachedRaw = null;
+    emitWishlistChange();
+  }
+}
+
 function subscribeWishlist(listener: () => void): () => void {
   listeners.add(listener);
   if (typeof window === "undefined") {
@@ -109,17 +118,17 @@ function subscribeWishlist(listener: () => void): () => void {
     };
   }
 
-  const handleStorage = (event: StorageEvent) => {
-    if (event.key === STORAGE_KEY || event.key === null) {
-      cachedRaw = null;
-      listener();
-    }
-  };
+  if (!storageListenerAttached) {
+    window.addEventListener("storage", handleWishlistStorageEvent);
+    storageListenerAttached = true;
+  }
 
-  window.addEventListener("storage", handleStorage);
   return () => {
     listeners.delete(listener);
-    window.removeEventListener("storage", handleStorage);
+    if (listeners.size === 0 && storageListenerAttached) {
+      window.removeEventListener("storage", handleWishlistStorageEvent);
+      storageListenerAttached = false;
+    }
   };
 }
 
@@ -158,6 +167,31 @@ export function removeSavedProduct(slug: string): void {
   const current = readSnapshot();
   const next = current.filter((entry) => entry.slug !== slug);
   if (next.length !== current.length) {
+    writeItems(next);
+  }
+}
+
+export function syncSavedProductPrices(
+  latestBySlug: ReadonlyMap<string, number>
+): void {
+  if (latestBySlug.size === 0) return;
+  const current = readSnapshot();
+  if (current.length === 0) return;
+  let changed = false;
+  const next = current.map((entry) => {
+    const freshPrice = latestBySlug.get(entry.slug);
+    if (
+      typeof freshPrice === "number" &&
+      Number.isFinite(freshPrice) &&
+      freshPrice >= 0 &&
+      freshPrice !== entry.price
+    ) {
+      changed = true;
+      return { ...entry, price: freshPrice };
+    }
+    return entry;
+  });
+  if (changed) {
     writeItems(next);
   }
 }

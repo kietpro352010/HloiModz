@@ -26,6 +26,7 @@ import { RevenueChartLoader } from "@/components/admin/RevenueChartLoader";
 import { AnimatedMetricValue } from "@/components/motion/MotionPrimitives";
 import { ErrorState } from "@/components/shared/ErrorState";
 import { PageSectionSkeleton } from "@/components/shared/PageSectionSkeleton";
+import { getCachedAdminPendingCounts } from "@/lib/admin/pending-counts";
 import { evaluateStaffAccess, getAdminPageAccessOrRedirect } from "@/lib/auth/guards";
 import { formatAccountHandle } from "@/lib/auth/username";
 import { getSiteSettings } from "@/lib/settings/site-settings";
@@ -45,6 +46,7 @@ interface AdminDashboardMetrics {
   totalDepositsPaid: number;
   pendingDepositsCount: number;
   pendingWithdrawalsCount: number;
+  unmatchedTransfersCount: number;
   failedDepositsCount: number;
   activeProductsCount: number;
   outOfStockProductsCount: number;
@@ -135,6 +137,7 @@ function parseDashboardMetrics(
       totalDepositsPaid: 0,
       pendingDepositsCount: 0,
       pendingWithdrawalsCount: 0,
+      unmatchedTransfersCount: 0,
       failedDepositsCount: 0,
       activeProductsCount: 0,
       outOfStockProductsCount: 0,
@@ -164,6 +167,7 @@ function parseDashboardMetrics(
     totalDepositsPaid: toSafeInt(rec.total_deposits_paid),
     pendingDepositsCount: toSafeInt(rec.pending_deposits_count),
     pendingWithdrawalsCount: toSafeInt(rec.pending_withdrawals_count),
+    unmatchedTransfersCount: toSafeInt(rec.unmatched_transfers_count),
     failedDepositsCount: toSafeInt(rec.failed_deposits_count),
     activeProductsCount: toSafeInt(rec.active_products_count),
     outOfStockProductsCount: toSafeInt(rec.out_of_stock_products_count),
@@ -185,38 +189,43 @@ function extractStringRecord(raw: unknown): Record<string, string> {
   return result;
 }
 
+type RawDashboardSearchParams = Record<string, string | string[] | undefined>;
+
+function readDashParam(params: RawDashboardSearchParams, key: string): string {
+  const val = params[key];
+  if (typeof val === "string") return val.trim();
+  if (Array.isArray(val) && typeof val[0] === "string") return val[0].trim();
+  return "";
+}
+
 async function fetchDashboardSnapshot(
   supabase: SupabaseClient<Database>,
   perms: {
+    isOwnerAdmin: boolean;
     canOrders: boolean;
     canDeposits: boolean;
+  },
+  deepLinks?: {
+    approveDepositId?: string;
+    deliverOrderId?: string;
   }
 ) {
   const nowMs = Date.now();
   const [
     integrityRes,
     metricsRes,
-    openTicketsCountRes,
-    pendingOrdersCountRes,
+    sharedPendingCounts,
     pendingOrdersRes,
     pendingDepositsRes,
     openTicketsListRes,
+    deepOrderRes,
+    deepDepositRes,
   ] = await Promise.all([
-    supabase.from("wallet_integrity").select("*"),
+    perms.isOwnerAdmin
+      ? supabase.from("wallet_integrity").select("*")
+      : Promise.resolve({ data: [], error: null }),
     supabase.rpc("get_admin_dashboard_metrics"),
-    perms.canOrders
-      ? supabase
-          .from("support_tickets")
-          .select("id", { count: "exact", head: true })
-          .in("status", ["open", "member_replied"])
-      : Promise.resolve({ count: 0, error: null }),
-    perms.canOrders
-      ? supabase
-          .from("orders")
-          .select("id", { count: "exact", head: true })
-          .eq("fulfillment_mode", "manual")
-          .in("status", ["pending_approval", "in_progress"])
-      : Promise.resolve({ count: 0, error: null }),
+    getCachedAdminPendingCounts(perms.canOrders, perms.canDeposits),
     perms.canOrders
       ? supabase
           .from("orders")
@@ -246,10 +255,41 @@ async function fetchDashboardSnapshot(
           .order("last_message_at", { ascending: false })
           .limit(6)
       : Promise.resolve({ data: [], error: null }),
+    perms.canOrders && deepLinks?.deliverOrderId
+      ? supabase
+          .from("orders")
+          .select(
+            "id, order_code, user_id, product_id, quantity, total_amount, status, customer_note, service_inputs, product_snapshot, created_at"
+          )
+          .eq("id", deepLinks.deliverOrderId)
+          .in("status", ["pending_approval", "in_progress"])
+          .maybeSingle()
+      : Promise.resolve({ data: null, error: null }),
+    perms.canDeposits && deepLinks?.approveDepositId
+      ? supabase
+          .from("deposits")
+          .select(
+            "id, user_id, amount, transfer_note, user_note, app_trans_id, created_at"
+          )
+          .eq("id", deepLinks.approveDepositId)
+          .eq("status", "pending")
+          .maybeSingle()
+      : Promise.resolve({ data: null, error: null }),
   ]);
 
-  const rawOrders = pendingOrdersRes.data ?? [];
-  const rawDeposits = pendingDepositsRes.data ?? [];
+  const rawOrdersBase = pendingOrdersRes.data ?? [];
+  const rawOrders =
+    deepOrderRes.data && !rawOrdersBase.some((o) => o.id === deepOrderRes.data!.id)
+      ? [deepOrderRes.data, ...rawOrdersBase]
+      : rawOrdersBase;
+
+  const rawDepositsBase = pendingDepositsRes.data ?? [];
+  const rawDeposits =
+    deepDepositRes.data &&
+    !rawDepositsBase.some((d) => d.id === deepDepositRes.data!.id)
+      ? [deepDepositRes.data, ...rawDepositsBase]
+      : rawDepositsBase;
+
   const rawTickets = openTicketsListRes.data ?? [];
 
   const userIds = Array.from(
@@ -326,12 +366,8 @@ async function fetchDashboardSnapshot(
     metricsRes.error ? null : metricsRes.data,
     nowMs
   );
-  const openTicketsCount = !openTicketsCountRes.error
-    ? (openTicketsCountRes.count ?? 0)
-    : 0;
-  const pendingManualOrdersCount = !pendingOrdersCountRes.error
-    ? (pendingOrdersCountRes.count ?? 0)
-    : 0;
+  const openTicketsCount = sharedPendingCounts.tickets;
+  const pendingManualOrdersCount = sharedPendingCounts.orders;
 
   return {
     discrepancies,
@@ -345,10 +381,15 @@ async function fetchDashboardSnapshot(
   };
 }
 
-async function AdminDashboardContent() {
-  const [access, supabase] = await Promise.all([
+async function AdminDashboardContent({
+  searchParamsPromise,
+}: {
+  searchParamsPromise?: Promise<RawDashboardSearchParams>;
+}) {
+  const [access, supabase, rawParams] = await Promise.all([
     getAdminPageAccessOrRedirect(),
     tryCreateClient(),
+    searchParamsPromise ?? Promise.resolve({} as RawDashboardSearchParams),
   ]);
   if (!access.allowed) {
     return null;
@@ -363,6 +404,7 @@ async function AdminDashboardContent() {
     );
   }
 
+  const isOwnerAdmin = access.ctx.profile.role === "admin";
   const canOrders = evaluateStaffAccess(
     access.ctx.profile,
     "manage_orders"
@@ -375,16 +417,38 @@ async function AdminDashboardContent() {
     access.ctx.profile,
     "manage_products"
   ).ok;
+  const canKeys = evaluateStaffAccess(access.ctx.profile, "manage_keys").ok;
+  const canReviews = evaluateStaffAccess(
+    access.ctx.profile,
+    "manage_reviews"
+  ).ok;
+  const canUsers = evaluateStaffAccess(access.ctx.profile, "manage_users").ok;
   const canTheme = evaluateStaffAccess(
     access.ctx.profile,
     "manage_theme"
   ).ok;
+  const canMusic = evaluateStaffAccess(access.ctx.profile, "manage_music").ok;
+  const canSettings = evaluateStaffAccess(
+    access.ctx.profile,
+    "manage_settings"
+  ).ok;
+
+  const approveDepositParam = readDashParam(rawParams, "approveDeposit");
+  const deliverOrderParam = readDashParam(rawParams, "deliverOrder");
 
   const [snapshot, siteSettings] = await Promise.all([
-    fetchDashboardSnapshot(supabase, {
-      canOrders,
-      canDeposits,
-    }),
+    fetchDashboardSnapshot(
+      supabase,
+      {
+        isOwnerAdmin,
+        canOrders,
+        canDeposits,
+      },
+      {
+        approveDepositId: approveDepositParam || undefined,
+        deliverOrderId: deliverOrderParam || undefined,
+      }
+    ),
     getSiteSettings(),
   ]);
 
@@ -402,12 +466,67 @@ async function AdminDashboardContent() {
     refundedOrdersCount,
     totalDepositsPaid,
     pendingDepositsCount,
+    pendingWithdrawalsCount,
+    unmatchedTransfersCount,
     activeProductsCount,
     outOfStockProductsCount,
+    lowStockProductsCount,
     registeredUsersCount,
     bannedUsersCount,
     series,
   } = snapshot;
+
+  const shortcutItems = [
+    {
+      href: "/admin/transactions?tab=orders",
+      label: "Lịch sử đơn hàng & hoàn tiền",
+      icon: ShoppingBag,
+      iconClass: "text-emerald-400",
+      allowed: canOrders,
+    },
+    {
+      href: "/admin/transactions?tab=deposits",
+      label: "Duyệt nạp ví & Đối soát VietQR",
+      icon: Wallet,
+      iconClass: "text-amber-300",
+      allowed: canDeposits,
+    },
+    {
+      href: "/admin/products",
+      label: "Sản phẩm & Kho Key",
+      icon: Package,
+      iconClass: "text-amber-400",
+      allowed: canProducts || canKeys || canReviews,
+    },
+    {
+      href: "/admin/coupons",
+      label: "Mã giảm giá",
+      icon: TicketPercent,
+      iconClass: "text-violet-300",
+      allowed: canProducts,
+    },
+    {
+      href: "/admin/users",
+      label: "Khách hàng & Ví thành viên",
+      icon: Users,
+      iconClass: "text-sky-400",
+      allowed: canUsers,
+    },
+    {
+      href: "/admin/appearance",
+      label: "Giao diện, Banner & Nhạc nền",
+      icon: Palette,
+      iconClass: "text-[#8B5CF6]",
+      allowed: canTheme || canMusic,
+    },
+    {
+      href: "/admin/settings",
+      label: "Cài đặt cửa hàng & Ngân hàng",
+      icon: Settings,
+      iconClass: "text-indigo-400",
+      allowed: canSettings,
+    },
+  ].filter((item) => item.allowed);
 
   return (
     <div className="space-y-6">
@@ -421,32 +540,36 @@ async function AdminDashboardContent() {
               Tổng quan
             </h1>
             <p className="text-xs text-zinc-400">
-              Thống kê doanh thu, dòng tiền nạp ví và hàng đợi duyệt nạp / xử lý đơn cần tay.
+              {isOwnerAdmin
+                ? "Thống kê doanh thu, dòng tiền nạp ví và hàng đợi duyệt nạp / xử lý đơn cần tay."
+                : "Trung tâm vận hành hàng đợi đơn hàng, nạp ví và hỗ trợ khách hàng."}
             </p>
           </div>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2">
-          {discrepancies.length === 0 && (
-            <span
-              data-testid="wallet-integrity-ok"
-              className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-emerald-500/30 bg-emerald-500/10 px-3 text-xs font-medium text-emerald-300"
+        {isOwnerAdmin && (
+          <div className="flex flex-wrap items-center gap-2">
+            {discrepancies.length === 0 && (
+              <span
+                data-testid="wallet-integrity-ok"
+                className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-emerald-500/30 bg-emerald-500/10 px-3 text-xs font-medium text-emerald-300"
+              >
+                <CheckCircle2 className="h-4 w-4 text-emerald-400" />
+                <span>Sổ cái ví khớp 100%</span>
+              </span>
+            )}
+            <Link
+              href="/admin/transactions?tab=audit"
+              className="inline-flex h-9 items-center rounded-lg border border-white/[0.08] bg-[#121217] px-3.5 text-xs font-medium text-zinc-200 transition hover:border-white/25 hover:text-white"
             >
-              <CheckCircle2 className="h-4 w-4 text-emerald-400" />
-              <span>Sổ cái ví khớp 100%</span>
-            </span>
-          )}
-          <Link
-            href="/admin/transactions?tab=audit"
-            className="inline-flex h-9 items-center rounded-lg border border-white/[0.08] bg-[#121217] px-3.5 text-xs font-medium text-zinc-200 transition hover:border-white/25 hover:text-white"
-          >
-            Nhật ký hệ thống
-          </Link>
-        </div>
+              Nhật ký hệ thống
+            </Link>
+          </div>
+        )}
       </div>
 
-      {/* Critical Wallet Discrepancy Alert (only shown when > 0) */}
-      {discrepancies.length > 0 && (
+      {/* Critical Wallet Discrepancy Alert (Owner Admin only, shown when > 0) */}
+      {isOwnerAdmin && discrepancies.length > 0 && (
         <section
           role="alert"
           className="space-y-3 rounded-2xl border border-red-500/40 bg-red-500/10 p-5 text-red-100"
@@ -506,35 +629,69 @@ async function AdminDashboardContent() {
         </div>
       )}
 
-      {/* 1. 4-Card KPI Overview */}
+      {/* 1. 4-Card KPI Overview (Financial totals strictly gated to Owner Admin) */}
       <section className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-        <div className="rounded-2xl border border-white/[0.08] bg-[#121217] p-4">
-          <div className="flex items-center justify-between text-xs text-zinc-400">
-            <span>Tổng doanh thu</span>
-            <TrendingUp className="h-4 w-4 text-[#8B5CF6]" />
-          </div>
-          <p className="mt-2 font-mono text-xl font-bold text-[#FAFAFA] tabular-nums">
-            <AnimatedMetricValue value={totalRevenue} suffix=" ₫" />
-          </p>
-          <p className="mt-1 text-[11px] text-zinc-400 tabular-nums">
-            Lợi nhuận ròng: {netProfit.toLocaleString("vi-VN")} ₫
-          </p>
-        </div>
+        {isOwnerAdmin ? (
+          <>
+            <div className="rounded-2xl border border-white/[0.08] bg-[#121217] p-4">
+              <div className="flex items-center justify-between text-xs text-zinc-400">
+                <span>Tổng doanh thu</span>
+                <TrendingUp className="h-4 w-4 text-[#8B5CF6]" />
+              </div>
+              <p className="mt-2 font-mono text-xl font-bold text-[#FAFAFA] tabular-nums">
+                <AnimatedMetricValue value={totalRevenue} suffix=" ₫" />
+              </p>
+              <p className="mt-1 text-[11px] text-zinc-400 tabular-nums">
+                Lợi nhuận ròng: {netProfit.toLocaleString("vi-VN")} ₫
+              </p>
+            </div>
 
-        <div className="rounded-2xl border border-white/[0.08] bg-[#121217] p-4">
-          <div className="flex items-center justify-between text-xs text-zinc-400">
-            <span>Tổng tiền đã nạp ví</span>
-            <Wallet className="h-4 w-4 text-indigo-400" />
-          </div>
-          <p className="mt-2 font-mono text-xl font-bold text-[#FAFAFA] tabular-nums">
-            <AnimatedMetricValue value={totalDepositsPaid} suffix=" ₫" />
-          </p>
-          {pendingDepositsCount > 0 && (
-            <p className="mt-1 text-[11px] text-amber-300 tabular-nums">
-              Đang chờ duyệt: {pendingDepositsCount.toLocaleString("vi-VN")} lệnh
-            </p>
-          )}
-        </div>
+            <div className="rounded-2xl border border-white/[0.08] bg-[#121217] p-4">
+              <div className="flex items-center justify-between text-xs text-zinc-400">
+                <span>Tổng tiền đã nạp ví</span>
+                <Wallet className="h-4 w-4 text-indigo-400" />
+              </div>
+              <p className="mt-2 font-mono text-xl font-bold text-[#FAFAFA] tabular-nums">
+                <AnimatedMetricValue value={totalDepositsPaid} suffix=" ₫" />
+              </p>
+              <p className="mt-1 text-[11px] text-amber-300 tabular-nums">
+                Chờ nạp: {pendingDepositsCount} · Chờ rút: {pendingWithdrawalsCount}
+                {unmatchedTransfersCount > 0 ? ` · Treo: ${unmatchedTransfersCount}` : ""}
+              </p>
+            </div>
+          </>
+        ) : (
+          <>
+            <div className="rounded-2xl border border-white/[0.08] bg-[#121217] p-4">
+              <div className="flex items-center justify-between text-xs text-zinc-400">
+                <span>Hàng đợi đơn &amp; Ticket</span>
+                <ShoppingBag className="h-4 w-4 text-[#8B5CF6]" />
+              </div>
+              <p className="mt-2 font-mono text-xl font-bold text-[#FAFAFA] tabular-nums">
+                <AnimatedMetricValue value={pendingManualOrdersCount + openTicketsCount} />
+              </p>
+              <p className="mt-1 text-[11px] text-zinc-400 tabular-nums">
+                Đơn chờ: {pendingManualOrdersCount} · Ticket mở: {openTicketsCount}
+              </p>
+            </div>
+
+            <div className="rounded-2xl border border-white/[0.08] bg-[#121217] p-4">
+              <div className="flex items-center justify-between text-xs text-zinc-400">
+                <span>Hàng đợi nạp / rút ví</span>
+                <Wallet className="h-4 w-4 text-indigo-400" />
+              </div>
+              <p className="mt-2 font-mono text-xl font-bold text-[#FAFAFA] tabular-nums">
+                <AnimatedMetricValue
+                  value={pendingDepositsCount + pendingWithdrawalsCount + unmatchedTransfersCount}
+                />
+              </p>
+              <p className="mt-1 text-[11px] text-amber-300 tabular-nums">
+                Nạp: {pendingDepositsCount} · Rút: {pendingWithdrawalsCount}
+                {unmatchedTransfersCount > 0 ? ` · Treo: ${unmatchedTransfersCount}` : ""}
+              </p>
+            </div>
+          </>
+        )}
 
         <div className="rounded-2xl border border-white/[0.08] bg-[#121217] p-4">
           <div className="flex items-center justify-between text-xs text-zinc-400">
@@ -560,7 +717,8 @@ async function AdminDashboardContent() {
           </p>
           <p className="mt-1 text-[11px] text-zinc-400 tabular-nums">
             {activeProductsCount} SP đang bán
-            {outOfStockProductsCount > 0 ? ` · ${outOfStockProductsCount} hết key` : ""}
+            {outOfStockProductsCount > 0 ? ` · ${outOfStockProductsCount} hết hàng` : ""}
+            {lowStockProductsCount > 0 ? ` · ${lowStockProductsCount} sắp hết` : ""}
             {bannedUsersCount > 0 ? ` · ${bannedUsersCount} đang khóa` : ""}
           </p>
         </div>
@@ -574,6 +732,11 @@ async function AdminDashboardContent() {
         totalPendingOrdersCount={pendingManualOrdersCount}
         totalPendingDepositsCount={pendingDepositsCount}
         totalOpenTicketsCount={openTicketsCount}
+        pendingWithdrawalsCount={pendingWithdrawalsCount}
+        unmatchedTransfersCount={unmatchedTransfersCount}
+        initialApproveDepositId={approveDepositParam || undefined}
+        initialDeliverOrderId={deliverOrderParam || undefined}
+        isOwnerAdmin={isOwnerAdmin}
         permissions={{
           canOrders,
           canDeposits,
@@ -583,123 +746,94 @@ async function AdminDashboardContent() {
       />
 
       {/* Daily Announcement Quick Editor for Admin */}
-      {canTheme && (
+      {(canTheme || canSettings) && (
         <AdminDailyAnnouncementCard
           initialAnnouncement={siteSettings.global_announcement}
         />
       )}
 
-      {/* 3. Lower Grid: Revenue Chart + Essential Quick Shortcuts */}
+      {/* 3. Lower Grid: Revenue Chart (Owner Admin) + Authorized Quick Shortcuts */}
       <div className="grid gap-6 lg:grid-cols-12">
-        <section className="rounded-2xl border border-white/[0.08] bg-[#121217] p-5 sm:p-6 lg:col-span-8">
-          <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
-            <div>
-              <h2 className="text-base font-bold text-[#FAFAFA]">
-                Doanh thu &amp; Nạp ví 14 ngày gần nhất
+        {isOwnerAdmin && (
+          <section className="rounded-2xl border border-white/[0.08] bg-[#121217] p-5 sm:p-6 lg:col-span-8">
+            <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
+              <div>
+                <h2 className="text-base font-bold text-[#FAFAFA]">
+                  Doanh thu &amp; Nạp ví 14 ngày gần nhất
+                </h2>
+                <p className="text-xs text-zinc-400">
+                  Thống kê theo múi giờ Việt Nam (UTC+7), đơn vị VND.
+                </p>
+              </div>
+              <div className="flex items-center gap-4 text-xs text-zinc-300">
+                <span className="inline-flex items-center gap-1.5">
+                  <span className="h-2.5 w-2.5 rounded-full bg-[#8B5CF6]" />
+                  Doanh thu đơn hàng
+                </span>
+                <span className="inline-flex items-center gap-1.5">
+                  <span className="h-2.5 w-2.5 rounded-full bg-[#10B981]" />
+                  Nạp ví
+                </span>
+              </div>
+            </div>
+
+            <RevenueChartLoader data={series} />
+          </section>
+        )}
+
+        {shortcutItems.length > 0 && (
+          <section
+            aria-label="Lối tắt quản trị nhanh"
+            className={`space-y-3 rounded-2xl border border-white/[0.08] bg-[#121217] p-5 sm:p-6 ${
+              isOwnerAdmin ? "lg:col-span-4" : "lg:col-span-12"
+            }`}
+          >
+            <div className="border-b border-white/[0.08] pb-3">
+              <h2 className="text-sm font-bold text-[#FAFAFA]">
+                Lối tắt quản lý
               </h2>
-              <p className="text-xs text-zinc-400">
-                Thống kê theo múi giờ Việt Nam (UTC+7), đơn vị VND.
+              <p className="text-[11px] text-zinc-400">
+                Các phân hệ vận hành được cấp quyền cho tài khoản của bạn
               </p>
             </div>
-            <div className="flex items-center gap-4 text-xs text-zinc-300">
-              <span className="inline-flex items-center gap-1.5">
-                <span className="h-2.5 w-2.5 rounded-full bg-[#8B5CF6]" />
-                Doanh thu đơn hàng
-              </span>
-              <span className="inline-flex items-center gap-1.5">
-                <span className="h-2.5 w-2.5 rounded-full bg-[#10B981]" />
-                Nạp ví
-              </span>
+
+            <div
+              className={`grid gap-2 text-xs ${
+                isOwnerAdmin ? "grid-cols-1" : "sm:grid-cols-2 lg:grid-cols-3"
+              }`}
+            >
+              {shortcutItems.map((item) => {
+                const Icon = item.icon;
+                return (
+                  <Link
+                    key={item.href}
+                    href={item.href}
+                    className="flex items-center justify-between gap-2 rounded-xl border border-white/[0.06] bg-[#09090B] px-3.5 py-2.5 transition-colors hover:border-white/20 hover:text-white"
+                  >
+                    <span className="flex items-center gap-2.5 font-medium text-zinc-200">
+                      <Icon className={`h-4 w-4 shrink-0 ${item.iconClass}`} />
+                      <span>{item.label}</span>
+                    </span>
+                    <ArrowRight className="h-3.5 w-3.5 shrink-0 text-zinc-500" />
+                  </Link>
+                );
+              })}
             </div>
-          </div>
-
-          <RevenueChartLoader data={series} />
-        </section>
-
-        <section
-          aria-label="Lối tắt quản trị nhanh"
-          className="space-y-3 rounded-2xl border border-white/[0.08] bg-[#121217] p-5 sm:p-6 lg:col-span-4"
-        >
-          <div className="border-b border-white/[0.08] pb-3">
-            <h2 className="text-sm font-bold text-[#FAFAFA]">
-              Lối tắt quản lý
-            </h2>
-            <p className="text-[11px] text-zinc-400">
-              Các mục thiết lập cửa hàng thường dùng
-            </p>
-          </div>
-
-          <div className="space-y-2 text-xs">
-            {[
-              {
-                href: "/admin/transactions?tab=orders",
-                label: "Lịch sử đơn hàng & hoàn tiền",
-                icon: ShoppingBag,
-                iconClass: "text-emerald-400",
-              },
-              {
-                href: "/admin/transactions?tab=deposits",
-                label: "Duyệt nạp ví VietQR",
-                icon: Wallet,
-                iconClass: "text-amber-300",
-              },
-              {
-                href: "/admin/products",
-                label: "Sản phẩm & Kho Key",
-                icon: Package,
-                iconClass: "text-amber-400",
-              },
-              {
-                href: "/admin/coupons",
-                label: "Mã giảm giá",
-                icon: TicketPercent,
-                iconClass: "text-violet-300",
-              },
-              {
-                href: "/admin/users",
-                label: "Khách hàng & Ví thành viên",
-                icon: Users,
-                iconClass: "text-sky-400",
-              },
-              {
-                href: "/admin/appearance",
-                label: "Giao diện & Banner",
-                icon: Palette,
-                iconClass: "text-[#8B5CF6]",
-              },
-              {
-                href: "/admin/settings",
-                label: "Cài đặt ngân hàng VietQR",
-                icon: Settings,
-                iconClass: "text-indigo-400",
-              },
-            ].map((item) => {
-              const Icon = item.icon;
-              return (
-                <Link
-                  key={item.href}
-                  href={item.href}
-                  className="flex items-center justify-between gap-2 rounded-xl border border-white/[0.06] bg-[#09090B] px-3.5 py-2.5 transition-colors hover:border-white/20 hover:text-white"
-                >
-                  <span className="flex items-center gap-2.5 font-medium text-zinc-200">
-                    <Icon className={`h-4 w-4 shrink-0 ${item.iconClass}`} />
-                    <span>{item.label}</span>
-                  </span>
-                  <ArrowRight className="h-3.5 w-3.5 shrink-0 text-zinc-500" />
-                </Link>
-              );
-            })}
-          </div>
-        </section>
+          </section>
+        )}
       </div>
     </div>
   );
 }
 
-export default function AdminHomePage() {
+export default function AdminHomePage({
+  searchParams,
+}: {
+  searchParams: Promise<RawDashboardSearchParams>;
+}) {
   return (
     <Suspense fallback={<PageSectionSkeleton />}>
-      <AdminDashboardContent />
+      <AdminDashboardContent searchParamsPromise={searchParams} />
     </Suspense>
   );
 }

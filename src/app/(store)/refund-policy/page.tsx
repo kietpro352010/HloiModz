@@ -12,6 +12,18 @@ export const metadata: Metadata = {
   alternates: {
     canonical: "/refund-policy",
   },
+  openGraph: {
+    title: "Chính sách hoàn tiền",
+    description:
+      "Quy định bảo hành và hoàn tiền vào số dư ví đối với sản phẩm License Key số.",
+    url: "/refund-policy",
+  },
+  twitter: {
+    card: "summary_large_image",
+    title: "Chính sách hoàn tiền",
+    description:
+      "Quy định bảo hành và hoàn tiền vào số dư ví đối với sản phẩm License Key số.",
+  },
 };
 
 export default async function RefundPolicyPage() {

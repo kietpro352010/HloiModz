@@ -43,7 +43,7 @@ export const DEPOSIT_STATUS_LABELS: Record<DepositStatus, string> = {
   pending: "Chờ thanh toán",
   paid: "Đã thanh toán",
   expired: "Đã hết hạn",
-  failed: "Thất bại",
+  failed: "Bị từ chối",
   cancelled: "Đã hủy",
 };
 

@@ -109,6 +109,17 @@ function emitChange(): void {
   }
 }
 
+let storageListenerAttached = false;
+
+function handleRecentlyViewedStorageEvent(event: StorageEvent) {
+  if (event.key === RECENTLY_VIEWED_STORAGE_KEY || event.key === null) {
+    cachedRaw = null;
+    for (const listener of listeners) {
+      listener();
+    }
+  }
+}
+
 function subscribe(listener: () => void): () => void {
   listeners.add(listener);
   if (typeof window === "undefined") {
@@ -117,17 +128,17 @@ function subscribe(listener: () => void): () => void {
     };
   }
 
-  const handleStorage = (event: StorageEvent) => {
-    if (event.key === RECENTLY_VIEWED_STORAGE_KEY || event.key === null) {
-      cachedRaw = null;
-      listener();
-    }
-  };
+  if (!storageListenerAttached) {
+    window.addEventListener?.("storage", handleRecentlyViewedStorageEvent);
+    storageListenerAttached = true;
+  }
 
-  window.addEventListener?.("storage", handleStorage);
   return () => {
     listeners.delete(listener);
-    window.removeEventListener?.("storage", handleStorage);
+    if (listeners.size === 0 && storageListenerAttached) {
+      window.removeEventListener?.("storage", handleRecentlyViewedStorageEvent);
+      storageListenerAttached = false;
+    }
   };
 }
 
@@ -183,4 +194,29 @@ export function clearRecentlyViewed(): void {
   cachedRaw = null;
   cachedParsed = EMPTY_ITEMS;
   emitChange();
+}
+
+export function syncRecentlyViewedPrices(
+  latestBySlug: ReadonlyMap<string, number>
+): void {
+  if (latestBySlug.size === 0) return;
+  const current = readRecentlyViewed();
+  if (current.length === 0) return;
+  let changed = false;
+  const next = current.map((entry) => {
+    const freshPrice = latestBySlug.get(entry.slug);
+    if (
+      typeof freshPrice === "number" &&
+      Number.isFinite(freshPrice) &&
+      freshPrice >= 0 &&
+      freshPrice !== entry.price
+    ) {
+      changed = true;
+      return { ...entry, price: freshPrice };
+    }
+    return entry;
+  });
+  if (changed) {
+    writeItems(next);
+  }
 }

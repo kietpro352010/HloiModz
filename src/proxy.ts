@@ -7,11 +7,34 @@ import {
   hasSupabaseAuthCookie,
 } from "@/lib/supabase/url";
 
+const HSTS_HEADER_VALUE = "max-age=63072000; includeSubDomains; preload";
+
+function applyRuntimeHttpsSecurityHeaders(
+  request: NextRequest,
+  response: NextResponse
+): NextResponse {
+  if (process.env.DISABLE_HSTS === "true") {
+    return response;
+  }
+
+  const forwardedProto = request.headers
+    .get("x-forwarded-proto")
+    ?.split(",")[0]
+    ?.trim()
+    .toLowerCase();
+
+  if (forwardedProto === "https" || request.nextUrl.protocol === "https:") {
+    response.headers.set("Strict-Transport-Security", HSTS_HEADER_VALUE);
+  }
+
+  return response;
+}
+
 export async function proxy(request: NextRequest): Promise<NextResponse> {
   const { pathname, search } = request.nextUrl;
 
   if (isBypassedProxyPath(pathname)) {
-    return NextResponse.next();
+    return applyRuntimeHttpsSecurityHeaders(request, NextResponse.next());
   }
 
   let supabaseResponse = NextResponse.next({ request });
@@ -53,10 +76,10 @@ export async function proxy(request: NextRequest): Promise<NextResponse> {
     for (const cookie of supabaseResponse.cookies.getAll()) {
       redirectResponse.cookies.set(cookie);
     }
-    return redirectResponse;
+    return applyRuntimeHttpsSecurityHeaders(request, redirectResponse);
   }
 
-  return supabaseResponse;
+  return applyRuntimeHttpsSecurityHeaders(request, supabaseResponse);
 }
 
 export const config = {

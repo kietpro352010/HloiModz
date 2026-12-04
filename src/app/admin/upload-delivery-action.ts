@@ -2,6 +2,10 @@
 
 import { randomUUID } from "node:crypto";
 import {
+  buildCanonicalPrivateVaultUrl,
+  extractPrivateVaultObjectPath,
+} from "@/lib/admin/private-vault";
+import {
   AuthorizationError,
   evaluateStaffAccess,
   requireUser,
@@ -11,25 +15,6 @@ import { checkRateLimit } from "@/lib/utils/rate-limit";
 import { detectTicketImageMagic } from "@/lib/utils/ticket-image";
 
 const MAX_DELIVERY_FILE_BYTES = 4 * 1024 * 1024; // 4 MB cap for Supabase Free storage
-
-const DELIVERY_BUCKET_ALLOWED_MIMES = [
-  "image/jpeg",
-  "image/png",
-  "image/webp",
-  "image/gif",
-  "video/mp4",
-  "video/webm",
-  "application/json",
-  "text/plain",
-  "text/csv",
-  "application/pdf",
-  "application/zip",
-  "application/x-zip-compressed",
-  "application/vnd.rar",
-  "application/x-rar-compressed",
-  "application/x-7z-compressed",
-  "application/octet-stream",
-];
 
 const BLOCKED_EXTENSIONS = new Set([
   "html",
@@ -71,7 +56,13 @@ const SAFE_FILE_EXT_TO_MIME: Record<string, string> = {
 };
 
 export type UploadDeliveryAssetResult =
-  | { ok: true; url: string; kind: "image" | "file"; name: string }
+  | {
+      ok: true;
+      url: string;
+      previewUrl: string;
+      kind: "image" | "file";
+      name: string;
+    }
   | { ok: false; error: string };
 
 function sanitizeFileName(rawName: string): string {
@@ -88,8 +79,31 @@ function getFileExtension(name: string): string {
   return name.slice(idx + 1).toLowerCase().trim();
 }
 
+function skipLeadingBomAndAsciiWhitespace(bytes: Uint8Array): number {
+  let offset = 0;
+  if (
+    bytes.length >= 3 &&
+    bytes[0] === 0xef &&
+    bytes[1] === 0xbb &&
+    bytes[2] === 0xbf
+  ) {
+    offset = 3;
+  }
+  while (offset < bytes.length) {
+    const b = bytes[offset];
+    if (b === 0x09 || b === 0x0a || b === 0x0d || b === 0x20 || b === 0x00) {
+      offset += 1;
+    } else {
+      break;
+    }
+  }
+  return offset;
+}
+
 function looksLikeActiveMarkup(bytes: Uint8Array): boolean {
-  const head = Buffer.from(bytes.slice(0, 256))
+  const start = skipLeadingBomAndAsciiWhitespace(bytes);
+  if (start >= bytes.length) return false;
+  const head = Buffer.from(bytes.subarray(start, Math.min(bytes.length, start + 256)))
     .toString("utf8")
     .trimStart()
     .toLowerCase();
@@ -98,18 +112,29 @@ function looksLikeActiveMarkup(bytes: Uint8Array): boolean {
     head.startsWith("<html") ||
     head.startsWith("<svg") ||
     head.startsWith("<script") ||
-    head.startsWith("<?xml")
+    head.startsWith("<?xml") ||
+    head.startsWith("<iframe") ||
+    head.startsWith("<object") ||
+    head.startsWith("<embed") ||
+    head.startsWith("<body")
   );
 }
 
-/**
- * Staff upload helper for delivery images and compact files (<= 4 MB) into `public-media`.
- * Uses immutable Cache-Control (1 year) to conserve Supabase Free egress.
- */
-export async function uploadAdminDeliveryAssetAction(
-  formData: FormData
-): Promise<UploadDeliveryAssetResult> {
-  let userId: string;
+function hasValidPdfMagic(bytes: Uint8Array): boolean {
+  const start = skipLeadingBomAndAsciiWhitespace(bytes);
+  if (start + 5 > bytes.length) return false;
+  return (
+    bytes[start] === 0x25 && // %
+    bytes[start + 1] === 0x50 && // P
+    bytes[start + 2] === 0x44 && // D
+    bytes[start + 3] === 0x46 && // F
+    bytes[start + 4] === 0x2d // -
+  );
+}
+
+async function requireDeliveryUploadStaff(): Promise<
+  { ok: true; userId: string } | { ok: false; error: string }
+> {
   try {
     const ctx = await requireUser();
     const allowed =
@@ -122,15 +147,30 @@ export async function uploadAdminDeliveryAssetAction(
         error: "Bạn không có quyền tải tệp bàn giao.",
       };
     }
-    userId = ctx.userId;
+    return { ok: true, userId: ctx.userId };
   } catch (err) {
     if (err instanceof AuthorizationError) {
       return { ok: false, error: err.message };
     }
     return { ok: false, error: "Vui lòng đăng nhập bằng tài khoản quản trị." };
   }
+}
 
-  const rl = await checkRateLimit("purchase", `admin-delivery-upload:${userId}`);
+/**
+ * Staff upload helper for private delivery images and compact files (<= 4 MB) into `private-vault`.
+ */
+export async function uploadAdminDeliveryAssetAction(
+  formData: FormData
+): Promise<UploadDeliveryAssetResult> {
+  const auth = await requireDeliveryUploadStaff();
+  if (!auth.ok) {
+    return auth;
+  }
+
+  const rl = await checkRateLimit(
+    "purchase",
+    `admin-delivery-upload:${auth.userId}`
+  );
   if (!rl.allowed) {
     return {
       ok: false,
@@ -181,7 +221,13 @@ export async function uploadAdminDeliveryAssetAction(
     if (looksLikeActiveMarkup(bytes)) {
       return {
         ok: false,
-        error: "Nội dung tệp không hợp lệ.",
+        error: "Nội dung tệp chứa mã kịch bản/markup không hợp lệ.",
+      };
+    }
+    if (ext === "pdf" && !hasValidPdfMagic(bytes)) {
+      return {
+        ok: false,
+        error: "Tệp .pdf không đúng cấu trúc định dạng PDF hợp lệ (%PDF-).",
       };
     }
     assetKind = "file";
@@ -198,49 +244,108 @@ export async function uploadAdminDeliveryAssetAction(
   }
 
   const safeDisplayName = sanitizeFileName(file.name);
-  const storagePath = `deliveries/${Date.now()}-${randomUUID().slice(0, 8)}.${finalExt}`;
+  const storagePath = `deliveries/${Date.now()}-${randomUUID()}.${finalExt}`;
+  const canonicalUrl = buildCanonicalPrivateVaultUrl(storagePath);
 
-  const tryUpload = () =>
-    admin.storage.from("public-media").upload(storagePath, Buffer.from(bytes), {
+  if (!canonicalUrl) {
+    return {
+      ok: false,
+      error: "Chưa cấu hình địa chỉ máy chủ lưu trữ hợp lệ.",
+    };
+  }
+
+  const { error: uploadError } = await admin.storage
+    .from("private-vault")
+    .upload(storagePath, Buffer.from(bytes), {
       contentType,
-      cacheControl: "31536000",
+      cacheControl: "3600",
       upsert: false,
     });
-
-  let { error: uploadError } = await tryUpload();
-
-  if (uploadError && /mime|not allowed|format/i.test(uploadError.message ?? "")) {
-    await admin.storage.updateBucket("public-media", {
-      public: true,
-      fileSizeLimit: 15_728_640,
-      allowedMimeTypes: DELIVERY_BUCKET_ALLOWED_MIMES,
-    });
-    const retry = await tryUpload();
-    uploadError = retry.error;
-  }
 
   if (uploadError) {
     return {
       ok: false,
-      error: "Không thể tải tệp lên kho lưu trữ. Hãy kiểm tra lại kích thước hoặc dùng link Drive.",
+      error:
+        "Không thể tải tệp lên kho lưu trữ bảo mật (private-vault). Hãy kiểm tra lại kích thước hoặc dùng link Drive.",
     };
   }
 
-  const {
-    data: { publicUrl },
-  } = admin.storage.from("public-media").getPublicUrl(storagePath);
-
-  if (!publicUrl || !publicUrl.startsWith("https://")) {
-    return {
-      ok: false,
-      error: "Không lấy được đường dẫn tệp công khai hợp lệ.",
-    };
-  }
+  const { data: signedData } = await admin.storage
+    .from("private-vault")
+    .createSignedUrl(
+      storagePath,
+      3600,
+      assetKind === "file" ? { download: safeDisplayName } : undefined
+    );
 
   return {
     ok: true,
-    url: publicUrl,
+    url: canonicalUrl,
+    previewUrl: signedData?.signedUrl ?? canonicalUrl,
     kind: assetKind,
     name: safeDisplayName,
   };
+}
+
+/**
+ * Deletes unreferenced draft uploads in `private-vault/deliveries/*` when Staff removes an
+ * attachment or cancels a delivery modal before submitting.
+ */
+export async function deleteAdminDraftDeliveryAssetsAction(
+  rawUrls: string[]
+): Promise<{ ok: boolean }> {
+  const auth = await requireDeliveryUploadStaff();
+  if (!auth.ok) return { ok: false };
+
+  const admin = tryCreateAdminClient();
+  if (!admin) return { ok: false };
+
+  const candidatePaths = Array.from(
+    new Set(
+      rawUrls
+        .slice(0, 12)
+        .map((u) => extractPrivateVaultObjectPath(u))
+        .filter((p): p is string => Boolean(p && p.startsWith("deliveries/")))
+    )
+  );
+
+  if (candidatePaths.length === 0) {
+    return { ok: true };
+  }
+
+  const safeToRemove: string[] = [];
+  for (const objectPath of candidatePaths) {
+    const escapedPath = objectPath.replace(/[%_\\]/g, "\\$&");
+    const [orderRef, productRef, keyRef] = await Promise.all([
+      admin
+        .from("orders")
+        .select("id")
+        .ilike("admin_delivery_note", `%${escapedPath}%`)
+        .limit(1),
+      admin
+        .from("products")
+        .select("id")
+        .ilike("free_public_code", `%${escapedPath}%`)
+        .limit(1),
+      admin
+        .from("product_keys")
+        .select("id")
+        .ilike("key_value", `%${escapedPath}%`)
+        .limit(1),
+    ]);
+
+    if (
+      (orderRef.data?.length ?? 0) === 0 &&
+      (productRef.data?.length ?? 0) === 0 &&
+      (keyRef.data?.length ?? 0) === 0
+    ) {
+      safeToRemove.push(objectPath);
+    }
+  }
+
+  if (safeToRemove.length > 0) {
+    await admin.storage.from("private-vault").remove(safeToRemove);
+  }
+
+  return { ok: true };
 }

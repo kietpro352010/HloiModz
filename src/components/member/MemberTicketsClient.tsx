@@ -12,10 +12,11 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
 import { createTicketAction } from "@/app/(member)/tickets/actions";
-import { uploadTicketImageAction } from "@/app/(member)/tickets/upload-action";
-import { TicketImageAttachmentControl } from "@/components/member/TicketImageAttachmentControl";
-import { compressImageForUpload } from "@/lib/utils/image-compression";
-import { MAX_TICKET_IMAGE_BYTES } from "@/lib/utils/ticket-image";
+import { deleteDraftTicketImageAction } from "@/app/(member)/tickets/upload-action";
+import {
+  TicketImageAttachmentControl,
+  prepareAndUploadTicketImageFile,
+} from "@/components/member/TicketImageAttachmentControl";
 import {
   TicketCategoryBadge,
   TicketPriorityBadge,
@@ -43,17 +44,23 @@ export interface MemberTicketRowItem extends SupportTicket {
 interface MemberTicketsClientProps {
   tickets: MemberTicketRowItem[];
   orders: MemberTicketOrderOption[];
+  totalCount?: number;
   initialOrderId?: string;
   initialOrderCode?: string;
   initialIntent?: string;
+  initialKeyId?: string;
+  initialKeyIndex?: string;
 }
 
 export function MemberTicketsClient({
   tickets,
   orders,
+  totalCount,
   initialOrderId = "",
   initialOrderCode = "",
   initialIntent = "",
+  initialKeyId = "",
+  initialKeyIndex = "",
 }: MemberTicketsClientProps) {
   const router = useRouter();
   const matchedInitialOrder = orders.find(
@@ -63,64 +70,92 @@ export function MemberTicketsClient({
   );
   const isReportIssueIntent = initialIntent === "report_issue";
   const isWarrantyIntent = initialIntent === "warranty";
+  const cleanKeyIndex =
+    initialKeyIndex && /^\d+$/.test(initialKeyIndex) ? initialKeyIndex : "";
 
   const [showCreateForm, setShowCreateForm] = useState(
-    Boolean(matchedInitialOrder || isReportIssueIntent || isWarrantyIntent || tickets.length === 0)
+    Boolean(
+      matchedInitialOrder ||
+        isReportIssueIntent ||
+        isWarrantyIntent ||
+        tickets.length === 0
+    )
   );
-  const [category, setCategory] = useState<TicketCategory>(
-    isReportIssueIntent
-      ? "order_support"
-      : isWarrantyIntent || matchedInitialOrder
-        ? "warranty"
-        : "order_support"
-  );
+  const [category, setCategory] = useState<TicketCategory>(() => {
+    if (initialKeyId || isWarrantyIntent) return "warranty";
+    if (isReportIssueIntent) return "key_issue";
+    if (matchedInitialOrder) return "order_support";
+    return "order_support";
+  });
   const [orderId, setOrderId] = useState<string>(
     matchedInitialOrder?.id ?? ""
   );
   const [subject, setSubject] = useState<string>(() => {
-    if (!matchedInitialOrder) {
+    const orderRef = matchedInitialOrder?.order_code || initialOrderCode;
+    if (cleanKeyIndex && orderRef) {
+      return `Bảo hành Key #${cleanKeyIndex} — Đơn ${orderRef}`;
+    }
+    if (!orderRef) {
       if (isReportIssueIntent) {
         return "Báo lỗi đơn hàng / key kích hoạt";
       }
       if (isWarrantyIntent) {
-        return "Hỗ trợ sản phẩm / key kích hoạt";
+        return "Yêu cầu bảo hành sản phẩm / key kích hoạt";
       }
       return "";
     }
-    if (isReportIssueIntent) {
-      return `Báo lỗi đơn ${matchedInitialOrder.order_code}`;
+    if (isReportIssueIntent || isWarrantyIntent) {
+      return `Báo lỗi / Bảo hành đơn ${orderRef}`;
     }
-    return `Hỗ trợ đơn ${matchedInitialOrder.order_code}`;
+    return `Hỗ trợ đơn ${orderRef}`;
   });
-  const [message, setMessage] = useState("");
+  const [message, setMessage] = useState<string>(() => {
+    if (initialKeyId) {
+      return `Mã tham chiếu Key cần bảo hành: ${initialKeyId}${cleanKeyIndex ? ` (Key #${cleanKeyIndex})` : ""}\nMô tả tình trạng gặp phải: `;
+    }
+    return "";
+  });
   const [attachmentUrl, setAttachmentUrl] = useState("");
+  const [attachmentPreviewUrl, setAttachmentPreviewUrl] = useState<
+    string | null
+  >(null);
+  const [isUploadingImage, setIsUploadingImage] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [isPending, startTransition] = useTransition();
 
-  async function handlePasteImage(event: React.ClipboardEvent<HTMLTextAreaElement>) {
+  async function handlePasteImage(
+    event: React.ClipboardEvent<HTMLTextAreaElement>
+  ) {
     const items = event.clipboardData?.items;
-    if (!items) return;
+    if (!items || isUploadingImage || isPending) return;
     for (const item of Array.from(items)) {
       if (item.type.startsWith("image/")) {
         const file = item.getAsFile();
         if (!file) continue;
         event.preventDefault();
         setErrorMsg(null);
-        if (file.size > MAX_TICKET_IMAGE_BYTES) {
-          setErrorMsg("Ảnh dán vào phải nhỏ hơn 5MB.");
-          return;
-        }
-        const prepared = await compressImageForUpload(file, {
-          maxDimension: 1280,
-          quality: 0.78,
-        });
-        const formData = new FormData();
-        formData.append("file", prepared);
-        const res = await uploadTicketImageAction(formData);
-        if (res.ok) {
-          setAttachmentUrl(res.url);
-        } else {
-          setErrorMsg(res.error);
+        setIsUploadingImage(true);
+        try {
+          const res = await prepareAndUploadTicketImageFile(file);
+          if (res.ok) {
+            if (
+              attachmentUrl &&
+              attachmentUrl !== res.url &&
+              attachmentUrl.includes("/private-vault/tickets/")
+            ) {
+              void deleteDraftTicketImageAction(attachmentUrl).catch(
+                () => undefined
+              );
+            }
+            setAttachmentUrl(res.url);
+            setAttachmentPreviewUrl(res.previewUrl);
+          } else {
+            setErrorMsg(res.error);
+          }
+        } catch {
+          setErrorMsg("Không thể tải ảnh dán từ khay nhớ tạm.");
+        } finally {
+          setIsUploadingImage(false);
         }
         return;
       }
@@ -129,7 +164,7 @@ export function MemberTicketsClient({
 
   const handleSubmit = (event: React.FormEvent<HTMLFormElement>) => {
     event.preventDefault();
-    if (isPending) return;
+    if (isPending || isUploadingImage) return;
     setErrorMsg(null);
 
     startTransition(async () => {
@@ -149,29 +184,35 @@ export function MemberTicketsClient({
       setSubject("");
       setMessage("");
       setAttachmentUrl("");
+      setAttachmentPreviewUrl(null);
       setShowCreateForm(false);
       router.push(`/tickets/${res.data.ticketId}`);
       router.refresh();
     });
   };
 
+  const displayCount = typeof totalCount === "number" ? totalCount : tickets.length;
+
   return (
     <div className="space-y-6">
       <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-white/10 bg-[var(--bg-secondary)] p-5">
         <div className="space-y-1">
           <h1 className="flex items-center gap-2 text-xl font-bold text-[var(--text-primary)]">
-            <LifeBuoy className="h-5 w-5 text-[var(--accent-primary)]" aria-hidden="true" />
+            <LifeBuoy
+              className="h-5 w-5 text-[var(--accent-text,var(--accent-primary))]"
+              aria-hidden="true"
+            />
             <span>Chat hỗ trợ trực tiếp</span>
           </h1>
           <p className="text-xs text-slate-400">
-            Mở phòng chat 2 chiều với Admin — hỗ trợ gửi chữ, số mã đơn hàng / giao dịch và tải hoặc dán ảnh trực tiếp.
+            Mở phòng chat 2 chiều với Admin — hỗ trợ bảo hành từng Key, đối soát nạp ví và dán ảnh trực tiếp vào két bảo mật.
           </p>
         </div>
 
         <button
           type="button"
           onClick={() => setShowCreateForm((v) => !v)}
-          className="inline-flex items-center gap-2 rounded-xl bg-[var(--accent-primary)] px-4 py-2.5 text-xs font-semibold text-white transition hover:brightness-110"
+          className="inline-flex min-h-10 items-center gap-2 rounded-xl bg-[var(--accent-solid,var(--accent-primary))] px-4 py-2.5 text-xs font-semibold text-white transition hover:brightness-110"
         >
           <Plus className="h-4 w-4" aria-hidden="true" />
           <span>{showCreateForm ? "Ẩn biểu mẫu" : "Mở chat hỗ trợ mới"}</span>
@@ -279,8 +320,8 @@ export function MemberTicketsClient({
               onChange={(e) => setMessage(e.target.value)}
               onPaste={(e) => void handlePasteImage(e)}
               placeholder={
-                isReportIssueIntent
-                  ? "Mô tả rõ lỗi gặp phải (sai key, lỗi kích hoạt, không tương thích OS...) hoặc dán ảnh màn hình (Ctrl+V) để Admin hỗ trợ..."
+                isReportIssueIntent || isWarrantyIntent
+                  ? "Mô tả rõ lỗi gặp phải (sai key, lỗi kích hoạt, sai mật khẩu...) hoặc dán ảnh màn hình (Ctrl+V) để Admin đổi bảo hành nhanh..."
                   : "Nhập nội dung hỗ trợ (chữ, số mã đơn/giao dịch hoặc Ctrl+V dán ảnh trực tiếp) để Admin kiểm tra nhanh..."
               }
               className="w-full rounded-xl border border-white/10 bg-[var(--bg-primary)] px-3.5 py-2.5 text-xs text-[var(--text-primary)] placeholder:text-slate-500"
@@ -289,8 +330,14 @@ export function MemberTicketsClient({
 
           <TicketImageAttachmentControl
             url={attachmentUrl}
-            onChangeUrl={setAttachmentUrl}
+            previewUrl={attachmentPreviewUrl}
+            onChangeAttachment={(nextUrl, nextPreview) => {
+              setAttachmentUrl(nextUrl);
+              setAttachmentPreviewUrl(nextPreview ?? null);
+            }}
             disabled={isPending}
+            externalUploading={isUploadingImage}
+            onUploadingChange={setIsUploadingImage}
             onError={setErrorMsg}
             inputId="ticket-attachment"
           />
@@ -300,7 +347,10 @@ export function MemberTicketsClient({
               role="alert"
               className="flex items-start gap-2 rounded-xl border border-rose-500/35 bg-rose-500/10 p-3 text-xs text-rose-200"
             >
-              <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-rose-400" aria-hidden="true" />
+              <AlertCircle
+                className="mt-0.5 h-4 w-4 shrink-0 text-rose-400"
+                aria-hidden="true"
+              />
               <span>{errorMsg}</span>
             </div>
           )}
@@ -308,10 +358,15 @@ export function MemberTicketsClient({
           <div className="flex justify-end gap-2">
             <button
               type="submit"
-              disabled={isPending}
-              className="inline-flex items-center gap-2 rounded-xl bg-[var(--accent-primary)] px-4 py-2.5 text-xs font-semibold text-white transition hover:brightness-110 disabled:opacity-50"
+              disabled={isPending || isUploadingImage}
+              className="inline-flex min-h-10 items-center gap-2 rounded-xl bg-[var(--accent-solid,var(--accent-primary))] px-4 py-2.5 text-xs font-semibold text-white transition hover:brightness-110 disabled:opacity-50"
             >
-              {isPending ? (
+              {isUploadingImage ? (
+                <>
+                  <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
+                  <span>Đang tải ảnh đính kèm...</span>
+                </>
+              ) : isPending ? (
                 <>
                   <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
                   <span>Đang gửi...</span>
@@ -329,7 +384,7 @@ export function MemberTicketsClient({
 
       <section className="space-y-3">
         <h2 className="text-sm font-semibold uppercase tracking-wider text-slate-300">
-          Phòng chat hỗ trợ của bạn ({tickets.length})
+          Phòng chat hỗ trợ của bạn ({displayCount})
         </h2>
 
         {tickets.length === 0 ? (
@@ -359,7 +414,7 @@ export function MemberTicketsClient({
                         </span>
                       )}
                     </div>
-                    <h3 className="truncate text-sm font-semibold text-[var(--text-primary)] group-hover:text-[var(--accent-primary)]">
+                    <h3 className="truncate text-sm font-semibold text-[var(--text-primary)] group-hover:text-[var(--accent-text,var(--accent-primary))]">
                       {ticket.subject}
                     </h3>
                   </div>
@@ -368,7 +423,10 @@ export function MemberTicketsClient({
                     <span>
                       Cập nhật {formatTicketDateTime(ticket.last_message_at)}
                     </span>
-                    <ArrowRight className="h-4 w-4 text-slate-500 group-hover:text-white" aria-hidden="true" />
+                    <ArrowRight
+                      className="h-4 w-4 text-slate-400 group-hover:text-white"
+                      aria-hidden="true"
+                    />
                   </div>
                 </div>
               </Link>

@@ -3,7 +3,6 @@
 import {
   AlertTriangle,
   Bell,
-  CheckCircle2,
   ExternalLink,
   Eye,
   Film,
@@ -14,6 +13,7 @@ import {
   Megaphone,
   Music,
   Palette,
+  Pencil,
   Plus,
   RotateCcw,
   Save,
@@ -21,18 +21,24 @@ import {
   Trash2,
   Type,
   Upload,
-  X,
 } from "lucide-react";
 import Image from "next/image";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useMemo, useState, useTransition } from "react";
-import { saveAppearanceSettingsAction } from "@/app/admin/appearance/actions";
+import {
+  deleteMusicTrackAction,
+  saveAppearanceSettingsAction,
+  upsertMusicTrackAction,
+} from "@/app/admin/appearance/actions";
+import { AdminConfirmDialog, AdminDialog } from "@/components/admin/AdminDialog";
+import { AdminFeedbackBanner } from "@/components/admin/AdminFeedbackBanner";
 import { tryCreateClient } from "@/lib/supabase/client";
 import type { MusicTrack } from "@/lib/supabase/types";
 import { optimizeImageForUpload } from "@/lib/utils/client-image";
 import {
   buildSafeStoragePath,
   validateHeroMediaFile,
+  validateMusicAudioFile,
   validateProductImageFile,
 } from "@/lib/validation/admin";
 import {
@@ -174,7 +180,9 @@ const SLOT_DISPLAY_NUMBERS: Record<SlotKey, string> = {
 
 export function AppearanceAdminClient({
   initialSettings,
+  tracks = [],
   canTheme,
+  canMusic = false,
 }: AppearanceAdminClientProps) {
   const router = useRouter();
   const [isPending, startTransition] = useTransition();
@@ -183,11 +191,33 @@ export function AppearanceAdminClient({
     null
   );
   const [uploadingHeroBanner, setUploadingHeroBanner] = useState(false);
+  const [uploadingTrackAudio, setUploadingTrackAudio] = useState(false);
+  const [uploadingTrackCover, setUploadingTrackCover] = useState(false);
 
   const [feedback, setFeedback] = useState<{
     type: "success" | "error";
     text: string;
   } | null>(null);
+
+  // Music Track Modal & Delete Confirm state
+  const [trackModalOpen, setTrackModalOpen] = useState(false);
+  const [deleteTrackTarget, setDeleteTrackTarget] = useState<MusicTrack | null>(null);
+  const [trackForm, setTrackForm] = useState<{
+    id?: string;
+    title: string;
+    artist: string;
+    audio_url: string;
+    cover_url: string;
+    sort_order: string;
+    is_active: boolean;
+  }>({
+    title: "",
+    artist: "",
+    audio_url: "",
+    cover_url: "",
+    sort_order: "0",
+    is_active: true,
+  });
 
   // Appearance state
   const [theme, setTheme] = useState(initialSettings.theme);
@@ -205,16 +235,25 @@ export function AppearanceAdminClient({
   );
   const [support, setSupport] = useState(initialSettings.support);
   const [faqItems, setFaqItems] = useState(initialSettings.faq_items);
+  const [musicWidgetEnabled, setMusicWidgetEnabled] = useState(
+    Boolean(initialSettings.music_widget_enabled)
+  );
 
-  type AppearanceTabKey = "theme" | "hero" | "alerts" | "content";
-  const [activeTab, setActiveTab] = useState<AppearanceTabKey>("theme");
+  type AppearanceTabKey = "theme" | "hero" | "alerts" | "content" | "music";
+  const [activeTab, setActiveTab] = useState<AppearanceTabKey>(
+    canTheme ? "theme" : "music"
+  );
 
   useEffect(() => {
     if (typeof window === "undefined") return;
 
     const syncTabFromHash = () => {
-      if (!canTheme) return;
       const hash = window.location.hash;
+      if (hash === "#music-tracks" && canMusic) {
+        setActiveTab("music");
+        return;
+      }
+      if (!canTheme) return;
       if (hash === "#hero-content" || hash === "#character-media") {
         setActiveTab("hero");
       } else if (hash === "#announcement-bars" || hash === "#global-broadcast") {
@@ -234,7 +273,7 @@ export function AppearanceAdminClient({
       window.cancelAnimationFrame(frame);
       window.removeEventListener("hashchange", syncTabFromHash);
     };
-  }, [canTheme]);
+  }, [canTheme, canMusic]);
 
   const handleSaveAppearance = (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();
@@ -250,7 +289,7 @@ export function AppearanceAdminClient({
         storefront_content: storefrontContent,
         support,
         faq_items: faqItems,
-        music_widget_enabled: false,
+        music_widget_enabled: musicWidgetEnabled,
       });
       setFeedback({ type: res.ok ? "success" : "error", text: res.message });
       if (res.ok) router.refresh();
@@ -277,7 +316,12 @@ export function AppearanceAdminClient({
     setUploadingHeroBanner(true);
     setFeedback(null);
     try {
-      const optimized = await optimizeImageForUpload(file, "banner");
+      let optimized: { file: File; contentType: string };
+      try {
+        optimized = await optimizeImageForUpload(file, "banner");
+      } catch {
+        optimized = { file, contentType: validation.contentType };
+      }
       const storagePath = buildSafeStoragePath(
         "hero/banner",
         optimized.file.name
@@ -337,10 +381,16 @@ export function AppearanceAdminClient({
       setUploadingSlot(slotKey);
       setFeedback(null);
       try {
-        const prepared =
-          validation.detectedKind === "image"
-            ? await optimizeImageForUpload(file, "banner")
-            : { file, contentType: validation.contentType };
+        let prepared: { file: File; contentType: string };
+        if (validation.detectedKind === "image") {
+          try {
+            prepared = await optimizeImageForUpload(file, "banner");
+          } catch {
+            prepared = { file, contentType: validation.contentType };
+          }
+        } else {
+          prepared = { file, contentType: validation.contentType };
+        }
         const storagePath = buildSafeStoragePath(
           `hero/${slotKey}`,
           prepared.file.name
@@ -415,7 +465,12 @@ export function AppearanceAdminClient({
       setUploadingPosterSlot(slotKey);
       setFeedback(null);
       try {
-        const optimized = await optimizeImageForUpload(file, "banner");
+        let optimized: { file: File; contentType: string };
+        try {
+          optimized = await optimizeImageForUpload(file, "banner");
+        } catch {
+          optimized = { file, contentType: validation.contentType };
+        }
         const storagePath = buildSafeStoragePath(
           `hero/${slotKey}/poster`,
           optimized.file.name
@@ -1903,6 +1958,14 @@ export function AppearanceAdminClient({
                   <span>{item.label}</span>
                 </label>
               ))}
+              <label className="flex items-center gap-2 rounded-xl border border-white/10 bg-[#09090B] p-3 text-slate-200">
+                <input
+                  type="checkbox"
+                  checked={musicWidgetEnabled}
+                  onChange={(e) => setMusicWidgetEnabled(e.target.checked)}
+                />
+                <span>Hiện trình phát nhạc nền nổi góc trang (Music Widget)</span>
+              </label>
             </div>
 
             <div className="grid gap-4 pt-2 sm:grid-cols-2 lg:grid-cols-3">
@@ -2294,7 +2357,7 @@ export function AppearanceAdminClient({
             </div>
           </section>
     ),
-    [sections, support, faqItems, isPending]
+    [sections, support, faqItems, musicWidgetEnabled, isPending]
   );
 
   const storefrontCopySection = useMemo(
@@ -2910,14 +2973,184 @@ export function AppearanceAdminClient({
     [storefrontContent, isPending]
   );
 
-  const appearanceTabs: { key: AppearanceTabKey; label: string }[] = canTheme
-    ? [
-        { key: "theme", label: "1. Bảng màu & Preset" },
-        { key: "hero", label: "2. Hero & Trưng bày" },
-        { key: "alerts", label: "3. Thông báo & Chuông" },
-        { key: "content", label: "4. Văn bản, MXH & FAQ" },
-      ]
-    : [];
+  const handleUploadTrackAudio = useCallback(async (file: File | undefined) => {
+    if (!file) return;
+    const validation = validateMusicAudioFile(file);
+    if (!validation.ok) {
+      setFeedback({ type: "error", text: validation.error });
+      return;
+    }
+    const supabase = tryCreateClient();
+    if (!supabase) {
+      setFeedback({
+        type: "error",
+        text: "Chưa cấu hình Supabase Storage (music) trên trình duyệt.",
+      });
+      return;
+    }
+    setUploadingTrackAudio(true);
+    setFeedback(null);
+    try {
+      const storagePath = buildSafeStoragePath("tracks", file.name);
+      const { error } = await supabase.storage
+        .from("music")
+        .upload(storagePath, file, {
+          contentType: validation.contentType,
+          cacheControl: "31536000",
+          upsert: false,
+        });
+      if (error) {
+        setFeedback({
+          type: "error",
+          text: `Tải tệp nhạc thất bại: ${error.message}`,
+        });
+        return;
+      }
+      const {
+        data: { publicUrl },
+      } = supabase.storage.from("music").getPublicUrl(storagePath);
+      setTrackForm((prev) => ({
+        ...prev,
+        audio_url: publicUrl,
+        title:
+          prev.title.trim() ||
+          file.name.replace(/\.[^.]+$/, "").replace(/[-_]+/g, " ").slice(0, 120),
+      }));
+      setFeedback({
+        type: "success",
+        text: "Đã tải tệp nhạc lên bucket music. Nhấn Lưu bài hát để áp dụng.",
+      });
+    } finally {
+      setUploadingTrackAudio(false);
+    }
+  }, []);
+
+  const handleUploadTrackCover = useCallback(async (file: File | undefined) => {
+    if (!file) return;
+    const validation = validateProductImageFile(file);
+    if (!validation.ok) {
+      setFeedback({ type: "error", text: validation.error });
+      return;
+    }
+    const supabase = tryCreateClient();
+    if (!supabase) {
+      setFeedback({
+        type: "error",
+        text: "Chưa cấu hình Supabase Storage trên trình duyệt.",
+      });
+      return;
+    }
+    setUploadingTrackCover(true);
+    setFeedback(null);
+    try {
+      let optimized: { file: File; contentType: string };
+      try {
+        optimized = await optimizeImageForUpload(file, "icon");
+      } catch {
+        optimized = { file, contentType: validation.contentType };
+      }
+      const storagePath = buildSafeStoragePath(
+        "appearance/music-covers",
+        optimized.file.name
+      );
+      const { error } = await supabase.storage
+        .from("public-media")
+        .upload(storagePath, optimized.file, {
+          contentType: optimized.contentType,
+          cacheControl: "31536000",
+          upsert: false,
+        });
+      if (error) {
+        setFeedback({
+          type: "error",
+          text: `Tải ảnh bìa nhạc thất bại: ${error.message}`,
+        });
+        return;
+      }
+      const {
+        data: { publicUrl },
+      } = supabase.storage.from("public-media").getPublicUrl(storagePath);
+      setTrackForm((prev) => ({ ...prev, cover_url: publicUrl }));
+      setFeedback({
+        type: "success",
+        text: "Đã tải ảnh bìa bài hát lên public-media.",
+      });
+    } finally {
+      setUploadingTrackCover(false);
+    }
+  }, []);
+
+  const handleSaveTrack = (e: React.FormEvent<HTMLFormElement>) => {
+    e.preventDefault();
+    setFeedback(null);
+    const parsedSort = Number.parseInt(trackForm.sort_order, 10);
+    startTransition(async () => {
+      const res = await upsertMusicTrackAction({
+        id: trackForm.id,
+        title: trackForm.title,
+        artist: trackForm.artist,
+        audio_url: trackForm.audio_url.trim(),
+        cover_url: trackForm.cover_url.trim() || null,
+        sort_order: Number.isFinite(parsedSort) ? parsedSort : 0,
+        is_active: trackForm.is_active,
+      });
+      setFeedback({ type: res.ok ? "success" : "error", text: res.message });
+      if (res.ok) {
+        setTrackModalOpen(false);
+        router.refresh();
+      }
+    });
+  };
+
+  const handleToggleTrackActive = (track: MusicTrack) => {
+    setFeedback(null);
+    startTransition(async () => {
+      const res = await upsertMusicTrackAction({
+        id: track.id,
+        title: track.title,
+        artist: track.artist,
+        audio_url: track.audio_url,
+        cover_url: track.cover_url,
+        sort_order: track.sort_order,
+        is_active: !track.is_active,
+      });
+      setFeedback({ type: res.ok ? "success" : "error", text: res.message });
+      if (res.ok) router.refresh();
+    });
+  };
+
+  const handleConfirmDeleteTrack = () => {
+    if (!deleteTrackTarget) return;
+    const target = deleteTrackTarget;
+    setFeedback(null);
+    startTransition(async () => {
+      const res = await deleteMusicTrackAction(target.id);
+      setFeedback({ type: res.ok ? "success" : "error", text: res.message });
+      setDeleteTrackTarget(null);
+      if (res.ok) router.refresh();
+    });
+  };
+
+  const appearanceTabs: { key: AppearanceTabKey; label: string }[] = [
+    ...(canTheme
+      ? ([
+          { key: "theme", label: "1. Bảng màu & Preset" },
+          { key: "hero", label: "2. Hero & Trưng bày" },
+          { key: "alerts", label: "3. Thông báo & Chuông" },
+          { key: "content", label: "4. Văn bản, MXH & FAQ" },
+        ] as const)
+      : []),
+    ...(canMusic
+      ? ([
+          {
+            key: "music",
+            label: canTheme
+              ? "Danh sách Nhạc phát (Playlist)"
+              : "Quản lý Danh sách Nhạc phát",
+          },
+        ] as const)
+      : []),
+  ];
 
   return (
     <div className="space-y-6">
@@ -2926,84 +3159,67 @@ export function AppearanceAdminClient({
           Tùy biến Giao diện &amp; Nội dung Cửa hàng
         </h1>
         <p className="text-xs text-zinc-400">
-          Tinh chỉnh bảng màu thương hiệu, khối Hero, thông báo nổi bật, nội dung trang chủ, kênh hỗ trợ và câu hỏi thường gặp.
+          Tinh chỉnh bảng màu thương hiệu, khối Hero, thông báo nổi bật, nội dung trang chủ, kênh hỗ trợ và danh sách nhạc phát.
         </p>
       </div>
 
-      {feedback && (
-        <div
-          role={feedback.type === "error" ? "alert" : "status"}
-          className={`flex items-center justify-between gap-3 rounded-xl border px-4 py-3 text-sm ${
-            feedback.type === "error"
-              ? "border-red-500/30 bg-red-500/10 text-red-200"
-              : "border-emerald-500/30 bg-emerald-500/10 text-emerald-200"
-          }`}
-        >
-          <span className="flex items-center gap-2">
-            <CheckCircle2 className="h-4 w-4 shrink-0" />
-            <span>{feedback.text}</span>
-          </span>
-          <button
-            type="button"
-            onClick={() => setFeedback(null)}
-            className="text-xs opacity-70 hover:opacity-100"
+      <AdminFeedbackBanner feedback={feedback} onDismiss={() => setFeedback(null)} />
+
+      {(canTheme || canMusic) && (
+        <div className="sticky top-14 z-20 flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-white/[0.08] bg-[#121217]/95 px-3.5 py-2.5 text-xs shadow-lg shadow-black/40 backdrop-blur-md">
+          <div
+            role="tablist"
+            aria-label="Khu vực tùy biến giao diện"
+            className="flex flex-wrap items-center gap-1"
           >
-            <X className="h-4 w-4" />
-          </button>
-        </div>
-      )}
+            {appearanceTabs.map((tab) => {
+              const isSelected = activeTab === tab.key;
+              return (
+                <button
+                  key={tab.key}
+                  type="button"
+                  role="tab"
+                  aria-selected={isSelected}
+                  onClick={() => setActiveTab(tab.key)}
+                  className={`rounded-lg px-3 py-1.5 text-[11px] font-semibold transition ${
+                    isSelected
+                      ? "bg-[#8B5CF6]/20 text-white ring-1 ring-inset ring-[#8B5CF6]/45"
+                      : "text-zinc-400 hover:bg-white/[0.05] hover:text-zinc-100"
+                  }`}
+                >
+                  {tab.label}
+                </button>
+              );
+            })}
+          </div>
 
-      {canTheme && (
-        <form id="appearance-settings-form" onSubmit={handleSaveAppearance} className="space-y-6">
-          {/* Sticky Tab Switcher & Save Bar */}
-          <div className="sticky top-14 z-20 flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-white/[0.08] bg-[#121217]/95 px-3.5 py-2.5 text-xs shadow-lg shadow-black/40 backdrop-blur-md">
-            <div
-              role="tablist"
-              aria-label="Khu vực tùy biến giao diện"
-              className="flex flex-wrap items-center gap-1"
+          <div className="flex items-center gap-2">
+            <a
+              href="/"
+              target="_blank"
+              rel="noopener noreferrer"
+              className="inline-flex h-8 items-center gap-1 rounded-lg border border-white/[0.08] bg-[#09090B] px-3 font-medium text-zinc-200 hover:border-white/25"
             >
-              {appearanceTabs.map((tab) => {
-                const isSelected = activeTab === tab.key;
-                return (
-                  <button
-                    key={tab.key}
-                    type="button"
-                    role="tab"
-                    aria-selected={isSelected}
-                    onClick={() => setActiveTab(tab.key)}
-                    className={`rounded-lg px-3 py-1.5 text-[11px] font-semibold transition ${
-                      isSelected
-                        ? "bg-[#8B5CF6]/20 text-white ring-1 ring-inset ring-[#8B5CF6]/45"
-                        : "text-zinc-400 hover:bg-white/[0.05] hover:text-zinc-100"
-                    }`}
-                  >
-                    {tab.label}
-                  </button>
-                );
-              })}
-            </div>
-
-            <div className="flex items-center gap-2">
-              <a
-                href="/"
-                target="_blank"
-                rel="noopener noreferrer"
-                className="inline-flex h-8 items-center gap-1 rounded-lg border border-white/[0.08] bg-[#09090B] px-3 font-medium text-zinc-200 hover:border-white/25"
-              >
-                <ExternalLink className="h-3.5 w-3.5" />
-                <span>Xem trang chủ</span>
-              </a>
+              <ExternalLink className="h-3.5 w-3.5" />
+              <span>Xem trang chủ</span>
+            </a>
+            {canTheme && activeTab !== "music" && (
               <button
                 type="submit"
+                form="appearance-settings-form"
                 disabled={isPending}
                 className="inline-flex h-8 items-center gap-1.5 rounded-lg bg-[#8B5CF6] px-3.5 font-semibold text-white transition hover:brightness-110 disabled:opacity-50"
               >
                 <Save className="h-3.5 w-3.5" />
                 <span>{isPending ? "Đang lưu..." : "Lưu cấu hình"}</span>
               </button>
-            </div>
+            )}
           </div>
+        </div>
+      )}
 
+      {canTheme && activeTab !== "music" && (
+        <form id="appearance-settings-form" onSubmit={handleSaveAppearance} className="space-y-6">
           {activeTab === "theme" && themeColorsSection}
           {activeTab === "hero" && (
             <div className="space-y-6">
@@ -3026,7 +3242,371 @@ export function AppearanceAdminClient({
         </form>
       )}
 
-      {!canTheme && (
+      {canMusic && (activeTab === "music" || !canTheme) && (
+        <section
+          id="music-tracks"
+          className="space-y-4 rounded-2xl border border-white/10 bg-[#121217] p-5 sm:p-6 text-xs"
+        >
+          <div className="flex flex-wrap items-center justify-between gap-3 border-b border-white/10 pb-3">
+            <div className="flex items-center gap-2.5">
+              <Music className="h-5 w-5 text-[#8B5CF6]" />
+              <div>
+                <h2 className="text-base font-bold text-[#FAFAFA]">
+                  Danh sách Nhạc phát Cửa hàng (Music Widget)
+                </h2>
+                <p className="text-[11px] text-slate-400">
+                  Tải tệp âm thanh MP3/OGG/WAV (&le; 20MB) lên bucket <span className="font-mono">music</span> hoặc dán link HTTPS để phát trên trình nghe nhạc góc màn hình.
+                </p>
+              </div>
+            </div>
+            <button
+              type="button"
+              onClick={() => {
+                setFeedback(null);
+                setTrackForm({
+                  title: "",
+                  artist: "",
+                  audio_url: "",
+                  cover_url: "",
+                  sort_order: String(tracks.length),
+                  is_active: true,
+                });
+                setTrackModalOpen(true);
+              }}
+              className="inline-flex items-center gap-1.5 rounded-xl bg-[#8B5CF6] px-4 py-2 font-semibold text-white transition hover:brightness-110"
+            >
+              <Plus className="h-4 w-4" />
+              <span>Thêm bài hát mới</span>
+            </button>
+          </div>
+
+          {canTheme && (
+            <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-white/10 bg-[#09090B] p-3.5">
+              <label className="inline-flex items-center gap-2 font-medium text-slate-200">
+                <input
+                  type="checkbox"
+                  checked={musicWidgetEnabled}
+                  onChange={(e) => setMusicWidgetEnabled(e.target.checked)}
+                />
+                <span>Hiển thị Widget Trình phát nhạc nổi ở góc cửa hàng</span>
+              </label>
+              <button
+                type="button"
+                disabled={isPending}
+                onClick={() => {
+                  setFeedback(null);
+                  startTransition(async () => {
+                    const res = await saveAppearanceSettingsAction({
+                      theme,
+                      announcement,
+                      global_announcement: globalAnnouncement,
+                      hero,
+                      character_slots: slots,
+                      homepage_sections: sections,
+                      storefront_content: storefrontContent,
+                      support,
+                      faq_items: faqItems,
+                      music_widget_enabled: musicWidgetEnabled,
+                    });
+                    setFeedback({
+                      type: res.ok ? "success" : "error",
+                      text: res.message,
+                    });
+                    if (res.ok) router.refresh();
+                  });
+                }}
+                className="inline-flex items-center gap-1.5 rounded-lg border border-violet-500/40 bg-violet-500/15 px-3 py-1.5 font-semibold text-violet-200 hover:bg-violet-500/25 disabled:opacity-50"
+              >
+                <Save className="h-3.5 w-3.5" />
+                <span>Lưu trạng thái Widget</span>
+              </button>
+            </div>
+          )}
+
+          {tracks.length === 0 ? (
+            <div className="rounded-xl border border-white/10 bg-[#09090B] py-10 text-center text-slate-400">
+              Chưa có bài hát nào trong danh sách phát. Nhấn &ldquo;Thêm bài hát mới&rdquo; để tải nhạc lên.
+            </div>
+          ) : (
+            <div className="space-y-2.5">
+              {tracks.map((track, idx) => (
+                <div
+                  key={track.id}
+                  className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-white/10 bg-[#09090B] p-3.5"
+                >
+                  <div className="flex min-w-0 items-center gap-3">
+                    {isSafeMediaPreviewUrl(track.cover_url) ? (
+                      <Image
+                        src={track.cover_url.trim()}
+                        alt={track.title}
+                        width={44}
+                        height={44}
+                        unoptimized
+                        className="h-11 w-11 shrink-0 rounded-lg border border-white/10 object-cover"
+                      />
+                    ) : (
+                      <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-lg border border-white/10 bg-[#121217] text-violet-300">
+                        <Music className="h-4 w-4" />
+                      </div>
+                    )}
+                    <div className="min-w-0">
+                      <div className="flex flex-wrap items-center gap-2">
+                        <span className="font-mono text-[11px] text-slate-500">
+                          #{idx + 1}
+                        </span>
+                        <p className="truncate font-semibold text-[#FAFAFA]">
+                          {track.title}
+                        </p>
+                        <span
+                          className={`rounded-full border px-2 py-0.5 text-[10px] ${
+                            track.is_active
+                              ? "border-emerald-500/35 bg-emerald-500/10 text-emerald-300"
+                              : "border-slate-500/35 bg-slate-500/10 text-slate-400"
+                          }`}
+                        >
+                          {track.is_active ? "Đang bật" : "Tạm tắt"}
+                        </span>
+                      </div>
+                      <p className="mt-0.5 text-[11px] text-slate-400">
+                        {track.artist || "HLoi Studio"} · Thứ tự: {track.sort_order}
+                      </p>
+                    </div>
+                  </div>
+
+                  <div className="flex flex-wrap items-center gap-2">
+                    {isSafeMediaPreviewUrl(track.audio_url) && (
+                      <audio
+                        controls
+                        preload="none"
+                        src={track.audio_url}
+                        className="h-8 max-w-[220px]"
+                      />
+                    )}
+                    <button
+                      type="button"
+                      disabled={isPending}
+                      onClick={() => handleToggleTrackActive(track)}
+                      className="rounded-lg border border-white/10 bg-[#121217] px-2.5 py-1.5 text-slate-200 hover:border-white/25"
+                    >
+                      {track.is_active ? "Tắt" : "Bật"}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setFeedback(null);
+                        setTrackForm({
+                          id: track.id,
+                          title: track.title,
+                          artist: track.artist,
+                          audio_url: track.audio_url,
+                          cover_url: track.cover_url ?? "",
+                          sort_order: String(track.sort_order),
+                          is_active: track.is_active,
+                        });
+                        setTrackModalOpen(true);
+                      }}
+                      className="inline-flex items-center gap-1 rounded-lg border border-white/10 bg-[#121217] px-2.5 py-1.5 text-slate-200 hover:border-white/25"
+                    >
+                      <Pencil className="h-3.5 w-3.5" />
+                      <span>Sửa</span>
+                    </button>
+                    <button
+                      type="button"
+                      disabled={isPending}
+                      onClick={() => setDeleteTrackTarget(track)}
+                      aria-label={`Xóa bài hát ${track.title}`}
+                      className="inline-flex items-center rounded-lg border border-red-500/30 bg-red-500/10 px-2.5 py-1.5 text-red-300 hover:bg-red-500/20"
+                    >
+                      <Trash2 className="h-3.5 w-3.5" />
+                    </button>
+                  </div>
+                </div>
+              ))}
+            </div>
+          )}
+        </section>
+      )}
+
+      <AdminDialog
+        open={trackModalOpen}
+        onClose={() => setTrackModalOpen(false)}
+        disableBackdropClose={isPending}
+        maxWidthClassName="max-w-lg"
+        title={trackForm.id ? "Chỉnh sửa bài hát" : "Thêm bài hát mới"}
+      >
+        <form onSubmit={handleSaveTrack} className="space-y-4 text-xs">
+          {feedback?.type === "error" && (
+            <AdminFeedbackBanner feedback={feedback} onDismiss={() => setFeedback(null)} />
+          )}
+          <div className="grid gap-3 sm:grid-cols-2">
+            <div className="space-y-1">
+              <label className="block font-medium text-slate-200">
+                Tên bài hát *
+              </label>
+              <input
+                type="text"
+                required
+                maxLength={120}
+                value={trackForm.title}
+                onChange={(e) =>
+                  setTrackForm((p) => ({ ...p, title: e.target.value }))
+                }
+                placeholder="VD: Cyber Night Lo-Fi"
+                className="w-full rounded-xl border border-white/10 bg-[#09090B] px-3 py-2 text-[#FAFAFA]"
+              />
+            </div>
+            <div className="space-y-1">
+              <label className="block font-medium text-slate-200">
+                Nghệ sĩ / Nguồn
+              </label>
+              <input
+                type="text"
+                maxLength={120}
+                value={trackForm.artist}
+                onChange={(e) =>
+                  setTrackForm((p) => ({ ...p, artist: e.target.value }))
+                }
+                placeholder="VD: HLoi Studio"
+                className="w-full rounded-xl border border-white/10 bg-[#09090B] px-3 py-2 text-[#FAFAFA]"
+              />
+            </div>
+          </div>
+
+          <div className="space-y-1.5">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <label className="block font-medium text-slate-200">
+                Đường dẫn âm thanh (audio_url) *
+              </label>
+              <label className="inline-flex cursor-pointer items-center gap-1.5 rounded-lg border border-violet-500/40 bg-violet-500/15 px-2.5 py-1 text-[11px] font-medium text-violet-200 hover:bg-violet-500/25">
+                {uploadingTrackAudio ? (
+                  <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                ) : (
+                  <Upload className="h-3.5 w-3.5" />
+                )}
+                <span>Tải tệp MP3/OGG/WAV (&le;20MB)</span>
+                <input
+                  type="file"
+                  accept="audio/mpeg,audio/mp3,audio/ogg,audio/wav,audio/aac,audio/mp4,audio/webm"
+                  disabled={uploadingTrackAudio}
+                  onChange={(e) => {
+                    void handleUploadTrackAudio(e.target.files?.[0]);
+                    e.target.value = "";
+                  }}
+                  className="hidden"
+                />
+              </label>
+            </div>
+            <input
+              type="text"
+              required
+              value={trackForm.audio_url}
+              onChange={(e) =>
+                setTrackForm((p) => ({ ...p, audio_url: e.target.value }))
+              }
+              placeholder="https://.../tracks/ten-bai-hat.mp3"
+              className="w-full rounded-xl border border-white/10 bg-[#09090B] px-3 py-2 font-mono text-[#FAFAFA]"
+            />
+          </div>
+
+          <div className="space-y-1.5">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <label className="block font-medium text-slate-200">
+                Ảnh bìa đĩa nhạc (cover_url · tùy chọn)
+              </label>
+              <label className="inline-flex cursor-pointer items-center gap-1.5 rounded-lg border border-white/15 bg-[#09090B] px-2.5 py-1 text-[11px] font-medium text-slate-200 hover:border-white/30">
+                {uploadingTrackCover ? (
+                  <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                ) : (
+                  <Upload className="h-3.5 w-3.5" />
+                )}
+                <span>Tải ảnh bìa</span>
+                <input
+                  type="file"
+                  accept="image/jpeg,image/png,image/webp,image/gif"
+                  disabled={uploadingTrackCover}
+                  onChange={(e) => {
+                    void handleUploadTrackCover(e.target.files?.[0]);
+                    e.target.value = "";
+                  }}
+                  className="hidden"
+                />
+              </label>
+            </div>
+            <input
+              type="text"
+              value={trackForm.cover_url}
+              onChange={(e) =>
+                setTrackForm((p) => ({ ...p, cover_url: e.target.value }))
+              }
+              placeholder="https://... (tùy chọn)"
+              className="w-full rounded-xl border border-white/10 bg-[#09090B] px-3 py-2 font-mono text-[#FAFAFA]"
+            />
+          </div>
+
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div className="flex items-center gap-2">
+              <label className="font-medium text-slate-200">Thứ tự phát:</label>
+              <input
+                type="number"
+                min={0}
+                max={100000}
+                value={trackForm.sort_order}
+                onChange={(e) =>
+                  setTrackForm((p) => ({ ...p, sort_order: e.target.value }))
+                }
+                className="w-24 rounded-xl border border-white/10 bg-[#09090B] px-3 py-1.5 font-mono text-[#FAFAFA]"
+              />
+            </div>
+            <label className="inline-flex items-center gap-2 text-slate-200">
+              <input
+                type="checkbox"
+                checked={trackForm.is_active}
+                onChange={(e) =>
+                  setTrackForm((p) => ({ ...p, is_active: e.target.checked }))
+                }
+              />
+              <span>Kích hoạt phát ngay</span>
+            </label>
+          </div>
+
+          <div className="flex justify-end gap-2 border-t border-white/10 pt-3">
+            <button
+              type="button"
+              onClick={() => setTrackModalOpen(false)}
+              className="rounded-xl border border-white/10 px-4 py-2 text-slate-300"
+            >
+              Hủy
+            </button>
+            <button
+              type="submit"
+              disabled={isPending || uploadingTrackAudio || uploadingTrackCover}
+              className="rounded-xl bg-[#8B5CF6] px-5 py-2 font-semibold text-white hover:brightness-110 disabled:opacity-50"
+            >
+              {isPending ? "Đang lưu..." : "Lưu bài hát"}
+            </button>
+          </div>
+        </form>
+      </AdminDialog>
+
+      <AdminConfirmDialog
+        open={Boolean(deleteTrackTarget)}
+        onClose={() => setDeleteTrackTarget(null)}
+        onConfirm={handleConfirmDeleteTrack}
+        title="Xóa bài hát khỏi danh sách phát"
+        description={
+          deleteTrackTarget ? (
+            <p>
+              Bạn có chắc chắn muốn xóa bài hát{" "}
+              <strong className="text-white">{deleteTrackTarget.title}</strong>? Tệp âm thanh trên bucket <span className="font-mono">music</span> cũng sẽ được dọn sạch tự động.
+            </p>
+          ) : null
+        }
+        confirmLabel="Xóa bài hát"
+        tone="danger"
+        isPending={isPending}
+      />
+
+      {!canTheme && !canMusic && (
         <div className="rounded-2xl border border-white/10 bg-[#121217] p-6 text-xs text-slate-300">
           Tài khoản nhân viên hiện chưa được cấp quyền tùy biến giao diện &amp; nội dung cửa hàng.
         </div>

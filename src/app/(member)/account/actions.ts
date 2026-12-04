@@ -106,7 +106,14 @@ export async function updateProfileAction(
       };
     }
 
-    revalidatePath("/account");
+    try {
+      revalidatePath("/account");
+      revalidatePath("/orders");
+      revalidatePath("/deposit");
+      revalidatePath("/tickets");
+    } catch {
+      // Ignore outside Next.js request context
+    }
 
     return {
       ok: true,
@@ -199,6 +206,10 @@ export async function changePasswordAction(
       };
     }
 
+    await verifierClient.auth
+      .signOut({ scope: "local" })
+      .catch(() => undefined);
+
     const supabase = await tryCreateClient();
     if (!supabase) {
       return {
@@ -219,11 +230,18 @@ export async function changePasswordAction(
       };
     }
 
-    revalidatePath("/account");
+    await supabase.auth.signOut({ scope: "others" }).catch(() => undefined);
+
+    try {
+      revalidatePath("/account");
+    } catch {
+      // Ignore outside Next.js request context
+    }
 
     return {
       ok: true,
-      message: "Đổi mật khẩu tài khoản thành công.",
+      message:
+        "Đổi mật khẩu tài khoản thành công. Các thiết bị khác đã được đăng xuất an toàn.",
     };
   } catch (err) {
     if (err instanceof AuthorizationError) {

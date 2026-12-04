@@ -51,6 +51,17 @@ interface Particle {
   useSecondary: boolean;
 }
 
+function parseHexRgb(colorStr: string): string | null {
+  const clean = colorStr.trim();
+  const hexMatch = /^#([0-9a-f]{6})$/i.exec(clean);
+  if (!hexMatch || !hexMatch[1]) return null;
+  const hex = hexMatch[1];
+  const r = Number.parseInt(hex.slice(0, 2), 16);
+  const g = Number.parseInt(hex.slice(2, 4), 16);
+  const b = Number.parseInt(hex.slice(4, 6), 16);
+  return `${r}, ${g}, ${b}`;
+}
+
 function createGlowSprite(hexColor: string): HTMLCanvasElement | null {
   if (typeof document === "undefined") return null;
   const sprite = document.createElement("canvas");
@@ -59,10 +70,11 @@ function createGlowSprite(hexColor: string): HTMLCanvasElement | null {
   const sCtx = sprite.getContext("2d");
   if (!sCtx) return null;
 
+  const rgb = parseHexRgb(hexColor);
   const grad = sCtx.createRadialGradient(16, 16, 1, 16, 16, 16);
   grad.addColorStop(0, hexColor);
   grad.addColorStop(0.35, hexColor);
-  grad.addColorStop(1, "rgba(0,0,0,0)");
+  grad.addColorStop(1, rgb ? `rgba(${rgb}, 0)` : "rgba(139, 92, 246, 0)");
   sCtx.fillStyle = grad;
   sCtx.fillRect(0, 0, 32, 32);
   return sprite;
@@ -223,6 +235,19 @@ export function NeonParticles() {
     };
 
     const handleResize = () => {
+      const rect = container.getBoundingClientRect();
+      const nextWidth = Math.max(1, Math.floor(rect.width));
+      const nextHeight = Math.max(1, Math.floor(rect.height));
+      if (Math.abs(nextWidth - width) <= 2) {
+        if (Math.abs(nextHeight - height) > 2) {
+          height = nextHeight;
+          const dpr = Math.min(window.devicePixelRatio || 1, 2);
+          canvas.height = Math.floor(height * dpr);
+          canvas.style.height = `${height}px`;
+          ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+        }
+        return;
+      }
       initParticles();
     };
 

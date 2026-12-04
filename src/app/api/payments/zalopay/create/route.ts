@@ -11,6 +11,8 @@ import {
 } from "@/lib/payments/zalopay";
 import { getSiteSettings } from "@/lib/settings/site-settings";
 import { tryCreateAdminClient } from "@/lib/supabase/admin";
+import type { Deposit, Json } from "@/lib/supabase/types";
+import { mapRpcErrorToVietnamese } from "@/lib/utils/errors";
 import { checkRateLimit } from "@/lib/utils/rate-limit";
 import {
   MAX_PENDING_DEPOSITS_PER_USER,
@@ -80,62 +82,113 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ error: firstIssue }, { status: 400 });
     }
 
-    const staleCutoffIso = new Date(
-      Date.now() - ZALOPAY_EXPIRE_GRACE_MS
-    ).toISOString();
-
-    await admin
-      .from("deposits")
-      .update({ status: "expired" })
-      .eq("user_id", ctx.userId)
-      .eq("status", "pending")
-      .lt("expires_at", staleCutoffIso);
-
-    const { count: pendingCount, error: countError } = await admin
-      .from("deposits")
-      .select("id", { count: "exact", head: true })
-      .eq("user_id", ctx.userId)
-      .eq("status", "pending")
-      .gte("expires_at", staleCutoffIso);
-
-    if (countError) {
-      return NextResponse.json(
-        { error: "Không thể kiểm tra giao dịch nạp tiền hiện có." },
-        { status: 500 }
-      );
-    }
-
-    if ((pendingCount ?? 0) >= MAX_PENDING_DEPOSITS_PER_USER) {
-      return NextResponse.json(
-        {
-          error: `Bạn chỉ được giữ tối đa ${MAX_PENDING_DEPOSITS_PER_USER} giao dịch nạp tiền đang chờ thanh toán.`,
-        },
-        { status: 400 }
-      );
-    }
-
     const amount = parsed.data.amount;
     const appTransId = generateAppTransId();
     const expiresAt = new Date(Date.now() + ZALOPAY_DEPOSIT_TTL_MS).toISOString();
+    const rawRecord =
+      rawBody && typeof rawBody === "object" && !Array.isArray(rawBody)
+        ? (rawBody as Record<string, unknown>)
+        : null;
+    const rawCheckoutIntent =
+      rawRecord?.checkoutIntent ?? rawRecord?.checkout_intent ?? null;
+    const checkoutIntent: Json | null =
+      rawCheckoutIntent &&
+      typeof rawCheckoutIntent === "object" &&
+      !Array.isArray(rawCheckoutIntent)
+        ? (rawCheckoutIntent as Json)
+        : null;
 
-    const { data: insertedDeposit, error: insertError } = await admin
-      .from("deposits")
-      .insert({
-        user_id: ctx.userId,
-        provider: ZaloPayProvider.providerId,
-        amount,
-        status: "pending",
-        app_trans_id: appTransId,
-        expires_at: expiresAt,
-      })
-      .select("*")
-      .single();
+    let insertedDeposit: Deposit | null = null;
 
-    if (insertError || !insertedDeposit) {
-      return NextResponse.json(
-        { error: "Không thể tạo bản ghi giao dịch nạp tiền." },
-        { status: 500 }
-      );
+    if (typeof (admin as { rpc?: unknown }).rpc === "function") {
+      const rpcRes = await admin.rpc("create_zalopay_deposit_request", {
+        p_user_id: ctx.userId,
+        p_amount: amount,
+        p_app_trans_id: appTransId,
+        p_ttl_seconds: Math.round(ZALOPAY_DEPOSIT_TTL_MS / 1000),
+        p_grace_seconds: Math.round(ZALOPAY_EXPIRE_GRACE_MS / 1000),
+        p_checkout_intent: checkoutIntent,
+      });
+
+      if (!rpcRes.error && rpcRes.data) {
+        insertedDeposit = rpcRes.data as unknown as Deposit;
+      } else if (rpcRes.error) {
+        const errCode = String((rpcRes.error as { code?: unknown }).code ?? "");
+        const errMsg = `${rpcRes.error.message ?? ""} ${rpcRes.error.details ?? ""}`;
+        const isMissingRpc =
+          errCode === "PGRST202" ||
+          errCode === "42883" ||
+          errMsg.includes("create_zalopay_deposit_request");
+
+        if (!isMissingRpc) {
+          const isBusinessLimit =
+            errMsg.includes("TOO_MANY_PENDING_DEPOSITS") ||
+            errMsg.includes("INVALID_AMOUNT") ||
+            errMsg.includes("ACCOUNT_BANNED");
+          return NextResponse.json(
+            { error: mapRpcErrorToVietnamese(rpcRes.error) },
+            { status: isBusinessLimit ? 400 : 500 }
+          );
+        }
+      }
+    }
+
+    if (!insertedDeposit) {
+      const staleCutoffIso = new Date(
+        Date.now() - ZALOPAY_EXPIRE_GRACE_MS
+      ).toISOString();
+
+      await admin
+        .from("deposits")
+        .update({ status: "expired" })
+        .eq("user_id", ctx.userId)
+        .eq("status", "pending")
+        .lt("expires_at", staleCutoffIso);
+
+      const { count: pendingCount, error: countError } = await admin
+        .from("deposits")
+        .select("id", { count: "exact", head: true })
+        .eq("user_id", ctx.userId)
+        .eq("status", "pending")
+        .gte("expires_at", staleCutoffIso);
+
+      if (countError) {
+        return NextResponse.json(
+          { error: "Không thể kiểm tra giao dịch nạp tiền hiện có." },
+          { status: 500 }
+        );
+      }
+
+      if ((pendingCount ?? 0) >= MAX_PENDING_DEPOSITS_PER_USER) {
+        return NextResponse.json(
+          {
+            error: `Bạn chỉ được giữ tối đa ${MAX_PENDING_DEPOSITS_PER_USER} giao dịch nạp tiền đang chờ thanh toán.`,
+          },
+          { status: 400 }
+        );
+      }
+
+      const { data: legacyInserted, error: insertError } = await admin
+        .from("deposits")
+        .insert({
+          user_id: ctx.userId,
+          provider: ZaloPayProvider.providerId,
+          amount,
+          status: "pending",
+          app_trans_id: appTransId,
+          expires_at: expiresAt,
+          ...(checkoutIntent ? { checkout_intent: checkoutIntent } : {}),
+        })
+        .select("*")
+        .single();
+
+      if (insertError || !legacyInserted) {
+        return NextResponse.json(
+          { error: "Không thể tạo bản ghi giao dịch nạp tiền." },
+          { status: 500 }
+        );
+      }
+      insertedDeposit = legacyInserted;
     }
 
     const siteOrigin = getSiteOrigin();

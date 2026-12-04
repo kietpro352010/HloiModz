@@ -33,7 +33,7 @@ export interface RateLimitResult {
   allowed: boolean;
   remaining: number;
   resetAt: Date;
-  source: "upstash" | "postgres" | "unconfigured";
+  source: "memory" | "upstash" | "postgres" | "unconfigured";
 }
 
 export interface RateLimitStoreRow {
@@ -57,8 +57,111 @@ export interface PostgresRateLimitAdapter {
   ): Promise<boolean>;
 }
 
+interface L1RateLimitEntry {
+  count: number;
+  resetAtMs: number;
+  blocked: boolean;
+}
+
+export const MAX_L1_RATE_LIMIT_KEYS = 2_000;
+const l1RateLimitCache = new Map<string, L1RateLimitEntry>();
+
 let cachedRedis: Redis | null = null;
 const cachedLimiters = new Map<string, Ratelimit>();
+
+export function resetRateLimitL1Cache(): void {
+  l1RateLimitCache.clear();
+}
+
+function getL1Entry(key: string, nowMs: number): L1RateLimitEntry | null {
+  const entry = l1RateLimitCache.get(key);
+  if (!entry) return null;
+  if (nowMs >= entry.resetAtMs) {
+    l1RateLimitCache.delete(key);
+    return null;
+  }
+  // Refresh LRU recency order
+  l1RateLimitCache.delete(key);
+  l1RateLimitCache.set(key, entry);
+  return entry;
+}
+
+function setL1Entry(
+  key: string,
+  entry: L1RateLimitEntry,
+  nowMs: number
+): void {
+  if (l1RateLimitCache.has(key)) {
+    l1RateLimitCache.delete(key);
+  } else if (l1RateLimitCache.size >= MAX_L1_RATE_LIMIT_KEYS) {
+    for (const [k, v] of l1RateLimitCache) {
+      if (nowMs >= v.resetAtMs) {
+        l1RateLimitCache.delete(k);
+      }
+      if (l1RateLimitCache.size < MAX_L1_RATE_LIMIT_KEYS) {
+        break;
+      }
+    }
+    if (l1RateLimitCache.size >= MAX_L1_RATE_LIMIT_KEYS) {
+      const oldestKey = l1RateLimitCache.keys().next().value;
+      if (typeof oldestKey === "string") {
+        l1RateLimitCache.delete(oldestKey);
+      }
+    }
+  }
+  l1RateLimitCache.set(key, entry);
+}
+
+function syncL2ResultToL1(
+  scopedKey: string,
+  preset: RateLimitPreset,
+  result: RateLimitResult,
+  nowMs: number
+): RateLimitResult {
+  const resetAtMs = result.resetAt.getTime();
+  if (Number.isFinite(resetAtMs) && resetAtMs > nowMs) {
+    setL1Entry(
+      scopedKey,
+      {
+        count: Math.max(0, preset.limit - result.remaining),
+        resetAtMs,
+        blocked: !result.allowed,
+      },
+      nowMs
+    );
+  }
+  return result;
+}
+
+function consumeL1FallbackRateLimit(
+  scopedKey: string,
+  preset: RateLimitPreset,
+  nowMs: number
+): RateLimitResult {
+  const existing = getL1Entry(scopedKey, nowMs);
+  const resetAtMs = existing
+    ? existing.resetAtMs
+    : nowMs + preset.windowSeconds * 1000;
+  const nextCount = (existing?.count ?? 0) + 1;
+  const allowed = nextCount <= preset.limit;
+
+  setL1Entry(
+    scopedKey,
+    {
+      count: nextCount,
+      resetAtMs,
+      blocked: !allowed,
+    },
+    nowMs
+  );
+
+  return {
+    allowed,
+    remaining: allowed ? Math.max(0, preset.limit - nextCount) : 0,
+    resetAt: new Date(resetAtMs),
+    source: allowed ? "unconfigured" : "memory",
+  };
+}
 
 function isUpstashConfigured(): boolean {
   return Boolean(
@@ -235,89 +338,175 @@ export async function checkPostgresRateLimit(
   };
 }
 
+/**
+ * Read-only rate-limit inspection (checks L1 blocked cache and Postgres window state
+ * without consuming/incrementing quota). Used before credential checks to block already
+ * locked-out accounts while only incrementing failed attempts on bad credentials.
+ */
+export async function peekRateLimit(
+  presetName: RateLimitPresetName,
+  identifier: string
+): Promise<RateLimitResult> {
+  const preset = RATE_LIMIT_PRESETS[presetName];
+  const scopedKey = `${presetName}:${identifier}`;
+  const nowMs = Date.now();
+  const fallbackReset = new Date(nowMs + preset.windowSeconds * 1000);
+
+  const l1 = getL1Entry(scopedKey, nowMs);
+  if (l1 && (l1.blocked || l1.count >= preset.limit)) {
+    return {
+      allowed: false,
+      remaining: 0,
+      resetAt: new Date(l1.resetAtMs),
+      source: "memory",
+    };
+  }
+
+  const admin = tryCreateAdminClient();
+  if (admin && typeof admin.from === "function") {
+    try {
+      const pgAdapter = createSupabaseRateLimitAdapter(admin);
+      if (pgAdapter) {
+        const row = await pgAdapter.getRow(scopedKey);
+        if (row) {
+          const windowStartMs = new Date(row.window_start).getTime();
+          const windowMs = preset.windowSeconds * 1000;
+          if (Number.isFinite(windowStartMs) && nowMs - windowStartMs < windowMs) {
+            const resetAt = new Date(windowStartMs + windowMs);
+            const allowed = row.count < preset.limit;
+            if (!allowed) {
+              setL1Entry(
+                scopedKey,
+                { count: row.count, resetAtMs: resetAt.getTime(), blocked: true },
+                nowMs
+              );
+            }
+            return {
+              allowed,
+              remaining: Math.max(0, preset.limit - row.count),
+              resetAt,
+              source: "postgres",
+            };
+          }
+        }
+      }
+    } catch {
+      // Fall back to L1 state when read-only probe is unavailable
+    }
+  }
+
+  return {
+    allowed: true,
+    remaining: l1 ? Math.max(0, preset.limit - l1.count) : preset.limit,
+    resetAt: l1 ? new Date(l1.resetAtMs) : fallbackReset,
+    source: l1 ? "memory" : "unconfigured",
+  };
+}
+
 export async function checkRateLimit(
   presetName: RateLimitPresetName,
   identifier: string
 ): Promise<RateLimitResult> {
   const preset = RATE_LIMIT_PRESETS[presetName];
   const scopedKey = `${presetName}:${identifier}`;
-  const fallbackReset = new Date(Date.now() + preset.windowSeconds * 1000);
+  const nowMs = Date.now();
+  const fallbackReset = new Date(nowMs + preset.windowSeconds * 1000);
+
+  // L1 Bounded LRU Fast-Reject Shield (<= 2,000 keys, zero DB/Redis IOPS on flood)
+  const cachedBlocked = getL1Entry(scopedKey, nowMs);
+  if (cachedBlocked?.blocked) {
+    return {
+      allowed: false,
+      remaining: 0,
+      resetAt: new Date(cachedBlocked.resetAtMs),
+      source: "memory",
+    };
+  }
 
   if (isUpstashConfigured()) {
     try {
       const limiter = getUpstashLimiter(preset);
       const res = await limiter.limit(scopedKey);
-      return {
-        allowed: res.success,
-        remaining: res.remaining,
-        resetAt: new Date(res.reset),
-        source: "upstash",
-      };
+      return syncL2ResultToL1(
+        scopedKey,
+        preset,
+        {
+          allowed: res.success,
+          remaining: res.remaining,
+          resetAt: new Date(res.reset),
+          source: "upstash",
+        },
+        nowMs
+      );
     } catch {
-      // Fall through to Postgres fallback if Upstash is temporarily unavailable
+      // Fall through to Postgres / L1 fallback if Upstash is temporarily unavailable
     }
   }
 
   const admin = tryCreateAdminClient();
   if (admin) {
-    try {
-      const { data, error } = await admin.rpc("consume_rate_limit", {
-        p_key: scopedKey,
-        p_limit: preset.limit,
-        p_window_seconds: preset.windowSeconds,
-      });
+    if (typeof admin.rpc === "function") {
+      try {
+        const { data, error } = await admin.rpc("consume_rate_limit", {
+          p_key: scopedKey,
+          p_limit: preset.limit,
+          p_window_seconds: preset.windowSeconds,
+        });
 
-      if (!error && data && typeof data === "object" && !Array.isArray(data)) {
-        const record = data as Record<string, unknown>;
-        if (typeof record.allowed === "boolean") {
-          const remaining =
-            typeof record.remaining === "number" &&
-            Number.isFinite(record.remaining)
-              ? Math.max(0, Math.floor(record.remaining))
-              : record.allowed
-                ? Math.max(0, preset.limit - 1)
-                : 0;
-          const parsedReset =
-            typeof record.reset_at === "string"
-              ? new Date(record.reset_at)
+        if (!error && data && typeof data === "object" && !Array.isArray(data)) {
+          const record = data as Record<string, unknown>;
+          if (typeof record.allowed === "boolean") {
+            const remaining =
+              typeof record.remaining === "number" &&
+              Number.isFinite(record.remaining)
+                ? Math.max(0, Math.floor(record.remaining))
+                : record.allowed
+                  ? Math.max(0, preset.limit - 1)
+                  : 0;
+            const parsedReset =
+              typeof record.reset_at === "string"
+                ? new Date(record.reset_at)
+                : fallbackReset;
+            const resetAt = Number.isFinite(parsedReset.getTime())
+              ? parsedReset
               : fallbackReset;
-          const resetAt = Number.isFinite(parsedReset.getTime())
-            ? parsedReset
-            : fallbackReset;
 
-          return {
-            allowed: record.allowed,
-            remaining,
-            resetAt,
-            source: "postgres",
-          };
+            return syncL2ResultToL1(
+              scopedKey,
+              preset,
+              {
+                allowed: record.allowed,
+                remaining,
+                resetAt,
+                source: "postgres",
+              },
+              nowMs
+            );
+          }
         }
+      } catch {
+        // Fallback to multi-query adapter if RPC is unavailable
       }
-    } catch {
-      // Fallback to multi-query adapter if RPC is unavailable
     }
 
-    const pgAdapter = createSupabaseRateLimitAdapter(admin);
-    if (pgAdapter) {
-      try {
-        return await checkPostgresRateLimit(pgAdapter, scopedKey, preset);
-      } catch {
-        return {
-          allowed: true,
-          remaining: preset.limit,
-          resetAt: fallbackReset,
-          source: "unconfigured",
-        };
+    if (typeof admin.from === "function") {
+      const pgAdapter = createSupabaseRateLimitAdapter(admin);
+      if (pgAdapter) {
+        try {
+          const pgRes = await checkPostgresRateLimit(
+            pgAdapter,
+            scopedKey,
+            preset
+          );
+          return syncL2ResultToL1(scopedKey, preset, pgRes, nowMs);
+        } catch {
+          return consumeL1FallbackRateLimit(scopedKey, preset, nowMs);
+        }
       }
     }
   }
 
-  return {
-    allowed: true,
-    remaining: preset.limit,
-    resetAt: fallbackReset,
-    source: "unconfigured",
-  };
+  return consumeL1FallbackRateLimit(scopedKey, preset, nowMs);
 }
 
 export async function getClientIp(): Promise<string> {

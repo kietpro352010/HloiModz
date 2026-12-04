@@ -1,6 +1,10 @@
 import { createClient } from "@supabase/supabase-js";
 import type { MetadataRoute } from "next";
 import { cacheLife, cacheTag } from "next/cache";
+import {
+  CATALOG_CACHE_TAG,
+  CATALOG_SITEMAP_TAG,
+} from "@/lib/catalog/store-catalog";
 import { getSiteBaseUrl } from "@/lib/seo/site-url";
 import type { Database } from "@/lib/supabase/types";
 import { getPublicSupabaseEnv } from "@/lib/supabase/url";
@@ -8,6 +12,11 @@ import { getPublicSupabaseEnv } from "@/lib/supabase/url";
 interface SitemapProductRow {
   slug: string;
   updated_at: string;
+}
+
+interface SitemapCategoryRow {
+  slug: string;
+  created_at: string;
 }
 
 const STATIC_PUBLIC_ROUTES: {
@@ -23,19 +32,17 @@ const STATIC_PUBLIC_ROUTES: {
   { path: "/refund-policy", changeFrequency: "monthly", priority: 0.4 },
 ];
 
-/**
- * Truy vấn nhẹ danh sách slug sản phẩm công khai qua Supabase client không dùng cookie
- * và gắn cache tag "catalog" để tự làm mới khi Admin cập nhật sản phẩm.
- */
-async function getPublicProductSitemapRows(): Promise<SitemapProductRow[]> {
+async function getPublicSitemapSnapshot(): Promise<{
+  products: SitemapProductRow[];
+  categories: SitemapCategoryRow[];
+}> {
   "use cache";
-  cacheTag("catalog");
+  cacheTag(CATALOG_CACHE_TAG, CATALOG_SITEMAP_TAG);
   cacheLife("hours");
 
   const env = getPublicSupabaseEnv();
-
   if (!env) {
-    return [];
+    return { products: [], categories: [] };
   }
 
   try {
@@ -46,21 +53,31 @@ async function getPublicProductSitemapRows(): Promise<SitemapProductRow[]> {
       },
     });
 
-    const { data, error } = await supabase
-      .from("products_public")
-      .select("slug, updated_at")
-      .eq("is_visible", true)
-      .in("product_mode", ["paid_manual", "paid_auto", "service"])
-      .order("updated_at", { ascending: false })
-      .limit(1000);
+    const [productsRes, categoriesRes] = await Promise.all([
+      supabase
+        .from("products_public")
+        .select("slug, updated_at")
+        .eq("is_visible", true)
+        .order("updated_at", { ascending: false })
+        .limit(1000),
+      supabase
+        .from("categories")
+        .select("slug, created_at")
+        .eq("is_visible", true)
+        .order("sort_order", { ascending: true })
+        .limit(100),
+    ]);
 
-    if (error || !data) {
-      return [];
-    }
-
-    return data.filter((row) => row.slug.trim().length > 0);
+    return {
+      products: (productsRes.data ?? []).filter(
+        (row) => row.slug.trim().length > 0
+      ),
+      categories: (categoriesRes.data ?? []).filter(
+        (row) => row.slug.trim().length > 0
+      ),
+    };
   } catch {
-    return [];
+    return { products: [], categories: [] };
   }
 }
 
@@ -75,13 +92,21 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     })
   );
 
-  const productRows = await getPublicProductSitemapRows();
-  const productEntries: MetadataRoute.Sitemap = productRows.map((product) => ({
+  const { products, categories } = await getPublicSitemapSnapshot();
+
+  const categoryEntries: MetadataRoute.Sitemap = categories.map((cat) => ({
+    url: `${baseUrl}/store?category=${encodeURIComponent(cat.slug)}`,
+    lastModified: cat.created_at,
+    changeFrequency: "daily",
+    priority: 0.8,
+  }));
+
+  const productEntries: MetadataRoute.Sitemap = products.map((product) => ({
     url: `${baseUrl}/store/${encodeURIComponent(product.slug)}`,
     lastModified: product.updated_at,
     changeFrequency: "daily",
     priority: 0.7,
   }));
 
-  return [...staticEntries, ...productEntries];
+  return [...staticEntries, ...categoryEntries, ...productEntries];
 }

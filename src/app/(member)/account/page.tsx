@@ -7,12 +7,20 @@ import {
   UserCheck,
   Wallet,
 } from "lucide-react";
+import type { Metadata } from "next";
 import Link from "next/link";
 import { Suspense } from "react";
 import { logoutAction } from "@/app/(auth)/actions";
+import { AccountProfileForm } from "@/components/member/AccountProfileForm";
 import { ChangePasswordForm } from "@/components/member/ChangePasswordForm";
 import { PageSectionSkeleton } from "@/components/shared/PageSectionSkeleton";
 import { requireUserOrRedirect } from "@/lib/auth/guards";
+
+export const metadata: Metadata = {
+  title: "Tài khoản & Bảo mật",
+  description:
+    "Quản lý thông tin hồ sơ hiển thị, theo dõi số dư ví và cập nhật mật khẩu bảo mật.",
+};
 
 const ROLE_LABELS: Record<string, string> = {
   member: "Thành viên",
@@ -20,8 +28,15 @@ const ROLE_LABELS: Record<string, string> = {
   admin: "Quản trị viên",
 };
 
+const VN_JOIN_DATE_FORMATTER = new Intl.DateTimeFormat("vi-VN", {
+  dateStyle: "medium",
+  timeZone: "Asia/Ho_Chi_Minh",
+});
+
 async function AccountContent() {
   const ctx = await requireUserOrRedirect("/account");
+  const bonusBalance = ctx.profile.bonus_balance ?? 0;
+  const withdrawableCash = Math.max(0, ctx.profile.balance - bonusBalance);
 
   return (
     <div className="space-y-6">
@@ -29,7 +44,10 @@ async function AccountContent() {
         <div className="flex flex-wrap items-center justify-between gap-4 border-b border-white/10 pb-6">
           <div className="flex items-center gap-4">
             <div className="flex h-12 w-12 items-center justify-center rounded-2xl border border-[var(--accent-primary)]/30 bg-[var(--accent-primary)]/15">
-              <UserCheck className="h-6 w-6 text-[var(--accent-primary)]" aria-hidden="true" />
+              <UserCheck
+                className="h-6 w-6 text-[var(--accent-text,var(--accent-primary))]"
+                aria-hidden="true"
+              />
             </div>
 
             <div>
@@ -37,7 +55,9 @@ async function AccountContent() {
                 @{ctx.username}
               </h1>
               <p className="text-xs text-slate-400">
-                Tên đăng nhập duy nhất định danh tài khoản của bạn
+                {ctx.profile.full_name?.trim()
+                  ? `${ctx.profile.full_name} · Tên đăng nhập định danh duy nhất`
+                  : "Tên đăng nhập duy nhất định danh tài khoản của bạn"}
               </p>
             </div>
           </div>
@@ -45,7 +65,7 @@ async function AccountContent() {
           <form action={logoutAction}>
             <button
               type="submit"
-              className="inline-flex items-center gap-2 rounded-xl border border-white/10 bg-[var(--bg-primary)] px-3.5 py-2 text-xs font-medium text-slate-200 transition hover:border-red-500/40 hover:text-red-300"
+              className="inline-flex min-h-10 items-center gap-2 rounded-xl border border-white/10 bg-[var(--bg-primary)] px-3.5 py-2 text-xs font-medium text-slate-200 transition hover:border-red-500/40 hover:text-red-300"
             >
               <LogOut className="h-4 w-4" aria-hidden="true" />
               <span>Đăng xuất</span>
@@ -55,16 +75,24 @@ async function AccountContent() {
 
         <div className="mt-6 grid gap-4 sm:grid-cols-3">
           <div className="rounded-xl border border-white/10 bg-[var(--bg-primary)] p-4">
-            <p className="text-xs text-slate-400">Số dư ví khả dụng</p>
-            <p className="mt-1 font-mono text-lg font-bold text-[var(--accent-primary)] tabular-nums">
+            <p className="text-xs text-slate-400">Tổng số dư ví khả dụng</p>
+            <p className="mt-1 font-mono text-lg font-bold text-[var(--accent-text,var(--accent-primary))] tabular-nums">
               {ctx.profile.balance.toLocaleString("vi-VN")} ₫
             </p>
+            {bonusBalance > 0 && (
+              <p className="mt-1 text-[11px] text-slate-400 tabular-nums">
+                Tiền nạp: {withdrawableCash.toLocaleString("vi-VN")} ₫ · Thưởng:{" "}
+                <span className="text-emerald-300">
+                  {bonusBalance.toLocaleString("vi-VN")} ₫
+                </span>
+              </p>
+            )}
             <Link
               href="/deposit"
-              className="mt-2 inline-flex items-center gap-1.5 text-xs font-medium text-blue-400 hover:text-blue-300"
+              className="mt-2 inline-flex items-center gap-1.5 text-xs font-medium text-cyan-300 hover:text-cyan-200"
             >
               <Wallet className="h-3.5 w-3.5" aria-hidden="true" />
-              <span>Ví &amp; Nạp tiền</span>
+              <span>Ví, Nạp &amp; Rút tiền</span>
             </Link>
           </div>
 
@@ -75,10 +103,7 @@ async function AccountContent() {
             </p>
             <p className="mt-2 text-xs text-slate-400">
               Tham gia:{" "}
-              {new Intl.DateTimeFormat("vi-VN", {
-                dateStyle: "medium",
-                timeZone: "Asia/Ho_Chi_Minh",
-              }).format(new Date(ctx.profile.created_at))}
+              {VN_JOIN_DATE_FORMATTER.format(new Date(ctx.profile.created_at))}
             </p>
           </div>
 
@@ -122,6 +147,25 @@ async function AccountContent() {
       </section>
 
       <section
+        id="profile-info"
+        className="scroll-mt-8 rounded-2xl border border-white/10 bg-[var(--bg-secondary)] p-6 sm:p-8"
+      >
+        <div className="mb-5">
+          <h2 className="text-lg font-bold text-[var(--text-primary)]">
+            Thông tin hồ sơ hiển thị
+          </h2>
+          <p className="mt-1 text-xs text-slate-400">
+            Cập nhật họ tên hiển thị và ảnh đại diện cá nhân trên cổng thành viên.
+          </p>
+        </div>
+
+        <AccountProfileForm
+          initialFullName={ctx.profile.full_name ?? ""}
+          initialAvatarUrl={ctx.profile.avatar_url ?? null}
+        />
+      </section>
+
+      <section
         id="change-password"
         className="scroll-mt-8 rounded-2xl border border-white/10 bg-[var(--bg-secondary)] p-6 sm:p-8"
       >
@@ -130,7 +174,7 @@ async function AccountContent() {
             Đổi mật khẩu tài khoản
           </h2>
           <p className="mt-1 text-xs text-slate-400">
-            Mật khẩu mới trên 6 ký tự, gồm ít nhất 1 chữ cái và 1 chữ số (có phân biệt chữ hoa và ký tự đặc biệt).
+            Mật khẩu mới trên 6 ký tự, gồm ít nhất 1 chữ cái và 1 chữ số. Khi đổi mật khẩu thành công, các phiên đăng nhập trên thiết bị khác sẽ tự động được đăng xuất để bảo vệ tài khoản.
           </p>
         </div>
 

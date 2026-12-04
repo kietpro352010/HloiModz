@@ -1,6 +1,11 @@
 import type { NextConfig } from "next";
 
 const isDev = process.env.NODE_ENV === "development";
+const enableProdHttpsHardening =
+  (process.env.RENDER === "true" ||
+    process.env.VERCEL === "1" ||
+    process.env.ENABLE_HTTPS_HEADERS === "true") &&
+  process.env.DISABLE_HSTS !== "true";
 const devLocalSupabaseOrigin = isDev
   ? " http://127.0.0.1:54321 http://localhost:54321"
   : "";
@@ -10,7 +15,7 @@ const cspDirectives = [
   `script-src 'self' 'unsafe-inline' https://challenges.cloudflare.com${isDev ? " 'unsafe-eval'" : ""}`,
   "style-src 'self' 'unsafe-inline'",
   `img-src 'self' blob: data: https:${devLocalSupabaseOrigin}`,
-  `media-src 'self' blob: https://*.supabase.co${devLocalSupabaseOrigin}`,
+  `media-src 'self' blob: https:${devLocalSupabaseOrigin}`,
   "font-src 'self' data:",
   `connect-src 'self' https://*.supabase.co wss://*.supabase.co https://challenges.cloudflare.com${devLocalSupabaseOrigin}`,
   "frame-src https://challenges.cloudflare.com",
@@ -18,19 +23,21 @@ const cspDirectives = [
   "base-uri 'self'",
   "form-action 'self'",
   "frame-ancestors 'none'",
-  ...(process.env.VERCEL === "1" || process.env.RENDER === "true"
-    ? ["upgrade-insecure-requests"]
-    : []),
+  ...(enableProdHttpsHardening ? ["upgrade-insecure-requests"] : []),
 ];
 
 const nextConfig: NextConfig = {
+  output: "standalone",
   compress: true,
   poweredByHeader: false,
   allowedDevOrigins: ["127.0.0.1", "localhost"],
   cacheComponents: true,
   partialPrefetching: true,
   experimental: {
-    cpus: 2,
+    cpus: 1,
+    serverActions: {
+      bodySizeLimit: "6mb",
+    },
   },
   turbopack: {
     rules: {
@@ -138,7 +145,7 @@ const nextConfig: NextConfig = {
             key: "X-DNS-Prefetch-Control",
             value: "on",
           },
-          ...(process.env.VERCEL === "1" || process.env.RENDER === "true"
+          ...(enableProdHttpsHardening
             ? [
                 {
                   key: "Strict-Transport-Security",

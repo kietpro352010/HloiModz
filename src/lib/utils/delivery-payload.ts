@@ -14,13 +14,22 @@ export type SingleDeliveredItem =
   | { kind: "file"; value: string; fileName: string }
   | { kind: "text"; value: string };
 
+export const MAX_DELIVERY_IMAGES = 8;
+export const MAX_DELIVERY_FILES = 4;
+export const MAX_DELIVERY_STORAGE_CHARS = 4000;
+export const MAX_DELIVERY_TEXT_CHARS = 3000;
+
 const MARKER_PREFIX = "[[HLOI_ATTACHMENTS_V1:";
 const MARKER_SUFFIX = "]]";
 const MARKER_REGEX = /\n?\[\[HLOI_ATTACHMENTS_V1:(\{[\s\S]*?\})\]\]\s*$/;
-const FILE_LINE_REGEX = /^\[FILE:([^\]]+)\]\((https?:\/\/[^\s)]+|\/[^\s)]+)\)$/i;
-const IMAGE_URL_EXT_REGEX = /\.(png|jpe?g|webp|gif)(?:\?.*)?$/i;
-const FILE_URL_EXT_REGEX = /\.(zip|rar|7z|pdf|txt|csv|json|cfg|ini|lua|apk|ipa|exe|dll|bin)(?:\?.*)?$/i;
+const FILE_LINE_REGEX = /^\[FILE:([^\]]+)\]\((https:\/\/[^\s)]+|http:\/\/(?:127\.0\.0\.1|localhost):54321\/[^\s)]+|\/[^\s)]+)\)$/i;
+const IMAGE_URL_EXT_REGEX = /\.(png|jpe?g|webp|gif)(?:[?#].*)?$/i;
+const FILE_URL_EXT_REGEX = /\.(zip|rar|7z|pdf|txt|csv|json|cfg|ini|lua|apk|ipa|exe|dll|bin)(?:[?#].*)?$/i;
 
+/**
+ * Validates that a delivery asset URL uses HTTPS or a safe root-relative path
+ * (blocks external `http://` Mixed Content; allows local Supabase `:54321` only in non-production).
+ */
 export function isSafeDeliveryAssetUrl(
   raw: string | null | undefined
 ): raw is string {
@@ -30,7 +39,17 @@ export function isSafeDeliveryAssetUrl(
   if (trimmed.startsWith("/") && !trimmed.startsWith("//")) return true;
   try {
     const parsed = new URL(trimmed);
-    return parsed.protocol === "https:" || parsed.protocol === "http:";
+    if (parsed.username || parsed.password) return false;
+    if (parsed.protocol === "https:") return true;
+    if (
+      process.env.NODE_ENV !== "production" &&
+      parsed.protocol === "http:" &&
+      (parsed.hostname === "127.0.0.1" || parsed.hostname === "localhost") &&
+      parsed.port === "54321"
+    ) {
+      return true;
+    }
+    return false;
   } catch {
     return false;
   }
@@ -41,6 +60,10 @@ export function extractFileNameFromUrl(url: string): string {
     const clean = url.startsWith("/")
       ? new URL(url, "https://local.invalid")
       : new URL(url);
+    const downloadParam = clean.searchParams.get("download")?.trim();
+    if (downloadParam) {
+      return downloadParam.slice(0, 80) || "tep-dinh-kem";
+    }
     const segment = clean.pathname.split("/").filter(Boolean).pop() ?? "tep-dinh-kem";
     const decoded = decodeURIComponent(segment).trim();
     return decoded.slice(0, 80) || "tep-dinh-kem";
@@ -56,19 +79,13 @@ export function formatFileLineToken(url: string, name?: string): string {
   return `[FILE:${safeName}](${url.trim()})`;
 }
 
-/**
- * Serialize plain text + optional images/files into <= 4000 char storage text
- * compatible with `orders.admin_delivery_note` and `products.free_public_code`.
- */
-export function encodeStructuredDeliveryPayload(input: {
-  text?: string | null;
+function sanitizeImagesAndFiles(input: {
   images?: string[];
   files?: Array<{ url: string; name?: string }>;
-}): string {
-  const cleanText = (input.text ?? "").trim().slice(0, 3000);
+}): { cleanImages: string[]; cleanFiles: DeliveredFileItem[] } {
   const cleanImages = Array.from(
     new Set((input.images ?? []).map((u) => u.trim()).filter(isSafeDeliveryAssetUrl))
-  ).slice(0, 6);
+  ).slice(0, MAX_DELIVERY_IMAGES);
 
   const cleanFiles: DeliveredFileItem[] = [];
   const seenFileUrls = new Set<string>();
@@ -78,11 +95,29 @@ export function encodeStructuredDeliveryPayload(input: {
     seenFileUrls.add(url);
     const name = (item.name?.trim() || extractFileNameFromUrl(url)).slice(0, 80);
     cleanFiles.push({ url, name });
-    if (cleanFiles.length >= 4) break;
+    if (cleanFiles.length >= MAX_DELIVERY_FILES) break;
   }
 
+  return { cleanImages, cleanFiles };
+}
+
+export function validateStructuredDeliveryPayload(input: {
+  text?: string | null;
+  images?: string[];
+  files?: Array<{ url: string; name?: string }>;
+}): { ok: true; maxTextBudget: number } | { ok: false; error: string; maxTextBudget: number } {
+  const rawText = (input.text ?? "").trim();
+  const { cleanImages, cleanFiles } = sanitizeImagesAndFiles(input);
+
   if (cleanImages.length === 0 && cleanFiles.length === 0) {
-    return cleanText;
+    if (rawText.length > MAX_DELIVERY_TEXT_CHARS) {
+      return {
+        ok: false,
+        maxTextBudget: MAX_DELIVERY_TEXT_CHARS,
+        error: `Nội dung chữ bàn giao tối đa ${MAX_DELIVERY_TEXT_CHARS.toLocaleString("vi-VN")} ký tự (hiện tại ${rawText.length.toLocaleString("vi-VN")}). Vui lòng rút gọn hoặc đính kèm tệp .TXT.`,
+      };
+    }
+    return { ok: true, maxTextBudget: MAX_DELIVERY_TEXT_CHARS };
   }
 
   const metaJson = JSON.stringify({
@@ -90,9 +125,68 @@ export function encodeStructuredDeliveryPayload(input: {
     files: cleanFiles,
   });
   const marker = `${MARKER_PREFIX}${metaJson}${MARKER_SUFFIX}`;
-  const maxTextBudget = Math.max(0, 4000 - marker.length - 1);
-  const trimmedText = cleanText.slice(0, maxTextBudget);
-  return trimmedText ? `${trimmedText}\n${marker}` : marker;
+  const maxTextBudget = Math.min(
+    MAX_DELIVERY_TEXT_CHARS,
+    Math.max(0, MAX_DELIVERY_STORAGE_CHARS - marker.length - 1)
+  );
+
+  if (rawText.length > maxTextBudget) {
+    return {
+      ok: false,
+      maxTextBudget,
+      error: `Nội dung chữ bàn giao vượt hạn mức lưu trữ khi đính kèm ${cleanImages.length} ảnh / ${cleanFiles.length} tệp (${rawText.length}/${maxTextBudget} ký tự). Vui lòng rút gọn hoặc tải lên thành tệp .TXT.`,
+    };
+  }
+
+  return { ok: true, maxTextBudget };
+}
+
+/**
+ * Serialize plain text + optional images (<= 8) / files (<= 4) into storage text
+ * compatible with `orders.admin_delivery_note` and `products.free_public_code`.
+ * Throws a clear Vietnamese Error instead of silently truncating delivered credentials.
+ */
+export function encodeStructuredDeliveryPayload(input: {
+  text?: string | null;
+  images?: string[];
+  files?: Array<{ url: string; name?: string }>;
+  allowSignedUrlOverflow?: boolean;
+}): string {
+  const rawText = (input.text ?? "").trim();
+  const { cleanImages, cleanFiles } = sanitizeImagesAndFiles(input);
+
+  if (cleanImages.length === 0 && cleanFiles.length === 0) {
+    if (!input.allowSignedUrlOverflow && rawText.length > MAX_DELIVERY_TEXT_CHARS) {
+      throw new Error(
+        `Nội dung chữ bàn giao tối đa ${MAX_DELIVERY_TEXT_CHARS.toLocaleString("vi-VN")} ký tự. Vui lòng rút gọn hoặc đính kèm tệp .TXT.`
+      );
+    }
+    return input.allowSignedUrlOverflow
+      ? rawText
+      : rawText.slice(0, MAX_DELIVERY_TEXT_CHARS);
+  }
+
+  const metaJson = JSON.stringify({
+    images: cleanImages,
+    files: cleanFiles,
+  });
+  const marker = `${MARKER_PREFIX}${metaJson}${MARKER_SUFFIX}`;
+
+  if (input.allowSignedUrlOverflow) {
+    return rawText ? `${rawText}\n${marker}` : marker;
+  }
+
+  const maxTextBudget = Math.min(
+    MAX_DELIVERY_TEXT_CHARS,
+    Math.max(0, MAX_DELIVERY_STORAGE_CHARS - marker.length - 1)
+  );
+  if (rawText.length > maxTextBudget) {
+    throw new Error(
+      `Nội dung chữ bàn giao vượt quá giới hạn (${rawText.length}/${maxTextBudget} ký tự khi đính kèm ảnh/tệp). Vui lòng rút gọn hoặc đính kèm thành tệp .TXT.`
+    );
+  }
+
+  return rawText ? `${rawText}\n${marker}` : marker;
 }
 
 /**
@@ -114,7 +208,7 @@ export function summarizeDeliveryNoteForPreview(
 }
 
 /**
- * Parse text + image URLs + file attachments from `admin_delivery_note` / `free_public_code`.
+ * Parse text + image URLs (up to 8) + file attachments (up to 4) from `admin_delivery_note` / `free_public_code`.
  */
 export function parseStructuredDeliveryPayload(
   raw: string | null | undefined
@@ -143,7 +237,7 @@ export function parseStructuredDeliveryPayload(
         if (typeof img === "string" && isSafeDeliveryAssetUrl(img) && !images.includes(img.trim())) {
           images.push(img.trim());
         }
-        if (images.length >= 6) break;
+        if (images.length >= MAX_DELIVERY_IMAGES) break;
       }
     }
     if (Array.isArray(parsed.files)) {
@@ -159,7 +253,7 @@ export function parseStructuredDeliveryPayload(
             });
           }
         }
-        if (files.length >= 4) break;
+        if (files.length >= MAX_DELIVERY_FILES) break;
       }
     }
   } catch {
@@ -190,11 +284,7 @@ export function classifySingleDeliveredItem(rawLine: string): SingleDeliveredIte
     };
   }
 
-  if (
-    (trimmed.startsWith("https://") || trimmed.startsWith("http://")) &&
-    !/\s/.test(trimmed) &&
-    isSafeDeliveryAssetUrl(trimmed)
-  ) {
+  if (!/\s/.test(trimmed) && isSafeDeliveryAssetUrl(trimmed)) {
     if (IMAGE_URL_EXT_REGEX.test(trimmed)) {
       return { kind: "image", value: trimmed };
     }

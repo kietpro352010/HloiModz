@@ -556,6 +556,19 @@ export const DEFAULT_FAQ_ITEMS: z.infer<typeof FaqItemSchema>[] = [
   },
 ];
 
+export const TopupBonusTierSchema = z.object({
+  min_amount: z
+    .number({ error: "Mức nạp tối thiểu phải là số nguyên VND." })
+    .int("Mức nạp tối thiểu phải là số nguyên VND.")
+    .min(10_000, "Mức nạp tối thiểu từ 10.000 ₫.")
+    .max(100_000_000, "Mức nạp tối đa 100.000.000 ₫."),
+  bonus_percent: z
+    .number({ error: "Phần trăm thưởng nạp phải là số nguyên." })
+    .int("Phần trăm thưởng nạp phải là số nguyên.")
+    .min(1, "Phần trăm thưởng nạp từ 1%.")
+    .max(100, "Phần trăm thưởng nạp tối đa 100%."),
+});
+
 export const SiteSettingsSchema = z
   .object({
     store_name: z.string().trim().min(1, "Tên cửa hàng không được trống.").max(80),
@@ -567,6 +580,8 @@ export const SiteSettingsSchema = z
     maintenance_message: z.string().trim().min(1).max(500),
     deposit_min_vnd: z.number().int().min(1000).max(50_000_000),
     deposit_max_vnd: z.number().int().min(1000).max(100_000_000),
+    topup_bonus_tiers: z.array(TopupBonusTierSchema).max(6).optional().default([]),
+    vip_tiers_enabled: z.boolean().optional().default(false),
     theme: ThemeSettingsSchema,
     announcement: AnnouncementSettingsSchema.default(DEFAULT_ANNOUNCEMENT_SETTINGS),
     global_announcement: GlobalAnnouncementSchema.default(
@@ -606,6 +621,7 @@ export type TrustItem = z.infer<typeof TrustItemSchema>;
 export type HowItWorksStep = z.infer<typeof HowItWorksStepSchema>;
 export type StorefrontContent = z.infer<typeof StorefrontContentSchema>;
 export type FooterSettings = z.infer<typeof FooterSettingsSchema>;
+export type TopupBonusTier = z.infer<typeof TopupBonusTierSchema>;
 
 export const DEFAULT_TERMS_MD = `## 1. Phạm vi áp dụng & Phân loại dịch vụ
 Trang web **HLoi Mods** cung cấp nền tảng phân phối License Key bản quyền, công cụ hỗ trợ tối ưu máy tính và gói dịch vụ kỹ thuật số. Khi đăng ký tài khoản hoặc tạo đơn hàng, khách hàng xác nhận đã đọc, hiểu và đồng ý tuân thủ toàn bộ điều khoản dưới đây.
@@ -699,6 +715,8 @@ export const DEFAULT_SITE_SETTINGS: SiteSettings = {
     "Hệ thống đang bảo trì định kỳ. Vui lòng quay lại sau ít phút.",
   deposit_min_vnd: 10000,
   deposit_max_vnd: 10000000,
+  topup_bonus_tiers: [],
+  vip_tiers_enabled: false,
   theme: {
     bg_primary: "#09090B",
     bg_secondary: "#121217",
@@ -1124,6 +1142,34 @@ export function parseSiteSettingsWithFallback(raw: unknown): SiteSettings {
   const parsed = SiteSettingsSchema.safeParse(raw);
   if (parsed.success) {
     return upgradeLegacyDefaultSettings(parsed.data);
+  }
+
+  const rawRecord = raw as Record<string, unknown>;
+  const mergedCandidate: Record<string, unknown> = {
+    ...DEFAULT_SITE_SETTINGS,
+  };
+  for (const [key, value] of Object.entries(rawRecord)) {
+    const baseVal = (DEFAULT_SITE_SETTINGS as Record<string, unknown>)[key];
+    if (
+      value &&
+      typeof value === "object" &&
+      !Array.isArray(value) &&
+      baseVal &&
+      typeof baseVal === "object" &&
+      !Array.isArray(baseVal)
+    ) {
+      mergedCandidate[key] = {
+        ...(baseVal as Record<string, unknown>),
+        ...(value as Record<string, unknown>),
+      };
+    } else if (value !== undefined) {
+      mergedCandidate[key] = value;
+    }
+  }
+
+  const mergedParsed = SiteSettingsSchema.safeParse(mergedCandidate);
+  if (mergedParsed.success) {
+    return upgradeLegacyDefaultSettings(mergedParsed.data);
   }
 
   return DEFAULT_SITE_SETTINGS;

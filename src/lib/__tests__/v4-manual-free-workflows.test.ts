@@ -409,18 +409,13 @@ describe("v4 Workflows — Manual Orders, Manual Bank Deposits, Free/Bypass Mode
                   }),
                 }),
               }),
-              upsert: vi.fn(async (row: { data: typeof storedSettings }) => {
-                storedSettings = row.data;
-                return { error: null };
-              }),
-            };
-          }
-          if (table === "admin_audit_logs") {
-            return {
-              insert: vi.fn().mockResolvedValue({ error: null }),
             };
           }
           throw new Error(`Unexpected table: ${table}`);
+        }),
+        rpc: vi.fn(async (_fn: string, args: { p_patch: Partial<typeof storedSettings> }) => {
+          storedSettings = { ...storedSettings, ...args.p_patch };
+          return { data: { data: storedSettings }, error: null };
         }),
       };
 
@@ -591,18 +586,13 @@ describe("v4 Workflows — Manual Orders, Manual Bank Deposits, Free/Bypass Mode
                   }),
                 }),
               }),
-              upsert: vi.fn(async (row: { data: typeof storedSettings }) => {
-                storedSettings = row.data;
-                return { error: null };
-              }),
-            };
-          }
-          if (table === "admin_audit_logs") {
-            return {
-              insert: vi.fn().mockResolvedValue({ error: null }),
             };
           }
           throw new Error(`Unexpected table: ${table}`);
+        }),
+        rpc: vi.fn(async (_fn: string, args: { p_patch: Partial<typeof storedSettings> }) => {
+          storedSettings = { ...storedSettings, ...args.p_patch };
+          return { data: { data: storedSettings }, error: null };
         }),
       };
 

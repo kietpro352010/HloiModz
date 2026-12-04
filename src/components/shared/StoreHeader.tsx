@@ -1,6 +1,7 @@
 "use client";
 
 import {
+  Heart,
   HelpCircle,
   Home,
   LayoutDashboard,
@@ -24,6 +25,7 @@ import { useState, type ReactNode } from "react";
 import { GlidingPillIndicator } from "@/components/motion/MotionPrimitives";
 import { AccountDropdownMenu } from "@/components/shared/AccountDropdownMenu";
 import { useCartItemCount } from "@/lib/store/cart";
+import { useSavedProducts } from "@/lib/store/wishlist";
 
 export interface StoreHeaderProps {
   storeName: string;
@@ -90,6 +92,8 @@ export function StoreHeader({
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const pathname = usePathname();
   const cartCount = useCartItemCount();
+  const savedProducts = useSavedProducts();
+  const savedCount = savedProducts.length;
   const safeLogoUrl = isSafeLogoUrl(logoUrl) ? logoUrl : null;
 
   const isNavItemActive = (href: string) => {
@@ -99,9 +103,13 @@ export function StoreHeader({
     return pathname === href || pathname.startsWith(`${href}/`);
   };
 
-  function handleOpenCommandPalette() {
+  function handleOpenCommandPalette(section?: "saved") {
     if (typeof window === "undefined") return;
-    window.dispatchEvent(new Event("hloi:open-command-palette"));
+    window.dispatchEvent(
+      new CustomEvent("hloi:open-command-palette", {
+        detail: section ? { section } : undefined,
+      })
+    );
   }
 
   function handleOpenGlobalBroadcast() {
@@ -113,16 +121,16 @@ export function StoreHeader({
     <header className="sticky top-0 z-30 border-b border-white/[0.08] bg-[var(--bg-primary)]/95 backdrop-blur-md print:hidden">
       <a
         href="#main-content"
-        className="visually-hidden fixed top-3 left-3 z-50 rounded-xl bg-[var(--accent-primary)] px-4 py-2 text-xs font-semibold text-white shadow-lg"
+        className="visually-hidden fixed top-3 left-3 z-50 rounded-xl bg-[var(--accent-solid)] px-4 py-2 text-xs font-semibold text-white shadow-lg"
       >
         Chuyển tới nội dung chính
       </a>
 
-      <div className="mx-auto flex h-16 max-w-7xl items-center justify-between gap-1.5 px-2.5 sm:gap-4 sm:px-6">
-        <div className="flex min-w-0 items-center gap-2.5 lg:gap-5">
+      <div className="mx-auto flex h-16 max-w-7xl items-center justify-between gap-2 px-3 sm:gap-4 sm:px-6">
+        <div className="flex min-w-0 flex-1 items-center gap-2.5 lg:gap-5">
           <Link
             href="/"
-            className="inline-flex min-h-11 shrink-0 whitespace-nowrap items-center gap-1.5 rounded-lg py-1 text-sm font-bold tracking-tight text-[var(--text-primary)] transition-colors hover:text-white sm:gap-2.5"
+            className="inline-flex min-h-10 min-w-0 items-center gap-1.5 rounded-lg py-1 text-sm font-bold tracking-tight text-[var(--text-primary)] transition-colors hover:text-white sm:gap-2.5"
           >
             {safeLogoUrl ? (
               <span className="relative flex h-7 w-7 shrink-0 overflow-hidden rounded-lg border border-white/[0.1] bg-[var(--bg-secondary)] sm:h-8 sm:w-8">
@@ -139,7 +147,7 @@ export function StoreHeader({
                 <ShieldCheck className="h-4 w-4 text-[var(--accent-text)]" aria-hidden="true" />
               </span>
             )}
-            <span className="max-w-[130px] truncate text-[14px] font-bold sm:max-w-[220px] sm:text-[15px]">
+            <span className="truncate text-[14px] font-bold sm:max-w-[220px] sm:text-[15px]">
               {storeName}
             </span>
           </Link>
@@ -197,9 +205,9 @@ export function StoreHeader({
         <div className="flex shrink-0 items-center gap-1 sm:gap-2">
           <button
             type="button"
-            onClick={handleOpenCommandPalette}
+            onClick={() => handleOpenCommandPalette()}
             aria-label="Tìm kiếm nhanh (Ctrl+K)"
-            className="hidden h-11 w-11 shrink-0 whitespace-nowrap items-center justify-center gap-2 rounded-lg border border-white/[0.08] bg-[var(--bg-secondary)] text-xs font-medium text-zinc-400 transition-colors hover:border-white/20 hover:text-zinc-100 min-[360px]:inline-flex sm:h-10 sm:w-auto sm:px-2.5"
+            className="inline-flex h-10 w-10 shrink-0 whitespace-nowrap items-center justify-center gap-2 rounded-lg border border-white/[0.08] bg-[var(--bg-secondary)] text-xs font-medium text-zinc-400 transition-colors hover:border-white/20 hover:text-zinc-100 sm:w-auto sm:px-2.5"
           >
             <Search className="h-4 w-4 shrink-0 text-zinc-300 sm:h-3.5 sm:w-3.5" aria-hidden="true" />
             <span className="hidden sm:inline lg:hidden xl:inline">Tìm nhanh...</span>
@@ -208,11 +216,29 @@ export function StoreHeader({
             </kbd>
           </button>
 
+          <button
+            type="button"
+            onClick={() => handleOpenCommandPalette("saved")}
+            aria-label={savedCount > 0 ? `Sản phẩm đã lưu (${savedCount})` : "Sản phẩm đã lưu"}
+            title="Sản phẩm đã lưu"
+            className="relative hidden h-10 w-10 shrink-0 items-center justify-center rounded-lg border border-white/[0.08] bg-[var(--bg-secondary)] text-zinc-300 transition-colors hover:border-white/20 hover:text-white sm:inline-flex"
+          >
+            <Heart
+              className={`h-4 w-4 ${savedCount > 0 ? "fill-rose-400 text-rose-400" : "text-zinc-300"}`}
+              aria-hidden="true"
+            />
+            {savedCount > 0 && (
+              <span className="absolute -top-1 -right-1 flex h-4 min-w-4 items-center justify-center rounded-full bg-rose-500 px-1 font-mono text-[10px] font-bold text-white tabular-nums">
+                {savedCount > 99 ? "99+" : savedCount}
+              </span>
+            )}
+          </button>
+
           <Link
             href="/cart"
             aria-label={cartCount > 0 ? `Giỏ hàng (${cartCount} sản phẩm)` : "Giỏ hàng"}
             title="Giỏ hàng"
-            className="relative inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-lg border border-white/[0.08] bg-[var(--bg-secondary)] text-zinc-200 transition-colors hover:border-white/20 hover:text-white sm:h-10 sm:w-10"
+            className="relative inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-lg border border-white/[0.08] bg-[var(--bg-secondary)] text-zinc-200 transition-colors hover:border-white/20 hover:text-white"
           >
             <ShoppingCart className="h-4 w-4 text-[var(--accent-text)]" aria-hidden="true" />
             {cartCount > 0 && (
@@ -231,7 +257,7 @@ export function StoreHeader({
               onClick={handleOpenGlobalBroadcast}
               aria-label="Thông báo hằng ngày"
               title="Thông báo hằng ngày"
-              className="relative inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-lg border border-white/[0.08] bg-[var(--bg-secondary)] text-zinc-300 transition-colors hover:border-white/20 hover:text-white sm:h-10 sm:w-10"
+              className="relative hidden h-10 w-10 shrink-0 items-center justify-center rounded-lg border border-white/[0.08] bg-[var(--bg-secondary)] text-zinc-300 transition-colors hover:border-white/20 hover:text-white sm:inline-flex"
             >
               <Megaphone className="h-4 w-4 text-[var(--accent-text)]" aria-hidden="true" />
               <span
@@ -256,7 +282,7 @@ export function StoreHeader({
             <>
               <Link
                 href="/login"
-                className="inline-flex h-11 shrink-0 whitespace-nowrap items-center rounded-lg bg-[var(--accent-solid)] px-2.5 text-xs font-semibold text-white transition hover:bg-violet-500 sm:hidden"
+                className="inline-flex h-10 shrink-0 whitespace-nowrap items-center rounded-lg bg-[var(--accent-solid)] px-2.5 text-xs font-semibold text-white transition hover:opacity-90 sm:hidden"
               >
                 Đăng nhập
               </Link>
@@ -269,7 +295,7 @@ export function StoreHeader({
                 </Link>
                 <Link
                   href="/register"
-                  className="inline-flex h-10 shrink-0 whitespace-nowrap items-center rounded-lg bg-[var(--accent-solid)] px-3.5 text-xs font-semibold text-white transition hover:bg-violet-500"
+                  className="inline-flex h-10 shrink-0 whitespace-nowrap items-center rounded-lg bg-[var(--accent-solid)] px-3.5 text-xs font-semibold text-white transition hover:opacity-90"
                 >
                   Đăng ký
                 </Link>
@@ -283,7 +309,7 @@ export function StoreHeader({
             aria-controls="store-mobile-nav"
             aria-label={mobileMenuOpen ? "Đóng menu điều hướng" : "Mở menu điều hướng"}
             onClick={() => setMobileMenuOpen((prev) => !prev)}
-            className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-lg border border-white/[0.08] bg-[var(--bg-secondary)] text-zinc-200 transition-colors hover:border-white/20 lg:hidden"
+            className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-lg border border-white/[0.08] bg-[var(--bg-secondary)] text-zinc-200 transition-colors hover:border-white/20 lg:hidden"
           >
             {mobileMenuOpen ? (
               <X className="h-5 w-5" aria-hidden="true" />
@@ -301,17 +327,47 @@ export function StoreHeader({
           className="border-t border-white/[0.08] bg-[var(--bg-secondary)] px-4 py-3 lg:hidden"
         >
           <ul className="space-y-1">
-            <li className="min-[360px]:hidden">
+            {hasGlobalBroadcast && (
+              <li className="sm:hidden">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setMobileMenuOpen(false);
+                    handleOpenGlobalBroadcast();
+                  }}
+                  className="flex min-h-11 w-full items-center justify-between gap-2.5 rounded-lg border border-[var(--accent-primary)]/30 bg-[var(--accent-primary)]/10 px-3 py-2 text-left text-sm font-medium text-zinc-100 transition-colors hover:bg-[var(--accent-primary)]/18"
+                >
+                  <span className="inline-flex items-center gap-2.5">
+                    <Megaphone className="h-4 w-4 shrink-0 text-[var(--accent-text)]" aria-hidden="true" />
+                    <span>Thông báo hằng ngày</span>
+                  </span>
+                  <span className="h-2 w-2 rounded-full bg-[var(--accent-primary)]" aria-hidden="true" />
+                </button>
+              </li>
+            )}
+            <li>
               <button
                 type="button"
                 onClick={() => {
                   setMobileMenuOpen(false);
-                  handleOpenCommandPalette();
+                  handleOpenCommandPalette("saved");
                 }}
-                className="flex min-h-11 w-full items-center gap-2.5 rounded-lg px-3 py-2 text-left text-sm font-medium text-zinc-200 transition-colors hover:bg-white/[0.05]"
+                className="flex min-h-11 w-full items-center justify-between gap-2.5 rounded-lg px-3 py-2 text-left text-sm font-medium text-zinc-200 transition-colors hover:bg-white/[0.05]"
               >
-                <Search className="h-4 w-4 shrink-0 text-[var(--accent-text)]" aria-hidden="true" />
-                <span>Tìm kiếm sản phẩm</span>
+                <span className="inline-flex items-center gap-2.5">
+                  <Heart
+                    className={`h-4 w-4 shrink-0 ${
+                      savedCount > 0 ? "fill-rose-400 text-rose-400" : "text-[var(--accent-text)]"
+                    }`}
+                    aria-hidden="true"
+                  />
+                  <span>Sản phẩm đã lưu</span>
+                </span>
+                {savedCount > 0 && (
+                  <span className="rounded-full bg-rose-500/20 px-2 py-0.5 font-mono text-xs font-semibold text-rose-200 tabular-nums">
+                    {savedCount}
+                  </span>
+                )}
               </button>
             </li>
             {PRIMARY_NAV_LINKS.map((item) => (
@@ -368,7 +424,7 @@ export function StoreHeader({
                   {userEmail || "Tài khoản"}
                 </span>
                 {typeof balance === "number" && (
-                  <span className="shrink-0 font-mono font-semibold text-violet-200 tabular-nums">
+                  <span className="shrink-0 font-mono font-semibold text-[var(--accent-text)] tabular-nums">
                     {balance.toLocaleString("vi-VN")} ₫
                   </span>
                 )}
@@ -388,9 +444,9 @@ export function StoreHeader({
                 <Link
                   href="/admin"
                   onClick={() => setMobileMenuOpen(false)}
-                  className="flex min-h-10 items-center gap-2.5 rounded-lg px-3 py-2 text-sm font-semibold text-violet-200 transition-colors hover:bg-white/[0.05]"
+                  className="flex min-h-10 items-center gap-2.5 rounded-lg px-3 py-2 text-sm font-semibold text-[var(--accent-text)] transition-colors hover:bg-white/[0.05]"
                 >
-                  <LayoutDashboard className="h-4 w-4 text-[var(--accent-primary)]" aria-hidden="true" />
+                  <LayoutDashboard className="h-4 w-4 shrink-0 text-[var(--accent-primary)]" aria-hidden="true" />
                   <span>Trang quản trị</span>
                 </Link>
               )}
@@ -418,7 +474,7 @@ export function StoreHeader({
               <Link
                 href="/register"
                 onClick={() => setMobileMenuOpen(false)}
-                className="flex min-h-10 items-center justify-center rounded-lg bg-[var(--accent-primary)] px-3 py-2 text-xs font-semibold text-white"
+                className="flex min-h-10 items-center justify-center rounded-lg bg-[var(--accent-solid)] px-3 py-2 text-xs font-semibold text-white"
               >
                 Đăng ký
               </Link>

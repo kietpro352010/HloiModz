@@ -2,7 +2,11 @@
 
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
-import { writeAdminAuditLog } from "@/lib/admin/audit";
+import { computeAuditJsonDiff, writeAdminAuditLog } from "@/lib/admin/audit";
+import {
+  buildSignedPreviewMapForDeliveryNote,
+  removeReplacedPublicMediaUrls,
+} from "@/lib/admin/private-vault";
 import { AuthorizationError, requirePermission } from "@/lib/auth/guards";
 import { invalidateCatalogCache } from "@/lib/catalog/store-catalog";
 import { tryCreateAdminClient } from "@/lib/supabase/admin";
@@ -32,6 +36,104 @@ export interface AdminProductActionResult {
 
 const PRODUCT_ADMIN_SELECT =
   "id, category_id, name, slug, short_description, description, price, original_price, thumbnail_url, gallery_urls, badge_text, is_featured, is_visible, is_on_sale, is_demo, sort_order, sold_count, created_at, updated_at, product_mode, bypass_url, free_instruction, operational_status, version_label, download_visibility, warranty_label, pre_purchase_note, variant_group, variant_label, variant_sort_order, hide_from_store_grid, service_fields, sla_hours, sla_label, volume_tiers, allow_preorder, flash_sale_price, flash_sale_ends_at, low_stock_threshold, stock_limit, product_specs" as const;
+
+export interface AdminProductPrivateFieldsResult {
+  ok: boolean;
+  message?: string;
+  download_url: string;
+  free_public_code: string;
+  cost_price: number;
+  previewUrls: Record<string, string>;
+}
+
+export async function getAdminProductPrivateFieldsAction(
+  productId: string
+): Promise<AdminProductPrivateFieldsResult> {
+  try {
+    const ctx = await requirePermission("manage_products");
+    const validId = z.string().uuid("Mã sản phẩm không hợp lệ.").safeParse(productId);
+    if (!validId.success) {
+      return {
+        ok: false,
+        message: "Mã sản phẩm không hợp lệ.",
+        download_url: "",
+        free_public_code: "",
+        cost_price: 0,
+        previewUrls: {},
+      };
+    }
+
+    const supabase = await tryCreateClient();
+    if (!supabase) {
+      return {
+        ok: false,
+        message: "Chưa cấu hình kết nối Supabase.",
+        download_url: "",
+        free_public_code: "",
+        cost_price: 0,
+        previewUrls: {},
+      };
+    }
+
+    const { data, error } = await supabase.rpc("admin_get_product_private_fields", {
+      p_product_id: validId.data,
+    });
+
+    if (error || !data || typeof data !== "object" || Array.isArray(data)) {
+      return {
+        ok: false,
+        message: error
+          ? mapRpcErrorToVietnamese(error)
+          : "Không thể tải dữ liệu bảo mật của sản phẩm.",
+        download_url: "",
+        free_public_code: "",
+        cost_price: 0,
+        previewUrls: {},
+      };
+    }
+
+    const rec = data as {
+      download_url?: unknown;
+      cost_price?: unknown;
+      free_public_code?: unknown;
+    };
+    const freePublicCode =
+      typeof rec.free_public_code === "string" ? rec.free_public_code : "";
+    const previewUrls = await buildSignedPreviewMapForDeliveryNote(freePublicCode);
+
+    return {
+      ok: true,
+      download_url: typeof rec.download_url === "string" ? rec.download_url : "",
+      free_public_code: freePublicCode,
+      cost_price:
+        ctx.profile.role === "admin" &&
+        typeof rec.cost_price === "number" &&
+        Number.isFinite(rec.cost_price)
+          ? rec.cost_price
+          : 0,
+      previewUrls,
+    };
+  } catch (err) {
+    if (err instanceof AuthorizationError) {
+      return {
+        ok: false,
+        message: err.message,
+        download_url: "",
+        free_public_code: "",
+        cost_price: 0,
+        previewUrls: {},
+      };
+    }
+    return {
+      ok: false,
+      message: "Lỗi hệ thống khi tải dữ liệu bảo mật của sản phẩm.",
+      download_url: "",
+      free_public_code: "",
+      cost_price: 0,
+      previewUrls: {},
+    };
+  }
+}
 
 const LEGACY_PRODUCT_ADMIN_SELECT =
   "id, category_id, name, slug, short_description, description, price, original_price, thumbnail_url, gallery_urls, badge_text, is_featured, is_visible, is_on_sale, is_demo, sort_order, sold_count, created_at, updated_at, product_mode, bypass_url, free_instruction, operational_status, version_label, download_visibility, warranty_label, pre_purchase_note, variant_group, variant_label, variant_sort_order, hide_from_store_grid, service_fields, sla_hours, sla_label, volume_tiers, allow_preorder, flash_sale_price, flash_sale_ends_at, low_stock_threshold" as const;
@@ -99,15 +201,20 @@ export async function upsertProductAction(
     const syncedSpecs = {
       ...(rawFields.product_specs ?? {}),
       auto_delivery_kind: isFixedAuto ? ("fixed" as const) : ("key_pool" as const),
+      stock_limit: null,
+    };
+    const fallbackSpecsWithStock = {
+      ...syncedSpecs,
       stock_limit: resolvedStockLimit,
     };
 
+    const isOwnerAdmin = ctx.profile.role === "admin";
     const fields = {
       ...rawFields,
       product_mode: effectiveMode,
       price: isFreeMode ? 0 : rawFields.price,
       original_price: isFreeMode ? null : rawFields.original_price,
-      cost_price: isFreeMode ? 0 : rawFields.cost_price,
+      cost_price: isFreeMode ? 0 : isOwnerAdmin ? rawFields.cost_price : 0,
       bypass_url:
         effectiveMode === "free_link" ? rawFields.bypass_url : null,
       free_instruction: isFreeMode ? rawFields.free_instruction : "",
@@ -124,7 +231,11 @@ export async function upsertProductAction(
       sla_label: supportsSla ? rawFields.sla_label : "",
       volume_tiers: (isFreeMode ? [] : rawFields.volume_tiers) as unknown as Json,
       allow_preorder:
-        isFixedAuto && (resolvedStockLimit === null || resolvedStockLimit > 0),
+        effectiveMode === "paid_auto"
+          ? isFixedAuto
+            ? resolvedStockLimit === null || resolvedStockLimit > 0
+            : Boolean(rawFields.allow_preorder)
+          : false,
       flash_sale_price: isFreeMode ? null : rawFields.flash_sale_price,
       flash_sale_ends_at: isFreeMode ? null : rawFields.flash_sale_ends_at,
       low_stock_threshold: rawFields.low_stock_threshold,
@@ -162,6 +273,9 @@ export async function upsertProductAction(
         return { ok: false, message: "Không tìm thấy sản phẩm cần cập nhật." };
       }
       const oldRow = oldRes.data;
+      if (!isOwnerAdmin) {
+        delete (fields as { cost_price?: number }).cost_price;
+      }
 
       let updateRes = await supabase
         .from("products")
@@ -171,7 +285,10 @@ export async function upsertProductAction(
         .single();
 
       if (updateRes.error && isMissingProductColumnError(updateRes.error, "stock_limit")) {
-        const noStockFields = { ...fields };
+        const noStockFields = {
+          ...fields,
+          product_specs: fallbackSpecsWithStock as unknown as Json,
+        };
         delete (noStockFields as { stock_limit?: unknown }).stock_limit;
         updateRes = await supabase
           .from("products")
@@ -206,15 +323,31 @@ export async function upsertProductAction(
         };
       }
       const updated = updateRes.data;
+      const { oldDiff, newDiff } = computeAuditJsonDiff(
+        oldRow as unknown as Record<string, unknown>,
+        updated as unknown as Record<string, unknown>
+      );
 
       await writeAdminAuditLog(supabase, {
         actorId: ctx.userId,
         action: "admin_update_product",
         targetType: "product",
         targetId: updated.id,
-        oldData: oldRow as unknown as Json,
-        newData: updated as unknown as Json,
+        oldData: oldDiff,
+        newData: newDiff,
       });
+
+      const oldGallery = Array.isArray(oldRow.gallery_urls)
+        ? oldRow.gallery_urls.filter((u): u is string => typeof u === "string")
+        : [];
+      const newGallery = Array.isArray(updated.gallery_urls)
+        ? updated.gallery_urls.filter((u): u is string => typeof u === "string")
+        : [];
+      await removeReplacedPublicMediaUrls(
+        [oldRow.thumbnail_url, ...oldGallery],
+        [updated.thumbnail_url, ...newGallery],
+        ["products"]
+      );
 
       invalidateCatalogCache();
       revalidatePath("/admin/products");
@@ -237,7 +370,10 @@ export async function upsertProductAction(
       .single();
 
     if (insertRes.error && isMissingProductColumnError(insertRes.error, "stock_limit")) {
-      const noStockFields = { ...fields };
+      const noStockFields = {
+        ...fields,
+        product_specs: fallbackSpecsWithStock as unknown as Json,
+      };
       delete (noStockFields as { stock_limit?: unknown }).stock_limit;
       insertRes = await supabase
         .from("products")
@@ -350,6 +486,40 @@ export async function deleteProductAction(
       oldData: oldRow as unknown as Json,
       newData: null,
     });
+
+    // Best-effort cleanup of owned public-media/products/* assets to preserve Supabase Free 1GB storage
+    try {
+      const admin = tryCreateAdminClient();
+      if (admin) {
+        const marker = "/storage/v1/object/public/public-media/";
+        const rawUrls: string[] = [];
+        if (typeof oldRow.thumbnail_url === "string") {
+          rawUrls.push(oldRow.thumbnail_url);
+        }
+        if (Array.isArray(oldRow.gallery_urls)) {
+          for (const g of oldRow.gallery_urls) {
+            if (typeof g === "string") rawUrls.push(g);
+          }
+        }
+        const storagePaths = Array.from(
+          new Set(
+            rawUrls
+              .map((u) => {
+                const pos = u.indexOf(marker);
+                return pos >= 0
+                  ? decodeURIComponent(u.slice(pos + marker.length).split("?")[0] ?? "")
+                  : "";
+              })
+              .filter((p) => p.startsWith("products/"))
+          )
+        );
+        if (storagePaths.length > 0) {
+          await admin.storage.from("public-media").remove(storagePaths);
+        }
+      }
+    } catch {
+      // Non-fatal storage cleanup
+    }
 
     invalidateCatalogCache();
     revalidatePath("/admin/products");
@@ -492,7 +662,7 @@ export async function reorderCategoryAction(
   direction: "up" | "down"
 ): Promise<AdminProductActionResult> {
   try {
-    await requirePermission("manage_products");
+    const ctx = await requirePermission("manage_products");
     const validId = z.string().uuid("Mã danh mục không hợp lệ.").safeParse(categoryId);
     if (!validId.success) {
       return { ok: false, message: "Mã danh mục không hợp lệ." };
@@ -523,18 +693,45 @@ export async function reorderCategoryAction(
       return { ok: true, message: "Danh mục đang ở vị trí biên." };
     }
 
-    const reordered = [...rows];
-    const [moved] = reordered.splice(idx, 1);
-    reordered.splice(targetIdx, 0, moved!);
+    const currentCat = rows[idx]!;
+    const neighborCat = rows[targetIdx]!;
+    const hasDuplicateSortOrders =
+      new Set(rows.map((r) => r.sort_order)).size !== rows.length ||
+      currentCat.sort_order === neighborCat.sort_order;
 
-    await Promise.all(
-      reordered.map((cat, position) =>
+    if (hasDuplicateSortOrders) {
+      const reordered = [...rows];
+      const [moved] = reordered.splice(idx, 1);
+      reordered.splice(targetIdx, 0, moved!);
+      await Promise.all(
+        reordered.map((cat, position) =>
+          supabase
+            .from("categories")
+            .update({ sort_order: position + 1 })
+            .eq("id", cat.id)
+        )
+      );
+    } else {
+      await Promise.all([
         supabase
           .from("categories")
-          .update({ sort_order: position + 1 })
-          .eq("id", cat.id)
-      )
-    );
+          .update({ sort_order: neighborCat.sort_order })
+          .eq("id", currentCat.id),
+        supabase
+          .from("categories")
+          .update({ sort_order: currentCat.sort_order })
+          .eq("id", neighborCat.id),
+      ]);
+    }
+
+    await writeAdminAuditLog(supabase, {
+      actorId: ctx.userId,
+      action: "admin_reorder_category",
+      targetType: "category",
+      targetId: currentCat.id,
+      oldData: { sort_order: currentCat.sort_order } as Json,
+      newData: { direction, swapped_with: neighborCat.id } as Json,
+    });
 
     invalidateCatalogCache();
     revalidatePath("/admin/products");
@@ -640,94 +837,36 @@ export async function importProductKeysAction(
       return { ok: false, message: "Chưa cấu hình kết nối Supabase." };
     }
 
-    let inserted = 0;
-    let skipped = batch.duplicateCount;
-    let handledViaTable = false;
+    const { data, error } = await supabase.rpc("admin_import_keys", {
+      p_product_id: parsed.data.productId,
+      p_keys: batch.validUniqueKeys,
+    });
 
-    const dbClient = tryCreateAdminClient() ?? supabase;
-    const keyTable =
-      typeof dbClient.from === "function" ? dbClient.from("product_keys") : null;
-    if (keyTable && typeof keyTable.select === "function") {
-      const { data: existingRows, error: existingErr } = await dbClient
-        .from("product_keys")
-        .select("key_value, created_at")
-        .eq("product_id", parsed.data.productId);
-
-      if (!existingErr && Array.isArray(existingRows)) {
-        const existingSet = new Set<string>();
-        let maxCreatedMs = 0;
-        for (const row of existingRows) {
-          if (typeof row.key_value === "string") {
-            existingSet.add(row.key_value);
-          }
-          if (typeof row.created_at === "string") {
-            const ms = Date.parse(row.created_at);
-            if (!Number.isNaN(ms) && ms > maxCreatedMs) {
-              maxCreatedMs = ms;
-            }
-          }
-        }
-
-        const newKeys = batch.validUniqueKeys.filter((k) => !existingSet.has(k));
-        if (newKeys.length === 0) {
-          inserted = 0;
-          skipped = submitted;
-          handledViaTable = true;
-        } else {
-          const baseMs = Math.max(Date.now(), maxCreatedMs + 1);
-          const rowsToInsert = newKeys.map((keyVal, idx) => ({
-            product_id: parsed.data.productId,
-            key_value: keyVal,
-            status: "available" as const,
-            created_by: ctx.userId,
-            created_at: new Date(baseMs + idx).toISOString(),
-          }));
-
-          const { error: insertErr } = await dbClient
-            .from("product_keys")
-            .insert(rowsToInsert);
-
-          if (!insertErr) {
-            inserted = newKeys.length;
-            skipped = submitted - inserted;
-            handledViaTable = true;
-
-            await writeAdminAuditLog(dbClient, {
-              actorId: ctx.userId,
-              action: "admin_import_keys",
-              targetType: "product",
-              targetId: parsed.data.productId,
-              oldData: null,
-              newData: {
-                submitted,
-                inserted,
-                skipped,
-                fifo_ordered: true,
-              },
-            });
-          }
-        }
-      }
+    if (error) {
+      return { ok: false, message: mapRpcErrorToVietnamese(error) };
     }
 
-    if (!handledViaTable) {
-      const { data, error } = await supabase.rpc("admin_import_keys", {
-        p_product_id: parsed.data.productId,
-        p_keys: batch.validUniqueKeys,
-      });
+    const payload = (data ?? {}) as {
+      submitted?: number;
+      inserted?: number;
+      skipped?: number;
+    };
+    const inserted = Number(payload.inserted ?? 0);
+    const skipped = Math.max(0, submitted - inserted);
 
-      if (error) {
-        return { ok: false, message: mapRpcErrorToVietnamese(error) };
-      }
-
-      const payload = (data ?? {}) as {
-        submitted?: number;
-        inserted?: number;
-        skipped?: number;
-      };
-      inserted = Number(payload.inserted ?? 0);
-      skipped = Math.max(0, submitted - inserted);
-    }
+    await writeAdminAuditLog(supabase, {
+      actorId: ctx.userId,
+      action: "admin_import_keys",
+      targetType: "product",
+      targetId: parsed.data.productId,
+      oldData: null,
+      newData: {
+        submitted,
+        inserted,
+        skipped,
+        fifo_ordered: true,
+      },
+    });
 
     invalidateCatalogCache();
     revalidatePath("/admin/products");

@@ -3,14 +3,12 @@
 import { z } from "zod";
 import { AuthorizationError, requireUser } from "@/lib/auth/guards";
 import { getOptionalAuthContextFast } from "@/lib/auth/optional-auth";
-import {
-  finalizeCheckoutSideEffects,
-  promoteFixedAutoOrdersIfNeeded,
-} from "@/lib/orders/post-checkout";
+import { finalizeCheckoutSideEffects } from "@/lib/orders/post-checkout";
 import { tryCreateAdminClient } from "@/lib/supabase/admin";
 import { tryCreateClient } from "@/lib/supabase/server";
 import type {
   Json,
+  OrderStatus,
   ProductMode,
   PublicHintCoupon,
   ServiceFieldConfig,
@@ -32,6 +30,7 @@ import {
   checkoutCartRpcResultSchema,
   checkoutCartSchema,
   type CheckoutCartActionResult,
+  type CheckoutCartActionSuccessData,
   type CouponPreviewActionResult,
 } from "@/lib/validation/order";
 
@@ -156,8 +155,11 @@ export async function previewCartCouponAction(input: {
   let totalSubtotal = 0;
   let eligibleSubtotal = 0;
   let matchingCount = 0;
+  const seenCartProductIds = new Set<string>();
 
   for (const item of parsed.data.items) {
+    if (seenCartProductIds.has(item.productId)) continue;
+    seenCartProductIds.add(item.productId);
     const prod = productMap.get(item.productId);
     if (
       !prod ||
@@ -193,14 +195,20 @@ export async function previewCartCouponAction(input: {
   }
 
   if (ctx) {
-    const { count } = await admin
+    const { data: priorCouponOrders } = await admin
       .from("orders")
-      .select("id", { count: "exact", head: true })
+      .select("id, batch_code, status")
       .eq("user_id", ctx.userId)
-      .eq("coupon_id", coupon.id)
-      .neq("status", "refunded");
+      .eq("coupon_id", coupon.id);
 
-    if ((count ?? 0) >= coupon.max_uses_per_user) {
+    const distinctCheckouts = new Set<string>();
+    for (const row of priorCouponOrders ?? []) {
+      const st = String(row.status ?? "");
+      if (st === "refunded" || st === "cancelled") continue;
+      distinctCheckouts.add(row.batch_code || row.id);
+    }
+
+    if (distinctCheckouts.size >= coupon.max_uses_per_user) {
       return {
         ok: false,
         error: mapRpcErrorToVietnamese("COUPON_USER_LIMIT_REACHED"),
@@ -239,8 +247,22 @@ export async function previewCartCouponAction(input: {
   };
 }
 
+const checkoutCartWithPriceLockSchema = checkoutCartSchema.extend({
+  expectedTotalAmount: z
+    .number()
+    .int()
+    .min(0)
+    .max(1_000_000_000)
+    .nullable()
+    .optional(),
+});
+
+export type CheckoutCartActionInput = z.input<
+  typeof checkoutCartWithPriceLockSchema
+>;
+
 export async function checkoutCartAction(
-  input: z.input<typeof checkoutCartSchema>
+  input: CheckoutCartActionInput
 ): Promise<CheckoutCartActionResult> {
   let userId: string;
   try {
@@ -261,7 +283,7 @@ export async function checkoutCartAction(
     };
   }
 
-  const parsed = checkoutCartSchema.safeParse(input);
+  const parsed = checkoutCartWithPriceLockSchema.safeParse(input);
   if (!parsed.success) {
     return {
       ok: false,
@@ -285,11 +307,24 @@ export async function checkoutCartAction(
     service_inputs: item.serviceInputs,
   }));
 
-  const { data, error } = await supabase.rpc("checkout_cart", {
+  const rpcArgs: {
+    p_items: Json;
+    p_idempotency_key: string;
+    p_coupon_code?: string | null;
+    p_expected_total_amount?: number | null;
+  } = {
     p_items: payloadItems as Json,
     p_idempotency_key: parsed.data.idempotencyKey,
     p_coupon_code: parsed.data.couponCode ?? null,
-  });
+  };
+  if (
+    typeof parsed.data.expectedTotalAmount === "number" &&
+    Number.isFinite(parsed.data.expectedTotalAmount)
+  ) {
+    rpcArgs.p_expected_total_amount = parsed.data.expectedTotalAmount;
+  }
+
+  const { data, error } = await supabase.rpc("checkout_cart", rpcArgs);
 
   if (error) {
     return { ok: false, error: mapRpcErrorToVietnamese(error) };
@@ -303,19 +338,7 @@ export async function checkoutCartAction(
     };
   }
 
-  const promotedIds = await promoteFixedAutoOrdersIfNeeded(
-    parsedRpc.data.orders.map((o) => ({
-      orderId: o.order_id,
-      productId: o.product_id,
-      status: o.status,
-      quantity: o.quantity,
-    }))
-  );
-  const resolvedOrders = parsedRpc.data.orders.map((o) =>
-    promotedIds.has(o.order_id)
-      ? { ...o, status: "completed" as const, is_preorder: false }
-      : o
-  );
+  const resolvedOrders = parsedRpc.data.orders;
 
   await finalizeCheckoutSideEffects({
     idempotent: parsedRpc.data.idempotent,
@@ -364,6 +387,174 @@ export async function checkoutCartAction(
   };
 }
 
+export async function getCompletedOrdersKeysBatchAction(
+  orderIds: string[]
+): Promise<{
+  ok: boolean;
+  keysByOrderId: Record<string, string[]>;
+  notesByOrderId: Record<string, string>;
+}> {
+  const parsed = z.array(z.string().uuid()).min(1).max(20).safeParse(orderIds);
+  if (!parsed.success) {
+    return { ok: false, keysByOrderId: {}, notesByOrderId: {} };
+  }
+
+  let userId: string;
+  try {
+    const ctx = await requireUser();
+    userId = ctx.userId;
+  } catch {
+    return { ok: false, keysByOrderId: {}, notesByOrderId: {} };
+  }
+
+  const supabase = await tryCreateClient();
+  if (!supabase) {
+    return { ok: false, keysByOrderId: {}, notesByOrderId: {} };
+  }
+
+  const uniqueOrderIds = Array.from(new Set(parsed.data));
+  const [keysRes, ordersRes] = await Promise.all([
+    supabase.rpc("get_my_orders_keys_batch", {
+      p_order_ids: uniqueOrderIds,
+    }),
+    supabase
+      .from("orders")
+      .select("id, status, admin_delivery_note")
+      .eq("user_id", userId)
+      .in("id", uniqueOrderIds),
+  ]);
+
+  const completedSet = new Set(
+    (ordersRes.data ?? [])
+      .filter((row) => row.status === "completed")
+      .map((row) => row.id)
+  );
+
+  const notesByOrderId: Record<string, string> = {};
+  for (const row of ordersRes.data ?? []) {
+    if (
+      row.status === "completed" &&
+      typeof row.admin_delivery_note === "string" &&
+      row.admin_delivery_note.trim() !== ""
+    ) {
+      notesByOrderId[row.id] = row.admin_delivery_note.trim();
+    }
+  }
+
+  const keysByOrderId: Record<string, string[]> = {};
+  if (!keysRes.error && Array.isArray(keysRes.data)) {
+    for (const item of keysRes.data) {
+      if (
+        !completedSet.has(item.order_id) ||
+        item.status === "revoked" ||
+        !item.key_value
+      ) {
+        continue;
+      }
+      const list = keysByOrderId[item.order_id] ?? [];
+      list.push(item.key_value);
+      keysByOrderId[item.order_id] = list;
+    }
+  }
+
+  return { ok: true, keysByOrderId, notesByOrderId };
+}
+
+export async function getFulfilledCartBatchSummaryAction(
+  batchCode: string
+): Promise<{
+  ok: boolean;
+  data?: CheckoutCartActionSuccessData;
+}> {
+  const cleanBatch = batchCode.trim();
+  if (!cleanBatch || cleanBatch.length > 80) {
+    return { ok: false };
+  }
+
+  let userId: string;
+  let balance = 0;
+  try {
+    const ctx = await requireUser();
+    userId = ctx.userId;
+    balance = ctx.profile.balance;
+  } catch {
+    return { ok: false };
+  }
+
+  const supabase = await tryCreateClient();
+  if (!supabase) {
+    return { ok: false };
+  }
+
+  const { data: rows, error } = await supabase
+    .from("orders")
+    .select(
+      "id, order_code, product_id, quantity, unit_price, subtotal_amount, discount_amount, total_amount, coupon_code, status, is_preorder, sla_deadline_at, product_snapshot"
+    )
+    .eq("user_id", userId)
+    .eq("batch_code", cleanBatch)
+    .order("created_at", { ascending: true });
+
+  if (error || !rows || rows.length === 0) {
+    return { ok: false };
+  }
+
+  let subtotalAmount = 0;
+  let discountAmount = 0;
+  let totalAmount = 0;
+  let couponCode: string | null = null;
+
+  const orders = rows.map((row) => {
+    const snap =
+      row.product_snapshot &&
+      typeof row.product_snapshot === "object" &&
+      !Array.isArray(row.product_snapshot)
+        ? (row.product_snapshot as Record<string, unknown>)
+        : {};
+    const productName =
+      typeof snap.name === "string" && snap.name.trim()
+        ? snap.name.trim()
+        : row.order_code;
+    const sub = row.subtotal_amount ?? row.total_amount;
+    const disc = row.discount_amount ?? 0;
+    subtotalAmount += sub;
+    discountAmount += disc;
+    totalAmount += row.total_amount;
+    if (!couponCode && row.coupon_code) {
+      couponCode = row.coupon_code;
+    }
+
+    return {
+      orderId: row.id,
+      orderCode: row.order_code,
+      productId: row.product_id,
+      productName,
+      status: (row.status ?? "pending_approval") as OrderStatus,
+      quantity: row.quantity,
+      unitPrice: row.unit_price,
+      subtotalAmount: sub,
+      discountAmount: disc,
+      totalAmount: row.total_amount,
+      isPreorder: Boolean(row.is_preorder),
+      slaDeadlineAt: row.sla_deadline_at ?? null,
+    };
+  });
+
+  return {
+    ok: true,
+    data: {
+      batchCode: cleanBatch,
+      couponCode,
+      orders,
+      subtotalAmount,
+      discountAmount,
+      totalAmount,
+      balanceAfter: balance,
+      idempotent: true,
+    },
+  };
+}
+
 export interface SyncCartProductSnapshot {
   productId: string;
   slug: string;
@@ -401,6 +592,15 @@ export async function syncCartProductsAction(
     return { ok: false, items: [], missingIds: [] };
   }
 
+  const ctx = await getOptionalAuthContextFast();
+  const rlKey = ctx
+    ? `sync-cart:uid:${ctx.userId}`
+    : `sync-cart:ip:${await getClientIp()}`;
+  const rl = await checkRateLimit("status", rlKey);
+  if (!rl.allowed) {
+    return { ok: false, items: [], missingIds: [] };
+  }
+
   const uniqueIds = Array.from(new Set(parsed.data.productIds));
   const client = tryCreateAdminClient() ?? (await tryCreateClient());
   if (!client) {
@@ -414,6 +614,7 @@ export async function syncCartProductsAction(
     thumbnail_url: string | null;
     product_mode: ProductMode | null;
     operational_status: string | null;
+    is_visible?: boolean;
     is_on_sale: boolean;
     available_keys: number | null;
     stock_limit?: number | null;
@@ -431,7 +632,7 @@ export async function syncCartProductsAction(
   const primaryRes = await client
     .from("products_public")
     .select(
-      "id, slug, name, thumbnail_url, product_mode, operational_status, is_on_sale, available_keys, stock_limit, price, flash_sale_price, flash_sale_ends_at, volume_tiers, service_fields, sla_hours, sla_label, allow_preorder, product_specs"
+      "id, slug, name, thumbnail_url, product_mode, operational_status, is_visible, is_on_sale, available_keys, stock_limit, price, flash_sale_price, flash_sale_ends_at, volume_tiers, service_fields, sla_hours, sla_label, allow_preorder, product_specs"
     )
     .in("id", uniqueIds);
 
@@ -439,7 +640,7 @@ export async function syncCartProductsAction(
     const fallbackRes = await client
       .from("products_public")
       .select(
-        "id, slug, name, thumbnail_url, product_mode, operational_status, is_on_sale, available_keys, price, flash_sale_price, flash_sale_ends_at, volume_tiers, service_fields, sla_hours, sla_label, allow_preorder, product_specs"
+        "id, slug, name, thumbnail_url, product_mode, operational_status, is_visible, is_on_sale, available_keys, price, flash_sale_price, flash_sale_ends_at, volume_tiers, service_fields, sla_hours, sla_label, allow_preorder, product_specs"
       )
       .in("id", uniqueIds);
     if (fallbackRes.error || !fallbackRes.data) {
@@ -495,7 +696,10 @@ export async function syncCartProductsAction(
     let isAvailable = true;
     let unavailableReason: string | null = null;
 
-    if (opStatus === "maintenance") {
+    if (row.is_visible === false) {
+      isAvailable = false;
+      unavailableReason = "Sản phẩm đã ngừng hiển thị trên cửa hàng.";
+    } else if (opStatus === "maintenance") {
       isAvailable = false;
       unavailableReason = "Sản phẩm đang bảo trì kỹ thuật.";
     } else if (!row.is_on_sale) {

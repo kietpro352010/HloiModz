@@ -36,7 +36,6 @@ export async function generateMetadata(): Promise<Metadata> {
     },
     description: settings.store_tagline,
     alternates: {
-      canonical: "/",
       types: {
         "text/plain": "/llms.txt",
       },

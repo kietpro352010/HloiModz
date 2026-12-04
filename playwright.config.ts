@@ -1,5 +1,8 @@
 import { defineConfig } from "@playwright/test";
 
+const E2E_PORT = process.env.PLAYWRIGHT_PORT ?? "3120";
+const BASE_URL = `http://127.0.0.1:${E2E_PORT}`;
+
 export default defineConfig({
   testDir: "./tests/e2e",
   fullyParallel: false,
@@ -8,15 +11,21 @@ export default defineConfig({
   workers: 1,
   reporter: "list",
   use: {
-    baseURL: "http://127.0.0.1:3000",
-    channel: "chrome",
+    baseURL: BASE_URL,
+    channel: "msedge",
     headless: true,
     trace: "on-first-retry",
   },
   webServer: {
-    command: "npm.cmd run start -- -p 3000 -H 127.0.0.1",
-    url: "http://127.0.0.1:3000",
-    reuseExistingServer: !process.env.CI,
+    command: "node index.js",
+    url: `${BASE_URL}/api/health`,
+    reuseExistingServer: false,
     timeout: 120_000,
+    env: {
+      ...process.env,
+      PORT: E2E_PORT,
+      HOSTNAME: "127.0.0.1",
+      NODE_ENV: "production",
+    },
   },
 });

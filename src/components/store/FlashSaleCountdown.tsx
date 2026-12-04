@@ -1,13 +1,14 @@
 "use client";
 
 import { Flame } from "lucide-react";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 
 export interface FlashSaleCountdownProps {
   basePrice: number;
   flashSalePrice: number | null;
   flashSaleEndsAt: string | null;
   compact?: boolean;
+  onExpire?: () => void;
 }
 
 function formatRemainingTime(msRemaining: number): string {
@@ -29,8 +30,10 @@ export function FlashSaleCountdown({
   flashSalePrice,
   flashSaleEndsAt,
   compact = false,
+  onExpire,
 }: FlashSaleCountdownProps) {
   const [nowMs, setNowMs] = useState<number | null>(null);
+  const expiredNotifiedRef = useRef(false);
 
   const endMs =
     flashSaleEndsAt && flashSaleEndsAt.trim() !== ""
@@ -38,18 +41,31 @@ export function FlashSaleCountdown({
       : null;
 
   useEffect(() => {
-    const initTimer = window.setTimeout(() => {
-      setNowMs(Date.now());
-    }, 0);
-    const interval = window.setInterval(() => {
-      setNowMs(Date.now());
-    }, 1000);
+    expiredNotifiedRef.current = false;
+  }, [flashSaleEndsAt]);
+
+  useEffect(() => {
+    const tick = () => {
+      const current = Date.now();
+      setNowMs(current);
+      if (
+        endMs !== null &&
+        !Number.isNaN(endMs) &&
+        endMs <= current &&
+        !expiredNotifiedRef.current
+      ) {
+        expiredNotifiedRef.current = true;
+        onExpire?.();
+      }
+    };
+    const initTimer = window.setTimeout(tick, 0);
+    const interval = window.setInterval(tick, 1000);
 
     return () => {
       window.clearTimeout(initTimer);
       window.clearInterval(interval);
     };
-  }, []);
+  }, [endMs, onExpire]);
 
   if (
     typeof flashSalePrice !== "number" ||

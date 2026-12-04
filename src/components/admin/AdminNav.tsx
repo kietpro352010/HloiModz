@@ -20,12 +20,14 @@ import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
 import { logoutAction } from "@/app/(auth)/actions";
-import type { UserRole } from "@/lib/supabase/types";
+import type { StaffPermissionKey, UserRole } from "@/lib/supabase/types";
 import { cn } from "@/lib/utils/cn";
 
 export interface AdminNavPendingCounts {
   orders?: number;
   deposits?: number;
+  withdrawals?: number;
+  unmatchedTransfers?: number;
   tickets?: number;
 }
 
@@ -33,6 +35,7 @@ interface AdminNavProps {
   role: UserRole;
   email: string;
   pendingCounts?: AdminNavPendingCounts;
+  staffPermissions?: Partial<Record<StaffPermissionKey, boolean>>;
 }
 
 interface AdminNavItem {
@@ -42,6 +45,7 @@ interface AdminNavItem {
   exact: boolean;
   matchPrefixes?: readonly string[];
   badgeKey?: "history" | "tickets";
+  requiredAnyPermissions?: readonly StaffPermissionKey[];
 }
 
 const ADMIN_NAV_ITEMS: readonly AdminNavItem[] = [
@@ -58,6 +62,7 @@ const ADMIN_NAV_ITEMS: readonly AdminNavItem[] = [
     exact: false,
     matchPrefixes: ["/admin/transactions", "/admin/orders"],
     badgeKey: "history",
+    requiredAnyPermissions: ["manage_orders", "manage_deposits", "manage_users"],
   },
   {
     href: "/admin/tickets",
@@ -65,6 +70,7 @@ const ADMIN_NAV_ITEMS: readonly AdminNavItem[] = [
     icon: MessageSquare,
     exact: false,
     badgeKey: "tickets",
+    requiredAnyPermissions: ["manage_orders"],
   },
   {
     href: "/admin/products",
@@ -72,28 +78,37 @@ const ADMIN_NAV_ITEMS: readonly AdminNavItem[] = [
     icon: Package,
     exact: false,
     matchPrefixes: ["/admin/products", "/admin/coupons"],
+    requiredAnyPermissions: ["manage_products", "manage_keys", "manage_reviews"],
   },
   {
     href: "/admin/users",
     label: "Khách hàng",
     icon: Users,
     exact: false,
+    requiredAnyPermissions: ["manage_users"],
   },
   {
     href: "/admin/appearance",
     label: "Giao diện",
     icon: Palette,
     exact: false,
+    requiredAnyPermissions: ["manage_theme", "manage_music"],
   },
   {
     href: "/admin/settings",
     label: "Cài đặt",
     icon: Settings,
     exact: false,
+    requiredAnyPermissions: ["manage_settings"],
   },
 ] as const;
 
-export function AdminNav({ role, email, pendingCounts }: AdminNavProps) {
+export function AdminNav({
+  role,
+  email,
+  pendingCounts,
+  staffPermissions,
+}: AdminNavProps) {
   const pathname = usePathname();
   const router = useRouter();
   const [isPending, startTransition] = useTransition();
@@ -103,8 +118,11 @@ export function AdminNav({ role, email, pendingCounts }: AdminNavProps) {
   const effectivePath = isPending && optimisticHref ? optimisticHref : pathname;
   const orderCount = Math.max(0, pendingCounts?.orders ?? 0);
   const depositCount = Math.max(0, pendingCounts?.deposits ?? 0);
+  const withdrawalCount = Math.max(0, pendingCounts?.withdrawals ?? 0);
+  const unmatchedCount = Math.max(0, pendingCounts?.unmatchedTransfers ?? 0);
   const ticketCount = Math.max(0, pendingCounts?.tickets ?? 0);
-  const historyPendingCount = orderCount + depositCount;
+  const historyPendingCount =
+    orderCount + depositCount + withdrawalCount + unmatchedCount;
   const totalPendingCount = historyPendingCount + ticketCount;
 
   const resolveBadgeCount = (badgeKey?: "history" | "tickets"): number => {
@@ -137,13 +155,23 @@ export function AdminNav({ role, email, pendingCounts }: AdminNavProps) {
     );
   };
 
+  const safePerms = staffPermissions ?? {};
+  const visibleNavItems =
+    role === "admin"
+      ? ADMIN_NAV_ITEMS
+      : ADMIN_NAV_ITEMS.filter(
+          (item) =>
+            !item.requiredAnyPermissions ||
+            item.requiredAnyPermissions.some((perm) => Boolean(safePerms[perm]))
+        );
+
   const renderNavItems = () => (
     <nav
       aria-label="Điều hướng quản trị"
       aria-busy={isPending}
       className="flex-1 space-y-1 overflow-y-auto px-3 py-4"
     >
-      {ADMIN_NAV_ITEMS.map((item) => {
+      {visibleNavItems.map((item) => {
         const isActive = isItemActive(item);
         const isLoadingTab = isPending && optimisticHref === item.href;
         const Icon = item.icon;

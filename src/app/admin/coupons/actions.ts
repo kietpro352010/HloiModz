@@ -2,11 +2,10 @@
 
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
-import { writeAdminAuditLog } from "@/lib/admin/audit";
+import { computeAuditJsonDiff, writeAdminAuditLog } from "@/lib/admin/audit";
 import {
   AuthorizationError,
-  evaluateStaffAccess,
-  requireStaff,
+  requirePermission,
 } from "@/lib/auth/guards";
 import { invalidateCatalogCache } from "@/lib/catalog/store-catalog";
 import { tryCreateClient } from "@/lib/supabase/server";
@@ -22,17 +21,7 @@ export interface AdminCouponActionResult {
 }
 
 async function requireCouponStaff() {
-  const ctx = await requireStaff();
-  const canProducts = evaluateStaffAccess(ctx.profile, "manage_products").ok;
-  const canOrders = evaluateStaffAccess(ctx.profile, "manage_orders").ok;
-  if (!canProducts && !canOrders) {
-    throw new AuthorizationError(
-      "Bạn không có quyền quản lý mã giảm giá (manage_products hoặc manage_orders).",
-      403,
-      "FORBIDDEN"
-    );
-  }
-  return ctx;
+  return requirePermission("manage_products");
 }
 
 export async function upsertCouponAction(
@@ -90,13 +79,17 @@ export async function upsertCouponAction(
         return { ok: false, message: "Không thể cập nhật mã giảm giá." };
       }
 
+      const { oldDiff, newDiff } = computeAuditJsonDiff(
+        oldRow as unknown as Record<string, unknown>,
+        updated as unknown as Record<string, unknown>
+      );
       await writeAdminAuditLog(supabase, {
         actorId: ctx.userId,
         action: "admin_update_coupon",
         targetType: "coupon",
         targetId: updated.id,
-        oldData: oldRow as unknown as Json,
-        newData: updated as unknown as Json,
+        oldData: oldDiff,
+        newData: newDiff,
       });
 
       invalidateCatalogCache();

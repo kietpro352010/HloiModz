@@ -71,7 +71,10 @@ export async function GET(request: NextRequest) {
       .maybeSingle();
 
     return NextResponse.json({
-      deposit: outcome.deposit,
+      deposit: {
+        ...outcome.deposit,
+        raw_callback: null,
+      },
       balance: latestProfile?.balance ?? ctx.profile.balance,
       queried: outcome.queried,
       credited: outcome.credited,

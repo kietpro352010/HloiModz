@@ -31,9 +31,13 @@ import {
   useSyncExternalStore,
 } from "react";
 import type { QuickSearchProductItem } from "@/lib/catalog/store-catalog";
-import { useRecentlyViewed } from "@/lib/store/recently-viewed";
+import {
+  syncRecentlyViewedPrices,
+  useRecentlyViewed,
+} from "@/lib/store/recently-viewed";
 import {
   removeSavedProduct,
+  syncSavedProductPrices,
   useSavedProducts,
 } from "@/lib/store/wishlist";
 import { resolveEffectiveUnitPriceClient } from "@/lib/utils/credential-format";
@@ -64,6 +68,14 @@ function getPaletteAuthSnapshot(): PaletteAuthSnapshot {
 
 function getPaletteAuthServerSnapshot(): PaletteAuthSnapshot {
   return DEFAULT_PALETTE_AUTH;
+}
+
+export function usePaletteAuth(): PaletteAuthSnapshot {
+  return useSyncExternalStore(
+    subscribePaletteAuth,
+    getPaletteAuthSnapshot,
+    getPaletteAuthServerSnapshot
+  );
 }
 
 export function CommandPaletteAuthSync({
@@ -131,6 +143,7 @@ export function CommandPalette({
 
   const [query, setQuery] = useState("");
   const [activeIndex, setActiveIndex] = useState(-1);
+  const [focusSavedSection, setFocusSavedSection] = useState(false);
   const savedProducts = useSavedProducts();
   const recentlyViewed = useRecentlyViewed();
   const [liveState, setLiveState] = useState<{
@@ -150,11 +163,12 @@ export function CommandPalette({
     }
   }, []);
 
-  const openDialog = useCallback(() => {
+  const openDialog = useCallback((section?: "saved") => {
     const dialog = dialogRef.current;
     if (!dialog) return;
     setQuery("");
     setActiveIndex(-1);
+    setFocusSavedSection(section === "saved");
     setLiveState({ query: "", items: [], loading: false });
     if (!dialog.open) {
       dialog.showModal();
@@ -206,8 +220,9 @@ export function CommandPalette({
       }
     };
 
-    const handleCustomOpen = () => {
-      openDialog();
+    const handleCustomOpen = (event: Event) => {
+      const custom = event as CustomEvent<{ section?: "saved" }>;
+      openDialog(custom.detail?.section);
     };
 
     window.addEventListener("keydown", handleGlobalKeyDown);
@@ -259,6 +274,28 @@ export function CommandPalette({
             }
           }
           searchCacheRef.current.set(cacheKey, items);
+          if (items.length > 0) {
+            const latestPrices = new Map<string, number>();
+            for (const entry of items) {
+              const isFreeItem =
+                entry.product_mode === "free_link" ||
+                entry.product_mode === "free_direct";
+              const priceVal = isFreeItem
+                ? 0
+                : resolveEffectiveUnitPriceClient(
+                    {
+                      price: entry.price,
+                      flash_sale_price: entry.flash_sale_price ?? null,
+                      flash_sale_ends_at: entry.flash_sale_ends_at ?? null,
+                      volume_tiers: [],
+                    },
+                    1
+                  ).unitPrice;
+              latestPrices.set(entry.slug, priceVal);
+            }
+            syncSavedProductPrices(latestPrices);
+            syncRecentlyViewedPrices(latestPrices);
+          }
           setLiveState({ query: cacheKey, items, loading: false });
         })
         .catch(() => {
@@ -391,17 +428,59 @@ export function CommandPalette({
   const isSearchingLive = isLiveQueryReady && liveState.loading;
 
   const visibleSavedProducts = useMemo(
-    () => (normalizedQuery.length === 0 ? savedProducts.slice(0, 5) : []),
-    [normalizedQuery.length, savedProducts]
+    () =>
+      normalizedQuery.length === 0
+        ? savedProducts.slice(0, focusSavedSection ? 15 : 5)
+        : [],
+    [focusSavedSection, normalizedQuery.length, savedProducts]
   );
 
   const visibleRecentlyViewed = useMemo(
-    () => (normalizedQuery.length === 0 ? recentlyViewed.slice(0, 4) : []),
-    [normalizedQuery.length, recentlyViewed]
+    () =>
+      normalizedQuery.length === 0 && !focusSavedSection
+        ? recentlyViewed.slice(0, 4)
+        : [],
+    [focusSavedSection, normalizedQuery.length, recentlyViewed]
   );
+
+  const detectedOrderCode = useMemo(() => {
+    const candidate = query.trim().replace(/^#+/, "").toUpperCase();
+    return /^HLOI-[A-Z0-9-]{4,36}$/.test(candidate) ? candidate : null;
+  }, [query]);
+
+  const detectedDepositCode = useMemo(() => {
+    const candidate = query.trim().replace(/^#+/, "").toUpperCase();
+    return /^(HLM[1-9]\d{8}|[1-9]\d{8}|HLOI[A-Z0-9]{6})$/.test(candidate)
+      ? candidate
+      : null;
+  }, [query]);
 
   const selectableOptions = useMemo(() => {
     const list: Array<{ id: string; href: string }> = [];
+    if (detectedOrderCode) {
+      list.push({
+        id: `${titleId}-opt-order-code`,
+        href: `/orders/${encodeURIComponent(detectedOrderCode)}`,
+      });
+      if (effectiveStaff) {
+        list.push({
+          id: `${titleId}-opt-admin-order-code`,
+          href: `/admin/orders?q=${encodeURIComponent(detectedOrderCode)}`,
+        });
+      }
+    }
+    if (detectedDepositCode) {
+      list.push({
+        id: `${titleId}-opt-deposit-code`,
+        href: "/deposit",
+      });
+      if (effectiveStaff) {
+        list.push({
+          id: `${titleId}-opt-admin-deposit-code`,
+          href: `/admin/deposits?q=${encodeURIComponent(detectedDepositCode)}`,
+        });
+      }
+    }
     if (normalizedQuery.length > 0) {
       list.push({
         id: `${titleId}-opt-search`,
@@ -436,6 +515,9 @@ export function CommandPalette({
     }
     return list;
   }, [
+    detectedDepositCode,
+    detectedOrderCode,
+    effectiveStaff,
     filteredShortcuts,
     normalizedQuery.length,
     query,
@@ -522,7 +604,7 @@ export function CommandPalette({
             type="button"
             onClick={closeDialog}
             aria-label="Đóng hộp thoại tìm kiếm nhanh"
-            className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-white/10 bg-[var(--bg-primary)] text-slate-300 transition-colors hover:border-white/25 hover:text-white"
+            className="inline-flex h-9 w-9 items-center justify-center rounded-lg border border-white/10 bg-[var(--bg-primary)] text-slate-300 transition-colors hover:border-white/25 hover:text-white"
           >
             <X className="h-4 w-4" aria-hidden="true" />
           </button>
@@ -541,24 +623,28 @@ export function CommandPalette({
               ref={inputRef}
               id={inputId}
               type="text"
-              role="searchbox"
+              role="combobox"
+              aria-expanded="true"
+              aria-autocomplete="list"
               enterKeyHint="search"
               autoComplete="off"
               spellCheck={false}
               value={query}
               onChange={(e) => {
                 setQuery(e.target.value);
+                setFocusSavedSection(false);
                 setActiveIndex(-1);
               }}
               onInput={(e) => {
                 setQuery(e.currentTarget.value);
+                setFocusSavedSection(false);
                 setActiveIndex(-1);
               }}
               onKeyDown={handleInputKeyDown}
               aria-controls={listboxId}
               aria-activedescendant={activeOption?.id}
-              placeholder="Tìm License Key, phần mềm hoặc chọn lối tắt bên dưới..."
-              className="w-full rounded-xl border border-white/10 bg-[var(--bg-primary)] py-2.5 pr-28 pl-10 text-sm text-[var(--text-primary)] placeholder:text-slate-500"
+              placeholder="Tìm License Key, nhập mã đơn #HLOI-... hoặc chọn lối tắt..."
+              className="w-full rounded-xl border border-white/10 bg-[var(--bg-primary)] py-2.5 pr-28 pl-10 text-sm text-[var(--text-primary)] placeholder:text-slate-400"
             />
             {query.length > 0 && (
               <button
@@ -591,6 +677,110 @@ export function CommandPalette({
           aria-label="Gợi ý tìm kiếm nhanh và lối tắt"
           className="scroll-panel max-h-80 space-y-2.5 p-3"
         >
+          {detectedOrderCode && (
+            <div className="space-y-1.5">
+              <button
+                id={`${titleId}-opt-order-code`}
+                type="button"
+                role="option"
+                aria-selected={activeOption?.id === `${titleId}-opt-order-code`}
+                onClick={() => navigateTo(`/orders/${encodeURIComponent(detectedOrderCode)}`)}
+                className={`flex w-full items-center justify-between gap-3 rounded-xl border px-3.5 py-2.5 text-left transition-colors ${
+                  activeOption?.id === `${titleId}-opt-order-code`
+                    ? "border-emerald-400 bg-emerald-500/20"
+                    : "border-emerald-500/35 bg-emerald-500/10 hover:bg-emerald-500/20"
+                }`}
+              >
+                <div className="flex min-w-0 items-center gap-3">
+                  <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-emerald-500/20 text-emerald-200">
+                    <PackageCheck className="h-4 w-4" aria-hidden="true" />
+                  </span>
+                  <div className="min-w-0">
+                    <p className="truncate font-mono text-sm font-semibold text-white">
+                      Mở hóa đơn {detectedOrderCode}
+                    </p>
+                    <p className="text-[11px] text-emerald-200/90">
+                      Nhảy thẳng đến trang chi tiết đơn hàng &amp; nội dung bàn giao
+                    </p>
+                  </div>
+                </div>
+                <ArrowRight className="h-4 w-4 shrink-0 text-emerald-300" aria-hidden="true" />
+              </button>
+
+              {effectiveStaff && (
+                <button
+                  id={`${titleId}-opt-admin-order-code`}
+                  type="button"
+                  role="option"
+                  aria-selected={activeOption?.id === `${titleId}-opt-admin-order-code`}
+                  onClick={() => navigateTo(`/admin/orders?q=${encodeURIComponent(detectedOrderCode)}`)}
+                  className={`flex w-full items-center justify-between gap-3 rounded-xl border px-3.5 py-2 text-left transition-colors ${
+                    activeOption?.id === `${titleId}-opt-admin-order-code`
+                      ? "border-cyan-400 bg-cyan-500/20"
+                      : "border-cyan-500/30 bg-cyan-500/10 hover:bg-cyan-500/20"
+                  }`}
+                >
+                  <span className="truncate font-mono text-xs font-semibold text-cyan-100">
+                    Tra cứu {detectedOrderCode} trong Quản trị Đơn hàng
+                  </span>
+                  <ArrowRight className="h-3.5 w-3.5 shrink-0 text-cyan-300" aria-hidden="true" />
+                </button>
+              )}
+            </div>
+          )}
+
+          {detectedDepositCode && (
+            <div className="space-y-1.5" role="presentation">
+              <button
+                id={`${titleId}-opt-deposit-code`}
+                type="button"
+                role="option"
+                aria-selected={activeOption?.id === `${titleId}-opt-deposit-code`}
+                onClick={() => navigateTo("/deposit")}
+                className={`flex w-full items-center justify-between gap-3 rounded-xl border px-3.5 py-2.5 text-left transition-colors ${
+                  activeOption?.id === `${titleId}-opt-deposit-code`
+                    ? "border-[var(--accent-primary)] bg-[var(--accent-primary)]/20"
+                    : "border-[var(--accent-primary)]/35 bg-[var(--accent-primary)]/10 hover:bg-[var(--accent-primary)]/20"
+                }`}
+              >
+                <div className="flex min-w-0 items-center gap-3">
+                  <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-[var(--accent-primary)]/20 text-[var(--accent-text)]">
+                    <Wallet className="h-4 w-4" aria-hidden="true" />
+                  </span>
+                  <div className="min-w-0">
+                    <p className="truncate font-mono text-sm font-semibold text-white">
+                      Kiểm tra giao dịch nạp {detectedDepositCode}
+                    </p>
+                    <p className="text-[11px] text-zinc-300">
+                      Mở trang Ví &amp; Lịch sử nạp tiền
+                    </p>
+                  </div>
+                </div>
+                <ArrowRight className="h-4 w-4 shrink-0 text-[var(--accent-text)]" aria-hidden="true" />
+              </button>
+
+              {effectiveStaff && (
+                <button
+                  id={`${titleId}-opt-admin-deposit-code`}
+                  type="button"
+                  role="option"
+                  aria-selected={activeOption?.id === `${titleId}-opt-admin-deposit-code`}
+                  onClick={() => navigateTo(`/admin/deposits?q=${encodeURIComponent(detectedDepositCode)}`)}
+                  className={`flex w-full items-center justify-between gap-3 rounded-xl border px-3.5 py-2 text-left transition-colors ${
+                    activeOption?.id === `${titleId}-opt-admin-deposit-code`
+                      ? "border-cyan-400 bg-cyan-500/20"
+                      : "border-cyan-500/30 bg-cyan-500/10 hover:bg-cyan-500/20"
+                  }`}
+                >
+                  <span className="truncate font-mono text-xs font-semibold text-cyan-100">
+                    Tra cứu mã nạp {detectedDepositCode} trong Quản trị Nạp tiền
+                  </span>
+                  <ArrowRight className="h-3.5 w-3.5 shrink-0 text-cyan-300" aria-hidden="true" />
+                </button>
+              )}
+            </div>
+          )}
+
           {normalizedQuery.length > 0 && (
             <button
               id={`${titleId}-opt-search`}
@@ -636,7 +826,7 @@ export function CommandPalette({
                   )}
                 </div>
                 {visibleLiveProducts.length > 0 && (
-                  <ul className="space-y-1">
+                  <ul role="presentation" className="space-y-1">
                     {visibleLiveProducts.map((item) => {
                       const isFree =
                         item.product_mode === "free_link" ||
@@ -655,7 +845,7 @@ export function CommandPalette({
                       const optionId = `${titleId}-opt-live-${item.id}`;
                       const isActive = activeOption?.id === optionId;
                       return (
-                        <li key={item.id}>
+                        <li key={item.id} role="presentation">
                           <button
                             id={optionId}
                             type="button"
@@ -684,14 +874,22 @@ export function CommandPalette({
                                       : isFree
                                         ? "Miễn phí"
                                         : item.product_mode === "paid_manual"
-                                          ? "Duyệt tay"
+                                          ? item.in_stock === false
+                                            ? "Tạm hết suất"
+                                            : "Duyệt tay"
                                           : item.product_mode === "service"
-                                            ? "Dịch vụ"
-                                            : item.available_keys > 0
-                                              ? `Còn ${item.available_keys} key`
-                                              : item.allow_preorder
-                                                ? "Đặt trước"
-                                                : "Tạm hết hàng"}
+                                            ? item.in_stock === false
+                                              ? "Tạm hết suất"
+                                              : "Dịch vụ"
+                                            : item.is_fixed_auto
+                                              ? item.in_stock === false
+                                                ? "Tạm hết suất"
+                                                : "Giao tự động 24/7"
+                                              : item.available_keys > 0
+                                                ? `Còn ${item.available_keys} key`
+                                                : item.allow_preorder
+                                                  ? "Đặt trước"
+                                                  : "Tạm hết hàng"}
                                 </p>
                               </div>
                             </div>
@@ -713,77 +911,85 @@ export function CommandPalette({
               </div>
             )}
 
-          {visibleSavedProducts.length > 0 && (
-            <div>
-              <p className="px-2 pb-1.5 text-[11px] font-semibold uppercase tracking-wider text-slate-500">
+          {(visibleSavedProducts.length > 0 ||
+            (focusSavedSection && normalizedQuery.length === 0)) && (
+            <div role="presentation">
+              <p className="px-2 pb-1.5 text-[11px] font-semibold uppercase tracking-wider text-slate-400">
                 Sản phẩm đã lưu ({savedProducts.length})
               </p>
-              <ul className="space-y-1">
-                {visibleSavedProducts.map((item) => {
-                  const isFree =
-                    item.product_mode === "free_link" ||
-                    item.product_mode === "free_direct";
-                  const optionId = `${titleId}-opt-saved-${item.slug}`;
-                  const isActive = activeOption?.id === optionId;
-                  return (
-                    <li
-                      key={item.slug}
-                      className={`flex items-center gap-1.5 rounded-xl border pr-1.5 transition-colors ${
-                        isActive
-                          ? "border-[var(--accent-primary)]/60 bg-[var(--accent-primary)]/18"
-                          : "border-white/[0.06] bg-[var(--bg-primary)]/70"
-                      }`}
-                    >
-                      <button
-                        id={optionId}
-                        type="button"
-                        role="option"
-                        aria-selected={isActive}
-                        onClick={() => navigateTo(`/store/${encodeURIComponent(item.slug)}`)}
-                        className="flex min-w-0 flex-1 items-center justify-between gap-2 px-3 py-2 text-left transition-colors hover:text-white"
+              {visibleSavedProducts.length === 0 ? (
+                <p className="rounded-xl border border-white/[0.06] bg-[var(--bg-primary)]/70 px-3 py-3 text-xs text-slate-400">
+                  Chưa có sản phẩm nào được lưu. Nhấn biểu tượng trái tim trên thẻ sản phẩm để lưu và theo dõi nhanh.
+                </p>
+              ) : (
+                <ul role="presentation" className="space-y-1">
+                  {visibleSavedProducts.map((item) => {
+                    const isFree =
+                      item.product_mode === "free_link" ||
+                      item.product_mode === "free_direct";
+                    const optionId = `${titleId}-opt-saved-${item.slug}`;
+                    const isActive = activeOption?.id === optionId;
+                    return (
+                      <li
+                        key={item.slug}
+                        role="presentation"
+                        className={`flex items-center gap-1.5 rounded-xl border pr-1.5 transition-colors ${
+                          isActive
+                            ? "border-[var(--accent-primary)]/60 bg-[var(--accent-primary)]/18"
+                            : "border-white/[0.06] bg-[var(--bg-primary)]/70"
+                        }`}
                       >
-                        <div className="flex min-w-0 items-center gap-2.5">
-                          <Heart
-                            className="h-3.5 w-3.5 shrink-0 fill-rose-400 text-rose-400"
-                            aria-hidden="true"
-                          />
-                          <span className="truncate text-xs font-medium text-[var(--text-primary)]">
-                            {item.name}
-                          </span>
-                        </div>
-                        <span
-                          className={`shrink-0 font-mono text-xs font-bold tabular-nums ${
-                            isFree
-                              ? "text-emerald-300"
-                              : "text-[var(--accent-primary)]"
-                          }`}
+                        <button
+                          id={optionId}
+                          type="button"
+                          role="option"
+                          aria-selected={isActive}
+                          onClick={() => navigateTo(`/store/${encodeURIComponent(item.slug)}`)}
+                          className="flex min-w-0 flex-1 items-center justify-between gap-2 px-3 py-2 text-left transition-colors hover:text-white"
                         >
-                          {isFree
-                            ? "Miễn phí"
-                            : `${item.price.toLocaleString("vi-VN")} ₫`}
-                        </span>
-                      </button>
-                      <button
-                        type="button"
-                        aria-label={`Bỏ lưu ${item.name}`}
-                        onClick={() => removeSavedProduct(item.slug)}
-                        className="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-lg text-slate-400 transition-colors hover:bg-white/10 hover:text-rose-300"
-                      >
-                        <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
-                      </button>
-                    </li>
-                  );
-                })}
-              </ul>
+                          <div className="flex min-w-0 items-center gap-2.5">
+                            <Heart
+                              className="h-3.5 w-3.5 shrink-0 fill-rose-400 text-rose-400"
+                              aria-hidden="true"
+                            />
+                            <span className="truncate text-xs font-medium text-[var(--text-primary)]">
+                              {item.name}
+                            </span>
+                          </div>
+                          <span
+                            className={`shrink-0 font-mono text-xs font-bold tabular-nums ${
+                              isFree
+                                ? "text-emerald-300"
+                                : "text-[var(--accent-text)]"
+                            }`}
+                          >
+                            {isFree
+                              ? "Miễn phí"
+                              : `${item.price.toLocaleString("vi-VN")} ₫`}
+                          </span>
+                        </button>
+                        <button
+                          type="button"
+                          aria-label={`Bỏ lưu ${item.name}`}
+                          onClick={() => removeSavedProduct(item.slug)}
+                          className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-slate-400 transition-colors hover:bg-white/10 hover:text-rose-300"
+                        >
+                          <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
+                        </button>
+                      </li>
+                    );
+                  })}
+                </ul>
+              )}
             </div>
           )}
 
           {visibleRecentlyViewed.length > 0 && (
-            <div>
-              <p className="px-2 pb-1.5 text-[11px] font-semibold uppercase tracking-wider text-slate-500">
+            <div role="presentation">
+              <p className="px-2 pb-1.5 text-[11px] font-semibold uppercase tracking-wider text-slate-400">
                 Vừa xem gần đây
               </p>
-              <ul className="space-y-1">
+              <ul role="presentation" className="space-y-1">
                 {visibleRecentlyViewed.map((item) => {
                   const isFree =
                     item.product_mode === "free_link" ||
@@ -791,7 +997,7 @@ export function CommandPalette({
                   const optionId = `${titleId}-opt-recent-${item.slug}`;
                   const isActive = activeOption?.id === optionId;
                   return (
-                    <li key={`recent-${item.slug}`}>
+                    <li key={`recent-${item.slug}`} role="presentation">
                       <button
                         id={optionId}
                         type="button"
@@ -830,8 +1036,8 @@ export function CommandPalette({
             </div>
           )}
 
-          <div>
-            <p className="px-2 pb-1.5 text-[11px] font-semibold uppercase tracking-wider text-slate-500">
+          <div role="presentation">
+            <p className="px-2 pb-1.5 text-[11px] font-semibold uppercase tracking-wider text-slate-400">
               Lối tắt điều hướng
             </p>
             {filteredShortcuts.length === 0 ? (
@@ -839,12 +1045,12 @@ export function CommandPalette({
                 Không có lối tắt trùng khớp — nhấn Enter để tìm trực tiếp trong Cửa hàng.
               </p>
             ) : (
-              <ul className="space-y-1">
+              <ul role="presentation" className="space-y-1">
                 {filteredShortcuts.map((item) => {
                   const optionId = `${titleId}-opt-shortcut-${item.id}`;
                   const isActive = activeOption?.id === optionId;
                   return (
-                    <li key={item.id}>
+                    <li key={item.id} role="presentation">
                       <button
                         id={optionId}
                         type="button"

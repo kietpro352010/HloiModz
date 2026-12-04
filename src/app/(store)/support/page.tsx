@@ -30,6 +30,18 @@ export const metadata: Metadata = {
   alternates: {
     canonical: "/support",
   },
+  openGraph: {
+    title: "Trung tâm hỗ trợ",
+    description:
+      "Kênh liên hệ hỗ trợ khách hàng, tra cứu đơn hàng, đối soát nạp ví và giải đáp sự cố tại HLoi Mods.",
+    url: "/support",
+  },
+  twitter: {
+    card: "summary_large_image",
+    title: "Trung tâm hỗ trợ",
+    description:
+      "Kênh liên hệ hỗ trợ khách hàng, tra cứu đơn hàng, đối soát nạp ví và giải đáp sự cố tại HLoi Mods.",
+  },
 };
 
 function isSafeExternalUrl(href: string): boolean {
@@ -288,7 +300,7 @@ export default async function SupportPage() {
           <div className="flex flex-wrap items-center gap-2.5 lg:shrink-0">
             <Link
               href="/tickets"
-              className="inline-flex min-h-11 shrink-0 whitespace-nowrap items-center justify-center gap-2 rounded-xl bg-[var(--accent-solid)] px-4 text-xs font-semibold text-white transition hover:bg-violet-500"
+              className="inline-flex min-h-11 shrink-0 whitespace-nowrap items-center justify-center gap-2 rounded-xl bg-[var(--accent-solid)] px-4 text-xs font-semibold text-white transition hover:opacity-95"
             >
               <LifeBuoy className="h-4 w-4" aria-hidden="true" />
               <span>Mở Chat hỗ trợ</span>
@@ -470,7 +482,7 @@ export default async function SupportPage() {
                   ch.isMailto ? (
                     <a
                       href={ch.href}
-                      className="inline-flex min-h-9 shrink-0 whitespace-nowrap items-center gap-1 rounded-lg border border-[var(--accent-primary)]/35 bg-[var(--accent-primary)]/12 px-3 text-[11px] font-semibold text-violet-200 transition hover:bg-[var(--accent-primary)]/20"
+                      className="inline-flex min-h-9 shrink-0 whitespace-nowrap items-center gap-1 rounded-lg border border-[var(--accent-primary)]/35 bg-[var(--accent-primary)]/12 px-3 text-[11px] font-semibold text-[var(--accent-text)] transition hover:bg-[var(--accent-primary)]/20"
                     >
                       <span>{ch.actionLabel}</span>
                       <ChevronRight className="h-3 w-3" aria-hidden="true" />

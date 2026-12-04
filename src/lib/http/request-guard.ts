@@ -1,4 +1,5 @@
 import "server-only";
+import { isIP } from "node:net";
 
 export type BoundedJsonResult<T = unknown> =
   | {
@@ -16,21 +17,166 @@ interface HeaderReader {
   get(name: string): string | null;
 }
 
-/**
- * Extracts and normalizes the requester IP address from standard proxy headers.
- */
-export function extractClientIpFromHeaders(headerSource: HeaderReader): string {
-  const xff = headerSource.get("x-forwarded-for");
-  if (xff) {
-    const firstIp = xff.split(",")[0]?.trim();
-    if (firstIp) return firstIp.slice(0, 64);
+export interface ExtractClientIpOptions {
+  trustCloudflareHeaders?: boolean;
+  trustedProxyHops?: number;
+}
+
+export function normalizeIpCandidate(rawIp: string): string | null {
+  const trimmed = rawIp.trim();
+  if (!trimmed || trimmed.length > 128) return null;
+
+  let candidate = trimmed;
+
+  // Unwrap bracketed IPv6 with optional :port (`[2001:db8::1]:443` or `[2001:db8::1]`)
+  if (candidate.startsWith("[")) {
+    const closeIdx = candidate.indexOf("]");
+    if (closeIdx <= 1) return null;
+    const after = candidate.slice(closeIdx + 1);
+    if (after && !/^:\d{1,5}$/.test(after)) return null;
+    candidate = candidate.slice(1, closeIdx);
+  } else {
+    // Strip IPv4 `:port` (`198.51.100.77:54321`) without mangling IPv6 colons
+    const firstColon = candidate.indexOf(":");
+    const lastColon = candidate.lastIndexOf(":");
+    if (firstColon > 0 && firstColon === lastColon) {
+      const portPart = candidate.slice(firstColon + 1);
+      if (/^\d{1,5}$/.test(portPart)) {
+        candidate = candidate.slice(0, firstColon);
+      }
+    }
   }
 
-  const realIp = headerSource.get("x-real-ip")?.trim();
-  if (realIp) return realIp.slice(0, 64);
+  // Strip IPv6 zone index (`fe80::1%eth0`) before validation
+  const zoneIdx = candidate.indexOf("%");
+  if (zoneIdx > 0) {
+    candidate = candidate.slice(0, zoneIdx);
+  }
 
-  const cfIp = headerSource.get("cf-connecting-ip")?.trim();
-  if (cfIp) return cfIp.slice(0, 64);
+  const lower = candidate.toLowerCase();
+  const unwrapped = lower.startsWith("::ffff:") ? lower.slice(7) : lower;
+  const family = isIP(unwrapped);
+  if (family === 0) {
+    return null;
+  }
+
+  return unwrapped;
+}
+
+function isPrivateOrReservedIp(validIp: string): boolean {
+  const family = isIP(validIp);
+  if (family === 4) {
+    const parts = validIp.split(".").map((n) => Number.parseInt(n, 10));
+    const [a = -1, b = -1, c = -1] = parts;
+    if (a === 0 || a === 10 || a === 127) return true;
+    if (a === 100 && b >= 64 && b <= 127) return true; // RFC 6598 CGNAT
+    if (a === 169 && b === 254) return true; // RFC 3927 Link-local
+    if (a === 172 && b >= 16 && b <= 31) return true; // RFC 1918
+    if (a === 192 && b === 168) return true; // RFC 1918
+    if (a === 192 && b === 0 && c === 0) return true; // IETF Protocol Assignments
+    if (a === 198 && (b === 18 || b === 19)) return true; // RFC 2544 Benchmarking
+    if (a >= 224) return true; // Multicast & Reserved/Broadcast
+    return false;
+  }
+
+  if (family === 6) {
+    if (validIp === "::1" || validIp === "::") return true;
+    if (validIp.startsWith("fc") || validIp.startsWith("fd")) return true; // fc00::/7 ULA
+    if (/^fe[89ab][0-9a-f]?:/.test(validIp) || validIp.startsWith("fe80:")) {
+      return true; // fe80::/10 Link-local
+    }
+    if (validIp.startsWith("ff")) return true; // ff00::/8 Multicast
+    return false;
+  }
+
+  return true;
+}
+
+function resolveTrustedProxyHops(override?: number): number {
+  if (
+    typeof override === "number" &&
+    Number.isInteger(override) &&
+    override >= 1
+  ) {
+    return Math.min(override, 16);
+  }
+
+  const rawEnv = process.env.TRUSTED_PROXY_HOPS?.trim() ?? "";
+  if (/^\d+$/.test(rawEnv)) {
+    const parsed = Number.parseInt(rawEnv, 10);
+    if (parsed >= 1 && parsed <= 16) {
+      return parsed;
+    }
+  }
+
+  return 1;
+}
+
+/**
+ * Extracts and validates the requester IP address using `node:net` `isIP`.
+ * - Ignores spoofable `True-Client-IP` and `X-Real-IP` headers unconditionally.
+ * - Reads `CF-Connecting-IP` ONLY when `TRUST_CLOUDFLARE_HEADERS=true`.
+ * - Traverses `X-Forwarded-For` from right to left using `TRUSTED_PROXY_HOPS` (default 1)
+ *   after stripping trailing internal private load-balancer hops.
+ */
+export function extractClientIpFromHeaders(
+  headerSource: HeaderReader,
+  options?: ExtractClientIpOptions
+): string {
+  const trustCloudflare =
+    options?.trustCloudflareHeaders ??
+    process.env.TRUST_CLOUDFLARE_HEADERS?.trim().toLowerCase() === "true";
+
+  if (trustCloudflare) {
+    const cfRaw = headerSource.get("cf-connecting-ip");
+    if (cfRaw) {
+      const validCfIp = normalizeIpCandidate(cfRaw);
+      if (validCfIp) {
+        return validCfIp;
+      }
+    }
+  }
+
+  const xff = headerSource.get("x-forwarded-for");
+  if (xff) {
+    const validHops: string[] = [];
+    for (const rawEntry of xff.split(",")) {
+      const parsedIp = normalizeIpCandidate(rawEntry);
+      if (parsedIp) {
+        validHops.push(parsedIp);
+      }
+    }
+
+    if (validHops.length === 0) {
+      return "unknown";
+    }
+
+    // Strip internal private/loopback reverse-proxy hops appended at the tail (e.g., 10.x.x.x)
+    let publicTailEnd = validHops.length;
+    while (
+      publicTailEnd > 0 &&
+      isPrivateOrReservedIp(validHops[publicTailEnd - 1]!)
+    ) {
+      publicTailEnd -= 1;
+    }
+
+    if (publicTailEnd === 0) {
+      // Local/loopback-only request (e.g. 127.0.0.1 in dev/tests)
+      return validHops[validHops.length - 1]!;
+    }
+
+    const trustedHops = resolveTrustedProxyHops(options?.trustedProxyHops);
+    const startIdx = Math.max(0, publicTailEnd - trustedHops);
+
+    for (let idx = startIdx; idx < publicTailEnd; idx += 1) {
+      const candidate = validHops[idx]!;
+      if (!isPrivateOrReservedIp(candidate)) {
+        return candidate;
+      }
+    }
+
+    return validHops[publicTailEnd - 1]!;
+  }
 
   return "unknown";
 }

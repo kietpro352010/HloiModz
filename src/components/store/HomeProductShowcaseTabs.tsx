@@ -1,7 +1,14 @@
 "use client";
 
 import { useShouldReduceMotion } from "@animate-ui/react/utils/motion";
-import { ArrowRight, Layers, Sparkles, Wrench, Zap } from "lucide-react";
+import {
+  ArrowRight,
+  ClipboardCheck,
+  Layers,
+  Sparkles,
+  Wrench,
+  Zap,
+} from "lucide-react";
 import { AnimatePresence, motion } from "motion/react";
 import Link from "next/link";
 import { useId, useMemo, useState } from "react";
@@ -24,7 +31,7 @@ export interface HomeProductShowcaseTabsProps {
 type ShowcaseTabItem = {
   id: string;
   label: string;
-  kind: "all" | "instant" | "service" | "category";
+  kind: "all" | "instant" | "manual" | "service" | "category";
   categoryId?: string;
 };
 
@@ -53,6 +60,9 @@ export function HomeProductShowcaseTabs({
     const hasInstant = products.some(
       (p) => (p.product_mode ?? "paid_auto") === "paid_auto"
     );
+    const hasManual = products.some(
+      (p) => (p.product_mode ?? "paid_auto") === "paid_manual"
+    );
     const hasService = products.some(
       (p) => (p.product_mode ?? "paid_auto") === "service"
     );
@@ -60,8 +70,11 @@ export function HomeProductShowcaseTabs({
     if (hasInstant) {
       items.push({ id: "instant", label: "Giao ngay 1s", kind: "instant" });
     }
+    if (hasManual) {
+      items.push({ id: "manual", label: "Duyệt thủ công", kind: "manual" });
+    }
     if (hasService) {
-      items.push({ id: "service", label: "Dịch vụ SLA", kind: "service" });
+      items.push({ id: "service", label: "Dịch vụ theo yêu cầu", kind: "service" });
     }
 
     for (const cat of categories) {
@@ -90,6 +103,10 @@ export function HomeProductShowcaseTabs({
     if (activeTab.kind === "instant") {
       filtered = products.filter(
         (p) => (p.product_mode ?? "paid_auto") === "paid_auto"
+      );
+    } else if (activeTab.kind === "manual") {
+      filtered = products.filter(
+        (p) => (p.product_mode ?? "paid_auto") === "paid_manual"
       );
     } else if (activeTab.kind === "service") {
       filtered = products.filter(
@@ -138,22 +155,28 @@ export function HomeProductShowcaseTabs({
         >
           {tabs.map((tab) => {
             const isSelected = activeTab.id === tab.id;
+            const tabDomId = `${tabPillId}-tab-${tab.id}`;
+            const panelDomId = `${tabPillId}-panel`;
             const TabIcon =
               tab.kind === "instant"
                 ? Zap
-                : tab.kind === "service"
-                  ? Wrench
-                  : tab.kind === "category"
-                    ? Layers
-                    : Sparkles;
+                : tab.kind === "manual"
+                  ? ClipboardCheck
+                  : tab.kind === "service"
+                    ? Wrench
+                    : tab.kind === "category"
+                      ? Layers
+                      : Sparkles;
             return (
               <button
                 key={tab.id}
+                id={tabDomId}
                 type="button"
                 role="tab"
                 aria-selected={isSelected}
+                aria-controls={panelDomId}
                 onClick={() => setActiveTabId(tab.id)}
-                className={`relative inline-flex items-center gap-1.5 rounded-full border px-3.5 py-1.5 text-xs font-medium transition-colors ${
+                className={`relative inline-flex min-h-9 items-center gap-1.5 rounded-full border px-3.5 py-1.5 text-xs font-medium transition-colors ${
                   isSelected
                     ? "border-[var(--accent-primary)]/50 text-white"
                     : "border-white/[0.08] bg-[var(--bg-secondary)] text-zinc-300 hover:border-white/25 hover:text-white"
@@ -167,7 +190,9 @@ export function HomeProductShowcaseTabs({
                 )}
                 <TabIcon
                   className={`relative z-10 h-3 w-3 ${
-                    isSelected ? "text-violet-200" : "text-[var(--accent-primary)]"
+                    isSelected
+                      ? "text-[var(--accent-text)]"
+                      : "text-[var(--accent-primary)]"
                   }`}
                   aria-hidden="true"
                 />
@@ -178,29 +203,37 @@ export function HomeProductShowcaseTabs({
         </div>
       )}
 
-      <AnimatePresence mode="popLayout" initial={false}>
-        <motion.div
-          key={activeTab.id}
-          initial={shouldReduceMotion ? { opacity: 0 } : { opacity: 0, y: 8 }}
-          animate={{ opacity: 1, y: 0 }}
-          exit={shouldReduceMotion ? { opacity: 0 } : { opacity: 0, y: -6 }}
-          transition={MOTION_SPRINGS.pop}
-          className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3"
-        >
-          {visibleProducts.map((product) => (
-            <ProductCard
-              key={product.id}
-              product={product}
-              categoryName={
-                product.category_id
-                  ? categoryMap.get(product.category_id) ?? null
-                  : null
-              }
-              referenceNowMs={referenceNowMs}
-            />
-          ))}
-        </motion.div>
-      </AnimatePresence>
+      <div
+        id={`${tabPillId}-panel`}
+        role={tabs.length > 1 ? "tabpanel" : undefined}
+        aria-labelledby={
+          tabs.length > 1 ? `${tabPillId}-tab-${activeTab.id}` : undefined
+        }
+      >
+        <AnimatePresence mode="popLayout" initial={false}>
+          <motion.div
+            key={activeTab.id}
+            initial={shouldReduceMotion ? { opacity: 0 } : { opacity: 0, y: 8 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={shouldReduceMotion ? { opacity: 0 } : { opacity: 0, y: -6 }}
+            transition={MOTION_SPRINGS.pop}
+            className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3"
+          >
+            {visibleProducts.map((product) => (
+              <ProductCard
+                key={product.id}
+                product={product}
+                categoryName={
+                  product.category_id
+                    ? categoryMap.get(product.category_id) ?? null
+                    : null
+                }
+                referenceNowMs={referenceNowMs}
+              />
+            ))}
+          </motion.div>
+        </AnimatePresence>
+      </div>
     </section>
   );
 }

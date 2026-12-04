@@ -3,10 +3,12 @@ import path from "node:path";
 
 const requireBuild = process.argv.includes("--require-build");
 const staticDir = path.resolve(process.cwd(), ".next", "static");
+const serverAppDir = path.resolve(process.cwd(), ".next", "server", "app");
 
 const FORBIDDEN_IDENTIFIERS = [
   "SUPABASE_SERVICE_ROLE_KEY",
   "INITIAL_ADMIN_PASSWORD",
+  "ADMIN_PASSWORD",
   "BANK_WEBHOOK_SECRET",
   "SEPAY_WEBHOOK_SECRET",
   "CASSO_WEBHOOK_SECRET",
@@ -15,6 +17,9 @@ const FORBIDDEN_IDENTIFIERS = [
   "CRON_SECRET",
   "UPSTASH_REDIS_REST_TOKEN",
   "TURNSTILE_SECRET_KEY",
+  "TELEGRAM_BOT_TOKEN",
+  "DISCORD_WEBHOOK_URL",
+  "LICENSE_API_SECRET",
 ];
 
 const SECRET_PATTERNS = [
@@ -27,9 +32,17 @@ const SECRET_PATTERNS = [
     name: "Upstash REST token pattern",
     regex: /\bAY[A-Za-z0-9]{20,}==/g,
   },
+  {
+    name: "Discord webhook URL secret",
+    regex: /https:\/\/(?:ptb\.|canary\.)?discord(?:app)?\.com\/api\/webhooks\/\d{15,22}\/[A-Za-z0-9_-]{40,}/g,
+  },
+  {
+    name: "Telegram Bot API token",
+    regex: /\b\d{8,12}:AA[A-Za-z0-9_-]{31,40}\b/g,
+  },
 ];
 
-const SCANNABLE_EXTENSIONS = new Set([
+const STATIC_EXTENSIONS = new Set([
   ".js",
   ".mjs",
   ".cjs",
@@ -39,13 +52,23 @@ const SCANNABLE_EXTENSIONS = new Set([
   ".map",
 ]);
 
-function walkFiles(dir) {
+const SERVER_PAYLOAD_EXTENSIONS = new Set([
+  ".html",
+  ".rsc",
+  ".meta",
+]);
+
+function walkFiles(dir, allowedExtensions) {
+  if (!fs.existsSync(dir)) return [];
   const results = [];
   for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
     const fullPath = path.join(dir, entry.name);
     if (entry.isDirectory()) {
-      results.push(...walkFiles(fullPath));
-    } else if (entry.isFile() && SCANNABLE_EXTENSIONS.has(path.extname(entry.name))) {
+      results.push(...walkFiles(fullPath, allowedExtensions));
+    } else if (
+      entry.isFile() &&
+      allowedExtensions.has(path.extname(entry.name))
+    ) {
       results.push(fullPath);
     }
   }
@@ -75,7 +98,8 @@ if (!fs.existsSync(staticDir)) {
   process.exit(0);
 }
 
-const files = walkFiles(staticDir);
+const staticFiles = walkFiles(staticDir, STATIC_EXTENSIONS);
+const serverPayloadFiles = walkFiles(serverAppDir, SERVER_PAYLOAD_EXTENSIONS);
 const findings = [];
 
 const activeSecretValues = FORBIDDEN_IDENTIFIERS.map((envName) => ({
@@ -83,13 +107,15 @@ const activeSecretValues = FORBIDDEN_IDENTIFIERS.map((envName) => ({
   value: process.env[envName] ?? "",
 })).filter((item) => item.value.length >= 8);
 
-for (const filePath of files) {
+function scanContent(filePath, checkIdentifierNames) {
   const content = fs.readFileSync(filePath, "utf8");
   const relPath = path.relative(process.cwd(), filePath);
 
-  for (const identifier of FORBIDDEN_IDENTIFIERS) {
-    if (content.includes(identifier)) {
-      findings.push(`${relPath}: contains forbidden identifier "${identifier}"`);
+  if (checkIdentifierNames) {
+    for (const identifier of FORBIDDEN_IDENTIFIERS) {
+      if (content.includes(identifier)) {
+        findings.push(`${relPath}: contains forbidden identifier "${identifier}"`);
+      }
     }
   }
 
@@ -118,12 +144,22 @@ for (const filePath of files) {
   }
 }
 
+for (const filePath of staticFiles) {
+  scanContent(filePath, true);
+}
+
+for (const filePath of serverPayloadFiles) {
+  scanContent(filePath, true);
+}
+
 if (findings.length > 0) {
-  console.error("[check-secrets] Secret leakage detected in .next/static:");
+  console.error("[check-secrets] Secret leakage detected in build output:");
   for (const finding of findings) {
     console.error(`  - ${finding}`);
   }
   process.exit(1);
 }
 
-console.log(`[check-secrets] Clean (${files.length} files scanned in .next/static).`);
+console.log(
+  `[check-secrets] Clean (${staticFiles.length} static files + ${serverPayloadFiles.length} RSC/HTML payloads scanned).`
+);

@@ -11,7 +11,7 @@ import {
   X,
 } from "lucide-react";
 import { useRouter } from "next/navigation";
-import { useEffect, useState, useTransition, type ReactNode } from "react";
+import { useEffect, useRef, useState, useTransition, type ReactNode } from "react";
 
 export interface StoreCategoryOption {
   id: string;
@@ -38,6 +38,7 @@ const MODE_OPTIONS: readonly { value: StorePricingMode; label: string }[] = [
   { value: "all", label: "Tất cả sản phẩm" },
   { value: "paid", label: "Sản phẩm & License Key" },
   { value: "service", label: "Dịch vụ theo yêu cầu" },
+  { value: "free", label: "Miễn phí (0 ₫)" },
 ] as const;
 
 const SORT_LABELS: Record<string, string> = {
@@ -77,6 +78,7 @@ export function StoreFilterBar({
   const router = useRouter();
   const [isPending, startTransition] = useTransition();
   const [mobileFiltersOpen, setMobileFiltersOpen] = useState(false);
+  const mobileDialogRef = useRef<HTMLDialogElement | null>(null);
   const [query, setQuery] = useState(initialQuery);
   const [category, setCategory] = useState(initialCategory);
   const [sort, setSort] = useState(initialSort);
@@ -101,8 +103,13 @@ export function StoreFilterBar({
     if (next.inStock) params.set("in_stock", "1");
     if (next.mode && next.mode !== "all") params.set("mode", next.mode);
 
-    const cleanMin = normalizePriceValue(next.minPrice);
-    const cleanMax = normalizePriceValue(next.maxPrice);
+    let cleanMin = normalizePriceValue(next.minPrice);
+    let cleanMax = normalizePriceValue(next.maxPrice);
+    if (cleanMin && cleanMax && Number(cleanMin) > Number(cleanMax)) {
+      [cleanMin, cleanMax] = [cleanMax, cleanMin];
+      setMinPrice(cleanMin);
+      setMaxPrice(cleanMax);
+    }
     if (cleanMin) params.set("min_price", cleanMin);
     if (cleanMax) params.set("max_price", cleanMax);
 
@@ -160,24 +167,21 @@ export function StoreFilterBar({
     (cleanMin || cleanMax ? 1 : 0);
 
   useEffect(() => {
-    if (!mobileFiltersOpen) return;
-    const prevOverflow = document.body.style.overflow;
-    document.body.style.overflow = "hidden";
+    const dialog = mobileDialogRef.current;
+    if (!dialog) return;
 
-    const handleKeyDown = (event: KeyboardEvent) => {
-      if (event.key === "Escape") {
-        setMobileFiltersOpen(false);
+    if (mobileFiltersOpen) {
+      if (!dialog.open && typeof dialog.showModal === "function") {
+        dialog.showModal();
       }
-    };
-    document.addEventListener("keydown", handleKeyDown);
-
-    return () => {
-      document.body.style.overflow = prevOverflow;
-      document.removeEventListener("keydown", handleKeyDown);
-    };
+    } else if (dialog.open && typeof dialog.close === "function") {
+      dialog.close();
+    }
   }, [mobileFiltersOpen]);
 
-  const applyAndCloseMobile = (next?: Parameters<typeof navigateWithFilters>[0]) => {
+  const applyAndCloseMobile = (
+    next?: Parameters<typeof navigateWithFilters>[0]
+  ) => {
     navigateWithFilters(
       next ?? {
         q: query,
@@ -195,11 +199,22 @@ export function StoreFilterBar({
   const renderFilterPanelContent = (isMobileDrawer: boolean) => {
     const idPrefix = isMobileDrawer ? "mobile-store-" : "store-";
 
+    const commitDesktopOnly = (
+      next: Parameters<typeof navigateWithFilters>[0]
+    ) => {
+      if (!isMobileDrawer) {
+        navigateWithFilters(next);
+      }
+    };
+
     return (
       <div className="space-y-5">
         <div className="flex items-center justify-between border-b border-white/[0.08] pb-3">
           <div className="flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-zinc-200">
-            <SlidersHorizontal className="h-3.5 w-3.5 text-[var(--accent-text)]" aria-hidden="true" />
+            <SlidersHorizontal
+              className="h-3.5 w-3.5 text-[var(--accent-text)]"
+              aria-hidden="true"
+            />
             <span>Bộ lọc tìm kiếm</span>
           </div>
           <button
@@ -218,7 +233,10 @@ export function StoreFilterBar({
         {/* Categories vertical list */}
         <div className="space-y-2">
           <p className="flex items-center gap-1.5 text-xs font-semibold text-zinc-200">
-            <Layers className="h-3.5 w-3.5 text-[var(--accent-text)]" aria-hidden="true" />
+            <Layers
+              className="h-3.5 w-3.5 text-[var(--accent-text)]"
+              aria-hidden="true"
+            />
             <span>Danh mục sản phẩm</span>
           </p>
           <div className="space-y-1">
@@ -227,7 +245,7 @@ export function StoreFilterBar({
               aria-pressed={category === ""}
               onClick={() => {
                 setCategory("");
-                applyAndCloseMobile({
+                commitDesktopOnly({
                   q: query,
                   category: "",
                   sort,
@@ -254,7 +272,7 @@ export function StoreFilterBar({
                   aria-pressed={isSelected}
                   onClick={() => {
                     setCategory(cat.slug);
-                    applyAndCloseMobile({
+                    commitDesktopOnly({
                       q: query,
                       category: cat.slug,
                       sort,
@@ -296,7 +314,7 @@ export function StoreFilterBar({
                   aria-pressed={isSelected}
                   onClick={() => {
                     setMode(option.value);
-                    applyAndCloseMobile({
+                    commitDesktopOnly({
                       q: query,
                       category,
                       sort,
@@ -326,7 +344,8 @@ export function StoreFilterBar({
           </p>
           <div className="flex flex-wrap gap-1.5">
             {PRICE_PRESETS.map((preset) => {
-              const isSelected = cleanMin === preset.min && cleanMax === preset.max;
+              const isSelected =
+                cleanMin === preset.min && cleanMax === preset.max;
               return (
                 <button
                   key={preset.label}
@@ -337,7 +356,7 @@ export function StoreFilterBar({
                     const nextMax = isSelected ? "" : preset.max;
                     setMinPrice(nextMin);
                     setMaxPrice(nextMax);
-                    applyAndCloseMobile({
+                    commitDesktopOnly({
                       q: query,
                       category,
                       sort,
@@ -377,7 +396,7 @@ export function StoreFilterBar({
                 value={minPrice}
                 onChange={(e) => setMinPrice(e.target.value)}
                 placeholder="0"
-                className="w-full rounded-lg border border-white/[0.08] bg-[var(--bg-primary)] px-2.5 py-2 font-mono text-xs text-[var(--text-primary)] tabular-nums placeholder:text-zinc-600"
+                className="w-full rounded-lg border border-white/[0.08] bg-[var(--bg-primary)] px-2.5 py-2 font-mono text-xs text-[var(--text-primary)] tabular-nums placeholder:text-zinc-500"
               />
             </div>
 
@@ -398,7 +417,7 @@ export function StoreFilterBar({
                 value={maxPrice}
                 onChange={(e) => setMaxPrice(e.target.value)}
                 placeholder="Tối đa"
-                className="w-full rounded-lg border border-white/[0.08] bg-[var(--bg-primary)] px-2.5 py-2 font-mono text-xs text-[var(--text-primary)] tabular-nums placeholder:text-zinc-600"
+                className="w-full rounded-lg border border-white/[0.08] bg-[var(--bg-primary)] px-2.5 py-2 font-mono text-xs text-[var(--text-primary)] tabular-nums placeholder:text-zinc-500"
               />
             </div>
           </div>
@@ -413,7 +432,7 @@ export function StoreFilterBar({
               onChange={(e) => {
                 const nextInStock = e.target.checked;
                 setInStock(nextInStock);
-                applyAndCloseMobile({
+                commitDesktopOnly({
                   q: query,
                   category,
                   sort,
@@ -431,12 +450,15 @@ export function StoreFilterBar({
           {!isMobileDrawer && (
             <button
               type="submit"
-              className={`inline-flex h-10 w-full items-center justify-center gap-1.5 rounded-lg bg-[var(--accent-solid)] px-4 text-xs font-semibold text-white transition hover:bg-violet-500 ${
+              className={`inline-flex h-10 w-full items-center justify-center gap-1.5 rounded-lg bg-[var(--accent-solid)] px-4 text-xs font-semibold text-white transition hover:opacity-95 ${
                 isPending ? "opacity-80" : ""
               }`}
             >
               {isPending ? (
-                <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden="true" />
+                <Loader2
+                  className="h-3.5 w-3.5 animate-spin"
+                  aria-hidden="true"
+                />
               ) : (
                 <SlidersHorizontal className="h-3.5 w-3.5" aria-hidden="true" />
               )}
@@ -463,19 +485,21 @@ export function StoreFilterBar({
         {renderFilterPanelContent(false)}
       </aside>
 
-      {/* Mobile Bottom-Sheet Filter Drawer */}
+      {/* Mobile Bottom-Sheet Filter Dialog (native focus-trap + Esc + multi-select before apply) */}
       {mobileFiltersOpen && (
-        <div
-          className="fixed inset-0 z-50 flex items-end bg-black/75 backdrop-blur-xs lg:hidden"
-          onClick={() => setMobileFiltersOpen(false)}
+        <dialog
+          ref={mobileDialogRef}
+          aria-modal="true"
+          aria-label="Bộ lọc sản phẩm di động"
+          onClose={() => setMobileFiltersOpen(false)}
+          onClick={(e) => {
+            if (e.target === mobileDialogRef.current) {
+              setMobileFiltersOpen(false);
+            }
+          }}
+          className="fixed inset-x-0 bottom-0 top-auto m-0 w-full max-w-none rounded-t-3xl border-t border-white/15 bg-[var(--bg-secondary)] p-0 text-[var(--text-primary)] shadow-2xl lg:hidden"
         >
-          <div
-            role="dialog"
-            aria-modal="true"
-            aria-label="Bộ lọc sản phẩm di động"
-            onClick={(e) => e.stopPropagation()}
-            className="flex w-full max-h-[85dvh] flex-col rounded-t-3xl border-t border-white/15 bg-[var(--bg-secondary)] shadow-2xl"
-          >
+          <div className="flex max-h-[85dvh] flex-col">
             <div className="flex items-center justify-between border-b border-white/10 px-5 py-3.5">
               <span className="text-sm font-bold text-white">
                 Bộ lọc cửa hàng
@@ -508,14 +532,19 @@ export function StoreFilterBar({
               <button
                 type="button"
                 onClick={() => applyAndCloseMobile()}
-                className="inline-flex min-h-11 items-center justify-center gap-1.5 rounded-xl bg-[var(--accent-solid)] px-4 text-xs font-semibold text-white transition hover:bg-violet-500"
+                className="inline-flex min-h-11 items-center justify-center gap-1.5 rounded-xl bg-[var(--accent-solid)] px-4 text-xs font-semibold text-white transition hover:opacity-95"
               >
-                {isPending && <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden="true" />}
+                {isPending && (
+                  <Loader2
+                    className="h-3.5 w-3.5 animate-spin"
+                    aria-hidden="true"
+                  />
+                )}
                 <span>Xem kết quả</span>
               </button>
             </div>
           </div>
-        </div>
+        </dialog>
       )}
 
       {/* Right Main Column: 1-Row Toolbar + Chips + Product Grid */}
@@ -544,7 +573,7 @@ export function StoreFilterBar({
                 value={query}
                 onChange={(e) => setQuery(e.target.value)}
                 placeholder="Tìm kiếm License Key, phần mềm, tiện ích..."
-                className="h-10 w-full rounded-lg border border-white/[0.08] bg-[var(--bg-primary)] pr-3 pl-9 text-sm text-[var(--text-primary)] placeholder:text-zinc-500"
+                className="h-10 w-full rounded-lg border border-white/[0.08] bg-[var(--bg-primary)] pr-3 pl-9 text-sm text-[var(--text-primary)] placeholder:text-zinc-400"
               />
             </div>
 
@@ -594,7 +623,10 @@ export function StoreFilterBar({
                   aria-expanded={mobileFiltersOpen}
                   className="inline-flex h-11 shrink-0 whitespace-nowrap items-center gap-1.5 rounded-lg border border-white/[0.08] bg-[var(--bg-primary)] px-3 text-xs font-medium text-zinc-200 transition-colors hover:border-white/25 sm:h-10 lg:hidden"
                 >
-                  <SlidersHorizontal className="h-3.5 w-3.5 text-[var(--accent-text)]" aria-hidden="true" />
+                  <SlidersHorizontal
+                    className="h-3.5 w-3.5 text-[var(--accent-text)]"
+                    aria-hidden="true"
+                  />
                   <span>Bộ lọc</span>
                   {activeFilterCount > 0 && (
                     <span className="inline-flex h-4 min-w-4 items-center justify-center rounded-full bg-[var(--accent-solid)] px-1 font-mono text-[10px] font-bold text-white tabular-nums">
@@ -602,9 +634,15 @@ export function StoreFilterBar({
                     </span>
                   )}
                   {mobileFiltersOpen ? (
-                    <ChevronUp className="h-3.5 w-3.5 text-zinc-400" aria-hidden="true" />
+                    <ChevronUp
+                      className="h-3.5 w-3.5 text-zinc-400"
+                      aria-hidden="true"
+                    />
                   ) : (
-                    <ChevronDown className="h-3.5 w-3.5 text-zinc-400" aria-hidden="true" />
+                    <ChevronDown
+                      className="h-3.5 w-3.5 text-zinc-400"
+                      aria-hidden="true"
+                    />
                   )}
                 </button>
               </div>
@@ -613,7 +651,7 @@ export function StoreFilterBar({
 
           {hasActiveFilters && (
             <div className="mt-3 flex flex-wrap items-center gap-2 border-t border-white/[0.06] pt-3">
-              <span className="text-[11px] text-zinc-500">Đang lọc:</span>
+              <span className="text-[11px] text-zinc-400">Đang lọc:</span>
 
               {mode !== "all" && (
                 <button
@@ -639,7 +677,9 @@ export function StoreFilterBar({
                       ? "Giao ngay & Kho sẵn"
                       : mode === "service"
                         ? "Dịch vụ theo yêu cầu"
-                        : "Tất cả sản phẩm"}
+                        : mode === "free"
+                          ? "Miễn phí (0 ₫)"
+                          : "Tất cả sản phẩm"}
                   </span>
                   <X className="h-3 w-3" aria-hidden="true" />
                 </button>
@@ -661,7 +701,7 @@ export function StoreFilterBar({
                     });
                   }}
                   aria-label={`Xóa từ khóa ${query.trim()}`}
-                  className="inline-flex items-center gap-1.5 rounded-full border border-[var(--accent-primary)]/40 bg-[var(--accent-primary)]/15 px-2.5 py-1 text-[11px] text-violet-100 transition-colors hover:bg-[var(--accent-primary)]/25"
+                  className="inline-flex items-center gap-1.5 rounded-full border border-[var(--accent-primary)]/40 bg-[var(--accent-primary)]/15 px-2.5 py-1 text-[11px] text-[var(--accent-text)] transition-colors hover:bg-[var(--accent-primary)]/25"
                 >
                   <span>Từ khóa: {query.trim()}</span>
                   <X className="h-3 w-3" aria-hidden="true" />
@@ -684,7 +724,7 @@ export function StoreFilterBar({
                     });
                   }}
                   aria-label={`Xóa danh mục ${activeCategoryName}`}
-                  className="inline-flex items-center gap-1.5 rounded-full border border-[var(--accent-primary)]/40 bg-[var(--accent-primary)]/15 px-2.5 py-1 text-[11px] text-violet-100 transition-colors hover:bg-[var(--accent-primary)]/25"
+                  className="inline-flex items-center gap-1.5 rounded-full border border-[var(--accent-primary)]/40 bg-[var(--accent-primary)]/15 px-2.5 py-1 text-[11px] text-[var(--accent-text)] transition-colors hover:bg-[var(--accent-primary)]/25"
                 >
                   <span>Danh mục: {activeCategoryName}</span>
                   <X className="h-3 w-3" aria-hidden="true" />
@@ -774,7 +814,11 @@ export function StoreFilterBar({
         </div>
 
         {children && (
-          <div className={isPending ? "opacity-65 transition-opacity" : "transition-opacity"}>
+          <div
+            className={
+              isPending ? "opacity-65 transition-opacity" : "transition-opacity"
+            }
+          >
             {children}
           </div>
         )}

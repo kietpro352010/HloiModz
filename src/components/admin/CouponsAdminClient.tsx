@@ -1,13 +1,11 @@
 "use client";
 
 import {
-  AlertCircle,
-  CheckCircle2,
   Pencil,
   Plus,
+  Search,
   TicketPercent,
   Trash2,
-  X,
 } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
@@ -16,7 +14,11 @@ import {
   toggleCouponActiveAction,
   upsertCouponAction,
 } from "@/app/admin/coupons/actions";
+import { AdminConfirmDialog, AdminDialog } from "@/components/admin/AdminDialog";
+import { AdminFeedbackBanner } from "@/components/admin/AdminFeedbackBanner";
+import { PaginationBar } from "@/components/shared/PaginationBar";
 import type { Coupon, CouponDiscountType } from "@/lib/supabase/types";
+import { DEFAULT_PAGE_SIZE } from "@/lib/utils/pagination";
 
 interface CouponProductOption {
   id: string;
@@ -26,6 +28,10 @@ interface CouponProductOption {
 interface CouponsAdminClientProps {
   coupons: Coupon[];
   productOptions: CouponProductOption[];
+  searchQuery?: string;
+  currentPage?: number;
+  totalPages?: number;
+  totalItems?: number;
 }
 
 interface CouponFormState {
@@ -82,11 +88,16 @@ function fromDateTimeLocalInput(value: string): string | null {
 export function CouponsAdminClient({
   coupons,
   productOptions,
+  searchQuery = "",
+  currentPage = 1,
+  totalPages = 1,
+  totalItems,
 }: CouponsAdminClientProps) {
   const router = useRouter();
   const [modalOpen, setModalOpen] = useState(false);
+  const [deleteTarget, setDeleteTarget] = useState<Coupon | null>(null);
   const [form, setForm] = useState<CouponFormState>(EMPTY_FORM);
-  const [search, setSearch] = useState("");
+  const [search, setSearch] = useState(searchQuery);
   const [feedback, setFeedback] = useState<{
     type: "success" | "error";
     text: string;
@@ -97,11 +108,24 @@ export function CouponsAdminClient({
 
   const filteredCoupons = coupons.filter((c) => {
     const q = search.trim().toLowerCase();
-    if (!q) return true;
+    if (!q || q === searchQuery.trim().toLowerCase()) return true;
     return (
       c.code.toLowerCase().includes(q) || c.title.toLowerCase().includes(q)
     );
   });
+
+  const handleSearchSubmit = (e: React.FormEvent<HTMLFormElement>) => {
+    e.preventDefault();
+    const trimmed = search.trim();
+    startTransition(() => {
+      router.push(
+        trimmed
+          ? `/admin/coupons?q=${encodeURIComponent(trimmed)}`
+          : "/admin/coupons",
+        { scroll: false }
+      );
+    });
+  };
 
   const openCreate = () => {
     setFeedback(null);
@@ -187,12 +211,14 @@ export function CouponsAdminClient({
     });
   };
 
-  const handleDelete = (c: Coupon) => {
-    if (!window.confirm(`Xóa mã giảm giá "${c.code}"?`)) return;
+  const handleConfirmDelete = () => {
+    if (!deleteTarget) return;
+    const target = deleteTarget;
     setFeedback(null);
     startTransition(async () => {
-      const res = await deleteCouponAction(c.id);
+      const res = await deleteCouponAction(target.id);
       setFeedback({ type: res.ok ? "success" : "error", text: res.message });
+      setDeleteTarget(null);
       if (res.ok) router.refresh();
     });
   };
@@ -224,35 +250,30 @@ export function CouponsAdminClient({
         </button>
       </div>
 
-      {feedback && (
-        <div
-          role={feedback.type === "error" ? "alert" : "status"}
-          className={`flex items-center gap-2 rounded-xl border p-3.5 text-xs ${
-            feedback.type === "success"
-              ? "border-emerald-500/35 bg-emerald-500/10 text-emerald-200"
-              : "border-rose-500/35 bg-rose-500/10 text-rose-200"
-          }`}
-        >
-          {feedback.type === "success" ? (
-            <CheckCircle2 className="h-4 w-4 shrink-0 text-emerald-400" />
-          ) : (
-            <AlertCircle className="h-4 w-4 shrink-0 text-rose-400" />
-          )}
-          <span>{feedback.text}</span>
-        </div>
-      )}
+      <AdminFeedbackBanner feedback={feedback} onDismiss={() => setFeedback(null)} />
 
       <div className="rounded-2xl border border-white/10 bg-[#121217] p-5 space-y-4">
         <div className="flex flex-wrap items-center justify-between gap-3">
-          <input
-            type="search"
-            value={search}
-            onChange={(e) => setSearch(e.target.value)}
-            placeholder="Tìm theo mã hoặc mô tả..."
-            className="w-full max-w-sm rounded-xl border border-white/10 bg-[#09090B] px-3.5 py-2 text-xs text-[#FAFAFA] placeholder:text-slate-500"
-          />
+          <form onSubmit={handleSearchSubmit} className="flex w-full max-w-md items-center gap-2">
+            <div className="relative flex-1">
+              <Search className="pointer-events-none absolute top-1/2 left-3 h-3.5 w-3.5 -translate-y-1/2 text-slate-400" />
+              <input
+                type="search"
+                value={search}
+                onChange={(e) => setSearch(e.target.value)}
+                placeholder="Tìm theo mã hoặc mô tả..."
+                className="w-full rounded-xl border border-white/10 bg-[#09090B] py-2 pr-3.5 pl-8 text-xs text-[#FAFAFA] placeholder:text-slate-500"
+              />
+            </div>
+            <button
+              type="submit"
+              className="rounded-xl border border-white/10 bg-[#09090B] px-3 py-2 text-xs font-medium text-slate-200 hover:border-white/25"
+            >
+              Tìm
+            </button>
+          </form>
           <span className="text-xs text-slate-400">
-            Tổng: {filteredCoupons.length} mã
+            Tổng: {(totalItems ?? filteredCoupons.length).toLocaleString("vi-VN")} mã
           </span>
         </div>
 
@@ -348,7 +369,8 @@ export function CouponsAdminClient({
                           <button
                             type="button"
                             disabled={isPending}
-                            onClick={() => handleDelete(c)}
+                            onClick={() => setDeleteTarget(c)}
+                            aria-label={`Xóa mã ${c.code}`}
                             className="inline-flex items-center rounded-lg border border-red-500/30 bg-red-500/10 px-2.5 py-1.5 text-red-300 hover:bg-red-500/20"
                           >
                             <Trash2 className="h-3.5 w-3.5" />
@@ -362,30 +384,28 @@ export function CouponsAdminClient({
             </table>
           </div>
         )}
+
+        <PaginationBar
+          currentPage={currentPage}
+          totalPages={totalPages}
+          totalItems={totalItems ?? filteredCoupons.length}
+          pageSize={DEFAULT_PAGE_SIZE}
+          basePath="/admin/coupons"
+          queryParams={{ q: searchQuery || undefined }}
+        />
       </div>
 
-      {modalOpen && (
-        <div
-          role="dialog"
-          aria-modal="true"
-          aria-label="Biểu mẫu mã giảm giá"
-          className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-4 backdrop-blur-sm"
-        >
-          <div className="max-h-[90vh] w-full max-w-xl overflow-y-auto rounded-2xl border border-white/15 bg-[#121217] p-6 shadow-2xl">
-            <div className="flex items-center justify-between border-b border-white/10 pb-3">
-              <h2 className="text-base font-bold text-[#FAFAFA]">
-                {form.id ? "Chỉnh sửa mã giảm giá" : "Tạo mã giảm giá mới"}
-              </h2>
-              <button
-                type="button"
-                onClick={() => setModalOpen(false)}
-                className="rounded-lg border border-white/10 p-1.5 text-slate-300 hover:text-white"
-              >
-                <X className="h-4 w-4" />
-              </button>
-            </div>
-
-            <form onSubmit={handleSave} className="mt-4 space-y-4 text-xs">
+      <AdminDialog
+        open={modalOpen}
+        onClose={() => setModalOpen(false)}
+        disableBackdropClose={isPending}
+        maxWidthClassName="max-w-xl"
+        title={form.id ? "Chỉnh sửa mã giảm giá" : "Tạo mã giảm giá mới"}
+      >
+        <form onSubmit={handleSave} className="space-y-4 text-xs">
+          {feedback?.type === "error" && (
+            <AdminFeedbackBanner feedback={feedback} onDismiss={() => setFeedback(null)} />
+          )}
               <div className="grid gap-3 sm:grid-cols-2">
                 <div className="space-y-1">
                   <label className="block font-medium text-slate-200">
@@ -633,9 +653,25 @@ export function CouponsAdminClient({
                 </button>
               </div>
             </form>
-          </div>
-        </div>
-      )}
+      </AdminDialog>
+
+      <AdminConfirmDialog
+        open={Boolean(deleteTarget)}
+        onClose={() => setDeleteTarget(null)}
+        onConfirm={handleConfirmDelete}
+        title="Xóa mã giảm giá"
+        description={
+          deleteTarget ? (
+            <p>
+              Bạn có chắc chắn muốn xóa mã giảm giá{" "}
+              <strong className="font-mono text-white">{deleteTarget.code}</strong>? Hành động này sẽ được ghi vào nhật ký kiểm toán.
+            </p>
+          ) : null
+        }
+        confirmLabel="Xóa mã giảm giá"
+        tone="danger"
+        isPending={isPending}
+      />
     </div>
   );
 }

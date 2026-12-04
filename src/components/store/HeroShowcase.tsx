@@ -1,6 +1,6 @@
 "use client";
 
-import { Music, Pause, Play, Volume2, VolumeX } from "lucide-react";
+import { Music, Pause, Play, Sparkles, Volume2, VolumeX } from "lucide-react";
 import { MotionConfig, motion } from "motion/react";
 import Image from "next/image";
 import Link from "next/link";
@@ -11,6 +11,8 @@ import {
   useSyncExternalStore,
   type ReactNode,
 } from "react";
+import { PAUSE_OTHER_AUDIO_EVENT } from "@/components/store/MusicWidget";
+import { isSupabaseStorageUrl } from "@/lib/utils/product-media";
 import {
   isCharacterSlotActive,
   type CharacterSlot,
@@ -313,18 +315,35 @@ function ShowcaseAudioControl({
 }) {
   const audioRef = useRef<HTMLAudioElement | null>(null);
   const [playing, setPlaying] = useState(false);
+  const sourceId = `showcase-audio:${src}`;
+
+  useEffect(() => {
+    const handlePauseOther = (event: Event) => {
+      const custom = event as CustomEvent<{ source?: string }>;
+      if (custom.detail?.source === sourceId) return;
+      setPlaying(false);
+    };
+    window.addEventListener(PAUSE_OTHER_AUDIO_EVENT, handlePauseOther);
+    return () =>
+      window.removeEventListener(PAUSE_OTHER_AUDIO_EVENT, handlePauseOther);
+  }, [sourceId]);
 
   useEffect(() => {
     const el = audioRef.current;
     if (!el) return;
     if (playing) {
+      window.dispatchEvent(
+        new CustomEvent(PAUSE_OTHER_AUDIO_EVENT, {
+          detail: { source: sourceId },
+        })
+      );
       void el.play().catch(() => {
         setPlaying(false);
       });
     } else {
       el.pause();
     }
-  }, [playing, src]);
+  }, [playing, src, sourceId]);
 
   return (
     <div className="absolute top-2.5 right-2.5 z-20 flex items-center gap-1.5">
@@ -427,6 +446,7 @@ function SlotMedia({
   isPaused,
   isMuted,
   isSingleSpotlight,
+  allowRemoteVideoPlayback,
 }: {
   slotKey: SlotKey;
   slot: CharacterSlotInput;
@@ -437,10 +457,17 @@ function SlotMedia({
   isPaused: boolean;
   isMuted: boolean;
   isSingleSpotlight: boolean;
+  allowRemoteVideoPlayback: boolean;
 }) {
   const safeUrl = isSafeSlotImageUrl(slot.media_url) ? slot.media_url : null;
-  const safePosterUrl = isSafeSlotImageUrl(slot.poster_url) ? slot.poster_url : null;
+  const safePosterUrl = isSafeSlotImageUrl(slot.poster_url)
+    ? slot.poster_url
+    : null;
   const displayAlt = slot.label?.trim() || "Ảnh trưng bày nổi bật";
+  const imageSizes = isSingleSpotlight
+    ? "(max-width: 768px) 100vw, 896px"
+    : "(max-width: 768px) 100vw, 33vw";
+  const studioLoop = DEFAULT_SLOT_VIDEO[slotKey];
 
   if (slot.media_type === "image" && safeUrl) {
     return (
@@ -448,20 +475,74 @@ function SlotMedia({
         src={safeUrl}
         alt={displayAlt}
         fill
-        sizes={isSingleSpotlight ? "(max-width: 768px) 100vw, 896px" : "(max-width: 768px) 100vw, 33vw"}
+        sizes={imageSizes}
         className="block object-cover transition-transform duration-300 group-hover:scale-[1.03]"
       />
     );
   }
 
-  if (slot.media_type === "video" && safeUrl && isDesktop && !reducedMotion) {
+  if (slot.media_type === "video") {
+    const isRemoteStorageVideo = Boolean(
+      safeUrl && isSupabaseStorageUrl(safeUrl)
+    );
+    const shouldRenderLiveVideo =
+      Boolean(safeUrl) &&
+      isDesktop &&
+      !reducedMotion &&
+      (!isRemoteStorageVideo || allowRemoteVideoPlayback);
+
+    if (shouldRenderLiveVideo && safeUrl) {
+      return (
+        <ShowcaseVideoPlayer
+          src={safeUrl}
+          poster={safePosterUrl ?? studioLoop.poster}
+          label={displayAlt}
+          paused={isPaused}
+          muted={isMuted}
+        />
+      );
+    }
+
+    const posterFallback = safePosterUrl ?? studioLoop.poster;
+    if (posterFallback) {
+      return (
+        <Image
+          src={posterFallback}
+          alt={displayAlt}
+          fill
+          sizes={imageSizes}
+          className="block object-cover transition-transform duration-300 group-hover:scale-[1.03]"
+        />
+      );
+    }
+  }
+
+  if (slot.media_type === "lottie") {
+    if (safePosterUrl) {
+      return (
+        <div className="relative h-full w-full">
+          <Image
+            src={safePosterUrl}
+            alt={displayAlt}
+            fill
+            sizes={imageSizes}
+            className="block object-cover transition-transform duration-300 group-hover:scale-[1.03]"
+          />
+          <span className="pointer-events-none absolute right-3 bottom-3 z-10 inline-flex items-center gap-1 rounded-lg border border-[var(--accent-primary)]/40 bg-[var(--bg-primary)]/90 px-2 py-0.5 font-mono text-[10px] font-semibold uppercase text-[var(--accent-text)]">
+            <Sparkles className="h-3 w-3" aria-hidden="true" />
+            <span>Motion</span>
+          </span>
+        </div>
+      );
+    }
+
     return (
-      <ShowcaseVideoPlayer
-        src={safeUrl}
-        poster={safePosterUrl ?? undefined}
-        label={displayAlt}
-        paused={isPaused}
-        muted={isMuted}
+      <FallbackSlotArtwork
+        slotKey={slotKey}
+        slotLabel={displayAlt}
+        ringColor={ringColor}
+        secondaryColor={secondaryColor}
+        isLottiePreview={Boolean(safeUrl)}
       />
     );
   }
@@ -472,7 +553,7 @@ function SlotMedia({
         src={safePosterUrl}
         alt={displayAlt}
         fill
-        sizes={isSingleSpotlight ? "(max-width: 768px) 100vw, 896px" : "(max-width: 768px) 100vw, 33vw"}
+        sizes={imageSizes}
         className="block object-cover transition-transform duration-300 group-hover:scale-[1.03]"
       />
     );
@@ -498,7 +579,7 @@ function SlotMedia({
       slotLabel={displayAlt}
       ringColor={ringColor}
       secondaryColor={secondaryColor}
-      isLottiePreview={slot.media_type === "lottie" && Boolean(safeUrl) && isDesktop}
+      isLottiePreview={false}
     />
   );
 }
@@ -522,6 +603,20 @@ export function HeroShowcase({
   );
   const [pausedSlots, setPausedSlots] = useState<Partial<Record<SlotKey, boolean>>>({});
   const [unmutedSlots, setUnmutedSlots] = useState<Partial<Record<SlotKey, boolean>>>({});
+  const [activatedRemoteVideos, setActivatedRemoteVideos] = useState<
+    Partial<Record<SlotKey, boolean>>
+  >({});
+
+  useEffect(() => {
+    const handlePauseOther = (event: Event) => {
+      const custom = event as CustomEvent<{ source?: string }>;
+      if (custom.detail?.source?.startsWith("showcase-video:")) return;
+      setUnmutedSlots({});
+    };
+    window.addEventListener(PAUSE_OTHER_AUDIO_EVENT, handlePauseOther);
+    return () =>
+      window.removeEventListener(PAUSE_OTHER_AUDIO_EVENT, handlePauseOther);
+  }, []);
 
   const activeEntries = getActiveShowcaseEntries(slots);
   if (activeEntries.length === 0) {
@@ -594,11 +689,26 @@ export function HeroShowcase({
             const safeUrl = isSafeSlotImageUrl(slot.media_url)
               ? slot.media_url
               : null;
+            const isRemoteStorageVideo = Boolean(
+              slot.media_type === "video" &&
+                safeUrl &&
+                isSupabaseStorageUrl(safeUrl)
+            );
+            const isRemoteVideoStarted = Boolean(
+              activatedRemoteVideos[cfg.key]
+            );
             const hasVideoLoop =
               isDesktop &&
               !reducedMotion &&
-              ((slot.media_type === "video" && Boolean(safeUrl)) ||
+              ((slot.media_type === "video" &&
+                Boolean(safeUrl) &&
+                (!isRemoteStorageVideo || isRemoteVideoStarted)) ||
                 (slot.media_type === "fallback" && !safeUrl));
+            const showClickToPlayVideoButton =
+              isDesktop &&
+              !reducedMotion &&
+              isRemoteStorageVideo &&
+              !isRemoteVideoStarted;
             const hasAudioTrack = slot.media_type === "audio" && Boolean(safeUrl);
             const isPaused = Boolean(pausedSlots[cfg.key]);
             const isUnmuted = Boolean(unmutedSlots[cfg.key]);
@@ -626,6 +736,7 @@ export function HeroShowcase({
                     isPaused={isPaused}
                     isMuted={!isUnmuted}
                     isSingleSpotlight={isSingleSpotlight}
+                    allowRemoteVideoPlayback={isRemoteVideoStarted}
                   />
                   {slotBadge && (
                     <span className="pointer-events-none absolute top-3 left-3 z-20 rounded-full border border-white/20 bg-[var(--bg-primary)]/85 px-2.5 py-1 text-[11px] font-semibold text-white backdrop-blur-sm">
@@ -675,17 +786,44 @@ export function HeroShowcase({
                   />
                 )}
 
+                {showClickToPlayVideoButton && (
+                  <div className="absolute top-2.5 right-2.5 z-20">
+                    <button
+                      type="button"
+                      onClick={() =>
+                        setActivatedRemoteVideos((prev) => ({
+                          ...prev,
+                          [cfg.key]: true,
+                        }))
+                      }
+                      aria-label={`Phát video ${slotTitle || `#${idx + 1}`}`}
+                      className="inline-flex h-11 items-center gap-1.5 rounded-xl border border-white/15 bg-[var(--bg-primary)]/90 px-3 text-xs font-medium text-zinc-100 backdrop-blur-sm transition hover:border-[var(--accent-primary)]/60 hover:text-white sm:h-9"
+                    >
+                      <Play className="h-3.5 w-3.5 text-[var(--accent-primary)]" aria-hidden="true" />
+                      <span>Phát video</span>
+                    </button>
+                  </div>
+                )}
+
                 {hasVideoLoop && (
                   <div className="absolute top-2.5 right-2.5 z-20 flex items-center gap-1.5">
                     {slot.media_type === "video" && (
                       <button
                         type="button"
-                        onClick={() =>
+                        onClick={() => {
+                          const nextUnmuted = !isUnmuted;
+                          if (nextUnmuted) {
+                            window.dispatchEvent(
+                              new CustomEvent(PAUSE_OTHER_AUDIO_EVENT, {
+                                detail: { source: `showcase-video:${cfg.key}` },
+                              })
+                            );
+                          }
                           setUnmutedSlots((prev) => ({
                             ...prev,
-                            [cfg.key]: !prev[cfg.key],
-                          }))
-                        }
+                            [cfg.key]: nextUnmuted,
+                          }));
+                        }}
                         title={isUnmuted ? "Tắt tiếng video" : "Bật tiếng video"}
                         aria-label={
                           isUnmuted

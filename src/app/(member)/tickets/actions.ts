@@ -5,10 +5,11 @@ import { AuthorizationError, requireUser } from "@/lib/auth/guards";
 import { dispatchAdminAlert } from "@/lib/notifications/admin-alerts";
 import { tryCreateClient } from "@/lib/supabase/server";
 import type { TicketStatus } from "@/lib/supabase/types";
-import { mapRpcErrorToVietnamese } from "@/lib/utils/errors";
 import { runAfterResponse } from "@/lib/utils/after-response";
+import { mapRpcErrorToVietnamese } from "@/lib/utils/errors";
 import { checkRateLimit } from "@/lib/utils/rate-limit";
 import {
+  TICKET_CATEGORY_LABELS,
   createTicketSchema,
   replyTicketSchema,
   setTicketStatusSchema,
@@ -28,6 +29,7 @@ export type TicketMutationResult =
 function safeRevalidateTicketPaths(ticketId?: string): void {
   try {
     revalidatePath("/tickets");
+    revalidatePath("/admin");
     revalidatePath("/admin/tickets");
     if (ticketId) {
       revalidatePath(`/tickets/${ticketId}`);
@@ -41,9 +43,11 @@ export async function createTicketAction(
   input: CreateTicketInput
 ): Promise<CreateTicketActionResult> {
   let userId: string;
+  let username: string;
   try {
     const ctx = await requireUser();
     userId = ctx.userId;
+    username = ctx.username || "member";
   } catch (err) {
     if (err instanceof AuthorizationError) {
       return { ok: false, error: err.message };
@@ -51,7 +55,7 @@ export async function createTicketAction(
     return { ok: false, error: "Vui lòng đăng nhập để mở ticket hỗ trợ." };
   }
 
-  const rl = await checkRateLimit("deposit", userId);
+  const rl = await checkRateLimit("deposit", `ticket-create:${userId}`);
   if (!rl.allowed) {
     return {
       ok: false,
@@ -106,8 +110,10 @@ export async function createTicketAction(
       kind: "ticket",
       title: `Ticket hỗ trợ mới ${ticketCode}`,
       lines: [
-        `Danh mục: ${parsed.data.category}`,
+        `Thành viên: @${username}`,
+        `Danh mục: ${TICKET_CATEGORY_LABELS[parsed.data.category] ?? parsed.data.category}`,
         `Tiêu đề: ${parsed.data.subject}`,
+        `Mở nhanh: /admin/tickets?ticketId=${ticketId}`,
       ],
     })
   );
@@ -120,9 +126,11 @@ export async function replyTicketAction(
   input: ReplyTicketInput
 ): Promise<TicketMutationResult> {
   let userId: string;
+  let username: string;
   try {
     const ctx = await requireUser();
     userId = ctx.userId;
+    username = ctx.username || "member";
   } catch (err) {
     if (err instanceof AuthorizationError) {
       return { ok: false, error: err.message };
@@ -130,7 +138,7 @@ export async function replyTicketAction(
     return { ok: false, error: "Vui lòng đăng nhập để gửi phản hồi." };
   }
 
-  const rl = await checkRateLimit("purchase", userId);
+  const rl = await checkRateLimit("purchase", `ticket-reply:${userId}`);
   if (!rl.allowed) {
     return {
       ok: false,
@@ -169,6 +177,22 @@ export async function replyTicketAction(
     data && typeof data === "object" && !Array.isArray(data)
       ? ((data as { status?: TicketStatus }).status ?? "member_replied")
       : "member_replied";
+
+  // Alert Admin/Staff when a member replies (only when status transitions to `member_replied`)
+  if (nextStatus === "member_replied") {
+    const preview = parsed.data.message.replace(/\s+/g, " ").trim().slice(0, 140);
+    runAfterResponse(() =>
+      dispatchAdminAlert({
+        kind: "ticket",
+        title: `Khách @${username} vừa phản hồi Ticket`,
+        lines: [
+          `Nội dung: ${preview}${parsed.data.message.length > 140 ? "..." : ""}`,
+          ...(parsed.data.attachmentUrl ? ["Đính kèm: Có hình ảnh mới"] : []),
+          `Mở nhanh: /admin/tickets?ticketId=${parsed.data.ticketId}`,
+        ],
+      })
+    );
+  }
 
   safeRevalidateTicketPaths(parsed.data.ticketId);
   return { ok: true, status: nextStatus };

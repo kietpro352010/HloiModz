@@ -3,9 +3,10 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { Suspense, type ReactNode } from "react";
 import Loading from "@/app/loading";
-import { AdminNav, type AdminNavPendingCounts } from "@/components/admin/AdminNav";
+import { AdminNav } from "@/components/admin/AdminNav";
+import { getCachedAdminPendingCounts } from "@/lib/admin/pending-counts";
 import { evaluateStaffAccess, getAdminPageAccessOrRedirect } from "@/lib/auth/guards";
-import { tryCreateClient } from "@/lib/supabase/server";
+import type { StaffPermissionKey } from "@/lib/supabase/types";
 
 export const metadata: Metadata = {
   robots: {
@@ -64,49 +65,15 @@ async function AdminGate({ children }: { children: ReactNode }) {
     access.ctx.profile,
     "manage_deposits"
   ).ok;
-  const pendingCounts: AdminNavPendingCounts = {
-    orders: 0,
-    deposits: 0,
-    tickets: 0,
-  };
-
-  if (canOrders || canDeposits) {
-    const supabase = await tryCreateClient();
-    if (supabase) {
-      const [ordersCountRes, depositsCountRes, ticketsCountRes] =
-        await Promise.all([
-          canOrders
-            ? supabase
-                .from("orders")
-                .select("id", { count: "exact", head: true })
-                .eq("fulfillment_mode", "manual")
-                .in("status", ["pending_approval", "in_progress"])
-            : Promise.resolve({ count: 0, error: null }),
-          canDeposits
-            ? supabase
-                .from("deposits")
-                .select("id", { count: "exact", head: true })
-                .eq("status", "pending")
-            : Promise.resolve({ count: 0, error: null }),
-          canOrders
-            ? supabase
-                .from("support_tickets")
-                .select("id", { count: "exact", head: true })
-                .in("status", ["open", "member_replied"])
-            : Promise.resolve({ count: 0, error: null }),
-        ]);
-
-      pendingCounts.orders = !ordersCountRes.error
-        ? (ordersCountRes.count ?? 0)
-        : 0;
-      pendingCounts.deposits = !depositsCountRes.error
-        ? (depositsCountRes.count ?? 0)
-        : 0;
-      pendingCounts.tickets = !ticketsCountRes.error
-        ? (ticketsCountRes.count ?? 0)
-        : 0;
-    }
-  }
+  const pendingCounts = await getCachedAdminPendingCounts(
+    canOrders,
+    canDeposits
+  );
+  const rawPerms = access.ctx.profile.staff_permissions;
+  const staffPermissions: Partial<Record<StaffPermissionKey, boolean>> =
+    rawPerms && typeof rawPerms === "object" && !Array.isArray(rawPerms)
+      ? (rawPerms as Partial<Record<StaffPermissionKey, boolean>>)
+      : {};
 
   return (
     <div className="min-h-dvh bg-[#09090B] text-[#FAFAFA]">
@@ -114,6 +81,7 @@ async function AdminGate({ children }: { children: ReactNode }) {
         role={access.ctx.profile.role}
         email={`@${access.ctx.username}`}
         pendingCounts={pendingCounts}
+        staffPermissions={staffPermissions}
       />
 
       <div className="min-w-0 lg:pl-64">

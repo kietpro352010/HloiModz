@@ -3,9 +3,11 @@
 import { revalidatePath, updateTag } from "next/cache";
 import { z } from "zod";
 import {
+  computeAuditJsonDiff,
   updateSiteSettingsSection,
   writeAdminAuditLog,
 } from "@/lib/admin/audit";
+import { removeMusicBucketUrls } from "@/lib/admin/private-vault";
 import { AuthorizationError, requirePermission } from "@/lib/auth/guards";
 import { tryCreateClient } from "@/lib/supabase/server";
 import type { Json } from "@/lib/supabase/types";
@@ -84,12 +86,6 @@ export async function saveDailyAnnouncementAction(
       return { ok: false, message: res.error };
     }
 
-    try {
-      revalidatePath("/", "layout");
-    } catch {
-      // Ignore outside Next.js request context
-    }
-
     return {
       ok: true,
       message: "Đã lưu Thông báo hằng ngày thành công.",
@@ -147,13 +143,21 @@ export async function upsertMusicTrackAction(
         return { ok: false, message: "Không thể cập nhật bài hát." };
       }
 
+      if (oldRow.audio_url && oldRow.audio_url !== updated.audio_url) {
+        await removeMusicBucketUrls([oldRow.audio_url]);
+      }
+
+      const { oldDiff, newDiff } = computeAuditJsonDiff(
+        oldRow as unknown as Record<string, unknown>,
+        updated as unknown as Record<string, unknown>
+      );
       await writeAdminAuditLog(supabase, {
         actorId: ctx.userId,
         action: "admin_update_music_track",
         targetType: "music_track",
         targetId: updated.id,
-        oldData: oldRow as unknown as Json,
-        newData: updated as unknown as Json,
+        oldData: oldDiff,
+        newData: newDiff,
       });
     } else {
       const { data: inserted, error } = await supabase
@@ -226,6 +230,8 @@ export async function deleteMusicTrackAction(
     if (error) {
       return { ok: false, message: "Không thể xóa bài hát." };
     }
+
+    await removeMusicBucketUrls([oldRow.audio_url]);
 
     await writeAdminAuditLog(supabase, {
       actorId: ctx.userId,

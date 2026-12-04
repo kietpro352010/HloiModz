@@ -15,6 +15,7 @@ import {
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
 
 export const MUSIC_PREFS_STORAGE_KEY = "hloi_music_prefs_v1";
+export const PAUSE_OTHER_AUDIO_EVENT = "hloi:pause-other-audio";
 const MUSIC_PREFS_CHANGE_EVENT = "hloi:music-prefs-change";
 const MUSIC_ENABLE_EVENT = "hloi:music-enable";
 
@@ -201,8 +202,21 @@ export function MusicWidget({ tracks, settingsEnabled }: MusicWidgetProps) {
       setIsMinimized(false);
       updatePrefs((prev) => ({ ...prev, enabled: true }));
     };
+    const handlePauseOther = (event: Event) => {
+      const custom = event as CustomEvent<{ source?: string }>;
+      if (custom.detail?.source === "music-widget") return;
+      const el = audioRef.current;
+      if (el && !el.paused) {
+        el.pause();
+        setIsPlaying(false);
+      }
+    };
     window.addEventListener(MUSIC_ENABLE_EVENT, handleReEnable);
-    return () => window.removeEventListener(MUSIC_ENABLE_EVENT, handleReEnable);
+    window.addEventListener(PAUSE_OTHER_AUDIO_EVENT, handlePauseOther);
+    return () => {
+      window.removeEventListener(MUSIC_ENABLE_EVENT, handleReEnable);
+      window.removeEventListener(PAUSE_OTHER_AUDIO_EVENT, handlePauseOther);
+    };
   }, [updatePrefs]);
 
   useEffect(() => {
@@ -233,6 +247,11 @@ export function MusicWidget({ tracks, settingsEnabled }: MusicWidgetProps) {
       setHasUserClickedPlay(true);
       el.src = nextSrc;
       el.volume = prefs.volume;
+      window.dispatchEvent(
+        new CustomEvent(PAUSE_OTHER_AUDIO_EVENT, {
+          detail: { source: "music-widget" },
+        })
+      );
       try {
         await el.play();
         setIsPlaying(true);
@@ -246,6 +265,11 @@ export function MusicWidget({ tracks, settingsEnabled }: MusicWidgetProps) {
       el.pause();
       setIsPlaying(false);
     } else {
+      window.dispatchEvent(
+        new CustomEvent(PAUSE_OTHER_AUDIO_EVENT, {
+          detail: { source: "music-widget" },
+        })
+      );
       try {
         await el.play();
         setIsPlaying(true);
@@ -309,7 +333,7 @@ export function MusicWidget({ tracks, settingsEnabled }: MusicWidgetProps) {
       />
 
       {isMinimized ? (
-        <div className="flex items-center gap-2 rounded-full border border-white/15 bg-[var(--bg-secondary)]/95 py-1.5 pr-2 pl-2.5 shadow-2xl shadow-black/60">
+        <div className="flex items-center gap-1.5 rounded-full border border-white/15 bg-[var(--bg-secondary)]/95 py-1 pr-1.5 pl-2.5 shadow-2xl shadow-black/60">
           <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full border border-[var(--accent-primary)]/40 bg-[var(--accent-primary)]/15">
             <Disc3
               className={`h-3.5 w-3.5 text-[var(--accent-primary)] ${
@@ -319,7 +343,7 @@ export function MusicWidget({ tracks, settingsEnabled }: MusicWidgetProps) {
             />
           </span>
 
-          <span className="max-w-[110px] truncate text-xs font-medium text-[var(--text-primary)]">
+          <span className="max-w-[104px] truncate text-xs font-medium text-[var(--text-primary)]">
             {currentTrack.title}
           </span>
 
@@ -327,12 +351,12 @@ export function MusicWidget({ tracks, settingsEnabled }: MusicWidgetProps) {
             type="button"
             onClick={() => void handleTogglePlay()}
             aria-label={isPlaying ? "Tạm dừng nhạc" : "Phát nhạc"}
-            className="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-gradient-to-r from-[var(--accent-primary)] to-[var(--accent-secondary)] text-white transition-opacity hover:opacity-95"
+            className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-[var(--accent-solid)] text-white transition-opacity hover:opacity-90"
           >
             {isPlaying ? (
-              <Pause className="h-3 w-3" aria-hidden="true" />
+              <Pause className="h-3.5 w-3.5" aria-hidden="true" />
             ) : (
-              <Play className="h-3 w-3" aria-hidden="true" />
+              <Play className="h-3.5 w-3.5" aria-hidden="true" />
             )}
           </button>
 
@@ -340,7 +364,7 @@ export function MusicWidget({ tracks, settingsEnabled }: MusicWidgetProps) {
             type="button"
             onClick={() => setIsMinimized(false)}
             aria-label="Mở rộng trình phát nhạc"
-            className="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-slate-300 transition-colors hover:bg-white/10 hover:text-white"
+            className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-slate-300 transition-colors hover:bg-white/10 hover:text-white"
           >
             <Maximize2 className="h-3.5 w-3.5" aria-hidden="true" />
           </button>
@@ -349,7 +373,7 @@ export function MusicWidget({ tracks, settingsEnabled }: MusicWidgetProps) {
             type="button"
             onClick={handleDisable}
             aria-label="Ẩn trình phát nhạc"
-            className="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-slate-400 transition-colors hover:bg-white/10 hover:text-white"
+            className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-slate-400 transition-colors hover:bg-white/10 hover:text-white"
           >
             <X className="h-3.5 w-3.5" aria-hidden="true" />
           </button>
@@ -381,7 +405,7 @@ export function MusicWidget({ tracks, settingsEnabled }: MusicWidgetProps) {
                 type="button"
                 onClick={() => setIsMinimized(true)}
                 aria-label="Thu gọn trình phát nhạc"
-                className="inline-flex h-7 w-7 items-center justify-center rounded-lg text-slate-400 transition-colors hover:bg-white/10 hover:text-white"
+                className="inline-flex h-9 w-9 items-center justify-center rounded-lg text-slate-400 transition-colors hover:bg-white/10 hover:text-white"
               >
                 <Minimize2 className="h-3.5 w-3.5" aria-hidden="true" />
               </button>
@@ -389,7 +413,7 @@ export function MusicWidget({ tracks, settingsEnabled }: MusicWidgetProps) {
                 type="button"
                 onClick={handleDisable}
                 aria-label="Ẩn trình phát nhạc"
-                className="inline-flex h-7 w-7 items-center justify-center rounded-lg text-slate-400 transition-colors hover:bg-white/10 hover:text-white"
+                className="inline-flex h-9 w-9 items-center justify-center rounded-lg text-slate-400 transition-colors hover:bg-white/10 hover:text-white"
               >
                 <X className="h-3.5 w-3.5" aria-hidden="true" />
               </button>
@@ -403,7 +427,7 @@ export function MusicWidget({ tracks, settingsEnabled }: MusicWidgetProps) {
                 onClick={() => void handleStepTrack(-1)}
                 disabled={tracks.length <= 1}
                 aria-label="Bài trước"
-                className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-white/10 bg-[var(--bg-primary)] text-slate-300 transition-colors hover:border-white/25 hover:text-white disabled:cursor-not-allowed disabled:opacity-40"
+                className="inline-flex h-9 w-9 items-center justify-center rounded-lg border border-white/10 bg-[var(--bg-primary)] text-slate-300 transition-colors hover:border-white/25 hover:text-white disabled:cursor-not-allowed disabled:opacity-40"
               >
                 <SkipBack className="h-3.5 w-3.5" aria-hidden="true" />
               </button>
@@ -412,7 +436,7 @@ export function MusicWidget({ tracks, settingsEnabled }: MusicWidgetProps) {
                 type="button"
                 onClick={() => void handleTogglePlay()}
                 aria-label={isPlaying ? "Tạm dừng nhạc" : "Phát nhạc"}
-                className="inline-flex h-8 w-8 items-center justify-center rounded-lg bg-gradient-to-r from-[var(--accent-primary)] to-[var(--accent-secondary)] text-white transition-opacity hover:opacity-95"
+                className="inline-flex h-9 w-9 items-center justify-center rounded-lg bg-[var(--accent-solid)] text-white transition-opacity hover:opacity-90"
               >
                 {isPlaying ? (
                   <Pause className="h-3.5 w-3.5" aria-hidden="true" />
@@ -426,7 +450,7 @@ export function MusicWidget({ tracks, settingsEnabled }: MusicWidgetProps) {
                 onClick={() => void handleStepTrack(1)}
                 disabled={tracks.length <= 1}
                 aria-label="Bài tiếp theo"
-                className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-white/10 bg-[var(--bg-primary)] text-slate-300 transition-colors hover:border-white/25 hover:text-white disabled:cursor-not-allowed disabled:opacity-40"
+                className="inline-flex h-9 w-9 items-center justify-center rounded-lg border border-white/10 bg-[var(--bg-primary)] text-slate-300 transition-colors hover:border-white/25 hover:text-white disabled:cursor-not-allowed disabled:opacity-40"
               >
                 <SkipForward className="h-3.5 w-3.5" aria-hidden="true" />
               </button>
@@ -437,7 +461,7 @@ export function MusicWidget({ tracks, settingsEnabled }: MusicWidgetProps) {
                 type="button"
                 onClick={handleToggleMute}
                 aria-label={prefs.volume === 0 ? "Bật âm thanh" : "Tắt tiếng"}
-                className="inline-flex h-7 w-7 items-center justify-center rounded-lg text-slate-400 transition-colors hover:bg-white/10 hover:text-white"
+                className="inline-flex h-9 w-9 items-center justify-center rounded-lg text-slate-400 transition-colors hover:bg-white/10 hover:text-white"
               >
                 {prefs.volume === 0 ? (
                   <VolumeX className="h-3.5 w-3.5" aria-hidden="true" />

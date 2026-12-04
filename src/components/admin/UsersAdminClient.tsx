@@ -2,7 +2,6 @@
 
 import {
   Ban,
-  CheckCircle2,
   Coins,
   Eye,
   History,
@@ -13,7 +12,6 @@ import {
   ShoppingBag,
   Unlock,
   Wallet,
-  X,
 } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -26,6 +24,8 @@ import {
   getAdminCustomerOverviewAction,
   type AdminCustomerOverview,
 } from "@/app/admin/users/actions";
+import { AdminDialog } from "@/components/admin/AdminDialog";
+import { AdminFeedbackBanner } from "@/components/admin/AdminFeedbackBanner";
 import { PaginationBar } from "@/components/shared/PaginationBar";
 import { formatAccountHandle } from "@/lib/auth/username";
 import {
@@ -138,6 +138,7 @@ export function UsersAdminClient({
   // Balance Modal
   const [balanceTarget, setBalanceTarget] = useState<Profile | null>(null);
   const [balanceDelta, setBalanceDelta] = useState("");
+  const [balanceIsBonus, setBalanceIsBonus] = useState(true);
   const [balanceReason, setBalanceReason] = useState("");
 
   // Role Modal
@@ -234,11 +235,13 @@ export function UsersAdminClient({
         targetUserId: balanceTarget.id,
         amount: Number.isFinite(amount) ? amount : 0,
         reason: balanceReason,
+        isBonus: amount > 0 ? balanceIsBonus : false,
       });
       setFeedback({ type: res.ok ? "success" : "error", text: res.message });
       if (res.ok) {
         setBalanceTarget(null);
         setBalanceDelta("");
+        setBalanceIsBonus(true);
         setBalanceReason("");
         router.refresh();
       }
@@ -298,28 +301,7 @@ export function UsersAdminClient({
         </p>
       </div>
 
-      {feedback && (
-        <div
-          role={feedback.type === "error" ? "alert" : "status"}
-          className={`flex items-center justify-between gap-3 rounded-xl border px-4 py-3 text-sm ${
-            feedback.type === "error"
-              ? "border-red-500/30 bg-red-500/10 text-red-200"
-              : "border-emerald-500/30 bg-emerald-500/10 text-emerald-200"
-          }`}
-        >
-          <span className="flex items-center gap-2">
-            <CheckCircle2 className="h-4 w-4 shrink-0" />
-            <span>{feedback.text}</span>
-          </span>
-          <button
-            type="button"
-            onClick={() => setFeedback(null)}
-            className="text-xs opacity-70 hover:opacity-100"
-          >
-            <X className="h-4 w-4" />
-          </button>
-        </div>
-      )}
+      <AdminFeedbackBanner feedback={feedback} onDismiss={() => setFeedback(null)} />
 
       {/* Filter Bar */}
       <form
@@ -418,9 +400,16 @@ export function UsersAdminClient({
                           Tham gia: {formatShortVnDate(u.created_at)}
                         </p>
                       </div>
-                      <span className="shrink-0 font-mono font-bold text-[#c084fc] tabular-nums">
-                        {u.balance.toLocaleString("vi-VN")} ₫
-                      </span>
+                      <div className="shrink-0 text-right">
+                        <span className="block font-mono font-bold text-[#c084fc] tabular-nums">
+                          {u.balance.toLocaleString("vi-VN")} ₫
+                        </span>
+                        {(u.bonus_balance ?? 0) > 0 && (
+                          <span className="block font-mono text-[10px] text-amber-300 tabular-nums">
+                            KM: {(u.bonus_balance ?? 0).toLocaleString("vi-VN")} ₫
+                          </span>
+                        )}
+                      </div>
                     </div>
                     <div className="grid grid-cols-3 gap-1.5 rounded-lg border border-white/5 bg-[#121217] p-2 text-[11px]">
                       <div>
@@ -495,6 +484,7 @@ export function UsersAdminClient({
                             onClick={() => {
                               setBalanceTarget(u);
                               setBalanceDelta("");
+                              setBalanceIsBonus(true);
                               setBalanceReason("");
                             }}
                             className="rounded-lg border border-blue-500/30 bg-blue-500/10 px-2.5 py-1 text-blue-200"
@@ -571,7 +561,12 @@ export function UsersAdminClient({
                           </div>
                         </td>
                         <td className="py-3 pr-4 align-top font-mono font-semibold text-[#c084fc] tabular-nums">
-                          {u.balance.toLocaleString("vi-VN")} ₫
+                          <div>{u.balance.toLocaleString("vi-VN")} ₫</div>
+                          {(u.bonus_balance ?? 0) > 0 && (
+                            <div className="mt-0.5 text-[10px] font-normal text-amber-300">
+                              Ví KM: {(u.bonus_balance ?? 0).toLocaleString("vi-VN")} ₫
+                            </div>
+                          )}
                         </td>
                         <td className="py-3 pr-4 align-top font-mono text-[11px] tabular-nums">
                           <div className="text-emerald-300">
@@ -699,416 +694,394 @@ export function UsersAdminClient({
       </section>
 
       {/* Ban / Unban Modal */}
-      {banTarget && (
-        <div
-          role="dialog"
-          aria-modal="true"
-          aria-label="Khóa hoặc mở khóa tài khoản"
-          className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-4 backdrop-blur-sm"
-        >
-          <div className="w-full max-w-md rounded-2xl border border-white/15 bg-[#121217] p-6">
-            <div className="mb-4 flex items-center justify-between border-b border-white/10 pb-3">
-              <h2 className="text-base font-bold text-[#FAFAFA]">
-                {banTarget.is_banned ? "Mở khóa tài khoản" : "Khóa tài khoản"}
-              </h2>
+      <AdminDialog
+        open={Boolean(banTarget)}
+        onClose={() => setBanTarget(null)}
+        disableBackdropClose={isPending}
+        maxWidthClassName="max-w-md"
+        title={banTarget?.is_banned ? "Mở khóa tài khoản" : "Khóa tài khoản"}
+      >
+        {banTarget && (
+          <form onSubmit={handleBanSubmit} className="space-y-4 text-xs">
+            {feedback?.type === "error" && (
+              <AdminFeedbackBanner feedback={feedback} onDismiss={() => setFeedback(null)} />
+            )}
+            <p className="text-slate-300">
+              Tài khoản:{" "}
+              <span className="font-mono text-[#FAFAFA]">
+                @{formatAccountHandle(banTarget)}
+              </span>
+            </p>
+            <div className="space-y-1">
+              <label className="block font-medium text-slate-200">
+                Lý do (tối thiểu 5 ký tự)
+              </label>
+              <textarea
+                rows={3}
+                required
+                minLength={5}
+                maxLength={500}
+                value={banReason}
+                onChange={(e) => setBanReason(e.target.value)}
+                placeholder="Nhập lý do chi tiết..."
+                className="w-full rounded-xl border border-white/10 bg-[#09090B] px-3 py-2 text-[#FAFAFA]"
+              />
+            </div>
+            <div className="flex justify-end gap-2 pt-2">
               <button
                 type="button"
                 onClick={() => setBanTarget(null)}
-                className="rounded-lg p-1 text-slate-400 hover:bg-white/10"
+                className="rounded-xl border border-white/10 px-4 py-2 text-slate-300"
               >
-                <X className="h-4 w-4" />
+                Hủy
+              </button>
+              <button
+                type="submit"
+                disabled={isPending}
+                className="rounded-xl bg-[#8B5CF6] hover:brightness-110 active:scale-[0.98] px-4 py-2 font-semibold text-white"
+              >
+                {isPending ? "Đang xử lý..." : "Xác nhận"}
               </button>
             </div>
-            <form onSubmit={handleBanSubmit} className="space-y-4 text-xs">
-              <p className="text-slate-300">
-                Tài khoản:{" "}
-                <span className="font-mono text-[#FAFAFA]">
-                  @{formatAccountHandle(banTarget)}
-                </span>
-              </p>
-              <div className="space-y-1">
-                <label className="block font-medium text-slate-200">
-                  Lý do (tối thiểu 5 ký tự)
-                </label>
-                <textarea
-                  rows={3}
-                  required
-                  minLength={5}
-                  maxLength={500}
-                  value={banReason}
-                  onChange={(e) => setBanReason(e.target.value)}
-                  placeholder="Nhập lý do chi tiết..."
-                  className="w-full rounded-xl border border-white/10 bg-[#09090B] px-3 py-2 text-[#FAFAFA]"
-                />
-              </div>
-              <div className="flex justify-end gap-2 pt-2">
-                <button
-                  type="button"
-                  onClick={() => setBanTarget(null)}
-                  className="rounded-xl border border-white/10 px-4 py-2 text-slate-300"
-                >
-                  Hủy
-                </button>
-                <button
-                  type="submit"
-                  disabled={isPending}
-                  className="rounded-xl bg-[#8B5CF6] hover:brightness-110 active:scale-[0.98] px-4 py-2 font-semibold text-white"
-                >
-                  {isPending ? "Đang xử lý..." : "Xác nhận"}
-                </button>
-              </div>
-            </form>
-          </div>
-        </div>
-      )}
+          </form>
+        )}
+      </AdminDialog>
 
       {/* Adjust Balance Modal */}
-      {balanceTarget && (
-        <div
-          role="dialog"
-          aria-modal="true"
-          aria-label="Điều chỉnh số dư ví"
-          className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-4 backdrop-blur-sm"
-        >
-          <div className="w-full max-w-md rounded-2xl border border-white/15 bg-[#121217] p-6">
-            <div className="mb-4 flex items-center justify-between border-b border-white/10 pb-3">
-              <h2 className="text-base font-bold text-[#FAFAFA]">
-                Điều chỉnh số dư ví (Admin)
-              </h2>
+      <AdminDialog
+        open={Boolean(balanceTarget)}
+        onClose={() => setBalanceTarget(null)}
+        disableBackdropClose={isPending}
+        maxWidthClassName="max-w-md"
+        title="Điều chỉnh số dư ví (Admin)"
+      >
+        {balanceTarget && (
+          <form onSubmit={handleBalanceSubmit} className="space-y-4 text-xs">
+            {feedback?.type === "error" && (
+              <AdminFeedbackBanner feedback={feedback} onDismiss={() => setFeedback(null)} />
+            )}
+            <div className="rounded-xl border border-white/10 bg-[#09090B] p-3">
+              <p className="font-mono text-slate-300">
+                @{formatAccountHandle(balanceTarget)}
+              </p>
+              <p className="mt-1 text-slate-400">
+                Tổng số dư:{" "}
+                <span className="font-mono font-bold text-[#c084fc]">
+                  {balanceTarget.balance.toLocaleString("vi-VN")} ₫
+                </span>{" "}
+                <span className="text-[11px] text-amber-300">
+                  (Ví KM: {(balanceTarget.bonus_balance ?? 0).toLocaleString("vi-VN")} ₫ · Rút được:{" "}
+                  {Math.max(
+                    0,
+                    balanceTarget.balance - (balanceTarget.bonus_balance ?? 0)
+                  ).toLocaleString("vi-VN")}{" "}
+                  ₫)
+                </span>
+              </p>
+            </div>
+            <div className="space-y-1.5">
+              <label className="block font-medium text-slate-200">
+                Số tiền điều chỉnh (+ cộng / - trừ VND)
+              </label>
+              <div className="flex flex-wrap gap-1.5">
+                {[
+                  { label: "+20.000", value: 20000 },
+                  { label: "+50.000", value: 50000 },
+                  { label: "+100.000", value: 100000 },
+                  { label: "+200.000", value: 200000 },
+                  { label: "+500.000", value: 500000 },
+                  { label: "-50.000", value: -50000 },
+                ].map((preset) => (
+                  <button
+                    key={preset.value}
+                    type="button"
+                    onClick={() => setBalanceDelta(String(preset.value))}
+                    className={`rounded-lg border px-2 py-1 font-mono text-[11px] font-medium transition ${
+                      balanceDelta === String(preset.value)
+                        ? "border-[#8B5CF6] bg-[#8B5CF6]/20 text-white"
+                        : preset.value < 0
+                          ? "border-red-500/25 bg-red-500/10 text-red-200 hover:border-red-400/50"
+                          : "border-white/10 bg-[#09090B] text-slate-200 hover:border-[#8B5CF6]/50"
+                    }`}
+                  >
+                    {preset.label}
+                  </button>
+                ))}
+              </div>
+              <input
+                type="number"
+                required
+                value={balanceDelta}
+                onChange={(e) => setBalanceDelta(e.target.value)}
+                placeholder="Ví dụ: 50000 hoặc -20000"
+                className="w-full rounded-xl border border-white/10 bg-[#09090B] px-3 py-2 font-mono text-[#FAFAFA]"
+              />
+            </div>
+            {(Number.parseInt(balanceDelta, 10) || 0) >= 0 && (
+              <label className="flex items-start gap-2 rounded-xl border border-amber-500/25 bg-amber-500/10 p-3 text-amber-100">
+                <input
+                  type="checkbox"
+                  checked={balanceIsBonus}
+                  onChange={(e) => setBalanceIsBonus(e.target.checked)}
+                  className="mt-0.5"
+                />
+                <span>
+                  <span className="block font-semibold text-amber-200">
+                    Cộng vào Ví thưởng khuyến mãi (bonus_balance)
+                  </span>
+                  <span className="text-[11px] text-amber-100/80">
+                    Khách dùng mua hàng bình thường nhưng không được phép rút tiền mặt ra ngân hàng (bỏ chọn nếu bù tiền nạp thật).
+                  </span>
+                </span>
+              </label>
+            )}
+            <div className="space-y-1">
+              <label className="block font-medium text-slate-200">
+                Lý do điều chỉnh (tối thiểu 5 ký tự)
+              </label>
+              <textarea
+                rows={3}
+                required
+                minLength={5}
+                maxLength={500}
+                value={balanceReason}
+                onChange={(e) => setBalanceReason(e.target.value)}
+                placeholder="Ví dụ: Bù tiền sự kiện hoặc thu hồi giao dịch sai..."
+                className="w-full rounded-xl border border-white/10 bg-[#09090B] px-3 py-2 text-[#FAFAFA]"
+              />
+            </div>
+            <div className="flex justify-end gap-2 pt-2">
               <button
                 type="button"
                 onClick={() => setBalanceTarget(null)}
-                className="rounded-lg p-1 text-slate-400 hover:bg-white/10"
+                className="rounded-xl border border-white/10 px-4 py-2 text-slate-300"
               >
-                <X className="h-4 w-4" />
+                Hủy
+              </button>
+              <button
+                type="submit"
+                disabled={isPending}
+                className="rounded-xl bg-[#8B5CF6] hover:brightness-110 active:scale-[0.98] px-4 py-2 font-semibold text-white"
+              >
+                {isPending ? "Đang xử lý..." : "Xác nhận điều chỉnh"}
               </button>
             </div>
-            <form onSubmit={handleBalanceSubmit} className="space-y-4 text-xs">
-              <div className="rounded-xl border border-white/10 bg-[#09090B] p-3">
-                <p className="font-mono text-slate-300">
-                  @{formatAccountHandle(balanceTarget)}
-                </p>
-                <p className="mt-1 text-slate-400">
-                  Số dư hiện tại:{" "}
-                  <span className="font-mono font-bold text-[#c084fc]">
-                    {balanceTarget.balance.toLocaleString("vi-VN")} ₫
-                  </span>
-                </p>
-              </div>
-              <div className="space-y-1.5">
-                <label className="block font-medium text-slate-200">
-                  Số tiền điều chỉnh (+ cộng / - trừ VND)
-                </label>
-                <div className="flex flex-wrap gap-1.5">
-                  {[
-                    { label: "+20.000", value: 20000 },
-                    { label: "+50.000", value: 50000 },
-                    { label: "+100.000", value: 100000 },
-                    { label: "+200.000", value: 200000 },
-                    { label: "+500.000", value: 500000 },
-                    { label: "-50.000", value: -50000 },
-                  ].map((preset) => (
-                    <button
-                      key={preset.value}
-                      type="button"
-                      onClick={() => setBalanceDelta(String(preset.value))}
-                      className={`rounded-lg border px-2 py-1 font-mono text-[11px] font-medium transition ${
-                        balanceDelta === String(preset.value)
-                          ? "border-[#8B5CF6] bg-[#8B5CF6]/20 text-white"
-                          : preset.value < 0
-                            ? "border-red-500/25 bg-red-500/10 text-red-200 hover:border-red-400/50"
-                            : "border-white/10 bg-[#09090B] text-slate-200 hover:border-[#8B5CF6]/50"
-                      }`}
-                    >
-                      {preset.label}
-                    </button>
-                  ))}
-                </div>
-                <input
-                  type="number"
-                  required
-                  value={balanceDelta}
-                  onChange={(e) => setBalanceDelta(e.target.value)}
-                  placeholder="Ví dụ: 50000 hoặc -20000"
-                  className="w-full rounded-xl border border-white/10 bg-[#09090B] px-3 py-2 font-mono text-[#FAFAFA]"
-                />
-              </div>
-              <div className="space-y-1">
-                <label className="block font-medium text-slate-200">
-                  Lý do điều chỉnh (tối thiểu 5 ký tự)
-                </label>
-                <textarea
-                  rows={3}
-                  required
-                  minLength={5}
-                  maxLength={500}
-                  value={balanceReason}
-                  onChange={(e) => setBalanceReason(e.target.value)}
-                  placeholder="Ví dụ: Bù tiền sự kiện hoặc thu hồi giao dịch sai..."
-                  className="w-full rounded-xl border border-white/10 bg-[#09090B] px-3 py-2 text-[#FAFAFA]"
-                />
-              </div>
-              <div className="flex justify-end gap-2 pt-2">
-                <button
-                  type="button"
-                  onClick={() => setBalanceTarget(null)}
-                  className="rounded-xl border border-white/10 px-4 py-2 text-slate-300"
-                >
-                  Hủy
-                </button>
-                <button
-                  type="submit"
-                  disabled={isPending}
-                  className="rounded-xl bg-[#8B5CF6] hover:brightness-110 active:scale-[0.98] px-4 py-2 font-semibold text-white"
-                >
-                  {isPending ? "Đang xử lý..." : "Xác nhận điều chỉnh"}
-                </button>
-              </div>
-            </form>
-          </div>
-        </div>
-      )}
+          </form>
+        )}
+      </AdminDialog>
 
       {/* Update Role & Permissions Modal */}
-      {roleTarget && (
-        <div
-          role="dialog"
-          aria-modal="true"
-          aria-label="Phân quyền người dùng"
-          className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-4 backdrop-blur-sm"
-        >
-          <div className="max-h-[90vh] w-full max-w-lg overflow-y-auto rounded-2xl border border-white/15 bg-[#121217] p-6">
-            <div className="mb-4 flex items-center justify-between border-b border-white/10 pb-3">
-              <h2 className="text-base font-bold text-[#FAFAFA]">
-                Phân quyền vai trò &amp; Quyền nhân viên
-              </h2>
+      <AdminDialog
+        open={Boolean(roleTarget)}
+        onClose={() => setRoleTarget(null)}
+        disableBackdropClose={isPending}
+        maxWidthClassName="max-w-lg"
+        title="Phân quyền vai trò & Quyền nhân viên"
+      >
+        {roleTarget && (
+          <form onSubmit={handleRoleSubmit} className="space-y-4 text-xs">
+            {feedback?.type === "error" && (
+              <AdminFeedbackBanner feedback={feedback} onDismiss={() => setFeedback(null)} />
+            )}
+            <p className="font-mono text-slate-300">
+              @{formatAccountHandle(roleTarget)}
+            </p>
+
+            <div className="space-y-1">
+              <label className="block font-medium text-slate-200">
+                Vai trò tài khoản
+              </label>
+              <select
+                value={nextRole}
+                onChange={(e) => setNextRole(e.target.value as UserRole)}
+                className="w-full rounded-xl border border-white/10 bg-[#09090B] px-3 py-2 text-[#FAFAFA]"
+              >
+                <option value="member">Khách hàng (Thành viên mua hàng)</option>
+                <option value="staff">Nhân viên (Phân quyền theo mảng)</option>
+                <option value="admin">Quản trị viên (Toàn quyền hệ thống)</option>
+              </select>
+            </div>
+
+            {nextRole === "staff" && (
+              <div className="space-y-2 rounded-xl border border-white/10 bg-[#09090B] p-3.5">
+                <p className="font-medium text-slate-200">
+                  Chọn quyền chi tiết cho nhân viên (9 quyền):
+                </p>
+                <div className="grid gap-2 sm:grid-cols-2">
+                  {STAFF_PERMISSION_KEYS.map((permKey) => (
+                    <label
+                      key={permKey}
+                      className="flex items-start gap-2 rounded-lg border border-white/5 bg-[#121217] p-2 text-slate-200"
+                    >
+                      <input
+                        type="checkbox"
+                        checked={staffPerms[permKey]}
+                        onChange={(e) =>
+                          setStaffPerms((prev) => ({
+                            ...prev,
+                            [permKey]: e.target.checked,
+                          }))
+                        }
+                        className="mt-0.5"
+                      />
+                      <span>
+                        <span className="block font-medium">
+                          {STAFF_PERMISSION_LABELS[permKey]}
+                        </span>
+                        <span className="font-mono text-[10px] text-slate-400">
+                          {permKey}
+                        </span>
+                      </span>
+                    </label>
+                  ))}
+                </div>
+              </div>
+            )}
+
+            <div className="space-y-1">
+              <label className="block font-medium text-slate-200">
+                Lý do thay đổi phân quyền (tối thiểu 5 ký tự)
+              </label>
+              <textarea
+                rows={2}
+                required
+                minLength={5}
+                maxLength={500}
+                value={roleReason}
+                onChange={(e) => setRoleReason(e.target.value)}
+                placeholder="Ví dụ: Cấp quyền xử lý đơn hàng và kho key..."
+                className="w-full rounded-xl border border-white/10 bg-[#09090B] px-3 py-2 text-[#FAFAFA]"
+              />
+            </div>
+
+            <div className="flex justify-end gap-2 pt-2">
               <button
                 type="button"
                 onClick={() => setRoleTarget(null)}
-                className="rounded-lg p-1 text-slate-400 hover:bg-white/10"
+                className="rounded-xl border border-white/10 px-4 py-2 text-slate-300"
               >
-                <X className="h-4 w-4" />
+                Hủy
+              </button>
+              <button
+                type="submit"
+                disabled={isPending}
+                className="rounded-xl bg-[#8B5CF6] hover:brightness-110 active:scale-[0.98] px-4 py-2 font-semibold text-white"
+              >
+                {isPending ? "Đang lưu..." : "Lưu phân quyền"}
               </button>
             </div>
-            <form onSubmit={handleRoleSubmit} className="space-y-4 text-xs">
-              <p className="font-mono text-slate-300">
-                @{formatAccountHandle(roleTarget)}
-              </p>
-
-              <div className="space-y-1">
-                <label className="block font-medium text-slate-200">
-                  Vai trò tài khoản
-                </label>
-                <select
-                  value={nextRole}
-                  onChange={(e) => setNextRole(e.target.value as UserRole)}
-                  className="w-full rounded-xl border border-white/10 bg-[#09090B] px-3 py-2 text-[#FAFAFA]"
-                >
-                  <option value="member">Khách hàng (Thành viên mua hàng)</option>
-                  <option value="staff">Nhân viên (Phân quyền theo mảng)</option>
-                  <option value="admin">Quản trị viên (Toàn quyền hệ thống)</option>
-                </select>
-              </div>
-
-              {nextRole === "staff" && (
-                <div className="space-y-2 rounded-xl border border-white/10 bg-[#09090B] p-3.5">
-                  <p className="font-medium text-slate-200">
-                    Chọn quyền chi tiết cho nhân viên (9 quyền):
-                  </p>
-                  <div className="grid gap-2 sm:grid-cols-2">
-                    {STAFF_PERMISSION_KEYS.map((permKey) => (
-                      <label
-                        key={permKey}
-                        className="flex items-start gap-2 rounded-lg border border-white/5 bg-[#121217] p-2 text-slate-200"
-                      >
-                        <input
-                          type="checkbox"
-                          checked={staffPerms[permKey]}
-                          onChange={(e) =>
-                            setStaffPerms((prev) => ({
-                              ...prev,
-                              [permKey]: e.target.checked,
-                            }))
-                          }
-                          className="mt-0.5"
-                        />
-                        <span>
-                          <span className="block font-medium">
-                            {STAFF_PERMISSION_LABELS[permKey]}
-                          </span>
-                          <span className="font-mono text-[10px] text-slate-400">
-                            {permKey}
-                          </span>
-                        </span>
-                      </label>
-                    ))}
-                  </div>
-                </div>
-              )}
-
-              <div className="space-y-1">
-                <label className="block font-medium text-slate-200">
-                  Lý do thay đổi phân quyền (tối thiểu 5 ký tự)
-                </label>
-                <textarea
-                  rows={2}
-                  required
-                  minLength={5}
-                  maxLength={500}
-                  value={roleReason}
-                  onChange={(e) => setRoleReason(e.target.value)}
-                  placeholder="Ví dụ: Cấp quyền xử lý đơn hàng và kho key..."
-                  className="w-full rounded-xl border border-white/10 bg-[#09090B] px-3 py-2 text-[#FAFAFA]"
-                />
-              </div>
-
-              <div className="flex justify-end gap-2 pt-2">
-                <button
-                  type="button"
-                  onClick={() => setRoleTarget(null)}
-                  className="rounded-xl border border-white/10 px-4 py-2 text-slate-300"
-                >
-                  Hủy
-                </button>
-                <button
-                  type="submit"
-                  disabled={isPending}
-                  className="rounded-xl bg-[#8B5CF6] hover:brightness-110 active:scale-[0.98] px-4 py-2 font-semibold text-white"
-                >
-                  {isPending ? "Đang lưu..." : "Lưu phân quyền"}
-                </button>
-              </div>
-            </form>
-          </div>
-        </div>
-      )}
+          </form>
+        )}
+      </AdminDialog>
 
       {/* Reset User Password Modal */}
-      {pwTarget && (
-        <div
-          role="dialog"
-          aria-modal="true"
-          aria-label="Đặt lại mật khẩu tài khoản"
-          className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-4 backdrop-blur-sm"
-        >
-          <div className="w-full max-w-md rounded-2xl border border-white/15 bg-[#121217] p-6">
-            <div className="mb-4 flex items-center justify-between border-b border-white/10 pb-3">
-              <h2 className="text-base font-bold text-[#FAFAFA]">
-                Đặt lại mật khẩu (Admin)
-              </h2>
+      <AdminDialog
+        open={Boolean(pwTarget)}
+        onClose={() => setPwTarget(null)}
+        disableBackdropClose={isPending}
+        maxWidthClassName="max-w-md"
+        title="Đặt lại mật khẩu (Admin)"
+      >
+        {pwTarget && (
+          <form onSubmit={handleResetPasswordSubmit} className="space-y-4 text-xs">
+            {feedback?.type === "error" && (
+              <AdminFeedbackBanner feedback={feedback} onDismiss={() => setFeedback(null)} />
+            )}
+            <div className="rounded-xl border border-white/10 bg-[#09090B] p-3">
+              <p className="font-mono font-semibold text-[#FAFAFA]">
+                @{formatAccountHandle(pwTarget)}
+              </p>
+            </div>
+            <div className="space-y-1">
+              <label className="block font-medium text-slate-200">
+                Mật khẩu mới (trên 6 ký tự, gồm chữ và số)
+              </label>
+              <input
+                type="password"
+                required
+                minLength={7}
+                maxLength={128}
+                value={pwNewValue}
+                onChange={(e) => setPwNewValue(e.target.value)}
+                placeholder="Trên 6 ký tự, gồm ít nhất 1 chữ và 1 số"
+                className="w-full rounded-xl border border-white/10 bg-[#09090B] px-3 py-2 text-[#FAFAFA]"
+              />
+            </div>
+            <div className="space-y-1">
+              <label className="block font-medium text-slate-200">
+                Lý do đặt lại (tối thiểu 5 ký tự)
+              </label>
+              <textarea
+                rows={2}
+                required
+                minLength={5}
+                maxLength={500}
+                value={pwReason}
+                onChange={(e) => setPwReason(e.target.value)}
+                placeholder="Ví dụ: Khách quên mật khẩu, cấp lại theo yêu cầu..."
+                className="w-full rounded-xl border border-white/10 bg-[#09090B] px-3 py-2 text-[#FAFAFA]"
+              />
+            </div>
+            <div className="flex justify-end gap-2 pt-2">
               <button
                 type="button"
                 onClick={() => setPwTarget(null)}
-                className="rounded-lg p-1 text-slate-400 hover:bg-white/10"
+                className="rounded-xl border border-white/10 px-4 py-2 text-slate-300"
               >
-                <X className="h-4 w-4" />
+                Hủy
+              </button>
+              <button
+                type="submit"
+                disabled={isPending}
+                className="rounded-xl bg-[#8B5CF6] hover:brightness-110 active:scale-[0.98] px-4 py-2 font-semibold text-white"
+              >
+                {isPending ? "Đang cập nhật..." : "Lưu mật khẩu mới"}
               </button>
             </div>
-            <form onSubmit={handleResetPasswordSubmit} className="space-y-4 text-xs">
-              <div className="rounded-xl border border-white/10 bg-[#09090B] p-3">
-                <p className="font-mono font-semibold text-[#FAFAFA]">
-                  @{formatAccountHandle(pwTarget)}
-                </p>
-              </div>
-              <div className="space-y-1">
-                <label className="block font-medium text-slate-200">
-                  Mật khẩu mới (trên 6 ký tự, gồm chữ và số)
-                </label>
-                <input
-                  type="password"
-                  required
-                  minLength={7}
-                  maxLength={128}
-                  value={pwNewValue}
-                  onChange={(e) => setPwNewValue(e.target.value)}
-                  placeholder="Trên 6 ký tự, gồm ít nhất 1 chữ và 1 số"
-                  className="w-full rounded-xl border border-white/10 bg-[#09090B] px-3 py-2 text-[#FAFAFA]"
-                />
-              </div>
-              <div className="space-y-1">
-                <label className="block font-medium text-slate-200">
-                  Lý do đặt lại (tối thiểu 5 ký tự)
-                </label>
-                <textarea
-                  rows={2}
-                  required
-                  minLength={5}
-                  maxLength={500}
-                  value={pwReason}
-                  onChange={(e) => setPwReason(e.target.value)}
-                  placeholder="Ví dụ: Khách quên mật khẩu, cấp lại theo yêu cầu..."
-                  className="w-full rounded-xl border border-white/10 bg-[#09090B] px-3 py-2 text-[#FAFAFA]"
-                />
-              </div>
-              <div className="flex justify-end gap-2 pt-2">
-                <button
-                  type="button"
-                  onClick={() => setPwTarget(null)}
-                  className="rounded-xl border border-white/10 px-4 py-2 text-slate-300"
-                >
-                  Hủy
-                </button>
-                <button
-                  type="submit"
-                  disabled={isPending}
-                  className="rounded-xl bg-[#8B5CF6] hover:brightness-110 active:scale-[0.98] px-4 py-2 font-semibold text-white"
-                >
-                  {isPending ? "Đang cập nhật..." : "Lưu mật khẩu mới"}
-                </button>
-              </div>
-            </form>
-          </div>
-        </div>
-      )}
+          </form>
+        )}
+      </AdminDialog>
 
       {/* Customer 360 Profile Modal */}
-      {profileTarget && (
-        <div
-          role="dialog"
-          aria-modal="true"
-          aria-label={`Hồ sơ khách hàng @${formatAccountHandle(profileTarget)}`}
-          className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-4 backdrop-blur-sm"
-        >
-          <div className="max-h-[92vh] w-full max-w-3xl overflow-y-auto rounded-2xl border border-white/15 bg-[#121217] p-5 sm:p-6">
-            <div className="mb-4 flex items-start justify-between gap-3 border-b border-white/10 pb-3">
-              <div>
-                <div className="flex flex-wrap items-center gap-2">
-                  <h2 className="font-mono text-lg font-bold text-[#FAFAFA]">
-                    @{formatAccountHandle(profileTarget)}
-                  </h2>
-                  <span className="rounded-full border border-[#8B5CF6]/30 bg-[#8B5CF6]/15 px-2.5 py-0.5 text-[11px] font-medium text-purple-200">
-                    {USER_ROLE_LABELS[profileTarget.role]}
-                  </span>
-                  <span
-                    className={`rounded-full border px-2.5 py-0.5 text-[11px] ${
-                      profileTarget.is_banned
-                        ? "border-red-500/30 bg-red-500/10 text-red-300"
-                        : "border-emerald-500/30 bg-emerald-500/10 text-emerald-300"
-                    }`}
-                  >
-                    {profileTarget.is_banned ? "Đang bị khóa" : "Hoạt động"}
-                  </span>
-                </div>
-                <p className="mt-1 text-[11px] text-slate-400">
-                  Ngày tham gia: {formatShortVnDate(profileTarget.created_at)} · ID:{" "}
-                  <span className="font-mono">{profileTarget.id}</span>
-                </p>
-                {profileTarget.is_banned && profileTarget.banned_reason && (
-                  <p className="mt-1 text-[11px] text-red-300">
-                    Lý do khóa: {profileTarget.banned_reason}
-                  </p>
-                )}
-              </div>
-              <button
-                type="button"
-                onClick={() => setProfileTarget(null)}
-                aria-label="Đóng hồ sơ khách hàng"
-                className="rounded-lg p-1 text-slate-400 hover:bg-white/10 hover:text-white"
+      <AdminDialog
+        open={Boolean(profileTarget)}
+        onClose={() => setProfileTarget(null)}
+        maxWidthClassName="max-w-3xl"
+        title={
+          profileTarget ? (
+            <span className="inline-flex flex-wrap items-center gap-2 font-mono">
+              <span>@{formatAccountHandle(profileTarget)}</span>
+              <span className="rounded-full border border-[#8B5CF6]/30 bg-[#8B5CF6]/15 px-2.5 py-0.5 font-sans text-[11px] font-medium text-purple-200">
+                {USER_ROLE_LABELS[profileTarget.role]}
+              </span>
+              <span
+                className={`rounded-full border px-2.5 py-0.5 font-sans text-[11px] ${
+                  profileTarget.is_banned
+                    ? "border-red-500/30 bg-red-500/10 text-red-300"
+                    : "border-emerald-500/30 bg-emerald-500/10 text-emerald-300"
+                }`}
               >
-                <X className="h-4 w-4" />
-              </button>
-            </div>
-
+                {profileTarget.is_banned ? "Đang bị khóa" : "Hoạt động"}
+              </span>
+            </span>
+          ) : (
+            "Hồ sơ khách hàng 360°"
+          )
+        }
+        subtitle={
+          profileTarget ? (
+            <span>
+              Ngày tham gia: {formatShortVnDate(profileTarget.created_at)} · ID:{" "}
+              <span className="font-mono">{profileTarget.id}</span>
+              {profileTarget.is_banned && profileTarget.banned_reason
+                ? ` · Lý do khóa: ${profileTarget.banned_reason}`
+                : ""}
+            </span>
+          ) : undefined
+        }
+      >
+        {profileTarget && (
+          <>
             {profileLoading ? (
               <div className="py-10 text-center text-xs text-slate-400">
                 Đang tải dữ liệu khách hàng 360°...
@@ -1129,6 +1102,11 @@ export function UsersAdminClient({
                     <p className="mt-1 font-mono text-base font-bold text-[#c084fc] tabular-nums">
                       {profileOverview.profile.balance.toLocaleString("vi-VN")} ₫
                     </p>
+                    {(profileOverview.profile.bonus_balance ?? 0) > 0 && (
+                      <p className="mt-0.5 font-mono text-[10px] text-amber-300 tabular-nums">
+                        Ví KM: {(profileOverview.profile.bonus_balance ?? 0).toLocaleString("vi-VN")} ₫
+                      </p>
+                    )}
                   </div>
                   <div className="rounded-xl border border-white/10 bg-[#09090B] p-3">
                     <p className="text-[11px] text-slate-400">Tổng đã nạp</p>
@@ -1332,7 +1310,7 @@ export function UsersAdminClient({
                             </p>
                           </div>
                           <Link
-                            href="/admin/tickets"
+                            href={`/admin/tickets?ticketId=${encodeURIComponent(t.id)}`}
                             className="shrink-0 text-[11px] text-cyan-300 hover:underline"
                           >
                             Xử lý →
@@ -1369,6 +1347,7 @@ export function UsersAdminClient({
                           setProfileTarget(null);
                           setBalanceTarget(target);
                           setBalanceDelta("");
+                          setBalanceIsBonus(true);
                           setBalanceReason("");
                         }}
                         className="rounded-xl border border-blue-500/35 bg-blue-500/15 px-3 py-2 font-medium text-blue-200 hover:bg-blue-500/25"
@@ -1387,9 +1366,9 @@ export function UsersAdminClient({
                 </div>
               </div>
             ) : null}
-          </div>
-        </div>
-      )}
+          </>
+        )}
+      </AdminDialog>
     </div>
   );
 }

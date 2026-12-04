@@ -1,6 +1,5 @@
 "use server";
 
-import { revalidatePath } from "next/cache";
 import { AuthorizationError, requireUser } from "@/lib/auth/guards";
 import { tryCreateClient } from "@/lib/supabase/server";
 import type { UserNotification } from "@/lib/supabase/types";
@@ -55,12 +54,6 @@ export async function markNotificationsReadAction(
 
     if (error) {
       return { ok: false, markedCount: 0 };
-    }
-
-    try {
-      revalidatePath("/", "layout");
-    } catch {
-      // Ignore outside request scope
     }
 
     const record =

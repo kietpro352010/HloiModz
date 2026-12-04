@@ -109,6 +109,8 @@ describe("Stage 3 — Theme Engine, Music Widget & Storefront Components", () =>
         "--bg-primary": "#09090B",
         "--bg-secondary": "#121217",
         "--accent-primary": "#8B5CF6",
+        "--accent-solid": "#7C3AED",
+        "--accent-text": "#A78BFA",
         "--accent-secondary": "#6366F1",
         "--text-primary": "#FAFAFA",
       });
@@ -139,6 +141,8 @@ describe("Stage 3 — Theme Engine, Music Widget & Storefront Components", () =>
         "--bg-primary": "#09090B",
         "--bg-secondary": "#121217",
         "--accent-primary": "#8B5CF6",
+        "--accent-solid": "#7C3AED",
+        "--accent-text": "#A78BFA",
         "--accent-secondary": "#6366F1",
         "--text-primary": "#FAFAFA",
       });
@@ -332,7 +336,7 @@ describe("Stage 3 — Theme Engine, Music Widget & Storefront Components", () =>
       };
 
       const html = renderToStaticMarkup(el(HeroShowcase, { slots: slotsWithVideo }));
-      expect(html).toContain('data-testid="slot-fallback-gojo"');
+      expect(html).toContain("slot-gojo-poster.png");
       expect(html).not.toContain("<video");
     });
   });

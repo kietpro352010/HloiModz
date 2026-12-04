@@ -32,6 +32,7 @@ export function LoginForm() {
 
   const [serverError, setServerError] = useState<string | null>(urlError ?? null);
   const [turnstileToken, setTurnstileToken] = useState("");
+  const [turnstileResetKey, setTurnstileResetKey] = useState(0);
   const [isPending, startTransition] = useTransition();
   const supabaseReady = isSupabaseConfigured();
 
@@ -77,6 +78,8 @@ export function LoginForm() {
       });
       if (result && !result.ok) {
         setServerError(result.message ?? "Không thể đăng nhập.");
+        setTurnstileToken("");
+        setTurnstileResetKey((prev) => prev + 1);
       }
     });
   };
@@ -157,7 +160,10 @@ export function LoginForm() {
           )}
         </div>
 
-        <TurnstileWidget onTokenChange={setTurnstileToken} />
+        <TurnstileWidget
+          onTokenChange={setTurnstileToken}
+          resetKey={turnstileResetKey}
+        />
 
         <button
           type="submit"

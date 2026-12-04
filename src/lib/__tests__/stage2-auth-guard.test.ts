@@ -77,7 +77,7 @@ describe("Stage 2 — Validation, Security Guards, Proxy & Rate Limiter", () => 
       expect(valid.success).toBe(true);
       if (valid.success) {
         expect(valid.data.username).toBe("hloi_user01");
-        expect(valid.data.password).toBe("Secret123!");
+        expect(valid.data.password).toBe("  Secret123! ");
         expect(usernameToInternalEmail(valid.data.username)).toBe(
           "hloi_user01@users.hloimods.local"
         );

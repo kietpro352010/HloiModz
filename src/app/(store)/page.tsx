@@ -10,6 +10,7 @@ import {
   Trophy,
   Wallet,
 } from "lucide-react";
+import type { Metadata } from "next";
 import Image from "next/image";
 import Link from "next/link";
 import { Suspense, type ReactNode } from "react";
@@ -36,10 +37,28 @@ import {
   serializeJsonLd,
 } from "@/lib/seo/site-url";
 import { getSiteSettings } from "@/lib/settings/site-settings";
+import { canOptimizeNextImageSrc } from "@/lib/utils/product-media";
 import {
   countActiveCharacterSlots,
   type StorefrontContent,
 } from "@/lib/validation/settings";
+
+export async function generateMetadata(): Promise<Metadata> {
+  const settings = await getSiteSettings();
+  const titleDefault = `${settings.store_name} — ${settings.store_tagline}`;
+  return {
+    title: {
+      absolute: titleDefault,
+    },
+    description: settings.store_tagline,
+    alternates: {
+      canonical: "/",
+      types: {
+        "text/plain": "/llms.txt",
+      },
+    },
+  };
+}
 
 function formatReviewDate(iso: string): string {
   const date = new Date(iso);
@@ -110,7 +129,7 @@ async function HomeCatalogSections({
             <div className="flex flex-wrap items-center gap-2.5">
               <Link
                 href="/store"
-                className="inline-flex min-h-11 shrink-0 whitespace-nowrap items-center gap-1.5 rounded-lg bg-[var(--accent-solid)] px-4 text-xs font-semibold text-white transition hover:bg-violet-500"
+                className="inline-flex min-h-11 shrink-0 whitespace-nowrap items-center gap-1.5 rounded-lg bg-[var(--accent-solid)] px-4 text-xs font-semibold text-white transition hover:opacity-95"
               >
                 <span>Xem cửa hàng</span>
                 <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
@@ -156,7 +175,7 @@ async function HomeCatalogSections({
               </div>
               <Link
                 href="/support"
-                className="inline-flex min-h-11 shrink-0 whitespace-nowrap items-center gap-1.5 rounded-xl bg-[var(--accent-solid)] px-4 text-xs font-semibold text-white transition hover:bg-violet-500"
+                className="inline-flex min-h-11 shrink-0 whitespace-nowrap items-center gap-1.5 rounded-xl bg-[var(--accent-solid)] px-4 text-xs font-semibold text-white transition hover:opacity-95"
               >
                 <span>Liên hệ hỗ trợ</span>
                 <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
@@ -304,7 +323,7 @@ async function HomeCatalogSections({
                           </p>
                         </div>
                       </div>
-                      <span className="shrink-0 rounded-full border border-[var(--accent-primary)]/35 bg-[var(--accent-primary)]/15 px-2.5 py-0.5 text-[11px] font-semibold text-violet-200">
+                      <span className="shrink-0 rounded-full border border-[var(--accent-primary)]/35 bg-[var(--accent-primary)]/15 px-2.5 py-0.5 text-[11px] font-semibold text-[var(--accent-text)]">
                         {entry.tier_label}
                       </span>
                     </article>
@@ -370,7 +389,7 @@ async function HomeCatalogSections({
                       </div>
                       <time
                         dateTime={review.created_at}
-                        className="font-mono text-[11px] text-zinc-500"
+                        className="font-mono text-[11px] text-zinc-400"
                       >
                         {formatReviewDate(review.created_at)}
                       </time>
@@ -539,7 +558,7 @@ export default async function HomePage() {
                 showRightPanel ? "lg:col-span-7" : "lg:col-span-10"
               }`}
             >
-              <div className="inline-flex items-center gap-2 rounded-full border border-[var(--accent-primary)]/30 bg-[var(--bg-secondary)] px-3.5 py-1.5 text-xs font-medium text-violet-200">
+              <div className="inline-flex items-center gap-2 rounded-full border border-[var(--accent-primary)]/30 bg-[var(--bg-secondary)] px-3.5 py-1.5 text-xs font-medium text-[var(--accent-text)]">
                 <Sparkles
                   className="h-3.5 w-3.5 text-[var(--accent-text)]"
                   aria-hidden="true"
@@ -572,7 +591,7 @@ export default async function HomePage() {
                       ? "/support"
                       : settings.hero.primary_cta_href || "/store"
                   }
-                  className="inline-flex h-11 shrink-0 whitespace-nowrap items-center gap-2 rounded-xl bg-[var(--accent-solid)] px-5 text-sm font-semibold text-white transition hover:bg-violet-500"
+                  className="inline-flex h-11 shrink-0 whitespace-nowrap items-center gap-2 rounded-xl bg-[var(--accent-solid)] px-5 text-sm font-semibold text-white transition hover:opacity-95"
                 >
                   <span>
                     {isCatalogEmpty
@@ -623,7 +642,8 @@ export default async function HomePage() {
                             settings.hero.banner_caption || settings.hero.title
                           }
                           fill
-                          unoptimized
+                          priority
+                          unoptimized={!canOptimizeNextImageSrc(safeBannerUrl)}
                           sizes="(max-width: 1024px) 100vw, 42vw"
                           className="object-cover transition-transform duration-300 group-hover:scale-[1.02]"
                         />
@@ -716,7 +736,7 @@ export default async function HomePage() {
                           aria-hidden="true"
                         />
                       </span>
-                      <span className="font-mono text-xs font-bold text-zinc-500">
+                      <span className="font-mono text-xs font-bold text-zinc-400">
                         BƯỚC {stepNum}
                       </span>
                     </div>

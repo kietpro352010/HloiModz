@@ -22,6 +22,7 @@ export function InlineQuickAuth({
   const [password, setPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
   const [turnstileToken, setTurnstileToken] = useState("");
+  const [turnstileResetKey, setTurnstileResetKey] = useState(0);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [statusMsg, setStatusMsg] = useState<string | null>(null);
   const [isPending, startTransition] = useTransition();
@@ -40,6 +41,8 @@ export function InlineQuickAuth({
         });
         if (!res.ok) {
           setErrorMsg(res.message ?? "Đăng nhập thất bại.");
+          setTurnstileToken("");
+          setTurnstileResetKey((prev) => prev + 1);
           return;
         }
         await onAuthenticated();
@@ -59,12 +62,16 @@ export function InlineQuickAuth({
       });
       if (!res.ok) {
         setErrorMsg(res.message ?? "Đăng ký tài khoản thất bại.");
+        setTurnstileToken("");
+        setTurnstileResetKey((prev) => prev + 1);
         return;
       }
       if (res.requiresManualLogin) {
         setTab("login");
         setPassword("");
         setConfirmPassword("");
+        setTurnstileToken("");
+        setTurnstileResetKey((prev) => prev + 1);
         setStatusMsg(
           res.message ?? "Tạo tài khoản thành công! Vui lòng đăng nhập."
         );
@@ -87,6 +94,10 @@ export function InlineQuickAuth({
         <button
           type="button"
           onClick={() => {
+            if (tab !== "login") {
+              setTurnstileToken("");
+              setTurnstileResetKey((prev) => prev + 1);
+            }
             setTab("login");
             setErrorMsg(null);
             setStatusMsg(null);
@@ -103,6 +114,10 @@ export function InlineQuickAuth({
         <button
           type="button"
           onClick={() => {
+            if (tab !== "register") {
+              setTurnstileToken("");
+              setTurnstileResetKey((prev) => prev + 1);
+            }
             setTab("register");
             setErrorMsg(null);
             setStatusMsg(null);
@@ -174,7 +189,10 @@ export function InlineQuickAuth({
           </div>
         )}
 
-        <TurnstileWidget onTokenChange={setTurnstileToken} />
+        <TurnstileWidget
+          onTokenChange={setTurnstileToken}
+          resetKey={turnstileResetKey}
+        />
 
         {statusMsg && (
           <p

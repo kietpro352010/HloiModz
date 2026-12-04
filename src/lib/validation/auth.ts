@@ -40,11 +40,16 @@ export const WEAK_PASSWORD_ERROR =
 
 export const strongPasswordSchema = z
   .string()
-  .trim()
   .min(7, "Mật khẩu phải có trên 6 ký tự (từ 7 ký tự trở lên).")
   .max(128, "Mật khẩu tối đa 128 ký tự.")
+  .refine((val) => val.trim().length > 0, {
+    message: "Mật khẩu không được chỉ chứa khoảng trắng.",
+  })
   .regex(/\p{L}/u, "Mật khẩu phải chứa ít nhất 1 chữ cái.")
-  .regex(/[0-9]/, "Mật khẩu phải chứa ít nhất 1 chữ số.");
+  .regex(/[0-9]/, "Mật khẩu phải chứa ít nhất 1 chữ số.")
+  .refine((val) => !isWeakCommonPassword(val), {
+    message: WEAK_PASSWORD_ERROR,
+  });
 
 export const usernameFieldSchema = z
   .string()
@@ -61,9 +66,11 @@ export const loginSchema = z.object({
   username: usernameFieldSchema,
   password: z
     .string()
-    .trim()
     .min(1, "Vui lòng nhập mật khẩu.")
-    .max(128, "Mật khẩu tối đa 128 ký tự."),
+    .max(128, "Mật khẩu tối đa 128 ký tự.")
+    .refine((val) => val.trim().length > 0, {
+      message: "Vui lòng nhập mật khẩu.",
+    }),
   turnstileToken: z.string().trim().optional(),
   next: z.string().trim().optional(),
 });
@@ -79,8 +86,8 @@ export const registerSchema = z
     password: strongPasswordSchema,
     confirmPassword: z
       .string()
-      .trim()
-      .min(1, "Vui lòng xác nhận mật khẩu."),
+      .min(1, "Vui lòng xác nhận mật khẩu.")
+      .max(128, "Mật khẩu tối đa 128 ký tự."),
     turnstileToken: z.string().trim().optional(),
     next: z.string().trim().optional(),
   })
@@ -99,8 +106,8 @@ export const resetPasswordSchema = z
     password: strongPasswordSchema,
     confirmPassword: z
       .string()
-      .trim()
-      .min(1, "Vui lòng xác nhận mật khẩu."),
+      .min(1, "Vui lòng xác nhận mật khẩu.")
+      .max(128, "Mật khẩu tối đa 128 ký tự."),
   })
   .refine((data) => data.password === data.confirmPassword, {
     message: "Mật khẩu xác nhận không khớp.",

@@ -14,8 +14,8 @@ import type {
   WithdrawalRequest,
   WithdrawalStatus,
 } from "@/lib/supabase/types";
-import { mapRpcErrorToVietnamese } from "@/lib/utils/errors";
 import { runAfterResponse } from "@/lib/utils/after-response";
+import { mapRpcErrorToVietnamese } from "@/lib/utils/errors";
 import { checkRateLimit } from "@/lib/utils/rate-limit";
 import { withdrawalRequestSchema } from "@/lib/validation/order";
 import { createDepositAmountSchema } from "@/lib/validation/payment";
@@ -33,12 +33,21 @@ export interface CancelDepositActionResult {
 export interface CreateManualDepositInput {
   amount: number;
   userNote?: string;
+  checkoutIntent?: Json | null;
+  suppressInitialAlert?: boolean;
 }
 
 export interface CreateManualDepositActionResult {
   ok: boolean;
   message: string;
   deposit?: Deposit;
+}
+
+export interface ConfirmManualDepositActionResult {
+  ok: boolean;
+  message: string;
+  alreadyPaid?: boolean;
+  userConfirmedAt?: string | null;
 }
 
 const VALID_DEPOSIT_STATUSES: readonly DepositStatus[] = [
@@ -84,10 +93,14 @@ function parseDepositFromRpc(raw: unknown): Deposit | null {
     zp_trans_id: strOrNull(r.zp_trans_id),
     order_url: strOrNull(r.order_url),
     qr_code: strOrNull(r.qr_code),
-    raw_callback: (r.raw_callback as Json | undefined) ?? null,
+    raw_callback: null,
     error_note: strOrNull(r.error_note),
     transfer_note: strOrNull(r.transfer_note),
     user_note: strOrNull(r.user_note),
+    checkout_intent: (r.checkout_intent as Json | undefined) ?? null,
+    fulfilled_order_id: strOrNull(r.fulfilled_order_id),
+    fulfilled_batch_code: strOrNull(r.fulfilled_batch_code),
+    user_confirmed_at: strOrNull(r.user_confirmed_at),
     reviewed_by: strOrNull(r.reviewed_by),
     reviewed_at: strOrNull(r.reviewed_at),
     expires_at:
@@ -152,7 +165,10 @@ export async function createManualDepositAction(
         .default(""),
     });
 
-    const parsed = requestSchema.safeParse(input);
+    const parsed = requestSchema.safeParse({
+      amount: input.amount,
+      userNote: input.userNote,
+    });
     if (!parsed.success) {
       return {
         ok: false,
@@ -170,16 +186,21 @@ export async function createManualDepositAction(
       };
     }
 
-    const draftNineDigitCode = /^[1-9][0-9]{8}$/.test(parsed.data.userNote)
-      ? parsed.data.userNote
-      : "";
+    const rpcArgs: {
+      p_amount: number;
+      p_user_note: string;
+      p_checkout_intent?: Json | null;
+    } = {
+      p_amount: parsed.data.amount,
+      p_user_note: parsed.data.userNote,
+    };
+    if (input.checkoutIntent !== undefined && input.checkoutIntent !== null) {
+      rpcArgs.p_checkout_intent = input.checkoutIntent;
+    }
 
     const { data, error } = await supabase.rpc(
       "create_manual_deposit_request",
-      {
-        p_amount: parsed.data.amount,
-        p_user_note: draftNineDigitCode,
-      }
+      rpcArgs
     );
 
     if (error) {
@@ -205,23 +226,25 @@ export async function createManualDepositAction(
       // Ignore outside Next.js request context
     }
 
-    runAfterResponse(() =>
-      dispatchAdminAlert({
-        kind: "deposit",
-        title: `Yêu cầu nạp ví mới +${deposit.amount.toLocaleString("vi-VN")} ₫`,
-        lines: [
-          `Thành viên: @${ctx.username || "member"}`,
-          `Mã chuyển khoản (ngẫu nhiên): ${deposit.transfer_note ?? deposit.app_trans_id}`,
-        ],
-      })
-    );
+    if (!input.suppressInitialAlert) {
+      runAfterResponse(() =>
+        dispatchAdminAlert({
+          kind: "deposit",
+          title: `Yêu cầu nạp ví mới +${deposit.amount.toLocaleString("vi-VN")} ₫`,
+          lines: [
+            `Thành viên: @${ctx.username || "member"}`,
+            `Mã chuyển khoản (HLM + 9 số): ${deposit.transfer_note ?? deposit.app_trans_id}`,
+          ],
+        })
+      );
+    }
 
     const bankWebhookOn = isBankWebhookConfigured();
     return {
       ok: true,
       message: bankWebhookOn
-        ? "Đã tạo đơn nạp & mã VietQR ngân hàng kèm mã đơn. Quét mã QR để chuyển khoản đúng số tiền & nội dung, hệ thống tự cộng ví sau vài giây."
-        : "Đã tạo đơn nạp & mã VietQR ngân hàng kèm mã đơn. Quét mã QR để chuyển khoản đúng số tiền & mã đơn để Admin xác nhận cộng ví.",
+        ? `Đã tạo mã VietQR ${deposit.transfer_note ?? deposit.app_trans_id}! Hệ thống tự động đối soát sao kê và cộng ví trong ít giây ngay khi nhận chuyển khoản.`
+        : `Đã khóa mã chuyển khoản ${deposit.transfer_note ?? deposit.app_trans_id}! Hãy quét mã VietQR rồi bấm "Tôi đã chuyển khoản — Gửi Admin duyệt".`,
       deposit,
     };
   } catch (err) {
@@ -234,6 +257,116 @@ export async function createManualDepositAction(
     return {
       ok: false,
       message: "Đã xảy ra lỗi hệ thống khi tạo yêu cầu nạp tiền.",
+    };
+  }
+}
+
+export async function confirmManualDepositTransferredAction(
+  depositId: string
+): Promise<ConfirmManualDepositActionResult> {
+  try {
+    const ctx = await requireUser();
+
+    const rl = await checkRateLimit("deposit", `confirm-dep:${ctx.userId}`);
+    if (!rl.allowed) {
+      return {
+        ok: false,
+        message:
+          "Bạn đã gửi xác nhận gần đây. Vui lòng đợi ít giây để Admin kiểm tra.",
+      };
+    }
+
+    const parsedId = depositIdSchema.safeParse(depositId);
+    if (!parsedId.success) {
+      return {
+        ok: false,
+        message:
+          parsedId.error.issues[0]?.message ?? "Mã giao dịch không hợp lệ.",
+      };
+    }
+
+    const supabase = await tryCreateClient();
+    if (!supabase) {
+      return {
+        ok: false,
+        message: "Chưa cấu hình kết nối Supabase.",
+      };
+    }
+
+    const { data, error } = await supabase.rpc(
+      "confirm_manual_deposit_transferred",
+      {
+        p_deposit_id: parsedId.data,
+      }
+    );
+
+    if (error) {
+      return {
+        ok: false,
+        message: mapRpcErrorToVietnamese(error),
+      };
+    }
+
+    const rec =
+      data && typeof data === "object" && !Array.isArray(data)
+        ? (data as Record<string, unknown>)
+        : {};
+    const alreadyPaid = rec.already_paid === true;
+    const transferNote =
+      typeof rec.transfer_note === "string" ? rec.transfer_note : "";
+    const amount = typeof rec.amount === "number" ? rec.amount : 0;
+    const userConfirmedAt =
+      typeof rec.user_confirmed_at === "string"
+        ? rec.user_confirmed_at
+        : new Date().toISOString();
+
+    if (!alreadyPaid) {
+      runAfterResponse(() =>
+        dispatchAdminAlert({
+          kind: "deposit",
+          title: `Khách báo đã chuyển khoản +${amount.toLocaleString("vi-VN")} ₫`,
+          lines: [
+            `Thành viên: @${ctx.username || "member"}`,
+            `Mã đối soát: ${transferNote || parsedId.data}`,
+            `Duyệt nhanh: /admin/transactions?approveDeposit=${parsedId.data}`,
+          ],
+        })
+      );
+    }
+
+    try {
+      revalidatePath("/deposit");
+      revalidatePath("/admin");
+      revalidatePath("/admin/transactions");
+    } catch {
+      // Ignore outside Next.js request context
+    }
+
+    if (alreadyPaid) {
+      return {
+        ok: true,
+        alreadyPaid: true,
+        userConfirmedAt,
+        message: "Đơn nạp này đã được xác nhận và cộng tiền vào ví thành công!",
+      };
+    }
+
+    const bankWebhookOn = isBankWebhookConfigured();
+    return {
+      ok: true,
+      alreadyPaid: false,
+      userConfirmedAt,
+      message: bankWebhookOn
+        ? "Đã ghi nhận xác nhận chuyển khoản! Hệ thống đang đối soát tự động sao kê ngân hàng."
+        : "Đã gửi thông báo khẩn tới Admin! Số dư sẽ được cộng ngay khi Admin đối soát sao kê và bạn sẽ nhận thông báo tại chuông.",
+    };
+  } catch (err) {
+    if (err instanceof AuthorizationError) {
+      return { ok: false, message: err.message };
+    }
+    return {
+      ok: false,
+      message: "Đã xảy ra lỗi khi xác nhận chuyển khoản.",
     };
   }
 }
@@ -274,6 +407,7 @@ export async function cancelPendingDepositAction(
 
     try {
       revalidatePath("/deposit");
+      revalidatePath("/orders");
       revalidatePath("/admin");
       revalidatePath("/admin/transactions");
     } catch {
@@ -326,7 +460,8 @@ export async function createWithdrawalRequestAction(
     if (!rl.allowed) {
       return {
         ok: false,
-        message: "Bạn gửi yêu cầu rút tiền quá nhanh. Vui lòng thử lại sau ít phút.",
+        message:
+          "Bạn gửi yêu cầu rút tiền quá nhanh. Vui lòng thử lại sau ít phút.",
       };
     }
 
@@ -396,6 +531,7 @@ export async function createWithdrawalRequestAction(
       revalidatePath("/deposit");
       revalidatePath("/transactions");
       revalidatePath("/account");
+      revalidatePath("/admin");
       revalidatePath("/admin/transactions");
     } catch {
       // Ignore outside request context
@@ -468,6 +604,7 @@ export async function cancelMyWithdrawalAction(
       revalidatePath("/deposit");
       revalidatePath("/transactions");
       revalidatePath("/account");
+      revalidatePath("/admin");
       revalidatePath("/admin/transactions");
     } catch {
       // Ignore outside request context

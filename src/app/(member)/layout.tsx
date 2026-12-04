@@ -25,23 +25,25 @@ export const metadata: Metadata = {
   },
 };
 
+async function fetchInitialMemberNotifications(): Promise<UserNotification[]> {
+  const supabase = await tryCreateClient();
+  if (!supabase) return [];
+  const { data } = await supabase
+    .from("user_notifications")
+    .select("id, user_id, kind, title, body, href, is_read, created_at")
+    .order("created_at", { ascending: false })
+    .limit(15);
+  return data ?? [];
+}
+
 async function MemberGate({ children }: { children: ReactNode }) {
-  const [ctx, settings, activeTracks, supabase] = await Promise.all([
+  const [ctx, settings, activeTracks, notifications] = await Promise.all([
     requireUserOrRedirect("/account"),
     getSiteSettings(),
     getActiveMusicTracks(),
-    tryCreateClient(),
+    fetchInitialMemberNotifications(),
   ]);
   const isStaff = evaluateStaffAccess(ctx.profile).ok;
-  let notifications: UserNotification[] = [];
-  if (supabase) {
-    const { data } = await supabase
-      .from("user_notifications")
-      .select("id, user_id, kind, title, body, href, is_read, created_at")
-      .order("created_at", { ascending: false })
-      .limit(15);
-    notifications = data ?? [];
-  }
 
   if (settings.maintenance_mode && !isStaff) {
     return <MaintenanceView settings={settings} />;
@@ -87,6 +89,7 @@ async function MemberGate({ children }: { children: ReactNode }) {
             fullName={ctx.profile.full_name}
             role={ctx.profile.role}
             balance={ctx.profile.balance}
+            bonusBalance={ctx.profile.bonus_balance ?? 0}
             isStaff={isStaff}
           />
           <main id="main-content" tabIndex={-1} className="min-w-0 outline-none">

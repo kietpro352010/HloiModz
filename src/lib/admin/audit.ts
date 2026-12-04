@@ -1,7 +1,12 @@
 import "server-only";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { revalidatePath } from "next/cache";
-import type { AuthContext } from "@/lib/auth/guards";
+import {
+  AuthorizationError,
+  requireStaff,
+  type AuthContext,
+} from "@/lib/auth/guards";
+import { removeReplacedPublicMediaUrls } from "@/lib/admin/private-vault";
 import {
   getBankWebhookSecretConfig,
   getBankWebhookUrl,
@@ -18,6 +23,66 @@ import {
   parseSiteSettingsWithFallback,
   type SiteSettings,
 } from "@/lib/validation/settings";
+
+export async function requireAdmin(): Promise<AuthContext> {
+  const ctx = await requireStaff();
+  if (ctx.profile.role !== "admin") {
+    throw new AuthorizationError(
+      "Chỉ Quản trị viên chính (Owner Admin) mới có quyền thực hiện thao tác này.",
+      403,
+      "FORBIDDEN"
+    );
+  }
+  return ctx;
+}
+
+function compactAuditValue(val: unknown): Json {
+  if (val === null || val === undefined) return null;
+  if (typeof val === "string") {
+    return val.length > 300
+      ? `${val.slice(0, 300)}… [len=${val.length}]`
+      : val;
+  }
+  if (typeof val === "number" || typeof val === "boolean") return val;
+  if (Array.isArray(val)) {
+    const sliced = val.slice(0, 12).map((item) => compactAuditValue(item));
+    if (val.length > 12) {
+      sliced.push(`[+${val.length - 12} items]`);
+    }
+    return sliced;
+  }
+  if (typeof val === "object") {
+    const out: Record<string, Json> = {};
+    for (const [k, v] of Object.entries(val as Record<string, unknown>)) {
+      out[k] = compactAuditValue(v);
+    }
+    return out;
+  }
+  return String(val);
+}
+
+export function computeAuditJsonDiff(
+  oldRecord: Record<string, unknown> | null | undefined,
+  newRecord: Record<string, unknown> | null | undefined
+): { oldDiff: Json; newDiff: Json } {
+  const oldObj = oldRecord ?? {};
+  const newObj = newRecord ?? {};
+  const allKeys = new Set([...Object.keys(oldObj), ...Object.keys(newObj)]);
+  const oldDiff: Record<string, Json> = {};
+  const newDiff: Record<string, Json> = {};
+
+  for (const key of allKeys) {
+    if (key === "updated_at") continue;
+    const before = oldObj[key];
+    const after = newObj[key];
+    if (JSON.stringify(before ?? null) !== JSON.stringify(after ?? null)) {
+      oldDiff[key] = compactAuditValue(before);
+      newDiff[key] = compactAuditValue(after);
+    }
+  }
+
+  return { oldDiff, newDiff };
+}
 
 export interface WriteAdminAuditLogInput {
   actorId: string;
@@ -39,8 +104,14 @@ export async function writeAdminAuditLog(
     action: input.action,
     target_type: input.targetType,
     target_id: input.targetId ?? null,
-    old_data: input.oldData ?? null,
-    new_data: input.newData ?? null,
+    old_data:
+      input.oldData !== undefined && input.oldData !== null
+        ? compactAuditValue(input.oldData)
+        : null,
+    new_data:
+      input.newData !== undefined && input.newData !== null
+        ? compactAuditValue(input.newData)
+        : null,
     reason: input.reason ?? null,
     ip_address: input.ipAddress ?? null,
   });
@@ -133,8 +204,28 @@ export type UpdateSiteSettingsSectionResult =
   | { ok: true; settings: SiteSettings }
   | { ok: false; error: string };
 
+function collectSiteSettingsPublicMediaUrls(
+  settings: SiteSettings
+): Array<string | null | undefined> {
+  return [
+    settings.logo_url,
+    settings.favicon_url,
+    settings.og_image_url,
+    settings.bank_info.qr_image_url,
+    settings.hero.banner_image_url,
+    settings.hero.video_url,
+    settings.hero.video_poster_url,
+    settings.character_slots.gojo.media_url,
+    settings.character_slots.gojo.poster_url,
+    settings.character_slots.sukuna.media_url,
+    settings.character_slots.sukuna.poster_url,
+    settings.character_slots.leon.media_url,
+    settings.character_slots.leon.poster_url,
+  ];
+}
+
 export async function updateSiteSettingsSection(
-  ctx: Pick<AuthContext, "userId">,
+  _ctx: Pick<AuthContext, "userId">,
   input: UpdateSiteSettingsSectionInput
 ): Promise<UpdateSiteSettingsSectionResult> {
   const supabase = input.supabase ?? (await tryCreateClient());
@@ -185,6 +276,14 @@ export async function updateSiteSettingsSection(
       definedPatch.og_image_url !== undefined
         ? definedPatch.og_image_url
         : currentSettings.og_image_url,
+    topup_bonus_tiers:
+      definedPatch.topup_bonus_tiers !== undefined
+        ? definedPatch.topup_bonus_tiers
+        : currentSettings.topup_bonus_tiers,
+    vip_tiers_enabled:
+      definedPatch.vip_tiers_enabled !== undefined
+        ? definedPatch.vip_tiers_enabled
+        : currentSettings.vip_tiers_enabled,
     theme: definedPatch.theme
       ? { ...currentSettings.theme, ...definedPatch.theme }
       : currentSettings.theme,
@@ -266,47 +365,79 @@ export async function updateSiteSettingsSection(
     };
   }
 
-  const { error: upsertError } = await supabase.from("site_settings").upsert(
+  // Build normalized patch using validated subsections so RPC deep-merge stores sanitized values
+  const sanitizedPatch: Record<string, Json> = {};
+  for (const key of Object.keys(definedPatch) as Array<keyof SiteSettings>) {
+    sanitizedPatch[key] = parsed.data[key] as unknown as Json;
+  }
+
+  const sectionName =
+    input.action
+      .replace(/^admin_(?:update|patch)_/, "")
+      .replace(/_settings$/, "")
+      .slice(0, 40) || "general";
+
+  const { data: rpcResult, error: rpcError } = await supabase.rpc(
+    "admin_patch_site_settings_section",
     {
-      id: 1,
-      data: parsed.data as unknown as Json,
-      updated_by: ctx.userId,
-    },
-    { onConflict: "id" }
+      p_section: sectionName,
+      p_patch: sanitizedPatch,
+      p_reason: input.reason ?? undefined,
+    }
   );
 
-  if (upsertError) {
+  if (rpcError) {
+    const isForbidden =
+      rpcError.code === "42501" ||
+      (rpcError.message ?? "").includes("FORBIDDEN");
     return {
       ok: false,
-      error: "Không thể lưu cấu hình hệ thống. Vui lòng kiểm tra quyền truy cập.",
+      error: isForbidden
+        ? "Bạn không có quyền thay đổi phân khu cấu hình này (thông tin ngân hàng / hạn mức nạp yêu cầu quyền Quản trị viên chính)."
+        : "Không thể lưu cấu hình hệ thống. Vui lòng kiểm tra quyền truy cập.",
     };
   }
 
-  await writeAdminAuditLog(supabase, {
-    actorId: ctx.userId,
-    action: input.action,
-    targetType: "site_settings",
-    targetId: "1",
-    oldData: currentSettings as unknown as Json,
-    newData: parsed.data as unknown as Json,
-    reason: input.reason ?? null,
-  });
+  const savedData =
+    rpcResult && typeof rpcResult === "object" && !Array.isArray(rpcResult)
+      ? (rpcResult as Record<string, unknown>).data
+      : parsed.data;
+  const finalSettings = parseSiteSettingsWithFallback(savedData ?? parsed.data);
+
+  await removeReplacedPublicMediaUrls(
+    collectSiteSettingsPublicMediaUrls(currentSettings),
+    collectSiteSettingsPublicMediaUrls(finalSettings),
+    [
+      "hero",
+      "showcase",
+      "appearance",
+      "brand",
+      "branding",
+      "settings",
+      "bank-qr",
+    ]
+  );
 
   invalidateSiteSettings();
-  revalidatePath("/");
-  revalidatePath("/store");
-  revalidatePath("/support");
-  revalidatePath("/deposit");
-  revalidatePath("/terms");
-  revalidatePath("/privacy");
-  revalidatePath("/refund-policy");
-  revalidatePath("/admin/appearance");
-  revalidatePath("/admin/settings");
-  revalidatePath("/admin");
-  revalidatePath("/admin/transactions");
+  if (sectionName === "daily_announcement") {
+    revalidatePath("/admin");
+    revalidatePath("/admin/appearance");
+  } else {
+    revalidatePath("/");
+    revalidatePath("/store");
+    revalidatePath("/support");
+    revalidatePath("/deposit");
+    revalidatePath("/terms");
+    revalidatePath("/privacy");
+    revalidatePath("/refund-policy");
+    revalidatePath("/admin/appearance");
+    revalidatePath("/admin/settings");
+    revalidatePath("/admin");
+    revalidatePath("/admin/transactions");
+  }
 
   return {
     ok: true,
-    settings: parsed.data,
+    settings: finalSettings,
   };
 }

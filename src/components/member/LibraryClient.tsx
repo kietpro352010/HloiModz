@@ -22,6 +22,7 @@ import {
 } from "@/components/motion/MotionPrimitives";
 import type { Order, OrderStatus, ProductKey } from "@/lib/supabase/types";
 import { parseStructuredCredential } from "@/lib/utils/credential-format";
+import { parseStructuredDeliveryPayload } from "@/lib/utils/delivery-payload";
 import {
   ORDER_STATUS_LABELS,
   parseProductSnapshot,
@@ -473,13 +474,14 @@ export function LibraryClient({ entries }: LibraryClientProps) {
                       );
                     })}
                   </div>
-                ) : order.admin_delivery_note ? (
+                ) : order.status === "completed" && order.admin_delivery_note ? (
                   <div className="rounded-xl border border-emerald-500/25 bg-emerald-500/10 p-3 text-xs text-emerald-100">
                     <p className="font-semibold text-emerald-300">
                       Kết quả bàn giao từ Admin:
                     </p>
                     <p className="mt-1 whitespace-pre-wrap">
-                      {order.admin_delivery_note}
+                      {parseStructuredDeliveryPayload(order.admin_delivery_note).text ||
+                        "Đã đính kèm tài nguyên bàn giao."}
                     </p>
                   </div>
                 ) : (

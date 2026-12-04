@@ -42,6 +42,7 @@ async function ProductsAdminContent({
     return null;
   }
 
+  const isOwnerAdmin = access.ctx.profile.role === "admin";
   const canProducts = evaluateStaffAccess(access.ctx.profile, "manage_products").ok;
   const canKeys = evaluateStaffAccess(access.ctx.profile, "manage_keys").ok;
   const canReviews = evaluateStaffAccess(access.ctx.profile, "manage_reviews").ok;
@@ -97,6 +98,7 @@ async function ProductsAdminContent({
     rawMode === "paid_manual" ||
     rawMode === "paid_auto" ||
     rawMode === "service" ||
+    rawMode === "free" ||
     rawMode === "free_link" ||
     rawMode === "free_direct"
       ? rawMode
@@ -125,6 +127,8 @@ async function ProductsAdminContent({
       }
       if (modeFilter === "paid_manual") {
         query = query.in("product_mode", ["paid_manual", "service"]);
+      } else if (modeFilter === "free") {
+        query = query.in("product_mode", ["free_link", "free_direct"]);
       } else if (modeFilter) {
         query = query.eq("product_mode", modeFilter);
       }
@@ -277,6 +281,7 @@ async function ProductsAdminContent({
       currentPage={clamped.page}
       totalPages={clamped.totalPages ?? 1}
       totalItems={totalCount}
+      isOwnerAdmin={isOwnerAdmin}
       permissions={{ canProducts, canKeys, canReviews }}
       categories={categories}
       allCategories={allCategories}

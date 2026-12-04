@@ -50,7 +50,31 @@ const RPC_ERROR_MESSAGES: Record<string, string> = {
   TOO_MANY_PENDING_WITHDRAWALS: "Bạn đang có quá nhiều yêu cầu rút tiền chờ duyệt (tối đa 2). Vui lòng chờ xử lý hoặc hủy yêu cầu cũ.",
   WITHDRAWAL_NOT_PENDING: "Yêu cầu rút tiền này không còn ở trạng thái chờ xử lý.",
   BONUS_NOT_WITHDRAWABLE: "Số dư thưởng/khuyến mãi do Admin cấp chỉ dùng để mua hàng, không thể rút về ngân hàng.",
+  CANNOT_APPROVE_OWN_DEPOSIT: "Nhân viên không được phép tự duyệt yêu cầu nạp tiền của chính mình.",
+  CANNOT_APPROVE_OWN_ORDER: "Nhân viên không được phép tự tiếp nhận hoặc tự duyệt đơn hàng của chính mình.",
+  CANNOT_REFUND_OWN_ORDER: "Nhân viên không được phép tự hoàn tiền hoặc tự đổi bảo hành cho đơn hàng của chính mình.",
+  CANNOT_REVIEW_OWN_WITHDRAWAL: "Nhân viên không được phép tự duyệt yêu cầu rút tiền của chính mình.",
+  PRICE_CHANGED: "Giá sản phẩm hoặc ưu đãi Flash Sale vừa thay đổi. Vui lòng kiểm tra lại tổng tiền và xác nhận lại.",
+  DUPLICATE_CART_PRODUCT: "Giỏ hàng có sản phẩm bị lặp dòng. Vui lòng gộp số lượng trên cùng một sản phẩm.",
+  ORDER_NOT_COMPLETED: "Đơn hàng này đang chờ xử lý, chưa hoàn tất bàn giao.",
+  KEY_ALREADY_REVOKED: "Mã key này đã được thu hồi hoặc đổi bảo hành trước đó.",
+  WITHDRAWAL_NOT_FOUND: "Không tìm thấy yêu cầu rút tiền tương ứng.",
+  INVALID_WITHDRAWAL_ACTION: "Thao tác xử lý yêu cầu rút tiền không hợp lệ.",
+  INVALID_BANK_INFO: "Vui lòng nhập đầy đủ tên ngân hàng, số tài khoản và tên chủ tài khoản hợp lệ.",
+  INVALID_SETTINGS_PATCH: "Dữ liệu cập nhật cấu hình hệ thống không hợp lệ.",
+  TOO_MANY_ITEMS: "Số lượng mục truy vấn vượt quá giới hạn cho phép (tối đa 100).",
+  HWID_RESET_COOLDOWN: "Bạn vừa đặt lại thiết bị (HWID) gần đây. Mỗi key chỉ được tự reset tối đa 1 lần sau mỗi 7 ngày.",
+  DUPLICATE_BANK_REF: "Mã tham chiếu giao dịch ngân hàng này đã được đối soát cộng ví trước đó.",
+  ADMIN_ALREADY_EXISTS: "Hệ thống đã có tài khoản Quản trị viên khởi tạo.",
+  INVALID_DEFAULT_ADMIN: "Tài khoản không hợp lệ để kích hoạt quyền Quản trị mặc định.",
+  FORBIDDEN_PROFILE_COLUMN_UPDATE: "Bạn không được phép thay đổi thông tin nhạy cảm của hồ sơ.",
+  APPEND_ONLY_TABLE: "Sổ cái đối soát là bất biến, không cho phép chỉnh sửa hoặc xóa lịch sử.",
+  INVALID_RATE_LIMIT_KEY: "Khóa kiểm soát tần suất không hợp lệ.",
 };
+
+const SORTED_RPC_ERROR_ENTRIES = Object.entries(RPC_ERROR_MESSAGES).sort(
+  (a, b) => b[0].length - a[0].length
+);
 
 function extractErrorCandidates(err: unknown): string[] {
   if (!err) return [];
@@ -82,7 +106,7 @@ export function mapRpcErrorToVietnamese(err: unknown): string {
       return directMatch;
     }
 
-    for (const [code, message] of Object.entries(RPC_ERROR_MESSAGES)) {
+    for (const [code, message] of SORTED_RPC_ERROR_ENTRIES) {
       if (normalized.includes(code)) {
         return message;
       }

@@ -130,21 +130,6 @@ async function UsersAdminContent({
     }
   }
   const userIds = rows.map((r) => r.id);
-  const [ordersRes, depositsRes] = await Promise.all([
-    userIds.length > 0
-      ? supabase
-          .from("orders")
-          .select("user_id, total_amount, status")
-          .in("user_id", userIds)
-      : Promise.resolve({ data: [] }),
-    userIds.length > 0
-      ? supabase
-          .from("deposits")
-          .select("user_id, amount, status")
-          .in("user_id", userIds)
-      : Promise.resolve({ data: [] }),
-  ]);
-
   const userStats: Record<string, AdminUserSummaryStats> = {};
   for (const uid of userIds) {
     userStats[uid] = {
@@ -154,21 +139,58 @@ async function UsersAdminContent({
       pendingOrdersCount: 0,
     };
   }
-  for (const ord of ordersRes.data ?? []) {
-    const entry = userStats[ord.user_id];
-    if (!entry) continue;
-    if (ord.status === "completed") {
-      entry.completedOrdersCount += 1;
-      entry.totalSpentVnd += Number.isFinite(ord.total_amount) ? ord.total_amount : 0;
-    } else if (ord.status === "pending_approval" || ord.status === "in_progress") {
-      entry.pendingOrdersCount += 1;
-    }
-  }
-  for (const dep of depositsRes.data ?? []) {
-    const entry = userStats[dep.user_id];
-    if (!entry) continue;
-    if (dep.status === "paid") {
-      entry.totalDepositedVnd += Number.isFinite(dep.amount) ? dep.amount : 0;
+
+  if (userIds.length > 0) {
+    const { data: rpcStats, error: rpcError } = await supabase.rpc(
+      "admin_get_users_summary_stats",
+      { p_user_ids: userIds }
+    );
+
+    if (!rpcError && Array.isArray(rpcStats)) {
+      for (const item of rpcStats) {
+        const entry = userStats[item.user_id];
+        if (!entry) continue;
+        entry.totalDepositedVnd = Number(item.total_deposited_vnd ?? 0);
+        entry.totalSpentVnd = Number(item.total_spent_vnd ?? 0);
+        entry.completedOrdersCount = Number(item.completed_orders_count ?? 0);
+        entry.pendingOrdersCount = Number(item.pending_orders_count ?? 0);
+      }
+    } else {
+      const [ordersRes, depositsRes] = await Promise.all([
+        supabase
+          .from("orders")
+          .select("user_id, total_amount, status")
+          .in("user_id", userIds),
+        supabase
+          .from("deposits")
+          .select("user_id, amount, status")
+          .in("user_id", userIds),
+      ]);
+
+      for (const ord of ordersRes.data ?? []) {
+        const entry = userStats[ord.user_id];
+        if (!entry) continue;
+        if (ord.status === "completed") {
+          entry.completedOrdersCount += 1;
+          entry.totalSpentVnd += Number.isFinite(ord.total_amount)
+            ? ord.total_amount
+            : 0;
+        } else if (
+          ord.status === "pending_approval" ||
+          ord.status === "in_progress"
+        ) {
+          entry.pendingOrdersCount += 1;
+        }
+      }
+      for (const dep of depositsRes.data ?? []) {
+        const entry = userStats[dep.user_id];
+        if (!entry) continue;
+        if (dep.status === "paid") {
+          entry.totalDepositedVnd += Number.isFinite(dep.amount)
+            ? dep.amount
+            : 0;
+        }
+      }
     }
   }
 

@@ -30,16 +30,8 @@ test.describe("Stage 5 & 6 — Final Acceptance E2E, Render Health, Guards & Res
     expect(healthRes.status()).toBe(200);
     const healthJson = (await healthRes.json()) as {
       status?: string;
-      service?: string;
-      supabaseConfigured?: boolean;
-      zalopayConfigured?: boolean;
-      bankWebhookConfigured?: boolean;
     };
-    expect(healthJson.status).toBe("ok");
-    expect(healthJson.service).toBe("hloi-mods");
-    expect(typeof healthJson.supabaseConfigured).toBe("boolean");
-    expect(typeof healthJson.zalopayConfigured).toBe("boolean");
-    expect(typeof healthJson.bankWebhookConfigured).toBe("boolean");
+    expect(healthJson).toEqual({ status: "ok" });
 
     const badCallback = await request.post("/api/payments/zalopay/callback", {
       maxRedirects: 0,

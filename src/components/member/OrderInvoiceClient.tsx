@@ -2,12 +2,12 @@
 
 import {
   AlertCircle,
+  AlertTriangle,
   ArrowLeft,
   Check,
   Clock,
   Copy,
   Download,
-  ExternalLink,
   Eye,
   EyeOff,
   FileText,
@@ -24,9 +24,15 @@ import {
 } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useEffect, useRef, useState, useTransition } from "react";
-import { cancelOverdueServiceOrderAction } from "@/app/(member)/orders/[code]/actions";
+import { useCallback, useEffect, useRef, useState, useTransition } from "react";
+import {
+  cancelOverdueServiceOrderAction,
+  resetOrderKeyHwidAction,
+} from "@/app/(member)/orders/[code]/actions";
 import { submitReviewAction } from "@/app/(store)/store/[slug]/actions";
+import { DeliveryImageLightbox } from "@/components/member/DeliveryImageLightbox";
+import { LiveTotpBadge } from "@/components/member/LiveTotpBadge";
+import { SlaCountdownBadge } from "@/components/member/SlaCountdownBadge";
 import { TactileCopyIcon } from "@/components/motion/MotionPrimitives";
 import {
   ACTIVATION_REVIEW_CHIPS,
@@ -51,7 +57,14 @@ export interface OrderInvoiceClientProps {
   keysError: string | null;
   productSlug?: string | null;
   existingReview?: OwnReviewSummary | null;
+  hwidLockEnabled?: boolean;
 }
+
+const VN_MEDIUM_DTF = new Intl.DateTimeFormat("vi-VN", {
+  dateStyle: "medium",
+  timeStyle: "medium",
+  timeZone: "Asia/Ho_Chi_Minh",
+});
 
 function escapeInvoiceHtml(value: string): string {
   return value
@@ -62,26 +75,26 @@ function escapeInvoiceHtml(value: string): string {
     .replaceAll("'", "&#39;");
 }
 
+function sanitizeDownloadFileName(raw: string): string {
+  return raw.replace(/[^A-Za-z0-9._-]/g, "_") || "invoice";
+}
+
 function formatVnDateTime(iso: string | null): string {
   if (!iso) return "—";
   const date = new Date(iso);
   if (Number.isNaN(date.getTime())) return "—";
-  return new Intl.DateTimeFormat("vi-VN", {
-    dateStyle: "medium",
-    timeStyle: "medium",
-    timeZone: "Asia/Ho_Chi_Minh",
-  }).format(date);
+  return VN_MEDIUM_DTF.format(date);
 }
 
 function maskKeyMiddle(keyValue: string): string {
   const len = keyValue.length;
-  if (len <= 4) {
-    return "•".repeat(len);
+  if (len <= 6) {
+    return "•".repeat(Math.max(4, len));
   }
-  const visibleEdge = len <= 10 ? 2 : 4;
+  const visibleEdge = len <= 12 ? 2 : 3;
   return Array.from(keyValue)
     .map((ch, idx) => {
-      if (idx < visibleEdge || idx >= len - visibleEdge || ch === "-") {
+      if (idx < visibleEdge || idx >= len - visibleEdge) {
         return ch;
       }
       return "•";
@@ -122,17 +135,30 @@ export function OrderInvoiceClient({
   keysError,
   productSlug = null,
   existingReview = null,
+  hwidLockEnabled = false,
 }: OrderInvoiceClientProps) {
   const router = useRouter();
   const [isRefreshing, startRefreshTransition] = useTransition();
   const [isCancellingSla, startCancelSlaTransition] = useTransition();
   const [isSubmittingReview, startReviewTransition] = useTransition();
+  const [isResettingHwid, startResetHwidTransition] = useTransition();
+  const [resettingKeyId, setResettingKeyId] = useState<string | null>(null);
+  const [hwidFeedback, setHwidFeedback] = useState<{
+    keyId: string;
+    ok: boolean;
+    message: string;
+  } | null>(null);
   const [slaActionError, setSlaActionError] = useState<string | null>(null);
   const [slaActionSuccess, setSlaActionSuccess] = useState<string | null>(null);
-  const [nowMs, setNowMs] = useState<number | null>(null);
+  const [isSlaOverdue, setIsSlaOverdue] = useState<boolean>(false);
   const [copiedId, setCopiedId] = useState<string | null>(null);
   const [copyError, setCopyError] = useState<string | null>(null);
-  const [maskKeys, setMaskKeys] = useState(false);
+  // Default `maskKeys = true` to protect passwords/2FA against shoulder-surfing & accidental screenshots
+  const [maskKeys, setMaskKeys] = useState(true);
+  const [lightboxState, setLightboxState] = useState<{
+    images: string[];
+    index: number;
+  } | null>(null);
   const [submittedReview, setSubmittedReview] = useState<OwnReviewSummary | null>(
     existingReview
   );
@@ -149,6 +175,12 @@ export function OrderInvoiceClient({
   const isInProgress = order.status === "in_progress";
   const isCompleted = order.status === "completed";
   const isDeferredOrder = isPendingApproval || isInProgress;
+
+  // Filter out revoked keys from active buyer display (revoked keys are no longer valid)
+  const activeSoldKeys = isCompleted
+    ? keys.filter((k) => k.status !== "revoked")
+    : [];
+
   const serviceInputs: Record<string, string> = { ...snapshot.service_inputs };
   if (
     order.service_inputs &&
@@ -162,22 +194,17 @@ export function OrderInvoiceClient({
     }
   }
   const serviceInputEntries = Object.entries(serviceInputs);
-  const slaDeadlineMs = order.sla_deadline_at
-    ? Date.parse(order.sla_deadline_at)
-    : null;
-  const isSlaOverdue =
-    isPendingApproval &&
-    slaDeadlineMs !== null &&
-    !Number.isNaN(slaDeadlineMs) &&
-    nowMs !== null &&
-    nowMs > slaDeadlineMs;
+
   const discountAmount = Math.max(
     0,
     order.discount_amount ?? snapshot.discount_amount ?? 0
   );
   const couponCode = order.coupon_code ?? snapshot.coupon_code ?? null;
+  const batchCode = order.batch_code ?? snapshot.batch_code ?? null;
   const subtotalAmount =
-    order.subtotal_amount ?? snapshot.subtotal_amount ?? order.total_amount + discountAmount;
+    order.subtotal_amount ??
+    snapshot.subtotal_amount ??
+    order.total_amount + discountAmount;
   const completedDownloadUrl = isCompleted ? snapshot.download_url : null;
   const isExternalCompletedDownload = Boolean(
     completedDownloadUrl &&
@@ -186,23 +213,25 @@ export function OrderInvoiceClient({
   );
   const ticketHref = `/tickets?orderId=${encodeURIComponent(order.id)}&orderCode=${encodeURIComponent(order.order_code)}`;
   const customerNote = order.customer_note?.trim() ?? "";
-  const adminDeliveryNote = order.admin_delivery_note?.trim() ?? "";
+  const adminDeliveryNote = isCompleted
+    ? (order.admin_delivery_note?.trim() ?? "")
+    : "";
   const parsedDeliveryNote = parseStructuredDeliveryPayload(adminDeliveryNote);
 
   useEffect(() => {
-    const t = window.setTimeout(() => setNowMs(Date.now()), 0);
-    const interval = window.setInterval(() => setNowMs(Date.now()), 10_000);
     return () => {
-      window.clearTimeout(t);
-      window.clearInterval(interval);
       if (copyTimerRef.current) {
         clearTimeout(copyTimerRef.current);
       }
     };
   }, []);
 
+  const handleOverdueChange = useCallback((overdue: boolean) => {
+    setIsSlaOverdue(overdue);
+  }, []);
+
   function handleCancelOverdueSla() {
-    if (!isSlaOverdue || isCancellingSla) return;
+    if (!isSlaOverdue || !isPendingApproval || isCancellingSla) return;
     setSlaActionError(null);
     setSlaActionSuccess(null);
     startCancelSlaTransition(async () => {
@@ -213,6 +242,28 @@ export function OrderInvoiceClient({
       }
       setSlaActionSuccess(res.message);
       router.refresh();
+    });
+  }
+
+  function handleResetHwid(keyId: string) {
+    if (isResettingHwid) return;
+    setHwidFeedback(null);
+    setResettingKeyId(keyId);
+    startResetHwidTransition(async () => {
+      try {
+        const res = await resetOrderKeyHwidAction({
+          orderId: order.id,
+          keyId,
+          orderCode: order.order_code,
+        });
+        setHwidFeedback({
+          keyId,
+          ok: res.ok,
+          message: res.message,
+        });
+      } finally {
+        setResettingKeyId(null);
+      }
     });
   }
 
@@ -235,7 +286,11 @@ export function OrderInvoiceClient({
   }
 
   function handleDownloadKeysTxt() {
-    if (keys.length === 0 && !completedDownloadUrl && !adminDeliveryNote) {
+    if (
+      activeSoldKeys.length === 0 &&
+      !completedDownloadUrl &&
+      !adminDeliveryNote
+    ) {
       return;
     }
     const deliveryLines: string[] = [];
@@ -251,21 +306,39 @@ export function OrderInvoiceClient({
 
     const lines = [
       `HÓA ĐƠN ĐIỆN TỬ: ${order.order_code}`,
-      `Sản phẩm: ${snapshot.name}`,
-      `Số lượng: ${order.quantity}`,
+      ...(batchCode ? [`Lô giỏ hàng: ${batchCode}`] : []),
+      `Sản phẩm: ${snapshot.name}${snapshot.variant_label ? ` (${snapshot.variant_label})` : ""}`,
+      `Đơn giá × Số lượng: ${order.unit_price.toLocaleString("vi-VN")} ₫ × ${order.quantity}`,
+      ...(discountAmount > 0
+        ? [
+            `Mã giảm giá (${couponCode || "Voucher"}): -${discountAmount.toLocaleString("vi-VN")} ₫`,
+          ]
+        : []),
+      `Tổng thanh toán: ${order.total_amount.toLocaleString("vi-VN")} ₫`,
+      `Trạng thái: ${ORDER_STATUS_LABELS[order.status]}`,
       `Ngày mua (GMT+7): ${formatVnDateTime(order.created_at)}`,
       `Khách hàng: ${buyerEmail}`,
+      ...(serviceInputEntries.length > 0
+        ? [
+            "",
+            "--- THÔNG TIN DỊCH VỤ ĐÃ GỬI ---",
+            ...serviceInputEntries.map(([label, val]) => `- ${label}: ${val}`),
+          ]
+        : []),
+      ...(customerNote
+        ? ["", "--- GHI CHÚ ĐƠN HÀNG ---", customerNote]
+        : []),
       ...(completedDownloadUrl
         ? ["", "--- LINK TẢI / TRUY CẬP SẢN PHẨM ---", completedDownloadUrl]
         : []),
       ...(deliveryLines.length > 0
         ? ["", "--- NỘI DUNG BÀN GIAO ---", ...deliveryLines]
         : []),
-      ...(keys.length > 0
+      ...(activeSoldKeys.length > 0
         ? [
             "",
             "--- DANH SÁCH MÃ / TÀI KHOẢN ---",
-            ...keys.map((k, idx) => {
+            ...activeSoldKeys.map((k, idx) => {
               const single = classifySingleDeliveredItem(k.key_value);
               return single.kind === "file"
                 ? `${idx + 1}. [Tệp: ${single.fileName}] ${single.value}`
@@ -281,7 +354,7 @@ export function OrderInvoiceClient({
     const url = URL.createObjectURL(blob);
     const link = document.createElement("a");
     link.href = url;
-    link.download = `${order.order_code}-keys.txt`;
+    link.download = `${sanitizeDownloadFileName(order.order_code)}-keys.txt`;
     document.body.appendChild(link);
     link.click();
     link.remove();
@@ -289,9 +362,62 @@ export function OrderInvoiceClient({
   }
 
   function handleDownloadInvoiceFile() {
+    const serviceHtml =
+      serviceInputEntries.length > 0
+        ? `<h2>Thông tin yêu cầu dịch vụ đã cung cấp</h2><table><tbody>${serviceInputEntries
+            .map(
+              ([label, val]) =>
+                `<tr><th>${escapeInvoiceHtml(label)}</th><td><code>${escapeInvoiceHtml(val)}</code></td></tr>`
+            )
+            .join("")}</tbody></table>`
+        : "";
+
+    const customerNoteHtml = customerNote
+      ? `<h2>Ghi chú khách hàng</h2><div class="note">${escapeInvoiceHtml(customerNote)}</div>`
+      : "";
+
+    const refundHtml = isRefunded
+      ? `<h2>Thông tin hoàn tiền</h2><div class="note"><strong>Thời điểm hoàn tiền:</strong> ${escapeInvoiceHtml(formatVnDateTime(order.refunded_at))}<br/><strong>Lý do:</strong> ${escapeInvoiceHtml(order.refund_reason || "Hoàn tiền theo yêu cầu hỗ trợ.")}</div>`
+      : "";
+
+    const deliveryBlocks: string[] = [];
+    if (isCompleted && completedDownloadUrl) {
+      deliveryBlocks.push(
+        `<p><strong>Link tải / truy cập:</strong> <code>${escapeInvoiceHtml(completedDownloadUrl)}</code></p>`
+      );
+    }
+    if (isCompleted && parsedDeliveryNote.text) {
+      deliveryBlocks.push(
+        `<div class="note">${escapeInvoiceHtml(parsedDeliveryNote.text)}</div>`
+      );
+    }
+    if (isCompleted && parsedDeliveryNote.images.length > 0) {
+      deliveryBlocks.push(
+        `<p><strong>Hình ảnh bàn giao (${parsedDeliveryNote.images.length}):</strong></p><ul>${parsedDeliveryNote.images
+          .map(
+            (imgUrl, idx) =>
+              `<li>Ảnh #${idx + 1}: <code>${escapeInvoiceHtml(imgUrl)}</code></li>`
+          )
+          .join("")}</ul>`
+      );
+    }
+    if (isCompleted && parsedDeliveryNote.files.length > 0) {
+      deliveryBlocks.push(
+        `<p><strong>Tệp đính kèm (${parsedDeliveryNote.files.length}):</strong></p><ul>${parsedDeliveryNote.files
+          .map(
+            (f) =>
+              `<li><strong>${escapeInvoiceHtml(f.name)}:</strong> <code>${escapeInvoiceHtml(f.url)}</code></li>`
+          )
+          .join("")}</ul>`
+      );
+    }
+    const deliveryNoteHtml =
+      deliveryBlocks.length > 0
+        ? `<h2>Nội dung bàn giao chi tiết</h2>${deliveryBlocks.join("")}`
+        : "";
     const keysHtml =
-      isCompleted && keys.length > 0
-        ? `<h2>Danh sách Key / Tài nguyên đã bàn giao</h2><ul>${keys
+      isCompleted && activeSoldKeys.length > 0
+        ? `<h2>Danh sách Key / Tài nguyên đã bàn giao</h2><ul>${activeSoldKeys
             .map((k, idx) => {
               const single = classifySingleDeliveredItem(k.key_value);
               const val =
@@ -302,33 +428,42 @@ export function OrderInvoiceClient({
             })
             .join("")}</ul>`
         : "";
+
     const html = `<!doctype html>
 <html lang="vi">
 <head>
 <meta charset="utf-8" />
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; img-src https: data:;" />
+<meta name="referrer" content="no-referrer" />
 <title>Hóa đơn ${escapeInvoiceHtml(order.order_code)} - HLoi Mods</title>
 <style>
   body { font-family: system-ui, -apple-system, Segoe UI, sans-serif; color: #0f172a; margin: 32px; line-height: 1.5; }
   .box { max-width: 720px; margin: 0 auto; border: 1px solid #cbd5e1; border-radius: 12px; padding: 24px; }
   h1 { margin: 0 0 8px; font-size: 20px; }
+  h2 { margin: 20px 0 8px; font-size: 16px; }
   .meta { color: #475569; font-size: 13px; margin-bottom: 16px; }
-  table { width: 100%; border-collapse: collapse; margin: 16px 0; font-size: 14px; }
+  .note { white-space: pre-wrap; background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 8px; padding: 12px; margin: 8px 0; font-size: 13px; }
+  table { width: 100%; border-collapse: collapse; margin: 12px 0; font-size: 14px; }
   th, td { border-bottom: 1px solid #e2e8f0; padding: 8px 4px; text-align: left; }
-  code { background: #f1f5f9; padding: 2px 6px; border-radius: 4px; font-family: ui-monospace, monospace; }
+  code { background: #f1f5f9; padding: 2px 6px; border-radius: 4px; font-family: ui-monospace, monospace; word-break: break-all; }
 </style>
 </head>
 <body>
   <div class="box">
     <h1>HÓA ĐƠN ĐIỆN TỬ HLOI MODS</h1>
-    <p class="meta">Mã đơn: <strong>${escapeInvoiceHtml(order.order_code)}</strong> · Trạng thái: <strong>${escapeInvoiceHtml(ORDER_STATUS_LABELS[order.status])}</strong><br/>Ngày mua (GMT+7): ${escapeInvoiceHtml(formatVnDateTime(order.created_at))} · Khách hàng: ${escapeInvoiceHtml(buyerEmail)}</p>
+    <p class="meta">Mã đơn: <strong>${escapeInvoiceHtml(order.order_code)}</strong>${batchCode ? ` · Mã lô: <strong>${escapeInvoiceHtml(batchCode)}</strong>` : ""} · Trạng thái: <strong>${escapeInvoiceHtml(ORDER_STATUS_LABELS[order.status])}</strong><br/>Ngày mua (GMT+7): ${escapeInvoiceHtml(formatVnDateTime(order.created_at))} · Khách hàng: ${escapeInvoiceHtml(buyerEmail)}</p>
     <table>
       <tbody>
         <tr><th>Sản phẩm</th><td>${escapeInvoiceHtml(snapshot.name)}${snapshot.variant_label ? ` (${escapeInvoiceHtml(snapshot.variant_label)})` : ""}</td></tr>
         <tr><th>Đơn giá × Số lượng</th><td>${order.unit_price.toLocaleString("vi-VN")} ₫ × ${order.quantity}</td></tr>
-        ${discountAmount > 0 ? `<tr><th>Giảm giá</th><td>-${discountAmount.toLocaleString("vi-VN")} ₫</td></tr>` : ""}
+        ${discountAmount > 0 ? `<tr><th>Mã giảm giá${couponCode ? ` (${escapeInvoiceHtml(couponCode)})` : ""}</th><td>-${discountAmount.toLocaleString("vi-VN")} ₫</td></tr>` : ""}
         <tr><th>Tổng thanh toán</th><td><strong>${order.total_amount.toLocaleString("vi-VN")} ₫</strong></td></tr>
       </tbody>
     </table>
+    ${serviceHtml}
+    ${customerNoteHtml}
+    ${refundHtml}
+    ${deliveryNoteHtml}
     ${keysHtml}
     <p class="meta">Tài liệu hóa đơn được tải trực tiếp từ tài khoản khách hàng trên HLoi Mods.</p>
   </div>
@@ -339,7 +474,7 @@ export function OrderInvoiceClient({
     const url = URL.createObjectURL(blob);
     const link = document.createElement("a");
     link.href = url;
-    link.download = `Hoa-don-${order.order_code}.html`;
+    link.download = `Hoa-don-${sanitizeDownloadFileName(order.order_code)}.html`;
     document.body.appendChild(link);
     link.click();
     link.remove();
@@ -403,12 +538,12 @@ export function OrderInvoiceClient({
             ? ("active" as const)
             : ("waiting" as const),
       hint: isCompleted
-        ? "Admin đã hoàn tất kiểm duyệt"
+        ? "Đã hoàn tất xử lý"
         : isRefunded
           ? "Đã đóng xử lý"
           : isInProgress
-            ? "Admin đang xử lý đơn"
-            : "Đang chờ Admin kiểm duyệt",
+            ? "Admin đang thực hiện đơn"
+            : "Đang chờ Admin tiếp nhận",
     },
     {
       label: isRefunded ? "3. Đã hoàn tiền" : "3. Đã giao key",
@@ -418,8 +553,8 @@ export function OrderInvoiceClient({
           ? ("refunded" as const)
           : ("pending" as const),
       hint: isCompleted
-        ? keys.length > 0
-          ? `Đã bàn giao ${keys.length} key`
+        ? activeSoldKeys.length > 0
+          ? `Đã bàn giao ${activeSoldKeys.length} key`
           : "Đã hoàn tất bàn giao"
         : isRefunded
           ? "Số dư đã hoàn lại về ví"
@@ -439,9 +574,9 @@ export function OrderInvoiceClient({
         </Link>
 
         <div className="flex flex-wrap items-center gap-2">
-          {snapshot.slug && (
+          {resolvedProductSlug && (
             <Link
-              href={`/store/${encodeURIComponent(snapshot.slug)}`}
+              href={`/store/${encodeURIComponent(resolvedProductSlug)}`}
               className="inline-flex min-h-10 items-center rounded-xl border border-white/10 bg-[var(--bg-secondary)] px-3.5 py-2 text-xs font-medium text-slate-200 transition hover:border-white/25 hover:text-white"
             >
               Xem trang sản phẩm
@@ -452,29 +587,30 @@ export function OrderInvoiceClient({
             onClick={handleDownloadInvoiceFile}
             className="inline-flex min-h-10 items-center gap-2 rounded-xl border border-white/10 bg-[var(--bg-secondary)] px-3.5 py-2 text-xs font-medium text-slate-200 transition hover:border-[var(--accent-primary)]/50 hover:text-white"
           >
-            <FileText className="h-4 w-4 text-[var(--accent-primary)]" aria-hidden="true" />
-            <span>Tải hóa đơn</span>
+            <FileText className="h-4 w-4 text-[var(--accent-text,var(--accent-primary))]" aria-hidden="true" />
+            <span>Tải hóa đơn (.HTML)</span>
           </button>
           {isCompleted &&
-            (keys.length > 0 ||
+            (activeSoldKeys.length > 0 ||
               Boolean(completedDownloadUrl) ||
               Boolean(adminDeliveryNote)) &&
             !keysError && (
-            <button
-              type="button"
-              onClick={handleDownloadKeysTxt}
-              className="inline-flex min-h-10 items-center gap-2 rounded-xl border border-white/10 bg-[var(--bg-secondary)] px-3.5 py-2 text-xs font-medium text-slate-200 transition hover:border-[var(--accent-primary)]/50 hover:text-white"
-            >
-              <Download className="h-4 w-4 text-[var(--accent-primary)]" aria-hidden="true" />
-              <span>Tải file .TXT</span>
-            </button>
-          )}
+              <button
+                type="button"
+                onClick={handleDownloadKeysTxt}
+                className="inline-flex min-h-10 items-center gap-2 rounded-xl border border-white/10 bg-[var(--bg-secondary)] px-3.5 py-2 text-xs font-medium text-slate-200 transition hover:border-[var(--accent-primary)]/50 hover:text-white"
+              >
+                <Download className="h-4 w-4 text-[var(--accent-text,var(--accent-primary))]" aria-hidden="true" />
+                <span>Tải file .TXT</span>
+              </button>
+            )}
           {isCompleted && completedDownloadUrl && (
             isExternalCompletedDownload ? (
               <a
                 href={completedDownloadUrl}
                 target="_blank"
                 rel="noopener noreferrer"
+                referrerPolicy="no-referrer"
                 className="inline-flex min-h-10 items-center gap-2 rounded-xl border border-cyan-500/40 bg-cyan-500/15 px-3.5 py-2 text-xs font-semibold text-cyan-200 transition hover:bg-cyan-500/25"
               >
                 <Download className="h-4 w-4 text-cyan-300" aria-hidden="true" />
@@ -501,13 +637,13 @@ export function OrderInvoiceClient({
             href={`${ticketHref}&intent=support`}
             className="inline-flex min-h-10 items-center gap-2 rounded-xl border border-white/10 bg-[var(--bg-secondary)] px-3.5 py-2 text-xs font-medium text-slate-200 transition hover:border-[var(--accent-primary)]/50 hover:text-white"
           >
-            <LifeBuoy className="h-4 w-4 text-[var(--accent-primary)]" aria-hidden="true" />
+            <LifeBuoy className="h-4 w-4 text-[var(--accent-text,var(--accent-primary))]" aria-hidden="true" />
             <span>Chat hỗ trợ</span>
           </Link>
           <button
             type="button"
             onClick={() => window.print()}
-            className="inline-flex min-h-10 items-center gap-2 rounded-xl bg-[var(--accent-primary)] px-4 py-2 text-xs font-semibold text-white transition hover:brightness-110"
+            className="inline-flex min-h-10 items-center gap-2 rounded-xl bg-[var(--accent-solid,var(--accent-primary))] px-4 py-2 text-xs font-semibold text-white transition hover:brightness-110"
           >
             <Printer className="h-4 w-4" aria-hidden="true" />
             <span>In hóa đơn</span>
@@ -519,7 +655,7 @@ export function OrderInvoiceClient({
         {/* Invoice Header */}
         <header className="flex flex-wrap items-start justify-between gap-4 border-b border-white/10 pb-6 print:border-slate-300">
           <div className="space-y-1.5">
-            <div className="inline-flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-[var(--accent-primary)] print:text-slate-700">
+            <div className="inline-flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-[var(--accent-text,var(--accent-primary))] print:text-slate-700">
               <ShieldCheck className="h-4 w-4" aria-hidden="true" />
               <span>Hóa đơn điện tử HLoi Mods</span>
             </div>
@@ -531,7 +667,7 @@ export function OrderInvoiceClient({
                 type="button"
                 onClick={() => void copyText(order.order_code, "order-code")}
                 aria-label="Sao chép mã đơn hàng"
-                className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-white/10 bg-[var(--bg-primary)] text-slate-300 transition hover:border-white/25 hover:text-white print:hidden"
+                className="inline-flex h-9 w-9 items-center justify-center rounded-lg border border-white/10 bg-[var(--bg-primary)] text-slate-300 transition hover:border-white/25 hover:text-white print:hidden"
               >
                 {copiedId === "order-code" ? (
                   <Check className="h-3.5 w-3.5 text-emerald-400" aria-hidden="true" />
@@ -608,7 +744,7 @@ export function OrderInvoiceClient({
                 snapshot.version_label ||
                 snapshot.warranty_label ||
                 order.is_preorder ||
-                order.batch_code) && (
+                batchCode) && (
                 <div className="mt-1.5 flex flex-wrap gap-1.5 text-[11px]">
                   {snapshot.variant_label && (
                     <span className="rounded border border-white/10 bg-[var(--bg-secondary)] px-2 py-0.5 text-slate-200 print:border-slate-300 print:bg-slate-100 print:text-slate-800">
@@ -630,9 +766,9 @@ export function OrderInvoiceClient({
                       Đặt trước (Pre-order)
                     </span>
                   )}
-                  {order.batch_code && (
-                    <span className="rounded border border-white/10 bg-[var(--bg-secondary)] px-2 py-0.5 font-mono text-violet-300">
-                      Lô: {order.batch_code}
+                  {batchCode && (
+                    <span className="rounded border border-white/10 bg-[var(--bg-secondary)] px-2 py-0.5 font-mono text-[var(--accent-text,var(--accent-primary))]">
+                      Lô: {batchCode}
                     </span>
                   )}
                 </div>
@@ -660,14 +796,13 @@ export function OrderInvoiceClient({
                   {subtotalAmount.toLocaleString("vi-VN")} ₫
                 </p>
               )}
-              <p className="mt-1 font-mono text-base font-bold text-[var(--accent-primary)] tabular-nums print:text-slate-950">
+              <p className="mt-1 font-mono text-base font-bold text-[var(--accent-text,var(--accent-primary))] tabular-nums print:text-slate-950">
                 {order.total_amount.toLocaleString("vi-VN")} ₫
               </p>
             </div>
           </div>
         </section>
 
-        {/* Pending Approval / In Progress, Refund Notice OR Delivered License Keys */}
         {serviceInputEntries.length > 0 && (
           <section className="space-y-2 rounded-xl border border-cyan-500/30 bg-cyan-500/5 p-4 text-xs print:border-slate-300 print:bg-white">
             <p className="inline-flex items-center gap-1.5 font-bold text-cyan-200 print:text-slate-900">
@@ -675,9 +810,9 @@ export function OrderInvoiceClient({
               <span>Thông tin yêu cầu dịch vụ đã cung cấp</span>
             </p>
             <dl className="grid gap-2 sm:grid-cols-2">
-              {serviceInputEntries.map(([label, value]) => (
+              {serviceInputEntries.map(([label, value], sIdx) => (
                 <div
-                  key={label}
+                  key={`${label}-${sIdx}`}
                   className="rounded-lg border border-white/10 bg-[var(--bg-primary)] px-3 py-2 print:border-slate-300 print:bg-white"
                 >
                   <dt className="text-[11px] text-slate-400 print:text-slate-600">
@@ -735,13 +870,15 @@ export function OrderInvoiceClient({
                     router.refresh();
                   })
                 }
-                className="inline-flex items-center gap-1.5 rounded-lg border border-white/20 bg-[var(--bg-primary)]/70 px-2.5 py-1 text-[11px] font-semibold text-slate-100 transition hover:bg-white/10 disabled:opacity-50 print:hidden"
+                className="inline-flex min-h-9 items-center gap-1.5 rounded-lg border border-white/20 bg-[var(--bg-primary)]/70 px-3 py-1.5 text-[11px] font-semibold text-slate-100 transition hover:bg-white/10 disabled:opacity-50 print:hidden"
               >
                 <RefreshCw
                   className={`h-3 w-3 ${isRefreshing ? "animate-spin" : ""}`}
                   aria-hidden="true"
                 />
-                <span>{isRefreshing ? "Đang cập nhật..." : "Làm mới trạng thái đơn"}</span>
+                <span>
+                  {isRefreshing ? "Đang cập nhật..." : "Làm mới trạng thái đơn"}
+                </span>
               </button>
             </div>
 
@@ -770,19 +907,26 @@ export function OrderInvoiceClient({
             </p>
 
             {order.sla_deadline_at && (
-              <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-white/10 bg-[var(--bg-primary)] px-3 py-2.5 text-xs">
-                <div>
-                  <span className="text-slate-400">Hạn cam kết hoàn thành (SLA): </span>
+              <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-white/10 bg-[var(--bg-primary)] px-3.5 py-3 text-xs">
+                <div className="flex flex-wrap items-center gap-2">
+                  <span className="text-slate-400">
+                    Hạn cam kết hoàn thành (SLA):{" "}
+                  </span>
                   <span className="font-mono font-semibold text-white">
                     {formatVnDateTime(order.sla_deadline_at)}
                   </span>
+                  <SlaCountdownBadge
+                    slaDeadlineAt={order.sla_deadline_at}
+                    status={order.status}
+                    onOverdueChange={handleOverdueChange}
+                  />
                 </div>
-                {isSlaOverdue && (
+                {isSlaOverdue && isPendingApproval && (
                   <button
                     type="button"
                     disabled={isCancellingSla}
                     onClick={handleCancelOverdueSla}
-                    className="inline-flex items-center gap-1.5 rounded-lg bg-rose-500 px-3 py-1.5 text-xs font-bold text-white transition hover:brightness-110 disabled:opacity-50 print:hidden"
+                    className="inline-flex min-h-10 items-center gap-1.5 rounded-xl bg-rose-500 px-3.5 py-2 text-xs font-bold text-white transition hover:brightness-110 disabled:opacity-50 print:hidden"
                   >
                     {isCancellingSla ? (
                       <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden="true" />
@@ -853,8 +997,7 @@ export function OrderInvoiceClient({
             </dl>
 
             <p className="text-xs text-purple-200/90 print:text-slate-700">
-              Vì đơn hàng đã hoàn tiền, danh sách License Key không còn hiệu lực
-              và không hiển thị trên hóa đơn.
+              Vì đơn hàng đã hoàn tiền, danh sách License Key và tài nguyên bàn giao không còn hiệu lực và đã được thu hồi.
             </p>
           </section>
         ) : (
@@ -886,7 +1029,7 @@ export function OrderInvoiceClient({
                         onClick={() =>
                           void copyText(parsedDeliveryNote.text, "delivery-note-text")
                         }
-                        className="inline-flex items-center gap-1 rounded-lg border border-emerald-400/35 bg-[var(--bg-primary)] px-2.5 py-1 text-[11px] font-medium text-emerald-200 hover:border-emerald-300 print:hidden"
+                        className="inline-flex min-h-9 items-center gap-1 rounded-lg border border-emerald-400/35 bg-[var(--bg-primary)] px-3 py-1.5 text-[11px] font-medium text-emerald-200 hover:border-emerald-300 print:hidden"
                       >
                         <Copy className="h-3 w-3" aria-hidden="true" />
                         <span>
@@ -908,24 +1051,32 @@ export function OrderInvoiceClient({
                     <div className="space-y-1.5 pt-1">
                       <p className="inline-flex items-center gap-1.5 text-[11px] font-semibold text-cyan-200">
                         <ImageIcon className="h-3.5 w-3.5" aria-hidden="true" />
-                        <span>Ảnh bàn giao ({parsedDeliveryNote.images.length})</span>
+                        <span>Ảnh bàn giao ({parsedDeliveryNote.images.length}) — bấm để phóng to</span>
                       </p>
                       <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-3">
                         {parsedDeliveryNote.images.map((imgUrl, idx) => (
-                          <a
+                          <button
                             key={`${imgUrl}-${idx}`}
-                            href={imgUrl}
-                            target="_blank"
-                            rel="noopener noreferrer"
-                            className="group relative aspect-video overflow-hidden rounded-lg border border-white/15 bg-black/40"
+                            type="button"
+                            onClick={() =>
+                              setLightboxState({
+                                images: parsedDeliveryNote.images,
+                                index: idx,
+                              })
+                            }
+                            aria-label={`Phóng to ảnh bàn giao ${idx + 1}`}
+                            className="group relative aspect-video overflow-hidden rounded-lg border border-white/15 bg-black/40 text-left"
                           >
                             {/* eslint-disable-next-line @next/next/no-img-element */}
                             <img
                               src={imgUrl}
                               alt={`Ảnh bàn giao ${idx + 1}`}
+                              loading="lazy"
+                              decoding="async"
+                              referrerPolicy="no-referrer"
                               className="h-full w-full object-cover transition group-hover:scale-105"
                             />
-                          </a>
+                          </button>
                         ))}
                       </div>
                     </div>
@@ -943,8 +1094,9 @@ export function OrderInvoiceClient({
                             href={fileItem.url}
                             target="_blank"
                             rel="noopener noreferrer"
+                            referrerPolicy="no-referrer"
                             download={fileItem.name}
-                            className="inline-flex items-center gap-1.5 rounded-lg border border-emerald-400/35 bg-[var(--bg-primary)] px-3 py-1.5 text-xs font-semibold text-emerald-200 transition hover:bg-emerald-500/20"
+                            className="inline-flex min-h-10 items-center gap-1.5 rounded-xl border border-emerald-400/35 bg-[var(--bg-primary)] px-3 py-1.5 text-xs font-semibold text-emerald-200 transition hover:bg-emerald-500/20"
                           >
                             <Download className="h-3.5 w-3.5" aria-hidden="true" />
                             <span>{fileItem.name}</span>
@@ -963,29 +1115,29 @@ export function OrderInvoiceClient({
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <div className="flex items-center gap-2">
                   <KeyRound
-                    className="h-4 w-4 text-[var(--accent-primary)] print:text-slate-800"
+                    className="h-4 w-4 text-[var(--accent-text,var(--accent-primary))] print:text-slate-800"
                     aria-hidden="true"
                   />
                   <h2
                     id="delivered-keys-heading"
                     className="text-sm font-bold"
                   >
-                    License Key đã bàn giao ({keys.length})
+                    License Key đã bàn giao ({activeSoldKeys.length})
                   </h2>
                 </div>
 
-                {keys.length > 0 && (
+                {activeSoldKeys.length > 0 && (
                   <div className="flex flex-wrap items-center gap-2 print:hidden">
                     <button
                       type="button"
-                      aria-pressed={maskKeys}
+                      aria-pressed={!maskKeys}
                       onClick={() => setMaskKeys((prev) => !prev)}
-                      className="inline-flex min-h-9 items-center gap-1.5 rounded-xl border border-white/10 bg-[var(--bg-primary)] px-3 py-1.5 text-xs font-medium text-slate-200 transition hover:border-white/25 hover:text-white"
+                      className="inline-flex min-h-10 items-center gap-1.5 rounded-xl border border-white/10 bg-[var(--bg-primary)] px-3 py-1.5 text-xs font-medium text-slate-200 transition hover:border-white/25 hover:text-white"
                     >
                       {maskKeys ? (
                         <>
                           <Eye
-                            className="h-3.5 w-3.5 text-[var(--accent-primary)]"
+                            className="h-3.5 w-3.5 text-[var(--accent-text,var(--accent-primary))]"
                             aria-hidden="true"
                           />
                           <span>Hiện key</span>
@@ -1005,11 +1157,11 @@ export function OrderInvoiceClient({
                       type="button"
                       onClick={() =>
                         void copyText(
-                          keys.map((item) => item.key_value).join("\n"),
+                          activeSoldKeys.map((item) => item.key_value).join("\n"),
                           "all-keys"
                         )
                       }
-                      className="inline-flex min-h-9 items-center gap-1.5 rounded-xl border border-[var(--accent-primary)]/40 bg-[var(--accent-primary)]/15 px-3 py-1.5 text-xs font-semibold text-purple-100 transition hover:bg-[var(--accent-primary)]/25 active:scale-[0.98]"
+                      className="inline-flex min-h-10 items-center gap-1.5 rounded-xl border border-[var(--accent-primary)]/40 bg-[var(--accent-primary)]/15 px-3 py-1.5 text-xs font-semibold text-white transition hover:bg-[var(--accent-primary)]/25 active:scale-[0.98]"
                     >
                       <TactileCopyIcon
                         copied={copiedId === "all-keys"}
@@ -1053,7 +1205,7 @@ export function OrderInvoiceClient({
                   <AlertCircle className="h-4 w-4 shrink-0" aria-hidden="true" />
                   <span>{keysError}</span>
                 </div>
-              ) : keys.length === 0 ? (
+              ) : activeSoldKeys.length === 0 ? (
                 <div className="space-y-3">
                   {isCompleted && completedDownloadUrl && (
                     <div className="rounded-xl border border-emerald-500/30 bg-emerald-500/10 p-4 text-xs">
@@ -1069,7 +1221,7 @@ export function OrderInvoiceClient({
                               "fixed-download-url"
                             )
                           }
-                          className="inline-flex items-center gap-1.5 rounded-lg border border-emerald-400/40 bg-[var(--bg-primary)] px-2.5 py-1 text-[11px] font-semibold text-emerald-200 transition hover:border-emerald-300 hover:text-white"
+                          className="inline-flex min-h-9 items-center gap-1.5 rounded-lg border border-emerald-400/40 bg-[var(--bg-primary)] px-2.5 py-1 text-[11px] font-semibold text-emerald-200 transition hover:border-emerald-300 hover:text-white"
                         >
                           <TactileCopyIcon
                             copied={copiedId === "fixed-download-url"}
@@ -1105,8 +1257,9 @@ export function OrderInvoiceClient({
                 </div>
               ) : (
                 <ul className="space-y-2.5">
-                  {keys.map((item, idx) => {
+                  {activeSoldKeys.map((item, idx) => {
                     const single = classifySingleDeliveredItem(item.key_value);
+                    const perKeyWarrantyHref = `${ticketHref}&keyId=${encodeURIComponent(item.key_id)}&keyIndex=${idx + 1}&intent=warranty`;
 
                     if (single.kind === "image") {
                       return (
@@ -1120,37 +1273,48 @@ export function OrderInvoiceClient({
                               <span>Ảnh bàn giao #{idx + 1}</span>
                             </span>
                             <div className="flex items-center gap-1.5 print:hidden">
-                              <a
-                                href={single.value}
-                                target="_blank"
-                                rel="noopener noreferrer"
-                                className="inline-flex items-center gap-1 rounded-lg border border-white/10 bg-[var(--bg-secondary)] px-2.5 py-1 text-[11px] text-slate-200 hover:border-cyan-400/50"
+                              <button
+                                type="button"
+                                onClick={() =>
+                                  setLightboxState({
+                                    images: [single.value],
+                                    index: 0,
+                                  })
+                                }
+                                className="inline-flex min-h-9 items-center gap-1 rounded-lg border border-white/10 bg-[var(--bg-secondary)] px-2.5 py-1 text-[11px] text-slate-200 hover:border-cyan-400/50"
                               >
-                                <ExternalLink className="h-3 w-3" aria-hidden="true" />
-                                <span>Mở ảnh</span>
-                              </a>
+                                <Eye className="h-3 w-3" aria-hidden="true" />
+                                <span>Phóng to</span>
+                              </button>
                               <button
                                 type="button"
                                 onClick={() => void copyText(single.value, item.key_id)}
-                                className="inline-flex items-center gap-1 rounded-lg border border-white/10 bg-[var(--bg-secondary)] px-2.5 py-1 text-[11px] text-slate-200 hover:border-[var(--accent-primary)]/50"
+                                className="inline-flex min-h-9 items-center gap-1 rounded-lg border border-white/10 bg-[var(--bg-secondary)] px-2.5 py-1 text-[11px] text-slate-200 hover:border-[var(--accent-primary)]/50"
                               >
                                 {copiedId === item.key_id ? "Đã chép link" : "Copy link"}
                               </button>
                             </div>
                           </div>
-                          <a
-                            href={single.value}
-                            target="_blank"
-                            rel="noopener noreferrer"
-                            className="block max-w-md overflow-hidden rounded-lg border border-white/10 bg-black/40"
+                          <button
+                            type="button"
+                            onClick={() =>
+                              setLightboxState({
+                                images: [single.value],
+                                index: 0,
+                              })
+                            }
+                            className="block max-w-md overflow-hidden rounded-lg border border-white/10 bg-black/40 text-left"
                           >
                             {/* eslint-disable-next-line @next/next/no-img-element */}
                             <img
                               src={single.value}
                               alt={`Ảnh bàn giao ${idx + 1}`}
+                              loading="lazy"
+                              decoding="async"
+                              referrerPolicy="no-referrer"
                               className="max-h-64 w-full object-contain"
                             />
-                          </a>
+                          </button>
                         </li>
                       );
                     }
@@ -1179,8 +1343,9 @@ export function OrderInvoiceClient({
                               href={single.value}
                               target="_blank"
                               rel="noopener noreferrer"
+                              referrerPolicy="no-referrer"
                               download={single.fileName}
-                              className="inline-flex min-h-9 items-center gap-1.5 rounded-xl border border-emerald-500/35 bg-emerald-500/15 px-3 py-1.5 text-xs font-semibold text-emerald-200 hover:bg-emerald-500/25"
+                              className="inline-flex min-h-10 items-center gap-1.5 rounded-xl border border-emerald-500/35 bg-emerald-500/15 px-3 py-1.5 text-xs font-semibold text-emerald-200 hover:bg-emerald-500/25"
                             >
                               <Download className="h-3.5 w-3.5" aria-hidden="true" />
                               <span>Tải tệp</span>
@@ -1188,7 +1353,7 @@ export function OrderInvoiceClient({
                             <button
                               type="button"
                               onClick={() => void copyText(single.value, item.key_id)}
-                              className="inline-flex min-h-9 items-center gap-1 rounded-xl border border-white/10 bg-[var(--bg-secondary)] px-2.5 py-1.5 text-xs text-zinc-200 hover:border-white/25"
+                              className="inline-flex min-h-10 items-center gap-1 rounded-xl border border-white/10 bg-[var(--bg-secondary)] px-2.5 py-1.5 text-xs text-zinc-200 hover:border-white/25"
                             >
                               {copiedId === item.key_id ? "Đã chép" : "Copy link"}
                             </button>
@@ -1216,23 +1381,32 @@ export function OrderInvoiceClient({
                                 </span>
                               )}
                             </div>
-                            <button
-                              type="button"
-                              onClick={() => void copyText(item.key_value, item.key_id)}
-                              className="inline-flex min-h-8 items-center gap-1 rounded-lg border border-white/10 bg-[var(--bg-secondary)] px-2.5 py-1 text-[11px] font-medium text-slate-200 hover:border-[var(--accent-primary)]/50 print:hidden"
-                            >
-                              {copiedId === item.key_id ? (
-                                <>
-                                  <Check className="h-3 w-3 text-emerald-400" aria-hidden="true" />
-                                  <span>Đã chép chuỗi</span>
-                                </>
-                              ) : (
-                                <>
-                                  <Copy className="h-3 w-3" aria-hidden="true" />
-                                  <span>Copy nguyên dòng</span>
-                                </>
-                              )}
-                            </button>
+                            <div className="flex flex-wrap items-center gap-1.5 print:hidden">
+                              <button
+                                type="button"
+                                onClick={() => void copyText(item.key_value, item.key_id)}
+                                className="inline-flex min-h-9 items-center gap-1 rounded-lg border border-white/10 bg-[var(--bg-secondary)] px-2.5 py-1 text-[11px] font-medium text-slate-200 hover:border-[var(--accent-primary)]/50"
+                              >
+                                {copiedId === item.key_id ? (
+                                  <>
+                                    <Check className="h-3 w-3 text-emerald-400" aria-hidden="true" />
+                                    <span>Đã chép chuỗi</span>
+                                  </>
+                                ) : (
+                                  <>
+                                    <Copy className="h-3 w-3" aria-hidden="true" />
+                                    <span>Copy nguyên dòng</span>
+                                  </>
+                                )}
+                              </button>
+                              <Link
+                                href={perKeyWarrantyHref}
+                                className="inline-flex min-h-9 items-center gap-1 rounded-lg border border-amber-500/35 bg-amber-500/10 px-2.5 py-1 text-[11px] font-medium text-amber-200 hover:border-amber-400/50"
+                              >
+                                <AlertTriangle className="h-3 w-3" aria-hidden="true" />
+                                <span>Bảo hành gói #{idx + 1}</span>
+                              </Link>
+                            </div>
                           </div>
 
                           <div className="grid gap-2 sm:grid-cols-2">
@@ -1245,29 +1419,36 @@ export function OrderInvoiceClient({
                               return (
                                 <div
                                   key={fieldCopyId}
-                                  className="flex items-center justify-between gap-2 rounded-lg border border-white/10 bg-[var(--bg-secondary)] px-3 py-2 text-xs print:border-slate-300 print:bg-slate-50"
+                                  className="space-y-1.5 rounded-lg border border-white/10 bg-[var(--bg-secondary)] px-3 py-2 text-xs print:border-slate-300 print:bg-slate-50"
                                 >
-                                  <div className="min-w-0 flex-1">
-                                    <p className="text-[10px] text-slate-400 print:text-slate-600">
-                                      {field.label}
-                                    </p>
-                                    <p className="select-all break-all font-mono font-semibold text-emerald-300 print:text-slate-950">
-                                      <span className="print:hidden">{displayed}</span>
-                                      <span className="hidden print:inline">{field.value}</span>
-                                    </p>
+                                  <div className="flex items-center justify-between gap-2">
+                                    <div className="min-w-0 flex-1">
+                                      <p className="text-[10px] text-slate-400 print:text-slate-600">
+                                        {field.label}
+                                      </p>
+                                      <p className="select-all break-all font-mono font-semibold text-emerald-300 print:text-slate-950">
+                                        <span className="print:hidden">{displayed}</span>
+                                        <span className="hidden print:inline">{field.value}</span>
+                                      </p>
+                                    </div>
+                                    <button
+                                      type="button"
+                                      onClick={() => void copyText(field.value, fieldCopyId)}
+                                      aria-label={`Sao chép ${field.label}`}
+                                      className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-white/10 bg-[var(--bg-primary)] text-slate-300 hover:text-white print:hidden"
+                                    >
+                                      {copiedId === fieldCopyId ? (
+                                        <Check className="h-3.5 w-3.5 text-emerald-400" aria-hidden="true" />
+                                      ) : (
+                                        <Copy className="h-3.5 w-3.5" aria-hidden="true" />
+                                      )}
+                                    </button>
                                   </div>
-                                  <button
-                                    type="button"
-                                    onClick={() => void copyText(field.value, fieldCopyId)}
-                                    aria-label={`Sao chép ${field.label}`}
-                                    className="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-md border border-white/10 bg-[var(--bg-primary)] text-slate-300 hover:text-white print:hidden"
-                                  >
-                                    {copiedId === fieldCopyId ? (
-                                      <Check className="h-3 w-3 text-emerald-400" aria-hidden="true" />
-                                    ) : (
-                                      <Copy className="h-3 w-3" aria-hidden="true" />
-                                    )}
-                                  </button>
+                                  {field.totpSecret && (
+                                    <div className="print:hidden">
+                                      <LiveTotpBadge secret={field.totpSecret} />
+                                    </div>
+                                  )}
                                 </div>
                               );
                             })}
@@ -1279,51 +1460,93 @@ export function OrderInvoiceClient({
                     return (
                       <li
                         key={item.key_id}
-                        className="flex flex-col justify-between gap-3 rounded-xl border border-white/10 bg-[var(--bg-primary)] p-3.5 print:border-slate-300 print:bg-white sm:flex-row sm:items-center"
+                        className="space-y-2 rounded-xl border border-white/10 bg-[var(--bg-primary)] p-3.5 print:border-slate-300 print:bg-white"
                       >
-                        <div className="min-w-0 space-y-1">
-                          <div className="flex items-center gap-2 text-[11px] text-slate-400 print:text-slate-600">
-                            <span className="font-mono font-semibold">
-                              Key #{idx + 1}
-                            </span>
-                            {item.sold_at && (
-                              <span>
-                                · Giao lúc {formatVnDateTime(item.sold_at)}
+                        <div className="flex flex-col justify-between gap-3 sm:flex-row sm:items-center">
+                          <div className="min-w-0 space-y-1">
+                            <div className="flex items-center gap-2 text-[11px] text-slate-400 print:text-slate-600">
+                              <span className="font-mono font-semibold">
+                                Key #{idx + 1}
                               </span>
-                            )}
+                              {item.sold_at && (
+                                <span>
+                                  · Giao lúc {formatVnDateTime(item.sold_at)}
+                                </span>
+                              )}
+                            </div>
+                            <p className="select-all break-all font-mono text-sm font-semibold text-emerald-300 print:text-slate-950">
+                              <span className="print:hidden">
+                                {maskKeys
+                                  ? maskKeyMiddle(item.key_value)
+                                  : item.key_value}
+                              </span>
+                              <span className="hidden print:inline">
+                                {item.key_value}
+                              </span>
+                            </p>
                           </div>
-                          <p className="select-all break-all font-mono text-sm font-semibold text-emerald-300 print:text-slate-950">
-                            <span className="print:hidden">
-                              {maskKeys
-                                ? maskKeyMiddle(item.key_value)
-                                : item.key_value}
-                            </span>
-                            <span className="hidden print:inline">
-                              {item.key_value}
-                            </span>
-                          </p>
+
+                          <div className="flex flex-wrap shrink-0 items-center gap-2 print:hidden">
+                            <button
+                              type="button"
+                              onClick={() => void copyText(item.key_value, item.key_id)}
+                              aria-label={`Sao chép key ${idx + 1}`}
+                              className="inline-flex min-h-10 items-center justify-center gap-1.5 rounded-xl border border-white/10 bg-[var(--bg-secondary)] px-3 py-1.5 text-xs font-medium text-zinc-200 transition hover:border-[var(--accent-primary)]/50 hover:text-white active:scale-[0.98]"
+                            >
+                              <TactileCopyIcon
+                                copied={copiedId === item.key_id}
+                                idleIcon={<Copy className="h-3.5 w-3.5" aria-hidden="true" />}
+                                copiedIcon={
+                                  <Check
+                                    className="h-3.5 w-3.5 text-emerald-400"
+                                    aria-hidden="true"
+                                  />
+                                }
+                              />
+                              <span>
+                                {copiedId === item.key_id ? "Đã chép" : "Sao chép"}
+                              </span>
+                            </button>
+
+                            <button
+                              type="button"
+                              disabled={isResettingHwid}
+                              onClick={() => handleResetHwid(item.key_id)}
+                              title="Đặt lại khóa thiết bị (HWID) khi đổi máy mới (tối đa 1 lần / 7 ngày)"
+                              className={`inline-flex min-h-10 items-center gap-1.5 rounded-xl border px-3 py-1.5 text-xs font-medium transition disabled:opacity-50 ${
+                                hwidLockEnabled
+                                  ? "border-cyan-500/40 bg-cyan-500/15 text-cyan-100 hover:bg-cyan-500/25"
+                                  : "border-white/10 bg-[var(--bg-secondary)] text-slate-300 hover:border-cyan-400/40 hover:text-cyan-200"
+                              }`}
+                            >
+                              {resettingKeyId === item.key_id ? (
+                                <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                              ) : (
+                                <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />
+                              )}
+                              <span>Đặt lại HWID</span>
+                            </button>
+
+                            <Link
+                              href={perKeyWarrantyHref}
+                              className="inline-flex min-h-10 items-center gap-1.5 rounded-xl border border-amber-500/35 bg-amber-500/10 px-3 py-1.5 text-xs font-medium text-amber-200 transition hover:border-amber-400/50"
+                            >
+                              <AlertTriangle className="h-3.5 w-3.5" aria-hidden="true" />
+                              <span>Bảo hành key này</span>
+                            </Link>
+                          </div>
                         </div>
 
-                        <button
-                          type="button"
-                          onClick={() => void copyText(item.key_value, item.key_id)}
-                          aria-label={`Sao chép key ${idx + 1}`}
-                          className="inline-flex min-h-9 shrink-0 items-center justify-center gap-1.5 rounded-xl border border-white/10 bg-[var(--bg-secondary)] px-3 py-1.5 text-xs font-medium text-zinc-200 transition hover:border-[var(--accent-primary)]/50 hover:text-white active:scale-[0.98] print:hidden"
-                        >
-                          <TactileCopyIcon
-                            copied={copiedId === item.key_id}
-                            idleIcon={<Copy className="h-3.5 w-3.5" aria-hidden="true" />}
-                            copiedIcon={
-                              <Check
-                                className="h-3.5 w-3.5 text-emerald-400"
-                                aria-hidden="true"
-                              />
-                            }
-                          />
-                          <span>
-                            {copiedId === item.key_id ? "Đã chép" : "Sao chép"}
-                          </span>
-                        </button>
+                        {hwidFeedback && hwidFeedback.keyId === item.key_id && (
+                          <p
+                            role={hwidFeedback.ok ? "status" : "alert"}
+                            className={`text-xs font-medium print:hidden ${
+                              hwidFeedback.ok ? "text-emerald-300" : "text-rose-300"
+                            }`}
+                          >
+                            {hwidFeedback.message}
+                          </p>
+                        )}
                       </li>
                     );
                   })}
@@ -1396,7 +1619,7 @@ export function OrderInvoiceClient({
                       aria-checked={reviewRating === star}
                       aria-label={`${star} sao`}
                       onClick={() => setReviewRating(star)}
-                      className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-white/10 bg-[var(--bg-secondary)] transition hover:border-[var(--accent-primary)]/50"
+                      className="inline-flex h-10 w-10 items-center justify-center rounded-lg border border-white/10 bg-[var(--bg-secondary)] transition hover:border-[var(--accent-primary)]/50"
                     >
                       <Star
                         className={`h-4 w-4 ${
@@ -1416,23 +1639,29 @@ export function OrderInvoiceClient({
                       key={chip}
                       type="button"
                       onClick={() => handleAppendActivationChip(chip)}
-                      className="rounded-lg border border-white/10 bg-[var(--bg-secondary)] px-2.5 py-1 text-[11px] font-medium text-slate-300 transition hover:border-[var(--accent-primary)]/50 hover:text-white"
+                      className="min-h-8 rounded-lg border border-white/10 bg-[var(--bg-secondary)] px-2.5 py-1 text-[11px] font-medium text-slate-300 transition hover:border-[var(--accent-primary)]/50 hover:text-white"
                     >
                       + {chip}
                     </button>
                   ))}
                 </div>
 
-                <textarea
-                  rows={2}
-                  required
-                  minLength={5}
-                  maxLength={1000}
-                  value={reviewComment}
-                  onChange={(e) => setReviewComment(e.target.value)}
-                  placeholder="Ghi chú nhanh quá trình kích hoạt, thiết bị sử dụng hoặc chất lượng hỗ trợ..."
-                  className="w-full rounded-xl border border-white/10 bg-[var(--bg-secondary)] px-3 py-2 text-xs text-[var(--text-primary)] placeholder:text-slate-500"
-                />
+                <div>
+                  <label htmlFor="order-review-comment" className="sr-only">
+                    Nội dung đánh giá kích hoạt
+                  </label>
+                  <textarea
+                    id="order-review-comment"
+                    rows={2}
+                    required
+                    minLength={5}
+                    maxLength={1000}
+                    value={reviewComment}
+                    onChange={(e) => setReviewComment(e.target.value)}
+                    placeholder="Ghi chú nhanh quá trình kích hoạt, thiết bị sử dụng hoặc chất lượng hỗ trợ..."
+                    className="w-full rounded-xl border border-white/10 bg-[var(--bg-secondary)] px-3 py-2 text-xs text-[var(--text-primary)] placeholder:text-slate-500"
+                  />
+                </div>
 
                 {reviewError && (
                   <p role="alert" className="text-xs font-medium text-rose-400">
@@ -1443,7 +1672,7 @@ export function OrderInvoiceClient({
                 <button
                   type="submit"
                   disabled={isSubmittingReview}
-                  className="inline-flex min-h-9 items-center rounded-xl bg-[var(--accent-primary)] px-3.5 py-1.5 text-xs font-semibold text-white transition hover:brightness-110 disabled:opacity-60"
+                  className="inline-flex min-h-10 items-center rounded-xl bg-[var(--accent-solid,var(--accent-primary))] px-4 py-2 text-xs font-semibold text-white transition hover:brightness-110 disabled:opacity-60"
                 >
                   {isSubmittingReview ? "Đang gửi..." : "Gửi đánh giá đã mua"}
                 </button>
@@ -1463,13 +1692,26 @@ export function OrderInvoiceClient({
           </p>
           <Link
             href={ticketHref}
-            className="inline-flex shrink-0 items-center gap-1.5 rounded-lg border border-[var(--accent-primary)]/35 bg-[var(--accent-primary)]/12 px-3 py-1.5 font-semibold text-violet-200 transition hover:bg-[var(--accent-primary)]/25 print:hidden"
+            className="inline-flex min-h-10 shrink-0 items-center gap-1.5 rounded-xl border border-[var(--accent-primary)]/35 bg-[var(--accent-primary)]/12 px-3.5 py-2 font-semibold text-white transition hover:bg-[var(--accent-primary)]/25 print:hidden"
           >
-            <LifeBuoy className="h-3.5 w-3.5 text-[var(--accent-primary)]" aria-hidden="true" />
+            <LifeBuoy className="h-3.5 w-3.5 text-[var(--accent-text,var(--accent-primary))]" aria-hidden="true" />
             <span>Cần hỗ trợ đơn hàng này?</span>
           </Link>
         </footer>
       </article>
+
+      {lightboxState && (
+        <DeliveryImageLightbox
+          images={lightboxState.images}
+          activeIndex={lightboxState.index}
+          onClose={() => setLightboxState(null)}
+          onSelectIndex={(nextIndex) =>
+            setLightboxState((prev) =>
+              prev ? { ...prev, index: nextIndex } : null
+            )
+          }
+        />
+      )}
     </div>
   );
 }

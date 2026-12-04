@@ -97,24 +97,37 @@ export function resolveRequestBaseUrl(request?: Request): string {
   }
 
   if (request) {
-    const fwdHost =
-      request.headers.get("x-forwarded-host")?.split(",")[0]?.trim() ||
-      request.headers.get("host")?.split(",")[0]?.trim();
-    const fwdProto = request.headers
-      .get("x-forwarded-proto")
-      ?.split(",")[0]
-      ?.trim()
-      .toLowerCase();
+    const trustForwarded =
+      process.env.TRUST_CLOUDFLARE_HEADERS === "true" ||
+      Number.parseInt(process.env.TRUSTED_PROXY_HOPS ?? "1", 10) > 0;
+    const rawForwardedHost = trustForwarded
+      ? request.headers.get("x-forwarded-host")?.split(",")[0]?.trim()
+      : undefined;
+    const rawHost =
+      rawForwardedHost || request.headers.get("host")?.split(",")[0]?.trim();
+    const fwdProto = trustForwarded
+      ? request.headers
+          .get("x-forwarded-proto")
+          ?.split(",")[0]
+          ?.trim()
+          .toLowerCase()
+      : undefined;
 
-    if (fwdHost) {
+    if (rawHost && /^[a-zA-Z0-9.-]+(?::\d{1,5})?$/.test(rawHost)) {
       const headerCandidate = normalizeEnvBaseUrl(
         fwdProto === "http" || fwdProto === "https"
-          ? `${fwdProto}://${fwdHost}`
-          : fwdHost
+          ? `${fwdProto}://${rawHost}`
+          : rawHost
       );
       if (headerCandidate) {
         try {
-          if (!isLocalHostname(new URL(headerCandidate).hostname)) {
+          const parsedCandidate = new URL(headerCandidate);
+          if (
+            parsedCandidate.pathname === "/" &&
+            !parsedCandidate.username &&
+            !parsedCandidate.password &&
+            !isLocalHostname(parsedCandidate.hostname)
+          ) {
             return headerCandidate;
           }
         } catch {

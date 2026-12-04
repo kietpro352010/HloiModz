@@ -1,0 +1,153 @@
+"use client";
+
+import { ChevronLeft, ChevronRight, ExternalLink, X } from "lucide-react";
+import { useEffect, useId, useRef } from "react";
+
+export interface DeliveryImageLightboxProps {
+  images: string[];
+  activeIndex: number | null;
+  onClose: () => void;
+  onSelectIndex: (nextIndex: number) => void;
+}
+
+export function DeliveryImageLightbox({
+  images,
+  activeIndex,
+  onClose,
+  onSelectIndex,
+}: DeliveryImageLightboxProps) {
+  const dialogRef = useRef<HTMLDialogElement | null>(null);
+  const titleId = useId();
+  const isOpen =
+    activeIndex !== null && activeIndex >= 0 && activeIndex < images.length;
+  const currentUrl = isOpen ? images[activeIndex]! : null;
+
+  useEffect(() => {
+    const dialog = dialogRef.current;
+    if (!dialog) return;
+
+    if (isOpen) {
+      if (!dialog.open) {
+        try {
+          dialog.showModal();
+        } catch {
+          // Safe guard for non-browser SSR test environments
+        }
+      }
+    } else if (dialog.open) {
+      dialog.returnValue = "";
+      dialog.close();
+    }
+  }, [isOpen]);
+
+  // Fallback light-dismiss for browsers without native `<dialog closedby="any">` support
+  useEffect(() => {
+    const dialog = dialogRef.current;
+    if (
+      !dialog ||
+      typeof HTMLDialogElement === "undefined" ||
+      "closedBy" in HTMLDialogElement.prototype
+    ) {
+      return;
+    }
+
+    const handleBackdropClick = (event: MouseEvent) => {
+      if (event.target !== dialog) return;
+      const rect = dialog.getBoundingClientRect();
+      const inside =
+        rect.top <= event.clientY &&
+        event.clientY <= rect.top + rect.height &&
+        rect.left <= event.clientX &&
+        event.clientX <= rect.left + rect.width;
+      if (!inside) {
+        dialog.close();
+      }
+    };
+
+    dialog.addEventListener("click", handleBackdropClick);
+    return () => {
+      dialog.removeEventListener("click", handleBackdropClick);
+    };
+  }, []);
+
+  if (!isOpen || !currentUrl) return null;
+
+  const total = images.length;
+
+  return (
+    <dialog
+      ref={dialogRef}
+      {...({ closedby: "any" } as Record<string, unknown>)}
+      aria-labelledby={titleId}
+      onClose={() => {
+        if (dialogRef.current) {
+          dialogRef.current.returnValue = "";
+        }
+        onClose();
+      }}
+      className="m-auto w-[min(94vw,56rem)] rounded-2xl border border-white/15 bg-[var(--bg-secondary)] p-0 text-[var(--text-primary)] shadow-2xl overscroll-contain backdrop:bg-black/80 backdrop:backdrop-blur-xs"
+    >
+      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-white/10 px-4 py-3">
+        <h1 id={titleId} className="text-xs font-bold text-white">
+          Ảnh bàn giao ({activeIndex + 1}/{total})
+        </h1>
+        <div className="flex items-center gap-2">
+          <a
+            href={currentUrl}
+            target="_blank"
+            rel="noopener noreferrer"
+            referrerPolicy="no-referrer"
+            className="inline-flex min-h-9 items-center gap-1.5 rounded-lg border border-white/10 bg-[var(--bg-primary)] px-3 py-1.5 text-xs font-medium text-cyan-200 hover:border-cyan-400/50"
+          >
+            <ExternalLink className="h-3.5 w-3.5" aria-hidden="true" />
+            <span>Mở ảnh gốc</span>
+          </a>
+          <form method="dialog">
+            <button
+              type="submit"
+              autoFocus
+              aria-label="Đóng khung xem ảnh"
+              className="inline-flex h-9 w-9 items-center justify-center rounded-lg border border-white/10 bg-[var(--bg-primary)] text-slate-200 hover:border-white/30 hover:text-white"
+            >
+              <X className="h-4 w-4" aria-hidden="true" />
+            </button>
+          </form>
+        </div>
+      </div>
+
+      <div className="relative flex max-h-[78vh] min-h-[240px] items-center justify-center bg-black/60 p-3 sm:p-5">
+        {/* eslint-disable-next-line @next/next/no-img-element */}
+        <img
+          src={currentUrl}
+          alt={`Ảnh bàn giao ${activeIndex + 1}`}
+          referrerPolicy="no-referrer"
+          decoding="async"
+          className="max-h-[72vh] max-w-full rounded-lg object-contain"
+        />
+
+        {total > 1 && (
+          <>
+            <button
+              type="button"
+              aria-label="Ảnh trước"
+              onClick={() =>
+                onSelectIndex((activeIndex - 1 + total) % total)
+              }
+              className="absolute top-1/2 left-3 inline-flex h-10 w-10 -translate-y-1/2 items-center justify-center rounded-full border border-white/20 bg-black/70 text-white hover:bg-black/90"
+            >
+              <ChevronLeft className="h-5 w-5" aria-hidden="true" />
+            </button>
+            <button
+              type="button"
+              aria-label="Ảnh tiếp theo"
+              onClick={() => onSelectIndex((activeIndex + 1) % total)}
+              className="absolute top-1/2 right-3 inline-flex h-10 w-10 -translate-y-1/2 items-center justify-center rounded-full border border-white/20 bg-black/70 text-white hover:bg-black/90"
+            >
+              <ChevronRight className="h-5 w-5" aria-hidden="true" />
+            </button>
+          </>
+        )}
+      </div>
+    </dialog>
+  );
+}

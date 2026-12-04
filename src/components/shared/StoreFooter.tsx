@@ -3,6 +3,7 @@
 import { ExternalLink, Headphones, LifeBuoy, Mail, Music2, ShieldCheck } from "lucide-react";
 import Image from "next/image";
 import Link from "next/link";
+import { usePaletteAuth } from "@/components/shared/CommandPalette";
 
 export interface StoreFooterProps {
   storeName: string;
@@ -79,6 +80,8 @@ export function StoreFooter({
   musicWidgetEnabled = false,
   isAuthenticated = false,
 }: StoreFooterProps) {
+  const syncedAuth = usePaletteAuth();
+  const effectiveAuthenticated = isAuthenticated || syncedAuth.isAuthenticated;
   const safeLogoUrl = isSafeLogoUrl(logoUrl) ? logoUrl : null;
   const customFooterLinks = (footerSettings?.custom_links ?? []).filter(
     (item) => !isTechnicalDocFooterLink(item.href)
@@ -136,9 +139,9 @@ export function StoreFooter({
 
           <div className="space-y-2">
             <h2 className="text-xs font-semibold uppercase tracking-wider text-slate-200">
-              {isAuthenticated ? "Cửa hàng & Ví" : "Mua sắm nhanh"}
+              {effectiveAuthenticated ? "Cửa hàng & Ví" : "Mua sắm nhanh"}
             </h2>
-            {isAuthenticated ? (
+            {effectiveAuthenticated ? (
               <ul className="space-y-0.5 text-xs text-slate-400">
                 <li>
                   <Link href="/store" className="inline-flex min-h-9 items-center py-1 transition-colors hover:text-white">
@@ -335,7 +338,7 @@ export function StoreFooter({
                   </a>
                 </li>
               )}
-              {isAuthenticated ? (
+              {effectiveAuthenticated ? (
                 <li>
                   <Link href="/orders" className="inline-flex min-h-9 items-center py-1 transition-colors hover:text-white">
                     Đơn hàng &amp; Key đã mua

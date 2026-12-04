@@ -1,33 +1,47 @@
 "use client";
 
 import {
+  BookmarkPlus,
   Check,
-  CheckCircle2,
   Clock,
   Copy,
   Download,
+  ExternalLink,
   FileDown,
   ImagePlus,
   KeyRound,
   MessageSquare,
   Paperclip,
+  Play,
   RotateCcw,
   Search,
   Send,
   Trash2,
   Zap,
-  X,
 } from "lucide-react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useState, useTransition } from "react";
+import { useMemo, useState, useTransition } from "react";
 import {
   adminApproveManualOrderAction,
   adminRefundOrderAction,
-  inspectOrderKeysAction,
+  adminReplaceOrderKeyAction,
+  adminStartOrderProcessingAction,
+  getAdminOrderDetailAction,
+  type AdminOrderDetailSnapshot,
 } from "@/app/admin/orders/actions";
-import { uploadAdminDeliveryAssetAction } from "@/app/admin/upload-delivery-action";
+import { exportAdminRecordsCsvAction } from "@/app/admin/transactions/actions";
+import {
+  deleteAdminDraftDeliveryAssetsAction,
+  uploadAdminDeliveryAssetAction,
+} from "@/app/admin/upload-delivery-action";
+import { AdminDialog } from "@/components/admin/AdminDialog";
+import {
+  AdminFeedbackBanner,
+  type AdminFeedbackState,
+} from "@/components/admin/AdminFeedbackBanner";
 import { PaginationBar } from "@/components/shared/PaginationBar";
-import type { Order, OrderKeyRow, OrderStatus } from "@/lib/supabase/types";
+import type { Order, OrderStatus } from "@/lib/supabase/types";
 import { downloadUtf8Csv } from "@/lib/utils/admin-tools";
 import {
   classifySingleDeliveredItem,
@@ -40,6 +54,7 @@ import {
 } from "@/lib/utils/delivery-payload";
 import { compressImageForUpload } from "@/lib/utils/image-compression";
 import { DEFAULT_PAGE_SIZE } from "@/lib/utils/pagination";
+import { measureStructuredDeliveryBudget } from "@/lib/validation/admin";
 import { parseProductSnapshot } from "@/lib/validation/order";
 
 export interface AdminOrderListItem extends Order {
@@ -54,9 +69,17 @@ interface OrdersAdminClientProps {
   currentPage: number;
   totalPages: number;
   totalItems: number;
+  isOwnerAdmin?: boolean;
   embedded?: boolean;
   basePath?: string;
 }
+
+const SAVED_SNIPPETS_STORAGE_KEY = "hloi_admin_delivery_snippets_v1";
+
+const DEFAULT_DELIVERY_SNIPPETS = [
+  "Đã xử lý xong đơn hàng, kiểm tra kết quả bên dưới nhé!",
+  "Đã hoàn tất bàn giao tài nguyên & hướng dẫn sử dụng.",
+];
 
 const ORDER_STATUS_META: Record<
   OrderStatus,
@@ -80,7 +103,7 @@ const ORDER_STATUS_META: Record<
   },
 };
 
-function extractServiceInputEntries(order: AdminOrderListItem): [string, string][] {
+function extractServiceInputEntries(order: Order): [string, string][] {
   const raw = order.service_inputs;
   const record =
     raw && typeof raw === "object" && !Array.isArray(raw)
@@ -111,6 +134,7 @@ export function OrdersAdminClient({
   currentPage,
   totalPages,
   totalItems,
+  isOwnerAdmin = false,
   embedded = false,
   basePath = "/admin/transactions",
 }: OrdersAdminClientProps) {
@@ -118,15 +142,41 @@ export function OrdersAdminClient({
   const [isPending, startTransition] = useTransition();
   const [searchInput, setSearchInput] = useState(searchQuery);
   const [copiedToken, setCopiedToken] = useState<string | null>(null);
-  const [feedback, setFeedback] = useState<{
-    type: "success" | "error";
-    text: string;
-  } | null>(null);
+  const [feedback, setFeedback] = useState<AdminFeedbackState | null>(null);
 
-  // Inspect Keys Modal
+  // Saved delivery snippets
+  const [savedSnippets, setSavedSnippets] = useState<string[]>(() => {
+    if (typeof window === "undefined") return DEFAULT_DELIVERY_SNIPPETS;
+    try {
+      const raw = window.localStorage.getItem(SAVED_SNIPPETS_STORAGE_KEY);
+      if (raw) {
+        const parsed = JSON.parse(raw);
+        if (Array.isArray(parsed)) {
+          const valid = parsed.filter(
+            (s): s is string => typeof s === "string" && s.trim().length > 0
+          );
+          if (valid.length > 0) return valid.slice(0, 8);
+        }
+      }
+    } catch {
+      // Ignore storage read errors
+    }
+    return DEFAULT_DELIVERY_SNIPPETS;
+  });
+
+  // Order Detail & Inspect Keys Modal
   const [inspectOrder, setInspectOrder] = useState<AdminOrderListItem | null>(null);
-  const [inspectedKeys, setInspectedKeys] = useState<OrderKeyRow[]>([]);
+  const [orderDetail, setOrderDetail] = useState<AdminOrderDetailSnapshot | null>(
+    null
+  );
   const [inspectError, setInspectError] = useState<string | null>(null);
+  const [confirmReplaceKeyId, setConfirmReplaceKeyId] = useState<string | null>(
+    null
+  );
+  const [replaceReason, setReplaceReason] = useState(
+    "Key lỗi kỹ thuật, đổi bảo hành 1-1 từ kho FIFO"
+  );
+  const [replacingKeyId, setReplacingKeyId] = useState<string | null>(null);
 
   // Deliver Manual Order Modal
   const [approveOrder, setApproveOrder] = useState<AdminOrderListItem | null>(null);
@@ -134,6 +184,8 @@ export function OrdersAdminClient({
   const [approveDeliveryNote, setApproveDeliveryNote] = useState("");
   const [approveImages, setApproveImages] = useState<string[]>([]);
   const [approveFiles, setApproveFiles] = useState<DeliveredFileItem[]>([]);
+  const [previewUrls, setPreviewUrls] = useState<Record<string, string>>({});
+  const [draftUploadedUrls, setDraftUploadedUrls] = useState<string[]>([]);
   const [approveExternalFileUrl, setApproveExternalFileUrl] = useState("");
   const [approveExternalFileName, setApproveExternalFileName] = useState("");
   const [uploadingDeliveryAsset, setUploadingDeliveryAsset] = useState(false);
@@ -144,12 +196,38 @@ export function OrdersAdminClient({
   const [refundReason, setRefundReason] = useState("");
   const [revokeKeys, setRevokeKeys] = useState(true);
 
+  const deliveryBudget = useMemo(
+    () =>
+      measureStructuredDeliveryBudget({
+        text: approveDeliveryNote,
+        images: approveImages,
+        files: approveFiles,
+      }),
+    [approveDeliveryNote, approveImages, approveFiles]
+  );
+
   const handleCopy = (token: string, value: string) => {
     void navigator.clipboard?.writeText(value);
     setCopiedToken(token);
     setTimeout(() => {
       setCopiedToken((prev) => (prev === token ? null : prev));
     }, 1600);
+  };
+
+  const handleSaveCurrentSnippet = () => {
+    const trimmed = approveDeliveryNote.trim();
+    if (!trimmed) return;
+    const next = Array.from(new Set([trimmed, ...savedSnippets])).slice(0, 8);
+    setSavedSnippets(next);
+    try {
+      window.localStorage.setItem(SAVED_SNIPPETS_STORAGE_KEY, JSON.stringify(next));
+    } catch {
+      // Ignore storage quota errors
+    }
+    setFeedback({
+      type: "success",
+      text: "Đã lưu mẫu lời nhắn bàn giao nhanh.",
+    });
   };
 
   const pushFilters = (overrides?: { q?: string; status?: string }) => {
@@ -167,21 +245,75 @@ export function OrdersAdminClient({
     });
   };
 
-  const handleInspectKeys = (order: AdminOrderListItem) => {
-    setInspectOrder(order);
-    setInspectedKeys([]);
-    setInspectError(null);
+  const handleStartProcessing = (order: AdminOrderListItem) => {
+    setFeedback(null);
     startTransition(async () => {
-      const res = await inspectOrderKeysAction(order.id);
-      if (!res.ok) {
-        setInspectError(res.message ?? "Không thể tải key của đơn hàng.");
+      const res = await adminStartOrderProcessingAction(order.id);
+      setFeedback({ type: res.ok ? "success" : "error", text: res.message });
+      if (res.ok) router.refresh();
+    });
+  };
+
+  const handleInspectOrder = (order: AdminOrderListItem) => {
+    setInspectOrder(order);
+    setOrderDetail(null);
+    setInspectError(null);
+    setConfirmReplaceKeyId(null);
+    setReplacingKeyId(null);
+    startTransition(async () => {
+      const res = await getAdminOrderDetailAction(order.id);
+      if (!res.ok || !res.detail) {
+        setInspectError(res.message ?? "Không thể tải chi tiết đơn hàng.");
       } else {
-        setInspectedKeys(res.keys);
+        setOrderDetail(res.detail);
       }
     });
   };
 
-  const resetApproveModal = (nextOrder: AdminOrderListItem | null) => {
+  const handleConfirmReplaceOrderKey = (order: AdminOrderListItem, oldKeyId: string) => {
+    if (replaceReason.trim().length < 3) {
+      setInspectError("Vui lòng nhập lý do đổi bảo hành tối thiểu 3 ký tự.");
+      return;
+    }
+    setInspectError(null);
+    setReplacingKeyId(oldKeyId);
+    startTransition(async () => {
+      try {
+        const res = await adminReplaceOrderKeyAction({
+          orderId: order.id,
+          oldKeyId,
+          reason: replaceReason.trim(),
+        });
+        if (!res.ok) {
+          setInspectError(res.message);
+          return;
+        }
+        setFeedback({ type: "success", text: res.message });
+        setConfirmReplaceKeyId(null);
+        const refreshed = await getAdminOrderDetailAction(order.id);
+        if (refreshed.ok && refreshed.detail) {
+          setOrderDetail(refreshed.detail);
+        }
+        router.refresh();
+      } finally {
+        setReplacingKeyId(null);
+      }
+    });
+  };
+
+  const cleanupDrafts = (urls: string[]) => {
+    if (urls.length === 0) return;
+    void deleteAdminDraftDeliveryAssetsAction(urls);
+  };
+
+  const resetApproveModal = (
+    nextOrder: AdminOrderListItem | null,
+    discardDrafts = false
+  ) => {
+    if (discardDrafts && draftUploadedUrls.length > 0) {
+      cleanupDrafts(draftUploadedUrls);
+    }
+    setDraftUploadedUrls([]);
     setApproveOrder(nextOrder);
     setApproveRawKeys("");
     setApproveDeliveryNote("");
@@ -214,6 +346,10 @@ export function OrdersAdminClient({
           setDeliveryUploadError(res.error);
           break;
         }
+        setPreviewUrls((prev) => ({ ...prev, [res.url]: res.previewUrl }));
+        setDraftUploadedUrls((prev) =>
+          prev.includes(res.url) ? prev : [...prev, res.url]
+        );
         setApproveImages((prev) =>
           prev.includes(res.url) || prev.length >= 6 ? prev : [...prev, res.url]
         );
@@ -248,6 +384,9 @@ export function OrdersAdminClient({
           setDeliveryUploadError(res.error);
           break;
         }
+        setDraftUploadedUrls((prev) =>
+          prev.includes(res.url) ? prev : [...prev, res.url]
+        );
         setApproveFiles((prev) =>
           prev.some((f) => f.url === res.url) || prev.length >= 4
             ? prev
@@ -312,6 +451,9 @@ export function OrdersAdminClient({
           setDeliveryUploadError(res.error);
           break;
         }
+        setDraftUploadedUrls((prev) =>
+          prev.includes(res.url) ? prev : [...prev, res.url]
+        );
         addedLines.push(
           res.kind === "image"
             ? res.url
@@ -332,6 +474,12 @@ export function OrdersAdminClient({
   const handleApproveSubmit = (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();
     if (!approveOrder) return;
+    if (!deliveryBudget.ok) {
+      setDeliveryUploadError(
+        `Nội dung bàn giao vượt quá giới hạn ${deliveryBudget.overBy} ký tự. Vui lòng rút gọn lời nhắn hoặc bớt tệp đính kèm.`
+      );
+      return;
+    }
     setFeedback(null);
     const serializedNote = encodeStructuredDeliveryPayload({
       text: approveDeliveryNote,
@@ -346,7 +494,15 @@ export function OrdersAdminClient({
       });
       setFeedback({ type: res.ok ? "success" : "error", text: res.message });
       if (res.ok) {
-        resetApproveModal(null);
+        const usedSet = new Set([
+          ...approveImages,
+          ...approveFiles.map((f) => f.url),
+        ]);
+        const unused = draftUploadedUrls.filter(
+          (u) => !usedSet.has(u) && !approveRawKeys.includes(u)
+        );
+        cleanupDrafts(unused);
+        resetApproveModal(null, false);
         router.refresh();
       }
     });
@@ -360,7 +516,7 @@ export function OrdersAdminClient({
       const res = await adminRefundOrderAction({
         orderId: refundOrder.id,
         reason: refundReason,
-        revokeKeys,
+        revokeKeys: isOwnerAdmin ? revokeKeys : true,
       });
       setFeedback({ type: res.ok ? "success" : "error", text: res.message });
       if (res.ok) {
@@ -368,6 +524,25 @@ export function OrdersAdminClient({
         setRefundReason("");
         router.refresh();
       }
+    });
+  };
+
+  const handleExportServerOrdersCsv = () => {
+    setFeedback(null);
+    startTransition(async () => {
+      const res = await exportAdminRecordsCsvAction({
+        tab: "orders",
+        q: searchQuery,
+        status: statusFilter,
+      });
+      if (!res.ok || !res.filename || !res.headers || !res.rows) {
+        setFeedback({
+          type: "error",
+          text: res.message ?? "Không thể xuất tệp CSV đơn hàng.",
+        });
+        return;
+      }
+      downloadUtf8Csv(res.filename, res.headers, res.rows);
     });
   };
 
@@ -379,41 +554,22 @@ export function OrdersAdminClient({
             Lịch sử Đơn hàng
           </h1>
           <p className="text-xs text-slate-400">
-            Đơn tự động tự trừ tiền &amp; giao key ngay; Admin chỉ cần giao đơn cần tay hoặc hoàn tiền khi cần.
+            Đơn tự động tự trừ tiền &amp; giao key ngay; Admin nhận xử lý khóa SLA, giao đơn cần tay hoặc đổi bảo hành / hoàn ví.
           </p>
         </div>
       )}
 
-      {feedback && (
-        <div
-          role={feedback.type === "error" ? "alert" : "status"}
-          className={`flex items-center justify-between gap-3 rounded-xl border px-4 py-3 text-xs ${
-            feedback.type === "error"
-              ? "border-red-500/30 bg-red-500/10 text-red-200"
-              : "border-emerald-500/30 bg-emerald-500/10 text-emerald-200"
-          }`}
-        >
-          <span className="flex items-center gap-2">
-            <CheckCircle2 className="h-4 w-4 shrink-0" />
-            <span>{feedback.text}</span>
-          </span>
-          <button
-            type="button"
-            onClick={() => setFeedback(null)}
-            aria-label="Đóng thông báo"
-            className="text-current opacity-70 hover:opacity-100"
-          >
-            <X className="h-4 w-4" />
-          </button>
-        </div>
-      )}
+      <AdminFeedbackBanner
+        feedback={feedback}
+        onDismiss={() => setFeedback(null)}
+      />
 
       {/* Filter Bar */}
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="flex flex-wrap items-center gap-1.5 text-xs">
           {[
             { value: "", label: "Tất cả" },
-            { value: "actionable", label: "Hàng thủ công" },
+            { value: "actionable", label: "Hàng thủ công chờ giao" },
             { value: "completed", label: "Hoàn tất" },
             { value: "refunded", label: "Đã hoàn tiền" },
           ].map((pill) => {
@@ -444,13 +600,13 @@ export function OrdersAdminClient({
           className="flex flex-wrap items-center gap-2 text-xs"
         >
           <div className="relative">
-            <Search className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-slate-400" />
+            <Search className="pointer-events-none absolute top-1/2 left-2.5 h-3.5 w-3.5 -translate-y-1/2 text-slate-400" />
             <input
               type="text"
               value={searchInput}
               onChange={(e) => setSearchInput(e.target.value)}
               placeholder="Mã đơn HLOI-, @username..."
-              className="w-56 rounded-lg border border-white/10 bg-[#09090B] py-1.5 pl-8 pr-3 text-[#FAFAFA] placeholder:text-slate-500"
+              className="w-56 rounded-lg border border-white/10 bg-[#09090B] py-1.5 pr-3 pl-8 text-[#FAFAFA] placeholder:text-slate-500"
             />
           </div>
           <button
@@ -462,27 +618,13 @@ export function OrdersAdminClient({
           </button>
           <button
             type="button"
-            disabled={orders.length === 0}
-            onClick={() =>
-              downloadUtf8Csv(
-                "hloi-orders.csv",
-                ["Mã đơn", "Khách hàng", "Sản phẩm", "Chế độ", "SL", "Tổng tiền", "Trạng thái", "Thời gian"],
-                orders.map((o) => [
-                  o.order_code,
-                  o.buyerEmail,
-                  o.productName,
-                  o.fulfillment_mode === "auto" ? "Tự động" : "Cần tay",
-                  o.quantity,
-                  o.total_amount,
-                  ORDER_STATUS_META[o.status].label,
-                  o.created_at,
-                ])
-              )
-            }
+            disabled={isPending || totalItems === 0}
+            onClick={handleExportServerOrdersCsv}
+            title="Xuất toàn bộ đơn hàng khớp bộ lọc hiện tại (tối đa 2.000 dòng)"
             className="inline-flex items-center gap-1 rounded-lg border border-white/10 bg-[#09090B] px-2.5 py-1.5 text-slate-300 hover:border-white/25 disabled:opacity-40"
           >
-            <Download className="h-3.5 w-3.5" />
-            <span>CSV</span>
+            <Download className="h-3.5 w-3.5 text-emerald-400" />
+            <span>Xuất CSV ({totalItems > 2000 ? "2.000" : totalItems})</span>
           </button>
         </form>
       </div>
@@ -513,6 +655,9 @@ export function OrdersAdminClient({
                   order.fulfillment_mode === "manual" &&
                   (order.status === "pending_approval" ||
                     order.status === "in_progress");
+                const canStartProcessing =
+                  order.fulfillment_mode === "manual" &&
+                  order.status === "pending_approval";
                 const canRefund = order.status !== "refunded";
                 const serviceEntries = extractServiceInputEntries(order);
 
@@ -595,7 +740,12 @@ export function OrdersAdminClient({
                     </td>
 
                     <td className="py-3 pr-4 align-top font-mono font-semibold text-[#c084fc] tabular-nums">
-                      {order.total_amount.toLocaleString("vi-VN")} ₫
+                      <div>{order.total_amount.toLocaleString("vi-VN")} ₫</div>
+                      {(order.bonus_paid ?? 0) > 0 && (
+                        <div className="mt-0.5 text-[10px] font-normal text-amber-300">
+                          Thưởng: {(order.bonus_paid ?? 0).toLocaleString("vi-VN")} ₫
+                        </div>
+                      )}
                     </td>
 
                     <td className="py-3 pr-4 align-top">
@@ -608,37 +758,47 @@ export function OrdersAdminClient({
 
                     <td className="py-3 text-right align-top">
                       <div className="inline-flex flex-wrap justify-end gap-1.5">
+                        {canStartProcessing && (
+                          <button
+                            type="button"
+                            disabled={isPending}
+                            onClick={() => handleStartProcessing(order)}
+                            title="Khóa quyền tự hủy SLA của khách"
+                            className="inline-flex items-center gap-1 rounded-lg border border-cyan-500/35 bg-cyan-500/15 px-2.5 py-1.5 font-medium text-cyan-200 hover:bg-cyan-500/25 disabled:opacity-50"
+                          >
+                            <Play className="h-3.5 w-3.5" />
+                            <span>Nhận xử lý</span>
+                          </button>
+                        )}
                         {canDeliver && (
                           <button
                             type="button"
                             disabled={isPending}
                             onClick={() => {
                               setFeedback(null);
-                              resetApproveModal(order);
+                              resetApproveModal(order, false);
                             }}
-                            className="inline-flex items-center gap-1 rounded-lg bg-[#8B5CF6] px-2.5 py-1.5 font-semibold text-white hover:brightness-110 disabled:opacity-50"
+                            className="inline-flex items-center gap-1 rounded-lg bg-[var(--accent-solid)] px-2.5 py-1.5 font-semibold text-white hover:brightness-110 disabled:opacity-50"
                           >
                             <Send className="h-3.5 w-3.5" />
                             <span>Giao đơn</span>
                           </button>
                         )}
-                        {order.status === "completed" && (
-                          <button
-                            type="button"
-                            onClick={() => handleInspectKeys(order)}
-                            className="inline-flex items-center gap-1 rounded-lg border border-white/10 bg-[#09090B] px-2.5 py-1.5 text-slate-200 hover:border-white/25"
-                          >
-                            <KeyRound className="h-3.5 w-3.5 text-emerald-400" />
-                            <span>Chi tiết / Key</span>
-                          </button>
-                        )}
+                        <button
+                          type="button"
+                          onClick={() => handleInspectOrder(order)}
+                          className="inline-flex items-center gap-1 rounded-lg border border-white/10 bg-[#09090B] px-2.5 py-1.5 text-slate-200 hover:border-white/25"
+                        >
+                          <KeyRound className="h-3.5 w-3.5 text-emerald-400" />
+                          <span>Chi tiết / Key</span>
+                        </button>
                         {canRefund && (
                           <button
                             type="button"
                             onClick={() => {
                               setRefundOrder(order);
                               setRefundReason("");
-                              setRevokeKeys(order.status === "completed");
+                              setRevokeKeys(true);
                             }}
                             className="inline-flex items-center gap-1 rounded-lg border border-red-500/35 bg-red-500/10 px-2.5 py-1.5 text-red-200 hover:bg-red-500/20"
                           >
@@ -669,41 +829,76 @@ export function OrdersAdminClient({
         }}
       />
 
-      {/* Inspect Keys & Delivery Detail Modal */}
-      {inspectOrder && (
-        <div
-          role="dialog"
-          aria-modal="true"
-          aria-label="Chi tiết key đã giao"
-          className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-4 backdrop-blur-sm"
-        >
-          <div className="w-full max-w-lg space-y-4 rounded-2xl border border-white/15 bg-[#121217] p-5 text-xs">
-            <div className="flex items-center justify-between border-b border-white/10 pb-3">
-              <div>
-                <h3 className="text-base font-bold text-[#FAFAFA]">
-                  Chi tiết đơn {inspectOrder.order_code}
-                </h3>
-                <p className="text-slate-400">
-                  {inspectOrder.buyerEmail} · {inspectOrder.productName} (×{inspectOrder.quantity})
+      {/* Order 360° Detail & Warranty FIFO Key Replacement Modal */}
+      <AdminDialog
+        open={Boolean(inspectOrder)}
+        onClose={() => {
+          setInspectOrder(null);
+          setConfirmReplaceKeyId(null);
+        }}
+        maxWidthClassName="max-w-2xl"
+        title={inspectOrder ? `Chi tiết đơn ${inspectOrder.order_code}` : "Chi tiết đơn"}
+        subtitle={
+          inspectOrder
+            ? `${inspectOrder.buyerEmail} · ${inspectOrder.productName} (×${inspectOrder.quantity})`
+            : undefined
+        }
+      >
+        {inspectOrder && (
+          <div className="space-y-4 text-xs">
+            {/* Financial & Buyer Summary */}
+            <div className="grid gap-3 rounded-xl border border-white/10 bg-[#09090B] p-3.5 sm:grid-cols-2">
+              <div className="space-y-1">
+                <p className="text-slate-400">Thanh toán:</p>
+                <p className="font-mono text-sm font-bold text-[#c084fc] tabular-nums">
+                  {inspectOrder.total_amount.toLocaleString("vi-VN")} ₫
                 </p>
+                <p className="font-mono text-[11px] text-slate-400 tabular-nums">
+                  Tiền nạp: {(orderDetail?.order.cash_paid ?? inspectOrder.total_amount).toLocaleString("vi-VN")} ₫ · Thưởng:{" "}
+                  {(orderDetail?.order.bonus_paid ?? 0).toLocaleString("vi-VN")} ₫
+                </p>
+                {inspectOrder.coupon_code && (
+                  <p className="font-mono text-[11px] text-emerald-300">
+                    Mã giảm giá: {inspectOrder.coupon_code} (-{inspectOrder.discount_amount.toLocaleString("vi-VN")} ₫)
+                  </p>
+                )}
               </div>
-              <button
-                type="button"
-                onClick={() => setInspectOrder(null)}
-                className="rounded-lg p-1 text-slate-400 hover:bg-white/10"
-              >
-                <X className="h-4 w-4" />
-              </button>
+
+              <div className="space-y-1">
+                <p className="text-slate-400">Tài khoản mua:</p>
+                {orderDetail?.buyer ? (
+                  <>
+                    <div className="flex items-center gap-2">
+                      <span className="font-mono font-semibold text-white">
+                        @{orderDetail.buyer.username}
+                      </span>
+                      <Link
+                        href={`/admin/users?q=${encodeURIComponent(orderDetail.buyer.username)}`}
+                        className="inline-flex items-center gap-1 text-[11px] text-cyan-300 hover:underline"
+                      >
+                        <span>Hồ sơ 360°</span>
+                        <ExternalLink className="h-3 w-3" />
+                      </Link>
+                    </div>
+                    <p className="font-mono text-[11px] text-slate-400 tabular-nums">
+                      Số dư hiện tại: {orderDetail.buyer.balance.toLocaleString("vi-VN")} ₫
+                    </p>
+                  </>
+                ) : (
+                  <p className="font-mono text-slate-300">{inspectOrder.buyerEmail}</p>
+                )}
+              </div>
             </div>
 
-            {inspectOrder.admin_delivery_note &&
+            {/* Signed Delivery Note */}
+            {(orderDetail?.signedDeliveryNote ?? inspectOrder.admin_delivery_note) &&
               (() => {
                 const parsedInspectNote = parseStructuredDeliveryPayload(
-                  inspectOrder.admin_delivery_note
+                  orderDetail?.signedDeliveryNote ?? inspectOrder.admin_delivery_note
                 );
                 return (
                   <div className="space-y-2 rounded-xl border border-emerald-500/25 bg-emerald-500/10 p-3 text-emerald-100">
-                    <p className="font-semibold">Nội dung bàn giao:</p>
+                    <p className="font-semibold">Nội dung bàn giao (private-vault):</p>
                     {parsedInspectNote.text && (
                       <p className="whitespace-pre-wrap">{parsedInspectNote.text}</p>
                     )}
@@ -748,464 +943,555 @@ export function OrdersAdminClient({
                 );
               })()}
 
-            {inspectError ? (
-              <p className="text-red-300">{inspectError}</p>
-            ) : inspectedKeys.length === 0 ? (
+            {inspectError && (
+              <p role="alert" className="rounded-lg border border-rose-500/35 bg-rose-500/10 px-3 py-2 text-rose-200">
+                {inspectError}
+              </p>
+            )}
+
+            {/* Delivered Keys List + 2-Step FIFO Warranty Replacement */}
+            {!orderDetail && !inspectError ? (
+              <p className="py-6 text-center text-slate-400">
+                Đang tải chi tiết đơn hàng &amp; kho key...
+              </p>
+            ) : (orderDetail?.deliveredKeys.length ?? 0) === 0 ? (
               <p className="rounded-xl border border-white/10 bg-[#09090B] p-4 text-center text-slate-400">
-                Đơn hàng này không kèm dòng Key / Tài nguyên riêng (đã giao qua nội dung bàn giao).
+                Đơn hàng này không kèm dòng Key riêng (đã giao qua nội dung bàn giao bên trên).
               </p>
             ) : (
-              <div className="max-h-64 space-y-2 overflow-y-auto rounded-xl border border-white/10 bg-[#09090B] p-3 font-mono">
-                {inspectedKeys.map((k, idx) => {
+              <div className="space-y-2 rounded-xl border border-white/10 bg-[#09090B] p-3 font-mono">
+                {orderDetail!.deliveredKeys.map((k, idx) => {
                   const singleItem = classifySingleDeliveredItem(k.key_value);
+                  const isRevoked = k.status === "revoked";
+                  const isConfirmingThisKey = confirmReplaceKeyId === k.key_id;
                   return (
                     <div
                       key={k.key_id}
-                      className="flex items-center justify-between gap-2 rounded-lg border border-white/5 bg-[#121217] px-3 py-2"
+                      className={`space-y-2 rounded-lg border px-3 py-2 ${
+                        isRevoked
+                          ? "border-red-500/20 bg-red-500/5 opacity-70"
+                          : "border-white/5 bg-[#121217]"
+                      }`}
                     >
-                      <div className="min-w-0 flex-1 break-all text-emerald-300">
-                        <span className="mr-1.5 text-slate-500">{idx + 1}.</span>
-                        {singleItem.kind === "file" ? (
-                          <a
-                            href={singleItem.value}
-                            target="_blank"
-                            rel="noopener noreferrer"
-                            className="underline decoration-emerald-400/60 hover:text-white"
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <div
+                          className={`min-w-0 flex-1 break-all ${
+                            isRevoked
+                              ? "text-slate-400 line-through"
+                              : "text-emerald-300"
+                          }`}
+                        >
+                          <span className="mr-1.5 text-slate-500">{idx + 1}.</span>
+                          {singleItem.kind === "file" ? (
+                            <a
+                              href={singleItem.value}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              className="underline decoration-emerald-400/60 hover:text-white"
+                            >
+                              [Tệp] {singleItem.fileName}
+                            </a>
+                          ) : (
+                            <span>{singleItem.value}</span>
+                          )}
+                          {isRevoked && (
+                            <span className="ml-2 inline-block rounded border border-red-500/30 bg-red-500/15 px-1.5 py-0.5 font-sans text-[10px] font-semibold text-red-200 no-underline">
+                              Đã thu hồi
+                            </span>
+                          )}
+                        </div>
+                        <div className="flex shrink-0 items-center gap-1.5 font-sans">
+                          {!isRevoked && orderDetail!.canReplaceFifoKey && (
+                            <button
+                              type="button"
+                              disabled={isPending || replacingKeyId === k.key_id}
+                              onClick={() => {
+                                setConfirmReplaceKeyId(
+                                  isConfirmingThisKey ? null : k.key_id
+                                );
+                                setInspectError(null);
+                              }}
+                              className="rounded border border-amber-400/40 bg-amber-500/15 px-2 py-0.5 text-[10px] font-semibold text-amber-200 hover:bg-amber-500/25 disabled:opacity-50"
+                            >
+                              Đổi key mới (FIFO)
+                            </button>
+                          )}
+                          <button
+                            type="button"
+                            onClick={() => handleCopy(`k-${k.key_id}`, singleItem.value)}
+                            className="rounded border border-white/10 px-2 py-0.5 text-[10px] text-slate-300"
                           >
-                            [Tệp] {singleItem.fileName}
-                          </a>
-                        ) : (
-                          <span>{singleItem.value}</span>
-                        )}
+                            {copiedToken === `k-${k.key_id}` ? "Đã chép" : "Copy"}
+                          </button>
+                        </div>
                       </div>
-                      <button
-                        type="button"
-                        onClick={() => handleCopy(`k-${k.key_id}`, singleItem.value)}
-                        className="shrink-0 rounded border border-white/10 px-2 py-0.5 text-[10px] text-slate-300"
-                      >
-                        {copiedToken === `k-${k.key_id}` ? "Đã chép" : "Copy"}
-                      </button>
+
+                      {isConfirmingThisKey && (
+                        <div className="space-y-2 rounded-lg border border-amber-500/35 bg-amber-500/10 p-2.5 font-sans text-[11px] text-amber-100">
+                          <p className="font-semibold">
+                            Xác nhận thu hồi key lỗi này và rút 1 key mới từ kho FIFO?
+                          </p>
+                          <input
+                            type="text"
+                            maxLength={500}
+                            value={replaceReason}
+                            onChange={(e) => setReplaceReason(e.target.value)}
+                            placeholder="Nhập lý do đổi bảo hành (gửi thông báo tới khách)..."
+                            className="w-full rounded-lg border border-white/15 bg-[#09090B] px-2.5 py-1.5 text-white"
+                          />
+                          <div className="flex justify-end gap-1.5">
+                            <button
+                              type="button"
+                              onClick={() => setConfirmReplaceKeyId(null)}
+                              className="rounded-lg border border-white/15 px-2.5 py-1 text-slate-300"
+                            >
+                              Hủy
+                            </button>
+                            <button
+                              type="button"
+                              disabled={isPending || replacingKeyId === k.key_id}
+                              onClick={() =>
+                                handleConfirmReplaceOrderKey(inspectOrder, k.key_id)
+                              }
+                              className="rounded-lg bg-amber-500 px-3 py-1 font-bold text-zinc-950 hover:bg-amber-400 disabled:opacity-50"
+                            >
+                              {replacingKeyId === k.key_id
+                                ? "Đang rút kho FIFO..."
+                                : "Xác nhận đổi key"}
+                            </button>
+                          </div>
+                        </div>
+                      )}
                     </div>
                   );
                 })}
               </div>
             )}
+
+            {/* Linked Support Tickets */}
+            {(orderDetail?.supportTickets.length ?? 0) > 0 && (
+              <div className="space-y-1.5 rounded-xl border border-white/10 bg-[#09090B] p-3">
+                <p className="font-semibold text-slate-200">
+                  Ticket hỗ trợ liên quan ({orderDetail!.supportTickets.length}):
+                </p>
+                {orderDetail!.supportTickets.map((t) => (
+                  <Link
+                    key={t.id}
+                    href={`/admin/tickets?ticketId=${encodeURIComponent(t.id)}`}
+                    className="flex items-center justify-between gap-2 rounded-lg border border-white/10 bg-[#121217] px-2.5 py-1.5 text-[11px] hover:border-cyan-400/50"
+                  >
+                    <span className="truncate text-slate-200">
+                      <strong className="font-mono text-cyan-300">{t.ticket_code}</strong> ·{" "}
+                      {t.subject}
+                    </span>
+                    <span className="shrink-0 font-mono text-[10px] text-slate-400">
+                      {t.status}
+                    </span>
+                  </Link>
+                ))}
+              </div>
+            )}
           </div>
-        </div>
-      )}
+        )}
+      </AdminDialog>
 
       {/* Deliver Manual Order Modal */}
-      {approveOrder && (
-        <div
-          role="dialog"
-          aria-modal="true"
-          aria-label="Giao đơn hàng thủ công"
-          className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-4 backdrop-blur-sm"
-        >
-          <div className="max-h-[92vh] w-full max-w-xl overflow-y-auto rounded-2xl border border-white/15 bg-[#121217] p-5 text-xs">
-            <div className="mb-3 flex items-center justify-between border-b border-white/10 pb-3">
-              <h3 className="text-base font-bold text-[#FAFAFA]">
-                Giao đơn {approveOrder.order_code}
-              </h3>
-              <button
-                type="button"
-                onClick={() => resetApproveModal(null)}
-                className="rounded-lg p-1 text-slate-400 hover:bg-white/10"
-              >
-                <X className="h-4 w-4" />
-              </button>
-            </div>
-
-            <form onSubmit={handleApproveSubmit} className="space-y-3.5">
-              <div className="space-y-2 rounded-xl border border-white/10 bg-[#09090B] p-3">
-                <p>
-                  <span className="text-slate-400">Khách:</span>{" "}
-                  <span className="font-mono text-white">{approveOrder.buyerEmail}</span>
-                </p>
-                <p>
-                  <span className="text-slate-400">Sản phẩm:</span>{" "}
-                  <strong className="text-white">
-                    {approveOrder.productName} (×{approveOrder.quantity})
-                  </strong>
-                </p>
-                {extractServiceInputEntries(approveOrder).length > 0 && (
-                  <div className="space-y-1.5 border-t border-white/10 pt-2">
-                    <p className="text-[11px] font-semibold text-cyan-300">
-                      Thông tin khách gửi để xử lý:
-                    </p>
-                    {extractServiceInputEntries(approveOrder).map(([k, v]) => (
-                      <div
-                        key={k}
-                        className="flex items-center justify-between gap-2 rounded-lg border border-cyan-500/20 bg-[#121217] px-2.5 py-1.5"
+      <AdminDialog
+        open={Boolean(approveOrder)}
+        onClose={() => resetApproveModal(null, true)}
+        disableBackdropClose={isPending || uploadingDeliveryAsset}
+        maxWidthClassName="max-w-xl"
+        title={approveOrder ? `Giao đơn ${approveOrder.order_code}` : "Giao đơn"}
+        subtitle="Tệp & ảnh bàn giao được bảo vệ trong kho riêng tư private-vault."
+      >
+        {approveOrder && (
+          <form onSubmit={handleApproveSubmit} className="space-y-3.5 text-xs">
+            <div className="space-y-2 rounded-xl border border-white/10 bg-[#09090B] p-3">
+              <p>
+                <span className="text-slate-400">Khách:</span>{" "}
+                <span className="font-mono text-white">{approveOrder.buyerEmail}</span>
+              </p>
+              <p>
+                <span className="text-slate-400">Sản phẩm:</span>{" "}
+                <strong className="text-white">
+                  {approveOrder.productName} (×{approveOrder.quantity})
+                </strong>
+              </p>
+              {extractServiceInputEntries(approveOrder).length > 0 && (
+                <div className="space-y-1.5 border-t border-white/10 pt-2">
+                  <p className="text-[11px] font-semibold text-cyan-300">
+                    Thông tin khách gửi để xử lý:
+                  </p>
+                  {extractServiceInputEntries(approveOrder).map(([k, v]) => (
+                    <div
+                      key={k}
+                      className="flex items-center justify-between gap-2 rounded-lg border border-cyan-500/20 bg-[#121217] px-2.5 py-1.5"
+                    >
+                      <p className="min-w-0 flex-1 break-all font-mono text-cyan-200">
+                        <span className="text-slate-400">{k}:</span> {v}
+                      </p>
+                      <button
+                        type="button"
+                        onClick={() => handleCopy(`modal-svc-${k}`, v)}
+                        className="inline-flex shrink-0 items-center gap-1 rounded border border-white/10 bg-[#09090B] px-2 py-0.5 text-[10px] text-slate-200 hover:border-cyan-400/40"
                       >
-                        <p className="min-w-0 flex-1 break-all font-mono text-cyan-200">
-                          <span className="text-slate-400">{k}:</span> {v}
-                        </p>
-                        <button
-                          type="button"
-                          onClick={() => handleCopy(`modal-svc-${k}`, v)}
-                          className="inline-flex shrink-0 items-center gap-1 rounded border border-white/10 bg-[#09090B] px-2 py-0.5 text-[10px] text-slate-200 hover:border-cyan-400/40"
-                        >
-                          {copiedToken === `modal-svc-${k}` ? (
-                            <>
-                              <Check className="h-3 w-3 text-emerald-400" />
-                              <span>Đã chép</span>
-                            </>
-                          ) : (
-                            <>
-                              <Copy className="h-3 w-3" />
-                              <span>Copy</span>
-                            </>
-                          )}
-                        </button>
-                      </div>
-                    ))}
-                  </div>
-                )}
-                {approveOrder.customer_note && (
-                  <div className="flex items-center justify-between gap-2 rounded-lg border border-blue-500/20 bg-[#121217] px-2.5 py-1.5">
-                    <p className="min-w-0 flex-1 break-words text-blue-200">
-                      <span className="text-slate-400">Ghi chú khách:</span>{" "}
-                      {approveOrder.customer_note}
-                    </p>
-                    <button
-                      type="button"
-                      onClick={() =>
-                        handleCopy("modal-cust-note", approveOrder.customer_note ?? "")
-                      }
-                      className="inline-flex shrink-0 items-center gap-1 rounded border border-white/10 bg-[#09090B] px-2 py-0.5 text-[10px] text-slate-200 hover:border-blue-400/40"
-                    >
-                      {copiedToken === "modal-cust-note" ? (
-                        <>
-                          <Check className="h-3 w-3 text-emerald-400" />
-                          <span>Đã chép</span>
-                        </>
-                      ) : (
-                        <>
-                          <Copy className="h-3 w-3" />
-                          <span>Copy</span>
-                        </>
-                      )}
-                    </button>
-                  </div>
-                )}
-              </div>
-
-              <div className="space-y-1.5">
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                  <label className="font-medium text-slate-200">
-                    Key / Chữ / Link / Dữ liệu riêng (mỗi dòng 1 mục — tùy chọn)
-                  </label>
-                  <div className="flex items-center gap-1.5">
-                    <label className="inline-flex cursor-pointer items-center gap-1 rounded-lg border border-white/10 bg-[#09090B] px-2 py-1 text-[11px] text-slate-300 hover:border-[#8B5CF6]/50">
-                      <ImagePlus className="h-3 w-3 text-cyan-300" />
-                      <span>+ Ảnh</span>
-                      <input
-                        type="file"
-                        accept="image/*"
-                        disabled={uploadingDeliveryAsset}
-                        onChange={(e) => {
-                          void handleUploadKeyLineAsset(e.target.files, "image");
-                          e.target.value = "";
-                        }}
-                        className="sr-only"
-                      />
-                    </label>
-                    <label className="inline-flex cursor-pointer items-center gap-1 rounded-lg border border-white/10 bg-[#09090B] px-2 py-1 text-[11px] text-slate-300 hover:border-[#8B5CF6]/50">
-                      <Paperclip className="h-3 w-3 text-emerald-300" />
-                      <span>+ Tệp</span>
-                      <input
-                        type="file"
-                        disabled={uploadingDeliveryAsset}
-                        onChange={(e) => {
-                          void handleUploadKeyLineAsset(e.target.files, "file");
-                          e.target.value = "";
-                        }}
-                        className="sr-only"
-                      />
-                    </label>
-                  </div>
-                </div>
-                <textarea
-                  rows={2}
-                  value={approveRawKeys}
-                  onChange={(e) => setApproveRawKeys(e.target.value)}
-                  placeholder="Dán Key, chữ, số, link hoặc nhấn + Ảnh / + Tệp (bỏ trống nếu trả kết quả ở ô bên dưới)..."
-                  className="w-full rounded-xl border border-white/10 bg-[#09090B] px-3 py-2 font-mono text-[#FAFAFA]"
-                />
-              </div>
-
-              <div className="space-y-1.5">
-                <label className="block font-medium text-slate-200">
-                  Kết quả / Lời nhắn trả khách (Chữ, số, link, hướng dẫn)
-                </label>
-                <div className="flex flex-wrap gap-1.5">
-                  {[
-                    "Đã xử lý xong đơn hàng, kiểm tra kết quả bên dưới nhé!",
-                    "Đã hoàn tất bàn giao tài nguyên & hướng dẫn sử dụng.",
-                  ].map((tpl) => (
-                    <button
-                      key={tpl}
-                      type="button"
-                      onClick={() => setApproveDeliveryNote(tpl)}
-                      className="rounded-lg border border-white/10 bg-[#09090B] px-2.5 py-1 text-[11px] text-slate-300 hover:border-[#8B5CF6]/50"
-                    >
-                      + {tpl.slice(0, 36)}...
-                    </button>
+                        {copiedToken === `modal-svc-${k}` ? "Đã chép" : "Copy"}
+                      </button>
+                    </div>
                   ))}
                 </div>
-                <textarea
-                  rows={3}
-                  maxLength={2500}
-                  value={approveDeliveryNote}
-                  onChange={(e) => setApproveDeliveryNote(e.target.value)}
-                  placeholder="Nhập chữ, số, tài khoản hoặc hướng dẫn bàn giao..."
-                  className="w-full rounded-xl border border-white/10 bg-[#09090B] px-3 py-2 text-[#FAFAFA]"
-                />
-              </div>
-
-              {/* Attach Images & Files to delivery output */}
-              <div className="space-y-2.5 rounded-xl border border-white/10 bg-[#09090B] p-3">
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                  <span className="font-medium text-slate-200">
-                    Đính kèm Ảnh &amp; Tệp bàn giao (Tối ưu Supabase Free)
-                  </span>
-                  <span className="text-[11px] text-slate-400">
-                    Ảnh tự nén WebP · Tệp ≤ 4MB
-                  </span>
-                </div>
-
-                {deliveryUploadError && (
-                  <p role="alert" className="text-[11px] text-red-300">
-                    {deliveryUploadError}
+              )}
+              {approveOrder.customer_note && (
+                <div className="flex items-center justify-between gap-2 rounded-lg border border-blue-500/20 bg-[#121217] px-2.5 py-1.5">
+                  <p className="min-w-0 flex-1 break-words text-blue-200">
+                    <span className="text-slate-400">Ghi chú khách:</span>{" "}
+                    {approveOrder.customer_note}
                   </p>
-                )}
+                  <button
+                    type="button"
+                    onClick={() =>
+                      handleCopy("modal-cust-note", approveOrder.customer_note ?? "")
+                    }
+                    className="inline-flex shrink-0 items-center gap-1 rounded border border-white/10 bg-[#09090B] px-2 py-0.5 text-[10px] text-slate-200"
+                  >
+                    {copiedToken === "modal-cust-note" ? "Đã chép" : "Copy"}
+                  </button>
+                </div>
+              )}
+            </div>
 
-                <div className="flex flex-wrap gap-2">
-                  <label className="inline-flex cursor-pointer items-center gap-1.5 rounded-lg border border-cyan-500/35 bg-cyan-500/10 px-3 py-1.5 text-[11px] font-medium text-cyan-200 hover:bg-cyan-500/20">
-                    <ImagePlus className="h-3.5 w-3.5" />
-                    <span>
-                      {uploadingDeliveryAsset
-                        ? "Đang tải..."
-                        : `Tải ảnh kết quả (${approveImages.length}/6)`}
-                    </span>
+            <div className="space-y-1.5">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <label className="font-medium text-slate-200">
+                  Key / Chữ / Link / Dữ liệu riêng (mỗi dòng 1 mục — tùy chọn)
+                </label>
+                <div className="flex items-center gap-1.5">
+                  <label className="inline-flex cursor-pointer items-center gap-1 rounded-lg border border-white/10 bg-[#09090B] px-2 py-1 text-[11px] text-slate-300 hover:border-[#8B5CF6]/50">
+                    <ImagePlus className="h-3 w-3 text-cyan-300" />
+                    <span>+ Ảnh</span>
                     <input
                       type="file"
                       accept="image/*"
-                      multiple
-                      disabled={uploadingDeliveryAsset || approveImages.length >= 6}
+                      disabled={uploadingDeliveryAsset}
                       onChange={(e) => {
-                        void handleUploadDeliveryImage(e.target.files);
+                        void handleUploadKeyLineAsset(e.target.files, "image");
                         e.target.value = "";
                       }}
                       className="sr-only"
                     />
                   </label>
-
-                  <label className="inline-flex cursor-pointer items-center gap-1.5 rounded-lg border border-emerald-500/35 bg-emerald-500/10 px-3 py-1.5 text-[11px] font-medium text-emerald-200 hover:bg-emerald-500/20">
-                    <Paperclip className="h-3.5 w-3.5" />
-                    <span>Tải tệp ≤ 4MB ({approveFiles.length}/4)</span>
+                  <label className="inline-flex cursor-pointer items-center gap-1 rounded-lg border border-white/10 bg-[#09090B] px-2 py-1 text-[11px] text-slate-300 hover:border-[#8B5CF6]/50">
+                    <Paperclip className="h-3 w-3 text-emerald-300" />
+                    <span>+ Tệp</span>
                     <input
                       type="file"
-                      multiple
-                      disabled={uploadingDeliveryAsset || approveFiles.length >= 4}
+                      disabled={uploadingDeliveryAsset}
                       onChange={(e) => {
-                        void handleUploadDeliveryFile(e.target.files);
+                        void handleUploadKeyLineAsset(e.target.files, "file");
                         e.target.value = "";
                       }}
                       className="sr-only"
                     />
                   </label>
                 </div>
+              </div>
+              <textarea
+                rows={2}
+                value={approveRawKeys}
+                onChange={(e) => setApproveRawKeys(e.target.value)}
+                placeholder="Dán Key, chữ, số, link hoặc nhấn + Ảnh / + Tệp..."
+                className="w-full rounded-xl border border-white/10 bg-[#09090B] px-3 py-2 font-mono text-[#FAFAFA]"
+              />
+            </div>
 
-                {approveImages.length > 0 && (
-                  <div className="grid grid-cols-3 gap-2">
-                    {approveImages.map((imgUrl, idx) => (
-                      <div
-                        key={`${imgUrl}-${idx}`}
-                        className="group relative aspect-video overflow-hidden rounded-lg border border-white/15 bg-black/40"
-                      >
-                        {/* eslint-disable-next-line @next/next/no-img-element */}
-                        <img
-                          src={imgUrl}
-                          alt={`Ảnh bàn giao ${idx + 1}`}
-                          className="h-full w-full object-cover"
-                        />
-                        <button
-                          type="button"
-                          aria-label={`Xóa ảnh ${idx + 1}`}
-                          onClick={() =>
-                            setApproveImages((prev) =>
-                              prev.filter((_, i) => i !== idx)
-                            )
-                          }
-                          className="absolute right-1 top-1 rounded bg-black/75 p-1 text-red-300 hover:bg-red-500 hover:text-white"
-                        >
-                          <Trash2 className="h-3 w-3" />
-                        </button>
-                      </div>
-                    ))}
-                  </div>
-                )}
-
-                {approveFiles.length > 0 && (
-                  <div className="space-y-1.5">
-                    {approveFiles.map((fileItem, idx) => (
-                      <div
-                        key={`${fileItem.url}-${idx}`}
-                        className="flex items-center justify-between gap-2 rounded-lg border border-white/10 bg-[#121217] px-2.5 py-1.5"
-                      >
-                        <span className="truncate font-mono text-[11px] text-emerald-200">
-                          {fileItem.name}
-                        </span>
-                        <button
-                          type="button"
-                          onClick={() =>
-                            setApproveFiles((prev) =>
-                              prev.filter((_, i) => i !== idx)
-                            )
-                          }
-                          className="shrink-0 text-red-300 hover:text-red-200"
-                        >
-                          <Trash2 className="h-3.5 w-3.5" />
-                        </button>
-                      </div>
-                    ))}
-                  </div>
-                )}
-
-                <div className="grid gap-1.5 pt-1 sm:grid-cols-[1fr_140px_auto]">
-                  <input
-                    type="url"
-                    value={approveExternalFileUrl}
-                    onChange={(e) => setApproveExternalFileUrl(e.target.value)}
-                    placeholder="Hoặc dán link Drive / Mega cho tệp lớn (>4MB)..."
-                    className="rounded-lg border border-white/10 bg-[#121217] px-2.5 py-1.5 text-[11px] text-white"
-                  />
-                  <input
-                    type="text"
-                    value={approveExternalFileName}
-                    onChange={(e) => setApproveExternalFileName(e.target.value)}
-                    placeholder="Tên tệp (tuỳ chọn)"
-                    className="rounded-lg border border-white/10 bg-[#121217] px-2.5 py-1.5 text-[11px] text-white"
-                  />
+            <div className="space-y-1.5">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <label className="block font-medium text-slate-200">
+                  Kết quả / Lời nhắn trả khách
+                </label>
+                <div className="flex items-center gap-2">
                   <button
                     type="button"
-                    onClick={handleAddExternalDeliveryFile}
-                    disabled={approveFiles.length >= 4}
-                    className="rounded-lg border border-white/15 bg-white/5 px-2.5 py-1.5 text-[11px] font-medium text-slate-200 hover:bg-white/10 disabled:opacity-50"
+                    disabled={!approveDeliveryNote.trim()}
+                    onClick={handleSaveCurrentSnippet}
+                    className="inline-flex items-center gap-1 rounded border border-white/10 bg-[#09090B] px-2 py-0.5 text-[10px] text-violet-300 hover:border-violet-400/50 disabled:opacity-40"
                   >
-                    + Link
+                    <BookmarkPlus className="h-3 w-3" />
+                    <span>Lưu mẫu này</span>
                   </button>
+                  <span
+                    className={`font-mono text-[11px] tabular-nums ${
+                      deliveryBudget.ok ? "text-slate-400" : "font-bold text-rose-400"
+                    }`}
+                  >
+                    {deliveryBudget.textChars}/{deliveryBudget.maxTextChars} ký tự
+                  </span>
                 </div>
               </div>
-
-              <div className="flex justify-end gap-2 pt-2">
-                <button
-                  type="button"
-                  onClick={() => resetApproveModal(null)}
-                  className="rounded-xl border border-white/10 px-4 py-2 text-slate-300"
-                >
-                  Hủy
-                </button>
-                <button
-                  type="submit"
-                  disabled={isPending || uploadingDeliveryAsset}
-                  className="inline-flex items-center gap-1.5 rounded-xl bg-[#8B5CF6] px-4 py-2 font-semibold text-white hover:brightness-110 disabled:opacity-50"
-                >
-                  <Send className="h-3.5 w-3.5" />
-                  <span>{isPending ? "Đang giao..." : "Xác nhận giao đơn"}</span>
-                </button>
-              </div>
-            </form>
-          </div>
-        </div>
-      )}
-
-      {/* Refund Order Modal */}
-      {refundOrder && (
-        <div
-          role="dialog"
-          aria-modal="true"
-          aria-label="Hoàn tiền đơn hàng"
-          className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-4 backdrop-blur-sm"
-        >
-          <div className="w-full max-w-md rounded-2xl border border-white/15 bg-[#121217] p-5 text-xs">
-            <div className="mb-3 flex items-center justify-between border-b border-white/10 pb-3">
-              <h3 className="text-base font-bold text-[#FAFAFA]">
-                Hoàn tiền đơn {refundOrder.order_code}
-              </h3>
-              <button
-                type="button"
-                onClick={() => setRefundOrder(null)}
-                className="rounded-lg p-1 text-slate-400 hover:bg-white/10"
-              >
-                <X className="h-4 w-4" />
-              </button>
-            </div>
-            <form onSubmit={handleRefundSubmit} className="space-y-3">
-              <p className="rounded-xl border border-white/10 bg-[#09090B] p-3 text-slate-300">
-                Hoàn lại{" "}
-                <strong className="font-mono text-emerald-300">
-                  +{refundOrder.total_amount.toLocaleString("vi-VN")} ₫
-                </strong>{" "}
-                vào ví của <span className="font-mono">{refundOrder.buyerEmail}</span>
-              </p>
               <div className="flex flex-wrap gap-1.5">
-                {[
-                  "Tạm hết hàng, hoàn tiền 100% về ví khách.",
-                  "Lỗi kỹ thuật / khách yêu cầu hoàn đơn.",
-                ].map((tpl) => (
+                {savedSnippets.map((tpl) => (
                   <button
                     key={tpl}
                     type="button"
-                    onClick={() => setRefundReason(tpl)}
-                    className="rounded-lg border border-white/10 bg-[#09090B] px-2.5 py-1 text-[11px] text-slate-300 hover:border-amber-400/50"
+                    onClick={() => setApproveDeliveryNote(tpl)}
+                    className="rounded-lg border border-white/10 bg-[#09090B] px-2.5 py-1 text-[11px] text-slate-300 hover:border-[#8B5CF6]/50"
                   >
-                    + {tpl.slice(0, 36)}...
+                    + {tpl.slice(0, 36)}
+                    {tpl.length > 36 ? "..." : ""}
                   </button>
                 ))}
               </div>
               <textarea
                 rows={3}
-                required
-                minLength={5}
-                maxLength={500}
-                value={refundReason}
-                onChange={(e) => setRefundReason(e.target.value)}
-                placeholder="Nhập lý do hoàn tiền (tối thiểu 5 ký tự)..."
+                value={approveDeliveryNote}
+                onChange={(e) => setApproveDeliveryNote(e.target.value)}
+                placeholder="Nhập chữ, số, tài khoản hoặc hướng dẫn bàn giao..."
                 className="w-full rounded-xl border border-white/10 bg-[#09090B] px-3 py-2 text-[#FAFAFA]"
               />
-              {refundOrder.status === "completed" && (
-                <label className="flex items-center gap-2 text-slate-200">
-                  <input
-                    type="checkbox"
-                    checked={revokeKeys}
-                    onChange={(e) => setRevokeKeys(e.target.checked)}
-                  />
-                  <span>Thu hồi key đã giao (ẩn key khỏi khách)</span>
-                </label>
+            </div>
+
+            {/* Attach Images & Files to delivery output */}
+            <div className="space-y-2.5 rounded-xl border border-white/10 bg-[#09090B] p-3">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <span className="font-medium text-slate-200">
+                  Đính kèm Ảnh &amp; Tệp bàn giao (lưu kho riêng tư private-vault)
+                </span>
+                <span className="text-[11px] text-slate-400">
+                  Ảnh tự nén WebP · Tệp ≤ 4MB
+                </span>
+              </div>
+
+              {deliveryUploadError && (
+                <p role="alert" className="text-[11px] text-rose-300">
+                  {deliveryUploadError}
+                </p>
               )}
-              <div className="flex justify-end gap-2 pt-2">
+
+              <div className="flex flex-wrap gap-2">
+                <label className="inline-flex cursor-pointer items-center gap-1.5 rounded-lg border border-cyan-500/35 bg-cyan-500/10 px-3 py-1.5 text-[11px] font-medium text-cyan-200 hover:bg-cyan-500/20">
+                  <ImagePlus className="h-3.5 w-3.5" />
+                  <span>
+                    {uploadingDeliveryAsset
+                      ? "Đang tải..."
+                      : `Tải ảnh kết quả (${approveImages.length}/6)`}
+                  </span>
+                  <input
+                    type="file"
+                    accept="image/*"
+                    multiple
+                    disabled={uploadingDeliveryAsset || approveImages.length >= 6}
+                    onChange={(e) => {
+                      void handleUploadDeliveryImage(e.target.files);
+                      e.target.value = "";
+                    }}
+                    className="sr-only"
+                  />
+                </label>
+
+                <label className="inline-flex cursor-pointer items-center gap-1.5 rounded-lg border border-emerald-500/35 bg-emerald-500/10 px-3 py-1.5 text-[11px] font-medium text-emerald-200 hover:bg-emerald-500/20">
+                  <Paperclip className="h-3.5 w-3.5" />
+                  <span>Tải tệp ≤ 4MB ({approveFiles.length}/4)</span>
+                  <input
+                    type="file"
+                    multiple
+                    disabled={uploadingDeliveryAsset || approveFiles.length >= 4}
+                    onChange={(e) => {
+                      void handleUploadDeliveryFile(e.target.files);
+                      e.target.value = "";
+                    }}
+                    className="sr-only"
+                  />
+                </label>
+              </div>
+
+              {approveImages.length > 0 && (
+                <div className="grid grid-cols-3 gap-2">
+                  {approveImages.map((imgUrl, idx) => (
+                    <div
+                      key={`${imgUrl}-${idx}`}
+                      className="group relative aspect-video overflow-hidden rounded-lg border border-white/15 bg-black/40"
+                    >
+                      {/* eslint-disable-next-line @next/next/no-img-element */}
+                      <img
+                        src={previewUrls[imgUrl] ?? imgUrl}
+                        alt={`Ảnh bàn giao ${idx + 1}`}
+                        className="h-full w-full object-cover"
+                      />
+                      <button
+                        type="button"
+                        aria-label={`Xóa ảnh ${idx + 1}`}
+                        onClick={() => {
+                          if (draftUploadedUrls.includes(imgUrl)) {
+                            cleanupDrafts([imgUrl]);
+                            setDraftUploadedUrls((prev) =>
+                              prev.filter((u) => u !== imgUrl)
+                            );
+                          }
+                          setApproveImages((prev) =>
+                            prev.filter((_, i) => i !== idx)
+                          );
+                        }}
+                        className="absolute top-1 right-1 rounded bg-black/75 p-1 text-red-300 hover:bg-red-500 hover:text-white"
+                      >
+                        <Trash2 className="h-3 w-3" />
+                      </button>
+                    </div>
+                  ))}
+                </div>
+              )}
+
+              {approveFiles.length > 0 && (
+                <div className="space-y-1.5">
+                  {approveFiles.map((fileItem, idx) => (
+                    <div
+                      key={`${fileItem.url}-${idx}`}
+                      className="flex items-center justify-between gap-2 rounded-lg border border-white/10 bg-[#121217] px-2.5 py-1.5"
+                    >
+                      <span className="truncate font-mono text-[11px] text-emerald-200">
+                        {fileItem.name}
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          if (draftUploadedUrls.includes(fileItem.url)) {
+                            cleanupDrafts([fileItem.url]);
+                            setDraftUploadedUrls((prev) =>
+                              prev.filter((u) => u !== fileItem.url)
+                            );
+                          }
+                          setApproveFiles((prev) =>
+                            prev.filter((_, i) => i !== idx)
+                          );
+                        }}
+                        className="shrink-0 text-red-300 hover:text-red-200"
+                      >
+                        <Trash2 className="h-3.5 w-3.5" />
+                      </button>
+                    </div>
+                  ))}
+                </div>
+              )}
+
+              <div className="grid gap-1.5 pt-1 sm:grid-cols-[1fr_140px_auto]">
+                <input
+                  type="url"
+                  value={approveExternalFileUrl}
+                  onChange={(e) => setApproveExternalFileUrl(e.target.value)}
+                  placeholder="Hoặc dán link Drive / Mega cho tệp lớn (>4MB)..."
+                  className="rounded-lg border border-white/10 bg-[#121217] px-2.5 py-1.5 text-[11px] text-white"
+                />
+                <input
+                  type="text"
+                  value={approveExternalFileName}
+                  onChange={(e) => setApproveExternalFileName(e.target.value)}
+                  placeholder="Tên tệp (tuỳ chọn)"
+                  className="rounded-lg border border-white/10 bg-[#121217] px-2.5 py-1.5 text-[11px] text-white"
+                />
                 <button
                   type="button"
-                  onClick={() => setRefundOrder(null)}
-                  className="rounded-xl border border-white/10 px-4 py-2 text-slate-300"
+                  onClick={handleAddExternalDeliveryFile}
+                  disabled={approveFiles.length >= 4}
+                  className="rounded-lg border border-white/15 bg-white/5 px-2.5 py-1.5 text-[11px] font-medium text-slate-200 hover:bg-white/10 disabled:opacity-50"
                 >
-                  Hủy
-                </button>
-                <button
-                  type="submit"
-                  disabled={isPending}
-                  className="rounded-xl bg-red-600 px-4 py-2 font-semibold text-white hover:bg-red-500 disabled:opacity-50"
-                >
-                  {isPending ? "Đang hoàn..." : "Xác nhận hoàn tiền"}
+                  + Link
                 </button>
               </div>
-            </form>
-          </div>
-        </div>
-      )}
+            </div>
+
+            <div className="flex justify-end gap-2 pt-2">
+              <button
+                type="button"
+                onClick={() => resetApproveModal(null, true)}
+                className="rounded-xl border border-white/10 px-4 py-2 text-slate-300"
+              >
+                Hủy
+              </button>
+              <button
+                type="submit"
+                disabled={isPending || uploadingDeliveryAsset || !deliveryBudget.ok}
+                className="inline-flex items-center gap-1.5 rounded-xl bg-[var(--accent-solid)] px-4 py-2 font-semibold text-white hover:brightness-110 disabled:opacity-50"
+              >
+                <Send className="h-3.5 w-3.5" />
+                <span>{isPending ? "Đang giao..." : "Xác nhận giao đơn"}</span>
+              </button>
+            </div>
+          </form>
+        )}
+      </AdminDialog>
+
+      {/* Refund Order Modal */}
+      <AdminDialog
+        open={Boolean(refundOrder)}
+        onClose={() => setRefundOrder(null)}
+        disableBackdropClose={isPending}
+        maxWidthClassName="max-w-md"
+        title={refundOrder ? `Hoàn tiền đơn ${refundOrder.order_code}` : "Hoàn tiền"}
+      >
+        {refundOrder && (
+          <form onSubmit={handleRefundSubmit} className="space-y-3 text-xs">
+            <p className="rounded-xl border border-white/10 bg-[#09090B] p-3 text-slate-300">
+              Hoàn lại{" "}
+              <strong className="font-mono text-emerald-300">
+                +{refundOrder.total_amount.toLocaleString("vi-VN")} ₫
+              </strong>{" "}
+              vào ví của <span className="font-mono">{refundOrder.buyerEmail}</span>
+            </p>
+            <div className="flex flex-wrap gap-1.5">
+              {[
+                "Tạm hết hàng, hoàn tiền 100% về ví khách.",
+                "Lỗi kỹ thuật / khách yêu cầu hoàn đơn.",
+              ].map((tpl) => (
+                <button
+                  key={tpl}
+                  type="button"
+                  onClick={() => setRefundReason(tpl)}
+                  className="rounded-lg border border-white/10 bg-[#09090B] px-2.5 py-1 text-[11px] text-slate-300 hover:border-amber-400/50"
+                >
+                  + {tpl.slice(0, 36)}...
+                </button>
+              ))}
+            </div>
+            <textarea
+              rows={3}
+              required
+              minLength={5}
+              maxLength={500}
+              value={refundReason}
+              onChange={(e) => setRefundReason(e.target.value)}
+              placeholder="Nhập lý do hoàn tiền (tối thiểu 5 ký tự)..."
+              className="w-full rounded-xl border border-white/10 bg-[#09090B] px-3 py-2 text-[#FAFAFA]"
+            />
+            <label className="flex items-center gap-2 text-slate-200">
+              <input
+                type="checkbox"
+                checked={isOwnerAdmin ? revokeKeys : true}
+                disabled={!isOwnerAdmin}
+                onChange={(e) => setRevokeKeys(e.target.checked)}
+              />
+              <span>
+                Thu hồi key đã giao (ẩn key khỏi khách
+                {!isOwnerAdmin ? " — bắt buộc với Nhân viên" : ""})
+              </span>
+            </label>
+            <div className="flex justify-end gap-2 pt-2">
+              <button
+                type="button"
+                onClick={() => setRefundOrder(null)}
+                className="rounded-xl border border-white/10 px-4 py-2 text-slate-300"
+              >
+                Hủy
+              </button>
+              <button
+                type="submit"
+                disabled={isPending}
+                className="rounded-xl bg-red-600 px-4 py-2 font-semibold text-white hover:bg-red-500 disabled:opacity-50"
+              >
+                {isPending ? "Đang hoàn..." : "Xác nhận hoàn tiền"}
+              </button>
+            </div>
+          </form>
+        )}
+      </AdminDialog>
     </div>
   );
 }
