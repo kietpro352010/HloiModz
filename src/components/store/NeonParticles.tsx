@@ -51,32 +51,54 @@ interface Particle {
   useSecondary: boolean;
 }
 
-function parseHexRgb(colorStr: string): string | null {
+function parseColorRgb(colorStr: string): string | null {
   const clean = colorStr.trim();
-  const hexMatch = /^#([0-9a-f]{6})$/i.exec(clean);
-  if (!hexMatch || !hexMatch[1]) return null;
-  const hex = hexMatch[1];
-  const r = Number.parseInt(hex.slice(0, 2), 16);
-  const g = Number.parseInt(hex.slice(2, 4), 16);
-  const b = Number.parseInt(hex.slice(4, 6), 16);
-  return `${r}, ${g}, ${b}`;
+  const hex6 = /^#([0-9a-f]{6})$/i.exec(clean);
+  if (hex6 && hex6[1]) {
+    const hex = hex6[1];
+    const r = Number.parseInt(hex.slice(0, 2), 16);
+    const g = Number.parseInt(hex.slice(2, 4), 16);
+    const b = Number.parseInt(hex.slice(4, 6), 16);
+    return `${r}, ${g}, ${b}`;
+  }
+  const hex3 = /^#([0-9a-f]{3})$/i.exec(clean);
+  if (hex3 && hex3[1]) {
+    const h = hex3[1];
+    const r = Number.parseInt(`${h[0]}${h[0]}`, 16);
+    const g = Number.parseInt(`${h[1]}${h[1]}`, 16);
+    const b = Number.parseInt(`${h[2]}${h[2]}`, 16);
+    return `${r}, ${g}, ${b}`;
+  }
+  const rgbMatch = /^rgba?\(\s*(\d+)\s*,\s*(\d+)\s*,\s*(\d+)/i.exec(clean);
+  if (rgbMatch) {
+    return `${rgbMatch[1]}, ${rgbMatch[2]}, ${rgbMatch[3]}`;
+  }
+  return null;
 }
 
-function createGlowSprite(hexColor: string): HTMLCanvasElement | null {
+/**
+ * Pre-renders a soft optical-halo particle sprite onto an offscreen canvas once
+ * so the RAF loop uses GPU-friendly `drawImage` without per-frame gradient/shadow cost.
+ */
+function createGlowSprite(colorStr: string): HTMLCanvasElement | null {
   if (typeof document === "undefined") return null;
+  const size = 48;
+  const center = size / 2;
   const sprite = document.createElement("canvas");
-  sprite.width = 32;
-  sprite.height = 32;
+  sprite.width = size;
+  sprite.height = size;
   const sCtx = sprite.getContext("2d");
   if (!sCtx) return null;
 
-  const rgb = parseHexRgb(hexColor);
-  const grad = sCtx.createRadialGradient(16, 16, 1, 16, 16, 16);
-  grad.addColorStop(0, hexColor);
-  grad.addColorStop(0.35, hexColor);
-  grad.addColorStop(1, rgb ? `rgba(${rgb}, 0)` : "rgba(139, 92, 246, 0)");
+  const rgb = parseColorRgb(colorStr) ?? "139, 92, 246";
+  const grad = sCtx.createRadialGradient(center, center, 0.5, center, center, center);
+  grad.addColorStop(0, "rgba(255, 255, 255, 0.96)");
+  grad.addColorStop(0.16, `rgba(${rgb}, 0.9)`);
+  grad.addColorStop(0.42, `rgba(${rgb}, 0.42)`);
+  grad.addColorStop(0.72, `rgba(${rgb}, 0.12)`);
+  grad.addColorStop(1, `rgba(${rgb}, 0)`);
   sCtx.fillStyle = grad;
-  sCtx.fillRect(0, 0, 32, 32);
+  sCtx.fillRect(0, 0, size, size);
   return sprite;
 }
 
@@ -203,7 +225,8 @@ export function NeonParticles() {
         if (p.y > height + 16) p.y = -16;
 
         const sprite = p.useSecondary ? secondarySprite : primarySprite;
-        ctx.globalAlpha = p.alpha;
+        const shimmer = 0.84 + 0.16 * Math.sin(p.swayPhase * 1.3);
+        ctx.globalAlpha = p.alpha * shimmer;
         if (sprite) {
           const half = p.size / 2;
           ctx.drawImage(sprite, p.x - half, p.y - half, p.size, p.size);

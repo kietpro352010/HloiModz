@@ -4,11 +4,14 @@ import {
   Crown,
   Flame,
   KeyRound,
+  QrCode,
+  ShieldCheck,
   Sparkles,
   Star,
   Store,
   Trophy,
   Wallet,
+  Zap,
 } from "lucide-react";
 import type { Metadata } from "next";
 import Image from "next/image";
@@ -108,10 +111,10 @@ async function HomeCatalogSections({
           aria-labelledby="catalog-empty-heading"
           className="mx-auto max-w-7xl px-4 py-10 sm:px-6"
         >
-          <div className="flex flex-col items-start justify-between gap-4 rounded-2xl border border-white/[0.08] bg-[var(--bg-secondary)] p-6 sm:flex-row sm:items-center sm:p-8">
+          <div className="vault-card flex flex-col items-start justify-between gap-4 rounded-2xl border border-white/[0.08] bg-[var(--bg-secondary)] p-6 sm:flex-row sm:items-center sm:p-8">
             <div className="flex items-start gap-3.5">
-              <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border border-[var(--accent-primary)]/30 bg-[var(--accent-primary)]/12">
-                <Store className="h-5 w-5 text-[var(--accent-primary)]" aria-hidden="true" />
+              <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border border-[var(--accent-primary)]/30 bg-[var(--accent-primary)]/12 shadow-[inset_0_1px_0_rgba(255,255,255,0.08)]">
+                <Store className="h-5 w-5 text-[var(--accent-text)]" aria-hidden="true" />
               </span>
               <div>
                 <h2
@@ -129,14 +132,14 @@ async function HomeCatalogSections({
             <div className="flex flex-wrap items-center gap-2.5">
               <Link
                 href="/store"
-                className="inline-flex min-h-11 shrink-0 whitespace-nowrap items-center gap-1.5 rounded-lg bg-[var(--accent-solid)] px-4 text-xs font-semibold text-white transition hover:opacity-95"
+                className="group/cta inline-flex min-h-11 shrink-0 whitespace-nowrap items-center gap-1.5 rounded-lg bg-[var(--accent-solid)] px-4 text-xs font-semibold text-white shadow-[inset_0_1px_0_rgba(255,255,255,0.2)] transition hover:opacity-95"
               >
                 <span>Xem cửa hàng</span>
-                <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
+                <ArrowRight className="h-3.5 w-3.5 transition-transform duration-200 group-hover/cta:translate-x-0.5" aria-hidden="true" />
               </Link>
               <Link
                 href="/support"
-                className="inline-flex min-h-11 shrink-0 whitespace-nowrap items-center rounded-lg border border-white/[0.08] bg-[var(--bg-primary)] px-4 text-xs font-medium text-zinc-200 transition-colors hover:border-white/25 hover:text-white"
+                className="vault-surface inline-flex min-h-11 shrink-0 whitespace-nowrap items-center rounded-lg border border-white/[0.08] bg-[var(--bg-primary)] px-4 text-xs font-medium text-zinc-200 transition-colors hover:border-white/25 hover:text-white"
               >
                 Trung tâm hỗ trợ
               </Link>
@@ -223,10 +226,10 @@ async function HomeCatalogSections({
 
               <Link
                 href="/store?sort=best_selling"
-                className="inline-flex h-9 shrink-0 whitespace-nowrap items-center gap-1.5 rounded-lg border border-white/[0.08] bg-[var(--bg-secondary)] px-3.5 text-xs font-medium text-zinc-200 transition-colors hover:border-amber-400/40 hover:text-white"
+                className="group/link vault-card inline-flex h-9 shrink-0 whitespace-nowrap items-center gap-1.5 rounded-lg border border-white/[0.08] bg-[var(--bg-secondary)] px-3.5 text-xs font-medium text-zinc-200 transition-colors hover:border-amber-400/40 hover:text-white"
               >
                 <span>Xem bán chạy nhất</span>
-                <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
+                <ArrowRight className="h-3.5 w-3.5 transition-transform duration-200 group-hover/link:translate-x-0.5" aria-hidden="true" />
               </Link>
             </div>
 
@@ -256,7 +259,7 @@ async function HomeCatalogSections({
           data-testid="home-top-users-section"
           className="cv-section content-visibility-auto mx-auto max-w-7xl px-4 py-8 sm:px-6"
         >
-          <div className="rounded-2xl border border-white/[0.08] bg-[var(--bg-secondary)] p-5 sm:p-7">
+          <div className="vault-card rounded-2xl border border-white/[0.08] bg-[var(--bg-secondary)] p-5 sm:p-7">
             <div className="mb-5 flex flex-wrap items-end justify-between gap-3">
               <div>
                 <p className="inline-flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wider text-amber-400">
@@ -276,16 +279,16 @@ async function HomeCatalogSections({
             </div>
 
             {topUsers.length === 0 ? (
-              <div className="flex flex-col items-start justify-between gap-3 rounded-xl border border-white/[0.08] bg-[var(--bg-primary)]/85 px-4 py-4 text-xs text-zinc-400 sm:flex-row sm:items-center">
+              <div className="vault-surface flex flex-col items-start justify-between gap-3 rounded-xl border border-white/[0.08] bg-[var(--bg-primary)]/85 px-4 py-4 text-xs text-zinc-400 sm:flex-row sm:items-center">
                 <span>
-                  Chưa có dữ liệu xếp hạng công khai — hoàn tất đơn hàng đầu tiên để lên bảng Top User!
+                  Chưa có dữ liệu xếp hạng công khai — hoàn tất đơn hàng đầu tiên để lên bảng Top User.
                 </span>
                 <Link
                   href="/store"
-                  className="inline-flex min-h-9 shrink-0 items-center gap-1.5 rounded-lg border border-amber-400/35 bg-amber-500/10 px-3 py-1.5 font-semibold text-amber-200 transition hover:bg-amber-500/20"
+                  className="group/cta inline-flex min-h-9 shrink-0 items-center gap-1.5 rounded-lg border border-amber-400/35 bg-amber-500/10 px-3 py-1.5 font-semibold text-amber-200 transition hover:bg-amber-500/20"
                 >
                   <span>Mua ngay</span>
-                  <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
+                  <ArrowRight className="h-3.5 w-3.5 transition-transform duration-200 group-hover/cta:translate-x-0.5" aria-hidden="true" />
                 </Link>
               </div>
             ) : (
@@ -293,20 +296,28 @@ async function HomeCatalogSections({
                 {topUsers.map((entry) => {
                   const rankBadgeClass =
                     entry.rank_position === 1
-                      ? "border-amber-400/50 bg-amber-500/20 text-amber-200"
+                      ? "border-amber-400/55 bg-amber-500/20 text-amber-200 shadow-[inset_0_1px_0_rgba(251,191,36,0.28)]"
                       : entry.rank_position === 2
-                        ? "border-slate-300/40 bg-slate-400/15 text-slate-200"
+                        ? "border-slate-300/45 bg-slate-400/15 text-slate-200 shadow-[inset_0_1px_0_rgba(226,232,240,0.22)]"
                         : entry.rank_position === 3
-                          ? "border-orange-400/40 bg-orange-500/15 text-orange-200"
+                          ? "border-orange-400/45 bg-orange-500/15 text-orange-200 shadow-[inset_0_1px_0_rgba(251,146,60,0.22)]"
                           : "border-indigo-400/30 bg-indigo-500/15 text-indigo-200";
+                  const rankCardSurfaceClass =
+                    entry.rank_position === 1
+                      ? "border-amber-400/35 bg-gradient-to-br from-amber-500/[0.09] via-[var(--bg-primary)]/95 to-[var(--bg-primary)]/90 shadow-[inset_0_1px_0_rgba(251,191,36,0.18)]"
+                      : entry.rank_position === 2
+                        ? "border-slate-300/25 bg-gradient-to-br from-slate-300/[0.07] via-[var(--bg-primary)]/95 to-[var(--bg-primary)]/90 shadow-[inset_0_1px_0_rgba(226,232,240,0.14)]"
+                        : entry.rank_position === 3
+                          ? "border-orange-400/25 bg-gradient-to-br from-orange-500/[0.07] via-[var(--bg-primary)]/95 to-[var(--bg-primary)]/90 shadow-[inset_0_1px_0_rgba(251,146,60,0.14)]"
+                          : "vault-surface border-white/[0.08] bg-[var(--bg-primary)]/90";
                   return (
                     <article
                       key={`${entry.rank_position}-${entry.username}`}
-                      className="flex items-center justify-between gap-3 rounded-xl border border-white/[0.08] bg-[var(--bg-primary)]/90 p-4"
+                      className={`vault-card flex items-center justify-between gap-3 rounded-xl border p-4 ${rankCardSurfaceClass}`}
                     >
                       <div className="flex min-w-0 items-center gap-3">
                         <span
-                          className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border font-mono text-sm font-bold ${rankBadgeClass}`}
+                          className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border font-mono text-sm font-bold tabular-nums ${rankBadgeClass}`}
                         >
                           {entry.rank_position === 1 ? (
                             <Crown className="h-4 w-4 text-amber-300" aria-hidden="true" />
@@ -359,7 +370,7 @@ async function HomeCatalogSections({
           </div>
 
           {recentReviews.length === 0 ? (
-            <div className="rounded-2xl border border-white/[0.08] bg-[var(--bg-secondary)] px-5 py-6 text-xs text-zinc-400 sm:text-sm">
+            <div className="vault-card rounded-2xl border border-white/[0.08] bg-[var(--bg-secondary)] px-5 py-6 text-xs text-zinc-400 sm:text-sm">
               Các đánh giá gắn nhãn “Đã mua” từ khách đã nhận key và hoàn tất đơn hàng sẽ được hiển thị công khai tại đây sau khi duyệt.
             </div>
           ) : (
@@ -367,7 +378,7 @@ async function HomeCatalogSections({
               {recentReviews.map((review) => (
                 <article
                   key={review.id}
-                  className="commercial-card-glow flex flex-col justify-between gap-4 rounded-2xl border border-white/[0.08] bg-[var(--bg-secondary)] p-5"
+                  className="vault-card commercial-card-glow flex flex-col justify-between gap-4 rounded-2xl border border-white/[0.08] bg-[var(--bg-secondary)] p-5"
                 >
                   <div className="space-y-3">
                     <div className="flex items-center justify-between gap-2">
@@ -389,7 +400,7 @@ async function HomeCatalogSections({
                       </div>
                       <time
                         dateTime={review.created_at}
-                        className="font-mono text-[11px] text-zinc-400"
+                        className="font-mono text-[11px] text-zinc-400 tabular-nums"
                       >
                         {formatReviewDate(review.created_at)}
                       </time>
@@ -400,16 +411,16 @@ async function HomeCatalogSections({
                     </p>
                   </div>
 
-                  <div className="flex items-center justify-between gap-2 border-t border-white/[0.06] pt-3 text-xs">
+                  <div className="vault-surface flex items-center justify-between gap-2 rounded-xl border border-white/[0.06] bg-[var(--bg-primary)]/70 px-3 py-2.5 text-xs">
                     <div className="flex min-w-0 items-center gap-1.5">
-                      <span className="truncate font-medium text-zinc-400">
+                      <span className="truncate font-medium text-zinc-300">
                         {review.reviewerLabel}
                       </span>
                       <VerifiedBuyerBadge />
                     </div>
                     <Link
                       href={`/store/${encodeURIComponent(review.product_slug)}`}
-                      className="truncate font-semibold text-[var(--accent-primary)] hover:underline"
+                      className="truncate font-semibold text-[var(--accent-text)] hover:underline"
                     >
                       {review.product_name}
                     </Link>
@@ -547,30 +558,53 @@ export default async function HomePage() {
         }}
       />
 
-      {/* 1. Compact Hero Intro */}
+      {/* 1. Flagship Obsidian Vault Hero Stage */}
       {sections.show_hero && (
         <section className="commercial-grid-bg relative overflow-hidden border-b border-white/[0.08]">
           {sections.show_neon_particles && <NeonParticles />}
 
-          <div className="relative z-10 mx-auto grid max-w-7xl items-center gap-8 px-4 py-8 sm:gap-10 sm:px-6 sm:py-12 lg:grid-cols-12 lg:py-14">
+          {/* Multi-layer ambient focal spotlight behind the right interactive terminal */}
+          <div
+            aria-hidden="true"
+            className="pointer-events-none absolute inset-0 overflow-hidden"
+          >
             <div
-              className={`min-w-0 space-y-4 sm:space-y-5 ${
+              className="absolute -top-24 right-[-8%] h-[420px] w-[520px] rounded-full opacity-45 blur-3xl"
+              style={{
+                background:
+                  "radial-gradient(circle, color-mix(in srgb, var(--accent-primary) 34%, transparent) 0%, transparent 72%)",
+              }}
+            />
+            <div
+              className="absolute bottom-[-18%] right-[8%] h-[340px] w-[420px] rounded-full opacity-35 blur-3xl"
+              style={{
+                background:
+                  "radial-gradient(circle, color-mix(in srgb, var(--accent-secondary) 28%, transparent) 0%, transparent 70%)",
+              }}
+            />
+          </div>
+
+          <div className="relative z-10 mx-auto grid max-w-7xl items-center gap-8 px-4 py-9 sm:gap-10 sm:px-6 sm:py-13 lg:grid-cols-12 lg:py-16">
+            <div
+              className={`min-w-0 space-y-5 sm:space-y-6 ${
                 showRightPanel ? "lg:col-span-7" : "lg:col-span-10"
               }`}
             >
-              <div className="inline-flex items-center gap-2 rounded-full border border-[var(--accent-primary)]/30 bg-[var(--bg-secondary)] px-3.5 py-1.5 text-xs font-medium text-[var(--accent-text)]">
-                <Sparkles
-                  className="h-3.5 w-3.5 text-[var(--accent-text)]"
+              <div className="vault-surface inline-flex max-w-full items-center gap-2 rounded-full border border-[var(--accent-primary)]/35 bg-[var(--bg-secondary)]/90 px-3.5 py-1.5 text-xs font-medium text-[var(--accent-text)] shadow-[inset_0_1px_0_rgba(255,255,255,0.08)]">
+                <span
                   aria-hidden="true"
+                  className="h-2 w-2 shrink-0 rounded-full bg-emerald-400 shadow-[0_0_8px_rgba(52,211,153,0.65)]"
                 />
-                <span>{settings.hero.badge}</span>
+                <span className="truncate sm:whitespace-normal">
+                  {settings.hero.badge}
+                </span>
               </div>
 
-              <h1 className="text-3xl font-bold tracking-tight text-[var(--text-primary)] sm:text-5xl sm:leading-[1.12]">
+              <h1 className="text-balance text-3xl font-bold tracking-tight text-[var(--text-primary)] sm:text-5xl sm:leading-[1.08] lg:text-[3.25rem]">
                 {settings.hero.title}
               </h1>
 
-              <p className="max-w-2xl text-sm leading-relaxed text-zinc-300 sm:text-base">
+              <p className="max-w-2xl text-pretty text-sm leading-relaxed text-zinc-300 sm:text-base">
                 {settings.hero.subtitle}
               </p>
 
@@ -584,21 +618,24 @@ export default async function HomePage() {
                 </p>
               )}
 
-              <div className="flex flex-wrap items-center gap-3 pt-1">
+              <div className="flex flex-wrap items-center gap-3 pt-0.5">
                 <Link
                   href={
                     isCatalogEmpty
                       ? "/support"
                       : settings.hero.primary_cta_href || "/store"
                   }
-                  className="inline-flex h-11 shrink-0 whitespace-nowrap items-center gap-2 rounded-xl bg-[var(--accent-solid)] px-5 text-sm font-semibold text-white transition hover:opacity-95"
+                  className="group/cta inline-flex h-11 shrink-0 whitespace-nowrap items-center gap-2 rounded-xl bg-[var(--accent-solid)] px-5 text-sm font-semibold text-white shadow-[inset_0_1px_0_rgba(255,255,255,0.22),0_12px_28px_-12px_rgba(139,92,246,0.55)] transition hover:opacity-95"
                 >
                   <span>
                     {isCatalogEmpty
                       ? "Liên hệ tư vấn mở bán"
                       : settings.hero.primary_cta_label}
                   </span>
-                  <ArrowRight className="h-4 w-4" aria-hidden="true" />
+                  <ArrowRight
+                    className="h-4 w-4 transition-transform duration-200 group-hover/cta:translate-x-0.5"
+                    aria-hidden="true"
+                  />
                 </Link>
 
                 <Link
@@ -607,7 +644,7 @@ export default async function HomePage() {
                       ? "/store"
                       : settings.hero.secondary_cta_href || "/deposit"
                   }
-                  className="inline-flex h-11 shrink-0 whitespace-nowrap items-center gap-2 rounded-xl border border-white/[0.1] bg-[var(--bg-secondary)] px-5 text-sm font-medium text-zinc-100 transition-colors hover:border-white/25"
+                  className="vault-card inline-flex h-11 shrink-0 whitespace-nowrap items-center gap-2 rounded-xl border border-white/[0.1] bg-[var(--bg-secondary)] px-5 text-sm font-medium text-zinc-100 transition-colors hover:border-white/25 hover:text-white"
                 >
                   {isCatalogEmpty ? (
                     <Store
@@ -627,14 +664,50 @@ export default async function HomePage() {
                   </span>
                 </Link>
               </div>
+
+              {/* Compact 3-metric architectural strip */}
+              <div className="vault-surface grid max-w-xl grid-cols-3 divide-x divide-white/[0.07] rounded-xl border border-white/[0.08] bg-[var(--bg-secondary)]/75">
+                <div className="min-w-0 px-2.5 py-2.5 sm:px-3.5 sm:py-3">
+                  <div className="flex items-center gap-1 font-mono text-xs font-bold text-emerald-300 tabular-nums sm:text-sm">
+                    <Zap className="h-3.5 w-3.5 shrink-0 text-emerald-400" aria-hidden="true" />
+                    <span>&lt; 1s</span>
+                  </div>
+                  <p className="mt-0.5 truncate text-[11px] font-medium text-zinc-400">
+                    <span className="sm:hidden">Giao tự động</span>
+                    <span className="hidden sm:inline">Cấp Key Tự Động</span>
+                  </p>
+                </div>
+
+                <div className="min-w-0 px-2.5 py-2.5 sm:px-3.5 sm:py-3">
+                  <div className="flex items-center gap-1 font-mono text-xs font-bold text-[var(--accent-text)] tabular-nums sm:text-sm">
+                    <QrCode className="h-3.5 w-3.5 shrink-0 text-[var(--accent-primary)]" aria-hidden="true" />
+                    <span>VietQR</span>
+                  </div>
+                  <p className="mt-0.5 truncate text-[11px] font-medium text-zinc-400">
+                    <span className="sm:hidden">Đối soát QR</span>
+                    <span className="hidden sm:inline">Đối Soát Chính Xác</span>
+                  </p>
+                </div>
+
+                <div className="min-w-0 px-2.5 py-2.5 sm:px-3.5 sm:py-3">
+                  <div className="flex items-center gap-1 font-mono text-xs font-bold text-zinc-100 tabular-nums sm:text-sm">
+                    <ShieldCheck className="h-3.5 w-3.5 shrink-0 text-emerald-400" aria-hidden="true" />
+                    <span>1-1</span>
+                  </div>
+                  <p className="mt-0.5 truncate text-[11px] font-medium text-zinc-400">
+                    <span className="sm:hidden">Bảo hành rõ</span>
+                    <span className="hidden sm:inline">Bảo Hành Hóa Đơn</span>
+                  </p>
+                </div>
+              </div>
             </div>
 
             {showRightPanel && (
-              <div className="min-w-0 lg:col-span-5">
+              <div className="relative min-w-0 lg:col-span-5">
                 {rightPanelMode === "custom_banner" && safeBannerUrl ? (
                   wrapWithOptionalLink(
                     settings.hero.banner_href,
-                    <div className="group overflow-hidden rounded-2xl border border-white/[0.1] bg-[var(--bg-secondary)] shadow-2xl shadow-black/50">
+                    <div className="vault-card group overflow-hidden rounded-2xl border border-white/[0.1] bg-[var(--bg-secondary)] shadow-2xl shadow-black/50">
                       <div className="relative aspect-[16/10] w-full overflow-hidden">
                         <Image
                           src={safeBannerUrl}
@@ -681,15 +754,13 @@ export default async function HomePage() {
 
       {sections.show_character_showcase &&
         countActiveCharacterSlots(settings.character_slots) > 0 && (
-          <HomeScrollReveal>
-            <HeroShowcase
-              slots={settings.character_slots}
-              eyebrow={content.showcase_eyebrow}
-              title={content.showcase_title}
-              description={content.showcase_description}
-              isCatalogEmpty={isCatalogEmpty}
-            />
-          </HomeScrollReveal>
+          <HeroShowcase
+            slots={settings.character_slots}
+            eyebrow={content.showcase_eyebrow}
+            title={content.showcase_title}
+            description={content.showcase_description}
+            isCatalogEmpty={isCatalogEmpty}
+          />
         )}
 
       {/* 2. Single Buying Guide */}
@@ -699,7 +770,7 @@ export default async function HomePage() {
             aria-labelledby="how-it-works-heading"
             className="cv-section content-visibility-auto mx-auto max-w-7xl px-4 py-7 sm:px-6 sm:py-9"
           >
-          <div className="rounded-2xl border border-white/[0.08] bg-[var(--bg-secondary)] p-5 sm:p-7">
+          <div className="vault-card rounded-2xl border border-white/[0.08] bg-[var(--bg-secondary)] p-5 sm:p-7">
             <div className="mb-5 flex flex-wrap items-end justify-between gap-3">
               <div>
                 {content.how_it_works_eyebrow && (
@@ -727,16 +798,16 @@ export default async function HomePage() {
                 return (
                   <div
                     key={`${stepNum}-${item.title}`}
-                    className="rounded-xl border border-white/[0.08] bg-[var(--bg-primary)]/85 p-4 sm:p-5"
+                    className="vault-surface relative rounded-xl border border-white/[0.08] bg-[var(--bg-primary)]/85 p-4 transition-colors hover:border-white/[0.16] sm:p-5"
                   >
                     <div className="mb-3 flex items-center justify-between sm:mb-4">
-                      <span className="flex h-9 w-9 items-center justify-center rounded-lg border border-[var(--accent-primary)]/25 bg-[var(--accent-primary)]/12">
+                      <span className="flex h-9 w-9 items-center justify-center rounded-lg border border-[var(--accent-primary)]/30 bg-[var(--accent-primary)]/12 shadow-[inset_0_1px_0_rgba(255,255,255,0.08)]">
                         <StepIcon
                           className="h-4 w-4 text-[var(--accent-text)]"
                           aria-hidden="true"
                         />
                       </span>
-                      <span className="font-mono text-xs font-bold text-zinc-400">
+                      <span className="rounded-md border border-white/[0.08] bg-[var(--bg-secondary)] px-2 py-0.5 font-mono text-[11px] font-bold text-zinc-300 tabular-nums">
                         BƯỚC {stepNum}
                       </span>
                     </div>

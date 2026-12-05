@@ -11,7 +11,15 @@ import {
   X,
 } from "lucide-react";
 import { useRouter } from "next/navigation";
-import { useEffect, useRef, useState, useTransition, type ReactNode } from "react";
+import {
+  useEffect,
+  useId,
+  useRef,
+  useState,
+  useTransition,
+  type ReactNode,
+} from "react";
+import { GlidingPillIndicator } from "@/components/motion/MotionPrimitives";
 
 export interface StoreCategoryOption {
   id: string;
@@ -76,10 +84,12 @@ export function StoreFilterBar({
   children,
 }: StoreFilterBarProps) {
   const router = useRouter();
+  const instanceId = useId();
   const [isPending, startTransition] = useTransition();
   const [mobileFiltersOpen, setMobileFiltersOpen] = useState(false);
   const mobileDialogRef = useRef<HTMLDialogElement | null>(null);
   const mobileBackdropDownRef = useRef(false);
+  const searchInputRef = useRef<HTMLInputElement | null>(null);
   const lastCommittedQueryRef = useRef(initialQuery.trim());
   const [query, setQuery] = useState(initialQuery);
   const [category, setCategory] = useState(initialCategory);
@@ -221,6 +231,52 @@ export function StoreFilterBar({
     };
   }, [query]);
 
+  // Smart "/" keyboard shortcut to focus #store-search-q when not typing inside an editable field
+  useEffect(() => {
+    const handleSlashShortcut = (e: KeyboardEvent) => {
+      if (
+        e.key !== "/" ||
+        e.defaultPrevented ||
+        e.metaKey ||
+        e.ctrlKey ||
+        e.altKey
+      ) {
+        return;
+      }
+      const isEditable = (el: EventTarget | null) => {
+        if (!(el instanceof HTMLElement)) return false;
+        const tag = el.tagName;
+        return (
+          tag === "INPUT" ||
+          tag === "TEXTAREA" ||
+          tag === "SELECT" ||
+          el.isContentEditable ||
+          Boolean(el.closest('[contenteditable="true"]'))
+        );
+      };
+      if (isEditable(e.target) || isEditable(document.activeElement)) {
+        return;
+      }
+      if (
+        document.querySelector(
+          'dialog[open], [role="dialog"][aria-modal="true"]'
+        )
+      ) {
+        return;
+      }
+      const input = searchInputRef.current;
+      if (!input) return;
+      e.preventDefault();
+      input.focus();
+      input.select();
+    };
+
+    window.addEventListener("keydown", handleSlashShortcut);
+    return () => {
+      window.removeEventListener("keydown", handleSlashShortcut);
+    };
+  }, []);
+
   const cleanMin = normalizePriceValue(minPrice);
   const cleanMax = normalizePriceValue(maxPrice);
 
@@ -274,6 +330,7 @@ export function StoreFilterBar({
 
   const renderFilterPanelContent = (isMobileDrawer: boolean) => {
     const idPrefix = isMobileDrawer ? "mobile-store-" : "store-";
+    const pillPrefix = `${instanceId}-${idPrefix}`;
 
     const commitDesktopOnly = (
       next: Parameters<typeof navigateWithFilters>[0]
@@ -331,13 +388,19 @@ export function StoreFilterBar({
                   maxPrice,
                 });
               }}
-              className={`flex min-h-10 w-full items-center justify-between rounded-lg px-2.5 py-2 text-left text-xs font-medium transition-colors ${
+              className={`relative flex min-h-10 w-full items-center justify-between overflow-hidden rounded-lg px-2.5 py-2 text-left text-xs font-medium transition-colors ${
                 category === ""
-                  ? "bg-[var(--accent-primary)]/15 text-white"
+                  ? "text-white"
                   : "text-zinc-400 hover:bg-white/[0.04] hover:text-zinc-100"
               }`}
             >
-              <span>Tất cả danh mục</span>
+              {category === "" && (
+                <GlidingPillIndicator
+                  layoutId={`${pillPrefix}category-pill`}
+                  className="pointer-events-none absolute inset-0 rounded-lg border border-[var(--accent-primary)]/45 bg-[var(--accent-primary)]/16 shadow-[inset_0_1px_0_0_rgba(255,255,255,0.08)]"
+                />
+              )}
+              <span className="relative z-10">Tất cả danh mục</span>
             </button>
             {categories.map((cat) => {
               const isSelected = category === cat.slug;
@@ -358,13 +421,21 @@ export function StoreFilterBar({
                       maxPrice,
                     });
                   }}
-                  className={`flex min-h-10 w-full items-center justify-between rounded-lg px-2.5 py-2 text-left text-xs font-medium transition-colors ${
+                  className={`relative flex min-h-10 w-full items-center justify-between overflow-hidden rounded-lg px-2.5 py-2 text-left text-xs font-medium transition-colors ${
                     isSelected
-                      ? "bg-[var(--accent-primary)]/15 text-white"
+                      ? "text-white"
                       : "text-zinc-400 hover:bg-white/[0.04] hover:text-zinc-100"
                   }`}
                 >
-                  <span className="line-clamp-2 leading-snug">{cat.name}</span>
+                  {isSelected && (
+                    <GlidingPillIndicator
+                      layoutId={`${pillPrefix}category-pill`}
+                      className="pointer-events-none absolute inset-0 rounded-lg border border-[var(--accent-primary)]/45 bg-[var(--accent-primary)]/16 shadow-[inset_0_1px_0_0_rgba(255,255,255,0.08)]"
+                    />
+                  )}
+                  <span className="relative z-10 line-clamp-2 leading-snug">
+                    {cat.name}
+                  </span>
                 </button>
               );
             })}
@@ -400,13 +471,19 @@ export function StoreFilterBar({
                       maxPrice,
                     });
                   }}
-                  className={`flex min-h-10 w-full items-center justify-between rounded-lg border px-3 py-2 text-left text-xs font-medium transition-colors ${
+                  className={`relative flex min-h-10 w-full items-center justify-between overflow-hidden rounded-lg border px-3 py-2 text-left text-xs font-medium transition-colors ${
                     isSelected
-                      ? "border-[var(--accent-primary)]/50 bg-[var(--accent-primary)]/15 text-white"
-                      : "border-white/[0.06] bg-[var(--bg-primary)] text-zinc-300 hover:border-white/20 hover:text-white"
+                      ? "border-transparent text-white"
+                      : "vault-surface border-white/[0.06] bg-[var(--bg-primary)] text-zinc-300 hover:border-white/20 hover:text-white"
                   }`}
                 >
-                  <span>{option.label}</span>
+                  {isSelected && (
+                    <GlidingPillIndicator
+                      layoutId={`${pillPrefix}mode-pill`}
+                      className="pointer-events-none absolute inset-0 rounded-lg border border-[var(--accent-primary)]/50 bg-[var(--accent-primary)]/16 shadow-[inset_0_1px_0_0_rgba(255,255,255,0.08)]"
+                    />
+                  )}
+                  <span className="relative z-10">{option.label}</span>
                 </button>
               );
             })}
@@ -472,7 +549,7 @@ export function StoreFilterBar({
                 value={minPrice}
                 onChange={(e) => setMinPrice(e.target.value)}
                 placeholder="0"
-                className="w-full rounded-lg border border-white/[0.08] bg-[var(--bg-primary)] px-2.5 py-2 font-mono text-xs text-[var(--text-primary)] tabular-nums placeholder:text-zinc-500"
+                className="vault-surface w-full rounded-lg border border-white/[0.08] bg-[var(--bg-primary)] px-2.5 py-2 font-mono text-xs text-[var(--text-primary)] tabular-nums placeholder:text-zinc-500"
               />
             </div>
 
@@ -493,7 +570,7 @@ export function StoreFilterBar({
                 value={maxPrice}
                 onChange={(e) => setMaxPrice(e.target.value)}
                 placeholder="Tối đa"
-                className="w-full rounded-lg border border-white/[0.08] bg-[var(--bg-primary)] px-2.5 py-2 font-mono text-xs text-[var(--text-primary)] tabular-nums placeholder:text-zinc-500"
+                className="vault-surface w-full rounded-lg border border-white/[0.08] bg-[var(--bg-primary)] px-2.5 py-2 font-mono text-xs text-[var(--text-primary)] tabular-nums placeholder:text-zinc-500"
               />
             </div>
           </div>
@@ -556,7 +633,7 @@ export function StoreFilterBar({
       {/* Left E-Commerce Sidebar (Desktop) */}
       <aside
         aria-label="Thanh lọc danh mục và giá"
-        className="hidden rounded-2xl border border-white/[0.08] bg-[var(--bg-secondary)] p-4 lg:sticky lg:top-20 lg:block"
+        className="vault-card hidden rounded-2xl border border-[var(--border-subtle,rgba(255,255,255,0.08))] bg-[var(--bg-secondary)] p-4 lg:sticky lg:top-20 lg:block"
       >
         {renderFilterPanelContent(false)}
       </aside>
@@ -633,7 +710,7 @@ export function StoreFilterBar({
 
       {/* Right Main Column: 1-Row Toolbar + Chips + Product Grid */}
       <div className="min-w-0 space-y-5">
-        <div className="relative overflow-hidden rounded-2xl border border-white/[0.08] bg-[var(--bg-secondary)] p-3 sm:p-3.5">
+        <div className="vault-card relative overflow-hidden rounded-2xl border border-[var(--border-subtle,rgba(255,255,255,0.08))] bg-[var(--bg-secondary)] p-3 sm:p-3.5">
           {isPending && (
             <div
               aria-hidden="true"
@@ -651,17 +728,18 @@ export function StoreFilterBar({
                 aria-hidden="true"
               />
               <input
+                ref={searchInputRef}
                 id="store-search-q"
                 name="q"
                 type="search"
                 value={query}
                 onChange={(e) => setQuery(e.target.value)}
                 placeholder="Tìm License Key, phần mềm..."
-                className={`h-10 w-full rounded-lg border border-white/[0.08] bg-[var(--bg-primary)] ${
-                  query.length > 0 ? "pr-9" : "pr-3"
+                className={`vault-surface h-10 w-full rounded-lg border border-white/[0.08] bg-[var(--bg-primary)] ${
+                  query.length > 0 ? "pr-9" : "pr-3 sm:pr-9"
                 } pl-9 text-sm text-[var(--text-primary)] placeholder:text-zinc-400 [&::-webkit-search-cancel-button]:hidden`}
               />
-              {query.length > 0 && (
+              {query.length > 0 ? (
                 <button
                   type="button"
                   aria-label="Xóa từ khóa tìm kiếm"
@@ -682,6 +760,13 @@ export function StoreFilterBar({
                 >
                   <X className="h-3.5 w-3.5" aria-hidden="true" />
                 </button>
+              ) : (
+                <kbd
+                  aria-hidden="true"
+                  className="pointer-events-none absolute top-1/2 right-2.5 hidden -translate-y-1/2 rounded border border-white/12 bg-[var(--surface-inset,var(--bg-secondary))] px-1.5 py-0.5 font-mono text-[10px] font-medium text-zinc-400 sm:inline-block"
+                >
+                  /
+                </kbd>
               )}
             </div>
 
@@ -716,7 +801,7 @@ export function StoreFilterBar({
                       maxPrice,
                     });
                   }}
-                  className="h-10 rounded-lg border border-white/[0.08] bg-[var(--bg-primary)] px-3 text-xs font-medium text-[var(--text-primary)]"
+                  className="vault-surface h-10 rounded-lg border border-white/[0.08] bg-[var(--bg-primary)] px-3 text-xs font-medium text-[var(--text-primary)]"
                 >
                   <option value="featured">Sắp xếp: Nổi bật</option>
                   <option value="newest">Sắp xếp: Mới nhất</option>
@@ -729,7 +814,7 @@ export function StoreFilterBar({
                   type="button"
                   onClick={() => setMobileFiltersOpen((prev) => !prev)}
                   aria-expanded={mobileFiltersOpen}
-                  className="inline-flex h-11 shrink-0 whitespace-nowrap items-center gap-1.5 rounded-lg border border-white/[0.08] bg-[var(--bg-primary)] px-3 text-xs font-medium text-zinc-200 transition-colors hover:border-white/25 sm:h-10 lg:hidden"
+                  className="vault-surface inline-flex h-11 shrink-0 whitespace-nowrap items-center gap-1.5 rounded-lg border border-white/[0.08] bg-[var(--bg-primary)] px-3 text-xs font-medium text-zinc-200 transition-colors hover:border-white/25 sm:h-10 lg:hidden"
                 >
                   <SlidersHorizontal
                     className="h-3.5 w-3.5 text-[var(--accent-text)]"

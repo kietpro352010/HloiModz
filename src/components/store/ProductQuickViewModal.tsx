@@ -19,7 +19,8 @@ import {
 } from "lucide-react";
 import Image from "next/image";
 import Link from "next/link";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useId, useMemo, useRef, useState } from "react";
+import { GlidingPillIndicator } from "@/components/motion/MotionPrimitives";
 import { AddToCartButton } from "@/components/store/AddToCartButton";
 import type { ProductPublic } from "@/lib/supabase/types";
 import {
@@ -50,6 +51,7 @@ export function ProductQuickViewButton({
   const [clientNowMs, setClientNowMs] = useState<number | undefined>(undefined);
   const dialogRef = useRef<HTMLDialogElement | null>(null);
   const pointerDownOnBackdropRef = useRef(false);
+  const quickViewPillId = useId();
 
   useEffect(() => {
     if (
@@ -180,7 +182,7 @@ export function ProductQuickViewButton({
         onClick={openModal}
         aria-label={`Xem nhanh ${product.name}`}
         title="Xem nhanh ảnh & thông số"
-        className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-lg border border-white/[0.1] bg-[var(--bg-primary)] text-zinc-300 transition hover:border-[var(--accent-primary)]/50 hover:text-white active:scale-[0.97] sm:h-9 sm:w-9"
+        className="vault-surface inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-lg border border-white/[0.1] bg-[var(--bg-primary)] text-zinc-300 transition hover:border-[var(--accent-primary)]/50 hover:text-white active:scale-[0.97] sm:h-9 sm:w-9"
       >
         <Eye className="h-4 w-4" aria-hidden="true" />
       </button>
@@ -203,9 +205,9 @@ export function ProductQuickViewButton({
             }
             pointerDownOnBackdropRef.current = false;
           }}
-          className="m-auto w-[min(94vw,860px)] max-w-none overflow-hidden rounded-2xl border border-white/15 bg-[var(--bg-secondary)] p-0 text-[var(--text-primary)] shadow-2xl backdrop:bg-black/80 backdrop:backdrop-blur-sm"
+          className="vault-card m-auto w-[min(94vw,860px)] max-w-none overflow-hidden rounded-2xl border border-[var(--border-specular,rgba(255,255,255,0.16))] bg-[var(--bg-secondary)] p-0 text-[var(--text-primary)] shadow-2xl backdrop:bg-black/80 backdrop:backdrop-blur-sm"
         >
-          <div className="flex max-h-[90vh] flex-col overflow-y-auto">
+          <div className="scroll-panel flex max-h-[90vh] flex-col overflow-y-auto">
             <div className="flex items-center justify-between gap-3 border-b border-white/10 px-5 py-3.5">
               <div className="flex min-w-0 items-center gap-2">
                 <Sparkles
@@ -220,7 +222,7 @@ export function ProductQuickViewButton({
                 type="button"
                 onClick={closeModal}
                 aria-label="Đóng xem nhanh"
-                className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-lg border border-white/10 bg-[var(--bg-primary)] text-zinc-300 transition hover:border-white/25 hover:text-white sm:h-9 sm:w-9"
+                className="vault-surface inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-lg border border-white/10 bg-[var(--bg-primary)] text-zinc-300 transition hover:border-white/25 hover:text-white sm:h-9 sm:w-9"
               >
                 <X className="h-4 w-4" aria-hidden="true" />
               </button>
@@ -228,7 +230,7 @@ export function ProductQuickViewButton({
 
             <div className="grid gap-6 p-5 sm:p-6 md:grid-cols-12">
               <div className="space-y-2.5 md:col-span-6">
-                <div className="relative aspect-[16/10] w-full overflow-hidden rounded-xl border border-white/10 bg-[var(--bg-primary)]">
+                <div className="vault-surface relative aspect-[16/10] w-full overflow-hidden rounded-xl border border-white/10 bg-[var(--bg-primary)]">
                   {activeMedia ? (
                     activeMedia.kind === "video" ? (
                       <video
@@ -290,38 +292,47 @@ export function ProductQuickViewButton({
 
                 {mediaItems.length > 1 && (
                   <div className="grid grid-cols-4 gap-2">
-                    {mediaItems.map((media, idx) => (
-                      <button
-                        key={`qv-${media.kind}-${media.url}`}
-                        type="button"
-                        onClick={() => setImageIndex(idx)}
-                        aria-label={
-                          media.kind === "video"
-                            ? "Xem video giới thiệu"
-                            : `Xem ảnh ${idx + 1}`
-                        }
-                        className={`relative aspect-[16/10] overflow-hidden rounded-lg border transition ${
-                          idx === safeImageIdx
-                            ? "border-[var(--accent-primary)] ring-2 ring-[var(--accent-primary)]/40"
-                            : "border-white/10 opacity-70 hover:opacity-100"
-                        }`}
-                      >
-                        {media.kind === "video" ? (
-                          <span className="flex h-full w-full flex-col items-center justify-center gap-1 bg-zinc-900 text-[var(--accent-text)]">
-                            <Play className="h-3.5 w-3.5 fill-current text-[var(--accent-primary)]" aria-hidden="true" />
-                            <span className="font-mono text-[10px]">Video</span>
-                          </span>
-                        ) : (
-                          <Image
-                            src={media.url}
-                            alt=""
-                            fill
-                            sizes="96px"
-                            className="object-cover"
-                          />
-                        )}
-                      </button>
-                    ))}
+                    {mediaItems.map((media, idx) => {
+                      const isActiveThumb = idx === safeImageIdx;
+                      return (
+                        <button
+                          key={`qv-${media.kind}-${media.url}`}
+                          type="button"
+                          onClick={() => setImageIndex(idx)}
+                          aria-label={
+                            media.kind === "video"
+                              ? "Xem video giới thiệu"
+                              : `Xem ảnh ${idx + 1}`
+                          }
+                          className={`vault-surface relative aspect-[16/10] overflow-hidden rounded-lg border transition ${
+                            isActiveThumb
+                              ? "border-[var(--accent-primary)]"
+                              : "border-white/10 opacity-70 hover:opacity-100"
+                          }`}
+                        >
+                          {isActiveThumb && (
+                            <GlidingPillIndicator
+                              layoutId={`${quickViewPillId}-thumb`}
+                              className="pointer-events-none absolute inset-0 z-10 rounded-lg ring-2 ring-inset ring-[var(--accent-primary)]"
+                            />
+                          )}
+                          {media.kind === "video" ? (
+                            <span className="flex h-full w-full flex-col items-center justify-center gap-1 bg-zinc-900 text-[var(--accent-text)]">
+                              <Play className="h-3.5 w-3.5 fill-current text-[var(--accent-primary)]" aria-hidden="true" />
+                              <span className="font-mono text-[10px]">Video</span>
+                            </span>
+                          ) : (
+                            <Image
+                              src={media.url}
+                              alt=""
+                              fill
+                              sizes="96px"
+                              className="object-cover"
+                            />
+                          )}
+                        </button>
+                      );
+                    })}
                   </div>
                 )}
               </div>
@@ -390,13 +401,13 @@ export function ProductQuickViewButton({
                       "Sản phẩm số chính hãng, giao tự động và lưu giữ hóa đơn trọn đời."}
                   </p>
 
-                  <div className="rounded-xl border border-white/10 bg-[var(--bg-primary)] p-3.5">
+                  <div className="vault-surface rounded-xl border border-white/10 bg-[var(--bg-primary)] p-3.5">
                     <div className="flex flex-wrap items-baseline gap-2.5">
                       <span className="font-mono text-2xl font-bold text-white tabular-nums">
                         {priceInfo.unitPrice.toLocaleString("vi-VN")} ₫
                       </span>
                       {strikePrice && (
-                        <span className="font-mono text-xs text-zinc-500 line-through tabular-nums">
+                        <span className="font-mono text-xs text-zinc-400 line-through tabular-nums">
                           {strikePrice.toLocaleString("vi-VN")} ₫
                         </span>
                       )}
@@ -440,7 +451,7 @@ export function ProductQuickViewButton({
                         )}
                       </div>
                     )}
-                    <dl className="grid grid-cols-2 gap-2 rounded-xl border border-white/[0.08] bg-[var(--bg-primary)]/80 p-3 text-[11px]">
+                    <dl className="vault-surface grid grid-cols-2 gap-2 rounded-xl border border-white/[0.08] bg-[var(--bg-primary)]/80 p-3 text-[11px]">
                       <div>
                         <dt className="text-zinc-400">Hình thức cấp</dt>
                         <dd className="mt-0.5 truncate font-medium text-zinc-100">
@@ -501,14 +512,17 @@ export function ProductQuickViewButton({
                   <Link
                     href={`/store/${product.slug}`}
                     onClick={closeModal}
-                    className="inline-flex h-10 flex-1 items-center justify-center gap-1.5 rounded-xl bg-[var(--accent-solid)] px-4 text-xs font-semibold text-white transition hover:opacity-95"
+                    className="group/cta inline-flex h-10 flex-1 items-center justify-center gap-1.5 rounded-xl bg-[var(--accent-solid)] px-4 text-xs font-semibold text-white transition hover:brightness-110"
                   >
                     <span>
                       {hasVariantGroup
                         ? "Chọn gói & Mua ngay"
                         : "Xem chi tiết & Mua ngay"}
                     </span>
-                    <ArrowUpRight className="h-4 w-4" aria-hidden="true" />
+                    <ArrowUpRight
+                      className="h-4 w-4 transition-transform duration-200 group-hover/cta:translate-x-0.5 group-hover/cta:-translate-y-0.5 motion-reduce:transition-none"
+                      aria-hidden="true"
+                    />
                   </Link>
                 </div>
               </div>

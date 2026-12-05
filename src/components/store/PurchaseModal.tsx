@@ -109,7 +109,7 @@ export function VolumeTierQuickSelect({
   };
 
   return (
-    <div className="space-y-2 rounded-xl border border-[var(--accent-primary)]/25 bg-[var(--bg-primary)] p-3 text-xs">
+    <div className="vault-surface space-y-2 rounded-xl border border-[var(--accent-primary)]/25 bg-[var(--bg-primary)] p-3 text-xs">
       <div className="flex items-center justify-between gap-2">
         <p className="inline-flex items-center gap-1.5 font-semibold text-[var(--accent-text)]">
           <Tag
@@ -692,7 +692,7 @@ export function PurchaseModal({
             aria-labelledby={titleId}
             aria-describedby={descriptionId}
             tabIndex={-1}
-            className="scroll-panel max-h-[90dvh] w-full max-w-md rounded-2xl border border-white/15 bg-[var(--bg-secondary)] p-5 text-[var(--text-primary)] shadow-2xl outline-none sm:p-6"
+            className="vault-card scroll-panel max-h-[90dvh] w-full max-w-md rounded-2xl border border-[var(--border-specular,rgba(255,255,255,0.16))] bg-[var(--bg-secondary)] p-5 text-[var(--text-primary)] shadow-2xl outline-none sm:p-6"
           >
             <div className="flex items-start justify-between gap-3 border-b border-white/10 pb-4">
               <div>
@@ -729,7 +729,7 @@ export function PurchaseModal({
                 onClick={closeModal}
                 disabled={isPending}
                 aria-label="Đóng hộp thoại mua hàng"
-                className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border border-white/10 bg-[var(--bg-primary)] text-zinc-300 transition-colors hover:border-white/25 hover:text-white sm:h-9 sm:w-9 disabled:opacity-50"
+                className="vault-surface inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border border-white/10 bg-[var(--bg-primary)] text-zinc-300 transition-colors hover:border-white/25 hover:text-white sm:h-9 sm:w-9 disabled:opacity-50"
               >
                 <X className="h-4 w-4" aria-hidden="true" />
               </button>
@@ -749,7 +749,7 @@ export function PurchaseModal({
                 </div>
               )}
 
-              <div className="space-y-2 rounded-xl border border-white/10 bg-[var(--bg-primary)] p-3.5">
+              <div className="vault-surface space-y-2 rounded-xl border border-white/10 bg-[var(--bg-primary)] p-3.5">
                 <p className="text-sm font-semibold text-[var(--text-primary)]">
                   {productName}
                 </p>
@@ -774,7 +774,7 @@ export function PurchaseModal({
                 </div>
               </div>
 
-              <div className="rounded-xl border border-white/10 bg-[var(--bg-primary)] p-3.5">
+              <div className="vault-surface rounded-xl border border-white/10 bg-[var(--bg-primary)] p-3.5">
                 <div className="flex items-center justify-between gap-3">
                   <div>
                     <span className="block text-xs font-medium text-zinc-200">
@@ -972,12 +972,12 @@ export function PurchaseModal({
                     value={customerNote}
                     onChange={(e) => setCustomerNote(e.target.value)}
                     placeholder="Nhập UID, tên nhân vật, link hoặc thông tin bạn muốn gửi kèm..."
-                    className="w-full rounded-xl border border-white/10 bg-[var(--bg-primary)] px-3 py-2 text-xs text-[var(--text-primary)] placeholder:text-zinc-500 disabled:opacity-60"
+                    className="vault-surface w-full rounded-xl border border-white/10 bg-[var(--bg-primary)] px-3 py-2 text-xs text-[var(--text-primary)] placeholder:text-zinc-500 disabled:opacity-60"
                   />
                 </div>
               )}
 
-              <div className="space-y-2.5 rounded-xl border border-white/10 bg-[var(--bg-primary)] p-3.5">
+              <div className="vault-surface space-y-2.5 rounded-xl border border-white/10 bg-[var(--bg-primary)] p-3.5">
                 <div className="flex items-center justify-between gap-2">
                   <label
                     htmlFor={couponInputId}
@@ -1101,7 +1101,7 @@ export function PurchaseModal({
                 )}
               </div>
 
-              <div className="space-y-2 rounded-xl border border-white/10 bg-[var(--bg-primary)] p-3.5 text-xs">
+              <div className="vault-surface space-y-2 rounded-xl border border-white/10 bg-[var(--bg-primary)] p-3.5 text-xs">
                 {discountAmount > 0 && appliedCoupon && (
                   <>
                     <div className="flex items-center justify-between">
@@ -1214,7 +1214,7 @@ export function PurchaseModal({
 
                     <Link
                       href={`/deposit?amount=${roundedDepositAmount}`}
-                      className="inline-flex min-h-10 w-full items-center justify-center gap-2 rounded-xl border border-white/12 bg-[var(--bg-primary)] px-4 py-2 text-xs font-semibold text-zinc-200 transition hover:border-[var(--accent-primary)]/50 hover:text-white"
+                      className="vault-surface inline-flex min-h-10 w-full items-center justify-center gap-2 rounded-xl border border-white/12 bg-[var(--bg-primary)] px-4 py-2 text-xs font-semibold text-zinc-200 transition hover:border-[var(--accent-primary)]/50 hover:text-white tabular-nums"
                     >
                       <Wallet
                         className="h-4 w-4 text-[var(--accent-text)]"
@@ -1246,7 +1246,7 @@ export function PurchaseModal({
                   type="button"
                   onClick={closeModal}
                   disabled={isPending}
-                  className="inline-flex min-h-11 items-center justify-center rounded-xl border border-white/10 bg-[var(--bg-primary)] px-4 py-2 text-xs font-medium text-zinc-300 transition-colors hover:border-white/25 hover:text-white disabled:cursor-not-allowed disabled:opacity-50"
+                  className="vault-surface inline-flex min-h-11 items-center justify-center rounded-xl border border-white/10 bg-[var(--bg-primary)] px-4 py-2 text-xs font-medium text-zinc-300 transition-colors hover:border-white/25 hover:text-white disabled:cursor-not-allowed disabled:opacity-50"
                 >
                   Hủy
                 </button>

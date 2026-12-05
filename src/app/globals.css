@@ -3,6 +3,10 @@
 :root {
   --bg-primary: #09090B;
   --bg-secondary: #121217;
+  --surface-elevated: #1A1A22;
+  --surface-inset: #0B0B0F;
+  --border-subtle: rgba(255, 255, 255, 0.08);
+  --border-specular: rgba(139, 92, 246, 0.36);
   --accent-primary: #8B5CF6;
   --accent-solid: #7C3AED;
   --accent-text: #A78BFA;
@@ -15,12 +19,18 @@
   html {
     --accent-solid: color-mix(in oklch, var(--accent-primary) 86%, black);
     --accent-text: color-mix(in oklch, var(--accent-primary) 78%, white);
+    --surface-elevated: color-mix(in oklch, var(--bg-secondary) 92%, white);
+    --surface-inset: color-mix(in oklch, var(--bg-primary) 84%, var(--bg-secondary));
+    --border-subtle: rgba(255, 255, 255, 0.08);
+    --border-specular: color-mix(in oklch, var(--accent-primary) 42%, rgba(255, 255, 255, 0.18));
   }
 }
 
 @theme inline {
   --color-background: var(--bg-primary);
   --color-surface: var(--bg-secondary);
+  --color-surface-elevated: var(--surface-elevated);
+  --color-surface-inset: var(--surface-inset);
   --color-accent: var(--accent-primary);
   --color-accent-secondary: var(--accent-secondary);
   --color-foreground: var(--text-primary);
@@ -100,34 +110,146 @@ blockquote,
   white-space: nowrap !important;
 }
 
-/* Subtle precision grid backdrop for commercial storefronts */
+@layer components {
+  .vault-card {
+    background-color: var(--bg-secondary);
+    border: 1px solid var(--border-subtle);
+  }
+
+  .vault-surface {
+    background-color: var(--surface-inset);
+    border-color: var(--border-subtle);
+  }
+}
+
+/* Subtle precision grid backdrop with masked edge fade (focus-outline safe) */
 .commercial-grid-bg {
+  position: relative;
+}
+
+.commercial-grid-bg::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
   background-image:
-    linear-gradient(to right, rgba(255, 255, 255, 0.024) 1px, transparent 1px),
-    linear-gradient(to bottom, rgba(255, 255, 255, 0.024) 1px, transparent 1px);
+    linear-gradient(to right, rgba(255, 255, 255, 0.026) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(255, 255, 255, 0.026) 1px, transparent 1px);
   background-size: 32px 32px;
+  -webkit-mask-image: radial-gradient(ellipse 85% 75% at 50% 32%, #000 38%, transparent 100%);
+  mask-image: radial-gradient(ellipse 85% 75% at 50% 32%, #000 38%, transparent 100%);
 }
 
-/* Crisp border elevation on hover */
+/* Precision Obsidian Digital Vault specular elevation & cursor spotlight */
+.vault-card,
 .commercial-card-glow {
-  transition: border-color 180ms ease, box-shadow 180ms ease, transform 180ms ease;
+  box-shadow:
+    inset 0 1px 0 0 rgba(255, 255, 255, 0.08),
+    0 12px 28px -16px rgba(0, 0, 0, 0.72);
+  transition:
+    border-color 180ms ease,
+    box-shadow 200ms ease,
+    transform 200ms cubic-bezier(0.22, 1, 0.36, 1),
+    background-color 180ms ease;
 }
 
+.vault-card:hover,
 .commercial-card-glow:hover {
-  border-color: color-mix(in srgb, var(--accent-primary) 38%, rgba(255, 255, 255, 0.14));
-  box-shadow: 0 10px 24px -14px rgba(0, 0, 0, 0.8);
+  border-color: var(--border-specular);
+  box-shadow:
+    inset 0 1px 0 0 rgba(255, 255, 255, 0.13),
+    0 18px 36px -16px rgba(0, 0, 0, 0.84);
 }
 
-/* Modal dialog scroll containment and backdrop */
+details.vault-card[open] {
+  border-color: var(--border-specular);
+}
+
+.vault-surface {
+  box-shadow: inset 0 1px 0 0 rgba(255, 255, 255, 0.045);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  [data-spotlight="true"]:hover {
+    background-image: radial-gradient(
+      380px circle at var(--spot-x, 50%) var(--spot-y, 0%),
+      color-mix(in srgb, var(--accent-primary) 11%, transparent),
+      transparent 70%
+    );
+  }
+}
+
+/* Marquee non-focusable wrapper soft horizontal fade */
+.marquee-edge-fade {
+  -webkit-mask-image: linear-gradient(
+    90deg,
+    transparent 0%,
+    #000 32px,
+    #000 calc(100% - 32px),
+    transparent 100%
+  );
+  mask-image: linear-gradient(
+    90deg,
+    transparent 0%,
+    #000 32px,
+    #000 calc(100% - 32px),
+    transparent 100%
+  );
+}
+
+/* Baseline top-layer modal <dialog> & ::backdrop discrete transitions */
+dialog,
 dialog:modal {
   overscroll-behavior: contain;
 }
 
-dialog::backdrop {
+dialog:modal {
+  opacity: 0;
+  transition-property: opacity, transform, display, overlay;
+  transition-duration: 0.22s;
+  transition-timing-function: cubic-bezier(0.22, 1, 0.36, 1);
+  transition-behavior: allow-discrete;
+}
+
+dialog:modal[open] {
+  opacity: 1;
+}
+
+@starting-style {
+  dialog:modal[open] {
+    opacity: 0;
+  }
+}
+
+dialog::backdrop,
+dialog:modal::backdrop {
   overflow: hidden;
   overscroll-behavior: contain;
-  background-color: rgba(3, 4, 8, 0.72);
+  background-color: rgba(3, 4, 8, 0);
   backdrop-filter: blur(6px);
+  transition-property: background-color, backdrop-filter, display, overlay;
+  transition-duration: 0.22s;
+  transition-timing-function: cubic-bezier(0.22, 1, 0.36, 1);
+  transition-behavior: allow-discrete;
+}
+
+dialog[open]::backdrop,
+dialog:modal[open]::backdrop {
+  background-color: rgba(3, 4, 8, 0.74);
+}
+
+@starting-style {
+  dialog[open]::backdrop,
+  dialog:modal[open]::backdrop {
+    background-color: rgba(3, 4, 8, 0);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  dialog:modal,
+  dialog:modal::backdrop {
+    transition-duration: 0.08s;
+  }
 }
 
 .cv-section {
@@ -143,6 +265,21 @@ dialog::backdrop {
 @media (prefers-reduced-motion: no-preference) {
   button:not(:disabled):active {
     scale: 0.98;
+  }
+
+  dialog:modal {
+    transform: scale(0.96) translateY(6px);
+  }
+
+  dialog:modal[open] {
+    transform: scale(1) translateY(0);
+  }
+
+  @starting-style {
+    dialog:modal[open] {
+      opacity: 0;
+      transform: scale(0.96) translateY(6px);
+    }
   }
 
   details::details-content {
@@ -222,17 +359,17 @@ dialog::backdrop {
     .home-scroll-entry {
       animation: homeScrollEntryReveal linear both;
       animation-timeline: view();
-      animation-range: entry 0% entry 28%;
+      animation-range: entry 0% entry 26%;
     }
 
     @keyframes homeScrollEntryReveal {
       from {
-        opacity: 0.72;
-        transform: translate3d(0, 14px, 0);
+        opacity: 0.84;
+        transform: translate3d(0, 18px, 0) scale(0.992);
       }
       to {
         opacity: 1;
-        transform: translate3d(0, 0, 0);
+        transform: translate3d(0, 0, 0) scale(1);
       }
     }
   }

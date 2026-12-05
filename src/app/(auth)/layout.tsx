@@ -12,18 +12,22 @@ export const metadata: Metadata = {
 
 export default function AuthLayout({ children }: { children: ReactNode }) {
   return (
-    <div className="relative flex min-h-dvh flex-col items-center justify-center overflow-hidden bg-[#09090B] px-4 py-12 text-[#FAFAFA]">
+    <div className="commercial-grid-bg relative flex min-h-dvh flex-col items-center justify-center overflow-hidden bg-[var(--bg-primary)] px-4 py-12 text-[var(--text-primary)]">
       <div
         aria-hidden="true"
-        className="pointer-events-none absolute inset-0 bg-[radial-gradient(circle_at_top,rgba(139,92,246,0.10),transparent_52%)]"
+        className="pointer-events-none absolute inset-0"
+        style={{
+          backgroundImage:
+            "radial-gradient(ellipse 68% 44% at 50% 0%, color-mix(in srgb, var(--accent-primary) 16%, transparent), transparent 72%), radial-gradient(circle at 82% 18%, color-mix(in srgb, var(--accent-secondary) 10%, transparent), transparent 55%)",
+        }}
       />
       <div className="relative z-10 w-full max-w-md space-y-6">
         <div className="flex flex-col items-center text-center">
           <Link
             href="/"
-            className="inline-flex items-center gap-2 rounded-full border border-white/[0.1] bg-[#121217] px-4 py-1.5 text-sm font-semibold tracking-wide text-[#FAFAFA] transition hover:border-[#8B5CF6]/50"
+            className="inline-flex items-center gap-2 rounded-full border border-[var(--border-subtle)] bg-[var(--bg-secondary)]/90 px-4 py-1.5 text-sm font-semibold tracking-wide text-[var(--text-primary)] shadow-[inset_0_1px_0_0_rgba(255,255,255,0.08)] backdrop-blur-md transition hover:border-[var(--border-specular)]"
           >
-            <ShieldCheck className="h-4 w-4 text-[#8B5CF6]" />
+            <ShieldCheck className="h-4 w-4 text-[var(--accent-text)]" aria-hidden="true" />
             <span>HLoi Mods</span>
           </Link>
         </div>
@@ -31,14 +35,18 @@ export default function AuthLayout({ children }: { children: ReactNode }) {
         <main
           id="main-content"
           tabIndex={-1}
-          className="rounded-2xl border border-white/[0.08] bg-[#121217] p-6 shadow-2xl shadow-black/50 outline-none sm:p-8"
+          className="vault-card relative overflow-hidden rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-secondary)]/92 p-6 outline-none backdrop-blur-xl sm:p-8"
         >
+          <div
+            aria-hidden="true"
+            className="pointer-events-none absolute inset-x-8 top-0 h-px bg-gradient-to-r from-transparent via-[var(--accent-primary)]/45 to-transparent"
+          />
           {children}
         </main>
 
         <p className="text-center text-xs text-zinc-400">
           Kết nối bảo mật · Mã hóa thông tin tài khoản ·{" "}
-          <Link href="/" className="text-zinc-200 underline-offset-4 hover:underline">
+          <Link href="/" className="text-zinc-200 underline-offset-4 transition-colors hover:text-white hover:underline">
             Về trang chủ
           </Link>
         </p>

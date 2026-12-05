@@ -119,13 +119,19 @@ export function StickyMobileBuyBar({
       primaryBtn.click();
       return;
     }
-    container?.scrollIntoView({ behavior: "smooth", block: "center" });
+    const prefersReduced =
+      typeof window !== "undefined" &&
+      window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
+    container?.scrollIntoView({
+      behavior: prefersReduced ? "auto" : "smooth",
+      block: "center",
+    });
   };
 
   return (
     <div
       data-testid="sticky-mobile-buy-bar"
-      className="fixed inset-x-0 bottom-0 z-30 border-t border-white/15 bg-[var(--bg-secondary)]/95 px-3.5 py-2.5 pb-[calc(0.625rem+env(safe-area-inset-bottom))] shadow-2xl backdrop-blur-md print:hidden sm:hidden"
+      className="fixed inset-x-0 bottom-0 z-30 border-t border-[var(--border-specular,rgba(255,255,255,0.16))] bg-[var(--bg-secondary)]/92 px-3.5 py-2.5 pb-[calc(0.625rem+env(safe-area-inset-bottom))] shadow-[0_-12px_32px_rgba(0,0,0,0.68),inset_0_1px_0_0_rgba(255,255,255,0.08)] backdrop-blur-xl print:hidden sm:hidden"
     >
       <div className="mx-auto flex max-w-lg items-center justify-between gap-3">
         <div className="min-w-0 flex-1">

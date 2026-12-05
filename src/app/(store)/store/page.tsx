@@ -264,19 +264,27 @@ async function StoreCatalogContent({
   );
 
   const headerBlock = (
-    <div className="flex flex-wrap items-center justify-between gap-4 border-b border-white/[0.08] pb-5">
-      <div className="flex items-center gap-3">
-        <div className="flex h-10 w-10 items-center justify-center rounded-xl border border-[var(--accent-primary)]/30 bg-[var(--accent-primary)]/12">
-          <Store className="h-5 w-5 text-[var(--accent-text)]" aria-hidden="true" />
+    <div className="vault-card commercial-grid-bg relative overflow-hidden rounded-2xl border border-[var(--border-subtle,rgba(255,255,255,0.08))] bg-[var(--bg-secondary)] px-5 py-5 sm:px-6">
+      <div className="relative z-10 flex flex-wrap items-center justify-between gap-4">
+        <div className="flex items-center gap-3.5">
+          <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border border-[var(--accent-primary)]/35 bg-[var(--accent-primary)]/12 shadow-[inset_0_1px_0_0_rgba(255,255,255,0.12)]">
+            <Store className="h-5 w-5 text-[var(--accent-text)]" aria-hidden="true" />
+          </div>
+          <div className="space-y-0.5">
+            <h1 className="text-2xl font-bold tracking-tight text-[var(--text-primary)]">
+              {storeTitle}
+            </h1>
+            {storeSubtitle && (
+              <p className="text-xs leading-relaxed text-zinc-400">{storeSubtitle}</p>
+            )}
+          </div>
         </div>
-        <div>
-          <h1 className="text-2xl font-bold tracking-tight text-[var(--text-primary)]">
-            {storeTitle}
-          </h1>
-          {storeSubtitle && (
-            <p className="text-xs text-zinc-400">{storeSubtitle}</p>
-          )}
-        </div>
+
+        {activeCategoryName && (
+          <span className="inline-flex items-center rounded-full border border-[var(--accent-primary)]/35 bg-[var(--accent-primary)]/12 px-3 py-1 font-mono text-xs font-semibold text-[var(--accent-text)]">
+            {activeCategoryName}
+          </span>
+        )}
       </div>
     </div>
   );
@@ -502,28 +510,30 @@ export default async function StoreCatalogPage({
               items={[{ label: "Trang chủ", href: "/" }, { label: "Cửa hàng" }]}
               includeJsonLd={false}
             />
-            <div className="flex flex-wrap items-center justify-between gap-4 border-b border-white/[0.08] pb-5">
-              <div className="flex items-center gap-3">
-                <div className="flex h-10 w-10 items-center justify-center rounded-xl border border-[var(--accent-primary)]/30 bg-[var(--accent-primary)]/12">
-                  <Store className="h-5 w-5 text-[var(--accent-text)]" aria-hidden="true" />
-                </div>
-                <div>
-                  <h1 className="text-2xl font-bold tracking-tight text-[var(--text-primary)]">
-                    {store_title}
-                  </h1>
-                  {store_subtitle && (
-                    <p className="text-xs text-zinc-400">{store_subtitle}</p>
-                  )}
+            <div className="vault-card commercial-grid-bg relative overflow-hidden rounded-2xl border border-[var(--border-subtle,rgba(255,255,255,0.08))] bg-[var(--bg-secondary)] px-5 py-5 sm:px-6">
+              <div className="relative z-10 flex flex-wrap items-center justify-between gap-4">
+                <div className="flex items-center gap-3.5">
+                  <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border border-[var(--accent-primary)]/35 bg-[var(--accent-primary)]/12 shadow-[inset_0_1px_0_0_rgba(255,255,255,0.12)]">
+                    <Store className="h-5 w-5 text-[var(--accent-text)]" aria-hidden="true" />
+                  </div>
+                  <div className="space-y-0.5">
+                    <h1 className="text-2xl font-bold tracking-tight text-[var(--text-primary)]">
+                      {store_title}
+                    </h1>
+                    {store_subtitle && (
+                      <p className="text-xs leading-relaxed text-zinc-400">{store_subtitle}</p>
+                    )}
+                  </div>
                 </div>
               </div>
             </div>
             <div className="grid min-h-[620px] gap-6 lg:grid-cols-[260px_minmax(0,1fr)] lg:gap-8">
-              <div className="hidden h-96 animate-pulse rounded-2xl border border-white/[0.08] bg-[var(--bg-secondary)] lg:block" />
+              <div className="vault-card hidden h-96 animate-pulse rounded-2xl border border-[var(--border-subtle,rgba(255,255,255,0.08))] bg-[var(--bg-secondary)] lg:block" />
               <div className="grid content-start gap-5 sm:grid-cols-2 xl:grid-cols-3">
                 {[0, 1, 2, 3, 4, 5].map((idx) => (
                   <div
                     key={idx}
-                    className={`h-80 animate-pulse rounded-2xl border border-white/[0.08] bg-[var(--bg-secondary)] ${
+                    className={`vault-card h-80 animate-pulse rounded-2xl border border-[var(--border-subtle,rgba(255,255,255,0.08))] bg-[var(--bg-secondary)] ${
                       idx >= 4
                         ? "hidden xl:block"
                         : idx >= 2

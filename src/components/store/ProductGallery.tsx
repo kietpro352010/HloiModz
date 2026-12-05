@@ -90,25 +90,41 @@ export function ProductGallery({
 
   return (
     <div className="space-y-3">
-      <div className="group relative aspect-[16/10] w-full overflow-hidden rounded-2xl border border-white/10 bg-[var(--bg-secondary)]">
+      <div className="vault-card group relative aspect-[16/10] w-full overflow-hidden rounded-2xl border border-[var(--border-subtle,rgba(255,255,255,0.1))] bg-[var(--bg-secondary)]">
         {activeItem ? (
           <>
             {activeItem.kind === "video" ? (
-              <div className="relative h-full w-full bg-black">
-                <video
-                  key={activeItem.url}
-                  src={activeItem.url}
-                  controls
-                  playsInline
-                  preload="metadata"
-                  aria-label={`${productName} — video xem trước`}
-                  className="h-full w-full object-contain"
-                />
-                <span className="pointer-events-none absolute top-3 left-3 z-10 inline-flex items-center gap-1 rounded-full border border-white/15 bg-zinc-950/80 px-2.5 py-0.5 text-[11px] font-semibold text-[var(--accent-text)] backdrop-blur-md">
-                  <Video className="h-3 w-3 text-[var(--accent-primary)]" aria-hidden="true" />
-                  <span>Video xem trước</span>
-                </span>
-              </div>
+              <AnimatePresence mode="popLayout" initial={false}>
+                <motion.div
+                  key={`vid-${safeIndex}-${activeItem.url}`}
+                  initial={
+                    shouldReduceMotion
+                      ? { opacity: 0 }
+                      : { opacity: 0, filter: "blur(5px)" }
+                  }
+                  animate={{ opacity: 1, filter: "blur(0px)" }}
+                  exit={
+                    shouldReduceMotion
+                      ? { opacity: 0 }
+                      : { opacity: 0, filter: "blur(4px)" }
+                  }
+                  transition={MOTION_SPRINGS.pop}
+                  className="relative h-full w-full bg-black"
+                >
+                  <video
+                    src={activeItem.url}
+                    controls
+                    playsInline
+                    preload="metadata"
+                    aria-label={`${productName} — video xem trước`}
+                    className="h-full w-full object-contain"
+                  />
+                  <span className="pointer-events-none absolute top-3 left-3 z-10 inline-flex items-center gap-1 rounded-full border border-white/15 bg-zinc-950/80 px-2.5 py-0.5 text-[11px] font-semibold text-[var(--accent-text)] backdrop-blur-md">
+                    <Video className="h-3 w-3 text-[var(--accent-primary)]" aria-hidden="true" />
+                    <span>Video xem trước</span>
+                  </span>
+                </motion.div>
+              </AnimatePresence>
             ) : (
               <button
                 type="button"
@@ -118,7 +134,7 @@ export function ProductGallery({
               >
                 <AnimatePresence mode="popLayout" initial={false}>
                   <motion.div
-                    key={activeItem.url}
+                    key={`img-${safeIndex}-${activeItem.url}`}
                     initial={
                       shouldReduceMotion
                         ? { opacity: 0 }
@@ -139,7 +155,11 @@ export function ProductGallery({
                       fill
                       priority={safeIndex === 0}
                       sizes="(max-width: 1024px) 100vw, 50vw"
-                      className="object-cover transition-transform duration-300 group-hover:scale-[1.02]"
+                      className="object-cover transition-transform duration-300 group-hover:scale-[1.02] motion-reduce:transition-none motion-reduce:group-hover:scale-100"
+                    />
+                    <span
+                      aria-hidden="true"
+                      className="pointer-events-none absolute inset-x-0 bottom-0 h-16 bg-gradient-to-t from-black/55 via-transparent to-transparent"
                     />
                   </motion.div>
                 </AnimatePresence>
@@ -230,9 +250,9 @@ export function ProductGallery({
                       : `Xem ảnh ${index + 1} của ${productName}`
                   }
                   onClick={() => setSelectedIndex(index)}
-                  className={`relative aspect-[16/10] overflow-hidden rounded-xl border bg-[var(--bg-secondary)] transition-all ${
+                  className={`vault-surface relative aspect-[16/10] overflow-hidden rounded-xl border bg-[var(--bg-secondary)] transition-all ${
                     isActive
-                      ? "border-[var(--accent-primary)]"
+                      ? "border-[var(--accent-primary)] shadow-[0_0_16px_-6px_var(--accent-primary)]"
                       : "border-white/10 opacity-75 hover:border-white/30 hover:opacity-100"
                   }`}
                 >
@@ -273,7 +293,7 @@ export function ProductGallery({
             closeLightbox();
           }
         }}
-        className="m-auto w-[min(96vw,1080px)] max-w-none overflow-hidden rounded-2xl border border-white/15 bg-zinc-950 p-0 text-zinc-100 shadow-2xl backdrop:bg-black/85 backdrop:backdrop-blur-sm"
+        className="vault-card m-auto w-[min(96vw,1080px)] max-w-none overflow-hidden rounded-2xl border border-white/15 bg-zinc-950 p-0 text-zinc-100 shadow-2xl backdrop:bg-black/85 backdrop:backdrop-blur-sm"
       >
         {lightboxOpen && activeItem && (
           <div className="flex flex-col">

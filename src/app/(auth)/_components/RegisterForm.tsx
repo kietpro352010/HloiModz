@@ -7,6 +7,7 @@ import {
   AtSign,
   CheckCircle2,
   Lock,
+  ShieldCheck,
 } from "lucide-react";
 import Link from "next/link";
 import { usePathname, useSearchParams } from "next/navigation";
@@ -94,7 +95,7 @@ export function RegisterForm() {
   return (
     <div className="min-h-[560px] space-y-6">
       <div className="space-y-1.5 text-center">
-        <h1 className="text-2xl font-bold tracking-tight text-[#FAFAFA]">
+        <h1 className="text-2xl font-bold tracking-tight text-[var(--text-primary)]">
           Tạo tài khoản mới
         </h1>
         <p className="text-sm text-zinc-400">
@@ -130,14 +131,14 @@ export function RegisterForm() {
           >
             Tên đăng nhập
           </label>
-          <div className="relative">
-            <AtSign className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-zinc-400" />
+          <div className="group relative">
+            <AtSign className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-zinc-400 transition-colors group-focus-within:text-[var(--accent-text)]" />
             <input
               id="register-username"
               type="text"
               autoComplete="username"
               placeholder="VD: hloi_user01 (chữ thường, số, _)"
-              className="w-full rounded-xl border border-white/[0.1] bg-[#09090B] py-2.5 pl-10 pr-3.5 text-sm text-[#FAFAFA] placeholder:text-zinc-500 focus:border-[#8B5CF6] focus:outline-none focus:ring-1 focus:ring-[#8B5CF6]"
+              className="vault-surface w-full rounded-xl border border-[var(--border-subtle)] bg-[var(--surface-inset)] py-2.5 pl-10 pr-3.5 text-sm text-[var(--text-primary)] placeholder:text-zinc-500 transition-[border-color,box-shadow,background-color] duration-150 focus:border-[var(--accent-primary)] focus:bg-[var(--bg-primary)] focus:outline-none focus:ring-2 focus:ring-[var(--accent-primary)]/25"
               {...register("username")}
             />
           </div>
@@ -153,14 +154,14 @@ export function RegisterForm() {
           >
             Mật khẩu
           </label>
-          <div className="relative">
-            <Lock className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-zinc-400" />
+          <div className="group relative">
+            <Lock className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-zinc-400 transition-colors group-focus-within:text-[var(--accent-text)]" />
             <input
               id="register-password"
               type="password"
               autoComplete="new-password"
               placeholder="Trên 6 ký tự, gồm ít nhất 1 chữ và 1 số"
-              className="w-full rounded-xl border border-white/[0.1] bg-[#09090B] py-2.5 pl-10 pr-3.5 text-sm text-[#FAFAFA] placeholder:text-zinc-500 focus:border-[#8B5CF6] focus:outline-none focus:ring-1 focus:ring-[#8B5CF6]"
+              className="vault-surface w-full rounded-xl border border-[var(--border-subtle)] bg-[var(--surface-inset)] py-2.5 pl-10 pr-3.5 text-sm text-[var(--text-primary)] placeholder:text-zinc-500 transition-[border-color,box-shadow,background-color] duration-150 focus:border-[var(--accent-primary)] focus:bg-[var(--bg-primary)] focus:outline-none focus:ring-2 focus:ring-[var(--accent-primary)]/25"
               {...register("password")}
             />
           </div>
@@ -176,14 +177,14 @@ export function RegisterForm() {
           >
             Xác nhận mật khẩu
           </label>
-          <div className="relative">
-            <Lock className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-zinc-400" />
+          <div className="group relative">
+            <Lock className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-zinc-400 transition-colors group-focus-within:text-[var(--accent-text)]" />
             <input
               id="register-confirm-password"
               type="password"
               autoComplete="new-password"
               placeholder="Nhập lại mật khẩu"
-              className="w-full rounded-xl border border-white/[0.1] bg-[#09090B] py-2.5 pl-10 pr-3.5 text-sm text-[#FAFAFA] placeholder:text-zinc-500 focus:border-[#8B5CF6] focus:outline-none focus:ring-1 focus:ring-[#8B5CF6]"
+              className="vault-surface w-full rounded-xl border border-[var(--border-subtle)] bg-[var(--surface-inset)] py-2.5 pl-10 pr-3.5 text-sm text-[var(--text-primary)] placeholder:text-zinc-500 transition-[border-color,box-shadow,background-color] duration-150 focus:border-[var(--accent-primary)] focus:bg-[var(--bg-primary)] focus:outline-none focus:ring-2 focus:ring-[var(--accent-primary)]/25"
               {...register("confirmPassword")}
             />
           </div>
@@ -202,22 +203,29 @@ export function RegisterForm() {
         <button
           type="submit"
           disabled={isPending}
-          className="inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-xl bg-[var(--accent-solid)] px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-violet-500 disabled:cursor-not-allowed disabled:opacity-60"
+          className="group inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-xl border border-white/10 bg-[var(--accent-solid)] px-4 py-2.5 text-sm font-semibold text-white shadow-[inset_0_1px_0_0_rgba(255,255,255,0.18),0_8px_20px_-8px_rgba(0,0,0,0.65)] transition hover:brightness-110 disabled:cursor-not-allowed disabled:opacity-60"
         >
           <span>{isPending ? "Đang tạo tài khoản..." : "Đăng ký"}</span>
-          <ArrowRight className="h-4 w-4" aria-hidden="true" />
+          <ArrowRight className="h-4 w-4 transition-transform group-hover:translate-x-0.5" aria-hidden="true" />
         </button>
       </form>
 
-      <p className="text-center text-sm text-zinc-400">
-        Đã có tài khoản?{" "}
-        <Link
-          href={loginHref}
-          className="font-medium text-[var(--accent-text)] hover:text-white"
-        >
-          Đăng nhập
-        </Link>
-      </p>
+      <div className="space-y-3 border-t border-[var(--border-subtle)] pt-4">
+        <div className="vault-surface flex items-center justify-center gap-2 rounded-xl border border-[var(--border-subtle)] px-3 py-2 text-xs text-zinc-400">
+          <ShieldCheck className="h-3.5 w-3.5 shrink-0 text-[var(--accent-text)]" aria-hidden="true" />
+          <span>Không yêu cầu email cá nhân · Mật khẩu băm bảo mật</span>
+        </div>
+
+        <p className="text-center text-sm text-zinc-400">
+          Đã có tài khoản?{" "}
+          <Link
+            href={loginHref}
+            className="font-medium text-[var(--accent-text)] transition-colors hover:text-white"
+          >
+            Đăng nhập
+          </Link>
+        </p>
+      </div>
     </div>
   );
 }

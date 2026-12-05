@@ -98,16 +98,16 @@ export function AnnouncementBar({
     <div
       role="region"
       aria-label="Thông báo cửa hàng"
-      className="relative z-40 border-b border-white/10 bg-[var(--bg-secondary)]/95 text-xs text-slate-200 print:hidden"
+      className="relative z-40 border-b border-[var(--border-subtle)] bg-[var(--bg-secondary)]/95 text-xs text-zinc-200 backdrop-blur-md print:hidden"
     >
       <div
         aria-hidden="true"
-        className="pointer-events-none absolute inset-0 bg-gradient-to-r from-[var(--accent-primary)]/12 via-transparent to-[var(--accent-secondary)]/12"
+        className="pointer-events-none absolute inset-0 bg-gradient-to-r from-[var(--accent-primary)]/12 via-transparent to-[var(--accent-secondary)]/10"
       />
       <div className="relative mx-auto flex max-w-6xl items-center justify-between gap-2 px-3 py-1 sm:gap-3 sm:px-6 sm:py-2">
-        <div className="flex min-w-0 flex-1 items-center gap-2 overflow-hidden pr-1 sm:gap-2.5 sm:justify-center sm:pr-0">
+        <div className="flex min-w-0 flex-1 items-center gap-1.5 overflow-hidden pr-1 sm:justify-center sm:gap-2.5 sm:pr-0">
           {trimmedBadge && (
-            <span className="hidden min-[360px]:inline-flex max-w-[9.5rem] shrink-0 items-center gap-1 overflow-hidden rounded-md border border-[var(--accent-primary)]/40 bg-[var(--accent-primary)]/20 px-2 py-0.5 font-mono text-[10px] font-semibold uppercase tracking-wider text-[var(--accent-text)] sm:max-w-none">
+            <span className="hidden min-[360px]:inline-flex max-w-[7.25rem] shrink-0 items-center gap-1 overflow-hidden rounded-md border border-[var(--accent-primary)]/35 bg-[var(--accent-primary)]/16 px-1.5 py-0.5 font-mono text-[10px] font-semibold uppercase tracking-wider text-[var(--accent-text)] shadow-[inset_0_1px_0_0_rgba(255,255,255,0.08)] sm:max-w-none sm:px-2">
               <Sparkles className="h-3 w-3 shrink-0 text-[var(--accent-text)]" aria-hidden="true" />
               <span className="truncate">{trimmedBadge}</span>
             </span>
@@ -119,7 +119,7 @@ export function AnnouncementBar({
                 href={safeHref}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="group inline-flex min-h-11 min-w-0 flex-1 items-center gap-1.5 overflow-hidden font-medium text-slate-100 transition-colors hover:text-white sm:min-h-0 sm:flex-initial"
+                className="group inline-flex min-h-11 min-w-0 flex-1 items-center gap-1.5 overflow-hidden font-medium text-zinc-100 transition-colors hover:text-white sm:min-h-0 sm:flex-initial"
               >
                 <span className="min-w-0 flex-1 truncate sm:flex-initial sm:whitespace-normal sm:text-center">{trimmedText}</span>
                 <ArrowRight
@@ -130,7 +130,7 @@ export function AnnouncementBar({
             ) : (
               <Link
                 href={safeHref}
-                className="group inline-flex min-h-11 min-w-0 flex-1 items-center gap-1.5 overflow-hidden font-medium text-slate-100 transition-colors hover:text-white sm:min-h-0 sm:flex-initial"
+                className="group inline-flex min-h-11 min-w-0 flex-1 items-center gap-1.5 overflow-hidden font-medium text-zinc-100 transition-colors hover:text-white sm:min-h-0 sm:flex-initial"
               >
                 <span className="min-w-0 flex-1 truncate sm:flex-initial sm:whitespace-normal sm:text-center">{trimmedText}</span>
                 <ArrowRight
@@ -140,7 +140,7 @@ export function AnnouncementBar({
               </Link>
             )
           ) : (
-            <p className="min-w-0 flex-1 truncate font-medium text-slate-100 sm:flex-initial">{trimmedText}</p>
+            <p className="min-w-0 flex-1 truncate font-medium text-zinc-100 sm:flex-initial">{trimmedText}</p>
           )}
         </div>
 
@@ -148,7 +148,7 @@ export function AnnouncementBar({
           type="button"
           onClick={handleDismiss}
           aria-label="Đóng thanh thông báo"
-          className="-mr-1.5 inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-lg text-slate-400 transition-colors hover:bg-white/10 hover:text-white sm:mr-0 sm:h-8 sm:w-8"
+          className="-mr-1.5 inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-lg text-zinc-400 transition-colors hover:bg-white/10 hover:text-white sm:mr-0 sm:h-8 sm:w-8"
         >
           <X className="h-4 w-4 sm:h-3.5 sm:w-3.5" aria-hidden="true" />
         </button>

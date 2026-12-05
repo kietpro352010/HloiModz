@@ -75,6 +75,7 @@ export function HomeLoopMarquee({
   const containerRef = useRef<HTMLDivElement | null>(null);
   const shouldReduceMotion = useShouldReduceMotion();
   const [isUserPaused, setIsUserPaused] = useState(false);
+  const [isPointerHovered, setIsPointerHovered] = useState(false);
   const [isInViewport, setIsInViewport] = useState(true);
 
   useEffect(() => {
@@ -93,7 +94,9 @@ export function HomeLoopMarquee({
     return () => observer.disconnect();
   }, []);
 
-  const isPaused = Boolean(shouldReduceMotion || isUserPaused || !isInViewport);
+  const isPaused = Boolean(
+    shouldReduceMotion || isUserPaused || isPointerHovered || !isInViewport
+  );
 
   const staticHighlights: TickerChip[] = [
     {
@@ -137,17 +140,19 @@ export function HomeLoopMarquee({
       ref={containerRef}
       aria-label="Bảng tin thịnh hành & tiện ích nổi bật"
       data-testid="home-loop-marquee"
-      className="relative border-b border-white/[0.08] bg-[var(--bg-secondary)]/85 py-2.5"
+      onPointerEnter={() => setIsPointerHovered(true)}
+      onPointerLeave={() => setIsPointerHovered(false)}
+      className="relative border-b border-white/[0.08] bg-[var(--bg-secondary)]/85 py-2"
     >
       <div className="mx-auto flex max-w-7xl items-center gap-3 px-4 sm:px-6">
-        <div className="min-w-0 flex-1 overflow-hidden">
+        <div className="marquee-edge-fade min-w-0 flex-1 overflow-hidden py-1">
           {shouldReduceMotion ? (
             <div className="flex flex-wrap items-center gap-2">
               {items.slice(0, 4).map((item) => (
                 <Link
                   key={item.id}
                   href={item.href}
-                  className="inline-flex items-center gap-1.5 rounded-full border border-white/10 bg-[var(--bg-primary)] px-3 py-1 text-xs text-zinc-200 transition hover:border-[var(--accent-primary)]/45 hover:text-white"
+                  className="vault-surface inline-flex items-center gap-1.5 rounded-full border border-white/10 bg-[var(--bg-primary)] px-3 py-1 text-xs text-zinc-200 tabular-nums transition hover:border-[var(--accent-primary)]/45 hover:text-white"
                 >
                   {item.badge && (
                     <span className="rounded bg-[var(--accent-primary)]/20 px-1.5 py-0.5 font-mono text-[10px] font-bold text-[var(--accent-text)]">
@@ -167,7 +172,7 @@ export function HomeLoopMarquee({
                 <Link
                   key={`a-${item.id}`}
                   href={item.href}
-                  className="inline-flex shrink-0 items-center gap-1.5 rounded-full border border-white/10 bg-[var(--bg-primary)] px-3 py-1 text-xs text-zinc-200 transition hover:border-[var(--accent-primary)]/45 hover:text-white"
+                  className="vault-surface inline-flex shrink-0 items-center gap-1.5 rounded-full border border-white/10 bg-[var(--bg-primary)] px-3 py-1 text-xs text-zinc-200 tabular-nums transition hover:border-[var(--accent-primary)]/45 hover:text-white"
                 >
                   {item.badge?.includes("THỊNH HÀNH") ? (
                     <Flame className="h-3 w-3 text-amber-400" aria-hidden="true" />
@@ -191,7 +196,7 @@ export function HomeLoopMarquee({
                   href={item.href}
                   tabIndex={-1}
                   aria-hidden="true"
-                  className="inline-flex shrink-0 items-center gap-1.5 rounded-full border border-white/10 bg-[var(--bg-primary)] px-3 py-1 text-xs text-zinc-200 transition hover:border-[var(--accent-primary)]/45 hover:text-white"
+                  className="vault-surface inline-flex shrink-0 items-center gap-1.5 rounded-full border border-white/10 bg-[var(--bg-primary)] px-3 py-1 text-xs text-zinc-200 tabular-nums transition hover:border-[var(--accent-primary)]/45 hover:text-white"
                 >
                   {item.badge?.includes("THỊNH HÀNH") ? (
                     <Flame className="h-3 w-3 text-amber-400" aria-hidden="true" />
@@ -223,7 +228,7 @@ export function HomeLoopMarquee({
                 : "Tạm dừng bảng tin chạy ngang"
             }
             data-testid="home-marquee-toggle"
-            className="inline-flex min-h-9 shrink-0 items-center gap-1 rounded-lg border border-white/10 bg-[var(--bg-primary)] px-2.5 py-1 text-[11px] font-medium text-zinc-300 transition hover:border-white/25 hover:text-white"
+            className="vault-surface inline-flex min-h-9 shrink-0 items-center gap-1 rounded-lg border border-white/10 bg-[var(--bg-primary)] px-2.5 py-1 text-[11px] font-medium text-zinc-300 transition hover:border-white/25 hover:text-white"
           >
             {isUserPaused ? (
               <>

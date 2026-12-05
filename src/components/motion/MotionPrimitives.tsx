@@ -7,7 +7,11 @@ import {
   useShouldReduceMotion,
 } from "@animate-ui/react/utils/motion";
 import { AnimatePresence, motion } from "motion/react";
-import type { ReactNode } from "react";
+import type {
+  ComponentPropsWithoutRef,
+  PointerEvent,
+  ReactNode,
+} from "react";
 
 export const MOTION_SPRINGS = motionTokens.spring;
 export const MOTION_TRANSITIONS = motionTokens.transition;
@@ -128,5 +132,40 @@ export function TactileCopyIcon({
         {copied ? copiedIcon : idleIcon}
       </motion.span>
     </AnimatePresence>
+  );
+}
+
+export interface SpotlightSurfaceProps extends ComponentPropsWithoutRef<"div"> {
+  children: ReactNode;
+}
+
+/**
+ * Specular cursor-tracking surface that updates CSS custom properties (--spot-x, --spot-y)
+ * directly on the element for mouse pointers with zero React state re-renders.
+ */
+export function SpotlightSurface({
+  children,
+  onPointerMove,
+  ...props
+}: SpotlightSurfaceProps) {
+  const handlePointerMove = (event: PointerEvent<HTMLDivElement>) => {
+    if (event.pointerType === "mouse") {
+      const rect = event.currentTarget.getBoundingClientRect();
+      event.currentTarget.style.setProperty(
+        "--spot-x",
+        `${Math.round(event.clientX - rect.left)}px`
+      );
+      event.currentTarget.style.setProperty(
+        "--spot-y",
+        `${Math.round(event.clientY - rect.top)}px`
+      );
+    }
+    onPointerMove?.(event);
+  };
+
+  return (
+    <div data-spotlight="true" onPointerMove={handlePointerMove} {...props}>
+      {children}
+    </div>
   );
 }

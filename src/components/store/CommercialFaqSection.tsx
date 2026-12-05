@@ -58,24 +58,24 @@ export function CommercialFaqSection({
           __html: serializeJsonLd(faqJsonLd),
         }}
       />
-      <div className="grid gap-8 rounded-2xl border border-white/[0.08] bg-[var(--bg-secondary)] p-6 sm:p-8 lg:grid-cols-12">
+      <div className="vault-card grid gap-8 rounded-2xl border border-white/[0.08] bg-[var(--bg-secondary)] p-6 sm:p-8 lg:grid-cols-12">
         <div className="space-y-4 lg:col-span-5">
           <p className="text-xs font-semibold uppercase tracking-wider text-[var(--accent-text)]">
             {eyebrow}
           </p>
           <h2
             id="faq-heading"
-            className="text-xl font-bold tracking-tight text-[var(--text-primary)] sm:text-2xl"
+            className="text-balance text-xl font-bold tracking-tight text-[var(--text-primary)] sm:text-2xl"
           >
             {title}
           </h2>
           {description && (
-            <p className="text-xs leading-relaxed text-zinc-400 sm:text-sm">
+            <p className="text-pretty text-xs leading-relaxed text-zinc-400 sm:text-sm">
               {description}
             </p>
           )}
 
-          <div className="space-y-2 rounded-xl border border-white/[0.08] bg-[var(--bg-primary)]/85 p-4 text-xs">
+          <div className="vault-surface space-y-2 rounded-xl border border-white/[0.08] bg-[var(--bg-primary)]/85 p-4 text-xs">
             <div className="flex items-center gap-2 font-semibold text-[var(--text-primary)]">
               <ShieldCheck className="h-4 w-4 text-emerald-400" aria-hidden="true" />
               <span>Hỗ trợ đối soát theo mã đơn hàng</span>
@@ -85,7 +85,7 @@ export function CommercialFaqSection({
                 Email:{" "}
                 <a
                   href={`mailto:${supportEmail}`}
-                  className="font-medium text-[var(--accent-text)] hover:underline break-all"
+                  className="break-all font-medium text-[var(--accent-text)] hover:underline"
                 >
                   {supportEmail}
                 </a>
@@ -96,7 +96,7 @@ export function CommercialFaqSection({
           <div className="flex flex-wrap gap-2.5 pt-1">
             <Link
               href="/support"
-              className="inline-flex min-h-11 shrink-0 whitespace-nowrap items-center gap-1.5 rounded-lg bg-[var(--accent-solid)] px-4 text-xs font-semibold text-white transition hover:bg-violet-500"
+              className="inline-flex min-h-11 shrink-0 whitespace-nowrap items-center gap-1.5 rounded-xl bg-[var(--accent-solid)] px-4 text-xs font-semibold text-white shadow-[inset_0_1px_0_rgba(255,255,255,0.2)] transition hover:opacity-95"
             >
               <LifeBuoy className="h-3.5 w-3.5" aria-hidden="true" />
               <span>Trung tâm hỗ trợ</span>
@@ -106,7 +106,7 @@ export function CommercialFaqSection({
                 href={discordUrl}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="inline-flex h-10 shrink-0 whitespace-nowrap items-center rounded-lg border border-white/[0.08] bg-[var(--bg-primary)] px-4 text-xs font-medium text-zinc-200 transition-colors hover:border-white/25 hover:text-white"
+                className="vault-surface inline-flex min-h-11 shrink-0 whitespace-nowrap items-center rounded-xl border border-white/[0.08] bg-[var(--bg-primary)] px-4 text-xs font-medium text-zinc-200 transition-colors hover:border-white/25 hover:text-white"
               >
                 Tham gia Discord
               </a>
@@ -115,23 +115,31 @@ export function CommercialFaqSection({
         </div>
 
         <div className="space-y-3 lg:col-span-7">
-          {items.map((item, idx) => (
-            <details
-              key={`${idx}-${item.question}`}
-              className="group rounded-xl border border-white/[0.08] bg-[var(--bg-primary)]/85 transition-colors open:border-[var(--accent-primary)]/45"
-            >
-              <summary className="flex cursor-pointer list-none items-center justify-between gap-4 px-5 py-4 text-sm font-semibold text-[var(--text-primary)] select-none [&::-webkit-details-marker]:hidden">
-                <span>{item.question}</span>
-                <ChevronDown
-                  className="h-4 w-4 shrink-0 text-zinc-400 transition-transform duration-200 group-open:rotate-180 group-open:text-[var(--accent-primary)]"
-                  aria-hidden="true"
-                />
-              </summary>
-              <div className="prose-pretty border-t border-white/[0.08] px-5 py-4 text-xs leading-relaxed text-zinc-300 sm:text-sm">
-                <p>{item.answer}</p>
-              </div>
-            </details>
-          ))}
+          {items.map((item, idx) => {
+            const indexBadge = String(idx + 1).padStart(2, "0");
+            return (
+              <details
+                key={`${idx}-${item.question}`}
+                className="group vault-card rounded-xl border border-white/[0.08] bg-[var(--bg-primary)]/85 transition-colors open:border-[var(--accent-primary)]/50 open:bg-[var(--bg-secondary)]"
+              >
+                <summary className="flex cursor-pointer list-none items-center justify-between gap-3.5 px-4 py-4 text-sm font-semibold text-[var(--text-primary)] select-none sm:px-5 [&::-webkit-details-marker]:hidden">
+                  <span className="flex min-w-0 items-start gap-3">
+                    <span className="mt-0.5 inline-flex h-5 min-w-6 shrink-0 items-center justify-center rounded border border-white/[0.08] bg-[var(--bg-secondary)] px-1.5 font-mono text-[10px] font-bold text-zinc-400 tabular-nums transition-colors group-open:border-[var(--accent-primary)]/40 group-open:bg-[var(--accent-primary)]/15 group-open:text-[var(--accent-text)]">
+                      {indexBadge}
+                    </span>
+                    <span className="min-w-0 leading-snug">{item.question}</span>
+                  </span>
+                  <ChevronDown
+                    className="h-4 w-4 shrink-0 text-zinc-400 transition-transform duration-200 group-open:rotate-180 group-open:text-[var(--accent-text)]"
+                    aria-hidden="true"
+                  />
+                </summary>
+                <div className="prose-pretty border-t border-white/[0.08] px-4 py-4 text-xs leading-relaxed text-zinc-300 sm:px-5 sm:text-sm">
+                  <p>{item.answer}</p>
+                </div>
+              </details>
+            );
+          })}
         </div>
       </div>
     </section>

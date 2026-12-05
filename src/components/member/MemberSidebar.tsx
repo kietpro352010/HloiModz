@@ -11,8 +11,9 @@ import {
 } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { useEffect, useState } from "react";
+import { useEffect, useId, useState } from "react";
 import { logoutAction } from "@/app/(auth)/actions";
+import { GlidingPillIndicator } from "@/components/motion/MotionPrimitives";
 import type { UserRole } from "@/lib/supabase/types";
 import { cn } from "@/lib/utils/cn";
 
@@ -48,7 +49,8 @@ export function MemberSidebar({
   bonusBalance = 0,
   isStaff,
 }: MemberSidebarProps) {
-  const pathname = usePathname();
+  const pathname = usePathname() ?? "";
+  const navInstanceId = useId();
   const cleanFullName = fullName?.trim() || null;
   const [walletOverride, setWalletOverride] = useState<{
     baseBalance: number;
@@ -117,37 +119,52 @@ export function MemberSidebar({
     >
       {/* Mobile compact header & tabs */}
       <div className="space-y-3 lg:hidden">
-        <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-white/[0.08] bg-[var(--bg-secondary)] p-3.5">
-          <div className="min-w-0">
-            <p className="truncate font-mono text-sm font-bold text-[var(--text-primary)]">
-              @{username}
-            </p>
-            <p className="truncate text-xs text-zinc-400">
-              {cleanFullName ? `${cleanFullName} · ` : ""}
-              <span className="text-[var(--accent-text,var(--accent-primary))]">
-                {ROLE_LABELS[role] ?? role}
-              </span>
-            </p>
-          </div>
-          <div className="flex items-center gap-2">
-            <Link
-              href="/deposit"
-              className="inline-flex min-h-10 items-center gap-1.5 rounded-xl bg-[var(--accent-solid,var(--accent-primary))] px-3.5 text-xs font-semibold text-white transition hover:brightness-110"
-            >
-              <Plus className="h-3.5 w-3.5" aria-hidden="true" />
-              <span>Nạp ví</span>
-            </Link>
-            <form action={logoutAction}>
-              <button
-                type="submit"
-                aria-label="Đăng xuất"
-                title="Đăng xuất"
-                className="inline-flex min-h-10 min-w-10 items-center justify-center gap-1 rounded-xl border border-white/10 bg-[var(--bg-primary)] px-2.5 text-xs font-medium text-rose-300 transition hover:border-rose-500/40 hover:bg-rose-500/10"
+        <div className="vault-card space-y-3 rounded-2xl border border-[var(--border-subtle,rgba(255,255,255,0.08))] bg-[var(--bg-secondary)] p-3.5">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div className="min-w-0">
+              <p className="truncate font-mono text-sm font-bold text-[var(--text-primary)]">
+                @{username}
+              </p>
+              <p className="truncate text-xs text-zinc-400">
+                {cleanFullName ? `${cleanFullName} · ` : ""}
+                <span className="text-[var(--accent-text,var(--accent-primary))]">
+                  {ROLE_LABELS[role] ?? role}
+                </span>
+              </p>
+            </div>
+            <div className="flex items-center gap-2">
+              <Link
+                href="/deposit"
+                className="inline-flex min-h-10 items-center gap-1.5 rounded-xl bg-[var(--accent-solid,var(--accent-primary))] px-3.5 text-xs font-semibold text-white transition hover:brightness-110"
               >
-                <LogOut className="h-4 w-4" aria-hidden="true" />
-                <span className="hidden sm:inline">Đăng xuất</span>
-              </button>
-            </form>
+                <Plus className="h-3.5 w-3.5" aria-hidden="true" />
+                <span>Nạp ví</span>
+              </Link>
+              <form action={logoutAction}>
+                <button
+                  type="submit"
+                  aria-label="Đăng xuất"
+                  title="Đăng xuất"
+                  className="vault-surface inline-flex min-h-10 min-w-10 items-center justify-center gap-1 rounded-xl border border-white/10 bg-[var(--bg-primary)] px-2.5 text-xs font-medium text-rose-300 transition hover:border-rose-500/40 hover:bg-rose-500/10"
+                >
+                  <LogOut className="h-4 w-4" aria-hidden="true" />
+                  <span className="hidden sm:inline">Đăng xuất</span>
+                </button>
+              </form>
+            </div>
+          </div>
+
+          <div className="vault-surface flex flex-wrap items-center justify-between gap-2 rounded-xl border border-white/[0.08] bg-[var(--bg-primary)]/85 px-3 py-2 text-xs">
+            <span className="inline-flex items-center gap-1.5 text-zinc-400">
+              <Wallet
+                className="h-3.5 w-3.5 text-[var(--accent-text,var(--accent-primary))]"
+                aria-hidden="true"
+              />
+              <span>Số dư ví khả dụng</span>
+            </span>
+            <span className="font-mono text-sm font-bold text-[var(--text-primary)] tabular-nums">
+              {liveBalance.toLocaleString("vi-VN")} ₫
+            </span>
           </div>
         </div>
 
@@ -166,14 +183,23 @@ export function MemberSidebar({
                 href={item.href}
                 aria-current={isActive ? "page" : undefined}
                 className={cn(
-                  "inline-flex min-h-10 shrink-0 snap-start whitespace-nowrap items-center gap-1.5 rounded-xl border px-3.5 text-xs font-medium transition-colors",
+                  "relative inline-flex min-h-10 shrink-0 snap-start whitespace-nowrap items-center gap-1.5 overflow-hidden rounded-xl border px-3.5 text-xs font-medium transition-colors",
                   isActive
-                    ? "border-[var(--accent-primary)]/50 bg-[var(--accent-primary)]/15 text-white"
-                    : "border-white/[0.08] bg-[var(--bg-secondary)] text-zinc-300 hover:border-white/20"
+                    ? "border-transparent text-white"
+                    : "vault-card border-[var(--border-subtle,rgba(255,255,255,0.08))] bg-[var(--bg-secondary)] text-zinc-300 hover:border-white/20"
                 )}
               >
-                <Icon className="h-3.5 w-3.5 text-[var(--accent-text,var(--accent-primary))]" aria-hidden="true" />
-                <span>{item.label}</span>
+                {isActive && (
+                  <GlidingPillIndicator
+                    layoutId={`${navInstanceId}-member-mobile-pill`}
+                    className="pointer-events-none absolute inset-0 rounded-xl border border-[var(--accent-primary)]/50 bg-[var(--accent-primary)]/16 shadow-[inset_0_1px_0_0_rgba(255,255,255,0.1)]"
+                  />
+                )}
+                <Icon
+                  className="relative z-10 h-3.5 w-3.5 text-[var(--accent-text,var(--accent-primary))]"
+                  aria-hidden="true"
+                />
+                <span className="relative z-10">{item.label}</span>
               </Link>
             );
           })}
@@ -190,9 +216,9 @@ export function MemberSidebar({
       </div>
 
       {/* Desktop sticky sidebar */}
-      <div className="hidden space-y-4 rounded-2xl border border-white/[0.08] bg-[var(--bg-secondary)] p-4 lg:block">
+      <div className="vault-card hidden space-y-4 rounded-2xl border border-[var(--border-subtle,rgba(255,255,255,0.08))] bg-[var(--bg-secondary)] p-4 lg:block">
         <div className="flex items-center gap-3 border-b border-white/[0.08] pb-4">
-          <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-[var(--accent-primary)]/30 bg-[var(--accent-primary)]/12">
+          <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-[var(--accent-primary)]/35 bg-[var(--accent-primary)]/12 shadow-[inset_0_1px_0_0_rgba(255,255,255,0.12)]">
             <UserCheck className="h-5 w-5 text-[var(--accent-text,var(--accent-primary))]" aria-hidden="true" />
           </span>
           <div className="min-w-0">
@@ -210,23 +236,33 @@ export function MemberSidebar({
           </div>
         </div>
 
-        <div className="rounded-xl border border-white/[0.08] bg-[var(--bg-primary)]/85 p-3.5">
-          <p className="text-[11px] font-medium text-zinc-400">Số dư ví khả dụng</p>
-          <p className="mt-1 font-mono text-lg font-bold text-[var(--text-primary)] tabular-nums">
-            {liveBalance.toLocaleString("vi-VN")} ₫
-          </p>
-          {liveBonusBalance > 0 && (
-            <p className="mt-0.5 text-[11px] text-emerald-300 tabular-nums">
-              Thưởng khuyến mãi: {liveBonusBalance.toLocaleString("vi-VN")} ₫
+        <div className="vault-surface commercial-grid-bg relative overflow-hidden rounded-xl border border-[var(--border-specular,rgba(255,255,255,0.14))] bg-[var(--bg-primary)]/90 p-3.5 shadow-[inset_0_1px_0_0_rgba(255,255,255,0.08)]">
+          <div className="relative z-10">
+            <div className="flex items-center justify-between gap-2">
+              <p className="text-[11px] font-medium text-zinc-400">
+                Số dư ví khả dụng
+              </p>
+              <Wallet
+                className="h-3.5 w-3.5 text-[var(--accent-text,var(--accent-primary))]"
+                aria-hidden="true"
+              />
+            </div>
+            <p className="mt-1 font-mono text-lg font-bold tracking-tight text-[var(--text-primary)] tabular-nums">
+              {liveBalance.toLocaleString("vi-VN")} ₫
             </p>
-          )}
-          <Link
-            href="/deposit"
-            className="mt-3 inline-flex min-h-10 w-full items-center justify-center gap-1.5 rounded-xl bg-[var(--accent-solid,var(--accent-primary))] px-3 text-xs font-semibold text-white transition hover:brightness-110"
-          >
-            <Plus className="h-3.5 w-3.5" aria-hidden="true" />
-            <span>Nạp tiền vào ví</span>
-          </Link>
+            {liveBonusBalance > 0 && (
+              <p className="mt-0.5 text-[11px] text-emerald-300 tabular-nums">
+                Thưởng khuyến mãi: {liveBonusBalance.toLocaleString("vi-VN")} ₫
+              </p>
+            )}
+            <Link
+              href="/deposit"
+              className="mt-3 inline-flex min-h-10 w-full items-center justify-center gap-1.5 rounded-xl bg-[var(--accent-solid,var(--accent-primary))] px-3 text-xs font-semibold text-white transition hover:brightness-110"
+            >
+              <Plus className="h-3.5 w-3.5" aria-hidden="true" />
+              <span>Nạp tiền vào ví</span>
+            </Link>
+          </div>
         </div>
 
         <nav aria-label="Điều hướng thành viên" className="space-y-1">
@@ -241,22 +277,28 @@ export function MemberSidebar({
                 href={item.href}
                 aria-current={isActive ? "page" : undefined}
                 className={cn(
-                  "flex min-h-10 items-center gap-2.5 rounded-xl px-3 py-2 text-xs font-medium transition-colors",
+                  "relative flex min-h-10 items-center gap-2.5 overflow-hidden rounded-xl px-3 py-2 text-xs font-medium transition-colors",
                   isActive
-                    ? "bg-[var(--accent-primary)]/15 text-white"
+                    ? "text-white"
                     : "text-zinc-400 hover:bg-white/[0.04] hover:text-zinc-100"
                 )}
               >
+                {isActive && (
+                  <GlidingPillIndicator
+                    layoutId={`${navInstanceId}-member-desktop-pill`}
+                    className="pointer-events-none absolute inset-0 rounded-xl border border-[var(--accent-primary)]/45 bg-[var(--accent-primary)]/16 shadow-[inset_0_1px_0_0_rgba(255,255,255,0.08)]"
+                  />
+                )}
                 <Icon
                   className={cn(
-                    "h-4 w-4 shrink-0",
+                    "relative z-10 h-4 w-4 shrink-0 transition-colors",
                     isActive
                       ? "text-[var(--accent-text,var(--accent-primary))]"
                       : "text-zinc-400"
                   )}
                   aria-hidden="true"
                 />
-                <span>{item.label}</span>
+                <span className="relative z-10">{item.label}</span>
               </Link>
             );
           })}

@@ -411,7 +411,7 @@ export const FooterSettingsSchema = z.object({
 
 export const AnnouncementSettingsSchema = z.object({
   enabled: z.boolean().default(true),
-  badge: z.string().trim().max(40).default("TỰ ĐỘNG 24/7 · DỊCH VỤ 08:00–23:00"),
+  badge: z.string().trim().max(40).default("TỰ ĐỘNG 24/7"),
   text: z
     .string()
     .trim()
@@ -504,7 +504,7 @@ export const PoliciesSettingsSchema = z.object({
 
 export const DEFAULT_ANNOUNCEMENT_SETTINGS = {
   enabled: true,
-  badge: "TỰ ĐỘNG 24/7 · DỊCH VỤ 08:00–23:00",
+  badge: "TỰ ĐỘNG 24/7",
   text: "Giao Key Tự Động 24/7 (< 1 Giây) · Nạp ví VietQR tự động & hỗ trợ dịch vụ kỹ thuật 08:00–23:00",
   href: "/store",
 };
@@ -826,7 +826,7 @@ export const DEFAULT_SITE_SETTINGS: SiteSettings = {
 const LEGACY_SEED_VALUES = {
   storeTagline: new Set(["License Key & Sản phẩm số tự động 24/7"]),
   announcementBadge: new Set([
-    "TỰ ĐỘNG 24/7",
+    "TỰ ĐỘNG 24/7 · DỊCH VỤ 08:00–23:00",
     "KHO KEY BẢN QUYỀN",
     "DUYỆT ĐƠN 08:00–23:00",
   ]),

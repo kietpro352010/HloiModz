@@ -1,6 +1,14 @@
 "use client";
 
-import { Music, Pause, Play, Sparkles, Volume2, VolumeX } from "lucide-react";
+import {
+  ArrowUpRight,
+  Music,
+  Pause,
+  Play,
+  Sparkles,
+  Volume2,
+  VolumeX,
+} from "lucide-react";
 import { MotionConfig, motion } from "motion/react";
 import Image from "next/image";
 import Link from "next/link";
@@ -346,14 +354,14 @@ function ShowcaseAudioControl({
   }, [playing, src, sourceId]);
 
   return (
-    <div className="absolute right-2.5 bottom-2.5 z-20 flex items-center gap-1.5">
+    <div className="pointer-events-auto absolute right-2.5 bottom-2.5 z-20 flex items-center gap-1.5">
       <audio ref={audioRef} src={src} preload="none" loop className="block hidden" />
       <button
         type="button"
         onClick={() => setPlaying((prev) => !prev)}
         title={playing ? "Tạm dừng nhạc" : "Phát nhạc"}
         aria-label={playing ? `Tạm dừng nhạc ${label}` : `Phát nhạc ${label}`}
-        className="inline-flex h-11 items-center gap-1.5 rounded-xl border border-white/15 bg-[var(--bg-primary)]/90 px-3 text-xs font-medium text-zinc-100 backdrop-blur-sm transition hover:border-[var(--accent-primary)]/60 hover:text-white focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent-primary)] sm:h-9"
+        className="inline-flex h-11 items-center gap-1.5 rounded-xl border border-white/15 bg-[var(--bg-primary)]/90 px-3 text-xs font-medium text-zinc-100 backdrop-blur-md transition hover:border-[var(--accent-primary)]/60 hover:text-white focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent-primary)] sm:h-9"
       >
         {playing ? (
           <Pause className="h-3.5 w-3.5 text-[var(--accent-primary)]" aria-hidden="true" />
@@ -631,9 +639,10 @@ export function HeroShowcase({
       : activeCount === 2
         ? "grid grid-cols-1 gap-5 sm:grid-cols-2"
         : "grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3";
-  const mediaAspectClass = isSingleSpotlight
-    ? "relative aspect-[16/9] w-full overflow-hidden sm:aspect-[21/9]"
-    : "relative aspect-[16/10] w-full overflow-hidden";
+  const mediaOverlayAspectClass = isSingleSpotlight
+    ? "aspect-[16/9] sm:aspect-[21/9]"
+    : "aspect-[16/10]";
+  const mediaAspectClass = `relative ${mediaOverlayAspectClass} w-full overflow-hidden`;
   const hasSectionHeader = Boolean(
     eyebrow?.trim() || title?.trim() || description?.trim()
   );
@@ -739,32 +748,37 @@ export function HeroShowcase({
                     allowRemoteVideoPlayback={isRemoteVideoStarted}
                   />
                   {slotBadge && (
-                    <span className="pointer-events-none absolute top-3 left-3 z-20 rounded-full border border-white/20 bg-[var(--bg-primary)]/85 px-2.5 py-1 text-[11px] font-semibold text-white backdrop-blur-sm">
+                    <span className="pointer-events-none absolute top-3 left-3 z-20 rounded-full border border-white/20 bg-[var(--bg-primary)]/85 px-2.5 py-1 text-[11px] font-semibold text-white backdrop-blur-md">
                       {slotBadge}
                     </span>
                   )}
                   <div
-                    className={`pointer-events-none absolute inset-0 bg-gradient-to-t ${cfg.accentFrom} ${cfg.accentTo} opacity-40`}
+                    className={`pointer-events-none absolute inset-0 bg-gradient-to-t ${cfg.accentFrom} ${cfg.accentTo} opacity-35`}
                   />
+                  <div className="pointer-events-none absolute inset-x-0 bottom-0 h-16 bg-gradient-to-t from-black/55 via-black/15 to-transparent" />
                 </div>
 
                 {showFooter && (
                   <div className="mt-auto flex items-center justify-between gap-3 px-4 py-3.5">
                     <div className="min-w-0">
                       {slotTitle && (
-                        <h3 className="line-clamp-2 text-sm font-semibold leading-snug text-[var(--text-primary)]">
+                        <h3 className="line-clamp-2 text-sm font-semibold leading-snug text-[var(--text-primary)] transition-colors group-hover:text-white">
                           {slotTitle}
                         </h3>
                       )}
                       {subtitle && (
-                        <p className="mt-1 line-clamp-2 text-xs leading-snug text-zinc-400">
+                        <p className="mt-1 line-clamp-2 text-xs leading-snug text-zinc-400 tabular-nums">
                           {subtitle}
                         </p>
                       )}
                     </div>
                     {(linkTarget || slot.cta_label?.trim() || isCatalogEmpty) && (
-                      <span className="shrink-0 rounded-lg border border-white/[0.08] bg-[var(--bg-primary)] px-2.5 py-1 text-[11px] font-medium text-zinc-300">
-                        {ctaLabel}
+                      <span className="vault-surface inline-flex shrink-0 items-center gap-1 rounded-lg border border-white/[0.08] bg-[var(--bg-primary)] px-2.5 py-1 text-[11px] font-medium text-zinc-200 transition-colors group-hover:border-[var(--accent-primary)]/45 group-hover:text-white">
+                        <span>{ctaLabel}</span>
+                        <ArrowUpRight
+                          className="h-3 w-3 text-zinc-400 transition-transform duration-200 group-hover:translate-x-0.5 group-hover:-translate-y-0.5 group-hover:text-[var(--accent-text)]"
+                          aria-hidden="true"
+                        />
                       </span>
                     )}
                   </div>
@@ -775,92 +789,111 @@ export function HeroShowcase({
             return (
               <motion.article
                 key={cfg.key}
+                data-spotlight="true"
+                onPointerMove={(e) => {
+                  if (e.pointerType !== "mouse") return;
+                  const rect = e.currentTarget.getBoundingClientRect();
+                  e.currentTarget.style.setProperty(
+                    "--spot-x",
+                    `${Math.round(e.clientX - rect.left)}px`
+                  );
+                  e.currentTarget.style.setProperty(
+                    "--spot-y",
+                    `${Math.round(e.clientY - rect.top)}px`
+                  );
+                }}
                 whileHover={{ y: -2 }}
                 transition={{ duration: 0.18, ease: [0.23, 1, 0.32, 1] }}
-                className={`group commercial-card-glow relative flex flex-col overflow-hidden rounded-2xl border border-white/10 bg-[var(--bg-secondary)] ${colSpanClass}`}
+                className={`group vault-card commercial-card-glow relative flex flex-col overflow-hidden rounded-2xl border border-white/10 bg-[var(--bg-secondary)] ${colSpanClass}`}
               >
-                {hasAudioTrack && safeUrl && (
-                  <ShowcaseAudioControl
-                    src={safeUrl}
-                    label={slotTitle || `Bản nhạc #${idx + 1}`}
-                  />
-                )}
-
-                {showClickToPlayVideoButton && (
-                  <div className="absolute right-2.5 bottom-2.5 z-20">
-                    <button
-                      type="button"
-                      onClick={() =>
-                        setActivatedRemoteVideos((prev) => ({
-                          ...prev,
-                          [cfg.key]: true,
-                        }))
-                      }
-                      aria-label={`Phát video ${slotTitle || `#${idx + 1}`}`}
-                      className="inline-flex h-11 items-center gap-1.5 rounded-xl border border-white/15 bg-[var(--bg-primary)]/90 px-3 text-xs font-medium text-zinc-100 backdrop-blur-sm transition hover:border-[var(--accent-primary)]/60 hover:text-white sm:h-9"
-                    >
-                      <Play className="h-3.5 w-3.5 text-[var(--accent-primary)]" aria-hidden="true" />
-                      <span>Phát video</span>
-                    </button>
-                  </div>
-                )}
-
-                {hasVideoLoop && (
-                  <div className="absolute right-2.5 bottom-2.5 z-20 flex items-center gap-1.5">
-                    {slot.media_type === "video" && (
-                      <button
-                        type="button"
-                        onClick={() => {
-                          const nextUnmuted = !isUnmuted;
-                          if (nextUnmuted) {
-                            window.dispatchEvent(
-                              new CustomEvent(PAUSE_OTHER_AUDIO_EVENT, {
-                                detail: { source: `showcase-video:${cfg.key}` },
-                              })
-                            );
-                          }
-                          setUnmutedSlots((prev) => ({
-                            ...prev,
-                            [cfg.key]: nextUnmuted,
-                          }));
-                        }}
-                        title={isUnmuted ? "Tắt tiếng video" : "Bật tiếng video"}
-                        aria-label={
-                          isUnmuted
-                            ? `Tắt tiếng video ${slotTitle || `#${idx + 1}`}`
-                            : `Bật tiếng video ${slotTitle || `#${idx + 1}`}`
-                        }
-                        className="inline-flex h-11 w-11 items-center justify-center rounded-xl border border-white/15 bg-[var(--bg-primary)]/90 text-zinc-200 backdrop-blur-sm transition hover:border-[var(--accent-primary)]/60 hover:text-white focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent-primary)] sm:h-9 sm:w-9"
-                      >
-                        {isUnmuted ? (
-                          <Volume2 className="h-3.5 w-3.5 text-[var(--accent-primary)]" aria-hidden="true" />
-                        ) : (
-                          <VolumeX className="h-3.5 w-3.5" aria-hidden="true" />
-                        )}
-                      </button>
+                {(hasAudioTrack || showClickToPlayVideoButton || hasVideoLoop) && (
+                  <div
+                    className={`pointer-events-none absolute inset-x-0 top-0 z-20 ${mediaOverlayAspectClass}`}
+                  >
+                    {hasAudioTrack && safeUrl && (
+                      <ShowcaseAudioControl
+                        src={safeUrl}
+                        label={slotTitle || `Bản nhạc #${idx + 1}`}
+                      />
                     )}
-                    <button
-                      type="button"
-                      onClick={() =>
-                        setPausedSlots((prev) => ({
-                          ...prev,
-                          [cfg.key]: !prev[cfg.key],
-                        }))
-                      }
-                      title={isPaused ? "Phát hiệu ứng" : "Tạm dừng hiệu ứng"}
-                      aria-label={
-                        isPaused
-                          ? `Phát video ${slotTitle || `#${idx + 1}`}`
-                          : `Tạm dừng video ${slotTitle || `#${idx + 1}`}`
-                      }
-                      className="inline-flex h-11 w-11 items-center justify-center rounded-xl border border-white/15 bg-[var(--bg-primary)]/90 text-zinc-200 backdrop-blur-sm transition hover:border-[var(--accent-primary)]/60 hover:text-white focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent-primary)] sm:h-9 sm:w-9"
-                    >
-                      {isPaused ? (
-                        <Play className="h-3.5 w-3.5" aria-hidden="true" />
-                      ) : (
-                        <Pause className="h-3.5 w-3.5" aria-hidden="true" />
-                      )}
-                    </button>
+
+                    {showClickToPlayVideoButton && (
+                      <div className="pointer-events-auto absolute right-2.5 bottom-2.5 z-20">
+                        <button
+                          type="button"
+                          onClick={() =>
+                            setActivatedRemoteVideos((prev) => ({
+                              ...prev,
+                              [cfg.key]: true,
+                            }))
+                          }
+                          aria-label={`Phát video ${slotTitle || `#${idx + 1}`}`}
+                          className="inline-flex h-11 items-center gap-1.5 rounded-xl border border-white/15 bg-[var(--bg-primary)]/90 px-3 text-xs font-medium text-zinc-100 backdrop-blur-md transition hover:border-[var(--accent-primary)]/60 hover:text-white sm:h-9"
+                        >
+                          <Play className="h-3.5 w-3.5 text-[var(--accent-primary)]" aria-hidden="true" />
+                          <span>Phát video</span>
+                        </button>
+                      </div>
+                    )}
+
+                    {hasVideoLoop && (
+                      <div className="pointer-events-auto absolute right-2.5 bottom-2.5 z-20 flex items-center gap-1.5">
+                        {slot.media_type === "video" && (
+                          <button
+                            type="button"
+                            onClick={() => {
+                              const nextUnmuted = !isUnmuted;
+                              if (nextUnmuted) {
+                                window.dispatchEvent(
+                                  new CustomEvent(PAUSE_OTHER_AUDIO_EVENT, {
+                                    detail: { source: `showcase-video:${cfg.key}` },
+                                  })
+                                );
+                              }
+                              setUnmutedSlots((prev) => ({
+                                ...prev,
+                                [cfg.key]: nextUnmuted,
+                              }));
+                            }}
+                            title={isUnmuted ? "Tắt tiếng video" : "Bật tiếng video"}
+                            aria-label={
+                              isUnmuted
+                                ? `Tắt tiếng video ${slotTitle || `#${idx + 1}`}`
+                                : `Bật tiếng video ${slotTitle || `#${idx + 1}`}`
+                            }
+                            className="inline-flex h-11 w-11 items-center justify-center rounded-xl border border-white/15 bg-[var(--bg-primary)]/90 text-zinc-200 backdrop-blur-md transition hover:border-[var(--accent-primary)]/60 hover:text-white focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent-primary)] sm:h-9 sm:w-9"
+                          >
+                            {isUnmuted ? (
+                              <Volume2 className="h-3.5 w-3.5 text-[var(--accent-primary)]" aria-hidden="true" />
+                            ) : (
+                              <VolumeX className="h-3.5 w-3.5" aria-hidden="true" />
+                            )}
+                          </button>
+                        )}
+                        <button
+                          type="button"
+                          onClick={() =>
+                            setPausedSlots((prev) => ({
+                              ...prev,
+                              [cfg.key]: !prev[cfg.key],
+                            }))
+                          }
+                          title={isPaused ? "Phát hiệu ứng" : "Tạm dừng hiệu ứng"}
+                          aria-label={
+                            isPaused
+                              ? `Phát video ${slotTitle || `#${idx + 1}`}`
+                              : `Tạm dừng video ${slotTitle || `#${idx + 1}`}`
+                          }
+                          className="inline-flex h-11 w-11 items-center justify-center rounded-xl border border-white/15 bg-[var(--bg-primary)]/90 text-zinc-200 backdrop-blur-md transition hover:border-[var(--accent-primary)]/60 hover:text-white focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent-primary)] sm:h-9 sm:w-9"
+                        >
+                          {isPaused ? (
+                            <Play className="h-3.5 w-3.5" aria-hidden="true" />
+                          ) : (
+                            <Pause className="h-3.5 w-3.5" aria-hidden="true" />
+                          )}
+                        </button>
+                      </div>
+                    )}
                   </div>
                 )}
 

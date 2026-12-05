@@ -126,7 +126,7 @@ export function HomeProductShowcaseTabs({
       <div className="mb-6 flex flex-wrap items-end justify-between gap-4">
         <div>
           {eyebrow && (
-            <p className="text-xs font-semibold uppercase tracking-wider text-[var(--accent-primary)]">
+            <p className="text-xs font-semibold uppercase tracking-wider text-[var(--accent-text)]">
               {eyebrow}
             </p>
           )}
@@ -140,10 +140,13 @@ export function HomeProductShowcaseTabs({
 
         <Link
           href="/store"
-          className="inline-flex h-9 shrink-0 whitespace-nowrap items-center gap-1.5 rounded-lg border border-white/[0.08] bg-[var(--bg-secondary)] px-3.5 text-xs font-medium text-zinc-200 transition-colors hover:border-white/20 hover:text-white"
+          className="group/link vault-card inline-flex h-9 shrink-0 whitespace-nowrap items-center gap-1.5 rounded-lg border border-white/[0.08] bg-[var(--bg-secondary)] px-3.5 text-xs font-medium text-zinc-200 tabular-nums transition-colors hover:border-white/25 hover:text-white"
         >
           <span>Xem tất cả ({totalProductsCount})</span>
-          <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
+          <ArrowRight
+            className="h-3.5 w-3.5 transition-transform duration-200 group-hover/link:translate-x-0.5"
+            aria-hidden="true"
+          />
         </Link>
       </div>
 
@@ -179,13 +182,13 @@ export function HomeProductShowcaseTabs({
                 className={`relative inline-flex min-h-9 items-center gap-1.5 rounded-full border px-3.5 py-1.5 text-xs font-medium transition-colors ${
                   isSelected
                     ? "border-[var(--accent-primary)]/50 text-white"
-                    : "border-white/[0.08] bg-[var(--bg-secondary)] text-zinc-300 hover:border-white/25 hover:text-white"
+                    : "vault-surface border-white/[0.08] bg-[var(--bg-secondary)] text-zinc-300 hover:border-white/25 hover:text-white"
                 }`}
               >
                 {isSelected && (
                   <GlidingPillIndicator
                     layoutId={tabPillId}
-                    className="absolute inset-0 rounded-full border border-[var(--accent-primary)]/60 bg-[var(--accent-primary)]/20"
+                    className="absolute inset-0 rounded-full border border-[var(--accent-primary)]/60 bg-[var(--accent-primary)]/20 shadow-[inset_0_1px_0_rgba(255,255,255,0.1)]"
                   />
                 )}
                 <TabIcon

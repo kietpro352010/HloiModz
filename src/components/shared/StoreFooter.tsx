@@ -1,6 +1,16 @@
 "use client";
 
-import { ExternalLink, Headphones, LifeBuoy, Mail, Music2, ShieldCheck } from "lucide-react";
+import {
+  BadgeCheck,
+  ExternalLink,
+  Headphones,
+  KeyRound,
+  LifeBuoy,
+  Mail,
+  Music2,
+  QrCode,
+  ShieldCheck,
+} from "lucide-react";
 import Image from "next/image";
 import Link from "next/link";
 import { usePaletteAuth } from "@/components/shared/CommandPalette";
@@ -101,8 +111,55 @@ export function StoreFooter({
   }
 
   return (
-    <footer className="border-t border-white/[0.08] bg-[var(--bg-secondary)]/70 text-zinc-300 print:hidden">
+    <footer className="border-t border-[var(--border-subtle)] bg-[var(--bg-secondary)]/75 text-zinc-300 print:hidden">
       <div className="mx-auto max-w-7xl px-4 pt-10 pb-24 sm:px-6">
+        <div
+          aria-label="Cam kết vận hành và bảo mật"
+          className="mb-8 grid gap-3 border-b border-[var(--border-subtle)] pb-8 sm:grid-cols-3"
+        >
+          <div className="vault-surface flex items-start gap-3 rounded-xl border border-[var(--border-subtle)] px-3.5 py-3">
+            <span className="mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-[var(--accent-primary)]/30 bg-[var(--accent-primary)]/12 text-[var(--accent-text)]">
+              <KeyRound className="h-4 w-4" aria-hidden="true" />
+            </span>
+            <div className="min-w-0 space-y-0.5">
+              <p className="text-xs font-semibold text-zinc-100">
+                Kho Key tự động 24/7
+              </p>
+              <p className="text-[11px] leading-relaxed text-zinc-400">
+                Cấp mã kích hoạt tức thì ngay sau khi thanh toán bằng số dư ví.
+              </p>
+            </div>
+          </div>
+
+          <div className="vault-surface flex items-start gap-3 rounded-xl border border-[var(--border-subtle)] px-3.5 py-3">
+            <span className="mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-emerald-500/30 bg-emerald-500/10 text-emerald-300">
+              <QrCode className="h-4 w-4" aria-hidden="true" />
+            </span>
+            <div className="min-w-0 space-y-0.5">
+              <p className="text-xs font-semibold text-zinc-100">
+                Đối soát VietQR chính xác
+              </p>
+              <p className="text-[11px] leading-relaxed text-zinc-400">
+                Khớp lệnh tự động đúng nội dung chuyển khoản với 0₫ phụ phí.
+              </p>
+            </div>
+          </div>
+
+          <div className="vault-surface flex items-start gap-3 rounded-xl border border-[var(--border-subtle)] px-3.5 py-3">
+            <span className="mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-sky-500/30 bg-sky-500/10 text-sky-300">
+              <BadgeCheck className="h-4 w-4" aria-hidden="true" />
+            </span>
+            <div className="min-w-0 space-y-0.5">
+              <p className="text-xs font-semibold text-zinc-100">
+                Bảo hành 1-1 theo hóa đơn
+              </p>
+              <p className="text-[11px] leading-relaxed text-zinc-400">
+                Lưu vết đơn hàng minh bạch và hỗ trợ kỹ thuật trực tiếp mỗi ngày.
+              </p>
+            </div>
+          </div>
+        </div>
+
         <div className="grid gap-8 sm:grid-cols-2 lg:grid-cols-4">
           <div className="space-y-3">
             <Link

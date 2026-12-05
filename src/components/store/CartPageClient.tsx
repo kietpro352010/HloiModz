@@ -1,5 +1,6 @@
 "use client";
 
+import { useShouldReduceMotion } from "@animate-ui/react/utils/motion";
 import {
   AlertCircle,
   ArrowLeft,
@@ -25,6 +26,7 @@ import {
   Wallet,
   Wrench,
 } from "lucide-react";
+import { AnimatePresence, motion } from "motion/react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
@@ -46,6 +48,7 @@ import {
 } from "@/app/(store)/cart/actions";
 import { InlineQuickAuth } from "@/components/auth/InlineQuickAuth";
 import { ConfettiBurst } from "@/components/motion/ConfettiBurst";
+import { MOTION_SPRINGS } from "@/components/motion/MotionPrimitives";
 import { DirectQrCheckoutBox } from "@/components/store/DirectQrCheckoutBox";
 import {
   clearCart,
@@ -169,6 +172,7 @@ export function CartPageClient({
   initialPublicCoupons,
 }: CartPageClientProps) {
   const router = useRouter();
+  const shouldReduceMotion = useShouldReduceMotion();
   const formIdPrefix = useId();
   const couponInputId = `${formIdPrefix}-cart-coupon`;
   const items = useCartItems();
@@ -613,7 +617,7 @@ export function CartPageClient({
     return (
       <>
         <ConfettiBurst trigger={celebrateTrigger} />
-        <div className="mx-auto max-w-3xl space-y-6 rounded-2xl border border-emerald-500/30 bg-[var(--bg-secondary)] p-6 sm:p-8">
+        <div className="vault-card mx-auto max-w-3xl space-y-6 rounded-2xl border border-emerald-500/30 bg-[var(--bg-secondary)] p-6 sm:p-8">
           <div className="flex items-start gap-3">
             <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border border-emerald-400/40 bg-emerald-500/15 text-emerald-300">
               <CheckCircle2 className="h-6 w-6" aria-hidden="true" />
@@ -650,7 +654,7 @@ export function CartPageClient({
               return (
                 <li
                   key={ord.orderId}
-                  className="space-y-3 rounded-xl border border-white/10 bg-[var(--bg-primary)] p-4 text-xs"
+                  className="vault-surface space-y-3 rounded-xl border border-white/10 bg-[var(--bg-primary)] p-4 text-xs"
                 >
                   <div className="flex flex-wrap items-center justify-between gap-3">
                     <div className="space-y-0.5">
@@ -872,7 +876,7 @@ export function CartPageClient({
       )}
 
       {items.length === 0 ? (
-        <div className="flex min-h-[340px] flex-col items-center justify-center rounded-2xl border border-white/10 bg-[var(--bg-secondary)] p-10 text-center">
+        <div className="vault-card commercial-grid-bg flex min-h-[340px] flex-col items-center justify-center rounded-2xl border border-[var(--border-subtle,rgba(255,255,255,0.1))] bg-[var(--bg-secondary)] p-10 text-center">
           <Package
             className="mx-auto h-10 w-10 text-[var(--accent-primary)]/75"
             aria-hidden="true"
@@ -924,65 +928,77 @@ export function CartPageClient({
               </div>
             )}
 
-            {itemCalculations.map(({ item, resolved, lineSubtotal }) => {
-              const effectiveMaxQty = Math.max(1, getCartItemMaxQuantity(item));
-              const isItemUnavailable = item.isAvailable === false;
-              const isFixedAutoLine =
-                item.productMode === "paid_auto" &&
-                item.autoDeliveryKind === "fixed";
-              const isPreorderLine =
-                item.productMode === "paid_auto" &&
-                !isFixedAutoLine &&
-                item.allowPreorder &&
-                item.quantity > item.availableKeys;
-              const nextLineTier = item.volumeTiers.find(
-                (t) =>
-                  t.min_qty > item.quantity &&
-                  t.min_qty <= effectiveMaxQty &&
-                  t.unit_price < resolved.unitPrice &&
-                  t.min_qty - item.quantity <= 2
-              );
-              const handleQtyStep = (nextQty: number) => {
-                const clamped = Math.min(
-                  effectiveMaxQty,
-                  Math.max(1, nextQty)
+            <AnimatePresence initial={false}>
+              {itemCalculations.map(({ item, resolved, lineSubtotal }) => {
+                const effectiveMaxQty = Math.max(1, getCartItemMaxQuantity(item));
+                const isItemUnavailable = item.isAvailable === false;
+                const isFixedAutoLine =
+                  item.productMode === "paid_auto" &&
+                  item.autoDeliveryKind === "fixed";
+                const isPreorderLine =
+                  item.productMode === "paid_auto" &&
+                  !isFixedAutoLine &&
+                  item.allowPreorder &&
+                  item.quantity > item.availableKeys;
+                const nextLineTier = item.volumeTiers.find(
+                  (t) =>
+                    t.min_qty > item.quantity &&
+                    t.min_qty <= effectiveMaxQty &&
+                    t.unit_price < resolved.unitPrice &&
+                    t.min_qty - item.quantity <= 2
                 );
-                updateCartItem(item.productId, { quantity: clamped });
-                setIdempotencyKey(safeRandomUUID());
-                if (appliedCoupon) {
-                  const nextItems = items.map((entry) =>
-                    entry.productId === item.productId
-                      ? { ...entry, quantity: clamped }
-                      : entry
+                const handleQtyStep = (nextQty: number) => {
+                  const clamped = Math.min(
+                    effectiveMaxQty,
+                    Math.max(1, nextQty)
                   );
-                  void applyCoupon(appliedCoupon.code, nextItems);
-                }
-              };
-              const handleRemove = () => {
-                removeFromCart(item.productId);
-                setIdempotencyKey(safeRandomUUID());
-                if (appliedCoupon) {
-                  const nextItems = items.filter(
-                    (entry) => entry.productId !== item.productId
-                  );
-                  if (nextItems.length === 0) {
-                    setAppliedCoupon(null);
-                    setCouponMsg(null);
-                  } else {
+                  updateCartItem(item.productId, { quantity: clamped });
+                  setIdempotencyKey(safeRandomUUID());
+                  if (appliedCoupon) {
+                    const nextItems = items.map((entry) =>
+                      entry.productId === item.productId
+                        ? { ...entry, quantity: clamped }
+                        : entry
+                    );
                     void applyCoupon(appliedCoupon.code, nextItems);
                   }
-                }
-              };
-              const noteFieldId = `${formIdPrefix}-note-${item.productId}`;
-              return (
-                <div
-                  key={item.productId}
-                  className={`space-y-3 rounded-2xl border p-4 sm:p-5 ${
-                    isItemUnavailable
-                      ? "border-rose-500/35 bg-rose-500/5"
-                      : "border-white/10 bg-[var(--bg-secondary)]"
-                  }`}
-                >
+                };
+                const handleRemove = () => {
+                  removeFromCart(item.productId);
+                  setIdempotencyKey(safeRandomUUID());
+                  if (appliedCoupon) {
+                    const nextItems = items.filter(
+                      (entry) => entry.productId !== item.productId
+                    );
+                    if (nextItems.length === 0) {
+                      setAppliedCoupon(null);
+                      setCouponMsg(null);
+                    } else {
+                      void applyCoupon(appliedCoupon.code, nextItems);
+                    }
+                  }
+                };
+                const noteFieldId = `${formIdPrefix}-note-${item.productId}`;
+                return (
+                  <motion.div
+                    key={item.productId}
+                    layout={!shouldReduceMotion}
+                    initial={
+                      shouldReduceMotion ? false : { opacity: 0, y: 10 }
+                    }
+                    animate={{ opacity: 1, y: 0 }}
+                    exit={
+                      shouldReduceMotion
+                        ? { opacity: 0 }
+                        : { opacity: 0, scale: 0.98, y: -6 }
+                    }
+                    transition={MOTION_SPRINGS.pop}
+                    className={`vault-card space-y-3 rounded-2xl border p-4 sm:p-5 ${
+                      isItemUnavailable
+                        ? "border-rose-500/35 bg-rose-500/5"
+                        : "border-[var(--border-subtle,rgba(255,255,255,0.1))] bg-[var(--bg-secondary)]"
+                    }`}
+                  >
                   <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
                     <div className="min-w-0 flex-1 space-y-1">
                       <div className="flex flex-wrap items-center gap-1.5">
@@ -1067,7 +1083,7 @@ export function CartPageClient({
                     </div>
 
                     <div className="flex w-full items-center justify-between gap-2 border-t border-white/[0.06] pt-2.5 sm:w-auto sm:shrink-0 sm:justify-end sm:border-t-0 sm:pt-0">
-                      <div className="flex items-center gap-1.5 rounded-xl border border-white/10 bg-[var(--bg-primary)] p-1">
+                      <div className="vault-surface flex items-center gap-1.5 rounded-xl border border-white/10 bg-[var(--bg-primary)] p-1">
                         <button
                           type="button"
                           disabled={isPending || item.quantity <= 1}
@@ -1175,22 +1191,23 @@ export function CartPageClient({
                           })
                         }
                         placeholder="Ghi chú riêng cho món này (không bắt buộc)..."
-                        className="w-full rounded-lg border border-white/10 bg-[var(--bg-primary)] px-3 py-1.5 text-xs text-white placeholder:text-zinc-500"
+                        className="vault-surface w-full rounded-lg border border-white/10 bg-[var(--bg-primary)] px-3 py-1.5 text-xs text-white placeholder:text-zinc-500"
                       />
                     </div>
                   )}
-                </div>
+                </motion.div>
               );
             })}
+            </AnimatePresence>
           </div>
 
           <div className="space-y-4 lg:col-span-5 lg:sticky lg:top-24 lg:self-start">
-            <div className="space-y-4 rounded-2xl border border-white/10 bg-[var(--bg-secondary)] p-5">
+            <div className="vault-card commercial-card-glow space-y-4 rounded-2xl border border-[var(--border-subtle,rgba(255,255,255,0.1))] bg-[var(--bg-secondary)] p-5">
               <h2 className="text-base font-bold text-white">
                 Tổng kết thanh toán
               </h2>
 
-              <div className="space-y-2.5 rounded-xl border border-white/10 bg-[var(--bg-primary)] p-3.5">
+              <div className="vault-surface space-y-2.5 rounded-xl border border-white/10 bg-[var(--bg-primary)] p-3.5">
                 <div className="flex items-center justify-between">
                   <label
                     htmlFor={couponInputId}
@@ -1287,7 +1304,7 @@ export function CartPageClient({
                 )}
               </div>
 
-              <div className="space-y-2 rounded-xl border border-white/10 bg-[var(--bg-primary)] p-3.5 text-xs">
+              <div className="vault-surface space-y-2 rounded-xl border border-white/10 bg-[var(--bg-primary)] p-3.5 text-xs">
                 <div className="flex justify-between text-zinc-400">
                   <span>
                     Tạm tính ({items.filter((i) => i.isAvailable !== false).length} dòng khả dụng)
@@ -1426,7 +1443,7 @@ export function CartPageClient({
 
                     <Link
                       href={`/deposit?amount=${roundedDepositAmount}`}
-                      className="inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-xl border border-white/12 bg-[var(--bg-primary)] px-4 py-2 text-xs font-semibold text-zinc-200 transition hover:border-[var(--accent-primary)]/50 hover:text-white"
+                      className="vault-surface inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-xl border border-white/12 bg-[var(--bg-primary)] px-4 py-2 text-xs font-semibold text-zinc-200 transition hover:border-[var(--accent-primary)]/50 hover:text-white tabular-nums"
                     >
                       <Wallet
                         className="h-4 w-4 text-[var(--accent-text)]"

@@ -164,6 +164,19 @@ export function ProductCard({
   const canQuickAddToCart =
     !isFreeMode && !isMaintenance && isAvailable && !hasVariantGroup;
 
+  const handleSpotlightMove = (e: React.PointerEvent<HTMLElement>) => {
+    if (e.pointerType !== "mouse") return;
+    const rect = e.currentTarget.getBoundingClientRect();
+    e.currentTarget.style.setProperty(
+      "--spot-x",
+      `${Math.round(e.clientX - rect.left)}px`
+    );
+    e.currentTarget.style.setProperty(
+      "--spot-y",
+      `${Math.round(e.clientY - rect.top)}px`
+    );
+  };
+
   const thumbnailBadges: Array<{ key: string; node: React.ReactNode }> = [];
   if (isMaintenance) {
     thumbnailBadges.push({
@@ -217,7 +230,11 @@ export function ProductCard({
   }
 
   return (
-    <article className="group commercial-card-glow flex min-w-0 flex-col overflow-hidden rounded-2xl border border-white/[0.08] bg-[var(--bg-secondary)] hover:-translate-y-0.5">
+    <article
+      data-spotlight="true"
+      onPointerMove={handleSpotlightMove}
+      className="group vault-card commercial-card-glow flex min-w-0 flex-col overflow-hidden rounded-2xl border border-[var(--border-subtle,rgba(255,255,255,0.08))] bg-[var(--bg-secondary)] hover:-translate-y-0.5 motion-reduce:hover:translate-y-0"
+    >
       <div className="relative aspect-[16/10] w-full overflow-hidden border-b border-white/[0.06] bg-[var(--bg-primary)]">
         <Link
           href={`/store/${product.slug}`}
@@ -229,7 +246,7 @@ export function ProductCard({
               alt={product.name}
               fill
               sizes="(max-width: 640px) 100vw, (max-width: 1024px) 50vw, 33vw"
-              className="object-cover transition-transform duration-300 group-hover:scale-[1.03]"
+              className="object-cover transition-transform duration-300 group-hover:scale-[1.03] motion-reduce:transition-none motion-reduce:group-hover:scale-100"
             />
           ) : (
             <div className="flex h-full w-full items-center justify-center bg-[radial-gradient(circle_at_top,rgba(139,92,246,0.16),transparent_68%)]">
@@ -237,14 +254,19 @@ export function ProductCard({
             </div>
           )}
 
-          <div className="pointer-events-none absolute top-3 left-3 flex max-w-[calc(100%-7rem)] flex-wrap gap-1.5">
+          <div
+            aria-hidden="true"
+            className="pointer-events-none absolute inset-x-0 bottom-0 h-16 bg-gradient-to-t from-black/55 via-transparent to-transparent"
+          />
+
+          <div className="pointer-events-none absolute top-3 left-3 z-[1] flex max-w-[calc(100%-7rem)] flex-wrap gap-1.5">
             {thumbnailBadges.slice(0, 2).map((b) => (
               <span key={b.key}>{b.node}</span>
             ))}
           </div>
 
           {galleryUrls.length > 1 && (
-            <span className="pointer-events-none absolute bottom-2.5 left-3 inline-flex items-center gap-1 rounded-full border border-white/15 bg-zinc-950/75 px-2 py-0.5 font-mono text-[10px] font-medium text-zinc-200 backdrop-blur-sm tabular-nums">
+            <span className="pointer-events-none absolute bottom-2.5 left-3 z-[1] inline-flex items-center gap-1 rounded-full border border-white/15 bg-zinc-950/80 px-2 py-0.5 font-mono text-[10px] font-medium text-zinc-100 shadow-sm backdrop-blur-sm tabular-nums">
               <Images className="h-3 w-3 text-[var(--accent-primary)]" aria-hidden="true" />
               <span>{galleryUrls.length} ảnh</span>
             </span>
@@ -382,7 +404,7 @@ export function ProductCard({
             Boolean(product.sla_hours)) && (
             <div className="flex flex-wrap items-center gap-x-3 gap-y-1 pt-0.5 text-[11px] text-zinc-400 tabular-nums">
               {product.version_label && (
-                <span className="rounded border border-white/10 bg-[var(--bg-primary)] px-1.5 py-0.5 font-mono text-[10px] text-cyan-300">
+                <span className="vault-surface rounded border border-white/10 bg-[var(--bg-primary)] px-1.5 py-0.5 font-mono text-[10px] text-cyan-300">
                   {product.version_label}
                 </span>
               )}
@@ -424,18 +446,18 @@ export function ProductCard({
           <div className="min-w-0">
             {isFreeMode ? (
               <>
-                <p className="font-mono text-base font-bold tracking-wide text-emerald-400">
+                <p className="font-mono text-base font-bold tracking-wide text-emerald-400 tabular-nums">
                   MIỄN PHÍ
                 </p>
                 <p className="text-[11px] text-zinc-400">Không cần đăng nhập</p>
               </>
             ) : (
               <>
-                <p className="font-mono text-lg font-bold text-[var(--text-primary)] tabular-nums">
+                <p className="font-mono text-lg font-bold tracking-tight text-[var(--text-primary)] tabular-nums">
                   {displayPrice.toLocaleString("vi-VN")} ₫
                 </p>
                 {hasDiscount && strikePrice && (
-                  <p className="font-mono text-xs text-zinc-400 line-through tabular-nums">
+                  <p className="font-mono text-[11px] text-zinc-400 line-through tabular-nums">
                     {strikePrice.toLocaleString("vi-VN")} ₫
                   </p>
                 )}
@@ -487,7 +509,10 @@ export function ProductCard({
               }`}
             >
               <span>{ctaLabel}</span>
-              <ArrowUpRight className="h-3.5 w-3.5" aria-hidden="true" />
+              <ArrowUpRight
+                className="h-3.5 w-3.5 transition-transform duration-200 group-hover:translate-x-0.5 group-hover:-translate-y-0.5 motion-reduce:transition-none motion-reduce:group-hover:translate-x-0 motion-reduce:group-hover:translate-y-0"
+                aria-hidden="true"
+              />
             </Link>
           </div>
         </div>

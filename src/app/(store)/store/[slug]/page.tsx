@@ -650,12 +650,12 @@ async function ProductDetailContent({
           </div>
 
           {variantSiblings.length > 1 && (
-            <div className="space-y-2 rounded-2xl border border-white/10 bg-[var(--bg-secondary)] p-4">
+            <div className="vault-card space-y-2.5 rounded-2xl border border-[var(--border-subtle,rgba(255,255,255,0.1))] bg-[var(--bg-secondary)] p-4">
               <div className="flex items-center justify-between gap-2">
                 <p className="text-xs font-semibold uppercase tracking-wider text-slate-300">
                   Chọn gói / Thời hạn
                 </p>
-                <span className="text-[11px] text-slate-400">
+                <span className="font-mono text-[11px] text-slate-400 tabular-nums">
                   {variantSiblings.length} tùy chọn
                 </span>
               </div>
@@ -702,8 +702,8 @@ async function ProductDetailContent({
                       aria-current={isActive ? "page" : undefined}
                       className={`flex items-center justify-between gap-2 rounded-xl border px-3 py-2.5 text-xs transition ${
                         isActive
-                          ? "border-[var(--accent-primary)] bg-[var(--accent-primary)]/15 text-white"
-                          : "border-white/10 bg-[var(--bg-primary)] text-zinc-300 hover:border-white/25 hover:text-white"
+                          ? "border-[var(--accent-primary)] bg-[var(--accent-primary)]/15 text-white shadow-[inset_0_1px_0_0_rgba(255,255,255,0.1)]"
+                          : "vault-surface border-white/10 bg-[var(--bg-primary)] text-zinc-300 hover:border-white/25 hover:text-white"
                       }`}
                     >
                       <span className="flex min-w-0 items-center gap-1.5">
@@ -735,7 +735,7 @@ async function ProductDetailContent({
           )}
 
           {(product.pre_purchase_note || publicDownloadUrl) && (
-            <div className="space-y-2.5 rounded-2xl border border-white/10 bg-[var(--bg-secondary)] p-4 text-xs">
+            <div className="vault-card space-y-2.5 rounded-2xl border border-[var(--border-subtle,rgba(255,255,255,0.1))] bg-[var(--bg-secondary)] p-4 text-xs">
               {product.pre_purchase_note && (
                 <div className="flex items-start gap-2 rounded-xl border border-amber-500/30 bg-amber-500/10 p-3 text-amber-200">
                   <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-amber-400" aria-hidden="true" />
@@ -785,7 +785,7 @@ async function ProductDetailContent({
           )}
 
           {isFreeMode ? (
-            <div className="space-y-4 rounded-2xl border border-emerald-500/25 bg-[var(--bg-secondary)] p-5">
+            <div className="vault-card space-y-4 rounded-2xl border border-emerald-500/25 bg-[var(--bg-secondary)] p-5">
               <div className="flex flex-wrap items-baseline justify-between gap-3">
                 <div>
                   <p className="text-xs text-slate-400">Chi phí truy cập</p>
@@ -811,7 +811,7 @@ async function ProductDetailContent({
               />
             </div>
           ) : (
-            <div className="space-y-4 rounded-2xl border border-white/10 bg-[var(--bg-secondary)] p-5">
+            <div className="vault-card commercial-card-glow space-y-4 rounded-2xl border border-[var(--border-subtle,rgba(255,255,255,0.1))] bg-[var(--bg-secondary)] p-5">
               <ProductDetailPriceHeader
                 productId={product.id}
                 basePrice={product.price}
@@ -843,7 +843,7 @@ async function ProductDetailContent({
               )}
 
               {ctx && (
-                <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-white/10 bg-[var(--bg-primary)] px-3.5 py-2.5 text-xs">
+                <div className="vault-surface flex flex-wrap items-center justify-between gap-2 rounded-xl border border-white/10 bg-[var(--bg-primary)] px-3.5 py-2.5 text-xs">
                   <span className="inline-flex items-center gap-1.5 text-slate-300">
                     <Wallet className="h-3.5 w-3.5 text-[var(--accent-primary)]" aria-hidden="true" />
                     Số dư ví hiện tại:
@@ -861,7 +861,7 @@ async function ProductDetailContent({
                   {publicCoupons.slice(0, 3).map((coupon) => (
                     <span
                       key={coupon.id}
-                      className="rounded border border-[var(--accent-primary)]/40 bg-[var(--bg-primary)] px-1.5 py-0.5 font-mono font-semibold text-white"
+                      className="vault-surface rounded border border-[var(--accent-primary)]/40 bg-[var(--bg-primary)] px-1.5 py-0.5 font-mono font-semibold text-white"
                     >
                       {coupon.code}
                     </span>
@@ -917,7 +917,7 @@ async function ProductDetailContent({
                     </button>
 
                     {!isMaintenance && product.is_on_sale && (
-                      <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-white/10 bg-[var(--bg-primary)] p-3 text-xs text-zinc-300">
+                      <div className="vault-surface flex flex-wrap items-center justify-between gap-2 rounded-xl border border-white/10 bg-[var(--bg-primary)] p-3 text-xs text-zinc-300">
                         <span className="inline-flex items-center gap-1.5">
                           <BellPlus
                             className="h-4 w-4 shrink-0 text-[var(--accent-text)]"
@@ -1030,7 +1030,7 @@ async function ProductDetailContent({
       <section
         aria-labelledby="product-specs-heading"
         data-testid="product-specs-matrix"
-        className="rounded-2xl border border-white/10 bg-[var(--bg-secondary)] p-5 sm:p-6"
+        className="vault-card rounded-2xl border border-[var(--border-subtle,rgba(255,255,255,0.1))] bg-[var(--bg-secondary)] p-5 sm:p-6"
       >
         <div className="mb-4 flex items-center gap-2.5 border-b border-white/10 pb-3">
           <Cpu
@@ -1046,43 +1046,43 @@ async function ProductDetailContent({
         </div>
 
         <dl className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-          <div className="rounded-xl border border-white/[0.08] bg-[var(--bg-primary)] p-3.5 text-xs">
+          <div className="vault-surface rounded-xl border border-white/[0.08] bg-[var(--bg-primary)] p-3.5 text-xs">
             <dt className="text-zinc-400">Hình thức bàn giao</dt>
             <dd className="mt-1 font-semibold text-zinc-100">
               {buyerSpecs.keyType}
             </dd>
           </div>
-          <div className="rounded-xl border border-white/[0.08] bg-[var(--bg-primary)] p-3.5 text-xs">
+          <div className="vault-surface rounded-xl border border-white/[0.08] bg-[var(--bg-primary)] p-3.5 text-xs">
             <dt className="text-zinc-400">Thời hạn gói</dt>
             <dd className="mt-1 font-semibold text-zinc-100">
               {buyerSpecs.durationLabel}
             </dd>
           </div>
-          <div className="rounded-xl border border-white/[0.08] bg-[var(--bg-primary)] p-3.5 text-xs">
+          <div className="vault-surface rounded-xl border border-white/[0.08] bg-[var(--bg-primary)] p-3.5 text-xs">
             <dt className="text-zinc-400">Giới hạn thiết bị</dt>
             <dd className="mt-1 font-semibold text-zinc-100">
               {buyerSpecs.deviceLimit}
             </dd>
           </div>
-          <div className="rounded-xl border border-white/[0.08] bg-[var(--bg-primary)] p-3.5 text-xs">
+          <div className="vault-surface rounded-xl border border-white/[0.08] bg-[var(--bg-primary)] p-3.5 text-xs">
             <dt className="text-zinc-400">Hệ điều hành / Tương thích</dt>
             <dd className="mt-1 font-semibold text-cyan-200">
               {buyerSpecs.compatibility}
             </dd>
           </div>
-          <div className="rounded-xl border border-white/[0.08] bg-[var(--bg-primary)] p-3.5 text-xs">
+          <div className="vault-surface rounded-xl border border-white/[0.08] bg-[var(--bg-primary)] p-3.5 text-xs">
             <dt className="text-zinc-400">Thời gian nhận hàng</dt>
             <dd className="mt-1 font-semibold text-zinc-100">
               {buyerSpecs.deliveryTime}
             </dd>
           </div>
-          <div className="rounded-xl border border-white/[0.08] bg-[var(--bg-primary)] p-3.5 text-xs">
+          <div className="vault-surface rounded-xl border border-white/[0.08] bg-[var(--bg-primary)] p-3.5 text-xs">
             <dt className="text-zinc-400">Chính sách bảo hành</dt>
             <dd className="mt-1 font-semibold text-emerald-300">
               {buyerSpecs.warrantyTerms}
             </dd>
           </div>
-          <div className="rounded-xl border border-white/[0.08] bg-[var(--bg-primary)] p-3.5 text-xs sm:col-span-2 lg:col-span-3">
+          <div className="vault-surface rounded-xl border border-white/[0.08] bg-[var(--bg-primary)] p-3.5 text-xs sm:col-span-2 lg:col-span-3">
             <dt className="text-zinc-400">Phương thức kích hoạt &amp; sử dụng</dt>
             <dd className="mt-1 font-medium leading-relaxed text-zinc-200">
               {buyerSpecs.activationMethod}
@@ -1093,7 +1093,7 @@ async function ProductDetailContent({
 
       <section
         aria-labelledby="product-description-heading"
-        className="rounded-2xl border border-white/10 bg-[var(--bg-secondary)] p-5 sm:p-6"
+        className="vault-card rounded-2xl border border-[var(--border-subtle,rgba(255,255,255,0.1))] bg-[var(--bg-secondary)] p-5 sm:p-6"
       >
         <h2
           id="product-description-heading"
@@ -1113,7 +1113,7 @@ async function ProductDetailContent({
         publicReviews.length > 0 ? (
           <section
             aria-labelledby="reviews-heading"
-            className="space-y-4 rounded-2xl border border-white/10 bg-[var(--bg-secondary)] p-5 sm:p-6"
+            className="vault-card space-y-4 rounded-2xl border border-[var(--border-subtle,rgba(255,255,255,0.1))] bg-[var(--bg-secondary)] p-5 sm:p-6"
           >
             <div className="flex flex-wrap items-center justify-between gap-3 border-b border-white/10 pb-4">
               <div>
@@ -1146,7 +1146,7 @@ async function ProductDetailContent({
               {publicReviews.map((review) => (
                 <li
                   key={review.id}
-                  className="rounded-xl border border-white/10 bg-[var(--bg-primary)]/80 p-4"
+                  className="vault-surface rounded-xl border border-white/10 bg-[var(--bg-primary)]/80 p-4"
                 >
                   <div className="flex flex-wrap items-center justify-between gap-2">
                     <div className="flex flex-wrap items-center gap-2">

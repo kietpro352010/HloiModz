@@ -1,5 +1,6 @@
 "use client";
 
+import { useShouldReduceMotion } from "@animate-ui/react/utils/motion";
 import {
   ChevronRight,
   Clock,
@@ -11,9 +12,11 @@ import {
   Store,
   X,
 } from "lucide-react";
+import { AnimatePresence, motion } from "motion/react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
+import { MOTION_SPRINGS } from "@/components/motion/MotionPrimitives";
 
 export interface FloatingSocialDockProps {
   discordUrl: string;
@@ -152,6 +155,7 @@ export function FloatingSocialDock({
   antiPhishingNote = "Shop không bao giờ chủ động nhắn tin đòi mật khẩu hoặc mã OTP.",
 }: FloatingSocialDockProps) {
   const pathname = usePathname();
+  const reduceMotion = useShouldReduceMotion();
   const [launcherOpen, setLauncherOpen] = useState(false);
   const [isOnline, setIsOnline] = useState<boolean | null>(null);
   const containerRef = useRef<HTMLElement | null>(null);
@@ -266,137 +270,155 @@ export function FloatingSocialDock({
         isProductDetailRoute ? "bottom-[4.75rem]" : "bottom-3"
       } z-40 flex max-h-[calc(100dvh-1.5rem)] flex-col items-end gap-2 pb-[env(safe-area-inset-bottom)] sm:right-5 sm:bottom-5 print:hidden`}
     >
-      {launcherOpen && (
-        <div
-          role="dialog"
-          aria-label="Hỗ trợ khách hàng & Giờ trực"
-          className="scroll-panel max-h-[calc(100dvh-6.5rem)] w-[min(18rem,calc(100vw-1.5rem))] overflow-y-auto overscroll-contain rounded-2xl border border-white/15 bg-[var(--bg-secondary)]/95 p-4 text-xs shadow-2xl shadow-black/80 backdrop-blur-md"
-        >
-          <div className="flex items-start justify-between gap-2 border-b border-white/10 pb-2.5">
-            <div>
-              <p className="font-bold text-white">Hỗ trợ nhanh HLoi Mods</p>
-              <p className="mt-0.5 inline-flex items-center gap-1.5 text-[11px] font-medium">
-                <span
-                  aria-hidden="true"
-                  className={`h-2 w-2 rounded-full ${
-                    isOnline === false ? "bg-amber-400" : "bg-emerald-400"
-                  }`}
-                />
-                <span
-                  className={
-                    isOnline === false ? "text-amber-300" : "text-emerald-300"
-                  }
-                >
-                  {isOnline === false
-                    ? `Ngoài giờ trực (${workingHoursStart}–${workingHoursEnd})`
-                    : `Đang trực tuyến (${workingHoursStart}–${workingHoursEnd})`}
-                </span>
-              </p>
+      <AnimatePresence>
+        {launcherOpen && (
+          <motion.div
+            key="support-dock-dialog"
+            role="dialog"
+            aria-label="Hỗ trợ khách hàng & Giờ trực"
+            initial={
+              reduceMotion
+                ? { opacity: 0 }
+                : { opacity: 0, scale: 0.96, y: 6 }
+            }
+            animate={{ opacity: 1, scale: 1, y: 0 }}
+            exit={
+              reduceMotion
+                ? { opacity: 0 }
+                : { opacity: 0, scale: 0.97, y: 4 }
+            }
+            transition={MOTION_SPRINGS.pop}
+            style={{ transformOrigin: "bottom right" }}
+            className="vault-card scroll-panel max-h-[calc(100dvh-6.5rem)] w-[min(18rem,calc(100vw-1.5rem))] overflow-y-auto overscroll-contain rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-secondary)]/95 p-4 text-xs backdrop-blur-xl"
+          >
+            <div className="flex items-start justify-between gap-2 border-b border-[var(--border-subtle)] pb-2.5">
+              <div>
+                <p className="font-bold text-white">Hỗ trợ nhanh HLoi Mods</p>
+                <p className="mt-0.5 inline-flex items-center gap-1.5 text-[11px] font-medium">
+                  <span
+                    aria-hidden="true"
+                    className={`h-2 w-2 rounded-full ${
+                      isOnline === false
+                        ? "bg-amber-400 shadow-[0_0_0_3px_rgba(251,191,36,0.18)]"
+                        : "bg-emerald-400 shadow-[0_0_0_3px_rgba(52,211,153,0.2)]"
+                    }`}
+                  />
+                  <span
+                    className={
+                      isOnline === false ? "text-amber-300" : "text-emerald-300"
+                    }
+                  >
+                    {isOnline === false
+                      ? `Ngoài giờ trực (${workingHoursStart}–${workingHoursEnd})`
+                      : `Đang trực tuyến (${workingHoursStart}–${workingHoursEnd})`}
+                  </span>
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => {
+                  setLauncherOpen(false);
+                  requestAnimationFrame(() => {
+                    fabButtonRef.current?.focus();
+                  });
+                }}
+                aria-label="Đóng bảng hỗ trợ nhanh"
+                className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-lg text-zinc-400 transition-colors hover:bg-white/10 hover:text-white sm:h-9 sm:w-9"
+              >
+                <X className="h-4 w-4" aria-hidden="true" />
+              </button>
             </div>
-            <button
-              type="button"
-              onClick={() => {
-                setLauncherOpen(false);
-                requestAnimationFrame(() => {
-                  fabButtonRef.current?.focus();
-                });
-              }}
-              aria-label="Đóng bảng hỗ trợ nhanh"
-              className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-lg text-slate-400 hover:bg-white/10 hover:text-white sm:h-9 sm:w-9"
-            >
-              <X className="h-4 w-4" aria-hidden="true" />
-            </button>
-          </div>
 
-          <div className="mt-3 space-y-1.5">
-            <Link
-              href="/tickets"
-              onClick={() => setLauncherOpen(false)}
-              className="flex min-h-10 items-center justify-between rounded-xl border border-[var(--accent-primary)]/40 bg-[var(--accent-primary)]/15 px-3 py-2 font-semibold text-zinc-100 transition hover:bg-[var(--accent-primary)]/25"
-            >
-              <span className="inline-flex items-center gap-2">
-                <LifeBuoy className="h-3.5 w-3.5 text-[var(--accent-text)]" aria-hidden="true" />
-                <span>Gửi Ticket Bảo hành / Đơn hàng</span>
-              </span>
-              <ChevronRight className="h-3.5 w-3.5" aria-hidden="true" />
-            </Link>
-
-            <Link
-              href="/support"
-              onClick={() => setLauncherOpen(false)}
-              className="flex min-h-10 items-center justify-between rounded-xl border border-white/10 bg-[var(--bg-primary)] px-3 py-2 text-slate-200 transition hover:border-white/25 hover:text-white"
-            >
-              <span className="inline-flex items-center gap-2">
-                <Headphones className="h-3.5 w-3.5 text-[var(--accent-text)]" aria-hidden="true" />
-                <span>Trung tâm hỗ trợ &amp; Tra cứu</span>
-              </span>
-              <ChevronRight className="h-3.5 w-3.5 text-slate-500" aria-hidden="true" />
-            </Link>
-
-            <Link
-              href="/store"
-              onClick={() => setLauncherOpen(false)}
-              className="flex min-h-10 items-center justify-between rounded-xl border border-white/10 bg-[var(--bg-primary)] px-3 py-2 text-slate-200 transition hover:border-white/25 hover:text-white"
-            >
-              <span className="inline-flex items-center gap-2">
-                <Store className="h-3.5 w-3.5 text-emerald-400" aria-hidden="true" />
-                <span>Xem toàn bộ Cửa hàng</span>
-              </span>
-              <ChevronRight className="h-3.5 w-3.5 text-slate-500" aria-hidden="true" />
-            </Link>
-
-            {hasTelegram && (
-              <a
-                href={telegramUrl.trim()}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="flex min-h-10 items-center justify-between rounded-xl border border-sky-500/30 bg-sky-500/10 px-3 py-2 text-sky-200 transition hover:bg-sky-500/20"
+            <div className="mt-3 space-y-1.5">
+              <Link
+                href="/tickets"
+                onClick={() => setLauncherOpen(false)}
+                className="flex min-h-10 items-center justify-between rounded-xl border border-[var(--accent-primary)]/40 bg-[var(--accent-primary)]/15 px-3 py-2 font-semibold text-zinc-100 shadow-[inset_0_1px_0_0_rgba(255,255,255,0.08)] transition hover:bg-[var(--accent-primary)]/25"
               >
                 <span className="inline-flex items-center gap-2">
-                  <Send className="h-3.5 w-3.5 text-sky-400" aria-hidden="true" />
-                  <span>Liên hệ Telegram Admin</span>
+                  <LifeBuoy className="h-3.5 w-3.5 text-[var(--accent-text)]" aria-hidden="true" />
+                  <span>Gửi Ticket Bảo hành / Đơn hàng</span>
                 </span>
                 <ChevronRight className="h-3.5 w-3.5" aria-hidden="true" />
-              </a>
-            )}
+              </Link>
 
-            {configuredSocialChannels.length > 0 && (
-              <div className="flex flex-wrap gap-1.5 pt-1">
-                {configuredSocialChannels.map((ch) => (
-                  <a
-                    key={ch.id}
-                    href={ch.href}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    aria-label={ch.ariaLabel}
-                    title={ch.title}
-                    className={`inline-flex min-h-9 flex-1 items-center justify-center gap-1.5 rounded-xl border border-white/10 bg-[var(--bg-primary)] px-2.5 py-1.5 font-medium text-zinc-200 transition ${ch.accentClass}`}
-                  >
-                    <span
-                      className={`flex h-5 w-5 shrink-0 items-center justify-center rounded-full ${ch.badgeBgClass}`}
+              <Link
+                href="/support"
+                onClick={() => setLauncherOpen(false)}
+                className="vault-surface flex min-h-10 items-center justify-between rounded-xl border border-[var(--border-subtle)] px-3 py-2 text-zinc-200 transition hover:border-white/25 hover:text-white"
+              >
+                <span className="inline-flex items-center gap-2">
+                  <Headphones className="h-3.5 w-3.5 text-[var(--accent-text)]" aria-hidden="true" />
+                  <span>Trung tâm hỗ trợ &amp; Tra cứu</span>
+                </span>
+                <ChevronRight className="h-3.5 w-3.5 text-zinc-500" aria-hidden="true" />
+              </Link>
+
+              <Link
+                href="/store"
+                onClick={() => setLauncherOpen(false)}
+                className="vault-surface flex min-h-10 items-center justify-between rounded-xl border border-[var(--border-subtle)] px-3 py-2 text-zinc-200 transition hover:border-white/25 hover:text-white"
+              >
+                <span className="inline-flex items-center gap-2">
+                  <Store className="h-3.5 w-3.5 text-emerald-400" aria-hidden="true" />
+                  <span>Xem toàn bộ Cửa hàng</span>
+                </span>
+                <ChevronRight className="h-3.5 w-3.5 text-zinc-500" aria-hidden="true" />
+              </Link>
+
+              {hasTelegram && (
+                <a
+                  href={telegramUrl.trim()}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="flex min-h-10 items-center justify-between rounded-xl border border-sky-500/30 bg-sky-500/10 px-3 py-2 text-sky-200 transition hover:bg-sky-500/20"
+                >
+                  <span className="inline-flex items-center gap-2">
+                    <Send className="h-3.5 w-3.5 text-sky-400" aria-hidden="true" />
+                    <span>Liên hệ Telegram Admin</span>
+                  </span>
+                  <ChevronRight className="h-3.5 w-3.5" aria-hidden="true" />
+                </a>
+              )}
+
+              {configuredSocialChannels.length > 0 && (
+                <div className="flex flex-wrap gap-1.5 pt-1">
+                  {configuredSocialChannels.map((ch) => (
+                    <a
+                      key={ch.id}
+                      href={ch.href}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      aria-label={ch.ariaLabel}
+                      title={ch.title}
+                      className={`vault-surface inline-flex min-h-9 flex-1 items-center justify-center gap-1.5 rounded-xl border border-[var(--border-subtle)] px-2.5 py-1.5 font-medium text-zinc-200 transition ${ch.accentClass}`}
                     >
-                      {renderSocialIcon(ch.id)}
-                    </span>
-                    <span>{ch.label}</span>
-                  </a>
-                ))}
+                      <span
+                        className={`flex h-5 w-5 shrink-0 items-center justify-center rounded-full ${ch.badgeBgClass}`}
+                      >
+                        {renderSocialIcon(ch.id)}
+                      </span>
+                      <span>{ch.label}</span>
+                    </a>
+                  ))}
+                </div>
+              )}
+            </div>
+
+            {antiPhishingNote.trim() && (
+              <div className="mt-3 flex items-start gap-2 rounded-xl border border-amber-500/30 bg-amber-500/10 p-2.5 text-[11px] leading-relaxed text-amber-200">
+                <ShieldAlert className="mt-0.5 h-3.5 w-3.5 shrink-0 text-amber-400" aria-hidden="true" />
+                <span>{antiPhishingNote}</span>
               </div>
             )}
-          </div>
 
-          {antiPhishingNote.trim() && (
-            <div className="mt-3 flex items-start gap-2 rounded-xl border border-amber-500/30 bg-amber-500/10 p-2.5 text-[11px] leading-relaxed text-amber-200">
-              <ShieldAlert className="mt-0.5 h-3.5 w-3.5 shrink-0 text-amber-400" aria-hidden="true" />
-              <span>{antiPhishingNote}</span>
-            </div>
-          )}
-
-          <p className="mt-2.5 flex items-center gap-1 text-[10px] text-slate-400">
-            <Clock className="h-3 w-3" aria-hidden="true" />
-            <span>Múi giờ hỗ trợ: Việt Nam (GMT+7)</span>
-          </p>
-        </div>
-      )}
+            <p className="mt-2.5 flex items-center gap-1 text-[10px] text-zinc-400">
+              <Clock className="h-3 w-3" aria-hidden="true" />
+              <span>Múi giờ hỗ trợ: Việt Nam (GMT+7)</span>
+            </p>
+          </motion.div>
+        )}
+      </AnimatePresence>
 
       {/* Compact Floating Action Button (FAB) */}
       <button
@@ -406,12 +428,14 @@ export function FloatingSocialDock({
         aria-expanded={launcherOpen}
         aria-label="Mở bảng hỗ trợ trực tuyến & chống giả mạo"
         title="Trung tâm hỗ trợ nhanh"
-        className="relative inline-flex h-11 w-11 items-center justify-center gap-2 rounded-full border border-[var(--accent-primary)]/45 bg-[var(--bg-secondary)]/95 text-xs font-semibold text-zinc-100 shadow-[0_10px_28px_rgba(0,0,0,0.65)] backdrop-blur-md transition hover:border-[var(--accent-primary)] hover:bg-[var(--bg-secondary)] sm:h-10 sm:w-auto sm:px-3.5"
+        className="relative inline-flex h-11 w-11 items-center justify-center gap-2 rounded-full border border-[var(--accent-primary)]/45 bg-[var(--bg-secondary)]/95 text-xs font-semibold text-zinc-100 shadow-[inset_0_1px_0_0_rgba(255,255,255,0.12),0_12px_28px_rgba(0,0,0,0.72)] backdrop-blur-xl transition hover:border-[var(--accent-primary)] hover:bg-[var(--bg-secondary)] sm:h-10 sm:w-auto sm:px-3.5"
       >
         <span
           aria-hidden="true"
           className={`absolute top-1.5 right-1.5 h-2 w-2 rounded-full sm:static ${
-            isOnline === false ? "bg-amber-400" : "bg-emerald-400"
+            isOnline === false
+              ? "bg-amber-400 shadow-[0_0_0_3px_rgba(251,191,36,0.18)]"
+              : "bg-emerald-400 shadow-[0_0_0_3px_rgba(52,211,153,0.22)]"
           }`}
         />
         <MessageCircleHeart className="h-4 w-4 shrink-0 text-[var(--accent-text)]" aria-hidden="true" />
