@@ -42,7 +42,14 @@ describe("Render root entrypoint (index.js) & Supabase URL Resilience", () => {
 
     expect(pkg.main).toBe("index.js");
     expect(pkg.scripts?.start).toBe("node --max-old-space-size=384 index.js");
+    expect(pkg.scripts?.typecheck).toBe("next typegen && tsc --noEmit");
     expect(fs.existsSync(path.join(ROOT, "index.js"))).toBe(true);
+
+    const rootLayoutSrc = fs.readFileSync(
+      path.join(ROOT, "src", "app", "layout.tsx"),
+      "utf8"
+    );
+    expect(rootLayoutSrc).not.toMatch(/\bLayoutProps\s*</);
   });
 
   it("resolves Render defaults (PORT=10000, HOSTNAME=0.0.0.0) and custom env overrides", () => {

@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import { Be_Vietnam_Pro, JetBrains_Mono } from "next/font/google";
-import { Suspense, type CSSProperties } from "react";
+import { Suspense, type CSSProperties, type ReactNode } from "react";
 import { AppMotionProvider } from "@/components/motion/MotionPrimitives";
 import { RouteProgressBar } from "@/components/shared/RouteProgressBar";
 import { MusicWidget } from "@/components/store/MusicWidget";
@@ -75,7 +75,14 @@ export async function generateMetadata(): Promise<Metadata> {
   };
 }
 
-export default async function RootLayout({ children }: LayoutProps<"/">) {
+interface RootLayoutProps {
+  children: ReactNode;
+  params?: Promise<Record<string, string | string[] | undefined>>;
+}
+
+export default async function RootLayout({
+  children,
+}: Readonly<RootLayoutProps>) {
   const [settings, activeTracks] = await Promise.all([
     getSiteSettings(),
     getActiveMusicTracks(),

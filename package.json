@@ -11,7 +11,7 @@
     "build": "next build",
     "start": "node --max-old-space-size=384 index.js",
     "lint": "eslint",
-    "typecheck": "tsc --noEmit",
+    "typecheck": "next typegen && tsc --noEmit",
     "test": "vitest run",
     "test:watch": "vitest",
     "check:secrets": "node scripts/check-secrets.mjs --require-build",
