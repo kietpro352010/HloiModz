@@ -73,6 +73,10 @@ export function getPublicSupabaseEnv(): PublicSupabaseEnv | null {
   return { url, anonKey };
 }
 
+export function isPublicSupabaseConfigured(): boolean {
+  return getPublicSupabaseEnv() !== null;
+}
+
 export function hasSupabaseAuthCookie(
   cookies: readonly { name: string }[]
 ): boolean {

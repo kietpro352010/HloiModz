@@ -400,7 +400,15 @@ export async function cancelPendingDepositAction(
   depositId: string
 ): Promise<CancelDepositActionResult> {
   try {
-    await requireUser();
+    const ctx = await requireUser();
+
+    const rl = await checkRateLimit("purchase", `cancel-deposit:${ctx.userId}`);
+    if (!rl.allowed) {
+      return {
+        ok: false,
+        message: "Bạn thao tác quá nhanh. Vui lòng thử lại sau ít giây.",
+      };
+    }
 
     const parsedId = depositIdSchema.safeParse(depositId);
     if (!parsedId.success) {
@@ -583,7 +591,18 @@ export async function cancelMyWithdrawalAction(
   requestId: string
 ): Promise<WithdrawalActionResult> {
   try {
-    await requireUser();
+    const ctx = await requireUser();
+
+    const rl = await checkRateLimit(
+      "purchase",
+      `cancel-withdraw:${ctx.userId}`
+    );
+    if (!rl.allowed) {
+      return {
+        ok: false,
+        message: "Bạn thao tác quá nhanh. Vui lòng thử lại sau ít giây.",
+      };
+    }
 
     const parsedId = depositIdSchema.safeParse(requestId);
     if (!parsedId.success) {

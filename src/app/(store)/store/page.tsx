@@ -524,7 +524,11 @@ export default async function StoreCatalogPage({
                   <div
                     key={idx}
                     className={`h-80 animate-pulse rounded-2xl border border-white/[0.08] bg-[var(--bg-secondary)] ${
-                      idx >= 2 ? "hidden sm:block" : ""
+                      idx >= 4
+                        ? "hidden xl:block"
+                        : idx >= 2
+                          ? "hidden sm:block"
+                          : ""
                     }`}
                   />
                 ))}

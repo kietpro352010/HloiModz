@@ -7,9 +7,12 @@ import {
   buildSignedPreviewMapForDeliveryNote,
   removeReplacedPublicMediaUrls,
 } from "@/lib/admin/private-vault";
-import { AuthorizationError, requirePermission } from "@/lib/auth/guards";
+import {
+  AuthorizationError,
+  requirePermission,
+  type AuthContext,
+} from "@/lib/auth/guards";
 import { invalidateCatalogCache } from "@/lib/catalog/store-catalog";
-import { tryCreateAdminClient } from "@/lib/supabase/admin";
 import { tryCreateClient } from "@/lib/supabase/server";
 import type { Json } from "@/lib/supabase/types";
 import { analyzeRawKeyBatch } from "@/lib/utils/admin-tools";
@@ -488,38 +491,14 @@ export async function deleteProductAction(
     });
 
     // Best-effort cleanup of owned public-media/products/* assets to preserve Supabase Free 1GB storage
-    try {
-      const admin = tryCreateAdminClient();
-      if (admin) {
-        const marker = "/storage/v1/object/public/public-media/";
-        const rawUrls: string[] = [];
-        if (typeof oldRow.thumbnail_url === "string") {
-          rawUrls.push(oldRow.thumbnail_url);
-        }
-        if (Array.isArray(oldRow.gallery_urls)) {
-          for (const g of oldRow.gallery_urls) {
-            if (typeof g === "string") rawUrls.push(g);
-          }
-        }
-        const storagePaths = Array.from(
-          new Set(
-            rawUrls
-              .map((u) => {
-                const pos = u.indexOf(marker);
-                return pos >= 0
-                  ? decodeURIComponent(u.slice(pos + marker.length).split("?")[0] ?? "")
-                  : "";
-              })
-              .filter((p) => p.startsWith("products/"))
-          )
-        );
-        if (storagePaths.length > 0) {
-          await admin.storage.from("public-media").remove(storagePaths);
-        }
-      }
-    } catch {
-      // Non-fatal storage cleanup
-    }
+    const oldGallery = Array.isArray(oldRow.gallery_urls)
+      ? oldRow.gallery_urls.filter((u): u is string => typeof u === "string")
+      : [];
+    await removeReplacedPublicMediaUrls(
+      [oldRow.thumbnail_url, ...oldGallery],
+      [],
+      ["products"]
+    );
 
     invalidateCatalogCache();
     revalidatePath("/admin/products");
@@ -1239,9 +1218,21 @@ export async function toggleProductQuickFlagAction(input: {
   }
 }
 
+async function requireAdmin(): Promise<AuthContext> {
+  const ctx = await requirePermission("manage_products");
+  if (ctx.profile.role !== "admin") {
+    throw new AuthorizationError(
+      "Chỉ Chủ shop (Admin) mới có quyền chuyển đổi hàng loạt chế độ sản phẩm.",
+      403,
+      "FORBIDDEN"
+    );
+  }
+  return ctx;
+}
+
 export async function convertAllProductsToManualAction(): Promise<AdminProductActionResult> {
   try {
-    const ctx = await requirePermission("manage_products");
+    const ctx = await requireAdmin();
     const supabase = await tryCreateClient();
     if (!supabase) {
       return { ok: false, message: "Chưa cấu hình kết nối Supabase." };

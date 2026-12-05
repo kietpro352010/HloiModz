@@ -1,16 +1,16 @@
-# Cẩm Nang Triển Khai Thực Tế HLoi Mods v12.0 (Supabase & Render Blueprint)
+# Cẩm Nang Triển Khai Thực Tế HLoi Mods v12.2 (Supabase & Render Blueprint)
 
-Hướng dẫn từng bước từ A–Z dành cho chủ shop **HLoi Mods** để triển khai nền tảng bán License Key, Mod/Loader và Dịch vụ số phiên bản **`v12.0`** lên **Supabase** và **Render** (hỗ trợ cả cấu hình tiết kiệm tối đa trên gói Free-Tier lẫn cấu hình thương mại Always-On).
+Hướng dẫn từng bước từ A–Z dành cho chủ shop **HLoi Mods** để triển khai nền tảng bán License Key, Mod/Loader và Dịch vụ số phiên bản **`v12.2`** lên **Supabase** và **Render** (hỗ trợ cả cấu hình tiết kiệm tối đa trên gói Free-Tier lẫn cấu hình thương mại Always-On).
 
 > Tham khảo thêm sơ đồ kiến trúc C4 chi tiết tại [`docs/architecture/c4-v12.md`](./docs/architecture/c4-v12.md) và bộ quyết định kiến trúc tại [`docs/decisions/`](./docs/decisions/).
 
 ---
 
-## Tổng quan Kiến trúc Triển khai v12.0
+## Tổng quan Kiến trúc Triển khai v12.2
 
-1. **Web Server Đơn Tiến Trình (`hloi-mods-web`):** Next.js 16.4.6 (`output: "standalone"`, `experimental.cpus: 1`, `serverActions.bodySizeLimit: "6mb"`), khởi chạy trên Node 24 với giới hạn bộ nhớ `NODE_OPTIONS="--max-old-space-size=384"` tối ưu cho trần `512MB RAM` của Render, cổng `10000`, healthcheck nhẹ `/api/health`.
+1. **Web Server Đơn Tiến Trình (`hloi-mods-web`):** Next.js 16.4.6 (`output: "standalone"`, `experimental.cpus: 1`, `serverActions.bodySizeLimit: "6mb"`, **50 routes**), khởi chạy trên Node 24 với giới hạn bộ nhớ `NODE_OPTIONS="--max-old-space-size=384"` và dấu vết đồng bộ tĩnh `.copied-build-id` tối ưu cho trần `512MB RAM` của Render, cổng `10000`, healthcheck nhẹ `/api/health`.
 2. **Tác vụ Đối soát & Bảo trì Tự động (`hloi-mods-reconcile-deposits`):** Cron Job chạy định kỳ mỗi 10 phút (`*/10 * * * *`), gọi `/api/cron/reconcile-deposits` kèm `Bearer CRON_SECRET` để đối soát giao dịch ZaloPay song song, tự hết hạn đơn nạp treo, tỉa dữ liệu rác bảo vệ trần `500MB DB` (`prune_lean_free_tier_data`) và kiểm tra đối chiếu sổ cái `wallet_integrity = 0`.
-3. **Cơ sở dữ liệu & Két Lưu Trữ (`supabase/full-setup.sql`):** Bản gộp đầy đủ **20 migrations (`0001` → `0020`)**, khởi tạo **20 bảng** (gồm Sổ cái kép `balance`/`bonus_balance`, kho key FIFO tuần tự, hộp thư đối soát `unmatched_bank_transfers`), **2 views** (`products_public`, `wallet_integrity`), **RLS trên 100% bảng** và **3 Storage buckets**:
+3. **Cơ sở dữ liệu & Két Lưu Trữ (`supabase/full-setup.sql`):** Bản gộp đầy đủ **22 migrations (`0001` → `0022`)**, khởi tạo **20 bảng** (gồm Sổ cái kép `balance`/`bonus_balance` + `wallet_transactions.is_bonus`, kho key FIFO tuần tự có `hwid_hash`, hộp thư đối soát `unmatched_bank_transfers`), **2 views** (`products_public`, `wallet_integrity`), **RLS trên 100% bảng** và **3 Storage buckets**:
    - `public-media` (`public = true`): Ảnh sản phẩm WebP, giao diện Showcase, Logo, QR ngân hàng (cô lập quyền ghi theo từng thư mục con).
    - `music` (`public = true`): Các bản nhạc nền phát trên cửa hàng.
    - `private-vault` (`public = false`): Két riêng tư lưu tệp bàn giao đơn hàng (`deliveries/*`) và ảnh đính kèm hỗ trợ (`tickets/*`), chỉ mở qua **Signed URL có thời hạn** cho đúng người mua khi đơn `completed`.
@@ -22,7 +22,7 @@ Hướng dẫn từng bước từ A–Z dành cho chủ shop **HLoi Mods** đ�
 1. Đăng nhập [Supabase Dashboard](https://supabase.com/dashboard) → **New project**, đặt mật khẩu Database mạnh và chọn Region **Southeast Asia (Singapore)**.
 2. Khi project sẵn sàng, mở **SQL Editor → New query**.
 3. Sao chép toàn bộ nội dung file [`supabase/full-setup.sql`](./supabase/full-setup.sql), dán vào SQL Editor và nhấn **Run** (chạy 1 lần duy nhất cho project mới).
-   - *Lưu ý nâng cấp từ bản cũ:* Nếu project Supabase của bạn đã từng chạy tới migration `0019`, bạn chỉ cần mở file [`supabase/migrations/202612040020_v12_0_master_remediation_and_growth.sql`](./supabase/migrations/202612040020_v12_0_master_remediation_and_growth.sql), dán vào SQL Editor và nhấn **Run**.
+   - *Lưu ý nâng cấp từ bản cũ (KHÔNG mất dữ liệu hiện có):* Nếu project Supabase của bạn đang ở `0019`, hãy chạy lần lượt 3 file nâng cấp theo đúng thứ tự: (1) [`202612040020_v12_0_master_remediation_and_growth.sql`](./supabase/migrations/202612040020_v12_0_master_remediation_and_growth.sql), (2) [`202612040021_v12_1_surgical_hardening_and_smoothness.sql`](./supabase/migrations/202612040021_v12_1_surgical_hardening_and_smoothness.sql), và (3) [`202612050022_v12_2_final_hardening_perf_and_polish.sql`](./supabase/migrations/202612050022_v12_2_final_hardening_perf_and_polish.sql) (nếu đã ở `v12.0` thì chỉ cần chạy `0021` rồi `0022`). Chỉ dùng `supabase/full-setup.sql` khi cài đặt mới từ đầu.
    - *Đồng bộ lại file bundle khi phát triển thêm:* chạy `npm.cmd run db:bundle`.
 4. *(Tùy chọn)* Nạp dữ liệu mẫu kiểm thử bằng cách chạy [`supabase/seed.sql`](./supabase/seed.sql) trong SQL Editor. **Nhớ ẩn hoặc xóa các sản phẩm `[Sample]` trước khi chạy quảng cáo thật.**
 5. **Cấu hình Authentication theo Username (Không cần Gmail / 0₫ phí SMTP):**
@@ -56,7 +56,7 @@ Nếu bạn khởi chạy thử nghiệm trên gói **Render Free Web Service** 
 
 ---
 
-## Bước 3: Khai báo Biến Môi Trường Chuẩn v12.0
+## Bước 3: Khai báo Biến Môi Trường Chuẩn v12.2
 
 Vào **hloi-mods-web → Environment** trên Render và điền các nhóm biến sau:
 
@@ -92,7 +92,9 @@ Vào **hloi-mods-web → Environment** trên Render và điền các nhóm biế
 | `TRUST_CLOUDFLARE_HEADERS` | Đặt `"true"` **chỉ khi** tên miền đi qua lớp Proxy đám mây cam của Cloudflare (để tin cậy `CF-Connecting-IP` chống giả mạo IP); mặc định `"false"` trên Render trực tiếp |
 | `TRUSTED_PROXY_HOPS` | Số bước nhảy Reverse Proxy tin cậy khi đọc `X-Forwarded-For` (mặc định `"1"` cho Render) |
 | `NEXT_PUBLIC_TURNSTILE_SITE_KEY` & `TURNSTILE_SECRET_KEY` | Bật Cloudflare Turnstile chống bot trên `/login`, `/register` và hộp đăng nhập nhanh |
-| `LICENSE_API_SECRET` | Khóa HMAC-SHA256 tùy chọn để xác thực chữ ký `x-hloi-signature` từ phần mềm Loader gọi `/api/v1/license/verify` |
+| `LICENSE_HWID_SALT` | **Rất khuyến nghị cài đặt:** Chuỗi muối bí mật `>= 32` ký tự để băm HMAC-SHA256 định danh thiết bị (`hmac256:<64hex>`) trong `/api/v1/license/verify` (Render Blueprint tự sinh tự động) |
+| `LICENSE_API_SECRET` & `LICENSE_CANARY_KEYS` | Khóa HMAC-SHA256 tùy chọn xác thực header `x-hloi-signature` từ Loader, và danh sách key mồi cảnh báo xâm nhập qua Telegram/Discord |
+| `CSP_REPORT_IP_SALT` & `ENABLE_HTTPS_HEADERS` | Muối băm ẩn danh IP cho `/api/csp-report`, và cờ bật HSTS + `upgrade-insecure-requests` khi tự host Docker/VPS ngoài Render |
 | `ZALOPAY_APP_ID`, `ZALOPAY_KEY1`, `ZALOPAY_KEY2`, `ZALOPAY_ENDPOINT`, `ZALOPAY_CALLBACK_URL` | Bật cổng nạp tự động ZaloPay OpenAPI v2 |
 | `UPSTASH_REDIS_REST_URL` & `UPSTASH_REDIS_REST_TOKEN` | Tầng Rate-Limit phân tán L2 (nếu để trống, hệ thống tự dùng tầng L1 LRU trong RAM + bảng `public.rate_limits`) |
 
@@ -108,7 +110,7 @@ Vào **hloi-mods-web → Environment** trên Render và điền các nhóm biế
      ```powershell
      Invoke-RestMethod -Uri "https://<domain-cua-ban>/api/health" -Headers @{ Authorization = "Bearer <CRON_SECRET>" }
      ```
-     Kết quả trả về `"version": "12.0.0"`, `"supabaseConfigured": true`, `"supabaseAdminConfigured": true`.
+     Kết quả trả về `"version": "12.2.0"`, `"supabaseConfigured": true`, `"supabaseAdminConfigured": true`.
 2. **Đăng nhập Owner Admin lần đầu:**
    - Vào `/login`, nhập tên đăng nhập `admin` và mật khẩu trong biến `INITIAL_ADMIN_PASSWORD`.
    - Vào ngay `/account` để đổi sang mật khẩu cá nhân của bạn, sau đó xóa biến `INITIAL_ADMIN_PASSWORD` trên Render Dashboard.

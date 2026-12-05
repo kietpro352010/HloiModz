@@ -58,7 +58,7 @@ export async function GET(request?: Request): Promise<Response> {
       {
         status: "ok",
         service: "hloi-mods",
-        version: "12.0.0",
+        version: "12.2.0",
         uptimeSeconds: Math.floor(process.uptime()),
         supabaseConfigured: isSupabaseConfigured(),
         supabaseUrlValid:

@@ -52,8 +52,6 @@ jobs:
       - name: Build production Next.js standalone bundle
         env:
           NEXT_PUBLIC_SITE_URL: "https://hloimods.example.com"
-          NEXT_PUBLIC_SUPABASE_URL: "https://exampleproject.supabase.co"
-          NEXT_PUBLIC_SUPABASE_ANON_KEY: "sb_publishable_ci_placeholder_key"
         run: npm run build
 
       - name: Scan client & RSC payloads for secret leakage

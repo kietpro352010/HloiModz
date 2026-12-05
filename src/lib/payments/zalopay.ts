@@ -519,6 +519,13 @@ export function isZaloPayAmountMismatchError(err: unknown): boolean {
   return text.includes("AMOUNT_MISMATCH");
 }
 
+export function isZaloPayDepositNotPayableError(err: unknown): boolean {
+  if (!err || typeof err !== "object") return false;
+  const record = err as Record<string, unknown>;
+  const text = `${String(record.message ?? "")} ${String(record.details ?? "")}`;
+  return text.includes("DEPOSIT_NOT_PAYABLE");
+}
+
 function isPastExpiryGrace(expiresAt: string, now: Date): boolean {
   const expiresMs = new Date(expiresAt).getTime();
   if (!Number.isFinite(expiresMs)) return false;
@@ -726,6 +733,79 @@ export async function reconcileDepositRecord(
             action: "pending",
             queried: true,
             credited: false,
+          };
+        }
+
+        if (isZaloPayDepositNotPayableError(creditError)) {
+          let newlyRecorded = true;
+          const bankRef = String(
+            queryResult.zpTransId || currentDeposit.app_trans_id
+          );
+          try {
+            if (typeof (admin as { rpc?: unknown }).rpc === "function") {
+              const { data: recData } = await admin.rpc(
+                "record_unmatched_bank_transfer",
+                {
+                  p_provider: "zalopay",
+                  p_bank_ref: bankRef,
+                  p_amount: creditAmount,
+                  p_transfer_content: `ZaloPay reconcile ${currentDeposit.app_trans_id}`,
+                  p_extracted_codes: [currentDeposit.app_trans_id],
+                  p_reason: "zalopay_deposit_not_payable",
+                  p_matched_deposit_id: currentDeposit.id,
+                  p_matched_user_id: currentDeposit.user_id,
+                  p_raw_payload: (queryResult.raw ?? {}) as Json,
+                }
+              );
+              if (
+                recData &&
+                typeof recData === "object" &&
+                !Array.isArray(recData) &&
+                (recData as Record<string, unknown>).recorded === false
+              ) {
+                newlyRecorded = false;
+              }
+            }
+          } catch {
+            // Non-fatal fallback for lightweight mocks
+          }
+
+          if (newlyRecorded) {
+            try {
+              await dispatchAdminAlert({
+                kind: "deposit",
+                title: `Cảnh báo ZaloPay cần đối soát (+${creditAmount.toLocaleString("vi-VN")} ₫)`,
+                lines: [
+                  `Mã GD: ${currentDeposit.app_trans_id} • Lý do: zalopay_deposit_not_payable`,
+                  ...(queryResult.zpTransId
+                    ? [`ZaloPay Trans ID: ${queryResult.zpTransId}`]
+                    : []),
+                ],
+              });
+            } catch {
+              // Non-fatal alert failure
+            }
+          }
+
+          let latestDeposit: Deposit = currentDeposit;
+          try {
+            const { data: latestRow } = await admin
+              .from("deposits")
+              .select("*")
+              .eq("id", currentDeposit.id)
+              .maybeSingle();
+            if (latestRow) {
+              latestDeposit = latestRow;
+            }
+          } catch {
+            // Keep currentDeposit snapshot if lookup fails
+          }
+
+          return {
+            deposit: latestDeposit,
+            action: latestDeposit.status === "paid" ? "credited" : "unchanged",
+            queried: true,
+            credited: latestDeposit.status === "paid",
           };
         }
       }

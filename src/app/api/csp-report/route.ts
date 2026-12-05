@@ -134,7 +134,8 @@ export async function POST(request: NextRequest) {
 
   const rl = await checkRateLimit("status", `csp-report:${ipHash}`);
   if (!rl.allowed) {
-    return new NextResponse(null, { status: 429, headers: NO_STORE_HEADERS });
+    // Silent-drop with 204 before body parsing to prevent log/CPU flood without triggering browser 429 console errors
+    return new NextResponse(null, { status: 204, headers: NO_STORE_HEADERS });
   }
 
   const parsed = await readBoundedJsonBody(request, 16_384);
@@ -146,7 +147,8 @@ export async function POST(request: NextRequest) {
   }
 
   const summary = extractCspViolationSummary(parsed.data);
-  if (summary && process.env.NODE_ENV !== "test") {
+  const isBenignEvalProbe = summary?.blockedUri === "eval";
+  if (summary && !isBenignEvalProbe && process.env.NODE_ENV !== "test") {
     console.warn(
       JSON.stringify({
         event: "csp_violation",

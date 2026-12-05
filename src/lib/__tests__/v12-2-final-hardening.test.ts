@@ -72,6 +72,7 @@ import { reconcileDepositRecord } from "@/lib/payments/zalopay";
 import * as supabaseAdmin from "@/lib/supabase/admin";
 import * as supabaseServer from "@/lib/supabase/server";
 import type { Deposit, Profile } from "@/lib/supabase/types";
+import { isPublicSupabaseConfigured } from "@/lib/supabase/url";
 import { escapeCsvCell } from "@/lib/utils/admin-tools";
 import {
   PRIVATE_VAULT_BUCKET,
@@ -2074,5 +2075,86 @@ describe("HLoi Mods v12.2 — Final Hardening, Dual-Bucket Isolation, License/Va
       return res.rows[0]!.cnt;
     });
     expect(finalIntegrity).toBe(0);
+  });
+
+  it("9. [v12.2.1 Polish & Bundle Optimization] verifies isPublicSupabaseConfigured(), zero client supabase/markdown leaks on auth/broadcast, lazy qrcode + <=25-char NAPAS Tag 62, CSP report-uri, and deleteProductAction media sanitizer", async () => {
+    // 9A. isPublicSupabaseConfigured() pure helper without @supabase/supabase-js
+    vi.stubEnv("NEXT_PUBLIC_SUPABASE_URL", "");
+    vi.stubEnv("NEXT_PUBLIC_SUPABASE_ANON_KEY", "");
+    expect(isPublicSupabaseConfigured()).toBe(false);
+
+    vi.stubEnv("NEXT_PUBLIC_SUPABASE_URL", SUPABASE_TEST_ORIGIN);
+    vi.stubEnv("NEXT_PUBLIC_SUPABASE_ANON_KEY", "sb_publishable_valid_anon_key");
+    expect(isPublicSupabaseConfigured()).toBe(true);
+
+    // 9B. LoginForm & RegisterForm never pull @/lib/supabase/client; GlobalBroadcastModal never statically imports MarkdownContent
+    const loginFormSrc = fs.readFileSync(
+      path.join(ROOT, "src/app/(auth)/_components/LoginForm.tsx"),
+      "utf8"
+    );
+    const registerFormSrc = fs.readFileSync(
+      path.join(ROOT, "src/app/(auth)/_components/RegisterForm.tsx"),
+      "utf8"
+    );
+    expect(loginFormSrc).not.toMatch(/from\s+["']@\/lib\/supabase\/client["']/);
+    expect(registerFormSrc).not.toMatch(/from\s+["']@\/lib\/supabase\/client["']/);
+    expect(loginFormSrc).toMatch(/from\s+["']@\/lib\/supabase\/url["']/);
+    expect(registerFormSrc).toMatch(/from\s+["']@\/lib\/supabase\/url["']/);
+
+    const broadcastModalSrc = fs.readFileSync(
+      path.join(ROOT, "src/components/shared/GlobalBroadcastModal.tsx"),
+      "utf8"
+    );
+    expect(broadcastModalSrc).not.toMatch(/MarkdownContent|react-markdown/);
+
+    // 9C. vietqr-receipt-card lazy-loads qrcode & clamps NAPAS 247 Tag 62 Sub-tag 08 to <= 25 chars with valid CRC16
+    const vietQrCardSrc = fs.readFileSync(
+      path.join(ROOT, "src/components/store/vietqr-receipt-card.ts"),
+      "utf8"
+    );
+    expect(vietQrCardSrc).not.toMatch(/^\s*import\s+.*from\s+["']qrcode["']/m);
+    expect(vietQrCardSrc).toMatch(/import\(\s*["']qrcode["']\s*\)/);
+
+    const longNote = "HLM123456789EXTRA_LONG_SUFFIX_999999";
+    const clampedEmv = buildNapasVietQrEmvPayload({
+      bankCode: "MB",
+      bankName: "MB Bank",
+      accountNumber: "0123456789",
+      amount: 90_000,
+      transferNote: longNote,
+    });
+    expect(clampedEmv).not.toBeNull();
+    const expected25 = longNote.slice(0, 25);
+    expect(clampedEmv!).toContain(`0825${expected25}`);
+    expect(clampedEmv!).not.toContain(longNote.slice(0, 26));
+    expect(clampedEmv!.slice(-4)).toBe(computeEmvCrc16Hex(clampedEmv!.slice(0, -4)));
+
+    // 9D. next.config.ts includes report-uri /api/csp-report in CSP headers
+    const nextConfigMod = await import("../../../next.config");
+    const headerRules = await nextConfigMod.default.headers!();
+    const globalSecRule = headerRules.find((r) => r.source.includes("api/health"));
+    const cspHeaderVal =
+      globalSecRule?.headers.find((h) => h.key === "Content-Security-Policy")
+        ?.value ?? "";
+    expect(cspHeaderVal).toContain("report-uri /api/csp-report");
+
+    // 9E. deleteProductAction uses removeReplacedPublicMediaUrls & convertAllProductsToManualAction enforces requireAdmin()
+    const adminProdActionsSrc = fs.readFileSync(
+      path.join(ROOT, "src/app/admin/products/actions.ts"),
+      "utf8"
+    );
+    const deleteFnSlice = adminProdActionsSrc.slice(
+      adminProdActionsSrc.indexOf("export async function deleteProductAction"),
+      adminProdActionsSrc.indexOf("export async function importProductKeysAction")
+    );
+    expect(deleteFnSlice).toContain("removeReplacedPublicMediaUrls");
+    expect(deleteFnSlice).not.toContain("decodeURIComponent");
+
+    const convertBulkSlice = adminProdActionsSrc.slice(
+      adminProdActionsSrc.indexOf(
+        "export async function convertAllProductsToManualAction"
+      )
+    );
+    expect(convertBulkSlice).toContain("await requireAdmin()");
   });
 });

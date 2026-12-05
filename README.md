@@ -1,6 +1,6 @@
-# HLoi Mods — Nền Tảng Thương Mại License Key, Mod/Loader & Dịch Vụ Số (v12.0)
+# HLoi Mods — Nền Tảng Thương Mại License Key, Mod/Loader & Dịch Vụ Số (v12.2)
 
-> **HLoi Mods v12.0** là nền tảng cửa hàng số chuyên nghiệp cho **License Key tự động FIFO, phần mềm/mod cố định, dịch vụ kỹ thuật có cam kết SLA và kho tài nguyên miễn phí**, xây dựng trên **Next.js 16.4.6** (`output: "standalone"`, App Router, Cache Components, `src/proxy.ts`), **React 19**, **TypeScript strict**, **Tailwind CSS v4**, **Supabase PostgreSQL** (**20 migrations**, **20 bảng**, RLS toàn diện, PL/pgSQL RPCs nguyên tử) kết hợp **VietQR DB-First (`HLM` + 9 số) / SePay / Casso / ZaloPay OpenAPI v2**, két lưu trữ riêng **`private-vault`**, **API kích hoạt Key & khóa thiết bị HWID** và cấu hình tối ưu cho cả **Supabase Free (`500MB` DB / `1GB` Storage / `5GB` Egress)** lẫn **Render (`512MB` RAM)**.
+> **HLoi Mods v12.2** là nền tảng cửa hàng số chuyên nghiệp cho **License Key tự động FIFO, phần mềm/mod cố định, dịch vụ kỹ thuật có cam kết SLA và kho tài nguyên miễn phí**, xây dựng trên **Next.js 16.4.6** (`output: "standalone"`, App Router, Cache Components, `src/proxy.ts`, **50 routes**), **React 19**, **TypeScript strict**, **Tailwind CSS v4**, **Supabase PostgreSQL** (**22 migrations** `0001` → `0022`, **20 bảng**, RLS toàn diện, PL/pgSQL RPCs nguyên tử) kết hợp **VietQR DB-First (`HLM` + 9 số + Thẻ ảnh `.PNG` chuẩn NAPAS 247 EMVCo) / SePay / Casso / ZaloPay OpenAPI v2**, két lưu trữ riêng **`private-vault`**, **API kích hoạt Key & khóa thiết bị HWID (`hmac256:`)** và cấu hình tối ưu cho cả **Supabase Free (`500MB` DB / `1GB` Storage / `5GB` Egress)** lẫn **Render (`512MB` RAM)**.
 
 - Hướng dẫn triển khai từng bước lên Supabase & Render: [`DEPLOY_RENDER_SUPABASE.md`](./DEPLOY_RENDER_SUPABASE.md)
 - Sơ đồ kiến trúc C4 (`Context`, `Container`, `Deployment`, `Dynamic`): [`docs/architecture/c4-v12.md`](./docs/architecture/c4-v12.md)
@@ -10,7 +10,7 @@
 
 ## Mục lục
 
-1. [Kiến trúc & Năng lực Thương mại Cốt lõi v12.0](#1-kiến-trúc--năng-lực-thương-mại-cốt-lõi-v120)
+1. [Kiến trúc & Năng lực Thương mại Cốt lõi v12.2](#1-kiến-trúc--năng-lực-thương-mại-cốt-lõi-v122)
 2. [Ràng buộc Thực tế, Ngân sách Free-Tier & Pháp lý (BẮT BUỘC ĐỌC)](#2-ràng-buộc-thực-tế-ngân-sách-free-tier--pháp-lý-bắt-buộc-đọc)
 3. [Cấu trúc Thư mục & Tuyến trang Chính](#3-cấu-trúc-thư-mục--tuyến-trang-chính)
 4. [Bước A: Chuẩn bị Môi trường & Chạy thử Local](#4-bước-a-chuẩn-bị-môi-trường--chạy-thử-local)
@@ -18,34 +18,34 @@
 6. [Bước C: Khởi tạo Tài khoản Admin Đầu tiên & Bảo mật 2 Lớp](#6-bước-c-khởi-tạo-tài-khoản-admin-đầu-tiên--bảo-mật-2-lớp)
 7. [Bước D: Triển khai Production lên Render (Blueprint / Standalone / Docker)](#7-bước-d-triển-khai-production-lên-render-blueprint--standalone--docker)
 8. [Bước E: Cổng API Kích hoạt License & Khóa Thiết bị HWID (`/api/v1/license/verify`)](#8-bước-e-cổng-api-kích-hoạt-license--khóa-thiết-bị-hwid-apiv1licenseverify)
-9. [Bước F: Bảng Tổng hợp Vận hành Admin Studio v12.0](#9-bước-f-bảng-tổng-hợp-vận-hành-admin-studio-v120)
+9. [Bước F: Bảng Tổng hợp Vận hành Admin Studio v12.2](#9-bước-f-bảng-tổng-hợp-vận-hành-admin-studio-v122)
 10. [Kiểm thử Chất lượng, Bảo mật & Nhật ký Phiên bản](#10-kiểm-thử-chất-lượng-bảo-mật--nhật-ký-phiên-bản)
 
 ---
 
-## 1. Kiến trúc & Năng lực Thương mại Cốt lõi v12.0
+## 1. Kiến trúc & Năng lực Thương mại Cốt lõi v12.2
 
 ### 1.1. 5 Chế độ Phân phối Sản phẩm (`product_mode`) & Khóa Giá `expectedTotalAmount`
 
-| Chế độ (`product_mode`) | Cơ chế xuất hàng & Tồn kho | Đặc điểm Nghiệp vụ v12.0 |
+| Chế độ (`product_mode`) | Cơ chế xuất hàng & Tồn kho | Đặc điểm Nghiệp vụ v12.2 |
 | :--- | :--- | :--- |
-| **Tự động Kho Key (`paid_auto` · `key_pool`)** | Rút tuần tự **FIFO** (`ORDER BY created_at ASC, seq ASC, id ASC FOR UPDATE SKIP LOCKED`) | Giao tức thì 24/7, hỗ trợ **Đặt trước (`allow_preorder`)** khi hết key, **Đổi key bảo hành 1-chạm** và gắn khóa thiết bị **HWID**. |
+| **Tự động Kho Key (`paid_auto` · `key_pool`)** | Rút tuần tự **FIFO** (`ORDER BY created_at ASC, seq ASC, id ASC FOR UPDATE SKIP LOCKED`) | Giao tức thì 24/7, hỗ trợ **Đặt trước (`allow_preorder`)** khi hết key, **Đổi key bảo hành 1-chạm** và gắn khóa thiết bị **HWID (`hmac256:`)**. |
 | **Tự động Cố định (`paid_auto` · `fixed`)** | Bàn giao nguyên tử ngay trong transaction SQL (`status = 'completed'`) | Dùng cho bản tải Loader/Mod dùng chung hoặc gói hướng dẫn cố định, hỗ trợ giới hạn suất bán hữu hạn (`stock_limit`) hoặc không giới hạn. |
 | **Duyệt tay Đa phương tiện (`paid_manual`)** | Đơn vào `pending_approval` -> Admin/Staff bàn giao qua `delivery-payload.ts` | Hỗ trợ văn bản, tài khoản `user\|pass\|2fa`, tối đa 6–8 ảnh nén WebP và 4 tệp đính kèm (`<= 4MB`) lưu kín trong `private-vault`. |
 | **Dịch vụ Theo yêu cầu (`service`)** | Biểu mẫu động `service_fields` + đồng hồ cam kết **SLA (`sla_hours`)** | Nếu quá hạn SLA mà nhân viên chưa bấm **Nhận xử lý (`in_progress`)**, khách được **Tự hủy hoàn ví 100%** và tự khôi phục `stock_limit`. |
-| **Miễn phí (`free_link` / `free_direct`)** | Không cần đăng nhập, không trừ ví (`/store?mode=free`, `/free/[slug]`) | Vượt link rút gọn hoặc nhận mã trực tiếp để thu hút lưu lượng tự nhiên (SEO/Community). |
+| **Miễn phí (`free_link` / `free_direct`)** | Không cần đăng nhập, không trừ ví (`/store?mode=free`; `/free/:slug` tự chuyển hướng `308` sang `/store/:slug`) | Vượt link rút gọn hoặc nhận mã trực tiếp để thu hút lưu lượng tự nhiên (SEO/Community). |
 
 - **Chống trượt giá TOCTOU (`PRICE_CHANGED`):** Mọi thao tác mua lẻ (`purchase_product`) và giỏ hàng (`checkout_cart`) đều đối chiếu `p_expected_total_amount` ngay trong PostgreSQL, bảo vệ khách khi Flash Sale vừa chạm `00:00:00`.
 
 ### 1.2. Sổ Cái Kép (`balance` / `bonus_balance`), VietQR DB-First & Tự Mua Ngay (`checkout_intent`)
 
 - **Sổ cái 2 ngăn bất biến (`wallet_transactions` append-only + `wallet_integrity`):**
-  - Tách bạch số dư tổng (`profiles.balance`) và **tiền thưởng khuyến mãi (`profiles.bonus_balance`)** theo chuẩn mệnh giá chẵn **`10.000 ₫`**.
-  - Khi thanh toán đơn hàng, hệ thống ưu tiên khấu trừ `bonus_balance` trước rồi mới trừ tiền thật (`orders.cash_paid` / `orders.bonus_paid`); khi hoàn tiền (`admin_refund_order`), hoàn trả chính xác về từng ngăn.
-  - Khi rút tiền (`create_withdrawal_request`), chỉ cho phép rút từ dòng tiền nạp thật còn lại (chặn tuyệt đối rút tiền thưởng `admin_credit` hoặc thưởng nạp bậc thang `topup_bonus_tiers`).
-- **VietQR DB-First (`HLM` + 9 chữ số CSPRNG) & Inline Auto-Fulfill (`DirectQrCheckoutBox`):**
-  - Mã nạp dạng `HLM123456789` được ghi nhận vào bảng `deposits` (`status = 'pending'`, khóa `UNIQUE` chống đụng độ) **trước khi hiển thị mã QR**, giữ nguyên mã khi khách chuyển tab ngân hàng trên iOS/Android và khớp tức thì với Webhook **SePay / Casso** (xác thực đồng thời `SEPAY_WEBHOOK_SECRET`, `CASSO_WEBHOOK_SECRET`, `BANK_WEBHOOK_SECRET`).
-  - Khi thiếu số dư ví ngay tại `PurchaseModal` hoặc `/cart`, hệ thống tự làm tròn phần thiếu lên bội số `10.000 ₫` gần nhất và gắn kèm `checkout_intent`: ngay khi tiền nạp được cộng (tự động qua Webhook/ZaloPay hoặc Admin duyệt tay), đơn hàng được tự động giữ key FIFO và hoàn tất trong savepoint an toàn (nếu vừa hết hàng, tiền vẫn nằm nguyên 100% trong Ví khách).
+  - Tách bạch số dư tổng (`profiles.balance`), **tiền thưởng khuyến mãi (`profiles.bonus_balance`)** và cờ tường minh `wallet_transactions.is_bonus` theo chuẩn mệnh giá chẵn **`10.000 ₫`**.
+  - Khi thanh toán đơn hàng, hệ thống ưu tiên khấu trừ `bonus_balance` trước rồi mới trừ tiền thật (`orders.cash_paid` / `orders.bonus_paid`); khi hoàn tiền (`admin_refund_order`), hoàn trả chính xác về từng ngăn; khi Admin điều chỉnh trừ ví (`admin_adjust_balance`), kiểm tra cô lập từng ngăn (`INSUFFICIENT_BONUS_BALANCE` vs `INSUFFICIENT_CASH_BALANCE`).
+  - Khi rút tiền (`create_withdrawal_request`), khóa `O(1)` (`GREATEST(0, balance - bonus_balance)` dưới `FOR UPDATE`) chỉ cho phép rút từ dòng tiền nạp thật còn lại.
+- **VietQR DB-First (`HLM` + 9 chữ số CSPRNG), Thẻ Ảnh `.PNG` EMVCo & Inline Auto-Fulfill (`DirectQrCheckoutBox`):**
+  - Mã nạp dạng `HLM123456789` được ghi nhận vào bảng `deposits` (`status = 'pending'`, hỗ trợ thay thế nguyên tử `p_replace_deposit_id`) **trước khi hiển thị mã QR**, kèm nút **Tải thẻ ảnh biên lai VietQR `.PNG`** vẽ cục bộ chuẩn **NAPAS 247 EMVCo TLV + CRC16 `0x1021`** để khách dùng 1 điện thoại quét trực tiếp từ Thư viện ảnh.
+  - Khi thiếu số dư ví ngay tại `PurchaseModal` hoặc `/cart`, hệ thống tự làm tròn phần thiếu lên bội số `10.000 ₫` gần nhất và gắn kèm `checkout_intent` (TTL `2 giờ`): ngay khi tiền nạp được cộng trong thời hạn, đơn hàng được tự động giữ key FIFO và hoàn tất trong savepoint an toàn (nếu quá `2 giờ` hoặc vừa hết hàng, tiền vẫn nằm nguyên 100% trong Ví khách).
   - Mọi biến động ngân hàng chuyển trễ, lệch tiền hoặc quên ghi mã đều được giữ lại trong **Hộp thư Đối soát Treo (`unmatched_bank_transfers`)** kèm cảnh báo Telegram/Discord để Admin khớp lệnh 1-chạm.
 
 ### 1.3. Két Lưu Trữ Đôi (`public-media` vs `private-vault`) & Hậu Mãi Thông Minh
@@ -75,8 +75,8 @@
 - `src/app/(auth)/` — `/login`, `/register`, `/forgot-password`, `/reset-password` (Đăng nhập bằng `username` + Cloudflare Turnstile tự làm mới token).
 - `src/app/(member)/` — Cổng khách hàng: `/deposit` (Nạp VietQR DB-first `HLM`+9 số, ZaloPay QR & Tab Rút tiền ngân hàng), `/orders` & `/orders/[code]` (Kho key gom lô `get_my_orders_keys_batch`, 2FA TOTP trực tiếp, Reset HWID, Tự hủy đơn quá hạn SLA, tải hóa đơn `.TXT`/`.HTML`), `/tickets` & `/tickets/[id]`, `/transactions`, `/account` (Cập nhật hồ sơ & đổi mật khẩu an toàn).
 - `src/app/admin/` — Admin Studio: `/admin` (KPI, `wallet_integrity`, `AdminQuickApprovalHub` hỗ trợ Deep-Link Telegram), `/admin/products` (Product Studio v2 đầy đủ 5 chế độ, giá vốn, SLA, Flash Sale, Giá sỉ, Kho key FIFO thuần RPC), `/admin/orders`, `/admin/transactions` (Nạp ví, Rút ví, Đối soát chuyển khoản lệch `unmatched_bank_transfers`, Sổ cái & Audit Log Owner-only), `/admin/tickets` (Nhúng thẻ đơn & đổi key FIFO 3s), `/admin/coupons`, `/admin/users` (9 quyền `staff_permissions` & Hồ sơ 360°), `/admin/appearance` (Theme OKLCH, Showcase & Music CMS), `/admin/settings` (Cấu hình chung, Ngân hàng VietQR Owner-only & Bot Cảnh báo che khóa bí mật).
-- `src/app/api/` — `/api/health`, `/api/catalog/search`, `/api/payments/bank-webhook`, `/api/payments/zalopay/{create,callback,status}`, `/api/cron/reconcile-deposits`, `/api/v1/license/verify`.
-- `supabase/` — **20 file migration SQL** (`0001` → `0020`) + bản gộp [`supabase/full-setup.sql`](./supabase/full-setup.sql) + [`supabase/seed.sql`](./supabase/seed.sql).
+- `src/app/api/` — `/api/health`, `/api/catalog/search`, `/api/catalog/batch`, `/api/csp-report`, `/api/payments/bank-webhook`, `/api/payments/zalopay/{create,callback,status}`, `/api/cron/reconcile-deposits`, `/api/v1/license/verify`.
+- `supabase/` — **22 file migration SQL** (`0001` → `0022`) + bản gộp [`supabase/full-setup.sql`](./supabase/full-setup.sql) + [`supabase/seed.sql`](./supabase/seed.sql).
 - `docs/` — Kiến trúc C4 ([`docs/architecture/c4-v12.md`](./docs/architecture/c4-v12.md)) và 6 bản ghi quyết định kiến trúc ([`docs/decisions/ADR-001.md`](./docs/decisions/ADR-001.md) → [`ADR-006.md`](./docs/decisions/ADR-006.md)).
 - `scripts/` — `build-supabase-bundle.mjs`, `bootstrap-admin.mjs`, `check-secrets.mjs`, `trigger-reconcile.mjs`.
 
@@ -108,7 +108,7 @@ Copy-Item .env.example .env.local
 2. **Khởi tạo toàn bộ Schema 1 lần duy nhất:**
    - *(Nếu vừa thêm migration mới)*: chạy `npm.cmd run db:bundle` để đồng bộ `supabase/full-setup.sql`.
    - Mở **SQL Editor → New query**, dán toàn bộ nội dung [`supabase/full-setup.sql`](./supabase/full-setup.sql) và bấm **Run**.
-   - Tập tin tự động khởi tạo **20 migrations (`0001` → `0020`)**, **20 bảng**, **2 views** (`products_public`, `wallet_integrity`), **RLS chặt chẽ trên 100% bảng**, **3 Storage buckets** (`public-media` công khai theo prefix, `music` công khai, `private-vault` riêng tư) và toàn bộ hệ thống **PL/pgSQL RPCs** tuần tự chống deadlock (`profiles -> products -> coupons -> product_keys -> orders`).
+   - Tập tin tự động khởi tạo **22 migrations (`0001` → `0022`)**, **20 bảng**, **2 views** (`products_public`, `wallet_integrity`), **RLS chặt chẽ trên 100% bảng**, **3 Storage buckets** (`public-media` công khai theo prefix, `music` công khai, `private-vault` riêng tư) và toàn bộ hệ thống **PL/pgSQL RPCs** tuần tự chống deadlock (`profiles -> products -> coupons -> product_keys -> orders`).
 3. **(Tùy chọn) Nạp dữ liệu mẫu:** Chạy [`supabase/seed.sql`](./supabase/seed.sql) trong SQL Editor (nhớ ẩn/xóa sản phẩm `[Sample]` trước khi bán thật).
 4. **Cấu hình Authentication (Đăng ký bằng `username`, 0₫ phí SMTP):**
    - **Authentication → Providers → Email:** Giữ bật **Enable Email provider** (hệ thống tự ánh xạ `username` sang định danh nội bộ và xác nhận qua `service_role`, không cần Gmail hay Custom SMTP).
@@ -143,7 +143,7 @@ Copy-Item .env.example .env.local
    - **Lưu ý `NEXT_PUBLIC_*`:** Mỗi khi thay đổi biến `NEXT_PUBLIC_*`, cần chọn **Manual Deploy → Clear build cache & deploy**.
 4. **Kiểm tra Health Check:**
    - Công khai (dành cho Load Balancer): `GET /api/health` trả `{"status":"ok"}` (hoặc `/api/health?lite=1` trả `"ok"`).
-   - Chẩn đoán chi tiết dành cho Admin: gửi kèm header `Authorization: Bearer <CRON_SECRET>` tới `/api/health` để xem `version: "12.0.0"`, `supabaseConfigured`, `bankWebhookConfigured`.
+   - Chẩn đoán chi tiết dành cho Admin: gửi kèm header `Authorization: Bearer <CRON_SECRET>` tới `/api/health` để xem `version: "12.2.0"`, `supabaseConfigured`, `bankWebhookConfigured`.
 
 ### Cách 2: Docker Standalone ([`Dockerfile`](./Dockerfile))
 
@@ -165,13 +165,13 @@ Dành cho các bản Loader / Tool / Mod tích hợp xác thực bản quyền t
     "hwid_hash": "sha256-thiet-bi-khach-hang"
   }
   ```
-- **Cơ chế bảo vệ:** Giới hạn tốc độ kép theo IP và băm key; kiểm tra key ở trạng thái `sold`, chưa `revoked` và đơn hàng `completed`. Nếu sản phẩm bật khóa thiết bị trong `product_specs`, lần gọi hợp lệ đầu tiên sẽ gắn chặt `hwid_digest` chống đua luồng; khách hàng đổi máy có thể tự bấm **Reset HWID** trong `/orders/[code]` (giới hạn chu kỳ 7 ngày/lần).
+- **Cơ chế bảo vệ:** Giới hạn tốc độ kép theo IP và băm key; chặn yêu cầu CORS/navigation từ trình duyệt thiếu chữ ký HMAC (`BROWSER_ORIGIN_FORBIDDEN`) và bắn cảnh báo khi dò phải Canary key (`LICENSE_CANARY_KEYS`). Nếu sản phẩm bật khóa thiết bị trong `product_specs`, lần gọi hợp lệ đầu tiên gắn chặt `product_keys.hwid_hash` định dạng `hmac256:<64hex>` (dùng khóa muối `LICENSE_HWID_SALT`, chống tấn công Pass-the-Hash và Null-HWID bypass); khách hàng đổi máy có thể tự bấm **Reset HWID** trong `/orders/[code]` (giới hạn chu kỳ 7 ngày/lần).
 
 ---
 
-## 9. Bước F: Bảng Tổng hợp Vận hành Admin Studio v12.0
+## 9. Bước F: Bảng Tổng hợp Vận hành Admin Studio v12.2
 
-| Phân khu Quản trị | Đường dẫn | Năng lực Vận hành v12.0 |
+| Phân khu Quản trị | Đường dẫn | Năng lực Vận hành v12.2 |
 | :--- | :--- | :--- |
 | **Tổng quan & Duyệt nhanh** | `/admin` | KPI thời gian thực (ẩn Giá vốn/Lãi ròng với Staff), cảnh báo `wallet_integrity`, `AdminQuickApprovalHub` hỗ trợ mở thẳng Modal duyệt từ Deep-Link Telegram (`?approveDeposit=...`, `?deliverOrder=...`). |
 | **Product Studio & Kho Key FIFO** | `/admin/products` | Quản lý đủ 5 chế độ SP, Giá vốn `cost_price`, `sla_hours`, Flash Sale, Giá sỉ `volume_tiers`, Biến thể, `product_specs` (`preview_video_url`), nhập kho hàng vạn key không vướng trần 1.000 dòng qua RPC `admin_import_keys`, che mật khẩu key mặc định. |
@@ -202,6 +202,8 @@ npx.cmd playwright test
 
 ### Nhật ký Kiến trúc (Changelog tóm tắt)
 
+- **`v12.2` (2026-12-05):** Hoàn thiện **22 migrations (`0001` → `0022`)** và **50 routes**; cô lập tuyệt đối 2 ngăn ví (`wallet_transactions.is_bonus`, chặn trừ chéo tiền mặt/thưởng), bảo toàn 100% tiền thật khi khách quét lại ảnh VietQR đã trả (`paid_deposit_reused_transfer_note` + tạo phiếu `RECON_...` 1-chạm), TTL `2h` cho `checkout_intent`, thẻ ảnh biên lai **VietQR `.PNG` chuẩn NAPAS 247 EMVCo TLV + CRC16 `0x1021`**, hợp nhất bộ phân tích `private-vault` + ký lô `1` RTT (`createSignedUrls`), chuẩn hóa khóa máy `hmac256:<64hex>` chống Pass-the-Hash, `expireCatalogTag` tương thích Route Handlers Next.js 16, bổ sung `/api/catalog/batch` & `/api/csp-report` ẩn danh IP, tối ưu chỉ mục `50.000+` dòng (`Index Only Scan` `0 KB` tràn đĩa tạm trên `wallet_integrity`).
+- **`v12.1` (2026-12-04):** Chuyển lưu trữ khóa thiết bị sang cột trực tiếp `product_keys.hwid_hash` / `hwid_bound_at` (`0` truy vấn `admin_audit_logs` trên đường nóng), bù lệch đồng hồ máy khách cho mã 2FA `LiveTotpBadge`, tối ưu skeleton CLS `< 0.03` và đồng bộ tự động `.copied-build-id` cho Docker/Render Standalone.
 - **`v12.0` (2026-12-04):** Hợp nhất **20 migrations (`0001` → `0020`)**; tách Sổ cái kép `balance` / `bonus_balance` & bậc thưởng nạp; VietQR DB-first `HLM`+9 số kèm Inline Auto-Fulfill `checkout_intent` & hộp thư `unmatched_bank_transfers`; két riêng tư `private-vault` dùng Signed URLs; RPC `admin_patch_site_settings_section` chống BFLA/Lost-Update & ghi JSON Diff Audit; cổng API `/api/v1/license/verify` + khách tự Reset HWID + bộ sinh 2FA TOTP trên trình duyệt; khôi phục trọn vẹn UI Rút tiền, Nhạc nền, Thông số/Video sản phẩm & đổi key FIFO ngay trong Ticket; chuẩn hóa Next.js 16 Standalone + L1 LRU Rate-Limit + GitHub Actions CI.
 - **`v11.5` (2026-12-04):** Chặn tự duyệt chéo (`self-dealing`), chuẩn hóa khóa chống deadlock khi hoàn tiền/hủy SLA, gom lô RPC key đơn hàng & thống kê thành viên.
 - **`v7.0` (2026-12-01):** Giỏ hàng đa sản phẩm, đơn dịch vụ SLA, Flash Sale, Giá sỉ, Rút ví & cảnh báo Telegram/Discord.

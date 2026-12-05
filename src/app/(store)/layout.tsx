@@ -20,6 +20,7 @@ import {
 import { FloatingSocialDock } from "@/components/shared/FloatingSocialDock";
 import { GlobalBroadcastModal } from "@/components/shared/GlobalBroadcastModal";
 import { MaintenanceView } from "@/components/shared/MaintenanceView";
+import { MarkdownContent } from "@/components/shared/MarkdownContent";
 import { NotificationBell } from "@/components/shared/NotificationBell";
 import { StoreFooter } from "@/components/shared/StoreFooter";
 import { StoreHeader } from "@/components/shared/StoreHeader";
@@ -229,10 +230,15 @@ function StoreChromeShell({
   musicTracks: PublicMusicTrack[];
   children: ReactNode;
 }) {
+  const trimmedBroadcastMd = settings.global_announcement.content_md.trim();
   const hasGlobalBroadcast =
     settings.global_announcement.enabled &&
-    (Boolean(settings.global_announcement.content_md.trim()) ||
+    (Boolean(trimmedBroadcastMd) ||
       Boolean(settings.global_announcement.title.trim()));
+  const renderedBroadcastContent =
+    hasGlobalBroadcast && trimmedBroadcastMd ? (
+      <MarkdownContent content={trimmedBroadcastMd} />
+    ) : null;
 
   return (
     <div className="flex min-h-dvh flex-col bg-[var(--bg-primary)] text-[var(--text-primary)]">
@@ -302,7 +308,10 @@ function StoreChromeShell({
         />
       </Suspense>
 
-      <GlobalBroadcastModal announcement={settings.global_announcement} />
+      <GlobalBroadcastModal
+        announcement={settings.global_announcement}
+        renderedContent={renderedBroadcastContent}
+      />
 
       {settings.homepage_sections.show_floating_social_dock && (
         <FloatingSocialDock

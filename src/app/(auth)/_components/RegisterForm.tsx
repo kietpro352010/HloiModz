@@ -14,7 +14,7 @@ import { useEffect, useState, useTransition } from "react";
 import { useForm } from "react-hook-form";
 import { registerAction } from "@/app/(auth)/actions";
 import { TurnstileWidget } from "@/components/shared/TurnstileWidget";
-import { isSupabaseConfigured } from "@/lib/supabase/client";
+import { isPublicSupabaseConfigured as isSupabaseConfigured } from "@/lib/supabase/url";
 import { sanitizeNextPath } from "@/lib/utils/redirect";
 import { registerSchema, type RegisterInput } from "@/lib/validation/auth";
 

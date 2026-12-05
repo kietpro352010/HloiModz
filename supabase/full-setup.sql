@@ -4,7 +4,7 @@
 --   2. Dán toàn bộ nội dung file này vào trình soạn thảo -> bấm Run.
 -- Lưu ý:
 --   * Mặc định script sẽ XÓA SẠCH toàn bộ bảng, view, function, trigger, enum cũ trong schema public
---     và cài đặt lại từ đầu theo đúng 20 migration mới nhất (0001 -> 0020), ĐỒNG THỜI giữ nguyên
+--     và cài đặt lại từ đầu theo đúng 22 migration mới nhất (0001 -> 0022), ĐỒNG THỜI giữ nguyên
 --     tài khoản trong auth.users (tự đồng bộ lại sang public.profiles ở cuối script) và file Storage.
 --   * Nếu muốn xóa sạch cả toàn bộ tài khoản đăng nhập cũ và metadata Storage, hãy bỏ dấu '--'
 --     ở 2 dòng tùy chọn bên dưới trước khi bấm Run:

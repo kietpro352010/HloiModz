@@ -1,6 +1,5 @@
 "use client";
 
-import QRCode from "qrcode";
 import { resolveVietQrBankId } from "@/lib/payments/vietqr";
 
 const NAPAS_BANK_BIN_BY_CODE: Record<string, string> = {
@@ -84,7 +83,7 @@ export function buildNapasVietQrEmvPayload(input: {
   }
 
   const safeAmount = Math.max(0, Math.round(input.amount));
-  const cleanNote = toAsciiClean(input.transferNote, 50);
+  const cleanNote = toAsciiClean(input.transferNote, 25);
 
   const beneficiaryOrg = tlv("00", bin) + tlv("01", cleanAccount);
   const consumerAccountInfo =
@@ -268,8 +267,10 @@ export async function downloadVietQrReceiptPng(
         options.qrImageUrl ||
         options.transferCode;
 
+      const qrcodeModule = await import("qrcode");
+      const qrCodeApi = qrcodeModule.default ?? qrcodeModule;
       const qrCanvas = document.createElement("canvas");
-      await QRCode.toCanvas(qrCanvas, emvPayload, {
+      await qrCodeApi.toCanvas(qrCanvas, emvPayload, {
         width: qrBoxSize - 36,
         margin: 1,
         errorCorrectionLevel: "M",

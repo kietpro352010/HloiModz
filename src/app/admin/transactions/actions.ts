@@ -172,12 +172,14 @@ export async function adminApproveManualDepositAction(
     const payload = (data ?? {}) as {
       already_paid?: boolean;
       amount?: number;
+      bonus_credited?: number;
       bonus_amount?: number;
       checkout_intent_outcome?: unknown;
     };
     const alreadyPaid = Boolean(payload.already_paid);
     const amount = Number(payload.amount ?? 0);
-    const bonusAmount = Number(payload.bonus_amount ?? 0);
+    const rawBonus = payload.bonus_credited ?? payload.bonus_amount;
+    const bonusAmount = Number(rawBonus ?? 0);
 
     if (!alreadyPaid) {
       await handleCheckoutIntentSideEffects(payload.checkout_intent_outcome, {

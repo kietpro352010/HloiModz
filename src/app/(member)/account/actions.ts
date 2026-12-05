@@ -63,6 +63,14 @@ export async function updateProfileAction(
   try {
     const ctx = await requireUser();
 
+    const rl = await checkRateLimit("purchase", `profile-update:${ctx.userId}`);
+    if (!rl.allowed) {
+      return {
+        ok: false,
+        message: "Bạn cập nhật hồ sơ quá nhanh. Vui lòng thử lại sau ít giây.",
+      };
+    }
+
     const parsed = profileUpdateSchema.safeParse(input);
     if (!parsed.success) {
       const fieldErrors: Record<string, string[]> = {};

@@ -46,6 +46,14 @@ services:
         value: ""
       - key: CRON_SECRET
         generateValue: true
+      - key: LICENSE_HWID_SALT
+        generateValue: true
+      - key: CSP_REPORT_IP_SALT
+        generateValue: true
+      - key: LICENSE_API_SECRET
+        sync: false
+      - key: LICENSE_CANARY_KEYS
+        sync: false
       - key: NEXT_PUBLIC_TURNSTILE_SITE_KEY
         value: ""
       - key: TURNSTILE_SECRET_KEY

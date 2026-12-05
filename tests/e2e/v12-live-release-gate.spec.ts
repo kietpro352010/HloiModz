@@ -158,6 +158,9 @@ test.describe("HLoi Mods v12.0 — Live msedge Release Gate (HTTP Security, 375p
     expect(headers["content-security-policy"]).toContain(
       "frame-ancestors 'none'"
     );
+    expect(headers["content-security-policy"]).toContain(
+      "report-uri /api/csp-report"
+    );
     expect(headers["x-frame-options"]).toBe("DENY");
     expect(headers["x-content-type-options"]).toBe("nosniff");
 

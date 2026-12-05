@@ -23,6 +23,7 @@ const cspDirectives = [
   "base-uri 'self'",
   "form-action 'self'",
   "frame-ancestors 'none'",
+  "report-uri /api/csp-report",
   ...(enableProdHttpsHardening ? ["upgrade-insecure-requests"] : []),
 ];
 

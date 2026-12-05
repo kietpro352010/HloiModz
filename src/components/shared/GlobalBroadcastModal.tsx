@@ -17,8 +17,8 @@ import {
   useId,
   useRef,
   useSyncExternalStore,
+  type ReactNode,
 } from "react";
-import { MarkdownContent } from "@/components/shared/MarkdownContent";
 import type { GlobalAnnouncementSettings } from "@/lib/validation/settings";
 
 export const GLOBAL_BROADCAST_STORAGE_KEY = "hloi-broadcast-dismissed-sig";
@@ -26,6 +26,7 @@ export const GLOBAL_BROADCAST_OPEN_EVENT = "hloi:open-global-broadcast";
 
 export interface GlobalBroadcastModalProps {
   announcement: GlobalAnnouncementSettings;
+  renderedContent?: ReactNode;
 }
 
 export function getVnTodayKey(date: Date = new Date()): string {
@@ -155,6 +156,7 @@ const getServerEmptyDate = () => "";
 
 export function GlobalBroadcastModal({
   announcement,
+  renderedContent,
 }: GlobalBroadcastModalProps) {
   const pathname = usePathname();
   const titleId = useId();
@@ -380,10 +382,14 @@ export function GlobalBroadcastModal({
         </header>
 
         <div className="flex-1 overflow-y-auto px-5 py-4 sm:px-6 sm:py-5">
-          {trimmedContent ? (
-            <MarkdownContent content={trimmedContent} />
-          ) : (
-            <p className="text-sm text-slate-300">{trimmedTitle}</p>
+          {renderedContent ?? (
+            trimmedContent ? (
+              <p className="whitespace-pre-line text-sm leading-relaxed text-zinc-200">
+                {trimmedContent}
+              </p>
+            ) : (
+              <p className="text-sm text-slate-300">{trimmedTitle}</p>
+            )
           )}
         </div>
 

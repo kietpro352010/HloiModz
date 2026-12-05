@@ -5,6 +5,9 @@ import {
   invalidateProductCatalogCache,
 } from "@/lib/catalog/store-catalog";
 import { dispatchAdminAlert } from "@/lib/notifications/admin-alerts";
+import { tryCreateAdminClient } from "@/lib/supabase/admin";
+import { tryCreateClient } from "@/lib/supabase/server";
+import { isFixedAutoProduct } from "@/lib/utils/product-media";
 
 export interface CheckoutIntentSideEffectMeta {
   source?: string;
@@ -16,6 +19,7 @@ const REVALIDATE_PATHS = [
   "/",
   "/store",
   "/orders",
+  "/library",
   "/admin/orders",
   "/admin/transactions",
 ] as const;
@@ -64,6 +68,41 @@ function collectFulfilledSlugs(outcome: Record<string, unknown>): string[] {
   }
 
   return Array.from(slugs);
+}
+
+const UUID_RE =
+  /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+function collectFulfilledProductIds(outcome: Record<string, unknown>): string[] {
+  const ids = new Set<string>();
+  const pushId = (candidate: unknown) => {
+    if (typeof candidate === "string") {
+      const trimmed = candidate.trim();
+      if (UUID_RE.test(trimmed)) {
+        ids.add(trimmed.toLowerCase());
+      }
+    }
+  };
+
+  pushId(outcome.product_id);
+  const result = isRecord(outcome.result) ? outcome.result : null;
+  if (result) {
+    pushId(result.product_id);
+    if (isRecord(result.product_snapshot)) {
+      pushId(result.product_snapshot.id);
+    }
+    if (Array.isArray(result.orders)) {
+      for (const ord of result.orders) {
+        if (!isRecord(ord)) continue;
+        pushId(ord.product_id);
+        if (isRecord(ord.product_snapshot)) {
+          pushId(ord.product_snapshot.id);
+        }
+      }
+    }
+  }
+
+  return Array.from(ids);
 }
 
 function toFiniteAmount(value: unknown): number | null {
@@ -199,6 +238,67 @@ export async function handleCheckoutIntentSideEffects(
     }
   } catch {
     // Non-fatal alert dispatch
+  }
+
+  const fulfilledProductIds = collectFulfilledProductIds(outcome);
+  if (fulfilledProductIds.length > 0 || fulfilledSlugs.length > 0) {
+    try {
+      const client =
+        (await tryCreateClient().catch(() => null)) ?? tryCreateAdminClient();
+      if (client && typeof client.from === "function") {
+        const baseSelect = client
+          .from("products_public")
+          .select(
+            "id, name, product_mode, available_keys, low_stock_threshold, stock_limit, product_specs"
+          );
+        const { data: products } =
+          fulfilledProductIds.length > 0
+            ? await baseSelect.in("id", fulfilledProductIds)
+            : await baseSelect.in("slug", fulfilledSlugs);
+
+        if (Array.isArray(products)) {
+          for (const prod of products) {
+            if (!prod || !prod.low_stock_threshold || prod.low_stock_threshold <= 0) {
+              continue;
+            }
+            const usesFiniteLimit =
+              isFixedAutoProduct(prod) ||
+              prod.product_mode === "paid_manual" ||
+              prod.product_mode === "service";
+            const isKeyPoolAuto =
+              prod.product_mode === "paid_auto" && !isFixedAutoProduct(prod);
+
+            if (
+              isKeyPoolAuto &&
+              typeof prod.available_keys === "number" &&
+              prod.available_keys <= prod.low_stock_threshold
+            ) {
+              await dispatchAdminAlert({
+                kind: "low_stock",
+                title: `Cảnh báo sắp hết hàng: ${prod.name}`,
+                lines: [
+                  `Tồn kho key còn: ${prod.available_keys} key (ngưỡng <= ${prod.low_stock_threshold}).`,
+                ],
+              });
+            } else if (
+              usesFiniteLimit &&
+              typeof prod.stock_limit === "number" &&
+              prod.stock_limit <= prod.low_stock_threshold
+            ) {
+              await dispatchAdminAlert({
+                kind: "low_stock",
+                title: `Cảnh báo sắp hết suất: ${prod.name}`,
+                lines: [
+                  `Số suất còn lại: ${prod.stock_limit} suất (ngưỡng <= ${prod.low_stock_threshold}).`,
+                ],
+              });
+            }
+          }
+        }
+      }
+    } catch {
+      // Non-fatal low-stock check so webhook/reconcile never fails
+    }
   }
 
   return { handled: true };

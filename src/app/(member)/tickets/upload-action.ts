@@ -130,6 +130,10 @@ export async function deleteDraftTicketImageAction(
 ): Promise<{ ok: boolean }> {
   try {
     const ctx = await requireUser();
+    const rl = await checkRateLimit("status", `ticket-draft-del:${ctx.userId}`);
+    if (!rl.allowed) {
+      return { ok: false };
+    }
     const ownedPath = extractOwnedTicketVaultPath(rawUrl, ctx.userId);
     if (!ownedPath || ownedPath.includes("%")) {
       return { ok: false };
