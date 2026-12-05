@@ -152,7 +152,7 @@ export function HomeLoopMarquee({
                 <Link
                   key={item.id}
                   href={item.href}
-                  className="vault-surface inline-flex items-center gap-1.5 rounded-full border border-white/10 bg-[var(--bg-primary)] px-3 py-1 text-xs text-zinc-200 tabular-nums transition hover:border-[var(--accent-primary)]/45 hover:text-white"
+                  className="vault-surface inline-flex min-h-10 items-center gap-1.5 rounded-full border border-white/10 bg-[var(--bg-primary)] px-3 py-1.5 text-xs text-zinc-200 tabular-nums transition hover:border-[var(--accent-primary)]/45 hover:text-white"
                 >
                   {item.badge && (
                     <span className="rounded bg-[var(--accent-primary)]/20 px-1.5 py-0.5 font-mono text-[10px] font-bold text-[var(--accent-text)]">
@@ -172,7 +172,7 @@ export function HomeLoopMarquee({
                 <Link
                   key={`a-${item.id}`}
                   href={item.href}
-                  className="vault-surface inline-flex shrink-0 items-center gap-1.5 rounded-full border border-white/10 bg-[var(--bg-primary)] px-3 py-1 text-xs text-zinc-200 tabular-nums transition hover:border-[var(--accent-primary)]/45 hover:text-white"
+                  className="vault-surface inline-flex min-h-10 shrink-0 items-center gap-1.5 rounded-full border border-white/10 bg-[var(--bg-primary)] px-3.5 py-1.5 text-xs text-zinc-200 tabular-nums transition hover:border-[var(--accent-primary)]/45 hover:text-white"
                 >
                   {item.badge?.includes("THỊNH HÀNH") ? (
                     <Flame className="h-3 w-3 text-amber-400" aria-hidden="true" />
@@ -190,30 +190,32 @@ export function HomeLoopMarquee({
                   <span className="whitespace-nowrap">{item.label}</span>
                 </Link>
               ))}
-              {items.map((item) => (
-                <Link
-                  key={`b-${item.id}`}
-                  href={item.href}
-                  tabIndex={-1}
-                  aria-hidden="true"
-                  className="vault-surface inline-flex shrink-0 items-center gap-1.5 rounded-full border border-white/10 bg-[var(--bg-primary)] px-3 py-1 text-xs text-zinc-200 tabular-nums transition hover:border-[var(--accent-primary)]/45 hover:text-white"
-                >
-                  {item.badge?.includes("THỊNH HÀNH") ? (
-                    <Flame className="h-3 w-3 text-amber-400" aria-hidden="true" />
-                  ) : (
-                    <Sparkles
-                      className="h-3 w-3 text-[var(--accent-text)]"
-                      aria-hidden="true"
-                    />
-                  )}
-                  {item.badge && (
-                    <span className="font-mono text-[10px] font-bold text-amber-300">
-                      {item.badge}
-                    </span>
-                  )}
-                  <span className="whitespace-nowrap">{item.label}</span>
-                </Link>
-              ))}
+              <div
+                aria-hidden="true"
+                className="pointer-events-none flex items-center gap-3 select-none"
+              >
+                {items.map((item) => (
+                  <span
+                    key={`b-${item.id}`}
+                    className="vault-surface inline-flex min-h-10 shrink-0 items-center gap-1.5 rounded-full border border-white/10 bg-[var(--bg-primary)] px-3.5 py-1.5 text-xs text-zinc-200 tabular-nums"
+                  >
+                    {item.badge?.includes("THỊNH HÀNH") ? (
+                      <Flame className="h-3 w-3 text-amber-400" aria-hidden="true" />
+                    ) : (
+                      <Sparkles
+                        className="h-3 w-3 text-[var(--accent-text)]"
+                        aria-hidden="true"
+                      />
+                    )}
+                    {item.badge && (
+                      <span className="font-mono text-[10px] font-bold text-amber-300">
+                        {item.badge}
+                      </span>
+                    )}
+                    <span className="whitespace-nowrap">{item.label}</span>
+                  </span>
+                ))}
+              </div>
             </div>
           )}
         </div>
@@ -228,7 +230,7 @@ export function HomeLoopMarquee({
                 : "Tạm dừng bảng tin chạy ngang"
             }
             data-testid="home-marquee-toggle"
-            className="vault-surface inline-flex min-h-9 shrink-0 items-center gap-1 rounded-lg border border-white/10 bg-[var(--bg-primary)] px-2.5 py-1 text-[11px] font-medium text-zinc-300 transition hover:border-white/25 hover:text-white"
+            className="vault-surface inline-flex min-h-10 shrink-0 items-center gap-1 rounded-lg border border-white/10 bg-[var(--bg-primary)] px-2.5 py-1.5 text-[11px] font-medium text-zinc-300 transition hover:border-white/25 hover:text-white sm:min-h-9 sm:py-1"
           >
             {isUserPaused ? (
               <>

@@ -1,4 +1,4 @@
-import { z } from "zod";
+import { z } from "@/lib/validation/zod-config";
 import { RESERVED_ADMIN_USERNAME, USERNAME_REGEX } from "@/lib/auth/username";
 
 const COMMON_WEAK_PASSWORDS = new Set([
@@ -75,6 +75,24 @@ export const loginSchema = z.object({
   next: z.string().trim().optional(),
 });
 
+export const RECOVERY_PIN_REGEX = /^\d{6}$/;
+
+export const recoveryPinFieldSchema = z
+  .string()
+  .trim()
+  .regex(
+    RECOVERY_PIN_REGEX,
+    "Mã PIN khôi phục phải gồm đúng 6 chữ số (0–9)."
+  );
+
+export const optionalRecoveryPinSchema = z
+  .string()
+  .trim()
+  .refine((val) => val === "" || RECOVERY_PIN_REGEX.test(val), {
+    message: "Mã PIN khôi phục phải gồm đúng 6 chữ số (0–9).",
+  })
+  .optional();
+
 export const registerSchema = z
   .object({
     username: usernameFieldSchema.refine(
@@ -88,6 +106,7 @@ export const registerSchema = z
       .string()
       .min(1, "Vui lòng xác nhận mật khẩu.")
       .max(128, "Mật khẩu tối đa 128 ký tự."),
+    recoveryPin: optionalRecoveryPinSchema,
     turnstileToken: z.string().trim().optional(),
     next: z.string().trim().optional(),
   })
@@ -114,7 +133,44 @@ export const resetPasswordSchema = z
     path: ["confirmPassword"],
   });
 
+export const resetPasswordWithPinSchema = z
+  .object({
+    username: usernameFieldSchema,
+    recoveryPin: recoveryPinFieldSchema,
+    newPassword: strongPasswordSchema,
+    confirmPassword: z
+      .string()
+      .min(1, "Vui lòng xác nhận mật khẩu mới.")
+      .max(128, "Mật khẩu tối đa 128 ký tự."),
+    turnstileToken: z.string().trim().optional(),
+  })
+  .refine((data) => data.newPassword === data.confirmPassword, {
+    message: "Mật khẩu xác nhận không khớp.",
+    path: ["confirmPassword"],
+  });
+
+export const updateRecoveryPinSchema = z
+  .object({
+    currentPassword: z
+      .string()
+      .min(1, "Vui lòng nhập mật khẩu hiện tại.")
+      .max(128, "Mật khẩu tối đa 128 ký tự."),
+    recoveryPin: recoveryPinFieldSchema,
+    confirmRecoveryPin: z
+      .string()
+      .trim()
+      .min(1, "Vui lòng nhập lại mã PIN 6 chữ số."),
+  })
+  .refine((data) => data.recoveryPin === data.confirmRecoveryPin, {
+    message: "Mã PIN xác nhận không khớp.",
+    path: ["confirmRecoveryPin"],
+  });
+
 export type LoginInput = z.infer<typeof loginSchema>;
 export type RegisterInput = z.infer<typeof registerSchema>;
 export type ForgotPasswordInput = z.infer<typeof forgotPasswordSchema>;
 export type ResetPasswordInput = z.infer<typeof resetPasswordSchema>;
+export type ResetPasswordWithPinInput = z.infer<
+  typeof resetPasswordWithPinSchema
+>;
+export type UpdateRecoveryPinInput = z.infer<typeof updateRecoveryPinSchema>;

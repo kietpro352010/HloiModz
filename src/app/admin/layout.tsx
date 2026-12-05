@@ -1,6 +1,7 @@
-import { ExternalLink, ShieldAlert, ShieldCheck } from "lucide-react";
+import { ExternalLink, ShieldCheck } from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
+import { forbidden } from "next/navigation";
 import { Suspense, type ReactNode } from "react";
 import Loading from "@/app/loading";
 import { AdminNav } from "@/components/admin/AdminNav";
@@ -19,49 +20,7 @@ async function AdminGate({ children }: { children: ReactNode }) {
   const access = await getAdminPageAccessOrRedirect();
 
   if (!access.allowed) {
-    return (
-      <main
-        id="main-content"
-        tabIndex={-1}
-        className="flex min-h-dvh items-center justify-center bg-[#09090B] px-6 py-16 text-[#FAFAFA] outline-none"
-      >
-        <div
-          role="alert"
-          className="w-full max-w-md space-y-5 rounded-2xl border border-red-500/30 bg-[#121217] p-8 text-center"
-        >
-          <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-2xl border border-red-500/30 bg-red-500/10">
-            <ShieldAlert className="h-6 w-6 text-red-400" />
-          </div>
-          <div className="space-y-2">
-            <p className="font-mono text-xs uppercase tracking-widest text-red-400">
-              403 · Forbidden
-            </p>
-            <h1 className="text-xl font-bold text-[#FAFAFA]">
-              Không có quyền truy cập
-            </h1>
-            <p className="text-sm text-zinc-300">
-              {access.code === "ACCOUNT_BANNED"
-                ? "Tài khoản của bạn hiện đang bị khóa."
-                : "Khu vực quản trị chỉ dành cho nhân viên được cấp quyền và quản trị viên."}
-            </p>
-          </div>
-          <div className="flex flex-wrap items-center justify-center gap-3">
-            <Link
-              href="/account"
-              className="rounded-lg border border-white/10 bg-[#09090B] px-4 py-2 text-xs font-medium text-zinc-200 transition hover:border-white/25"
-            >
-              Về tài khoản
-            </Link>
-            <Link
-              href="/"
-              className="rounded-lg bg-[#8B5CF6] px-4 py-2 text-xs font-semibold text-white transition hover:brightness-110"
-            >
-              Về trang chủ
-            </Link>
-          </div>
-        </div>
-      </main>
-    );
+    forbidden();
   }
 
   const canOrders = evaluateStaffAccess(access.ctx.profile, "manage_orders").ok;
@@ -80,7 +39,7 @@ async function AdminGate({ children }: { children: ReactNode }) {
       : {};
 
   return (
-    <div className="min-h-dvh bg-[#09090B] text-[#FAFAFA]">
+    <div className="min-h-dvh bg-[var(--bg-primary)] text-[var(--text-primary)]">
       <AdminNav
         role={access.ctx.profile.role}
         email={`@${access.ctx.username}`}
@@ -89,9 +48,9 @@ async function AdminGate({ children }: { children: ReactNode }) {
       />
 
       <div className="min-w-0 lg:pl-64">
-        <div className="sticky top-0 z-20 hidden h-14 items-center justify-between border-b border-white/[0.08] bg-[#09090B]/95 px-8 backdrop-blur-md lg:flex">
+        <div className="sticky top-0 z-20 hidden h-14 items-center justify-between border-b border-white/[0.08] bg-[var(--bg-primary)]/95 px-8 backdrop-blur-md lg:flex">
           <div className="flex items-center gap-2 text-xs text-zinc-400">
-            <ShieldCheck className="h-4 w-4 text-[#8B5CF6]" aria-hidden="true" />
+            <ShieldCheck className="h-4 w-4 text-[var(--accent-text)]" aria-hidden="true" />
             <span>Bảng điều khiển quản trị hệ thống</span>
           </div>
 
@@ -101,7 +60,7 @@ async function AdminGate({ children }: { children: ReactNode }) {
             </span>
             <Link
               href="/"
-              className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-white/[0.08] bg-[#121217] px-3 font-medium text-zinc-200 transition-colors hover:border-white/25 hover:text-white"
+              className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-white/[0.08] bg-[var(--bg-secondary)] px-3 font-medium text-zinc-200 transition-colors hover:border-white/25 hover:text-white"
             >
               <span>Xem cửa hàng</span>
               <ExternalLink className="h-3.5 w-3.5 text-zinc-400" aria-hidden="true" />

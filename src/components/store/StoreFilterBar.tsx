@@ -108,13 +108,6 @@ export function StoreFilterBar({
     minPrice: string;
     maxPrice: string;
   }) => {
-    const params = new URLSearchParams();
-    if (next.q.trim()) params.set("q", next.q.trim());
-    if (next.category) params.set("category", next.category);
-    if (next.sort && next.sort !== "featured") params.set("sort", next.sort);
-    if (next.inStock) params.set("in_stock", "1");
-    if (next.mode && next.mode !== "all") params.set("mode", next.mode);
-
     let cleanMin = normalizePriceValue(next.minPrice);
     let cleanMax = normalizePriceValue(next.maxPrice);
     if (cleanMin && cleanMax && Number(cleanMin) > Number(cleanMax)) {
@@ -122,8 +115,28 @@ export function StoreFilterBar({
       setMinPrice(cleanMin);
       setMaxPrice(cleanMax);
     }
-    if (cleanMin) params.set("min_price", cleanMin);
-    if (cleanMax) params.set("max_price", cleanMax);
+
+    const hasPositivePrice =
+      (cleanMin !== "" && Number(cleanMin) > 0) ||
+      (cleanMax !== "" && Number(cleanMax) > 0);
+    const effectiveMode: StorePricingMode =
+      next.mode === "free" && hasPositivePrice ? "all" : next.mode;
+    if (effectiveMode !== next.mode) {
+      setMode(effectiveMode);
+    }
+
+    const params = new URLSearchParams();
+    if (next.q.trim()) params.set("q", next.q.trim());
+    if (next.category) params.set("category", next.category);
+    if (next.sort && next.sort !== "featured") params.set("sort", next.sort);
+    if (next.inStock) params.set("in_stock", "1");
+    if (effectiveMode && effectiveMode !== "all") {
+      params.set("mode", effectiveMode);
+    }
+    if (effectiveMode !== "free") {
+      if (cleanMin) params.set("min_price", cleanMin);
+      if (cleanMax) params.set("max_price", cleanMax);
+    }
 
     const qs = params.toString();
     startTransition(() => {
@@ -460,15 +473,21 @@ export function StoreFilterBar({
                   type="button"
                   aria-pressed={isSelected}
                   onClick={() => {
+                    const nextMin = option.value === "free" ? "" : minPrice;
+                    const nextMax = option.value === "free" ? "" : maxPrice;
                     setMode(option.value);
+                    if (option.value === "free") {
+                      setMinPrice("");
+                      setMaxPrice("");
+                    }
                     commitDesktopOnly({
                       q: query,
                       category,
                       sort,
                       inStock,
                       mode: option.value,
-                      minPrice,
-                      maxPrice,
+                      minPrice: nextMin,
+                      maxPrice: nextMax,
                     });
                   }}
                   className={`relative flex min-h-10 w-full items-center justify-between overflow-hidden rounded-lg border px-3 py-2 text-left text-xs font-medium transition-colors ${
@@ -507,14 +526,19 @@ export function StoreFilterBar({
                   onClick={() => {
                     const nextMin = isSelected ? "" : preset.min;
                     const nextMax = isSelected ? "" : preset.max;
+                    const nextMode: StorePricingMode =
+                      (nextMin || nextMax) && mode === "free" ? "all" : mode;
                     setMinPrice(nextMin);
                     setMaxPrice(nextMax);
+                    if (nextMode !== mode) {
+                      setMode(nextMode);
+                    }
                     commitDesktopOnly({
                       q: query,
                       category,
                       sort,
                       inStock,
-                      mode,
+                      mode: nextMode,
                       minPrice: nextMin,
                       maxPrice: nextMax,
                     });
@@ -547,7 +571,14 @@ export function StoreFilterBar({
                 step={1000}
                 inputMode="numeric"
                 value={minPrice}
-                onChange={(e) => setMinPrice(e.target.value)}
+                onChange={(e) => {
+                  const nextVal = e.target.value;
+                  setMinPrice(nextVal);
+                  const cleanVal = normalizePriceValue(nextVal);
+                  if (mode === "free" && cleanVal !== "" && Number(cleanVal) > 0) {
+                    setMode("all");
+                  }
+                }}
                 placeholder="0"
                 className="vault-surface w-full rounded-lg border border-white/[0.08] bg-[var(--bg-primary)] px-2.5 py-2 font-mono text-xs text-[var(--text-primary)] tabular-nums placeholder:text-zinc-500"
               />
@@ -568,7 +599,14 @@ export function StoreFilterBar({
                 step={1000}
                 inputMode="numeric"
                 value={maxPrice}
-                onChange={(e) => setMaxPrice(e.target.value)}
+                onChange={(e) => {
+                  const nextVal = e.target.value;
+                  setMaxPrice(nextVal);
+                  const cleanVal = normalizePriceValue(nextVal);
+                  if (mode === "free" && cleanVal !== "" && Number(cleanVal) > 0) {
+                    setMode("all");
+                  }
+                }}
                 placeholder="Tối đa"
                 className="vault-surface w-full rounded-lg border border-white/[0.08] bg-[var(--bg-primary)] px-2.5 py-2 font-mono text-xs text-[var(--text-primary)] tabular-nums placeholder:text-zinc-500"
               />

@@ -35,8 +35,9 @@ import { NeonParticles } from "@/components/store/NeonParticles";
 import { ProductCard } from "@/components/store/ProductCard";
 import { getHomeCatalogSnapshot } from "@/lib/catalog/store-catalog";
 import {
-  buildAbsoluteUrl,
-  getSiteBaseUrl,
+  buildAbsoluteUrlForBase,
+  buildPublicSubpageMetadata,
+  resolveRuntimeSiteBaseUrl,
   serializeJsonLd,
 } from "@/lib/seo/site-url";
 import { getSiteSettings } from "@/lib/settings/site-settings";
@@ -47,15 +48,26 @@ import {
 } from "@/lib/validation/settings";
 
 export async function generateMetadata(): Promise<Metadata> {
-  const settings = await getSiteSettings();
+  const [settings, baseUrl] = await Promise.all([
+    getSiteSettings(),
+    resolveRuntimeSiteBaseUrl(),
+  ]);
   const titleDefault = `${settings.store_name} — ${settings.store_tagline}`;
+  const baseMeta = buildPublicSubpageMetadata({
+    baseUrl,
+    storeName: settings.store_name,
+    ogImageUrl: settings.og_image_url,
+    title: titleDefault,
+    description: settings.store_tagline,
+    pathname: "/",
+  });
   return {
+    ...baseMeta,
     title: {
       absolute: titleDefault,
     },
-    description: settings.store_tagline,
     alternates: {
-      canonical: "/",
+      ...baseMeta.alternates,
       types: {
         "text/plain": "/llms.txt",
       },
@@ -75,11 +87,13 @@ function formatReviewDate(iso: string): string {
 async function HomeCatalogSections({
   showCatalog,
   showRecentReviews,
+  isCatalogEmpty,
   content,
   prefetchedSnapshot,
 }: {
   showCatalog: boolean;
   showRecentReviews: boolean;
+  isCatalogEmpty: boolean;
   content: StorefrontContent;
   prefetchedSnapshot?: Awaited<ReturnType<typeof getHomeCatalogSnapshot>>;
 }) {
@@ -253,12 +267,13 @@ async function HomeCatalogSections({
 
       {catalogSection && <HomeScrollReveal>{catalogSection}</HomeScrollReveal>}
 
-      <HomeScrollReveal delay={0.05}>
-        <section
-          aria-labelledby="top-users-heading"
-          data-testid="home-top-users-section"
-          className="cv-section content-visibility-auto mx-auto max-w-7xl px-4 py-8 sm:px-6"
-        >
+      {(!isCatalogEmpty || topUsers.length > 0) && (
+        <HomeScrollReveal delay={0.05}>
+          <section
+            aria-labelledby="top-users-heading"
+            data-testid="home-top-users-section"
+            className="cv-section content-visibility-auto mx-auto max-w-7xl px-4 py-8 sm:px-6"
+          >
           <div className="vault-card rounded-2xl border border-white/[0.08] bg-[var(--bg-secondary)] p-5 sm:p-7">
             <div className="mb-5 flex flex-wrap items-end justify-between gap-3">
               <div>
@@ -345,8 +360,9 @@ async function HomeCatalogSections({
           </div>
         </section>
       </HomeScrollReveal>
+      )}
 
-      {showRecentReviews && (
+      {showRecentReviews && (!isCatalogEmpty || recentReviews.length > 0) && (
         <HomeScrollReveal>
           <section
             aria-labelledby="recent-reviews-heading"
@@ -484,9 +500,10 @@ function wrapWithOptionalLink(
 }
 
 export default async function HomePage() {
-  const [settings, homeSnapshot] = await Promise.all([
+  const [settings, homeSnapshot, baseUrl] = await Promise.all([
     getSiteSettings(),
     getHomeCatalogSnapshot(),
+    resolveRuntimeSiteBaseUrl(),
   ]);
   const isCatalogEmpty =
     !homeSnapshot.configured ||
@@ -499,10 +516,9 @@ export default async function HomePage() {
     : null;
   const showRightPanel = rightPanelMode !== "hidden";
 
-  const baseUrl = getSiteBaseUrl();
   const logoAbs = isSafeMediaSrc(settings.logo_url)
     ? settings.logo_url.startsWith("/")
-      ? buildAbsoluteUrl(settings.logo_url)
+      ? buildAbsoluteUrlForBase(baseUrl, settings.logo_url)
       : settings.logo_url
     : undefined;
   const sameAs = [
@@ -593,10 +609,16 @@ export default async function HomePage() {
               <div className="vault-surface inline-flex max-w-full items-center gap-2 rounded-full border border-[var(--accent-primary)]/35 bg-[var(--bg-secondary)]/90 px-3.5 py-1.5 text-xs font-medium text-[var(--accent-text)] shadow-[inset_0_1px_0_rgba(255,255,255,0.08)]">
                 <span
                   aria-hidden="true"
-                  className="h-2 w-2 shrink-0 rounded-full bg-emerald-400 shadow-[0_0_8px_rgba(52,211,153,0.65)]"
+                  className={`h-2 w-2 shrink-0 rounded-full ${
+                    isCatalogEmpty
+                      ? "bg-amber-400 shadow-[0_0_8px_rgba(251,191,36,0.55)]"
+                      : "bg-emerald-400 shadow-[0_0_8px_rgba(52,211,153,0.65)]"
+                  }`}
                 />
                 <span className="truncate sm:whitespace-normal">
-                  {settings.hero.badge}
+                  {isCatalogEmpty
+                    ? "Cổng Sản Phẩm Số Chính Thức · Đang Cập Nhật Mở Bán"
+                    : settings.hero.badge}
                 </span>
               </div>
 
@@ -667,38 +689,77 @@ export default async function HomePage() {
 
               {/* Compact 3-metric architectural strip */}
               <div className="vault-surface grid max-w-xl grid-cols-3 divide-x divide-white/[0.07] rounded-xl border border-white/[0.08] bg-[var(--bg-secondary)]/75">
-                <div className="min-w-0 px-2.5 py-2.5 sm:px-3.5 sm:py-3">
-                  <div className="flex items-center gap-1 font-mono text-xs font-bold text-emerald-300 tabular-nums sm:text-sm">
-                    <Zap className="h-3.5 w-3.5 shrink-0 text-emerald-400" aria-hidden="true" />
-                    <span>&lt; 1s</span>
-                  </div>
-                  <p className="mt-0.5 truncate text-[11px] font-medium text-zinc-400">
-                    <span className="sm:hidden">Giao tự động</span>
-                    <span className="hidden sm:inline">Cấp Key Tự Động</span>
-                  </p>
-                </div>
+                {isCatalogEmpty ? (
+                  <>
+                    <div className="min-w-0 px-2.5 py-2.5 sm:px-3.5 sm:py-3">
+                      <div className="flex items-center gap-1 font-mono text-xs font-bold text-[var(--accent-text)] tabular-nums sm:text-sm">
+                        <QrCode className="h-3.5 w-3.5 shrink-0 text-[var(--accent-primary)]" aria-hidden="true" />
+                        <span>VietQR</span>
+                      </div>
+                      <p className="mt-0.5 truncate text-[11px] font-medium text-zinc-400">
+                        <span className="sm:hidden">Đối soát QR</span>
+                        <span className="hidden sm:inline">Đối soát mã đơn</span>
+                      </p>
+                    </div>
 
-                <div className="min-w-0 px-2.5 py-2.5 sm:px-3.5 sm:py-3">
-                  <div className="flex items-center gap-1 font-mono text-xs font-bold text-[var(--accent-text)] tabular-nums sm:text-sm">
-                    <QrCode className="h-3.5 w-3.5 shrink-0 text-[var(--accent-primary)]" aria-hidden="true" />
-                    <span>VietQR</span>
-                  </div>
-                  <p className="mt-0.5 truncate text-[11px] font-medium text-zinc-400">
-                    <span className="sm:hidden">Đối soát QR</span>
-                    <span className="hidden sm:inline">Đối Soát Chính Xác</span>
-                  </p>
-                </div>
+                    <div className="min-w-0 px-2.5 py-2.5 sm:px-3.5 sm:py-3">
+                      <div className="flex items-center gap-1 font-mono text-xs font-bold text-emerald-300 tabular-nums sm:text-sm">
+                        <CheckCircle2 className="h-3.5 w-3.5 shrink-0 text-emerald-400" aria-hidden="true" />
+                        <span>1-1</span>
+                      </div>
+                      <p className="mt-0.5 truncate text-[11px] font-medium text-zinc-400">
+                        <span className="sm:hidden">Hỗ trợ nhanh</span>
+                        <span className="hidden sm:inline">Hỗ trợ trực tiếp</span>
+                      </p>
+                    </div>
 
-                <div className="min-w-0 px-2.5 py-2.5 sm:px-3.5 sm:py-3">
-                  <div className="flex items-center gap-1 font-mono text-xs font-bold text-zinc-100 tabular-nums sm:text-sm">
-                    <ShieldCheck className="h-3.5 w-3.5 shrink-0 text-emerald-400" aria-hidden="true" />
-                    <span>1-1</span>
-                  </div>
-                  <p className="mt-0.5 truncate text-[11px] font-medium text-zinc-400">
-                    <span className="sm:hidden">Bảo hành rõ</span>
-                    <span className="hidden sm:inline">Bảo Hành Hóa Đơn</span>
-                  </p>
-                </div>
+                    <div className="min-w-0 px-2.5 py-2.5 sm:px-3.5 sm:py-3">
+                      <div className="flex items-center gap-1 font-mono text-xs font-bold text-zinc-100 tabular-nums sm:text-sm">
+                        <ShieldCheck className="h-3.5 w-3.5 shrink-0 text-emerald-400" aria-hidden="true" />
+                        <span>100%</span>
+                      </div>
+                      <p className="mt-0.5 truncate text-[11px] font-medium text-zinc-400">
+                        <span className="sm:hidden">Bảo hành rõ</span>
+                        <span className="hidden sm:inline">Bảo hành hóa đơn</span>
+                      </p>
+                    </div>
+                  </>
+                ) : (
+                  <>
+                    <div className="min-w-0 px-2.5 py-2.5 sm:px-3.5 sm:py-3">
+                      <div className="flex items-center gap-1 font-mono text-xs font-bold text-emerald-300 tabular-nums sm:text-sm">
+                        <Zap className="h-3.5 w-3.5 shrink-0 text-emerald-400" aria-hidden="true" />
+                        <span>&lt; 1s</span>
+                      </div>
+                      <p className="mt-0.5 truncate text-[11px] font-medium text-zinc-400">
+                        <span className="sm:hidden">Giao tự động</span>
+                        <span className="hidden sm:inline">Cấp Key Tự Động</span>
+                      </p>
+                    </div>
+
+                    <div className="min-w-0 px-2.5 py-2.5 sm:px-3.5 sm:py-3">
+                      <div className="flex items-center gap-1 font-mono text-xs font-bold text-[var(--accent-text)] tabular-nums sm:text-sm">
+                        <QrCode className="h-3.5 w-3.5 shrink-0 text-[var(--accent-primary)]" aria-hidden="true" />
+                        <span>VietQR</span>
+                      </div>
+                      <p className="mt-0.5 truncate text-[11px] font-medium text-zinc-400">
+                        <span className="sm:hidden">Đối soát QR</span>
+                        <span className="hidden sm:inline">Đối Soát Chính Xác</span>
+                      </p>
+                    </div>
+
+                    <div className="min-w-0 px-2.5 py-2.5 sm:px-3.5 sm:py-3">
+                      <div className="flex items-center gap-1 font-mono text-xs font-bold text-zinc-100 tabular-nums sm:text-sm">
+                        <ShieldCheck className="h-3.5 w-3.5 shrink-0 text-emerald-400" aria-hidden="true" />
+                        <span>1-1</span>
+                      </div>
+                      <p className="mt-0.5 truncate text-[11px] font-medium text-zinc-400">
+                        <span className="sm:hidden">Bảo hành rõ</span>
+                        <span className="hidden sm:inline">Bảo Hành Hóa Đơn</span>
+                      </p>
+                    </div>
+                  </>
+                )}
               </div>
             </div>
 
@@ -847,6 +908,7 @@ export default async function HomePage() {
           <HomeCatalogSections
             showCatalog={sections.show_featured_products || sections.show_newest_products}
             showRecentReviews={sections.show_recent_reviews}
+            isCatalogEmpty={isCatalogEmpty}
             content={content}
             prefetchedSnapshot={homeSnapshot}
           />

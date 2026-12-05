@@ -35,6 +35,7 @@ const nextConfig: NextConfig = {
   cacheComponents: true,
   partialPrefetching: true,
   experimental: {
+    authInterrupts: true,
     cpus: 1,
     serverActions: {
       bodySizeLimit: "6mb",

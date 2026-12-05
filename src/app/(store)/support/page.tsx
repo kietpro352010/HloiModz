@@ -21,28 +21,26 @@ import Link from "next/link";
 import type { ReactNode } from "react";
 import { BreadcrumbNav } from "@/components/shared/BreadcrumbNav";
 import { MarkdownContent } from "@/components/shared/MarkdownContent";
+import {
+  buildPublicSubpageMetadata,
+  resolveRuntimeSiteBaseUrl,
+} from "@/lib/seo/site-url";
 import { getSiteSettings } from "@/lib/settings/site-settings";
 
-export const metadata: Metadata = {
-  title: "Trung tâm hỗ trợ",
-  description:
-    "Kênh liên hệ hỗ trợ khách hàng, tra cứu đơn hàng, đối soát nạp ví và giải đáp sự cố tại HLoi Mods.",
-  alternates: {
-    canonical: "/support",
-  },
-  openGraph: {
+export async function generateMetadata(): Promise<Metadata> {
+  const [settings, baseUrl] = await Promise.all([
+    getSiteSettings(),
+    resolveRuntimeSiteBaseUrl(),
+  ]);
+  return buildPublicSubpageMetadata({
+    baseUrl,
+    storeName: settings.store_name,
+    ogImageUrl: settings.og_image_url,
     title: "Trung tâm hỗ trợ",
-    description:
-      "Kênh liên hệ hỗ trợ khách hàng, tra cứu đơn hàng, đối soát nạp ví và giải đáp sự cố tại HLoi Mods.",
-    url: "/support",
-  },
-  twitter: {
-    card: "summary_large_image",
-    title: "Trung tâm hỗ trợ",
-    description:
-      "Kênh liên hệ hỗ trợ khách hàng, tra cứu đơn hàng, đối soát nạp ví và giải đáp sự cố tại HLoi Mods.",
-  },
-};
+    description: `Kênh liên hệ hỗ trợ khách hàng, tra cứu đơn hàng, đối soát nạp ví và giải đáp sự cố tại ${settings.store_name}.`,
+    pathname: "/support",
+  });
+}
 
 function isSafeExternalUrl(href: string): boolean {
   if (!href) return false;
@@ -92,7 +90,10 @@ interface ChannelRowItem {
 }
 
 export default async function SupportPage() {
-  const settings = await getSiteSettings();
+  const [settings, baseUrl] = await Promise.all([
+    getSiteSettings(),
+    resolveRuntimeSiteBaseUrl(),
+  ]);
   const {
     email,
     discord_url,
@@ -268,6 +269,7 @@ export default async function SupportPage() {
           { label: "Trang chủ", href: "/" },
           { label: "Trung tâm hỗ trợ" },
         ]}
+        baseUrl={baseUrl}
         includeJsonLd
       />
 

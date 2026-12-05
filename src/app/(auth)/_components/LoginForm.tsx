@@ -1,5 +1,6 @@
 "use client";
 
+import "@/lib/validation/zod-config";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { AlertCircle, ArrowRight, Lock, ShieldCheck, User } from "lucide-react";
 import Link from "next/link";

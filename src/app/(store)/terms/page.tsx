@@ -3,30 +3,32 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { BreadcrumbNav } from "@/components/shared/BreadcrumbNav";
 import { MarkdownContent } from "@/components/shared/MarkdownContent";
+import {
+  buildPublicSubpageMetadata,
+  resolveRuntimeSiteBaseUrl,
+} from "@/lib/seo/site-url";
 import { getSiteSettings } from "@/lib/settings/site-settings";
 
-export const metadata: Metadata = {
-  title: "Điều khoản sử dụng",
-  description: "Quy định sử dụng tài khoản, ví điện tử và License Key tại HLoi Mods.",
-  alternates: {
-    canonical: "/terms",
-  },
-  openGraph: {
+export async function generateMetadata(): Promise<Metadata> {
+  const [settings, baseUrl] = await Promise.all([
+    getSiteSettings(),
+    resolveRuntimeSiteBaseUrl(),
+  ]);
+  return buildPublicSubpageMetadata({
+    baseUrl,
+    storeName: settings.store_name,
+    ogImageUrl: settings.og_image_url,
     title: "Điều khoản sử dụng",
-    description:
-      "Quy định sử dụng tài khoản, ví điện tử và License Key tại HLoi Mods.",
-    url: "/terms",
-  },
-  twitter: {
-    card: "summary_large_image",
-    title: "Điều khoản sử dụng",
-    description:
-      "Quy định sử dụng tài khoản, ví điện tử và License Key tại HLoi Mods.",
-  },
-};
+    description: `Quy định sử dụng tài khoản, ví điện tử và License Key tại ${settings.store_name}.`,
+    pathname: "/terms",
+  });
+}
 
 export default async function TermsPage() {
-  const settings = await getSiteSettings();
+  const [settings, baseUrl] = await Promise.all([
+    getSiteSettings(),
+    resolveRuntimeSiteBaseUrl(),
+  ]);
 
   return (
     <div className="mx-auto max-w-4xl space-y-6 px-4 py-10 sm:px-6">
@@ -35,6 +37,7 @@ export default async function TermsPage() {
           { label: "Trang chủ", href: "/" },
           { label: "Điều khoản sử dụng" },
         ]}
+        baseUrl={baseUrl}
         includeJsonLd
       />
 

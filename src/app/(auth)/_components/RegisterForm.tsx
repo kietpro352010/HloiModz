@@ -1,11 +1,13 @@
 "use client";
 
+import "@/lib/validation/zod-config";
 import { zodResolver } from "@hookform/resolvers/zod";
 import {
   AlertCircle,
   ArrowRight,
   AtSign,
   CheckCircle2,
+  KeyRound,
   Lock,
   ShieldCheck,
 } from "lucide-react";
@@ -38,6 +40,7 @@ export function RegisterForm() {
     register,
     handleSubmit,
     clearErrors,
+    setError,
     formState: { errors },
   } = useForm<RegisterInput>({
     resolver: zodResolver(registerSchema),
@@ -45,6 +48,7 @@ export function RegisterForm() {
       username: "",
       password: "",
       confirmPassword: "",
+      recoveryPin: "",
       next: explicitNext,
     },
   });
@@ -86,6 +90,9 @@ export function RegisterForm() {
         setTurnstileResetKey((prev) => prev + 1);
       } else {
         setServerError(result.message ?? "Không thể hoàn tất đăng ký.");
+        if (result.fieldErrors?.username?.[0]) {
+          setError("username", { message: result.fieldErrors.username[0] });
+        }
         setTurnstileToken("");
         setTurnstileResetKey((prev) => prev + 1);
       }
@@ -192,6 +199,37 @@ export function RegisterForm() {
             <p className="text-xs text-red-400">
               {errors.confirmPassword.message}
             </p>
+          )}
+        </div>
+
+        <div className="space-y-1.5">
+          <label
+            htmlFor="register-recovery-pin"
+            className="block text-sm font-medium text-zinc-200"
+          >
+            Mã PIN khôi phục 6 số{" "}
+            <span className="font-normal text-zinc-400">
+              (tùy chọn — dùng khi quên mật khẩu)
+            </span>
+          </label>
+          <div className="group relative">
+            <KeyRound
+              className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-zinc-400 transition-colors group-focus-within:text-[var(--accent-text)]"
+              aria-hidden="true"
+            />
+            <input
+              id="register-recovery-pin"
+              type="password"
+              inputMode="numeric"
+              maxLength={6}
+              autoComplete="off"
+              placeholder="6 chữ số (0–9) hoặc để trống cài sau"
+              className="vault-surface w-full rounded-xl border border-[var(--border-subtle)] bg-[var(--surface-inset)] py-2.5 pl-10 pr-3.5 font-mono text-sm tracking-widest text-[var(--text-primary)] placeholder:font-sans placeholder:tracking-normal placeholder:text-zinc-500 transition-[border-color,box-shadow,background-color] duration-150 focus:border-[var(--accent-primary)] focus:bg-[var(--bg-primary)] focus:outline-none focus:ring-2 focus:ring-[var(--accent-primary)]/25"
+              {...register("recoveryPin")}
+            />
+          </div>
+          {errors.recoveryPin && (
+            <p className="text-xs text-red-400">{errors.recoveryPin.message}</p>
           )}
         </div>
 

@@ -25,18 +25,22 @@ import {
 import Image from "next/image";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useMemo, useState, useTransition } from "react";
+import { createClient as createSupabaseJsClient } from "@supabase/supabase-js";
 import {
   deleteMusicTrackAction,
   saveAppearanceSettingsAction,
   upsertMusicTrackAction,
 } from "@/app/admin/appearance/actions";
+import {
+  createAdminPublicMediaSignedUploadAction,
+  type AdminPublicUploadBucket,
+} from "@/app/admin/upload-public-media-action";
 import { AdminConfirmDialog, AdminDialog } from "@/components/admin/AdminDialog";
 import { AdminFeedbackBanner } from "@/components/admin/AdminFeedbackBanner";
-import { tryCreateClient } from "@/lib/supabase/client";
 import type { MusicTrack } from "@/lib/supabase/types";
+import { getPublicSupabaseEnv } from "@/lib/supabase/url";
 import { optimizeImageForUpload } from "@/lib/utils/client-image";
 import {
-  buildSafeStoragePath,
   validateHeroMediaFile,
   validateMusicAudioFile,
   validateProductImageFile,
@@ -57,6 +61,55 @@ interface AppearanceAdminClientProps {
 }
 
 type SlotKey = "gojo" | "sukuna" | "leon";
+
+async function uploadAdminPublicAsset(params: {
+  bucket?: AdminPublicUploadBucket;
+  prefix: string;
+  file: File;
+  contentType: string;
+}): Promise<{ ok: true; publicUrl: string } | { ok: false; error: string }> {
+  const env = getPublicSupabaseEnv();
+  if (!env) {
+    return {
+      ok: false,
+      error: "Chưa cấu hình Supabase Storage trên trình duyệt.",
+    };
+  }
+
+  const signed = await createAdminPublicMediaSignedUploadAction({
+    bucket: params.bucket ?? "public-media",
+    prefix: params.prefix,
+    fileName: params.file.name,
+    contentType: params.contentType,
+    fileSize: params.file.size,
+  });
+
+  if (!signed.ok) {
+    return { ok: false, error: signed.error };
+  }
+
+  const storageClient = createSupabaseJsClient(env.url, env.anonKey, {
+    auth: {
+      persistSession: false,
+      autoRefreshToken: false,
+      detectSessionInUrl: false,
+    },
+  });
+
+  const { error } = await storageClient.storage
+    .from(signed.bucket)
+    .uploadToSignedUrl(signed.storagePath, signed.token, params.file, {
+      contentType: params.contentType,
+      cacheControl: "31536000",
+      upsert: false,
+    });
+
+  if (error) {
+    return { ok: false, error: error.message };
+  }
+
+  return { ok: true, publicUrl: signed.publicUrl };
+}
 
 const THEME_COLOR_FIELDS: {
   key: keyof SiteSettings["theme"];
@@ -370,15 +423,6 @@ export function AppearanceAdminClient({
       return;
     }
 
-    const supabase = tryCreateClient();
-    if (!supabase) {
-      setFeedback({
-        type: "error",
-        text: "Chưa cấu hình Supabase Storage trên trình duyệt.",
-      });
-      return;
-    }
-
     setUploadingHeroBanner(true);
     setFeedback(null);
     try {
@@ -388,34 +432,26 @@ export function AppearanceAdminClient({
       } catch {
         optimized = { file, contentType: validation.contentType };
       }
-      const storagePath = buildSafeStoragePath(
-        "hero/banner",
-        optimized.file.name
-      );
-      const { error } = await supabase.storage
-        .from("public-media")
-        .upload(storagePath, optimized.file, {
-          contentType: optimized.contentType,
-          cacheControl: "31536000",
-          upsert: false,
-        });
 
-      if (error) {
+      const uploaded = await uploadAdminPublicAsset({
+        bucket: "public-media",
+        prefix: "hero/banner",
+        file: optimized.file,
+        contentType: optimized.contentType,
+      });
+
+      if (!uploaded.ok) {
         setFeedback({
           type: "error",
-          text: `Tải ảnh Banner Hero thất bại: ${error.message}`,
+          text: `Tải ảnh Banner Hero thất bại: ${uploaded.error}`,
         });
         return;
       }
 
-      const {
-        data: { publicUrl },
-      } = supabase.storage.from("public-media").getPublicUrl(storagePath);
-
       setHero((prev) => ({
         ...prev,
         right_panel_mode: "custom_banner",
-        banner_image_url: publicUrl,
+        banner_image_url: uploaded.publicUrl,
       }));
       setFeedback({
         type: "success",
@@ -435,15 +471,6 @@ export function AppearanceAdminClient({
         return;
       }
 
-      const supabase = tryCreateClient();
-      if (!supabase) {
-        setFeedback({
-          type: "error",
-          text: "Chưa cấu hình Supabase Storage trên trình duyệt.",
-        });
-        return;
-      }
-
       setUploadingSlot(slotKey);
       setFeedback(null);
       try {
@@ -457,29 +484,21 @@ export function AppearanceAdminClient({
         } else {
           prepared = { file, contentType: validation.contentType };
         }
-        const storagePath = buildSafeStoragePath(
-          `hero/${slotKey}`,
-          prepared.file.name
-        );
-        const { error } = await supabase.storage
-          .from("public-media")
-          .upload(storagePath, prepared.file, {
-            contentType: prepared.contentType,
-            cacheControl: "31536000",
-            upsert: false,
-          });
 
-        if (error) {
+        const uploaded = await uploadAdminPublicAsset({
+          bucket: "public-media",
+          prefix: `hero/${slotKey}`,
+          file: prepared.file,
+          contentType: prepared.contentType,
+        });
+
+        if (!uploaded.ok) {
           setFeedback({
             type: "error",
-            text: `Tải media thất bại: ${error.message}`,
+            text: `Tải media thất bại: ${uploaded.error}`,
           });
           return;
         }
-
-        const {
-          data: { publicUrl },
-        } = supabase.storage.from("public-media").getPublicUrl(storagePath);
 
         const detectedType =
           validation.detectedKind === "audio"
@@ -495,7 +514,7 @@ export function AppearanceAdminClient({
           [slotKey]: {
             ...prev[slotKey],
             enabled: true,
-            media_url: publicUrl,
+            media_url: uploaded.publicUrl,
             media_type: detectedType,
           },
         }));
@@ -519,15 +538,6 @@ export function AppearanceAdminClient({
         return;
       }
 
-      const supabase = tryCreateClient();
-      if (!supabase) {
-        setFeedback({
-          type: "error",
-          text: "Chưa cấu hình Supabase Storage trên trình duyệt.",
-        });
-        return;
-      }
-
       setUploadingPosterSlot(slotKey);
       setFeedback(null);
       try {
@@ -537,35 +547,27 @@ export function AppearanceAdminClient({
         } catch {
           optimized = { file, contentType: validation.contentType };
         }
-        const storagePath = buildSafeStoragePath(
-          `hero/${slotKey}/poster`,
-          optimized.file.name
-        );
-        const { error } = await supabase.storage
-          .from("public-media")
-          .upload(storagePath, optimized.file, {
-            contentType: optimized.contentType,
-            cacheControl: "31536000",
-            upsert: false,
-          });
 
-        if (error) {
+        const uploaded = await uploadAdminPublicAsset({
+          bucket: "public-media",
+          prefix: `hero/${slotKey}/poster`,
+          file: optimized.file,
+          contentType: optimized.contentType,
+        });
+
+        if (!uploaded.ok) {
           setFeedback({
             type: "error",
-            text: `Tải ảnh poster thất bại: ${error.message}`,
+            text: `Tải ảnh poster thất bại: ${uploaded.error}`,
           });
           return;
         }
-
-        const {
-          data: { publicUrl },
-        } = supabase.storage.from("public-media").getPublicUrl(storagePath);
 
         setSlots((prev) => ({
           ...prev,
           [slotKey]: {
             ...prev[slotKey],
-            poster_url: publicUrl,
+            poster_url: uploaded.publicUrl,
           },
         }));
         setFeedback({
@@ -3046,38 +3048,25 @@ export function AppearanceAdminClient({
       setFeedback({ type: "error", text: validation.error });
       return;
     }
-    const supabase = tryCreateClient();
-    if (!supabase) {
-      setFeedback({
-        type: "error",
-        text: "Chưa cấu hình Supabase Storage (music) trên trình duyệt.",
-      });
-      return;
-    }
     setUploadingTrackAudio(true);
     setFeedback(null);
     try {
-      const storagePath = buildSafeStoragePath("tracks", file.name);
-      const { error } = await supabase.storage
-        .from("music")
-        .upload(storagePath, file, {
-          contentType: validation.contentType,
-          cacheControl: "31536000",
-          upsert: false,
-        });
-      if (error) {
+      const uploaded = await uploadAdminPublicAsset({
+        bucket: "music",
+        prefix: "tracks",
+        file,
+        contentType: validation.contentType,
+      });
+      if (!uploaded.ok) {
         setFeedback({
           type: "error",
-          text: `Tải tệp nhạc thất bại: ${error.message}`,
+          text: `Tải tệp nhạc thất bại: ${uploaded.error}`,
         });
         return;
       }
-      const {
-        data: { publicUrl },
-      } = supabase.storage.from("music").getPublicUrl(storagePath);
       setTrackForm((prev) => ({
         ...prev,
-        audio_url: publicUrl,
+        audio_url: uploaded.publicUrl,
         title:
           prev.title.trim() ||
           file.name.replace(/\.[^.]+$/, "").replace(/[-_]+/g, " ").slice(0, 120),
@@ -3098,14 +3087,6 @@ export function AppearanceAdminClient({
       setFeedback({ type: "error", text: validation.error });
       return;
     }
-    const supabase = tryCreateClient();
-    if (!supabase) {
-      setFeedback({
-        type: "error",
-        text: "Chưa cấu hình Supabase Storage trên trình duyệt.",
-      });
-      return;
-    }
     setUploadingTrackCover(true);
     setFeedback(null);
     try {
@@ -3115,28 +3096,20 @@ export function AppearanceAdminClient({
       } catch {
         optimized = { file, contentType: validation.contentType };
       }
-      const storagePath = buildSafeStoragePath(
-        "appearance/music-covers",
-        optimized.file.name
-      );
-      const { error } = await supabase.storage
-        .from("public-media")
-        .upload(storagePath, optimized.file, {
-          contentType: optimized.contentType,
-          cacheControl: "31536000",
-          upsert: false,
-        });
-      if (error) {
+      const uploaded = await uploadAdminPublicAsset({
+        bucket: "public-media",
+        prefix: "appearance/music-covers",
+        file: optimized.file,
+        contentType: optimized.contentType,
+      });
+      if (!uploaded.ok) {
         setFeedback({
           type: "error",
-          text: `Tải ảnh bìa nhạc thất bại: ${error.message}`,
+          text: `Tải ảnh bìa nhạc thất bại: ${uploaded.error}`,
         });
         return;
       }
-      const {
-        data: { publicUrl },
-      } = supabase.storage.from("public-media").getPublicUrl(storagePath);
-      setTrackForm((prev) => ({ ...prev, cover_url: publicUrl }));
+      setTrackForm((prev) => ({ ...prev, cover_url: uploaded.publicUrl }));
       setFeedback({
         type: "success",
         text: "Đã tải ảnh bìa bài hát lên public-media.",

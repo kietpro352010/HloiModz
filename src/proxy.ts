@@ -1,6 +1,10 @@
 import { createServerClient } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
 import { isBypassedProxyPath, isProtectedProxyPath } from "@/lib/auth/routes";
+import {
+  hardenSupabaseCookieOptions,
+  resolveCookieSecureFlag,
+} from "@/lib/supabase/cookie-options";
 import type { Database } from "@/lib/supabase/types";
 import {
   getPublicSupabaseEnv,
@@ -39,6 +43,14 @@ export async function proxy(request: NextRequest): Promise<NextResponse> {
 
   let supabaseResponse = NextResponse.next({ request });
   let isAuthenticated = false;
+  const isSecureCookie = resolveCookieSecureFlag({
+    protocol: request.nextUrl.protocol,
+    forwardedProto: request.headers.get("x-forwarded-proto"),
+    host:
+      request.headers.get("x-forwarded-host") ??
+      request.headers.get("host") ??
+      request.nextUrl.host,
+  });
 
   const env = getPublicSupabaseEnv();
   const hasAuthCookie = hasSupabaseAuthCookie(request.cookies.getAll());
@@ -56,7 +68,11 @@ export async function proxy(request: NextRequest): Promise<NextResponse> {
           }
           supabaseResponse = NextResponse.next({ request });
           for (const { name, value, options } of cookiesToSet) {
-            supabaseResponse.cookies.set(name, value, options);
+            supabaseResponse.cookies.set(
+              name,
+              value,
+              hardenSupabaseCookieOptions(options, isSecureCookie)
+            );
           }
         },
       },
@@ -74,7 +90,11 @@ export async function proxy(request: NextRequest): Promise<NextResponse> {
 
     const redirectResponse = NextResponse.redirect(loginUrl);
     for (const cookie of supabaseResponse.cookies.getAll()) {
-      redirectResponse.cookies.set(cookie);
+      redirectResponse.cookies.set(
+        cookie.name,
+        cookie.value,
+        hardenSupabaseCookieOptions(cookie, isSecureCookie)
+      );
     }
     return applyRuntimeHttpsSecurityHeaders(request, redirectResponse);
   }
@@ -84,6 +104,6 @@ export async function proxy(request: NextRequest): Promise<NextResponse> {
 
 export const config = {
   matcher: [
-    "/((?!_next/static|_next/image|health$|api/health$|favicon.ico|sitemap.xml|robots.txt|llms\\.txt|llms-full\\.txt|opengraph-image|twitter-image|videos/|.*\\.(?:svg|png|jpg|jpeg|gif|webp|avif|ico|woff|woff2|mp4|webm|mp3|ogg|wav|m4a|vtt)$).*)",
+    "/((?!_next/static|_next/image|health$|api/health$|favicon.ico|manifest\\.webmanifest$|apple-icon|sitemap.xml|robots.txt|llms\\.txt|llms-full\\.txt|opengraph-image|twitter-image|videos/|.*\\.(?:svg|png|jpg|jpeg|gif|webp|avif|ico|woff|woff2|mp4|webm|mp3|ogg|wav|m4a|vtt)$).*)",
   ],
 };

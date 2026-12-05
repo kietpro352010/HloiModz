@@ -5,7 +5,7 @@ import {
   CATALOG_CACHE_TAG,
   CATALOG_SITEMAP_TAG,
 } from "@/lib/catalog/store-catalog";
-import { getSiteBaseUrl } from "@/lib/seo/site-url";
+import { resolveRuntimeSiteBaseUrl } from "@/lib/seo/site-url";
 import type { Database } from "@/lib/supabase/types";
 import { getPublicSupabaseEnv } from "@/lib/supabase/url";
 
@@ -124,7 +124,10 @@ async function getPublicSitemapSnapshot(): Promise<{
 }
 
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
-  const baseUrl = getSiteBaseUrl();
+  const [baseUrl, { products, categories }] = await Promise.all([
+    resolveRuntimeSiteBaseUrl(),
+    getPublicSitemapSnapshot(),
+  ]);
 
   const staticEntries: MetadataRoute.Sitemap = STATIC_PUBLIC_ROUTES.map(
     (route) => ({
@@ -133,8 +136,6 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
       priority: route.priority,
     })
   );
-
-  const { products, categories } = await getPublicSitemapSnapshot();
 
   const categoryEntries: MetadataRoute.Sitemap = categories.map((cat) => ({
     url: `${baseUrl}/store?category=${encodeURIComponent(cat.slug)}`,

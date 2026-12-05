@@ -1,9 +1,11 @@
 import type { MetadataRoute } from "next";
-import { getSiteBaseUrl } from "@/lib/seo/site-url";
+import {
+  getSiteBaseUrl,
+  isLocalSiteBaseUrl,
+  resolveRuntimeSiteBaseUrl,
+} from "@/lib/seo/site-url";
 
-export default function robots(): MetadataRoute.Robots {
-  const baseUrl = getSiteBaseUrl();
-
+function buildRobotsConfig(baseUrl: string): MetadataRoute.Robots {
   return {
     rules: {
       userAgent: "*",
@@ -38,4 +40,14 @@ export default function robots(): MetadataRoute.Robots {
     },
     sitemap: `${baseUrl}/sitemap.xml`,
   };
+}
+
+export default function robots(): MetadataRoute.Robots {
+  const envBase = getSiteBaseUrl();
+  if (!isLocalSiteBaseUrl(envBase)) {
+    return buildRobotsConfig(envBase);
+  }
+  return resolveRuntimeSiteBaseUrl().then((baseUrl) =>
+    buildRobotsConfig(baseUrl)
+  ) as unknown as MetadataRoute.Robots;
 }

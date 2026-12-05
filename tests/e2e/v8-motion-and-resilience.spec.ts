@@ -111,8 +111,10 @@ test.describe("v8.0 Motion, Video Loops, GEO & Landmark Resilience", () => {
     await page.getByRole("button", { name: "Xem video" }).click();
     const videoPanel = page.getByTestId("hero-workflow-video-panel");
     await expect(videoPanel).toBeVisible();
-    await expect(videoPanel.locator("video")).toHaveCount(0);
-    await expect(videoPanel.locator("img")).toHaveCount(1);
+    const videoEl = videoPanel.locator("video");
+    await expect(videoEl).toHaveCount(1);
+    await expect(videoEl).toHaveJSProperty("paused", true);
+    await expect(videoEl).toHaveJSProperty("controls", true);
 
     await page.getByRole("button", { name: "Tìm kiếm nhanh (Ctrl+K)" }).click();
     const dialog = page.getByRole("dialog", { name: /Tìm kiếm nhanh/i });

@@ -9,6 +9,7 @@ import type { Database } from "@/lib/supabase/types";
 
 export type RateLimitPresetName =
   | "auth"
+  | "auth_ip"
   | "deposit"
   | "purchase"
   | "status"
@@ -22,6 +23,7 @@ export interface RateLimitPreset {
 
 export const RATE_LIMIT_PRESETS: Record<RateLimitPresetName, RateLimitPreset> = {
   auth: { limit: 5, windowSeconds: 60 },
+  auth_ip: { limit: 12, windowSeconds: 60 },
   deposit: { limit: 5, windowSeconds: 60 },
   purchase: { limit: 10, windowSeconds: 60 },
   status: { limit: 30, windowSeconds: 60 },
@@ -71,6 +73,31 @@ const cachedLimiters = new Map<string, Ratelimit>();
 
 export function resetRateLimitL1Cache(): void {
   l1RateLimitCache.clear();
+}
+
+export function markRateLimitBlocked(
+  presetName: RateLimitPresetName,
+  identifier: string,
+  resetAt?: Date
+): void {
+  const preset = RATE_LIMIT_PRESETS[presetName];
+  const scopedKey = `${presetName}:${identifier}`;
+  const nowMs = Date.now();
+  const parsedResetMs = resetAt ? resetAt.getTime() : NaN;
+  const resetAtMs =
+    Number.isFinite(parsedResetMs) && parsedResetMs > nowMs
+      ? parsedResetMs
+      : nowMs + preset.windowSeconds * 1000;
+
+  setL1Entry(
+    scopedKey,
+    {
+      count: preset.limit,
+      resetAtMs,
+      blocked: true,
+    },
+    nowMs
+  );
 }
 
 function getL1Entry(key: string, nowMs: number): L1RateLimitEntry | null {

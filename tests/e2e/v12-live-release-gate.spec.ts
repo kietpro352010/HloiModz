@@ -214,11 +214,15 @@ test.describe("HLoi Mods v12.0 — Live msedge Release Gate (HTTP Security, 375p
     await page.getByRole("button", { name: "Mở menu điều hướng" }).click();
     const mobileNav = page.locator("#store-mobile-nav");
     await expect(mobileNav).toBeVisible();
+    // v13.1 P1-3: Default global_announcement is disabled until Admin publishes a custom event
     await expect(
       mobileNav.getByRole("button", { name: /Thông báo hằng ngày/i })
-    ).toBeVisible();
+    ).toHaveCount(0);
     await expect(
       mobileNav.getByRole("button", { name: /Sản phẩm đã lưu/i })
+    ).toBeVisible();
+    await expect(
+      mobileNav.getByRole("link", { name: /Hỗ trợ/i })
     ).toBeVisible();
     await page.getByRole("button", { name: "Đóng menu điều hướng" }).click();
     await expect(mobileNav).toBeHidden();

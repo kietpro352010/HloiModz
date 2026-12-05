@@ -11,7 +11,12 @@ import { PaginationBar } from "@/components/shared/PaginationBar";
 import { ProductGridAnimated } from "@/components/store/ProductGridAnimated";
 import { StoreFilterBar } from "@/components/store/StoreFilterBar";
 import { getFilteredStoreCatalog } from "@/lib/catalog/store-catalog";
-import { buildAbsoluteUrl, serializeJsonLd } from "@/lib/seo/site-url";
+import {
+  buildAbsoluteUrlForBase,
+  buildPublicSubpageMetadata,
+  resolveRuntimeSiteBaseUrl,
+  serializeJsonLd,
+} from "@/lib/seo/site-url";
 import { getSiteSettings } from "@/lib/settings/site-settings";
 import type { Database } from "@/lib/supabase/types";
 import { getPublicSupabaseEnv } from "@/lib/supabase/url";
@@ -63,8 +68,9 @@ export async function generateMetadata({
 }: {
   searchParams: Promise<RawSearchParams>;
 }): Promise<Metadata> {
-  const [settings, params] = await Promise.all([
+  const [settings, baseUrl, params] = await Promise.all([
     getSiteSettings(),
+    resolveRuntimeSiteBaseUrl(),
     searchParams,
   ]);
 
@@ -95,17 +101,15 @@ export async function generateMetadata({
     : null;
 
   if (categorySlug && !matchedCategory) {
-    return {
+    return buildPublicSubpageMetadata({
+      baseUrl,
+      storeName: settings.store_name,
+      ogImageUrl: settings.og_image_url,
       title: settings.storefront_content.store_title,
       description: settings.storefront_content.store_subtitle,
-      alternates: {
-        canonical: "/store",
-      },
-      robots: {
-        index: false,
-        follow: true,
-      },
-    };
+      pathname: "/store",
+      noIndex: true,
+    });
   }
 
   if (matchedCategory) {
@@ -115,61 +119,26 @@ export async function generateMetadata({
       `Danh mục ${matchedCategory.name} chính hãng, giao License Key tự động 24/7 và dịch vụ cam kết SLA tại ${settings.store_name}.`;
     const canonicalCatPath = `/store?category=${encodeURIComponent(matchedCategory.slug)}`;
 
-    return {
+    return buildPublicSubpageMetadata({
+      baseUrl,
+      storeName: settings.store_name,
+      ogImageUrl: settings.og_image_url,
       title: catTitle,
       description: catDescription,
-      alternates: {
-        canonical: canonicalCatPath,
-      },
-      openGraph: {
-        title: catTitle,
-        description: catDescription,
-        url: canonicalCatPath,
-      },
-      twitter: {
-        card: "summary_large_image",
-        title: catTitle,
-        description: catDescription,
-      },
-      ...(hasSecondaryFilters
-        ? {
-            robots: {
-              index: false,
-              follow: true,
-            },
-          }
-        : {}),
-    };
+      pathname: canonicalCatPath,
+      noIndex: hasSecondaryFilters,
+    });
   }
 
-  const baseTitle = settings.storefront_content.store_title;
-  const baseDesc = settings.storefront_content.store_subtitle;
-
-  return {
-    title: baseTitle,
-    description: baseDesc,
-    alternates: {
-      canonical: "/store",
-    },
-    openGraph: {
-      title: baseTitle,
-      description: baseDesc,
-      url: "/store",
-    },
-    twitter: {
-      card: "summary_large_image",
-      title: baseTitle,
-      description: baseDesc,
-    },
-    ...(hasSecondaryFilters
-      ? {
-          robots: {
-            index: false,
-            follow: true,
-          },
-        }
-      : {}),
-  };
+  return buildPublicSubpageMetadata({
+    baseUrl,
+    storeName: settings.store_name,
+    ogImageUrl: settings.og_image_url,
+    title: settings.storefront_content.store_title,
+    description: settings.storefront_content.store_subtitle,
+    pathname: "/store",
+    noIndex: hasSecondaryFilters,
+  });
 }
 
 function parsePriceParam(raw: string): number | null {
@@ -218,16 +187,19 @@ async function StoreCatalogContent({
   const maxPriceStr = maxPrice !== null ? String(maxPrice) : "";
   const pageParam = readSingleParam(params, "page");
 
-  const result = await getFilteredStoreCatalog({
-    q,
-    categorySlug,
-    sort,
-    inStockOnly,
-    mode,
-    minPrice,
-    maxPrice,
-    pageParam,
-  });
+  const [result, baseUrl] = await Promise.all([
+    getFilteredStoreCatalog({
+      q,
+      categorySlug,
+      sort,
+      inStockOnly,
+      mode,
+      minPrice,
+      maxPrice,
+      pageParam,
+    }),
+    resolveRuntimeSiteBaseUrl(),
+  ]);
 
   const filterCategories = result.categories.map((c) => ({
     id: c.id,
@@ -259,6 +231,7 @@ async function StoreCatalogContent({
             ]
           : [{ label: "Cửa hàng" }]),
       ]}
+      baseUrl={baseUrl}
       includeJsonLd
     />
   );
@@ -293,7 +266,8 @@ async function StoreCatalogContent({
     "@context": "https://schema.org",
     "@type": "CollectionPage",
     name: activeCategoryName ? `${activeCategoryName} — ${storeTitle}` : storeTitle,
-    url: buildAbsoluteUrl(
+    url: buildAbsoluteUrlForBase(
+      baseUrl,
       activeCategoryName && categorySlug
         ? `/store?category=${encodeURIComponent(categorySlug)}`
         : "/store"
@@ -318,7 +292,10 @@ async function StoreCatalogContent({
               "@type": "Product",
               name: product.name,
               description: product.short_description || product.name,
-              url: buildAbsoluteUrl(`/store/${encodeURIComponent(product.slug)}`),
+              url: buildAbsoluteUrlForBase(
+                baseUrl,
+                `/store/${encodeURIComponent(product.slug)}`
+              ),
               offers: {
                 "@type": "Offer",
                 priceCurrency: "VND",

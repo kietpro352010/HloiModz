@@ -1,5 +1,7 @@
 import { z } from "zod";
 
+z.config({ jitless: true });
+
 export const HEX_COLOR_REGEX = /^#[0-9A-Fa-f]{6}$/;
 
 export const HexColorSchema = z
@@ -439,7 +441,7 @@ export const BankInfoSettingsSchema = z.object({
 });
 
 export const GlobalAnnouncementSchema = z.object({
-  enabled: z.boolean().default(true),
+  enabled: z.boolean().default(false),
   title: z.string().trim().max(120).default("Thông báo hằng ngày"),
   content_md: z
     .string()
@@ -520,7 +522,7 @@ export const DEFAULT_BANK_INFO_SETTINGS = {
 };
 
 export const DEFAULT_GLOBAL_ANNOUNCEMENT_SETTINGS = {
-  enabled: true,
+  enabled: false,
   title: "Thông báo hằng ngày",
   content_md:
     "- Khung giờ trực duyệt đơn & nạp ví VietQR: **08:00 – 23:00 (GMT+7)** hằng ngày.\n- Nạp ví mệnh giá chẵn **10.000 ₫, 20.000 ₫, 50.000 ₫...** kèm mã số đơn 9 chữ số tự động.\n- Cần hỗ trợ đơn hàng, mở **Chat hỗ trợ trực tiếp** gửi kèm chữ, số mã đơn và hình ảnh.",
@@ -830,6 +832,9 @@ const LEGACY_SEED_VALUES = {
     "KHO KEY BẢN QUYỀN",
     "DUYỆT ĐƠN 08:00–23:00",
   ]),
+  globalAnnouncementContentMd: new Set([
+    DEFAULT_GLOBAL_ANNOUNCEMENT_SETTINGS.content_md.trim(),
+  ]),
   announcementText: new Set([
     "Nạp ví nhanh qua VietQR / ZaloPay — Mua & nhận License Key tự động ngay trong hóa đơn",
     "Thanh toán bằng số dư ví nhận License Key ngay · Khám phá danh mục & bảng giá tại Cửa hàng",
@@ -913,6 +918,7 @@ export function upgradeLegacyDefaultSettings(
   const next: SiteSettings = {
     ...settings,
     announcement: { ...settings.announcement },
+    global_announcement: { ...settings.global_announcement },
     hero: { ...settings.hero },
     character_slots: {
       gojo: { ...settings.character_slots.gojo },
@@ -935,6 +941,15 @@ export function upgradeLegacyDefaultSettings(
   }
   if (LEGACY_SEED_VALUES.announcementText.has(next.announcement.text.trim())) {
     next.announcement.text = DEFAULT_ANNOUNCEMENT_SETTINGS.text;
+  }
+  if (
+    next.global_announcement.enabled &&
+    next.global_announcement.title.trim() === "Thông báo hằng ngày" &&
+    LEGACY_SEED_VALUES.globalAnnouncementContentMd.has(
+      next.global_announcement.content_md.trim()
+    )
+  ) {
+    next.global_announcement.enabled = false;
   }
   if (LEGACY_SEED_VALUES.heroBadge.has(next.hero.badge.trim())) {
     next.hero.badge = DEFAULT_SITE_SETTINGS.hero.badge;

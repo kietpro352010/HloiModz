@@ -1,11 +1,14 @@
-import type { Metadata } from "next";
+import type { Metadata, Viewport } from "next";
 import { Be_Vietnam_Pro, JetBrains_Mono } from "next/font/google";
 import { Suspense, type CSSProperties, type ReactNode } from "react";
 import { AppMotionProvider } from "@/components/motion/MotionPrimitives";
 import { RouteProgressBar } from "@/components/shared/RouteProgressBar";
 import { MusicWidget } from "@/components/store/MusicWidget";
 import { getActiveMusicTracks } from "@/lib/catalog/music-tracks";
-import { buildAbsoluteUrl, getSiteBaseUrl } from "@/lib/seo/site-url";
+import {
+  buildAbsoluteUrlForBase,
+  resolveRuntimeSiteBaseUrl,
+} from "@/lib/seo/site-url";
 import { getSafeThemeCssVars, getSiteSettings } from "@/lib/settings/site-settings";
 import "./globals.css";
 
@@ -23,12 +26,24 @@ const jetbrainsMono = JetBrains_Mono({
   display: "swap",
 });
 
+export const viewport: Viewport = {
+  themeColor: "#09090B",
+  colorScheme: "dark",
+};
+
 export async function generateMetadata(): Promise<Metadata> {
-  const settings = await getSiteSettings();
-  const baseUrl = getSiteBaseUrl();
+  const [settings, baseUrl] = await Promise.all([
+    getSiteSettings(),
+    resolveRuntimeSiteBaseUrl(),
+  ]);
   const titleDefault = `${settings.store_name} — ${settings.store_tagline}`;
-  const ogFallbackUrl = buildAbsoluteUrl("/opengraph-image");
-  const primaryOgImage = settings.og_image_url || ogFallbackUrl;
+  const ogFallbackUrl = buildAbsoluteUrlForBase(baseUrl, "/opengraph-image");
+  const customOgUrl = settings.og_image_url?.trim()
+    ? settings.og_image_url.startsWith("/")
+      ? buildAbsoluteUrlForBase(baseUrl, settings.og_image_url)
+      : settings.og_image_url
+    : "";
+  const primaryOgImage = customOgUrl || ogFallbackUrl;
 
   return {
     metadataBase: new URL(baseUrl),
@@ -48,15 +63,18 @@ export async function generateMetadata(): Promise<Metadata> {
           shortcut: settings.favicon_url,
           apple: settings.favicon_url,
         }
-      : undefined,
+      : {
+          icon: "/favicon.ico",
+          apple: "/apple-icon",
+        },
     openGraph: {
       type: "website",
       locale: "vi_VN",
       siteName: settings.store_name,
       title: titleDefault,
       description: settings.store_tagline,
-      images: settings.og_image_url
-        ? [{ url: settings.og_image_url }]
+      images: customOgUrl
+        ? [{ url: customOgUrl, alt: settings.store_name }]
         : [
             {
               url: ogFallbackUrl,

@@ -854,6 +854,8 @@ export function DepositClient({
         resolvedBankInfo.account_holder.trim() ||
         safeBankQrUrl
     );
+  const shouldHideManualDepositForm =
+    !resolvedBankInfo.enabled && !pendingManualDeposit;
 
   useEffect(() => {
     if (formError && formErrorRef.current) {
@@ -1231,26 +1233,32 @@ export function DepositClient({
                     )}
                   </div>
                 ) : (
-                  <div className="flex items-start gap-2.5 rounded-xl border border-amber-500/30 bg-amber-500/10 p-3.5 text-xs text-amber-200">
+                  <div className="flex items-start gap-2.5 rounded-xl border border-amber-500/30 bg-amber-500/10 p-4 text-xs text-amber-200">
                     <AlertCircle
                       className="mt-0.5 h-4 w-4 shrink-0 text-amber-400"
                       aria-hidden="true"
                     />
-                    <div className="space-y-1.5">
-                      <p className="font-semibold">
+                    <div className="space-y-2.5">
+                      <p className="text-sm font-semibold text-amber-100">
                         Kênh chuyển khoản VietQR đang được cập nhật
                       </p>
-                      <p className="leading-relaxed text-amber-200/85">
-                        Thông tin số tài khoản ngân hàng chưa được bật lúc này, nên
-                        nút tạo đơn nạp tiền tạm khóa. Vui lòng mở Chat hỗ trợ để
-                        được hướng dẫn trực tiếp.
+                      <p className="leading-relaxed text-amber-200/90">
+                        Thông tin tài khoản ngân hàng nhận tiền hiện đang tạm khóa cập nhật. Vui lòng mở Chat hỗ trợ trực tiếp hoặc xem Trung tâm hỗ trợ để được hướng dẫn nạp số dư.
                       </p>
-                      <Link
-                        href="/tickets"
-                        className="inline-flex min-h-10 items-center gap-1.5 rounded-xl border border-amber-400/35 bg-amber-500/15 px-3 py-1.5 text-xs font-semibold text-amber-100 transition hover:bg-amber-500/25"
-                      >
-                        <span>Mở Chat hỗ trợ trực tiếp</span>
-                      </Link>
+                      <div className="flex flex-wrap items-center gap-2 pt-0.5">
+                        <Link
+                          href="/tickets"
+                          className="inline-flex min-h-11 items-center gap-1.5 rounded-xl border border-amber-400/40 bg-amber-500/20 px-3.5 py-2 text-xs font-semibold text-amber-100 transition hover:bg-amber-500/30"
+                        >
+                          <span>Mở Chat hỗ trợ trực tiếp</span>
+                        </Link>
+                        <Link
+                          href="/support"
+                          className="inline-flex min-h-11 items-center gap-1.5 rounded-xl border border-white/15 bg-[var(--bg-primary)] px-3.5 py-2 text-xs font-medium text-zinc-200 transition hover:border-white/30 hover:text-white"
+                        >
+                          <span>Xem Trung tâm hỗ trợ</span>
+                        </Link>
+                      </div>
                     </div>
                   </div>
                 )}
@@ -1373,167 +1381,174 @@ export function DepositClient({
                   </div>
                 )}
 
-                <form
-                  noValidate
-                  onSubmit={handleCreateManualDeposit}
-                  className="space-y-4"
-                >
-                  <div className="space-y-2">
-                    <label
-                      htmlFor="manual-deposit-amount"
-                      className="block text-sm font-medium text-slate-200"
+                {!shouldHideManualDepositForm && (
+                  <form
+                    noValidate
+                    onSubmit={handleCreateManualDeposit}
+                    className="space-y-4"
+                  >
+                    <fieldset
+                      disabled={!hasConfiguredBankFields}
+                      className="space-y-4 disabled:opacity-60"
                     >
-                      Số tiền muốn nạp vào Ví (VND)
-                    </label>
-                    <input
-                      ref={manualAmountInputRef}
-                      id="manual-deposit-amount"
-                      type="text"
-                      inputMode="numeric"
-                      min={effectiveMinAmount}
-                      max={effectiveMaxAmount}
-                      step={10_000}
-                      value={formatDigitsWithVnDots(amountInput)}
-                      aria-invalid={Boolean(
-                        (amountTouched || Boolean(liveAmountError)) &&
-                          liveAmountError
-                      )}
-                      aria-describedby={
-                        liveAmountError
-                          ? "manual-deposit-amount-error"
-                          : undefined
-                      }
-                      onChange={(e) => {
-                        setAmountInput(sanitizeAmountDigits(e.target.value));
-                        setAmountTouched(true);
-                        if (formError) setFormError(null);
-                      }}
-                      className="w-full rounded-xl border border-white/10 bg-[var(--bg-primary)] px-3.5 py-2.5 font-mono text-base text-[var(--text-primary)] tabular-nums placeholder:text-slate-500 focus:border-[var(--accent-primary)] focus:outline-none focus:ring-1 focus:ring-[var(--accent-primary)]"
-                    />
-                    {liveAmountError ? (
-                      <p
-                        id="manual-deposit-amount-error"
-                        role="alert"
-                        className="text-xs font-medium text-red-300"
-                      >
-                        {liveAmountError}
-                      </p>
-                    ) : (
-                      <p className="text-xs text-slate-400">
-                        Hạn mức: {effectiveMinAmount.toLocaleString("vi-VN")} ₫ –{" "}
-                        {effectiveMaxAmount.toLocaleString("vi-VN")} ₫ (mệnh giá chẵn 10k, 20k, 50k, 100k...)
-                      </p>
-                    )}
-                  </div>
-
-                  {presetOptions.length > 0 && (
-                    <div className="space-y-1.5">
-                      <p className="text-xs font-medium text-slate-300">
-                        Chọn nhanh mệnh giá chẵn
-                      </p>
-                      <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
-                        {presetOptions.map((preset) => {
-                          const selected =
-                            Number(sanitizeAmountDigits(amountInput)) ===
-                            preset;
-                          return (
-                            <button
-                              key={preset}
-                              type="button"
-                              onClick={() => {
-                                setAmountInput(String(preset));
-                                setAmountTouched(true);
-                                if (formError) setFormError(null);
-                              }}
-                              className={`min-h-11 rounded-xl border px-2.5 py-2 font-mono text-xs font-medium tabular-nums transition ${
-                                selected
-                                  ? "border-[var(--accent-primary)] bg-[var(--accent-primary)]/20 text-white"
-                                  : "border-white/10 bg-[var(--bg-primary)] text-slate-300 hover:border-white/25"
-                              }`}
-                            >
-                              {preset.toLocaleString("vi-VN")} ₫
-                            </button>
-                          );
-                        })}
+                      <div className="space-y-2">
+                        <label
+                          htmlFor="manual-deposit-amount"
+                          className="block text-sm font-medium text-slate-200"
+                        >
+                          Số tiền muốn nạp vào Ví (VND)
+                        </label>
+                        <input
+                          ref={manualAmountInputRef}
+                          id="manual-deposit-amount"
+                          type="text"
+                          inputMode="numeric"
+                          min={effectiveMinAmount}
+                          max={effectiveMaxAmount}
+                          step={10_000}
+                          value={formatDigitsWithVnDots(amountInput)}
+                          aria-invalid={Boolean(
+                            (amountTouched || Boolean(liveAmountError)) &&
+                              liveAmountError
+                          )}
+                          aria-describedby={
+                            liveAmountError
+                              ? "manual-deposit-amount-error"
+                              : undefined
+                          }
+                          onChange={(e) => {
+                            setAmountInput(sanitizeAmountDigits(e.target.value));
+                            setAmountTouched(true);
+                            if (formError) setFormError(null);
+                          }}
+                          className="w-full rounded-xl border border-white/10 bg-[var(--bg-primary)] px-3.5 py-2.5 font-mono text-base text-[var(--text-primary)] tabular-nums placeholder:text-slate-500 focus:border-[var(--accent-primary)] focus:outline-none focus:ring-1 focus:ring-[var(--accent-primary)] disabled:cursor-not-allowed"
+                        />
+                        {liveAmountError ? (
+                          <p
+                            id="manual-deposit-amount-error"
+                            role="alert"
+                            className="text-xs font-medium text-red-300"
+                          >
+                            {liveAmountError}
+                          </p>
+                        ) : (
+                          <p className="text-xs text-slate-400">
+                            Hạn mức: {effectiveMinAmount.toLocaleString("vi-VN")} ₫ –{" "}
+                            {effectiveMaxAmount.toLocaleString("vi-VN")} ₫ (mệnh giá chẵn 10k, 20k, 50k, 100k...)
+                          </p>
+                        )}
                       </div>
-                    </div>
-                  )}
 
-                  <div className="rounded-xl border border-indigo-400/25 bg-indigo-500/[0.07] px-3.5 py-2.5 text-xs text-indigo-100">
-                    <p className="font-semibold text-indigo-200">
-                      {bankWebhookConfigured
-                        ? "Quy trình nạp VietQR tự động 24/7"
-                        : "Quy trình nạp VietQR 2 pha an toàn (Khóa mã trước — Báo duyệt sau)"}
-                    </p>
-                    <p className="mt-1 leading-relaxed text-indigo-100/80">
-                      {bankWebhookConfigured ? (
+                      {presetOptions.length > 0 && (
+                        <div className="space-y-1.5">
+                          <p className="text-xs font-medium text-slate-300">
+                            Chọn nhanh mệnh giá chẵn
+                          </p>
+                          <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+                            {presetOptions.map((preset) => {
+                              const selected =
+                                Number(sanitizeAmountDigits(amountInput)) ===
+                                preset;
+                              return (
+                                <button
+                                  key={preset}
+                                  type="button"
+                                  onClick={() => {
+                                    setAmountInput(String(preset));
+                                    setAmountTouched(true);
+                                    if (formError) setFormError(null);
+                                  }}
+                                  className={`min-h-11 rounded-xl border px-2.5 py-2 font-mono text-xs font-medium tabular-nums transition disabled:cursor-not-allowed ${
+                                    selected
+                                      ? "border-[var(--accent-primary)] bg-[var(--accent-primary)]/20 text-white"
+                                      : "border-white/10 bg-[var(--bg-primary)] text-slate-300 hover:border-white/25"
+                                  }`}
+                                >
+                                  {preset.toLocaleString("vi-VN")} ₫
+                                </button>
+                              );
+                            })}
+                          </div>
+                        </div>
+                      )}
+                    </fieldset>
+
+                    <div className="rounded-xl border border-indigo-400/25 bg-indigo-500/[0.07] px-3.5 py-2.5 text-xs text-indigo-100">
+                      <p className="font-semibold text-indigo-200">
+                        {bankWebhookConfigured
+                          ? "Quy trình nạp VietQR tự động 24/7"
+                          : "Quy trình nạp VietQR 2 pha an toàn (Khóa mã trước — Báo duyệt sau)"}
+                      </p>
+                      <p className="mt-1 leading-relaxed text-indigo-100/80">
+                        {bankWebhookConfigured ? (
+                          <>
+                            Nhấn nút bên dưới để hệ thống cấp{" "}
+                            <strong className="text-white">
+                              mã VietQR kèm mã HLM + 9 chữ số
+                            </strong>
+                            . Khi bạn chuyển đúng số tiền và nội dung, hệ thống tự động cộng ví trong vài giây.
+                          </>
+                        ) : (
+                          <>
+                            Bước 1: Nhấn tạo đơn để hệ thống khóa cứng{" "}
+                            <strong className="text-white">
+                              mã HLM + 9 chữ số
+                            </strong>{" "}
+                            và hiển thị mã VietQR. Bước 2: Sau khi quét QR chuyển khoản xong, nhấn{" "}
+                            <strong className="text-white">
+                              Tôi đã chuyển khoản — Gửi Admin duyệt
+                            </strong>{" "}
+                            ở khung bên cạnh.
+                          </>
+                        )}
+                      </p>
+                    </div>
+
+                    {formError && (
+                      <div
+                        ref={formErrorRef}
+                        role="alert"
+                        aria-live="assertive"
+                        className="flex items-start gap-2.5 rounded-xl border border-red-500/30 bg-red-500/10 p-3 text-xs text-red-200 sm:text-sm"
+                      >
+                        <AlertCircle
+                          className="mt-0.5 h-4 w-4 shrink-0 text-red-400"
+                          aria-hidden="true"
+                        />
+                        <span>{formError}</span>
+                      </div>
+                    )}
+
+                    <button
+                      type="submit"
+                      data-testid="create-vietqr-btn"
+                      disabled={
+                        submitting ||
+                        !hasConfiguredBankFields ||
+                        pendingCount >= MAX_PENDING_DEPOSITS_PER_USER ||
+                        Boolean(liveAmountError)
+                      }
+                      className="inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-xl bg-[var(--accent-solid,var(--accent-primary))] px-4 py-2.5 text-sm font-semibold text-white transition hover:brightness-110 disabled:cursor-not-allowed disabled:opacity-50"
+                    >
+                      {submitting ? (
                         <>
-                          Nhấn nút bên dưới để hệ thống cấp{" "}
-                          <strong className="text-white">
-                            mã VietQR kèm mã HLM + 9 chữ số
-                          </strong>
-                          . Khi bạn chuyển đúng số tiền và nội dung, hệ thống tự động cộng ví trong vài giây.
+                          <Loader2 className="h-4 w-4 animate-spin" />
+                          <span>Đang khóa mã đối soát &amp; tạo VietQR...</span>
                         </>
                       ) : (
                         <>
-                          Bước 1: Nhấn tạo đơn để hệ thống khóa cứng{" "}
-                          <strong className="text-white">
-                            mã HLM + 9 chữ số
-                          </strong>{" "}
-                          và hiển thị mã VietQR. Bước 2: Sau khi quét QR chuyển khoản xong, nhấn{" "}
-                          <strong className="text-white">
-                            Tôi đã chuyển khoản — Gửi Admin duyệt
-                          </strong>{" "}
-                          ở khung bên cạnh.
+                          <QrCode className="h-4 w-4" aria-hidden="true" />
+                          <span>
+                            Lấy mã VietQR thanh toán{" "}
+                            {!liveAmountError
+                              ? `${Number(sanitizeAmountDigits(amountInput)).toLocaleString("vi-VN")} ₫`
+                              : ""}
+                          </span>
                         </>
                       )}
-                    </p>
-                  </div>
-
-                  {formError && (
-                    <div
-                      ref={formErrorRef}
-                      role="alert"
-                      aria-live="assertive"
-                      className="flex items-start gap-2.5 rounded-xl border border-red-500/30 bg-red-500/10 p-3 text-xs text-red-200 sm:text-sm"
-                    >
-                      <AlertCircle
-                        className="mt-0.5 h-4 w-4 shrink-0 text-red-400"
-                        aria-hidden="true"
-                      />
-                      <span>{formError}</span>
-                    </div>
-                  )}
-
-                  <button
-                    type="submit"
-                    data-testid="create-vietqr-btn"
-                    disabled={
-                      submitting ||
-                      !hasConfiguredBankFields ||
-                      pendingCount >= MAX_PENDING_DEPOSITS_PER_USER ||
-                      Boolean(liveAmountError)
-                    }
-                    className="inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-xl bg-[var(--accent-solid,var(--accent-primary))] px-4 py-2.5 text-sm font-semibold text-white transition hover:brightness-110 disabled:cursor-not-allowed disabled:opacity-50"
-                  >
-                    {submitting ? (
-                      <>
-                        <Loader2 className="h-4 w-4 animate-spin" />
-                        <span>Đang khóa mã đối soát &amp; tạo VietQR...</span>
-                      </>
-                    ) : (
-                      <>
-                        <QrCode className="h-4 w-4" aria-hidden="true" />
-                        <span>
-                          Lấy mã VietQR thanh toán{" "}
-                          {!liveAmountError
-                            ? `${Number(sanitizeAmountDigits(amountInput)).toLocaleString("vi-VN")} ₫`
-                            : ""}
-                        </span>
-                      </>
-                    )}
-                  </button>
-                </form>
+                    </button>
+                  </form>
+                )}
               </div>
             </section>
 
@@ -1569,21 +1584,29 @@ export function DepositClient({
                   </div>
                   <p className="text-sm font-semibold text-slate-200">
                     {!hasConfiguredBankFields
-                      ? "Kênh ngân hàng đang cập nhật"
+                      ? "Kênh chuyển khoản VietQR đang được cập nhật"
                       : "Bấm “Lấy mã VietQR thanh toán” ở cột trái để hiện QR"}
                   </p>
                   <p className="mt-1.5 max-w-sm text-xs leading-relaxed text-slate-400">
                     {!hasConfiguredBankFields
-                      ? "Hệ thống đang cập nhật thông tin tài khoản ngân hàng nhận tiền. Vui lòng mở Chat hỗ trợ nếu cần nạp gấp."
+                      ? "Thông tin tài khoản ngân hàng nhận tiền sẽ hiển thị tại đây ngay khi Admin bật lại kênh nạp VietQR. Vui lòng mở Chat hỗ trợ nếu bạn cần nạp số dư gấp."
                       : "Mã VietQR chỉ hiển thị sau khi hệ thống lưu mã HLM + 9 chữ số vào cơ sở dữ liệu — giúp bạn chuyển sang App Ngân hàng trên điện thoại không bao giờ bị mất hoặc lệch mã đối soát."}
                   </p>
                   {!hasConfiguredBankFields && (
-                    <Link
-                      href="/tickets"
-                      className="mt-4 inline-flex min-h-11 items-center rounded-xl border border-white/15 bg-[var(--bg-primary)] px-4 py-2 text-xs font-semibold text-zinc-200 transition hover:border-white/30 hover:text-white"
-                    >
-                      Mở Chat hỗ trợ trực tiếp
-                    </Link>
+                    <div className="mt-4 flex flex-wrap items-center justify-center gap-2">
+                      <Link
+                        href="/tickets"
+                        className="inline-flex min-h-11 items-center rounded-xl border border-amber-400/35 bg-amber-500/15 px-4 py-2 text-xs font-semibold text-amber-100 transition hover:bg-amber-500/25"
+                      >
+                        Mở Chat hỗ trợ trực tiếp
+                      </Link>
+                      <Link
+                        href="/support"
+                        className="inline-flex min-h-11 items-center rounded-xl border border-white/15 bg-[var(--bg-primary)] px-4 py-2 text-xs font-semibold text-zinc-200 transition hover:border-white/30 hover:text-white"
+                      >
+                        Xem Trung tâm hỗ trợ
+                      </Link>
+                    </div>
                   )}
                 </div>
               ) : (

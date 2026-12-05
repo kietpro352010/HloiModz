@@ -42,14 +42,15 @@ import {
   upsertCategoryAction,
   upsertProductAction,
 } from "@/app/admin/products/actions";
+import { createClient as createSupabaseJsClient } from "@supabase/supabase-js";
 import {
   deleteAdminDraftDeliveryAssetsAction,
   uploadAdminDeliveryAssetAction,
 } from "@/app/admin/upload-delivery-action";
+import { createAdminPublicMediaSignedUploadAction } from "@/app/admin/upload-public-media-action";
 import { AdminDialog } from "@/components/admin/AdminDialog";
 import { AdminFeedbackBanner } from "@/components/admin/AdminFeedbackBanner";
 import { PaginationBar } from "@/components/shared/PaginationBar";
-import { tryCreateClient } from "@/lib/supabase/client";
 import type {
   Category,
   DownloadVisibility,
@@ -61,6 +62,7 @@ import type {
   ServiceFieldConfig,
   VolumeTierConfig,
 } from "@/lib/supabase/types";
+import { getPublicSupabaseEnv } from "@/lib/supabase/url";
 import { analyzeRawKeyBatch } from "@/lib/utils/admin-tools";
 import { optimizeImageForUpload } from "@/lib/utils/client-image";
 import { parseServiceFields, parseVolumeTiers } from "@/lib/utils/credential-format";
@@ -78,7 +80,6 @@ import {
   parseProductSpecs,
 } from "@/lib/utils/product-media";
 import {
-  buildSafeStoragePath,
   measureStructuredDeliveryBudget,
   validateProductImageFile,
 } from "@/lib/validation/admin";
@@ -685,13 +686,29 @@ export function ProductsAdminClient({
       return;
     }
 
+    const env = getPublicSupabaseEnv();
+    if (!env) {
+      setFeedback({
+        type: "error",
+        text: "Chưa cấu hình Supabase Storage (public-media) trên trình duyệt.",
+      });
+      return;
+    }
+
     const files = Array.from(fileList).slice(0, remainingSlots);
     setUploadingImage(true);
     setFeedback(null);
     const uploadedUrls: string[] = [];
 
     try {
-      const supabase = tryCreateClient();
+      const storageClient = createSupabaseJsClient(env.url, env.anonKey, {
+        auth: {
+          persistSession: false,
+          autoRefreshToken: false,
+          detectSessionInUrl: false,
+        },
+      });
+
       for (const file of files) {
         const validation = validateProductImageFile(file);
         if (!validation.ok) {
@@ -713,18 +730,25 @@ export function ProductsAdminClient({
           };
         }
 
-        if (!supabase) {
+        const signed = await createAdminPublicMediaSignedUploadAction({
+          bucket: "public-media",
+          prefix: "products",
+          fileName: optimized.file.name,
+          contentType: optimized.contentType,
+          fileSize: optimized.file.size,
+        });
+
+        if (!signed.ok) {
           setFeedback({
             type: "error",
-            text: "Chưa cấu hình Supabase Storage (public-media) trên trình duyệt.",
+            text: `Không thể tải ảnh minh họa lên public-media: ${signed.error}`,
           });
-          break;
+          continue;
         }
 
-        const storagePath = buildSafeStoragePath("products", optimized.file.name);
-        const { error } = await supabase.storage
+        const { error } = await storageClient.storage
           .from("public-media")
-          .upload(storagePath, optimized.file, {
+          .uploadToSignedUrl(signed.storagePath, signed.token, optimized.file, {
             contentType: optimized.contentType,
             cacheControl: "31536000",
             upsert: false,
@@ -737,12 +761,8 @@ export function ProductsAdminClient({
           continue;
         }
 
-        const uploadedUrl = supabase.storage
-          .from("public-media")
-          .getPublicUrl(storagePath).data.publicUrl;
-
-        if (uploadedUrl) {
-          uploadedUrls.push(uploadedUrl);
+        if (signed.publicUrl) {
+          uploadedUrls.push(signed.publicUrl);
         }
       }
 

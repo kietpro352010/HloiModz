@@ -21,11 +21,13 @@ import Image from "next/image";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useState, useTransition } from "react";
+import { createClient as createSupabaseJsClient } from "@supabase/supabase-js";
 import {
   saveGeneralSettingsAction,
   savePrivateAlertSettingsAction,
   testAdminAlertAction,
 } from "@/app/admin/settings/actions";
+import { createAdminPublicMediaSignedUploadAction } from "@/app/admin/upload-public-media-action";
 import { AdminConfirmDialog } from "@/components/admin/AdminDialog";
 import { AdminFeedbackBanner } from "@/components/admin/AdminFeedbackBanner";
 import {
@@ -33,13 +35,10 @@ import {
   buildVietQrImageUrl,
   resolveVietQrBankId,
 } from "@/lib/payments/vietqr";
-import { tryCreateClient } from "@/lib/supabase/client";
 import type { PrivateAlertSettings } from "@/lib/supabase/types";
+import { getPublicSupabaseEnv } from "@/lib/supabase/url";
 import { optimizeImageForUpload } from "@/lib/utils/client-image";
-import {
-  buildSafeStoragePath,
-  validateProductImageFile,
-} from "@/lib/validation/admin";
+import { validateProductImageFile } from "@/lib/validation/admin";
 import type { SiteSettings, TopupBonusTier } from "@/lib/validation/settings";
 
 export interface MaskedZaloPayStatusView {
@@ -242,8 +241,8 @@ export function SettingsAdminClient({
       return;
     }
 
-    const supabase = tryCreateClient();
-    if (!supabase) {
+    const env = getPublicSupabaseEnv();
+    if (!env) {
       setFeedback({
         type: "error",
         text: "Chưa cấu hình Supabase Storage trên trình duyệt.",
@@ -262,10 +261,34 @@ export function SettingsAdminClient({
       } catch {
         optimized = { file, contentType: validation.contentType };
       }
-      const storagePath = buildSafeStoragePath(prefix, optimized.file.name);
-      const { error } = await supabase.storage
+
+      const signed = await createAdminPublicMediaSignedUploadAction({
+        bucket: "public-media",
+        prefix,
+        fileName: optimized.file.name,
+        contentType: optimized.contentType,
+        fileSize: optimized.file.size,
+      });
+
+      if (!signed.ok) {
+        setFeedback({
+          type: "error",
+          text: `Tải ảnh thất bại: ${signed.error}`,
+        });
+        return;
+      }
+
+      const storageClient = createSupabaseJsClient(env.url, env.anonKey, {
+        auth: {
+          persistSession: false,
+          autoRefreshToken: false,
+          detectSessionInUrl: false,
+        },
+      });
+
+      const { error } = await storageClient.storage
         .from("public-media")
-        .upload(storagePath, optimized.file, {
+        .uploadToSignedUrl(signed.storagePath, signed.token, optimized.file, {
           contentType: optimized.contentType,
           cacheControl: "31536000",
           upsert: false,
@@ -279,11 +302,7 @@ export function SettingsAdminClient({
         return;
       }
 
-      const {
-        data: { publicUrl },
-      } = supabase.storage.from("public-media").getPublicUrl(storagePath);
-
-      onSuccess(publicUrl);
+      onSuccess(signed.publicUrl);
       setGeneralDirty(true);
       setFeedback({ type: "success", text: successMessage });
     } finally {

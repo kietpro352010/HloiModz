@@ -123,6 +123,7 @@ export function HeroWorkflowVideoPanel({
   );
 
   const [pausedByUser, setPausedByUser] = useState(false);
+  const [isVideoPlaying, setIsVideoPlaying] = useState(false);
   const containerRef = useRef<HTMLDivElement | null>(null);
   const videoRef = useRef<HTMLVideoElement | null>(null);
   const isIntersectingRef = useRef(true);
@@ -130,7 +131,12 @@ export function HeroWorkflowVideoPanel({
   useEffect(() => {
     const el = containerRef.current;
     const videoEl = videoRef.current;
-    if (!el || !videoEl || reducedMotion) return;
+    if (!el || !videoEl) return;
+
+    if (reducedMotion) {
+      videoEl.pause();
+      return;
+    }
 
     const syncPlayback = () => {
       if (pausedByUser || !isIntersectingRef.current || document.hidden) {
@@ -163,6 +169,23 @@ export function HeroWorkflowVideoPanel({
     };
   }, [pausedByUser, reducedMotion, safeVideo]);
 
+  function toggleVideoPlayback() {
+    const videoEl = videoRef.current;
+    if (!videoEl) {
+      setPausedByUser((prev) => !prev);
+      return;
+    }
+    if (videoEl.paused) {
+      setPausedByUser(false);
+      void videoEl.play().catch(() => {});
+    } else {
+      setPausedByUser(true);
+      videoEl.pause();
+    }
+  }
+
+  const effectivelyPaused = reducedMotion ? !isVideoPlaying : pausedByUser;
+
   return (
     <div
       ref={containerRef}
@@ -173,7 +196,11 @@ export function HeroWorkflowVideoPanel({
         <div className="flex min-w-0 items-center gap-2">
           <span
             aria-hidden="true"
-            className="h-2 w-2 shrink-0 rounded-full bg-emerald-400 shadow-[0_0_8px_rgba(52,211,153,0.65)]"
+            className={`h-2 w-2 shrink-0 rounded-full ${
+              effectivelyPaused
+                ? "bg-amber-400"
+                : "bg-emerald-400 shadow-[0_0_8px_rgba(52,211,153,0.65)]"
+            }`}
           />
           <Film
             className="h-3.5 w-3.5 shrink-0 text-[var(--accent-text)]"
@@ -194,60 +221,69 @@ export function HeroWorkflowVideoPanel({
               Xem 3 bước
             </button>
           )}
-          {!reducedMotion && (
-            <button
-              type="button"
-              onClick={() => setPausedByUser((prev) => !prev)}
-              aria-label={
-                pausedByUser ? "Phát video quy trình" : "Tạm dừng video quy trình"
-              }
-              className="inline-flex min-h-11 items-center gap-1 rounded-md border border-white/15 bg-white/[0.05] px-2.5 py-1 text-[11px] font-medium text-zinc-200 transition hover:border-[var(--accent-primary)]/60 hover:text-white focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent-primary)] sm:min-h-8"
-            >
-              {pausedByUser ? (
-                <>
-                  <Play className="h-3 w-3" aria-hidden="true" />
-                  <span>Phát</span>
-                </>
-              ) : (
-                <>
-                  <Pause className="h-3 w-3" aria-hidden="true" />
-                  <span>Tạm dừng</span>
-                </>
-              )}
-            </button>
-          )}
+          <button
+            type="button"
+            onClick={toggleVideoPlayback}
+            aria-label={
+              effectivelyPaused
+                ? "Phát video quy trình"
+                : "Tạm dừng video quy trình"
+            }
+            className="inline-flex min-h-11 items-center gap-1 rounded-md border border-white/15 bg-white/[0.05] px-2.5 py-1 text-[11px] font-medium text-zinc-200 transition hover:border-[var(--accent-primary)]/60 hover:text-white focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent-primary)] sm:min-h-8"
+          >
+            {effectivelyPaused ? (
+              <>
+                <Play className="h-3 w-3" aria-hidden="true" />
+                <span>Phát</span>
+              </>
+            ) : (
+              <>
+                <Pause className="h-3 w-3" aria-hidden="true" />
+                <span>Tạm dừng</span>
+              </>
+            )}
+          </button>
         </div>
       </div>
 
       <div className="relative aspect-[16/10] w-full overflow-hidden bg-[var(--bg-primary)]">
-        {reducedMotion ? (
-          // eslint-disable-next-line @next/next/no-img-element
-          <img
-            src={safePoster}
-            alt="Minh họa quy trình nạp ví VietQR và duyệt đơn License Key"
-            width={1280}
-            height={800}
-            className="h-full w-full object-cover"
-          />
-        ) : (
-          <video
-            ref={videoRef}
-            width={1280}
-            height={800}
-            poster={safePoster}
-            autoPlay
-            muted
-            loop
-            playsInline
-            preload="metadata"
-            aria-label="Video minh họa quy trình nạp ví VietQR và duyệt giao License Key"
-            className="h-full w-full object-cover"
-          >
-            {isDefaultStudioVideo && (
-              <source src={DEFAULT_HERO_VIDEO_WEBM} type="video/webm" />
-            )}
-            <source src={safeVideo} type="video/mp4" />
-          </video>
+        <video
+          ref={videoRef}
+          width={1280}
+          height={800}
+          poster={safePoster}
+          autoPlay={!reducedMotion}
+          controls={reducedMotion || pausedByUser}
+          muted
+          loop
+          playsInline
+          preload="metadata"
+          onPlay={() => setIsVideoPlaying(true)}
+          onPause={() => setIsVideoPlaying(false)}
+          onClick={() => {
+            if (!reducedMotion && !pausedByUser) {
+              toggleVideoPlayback();
+            }
+          }}
+          aria-label="Video minh họa quy trình nạp ví VietQR và duyệt giao License Key"
+          className={`h-full w-full object-cover ${
+            !reducedMotion && !pausedByUser ? "cursor-pointer" : ""
+          }`}
+        >
+          {isDefaultStudioVideo && (
+            <source src={DEFAULT_HERO_VIDEO_WEBM} type="video/webm" />
+          )}
+          <source src={safeVideo} type="video/mp4" />
+        </video>
+
+        {!reducedMotion && !pausedByUser && (
+          <div className="pointer-events-none absolute bottom-2.5 left-2.5 inline-flex items-center gap-1.5 rounded-full border border-white/15 bg-[var(--bg-primary)]/85 px-2.5 py-1 text-[11px] font-medium text-zinc-200 backdrop-blur-md">
+            <span
+              aria-hidden="true"
+              className="h-1.5 w-1.5 rounded-full bg-emerald-400"
+            />
+            <span>Đang phát video · Chạm để tạm dừng</span>
+          </div>
         )}
       </div>
     </div>

@@ -54,6 +54,34 @@ test.describe("v4 Store Workflows — Pricing Mode Filters, Public /free Route &
     );
     await expect(paidBtn).toHaveAttribute("aria-pressed", "true");
 
+    // v13.1 P2-2: Bidirectional reset between mode=free and positive price range
+    await freeBtn.click();
+    await page.waitForURL(
+      (url) =>
+        url.pathname === "/store" && url.searchParams.get("mode") === "free"
+    );
+    await expect(freeBtn).toHaveAttribute("aria-pressed", "true");
+
+    const desktopFilterAside = page.getByRole("complementary", {
+      name: "Thanh lọc danh mục và giá",
+    });
+    await desktopFilterAside.getByRole("button", { name: "Dưới 100k" }).click();
+    await page.waitForURL(
+      (url) =>
+        url.pathname === "/store" &&
+        url.searchParams.get("max_price") === "100000" &&
+        url.searchParams.get("mode") === null
+    );
+    await expect(allBtn).toHaveAttribute("aria-pressed", "true");
+
+    await freeBtn.click();
+    await page.waitForURL(
+      (url) =>
+        url.pathname === "/store" &&
+        url.searchParams.get("mode") === "free" &&
+        url.searchParams.get("max_price") === null
+    );
+
     expect(consoleErrors).toEqual([]);
     expect(pageErrors).toEqual([]);
   });

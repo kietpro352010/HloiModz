@@ -13,8 +13,10 @@ import { Suspense } from "react";
 import { logoutAction } from "@/app/(auth)/actions";
 import { AccountProfileForm } from "@/components/member/AccountProfileForm";
 import { ChangePasswordForm } from "@/components/member/ChangePasswordForm";
+import { RecoveryPinForm } from "@/components/member/RecoveryPinForm";
 import { PageSectionSkeleton } from "@/components/shared/PageSectionSkeleton";
 import { requireUserOrRedirect } from "@/lib/auth/guards";
+import { tryCreateClient } from "@/lib/supabase/server";
 
 export const metadata: Metadata = {
   title: "Tài khoản & Bảo mật",
@@ -37,6 +39,24 @@ async function AccountContent() {
   const ctx = await requireUserOrRedirect("/account");
   const bonusBalance = ctx.profile.bonus_balance ?? 0;
   const withdrawableCash = Math.max(0, ctx.profile.balance - bonusBalance);
+
+  const supabase = await tryCreateClient();
+  let hasRecoveryPin = false;
+  let recoveryPinUpdatedAt: string | null = null;
+  if (supabase) {
+    try {
+      const { data: userRes } = await supabase.auth.getUser();
+      const rawPin = userRes?.user?.user_metadata?.recovery_pin_v1 as
+        | { hash?: unknown; updated_at?: unknown }
+        | undefined;
+      hasRecoveryPin =
+        typeof rawPin?.hash === "string" && rawPin.hash.length >= 32;
+      recoveryPinUpdatedAt =
+        typeof rawPin?.updated_at === "string" ? rawPin.updated_at : null;
+    } catch {
+      // Fallback gracefully if auth metadata lookup fails transiently
+    }
+  }
 
   return (
     <div className="space-y-6">
@@ -179,6 +199,25 @@ async function AccountContent() {
         </div>
 
         <ChangePasswordForm />
+      </section>
+
+      <section
+        id="recovery-pin"
+        className="scroll-mt-8 rounded-2xl border border-white/10 bg-[var(--bg-secondary)] p-6 sm:p-8"
+      >
+        <div className="mb-5">
+          <h2 className="text-lg font-bold text-[var(--text-primary)]">
+            Mã PIN khôi phục mật khẩu (6 chữ số)
+          </h2>
+          <p className="mt-1 text-xs text-slate-400">
+            Mã PIN 6 số được băm bảo mật một chiều (scrypt) giúp bạn tự đặt lại mật khẩu tức thì tại trang Quên mật khẩu mà không cần liên kết email hay chờ Admin xử lý thủ công.
+          </p>
+        </div>
+
+        <RecoveryPinForm
+          hasRecoveryPin={hasRecoveryPin}
+          updatedAt={recoveryPinUpdatedAt}
+        />
       </section>
     </div>
   );

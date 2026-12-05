@@ -3,31 +3,32 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { BreadcrumbNav } from "@/components/shared/BreadcrumbNav";
 import { MarkdownContent } from "@/components/shared/MarkdownContent";
+import {
+  buildPublicSubpageMetadata,
+  resolveRuntimeSiteBaseUrl,
+} from "@/lib/seo/site-url";
 import { getSiteSettings } from "@/lib/settings/site-settings";
 
-export const metadata: Metadata = {
-  title: "Chính sách hoàn tiền",
-  description:
-    "Quy định bảo hành và hoàn tiền vào số dư ví đối với sản phẩm License Key số.",
-  alternates: {
-    canonical: "/refund-policy",
-  },
-  openGraph: {
+export async function generateMetadata(): Promise<Metadata> {
+  const [settings, baseUrl] = await Promise.all([
+    getSiteSettings(),
+    resolveRuntimeSiteBaseUrl(),
+  ]);
+  return buildPublicSubpageMetadata({
+    baseUrl,
+    storeName: settings.store_name,
+    ogImageUrl: settings.og_image_url,
     title: "Chính sách hoàn tiền",
-    description:
-      "Quy định bảo hành và hoàn tiền vào số dư ví đối với sản phẩm License Key số.",
-    url: "/refund-policy",
-  },
-  twitter: {
-    card: "summary_large_image",
-    title: "Chính sách hoàn tiền",
-    description:
-      "Quy định bảo hành và hoàn tiền vào số dư ví đối với sản phẩm License Key số.",
-  },
-};
+    description: `Quy định bảo hành và hoàn tiền vào số dư ví đối với sản phẩm License Key số tại ${settings.store_name}.`,
+    pathname: "/refund-policy",
+  });
+}
 
 export default async function RefundPolicyPage() {
-  const settings = await getSiteSettings();
+  const [settings, baseUrl] = await Promise.all([
+    getSiteSettings(),
+    resolveRuntimeSiteBaseUrl(),
+  ]);
 
   return (
     <div className="mx-auto max-w-4xl space-y-6 px-4 py-10 sm:px-6">
@@ -36,6 +37,7 @@ export default async function RefundPolicyPage() {
           { label: "Trang chủ", href: "/" },
           { label: "Chính sách hoàn tiền" },
         ]}
+        baseUrl={baseUrl}
         includeJsonLd
       />
 

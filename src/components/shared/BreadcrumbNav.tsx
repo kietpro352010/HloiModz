@@ -1,22 +1,28 @@
 import { ChevronRight, Home } from "lucide-react";
 import Link from "next/link";
 import { Fragment } from "react";
-import { buildAbsoluteUrl, serializeJsonLd } from "@/lib/seo/site-url";
+import {
+  buildAbsoluteUrl,
+  buildAbsoluteUrlForBase,
+  serializeJsonLd,
+} from "@/lib/seo/site-url";
 
 export interface BreadcrumbItem {
   label: string;
   href?: string;
 }
 
-interface BreadcrumbNavProps {
+export interface BreadcrumbNavProps {
   items: BreadcrumbItem[];
   includeJsonLd?: boolean;
+  baseUrl?: string;
   className?: string;
 }
 
 export function BreadcrumbNav({
   items,
   includeJsonLd = false,
+  baseUrl,
   className = "",
 }: BreadcrumbNavProps) {
   if (items.length === 0) return null;
@@ -29,7 +35,13 @@ export function BreadcrumbNav({
           "@type": "ListItem",
           position: index + 1,
           name: item.label,
-          ...(item.href ? { item: buildAbsoluteUrl(item.href) } : {}),
+          ...(item.href
+            ? {
+                item: baseUrl
+                  ? buildAbsoluteUrlForBase(baseUrl, item.href)
+                  : buildAbsoluteUrl(item.href),
+              }
+            : {}),
         })),
       }
     : null;

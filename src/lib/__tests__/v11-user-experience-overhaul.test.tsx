@@ -722,7 +722,7 @@ describe("v11.0 User Experience Overhaul (Navigation, Merged Vault/Wallet, Leade
     });
     expect(parsed.frequency).toBe("daily");
     expect(parsed.show_date_badge).toBe(true);
-    expect(parsed.enabled).toBe(true);
+    expect(parsed.enabled).toBe(false);
 
     const day1Token = buildAnnouncementDismissToken(parsed, "2026-12-02");
     const day2Token = buildAnnouncementDismissToken(parsed, "2026-12-03");
@@ -754,7 +754,10 @@ describe("v11.0 User Experience Overhaul (Navigation, Merged Vault/Wallet, Leade
 
     const modalHtml = renderToStaticMarkup(
       React.createElement(GlobalBroadcastModal, {
-        announcement: DEFAULT_GLOBAL_ANNOUNCEMENT_SETTINGS,
+        announcement: {
+          ...DEFAULT_GLOBAL_ANNOUNCEMENT_SETTINGS,
+          enabled: true,
+        },
       })
     );
     expect(modalHtml).toContain('data-testid="daily-announcement-dialog"');

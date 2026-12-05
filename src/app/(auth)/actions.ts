@@ -12,15 +12,78 @@ import { tryCreateClient } from "@/lib/supabase/server";
 import {
   checkRateLimit,
   getClientIp,
+  markRateLimitBlocked,
   peekRateLimit,
 } from "@/lib/utils/rate-limit";
 import { sanitizeNextPath } from "@/lib/utils/redirect";
 import {
+  RECOVERY_PIN_REGEX,
   loginSchema,
   registerSchema,
+  resetPasswordWithPinSchema,
   type LoginInput,
   type RegisterInput,
+  type ResetPasswordWithPinInput,
 } from "@/lib/validation/auth";
+
+interface RecoveryPinMetadataV1 {
+  salt: string;
+  hash: string;
+  updated_at: string;
+}
+
+const DUMMY_PIN_SALT = Buffer.from(
+  "686c6f696d6f64735f7265636f766572",
+  "hex"
+);
+const DUMMY_PIN_HASH = crypto.scryptSync("000000", DUMMY_PIN_SALT, 32);
+
+function formatRateLimitWaitSeconds(resetAt: Date): number {
+  const diffMs = resetAt.getTime() - Date.now();
+  if (!Number.isFinite(diffMs) || diffMs <= 0) return 60;
+  return Math.max(1, Math.min(300, Math.ceil(diffMs / 1000)));
+}
+
+function createRecoveryPinMetadata(pin: string): RecoveryPinMetadataV1 {
+  const saltBuf = crypto.randomBytes(16);
+  const hashBuf = crypto.scryptSync(pin, saltBuf, 32);
+  return {
+    salt: saltBuf.toString("hex"),
+    hash: hashBuf.toString("hex"),
+    updated_at: new Date().toISOString(),
+  };
+}
+
+function verifyRecoveryPinConstantTime(
+  candidatePin: string,
+  rawRecord: unknown
+): boolean {
+  const rec =
+    rawRecord && typeof rawRecord === "object" && !Array.isArray(rawRecord)
+      ? (rawRecord as Record<string, unknown>)
+      : null;
+  const saltHex = typeof rec?.salt === "string" ? rec.salt.trim() : "";
+  const hashHex = typeof rec?.hash === "string" ? rec.hash.trim() : "";
+
+  const hasValidRecord =
+    /^[0-9a-f]{16,128}$/i.test(saltHex) &&
+    saltHex.length % 2 === 0 &&
+    /^[0-9a-f]{64}$/i.test(hashHex);
+
+  const saltBuf = hasValidRecord
+    ? Buffer.from(saltHex, "hex")
+    : DUMMY_PIN_SALT;
+  const expectedBuf = hasValidRecord
+    ? Buffer.from(hashHex, "hex")
+    : DUMMY_PIN_HASH;
+
+  const derivedBuf = crypto.scryptSync(candidatePin, saltBuf, 32);
+  const hashesMatch =
+    derivedBuf.length === expectedBuf.length &&
+    crypto.timingSafeEqual(derivedBuf, expectedBuf);
+
+  return hasValidRecord && hashesMatch;
+}
 
 function readConfiguredAdminBootstrapPassword(): string {
   const raw =
@@ -290,11 +353,12 @@ async function performLogin(
   options: { redirectOnSuccess: boolean }
 ): Promise<AuthActionResult> {
   const ip = await getClientIp();
-  const rl = await checkRateLimit("auth", `login:${ip}`);
+  const rl = await checkRateLimit("auth_ip", `login:${ip}`);
   if (!rl.allowed) {
+    const waitSec = formatRateLimitWaitSeconds(rl.resetAt);
     return {
       ok: false,
-      message: "Bạn thao tác quá nhanh. Vui lòng thử lại sau 1 phút.",
+      message: `Bạn thao tác quá nhanh. Vui lòng thử lại sau ${waitSec} giây.`,
     };
   }
 
@@ -320,11 +384,11 @@ async function performLogin(
     "auth",
     `login:acct:${parsed.data.username}`
   );
-  if (!preAcctRl.allowed) {
+  if (!preAcctRl.allowed || preAcctRl.remaining === 0) {
+    const waitSec = formatRateLimitWaitSeconds(preAcctRl.resetAt);
     return {
       ok: false,
-      message:
-        "Tài khoản này đang có quá nhiều lần thử đăng nhập. Vui lòng thử lại sau 1 phút.",
+      message: `Tài khoản này đang có quá nhiều lần thử đăng nhập. Vui lòng thử lại sau ${waitSec} giây.`,
     };
   }
 
@@ -421,11 +485,16 @@ async function performLogin(
       "auth",
       `login:acct:${parsed.data.username}`
     );
-    if (!failedAcctRl.allowed) {
+    if (!failedAcctRl.allowed || failedAcctRl.remaining === 0) {
+      markRateLimitBlocked(
+        "auth",
+        `login:acct:${parsed.data.username}`,
+        failedAcctRl.resetAt
+      );
+      const waitSec = formatRateLimitWaitSeconds(failedAcctRl.resetAt);
       return {
         ok: false,
-        message:
-          "Tài khoản này đang có quá nhiều lần thử đăng nhập. Vui lòng thử lại sau 1 phút.",
+        message: `Tài khoản này đang có quá nhiều lần thử đăng nhập. Vui lòng thử lại sau ${waitSec} giây.`,
       };
     }
     return {
@@ -529,14 +598,19 @@ async function performRegister(
   if (existingProfile) {
     return {
       ok: false,
-      message: "Tên đăng nhập này đã tồn tại. Vui lòng chọn tên khác.",
+      message:
+        "Không thể tạo tài khoản với tên đăng nhập này. Vui lòng chọn tên khác.",
       fieldErrors: {
-        username: ["Tên đăng nhập này đã tồn tại."],
+        username: ["Tên đăng nhập này không khả dụng."],
       },
     };
   }
 
   const internalEmail = usernameToInternalEmail(parsed.data.username);
+  const rawRecoveryPin = parsed.data.recoveryPin?.trim() ?? "";
+  const recoveryPinMeta = RECOVERY_PIN_REGEX.test(rawRecoveryPin)
+    ? createRecoveryPinMetadata(rawRecoveryPin)
+    : undefined;
 
   const { data: createdData, error: createError } =
     await adminClient.auth.admin.createUser({
@@ -546,15 +620,17 @@ async function performRegister(
       user_metadata: {
         username: parsed.data.username,
         full_name: parsed.data.username,
+        ...(recoveryPinMeta ? { recovery_pin_v1: recoveryPinMeta } : {}),
       },
     });
 
   if (createError || !createdData.user) {
     return {
       ok: false,
-      message: "Tên đăng nhập này đã tồn tại hoặc không hợp lệ. Vui lòng thử tên khác.",
+      message:
+        "Không thể tạo tài khoản với tên đăng nhập này. Vui lòng chọn tên khác.",
       fieldErrors: {
-        username: ["Tên đăng nhập không khả dụng."],
+        username: ["Tên đăng nhập này không khả dụng."],
       },
     };
   }
@@ -596,6 +672,121 @@ export async function inlineRegisterAction(
   input: RegisterInput
 ): Promise<AuthActionResult> {
   return performRegister(input, { redirectOnSuccess: false });
+}
+
+export async function resetPasswordWithPinAction(
+  input: ResetPasswordWithPinInput
+): Promise<AuthActionResult> {
+  const ip = await getClientIp();
+  const rl = await checkRateLimit("auth_ip", `reset-pw:${ip}`);
+  if (!rl.allowed) {
+    const waitSec = formatRateLimitWaitSeconds(rl.resetAt);
+    return {
+      ok: false,
+      message: `Bạn thao tác quá nhanh. Vui lòng thử lại sau ${waitSec} giây.`,
+    };
+  }
+
+  const parsed = resetPasswordWithPinSchema.safeParse(input);
+  if (!parsed.success) {
+    return {
+      ok: false,
+      message:
+        parsed.error.issues[0]?.message ??
+        "Vui lòng kiểm tra lại thông tin đặt lại mật khẩu.",
+      fieldErrors: mapZodIssues(parsed.error.issues),
+    };
+  }
+
+  const turnstile = await verifyTurnstileToken(parsed.data.turnstileToken, ip);
+  if (!turnstile.success) {
+    return {
+      ok: false,
+      message: turnstile.errorMessage ?? "Xác minh bảo mật thất bại.",
+    };
+  }
+
+  const acctIdentifier = `reset:acct:${parsed.data.username}`;
+  const preAcctRl = await peekRateLimit("auth", acctIdentifier);
+  if (!preAcctRl.allowed || preAcctRl.remaining === 0) {
+    const waitSec = formatRateLimitWaitSeconds(preAcctRl.resetAt);
+    return {
+      ok: false,
+      message: `Tài khoản này đang có quá nhiều yêu cầu đặt lại mật khẩu. Vui lòng thử lại sau ${waitSec} giây.`,
+    };
+  }
+
+  const adminClient = tryCreateAdminClient();
+  if (!adminClient) {
+    return {
+      ok: false,
+      configured: false,
+      message:
+        "Chưa cấu hình đầy đủ Supabase trên máy chủ để tự động đặt lại mật khẩu.",
+    };
+  }
+
+  const { data: profile } = await adminClient
+    .from("profiles")
+    .select("id, is_banned")
+    .eq("username", parsed.data.username)
+    .maybeSingle();
+
+  let rawPinRecord: unknown = null;
+  if (profile?.id && !profile.is_banned) {
+    const { data: userRes, error: userErr } =
+      await adminClient.auth.admin.getUserById(profile.id);
+    if (!userErr && userRes?.user) {
+      rawPinRecord = userRes.user.user_metadata?.recovery_pin_v1 ?? null;
+    }
+  }
+
+  // Always execute scrypt + timingSafeEqual even when user is missing, banned, or has no PIN
+  const pinMatched = verifyRecoveryPinConstantTime(
+    parsed.data.recoveryPin,
+    rawPinRecord
+  );
+
+  if (!profile?.id || profile.is_banned || !pinMatched) {
+    const failedAcctRl = await checkRateLimit("auth", acctIdentifier);
+    if (!failedAcctRl.allowed || failedAcctRl.remaining === 0) {
+      markRateLimitBlocked("auth", acctIdentifier, failedAcctRl.resetAt);
+      const waitSec = formatRateLimitWaitSeconds(failedAcctRl.resetAt);
+      return {
+        ok: false,
+        message: `Tài khoản này đang có quá nhiều yêu cầu đặt lại mật khẩu. Vui lòng thử lại sau ${waitSec} giây.`,
+      };
+    }
+    return {
+      ok: false,
+      message:
+        "Tên đăng nhập hoặc Mã PIN khôi phục 6 số không chính xác (hoặc tài khoản chưa thiết lập Mã PIN).",
+    };
+  }
+
+  await checkRateLimit("auth", acctIdentifier);
+
+  const { error: updateErr } = await adminClient.auth.admin.updateUserById(
+    profile.id,
+    {
+      password: parsed.data.newPassword,
+      email_confirm: true,
+    }
+  );
+
+  if (updateErr) {
+    return {
+      ok: false,
+      message:
+        "Không thể cập nhật mật khẩu mới. Vui lòng chọn mật khẩu an toàn hơn hoặc thử lại.",
+    };
+  }
+
+  return {
+    ok: true,
+    message:
+      "Đặt lại mật khẩu thành công! Bạn có thể đăng nhập ngay bằng mật khẩu mới.",
+  };
 }
 
 export async function logoutAction(): Promise<never> {

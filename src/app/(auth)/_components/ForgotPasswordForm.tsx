@@ -1,16 +1,34 @@
 "use client";
 
+import "@/lib/validation/zod-config";
+import { zodResolver } from "@hookform/resolvers/zod";
 import {
+  AlertCircle,
   ArrowLeft,
+  ArrowRight,
+  CheckCircle2,
+  ChevronDown,
   Clock,
   ExternalLink,
+  KeyRound,
   LifeBuoy,
+  Lock,
   Mail,
   MessageCircle,
   ShieldCheck,
   Ticket,
+  User,
 } from "lucide-react";
 import Link from "next/link";
+import { useState, useTransition } from "react";
+import { useForm } from "react-hook-form";
+import { resetPasswordWithPinAction } from "@/app/(auth)/actions";
+import { TurnstileWidget } from "@/components/shared/TurnstileWidget";
+import { isPublicSupabaseConfigured as isSupabaseConfigured } from "@/lib/supabase/url";
+import {
+  resetPasswordWithPinSchema,
+  type ResetPasswordWithPinInput,
+} from "@/lib/validation/auth";
 
 export interface ForgotPasswordFormProps {
   email?: string;
@@ -60,120 +78,386 @@ export function ForgotPasswordForm({
   const hasVerifiedDirectChannel =
     verifiedExternalChannels.length > 0 || Boolean(safeEmail);
 
+  const [serverError, setServerError] = useState<string | null>(null);
+  const [successMessage, setSuccessMessage] = useState<string | null>(null);
+  const [turnstileToken, setTurnstileToken] = useState("");
+  const [turnstileResetKey, setTurnstileResetKey] = useState(0);
+  const [isPending, startTransition] = useTransition();
+  const supabaseReady = isSupabaseConfigured();
+
+  const {
+    register,
+    handleSubmit,
+    reset,
+    setError,
+    formState: { errors },
+  } = useForm<ResetPasswordWithPinInput>({
+    resolver: zodResolver(resetPasswordWithPinSchema),
+    defaultValues: {
+      username: "",
+      recoveryPin: "",
+      newPassword: "",
+      confirmPassword: "",
+    },
+  });
+
+  const onSubmit = (values: ResetPasswordWithPinInput) => {
+    setServerError(null);
+    setSuccessMessage(null);
+
+    if (!supabaseReady) {
+      setServerError(
+        "Hệ thống đặt lại mật khẩu đang bảo trì hoặc cập nhật kết nối. Vui lòng thử lại sau."
+      );
+      return;
+    }
+
+    startTransition(async () => {
+      const result = await resetPasswordWithPinAction({
+        ...values,
+        turnstileToken,
+      });
+
+      setTurnstileToken("");
+      setTurnstileResetKey((prev) => prev + 1);
+
+      if (result.ok) {
+        setSuccessMessage(
+          result.message ??
+            "Đặt lại mật khẩu thành công! Bạn có thể đăng nhập ngay bằng mật khẩu mới."
+        );
+        reset();
+      } else {
+        setServerError(
+          result.message ?? "Không thể đặt lại mật khẩu. Vui lòng thử lại."
+        );
+        if (result.fieldErrors) {
+          for (const [field, messages] of Object.entries(result.fieldErrors)) {
+            const firstMsg = messages[0];
+            if (
+              firstMsg &&
+              (field === "username" ||
+                field === "recoveryPin" ||
+                field === "newPassword" ||
+                field === "confirmPassword")
+            ) {
+              setError(field, { message: firstMsg });
+            }
+          }
+        }
+      }
+    });
+  };
+
   return (
     <div className="space-y-6">
       <div className="space-y-1.5 text-center">
-        <div className="mx-auto mb-2 flex h-11 w-11 items-center justify-center rounded-2xl border border-[#8B5CF6]/30 bg-[#8B5CF6]/15">
-          <ShieldCheck className="h-5 w-5 text-[var(--accent-text)]" aria-hidden="true" />
+        <div className="mx-auto mb-2 flex h-11 w-11 items-center justify-center rounded-2xl border border-[var(--accent-primary)]/30 bg-[var(--accent-primary)]/15">
+          <ShieldCheck
+            className="h-5 w-5 text-[var(--accent-text)]"
+            aria-hidden="true"
+          />
         </div>
-        <h1 className="text-2xl font-bold tracking-tight text-[#FAFAFA]">
+        <h1 className="text-2xl font-bold tracking-tight text-[var(--text-primary)]">
           Quên mật khẩu
         </h1>
         <p className="text-sm text-zinc-400">
-          Hệ thống đăng nhập bằng <strong className="text-zinc-200">Tên đăng nhập</strong> (không liên kết Gmail)
+          Tự động đặt lại mật khẩu bằng{" "}
+          <strong className="text-zinc-200">Mã PIN khôi phục 6 số</strong> đã
+          thiết lập
         </p>
       </div>
 
-      <div className="space-y-3 rounded-2xl border border-white/[0.1] bg-[#09090B] p-4 text-xs leading-relaxed text-zinc-300">
-        <p>
-          • Nếu bạn đang đăng nhập và muốn tự đổi mật khẩu, hãy vào mục{" "}
-          <Link
-            href="/account#change-password"
-            className="font-semibold text-[var(--accent-text)] underline hover:text-white"
-          >
-            Tài khoản → Đổi mật khẩu
-          </Link>
-          .
-        </p>
+      {serverError && (
+        <div
+          role="alert"
+          className="flex items-start gap-2.5 rounded-xl border border-red-500/30 bg-red-500/10 p-3 text-sm text-red-200"
+        >
+          <AlertCircle
+            className="mt-0.5 h-4 w-4 shrink-0 text-red-400"
+            aria-hidden="true"
+          />
+          <span>{serverError}</span>
+        </div>
+      )}
 
-        {hasVerifiedDirectChannel ? (
+      {successMessage && (
+        <div
+          role="status"
+          className="space-y-3 rounded-xl border border-emerald-500/30 bg-emerald-500/10 p-3.5 text-sm text-emerald-200"
+        >
+          <div className="flex items-start gap-2.5">
+            <CheckCircle2
+              className="mt-0.5 h-4 w-4 shrink-0 text-emerald-400"
+              aria-hidden="true"
+            />
+            <span>{successMessage}</span>
+          </div>
+          <Link
+            href="/login"
+            className="inline-flex min-h-10 w-full items-center justify-center gap-2 rounded-xl bg-emerald-600 px-4 py-2 text-xs font-semibold text-white transition hover:bg-emerald-500"
+          >
+            <span>Đăng nhập ngay bằng mật khẩu mới</span>
+            <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
+          </Link>
+        </div>
+      )}
+
+      <form onSubmit={handleSubmit(onSubmit)} className="space-y-4" noValidate>
+        <div className="space-y-1.5">
+          <label
+            htmlFor="forgot-username"
+            className="block text-sm font-medium text-zinc-200"
+          >
+            Tên đăng nhập
+          </label>
+          <div className="group relative">
+            <User
+              className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-zinc-400 transition-colors group-focus-within:text-[var(--accent-text)]"
+              aria-hidden="true"
+            />
+            <input
+              id="forgot-username"
+              type="text"
+              autoComplete="username"
+              placeholder="Nhập tên đăng nhập cần khôi phục"
+              className="vault-surface w-full rounded-xl border border-[var(--border-subtle)] bg-[var(--surface-inset)] py-2.5 pl-10 pr-3.5 text-sm text-[var(--text-primary)] placeholder:text-zinc-500 transition-[border-color,box-shadow,background-color] duration-150 focus:border-[var(--accent-primary)] focus:bg-[var(--bg-primary)] focus:outline-none focus:ring-2 focus:ring-[var(--accent-primary)]/25"
+              {...register("username")}
+            />
+          </div>
+          {errors.username && (
+            <p className="text-xs text-red-400">{errors.username.message}</p>
+          )}
+        </div>
+
+        <div className="space-y-1.5">
+          <label
+            htmlFor="forgot-recovery-pin"
+            className="block text-sm font-medium text-zinc-200"
+          >
+            Mã PIN khôi phục 6 số
+          </label>
+          <div className="group relative">
+            <KeyRound
+              className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-zinc-400 transition-colors group-focus-within:text-[var(--accent-text)]"
+              aria-hidden="true"
+            />
+            <input
+              id="forgot-recovery-pin"
+              type="password"
+              inputMode="numeric"
+              maxLength={6}
+              autoComplete="off"
+              placeholder="Nhập đúng 6 chữ số (0–9)"
+              className="vault-surface w-full rounded-xl border border-[var(--border-subtle)] bg-[var(--surface-inset)] py-2.5 pl-10 pr-3.5 font-mono text-sm tracking-widest text-[var(--text-primary)] placeholder:font-sans placeholder:tracking-normal placeholder:text-zinc-500 transition-[border-color,box-shadow,background-color] duration-150 focus:border-[var(--accent-primary)] focus:bg-[var(--bg-primary)] focus:outline-none focus:ring-2 focus:ring-[var(--accent-primary)]/25"
+              {...register("recoveryPin")}
+            />
+          </div>
+          {errors.recoveryPin && (
+            <p className="text-xs text-red-400">{errors.recoveryPin.message}</p>
+          )}
+        </div>
+
+        <div className="space-y-1.5">
+          <label
+            htmlFor="forgot-new-password"
+            className="block text-sm font-medium text-zinc-200"
+          >
+            Mật khẩu mới
+          </label>
+          <div className="group relative">
+            <Lock
+              className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-zinc-400 transition-colors group-focus-within:text-[var(--accent-text)]"
+              aria-hidden="true"
+            />
+            <input
+              id="forgot-new-password"
+              type="password"
+              autoComplete="new-password"
+              placeholder="Trên 6 ký tự, gồm ít nhất 1 chữ và 1 số"
+              className="vault-surface w-full rounded-xl border border-[var(--border-subtle)] bg-[var(--surface-inset)] py-2.5 pl-10 pr-3.5 text-sm text-[var(--text-primary)] placeholder:text-zinc-500 transition-[border-color,box-shadow,background-color] duration-150 focus:border-[var(--accent-primary)] focus:bg-[var(--bg-primary)] focus:outline-none focus:ring-2 focus:ring-[var(--accent-primary)]/25"
+              {...register("newPassword")}
+            />
+          </div>
+          {errors.newPassword && (
+            <p className="text-xs text-red-400">{errors.newPassword.message}</p>
+          )}
+        </div>
+
+        <div className="space-y-1.5">
+          <label
+            htmlFor="forgot-confirm-password"
+            className="block text-sm font-medium text-zinc-200"
+          >
+            Nhập lại mật khẩu mới
+          </label>
+          <div className="group relative">
+            <Lock
+              className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-zinc-400 transition-colors group-focus-within:text-[var(--accent-text)]"
+              aria-hidden="true"
+            />
+            <input
+              id="forgot-confirm-password"
+              type="password"
+              autoComplete="new-password"
+              placeholder="Nhập lại mật khẩu mới"
+              className="vault-surface w-full rounded-xl border border-[var(--border-subtle)] bg-[var(--surface-inset)] py-2.5 pl-10 pr-3.5 text-sm text-[var(--text-primary)] placeholder:text-zinc-500 transition-[border-color,box-shadow,background-color] duration-150 focus:border-[var(--accent-primary)] focus:bg-[var(--bg-primary)] focus:outline-none focus:ring-2 focus:ring-[var(--accent-primary)]/25"
+              {...register("confirmPassword")}
+            />
+          </div>
+          {errors.confirmPassword && (
+            <p className="text-xs text-red-400">
+              {errors.confirmPassword.message}
+            </p>
+          )}
+        </div>
+
+        <TurnstileWidget
+          onTokenChange={setTurnstileToken}
+          resetKey={turnstileResetKey}
+        />
+
+        <button
+          type="submit"
+          disabled={isPending}
+          className="group inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-xl border border-white/10 bg-[var(--accent-solid)] px-4 py-2.5 text-sm font-semibold text-white shadow-[inset_0_1px_0_0_rgba(255,255,255,0.18),0_8px_20px_-8px_rgba(0,0,0,0.65)] transition hover:brightness-110 disabled:cursor-not-allowed disabled:opacity-60"
+        >
+          <span>
+            {isPending
+              ? "Đang xác minh & đặt lại..."
+              : "Đặt lại mật khẩu bằng Mã PIN"}
+          </span>
+          <ArrowRight
+            className="h-4 w-4 transition-transform group-hover:translate-x-0.5"
+            aria-hidden="true"
+          />
+        </button>
+      </form>
+
+      <details className="group vault-surface rounded-2xl border border-[var(--border-subtle)] bg-[var(--surface-inset)] p-4 text-xs leading-relaxed text-zinc-300">
+        <summary className="flex cursor-pointer list-none items-center justify-between gap-2 font-semibold text-zinc-200 select-none">
+          <span>Chưa cài đặt Mã PIN 6 số? Nhờ Admin cấp lại mật khẩu</span>
+          <ChevronDown
+            className="h-4 w-4 shrink-0 text-zinc-400 transition-transform group-open:rotate-180"
+            aria-hidden="true"
+          />
+        </summary>
+
+        <div className="mt-3 space-y-3 border-t border-[var(--border-subtle)] pt-3">
           <p>
-            • Nếu chưa thể đăng nhập, hãy liên hệ Admin qua các kênh hỗ trợ đã xác minh bên dưới kèm{" "}
-            <strong className="text-zinc-100">Tên đăng nhập</strong> và mã giao dịch gần nhất để được cấp lại mật khẩu.
-          </p>
-        ) : (
-          <p>
-            • Nếu bạn chưa thể đăng nhập, hãy tạo nhanh một tài khoản phụ (10 giây) để gửi{" "}
+            • Nếu bạn vẫn đang đăng nhập trên một thiết bị khác, hãy vào mục{" "}
             <Link
-              href="/tickets"
+              href="/account#recovery-pin"
               className="font-semibold text-[var(--accent-text)] underline hover:text-white"
             >
-              Ticket cấp lại mật khẩu
+              Tài khoản → Mã PIN &amp; Đổi mật khẩu
             </Link>{" "}
-            hoặc xem kênh hỗ trợ mới nhất tại{" "}
+            để cập nhật ngay.
+          </p>
+
+          {hasVerifiedDirectChannel ? (
+            <p>
+              • Đối với tài khoản cũ chưa thiết lập Mã PIN, hãy liên hệ Admin
+              qua kênh hỗ trợ đã xác minh bên dưới kèm{" "}
+              <strong className="text-zinc-100">Tên đăng nhập</strong> và mã
+              giao dịch gần nhất để đối soát cấp lại mật khẩu.
+            </p>
+          ) : (
+            <p>
+              • Đối với tài khoản cũ chưa thiết lập Mã PIN, hãy tạo nhanh một
+              tài khoản phụ để gửi{" "}
+              <Link
+                href="/tickets"
+                className="font-semibold text-[var(--accent-text)] underline hover:text-white"
+              >
+                Ticket cấp lại mật khẩu
+              </Link>{" "}
+              hoặc xem kênh hỗ trợ mới nhất tại{" "}
+              <Link
+                href="/support"
+                className="font-semibold text-[var(--accent-text)] underline hover:text-white"
+              >
+                Trung tâm Hỗ trợ
+              </Link>
+              , kèm <strong className="text-zinc-100">Tên đăng nhập cũ</strong>{" "}
+              và ảnh/mã giao dịch đối soát.
+            </p>
+          )}
+
+          <p className="flex items-center gap-1.5 text-[11px] text-zinc-400">
+            <Clock
+              className="h-3.5 w-3.5 shrink-0 text-[var(--accent-text)]"
+              aria-hidden="true"
+            />
+            <span>
+              Giờ tiếp nhận &amp; xử lý trực tiếp: {workingHoursStart}–
+              {workingHoursEnd} (GMT+7)
+            </span>
+          </p>
+
+          <div className="space-y-2 pt-1">
+            {verifiedExternalChannels.map((channel) => (
+              <a
+                key={channel.href}
+                href={channel.href}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-xl bg-[var(--accent-solid)] px-4 py-2.5 text-sm font-semibold text-white transition hover:brightness-110"
+              >
+                <MessageCircle className="h-4 w-4" aria-hidden="true" />
+                <span>{channel.label}</span>
+                <ExternalLink
+                  className="h-3.5 w-3.5 opacity-80"
+                  aria-hidden="true"
+                />
+              </a>
+            ))}
+
+            {safeEmail && (
+              <a
+                href={`mailto:${safeEmail}?subject=${encodeURIComponent("Yêu cầu cấp lại mật khẩu HLoi Mods")}`}
+                className={`inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-xl px-4 py-2.5 text-sm font-semibold transition ${
+                  verifiedExternalChannels.length > 0
+                    ? "border border-[var(--border-subtle)] bg-[var(--bg-primary)] text-zinc-100 hover:border-white/25 hover:text-white"
+                    : "bg-[var(--accent-solid)] text-white hover:brightness-110"
+                }`}
+              >
+                <Mail className="h-4 w-4" aria-hidden="true" />
+                <span>Gửi Email: {safeEmail}</span>
+              </a>
+            )}
+
+            {!hasVerifiedDirectChannel && (
+              <Link
+                href="/tickets"
+                className="inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-xl bg-[var(--accent-solid)] px-4 py-2.5 text-sm font-semibold text-white transition hover:brightness-110"
+              >
+                <Ticket className="h-4 w-4" aria-hidden="true" />
+                <span>Gửi Ticket xác minh cấp lại mật khẩu</span>
+              </Link>
+            )}
+
             <Link
               href="/support"
-              className="font-semibold text-[var(--accent-text)] underline hover:text-white"
+              className="inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-primary)] px-4 py-2.5 text-sm font-medium text-zinc-200 transition hover:border-white/25 hover:text-white"
             >
-              Trung tâm Hỗ trợ
+              <LifeBuoy
+                className="h-4 w-4 text-[var(--accent-text)]"
+                aria-hidden="true"
+              />
+              <span>Xem Trung tâm Hỗ trợ</span>
             </Link>
-            , kèm <strong className="text-zinc-100">Tên đăng nhập cũ</strong> và ảnh/mã giao dịch đối soát.
-          </p>
-        )}
+          </div>
+        </div>
+      </details>
 
-        <p className="flex items-center gap-1.5 text-[11px] text-zinc-400">
-          <Clock className="h-3.5 w-3.5 shrink-0 text-[var(--accent-text)]" aria-hidden="true" />
-          <span>
-            Giờ tiếp nhận &amp; xử lý trực tiếp: {workingHoursStart}–{workingHoursEnd} (GMT+7)
-          </span>
-        </p>
-      </div>
-
-      <div className="space-y-2.5">
-        {verifiedExternalChannels.map((channel) => (
-          <a
-            key={channel.href}
-            href={channel.href}
-            target="_blank"
-            rel="noopener noreferrer"
-            className="inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-xl bg-[var(--accent-solid)] px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-violet-500"
-          >
-            <MessageCircle className="h-4 w-4" aria-hidden="true" />
-            <span>{channel.label}</span>
-            <ExternalLink className="h-3.5 w-3.5 opacity-80" aria-hidden="true" />
-          </a>
-        ))}
-
-        {safeEmail && (
-          <a
-            href={`mailto:${safeEmail}?subject=${encodeURIComponent("Yêu cầu cấp lại mật khẩu HLoi Mods")}`}
-            className={`inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-xl px-4 py-2.5 text-sm font-semibold transition ${
-              verifiedExternalChannels.length > 0
-                ? "border border-white/[0.12] bg-[#09090B] text-zinc-100 hover:border-white/25 hover:text-white"
-                : "bg-[var(--accent-solid)] text-white hover:bg-violet-500"
-            }`}
-          >
-            <Mail className="h-4 w-4" aria-hidden="true" />
-            <span>Gửi Email: {safeEmail}</span>
-          </a>
-        )}
-
-        {!hasVerifiedDirectChannel && (
-          <Link
-            href="/tickets"
-            className="inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-xl bg-[var(--accent-solid)] px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-violet-500"
-          >
-            <Ticket className="h-4 w-4" aria-hidden="true" />
-            <span>Gửi Ticket xác minh cấp lại mật khẩu</span>
-          </Link>
-        )}
-
-        <Link
-          href="/support"
-          className="inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-xl border border-white/[0.12] bg-[#09090B] px-4 py-2.5 text-sm font-medium text-zinc-200 transition hover:border-white/25 hover:text-white"
-        >
-          <LifeBuoy className="h-4 w-4 text-[var(--accent-text)]" aria-hidden="true" />
-          <span>Xem Trung tâm Hỗ trợ</span>
-        </Link>
-
-        <Link
-          href="/login"
-          className="inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-xl border border-white/[0.1] bg-[#09090B] px-4 py-2.5 text-sm font-medium text-zinc-200 transition hover:border-white/25 hover:text-white"
-        >
-          <ArrowLeft className="h-4 w-4" aria-hidden="true" />
-          <span>Quay lại Đăng nhập</span>
-        </Link>
-      </div>
+      <Link
+        href="/login"
+        className="inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-xl border border-[var(--border-subtle)] bg-[var(--surface-inset)] px-4 py-2.5 text-sm font-medium text-zinc-200 transition hover:border-white/25 hover:text-white"
+      >
+        <ArrowLeft className="h-4 w-4" aria-hidden="true" />
+        <span>Quay lại Đăng nhập</span>
+      </Link>
     </div>
   );
 }

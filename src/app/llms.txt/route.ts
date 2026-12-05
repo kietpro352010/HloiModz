@@ -1,4 +1,5 @@
 import { getStoreStatusSnapshot } from "@/lib/catalog/store-catalog";
+import { isZaloPayConfigured } from "@/lib/payments/zalopay";
 import {
   buildAbsoluteUrlForBase,
   resolveRequestBaseUrl,
@@ -84,6 +85,8 @@ export async function GET(request?: Request): Promise<Response> {
     (p) => p.operational_status === "maintenance"
   ).length;
 
+  const zaloPaySuffix = isZaloPayConfigured() ? " và cổng ZaloPay" : "";
+
   const lines: string[] = [
     `# ${settings.store_name}`,
     "",
@@ -92,7 +95,7 @@ export async function GET(request?: Request): Promise<Response> {
     "## Store Overview",
     `- Canonical URL: ${baseUrl}/`,
     `- Currency: VND (Vietnamese Dong)`,
-    `- Payment Methods: Ví thành viên — Nạp qua mã VietQR gắn mã đối soát HLM+9 số (tự động cộng ví & tự chốt đơn khi bật Webhook, hoặc Admin duyệt nhanh ${settings.support.working_hours_start}–${settings.support.working_hours_end} GMT+7) và cổng ZaloPay`,
+    `- Payment Methods: Ví thành viên — Nạp qua mã VietQR gắn mã đối soát HLM+9 số (tự động cộng ví & tự chốt đơn khi bật Webhook, hoặc Admin duyệt nhanh ${settings.support.working_hours_start}–${settings.support.working_hours_end} GMT+7)${zaloPaySuffix}`,
     `- Fulfillment Model: Đa mô hình — Giao License Key & tài nguyên tự động tức thì 24/7 (<1 giây qua kho FIFO hoặc gói cố định) + Dịch vụ kỹ thuật / Duyệt thủ công cam kết SLA hoàn ví 100%`,
     `- Working Hours: ${settings.support.working_hours_start}–${settings.support.working_hours_end} (Asia/Ho_Chi_Minh, GMT+7)`,
     ...(settings.support.email

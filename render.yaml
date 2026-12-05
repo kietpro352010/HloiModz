@@ -24,6 +24,9 @@ services:
         value: "false"
       - key: TRUSTED_PROXY_HOPS
         value: "1"
+      # Canonical public HTTPS origin (vd: https://hloimodz.onrender.com hoặc domain riêng).
+      # Nên điền rõ để cố định cache tĩnh cho canonical, OpenGraph (og:image), sitemap.xml & robots.txt;
+      # nếu để trống trên web service, hệ thống tự động lấy từ RENDER_EXTERNAL_URL / Host header.
       - key: NEXT_PUBLIC_SITE_URL
         sync: false
       - key: APP_URL
@@ -74,6 +77,8 @@ services:
         value: production
       - key: NODE_VERSION
         value: "24"
+      # Điền ít nhất một trong hai biến APP_URL hoặc NEXT_PUBLIC_SITE_URL trỏ tới domain HTTPS của web service
+      # (vd: https://hloimodz.onrender.com) để cron job gọi /api/cron/reconcile-deposits.
       - key: APP_URL
         sync: false
       - key: NEXT_PUBLIC_SITE_URL

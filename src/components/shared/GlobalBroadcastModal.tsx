@@ -317,6 +317,9 @@ export function GlobalBroadcastModal({
 
   const theme = LEVEL_STYLES[announcement.level] ?? LEVEL_STYLES.info;
   const LevelIcon = theme.Icon;
+  const hideRedundantInfoBadge =
+    announcement.level === "info" &&
+    trimmedTitle.toLowerCase().includes("thông báo");
   const safeCtaHref = isSafeBroadcastHref(announcement.cta_href);
   const trimmedCtaLabel = announcement.cta_label.trim();
   const hasCta = Boolean(trimmedCtaLabel && safeCtaHref);
@@ -327,8 +330,14 @@ export function GlobalBroadcastModal({
   return (
     <dialog
       ref={dialogRef}
+      role="dialog"
+      aria-modal="true"
       aria-labelledby={titleId}
       data-testid="daily-announcement-dialog"
+      onCancel={(e) => {
+        e.preventDefault();
+        dismissAndClose();
+      }}
       onClose={persistDismissal}
       className={`m-auto w-[calc(100vw-2rem)] max-w-lg rounded-2xl border bg-[var(--bg-secondary)] p-0 text-[var(--text-primary)] shadow-2xl shadow-black/80 ${theme.accentBorderClass}`}
     >
@@ -338,29 +347,33 @@ export function GlobalBroadcastModal({
         >
           <div className="flex items-start justify-between gap-3">
             <div className="min-w-0 space-y-2">
-              <div className="flex flex-wrap items-center gap-2">
-                <span
-                  className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-0.5 font-mono text-[11px] font-semibold uppercase tracking-wider ${theme.badgeClass}`}
-                >
-                  <LevelIcon
-                    className={`h-3.5 w-3.5 ${theme.iconClass}`}
-                    aria-hidden="true"
-                  />
-                  <span>{theme.badgeLabel}</span>
-                </span>
-
-                {showDateBadge && (
-                  <span className="inline-flex items-center gap-1 rounded-full border border-white/10 bg-[var(--bg-primary)] px-2.5 py-0.5 font-mono text-[11px] font-medium text-zinc-300">
-                    <CalendarDays
-                      className="h-3 w-3 text-zinc-400"
-                      aria-hidden="true"
-                    />
-                    <span>
-                      Hôm nay{todayDisplay ? ` · ${todayDisplay}` : ""}
+              {(!hideRedundantInfoBadge || showDateBadge) && (
+                <div className="flex flex-wrap items-center gap-2">
+                  {!hideRedundantInfoBadge && (
+                    <span
+                      className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-0.5 font-mono text-[11px] font-semibold uppercase tracking-wider ${theme.badgeClass}`}
+                    >
+                      <LevelIcon
+                        className={`h-3.5 w-3.5 ${theme.iconClass}`}
+                        aria-hidden="true"
+                      />
+                      <span>{theme.badgeLabel}</span>
                     </span>
-                  </span>
-                )}
-              </div>
+                  )}
+
+                  {showDateBadge && (
+                    <span className="inline-flex items-center gap-1 rounded-full border border-white/10 bg-[var(--bg-primary)] px-2.5 py-0.5 font-mono text-[11px] font-medium text-zinc-300">
+                      <CalendarDays
+                        className="h-3 w-3 text-zinc-400"
+                        aria-hidden="true"
+                      />
+                      <span>
+                        Hôm nay{todayDisplay ? ` · ${todayDisplay}` : ""}
+                      </span>
+                    </span>
+                  )}
+                </div>
+              )}
 
               <h2
                 id={titleId}

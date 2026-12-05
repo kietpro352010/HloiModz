@@ -1,7 +1,11 @@
 import { createServerClient } from "@supabase/ssr";
 import type { SupabaseClient } from "@supabase/supabase-js";
-import { cookies } from "next/headers";
+import { cookies, headers } from "next/headers";
 import { connection } from "next/server";
+import {
+  hardenSupabaseCookieOptions,
+  resolveCookieSecureFlag,
+} from "./cookie-options";
 import type { Database } from "./types";
 import { getPublicSupabaseEnv } from "./url";
 
@@ -21,6 +25,17 @@ export async function createClient(): Promise<SupabaseClient<Database>> {
   await connection();
   const cookieStore = await cookies();
 
+  let isSecureCookie = resolveCookieSecureFlag();
+  try {
+    const headerStore = await headers();
+    isSecureCookie = resolveCookieSecureFlag({
+      forwardedProto: headerStore.get("x-forwarded-proto"),
+      host: headerStore.get("x-forwarded-host") ?? headerStore.get("host"),
+    });
+  } catch {
+    // Fallback when headers() is unavailable outside standard HTTP request context
+  }
+
   return createServerClient<Database>(env.url, env.anonKey, {
     cookies: {
       getAll() {
@@ -29,7 +44,11 @@ export async function createClient(): Promise<SupabaseClient<Database>> {
       setAll(cookiesToSet) {
         try {
           for (const { name, value, options } of cookiesToSet) {
-            cookieStore.set(name, value, options);
+            cookieStore.set(
+              name,
+              value,
+              hardenSupabaseCookieOptions(options, isSecureCookie)
+            );
           }
         } catch {
           // Called from a Server Component where mutating cookies is disallowed;
