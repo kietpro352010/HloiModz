@@ -115,13 +115,13 @@ export function MemberSidebar({
   return (
     <aside
       aria-label="Khu vực thành viên"
-      className="space-y-4 lg:sticky lg:top-20 print:hidden"
+      className="min-w-0 max-w-full space-y-4 lg:sticky lg:top-20 print:hidden"
     >
       {/* Mobile compact header & tabs */}
-      <div className="space-y-3 lg:hidden">
-        <div className="vault-card space-y-3 rounded-2xl border border-[var(--border-subtle,rgba(255,255,255,0.08))] bg-[var(--bg-secondary)] p-3.5">
-          <div className="flex flex-wrap items-center justify-between gap-3">
-            <div className="min-w-0">
+      <div className="min-w-0 max-w-full space-y-3 lg:hidden">
+        <div className="vault-card min-w-0 max-w-full space-y-3 rounded-2xl border border-[var(--border-subtle,rgba(255,255,255,0.08))] bg-[var(--bg-secondary)] p-3.5">
+          <div className="flex flex-wrap items-center justify-between gap-2.5">
+            <div className="min-w-0 flex-1">
               <p className="truncate font-mono text-sm font-bold text-[var(--text-primary)]">
                 @{username}
               </p>
@@ -132,10 +132,10 @@ export function MemberSidebar({
                 </span>
               </p>
             </div>
-            <div className="flex items-center gap-2">
+            <div className="flex shrink-0 items-center gap-2">
               <Link
                 href="/deposit"
-                className="inline-flex min-h-10 items-center gap-1.5 rounded-xl bg-[var(--accent-solid,var(--accent-primary))] px-3.5 text-xs font-semibold text-white transition hover:brightness-110"
+                className="inline-flex min-h-10 shrink-0 whitespace-nowrap items-center gap-1.5 rounded-xl bg-[var(--accent-solid,var(--accent-primary))] px-3 text-xs font-semibold text-white transition hover:brightness-110 sm:px-3.5"
               >
                 <Plus className="h-3.5 w-3.5" aria-hidden="true" />
                 <span>Nạp ví</span>
@@ -145,7 +145,7 @@ export function MemberSidebar({
                   type="submit"
                   aria-label="Đăng xuất"
                   title="Đăng xuất"
-                  className="vault-surface inline-flex min-h-10 min-w-10 items-center justify-center gap-1 rounded-xl border border-white/10 bg-[var(--bg-primary)] px-2.5 text-xs font-medium text-rose-300 transition hover:border-rose-500/40 hover:bg-rose-500/10"
+                  className="vault-surface inline-flex min-h-10 min-w-10 shrink-0 items-center justify-center gap-1 rounded-xl border border-white/10 bg-[var(--bg-primary)] px-2.5 text-xs font-medium text-rose-300 transition hover:border-rose-500/40 hover:bg-rose-500/10"
                 >
                   <LogOut className="h-4 w-4" aria-hidden="true" />
                   <span className="hidden sm:inline">Đăng xuất</span>
@@ -154,15 +154,15 @@ export function MemberSidebar({
             </div>
           </div>
 
-          <div className="vault-surface flex flex-wrap items-center justify-between gap-2 rounded-xl border border-white/[0.08] bg-[var(--bg-primary)]/85 px-3 py-2 text-xs">
-            <span className="inline-flex items-center gap-1.5 text-zinc-400">
+          <div className="vault-surface flex min-w-0 flex-wrap items-center justify-between gap-2 rounded-xl border border-white/[0.08] bg-[var(--bg-primary)]/85 px-3 py-2 text-xs">
+            <span className="inline-flex min-w-0 items-center gap-1.5 text-zinc-400">
               <Wallet
-                className="h-3.5 w-3.5 text-[var(--accent-text,var(--accent-primary))]"
+                className="h-3.5 w-3.5 shrink-0 text-[var(--accent-text,var(--accent-primary))]"
                 aria-hidden="true"
               />
-              <span>Số dư ví khả dụng</span>
+              <span className="truncate">Số dư ví khả dụng</span>
             </span>
-            <span className="font-mono text-sm font-bold text-[var(--text-primary)] tabular-nums">
+            <span className="shrink-0 font-mono text-sm font-bold text-[var(--text-primary)] tabular-nums">
               {liveBalance.toLocaleString("vi-VN")} ₫
             </span>
           </div>
@@ -170,7 +170,7 @@ export function MemberSidebar({
 
         <nav
           aria-label="Điều hướng thành viên di động"
-          className="flex snap-x snap-proximity items-center gap-1.5 overflow-x-auto pb-1"
+          className="flex max-w-full snap-x snap-proximity items-center gap-1.5 overflow-x-auto overscroll-x-contain pb-1"
         >
           {MEMBER_NAV_ITEMS.map((item) => {
             const isActive = item.exact

@@ -82,16 +82,25 @@ export function extractPrivateVaultObjectPath(
   }
 
   const normalizedOwnOrigin = normalizeSupabaseUrl(configuredSupabaseUrl);
+  const hostLower = parsed.hostname.toLowerCase();
+  const isLoopback = hostLower === "127.0.0.1" || hostLower === "localhost";
   const isLocalDev =
     process.env.NODE_ENV !== "production" &&
-    (parsed.hostname === "127.0.0.1" || parsed.hostname === "localhost") &&
+    isLoopback &&
     parsed.port === "54321";
 
-  if (
-    normalizedOwnOrigin &&
-    parsed.origin.toLowerCase() !== normalizedOwnOrigin.toLowerCase() &&
-    !isLocalDev
-  ) {
+  if (parsed.protocol === "http:" && !isLoopback) {
+    return null;
+  }
+
+  if (normalizedOwnOrigin) {
+    if (
+      parsed.origin.toLowerCase() !== normalizedOwnOrigin.toLowerCase() &&
+      !isLocalDev
+    ) {
+      return null;
+    }
+  } else if (parsed.protocol !== "https:" && !isLocalDev) {
     return null;
   }
 
@@ -170,12 +179,15 @@ function appendPublicMediaDownloadQuery(
   try {
     const parsed = new URL(rawUrl);
     const normalizedOwnOrigin = normalizeSupabaseUrl(configuredSupabaseUrl);
+    const hostLower = parsed.hostname.toLowerCase();
+    const isLoopback = hostLower === "127.0.0.1" || hostLower === "localhost";
     const isOwnOrigin =
       Boolean(normalizedOwnOrigin) &&
-      parsed.origin.toLowerCase() === normalizedOwnOrigin!.toLowerCase();
+      parsed.origin.toLowerCase() === normalizedOwnOrigin!.toLowerCase() &&
+      (parsed.protocol === "https:" || isLoopback);
     const isLocalDev =
       process.env.NODE_ENV !== "production" &&
-      (parsed.hostname === "127.0.0.1" || parsed.hostname === "localhost") &&
+      isLoopback &&
       parsed.port === "54321";
 
     if (

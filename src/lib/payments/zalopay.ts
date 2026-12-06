@@ -2,6 +2,11 @@ import "server-only";
 import crypto from "node:crypto";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { dispatchAdminAlert } from "@/lib/notifications/admin-alerts";
+import {
+  buildAbsoluteUrlForBase,
+  getSiteBaseUrl,
+  resolveRequestBaseUrl,
+} from "@/lib/seo/site-url";
 import { handleCheckoutIntentSideEffects } from "./checkout-intent-side-effects";
 import { tryCreateAdminClient } from "@/lib/supabase/admin";
 import type { Database, Deposit, Json } from "@/lib/supabase/types";
@@ -65,15 +70,13 @@ function isValidHttpsEndpoint(value: string): boolean {
   }
 }
 
-export function getZaloPayCallbackUrl(): string {
+export function getZaloPayCallbackUrl(request?: Request): string {
   const explicit = process.env.ZALOPAY_CALLBACK_URL?.trim();
   if (explicit) {
     return explicit;
   }
-  const siteUrl =
-    process.env.NEXT_PUBLIC_SITE_URL?.trim().replace(/\/+$/, "") ||
-    "http://localhost:3000";
-  return `${siteUrl}/api/payments/zalopay/callback`;
+  const baseUrl = request ? resolveRequestBaseUrl(request) : getSiteBaseUrl();
+  return buildAbsoluteUrlForBase(baseUrl, "/api/payments/zalopay/callback");
 }
 
 export function getZaloPayConfig(): ZaloPayConfig | null {

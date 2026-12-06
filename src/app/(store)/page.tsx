@@ -42,6 +42,7 @@ import {
 } from "@/lib/seo/site-url";
 import { getSiteSettings } from "@/lib/settings/site-settings";
 import { canOptimizeNextImageSrc } from "@/lib/utils/product-media";
+import { isSafePublicMediaUrl } from "@/lib/utils/public-media-url";
 import {
   countActiveCharacterSlots,
   type StorefrontContent,
@@ -455,15 +456,7 @@ async function HomeCatalogSections({
 const HOW_IT_WORKS_ICONS = [Wallet, KeyRound, CheckCircle2, Sparkles] as const;
 
 function isSafeMediaSrc(url: string | null | undefined): url is string {
-  if (!url) return false;
-  const trimmed = url.trim();
-  if (!trimmed) return false;
-  if (trimmed.startsWith("/") && !trimmed.startsWith("//")) return true;
-  try {
-    return new URL(trimmed).protocol === "https:";
-  } catch {
-    return false;
-  }
+  return Boolean(url && isSafePublicMediaUrl(url));
 }
 
 function wrapWithOptionalLink(

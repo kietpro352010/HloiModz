@@ -13,6 +13,7 @@ import {
   Wallet,
 } from "lucide-react";
 import Link from "next/link";
+import { forbidden } from "next/navigation";
 import { Suspense } from "react";
 import {
   AdminQuickApprovalHub,
@@ -392,7 +393,7 @@ async function AdminDashboardContent({
     searchParamsPromise ?? Promise.resolve({} as RawDashboardSearchParams),
   ]);
   if (!access.allowed) {
-    return null;
+    forbidden();
   }
 
   if (!supabase) {
@@ -639,7 +640,7 @@ async function AdminDashboardContent({
                 <TrendingUp className="h-4 w-4 text-[#8B5CF6]" />
               </div>
               <p className="mt-2 font-mono text-xl font-bold text-[#FAFAFA] tabular-nums">
-                <AnimatedMetricValue value={totalRevenue} suffix=" ₫" />
+                <AnimatedMetricValue value={totalRevenue} suffix={"\u00A0₫"} />
               </p>
               <p className="mt-1 text-[11px] text-zinc-400 tabular-nums">
                 Lợi nhuận ròng: {netProfit.toLocaleString("vi-VN")} ₫
@@ -652,7 +653,7 @@ async function AdminDashboardContent({
                 <Wallet className="h-4 w-4 text-indigo-400" />
               </div>
               <p className="mt-2 font-mono text-xl font-bold text-[#FAFAFA] tabular-nums">
-                <AnimatedMetricValue value={totalDepositsPaid} suffix=" ₫" />
+                <AnimatedMetricValue value={totalDepositsPaid} suffix={"\u00A0₫"} />
               </p>
               <p className="mt-1 text-[11px] text-amber-300 tabular-nums">
                 Chờ nạp: {pendingDepositsCount} · Chờ rút: {pendingWithdrawalsCount}

@@ -108,7 +108,7 @@ export function AdminDialog({
             onClick={onClose}
             disabled={disableBackdropClose}
             aria-label="Đóng hộp thoại"
-            className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-white/10 bg-zinc-900 text-zinc-400 hover:bg-zinc-800 hover:text-zinc-100 disabled:opacity-40"
+            className="inline-flex min-h-10 min-w-10 shrink-0 items-center justify-center rounded-lg border border-white/10 bg-zinc-900 text-zinc-400 hover:bg-zinc-800 hover:text-zinc-100 disabled:opacity-40"
           >
             <X className="h-4 w-4" />
           </button>

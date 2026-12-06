@@ -18,7 +18,7 @@ import {
 } from "lucide-react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import { useState, useTransition } from "react";
+import { useEffect, useRef, useState, useTransition } from "react";
 import { logoutAction } from "@/app/(auth)/actions";
 import type { StaffPermissionKey, UserRole } from "@/lib/supabase/types";
 import { cn } from "@/lib/utils/cn";
@@ -114,6 +114,39 @@ export function AdminNav({
   const [isPending, startTransition] = useTransition();
   const [optimisticHref, setOptimisticHref] = useState<string | null>(null);
   const [mobileOpen, setMobileOpen] = useState(false);
+  const [prevPathname, setPrevPathname] = useState(pathname);
+  const mobileHeaderRef = useRef<HTMLElement | null>(null);
+
+  if (prevPathname !== pathname) {
+    setPrevPathname(pathname);
+    if (mobileOpen) {
+      setMobileOpen(false);
+    }
+  }
+
+  useEffect(() => {
+    if (!mobileOpen) return;
+
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key === "Escape") {
+        setMobileOpen(false);
+      }
+    };
+
+    const handlePointerDown = (event: PointerEvent | MouseEvent) => {
+      const headerEl = mobileHeaderRef.current;
+      if (headerEl && event.target instanceof Node && !headerEl.contains(event.target)) {
+        setMobileOpen(false);
+      }
+    };
+
+    window.addEventListener("keydown", handleKeyDown);
+    document.addEventListener("pointerdown", handlePointerDown);
+    return () => {
+      window.removeEventListener("keydown", handleKeyDown);
+      document.removeEventListener("pointerdown", handlePointerDown);
+    };
+  }, [mobileOpen]);
 
   const effectivePath = isPending && optimisticHref ? optimisticHref : pathname;
   const orderCount = Math.max(0, pendingCounts?.orders ?? 0);
@@ -289,7 +322,10 @@ export function AdminNav({
       </aside>
 
       {/* Mobile Top Header & Collapsible Drawer */}
-      <header className="sticky top-0 z-30 border-b border-white/[0.08] bg-[#0C0C10]/95 backdrop-blur-md lg:hidden">
+      <header
+        ref={mobileHeaderRef}
+        className="sticky top-0 z-30 border-b border-white/[0.08] bg-[#0C0C10]/95 backdrop-blur-md lg:hidden"
+      >
         <div className="flex h-14 items-center justify-between gap-3 px-4">
           <div className="flex items-center gap-2.5">
             <button
@@ -298,7 +334,7 @@ export function AdminNav({
               aria-expanded={mobileOpen}
               aria-controls="admin-mobile-drawer"
               aria-label={mobileOpen ? "Đóng menu quản trị" : "Mở menu quản trị"}
-              className="relative inline-flex h-9 w-9 items-center justify-center rounded-lg border border-white/[0.08] bg-[#121217] text-zinc-200"
+              className="relative inline-flex min-h-10 min-w-10 items-center justify-center rounded-lg border border-white/[0.08] bg-[#121217] text-zinc-200"
             >
               {mobileOpen ? (
                 <X className="h-4 w-4" aria-hidden="true" />
@@ -321,7 +357,7 @@ export function AdminNav({
 
           <Link
             href="/store"
-            className="inline-flex h-8 items-center gap-1 rounded-lg border border-white/[0.08] bg-[#121217] px-2.5 text-xs font-medium text-zinc-200"
+            className="inline-flex min-h-10 min-w-10 items-center justify-center gap-1 rounded-lg border border-white/[0.08] bg-[#121217] px-3 text-xs font-medium text-zinc-200"
           >
             <ArrowLeft className="h-3.5 w-3.5 text-[#8B5CF6]" aria-hidden="true" />
             <span>Cửa hàng</span>
@@ -331,7 +367,7 @@ export function AdminNav({
         {mobileOpen && (
           <div
             id="admin-mobile-drawer"
-            className="border-t border-white/[0.08] bg-[#0C0C10]"
+            className="max-h-[calc(100dvh-3.5rem)] overflow-y-auto overscroll-contain border-t border-white/[0.08] bg-[#0C0C10]"
           >
             {renderNavItems()}
             {renderFooter()}

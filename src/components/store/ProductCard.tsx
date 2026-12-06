@@ -442,7 +442,7 @@ export function ProductCard({
           )}
         </div>
 
-        <div className="flex items-center justify-between gap-2 border-t border-white/[0.06] pt-3">
+        <div className="flex flex-wrap items-center justify-between gap-2 border-t border-white/[0.06] pt-3">
           <div className="min-w-0">
             {isFreeMode ? (
               <>
@@ -500,7 +500,7 @@ export function ProductCard({
 
             <Link
               href={`/store/${product.slug}`}
-              className={`inline-flex h-9 shrink-0 items-center justify-center gap-1.5 whitespace-nowrap rounded-lg px-3.5 text-xs font-semibold transition hover:brightness-110 active:scale-[0.98] ${
+              className={`inline-flex h-11 shrink-0 items-center justify-center gap-1.5 whitespace-nowrap rounded-lg px-3 text-xs font-semibold transition hover:brightness-110 active:scale-[0.98] sm:h-9 sm:px-3.5 ${
                 isMaintenance
                   ? "border border-white/10 bg-white/5 text-slate-300"
                   : isFreeMode

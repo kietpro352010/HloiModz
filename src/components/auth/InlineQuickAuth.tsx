@@ -102,9 +102,9 @@ export function InlineQuickAuth({
             setErrorMsg(null);
             setStatusMsg(null);
           }}
-          className={`flex items-center justify-center gap-1.5 rounded-md py-1.5 text-xs font-semibold transition ${
+          className={`flex min-h-10 items-center justify-center gap-1.5 rounded-md py-2 text-xs font-semibold transition ${
             tab === "login"
-              ? "bg-[var(--accent-primary)] text-white"
+              ? "bg-[var(--accent-solid,#7C3AED)] text-white"
               : "text-slate-300 hover:text-white"
           }`}
         >
@@ -122,9 +122,9 @@ export function InlineQuickAuth({
             setErrorMsg(null);
             setStatusMsg(null);
           }}
-          className={`flex items-center justify-center gap-1.5 rounded-md py-1.5 text-xs font-semibold transition ${
+          className={`flex min-h-10 items-center justify-center gap-1.5 rounded-md py-2 text-xs font-semibold transition ${
             tab === "register"
-              ? "bg-[var(--accent-primary)] text-white"
+              ? "bg-[var(--accent-solid,#7C3AED)] text-white"
               : "text-slate-300 hover:text-white"
           }`}
         >
@@ -143,6 +143,10 @@ export function InlineQuickAuth({
             required
             minLength={3}
             maxLength={32}
+            autoComplete="username"
+            autoCorrect="off"
+            autoCapitalize="none"
+            spellCheck={false}
             value={username}
             onChange={(e) => setUsername(e.target.value)}
             placeholder="vd: gamer_hloi"
@@ -159,6 +163,7 @@ export function InlineQuickAuth({
             type="password"
             required
             minLength={tab === "register" ? 7 : 6}
+            autoComplete={tab === "register" ? "new-password" : "current-password"}
             value={password}
             onChange={(e) => setPassword(e.target.value)}
             placeholder={
@@ -180,6 +185,7 @@ export function InlineQuickAuth({
               type="password"
               required
               minLength={7}
+              autoComplete="new-password"
               value={confirmPassword}
               onChange={(e) => setConfirmPassword(e.target.value)}
               placeholder="Xác nhận mật khẩu..."
@@ -212,7 +218,7 @@ export function InlineQuickAuth({
         <button
           type="submit"
           disabled={isPending}
-          className="inline-flex min-h-10 w-full items-center justify-center gap-2 rounded-lg bg-[var(--accent-primary)] px-4 py-2 text-xs font-semibold text-white transition hover:brightness-110 disabled:opacity-50"
+          className="inline-flex min-h-10 w-full items-center justify-center gap-2 rounded-lg bg-[var(--accent-solid,#7C3AED)] px-4 py-2 text-xs font-semibold text-white transition hover:brightness-110 disabled:opacity-50"
         >
           {isPending ? (
             <>

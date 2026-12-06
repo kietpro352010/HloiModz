@@ -1,3 +1,5 @@
+import { isSafePublicMediaUrl } from "@/lib/utils/public-media-url";
+
 export interface DeliveredFileItem {
   url: string;
   name: string;
@@ -22,37 +24,18 @@ export const MAX_DELIVERY_TEXT_CHARS = 3000;
 const MARKER_PREFIX = "[[HLOI_ATTACHMENTS_V1:";
 const MARKER_SUFFIX = "]]";
 const MARKER_REGEX = /\n?\[\[HLOI_ATTACHMENTS_V1:(\{[\s\S]*?\})\]\]\s*$/;
-const FILE_LINE_REGEX = /^\[FILE:([^\]]+)\]\((https:\/\/[^\s)]+|http:\/\/(?:127\.0\.0\.1|localhost):54321\/[^\s)]+|\/[^\s)]+)\)$/i;
+const FILE_LINE_REGEX = /^\[FILE:([^\]]+)\]\((https:\/\/[^\s)]+|http:\/\/(?:127\.0\.0\.1|localhost)(?::\d{1,5})?\/[^\s)]+|\/[^\s)]+)\)$/i;
 const IMAGE_URL_EXT_REGEX = /\.(png|jpe?g|webp|gif)(?:[?#].*)?$/i;
 const FILE_URL_EXT_REGEX = /\.(zip|rar|7z|pdf|txt|csv|json|cfg|ini|lua|apk|ipa|exe|dll|bin)(?:[?#].*)?$/i;
 
 /**
- * Validates that a delivery asset URL uses HTTPS or a safe root-relative path
- * (blocks external `http://` Mixed Content; allows local Supabase `:54321` only in non-production).
+ * Validates that a delivery asset URL uses HTTPS, a safe root-relative path, or
+ * a trusted loopback Supabase Storage origin (`isSafePublicMediaUrl`).
  */
 export function isSafeDeliveryAssetUrl(
   raw: string | null | undefined
 ): raw is string {
-  if (!raw) return false;
-  const trimmed = raw.trim();
-  if (!trimmed || /[\u0000-\u001F\u007F\\]/.test(trimmed)) return false;
-  if (trimmed.startsWith("/") && !trimmed.startsWith("//")) return true;
-  try {
-    const parsed = new URL(trimmed);
-    if (parsed.username || parsed.password) return false;
-    if (parsed.protocol === "https:") return true;
-    if (
-      process.env.NODE_ENV !== "production" &&
-      parsed.protocol === "http:" &&
-      (parsed.hostname === "127.0.0.1" || parsed.hostname === "localhost") &&
-      parsed.port === "54321"
-    ) {
-      return true;
-    }
-    return false;
-  } catch {
-    return false;
-  }
+  return isSafePublicMediaUrl(raw);
 }
 
 export function extractFileNameFromUrl(url: string): string {

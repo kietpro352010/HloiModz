@@ -14,6 +14,7 @@ import {
 import Image from "next/image";
 import Link from "next/link";
 import { usePaletteAuth } from "@/components/shared/CommandPalette";
+import { isSafePublicMediaUrl } from "@/lib/utils/public-media-url";
 
 export interface StoreFooterProps {
   storeName: string;
@@ -49,14 +50,7 @@ function isSafeExternalLink(href: string | undefined): href is string {
 }
 
 function isSafeLogoUrl(url: string | null | undefined): url is string {
-  if (!url) return false;
-  if (url.startsWith("/") && !url.startsWith("//")) return true;
-  try {
-    const u = new URL(url);
-    return u.protocol === "https:";
-  } catch {
-    return false;
-  }
+  return Boolean(url && isSafePublicMediaUrl(url));
 }
 
 function isTechnicalDocFooterLink(href: string): boolean {

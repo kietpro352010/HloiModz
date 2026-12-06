@@ -14,6 +14,7 @@ import {
 } from "lucide-react";
 import { usePathname } from "next/navigation";
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
+import { isSafePublicMediaUrl } from "@/lib/utils/public-media-url";
 
 export const MUSIC_PREFS_STORAGE_KEY = "hloi_music_prefs_v1";
 export const PAUSE_OTHER_AUDIO_EVENT = "hloi:pause-other-audio";
@@ -54,14 +55,21 @@ export function clampVolume(volume: number): number {
   return Math.min(1, Math.max(0, Number(volume.toFixed(2))));
 }
 
+function getDefaultMinimizedForViewport(): boolean {
+  if (typeof window === "undefined") return false;
+  return window.innerWidth > 0 && window.innerWidth < 640;
+}
+
 export function readMusicPrefs(
   defaultEnabled: boolean,
   trackCount: number
 ): MusicPrefs {
+  const defaultMin = getDefaultMinimizedForViewport();
   const fallback: MusicPrefs = {
     enabled: defaultEnabled,
     volume: 0.5,
     trackIndex: 0,
+    ...(defaultMin ? { minimized: true } : {}),
   };
 
   if (typeof window === "undefined" || !window.localStorage) {
@@ -72,6 +80,8 @@ export function readMusicPrefs(
     const raw = window.localStorage.getItem(MUSIC_PREFS_STORAGE_KEY);
     if (!raw) return fallback;
     const parsed = JSON.parse(raw) as Partial<MusicPrefs>;
+    const resolvedMin =
+      typeof parsed.minimized === "boolean" ? parsed.minimized : defaultMin;
     return {
       enabled: typeof parsed.enabled === "boolean" ? parsed.enabled : defaultEnabled,
       volume: typeof parsed.volume === "number" ? clampVolume(parsed.volume) : 0.5,
@@ -79,7 +89,7 @@ export function readMusicPrefs(
         typeof parsed.trackIndex === "number"
           ? clampTrackIndex(parsed.trackIndex, trackCount)
           : 0,
-      ...(parsed.minimized === true ? { minimized: true } : {}),
+      ...(resolvedMin ? { minimized: true } : typeof parsed.minimized === "boolean" ? { minimized: false } : {}),
     };
   } catch {
     return fallback;
@@ -95,7 +105,9 @@ export function writeMusicPrefs(prefs: MusicPrefs): void {
       enabled: prefs.enabled,
       volume: prefs.volume,
       trackIndex: prefs.trackIndex,
-      ...(prefs.minimized === true ? { minimized: true } : {}),
+      ...(typeof prefs.minimized === "boolean"
+        ? { minimized: prefs.minimized }
+        : {}),
     };
     window.localStorage.setItem(MUSIC_PREFS_STORAGE_KEY, JSON.stringify(normalized));
   } catch {
@@ -104,14 +116,7 @@ export function writeMusicPrefs(prefs: MusicPrefs): void {
 }
 
 export function isSafeAudioUrl(url: string): boolean {
-  if (!url) return false;
-  if (url.startsWith("/") && !url.startsWith("//")) return true;
-  try {
-    const parsed = new URL(url);
-    return parsed.protocol === "https:";
-  } catch {
-    return false;
-  }
+  return isSafePublicMediaUrl(url);
 }
 
 export function resolveAudioSrc(
@@ -150,16 +155,20 @@ function subscribeMusicStorage(onStoreChange: () => void): () => void {
 }
 
 function getSerializedPrefsSnapshot(defaultEnabled: boolean): string {
+  const defaultMin = getDefaultMinimizedForViewport();
+  const fallbackJson = JSON.stringify({
+    enabled: defaultEnabled,
+    volume: 0.5,
+    trackIndex: 0,
+    ...(defaultMin ? { minimized: true } : {}),
+  });
   if (typeof window === "undefined" || !window.localStorage) {
-    return JSON.stringify({ enabled: defaultEnabled, volume: 0.5, trackIndex: 0 });
+    return fallbackJson;
   }
   try {
-    return (
-      window.localStorage.getItem(MUSIC_PREFS_STORAGE_KEY) ??
-      JSON.stringify({ enabled: defaultEnabled, volume: 0.5, trackIndex: 0 })
-    );
+    return window.localStorage.getItem(MUSIC_PREFS_STORAGE_KEY) ?? fallbackJson;
   } catch {
-    return JSON.stringify({ enabled: defaultEnabled, volume: 0.5, trackIndex: 0 });
+    return fallbackJson;
   }
 }
 
@@ -168,8 +177,11 @@ function parseSerializedPrefs(
   defaultEnabled: boolean,
   trackCount: number
 ): MusicPrefs {
+  const defaultMin = getDefaultMinimizedForViewport();
   try {
     const parsed = JSON.parse(raw) as Partial<MusicPrefs>;
+    const resolvedMin =
+      typeof parsed.minimized === "boolean" ? parsed.minimized : defaultMin;
     return {
       enabled: typeof parsed.enabled === "boolean" ? parsed.enabled : defaultEnabled,
       volume: typeof parsed.volume === "number" ? clampVolume(parsed.volume) : 0.5,
@@ -177,10 +189,15 @@ function parseSerializedPrefs(
         typeof parsed.trackIndex === "number"
           ? clampTrackIndex(parsed.trackIndex, trackCount)
           : 0,
-      ...(parsed.minimized === true ? { minimized: true } : {}),
+      ...(resolvedMin ? { minimized: true } : {}),
     };
   } catch {
-    return { enabled: defaultEnabled, volume: 0.5, trackIndex: 0 };
+    return {
+      enabled: defaultEnabled,
+      volume: 0.5,
+      trackIndex: 0,
+      ...(defaultMin ? { minimized: true } : {}),
+    };
   }
 }
 
@@ -218,15 +235,12 @@ export function MusicWidget({ tracks, settingsEnabled }: MusicWidgetProps) {
 
   const setMinimizedPersisted = useCallback(
     (nextMinimized: boolean) => {
-      updatePrefs((prev) => {
-        const next: MusicPrefs = {
-          enabled: prev.enabled,
-          volume: prev.volume,
-          trackIndex: prev.trackIndex,
-          ...(nextMinimized ? { minimized: true } : {}),
-        };
-        return next;
-      });
+      updatePrefs((prev) => ({
+        enabled: prev.enabled,
+        volume: prev.volume,
+        trackIndex: prev.trackIndex,
+        minimized: nextMinimized,
+      }));
     },
     [updatePrefs]
   );

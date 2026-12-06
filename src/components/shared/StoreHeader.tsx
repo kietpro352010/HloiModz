@@ -23,7 +23,7 @@ import { motion } from "motion/react";
 import Image from "next/image";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { useEffect, useState, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import {
   GlidingPillIndicator,
   MOTION_SPRINGS,
@@ -32,6 +32,7 @@ import { AccountDropdownMenu } from "@/components/shared/AccountDropdownMenu";
 import { usePaletteAuth } from "@/components/shared/CommandPalette";
 import { useCartItemCount } from "@/lib/store/cart";
 import { useSavedProducts } from "@/lib/store/wishlist";
+import { isSafePublicMediaUrl } from "@/lib/utils/public-media-url";
 
 export interface StoreHeaderProps {
   storeName: string;
@@ -76,14 +77,7 @@ function isExternalNavHref(href: string): boolean {
 }
 
 function isSafeLogoUrl(url: string | null | undefined): url is string {
-  if (!url) return false;
-  if (url.startsWith("/") && !url.startsWith("//")) return true;
-  try {
-    const parsed = new URL(url);
-    return parsed.protocol === "https:";
-  } catch {
-    return false;
-  }
+  return Boolean(url && isSafePublicMediaUrl(url));
 }
 
 export function StoreHeader({
@@ -100,11 +94,50 @@ export function StoreHeader({
   mobileAuthSlot,
   logoutAction,
 }: StoreHeaderProps) {
-  const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const pathname = usePathname();
+  const currentPathKey = pathname ?? "";
+  const [openOnPathKey, setOpenOnPathKey] = useState<string | null>(null);
+  const mobileMenuOpen =
+    openOnPathKey !== null && openOnPathKey === currentPathKey;
+  const setMobileMenuOpen = (next: boolean | ((prev: boolean) => boolean)) => {
+    const resolved =
+      typeof next === "function" ? next(mobileMenuOpen) : next;
+    setOpenOnPathKey(resolved ? currentPathKey : null);
+  };
+  const headerRef = useRef<HTMLElement | null>(null);
+  const mobileMenuButtonRef = useRef<HTMLButtonElement | null>(null);
   const [scrolled, setScrolled] = useState(false);
   const reduceMotion = useShouldReduceMotion();
-  const pathname = usePathname();
   const syncedAuth = usePaletteAuth();
+
+  useEffect(() => {
+    if (!mobileMenuOpen) return;
+
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key === "Escape") {
+        event.preventDefault();
+        setOpenOnPathKey(null);
+        mobileMenuButtonRef.current?.focus();
+      }
+    };
+
+    const handlePointerDown = (event: PointerEvent) => {
+      if (
+        headerRef.current &&
+        event.target instanceof Node &&
+        !headerRef.current.contains(event.target)
+      ) {
+        setOpenOnPathKey(null);
+      }
+    };
+
+    document.addEventListener("keydown", handleKeyDown);
+    document.addEventListener("pointerdown", handlePointerDown);
+    return () => {
+      document.removeEventListener("keydown", handleKeyDown);
+      document.removeEventListener("pointerdown", handlePointerDown);
+    };
+  }, [mobileMenuOpen]);
 
   useEffect(() => {
     const updateScrolled = () => {
@@ -149,6 +182,7 @@ export function StoreHeader({
 
   return (
     <header
+      ref={headerRef}
       data-scrolled={scrolled ? "true" : undefined}
       className={`sticky top-0 z-50 border-b transition-[background-color,border-color,box-shadow,backdrop-filter] duration-200 print:hidden ${
         scrolled
@@ -351,6 +385,7 @@ export function StoreHeader({
           )}
 
           <button
+            ref={mobileMenuButtonRef}
             type="button"
             aria-expanded={mobileMenuOpen}
             aria-controls="store-mobile-nav"

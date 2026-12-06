@@ -21,6 +21,7 @@ import {
 } from "react";
 import { PAUSE_OTHER_AUDIO_EVENT } from "@/components/store/MusicWidget";
 import { isSupabaseStorageUrl } from "@/lib/utils/product-media";
+import { isSafePublicMediaUrl } from "@/lib/utils/public-media-url";
 import {
   isCharacterSlotActive,
   type CharacterSlot,
@@ -134,14 +135,7 @@ export function getActiveShowcaseEntries(slots: HeroShowcaseProps["slots"]) {
 }
 
 export function isSafeSlotImageUrl(url: string | null | undefined): url is string {
-  if (!url) return false;
-  if (url.startsWith("/") && !url.startsWith("//")) return true;
-  try {
-    const parsed = new URL(url);
-    return parsed.protocol === "https:";
-  } catch {
-    return false;
-  }
+  return Boolean(url && isSafePublicMediaUrl(url));
 }
 
 function subscribeDesktopViewport(onStoreChange: () => void): () => void {

@@ -137,6 +137,31 @@ export async function POST(request: NextRequest) {
   const results: WebhookProcessItemResult[] = [];
   let creditedCount = 0;
 
+  // Batch-deduplicate already-credited bank reference IDs in a single query (N+1 -> 1)
+  const candidateBankRefs = Array.from(
+    new Set(
+      events
+        .filter((e) => e.codes.length > 0 && Boolean(e.bankRef))
+        .map((e) => e.bankRef)
+    )
+  );
+  const paidDepositIdByBankRef = new Map<string, string>();
+  if (candidateBankRefs.length > 0) {
+    const { data: existingPaidRefs } = await admin
+      .from("deposits")
+      .select("id, zp_trans_id")
+      .eq("provider", "manual_bank")
+      .eq("status", "paid")
+      .in("zp_trans_id", candidateBankRefs)
+      .limit(candidateBankRefs.length);
+
+    for (const row of existingPaidRefs ?? []) {
+      if (typeof row.zp_trans_id === "string" && row.zp_trans_id) {
+        paidDepositIdByBankRef.set(row.zp_trans_id, row.id);
+      }
+    }
+  }
+
   for (const event of events) {
     if (event.codes.length === 0) {
       await recordUnmatchedTransferAndAlert(admin, event, "no_transfer_code");
@@ -150,24 +175,15 @@ export async function POST(request: NextRequest) {
       continue;
     }
 
-    // Deduplicate against already-credited bank reference IDs first
-    const { data: existingRefRow } = await admin
-      .from("deposits")
-      .select("id")
-      .eq("provider", "manual_bank")
-      .eq("status", "paid")
-      .eq("zp_trans_id", event.bankRef)
-      .limit(1)
-      .maybeSingle();
-
-    if (existingRefRow) {
+    const existingPaidDepositId = paidDepositIdByBankRef.get(event.bankRef);
+    if (existingPaidDepositId) {
       results.push({
         bankRef: event.bankRef,
         provider: event.provider,
         amount: event.amount,
         codes: event.codes,
         outcome: "duplicate_bank_ref",
-        depositId: existingRefRow.id,
+        depositId: existingPaidDepositId,
       });
       continue;
     }
@@ -368,6 +384,10 @@ export async function POST(request: NextRequest) {
           }
         );
       });
+    }
+
+    if (event.bankRef) {
+      paidDepositIdByBankRef.set(event.bankRef, pendingDeposit.id);
     }
 
     results.push({

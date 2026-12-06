@@ -27,6 +27,7 @@ import {
   MOTION_SPRINGS,
   TactileCopyIcon,
 } from "@/components/motion/MotionPrimitives";
+import { isSafePublicMediaUrl } from "@/lib/utils/public-media-url";
 
 type PreviewTabKey = "topup" | "delivery" | "invoice";
 
@@ -69,14 +70,7 @@ function sanitizeLoopMediaUrl(
 ): string {
   if (!candidate) return fallback;
   const trimmed = candidate.trim();
-  if (!trimmed) return fallback;
-  if (trimmed.startsWith("/") && !trimmed.startsWith("//")) return trimmed;
-  try {
-    const parsed = new URL(trimmed);
-    return parsed.protocol === "https:" ? trimmed : fallback;
-  } catch {
-    return fallback;
-  }
+  return isSafePublicMediaUrl(trimmed) ? trimmed : fallback;
 }
 
 function subscribeReducedMotion(onStoreChange: () => void): () => void {

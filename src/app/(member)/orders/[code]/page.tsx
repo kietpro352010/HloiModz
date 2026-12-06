@@ -229,7 +229,7 @@ async function OrderDetailContent({
   };
 
   return (
-    <div className="print:max-w-none print:p-0">
+    <div className="min-w-0 max-w-full overflow-x-clip [&_.flex]:flex-wrap print:max-w-none print:overflow-visible print:p-0">
       <OrderInvoiceClient
         order={safeOrder}
         buyerEmail={

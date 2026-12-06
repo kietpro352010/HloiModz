@@ -59,7 +59,12 @@ import {
 } from "@/components/store/SaveProductButton";
 import { getOptionalAuthContextFast } from "@/lib/auth/optional-auth";
 import { getProductDetailBySlug } from "@/lib/catalog/store-catalog";
-import { buildAbsoluteUrl, serializeJsonLd } from "@/lib/seo/site-url";
+import {
+  buildAbsoluteUrlForBase,
+  resolveRuntimeSiteBaseUrl,
+  serializeJsonLd,
+} from "@/lib/seo/site-url";
+import { getSiteSettings } from "@/lib/settings/site-settings";
 import { tryCreateClient } from "@/lib/supabase/server";
 import {
   parseServiceFields,
@@ -73,7 +78,11 @@ export async function generateMetadata({
   params: Promise<{ slug: string }>;
 }): Promise<Metadata> {
   const { slug } = await params;
-  const snapshot = await getProductDetailBySlug(slug);
+  const [snapshot, baseUrl, settings] = await Promise.all([
+    getProductDetailBySlug(slug),
+    resolveRuntimeSiteBaseUrl(),
+    getSiteSettings(),
+  ]);
   if (!snapshot.product) {
     return {
       title: "Không tìm thấy sản phẩm",
@@ -90,28 +99,31 @@ export async function generateMetadata({
   const title = product.name;
   const description =
     product.short_description?.trim() ||
-    `Mua ${product.name} — bàn giao nhanh, bảo hành minh bạch tại HLoi Mods.`;
+    `Mua ${product.name} — bàn giao nhanh, bảo hành minh bạch tại ${settings.store_name}.`;
   const rawThumb = isSafeProductImageUrl(product.thumbnail_url)
     ? product.thumbnail_url.trim()
     : null;
   const ogImageUrl = rawThumb
     ? rawThumb.startsWith("/")
-      ? buildAbsoluteUrl(rawThumb)
+      ? buildAbsoluteUrlForBase(baseUrl, rawThumb)
       : rawThumb
-    : buildAbsoluteUrl("/opengraph-image");
+    : buildAbsoluteUrlForBase(baseUrl, "/opengraph-image");
   const canonicalPath = `/store/${encodeURIComponent(product.slug)}`;
+  const canonicalUrl = buildAbsoluteUrlForBase(baseUrl, canonicalPath);
 
   return {
     title,
     description,
     alternates: {
-      canonical: canonicalPath,
+      canonical: canonicalUrl,
     },
     openGraph: {
       type: "website",
+      siteName: settings.store_name,
+      locale: "vi_VN",
       title,
       description,
-      url: canonicalPath,
+      url: canonicalUrl,
       images: [{ url: ogImageUrl, alt: product.name }],
     },
     twitter: {
@@ -150,9 +162,10 @@ async function ProductDetailContent({
   await connection();
   const { slug } = await paramsPromise;
 
-  const [snapshot, ctx] = await Promise.all([
+  const [snapshot, ctx, baseUrl] = await Promise.all([
     getProductDetailBySlug(slug),
     getOptionalAuthContextFast(),
+    resolveRuntimeSiteBaseUrl(),
   ]);
 
   if (!snapshot.configured) {
@@ -237,7 +250,9 @@ async function ProductDetailContent({
 
   const gallery = parseGalleryUrls(product.gallery_urls, product.thumbnail_url).slice(0, 8);
   const absoluteGallery = gallery.map((itemUrl) =>
-    itemUrl.startsWith("/") ? buildAbsoluteUrl(itemUrl) : itemUrl
+    itemUrl.startsWith("/")
+      ? buildAbsoluteUrlForBase(baseUrl, itemUrl)
+      : itemUrl
   );
   const buyerSpecs = resolveBuyerProductSpecs(product);
   const finiteStock = getRemainingStockLimit(product);
@@ -268,7 +283,8 @@ async function ProductDetailContent({
         publicDownloadUrl.startsWith("http://"))
   );
 
-  const canonicalProductUrl = buildAbsoluteUrl(
+  const canonicalProductUrl = buildAbsoluteUrlForBase(
+    baseUrl,
     `/store/${encodeURIComponent(product.slug)}`
   );
   const baseShippingAndReturn = {
@@ -287,7 +303,7 @@ async function ProductDetailContent({
     hasMerchantReturnPolicy: {
       "@type": "MerchantReturnPolicy",
       applicableCountry: "VN",
-      merchantReturnLink: buildAbsoluteUrl("/refund-policy"),
+      merchantReturnLink: buildAbsoluteUrlForBase(baseUrl, "/refund-policy"),
     },
   };
 
@@ -323,7 +339,10 @@ async function ProductDetailContent({
           offers: variantSiblings.map((sib, idx) => ({
             "@type": "Offer",
             name: sib.variant_label.trim() || sib.name,
-            url: buildAbsoluteUrl(`/store/${encodeURIComponent(sib.slug)}`),
+            url: buildAbsoluteUrlForBase(
+              baseUrl,
+              `/store/${encodeURIComponent(sib.slug)}`
+            ),
             priceCurrency: "VND",
             price: siblingEffectivePrices[idx] ?? sib.price,
             availability: sib.in_stock
@@ -394,13 +413,13 @@ async function ProductDetailContent({
         "@type": "ListItem",
         position: 1,
         name: "Trang chủ",
-        item: buildAbsoluteUrl("/"),
+        item: buildAbsoluteUrlForBase(baseUrl, "/"),
       },
       {
         "@type": "ListItem",
         position: 2,
         name: "Cửa hàng",
-        item: buildAbsoluteUrl("/store"),
+        item: buildAbsoluteUrlForBase(baseUrl, "/store"),
       },
       ...(category
         ? [
@@ -408,7 +427,8 @@ async function ProductDetailContent({
               "@type": "ListItem",
               position: 3,
               name: category.name,
-              item: buildAbsoluteUrl(
+              item: buildAbsoluteUrlForBase(
+                baseUrl,
                 `/store?category=${encodeURIComponent(category.slug)}`
               ),
             },
@@ -433,7 +453,10 @@ async function ProductDetailContent({
           itemListElement: snapshot.relatedProducts.map((rel, index) => ({
             "@type": "ListItem",
             position: index + 1,
-            url: buildAbsoluteUrl(`/store/${encodeURIComponent(rel.slug)}`),
+            url: buildAbsoluteUrlForBase(
+              baseUrl,
+              `/store/${encodeURIComponent(rel.slug)}`
+            ),
             name: rel.name,
           })),
         }
@@ -474,6 +497,7 @@ async function ProductDetailContent({
 
       <div className="flex flex-wrap items-center justify-between gap-3 text-xs text-slate-400">
         <BreadcrumbNav
+          baseUrl={baseUrl}
           items={[
             { label: "Trang chủ", href: "/" },
             { label: "Cửa hàng", href: "/store" },
@@ -774,7 +798,7 @@ async function ProductDetailContent({
 
                   <Link
                     href="/support"
-                    className="inline-flex items-center gap-1 text-[11px] font-medium text-[var(--accent-primary)] hover:underline"
+                    className="inline-flex min-h-9 items-center gap-1 text-[11px] font-medium text-[var(--accent-text)] hover:underline"
                   >
                     <ShieldCheck className="h-3.5 w-3.5" aria-hidden="true" />
                     <span>Cần hỗ trợ?</span>

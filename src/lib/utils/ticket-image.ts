@@ -81,6 +81,8 @@ function hasSafeTicketStoragePath(pathname: string): boolean {
   }
 
   if (
+    decoded.includes("%") ||
+    decoded.includes("//") ||
     decoded.includes("\\") ||
     decoded.includes("..") ||
     /[\u0000-\u001F\u007F]/.test(decoded)
@@ -97,10 +99,9 @@ function hasSafeTicketStoragePath(pathname: string): boolean {
 /**
  * Returns true ONLY when an attachment URL points to THIS shop's configured
  * `NEXT_PUBLIC_SUPABASE_URL` origin under `public-media/tickets/*` (legacy)
- * or `private-vault/tickets/*` (signed URLs), or local dev Supabase `:54321`
- * in non-production environments.
- * Rejects foreign `*.supabase.co` projects (prevents Admin IP/Referer leaks)
- * and root-relative `/...` paths (prevents same-origin GET triggers).
+ * or `private-vault/tickets/*` (signed URLs), or local dev Supabase `:54321`.
+ * Rejects foreign `*.supabase.co` projects (prevents Admin IP/Referer leaks),
+ * external cleartext `http://`, and root-relative `/...` paths.
  */
 export function isTrustedTicketStorageUrl(
   rawUrl: string | null | undefined,
@@ -123,6 +124,12 @@ export function isTrustedTicketStorageUrl(
     return false;
   }
 
+  const host = parsed.hostname.toLowerCase();
+  const isLoopback = host === "127.0.0.1" || host === "localhost";
+  if (parsed.protocol !== "https:" && !(parsed.protocol === "http:" && isLoopback)) {
+    return false;
+  }
+
   if (!hasSafeTicketStoragePath(parsed.pathname)) {
     return false;
   }
@@ -134,15 +141,12 @@ export function isTrustedTicketStorageUrl(
     }
   }
 
-  if (process.env.NODE_ENV !== "production") {
-    const host = parsed.hostname.toLowerCase();
-    if (
-      (parsed.protocol === "http:" || parsed.protocol === "https:") &&
-      (host === "127.0.0.1" || host === "localhost") &&
-      parsed.port === "54321"
-    ) {
-      return true;
-    }
+  if (
+    process.env.NODE_ENV !== "production" &&
+    isLoopback &&
+    parsed.port === "54321"
+  ) {
+    return true;
   }
 
   return false;

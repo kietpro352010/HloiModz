@@ -1,4 +1,5 @@
-import { z } from "zod";
+import { isSafePublicMediaUrl } from "@/lib/utils/public-media-url";
+import { z } from "@/lib/validation/zod-config";
 import {
   STAFF_PERMISSION_KEYS,
   type StaffPermissionKey,
@@ -52,9 +53,9 @@ export const ALLOWED_MUSIC_AUDIO_MIME_TYPES = [
 ] as const;
 
 export const STAFF_PERMISSION_LABELS: Record<StaffPermissionKey, string> = {
-  manage_products: "Quản lý sản phẩm & danh mục",
+  manage_products: "Quản lý sản phẩm & Mã giảm giá",
   manage_keys: "Quản lý kho License Key",
-  manage_orders: "Quản lý & hoàn tiền đơn hàng",
+  manage_orders: "Quản lý đơn hàng & Ticket hỗ trợ",
   manage_users: "Quản lý thành viên & khóa tài khoản",
   manage_deposits: "Quản lý nạp ví & đối soát VietQR",
   manage_reviews: "Kiểm duyệt đánh giá",
@@ -64,18 +65,7 @@ export const STAFF_PERMISSION_LABELS: Record<StaffPermissionKey, string> = {
 };
 
 function isSafeNonEmptyMediaUrl(value: string): boolean {
-  const trimmed = value.trim();
-  if (!trimmed) return false;
-  if (/[\u0000-\u001F\u007F\\]/.test(trimmed)) return false;
-  if (trimmed.startsWith("/")) {
-    return !trimmed.startsWith("//");
-  }
-  try {
-    const parsed = new URL(trimmed);
-    return parsed.protocol === "https:";
-  } catch {
-    return false;
-  }
+  return isSafePublicMediaUrl(value);
 }
 
 export const SafeRequiredMediaUrlSchema = z

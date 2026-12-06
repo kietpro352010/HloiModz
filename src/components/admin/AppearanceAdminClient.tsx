@@ -40,6 +40,7 @@ import { AdminFeedbackBanner } from "@/components/admin/AdminFeedbackBanner";
 import type { MusicTrack } from "@/lib/supabase/types";
 import { getPublicSupabaseEnv } from "@/lib/supabase/url";
 import { optimizeImageForUpload } from "@/lib/utils/client-image";
+import { isSafePublicMediaUrl } from "@/lib/utils/public-media-url";
 import {
   validateHeroMediaFile,
   validateMusicAudioFile,
@@ -200,15 +201,7 @@ function safePreviewHex(candidate: string, fallback: string): string {
 }
 
 function isSafeMediaPreviewUrl(value: string | null | undefined): value is string {
-  if (!value) return false;
-  const trimmed = value.trim();
-  if (!trimmed) return false;
-  if (trimmed.startsWith("/")) return !trimmed.startsWith("//");
-  try {
-    return new URL(trimmed).protocol === "https:";
-  } catch {
-    return false;
-  }
+  return isSafePublicMediaUrl(value);
 }
 
 function isSafeHttpUrl(value: string | null | undefined): value is string {
@@ -908,7 +901,7 @@ export function AppearanceAdminClient({
               <button
                 type="submit"
                 disabled={isPending}
-                className="inline-flex items-center gap-1.5 rounded-xl bg-[#8B5CF6] hover:brightness-110 active:scale-[0.98] px-3.5 py-1.5 font-semibold text-white disabled:opacity-50"
+                className="inline-flex items-center gap-1.5 rounded-xl bg-[var(--accent-solid,#7C3AED)] hover:brightness-110 active:scale-[0.98] px-3.5 py-1.5 font-semibold text-white disabled:opacity-50"
               >
                 <Save className="h-3.5 w-3.5" />
                 <span>{isPending ? "Đang lưu..." : "Lưu thông báo"}</span>
@@ -2417,7 +2410,7 @@ export function AppearanceAdminClient({
               <button
                 type="submit"
                 disabled={isPending}
-                className="inline-flex items-center gap-2 rounded-xl bg-[#8B5CF6] hover:brightness-110 active:scale-[0.98] px-5 py-2.5 text-sm font-semibold text-white disabled:opacity-50"
+                className="inline-flex items-center gap-2 rounded-xl bg-[var(--accent-solid,#7C3AED)] hover:brightness-110 active:scale-[0.98] px-5 py-2.5 text-sm font-semibold text-white disabled:opacity-50"
               >
                 <Save className="h-4 w-4" />
                 <span>{isPending ? "Đang lưu..." : "Lưu cấu hình giao diện"}</span>
@@ -3028,7 +3021,7 @@ export function AppearanceAdminClient({
               <button
                 type="submit"
                 disabled={isPending}
-                className="inline-flex items-center gap-2 rounded-xl bg-[#8B5CF6] hover:brightness-110 active:scale-[0.98] px-5 py-2.5 text-sm font-semibold text-white disabled:opacity-50"
+                className="inline-flex items-center gap-2 rounded-xl bg-[var(--accent-solid,#7C3AED)] hover:brightness-110 active:scale-[0.98] px-5 py-2.5 text-sm font-semibold text-white disabled:opacity-50"
               >
                 <Save className="h-4 w-4" />
                 <span>
@@ -3250,7 +3243,7 @@ export function AppearanceAdminClient({
                 type="submit"
                 form="appearance-settings-form"
                 disabled={isPending}
-                className="inline-flex h-8 items-center gap-1.5 rounded-lg bg-[#8B5CF6] px-3.5 font-semibold text-white transition hover:brightness-110 disabled:opacity-50"
+                className="inline-flex h-8 items-center gap-1.5 rounded-lg bg-[var(--accent-solid,#7C3AED)] px-3.5 font-semibold text-white transition hover:brightness-110 disabled:opacity-50"
               >
                 <Save className="h-3.5 w-3.5" />
                 <span>{isPending ? "Đang lưu..." : "Lưu cấu hình"}</span>
@@ -3315,7 +3308,7 @@ export function AppearanceAdminClient({
                 });
                 setTrackModalOpen(true);
               }}
-              className="inline-flex items-center gap-1.5 rounded-xl bg-[#8B5CF6] px-4 py-2 font-semibold text-white transition hover:brightness-110"
+              className="inline-flex items-center gap-1.5 rounded-xl bg-[var(--accent-solid,#7C3AED)] px-4 py-2 font-semibold text-white transition hover:brightness-110"
             >
               <Plus className="h-4 w-4" />
               <span>Thêm bài hát mới</span>
@@ -3632,7 +3625,7 @@ export function AppearanceAdminClient({
             <button
               type="submit"
               disabled={isPending || uploadingTrackAudio || uploadingTrackCover}
-              className="rounded-xl bg-[#8B5CF6] px-5 py-2 font-semibold text-white hover:brightness-110 disabled:opacity-50"
+              className="rounded-xl bg-[var(--accent-solid,#7C3AED)] px-5 py-2 font-semibold text-white hover:brightness-110 disabled:opacity-50"
             >
               {isPending ? "Đang lưu..." : "Lưu bài hát"}
             </button>

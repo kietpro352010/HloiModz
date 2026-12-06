@@ -2,8 +2,8 @@ import { ChevronRight, Home } from "lucide-react";
 import Link from "next/link";
 import { Fragment } from "react";
 import {
-  buildAbsoluteUrl,
   buildAbsoluteUrlForBase,
+  getSiteBaseUrl,
   serializeJsonLd,
 } from "@/lib/seo/site-url";
 
@@ -27,6 +27,7 @@ export function BreadcrumbNav({
 }: BreadcrumbNavProps) {
   if (items.length === 0) return null;
 
+  const resolvedBaseUrl = baseUrl || getSiteBaseUrl();
   const jsonLd = includeJsonLd
     ? {
         "@context": "https://schema.org",
@@ -37,9 +38,7 @@ export function BreadcrumbNav({
           name: item.label,
           ...(item.href
             ? {
-                item: baseUrl
-                  ? buildAbsoluteUrlForBase(baseUrl, item.href)
-                  : buildAbsoluteUrl(item.href),
+                item: buildAbsoluteUrlForBase(resolvedBaseUrl, item.href),
               }
             : {}),
         })),

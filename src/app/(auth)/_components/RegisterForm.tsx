@@ -100,7 +100,7 @@ export function RegisterForm() {
   };
 
   return (
-    <div className="min-h-[560px] space-y-6">
+    <div className="min-h-[656px] space-y-6">
       <div className="space-y-1.5 text-center">
         <h1 className="text-2xl font-bold tracking-tight text-[var(--text-primary)]">
           Tạo tài khoản mới

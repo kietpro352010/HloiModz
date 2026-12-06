@@ -1,4 +1,6 @@
 import type { ProductPublic, ProductSpecsConfig } from "@/lib/supabase/types";
+import { normalizeSupabaseUrl } from "@/lib/supabase/url";
+import { isSafePublicMediaUrl } from "@/lib/utils/public-media-url";
 
 /**
  * Chuẩn hóa kiểm tra URL ảnh/video sản phẩm và trích xuất danh sách media + thông số mua hàng an toàn.
@@ -6,20 +8,7 @@ import type { ProductPublic, ProductSpecsConfig } from "@/lib/supabase/types";
 export function isSafeProductImageUrl(
   url: string | null | undefined
 ): url is string {
-  if (!url) return false;
-  const trimmed = url.trim();
-  if (!trimmed || /[\u0000-\u001F\u007F\\]/.test(trimmed)) {
-    return false;
-  }
-  if (trimmed.startsWith("/") && !trimmed.startsWith("//")) {
-    return true;
-  }
-  try {
-    const parsed = new URL(trimmed);
-    return parsed.protocol === "https:";
-  } catch {
-    return false;
-  }
+  return isSafePublicMediaUrl(url);
 }
 
 export function isVideoMediaUrl(
@@ -46,9 +35,25 @@ export function isSupabaseStorageUrl(
   if (trimmed.startsWith("/")) return false;
   try {
     const parsed = new URL(trimmed);
+    if (!parsed.pathname.includes("/storage/")) {
+      return false;
+    }
+    if (parsed.hostname.toLowerCase().endsWith(".supabase.co")) {
+      return true;
+    }
+    const configuredOrigin = normalizeSupabaseUrl(
+      process.env.NEXT_PUBLIC_SUPABASE_URL
+    );
+    if (
+      configuredOrigin &&
+      parsed.origin.toLowerCase() === configuredOrigin.toLowerCase()
+    ) {
+      return true;
+    }
     return (
-      parsed.hostname.toLowerCase().endsWith(".supabase.co") &&
-      parsed.pathname.includes("/storage/")
+      process.env.NODE_ENV !== "production" &&
+      (parsed.hostname === "127.0.0.1" || parsed.hostname === "localhost") &&
+      parsed.port === "54321"
     );
   } catch {
     return false;
@@ -65,7 +70,16 @@ export function canOptimizeNextImageSrc(
   }
   try {
     const parsed = new URL(trimmed);
-    return parsed.hostname.toLowerCase().endsWith(".supabase.co");
+    if (parsed.hostname.toLowerCase().endsWith(".supabase.co")) {
+      return true;
+    }
+    const configuredOrigin = normalizeSupabaseUrl(
+      process.env.NEXT_PUBLIC_SUPABASE_URL
+    );
+    return (
+      Boolean(configuredOrigin) &&
+      parsed.origin.toLowerCase() === configuredOrigin!.toLowerCase()
+    );
   } catch {
     return false;
   }

@@ -4,6 +4,8 @@ import {
   AlertCircle,
   CheckCircle2,
   Clock,
+  Eye,
+  EyeOff,
   Flame,
   Loader2,
   Minus,
@@ -35,6 +37,7 @@ import {
 } from "@/app/(store)/store/[slug]/purchase-actions";
 import { InlineQuickAuth } from "@/components/auth/InlineQuickAuth";
 import { DirectQrCheckoutBox } from "@/components/store/DirectQrCheckoutBox";
+import { isSensitiveServiceField } from "@/lib/store/cart";
 import type {
   Json,
   PublicHintCoupon,
@@ -213,6 +216,9 @@ export function PurchaseModal({
   const [quantity, setQuantity] = useState(1);
   const [customerNote, setCustomerNote] = useState("");
   const [serviceInputs, setServiceInputs] = useState<Record<string, string>>({});
+  const [revealedServiceFields, setRevealedServiceFields] = useState<
+    Record<string, boolean>
+  >({});
   const [couponInput, setCouponInput] = useState("");
   const [appliedCoupon, setAppliedCoupon] =
     useState<CouponPreviewSuccessData | null>(null);
@@ -692,9 +698,9 @@ export function PurchaseModal({
             aria-labelledby={titleId}
             aria-describedby={descriptionId}
             tabIndex={-1}
-            className="vault-card scroll-panel max-h-[90dvh] w-full max-w-md rounded-2xl border border-[var(--border-specular,rgba(255,255,255,0.16))] bg-[var(--bg-secondary)] p-5 text-[var(--text-primary)] shadow-2xl outline-none sm:p-6"
+            className="vault-card flex max-h-[calc(100dvh-1.5rem)] w-full max-w-md flex-col overflow-hidden rounded-2xl border border-[var(--border-specular,rgba(255,255,255,0.16))] bg-[var(--bg-secondary)] text-[var(--text-primary)] shadow-2xl outline-none sm:max-h-[90dvh]"
           >
-            <div className="flex items-start justify-between gap-3 border-b border-white/10 pb-4">
+            <div className="flex shrink-0 items-start justify-between gap-3 border-b border-white/10 px-5 pt-5 pb-4 sm:px-6 sm:pt-6">
               <div>
                 <h2
                   id={titleId}
@@ -735,7 +741,7 @@ export function PurchaseModal({
               </button>
             </div>
 
-            <div className="mt-4 space-y-4">
+            <div className="scroll-panel min-h-0 flex-1 space-y-4 overflow-y-auto overscroll-contain px-5 py-4 sm:px-6">
               {priceExpiredNotice && (
                 <div
                   role="status"
@@ -795,7 +801,7 @@ export function PurchaseModal({
                               : `Tối đa ${effectiveMax} gói/lần (Giao tự động tức thì)`
                             : effectiveAllowPreorder
                               ? `Kho sẵn ${availableKeys} key · Hỗ trợ Đặt trước tối đa ${effectiveMax}`
-                              : `Tối đa ${effectiveMax} key/lần (còn ${availableKeys} key)`}
+                              : `Tối đa ${effectiveMax} · Kho còn ${availableKeys} key`}
                     </span>
                   </div>
                   <div className="flex items-center gap-2">
@@ -915,6 +921,11 @@ export function PurchaseModal({
 
                   {serviceFields.map((field) => {
                     const fieldInputId = `${baseId}-sf-${field.id}`;
+                    const isSensitive = isSensitiveServiceField(
+                      field.id,
+                      field.label
+                    );
+                    const isRevealed = Boolean(revealedServiceFields[field.id]);
                     return (
                       <div key={field.id} className="space-y-1">
                         <label
@@ -926,25 +937,67 @@ export function PurchaseModal({
                             <span className="text-rose-400">*</span>
                           )}
                         </label>
-                        <input
-                          id={fieldInputId}
-                          type="text"
-                          required={field.required !== false}
-                          maxLength={500}
-                          disabled={isPending}
-                          value={serviceInputs[field.id] ?? ""}
-                          onChange={(e) =>
-                            setServiceInputs((prev) => ({
-                              ...prev,
-                              [field.id]: e.target.value,
-                            }))
-                          }
-                          placeholder={
-                            field.placeholder ||
-                            `Nhập ${field.label.toLowerCase()}...`
-                          }
-                          className="w-full rounded-lg border border-white/10 bg-[var(--bg-primary)] px-3 py-2 text-xs text-white placeholder:text-zinc-500"
-                        />
+                        <div className="relative flex items-center">
+                          <input
+                            id={fieldInputId}
+                            type={
+                              isSensitive && !isRevealed ? "password" : "text"
+                            }
+                            required={field.required !== false}
+                            maxLength={500}
+                            disabled={isPending}
+                            autoComplete={
+                              isSensitive ? "new-password" : "off"
+                            }
+                            autoCorrect="off"
+                            autoCapitalize="none"
+                            spellCheck={false}
+                            value={serviceInputs[field.id] ?? ""}
+                            onChange={(e) =>
+                              setServiceInputs((prev) => ({
+                                ...prev,
+                                [field.id]: e.target.value,
+                              }))
+                            }
+                            placeholder={
+                              field.placeholder ||
+                              `Nhập ${field.label.toLowerCase()}...`
+                            }
+                            className={`w-full rounded-lg border border-white/10 bg-[var(--bg-primary)] py-2 pl-3 text-xs text-white placeholder:text-zinc-500 ${
+                              isSensitive ? "pr-10" : "pr-3"
+                            }`}
+                          />
+                          {isSensitive && (
+                            <button
+                              type="button"
+                              aria-pressed={isRevealed}
+                              aria-label={
+                                isRevealed
+                                  ? `Ẩn ${field.label}`
+                                  : `Hiện ${field.label}`
+                              }
+                              onClick={() =>
+                                setRevealedServiceFields((prev) => ({
+                                  ...prev,
+                                  [field.id]: !prev[field.id],
+                                }))
+                              }
+                              className="absolute right-1 inline-flex h-8 w-8 items-center justify-center rounded-md text-zinc-400 transition-colors hover:bg-white/10 hover:text-white"
+                            >
+                              {isRevealed ? (
+                                <EyeOff
+                                  className="h-3.5 w-3.5"
+                                  aria-hidden="true"
+                                />
+                              ) : (
+                                <Eye
+                                  className="h-3.5 w-3.5"
+                                  aria-hidden="true"
+                                />
+                              )}
+                            </button>
+                          )}
+                        </div>
                       </div>
                     );
                   })}
@@ -1241,43 +1294,44 @@ export function PurchaseModal({
                 </div>
               )}
 
-              <div className="flex items-center gap-2.5 pt-1">
-                <button
-                  type="button"
-                  onClick={closeModal}
-                  disabled={isPending}
-                  className="vault-surface inline-flex min-h-11 items-center justify-center rounded-xl border border-white/10 bg-[var(--bg-primary)] px-4 py-2 text-xs font-medium text-zinc-300 transition-colors hover:border-white/25 hover:text-white disabled:cursor-not-allowed disabled:opacity-50"
-                >
-                  Hủy
-                </button>
-                <button
-                  type="button"
-                  onClick={handleConfirmPurchase}
-                  disabled={
-                    !liveAuth ||
-                    isPending ||
-                    insufficientBalance ||
-                    effectiveMax < 1 ||
-                    missingRequiredServiceField
-                  }
-                  className="inline-flex min-h-11 flex-1 items-center justify-center gap-2 rounded-xl bg-[var(--accent-solid)] px-4 py-2 text-sm font-semibold text-white transition hover:opacity-95 disabled:cursor-not-allowed disabled:opacity-50"
-                >
-                  {isPending ? (
-                    <>
-                      <Loader2
-                        className="h-4 w-4 animate-spin"
-                        aria-hidden="true"
-                      />
-                      <span>Đang thanh toán...</span>
-                    </>
-                  ) : (
-                    <>
-                      <ShieldCheck className="h-4 w-4" aria-hidden="true" />
-                      <span>Xác nhận thanh toán</span>
-                    </>
-                  )}
-                </button>
-              </div>
+            </div>
+
+            <div className="flex shrink-0 items-center gap-2.5 border-t border-white/10 bg-[var(--bg-secondary)] px-5 py-3.5 sm:px-6">
+              <button
+                type="button"
+                onClick={closeModal}
+                disabled={isPending}
+                className="vault-surface inline-flex min-h-11 items-center justify-center rounded-xl border border-white/10 bg-[var(--bg-primary)] px-4 py-2 text-xs font-medium text-zinc-300 transition-colors hover:border-white/25 hover:text-white disabled:cursor-not-allowed disabled:opacity-50"
+              >
+                Hủy
+              </button>
+              <button
+                type="button"
+                onClick={handleConfirmPurchase}
+                disabled={
+                  !liveAuth ||
+                  isPending ||
+                  insufficientBalance ||
+                  effectiveMax < 1 ||
+                  missingRequiredServiceField
+                }
+                className="inline-flex min-h-11 flex-1 items-center justify-center gap-2 rounded-xl bg-[var(--accent-solid)] px-4 py-2 text-sm font-semibold text-white transition hover:opacity-95 disabled:cursor-not-allowed disabled:opacity-50"
+              >
+                {isPending ? (
+                  <>
+                    <Loader2
+                      className="h-4 w-4 animate-spin"
+                      aria-hidden="true"
+                    />
+                    <span>Đang thanh toán...</span>
+                  </>
+                ) : (
+                  <>
+                    <ShieldCheck className="h-4 w-4" aria-hidden="true" />
+                    <span>Xác nhận thanh toán</span>
+                  </>
+                )}
+              </button>
             </div>
           </div>
         </div>

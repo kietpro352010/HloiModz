@@ -1,4 +1,5 @@
 import type { NextConfig } from "next";
+import { normalizeSupabaseUrl } from "./src/lib/supabase/url";
 
 const isDev = process.env.NODE_ENV === "development";
 const enableProdHttpsHardening =
@@ -6,18 +7,63 @@ const enableProdHttpsHardening =
     process.env.VERCEL === "1" ||
     process.env.ENABLE_HTTPS_HEADERS === "true") &&
   process.env.DISABLE_HSTS !== "true";
-const devLocalSupabaseOrigin = isDev
-  ? " http://127.0.0.1:54321 http://localhost:54321"
-  : "";
+
+const configuredSupabaseOrigin = normalizeSupabaseUrl(
+  process.env.NEXT_PUBLIC_SUPABASE_URL
+);
+const isDefaultSupabaseCloudOrigin = (() => {
+  if (!configuredSupabaseOrigin) return false;
+  try {
+    const parsed = new URL(configuredSupabaseOrigin);
+    return (
+      parsed.protocol === "https:" &&
+      parsed.hostname.toLowerCase().endsWith(".supabase.co")
+    );
+  } catch {
+    return false;
+  }
+})();
+const extraSupabaseHttpOrigin =
+  configuredSupabaseOrigin && !isDefaultSupabaseCloudOrigin
+    ? configuredSupabaseOrigin
+    : null;
+const extraSupabaseWsOrigin = extraSupabaseHttpOrigin
+  ? extraSupabaseHttpOrigin.replace(/^http/i, "ws")
+  : null;
+
+const cspMediaSources = Array.from(
+  new Set([
+    ...(isDev ? ["http://127.0.0.1:54321", "http://localhost:54321"] : []),
+    ...(extraSupabaseHttpOrigin ? [extraSupabaseHttpOrigin] : []),
+  ])
+);
+const cspConnectSources = Array.from(
+  new Set([
+    ...(isDev
+      ? [
+          "http://127.0.0.1:54321",
+          "http://localhost:54321",
+          "ws://127.0.0.1:54321",
+          "ws://localhost:54321",
+        ]
+      : []),
+    ...(extraSupabaseHttpOrigin ? [extraSupabaseHttpOrigin] : []),
+    ...(extraSupabaseWsOrigin ? [extraSupabaseWsOrigin] : []),
+  ])
+);
+const cspMediaSuffix =
+  cspMediaSources.length > 0 ? ` ${cspMediaSources.join(" ")}` : "";
+const cspConnectSuffix =
+  cspConnectSources.length > 0 ? ` ${cspConnectSources.join(" ")}` : "";
 
 const cspDirectives = [
   "default-src 'self'",
   `script-src 'self' 'unsafe-inline' https://challenges.cloudflare.com${isDev ? " 'unsafe-eval'" : ""}`,
   "style-src 'self' 'unsafe-inline'",
-  `img-src 'self' blob: data: https:${devLocalSupabaseOrigin}`,
-  `media-src 'self' blob: https:${devLocalSupabaseOrigin}`,
+  `img-src 'self' blob: data: https:${cspMediaSuffix}`,
+  `media-src 'self' blob: https:${cspMediaSuffix}`,
   "font-src 'self' data:",
-  `connect-src 'self' https://*.supabase.co wss://*.supabase.co https://challenges.cloudflare.com${devLocalSupabaseOrigin}`,
+  `connect-src 'self' https://*.supabase.co wss://*.supabase.co https://challenges.cloudflare.com${cspConnectSuffix}`,
   "frame-src https://challenges.cloudflare.com",
   "object-src 'none'",
   "base-uri 'self'",

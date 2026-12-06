@@ -1,11 +1,13 @@
 "use client";
 
 import {
+  CheckCircle2,
   Pencil,
   Plus,
   Search,
   TicketPercent,
   Trash2,
+  X,
 } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
@@ -64,7 +66,7 @@ const EMPTY_FORM: CouponFormState = {
   starts_at: "",
   expires_at: "",
   is_active: true,
-  is_public_hint: true,
+  is_public_hint: false,
 };
 
 function toDateTimeLocalInput(iso: string | null): string {
@@ -243,14 +245,37 @@ export function CouponsAdminClient({
         <button
           type="button"
           onClick={openCreate}
-          className="inline-flex items-center gap-2 rounded-xl bg-[#8B5CF6] hover:brightness-110 active:scale-[0.98] px-4 py-2.5 text-xs font-semibold text-white transition hover:brightness-110"
+          className="inline-flex items-center gap-2 rounded-xl bg-[var(--accent-solid,#7C3AED)] hover:brightness-110 active:scale-[0.98] px-4 py-2.5 text-xs font-semibold text-white transition"
         >
           <Plus className="h-4 w-4" aria-hidden="true" />
           <span>Tạo mã giảm giá</span>
         </button>
       </div>
 
-      <AdminFeedbackBanner feedback={feedback} onDismiss={() => setFeedback(null)} />
+      {feedback?.type === "error" && !modalOpen && !deleteTarget && (
+        <AdminFeedbackBanner
+          feedback={feedback}
+          onDismiss={() => setFeedback(null)}
+        />
+      )}
+      {feedback?.type === "success" && (
+        <div
+          role="status"
+          aria-live="polite"
+          className="pointer-events-auto fixed right-4 bottom-4 z-[100] flex max-w-md items-start gap-2.5 rounded-xl border border-emerald-500/40 bg-zinc-950/95 px-4 py-3 text-xs font-medium text-emerald-200 shadow-2xl backdrop-blur-md [body:has(dialog[open])_&:not(dialog_*)]:hidden"
+        >
+          <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-emerald-400" />
+          <span className="line-clamp-3 leading-relaxed">{feedback.text}</span>
+          <button
+            type="button"
+            onClick={() => setFeedback(null)}
+            aria-label="Đóng thông báo"
+            className="ml-1 rounded p-0.5 text-zinc-400 hover:text-zinc-100"
+          >
+            <X className="h-3.5 w-3.5" />
+          </button>
+        </div>
+      )}
 
       <div className="rounded-2xl border border-white/10 bg-[#121217] p-5 space-y-4">
         <div className="flex flex-wrap items-center justify-between gap-3">
@@ -259,6 +284,7 @@ export function CouponsAdminClient({
               <Search className="pointer-events-none absolute top-1/2 left-3 h-3.5 w-3.5 -translate-y-1/2 text-slate-400" />
               <input
                 type="search"
+                suppressHydrationWarning
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
                 placeholder="Tìm theo mã hoặc mô tả..."
@@ -282,7 +308,101 @@ export function CouponsAdminClient({
             Chưa có mã giảm giá nào. Nhấn &ldquo;Tạo mã giảm giá&rdquo; để bắt đầu.
           </p>
         ) : (
-          <div className="overflow-x-auto">
+          <>
+            {/* Mobile Cards (375px) */}
+            <div className="space-y-3 md:hidden">
+              {filteredCoupons.map((c) => {
+                const scopeName = c.product_id
+                  ? (productNameById.get(c.product_id) ?? "Sản phẩm riêng")
+                  : "Toàn bộ cửa hàng";
+                return (
+                  <div
+                    key={`mob-${c.id}`}
+                    className="space-y-2.5 rounded-xl border border-white/10 bg-[#09090B] p-3.5 text-xs"
+                  >
+                    <div className="flex flex-wrap items-start justify-between gap-2">
+                      <div className="space-y-1">
+                        <div className="flex flex-wrap items-center gap-1.5">
+                          <span className="rounded border border-violet-500/40 bg-violet-500/15 px-2 py-0.5 font-mono font-bold text-violet-200">
+                            {c.code}
+                          </span>
+                          {c.is_public_hint && (
+                            <span className="rounded-full border border-cyan-500/30 bg-cyan-500/10 px-2 py-0.5 text-[10px] text-cyan-200">
+                              Gợi ý công khai
+                            </span>
+                          )}
+                        </div>
+                        {c.title && (
+                          <p className="text-[11px] text-slate-400">{c.title}</p>
+                        )}
+                      </div>
+                      <span
+                        className={`shrink-0 rounded-full border px-2 py-0.5 text-[11px] ${
+                          c.is_active
+                            ? "border-emerald-500/35 bg-emerald-500/10 text-emerald-300"
+                            : "border-slate-500/35 bg-slate-500/10 text-slate-400"
+                        }`}
+                      >
+                        {c.is_active ? "Đang bật" : "Tạm dừng"}
+                      </span>
+                    </div>
+
+                    <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-white/5 bg-[#121217] px-3 py-2">
+                      <div className="font-mono font-semibold text-slate-200 tabular-nums">
+                        {c.discount_type === "percent"
+                          ? `-${c.discount_value}%${
+                              c.max_discount_amount
+                                ? ` (tối đa ${c.max_discount_amount.toLocaleString("vi-VN")} ₫)`
+                                : ""
+                            }`
+                          : `-${c.discount_value.toLocaleString("vi-VN")} ₫`}
+                      </div>
+                      <div className="font-mono text-[11px] text-slate-400 tabular-nums">
+                        {c.used_count}/{c.max_uses ?? "∞"} lượt · {c.max_uses_per_user}/người
+                      </div>
+                    </div>
+
+                    <p className="text-[11px] text-slate-400">
+                      Phạm vi: <span className="text-slate-200">{scopeName}</span>
+                      {c.min_order_amount > 0
+                        ? ` · Đơn từ ${c.min_order_amount.toLocaleString("vi-VN")} ₫`
+                        : ""}
+                    </p>
+
+                    <div className="flex flex-wrap items-center justify-end gap-1.5 border-t border-white/10 pt-2">
+                      <button
+                        type="button"
+                        onClick={() => openEdit(c)}
+                        className="inline-flex min-h-9 items-center gap-1 rounded-lg border border-white/10 bg-[#121217] px-3 py-1.5 text-slate-200 hover:border-white/25"
+                      >
+                        <Pencil className="h-3.5 w-3.5" />
+                        <span>Sửa</span>
+                      </button>
+                      <button
+                        type="button"
+                        disabled={isPending}
+                        onClick={() => handleToggle(c)}
+                        className="min-h-9 rounded-lg border border-white/10 bg-[#121217] px-3 py-1.5 text-slate-200 hover:border-white/25"
+                      >
+                        {c.is_active ? "Tạm dừng" : "Bật"}
+                      </button>
+                      <button
+                        type="button"
+                        disabled={isPending}
+                        onClick={() => setDeleteTarget(c)}
+                        aria-label={`Xóa mã ${c.code}`}
+                        className="inline-flex min-h-9 items-center rounded-lg border border-red-500/30 bg-red-500/10 px-3 py-1.5 text-red-300 hover:bg-red-500/20"
+                      >
+                        <Trash2 className="h-3.5 w-3.5" />
+                      </button>
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+
+            {/* Desktop Table */}
+            <div className="hidden overflow-x-auto md:block">
             <table className="w-full border-collapse text-left text-xs">
               <thead>
                 <tr className="border-b border-white/10 uppercase text-slate-400">
@@ -383,6 +503,7 @@ export function CouponsAdminClient({
               </tbody>
             </table>
           </div>
+          </>
         )}
 
         <PaginationBar
@@ -657,7 +778,7 @@ export function CouponsAdminClient({
                 <button
                   type="submit"
                   disabled={isPending}
-                  className="rounded-xl bg-[#8B5CF6] hover:brightness-110 active:scale-[0.98] px-5 py-2 font-semibold text-white disabled:opacity-50"
+                  className="rounded-xl bg-[var(--accent-solid,#7C3AED)] hover:brightness-110 active:scale-[0.98] px-5 py-2 font-semibold text-white disabled:opacity-50"
                 >
                   {isPending ? "Đang lưu..." : "Lưu mã giảm giá"}
                 </button>

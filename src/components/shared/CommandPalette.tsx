@@ -842,6 +842,7 @@ export function CommandPalette({
               enterKeyHint="search"
               autoComplete="off"
               spellCheck={false}
+              suppressHydrationWarning
               value={query}
               onChange={(e) => {
                 setQuery(e.target.value);
@@ -868,7 +869,7 @@ export function CommandPalette({
                   setActiveIndex(-1);
                   inputRef.current?.focus();
                 }}
-                className="absolute right-[4.5rem] inline-flex h-7 w-7 items-center justify-center rounded-md text-slate-400 transition-colors hover:bg-white/10 hover:text-white"
+                className="absolute right-[4.5rem] inline-flex h-9 w-9 items-center justify-center rounded-md text-slate-400 transition-colors hover:bg-white/10 hover:text-white"
               >
                 <X className="h-3.5 w-3.5" aria-hidden="true" />
               </button>
@@ -876,7 +877,7 @@ export function CommandPalette({
             <button
               type="submit"
               data-testid="command-palette-submit"
-              className="absolute right-2 inline-flex items-center gap-1 rounded-lg bg-[var(--accent-primary)]/20 px-2.5 py-1 text-[11px] font-semibold text-[var(--accent-text)] transition-colors hover:bg-[var(--accent-primary)]/35"
+              className="absolute right-2 inline-flex min-h-8 items-center gap-1 rounded-lg bg-[var(--accent-primary)]/20 px-2.5 py-1 text-[11px] font-semibold text-[var(--accent-text)] transition-colors hover:bg-[var(--accent-primary)]/35"
             >
               <span>Tìm</span>
               <CornerDownLeft className="h-3 w-3" aria-hidden="true" />

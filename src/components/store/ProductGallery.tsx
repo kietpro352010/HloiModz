@@ -175,7 +175,7 @@ export function ProductGallery({
                   : "Mở chế độ xem ảnh lớn"
               }
               title="Phóng to"
-              className="absolute top-3 right-3 z-10 inline-flex h-8 w-8 items-center justify-center rounded-lg border border-white/15 bg-zinc-950/75 text-zinc-200 backdrop-blur-md transition hover:border-[var(--accent-primary)]/60 hover:text-white"
+              className="absolute top-3 right-3 z-10 inline-flex h-10 w-10 items-center justify-center rounded-lg border border-white/15 bg-zinc-950/75 text-zinc-200 backdrop-blur-md transition hover:border-[var(--accent-primary)]/60 hover:text-white sm:h-8 sm:w-8"
             >
               <ZoomIn className="h-4 w-4" aria-hidden="true" />
             </button>
@@ -186,7 +186,7 @@ export function ProductGallery({
                   type="button"
                   onClick={goPrev}
                   aria-label={hasVideo ? "Media trước" : "Ảnh trước"}
-                  className="absolute top-1/2 left-3 z-10 inline-flex h-9 w-9 -translate-y-1/2 items-center justify-center rounded-full border border-white/15 bg-zinc-950/75 text-zinc-100 opacity-90 backdrop-blur-md transition hover:border-[var(--accent-primary)]/60 hover:bg-zinc-900 sm:opacity-0 sm:group-hover:opacity-100 sm:focus-visible:opacity-100"
+                  className="absolute top-1/2 left-3 z-10 inline-flex h-10 w-10 -translate-y-1/2 items-center justify-center rounded-full border border-white/15 bg-zinc-950/75 text-zinc-100 opacity-90 backdrop-blur-md transition hover:border-[var(--accent-primary)]/60 hover:bg-zinc-900 sm:h-9 sm:w-9 sm:opacity-0 sm:group-hover:opacity-100 sm:focus-visible:opacity-100"
                 >
                   <ChevronLeft className="h-4 w-4" aria-hidden="true" />
                 </button>
@@ -194,7 +194,7 @@ export function ProductGallery({
                   type="button"
                   onClick={goNext}
                   aria-label={hasVideo ? "Media tiếp theo" : "Ảnh tiếp theo"}
-                  className="absolute top-1/2 right-3 z-10 inline-flex h-9 w-9 -translate-y-1/2 items-center justify-center rounded-full border border-white/15 bg-zinc-950/75 text-zinc-100 opacity-90 backdrop-blur-md transition hover:border-[var(--accent-primary)]/60 hover:bg-zinc-900 sm:opacity-0 sm:group-hover:opacity-100 sm:focus-visible:opacity-100"
+                  className="absolute top-1/2 right-3 z-10 inline-flex h-10 w-10 -translate-y-1/2 items-center justify-center rounded-full border border-white/15 bg-zinc-950/75 text-zinc-100 opacity-90 backdrop-blur-md transition hover:border-[var(--accent-primary)]/60 hover:bg-zinc-900 sm:h-9 sm:w-9 sm:opacity-0 sm:group-hover:opacity-100 sm:focus-visible:opacity-100"
                 >
                   <ChevronRight className="h-4 w-4" aria-hidden="true" />
                 </button>
@@ -226,7 +226,7 @@ export function ProductGallery({
             <button
               type="button"
               onClick={openLightbox}
-              className="inline-flex items-center gap-1 text-[11px] font-medium text-[var(--accent-primary)] hover:underline"
+              className="inline-flex min-h-9 items-center gap-1 text-[11px] font-medium text-[var(--accent-text)] hover:underline"
             >
               <ZoomIn className="h-3 w-3" aria-hidden="true" />
               <span>Xem kích thước lớn</span>

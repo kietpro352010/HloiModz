@@ -53,9 +53,11 @@ import { DirectQrCheckoutBox } from "@/components/store/DirectQrCheckoutBox";
 import {
   clearCart,
   getCartItemMaxQuantity,
+  isSensitiveServiceField,
   removeFromCart,
   syncCartCatalogProducts,
   updateCartItem,
+  useCartHydrated,
   useCartItems,
   type CartItem,
 } from "@/lib/store/cart";
@@ -78,12 +80,6 @@ export interface CartPageClientProps {
 
 const CART_SERVICE_DRAFT_KEY = "hloi_cart_service_draft_v1";
 const CART_SERVICE_DRAFT_TTL_MS = 30 * 60 * 1000;
-const SENSITIVE_FIELD_RE =
-  /pass|mat[_-\s]*khau|secret|otp|token|cookie|2fa|auth|pin/i;
-
-function isSensitiveServiceField(id: string, label?: string): boolean {
-  return SENSITIVE_FIELD_RE.test(id) || SENSITIVE_FIELD_RE.test(label ?? "");
-}
 
 interface StoredCartServiceDraft {
   savedAt: number;
@@ -175,7 +171,11 @@ export function CartPageClient({
   const shouldReduceMotion = useShouldReduceMotion();
   const formIdPrefix = useId();
   const couponInputId = `${formIdPrefix}-cart-coupon`;
+  const isCartHydrated = useCartHydrated();
   const items = useCartItems();
+  const [revealedServiceFields, setRevealedServiceFields] = useState<
+    Record<string, boolean>
+  >({});
   const [liveAuth, setLiveAuth] = useState(initialAuthenticated);
   const [liveBalance, setLiveBalance] = useState(initialBalance);
   const [publicCoupons, setPublicCoupons] = useState(initialPublicCoupons);
@@ -843,23 +843,6 @@ export function CartPageClient({
             <span>Giỏ hàng của bạn</span>
           </h1>
         </div>
-
-        {items.length > 0 && (
-          <button
-            type="button"
-            disabled={isPending}
-            onClick={() => {
-              clearCart();
-              clearCartServiceDraft();
-              setAppliedCoupon(null);
-              setCouponMsg(null);
-            }}
-            className="inline-flex h-9 shrink-0 whitespace-nowrap items-center gap-1.5 rounded-xl border border-rose-500/30 bg-rose-500/10 px-3 text-xs font-semibold text-rose-200 hover:bg-rose-500/20 disabled:opacity-50"
-          >
-            <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
-            <span>Xóa toàn bộ giỏ</span>
-          </button>
-        )}
       </div>
 
       {priceExpiredNotice && (
@@ -875,8 +858,26 @@ export function CartPageClient({
         </div>
       )}
 
-      {items.length === 0 ? (
-        <div className="vault-card commercial-grid-bg flex min-h-[340px] flex-col items-center justify-center rounded-2xl border border-[var(--border-subtle,rgba(255,255,255,0.1))] bg-[var(--bg-secondary)] p-10 text-center">
+      {!isCartHydrated ? (
+        <div
+          key="cart-hydrating"
+          role="status"
+          aria-label="Đang đồng bộ giỏ hàng"
+          className="vault-card min-h-[calc(100dvh-11rem)] space-y-4 rounded-2xl border border-[var(--border-subtle,rgba(255,255,255,0.1))] bg-[var(--bg-secondary)] p-6"
+        >
+          <span className="visually-hidden">
+            Đang tải giỏ hàng (Giỏ hàng đang trống nếu chưa chọn sản phẩm)...
+          </span>
+          <div className="h-6 w-48 animate-pulse rounded-lg bg-white/10" />
+          <div className="h-28 animate-pulse rounded-xl bg-white/[0.05]" />
+          <div className="h-28 animate-pulse rounded-xl bg-white/[0.05]" />
+          <div className="h-24 animate-pulse rounded-xl bg-white/[0.05]" />
+        </div>
+      ) : items.length === 0 ? (
+        <div
+          key="cart-empty"
+          className="vault-card commercial-grid-bg flex min-h-[460px] flex-col items-center justify-center rounded-2xl border border-[var(--border-subtle,rgba(255,255,255,0.1))] bg-[var(--bg-secondary)] p-10 text-center"
+        >
           <Package
             className="mx-auto h-10 w-10 text-[var(--accent-primary)]/75"
             aria-hidden="true"
@@ -896,8 +897,27 @@ export function CartPageClient({
           </Link>
         </div>
       ) : (
-        <div className="grid gap-6 lg:grid-cols-12">
+        <div key="cart-populated" className="grid gap-6 lg:grid-cols-12">
           <div className="space-y-4 lg:col-span-7">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <p className="text-xs font-medium text-zinc-400 tabular-nums">
+                Sản phẩm đã chọn ({items.length})
+              </p>
+              <button
+                type="button"
+                disabled={isPending}
+                onClick={() => {
+                  clearCart();
+                  clearCartServiceDraft();
+                  setAppliedCoupon(null);
+                  setCouponMsg(null);
+                }}
+                className="inline-flex min-h-9 shrink-0 whitespace-nowrap items-center gap-1.5 rounded-xl border border-rose-500/30 bg-rose-500/10 px-3 text-xs font-semibold text-rose-200 hover:bg-rose-500/20 disabled:opacity-50"
+              >
+                <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
+                <span>Xóa toàn bộ giỏ</span>
+              </button>
+            </div>
             {smartCouponUpsell && (
               <div className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-[var(--accent-primary)]/35 bg-[var(--accent-primary)]/10 px-4 py-3 text-xs text-zinc-100">
                 <span className="inline-flex items-center gap-2">
@@ -1137,6 +1157,14 @@ export function CartPageClient({
                         <div className="grid gap-2 sm:grid-cols-2">
                           {item.serviceFields.map((field) => {
                             const fieldInputId = `${formIdPrefix}-sf-${item.productId}-${field.id}`;
+                            const revealKey = `${item.productId}:${field.id}`;
+                            const isSensitive = isSensitiveServiceField(
+                              field.id,
+                              field.label
+                            );
+                            const isRevealed = Boolean(
+                              revealedServiceFields[revealKey]
+                            );
                             return (
                               <div key={field.id}>
                                 <label
@@ -1148,23 +1176,69 @@ export function CartPageClient({
                                     <span className="text-rose-400">*</span>
                                   )}
                                 </label>
-                                <input
-                                  id={fieldInputId}
-                                  type="text"
-                                  maxLength={500}
-                                  disabled={isPending}
-                                  value={item.serviceInputs[field.id] ?? ""}
-                                  onChange={(e) =>
-                                    updateCartItem(item.productId, {
-                                      serviceInputs: {
-                                        ...item.serviceInputs,
-                                        [field.id]: e.target.value,
-                                      },
-                                    })
-                                  }
-                                  placeholder={field.placeholder || field.label}
-                                  className="w-full rounded-lg border border-white/10 bg-[var(--bg-primary)] px-2.5 py-1.5 text-xs text-white placeholder:text-zinc-500"
-                                />
+                                <div className="relative flex items-center">
+                                  <input
+                                    id={fieldInputId}
+                                    type={
+                                      isSensitive && !isRevealed
+                                        ? "password"
+                                        : "text"
+                                    }
+                                    maxLength={500}
+                                    disabled={isPending}
+                                    autoComplete={
+                                      isSensitive ? "new-password" : "off"
+                                    }
+                                    autoCorrect="off"
+                                    autoCapitalize="none"
+                                    spellCheck={false}
+                                    value={item.serviceInputs[field.id] ?? ""}
+                                    onChange={(e) =>
+                                      updateCartItem(item.productId, {
+                                        serviceInputs: {
+                                          ...item.serviceInputs,
+                                          [field.id]: e.target.value,
+                                        },
+                                      })
+                                    }
+                                    placeholder={
+                                      field.placeholder || field.label
+                                    }
+                                    className={`w-full rounded-lg border border-white/10 bg-[var(--bg-primary)] py-2 pl-2.5 text-xs text-white placeholder:text-zinc-500 ${
+                                      isSensitive ? "pr-9" : "pr-2.5"
+                                    }`}
+                                  />
+                                  {isSensitive && (
+                                    <button
+                                      type="button"
+                                      aria-pressed={isRevealed}
+                                      aria-label={
+                                        isRevealed
+                                          ? `Ẩn ${field.label}`
+                                          : `Hiện ${field.label}`
+                                      }
+                                      onClick={() =>
+                                        setRevealedServiceFields((prev) => ({
+                                          ...prev,
+                                          [revealKey]: !prev[revealKey],
+                                        }))
+                                      }
+                                      className="absolute right-1 inline-flex h-7 w-7 items-center justify-center rounded-md text-zinc-400 transition-colors hover:bg-white/10 hover:text-white"
+                                    >
+                                      {isRevealed ? (
+                                        <EyeOff
+                                          className="h-3.5 w-3.5"
+                                          aria-hidden="true"
+                                        />
+                                      ) : (
+                                        <Eye
+                                          className="h-3.5 w-3.5"
+                                          aria-hidden="true"
+                                        />
+                                      )}
+                                    </button>
+                                  )}
+                                </div>
                               </div>
                             );
                           })}

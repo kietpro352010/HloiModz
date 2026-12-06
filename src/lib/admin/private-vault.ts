@@ -11,6 +11,7 @@ import {
   buildPrivateVaultReferenceUrl,
   extractPrivateVaultObjectPath as extractUnifiedPrivateVaultObjectPath,
   signPrivateVaultAssetUrl,
+  signPrivateVaultBatchUrls,
 } from "@/lib/utils/private-vault";
 
 const PUBLIC_MEDIA_MARKER = "/storage/v1/object/public/public-media/";
@@ -52,10 +53,10 @@ export async function signAdminDeliveryNoteForView(
     return rawNote;
   }
 
-  const [signedImages, signedFiles] = await Promise.all([
-    Promise.all(
-      parsed.images.map(async (img) => (await signPrivateVaultUrl(img)) ?? img)
-    ),
+  const [batchImageMap, signedFiles] = await Promise.all([
+    parsed.images.length > 0
+      ? signPrivateVaultBatchUrls(parsed.images)
+      : Promise.resolve(new Map<string, string>()),
     Promise.all(
       parsed.files.map(async (file) => ({
         name: file.name,
@@ -66,6 +67,14 @@ export async function signAdminDeliveryNoteForView(
       }))
     ),
   ]);
+
+  const signedImages = await Promise.all(
+    parsed.images.map(async (img) => {
+      const fromBatch = batchImageMap.get(img.trim());
+      if (fromBatch) return fromBatch;
+      return (await signPrivateVaultUrl(img)) ?? img;
+    })
+  );
 
   try {
     return encodeStructuredDeliveryPayload({
@@ -85,22 +94,33 @@ export async function buildSignedPreviewMapForDeliveryNote(
   const map: Record<string, string> = {};
   if (!rawNote) return map;
   const parsed = parseStructuredDeliveryPayload(rawNote);
-  const candidates = [
-    ...parsed.images.map((url) => ({ url, downloadFileName: undefined })),
-    ...parsed.files.map((f) => ({ url: f.url, downloadFileName: f.name })),
-  ];
-
-  await Promise.all(
-    candidates.map(async (item) => {
-      if (!extractPrivateVaultObjectPath(item.url)) return;
-      const signed = await signPrivateVaultUrl(item.url, {
-        downloadFileName: item.downloadFileName,
-      });
-      if (signed && signed !== item.url) {
-        map[item.url] = signed;
-      }
-    })
+  const vaultImages = parsed.images.filter((url) =>
+    Boolean(extractPrivateVaultObjectPath(url))
   );
+
+  const [batchImageMap] = await Promise.all([
+    vaultImages.length > 0
+      ? signPrivateVaultBatchUrls(vaultImages)
+      : Promise.resolve(new Map<string, string>()),
+    Promise.all(
+      parsed.files.map(async (f) => {
+        if (!extractPrivateVaultObjectPath(f.url)) return;
+        const signed = await signPrivateVaultUrl(f.url, {
+          downloadFileName: f.name,
+        });
+        if (signed && signed !== f.url) {
+          map[f.url] = signed;
+        }
+      })
+    ),
+  ]);
+
+  for (const imgUrl of vaultImages) {
+    const signed = batchImageMap.get(imgUrl.trim());
+    if (signed && signed !== imgUrl) {
+      map[imgUrl] = signed;
+    }
+  }
   return map;
 }
 

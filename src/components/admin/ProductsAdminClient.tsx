@@ -983,7 +983,7 @@ export function ProductsAdminClient({
 
     const resolvedAllowPreorder = isFixedAuto
       ? parsedStockLimit === null || parsedStockLimit > 0
-      : isAutoOrder
+      : isAutoOrder || isManualOrder
         ? productForm.allow_preorder
         : false;
 
@@ -1215,7 +1215,7 @@ export function ProductsAdminClient({
               <button
                 type="button"
                 onClick={openCreateProduct}
-                className="inline-flex items-center gap-1.5 rounded-xl bg-[#8B5CF6] px-4 py-2 font-semibold text-white transition hover:brightness-110"
+                className="inline-flex items-center gap-1.5 rounded-xl bg-[var(--accent-solid,#7C3AED)] px-4 py-2 font-semibold text-white transition hover:brightness-110"
               >
                 <Plus className="h-4 w-4" />
                 <span>Thêm sản phẩm</span>
@@ -1368,7 +1368,7 @@ export function ProductsAdminClient({
                   <button
                     type="button"
                     onClick={openCreateProduct}
-                    className="mt-3 inline-flex items-center gap-1.5 rounded-xl bg-[#8B5CF6] px-4 py-2 font-semibold text-white"
+                    className="mt-3 inline-flex items-center gap-1.5 rounded-xl bg-[var(--accent-solid,#7C3AED)] px-4 py-2 font-semibold text-white"
                   >
                     <Plus className="h-4 w-4" />
                     <span>Tạo sản phẩm đầu tiên</span>
@@ -1376,7 +1376,185 @@ export function ProductsAdminClient({
                 )}
               </div>
             ) : (
-              <div className="overflow-x-auto">
+              <>
+                {/* Mobile Cards (375px) */}
+                <div className="space-y-3 md:hidden">
+                  {products.map((p) => {
+                    const mode: ProductMode = p.product_mode ?? "paid_auto";
+                    const modeBadge = PRODUCT_MODE_BADGE[mode];
+                    const isConfirmingDelete = confirmDeleteProductId === p.id;
+                    const isAuto = mode === "paid_auto";
+                    const isFixedAuto = isFixedAutoProduct(p);
+                    const isManualLike =
+                      mode === "paid_manual" || mode === "service";
+                    const finiteStock = getRemainingStockLimit(p);
+                    const isFreeItem =
+                      mode === "free_direct" || mode === "free_link";
+
+                    return (
+                      <div
+                        key={`mob-${p.id}`}
+                        className="space-y-3 rounded-xl border border-white/10 bg-[#09090B] p-3.5 text-xs"
+                      >
+                        <div className="flex items-start gap-3">
+                          {p.thumbnail_url ? (
+                            <Image
+                              src={p.thumbnail_url}
+                              alt={p.name}
+                              width={44}
+                              height={44}
+                              className="h-11 w-11 shrink-0 rounded-lg border border-white/10 object-cover"
+                            />
+                          ) : (
+                            <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-lg border border-white/10 bg-[#121217] text-slate-500">
+                              <Package className="h-4 w-4" />
+                            </div>
+                          )}
+                          <div className="min-w-0 flex-1">
+                            <p className="break-words font-semibold text-[#FAFAFA]">
+                              {p.name}
+                            </p>
+                            <p className="mt-0.5 truncate text-[11px] text-slate-400">
+                              {p.category_id
+                                ? categoryNameMap.get(p.category_id) ?? "Danh mục"
+                                : "Chưa phân loại"}{" "}
+                              · <span className="font-mono">/{p.slug}</span>
+                            </p>
+                          </div>
+                          <div className="shrink-0 text-right">
+                            <p className="font-mono font-semibold text-[#c084fc] tabular-nums">
+                              {isFreeItem
+                                ? "0 ₫"
+                                : `${p.price.toLocaleString("vi-VN")} ₫`}
+                            </p>
+                            <p className="mt-0.5 text-[10px] text-slate-400 tabular-nums">
+                              Bán: {p.sold_count.toLocaleString("vi-VN")}
+                            </p>
+                          </div>
+                        </div>
+
+                        <div className="flex flex-wrap items-center gap-1.5">
+                          <span
+                            className={`inline-flex rounded-full border px-2.5 py-0.5 text-[11px] font-medium ${modeBadge.className}`}
+                          >
+                            {modeBadge.label}
+                          </span>
+                          {isAuto &&
+                            (isFixedAuto ? (
+                              <span
+                                className={`inline-flex items-center gap-1 rounded-lg border px-2 py-0.5 font-mono text-[11px] ${
+                                  finiteStock === 0
+                                    ? "border-red-500/35 bg-red-500/10 text-red-300"
+                                    : "border-cyan-500/35 bg-cyan-500/10 text-cyan-200"
+                                }`}
+                              >
+                                {finiteStock !== null
+                                  ? `Còn ${finiteStock} suất`
+                                  : "Không giới hạn"}
+                              </span>
+                            ) : (
+                              <span
+                                className={`inline-flex items-center gap-1 rounded-lg border px-2 py-0.5 font-mono text-[11px] ${
+                                  p.available_keys > 0
+                                    ? "border-emerald-500/35 bg-emerald-500/10 text-emerald-300"
+                                    : "border-red-500/35 bg-red-500/10 text-red-300"
+                                }`}
+                              >
+                                <KeyRound className="h-3 w-3" />
+                                <span>Kho: {p.available_keys}</span>
+                              </span>
+                            ))}
+                          {isManualLike && finiteStock !== null && (
+                            <span
+                              className={`inline-flex rounded-lg border px-2 py-0.5 font-mono text-[11px] ${
+                                finiteStock > 0
+                                  ? "border-amber-500/35 bg-amber-500/10 text-amber-200"
+                                  : "border-red-500/35 bg-red-500/10 text-red-300"
+                              }`}
+                            >
+                              Còn {finiteStock} suất
+                            </span>
+                          )}
+                          <button
+                            type="button"
+                            disabled={isPending}
+                            onClick={() => handleToggleQuickFlag(p, "is_on_sale")}
+                            className={`rounded-lg border px-2 py-0.5 text-[11px] font-medium ${
+                              p.is_on_sale
+                                ? "border-emerald-500/35 bg-emerald-500/15 text-emerald-200"
+                                : "border-red-500/30 bg-red-500/10 text-red-300"
+                            }`}
+                          >
+                            {p.is_on_sale ? "Đang bán" : "Ngừng bán"}
+                          </button>
+                          <button
+                            type="button"
+                            disabled={isPending}
+                            onClick={() => handleToggleQuickFlag(p, "is_visible")}
+                            className={`inline-flex items-center gap-1 rounded-lg border px-2 py-0.5 text-[11px] ${
+                              p.is_visible
+                                ? "border-white/15 bg-[#121217] text-slate-200"
+                                : "border-slate-500/30 bg-slate-500/10 text-slate-400"
+                            }`}
+                          >
+                            {p.is_visible ? "Hiện" : "Ẩn"}
+                          </button>
+                        </div>
+
+                        <div className="flex flex-wrap items-center justify-end gap-1.5 border-t border-white/10 pt-2.5">
+                          {isAuto && !isFixedAuto && permissions.canKeys && (
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setFeedback(null);
+                                setQuickKeyTarget(p);
+                                setQuickRawKeys("");
+                              }}
+                              className="inline-flex min-h-9 items-center gap-1 rounded-lg border border-emerald-500/35 bg-emerald-500/15 px-3 py-1.5 font-medium text-emerald-200 hover:bg-emerald-500/25"
+                            >
+                              <KeyRound className="h-3.5 w-3.5" />
+                              <span>Nạp kho</span>
+                            </button>
+                          )}
+                          {permissions.canProducts && (
+                            <>
+                              <button
+                                type="button"
+                                onClick={() => openEditProduct(p)}
+                                className="inline-flex min-h-9 items-center gap-1 rounded-lg border border-white/10 bg-[#121217] px-3 py-1.5 text-slate-200 hover:border-white/25"
+                              >
+                                <Pencil className="h-3.5 w-3.5" />
+                                <span>Sửa</span>
+                              </button>
+                              {isConfirmingDelete ? (
+                                <button
+                                  type="button"
+                                  disabled={isPending}
+                                  onClick={() => handleConfirmDeleteProduct(p.id)}
+                                  className="min-h-9 rounded-lg bg-red-600 px-3 py-1.5 font-semibold text-white hover:bg-red-500"
+                                >
+                                  Chắc chắn xóa?
+                                </button>
+                              ) : (
+                                <button
+                                  type="button"
+                                  onClick={() => setConfirmDeleteProductId(p.id)}
+                                  className="inline-flex min-h-9 items-center gap-1 rounded-lg border border-red-500/30 bg-red-500/10 px-3 py-1.5 text-red-200 hover:bg-red-500/20"
+                                >
+                                  <Trash2 className="h-3.5 w-3.5" />
+                                  <span>Xóa</span>
+                                </button>
+                              )}
+                            </>
+                          )}
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+
+                {/* Desktop Table */}
+                <div className="hidden overflow-x-auto md:block">
                 <table className="w-full border-collapse text-left text-xs">
                   <thead>
                     <tr className="border-b border-white/10 uppercase text-slate-400">
@@ -1601,6 +1779,7 @@ export function ProductsAdminClient({
                   </tbody>
                 </table>
               </div>
+              </>
             )}
           </>
         )}
@@ -1674,7 +1853,7 @@ export function ProductsAdminClient({
                     <button
                       type="submit"
                       disabled={isPending || !importProductId || !rawKeysText.trim()}
-                      className="shrink-0 rounded-xl bg-[#8B5CF6] px-4 py-2 font-semibold text-white hover:brightness-110 disabled:opacity-50"
+                      className="shrink-0 rounded-xl bg-[var(--accent-solid,#7C3AED)] px-4 py-2 font-semibold text-white hover:brightness-110 disabled:opacity-50"
                     >
                       Nạp kho
                     </button>
@@ -1830,7 +2009,7 @@ export function ProductsAdminClient({
                   setCategoryForm(EMPTY_CATEGORY_FORM);
                   setCategoryModalOpen(true);
                 }}
-                className="inline-flex items-center gap-1.5 rounded-xl bg-[#8B5CF6] px-4 py-2 font-semibold text-white"
+                className="inline-flex items-center gap-1.5 rounded-xl bg-[var(--accent-solid,#7C3AED)] px-4 py-2 font-semibold text-white"
               >
                 <Plus className="h-4 w-4" />
                 <span>Thêm danh mục</span>
@@ -2192,17 +2371,34 @@ export function ProductsAdminClient({
                     </select>
                   </div>
                   <div className="space-y-1">
-                    <label className="block font-medium text-slate-200">Giá bán (VND)</label>
+                    <label className="block font-medium text-slate-200">
+                      {productForm.product_mode === "free_direct" ||
+                      productForm.product_mode === "free_link"
+                        ? "Giá bán (VND · Tự động 0 ₫)"
+                        : "Giá bán (VND)"}
+                    </label>
                     <input
                       type="number"
                       min={0}
-                      required
-                      value={productForm.price}
+                      required={
+                        productForm.product_mode !== "free_direct" &&
+                        productForm.product_mode !== "free_link"
+                      }
+                      disabled={
+                        productForm.product_mode === "free_direct" ||
+                        productForm.product_mode === "free_link"
+                      }
+                      value={
+                        productForm.product_mode === "free_direct" ||
+                        productForm.product_mode === "free_link"
+                          ? "0"
+                          : productForm.price
+                      }
                       onChange={(e) =>
                         setProductForm((prev) => ({ ...prev, price: e.target.value }))
                       }
                       placeholder="150000"
-                      className="w-full rounded-xl border border-white/10 bg-[#121217] px-3 py-2 font-mono text-[#FAFAFA]"
+                      className="w-full rounded-xl border border-white/10 bg-[#121217] px-3 py-2 font-mono text-[#FAFAFA] disabled:cursor-not-allowed disabled:opacity-60"
                     />
                   </div>
                   <div className="space-y-1">
@@ -2302,7 +2498,7 @@ export function ProductsAdminClient({
                             className="h-20 w-full object-cover"
                           />
                           {idx === 0 && (
-                            <span className="absolute top-1 left-1 rounded bg-[#8B5CF6] px-1.5 py-0.5 text-[10px] font-bold text-white">
+                            <span className="absolute top-1 left-1 rounded bg-[var(--accent-solid,#7C3AED)] px-1.5 py-0.5 text-[10px] font-bold text-white">
                               Ảnh bìa
                             </span>
                           )}
@@ -2395,7 +2591,15 @@ export function ProductsAdminClient({
                         key={opt.value}
                         type="button"
                         onClick={() =>
-                          setProductForm((prev) => ({ ...prev, product_mode: opt.value }))
+                          setProductForm((prev) => ({
+                            ...prev,
+                            product_mode: opt.value,
+                            price:
+                              opt.value === "free_direct" ||
+                              opt.value === "free_link"
+                                ? "0"
+                                : prev.price,
+                          }))
                         }
                         className={`flex flex-col gap-1 rounded-xl border p-3 text-left transition ${
                           active
@@ -2831,6 +3035,21 @@ export function ProductsAdminClient({
                         className="w-full rounded-xl border border-white/10 bg-[#09090B] px-3 py-2 font-mono text-[#FAFAFA]"
                       />
                     </div>
+                    <label className="inline-flex items-center gap-2 text-amber-100">
+                      <input
+                        type="checkbox"
+                        checked={productForm.allow_preorder}
+                        onChange={(e) =>
+                          setProductForm((prev) => ({
+                            ...prev,
+                            allow_preorder: e.target.checked,
+                          }))
+                        }
+                      />
+                      <span>
+                        Cho phép khách đặt trước (nhận đơn chờ xử lý ngay cả khi suất nhận tạm về 0)
+                      </span>
+                    </label>
                     <div className="flex flex-wrap items-center justify-between gap-2">
                       <div>
                         <span className="font-medium text-amber-200">
@@ -3632,7 +3851,7 @@ export function ProductsAdminClient({
                   disabled={
                     isPending || loadingPrivateFields || Boolean(privateFieldsError)
                   }
-                  className="inline-flex items-center gap-1.5 rounded-xl bg-[#8B5CF6] px-5 py-2 font-semibold text-white hover:brightness-110 disabled:opacity-50"
+                  className="inline-flex items-center gap-1.5 rounded-xl bg-[var(--accent-solid,#7C3AED)] px-5 py-2 font-semibold text-white hover:brightness-110 disabled:opacity-50"
                 >
                   <Check className="h-4 w-4" />
                   <span>
@@ -3728,7 +3947,7 @@ export function ProductsAdminClient({
                 <button
                   type="submit"
                   disabled={isPending || !quickRawKeys.trim()}
-                  className="rounded-xl bg-[#8B5CF6] px-4 py-2 font-semibold text-white hover:brightness-110 disabled:opacity-50"
+                  className="rounded-xl bg-[var(--accent-solid,#7C3AED)] px-4 py-2 font-semibold text-white hover:brightness-110 disabled:opacity-50"
                 >
                   {isPending ? "Đang nạp..." : "Nạp vào kho"}
                 </button>
@@ -3825,7 +4044,7 @@ export function ProductsAdminClient({
             <button
               type="submit"
               disabled={isPending}
-              className="rounded-xl bg-[#8B5CF6] px-4 py-2 font-semibold text-white hover:brightness-110 disabled:opacity-50"
+              className="rounded-xl bg-[var(--accent-solid,#7C3AED)] px-4 py-2 font-semibold text-white hover:brightness-110 disabled:opacity-50"
             >
               Lưu danh mục
             </button>

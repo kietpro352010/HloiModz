@@ -105,10 +105,82 @@ export function hashLicenseRateKey(rawLicenseKey: string): string {
     .slice(0, 24);
 }
 
+export const MAX_LOADER_TIMESTAMP_SKEW_SECONDS = 300;
+
+export function isValidLoaderTimestamp(
+  rawTimestamp: string | number | null | undefined,
+  nowMs = Date.now(),
+  maxSkewSeconds = MAX_LOADER_TIMESTAMP_SKEW_SECONDS
+): boolean {
+  if (rawTimestamp === null || rawTimestamp === undefined) {
+    return true;
+  }
+
+  let numericValue: number;
+  if (typeof rawTimestamp === "number") {
+    numericValue = rawTimestamp;
+  } else {
+    const trimmed = rawTimestamp.trim();
+    if (!trimmed) {
+      return true;
+    }
+    if (!/^\d+(?:\.\d+)?$/.test(trimmed)) {
+      return false;
+    }
+    numericValue = Number(trimmed);
+  }
+
+  if (!Number.isFinite(numericValue) || numericValue <= 0) {
+    return false;
+  }
+
+  // Auto-normalize Unix milliseconds (>= 1e11) vs Unix seconds
+  const tsSeconds = numericValue >= 1e11 ? numericValue / 1000 : numericValue;
+  const nowSeconds = nowMs / 1000;
+  return Math.abs(nowSeconds - tsSeconds) <= maxSkewSeconds;
+}
+
+function hasFreshEmbeddedJsonTimestamp(rawBody: string, nowMs = Date.now()): boolean {
+  if (!rawBody.includes('"timestamp"')) {
+    return true;
+  }
+  try {
+    const parsed = JSON.parse(rawBody) as unknown;
+    if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) {
+      return true;
+    }
+    const rec = parsed as Record<string, unknown>;
+    if (!("timestamp" in rec) || rec.timestamp === null || rec.timestamp === undefined) {
+      return true;
+    }
+    if (typeof rec.timestamp !== "number" && typeof rec.timestamp !== "string") {
+      return false;
+    }
+    return isValidLoaderTimestamp(rec.timestamp, nowMs);
+  } catch {
+    return true;
+  }
+}
+
 export function verifyOptionalLoaderSignature(
   rawBody: string,
-  signatureHeader: string | null
+  signatureHeader: string | null,
+  timestampHeader?: string | null
 ): boolean {
+  const nowMs = Date.now();
+  if (
+    timestampHeader !== undefined &&
+    timestampHeader !== null &&
+    timestampHeader.trim() !== "" &&
+    !isValidLoaderTimestamp(timestampHeader, nowMs)
+  ) {
+    return false;
+  }
+
+  if (!hasFreshEmbeddedJsonTimestamp(rawBody, nowMs)) {
+    return false;
+  }
+
   const secret = process.env.LICENSE_API_SECRET?.trim() ?? "";
   if (!secret) {
     return true;
@@ -125,18 +197,36 @@ export function verifyOptionalLoaderSignature(
     return false;
   }
 
-  const expectedHex = crypto
+  const actualBuf = Buffer.from(normalizedHeader, "hex");
+  const expectedBodyHex = crypto
     .createHmac("sha256", secret)
     .update(rawBody, "utf8")
     .digest("hex");
+  const expectedBodyBuf = Buffer.from(expectedBodyHex, "hex");
 
-  const expectedBuf = Buffer.from(expectedHex, "hex");
-  const actualBuf = Buffer.from(normalizedHeader, "hex");
-  if (expectedBuf.length !== actualBuf.length) {
-    return false;
+  if (
+    expectedBodyBuf.length === actualBuf.length &&
+    crypto.timingSafeEqual(expectedBodyBuf, actualBuf)
+  ) {
+    return true;
   }
 
-  return crypto.timingSafeEqual(expectedBuf, actualBuf);
+  const cleanTimestamp = timestampHeader?.trim() ?? "";
+  if (cleanTimestamp) {
+    const expectedTsBoundHex = crypto
+      .createHmac("sha256", secret)
+      .update(`${cleanTimestamp}.${rawBody}`, "utf8")
+      .digest("hex");
+    const expectedTsBoundBuf = Buffer.from(expectedTsBoundHex, "hex");
+    if (
+      expectedTsBoundBuf.length === actualBuf.length &&
+      crypto.timingSafeEqual(expectedTsBoundBuf, actualBuf)
+    ) {
+      return true;
+    }
+  }
+
+  return false;
 }
 
 export function timingSafeHexEqual(a: string, b: string): boolean {

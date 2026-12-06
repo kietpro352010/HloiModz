@@ -1,6 +1,7 @@
-import { redirect } from "next/navigation";
+import { forbidden, redirect } from "next/navigation";
 import { Suspense } from "react";
 import { PageSectionSkeleton } from "@/components/shared/PageSectionSkeleton";
+import { getAdminPageAccessOrRedirect } from "@/lib/auth/guards";
 
 type RawSearchParams = Record<string, string | string[] | undefined>;
 
@@ -16,7 +17,13 @@ async function OrdersRedirectContent({
 }: {
   searchParamsPromise: Promise<RawSearchParams>;
 }) {
-  const params = await searchParamsPromise;
+  const [access, params] = await Promise.all([
+    getAdminPageAccessOrRedirect("manage_orders"),
+    searchParamsPromise,
+  ]);
+  if (!access.allowed) {
+    forbidden();
+  }
   const next = new URLSearchParams();
   next.set("tab", "orders");
 

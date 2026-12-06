@@ -38,6 +38,7 @@ import {
 import type { PrivateAlertSettings } from "@/lib/supabase/types";
 import { getPublicSupabaseEnv } from "@/lib/supabase/url";
 import { optimizeImageForUpload } from "@/lib/utils/client-image";
+import { isSafePublicMediaUrl } from "@/lib/utils/public-media-url";
 import { validateProductImageFile } from "@/lib/validation/admin";
 import type { SiteSettings, TopupBonusTier } from "@/lib/validation/settings";
 
@@ -99,14 +100,7 @@ const DEFAULT_ALERT_SETTINGS: PrivateAlertSettings = {
 };
 
 function isSafePreviewUrl(value: string): boolean {
-  const trimmed = value.trim();
-  if (!trimmed) return false;
-  if (trimmed.startsWith("/")) return !trimmed.startsWith("//");
-  try {
-    return new URL(trimmed).protocol === "https:";
-  } catch {
-    return false;
-  }
+  return isSafePublicMediaUrl(value);
 }
 
 export function SettingsAdminClient({
@@ -324,12 +318,14 @@ export function SettingsAdminClient({
         logo_url: logoUrl.trim() || null,
         favicon_url: faviconUrl.trim() || null,
         og_image_url: ogImageUrl.trim() || null,
-        deposit_min_vnd: Number.isFinite(parsedMin)
-          ? parsedMin
-          : initialSettings.deposit_min_vnd,
-        deposit_max_vnd: Number.isFinite(parsedMax)
-          ? parsedMax
-          : initialSettings.deposit_max_vnd,
+        deposit_min_vnd:
+          isOwnerAdmin && Number.isFinite(parsedMin)
+            ? parsedMin
+            : initialSettings.deposit_min_vnd,
+        deposit_max_vnd:
+          isOwnerAdmin && Number.isFinite(parsedMax)
+            ? parsedMax
+            : initialSettings.deposit_max_vnd,
         maintenance_mode: maintenanceMode,
         maintenance_message: maintenanceMessage,
         ...(isOwnerAdmin
@@ -458,7 +454,7 @@ export function SettingsAdminClient({
               type="button"
               disabled={isPending}
               onClick={handleSaveAlerts}
-              className="inline-flex h-8 items-center gap-1.5 rounded-lg bg-[#8B5CF6] px-4 font-semibold text-white transition hover:brightness-110 disabled:opacity-50"
+              className="inline-flex h-8 items-center gap-1.5 rounded-lg bg-[var(--accent-solid,#7C3AED)] px-4 font-semibold text-white transition hover:brightness-110 disabled:opacity-50"
             >
               <Save className="h-3.5 w-3.5" />
               <span>{isPending ? "Đang lưu..." : "Lưu Bot cảnh báo"}</span>
@@ -468,7 +464,7 @@ export function SettingsAdminClient({
               type="submit"
               form="general-settings-form"
               disabled={isPending}
-              className="inline-flex h-8 items-center gap-1.5 rounded-lg bg-[#8B5CF6] px-4 font-semibold text-white transition hover:brightness-110 disabled:opacity-50"
+              className="inline-flex h-8 items-center gap-1.5 rounded-lg bg-[var(--accent-solid,#7C3AED)] px-4 font-semibold text-white transition hover:brightness-110 disabled:opacity-50"
             >
               <Save className="h-3.5 w-3.5" />
               <span>{isPending ? "Đang lưu..." : "Lưu cài đặt hệ thống"}</span>
@@ -810,33 +806,40 @@ export function SettingsAdminClient({
                 </div>
               </div>
 
-              <div className="grid gap-4 sm:grid-cols-2">
-                <div className="space-y-1">
-                  <label className="block font-medium text-zinc-200">
-                    Hạn mức nạp tối thiểu (VND)
-                  </label>
-                  <input
-                    type="number"
-                    min={1000}
-                    required
-                    value={depositMin}
-                    onChange={(e) => setDepositMin(e.target.value)}
-                    className="w-full rounded-xl border border-white/[0.08] bg-[#09090B] px-3 py-2 font-mono text-[#FAFAFA]"
-                  />
+              <div className="space-y-2">
+                <div className="grid gap-4 sm:grid-cols-2">
+                  <div className="space-y-1">
+                    <label className="block font-medium text-zinc-200">
+                      Hạn mức nạp tối thiểu (VND)
+                    </label>
+                    <input
+                      type="number"
+                      min={1000}
+                      required
+                      disabled={!isOwnerAdmin}
+                      value={depositMin}
+                      onChange={(e) => setDepositMin(e.target.value)}
+                      className="w-full rounded-xl border border-white/[0.08] bg-[#09090B] px-3 py-2 font-mono text-[#FAFAFA] disabled:cursor-not-allowed disabled:opacity-60"
+                    />
+                  </div>
+                  <div className="space-y-1">
+                    <label className="block font-medium text-zinc-200">
+                      Hạn mức nạp tối đa (VND)
+                    </label>
+                    <input
+                      type="number"
+                      min={1000}
+                      required
+                      disabled={!isOwnerAdmin}
+                      value={depositMax}
+                      onChange={(e) => setDepositMax(e.target.value)}
+                      className="w-full rounded-xl border border-white/[0.08] bg-[#09090B] px-3 py-2 font-mono text-[#FAFAFA] disabled:cursor-not-allowed disabled:opacity-60"
+                    />
+                  </div>
                 </div>
-                <div className="space-y-1">
-                  <label className="block font-medium text-zinc-200">
-                    Hạn mức nạp tối đa (VND)
-                  </label>
-                  <input
-                    type="number"
-                    min={1000}
-                    required
-                    value={depositMax}
-                    onChange={(e) => setDepositMax(e.target.value)}
-                    className="w-full rounded-xl border border-white/[0.08] bg-[#09090B] px-3 py-2 font-mono text-[#FAFAFA]"
-                  />
-                </div>
+                <p className="text-[11px] text-zinc-400">
+                  Chỉ Chủ shop (Owner Admin) mới có quyền thay đổi hạn mức nạp tối thiểu và tối đa.
+                </p>
               </div>
 
           <label className="flex items-center gap-2 rounded-xl border border-white/10 bg-[#09090B] p-3 font-medium text-slate-200">
@@ -1159,7 +1162,7 @@ export function SettingsAdminClient({
                       <input
                         type="number"
                         min={1}
-                        max={50}
+                        max={100}
                         value={tier.bonus_percent}
                         onChange={(e) => {
                           const val = Number.parseInt(e.target.value, 10);
@@ -1395,7 +1398,7 @@ export function SettingsAdminClient({
             <button
               type="submit"
               disabled={isPending}
-              className="inline-flex items-center gap-2 rounded-lg bg-[#8B5CF6] px-5 py-2.5 text-sm font-semibold text-white transition hover:brightness-110 disabled:opacity-50"
+              className="inline-flex items-center gap-2 rounded-lg bg-[var(--accent-solid,#7C3AED)] px-5 py-2.5 text-sm font-semibold text-white transition hover:brightness-110 disabled:opacity-50"
             >
               <Save className="h-4 w-4" />
               <span>{isPending ? "Đang lưu..." : "Lưu cài đặt hệ thống"}</span>
@@ -1428,7 +1431,7 @@ export function SettingsAdminClient({
                 type="button"
                 disabled={isPending}
                 onClick={handleSaveAlerts}
-                className="inline-flex items-center gap-1.5 rounded-lg bg-[#8B5CF6] px-4 py-2 font-semibold text-white hover:brightness-110 disabled:opacity-50"
+                className="inline-flex items-center gap-1.5 rounded-lg bg-[var(--accent-solid,#7C3AED)] px-4 py-2 font-semibold text-white hover:brightness-110 disabled:opacity-50"
               >
                 <Save className="h-3.5 w-3.5" />
                 <span>Lưu cấu hình Bot</span>

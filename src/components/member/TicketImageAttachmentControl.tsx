@@ -7,6 +7,7 @@ import {
   uploadTicketImageAction,
 } from "@/app/(member)/tickets/upload-action";
 import { compressImageForUpload } from "@/lib/utils/image-compression";
+import { isSafePublicMediaUrl } from "@/lib/utils/public-media-url";
 import {
   MAX_TICKET_IMAGE_BYTES,
   isTrustedTicketStorageUrl,
@@ -14,13 +15,7 @@ import {
 
 export function isTicketAttachmentImageUrl(url: string): boolean {
   const trimmed = url.trim();
-  if (
-    !trimmed.startsWith("https://") &&
-    !(
-      process.env.NODE_ENV !== "production" &&
-      /^http:\/\/(?:127\.0\.0\.1|localhost):54321\//i.test(trimmed)
-    )
-  ) {
+  if (!isSafePublicMediaUrl(trimmed, { allowRootRelative: false })) {
     return false;
   }
   if (
@@ -75,10 +70,7 @@ export function TicketAttachmentBubble({ url }: { url: string }) {
   const [imgFailed, setImgFailed] = useState(false);
   const trimmed = url.trim();
   if (!trimmed) return null;
-  const isLocalDev =
-    process.env.NODE_ENV !== "production" &&
-    /^http:\/\/(?:127\.0\.0\.1|localhost):54321\//i.test(trimmed);
-  if (!trimmed.startsWith("https://") && !isLocalDev) return null;
+  if (!isSafePublicMediaUrl(trimmed, { allowRootRelative: false })) return null;
 
   const trustedStorage = isTrustedTicketStorageUrl(trimmed);
   const showImage =

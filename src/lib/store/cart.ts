@@ -62,10 +62,70 @@ export function getCartItemMaxQuantity(
 const STORAGE_KEY = "hloi_cart_v1";
 const MAX_CART_ITEMS = 10;
 const EMPTY_CART: CartItem[] = [];
+const SENSITIVE_SERVICE_FIELD_RE =
+  /(?:pass|mat[_-\s]*khau|secret|otp|token|cookie|2fa|auth|pin)|(?:^|[^a-z0-9])mk(?:$|[^a-z0-9])/i;
+
+function foldVietnameseAscii(value: string): string {
+  return value
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .replace(/đ/gi, "d");
+}
+
+export function isSensitiveServiceField(
+  id: string,
+  label?: string
+): boolean {
+  return (
+    SENSITIVE_SERVICE_FIELD_RE.test(foldVietnameseAscii(id)) ||
+    SENSITIVE_SERVICE_FIELD_RE.test(foldVietnameseAscii(label ?? ""))
+  );
+}
 
 const listeners = new Set<() => void>();
 let cachedRaw: string | null = null;
 let cachedParsed: CartItem[] = EMPTY_CART;
+// In-memory RAM-only map for sensitive service fields (never written to localStorage/sessionStorage)
+const volatileSecretsByProductId = new Map<string, Record<string, string>>();
+
+function splitServiceInputs(
+  serviceFields: readonly ServiceFieldConfig[],
+  rawInputs: Record<string, string> | undefined
+): {
+  persistable: Record<string, string>;
+  volatileOnly: Record<string, string>;
+} {
+  const persistable: Record<string, string> = {};
+  const volatileOnly: Record<string, string> = {};
+  if (!rawInputs || typeof rawInputs !== "object") {
+    return { persistable, volatileOnly };
+  }
+  const labelById = new Map(serviceFields.map((f) => [f.id, f.label]));
+  for (const [key, val] of Object.entries(rawInputs)) {
+    if (typeof val !== "string") continue;
+    const clipped = val.slice(0, 500);
+    if (isSensitiveServiceField(key, labelById.get(key))) {
+      if (clipped.length > 0) {
+        volatileOnly[key] = clipped;
+      }
+    } else {
+      persistable[key] = clipped;
+    }
+  }
+  return { persistable, volatileOnly };
+}
+
+function subscribeHydrationNoop(): () => void {
+  return () => {};
+}
+
+export function useCartHydrated(): boolean {
+  return useSyncExternalStore(
+    subscribeHydrationNoop,
+    () => true,
+    () => false
+  );
+}
 
 function isPaidOrServiceMode(
   mode: unknown
@@ -118,6 +178,11 @@ function sanitizeCartItems(raw: unknown): CartItem[] {
         ? Math.floor(availableKeysRaw)
         : 0;
 
+    const parsedServiceFields = parseServiceFields(obj.serviceFields);
+    const labelById = new Map(
+      parsedServiceFields.map((f) => [f.id, f.label])
+    );
+
     const cleanInputs: Record<string, string> = {};
     if (
       obj.serviceInputs &&
@@ -125,11 +190,15 @@ function sanitizeCartItems(raw: unknown): CartItem[] {
       !Array.isArray(obj.serviceInputs)
     ) {
       for (const [k, v] of Object.entries(obj.serviceInputs)) {
-        if (typeof v === "string") {
+        if (typeof v === "string" && !isSensitiveServiceField(k, labelById.get(k))) {
           cleanInputs[k] = v.slice(0, 500);
         }
       }
     }
+    const volatileInputs = volatileSecretsByProductId.get(productId);
+    const mergedInputs = volatileInputs
+      ? { ...cleanInputs, ...volatileInputs }
+      : cleanInputs;
 
     result.push({
       productId,
@@ -142,7 +211,7 @@ function sanitizeCartItems(raw: unknown): CartItem[] {
       flashSalePrice,
       flashSaleEndsAt,
       volumeTiers: parseVolumeTiers(obj.volumeTiers),
-      serviceFields: parseServiceFields(obj.serviceFields),
+      serviceFields: parsedServiceFields,
       slaHours:
         typeof obj.slaHours === "number" && Number.isFinite(obj.slaHours)
           ? obj.slaHours
@@ -157,7 +226,7 @@ function sanitizeCartItems(raw: unknown): CartItem[] {
         typeof obj.customerNote === "string"
           ? obj.customerNote.slice(0, 500)
           : "",
-      serviceInputs: cleanInputs,
+      serviceInputs: mergedInputs,
       addedAt:
         typeof obj.addedAt === "number" && Number.isFinite(obj.addedAt)
           ? obj.addedAt
@@ -239,13 +308,46 @@ function subscribeCart(listener: () => void): () => void {
 function writeCartItems(next: CartItem[]): void {
   if (typeof window === "undefined") return;
   const trimmed = next.slice(0, MAX_CART_ITEMS);
+  const activeIds = new Set(trimmed.map((item) => item.productId));
+  for (const id of Array.from(volatileSecretsByProductId.keys())) {
+    if (!activeIds.has(id)) {
+      volatileSecretsByProductId.delete(id);
+    }
+  }
+
+  const storageSafeItems: CartItem[] = [];
+  const inMemoryItems: CartItem[] = [];
+
+  for (const item of trimmed) {
+    const { persistable, volatileOnly } = splitServiceInputs(
+      item.serviceFields,
+      item.serviceInputs
+    );
+    if (Object.keys(volatileOnly).length > 0) {
+      volatileSecretsByProductId.set(item.productId, volatileOnly);
+    } else {
+      volatileSecretsByProductId.delete(item.productId);
+    }
+    storageSafeItems.push({
+      ...item,
+      serviceInputs: persistable,
+    });
+    inMemoryItems.push({
+      ...item,
+      serviceInputs:
+        Object.keys(volatileOnly).length > 0
+          ? { ...persistable, ...volatileOnly }
+          : persistable,
+    });
+  }
+
   try {
-    const serialized = JSON.stringify(trimmed);
+    const serialized = JSON.stringify(storageSafeItems);
     window.localStorage.setItem(STORAGE_KEY, serialized);
     cachedRaw = serialized;
-    cachedParsed = trimmed;
+    cachedParsed = inMemoryItems;
   } catch {
-    // Ignore when storage quota is exceeded or blocked
+    cachedParsed = inMemoryItems;
   }
   emitCartChange();
 }
@@ -357,7 +459,7 @@ export function addToCart(input: AddToCartInput): AddToCartResult {
     isAvailable: true,
     unavailableReason: null,
   };
-  writeCartItems([nextItem, ...current]);
+  writeCartItems([...current, nextItem]);
   return { ok: true };
 }
 

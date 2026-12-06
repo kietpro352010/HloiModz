@@ -1,5 +1,4 @@
-import { ShieldAlert } from "lucide-react";
-import Link from "next/link";
+import { forbidden } from "next/navigation";
 import { Suspense } from "react";
 import { PageSectionSkeleton } from "@/components/shared/PageSectionSkeleton";
 import {
@@ -40,7 +39,7 @@ async function ProductsAdminContent({
     searchParamsPromise,
   ]);
   if (!access.allowed) {
-    return null;
+    forbidden();
   }
 
   const isOwnerAdmin = access.ctx.profile.role === "admin";
@@ -49,26 +48,7 @@ async function ProductsAdminContent({
   const canReviews = evaluateStaffAccess(access.ctx.profile, "manage_reviews").ok;
 
   if (!canProducts && !canKeys && !canReviews) {
-    return (
-      <div
-        role="alert"
-        className="mx-auto max-w-lg space-y-4 rounded-2xl border border-red-500/30 bg-[#121217] p-6 text-center"
-      >
-        <ShieldAlert className="mx-auto h-8 w-8 text-red-400" />
-        <p className="font-mono text-xs uppercase tracking-widest text-red-400">
-          403 · Forbidden
-        </p>
-        <h1 className="text-lg font-bold text-[#FAFAFA]">
-          Không có quyền truy cập phân hệ sản phẩm
-        </h1>
-        <Link
-          href="/admin"
-          className="inline-block rounded-xl border border-white/10 bg-[#09090B] px-4 py-2 text-xs text-slate-200"
-        >
-          Về tổng quan quản trị
-        </Link>
-      </div>
-    );
+    forbidden();
   }
 
   if (!supabase) {

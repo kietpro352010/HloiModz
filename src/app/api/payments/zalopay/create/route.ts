@@ -9,6 +9,10 @@ import {
   generateAppTransId,
   getZaloPayCallbackUrl,
 } from "@/lib/payments/zalopay";
+import {
+  buildAbsoluteUrlForBase,
+  resolveRequestBaseUrl,
+} from "@/lib/seo/site-url";
 import { getSiteSettings } from "@/lib/settings/site-settings";
 import { tryCreateAdminClient } from "@/lib/supabase/admin";
 import type { Deposit, Json } from "@/lib/supabase/types";
@@ -19,12 +23,8 @@ import {
   createDepositRequestSchema,
 } from "@/lib/validation/payment";
 
-function getSiteOrigin(): string {
-  const configured = process.env.NEXT_PUBLIC_SITE_URL?.trim();
-  if (configured) {
-    return configured.replace(/\/+$/, "");
-  }
-  return "http://localhost:3000";
+function getSiteOrigin(request: NextRequest): string {
+  return resolveRequestBaseUrl(request);
 }
 
 export async function POST(request: NextRequest) {
@@ -191,7 +191,7 @@ export async function POST(request: NextRequest) {
       insertedDeposit = legacyInserted;
     }
 
-    const siteOrigin = getSiteOrigin();
+    const siteOrigin = getSiteOrigin(request);
     const providerResult = await ZaloPayProvider.createDeposit({
       depositId: insertedDeposit.id,
       userId: ctx.userId,
@@ -201,8 +201,8 @@ export async function POST(request: NextRequest) {
       appTransId,
       amount,
       description: `HLoi Mods - Nap vi ${amount.toLocaleString("vi-VN")} VND`,
-      callbackUrl: getZaloPayCallbackUrl(),
-      redirectUrl: `${siteOrigin}/deposit`,
+      callbackUrl: getZaloPayCallbackUrl(request),
+      redirectUrl: buildAbsoluteUrlForBase(siteOrigin, "/deposit"),
     });
 
     if (!providerResult.ok) {

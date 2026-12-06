@@ -1,4 +1,5 @@
-import { z } from "zod";
+import { isSafePublicMediaUrl } from "@/lib/utils/public-media-url";
+import { z } from "@/lib/validation/zod-config";
 import type { TicketCategory, TicketStatus } from "@/lib/supabase/types";
 
 export const TICKET_CATEGORY_VALUES = [
@@ -35,10 +36,11 @@ export const TICKET_STATUS_LABELS: Record<TicketStatus, string> = {
 
 function isSafeHttpsAttachmentUrl(value: string): boolean {
   if (!value) return true;
-  if (/[\u0000-\u001F\u007F\\]/.test(value)) return false;
+  if (!isSafePublicMediaUrl(value, { allowRootRelative: false })) {
+    return false;
+  }
   try {
     const parsed = new URL(value);
-    if (parsed.protocol !== "https:") return false;
     if (parsed.username || parsed.password) return false;
     const decodedPath = decodeURIComponent(parsed.pathname);
     if (

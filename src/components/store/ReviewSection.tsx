@@ -147,7 +147,7 @@ export function ReviewSection({
                   aria-checked={rating === star}
                   aria-label={`${star} sao`}
                   onClick={() => setRating(star)}
-                  className="inline-flex h-9 w-9 items-center justify-center rounded-lg border border-white/10 bg-[var(--bg-secondary)] transition-colors hover:border-[var(--accent-primary)]/50"
+                  className="inline-flex h-10 w-10 items-center justify-center rounded-lg border border-white/10 bg-[var(--bg-secondary)] transition-colors hover:border-[var(--accent-primary)]/50 sm:h-9 sm:w-9"
                 >
                   <Star
                     className={`h-4 w-4 ${
@@ -203,7 +203,7 @@ export function ReviewSection({
           <button
             type="submit"
             disabled={isPending}
-            className="inline-flex min-h-10 items-center rounded-xl bg-gradient-to-r from-[var(--accent-primary)] to-[var(--accent-secondary)] px-4 py-2 text-xs font-semibold text-white transition-opacity hover:opacity-95 disabled:opacity-60"
+            className="inline-flex min-h-10 items-center rounded-xl bg-[var(--accent-solid,#7C3AED)] px-4 py-2 text-xs font-semibold text-white transition-opacity hover:opacity-95 disabled:opacity-60"
           >
             {isPending ? "Đang gửi..." : "Gửi đánh giá"}
           </button>
@@ -275,9 +275,11 @@ export function ReviewSection({
       )}
 
       {reviews.length === 0 ? (
-        <p className="py-4 text-center text-sm text-slate-400">
-          Chưa có đánh giá nào được hiển thị cho sản phẩm này.
-        </p>
+        hasAlreadyReviewed || Boolean(ownReview) || Boolean(successMsg) ? null : (
+          <p className="py-4 text-center text-sm text-slate-400">
+            Chưa có đánh giá nào được hiển thị cho sản phẩm này.
+          </p>
+        )
       ) : (
         <ul className="space-y-3">
           {reviews.map((review) => (

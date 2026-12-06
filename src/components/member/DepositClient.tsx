@@ -39,6 +39,7 @@ import type {
   DepositStatus,
   WithdrawalRequest,
 } from "@/lib/supabase/types";
+import { isSafePublicMediaUrl } from "@/lib/utils/public-media-url";
 import {
   DEPOSIT_STATUS_LABELS,
   MAX_PENDING_DEPOSITS_PER_USER,
@@ -135,14 +136,9 @@ function broadcastWalletBalanceSync(
 function isSafeHttpsExternalUrl(
   value: string | null | undefined
 ): value is string {
-  if (!value) return false;
-  const trimmed = value.trim();
-  if (!trimmed || /[\u0000-\u001F\u007F\\]/.test(trimmed)) return false;
-  try {
-    return new URL(trimmed).protocol === "https:";
-  } catch {
-    return false;
-  }
+  return Boolean(
+    value && isSafePublicMediaUrl(value, { allowRootRelative: false })
+  );
 }
 
 const VN_SHORT_DTF = new Intl.DateTimeFormat("vi-VN", {
@@ -152,17 +148,7 @@ const VN_SHORT_DTF = new Intl.DateTimeFormat("vi-VN", {
 });
 
 function isSafeBankQrUrl(value: string | null | undefined): value is string {
-  if (!value) return false;
-  const trimmed = value.trim();
-  if (!trimmed || /[\u0000-\u001F\u007F\\]/.test(trimmed)) return false;
-  if (trimmed.startsWith("/")) {
-    return !trimmed.startsWith("//");
-  }
-  try {
-    return new URL(trimmed).protocol === "https:";
-  } catch {
-    return false;
-  }
+  return Boolean(value && isSafePublicMediaUrl(value));
 }
 
 function getProviderLabel(
@@ -661,6 +647,7 @@ export function DepositClient({
   // Two-stage adaptive live polling (`4s` for `32s` after transfer confirm or tab return, then `15s`)
   const activeDepositIdForPoll = activeDeposit?.id ?? null;
   const activeDepositStatusForPoll = activeDeposit?.status ?? null;
+  const lastFocusSyncAtRef = useRef<number>(0);
 
   useEffect(() => {
     if (!activeDepositIdForPoll || activeDepositStatusForPoll !== "pending") {
@@ -687,26 +674,35 @@ export function DepositClient({
 
     scheduleNextPoll();
 
-    const handleVisibility = () => {
-      if (typeof document !== "undefined" && !document.hidden) {
-        fastPollUntilRef.current = Date.now() + DEPOSIT_FAST_POLL_WINDOW_MS;
-        if (pollTimeout !== null) {
-          window.clearTimeout(pollTimeout);
-          pollTimeout = null;
-        }
-        void pollDepositStatus(activeDepositIdForPoll, false).finally(() => {
-          scheduleNextPoll();
-        });
+    const triggerImmediateReturnSync = () => {
+      if (cancelled) return;
+      if (typeof document !== "undefined" && document.hidden) return;
+      const now = Date.now();
+      if (now - lastFocusSyncAtRef.current < 3000) return;
+      lastFocusSyncAtRef.current = now;
+      fastPollUntilRef.current = now + DEPOSIT_FAST_POLL_WINDOW_MS;
+      if (pollTimeout !== null) {
+        window.clearTimeout(pollTimeout);
+        pollTimeout = null;
       }
+      void pollDepositStatus(activeDepositIdForPoll, false).finally(() => {
+        scheduleNextPoll();
+      });
     };
-    document.addEventListener("visibilitychange", handleVisibility);
+
+    window.addEventListener("focus", triggerImmediateReturnSync);
+    document.addEventListener("visibilitychange", triggerImmediateReturnSync);
 
     return () => {
       cancelled = true;
       if (pollTimeout !== null) {
         window.clearTimeout(pollTimeout);
       }
-      document.removeEventListener("visibilitychange", handleVisibility);
+      window.removeEventListener("focus", triggerImmediateReturnSync);
+      document.removeEventListener(
+        "visibilitychange",
+        triggerImmediateReturnSync
+      );
     };
   }, [
     activeDepositIdForPoll,

@@ -13,6 +13,7 @@ import { checkRateLimit } from "@/lib/utils/rate-limit";
 import {
   MAX_TICKET_IMAGE_BYTES,
   detectTicketImageMagic,
+  isTrustedTicketStorageUrl,
 } from "@/lib/utils/ticket-image";
 
 export type UploadTicketImageResult =
@@ -93,7 +94,7 @@ export async function uploadTicketImageAction(
     storagePath,
     supabaseOrigin
   );
-  if (!canonicalUrl || !canonicalUrl.startsWith("https://")) {
+  if (!canonicalUrl || !isTrustedTicketStorageUrl(canonicalUrl, supabaseOrigin)) {
     await admin.storage.from(PRIVATE_VAULT_BUCKET).remove([storagePath]);
     return {
       ok: false,

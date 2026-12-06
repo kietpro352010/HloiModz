@@ -341,14 +341,67 @@ export async function resolveUnmatchedBankTransferAction(
       if (uuidCheck.success) {
         resolvedTargetUserId = uuidCheck.data;
       } else {
-        const cleanHandle = rawIdentifier.replace(/^@+/, "").toLowerCase();
-        const quotedHandle = `"${escapeIlikePattern(cleanHandle)}"`;
-        const { data: matchedProfile } = await supabase
-          .from("profiles")
-          .select("id")
-          .or(`username.ilike.${quotedHandle},email.ilike.${quotedHandle}`)
-          .limit(1)
-          .maybeSingle();
+        const cleanHandle = rawIdentifier.replace(/^@+/, "").trim().toLowerCase();
+        if (!cleanHandle) {
+          return {
+            ok: false,
+            message: `Không tìm thấy tài khoản thành viên khớp với "${rawIdentifier}".`,
+          };
+        }
+
+        // Use service-role lookup client so Scoped Staff with `manage_deposits`
+        // are not blocked by `profiles_select_self_or_admin` RLS when resolving `@username` / `email`.
+        const lookupClient = tryCreateAdminClient() ?? supabase;
+        const escapedHandle = escapeIlikePattern(cleanHandle);
+        let matchedProfile: { id: string } | null = null;
+
+        if (rawIdentifier.startsWith("@") || !cleanHandle.includes("@")) {
+          const { data: byExactUsername } = await lookupClient
+            .from("profiles")
+            .select("id")
+            .eq("username", cleanHandle)
+            .limit(1)
+            .maybeSingle();
+          matchedProfile = byExactUsername ?? null;
+
+          if (!matchedProfile) {
+            const { data: byIlikeUsername } = await lookupClient
+              .from("profiles")
+              .select("id")
+              .ilike("username", escapedHandle)
+              .limit(1)
+              .maybeSingle();
+            matchedProfile = byIlikeUsername ?? null;
+          }
+
+          if (!matchedProfile && !rawIdentifier.startsWith("@")) {
+            const { data: byEmail } = await lookupClient
+              .from("profiles")
+              .select("id")
+              .ilike("email", escapedHandle)
+              .limit(1)
+              .maybeSingle();
+            matchedProfile = byEmail ?? null;
+          }
+        } else {
+          const { data: byEmail } = await lookupClient
+            .from("profiles")
+            .select("id")
+            .ilike("email", escapedHandle)
+            .limit(1)
+            .maybeSingle();
+          matchedProfile = byEmail ?? null;
+
+          if (!matchedProfile) {
+            const { data: byUsername } = await lookupClient
+              .from("profiles")
+              .select("id")
+              .eq("username", cleanHandle)
+              .limit(1)
+              .maybeSingle();
+            matchedProfile = byUsername ?? null;
+          }
+        }
 
         if (!matchedProfile) {
           return {

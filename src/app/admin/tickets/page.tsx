@@ -1,5 +1,4 @@
-import { ShieldAlert } from "lucide-react";
-import Link from "next/link";
+import * as nextNavigation from "next/navigation";
 import { Suspense } from "react";
 import {
   TicketsAdminClient,
@@ -8,10 +7,7 @@ import {
 } from "@/components/admin/TicketsAdminClient";
 import { ErrorState } from "@/components/shared/ErrorState";
 import { PageSectionSkeleton } from "@/components/shared/PageSectionSkeleton";
-import {
-  signDeliveredKeyLineForView,
-  signPrivateVaultUrl,
-} from "@/lib/admin/private-vault";
+import { signDeliveredKeyLineForView } from "@/lib/admin/private-vault";
 import { getAdminPageAccessOrRedirect } from "@/lib/auth/guards";
 import { formatAccountHandle } from "@/lib/auth/username";
 import { tryCreateClient } from "@/lib/supabase/server";
@@ -20,9 +16,21 @@ import { DEFAULT_PAGE_SIZE, getPaginationRange } from "@/lib/utils/pagination";
 import {
   extractOwnedTicketVaultPath,
   extractPrivateVaultObjectPath,
+  signPrivateVaultBatchUrls,
 } from "@/lib/utils/private-vault";
 import { escapeIlikePattern } from "@/lib/utils/store-search";
+import { isTrustedTicketStorageUrl } from "@/lib/utils/ticket-image";
 import { parseProductSnapshot } from "@/lib/validation/order";
+
+function triggerForbidden(): never {
+  if (
+    "forbidden" in nextNavigation &&
+    typeof nextNavigation.forbidden === "function"
+  ) {
+    return nextNavigation.forbidden();
+  }
+  throw new Error("NEXT_HTTP_ERROR_FALLBACK;403");
+}
 
 type RawSearchParams = Record<string, string | string[] | undefined>;
 
@@ -44,26 +52,7 @@ async function TicketsAdminContent({
     searchParamsPromise,
   ]);
   if (!access.allowed) {
-    return (
-      <div
-        role="alert"
-        className="mx-auto max-w-lg space-y-4 rounded-2xl border border-red-500/30 bg-[#121217] p-6 text-center"
-      >
-        <ShieldAlert className="mx-auto h-8 w-8 text-red-400" />
-        <p className="font-mono text-xs uppercase tracking-widest text-red-400">
-          403 · Forbidden
-        </p>
-        <h1 className="text-lg font-bold text-[#FAFAFA]">
-          Không có quyền xử lý Ticket hỗ trợ
-        </h1>
-        <Link
-          href="/admin"
-          className="inline-block rounded-xl border border-white/10 bg-[#09090B] px-4 py-2 text-xs text-slate-200"
-        >
-          Về tổng quan quản trị
-        </Link>
-      </div>
-    );
+    triggerForbidden();
   }
 
   if (!supabase) {
@@ -271,61 +260,82 @@ async function TicketsAdminContent({
   const VALID_TICKET_VAULT_PATH_RE =
     /^tickets\/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\/[A-Za-z0-9._-]+$/i;
 
-  const signedMessages = await Promise.all(
-    ((messagesRes.data ?? []) as SupportTicketMessage[]).map(async (msg) => {
-      const rawTrimmed = msg.attachment_url?.trim() ?? "";
-      if (!rawTrimmed) {
-        return { ...msg, attachment_url: null };
+  const rawMessages = (messagesRes.data ?? []) as SupportTicketMessage[];
+  const classifiedAttachments = rawMessages.map((msg) => {
+    const rawTrimmed = msg.attachment_url?.trim() ?? "";
+    if (!rawTrimmed) {
+      return { msg, kind: "none" as const, url: null };
+    }
+
+    let mentionsPrivateVault = /private-vault/i.test(rawTrimmed);
+    if (!mentionsPrivateVault) {
+      try {
+        mentionsPrivateVault = /private-vault/i.test(
+          decodeURIComponent(rawTrimmed)
+        );
+      } catch {
+        return { msg, kind: "none" as const, url: null };
+      }
+    }
+
+    const vaultObjectPath = extractPrivateVaultObjectPath(rawTrimmed);
+    if (mentionsPrivateVault || vaultObjectPath !== null) {
+      if (
+        !vaultObjectPath ||
+        vaultObjectPath.includes("%") ||
+        vaultObjectPath.includes("..") ||
+        vaultObjectPath.includes("\\") ||
+        !VALID_TICKET_VAULT_PATH_RE.test(vaultObjectPath)
+      ) {
+        return { msg, kind: "none" as const, url: null };
       }
 
-      let mentionsPrivateVault = /private-vault/i.test(rawTrimmed);
-      if (!mentionsPrivateVault) {
-        try {
-          mentionsPrivateVault = /private-vault/i.test(
-            decodeURIComponent(rawTrimmed)
-          );
-        } catch {
-          return { ...msg, attachment_url: null };
+      if (msg.sender_id) {
+        const ownedTicketPath = extractOwnedTicketVaultPath(
+          rawTrimmed,
+          msg.sender_id
+        );
+        if (!ownedTicketPath || !VALID_TICKET_VAULT_PATH_RE.test(ownedTicketPath)) {
+          return { msg, kind: "none" as const, url: null };
         }
+      } else if (
+        msg.sender_role !== "staff" &&
+        msg.sender_role !== "admin"
+      ) {
+        return { msg, kind: "none" as const, url: null };
       }
 
-      const vaultObjectPath = extractPrivateVaultObjectPath(rawTrimmed);
-      if (mentionsPrivateVault || vaultObjectPath !== null) {
-        if (
-          !vaultObjectPath ||
-          vaultObjectPath.includes("%") ||
-          vaultObjectPath.includes("..") ||
-          vaultObjectPath.includes("\\") ||
-          !VALID_TICKET_VAULT_PATH_RE.test(vaultObjectPath)
-        ) {
-          return { ...msg, attachment_url: null };
-        }
+      return { msg, kind: "vault" as const, url: rawTrimmed };
+    }
 
-        if (msg.sender_id) {
-          const ownedTicketPath = extractOwnedTicketVaultPath(
-            rawTrimmed,
-            msg.sender_id
-          );
-          if (!ownedTicketPath || !VALID_TICKET_VAULT_PATH_RE.test(ownedTicketPath)) {
-            return { ...msg, attachment_url: null };
-          }
-        } else if (
-          msg.sender_role !== "staff" &&
-          msg.sender_role !== "admin"
-        ) {
-          return { ...msg, attachment_url: null };
-        }
+    return {
+      msg,
+      kind: "direct" as const,
+      url: isTrustedTicketStorageUrl(rawTrimmed) ? rawTrimmed : null,
+    };
+  });
 
-        const signedVaultUrl = await signPrivateVaultUrl(rawTrimmed);
-        return { ...msg, attachment_url: signedVaultUrl ?? null };
-      }
+  const vaultUrlsToSign = classifiedAttachments
+    .filter((item): item is { msg: SupportTicketMessage; kind: "vault"; url: string } => item.kind === "vault")
+    .map((item) => item.url);
 
+  const batchSignedMap =
+    vaultUrlsToSign.length > 0
+      ? await signPrivateVaultBatchUrls(vaultUrlsToSign)
+      : new Map<string, string>();
+
+  const signedMessages = classifiedAttachments.map((item) => {
+    if (item.kind === "vault") {
       return {
-        ...msg,
-        attachment_url: rawTrimmed.startsWith("https://") ? rawTrimmed : null,
+        ...item.msg,
+        attachment_url: batchSignedMap.get(item.url) ?? null,
       };
-    })
-  );
+    }
+    return {
+      ...item.msg,
+      attachment_url: item.url,
+    };
+  });
 
   return (
     <TicketsAdminClient

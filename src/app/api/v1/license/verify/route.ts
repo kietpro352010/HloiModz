@@ -215,7 +215,8 @@ export async function POST(request: NextRequest) {
   if (
     !verifyOptionalLoaderSignature(
       parsedBody.rawText,
-      request.headers.get("x-hloi-signature")
+      request.headers.get("x-hloi-signature"),
+      request.headers.get("x-hloi-timestamp")
     )
   ) {
     return NextResponse.json(

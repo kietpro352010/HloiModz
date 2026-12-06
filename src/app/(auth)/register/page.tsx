@@ -13,7 +13,7 @@ function RegisterFormSkeleton() {
     <div
       role="status"
       aria-label="Đang tải biểu mẫu đăng ký..."
-      className="flex min-h-[560px] flex-col justify-between space-y-6"
+      className="flex min-h-[656px] flex-col justify-between space-y-6"
     >
       <span className="visually-hidden">Đang tải biểu mẫu đăng ký...</span>
       <div className="space-y-2 text-center">
@@ -22,13 +22,13 @@ function RegisterFormSkeleton() {
       </div>
 
       <div className="space-y-4">
-        {[1, 2, 3].map((idx) => (
+        {[1, 2, 3, 4].map((idx) => (
           <div key={idx} className="space-y-1.5">
             <div className="h-4 w-32 animate-pulse rounded bg-white/10" />
-            <div className="h-10 w-full animate-pulse rounded-xl border border-white/[0.08] bg-[#09090B]" />
+            <div className="vault-surface h-10 w-full animate-pulse rounded-xl border border-[var(--border-subtle)] bg-[var(--surface-inset)]" />
           </div>
         ))}
-        <div className="h-16 w-full animate-pulse rounded-xl border border-white/[0.06] bg-[#09090B]/60" />
+        <div className="vault-surface h-16 w-full animate-pulse rounded-xl border border-[var(--border-subtle)] bg-[var(--surface-inset)]/60" />
         <div className="h-11 w-full animate-pulse rounded-xl bg-[var(--accent-solid)]/40" />
       </div>
 

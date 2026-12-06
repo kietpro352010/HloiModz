@@ -1,4 +1,5 @@
-import { z } from "zod";
+import { isSafePublicMediaUrl } from "@/lib/utils/public-media-url";
+import { z } from "@/lib/validation/zod-config";
 import type {
   DepositStatus,
   WalletTransactionType,
@@ -87,14 +88,7 @@ export const depositStatusQuerySchema = z.object({
 
 function isSafeHttpsUrlOrNull(value: string | null): boolean {
   if (value === null || value === "") return true;
-  if (/[\u0000-\u001F\u007F\\]/.test(value)) return false;
-
-  try {
-    const parsed = new URL(value);
-    return parsed.protocol === "https:";
-  } catch {
-    return false;
-  }
+  return isSafePublicMediaUrl(value, { allowRootRelative: false });
 }
 
 export const profileUpdateSchema = z.object({

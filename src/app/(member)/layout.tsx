@@ -85,7 +85,7 @@ async function MemberGate({ children }: { children: ReactNode }) {
       />
 
       <div className="mx-auto w-full max-w-7xl flex-1 px-4 py-6 sm:px-6 lg:py-8 print:max-w-none print:p-0">
-        <div className="grid gap-6 lg:grid-cols-[256px_minmax(0,1fr)] lg:items-start lg:gap-8 print:block">
+        <div className="grid grid-cols-[minmax(0,1fr)] gap-6 lg:grid-cols-[256px_minmax(0,1fr)] lg:items-start lg:gap-8 print:block">
           <MemberSidebar
             username={ctx.username}
             fullName={ctx.profile.full_name}

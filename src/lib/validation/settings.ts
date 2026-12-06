@@ -1,6 +1,5 @@
-import { z } from "zod";
-
-z.config({ jitless: true });
+import { isSafePublicMediaUrl } from "@/lib/utils/public-media-url";
+import { z } from "@/lib/validation/zod-config";
 
 export const HEX_COLOR_REGEX = /^#[0-9A-Fa-f]{6}$/;
 
@@ -25,16 +24,7 @@ function isSafeLinkOrEmpty(value: string): boolean {
 
 function isSafeMediaUrlOrNull(value: string | null): boolean {
   if (value === null || value === "") return true;
-  if (/[\u0000-\u001F\u007F\\]/.test(value)) return false;
-  if (value.startsWith("/")) {
-    return !value.startsWith("//");
-  }
-  try {
-    const parsed = new URL(value);
-    return parsed.protocol === "https:";
-  } catch {
-    return false;
-  }
+  return isSafePublicMediaUrl(value);
 }
 
 export const SafeHrefSchema = z

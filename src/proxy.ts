@@ -5,13 +5,201 @@ import {
   hardenSupabaseCookieOptions,
   resolveCookieSecureFlag,
 } from "@/lib/supabase/cookie-options";
-import type { Database } from "@/lib/supabase/types";
+import type { Database, StaffPermissionKey } from "@/lib/supabase/types";
 import {
   getPublicSupabaseEnv,
   hasSupabaseAuthCookie,
 } from "@/lib/supabase/url";
 
 const HSTS_HEADER_VALUE = "max-age=63072000; includeSubDomains; preload";
+
+const ADMIN_FORBIDDEN_HTML = `<!DOCTYPE html>
+<html lang="vi" class="dark">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <meta name="robots" content="noindex, nofollow" />
+  <title>403 · Không có quyền truy cập | HLoi Mods</title>
+  <style>
+    :root { color-scheme: dark; }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      min-height: 100dvh;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 4rem 1.5rem;
+      background-color: #09090b;
+      color: #fafafa;
+      font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    }
+    .card {
+      width: 100%;
+      max-width: 28rem;
+      border-radius: 1rem;
+      border: 1px solid rgba(239, 68, 68, 0.3);
+      background-color: #121217;
+      padding: 2rem;
+      text-align: center;
+      box-shadow: inset 0 1px 0 0 rgba(255, 255, 255, 0.06), 0 16px 36px -18px rgba(0, 0, 0, 0.75);
+    }
+    .icon-wrap {
+      width: 3rem;
+      height: 3rem;
+      margin: 0 auto 1.25rem;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      border-radius: 1rem;
+      border: 1px solid rgba(239, 68, 68, 0.3);
+      background-color: rgba(239, 68, 68, 0.1);
+      color: #f87171;
+    }
+    .badge {
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      font-size: 0.75rem;
+      text-transform: uppercase;
+      letter-spacing: 0.1em;
+      color: #f87171;
+      margin-bottom: 0.5rem;
+    }
+    h1 {
+      font-size: 1.25rem;
+      line-height: 1.75rem;
+      font-weight: 700;
+      color: #fafafa;
+      margin-bottom: 0.5rem;
+    }
+    .desc {
+      font-size: 0.875rem;
+      line-height: 1.4;
+      color: #d4d4d8;
+      margin-bottom: 1.25rem;
+    }
+    .actions {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: center;
+      gap: 0.75rem;
+    }
+    .btn {
+      display: inline-flex;
+      min-height: 2.5rem;
+      align-items: center;
+      justify-content: center;
+      border-radius: 0.5rem;
+      padding: 0.5rem 1rem;
+      font-size: 0.75rem;
+      text-decoration: none;
+      transition: filter 150ms ease, border-color 150ms ease;
+    }
+    .btn-secondary {
+      border: 1px solid rgba(255, 255, 255, 0.1);
+      background-color: #09090b;
+      color: #e4e4e7;
+      font-weight: 500;
+    }
+    .btn-secondary:hover { border-color: rgba(255, 255, 255, 0.25); }
+    .btn-primary {
+      border: 1px solid transparent;
+      background-color: #7c3aed;
+      color: #ffffff;
+      font-weight: 600;
+    }
+    .btn-primary:hover { filter: brightness(1.1); }
+  </style>
+</head>
+<body>
+  <main id="main-content" tabindex="-1">
+    <div role="alert" class="card">
+      <div class="icon-wrap" aria-hidden="true">
+        <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1z"/>
+          <path d="M12 8v4"/>
+          <path d="M12 16h.01"/>
+        </svg>
+      </div>
+      <p class="badge">403 · Forbidden</p>
+      <h1>Không có quyền truy cập</h1>
+      <p class="desc">Khu vực quản trị chỉ dành cho nhân viên được cấp quyền và quản trị viên.</p>
+      <div class="actions">
+        <a href="/account" class="btn btn-secondary">Về tài khoản</a>
+        <a href="/" class="btn btn-primary">Về trang chủ</a>
+      </div>
+    </div>
+  </main>
+</body>
+</html>`;
+
+function isAdminProxyPath(pathname: string): boolean {
+  return pathname === "/admin" || pathname.startsWith("/admin/");
+}
+
+function hasPermFlag(
+  rawPermissions: unknown,
+  key: StaffPermissionKey
+): boolean {
+  if (
+    !rawPermissions ||
+    typeof rawPermissions !== "object" ||
+    Array.isArray(rawPermissions)
+  ) {
+    return false;
+  }
+  return (rawPermissions as Record<string, unknown>)[key] === true;
+}
+
+function hasScopedStaffAdminSubrouteAccess(
+  pathname: string,
+  searchParams: URLSearchParams,
+  rawPermissions: unknown
+): boolean {
+  const segment = pathname.slice("/admin".length).split("/").filter(Boolean)[0];
+  if (!segment) {
+    return true;
+  }
+
+  switch (segment) {
+    case "settings":
+      return hasPermFlag(rawPermissions, "manage_settings");
+    case "users":
+      return hasPermFlag(rawPermissions, "manage_users");
+    case "products":
+      return (
+        hasPermFlag(rawPermissions, "manage_products") ||
+        hasPermFlag(rawPermissions, "manage_keys") ||
+        hasPermFlag(rawPermissions, "manage_reviews")
+      );
+    case "coupons":
+      return hasPermFlag(rawPermissions, "manage_products");
+    case "orders":
+    case "tickets":
+      return hasPermFlag(rawPermissions, "manage_orders");
+    case "appearance":
+      return (
+        hasPermFlag(rawPermissions, "manage_theme") ||
+        hasPermFlag(rawPermissions, "manage_music")
+      );
+    case "transactions": {
+      const canOrders = hasPermFlag(rawPermissions, "manage_orders");
+      const canDeposits = hasPermFlag(rawPermissions, "manage_deposits");
+      const canUsers = hasPermFlag(rawPermissions, "manage_users");
+      const canLedger = canDeposits || canUsers;
+      const tab = searchParams.get("tab")?.trim() ?? "";
+
+      if (tab === "orders") return canOrders;
+      if (tab === "deposits" || tab === "withdrawals" || tab === "unmatched") {
+        return canDeposits;
+      }
+      if (tab === "ledger") return canLedger;
+      if (tab === "audit") return false;
+      return canOrders || canDeposits || canLedger;
+    }
+    default:
+      return true;
+  }
+}
 
 function applyRuntimeHttpsSecurityHeaders(
   request: NextRequest,
@@ -81,6 +269,48 @@ export async function proxy(request: NextRequest): Promise<NextResponse> {
     const { data, error } = await supabase.auth.getClaims();
     if (!error && data?.claims?.sub) {
       isAuthenticated = true;
+
+      if (isAdminProxyPath(pathname) && typeof supabase.from === "function") {
+        try {
+          const { data: prof } = await supabase
+            .from("profiles")
+            .select("role, is_banned, staff_permissions")
+            .eq("id", data.claims.sub)
+            .maybeSingle();
+
+          const isForbiddenRole =
+            Boolean(prof) &&
+            (Boolean(prof!.is_banned) ||
+              (prof!.role !== "admin" && prof!.role !== "staff") ||
+              (prof!.role === "staff" &&
+                !hasScopedStaffAdminSubrouteAccess(
+                  pathname,
+                  request.nextUrl.searchParams,
+                  prof!.staff_permissions
+                )));
+
+          if (isForbiddenRole) {
+            const forbiddenResponse = new NextResponse(ADMIN_FORBIDDEN_HTML, {
+              status: 403,
+              headers: {
+                "Content-Type": "text/html; charset=utf-8",
+                "Cache-Control": "no-store",
+                "X-Robots-Tag": "noindex, nofollow",
+              },
+            });
+            for (const cookie of supabaseResponse.cookies.getAll()) {
+              forbiddenResponse.cookies.set(
+                cookie.name,
+                cookie.value,
+                hardenSupabaseCookieOptions(cookie, isSecureCookie)
+              );
+            }
+            return applyRuntimeHttpsSecurityHeaders(request, forbiddenResponse);
+          }
+        } catch {
+          // Fall through to Server Component RBAC guard on transient PostgREST errors
+        }
+      }
     }
   }
 

@@ -746,7 +746,167 @@ export function TransactionsAdminClient({
                     Chưa có giao dịch nạp ví nào phù hợp.
                   </p>
                 ) : (
-                  <div className="overflow-x-auto">
+                  <>
+                    {/* Mobile cards (375px) */}
+                    <div className="space-y-3 md:hidden">
+                      {deposits.map((dep) => {
+                        const isManual = dep.provider === "manual_bank";
+                        const canRescueExpired =
+                          dep.status === "expired" && isManual && isOwnerAdmin;
+                        return (
+                          <div
+                            key={`mob-dep-${dep.id}`}
+                            className="space-y-2.5 rounded-xl border border-white/10 bg-[#09090B] p-3.5 text-xs"
+                          >
+                            <div className="flex items-start justify-between gap-2">
+                              <div className="min-w-0">
+                                <p className="break-all font-mono font-semibold text-[#FAFAFA]">
+                                  {dep.app_trans_id}
+                                </p>
+                                <p className="mt-0.5 truncate font-mono text-[11px] text-slate-300">
+                                  {dep.userEmail}
+                                </p>
+                              </div>
+                              <div className="shrink-0 text-right">
+                                <span className="block font-mono text-sm font-bold text-[#c084fc] tabular-nums">
+                                  {dep.amount.toLocaleString("vi-VN")} ₫
+                                </span>
+                                <span
+                                  className={`mt-1 inline-block rounded-full border px-2 py-0.5 text-[10px] ${
+                                    dep.status === "paid"
+                                      ? "border-emerald-500/30 bg-emerald-500/10 text-emerald-300"
+                                      : dep.status === "pending"
+                                        ? "border-amber-500/30 bg-amber-500/10 text-amber-200"
+                                        : "border-slate-500/30 bg-slate-500/10 text-slate-300"
+                                  }`}
+                                >
+                                  {DEPOSIT_STATUS_LABELS[dep.status]}
+                                </span>
+                              </div>
+                            </div>
+
+                            <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] text-slate-400">
+                              <span
+                                className={`inline-flex items-center gap-1 rounded-full border px-2 py-0.5 font-medium ${
+                                  isManual
+                                    ? "border-cyan-500/30 bg-cyan-500/10 text-cyan-200"
+                                    : "border-purple-500/30 bg-purple-500/10 text-purple-200"
+                                }`}
+                              >
+                                {isManual ? (
+                                  <Building2 className="h-3 w-3" />
+                                ) : (
+                                  <QrCode className="h-3 w-3" />
+                                )}
+                                <span>
+                                  {isManual
+                                    ? bankWebhookConfigured
+                                      ? "VietQR (Auto Webhook)"
+                                      : "VietQR (Duyệt tay)"
+                                    : "ZaloPay QR"}
+                                </span>
+                              </span>
+                              <span>
+                                {new Intl.DateTimeFormat("vi-VN", {
+                                  dateStyle: "short",
+                                  timeStyle: "short",
+                                  timeZone: "Asia/Ho_Chi_Minh",
+                                }).format(new Date(dep.created_at))}
+                              </span>
+                            </div>
+
+                            {dep.transfer_note && (
+                              <button
+                                type="button"
+                                onClick={() =>
+                                  handleCopyTransferCode(dep.transfer_note!)
+                                }
+                                className="inline-flex items-center gap-1 rounded-md border border-amber-500/30 bg-amber-500/10 px-2 py-1 font-mono text-[11px] font-semibold text-amber-200 hover:border-amber-400/50"
+                              >
+                                <span>Mã CK: {dep.transfer_note}</span>
+                                {copiedTransferCode === dep.transfer_note ? (
+                                  <Check className="h-3 w-3 text-emerald-400" />
+                                ) : (
+                                  <Copy className="h-3 w-3" />
+                                )}
+                              </button>
+                            )}
+                            {dep.user_note && (
+                              <p className="text-[11px] text-slate-300">
+                                <span className="text-slate-400">Ghi chú khách:</span>{" "}
+                                {dep.user_note}
+                              </p>
+                            )}
+                            {dep.error_note && (
+                              <p className="text-[11px] text-red-300">
+                                {dep.error_note}
+                              </p>
+                            )}
+
+                            {dep.status === "pending" ? (
+                              isManual ? (
+                                <div className="flex flex-wrap gap-2 pt-1">
+                                  <button
+                                    type="button"
+                                    disabled={isPending}
+                                    onClick={() => {
+                                      setFeedback(null);
+                                      setApproveDeposit(dep);
+                                      setApproveNote("");
+                                    }}
+                                    className="inline-flex min-h-9 flex-1 items-center justify-center gap-1 rounded-lg border border-emerald-500/40 bg-emerald-500/20 px-2.5 py-1.5 font-medium text-emerald-200 hover:bg-emerald-500/30 disabled:opacity-50"
+                                  >
+                                    <Check className="h-3.5 w-3.5" />
+                                    <span>Duyệt cộng tiền</span>
+                                  </button>
+                                  <button
+                                    type="button"
+                                    onClick={() => {
+                                      setFeedback(null);
+                                      setRejectDeposit(dep);
+                                      setRejectReason("");
+                                    }}
+                                    className="inline-flex min-h-9 items-center justify-center gap-1 rounded-lg border border-red-500/35 bg-red-500/10 px-3 py-1.5 font-medium text-red-200 hover:bg-red-500/20"
+                                  >
+                                    <Ban className="h-3.5 w-3.5" />
+                                    <span>Từ chối</span>
+                                  </button>
+                                </div>
+                              ) : (
+                                <button
+                                  type="button"
+                                  disabled={isPending || !zaloPayConfigured}
+                                  onClick={() => handleReconcileZaloPay(dep.id)}
+                                  className="inline-flex min-h-9 w-full items-center justify-center gap-1 rounded-lg border border-purple-500/35 bg-purple-500/15 px-2.5 py-1.5 font-medium text-purple-200 hover:bg-purple-500/25 disabled:opacity-45"
+                                >
+                                  <RefreshCw className="h-3 w-3" />
+                                  <span>Đối soát ZaloPay</span>
+                                </button>
+                              )
+                            ) : canRescueExpired ? (
+                              <button
+                                type="button"
+                                disabled={isPending}
+                                onClick={() => {
+                                  setFeedback(null);
+                                  setApproveDeposit(dep);
+                                  setApproveNote(
+                                    "Duyệt cứu đơn chuyển khoản muộn sau khi hết hạn 24h"
+                                  );
+                                }}
+                                className="inline-flex min-h-9 w-full items-center justify-center gap-1 rounded-lg border border-amber-500/40 bg-amber-500/15 px-2.5 py-1.5 font-medium text-amber-200 hover:bg-amber-500/25"
+                              >
+                                <Check className="h-3.5 w-3.5" />
+                                <span>Duyệt cứu đơn muộn</span>
+                              </button>
+                            ) : null}
+                          </div>
+                        );
+                      })}
+                    </div>
+
+                    {/* Desktop table */}
+                    <div className="hidden overflow-x-auto md:block">
                     <table className="w-full border-collapse text-left text-xs">
                       <thead>
                         <tr className="border-b border-white/10 uppercase text-slate-400">
@@ -933,6 +1093,7 @@ export function TransactionsAdminClient({
                       </tbody>
                     </table>
                   </div>
+                  </>
                 )}
               </>
             )}
@@ -1390,7 +1551,64 @@ export function TransactionsAdminClient({
                     Chưa có biến động sổ cái ví nào phù hợp.
                   </p>
                 ) : (
-                  <div className="overflow-x-auto">
+                  <>
+                    {/* Mobile cards (375px) */}
+                    <div className="space-y-3 md:hidden">
+                      {ledger.map((tx) => {
+                        const pos = tx.amount >= 0;
+                        return (
+                          <div
+                            key={`mob-tx-${tx.id}`}
+                            className="space-y-2 rounded-xl border border-white/10 bg-[#09090B] p-3.5 text-xs"
+                          >
+                            <div className="flex items-start justify-between gap-2">
+                              <div className="min-w-0">
+                                <span className="font-mono text-[11px] text-slate-400">
+                                  #{tx.seq}
+                                </span>
+                                <p className="truncate font-mono text-white">
+                                  {tx.userEmail}
+                                </p>
+                              </div>
+                              <div className="shrink-0 text-right">
+                                <span
+                                  className={`block font-mono text-sm font-bold tabular-nums ${
+                                    pos ? "text-emerald-400" : "text-red-400"
+                                  }`}
+                                >
+                                  {pos ? "+" : ""}
+                                  {tx.amount.toLocaleString("vi-VN")} ₫
+                                </span>
+                                <span className="mt-0.5 inline-block rounded-full border border-white/15 bg-white/5 px-2 py-0.5 text-[10px] text-slate-300">
+                                  {WALLET_TRANSACTION_TYPE_LABELS[tx.type]}
+                                </span>
+                              </div>
+                            </div>
+                            <div className="flex flex-wrap items-center justify-between gap-2 font-mono text-[11px] text-slate-400 tabular-nums">
+                              <span>
+                                {tx.balance_before.toLocaleString("vi-VN")} →{" "}
+                                {tx.balance_after.toLocaleString("vi-VN")} ₫
+                              </span>
+                              <span>
+                                {new Intl.DateTimeFormat("vi-VN", {
+                                  dateStyle: "short",
+                                  timeStyle: "short",
+                                  timeZone: "Asia/Ho_Chi_Minh",
+                                }).format(new Date(tx.created_at))}
+                              </span>
+                            </div>
+                            {tx.note && (
+                              <p className="break-words text-[11px] text-slate-300">
+                                {tx.note}
+                              </p>
+                            )}
+                          </div>
+                        );
+                      })}
+                    </div>
+
+                    {/* Desktop table */}
+                    <div className="hidden overflow-x-auto md:block">
                     <table className="w-full border-collapse text-left text-xs">
                       <thead>
                         <tr className="border-b border-white/10 uppercase text-slate-400">
@@ -1447,6 +1665,7 @@ export function TransactionsAdminClient({
                       </tbody>
                     </table>
                   </div>
+                  </>
                 )}
               </>
             )}

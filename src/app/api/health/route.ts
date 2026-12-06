@@ -1,8 +1,8 @@
 import crypto from "node:crypto";
 import { NextResponse } from "next/server";
 import { isBankWebhookConfigured } from "@/lib/payments/bank-webhook";
-import { isSupabaseConfigured } from "@/lib/supabase/client";
 import {
+  isPublicSupabaseConfigured,
   normalizeSupabaseKey,
   normalizeSupabaseUrl,
 } from "@/lib/supabase/url";
@@ -58,9 +58,9 @@ export async function GET(request?: Request): Promise<Response> {
       {
         status: "ok",
         service: "hloi-mods",
-        version: "12.2.0",
+        version: "13.2.0",
         uptimeSeconds: Math.floor(process.uptime()),
-        supabaseConfigured: isSupabaseConfigured(),
+        supabaseConfigured: isPublicSupabaseConfigured(),
         supabaseUrlValid:
           normalizeSupabaseUrl(process.env.NEXT_PUBLIC_SUPABASE_URL) !== null,
         supabaseAdminConfigured: Boolean(

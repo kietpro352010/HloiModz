@@ -162,6 +162,15 @@ function toCardProductPublic(row: ProductCardRow): ProductPublic {
   };
 }
 
+function filterDemoProductsWhenLiveExists<
+  T extends { is_demo?: boolean | null },
+>(items: T[]): T[] {
+  if (items.some((item) => !item.is_demo)) {
+    return items.filter((item) => !item.is_demo);
+  }
+  return items;
+}
+
 export interface HomeRecentReview {
   id: string;
   product_id: string;
@@ -396,6 +405,7 @@ export async function getHomeCatalogSnapshot(): Promise<HomeCatalogSnapshot> {
             .select(LEGACY_PRODUCT_CARD_SELECT)
             .eq("is_visible", true)
             .in("product_mode", [...COMMERCIAL_PRODUCT_MODES])
+            .order("is_demo", { ascending: true })
             .order("is_featured", { ascending: false })
             .order("sort_order", { ascending: true })
             .order("created_at", { ascending: false })
@@ -405,6 +415,7 @@ export async function getHomeCatalogSnapshot(): Promise<HomeCatalogSnapshot> {
             .select(LEGACY_PRODUCT_CARD_SELECT)
             .eq("is_visible", true)
             .in("product_mode", [...COMMERCIAL_PRODUCT_MODES])
+            .order("is_demo", { ascending: true })
             .order("created_at", { ascending: false })
             .limit(12),
           supabase
@@ -417,6 +428,7 @@ export async function getHomeCatalogSnapshot(): Promise<HomeCatalogSnapshot> {
             .select(LEGACY_PRODUCT_CARD_SELECT)
             .eq("is_visible", true)
             .in("product_mode", [...COMMERCIAL_PRODUCT_MODES])
+            .order("is_demo", { ascending: true })
             .order("sold_count", { ascending: false })
             .order("is_featured", { ascending: false })
             .order("created_at", { ascending: false })
@@ -431,6 +443,7 @@ export async function getHomeCatalogSnapshot(): Promise<HomeCatalogSnapshot> {
           .eq("is_visible", true)
           .eq("hide_from_store_grid", false)
           .in("product_mode", [...COMMERCIAL_PRODUCT_MODES])
+          .order("is_demo", { ascending: true })
           .order("is_featured", { ascending: false })
           .order("sort_order", { ascending: true })
           .order("created_at", { ascending: false })
@@ -441,6 +454,7 @@ export async function getHomeCatalogSnapshot(): Promise<HomeCatalogSnapshot> {
           .eq("is_visible", true)
           .eq("hide_from_store_grid", false)
           .in("product_mode", [...COMMERCIAL_PRODUCT_MODES])
+          .order("is_demo", { ascending: true })
           .order("created_at", { ascending: false })
           .limit(12),
         supabase
@@ -455,6 +469,7 @@ export async function getHomeCatalogSnapshot(): Promise<HomeCatalogSnapshot> {
           .eq("is_visible", true)
           .eq("hide_from_store_grid", false)
           .in("product_mode", [...COMMERCIAL_PRODUCT_MODES])
+          .order("is_demo", { ascending: true })
           .order("sold_count", { ascending: false })
           .order("is_featured", { ascending: false })
           .order("created_at", { ascending: false })
@@ -519,12 +534,30 @@ export async function getHomeCatalogSnapshot(): Promise<HomeCatalogSnapshot> {
       };
     }
 
-    const featuredProducts = ((featuredRes.data ?? []) as ProductCardRow[]).map(
+    const rawFeaturedProducts = (
+      (featuredRes.data ?? []) as ProductCardRow[]
+    ).map(toCardProductPublic);
+    const rawNewestProducts = ((newestRes.data ?? []) as ProductCardRow[]).map(
       toCardProductPublic
     );
-    const newestProducts = ((newestRes.data ?? []) as ProductCardRow[]).map(
-      toCardProductPublic
-    );
+    const rawTrending =
+      !trendingRes?.error && Array.isArray(trendingRes?.data)
+        ? (trendingRes.data as ProductCardRow[]).map(toCardProductPublic)
+        : [];
+    const hasLiveHomeProduct = [
+      ...rawFeaturedProducts,
+      ...rawNewestProducts,
+      ...rawTrending,
+    ].some((p) => !p.is_demo);
+    const demoDroppedInFeatured = hasLiveHomeProduct
+      ? rawFeaturedProducts.filter((p) => Boolean(p.is_demo)).length
+      : 0;
+    const featuredProducts = hasLiveHomeProduct
+      ? rawFeaturedProducts.filter((p) => !p.is_demo)
+      : rawFeaturedProducts;
+    const newestProducts = hasLiveHomeProduct
+      ? rawNewestProducts.filter((p) => !p.is_demo)
+      : rawNewestProducts;
     const freeProducts: ProductPublic[] = [];
     const productMetaById = new Map<string, { name: string; slug: string }>();
 
@@ -569,23 +602,32 @@ export async function getHomeCatalogSnapshot(): Promise<HomeCatalogSnapshot> {
         };
       });
 
-    const rawTrending = !trendingRes?.error && Array.isArray(trendingRes?.data)
-      ? (trendingRes.data as ProductCardRow[]).map(toCardProductPublic)
-      : [];
+    const filteredRawTrending = hasLiveHomeProduct
+      ? rawTrending.filter((p) => !p.is_demo)
+      : rawTrending;
     const fallbackTrending = Array.from(
       new Map([...featuredProducts, ...newestProducts].map((p) => [p.id, p])).values()
     )
       .sort((a, b) => {
+        if (Boolean(a.is_demo) !== Boolean(b.is_demo)) {
+          return Number(Boolean(a.is_demo)) - Number(Boolean(b.is_demo));
+        }
         const diffSold = (b.sold_count ?? 0) - (a.sold_count ?? 0);
         if (diffSold !== 0) return diffSold;
         return Number(b.is_featured) - Number(a.is_featured);
       })
       .slice(0, 6);
-    const trendingProducts = rawTrending.length > 0 ? rawTrending : fallbackTrending;
+    const trendingProducts =
+      filteredRawTrending.length > 0 ? filteredRawTrending : fallbackTrending;
     const topUsers =
       !topUsersRes?.error && Array.isArray(topUsersRes?.data)
         ? (topUsersRes.data as PublicTopUserRow[])
         : [];
+    const rawTotalCount = countRes.count ?? featuredProducts.length;
+    const totalProductsCount =
+      hasLiveHomeProduct && countRes.count !== null && demoDroppedInFeatured > 0
+        ? Math.max(featuredProducts.length, rawTotalCount - demoDroppedInFeatured)
+        : rawTotalCount;
 
     return {
       configured: true,
@@ -597,7 +639,7 @@ export async function getHomeCatalogSnapshot(): Promise<HomeCatalogSnapshot> {
       topUsers,
       freeProducts,
       recentReviews,
-      totalProductsCount: countRes.count ?? featuredProducts.length,
+      totalProductsCount,
       snapshotAtMs,
     };
   } catch {
@@ -801,18 +843,26 @@ async function getFilteredStoreCatalogCached(
 
       switch (filters.sort) {
         case "price_asc":
-          return query.order(priceCol, { ascending: true });
+          return query
+            .order("is_demo", { ascending: true })
+            .order(priceCol, { ascending: true });
         case "price_desc":
-          return query.order(priceCol, { ascending: false });
+          return query
+            .order("is_demo", { ascending: true })
+            .order(priceCol, { ascending: false });
         case "newest":
-          return query.order("created_at", { ascending: false });
+          return query
+            .order("is_demo", { ascending: true })
+            .order("created_at", { ascending: false });
         case "best_selling":
           return query
+            .order("is_demo", { ascending: true })
             .order("sold_count", { ascending: false })
             .order("created_at", { ascending: false });
         case "featured":
         default:
           return query
+            .order("is_demo", { ascending: true })
             .order("is_featured", { ascending: false })
             .order("sort_order", { ascending: true })
             .order("created_at", { ascending: false });
@@ -924,28 +974,40 @@ async function getFilteredStoreCatalogCached(
       };
     }
 
-    const totalCount = count ?? 0;
-    const clamped = getPaginationRange(
+    const rawTotalCount = count ?? 0;
+    const clampedInitial = getPaginationRange(
       safePageParam,
       DEFAULT_PAGE_SIZE,
-      totalCount
+      rawTotalCount
     );
-    let products: ProductPublic[] = (rows ?? []).map(toCardProductPublic);
+    let rawProducts: ProductPublic[] = (rows ?? []).map(toCardProductPublic);
 
     if (
-      totalCount > 0 &&
-      clamped.page !== paginationInitial.page &&
-      products.length === 0
+      rawTotalCount > 0 &&
+      clampedInitial.page !== paginationInitial.page &&
+      rawProducts.length === 0
     ) {
       const { data: clampedRows } = await buildFilteredQuery(
         false,
         matchedCategory,
         usedLegacySchema
-      ).range(clamped.from, clamped.to);
-      products = ((clampedRows ?? []) as ProductCardRow[]).map(
+      ).range(clampedInitial.from, clampedInitial.to);
+      rawProducts = ((clampedRows ?? []) as ProductCardRow[]).map(
         toCardProductPublic
       );
     }
+
+    const products = filterDemoProductsWhenLiveExists(rawProducts);
+    const removedDemoCount = rawProducts.length - products.length;
+    const totalCount =
+      removedDemoCount > 0
+        ? Math.max(products.length, rawTotalCount - removedDemoCount)
+        : rawTotalCount;
+    const clamped = getPaginationRange(
+      safePageParam,
+      DEFAULT_PAGE_SIZE,
+      totalCount
+    );
 
     return {
       configured: true,
@@ -1141,9 +1203,10 @@ async function getProductDetailBySlugCached(
         relatedQuery = relatedQuery.eq("category_id", product.category_id);
       }
       const relatedPromise = relatedQuery
+        .order("is_demo", { ascending: true })
         .order("is_featured", { ascending: false })
         .order("sold_count", { ascending: false })
-        .limit(3);
+        .limit(6);
 
       const [categoryRes, reviewsRes, relatedRes, siblingsRes, couponsRes] =
         await Promise.all([
@@ -1196,7 +1259,12 @@ async function getProductDetailBySlugCached(
         })
       );
 
-      relatedProducts = (relatedRes.data ?? []).map(toCardProductPublic);
+      const rawRelated = (relatedRes.data ?? []).map(toCardProductPublic);
+      relatedProducts = (
+        !product.is_demo
+          ? rawRelated.filter((p) => !p.is_demo)
+          : filterDemoProductsWhenLiveExists(rawRelated)
+      ).slice(0, 3);
       const variantSiblings = (
         !siblingsRes.error && Array.isArray(siblingsRes.data)
           ? siblingsRes.data.map((sib) => {
@@ -1273,9 +1341,10 @@ async function getProductDetailBySlugCached(
         .order("created_at", { ascending: false })
         .limit(20),
       legacyRelatedQuery
+        .order("is_demo", { ascending: true })
         .order("is_featured", { ascending: false })
         .order("sold_count", { ascending: false })
-        .limit(3),
+        .limit(6),
     ]);
 
     const reviews: ProductDetailReview[] = (reviewsRes.data ?? []).map((r) => ({
@@ -1286,7 +1355,12 @@ async function getProductDetailBySlugCached(
       reviewerLabel: `Thành viên #${r.user_id.slice(0, 6).toUpperCase()}`,
     }));
 
-    relatedProducts = (relatedRes.data ?? []).map(toCardProductPublic);
+    const rawLegacyRelated = (relatedRes.data ?? []).map(toCardProductPublic);
+    relatedProducts = (
+      !product.is_demo
+        ? rawLegacyRelated.filter((p) => !p.is_demo)
+        : filterDemoProductsWhenLiveExists(rawLegacyRelated)
+    ).slice(0, 3);
 
     return {
       configured: true,
@@ -1447,7 +1521,7 @@ async function searchQuickProductsCached(
     const { data, error } = await supabase
       .from("products_public")
       .select(
-        "id, name, slug, price, product_mode, operational_status, is_on_sale, available_keys, in_stock, badge_text, flash_sale_price, flash_sale_ends_at, allow_preorder, stock_limit, product_specs"
+        "id, name, slug, price, product_mode, operational_status, is_on_sale, is_demo, available_keys, in_stock, badge_text, flash_sale_price, flash_sale_ends_at, allow_preorder, stock_limit, product_specs"
       )
       .eq("is_visible", true)
       .eq("hide_from_store_grid", false)
@@ -1457,15 +1531,16 @@ async function searchQuickProductsCached(
         "free_direct",
       ])
       .or(orFilter)
+      .order("is_demo", { ascending: true })
       .order("is_featured", { ascending: false })
       .order("sold_count", { ascending: false })
-      .limit(6);
+      .limit(10);
 
     if (error && isMissingColumnError(error)) {
       const legacyRes = await supabase
         .from("products_public")
         .select(
-          "id, name, slug, price, product_mode, is_on_sale, available_keys, in_stock, badge_text"
+          "id, name, slug, price, product_mode, is_on_sale, is_demo, available_keys, in_stock, badge_text"
         )
         .eq("is_visible", true)
         .in("product_mode", [
@@ -1474,21 +1549,23 @@ async function searchQuickProductsCached(
           "free_direct",
         ])
         .or(orFilter)
+        .order("is_demo", { ascending: true })
         .order("is_featured", { ascending: false })
         .order("sold_count", { ascending: false })
-        .limit(6);
+        .limit(10);
 
       if (legacyRes.error || !legacyRes.data) {
         return [];
       }
-      return legacyRes.data;
+      return filterDemoProductsWhenLiveExists(legacyRes.data).slice(0, 6);
     }
 
     if (error || !data) {
       return [];
     }
 
-    return data.map((item) => {
+    const filteredQuickData = filterDemoProductsWhenLiveExists(data).slice(0, 6);
+    return filteredQuickData.map((item) => {
       const rec = item as QuickSearchProductItem & {
         stock_limit?: number | null;
         product_specs?: ProductPublic["product_specs"];

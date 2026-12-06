@@ -123,7 +123,7 @@ export function RecentlyViewedSection({
         <button
           type="button"
           onClick={() => clearRecentlyViewed()}
-          className="inline-flex h-8 shrink-0 whitespace-nowrap items-center gap-1.5 rounded-lg border border-white/10 bg-[var(--bg-secondary)] px-3 text-[11px] font-medium text-zinc-300 transition-colors hover:border-white/25 hover:text-white"
+          className="inline-flex min-h-10 shrink-0 whitespace-nowrap items-center gap-1.5 rounded-lg border border-white/10 bg-[var(--bg-secondary)] px-3 text-[11px] font-medium text-zinc-300 transition-colors hover:border-white/25 hover:text-white sm:min-h-8"
         >
           <Trash2 className="h-3.5 w-3.5 text-zinc-400" aria-hidden="true" />
           <span>Xóa lịch sử xem</span>

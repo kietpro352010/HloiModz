@@ -9,7 +9,7 @@ import { tryCreateClient } from "@/lib/supabase/server";
 import {
   extractOwnedTicketVaultPath,
   extractPrivateVaultObjectPath,
-  signPrivateVaultAssetUrl,
+  signPrivateVaultBatchUrls,
 } from "@/lib/utils/private-vault";
 
 export const metadata: Metadata = {
@@ -97,54 +97,67 @@ async function TicketDetailContent({
   ]);
 
   const chronologicalMessages = [...(messagesRes.data ?? [])].reverse();
-  const signedMessages = await Promise.all(
-    chronologicalMessages.map(async (msg) => {
-      if (!msg.attachment_url) return msg;
-      let decodedAttachment = msg.attachment_url;
-      try {
-        decodedAttachment = decodeURIComponent(msg.attachment_url);
-      } catch {
+  const validatedMessages = chronologicalMessages.map((msg) => {
+    if (!msg.attachment_url) return msg;
+    const trimmedUrl = msg.attachment_url.trim();
+    if (!trimmedUrl) {
+      return { ...msg, attachment_url: null };
+    }
+    let decodedAttachment = trimmedUrl;
+    try {
+      decodedAttachment = decodeURIComponent(trimmedUrl);
+    } catch {
+      return { ...msg, attachment_url: null };
+    }
+
+    const vaultPath = extractPrivateVaultObjectPath(trimmedUrl);
+    const isPrivateVaultUrl =
+      vaultPath !== null ||
+      /\/private-vault(?:\/|$)/i.test(decodedAttachment);
+
+    if (isPrivateVaultUrl) {
+      if (decodedAttachment.includes("%") || vaultPath?.includes("%")) {
         return { ...msg, attachment_url: null };
       }
-
-      const vaultPath = extractPrivateVaultObjectPath(msg.attachment_url);
-      const isPrivateVaultUrl =
-        vaultPath !== null ||
-        /\/private-vault(?:\/|$)/i.test(decodedAttachment);
-
-      if (isPrivateVaultUrl) {
-        if (decodedAttachment.includes("%") || vaultPath?.includes("%")) {
+      if (msg.sender_id) {
+        const ownedPath = extractOwnedTicketVaultPath(
+          trimmedUrl,
+          msg.sender_id
+        );
+        if (!ownedPath || ownedPath.includes("%")) {
           return { ...msg, attachment_url: null };
         }
-        if (msg.sender_id) {
-          const ownedPath = extractOwnedTicketVaultPath(
-            msg.attachment_url,
-            msg.sender_id
-          );
-          if (!ownedPath || ownedPath.includes("%")) {
-            return { ...msg, attachment_url: null };
-          }
-        } else if (
-          msg.sender_role === "staff" ||
-          msg.sender_role === "admin"
+      } else if (
+        msg.sender_role === "staff" ||
+        msg.sender_role === "admin"
+      ) {
+        if (
+          !vaultPath ||
+          !LEGACY_STAFF_TICKET_VAULT_PATH_REGEX.test(vaultPath)
         ) {
-          if (
-            !vaultPath ||
-            !LEGACY_STAFF_TICKET_VAULT_PATH_REGEX.test(vaultPath)
-          ) {
-            return { ...msg, attachment_url: null };
-          }
-        } else {
           return { ...msg, attachment_url: null };
         }
+      } else {
+        return { ...msg, attachment_url: null };
       }
+    }
 
-      const signedUrl = await signPrivateVaultAssetUrl(msg.attachment_url);
-      return signedUrl === msg.attachment_url
-        ? msg
-        : { ...msg, attachment_url: signedUrl };
-    })
+    return trimmedUrl === msg.attachment_url
+      ? msg
+      : { ...msg, attachment_url: trimmedUrl };
+  });
+
+  const batchVaultMap = await signPrivateVaultBatchUrls(
+    validatedMessages.map((m) => m.attachment_url)
   );
+
+  const signedMessages = validatedMessages.map((msg) => {
+    if (!msg.attachment_url) return msg;
+    const signedUrl = batchVaultMap.get(msg.attachment_url);
+    return signedUrl && signedUrl !== msg.attachment_url
+      ? { ...msg, attachment_url: signedUrl }
+      : msg;
+  });
 
   const totalMessagesCount = messagesRes.count ?? signedMessages.length;
 

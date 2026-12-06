@@ -1,4 +1,9 @@
 import crypto from "node:crypto";
+import {
+  buildAbsoluteUrlForBase,
+  getSiteBaseUrl,
+  resolveRequestBaseUrl,
+} from "@/lib/seo/site-url";
 
 export interface NormalizedBankTransferEvent {
   provider: "sepay" | "casso";
@@ -53,12 +58,9 @@ export function isBankWebhookConfigured(): boolean {
   return getBankWebhookSecretConfigs().length > 0;
 }
 
-export function getBankWebhookUrl(): string {
-  const baseRaw =
-    process.env.APP_URL?.trim() ||
-    process.env.NEXT_PUBLIC_SITE_URL?.trim() ||
-    "http://localhost:3000";
-  return `${baseRaw.replace(/\/+$/, "")}/api/payments/bank-webhook`;
+export function getBankWebhookUrl(request?: Request): string {
+  const baseUrl = request ? resolveRequestBaseUrl(request) : getSiteBaseUrl();
+  return buildAbsoluteUrlForBase(baseUrl, "/api/payments/bank-webhook");
 }
 
 function extractCandidateSecret(headers: Headers): string | null {
