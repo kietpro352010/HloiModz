@@ -1487,7 +1487,6 @@ export function CartPageClient({
                       <SlidingNumber
                         number={totalAmount}
                         thousandSeparator="."
-                        transition={motionTokens.spring.number}
                         initiallyStable
                       />
                     )}

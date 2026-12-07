@@ -1185,7 +1185,6 @@ export default function PurchaseModalDialog({
                       <SlidingNumber
                         number={totalAmount}
                         thousandSeparator="."
-                        transition={motionTokens.spring.number}
                         initiallyStable
                       />
                     )}

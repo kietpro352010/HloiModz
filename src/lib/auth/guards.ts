@@ -79,74 +79,102 @@ export function evaluateStaffAccess(
   return { ok: false, status: 403, code: "FORBIDDEN" };
 }
 
-export const getAuthContext = cache(async (): Promise<AuthContext | null> => {
-  const supabase = await tryCreateClient();
-  if (!supabase) {
-    return null;
+function isBannedSupabaseAuthError(authError: unknown): boolean {
+  if (!authError || typeof authError !== "object") {
+    return false;
   }
-
-  const {
-    data: { user },
-    error: authError,
-  } = await supabase.auth.getUser();
-
-  if (authError || !user) {
-    return null;
+  const code = (authError as { code?: unknown }).code;
+  if (typeof code === "string" && code.toLowerCase() === "user_banned") {
+    return true;
   }
+  const msg = (authError as { message?: unknown }).message;
+  return (
+    typeof msg === "string" &&
+    /\buser[_\s]+is[_\s]+banned\b|\buser_banned\b/i.test(msg)
+  );
+}
 
-  const { data: profileRow, error: profileError } = await supabase
-    .from("profiles")
-    .select("*")
-    .eq("id", user.id)
-    .maybeSingle();
-
-  if (profileError || !profileRow) {
-    return null;
-  }
-
-  let profile = profileRow;
-  const bootstrapEmail = process.env.INITIAL_ADMIN_EMAIL?.trim().toLowerCase();
-  const normalizedEmail = (user.email ?? profile.email).trim().toLowerCase();
-
-  if (
-    profile.role === "member" &&
-    !profile.is_banned &&
-    bootstrapEmail &&
-    bootstrapEmail === normalizedEmail
-  ) {
-    try {
-      const admin = tryCreateAdminClient();
-      if (admin) {
-        const { data } = await admin.rpc("bootstrap_initial_admin", {
-          p_user_id: user.id,
-          p_expected_email: bootstrapEmail,
-        });
-
-        if (
-          data &&
-          typeof data === "object" &&
-          !Array.isArray(data) &&
-          (data as Record<string, unknown>).promoted === true
-        ) {
-          profile = { ...profile, role: "admin" };
-        }
-      }
-    } catch {
-      // Bỏ qua an toàn nếu RPC chưa tồn tại hoặc xảy ra lỗi tạm thời
+const getAuthResolution = cache(
+  async (): Promise<{ ctx: AuthContext | null; isBannedSession: boolean }> => {
+    const supabase = await tryCreateClient();
+    if (!supabase) {
+      return { ctx: null, isBannedSession: false };
     }
+
+    const {
+      data: { user },
+      error: authError,
+    } = await supabase.auth.getUser();
+
+    if (authError || !user) {
+      return {
+        ctx: null,
+        isBannedSession: isBannedSupabaseAuthError(authError),
+      };
+    }
+
+    const { data: profileRow, error: profileError } = await supabase
+      .from("profiles")
+      .select("*")
+      .eq("id", user.id)
+      .maybeSingle();
+
+    if (profileError || !profileRow) {
+      return { ctx: null, isBannedSession: false };
+    }
+
+    let profile = profileRow;
+    const bootstrapEmail = process.env.INITIAL_ADMIN_EMAIL?.trim().toLowerCase();
+    const normalizedEmail = (user.email ?? profile.email).trim().toLowerCase();
+
+    if (
+      profile.role === "member" &&
+      !profile.is_banned &&
+      bootstrapEmail &&
+      bootstrapEmail === normalizedEmail
+    ) {
+      try {
+        const admin = tryCreateAdminClient();
+        if (admin) {
+          const { data } = await admin.rpc("bootstrap_initial_admin", {
+            p_user_id: user.id,
+            p_expected_email: bootstrapEmail,
+          });
+
+          if (
+            data &&
+            typeof data === "object" &&
+            !Array.isArray(data) &&
+            (data as Record<string, unknown>).promoted === true
+          ) {
+            profile = { ...profile, role: "admin" };
+          }
+        }
+      } catch {
+        // Bỏ qua an toàn nếu RPC chưa tồn tại hoặc xảy ra lỗi tạm thời
+      }
+    }
+
+    const effectiveEmail = user.email ?? profile.email;
+
+    return {
+      ctx: {
+        userId: user.id,
+        username: formatAccountHandle({
+          username: profile.username,
+          email: effectiveEmail,
+        }),
+        email: effectiveEmail,
+        profile,
+      },
+      isBannedSession: false,
+    };
   }
+);
 
-  const effectiveEmail = user.email ?? profile.email;
-
-  return {
-    userId: user.id,
-    username: formatAccountHandle({
-      username: profile.username,
-      email: effectiveEmail,
-    }),
-    email: effectiveEmail,
-    profile,
-  };
+export const getAuthContext = cache(async (): Promise<AuthContext | null> => {
+  const { ctx } = await getAuthResolution();
+  return ctx;
 });
 
 export async function requireUser(): Promise<AuthContext> {
@@ -214,7 +242,10 @@ export async function requireUserOrRedirect(
   nextPath = "/account"
 ): Promise<AuthContext> {
   await connection();
-  const ctx = await getAuthContext();
+  const { ctx, isBannedSession } = await getAuthResolution();
+  if (isBannedSession) {
+    redirect("/login?error=account_banned");
+  }
   if (!ctx) {
     const safeNext = sanitizeNextPath(nextPath, "/account");
     redirect(`/login?next=${encodeURIComponent(safeNext)}`);
@@ -235,7 +266,10 @@ export async function getAdminPageAccessOrRedirect(
   requiredPermission?: StaffPermissionKey
 ): Promise<AdminPageAccess> {
   await connection();
-  const ctx = await getAuthContext();
+  const { ctx, isBannedSession } = await getAuthResolution();
+  if (isBannedSession) {
+    redirect("/login?error=account_banned");
+  }
   if (!ctx) {
     redirect("/login?next=%2Fadmin");
   }

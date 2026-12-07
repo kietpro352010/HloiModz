@@ -1275,4 +1275,36 @@ describe("HLoi Mods v14.0 — Multi-Skill Max Optimization, RLS InitPlan, Bundle
     expect(loadingSrc).not.toContain("<main");
     expect(loadingSrc).not.toContain('id="main-content"');
   });
+
+  it("6. [Live Trial Demo Remediation] Locks Ctrl+K first-frame typing preservation, SlidingNumber snappy roller spring, and HS256 GoTrue user_banned cookie eviction", () => {
+    const cmdPaletteSrc = fs.readFileSync(
+      path.join(ROOT, "src/components/shared/CommandPaletteDialog.tsx"),
+      "utf8"
+    );
+    expect(cmdPaletteSrc).toContain("handledOpenSeqRef");
+
+    for (const relPath of [
+      "src/components/store/PurchaseModalDialog.tsx",
+      "src/components/store/CartPageClient.tsx",
+    ]) {
+      const src = fs.readFileSync(path.join(ROOT, relPath), "utf8");
+      const slidingBlock = src.split("<SlidingNumber")[1]?.split("/>")[0] ?? "";
+      expect(slidingBlock).toContain('thousandSeparator="."');
+      expect(
+        slidingBlock,
+        `${relPath} SlidingNumber must not override ROLLER_TRANSITION with overdamped spring.number`
+      ).not.toContain("motionTokens.spring.number");
+    }
+
+    const proxySrc = fs.readFileSync(path.join(ROOT, "src/proxy.ts"), "utf8");
+    expect(proxySrc).toContain("isBannedAuthError");
+    expect(proxySrc).toContain('loginUrl.searchParams.set("error", "account_banned")');
+
+    const guardsSrc = fs.readFileSync(
+      path.join(ROOT, "src/lib/auth/guards.ts"),
+      "utf8"
+    );
+    expect(guardsSrc).toContain("isBannedSupabaseAuthError");
+    expect(guardsSrc).toContain('redirect("/login?error=account_banned")');
+  });
 });

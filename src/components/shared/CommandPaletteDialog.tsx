@@ -121,6 +121,7 @@ export default function CommandPaletteDialog({
     new Map()
   );
   const syncedSlugsRef = useRef<Set<string>>(new Set());
+  const handledOpenSeqRef = useRef<number>(open ? openSeq : -1);
 
   const [query, setQuery] = useState("");
   const [activeIndex, setActiveIndex] = useState(-1);
@@ -156,12 +157,18 @@ export default function CommandPaletteDialog({
 
     if (open) {
       syncedSlugsRef.current = new Set();
-      const resetRaf = requestAnimationFrame(() => {
-        setQuery("");
-        setActiveIndex(-1);
-        setFocusSavedSection(focusSavedOnOpen);
-        setLiveState({ query: "", items: [], loading: false });
-      });
+      const isReopen = handledOpenSeqRef.current !== openSeq;
+      handledOpenSeqRef.current = openSeq;
+      const resetRaf = isReopen
+        ? requestAnimationFrame(() => {
+            setFocusSavedSection(focusSavedOnOpen);
+            setActiveIndex(-1);
+            if (!inputRef.current?.value) {
+              setQuery("");
+              setLiveState({ query: "", items: [], loading: false });
+            }
+          })
+        : null;
       if (!dialog.open && typeof dialog.showModal === "function") {
         dialog.showModal();
       }
@@ -169,15 +176,22 @@ export default function CommandPaletteDialog({
         inputRef.current?.focus();
       });
       return () => {
-        cancelAnimationFrame(resetRaf);
+        if (resetRaf !== null) cancelAnimationFrame(resetRaf);
         cancelAnimationFrame(focusRaf);
       };
     }
 
+    const closeResetRaf = requestAnimationFrame(() => {
+      setQuery("");
+      setActiveIndex(-1);
+      setLiveState({ query: "", items: [], loading: false });
+    });
     if (dialog.open && typeof dialog.close === "function") {
       dialog.close();
     }
-    return undefined;
+    return () => {
+      cancelAnimationFrame(closeResetRaf);
+    };
   }, [open, focusSavedOnOpen, openSeq]);
 
   useEffect(() => {

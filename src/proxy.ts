@@ -166,6 +166,21 @@ function isSupabaseAuthCookieName(name: string): boolean {
   return name.startsWith("sb-") || name.includes("-auth-token");
 }
 
+function isBannedAuthError(authError: unknown): boolean {
+  if (!authError || typeof authError !== "object") {
+    return false;
+  }
+  const code = (authError as { code?: unknown }).code;
+  if (typeof code === "string" && code.toLowerCase() === "user_banned") {
+    return true;
+  }
+  const msg = (authError as { message?: unknown }).message;
+  return (
+    typeof msg === "string" &&
+    /\buser[_\s]+is[_\s]+banned\b|\buser_banned\b/i.test(msg)
+  );
+}
+
 function expireSupabaseAuthCookies(
   incomingCookies: readonly { name: string }[],
   request: NextRequest,
@@ -298,6 +313,7 @@ export async function proxy(request: NextRequest): Promise<NextResponse> {
 
   let supabaseResponse = NextResponse.next({ request });
   let isAuthenticated = false;
+  let isBannedSession = false;
   const trustForwarded = areForwardedHeadersTrusted();
   const isSecureCookie = resolveCookieSecureFlag({
     protocol: request.nextUrl.protocol,
@@ -364,7 +380,15 @@ export async function proxy(request: NextRequest): Promise<NextResponse> {
     });
 
     const { data, error } = await supabase.auth.getClaims();
-    if (!error && data?.claims?.sub) {
+    if (isBannedAuthError(error)) {
+      isBannedSession = true;
+      expireSupabaseAuthCookies(
+        incomingCookies,
+        request,
+        supabaseResponse,
+        isSecureCookie
+      );
+    } else if (!error && data?.claims?.sub) {
       isAuthenticated = true;
 
       if (isAdminProxyPath(pathname) && typeof supabase.from === "function") {
@@ -422,15 +446,28 @@ export async function proxy(request: NextRequest): Promise<NextResponse> {
 
   if (isProtectedProxyPath(pathname) && !isAuthenticated) {
     const loginUrl = new URL("/login", request.url);
-    loginUrl.searchParams.set("next", `${pathname}${search}`);
+    if (isBannedSession) {
+      loginUrl.searchParams.set("error", "account_banned");
+    } else {
+      loginUrl.searchParams.set("next", `${pathname}${search}`);
+    }
 
     const redirectResponse = NextResponse.redirect(loginUrl);
-    for (const cookie of supabaseResponse.cookies.getAll()) {
-      redirectResponse.cookies.set(
-        cookie.name,
-        cookie.value,
-        hardenSupabaseCookieOptions(cookie, isSecureCookie)
+    if (isBannedSession) {
+      expireSupabaseAuthCookies(
+        incomingCookies,
+        request,
+        redirectResponse,
+        isSecureCookie
       );
+    } else {
+      for (const cookie of supabaseResponse.cookies.getAll()) {
+        redirectResponse.cookies.set(
+          cookie.name,
+          cookie.value,
+          hardenSupabaseCookieOptions(cookie, isSecureCookie)
+        );
+      }
     }
     return applyRuntimeHttpsSecurityHeaders(
       request,
