@@ -63,7 +63,7 @@ export function normalizeIpCandidate(rawIp: string): string | null {
   return unwrapped;
 }
 
-function isPrivateOrReservedIp(validIp: string): boolean {
+export function isPrivateOrReservedIp(validIp: string): boolean {
   const family = isIP(validIp);
   if (family === 4) {
     const parts = validIp.split(".").map((n) => Number.parseInt(n, 10));
@@ -90,6 +90,36 @@ function isPrivateOrReservedIp(validIp: string): boolean {
   }
 
   return true;
+}
+
+/**
+ * Verifies that an outbound HTTPS hostname is not a loopback, link-local,
+ * RFC1918 private, CGNAT, multicast, or internal `.local`/`.internal` target.
+ */
+export function isSafeExternalUpstreamHost(rawHostname: string): boolean {
+  const trimmed = rawHostname.trim().toLowerCase();
+  if (!trimmed) return false;
+
+  const unwrapped =
+    trimmed.startsWith("[") && trimmed.endsWith("]")
+      ? trimmed.slice(1, -1)
+      : trimmed;
+
+  if (
+    unwrapped === "localhost" ||
+    unwrapped.endsWith(".localhost") ||
+    unwrapped.endsWith(".local") ||
+    unwrapped.endsWith(".internal")
+  ) {
+    return false;
+  }
+
+  const normalizedIp = normalizeIpCandidate(unwrapped);
+  if (normalizedIp) {
+    return !isPrivateOrReservedIp(normalizedIp);
+  }
+
+  return unwrapped.includes(".");
 }
 
 function resolveTrustedProxyHops(override?: number): number {
@@ -276,4 +306,215 @@ export async function readBoundedJsonBody<T = unknown>(
       reason: "invalid_json",
     };
   }
+}
+
+/**
+ * Reads and parses a third-party `fetch()` JSON response while enforcing a strict
+ * byte ceiling (default 32KB) to protect the 384MB Node heap against oversized upstream bodies.
+ */
+export async function readBoundedResponseJson<T = unknown>(
+  response: Response,
+  maxBytes = 32_768
+): Promise<BoundedJsonResult<T>> {
+  const contentLengthRaw =
+    typeof response.headers?.get === "function"
+      ? response.headers.get("content-length")?.trim()
+      : undefined;
+  if (contentLengthRaw && /^[0-9]+$/.test(contentLengthRaw)) {
+    const declaredLength = Number.parseInt(contentLengthRaw, 10);
+    if (Number.isFinite(declaredLength) && declaredLength > maxBytes) {
+      try {
+        await response.body?.cancel();
+      } catch {
+        // Ignore stream cancel errors
+      }
+      return {
+        ok: false,
+        status: 413,
+        reason: "payload_too_large",
+      };
+    }
+  }
+
+  try {
+    if (response.body && typeof response.body.getReader === "function") {
+      const reader = response.body.getReader();
+      const chunks: Uint8Array[] = [];
+      let receivedBytes = 0;
+
+      try {
+        while (true) {
+          const { done, value } = await reader.read();
+          if (done) break;
+          if (!value || value.byteLength === 0) continue;
+
+          receivedBytes += value.byteLength;
+          if (receivedBytes > maxBytes) {
+            try {
+              await reader.cancel();
+            } catch {
+              // Ignore stream cancel errors
+            }
+            return {
+              ok: false,
+              status: 413,
+              reason: "payload_too_large",
+            };
+          }
+          chunks.push(value);
+        }
+      } finally {
+        reader.releaseLock();
+      }
+
+      const merged = new Uint8Array(receivedBytes);
+      let offset = 0;
+      for (const chunk of chunks) {
+        merged.set(chunk, offset);
+        offset += chunk.byteLength;
+      }
+      const rawText = new TextDecoder("utf-8", { fatal: false }).decode(merged);
+      if (!rawText.trim()) {
+        return { ok: false, status: 400, reason: "invalid_json" };
+      }
+      return { ok: true, data: JSON.parse(rawText) as T, rawText };
+    }
+
+    if (typeof response.text === "function") {
+      const rawText = await response.text();
+      if (Buffer.byteLength(rawText, "utf8") > maxBytes) {
+        return { ok: false, status: 413, reason: "payload_too_large" };
+      }
+      if (!rawText.trim()) {
+        return { ok: false, status: 400, reason: "invalid_json" };
+      }
+      return { ok: true, data: JSON.parse(rawText) as T, rawText };
+    }
+
+    if (typeof response.json === "function") {
+      const data = (await response.json()) as T;
+      const serialized = JSON.stringify(data) ?? "";
+      if (Buffer.byteLength(serialized, "utf8") > maxBytes) {
+        return { ok: false, status: 413, reason: "payload_too_large" };
+      }
+      return { ok: true, data, rawText: serialized };
+    }
+  } catch {
+    return {
+      ok: false,
+      status: 400,
+      reason: "invalid_json",
+    };
+  }
+
+  return {
+    ok: false,
+    status: 400,
+    reason: "invalid_json",
+  };
+}
+
+interface L1AuthFailureBucket {
+  count: number;
+  resetAtMs: number;
+}
+
+const MAX_L1_AUTH_SHIELD_KEYS = 2_000;
+const DEFAULT_L1_AUTH_FAILURE_LIMIT = 12;
+const DEFAULT_L1_AUTH_WINDOW_MS = 60_000;
+const l1AuthFailureMap = new Map<string, L1AuthFailureBucket>();
+
+export interface L1AuthShieldStatus {
+  allowed: boolean;
+  remaining: number;
+  retryAfterSeconds: number;
+  resetAt: Date;
+}
+
+export function resetL1AuthFailureShield(): void {
+  l1AuthFailureMap.clear();
+}
+
+function computeRetryAfterSeconds(resetAtMs: number, nowMs: number): number {
+  return Math.max(1, Math.ceil((resetAtMs - nowMs) / 1000));
+}
+
+/**
+ * Zero-DB, O(1) bounded L1 LRU shield for unauthenticated webhook/callback/Bearer
+ * endpoints so spoofed signature/token floods never trigger Supabase/Postgres queries.
+ */
+export function peekL1AuthFailureShield(
+  scope: string,
+  ip: string,
+  limit = DEFAULT_L1_AUTH_FAILURE_LIMIT,
+  windowMs = DEFAULT_L1_AUTH_WINDOW_MS,
+  nowMs = Date.now()
+): L1AuthShieldStatus {
+  const key = `${scope}:${ip}`;
+  const entry = l1AuthFailureMap.get(key);
+  if (!entry || nowMs >= entry.resetAtMs) {
+    if (entry) l1AuthFailureMap.delete(key);
+    const resetAtMs = nowMs + windowMs;
+    return {
+      allowed: true,
+      remaining: limit,
+      retryAfterSeconds: computeRetryAfterSeconds(resetAtMs, nowMs),
+      resetAt: new Date(resetAtMs),
+    };
+  }
+
+  l1AuthFailureMap.delete(key);
+  l1AuthFailureMap.set(key, entry);
+  const allowed = entry.count < limit;
+  return {
+    allowed,
+    remaining: Math.max(0, limit - entry.count),
+    retryAfterSeconds: computeRetryAfterSeconds(entry.resetAtMs, nowMs),
+    resetAt: new Date(entry.resetAtMs),
+  };
+}
+
+export function recordL1AuthFailure(
+  scope: string,
+  ip: string,
+  limit = DEFAULT_L1_AUTH_FAILURE_LIMIT,
+  windowMs = DEFAULT_L1_AUTH_WINDOW_MS,
+  nowMs = Date.now()
+): L1AuthShieldStatus {
+  const key = `${scope}:${ip}`;
+  const existing = l1AuthFailureMap.get(key);
+  const resetAtMs =
+    existing && nowMs < existing.resetAtMs
+      ? existing.resetAtMs
+      : nowMs + windowMs;
+  const nextCount =
+    existing && nowMs < existing.resetAtMs ? existing.count + 1 : 1;
+
+  if (l1AuthFailureMap.has(key)) {
+    l1AuthFailureMap.delete(key);
+  } else if (l1AuthFailureMap.size >= MAX_L1_AUTH_SHIELD_KEYS) {
+    for (const [k, v] of l1AuthFailureMap) {
+      if (nowMs >= v.resetAtMs) {
+        l1AuthFailureMap.delete(k);
+      }
+      if (l1AuthFailureMap.size < MAX_L1_AUTH_SHIELD_KEYS) {
+        break;
+      }
+    }
+    if (l1AuthFailureMap.size >= MAX_L1_AUTH_SHIELD_KEYS) {
+      const oldest = l1AuthFailureMap.keys().next().value;
+      if (typeof oldest === "string") {
+        l1AuthFailureMap.delete(oldest);
+      }
+    }
+  }
+
+  l1AuthFailureMap.set(key, { count: nextCount, resetAtMs });
+  const allowed = nextCount <= limit;
+  return {
+    allowed,
+    remaining: Math.max(0, limit - nextCount),
+    retryAfterSeconds: computeRetryAfterSeconds(resetAtMs, nowMs),
+    resetAt: new Date(resetAtMs),
+  };
 }

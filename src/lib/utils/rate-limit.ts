@@ -68,11 +68,19 @@ interface L1RateLimitEntry {
 export const MAX_L1_RATE_LIMIT_KEYS = 2_000;
 const l1RateLimitCache = new Map<string, L1RateLimitEntry>();
 
+interface UpstashCredentials {
+  url: string;
+  token: string;
+}
+
 let cachedRedis: Redis | null = null;
+let cachedRedisFingerprint = "";
 const cachedLimiters = new Map<string, Ratelimit>();
+const upstashEphemeralCache = new Map<string, number>();
 
 export function resetRateLimitL1Cache(): void {
   l1RateLimitCache.clear();
+  upstashEphemeralCache.clear();
 }
 
 export function markRateLimitBlocked(
@@ -190,31 +198,51 @@ function consumeL1FallbackRateLimit(
   };
 }
 
-function isUpstashConfigured(): boolean {
-  return Boolean(
-    process.env.UPSTASH_REDIS_REST_URL &&
-      process.env.UPSTASH_REDIS_REST_TOKEN
-  );
+function resolveUpstashCredentials(): UpstashCredentials | null {
+  const url =
+    process.env.UPSTASH_REDIS_REST_URL?.trim() ||
+    process.env.KV_REST_API_URL?.trim() ||
+    "";
+  const token =
+    process.env.UPSTASH_REDIS_REST_TOKEN?.trim() ||
+    process.env.KV_REST_API_TOKEN?.trim() ||
+    "";
+  if (!url || !token) {
+    return null;
+  }
+  return { url, token };
 }
 
-function getUpstashLimiter(preset: RateLimitPreset): Ratelimit {
+function getUpstashLimiter(
+  preset: RateLimitPreset,
+  creds: UpstashCredentials
+): Ratelimit {
+  const fingerprint = `${creds.url}|${creds.token}`;
+  if (!cachedRedis || cachedRedisFingerprint !== fingerprint) {
+    cachedRedis = new Redis({
+      url: creds.url,
+      token: creds.token,
+    });
+    cachedRedisFingerprint = fingerprint;
+    cachedLimiters.clear();
+    upstashEphemeralCache.clear();
+  }
+
+  if (upstashEphemeralCache.size >= MAX_L1_RATE_LIMIT_KEYS) {
+    upstashEphemeralCache.clear();
+  }
+
   const cacheKey = `${preset.limit}:${preset.windowSeconds}`;
   const existing = cachedLimiters.get(cacheKey);
   if (existing) {
     return existing;
   }
 
-  if (!cachedRedis) {
-    cachedRedis = new Redis({
-      url: process.env.UPSTASH_REDIS_REST_URL!,
-      token: process.env.UPSTASH_REDIS_REST_TOKEN!,
-    });
-  }
-
   const limiter = new Ratelimit({
     redis: cachedRedis,
     limiter: Ratelimit.slidingWindow(preset.limit, `${preset.windowSeconds} s`),
     prefix: "hloi:rl",
+    ephemeralCache: upstashEphemeralCache,
   });
 
   cachedLimiters.set(cacheKey, limiter);
@@ -389,9 +417,10 @@ export async function peekRateLimit(
     };
   }
 
-  if (isUpstashConfigured()) {
+  const upstashCreds = resolveUpstashCredentials();
+  if (upstashCreds) {
     try {
-      const limiter = getUpstashLimiter(preset);
+      const limiter = getUpstashLimiter(preset, upstashCreds);
       if (typeof limiter.getRemaining === "function") {
         const rem = await limiter.getRemaining(scopedKey);
         const remaining = Math.max(0, Math.floor(rem.remaining));
@@ -482,9 +511,10 @@ export async function checkRateLimit(
     };
   }
 
-  if (isUpstashConfigured()) {
+  const upstashCreds = resolveUpstashCredentials();
+  if (upstashCreds) {
     try {
-      const limiter = getUpstashLimiter(preset);
+      const limiter = getUpstashLimiter(preset, upstashCreds);
       const res = await limiter.limit(scopedKey);
       return syncL2ResultToL1(
         scopedKey,

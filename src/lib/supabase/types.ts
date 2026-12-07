@@ -438,6 +438,20 @@ export type Database = {
             referencedRelation: "orders";
             referencedColumns: ["id"];
           },
+          {
+            foreignKeyName: "product_keys_sold_to_fkey";
+            columns: ["sold_to"];
+            isOneToOne: false;
+            referencedRelation: "profiles";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "product_keys_created_by_fkey";
+            columns: ["created_by"];
+            isOneToOne: false;
+            referencedRelation: "profiles";
+            referencedColumns: ["id"];
+          },
         ];
       };
       orders: {
@@ -558,6 +572,34 @@ export type Database = {
             referencedRelation: "products";
             referencedColumns: ["id"];
           },
+          {
+            foreignKeyName: "orders_coupon_id_fkey";
+            columns: ["coupon_id"];
+            isOneToOne: false;
+            referencedRelation: "coupons";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "orders_started_by_fkey";
+            columns: ["started_by"];
+            isOneToOne: false;
+            referencedRelation: "profiles";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "orders_approved_by_fkey";
+            columns: ["approved_by"];
+            isOneToOne: false;
+            referencedRelation: "profiles";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "orders_refunded_by_fkey";
+            columns: ["refunded_by"];
+            isOneToOne: false;
+            referencedRelation: "profiles";
+            referencedColumns: ["id"];
+          },
         ];
       };
       deposits: {
@@ -650,6 +692,20 @@ export type Database = {
             referencedRelation: "profiles";
             referencedColumns: ["id"];
           },
+          {
+            foreignKeyName: "deposits_fulfilled_order_id_fkey";
+            columns: ["fulfilled_order_id"];
+            isOneToOne: false;
+            referencedRelation: "orders";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "deposits_reviewed_by_fkey";
+            columns: ["reviewed_by"];
+            isOneToOne: false;
+            referencedRelation: "profiles";
+            referencedColumns: ["id"];
+          },
         ];
       };
       wallet_transactions: {
@@ -697,6 +753,13 @@ export type Database = {
           {
             foreignKeyName: "wallet_transactions_user_id_fkey";
             columns: ["user_id"];
+            isOneToOne: false;
+            referencedRelation: "profiles";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "wallet_transactions_actor_id_fkey";
+            columns: ["actor_id"];
             isOneToOne: false;
             referencedRelation: "profiles";
             referencedColumns: ["id"];
@@ -780,7 +843,15 @@ export type Database = {
           updated_by?: string | null;
           updated_at?: string;
         };
-        Relationships: [];
+        Relationships: [
+          {
+            foreignKeyName: "site_settings_updated_by_fkey";
+            columns: ["updated_by"];
+            isOneToOne: false;
+            referencedRelation: "profiles";
+            referencedColumns: ["id"];
+          },
+        ];
       };
       music_tracks: {
         Row: {
@@ -855,7 +926,15 @@ export type Database = {
           ip_address?: string | null;
           created_at?: string;
         };
-        Relationships: [];
+        Relationships: [
+          {
+            foreignKeyName: "admin_audit_logs_actor_id_fkey";
+            columns: ["actor_id"];
+            isOneToOne: false;
+            referencedRelation: "profiles";
+            referencedColumns: ["id"];
+          },
+        ];
       };
       rate_limits: {
         Row: {
@@ -944,6 +1023,13 @@ export type Database = {
             referencedRelation: "products";
             referencedColumns: ["id"];
           },
+          {
+            foreignKeyName: "coupons_created_by_fkey";
+            columns: ["created_by"];
+            isOneToOne: false;
+            referencedRelation: "profiles";
+            referencedColumns: ["id"];
+          },
         ];
       };
       support_tickets: {
@@ -1007,6 +1093,13 @@ export type Database = {
             referencedRelation: "orders";
             referencedColumns: ["id"];
           },
+          {
+            foreignKeyName: "support_tickets_resolved_by_fkey";
+            columns: ["resolved_by"];
+            isOneToOne: false;
+            referencedRelation: "profiles";
+            referencedColumns: ["id"];
+          },
         ];
       };
       support_ticket_messages: {
@@ -1043,6 +1136,13 @@ export type Database = {
             columns: ["ticket_id"];
             isOneToOne: false;
             referencedRelation: "support_tickets";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "support_ticket_messages_sender_id_fkey";
+            columns: ["sender_id"];
+            isOneToOne: false;
+            referencedRelation: "profiles";
             referencedColumns: ["id"];
           },
         ];
@@ -1174,6 +1274,13 @@ export type Database = {
             referencedRelation: "profiles";
             referencedColumns: ["id"];
           },
+          {
+            foreignKeyName: "withdrawal_requests_reviewed_by_fkey";
+            columns: ["reviewed_by"];
+            isOneToOne: false;
+            referencedRelation: "profiles";
+            referencedColumns: ["id"];
+          },
         ];
       };
       admin_private_settings: {
@@ -1222,7 +1329,15 @@ export type Database = {
           updated_by?: string | null;
           updated_at?: string;
         };
-        Relationships: [];
+        Relationships: [
+          {
+            foreignKeyName: "admin_private_settings_updated_by_fkey";
+            columns: ["updated_by"];
+            isOneToOne: false;
+            referencedRelation: "profiles";
+            referencedColumns: ["id"];
+          },
+        ];
       };
       unmatched_bank_transfers: {
         Row: {
@@ -1279,7 +1394,29 @@ export type Database = {
           created_at?: string;
           updated_at?: string;
         };
-        Relationships: [];
+        Relationships: [
+          {
+            foreignKeyName: "unmatched_bank_transfers_matched_deposit_id_fkey";
+            columns: ["matched_deposit_id"];
+            isOneToOne: false;
+            referencedRelation: "deposits";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "unmatched_bank_transfers_matched_user_id_fkey";
+            columns: ["matched_user_id"];
+            isOneToOne: false;
+            referencedRelation: "profiles";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "unmatched_bank_transfers_resolved_by_fkey";
+            columns: ["resolved_by"];
+            isOneToOne: false;
+            referencedRelation: "profiles";
+            referencedColumns: ["id"];
+          },
+        ];
       };
     };
     Views: {
@@ -1360,6 +1497,13 @@ export type Database = {
       count_available_keys: {
         Args: { p_product_id: string };
         Returns: number;
+      };
+      get_all_available_key_counts: {
+        Args: Record<string, never>;
+        Returns: {
+          product_id: string;
+          available_keys: number;
+        }[];
       };
       is_admin: {
         Args: Record<string, never>;
@@ -1519,6 +1663,10 @@ export type Database = {
           status: ProductKeyStatus;
           sold_at: string | null;
           revoked_at: string | null;
+          hwid_bound?: boolean;
+          hwid_reset_count?: number;
+          hwid_last_reset_at?: string | null;
+          hwid_next_reset_at?: string | null;
         }[];
       };
       get_my_orders_keys_batch: {
@@ -1530,7 +1678,15 @@ export type Database = {
           status: ProductKeyStatus;
           sold_at: string | null;
           revoked_at: string | null;
+          hwid_bound?: boolean;
+          hwid_reset_count?: number;
+          hwid_last_reset_at?: string | null;
+          hwid_next_reset_at?: string | null;
         }[];
+      };
+      has_any_permission: {
+        Args: { p_permissions: string[] };
+        Returns: boolean;
       };
       admin_replace_order_key: {
         Args: {

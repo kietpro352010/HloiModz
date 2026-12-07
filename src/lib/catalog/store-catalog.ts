@@ -329,6 +329,7 @@ export function invalidateProductCatalogCache(
     .filter((s) => s.length > 0);
 
   expireCatalogTag(CATALOG_LIST_TAG);
+  expireCatalogTag(CATALOG_SITEMAP_TAG);
   expireCatalogTag(CATALOG_RECENT_SALES_TAG);
 
   if (cleanedSlugs.length > 0) {

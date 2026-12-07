@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { headers } from "next/headers";
+import { isSafePublicMediaUrl } from "@/lib/utils/public-media-url";
 
 const DEFAULT_SITE_URL = "http://localhost:3000";
 const LOCAL_HOSTNAMES = new Set([
@@ -30,14 +31,19 @@ function normalizeEnvBaseUrl(raw: string | undefined): string | null {
   const isLocalHost =
     lower.startsWith("localhost") ||
     lower.startsWith("127.0.0.1") ||
-    lower.startsWith("0.0.0.0");
+    lower.startsWith("0.0.0.0") ||
+    lower.startsWith("[::1]");
   const withScheme = /^https?:\/\//i.test(trimmed)
     ? trimmed
     : `${isLocalHost ? "http" : "https"}://${trimmed}`;
 
   try {
     const parsed = new URL(withScheme);
-    if (parsed.protocol !== "https:" && parsed.protocol !== "http:") {
+    if (
+      (parsed.protocol !== "https:" && parsed.protocol !== "http:") ||
+      parsed.username ||
+      parsed.password
+    ) {
       return null;
     }
     return parsed.toString().replace(/\/+$/, "");
@@ -47,11 +53,17 @@ function normalizeEnvBaseUrl(raw: string | undefined): string | null {
 }
 
 function resolveBaseUrlFromHeaderLookup(
-  getHeader: (name: string) => string | null
+  getHeader: (name: string) => string | null,
+  allowLocal = false
 ): string | null {
+  const rawHops = process.env.TRUSTED_PROXY_HOPS?.trim();
+  const trustedHops =
+    rawHops !== undefined && rawHops !== ""
+      ? Number.parseInt(rawHops, 10)
+      : 1;
   const trustForwarded =
     process.env.TRUST_CLOUDFLARE_HEADERS === "true" ||
-    Number.parseInt(process.env.TRUSTED_PROXY_HOPS ?? "1", 10) > 0;
+    (Number.isFinite(trustedHops) && trustedHops > 0);
   const rawForwardedHost = trustForwarded
     ? getHeader("x-forwarded-host")?.split(",")[0]?.trim()
     : undefined;
@@ -60,7 +72,10 @@ function resolveBaseUrlFromHeaderLookup(
     ? getHeader("x-forwarded-proto")?.split(",")[0]?.trim().toLowerCase()
     : undefined;
 
-  if (!rawHost || !/^[a-zA-Z0-9.-]+(?::\d{1,5})?$/.test(rawHost)) {
+  if (
+    !rawHost ||
+    !/^(?:[a-zA-Z0-9.-]+|\[::1\])(?::\d{1,5})?$/.test(rawHost)
+  ) {
     return null;
   }
 
@@ -79,7 +94,7 @@ function resolveBaseUrlFromHeaderLookup(
       parsedCandidate.pathname === "/" &&
       !parsedCandidate.username &&
       !parsedCandidate.password &&
-      !isLocalHostname(parsedCandidate.hostname)
+      (allowLocal || !isLocalHostname(parsedCandidate.hostname))
     ) {
       return headerCandidate;
     }
@@ -147,18 +162,43 @@ export function resolveRequestBaseUrl(request?: Request): string {
   }
 
   if (request) {
-    const headerResolved = resolveBaseUrlFromHeaderLookup((name) =>
-      request.headers.get(name)
+    const publicHeaderResolved = resolveBaseUrlFromHeaderLookup(
+      (name) => request.headers.get(name),
+      false
     );
-    if (headerResolved) {
-      return headerResolved;
+    if (publicHeaderResolved) {
+      return publicHeaderResolved;
     }
 
     try {
       const parsed = new URL(request.url);
       if (
         (parsed.protocol === "https:" || parsed.protocol === "http:") &&
+        !parsed.username &&
+        !parsed.password &&
         !isLocalHostname(parsed.hostname)
+      ) {
+        return parsed.origin.replace(/\/+$/, "");
+      }
+    } catch {
+      // Ignore malformed request URL
+    }
+
+    const localHeaderResolved = resolveBaseUrlFromHeaderLookup(
+      (name) => request.headers.get(name),
+      true
+    );
+    if (localHeaderResolved) {
+      return localHeaderResolved;
+    }
+
+    try {
+      const parsed = new URL(request.url);
+      if (
+        (parsed.protocol === "https:" || parsed.protocol === "http:") &&
+        !parsed.username &&
+        !parsed.password &&
+        isLocalHostname(parsed.hostname)
       ) {
         return parsed.origin.replace(/\/+$/, "");
       }
@@ -184,11 +224,20 @@ export async function resolveRuntimeSiteBaseUrl(): Promise<string> {
 
   try {
     const hdrs = await headers();
-    const headerResolved = resolveBaseUrlFromHeaderLookup((name) =>
-      hdrs.get(name)
+    const publicHeaderResolved = resolveBaseUrlFromHeaderLookup(
+      (name) => hdrs.get(name),
+      false
     );
-    if (headerResolved) {
-      return headerResolved;
+    if (publicHeaderResolved) {
+      return publicHeaderResolved;
+    }
+
+    const localHeaderResolved = resolveBaseUrlFromHeaderLookup(
+      (name) => hdrs.get(name),
+      true
+    );
+    if (localHeaderResolved) {
+      return localHeaderResolved;
     }
   } catch {
     // Safe fallback outside Next.js request scope (e.g. build time or unit tests)
@@ -226,10 +275,14 @@ export function buildPublicSubpageMetadata(
     "/opengraph-image"
   );
   const trimmedCustomOg = opts.ogImageUrl?.trim() || "";
-  const resolvedCustomOg = trimmedCustomOg
-    ? trimmedCustomOg.startsWith("/")
-      ? buildAbsoluteUrlForBase(opts.baseUrl, trimmedCustomOg)
-      : trimmedCustomOg
+  const safeCustomOg =
+    trimmedCustomOg && isSafePublicMediaUrl(trimmedCustomOg)
+      ? trimmedCustomOg
+      : "";
+  const resolvedCustomOg = safeCustomOg
+    ? safeCustomOg.startsWith("/")
+      ? buildAbsoluteUrlForBase(opts.baseUrl, safeCustomOg)
+      : safeCustomOg
     : "";
   const primaryOgImage = resolvedCustomOg || fallbackOgUrl;
 

@@ -163,7 +163,7 @@ export function AccountDropdownMenu({
           </span>
         )}
         <ChevronDown
-          className={`hidden h-3.5 w-3.5 shrink-0 text-slate-400 transition-transform sm:inline ${open ? "rotate-180" : ""}`}
+          className={`hidden h-3.5 w-3.5 shrink-0 text-zinc-400 transition-transform sm:inline ${open ? "rotate-180" : ""}`}
           aria-hidden="true"
         />
       </button>
@@ -174,7 +174,7 @@ export function AccountDropdownMenu({
         role="menu"
         data-testid="account-dropdown-menu"
         hidden={!open}
-        className={`absolute right-0 top-full z-50 mt-2 w-60 rounded-2xl border border-white/12 bg-[var(--bg-secondary)] p-2 shadow-2xl ${
+        className={`absolute right-0 top-full z-50 mt-2 w-60 max-w-[calc(100vw-1.5rem)] rounded-2xl border border-white/12 bg-[var(--bg-secondary)] p-2 shadow-2xl ${
           open ? "block" : "hidden"
         }`}
       >
@@ -201,7 +201,7 @@ export function AccountDropdownMenu({
               href={item.href}
               role="menuitem"
               onClick={() => setOpen(false)}
-              className="flex min-h-10 items-center gap-2.5 rounded-xl px-3 py-2 text-xs font-medium text-slate-200 transition-colors hover:bg-white/[0.06] hover:text-white"
+              className="flex min-h-10 items-center gap-2.5 rounded-xl px-3 py-2 text-xs font-medium text-zinc-200 transition-colors hover:bg-white/[0.06] hover:text-white"
             >
               <item.icon className="h-4 w-4 shrink-0 text-[var(--accent-text)]" aria-hidden="true" />
               <span>{item.label}</span>

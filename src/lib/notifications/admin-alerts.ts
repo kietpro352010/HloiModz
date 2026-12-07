@@ -1,5 +1,5 @@
 import "server-only";
-import { cacheLife, cacheTag, updateTag } from "next/cache";
+import { cacheLife, cacheTag, revalidateTag, updateTag } from "next/cache";
 import { tryCreateAdminClient } from "@/lib/supabase/admin";
 import type { PrivateAlertSettings } from "@/lib/supabase/types";
 
@@ -65,6 +65,7 @@ async function postTelegramMessage(
           text,
           disable_web_page_preview: true,
         }),
+        redirect: "error",
         signal: AbortSignal.timeout(5000),
       }
     );
@@ -112,6 +113,7 @@ async function postDiscordWebhook(
           },
         ],
       }),
+      redirect: "error",
       signal: AbortSignal.timeout(5000),
     });
 
@@ -182,7 +184,15 @@ export async function getCachedPrivateAlertSettings(): Promise<PrivateAlertSetti
 }
 
 export function invalidatePrivateAlertSettings(): void {
-  updateTag(PRIVATE_ALERT_SETTINGS_CACHE_TAG);
+  try {
+    updateTag(PRIVATE_ALERT_SETTINGS_CACHE_TAG);
+  } catch {
+    try {
+      revalidateTag(PRIVATE_ALERT_SETTINGS_CACHE_TAG, { expire: 0 });
+    } catch {
+      // Safe fallback outside Next.js Request/Action AsyncStorage
+    }
+  }
 }
 
 export async function dispatchAdminAlert(

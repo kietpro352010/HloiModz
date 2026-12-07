@@ -1,6 +1,11 @@
 "use client";
 
+import {
+  motionTokens,
+  useShouldReduceMotion,
+} from "@animate-ui/react/utils/motion";
 import { ShoppingBag, X } from "lucide-react";
+import { AnimatePresence, motion } from "motion/react";
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import type { RecentAnonymizedSale } from "@/lib/supabase/types";
@@ -18,6 +23,7 @@ export function RecentSalesToast({
   enabled,
   offsetForAdminBar = false,
 }: RecentSalesToastProps) {
+  const shouldReduceMotion = useShouldReduceMotion();
   const [dismissed, setDismissed] = useState(false);
   const [visibleIndex, setVisibleIndex] = useState<number | null>(null);
 
@@ -49,12 +55,10 @@ export function RecentSalesToast({
     };
   }, [enabled, sales.length]);
 
-  if (!enabled || dismissed || visibleIndex === null || sales.length === 0) {
-    return null;
-  }
-
-  const current = sales[visibleIndex];
-  if (!current) return null;
+  const current =
+    enabled && !dismissed && visibleIndex !== null && sales.length > 0
+      ? (sales[visibleIndex] ?? null)
+      : null;
 
   const handleDismiss = () => {
     setDismissed(true);
@@ -66,46 +70,84 @@ export function RecentSalesToast({
   };
 
   return (
-    <aside
-      aria-live="polite"
-      aria-label="Đơn hàng gần đây"
-      className={`fixed left-4 z-30 hidden max-w-xs items-center gap-3 rounded-2xl border border-white/15 bg-[var(--bg-secondary)]/95 px-3.5 py-2.5 text-xs shadow-2xl backdrop-blur-md sm:flex print:hidden ${
-        offsetForAdminBar ? "bottom-16" : "bottom-4"
-      }`}
-    >
-      <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl border border-emerald-500/35 bg-emerald-500/15 text-emerald-300">
-        <ShoppingBag className="h-4 w-4" aria-hidden="true" />
-      </span>
+    <AnimatePresence mode="wait">
+      {current && visibleIndex !== null && (
+        <motion.aside
+          key={`recent-sale-${visibleIndex}-${current.product_slug ?? current.product_name}`}
+          aria-live="polite"
+          aria-label="Đơn hàng gần đây"
+          initial={
+            shouldReduceMotion
+              ? { opacity: 0 }
+              : {
+                  opacity: 0,
+                  y: 20,
+                  scale: motionTokens.scale.toast,
+                  filter: motionTokens.blur.surface,
+                }
+          }
+          animate={{
+            opacity: 1,
+            y: 0,
+            scale: 1,
+            filter: "blur(0px)",
+            transitionEnd: { filter: "none" },
+          }}
+          exit={
+            shouldReduceMotion
+              ? { opacity: 0, transition: motionTokens.transition.instant }
+              : {
+                  opacity: 0,
+                  y: 12,
+                  scale: motionTokens.scale.toast,
+                  filter: motionTokens.blur.surface,
+                  transition: motionTokens.transition.dismiss,
+                }
+          }
+          transition={
+            shouldReduceMotion
+              ? motionTokens.transition.fade
+              : motionTokens.spring.toast
+          }
+          className={`fixed left-4 z-30 hidden max-w-xs items-center gap-3 rounded-2xl border border-white/15 bg-[var(--bg-secondary)]/95 px-3.5 py-2.5 text-xs shadow-2xl backdrop-blur-md sm:flex print:hidden ${
+            offsetForAdminBar ? "bottom-16" : "bottom-4"
+          }`}
+        >
+          <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl border border-emerald-500/35 bg-emerald-500/15 text-emerald-300">
+            <ShoppingBag className="h-4 w-4" aria-hidden="true" />
+          </span>
 
-      <div className="min-w-0 flex-1">
-        <p className="truncate font-semibold text-white">
-          <span className="font-mono text-emerald-300">
-            {current.masked_buyer}
-          </span>{" "}
-          vừa mua x{current.quantity}
-        </p>
-        {current.product_slug ? (
-          <Link
-            href={`/store/${current.product_slug}`}
-            className="block truncate text-[11px] text-[var(--accent-text)] hover:underline"
+          <div className="min-w-0 flex-1">
+            <p className="truncate font-semibold text-white">
+              <span className="font-mono text-emerald-300">
+                {current.masked_buyer}
+              </span>{" "}
+              vừa mua x{current.quantity}
+            </p>
+            {current.product_slug ? (
+              <Link
+                href={`/store/${current.product_slug}`}
+                className="block truncate text-[11px] text-[var(--accent-text)] hover:underline"
+              >
+                {current.product_name}
+              </Link>
+            ) : (
+              <p className="truncate text-[11px] text-slate-300">
+                {current.product_name}
+              </p>
+            )}
+          </div>
+
+          <button
+            type="button"
+            onClick={handleDismiss}
+            aria-label="Ẩn thông báo mua hàng"
+            className="-my-1 -mr-1.5 inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-lg text-slate-400 hover:bg-white/10 hover:text-white active:scale-[0.97] sm:h-9 sm:w-9"
           >
-            {current.product_name}
-          </Link>
-        ) : (
-          <p className="truncate text-[11px] text-slate-300">
-            {current.product_name}
-          </p>
-        )}
-      </div>
-
-      <button
-        type="button"
-        onClick={handleDismiss}
-        aria-label="Ẩn thông báo mua hàng"
-        className="-my-1 -mr-1.5 inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-lg text-slate-400 hover:bg-white/10 hover:text-white sm:h-9 sm:w-9"
-      >
-        <X className="h-3.5 w-3.5" aria-hidden="true" />
-      </button>
-    </aside>
+            <X className="h-3.5 w-3.5" aria-hidden="true" />
+          </button>
+        </motion.aside>
+      )}
+    </AnimatePresence>
   );
 }

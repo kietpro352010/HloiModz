@@ -1,7 +1,12 @@
+import type { Metadata } from "next";
 import { forbidden, redirect } from "next/navigation";
 import { Suspense } from "react";
 import { PageSectionSkeleton } from "@/components/shared/PageSectionSkeleton";
 import { getAdminPageAccessOrRedirect } from "@/lib/auth/guards";
+
+export const metadata: Metadata = {
+  title: "Đơn hàng & Giao dịch vụ | Admin",
+};
 
 type RawSearchParams = Record<string, string | string[] | undefined>;
 

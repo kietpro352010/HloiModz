@@ -124,7 +124,9 @@ export async function generateMetadata({
       title,
       description,
       url: canonicalUrl,
-      images: [{ url: ogImageUrl, alt: product.name }],
+      images: rawThumb
+        ? [{ url: ogImageUrl, alt: product.name }]
+        : [{ url: ogImageUrl, width: 1200, height: 630, alt: product.name }],
     },
     twitter: {
       card: "summary_large_image",
@@ -172,6 +174,7 @@ async function ProductDetailContent({
     return (
       <EmptyState
         icon={DatabaseIcon}
+        headingTag="h1"
         title="Hệ thống đang bảo trì"
         description="Danh mục sản phẩm đang được cập nhật. Vui lòng quay lại sau ít phút."
         actionLabel="Quay lại cửa hàng"
@@ -324,46 +327,136 @@ async function ProductDetailContent({
         )
       : [];
 
+  const volumeTierEffectivePrices =
+    !isFreeMode && volumeTiers.length > 0
+      ? volumeTiers.map((tier) => Math.min(effectiveBasePrice, tier.unit_price))
+      : [];
+
+  const volumeTierOfferEntries =
+    !isFreeMode && volumeTiers.length > 0
+      ? [
+          {
+            "@type": "Offer" as const,
+            name: `${product.name} (Lẻ 1 gói)`,
+            url: canonicalProductUrl,
+            priceCurrency: "VND",
+            price: effectiveBasePrice,
+            eligibleQuantity: {
+              "@type": "QuantitativeValue" as const,
+              minValue: 1,
+            },
+            availability: isAvailable
+              ? "https://schema.org/InStock"
+              : "https://schema.org/OutOfStock",
+            ...(priceResolution.isFlashSaleActive && product.flash_sale_ends_at
+              ? { priceValidUntil: product.flash_sale_ends_at }
+              : {}),
+            ...baseShippingAndReturn,
+          },
+          ...volumeTiers.map((tier) => ({
+            "@type": "Offer" as const,
+            name: `${product.name} (Giá sỉ từ ${tier.min_qty} gói)`,
+            url: canonicalProductUrl,
+            priceCurrency: "VND",
+            price: Math.min(effectiveBasePrice, tier.unit_price),
+            eligibleQuantity: {
+              "@type": "QuantitativeValue" as const,
+              minValue: tier.min_qty,
+            },
+            availability: isAvailable
+              ? "https://schema.org/InStock"
+              : "https://schema.org/OutOfStock",
+            ...baseShippingAndReturn,
+          })),
+        ]
+      : [];
+
   const offersJsonLd =
     variantSiblings.length > 1 && siblingEffectivePrices.length > 1
       ? {
           "@type": "AggregateOffer",
           url: canonicalProductUrl,
           priceCurrency: "VND",
-          lowPrice: Math.min(...siblingEffectivePrices),
-          highPrice: Math.max(...siblingEffectivePrices),
-          offerCount: variantSiblings.length,
+          lowPrice: Math.min(
+            ...siblingEffectivePrices,
+            ...volumeTierEffectivePrices
+          ),
+          highPrice: Math.max(
+            ...siblingEffectivePrices,
+            ...volumeTierEffectivePrices
+          ),
+          offerCount:
+            variantSiblings.length +
+            (volumeTierOfferEntries.length > 0
+              ? volumeTiers.length
+              : 0),
           availability: variantSiblings.some((s) => s.in_stock)
             ? "https://schema.org/InStock"
             : "https://schema.org/OutOfStock",
-          offers: variantSiblings.map((sib, idx) => ({
-            "@type": "Offer",
-            name: sib.variant_label.trim() || sib.name,
-            url: buildAbsoluteUrlForBase(
-              baseUrl,
-              `/store/${encodeURIComponent(sib.slug)}`
-            ),
+          offers: [
+            ...variantSiblings.map((sib, idx) => ({
+              "@type": "Offer",
+              name: sib.variant_label.trim() || sib.name,
+              url: buildAbsoluteUrlForBase(
+                baseUrl,
+                `/store/${encodeURIComponent(sib.slug)}`
+              ),
+              priceCurrency: "VND",
+              price: siblingEffectivePrices[idx] ?? sib.price,
+              eligibleQuantity: {
+                "@type": "QuantitativeValue",
+                minValue: 1,
+              },
+              availability: sib.in_stock
+                ? "https://schema.org/InStock"
+                : "https://schema.org/OutOfStock",
+              ...baseShippingAndReturn,
+            })),
+            ...(!isFreeMode
+              ? volumeTiers.map((tier) => ({
+                  "@type": "Offer",
+                  name: `${product.name} (Giá sỉ từ ${tier.min_qty} gói)`,
+                  url: canonicalProductUrl,
+                  priceCurrency: "VND",
+                  price: Math.min(effectiveBasePrice, tier.unit_price),
+                  eligibleQuantity: {
+                    "@type": "QuantitativeValue",
+                    minValue: tier.min_qty,
+                  },
+                  availability: isAvailable
+                    ? "https://schema.org/InStock"
+                    : "https://schema.org/OutOfStock",
+                  ...baseShippingAndReturn,
+                }))
+              : []),
+          ],
+        }
+      : !isFreeMode && volumeTierOfferEntries.length > 0
+        ? {
+            "@type": "AggregateOffer",
+            url: canonicalProductUrl,
             priceCurrency: "VND",
-            price: siblingEffectivePrices[idx] ?? sib.price,
-            availability: sib.in_stock
+            lowPrice: Math.min(effectiveBasePrice, ...volumeTierEffectivePrices),
+            highPrice: Math.max(effectiveBasePrice, ...volumeTierEffectivePrices),
+            offerCount: volumeTierOfferEntries.length,
+            availability: isAvailable
               ? "https://schema.org/InStock"
               : "https://schema.org/OutOfStock",
+            offers: volumeTierOfferEntries,
+          }
+        : {
+            "@type": "Offer",
+            url: canonicalProductUrl,
+            priceCurrency: "VND",
+            price: isFreeMode ? 0 : effectiveBasePrice,
+            availability: isAvailable
+              ? "https://schema.org/InStock"
+              : "https://schema.org/OutOfStock",
+            ...(priceResolution.isFlashSaleActive && product.flash_sale_ends_at
+              ? { priceValidUntil: product.flash_sale_ends_at }
+              : {}),
             ...baseShippingAndReturn,
-          })),
-        }
-      : {
-          "@type": "Offer",
-          url: canonicalProductUrl,
-          priceCurrency: "VND",
-          price: isFreeMode ? 0 : effectiveBasePrice,
-          availability: isAvailable
-            ? "https://schema.org/InStock"
-            : "https://schema.org/OutOfStock",
-          ...(priceResolution.isFlashSaleActive && product.flash_sale_ends_at
-            ? { priceValidUntil: product.flash_sale_ends_at }
-            : {}),
-          ...baseShippingAndReturn,
-        };
+          };
 
   const productJsonLd = {
     "@context": "https://schema.org",
@@ -375,12 +468,16 @@ async function ProductDetailContent({
     ...(absoluteGallery.length > 0 ? { image: absoluteGallery } : {}),
     ...(category ? { category: category.name } : {}),
     offers: offersJsonLd,
-    ...(product.review_count > 0
+    ...(product.review_count > 0 &&
+    Number.isFinite(Number(product.avg_rating)) &&
+    Number(product.avg_rating) >= 1
       ? {
           aggregateRating: {
             "@type": "AggregateRating",
             ratingValue: Number(product.avg_rating),
             reviewCount: product.review_count,
+            bestRating: 5,
+            worstRating: 1,
           },
         }
       : {}),
@@ -853,6 +950,7 @@ async function ProductDetailContent({
                   volumeTiers={volumeTiers}
                   isAvailable={isAvailable}
                   maxPurchasableQty={maxPurchasableQty}
+                  baseUnitPrice={effectiveBasePrice}
                 />
               )}
 
@@ -994,6 +1092,7 @@ async function ProductDetailContent({
                       />
                       <AddToCartButton
                         variant="button"
+                        syncWithPdpQuantity
                         item={{
                           productId: product.id,
                           slug: product.slug,
@@ -1020,6 +1119,33 @@ async function ProductDetailContent({
                     </div>
                   </>
                 )}
+              </div>
+
+              <div
+                data-testid="pdp-cta-trust-strip"
+                className="vault-surface flex flex-wrap items-center justify-between gap-2 rounded-xl border border-white/[0.08] bg-[var(--bg-primary)]/85 px-3.5 py-2.5 text-[11px] text-zinc-300"
+              >
+                <span className="inline-flex items-center gap-1.5 font-medium text-emerald-300">
+                  <KeyRound className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                  <span>
+                    {isServiceMode
+                      ? "Cam kết tiến độ SLA"
+                      : isManualMode
+                        ? "Đối soát & bàn giao hóa đơn"
+                        : "Giao tự động 24/7 (<1s)"}
+                  </span>
+                </span>
+                <span className="inline-flex items-center gap-1.5 font-medium text-zinc-200">
+                  <ShieldCheck
+                    className="h-3.5 w-3.5 shrink-0 text-[var(--accent-primary)]"
+                    aria-hidden="true"
+                  />
+                  <span>Bảo hành 1-đổi-1 / Hoàn ví</span>
+                </span>
+                <span className="inline-flex items-center gap-1.5 font-medium text-cyan-200">
+                  <Wallet className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                  <span>VietQR / Ví 0% phụ phí</span>
+                </span>
               </div>
 
               <ul className="space-y-1.5 border-t border-white/10 pt-3 text-xs text-slate-400">
@@ -1195,7 +1321,7 @@ async function ProductDetailContent({
 
                     <time
                       dateTime={review.created_at}
-                      className="font-mono text-[11px] text-slate-500"
+                      className="font-mono text-[11px] text-zinc-400"
                     >
                       {new Intl.DateTimeFormat("vi-VN", {
                         dateStyle: "medium",
@@ -1203,7 +1329,7 @@ async function ProductDetailContent({
                       }).format(new Date(review.created_at))}
                     </time>
                   </div>
-                  <p className="mt-2 text-sm leading-relaxed text-slate-300">
+                  <p className="mt-2 text-sm leading-relaxed text-zinc-300">
                     {review.comment}
                   </p>
                 </li>
@@ -1236,7 +1362,7 @@ async function ProductDetailContent({
               >
                 Sản phẩm gợi ý khác
               </h2>
-              <p className="text-xs text-slate-400">
+              <p className="text-xs text-zinc-400">
                 Các gói liên quan cùng danh mục hoặc được quan tâm nhiều.
               </p>
             </div>
@@ -1280,6 +1406,7 @@ async function ProductDetailContent({
           basePrice={product.price}
           flashSalePrice={product.flash_sale_price}
           flashSaleEndsAt={product.flash_sale_ends_at}
+          volumeTiers={volumeTiers}
           productMode={productMode}
           badgeText={product.badge_text}
           isAvailable={isAvailable}

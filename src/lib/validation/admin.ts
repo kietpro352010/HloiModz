@@ -863,11 +863,46 @@ export function validateMusicAudioFile(
   return { ok: true, contentType: mime, detectedKind: "audio" };
 }
 
-export function buildSafeStoragePath(prefix: string, fileName: string): string {
+const BLOCKED_STORAGE_EXTENSIONS = new Set([
+  "html",
+  "htm",
+  "xhtml",
+  "svg",
+  "xml",
+  "js",
+  "mjs",
+  "cjs",
+  "ts",
+  "jsx",
+  "tsx",
+  "php",
+  "phtml",
+  "jsp",
+  "asp",
+  "aspx",
+  "swf",
+  "wasm",
+  "sh",
+  "bat",
+  "cmd",
+  "ps1",
+]);
+
+export function buildSafeStoragePath(
+  prefix: string,
+  fileName: string,
+  forcedExtension?: string
+): string {
   const cleanPrefix = prefix.replace(/[^a-zA-Z0-9/_-]/g, "").replace(/^\/+|\/+$/g, "");
   const dotIdx = fileName.lastIndexOf(".");
-  const rawExt = dotIdx >= 0 ? fileName.slice(dotIdx + 1) : "";
-  const safeExt = rawExt.toLowerCase().replace(/[^a-z0-9]/g, "").slice(0, 10);
+  const rawExt =
+    forcedExtension !== undefined
+      ? forcedExtension
+      : dotIdx >= 0
+        ? fileName.slice(dotIdx + 1)
+        : "";
+  const candidateExt = rawExt.toLowerCase().replace(/[^a-z0-9]/g, "").slice(0, 10);
+  const safeExt = BLOCKED_STORAGE_EXTENSIONS.has(candidateExt) ? "bin" : candidateExt;
   const rawBase = (dotIdx >= 0 ? fileName.slice(0, dotIdx) : fileName)
     .toLowerCase()
     .replace(/[^a-z0-9_-]+/g, "-")

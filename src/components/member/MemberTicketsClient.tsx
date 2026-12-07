@@ -58,6 +58,14 @@ interface MemberTicketsClientProps {
   initialKeyIndex?: string;
 }
 
+const WARRANTY_SYMPTOM_CHIPS = [
+  "Key báo không hợp lệ / đã được sử dụng",
+  "Cần gỡ khóa thiết bị (HWID) khẩn cấp",
+  "Sai mật khẩu / lỗi đăng nhập tài khoản",
+  "Link tải hoặc tệp bàn giao không mở được",
+  "Đơn quá hạn chưa nhận được bàn giao",
+] as const;
+
 export function MemberTicketsClient({
   tickets,
   orders,
@@ -88,8 +96,9 @@ export function MemberTicketsClient({
     )
   );
   const [category, setCategory] = useState<TicketCategory>(() => {
-    if (initialKeyId || isWarrantyIntent) return "warranty";
-    if (isReportIssueIntent) return "key_issue";
+    if (initialKeyId || isWarrantyIntent || isReportIssueIntent) {
+      return "warranty";
+    }
     if (matchedInitialOrder) return "order_support";
     return "order_support";
   });
@@ -123,6 +132,18 @@ export function MemberTicketsClient({
   const [subject, setSubject] = useState<string>(initialDraftSubject);
   const [message, setMessage] = useState<string>(initialDraftMessage);
   const autoDraftMessageRef = useRef<string>(initialDraftMessage);
+  const messageTextareaRef = useRef<HTMLTextAreaElement | null>(null);
+
+  function handleAppendSymptomChip(symptom: string) {
+    setMessage((prev) => {
+      if (prev.includes(symptom)) return prev;
+      const trimmedEnd = prev.replace(/\s+$/, "");
+      if (!trimmedEnd) return `${symptom}. `;
+      if (trimmedEnd.endsWith(":")) return `${trimmedEnd} ${symptom}. `;
+      return `${trimmedEnd}\n- ${symptom}`;
+    });
+    messageTextareaRef.current?.focus();
+  }
 
   function handleSelectOrderChange(nextOrderId: string) {
     if (nextOrderId === orderId) return;
@@ -251,9 +272,15 @@ export function MemberTicketsClient({
 
   const displayCount = typeof totalCount === "number" ? totalCount : tickets.length;
 
+  const showWarrantySymptomChips =
+    category === "warranty" ||
+    category === "key_issue" ||
+    isReportIssueIntent ||
+    isWarrantyIntent;
+
   return (
     <div className="space-y-6">
-      <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-white/10 bg-[var(--bg-secondary)] p-5">
+      <div className="vault-card flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-[var(--border-subtle,rgba(255,255,255,0.1))] bg-[var(--bg-secondary)] p-5">
         <div className="space-y-1">
           <h1 className="flex items-center gap-2 text-xl font-bold text-[var(--text-primary)]">
             <LifeBuoy
@@ -262,7 +289,7 @@ export function MemberTicketsClient({
             />
             <span>Chat hỗ trợ trực tiếp</span>
           </h1>
-          <p className="text-xs text-slate-400">
+          <p className="text-xs text-zinc-400">
             Mở phòng chat 2 chiều với Admin — hỗ trợ bảo hành từng Key, đối soát nạp ví và dán ảnh trực tiếp vào két bảo mật.
           </p>
         </div>
@@ -270,7 +297,7 @@ export function MemberTicketsClient({
         <button
           type="button"
           onClick={() => setShowCreateForm((v) => !v)}
-          className="inline-flex min-h-10 items-center gap-2 rounded-xl bg-[var(--accent-solid,var(--accent-primary))] px-4 py-2.5 text-xs font-semibold text-white transition hover:brightness-110"
+          className="inline-flex min-h-11 items-center gap-2 rounded-xl bg-[var(--accent-solid,var(--accent-primary))] px-4 py-2.5 text-xs font-semibold text-white transition hover:brightness-110 sm:min-h-10"
         >
           <Plus className="h-4 w-4" aria-hidden="true" />
           <span>{showCreateForm ? "Ẩn biểu mẫu" : "Mở chat hỗ trợ mới"}</span>
@@ -280,7 +307,7 @@ export function MemberTicketsClient({
       {showCreateForm && (
         <form
           onSubmit={handleSubmit}
-          className="space-y-4 rounded-2xl border border-[var(--accent-primary)]/35 bg-[var(--bg-secondary)] p-5 sm:p-6"
+          className="vault-card space-y-4 rounded-2xl border border-[var(--accent-primary)]/35 bg-[var(--bg-secondary)] p-5 sm:p-6"
         >
           <div className="border-b border-white/10 pb-3">
             <h2 className="text-sm font-bold text-[var(--text-primary)]">
@@ -361,14 +388,44 @@ export function MemberTicketsClient({
             />
           </div>
 
-          <div className="space-y-1.5">
+          <div className="space-y-2">
             <label
               htmlFor="ticket-message"
-              className="block text-xs font-medium text-slate-200"
+              className="block text-xs font-medium text-zinc-200"
             >
               Mô tả chi tiết vấn đề
             </label>
+
+            {showWarrantySymptomChips && (
+              <div className="space-y-1.5">
+                <p className="text-[11px] text-zinc-400">
+                  Chọn nhanh triệu chứng gặp phải (1 chạm):
+                </p>
+                <div className="flex flex-wrap gap-1.5">
+                  {WARRANTY_SYMPTOM_CHIPS.map((chip) => {
+                    const selected = message.includes(chip);
+                    return (
+                      <button
+                        key={chip}
+                        type="button"
+                        disabled={isPending}
+                        onClick={() => handleAppendSymptomChip(chip)}
+                        className={`min-h-10 rounded-lg border px-2.5 py-1 text-[11px] font-medium transition sm:min-h-8 ${
+                          selected
+                            ? "border-amber-400/50 bg-amber-500/20 text-amber-100"
+                            : "vault-surface border-white/10 bg-[var(--bg-primary)] text-zinc-300 hover:border-amber-400/40 hover:text-white"
+                        }`}
+                      >
+                        + {chip}
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+            )}
+
             <textarea
+              ref={messageTextareaRef}
               id="ticket-message"
               required
               minLength={5}
@@ -376,6 +433,8 @@ export function MemberTicketsClient({
               rows={4}
               disabled={isPending}
               value={message}
+              aria-invalid={Boolean(errorMsg)}
+              aria-describedby={errorMsg ? "ticket-form-error" : undefined}
               onChange={(e) => setMessage(e.target.value)}
               onPaste={(e) => void handlePasteImage(e)}
               placeholder={
@@ -383,7 +442,7 @@ export function MemberTicketsClient({
                   ? "Mô tả rõ lỗi gặp phải (sai key, lỗi kích hoạt, sai mật khẩu...) hoặc dán ảnh màn hình (Ctrl+V) để Admin đổi bảo hành nhanh..."
                   : "Nhập nội dung hỗ trợ (chữ, số mã đơn/giao dịch hoặc Ctrl+V dán ảnh trực tiếp) để Admin kiểm tra nhanh..."
               }
-              className="w-full rounded-xl border border-white/10 bg-[var(--bg-primary)] px-3.5 py-2.5 text-xs text-[var(--text-primary)] placeholder:text-slate-500"
+              className="vault-surface w-full rounded-xl border border-white/10 bg-[var(--bg-primary)] px-3.5 py-2.5 text-xs text-[var(--text-primary)] placeholder:text-zinc-500"
             />
           </div>
 
@@ -403,6 +462,7 @@ export function MemberTicketsClient({
 
           {errorMsg && (
             <div
+              id="ticket-form-error"
               role="alert"
               className="flex items-start gap-2 rounded-xl border border-rose-500/35 bg-rose-500/10 p-3 text-xs text-rose-200"
             >
@@ -418,7 +478,7 @@ export function MemberTicketsClient({
             <button
               type="submit"
               disabled={isPending || isUploadingImage}
-              className="inline-flex min-h-10 items-center gap-2 rounded-xl bg-[var(--accent-solid,var(--accent-primary))] px-4 py-2.5 text-xs font-semibold text-white transition hover:brightness-110 disabled:opacity-50"
+              className="inline-flex min-h-11 items-center gap-2 rounded-xl bg-[var(--accent-solid,var(--accent-primary))] px-4 py-2.5 text-xs font-semibold text-white transition hover:brightness-110 disabled:opacity-50 sm:min-h-10"
             >
               {isUploadingImage ? (
                 <>

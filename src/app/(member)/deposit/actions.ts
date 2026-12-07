@@ -199,6 +199,24 @@ export async function createManualDepositAction(
       validReplaceDepositId = parsedReplace.data;
     }
 
+    if (input.checkoutIntent !== undefined && input.checkoutIntent !== null) {
+      if (
+        typeof input.checkoutIntent !== "object" ||
+        Array.isArray(input.checkoutIntent)
+      ) {
+        return {
+          ok: false,
+          message: "Dữ liệu đơn hàng đính kèm không hợp lệ.",
+        };
+      }
+      if (JSON.stringify(input.checkoutIntent).length > 8192) {
+        return {
+          ok: false,
+          message: "Dữ liệu đơn hàng đính kèm vượt quá giới hạn cho phép.",
+        };
+      }
+    }
+
     const supabase = await tryCreateClient();
     if (!supabase) {
       return {

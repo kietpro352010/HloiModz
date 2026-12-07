@@ -1,5 +1,10 @@
 import { NextResponse, type NextRequest } from "next/server";
-import { readBoundedJsonBody } from "@/lib/http/request-guard";
+import {
+  extractClientIpFromHeaders,
+  peekL1AuthFailureShield,
+  readBoundedJsonBody,
+  recordL1AuthFailure,
+} from "@/lib/http/request-guard";
 import { dispatchAdminAlert } from "@/lib/notifications/admin-alerts";
 import { handleCheckoutIntentSideEffects } from "@/lib/payments/checkout-intent-side-effects";
 import {
@@ -9,6 +14,20 @@ import {
 import { tryCreateAdminClient } from "@/lib/supabase/admin";
 import type { Json } from "@/lib/supabase/types";
 import { runAfterResponse } from "@/lib/utils/after-response";
+
+const NO_STORE_HEADERS = {
+  "Cache-Control": "private, no-store, max-age=0",
+} as const;
+
+function jsonNoStore(body: unknown, init?: ResponseInit): NextResponse {
+  return NextResponse.json(body, {
+    ...init,
+    headers: {
+      ...NO_STORE_HEADERS,
+      ...(init?.headers ?? {}),
+    },
+  });
+}
 
 const DETERMINISTIC_BUSINESS_ERRORS = [
   "DEPOSIT_NOT_FOUND",
@@ -25,9 +44,25 @@ function isDeterministicRpcError(err: unknown): boolean {
 }
 
 export async function POST(request: NextRequest) {
+  const clientIp = extractClientIpFromHeaders(request.headers);
+  const preRl = peekL1AuthFailureShield("zalopay-cb-bad", clientIp);
+  if (!preRl.allowed) {
+    return jsonNoStore(
+      {
+        return_code: -1,
+        return_message: "too many invalid callbacks",
+      },
+      {
+        status: 429,
+        headers: { "Retry-After": String(preRl.retryAfterSeconds) },
+      }
+    );
+  }
+
   const parsedBody = await readBoundedJsonBody(request, 65_536);
   if (!parsedBody.ok) {
-    return NextResponse.json({
+    recordL1AuthFailure("zalopay-cb-bad", clientIp);
+    return jsonNoStore({
       return_code: -1,
       return_message:
         parsedBody.reason === "payload_too_large"
@@ -38,7 +73,7 @@ export async function POST(request: NextRequest) {
   const body = parsedBody.data;
 
   if (!ZaloPayProvider.isConfigured()) {
-    return NextResponse.json({
+    return jsonNoStore({
       return_code: -1,
       return_message: "zalopay is not configured",
     });
@@ -46,7 +81,8 @@ export async function POST(request: NextRequest) {
 
   const verified = ZaloPayProvider.verifyCallback(body);
   if (!verified.valid || !verified.data) {
-    return NextResponse.json({
+    recordL1AuthFailure("zalopay-cb-bad", clientIp);
+    return jsonNoStore({
       return_code: -1,
       return_message:
         verified.reason === "mac_mismatch"
@@ -57,7 +93,7 @@ export async function POST(request: NextRequest) {
 
   const admin = tryCreateAdminClient();
   if (!admin) {
-    return NextResponse.json({
+    return jsonNoStore({
       return_code: 0,
       return_message: "database temporarily unavailable",
     });
@@ -154,12 +190,12 @@ export async function POST(request: NextRequest) {
       }
 
       if (isDeterministicRpcError(error)) {
-        return NextResponse.json({
+        return jsonNoStore({
           return_code: -1,
           return_message: "deposit validation failed",
         });
       }
-      return NextResponse.json({
+      return jsonNoStore({
         return_code: 0,
         return_message: "temporary database error",
       });
@@ -198,12 +234,12 @@ export async function POST(request: NextRequest) {
       });
     }
 
-    return NextResponse.json({
+    return jsonNoStore({
       return_code: 1,
       return_message: "success",
     });
   } catch {
-    return NextResponse.json({
+    return jsonNoStore({
       return_code: 0,
       return_message: "unexpected error",
     });

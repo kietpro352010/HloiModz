@@ -48,6 +48,14 @@ export async function reconcileSingleDepositAdminAction(
 ): Promise<ReconcileDepositAdminResult> {
   try {
     const ctx = await requirePermission("manage_deposits");
+    const rl = await checkRateLimit("purchase", `admin-reconcile:${ctx.userId}`);
+    if (!rl.allowed) {
+      return {
+        ok: false,
+        message:
+          "Thao tác đối soát ZaloPay quá nhanh. Vui lòng đợi ít giây rồi thử lại.",
+      };
+    }
     const validId = z.string().uuid("Mã giao dịch nạp tiền không hợp lệ.").safeParse(depositId);
     if (!validId.success) {
       return { ok: false, message: "Mã giao dịch nạp tiền không hợp lệ." };
@@ -110,6 +118,7 @@ export async function reconcileSingleDepositAdminAction(
     revalidatePath("/admin/users");
     revalidatePath("/deposit");
     revalidatePath("/transactions");
+    revalidatePath("/account");
 
     const messageByAction: Record<typeof outcome.action, string> = {
       credited: `Đối soát thành công: đã cộng ${deposit.amount.toLocaleString("vi-VN")} ₫ vào ví.`,
@@ -141,7 +150,15 @@ export async function adminApproveManualDepositAction(
   input: ApproveManualDepositInput
 ): Promise<{ ok: boolean; message: string }> {
   try {
-    await requirePermission("manage_deposits");
+    const ctx = await requirePermission("manage_deposits");
+    const rl = await checkRateLimit("purchase", `admin-tx:${ctx.userId}`);
+    if (!rl.allowed) {
+      return {
+        ok: false,
+        message:
+          "Thao tác duyệt nạp tiền quá nhanh. Vui lòng đợi ít giây rồi thử lại.",
+      };
+    }
     const parsed = approveManualDepositSchema.safeParse(input);
     if (!parsed.success) {
       return {
@@ -194,6 +211,7 @@ export async function adminApproveManualDepositAction(
     revalidatePath("/admin/users");
     revalidatePath("/deposit");
     revalidatePath("/transactions");
+    revalidatePath("/account");
 
     const bonusSuffix =
       bonusAmount > 0
@@ -221,7 +239,15 @@ export async function adminRejectManualDepositAction(
   input: RejectManualDepositInput
 ): Promise<{ ok: boolean; message: string }> {
   try {
-    await requirePermission("manage_deposits");
+    const ctx = await requirePermission("manage_deposits");
+    const rl = await checkRateLimit("purchase", `admin-tx:${ctx.userId}`);
+    if (!rl.allowed) {
+      return {
+        ok: false,
+        message:
+          "Thao tác từ chối nạp tiền quá nhanh. Vui lòng đợi ít giây rồi thử lại.",
+      };
+    }
     const parsed = rejectManualDepositSchema.safeParse(input);
     if (!parsed.success) {
       return {
@@ -251,6 +277,7 @@ export async function adminRejectManualDepositAction(
     revalidatePath("/admin/users");
     revalidatePath("/deposit");
     revalidatePath("/transactions");
+    revalidatePath("/account");
 
     return {
       ok: true,
@@ -271,7 +298,15 @@ export async function reviewWithdrawalRequestAction(
   input: AdminWithdrawalReviewInput
 ): Promise<{ ok: boolean; message: string }> {
   try {
-    await requirePermission("manage_deposits");
+    const ctx = await requirePermission("manage_deposits");
+    const rl = await checkRateLimit("purchase", `admin-tx:${ctx.userId}`);
+    if (!rl.allowed) {
+      return {
+        ok: false,
+        message:
+          "Thao tác xử lý rút tiền quá nhanh. Vui lòng đợi ít giây rồi thử lại.",
+      };
+    }
     const parsed = adminWithdrawalReviewSchema.safeParse(input);
     if (!parsed.success) {
       return {
@@ -301,6 +336,7 @@ export async function reviewWithdrawalRequestAction(
     revalidatePath("/admin/users");
     revalidatePath("/deposit");
     revalidatePath("/transactions");
+    revalidatePath("/account");
 
     return {
       ok: true,
@@ -327,7 +363,15 @@ export async function resolveUnmatchedBankTransferAction(
   }
 ): Promise<{ ok: boolean; message: string }> {
   try {
-    await requirePermission("manage_deposits");
+    const ctx = await requirePermission("manage_deposits");
+    const rl = await checkRateLimit("purchase", `admin-tx:${ctx.userId}`);
+    if (!rl.allowed) {
+      return {
+        ok: false,
+        message:
+          "Thao tác đối soát giao dịch treo quá nhanh. Vui lòng đợi ít giây rồi thử lại.",
+      };
+    }
     const supabase = await tryCreateClient();
     if (!supabase) {
       return { ok: false, message: "Chưa cấu hình kết nối Supabase." };
@@ -355,52 +399,62 @@ export async function resolveUnmatchedBankTransferAction(
         const escapedHandle = escapeIlikePattern(cleanHandle);
         let matchedProfile: { id: string } | null = null;
 
-        if (rawIdentifier.startsWith("@") || !cleanHandle.includes("@")) {
-          const { data: byExactUsername } = await lookupClient
+        const safeExactLookup = (col: "username" | "email", val: string) =>
+          lookupClient
             .from("profiles")
             .select("id")
-            .eq("username", cleanHandle)
+            .eq(col, val)
             .limit(1)
             .maybeSingle();
-          matchedProfile = byExactUsername ?? null;
 
-          if (!matchedProfile) {
-            const { data: byIlikeUsername } = await lookupClient
-              .from("profiles")
-              .select("id")
-              .ilike("username", escapedHandle)
-              .limit(1)
-              .maybeSingle();
-            matchedProfile = byIlikeUsername ?? null;
+        const safeIlikeLookup = (col: "username" | "email", val: string) => {
+          const sel = lookupClient.from("profiles").select("id") as unknown as {
+            ilike?: (
+              column: string,
+              pattern: string
+            ) => {
+              limit: (n: number) => {
+                maybeSingle: () => Promise<{ data: { id: string } | null }>;
+              };
+            };
+            eq: (
+              column: string,
+              value: string
+            ) => {
+              limit: (n: number) => {
+                maybeSingle: () => Promise<{ data: { id: string } | null }>;
+              };
+            };
+          };
+          if (typeof sel.ilike === "function") {
+            return sel.ilike(col, val).limit(1).maybeSingle();
           }
+          return sel
+            .eq(col, val.replace(/\\([%_\\])/g, "$1"))
+            .limit(1)
+            .maybeSingle();
+        };
 
-          if (!matchedProfile && !rawIdentifier.startsWith("@")) {
-            const { data: byEmail } = await lookupClient
-              .from("profiles")
-              .select("id")
-              .ilike("email", escapedHandle)
-              .limit(1)
-              .maybeSingle();
-            matchedProfile = byEmail ?? null;
-          }
+        if (rawIdentifier.startsWith("@")) {
+          const [exactRes, ilikeRes] = await Promise.all([
+            safeExactLookup("username", cleanHandle),
+            safeIlikeLookup("username", escapedHandle),
+          ]);
+          matchedProfile = exactRes.data ?? ilikeRes.data ?? null;
+        } else if (!cleanHandle.includes("@")) {
+          const [exactRes, ilikeRes, emailRes] = await Promise.all([
+            safeExactLookup("username", cleanHandle),
+            safeIlikeLookup("username", escapedHandle),
+            safeIlikeLookup("email", escapedHandle),
+          ]);
+          matchedProfile =
+            exactRes.data ?? ilikeRes.data ?? emailRes.data ?? null;
         } else {
-          const { data: byEmail } = await lookupClient
-            .from("profiles")
-            .select("id")
-            .ilike("email", escapedHandle)
-            .limit(1)
-            .maybeSingle();
-          matchedProfile = byEmail ?? null;
-
-          if (!matchedProfile) {
-            const { data: byUsername } = await lookupClient
-              .from("profiles")
-              .select("id")
-              .eq("username", cleanHandle)
-              .limit(1)
-              .maybeSingle();
-            matchedProfile = byUsername ?? null;
-          }
+          const [emailRes, usernameRes] = await Promise.all([
+            safeIlikeLookup("email", escapedHandle),
+            safeExactLookup("username", cleanHandle),
+          ]);
+          matchedProfile = emailRes.data ?? usernameRes.data ?? null;
         }
 
         if (!matchedProfile) {
@@ -469,6 +523,7 @@ export async function resolveUnmatchedBankTransferAction(
     revalidatePath("/admin/users");
     revalidatePath("/deposit");
     revalidatePath("/transactions");
+    revalidatePath("/account");
 
     const bonusSuffix =
       bonusCredited > 0

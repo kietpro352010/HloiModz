@@ -749,9 +749,9 @@ describe("HLoi Mods v12.0 Red-Team Security, 20x Cross-RPC Concurrency & RBAC/Va
   });
 
   it("1. 20x Cross-RPC Concurrency Storm & Canonical Lock Hierarchy: 0 deadlocks (40P01), 0 negative balances, 0 duplicate FIFO keys, and 0 wallet_integrity discrepancies", async () => {
-    expect(migrationsLoaded.length).toBeGreaterThanOrEqual(23);
+    expect(migrationsLoaded.length).toBeGreaterThanOrEqual(24);
     expect(migrationsLoaded.at(-1)).toBe(
-      "202612060023_v13_2_simulation_remediation_and_hardening.sql"
+      "202612060024_v14_0_postgres_rls_initplan_fk_indexes_and_hwid_telemetry.sql"
     );
 
     // 1A. Verify live pg_proc FOR UPDATE lock acquisition hierarchy across all mutating order/key RPCs:

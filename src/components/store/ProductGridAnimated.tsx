@@ -24,7 +24,7 @@ export function ProductGridAnimated({
       transition={MOTION_SPRINGS.pop}
       className="grid gap-5 sm:grid-cols-2 xl:grid-cols-3"
     >
-      {products.map((product) => (
+      {products.map((product, index) => (
         <motion.div
           key={product.id}
           layout={!shouldReduceMotion ? "position" : false}
@@ -33,6 +33,7 @@ export function ProductGridAnimated({
         >
           <ProductCard
             product={product}
+            priority={index < 3}
             categoryName={
               product.category_id
                 ? categoryMap.get(product.category_id) ?? null

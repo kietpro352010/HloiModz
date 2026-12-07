@@ -657,9 +657,9 @@ describe("EPIC v13.2 — Full-Stack Simulation Remediation & Hardening Suite", (
   });
 
   it("5. [BUG-05 & F7] Allows loopback :54321 media & ticket attachments in TS + SQL 0023 (blocking external HTTP & prod :54321), enforces JWT role guard, and sets is_bonus on refunds with 0 wallet_integrity drift", async () => {
-    expect(loadedMigrations).toHaveLength(23);
+    expect(loadedMigrations).toHaveLength(24);
     expect(loadedMigrations.at(-1)).toBe(
-      "202612060023_v13_2_simulation_remediation_and_hardening.sql"
+      "202612060024_v14_0_postgres_rls_initplan_fk_indexes_and_hwid_telemetry.sql"
     );
 
     // Execute full-setup.sql twice idempotently on a fresh PGlite instance
@@ -887,7 +887,7 @@ describe("EPIC v13.2 — Full-Stack Simulation Remediation & Hardening Suite", (
     expect(integrityDrift.rows[0]!.cnt).toBe(0);
   });
 
-  it("6. [BUG-06 & F10] Enforces Zod jitless across all validation schemas, rejects stale >300s X-Hloi-Timestamp on /api/v1/license/verify with 401, and serves /api/health v13.2.0", async () => {
+  it("6. [BUG-06 & F10] Enforces Zod jitless across all validation schemas, rejects stale >300s X-Hloi-Timestamp on /api/v1/license/verify with 401, and serves /api/health v14.0.0", async () => {
     expect(z.config().jitless).toBe(true);
     for (const relPath of [
       "src/lib/validation/ticket.ts",
@@ -968,7 +968,7 @@ describe("EPIC v13.2 — Full-Stack Simulation Remediation & Hardening Suite", (
       })
     );
     const healthJson = (await healthRes.json()) as { version?: string };
-    expect(healthJson.version).toBe("13.2.0");
+    expect(healthJson.version).toBe("14.0.0");
   });
 
   it("7. [BUG-07..BUG-10 & F8..F9] Enforces mobile 375px grid bounds, /cart pre-hydration skeleton, auto-hiding [Sample] demo items when live products exist, free product price=0, private coupon default, and batch signing/dedup", async () => {

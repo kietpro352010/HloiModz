@@ -2,6 +2,8 @@
 
 import { Check, Heart, Share2 } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
+import { TactileCopyIcon } from "@/components/motion/MotionPrimitives";
+import { dispatchToast } from "@/components/shared/ToastProvider";
 import {
   toggleSavedProduct,
   useSavedProducts,
@@ -23,7 +25,15 @@ export function SaveProductButton({
   const handleClick = (e: React.MouseEvent<HTMLButtonElement>) => {
     e.preventDefault();
     e.stopPropagation();
+    const wasSaved = isSaved;
     toggleSavedProduct(product);
+    dispatchToast({
+      title: wasSaved
+        ? "Đã bỏ lưu khỏi danh sách yêu thích"
+        : "Đã lưu sản phẩm yêu thích",
+      description: product.name,
+      tone: wasSaved ? "info" : "success",
+    });
   };
 
   if (variant === "pill") {
@@ -33,7 +43,7 @@ export function SaveProductButton({
         onClick={handleClick}
         aria-pressed={isSaved}
         aria-label={isSaved ? "Bỏ lưu sản phẩm yêu thích" : "Lưu sản phẩm yêu thích"}
-        className={`inline-flex h-9 shrink-0 whitespace-nowrap items-center gap-1.5 rounded-lg border px-3 text-xs font-medium transition-colors ${
+        className={`inline-flex min-h-11 shrink-0 whitespace-nowrap items-center gap-1.5 rounded-lg border px-3 text-xs font-medium transition active:scale-[0.97] sm:min-h-9 ${
           isSaved
             ? "border-rose-500/45 bg-rose-500/15 text-rose-200 hover:bg-rose-500/25"
             : "border-white/10 bg-[var(--bg-secondary)] text-slate-200 hover:border-white/25 hover:text-white"
@@ -57,7 +67,7 @@ export function SaveProductButton({
         isSaved ? `Bỏ lưu ${product.name}` : `Lưu ${product.name} vào yêu thích`
       }
       title={isSaved ? "Bỏ khỏi danh sách đã lưu" : "Lưu xem sau"}
-      className={`inline-flex h-11 w-11 items-center justify-center rounded-lg border backdrop-blur-sm transition-colors sm:h-9 sm:w-9 ${
+      className={`inline-flex h-11 w-11 items-center justify-center rounded-lg border backdrop-blur-sm transition active:scale-[0.97] sm:h-9 sm:w-9 ${
         isSaved
           ? "border-rose-400/50 bg-rose-500/20 text-rose-300 hover:bg-rose-500/30"
           : "border-white/15 bg-[var(--bg-primary)]/85 text-zinc-300 hover:border-white/30 hover:text-white"
@@ -91,6 +101,11 @@ export function CopyProductLinkButton({
     if (typeof window === "undefined") return;
     void navigator.clipboard?.writeText(window.location.href).then(() => {
       setCopied(true);
+      dispatchToast({
+        title: "Đã sao chép liên kết chia sẻ",
+        description: productName,
+        tone: "success",
+      });
       if (timerRef.current) clearTimeout(timerRef.current);
       timerRef.current = setTimeout(() => setCopied(false), 1800);
     });
@@ -101,19 +116,18 @@ export function CopyProductLinkButton({
       type="button"
       onClick={handleCopy}
       aria-label={`Sao chép liên kết chia sẻ ${productName}`}
-      className="inline-flex h-9 shrink-0 whitespace-nowrap items-center gap-1.5 rounded-lg border border-white/10 bg-[var(--bg-secondary)] px-3 text-xs font-medium text-slate-200 transition-colors hover:border-white/25 hover:text-white"
+      className="inline-flex min-h-11 shrink-0 whitespace-nowrap items-center gap-1.5 rounded-lg border border-white/10 bg-[var(--bg-secondary)] px-3 text-xs font-medium text-slate-200 transition hover:border-white/25 hover:text-white active:scale-[0.97] sm:min-h-9"
     >
-      {copied ? (
-        <>
+      <TactileCopyIcon
+        copied={copied}
+        idleIcon={<Share2 className="h-3.5 w-3.5" aria-hidden="true" />}
+        copiedIcon={
           <Check className="h-3.5 w-3.5 text-emerald-400" aria-hidden="true" />
-          <span className="text-emerald-300">Đã chép link</span>
-        </>
-      ) : (
-        <>
-          <Share2 className="h-3.5 w-3.5" aria-hidden="true" />
-          <span>Chia sẻ</span>
-        </>
-      )}
+        }
+      />
+      <span className={copied ? "text-emerald-300" : undefined}>
+        {copied ? "Đã chép link" : "Chia sẻ"}
+      </span>
     </button>
   );
 }

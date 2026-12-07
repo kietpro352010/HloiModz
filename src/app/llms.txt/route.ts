@@ -62,6 +62,14 @@ function formatPriceText(
   return `${effective.unitPrice.toLocaleString("vi-VN")} VND`;
 }
 
+function excludeDemoWhenCommercialExists<
+  T extends { is_demo?: boolean | null },
+>(rows: T[]): T[] {
+  return rows.some((row) => !row.is_demo)
+    ? rows.filter((row) => !row.is_demo)
+    : rows;
+}
+
 export async function GET(request?: Request): Promise<Response> {
   const [settings, statusSnapshot] = await Promise.all([
     getSiteSettings(),
@@ -71,8 +79,8 @@ export async function GET(request?: Request): Promise<Response> {
   const referenceNowMs = Date.now();
   const baseUrl = resolveRequestBaseUrl(request);
   const abs = (pathname: string) => buildAbsoluteUrlForBase(baseUrl, pathname);
-  const allVisibleProducts = statusSnapshot.products.filter(
-    (p) => !p.hide_from_store_grid && !p.is_demo
+  const allVisibleProducts = excludeDemoWhenCommercialExists(
+    statusSnapshot.products.filter((p) => !p.hide_from_store_grid)
   );
   const highlightedProducts = allVisibleProducts.slice(0, 24);
   const workingCount = allVisibleProducts.filter(

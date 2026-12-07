@@ -19,6 +19,7 @@ import type {
   WalletTransaction,
 } from "@/lib/supabase/types";
 import { mapRpcErrorToVietnamese } from "@/lib/utils/errors";
+import { checkRateLimit } from "@/lib/utils/rate-limit";
 import {
   approveManualOrderSchema,
   parseRawKeysList,
@@ -40,7 +41,18 @@ export async function inspectOrderKeysAction(
   orderId: string
 ): Promise<InspectOrderKeysResult> {
   try {
-    await requirePermission("manage_orders");
+    const ctx = await requirePermission("manage_orders");
+    const rl = await checkRateLimit(
+      "status",
+      `admin-order-inspect:${ctx.userId}`
+    );
+    if (!rl.allowed) {
+      return {
+        ok: false,
+        message: "Thao tác xem key quá nhanh. Vui lòng đợi ít giây rồi thử lại.",
+        keys: [],
+      };
+    }
     const validId = z.string().uuid("Mã đơn hàng không hợp lệ.").safeParse(orderId);
     if (!validId.success) {
       return { ok: false, message: "Mã đơn hàng không hợp lệ.", keys: [] };
@@ -97,7 +109,15 @@ export async function adminApproveManualOrderAction(
   input: ApproveManualOrderInput
 ): Promise<{ ok: boolean; message: string }> {
   try {
-    await requirePermission("manage_orders");
+    const ctx = await requirePermission("manage_orders");
+    const rl = await checkRateLimit("purchase", `admin-orders:${ctx.userId}`);
+    if (!rl.allowed) {
+      return {
+        ok: false,
+        message:
+          "Thao tác duyệt đơn quá nhanh. Vui lòng đợi ít giây rồi thử lại.",
+      };
+    }
     if (typeof input.deliveryNote === "string" && input.deliveryNote.trim().length > 4000) {
       return {
         ok: false,
@@ -170,7 +190,15 @@ export async function adminStartOrderProcessingAction(
   orderId: string
 ): Promise<{ ok: boolean; message: string }> {
   try {
-    await requirePermission("manage_orders");
+    const ctx = await requirePermission("manage_orders");
+    const rl = await checkRateLimit("purchase", `admin-orders:${ctx.userId}`);
+    if (!rl.allowed) {
+      return {
+        ok: false,
+        message:
+          "Thao tác nhận đơn quá nhanh. Vui lòng đợi ít giây rồi thử lại.",
+      };
+    }
     const validId = z.string().uuid("Mã đơn hàng không hợp lệ.").safeParse(orderId);
     if (!validId.success) {
       return { ok: false, message: "Mã đơn hàng không hợp lệ." };
@@ -215,7 +243,15 @@ export async function adminRefundOrderAction(
   input: RefundOrderInput
 ): Promise<{ ok: boolean; message: string }> {
   try {
-    await requirePermission("manage_orders");
+    const ctx = await requirePermission("manage_orders");
+    const rl = await checkRateLimit("purchase", `admin-orders:${ctx.userId}`);
+    if (!rl.allowed) {
+      return {
+        ok: false,
+        message:
+          "Thao tác hoàn tiền quá nhanh. Vui lòng đợi ít giây rồi thử lại.",
+      };
+    }
     const parsed = refundOrderSchema.safeParse(input);
     if (!parsed.success) {
       return {
@@ -288,7 +324,15 @@ export async function adminReplaceOrderKeyAction(input: {
   newKeyValue?: string;
 }> {
   try {
-    await requirePermission("manage_orders");
+    const ctx = await requirePermission("manage_orders");
+    const rl = await checkRateLimit("purchase", `admin-orders:${ctx.userId}`);
+    if (!rl.allowed) {
+      return {
+        ok: false,
+        message:
+          "Thao tác đổi key bảo hành quá nhanh. Vui lòng đợi ít giây rồi thử lại.",
+      };
+    }
     const parsed = replaceOrderKeySchema.safeParse({
       ...input,
       reason:
@@ -308,11 +352,18 @@ export async function adminReplaceOrderKeyAction(input: {
       return { ok: false, message: "Chưa cấu hình kết nối Supabase." };
     }
 
-    const { data, error } = await supabase.rpc("admin_replace_order_key", {
-      p_order_id: parsed.data.orderId,
-      p_old_key_id: parsed.data.oldKeyId,
-      p_reason: parsed.data.reason,
-    });
+    const [{ data, error }, { data: orderRow }] = await Promise.all([
+      supabase.rpc("admin_replace_order_key", {
+        p_order_id: parsed.data.orderId,
+        p_old_key_id: parsed.data.oldKeyId,
+        p_reason: parsed.data.reason,
+      }),
+      supabase
+        .from("orders")
+        .select("product_id, order_code")
+        .eq("id", parsed.data.orderId)
+        .maybeSingle(),
+    ]);
 
     if (error) {
       return { ok: false, message: mapRpcErrorToVietnamese(error) };
@@ -324,39 +375,37 @@ export async function adminReplaceOrderKeyAction(input: {
         : {};
     const rawNewKeyValue =
       typeof record.new_key_value === "string" ? record.new_key_value : undefined;
-    const newKeyValue = rawNewKeyValue
-      ? await signDeliveredKeyLineForView(rawNewKeyValue)
-      : undefined;
 
-    // Check remaining FIFO stock to dispatch low-stock alert if threshold crossed
-    const { data: orderRow } = await supabase
-      .from("orders")
-      .select("product_id, order_code")
-      .eq("id", parsed.data.orderId)
-      .maybeSingle();
+    // Sign delivered key and check remaining FIFO stock concurrently
+    const [newKeyValue, prodRes] = await Promise.all([
+      rawNewKeyValue
+        ? signDeliveredKeyLineForView(rawNewKeyValue)
+        : Promise.resolve(undefined),
+      orderRow?.product_id
+        ? supabase
+            .from("products_public")
+            .select("id, name, slug, available_keys, low_stock_threshold")
+            .eq("id", orderRow.product_id)
+            .maybeSingle()
+        : Promise.resolve({ data: null }),
+    ]);
 
-    if (orderRow?.product_id) {
-      const { data: prod } = await supabase
-        .from("products_public")
-        .select("id, name, slug, available_keys, low_stock_threshold")
-        .eq("id", orderRow.product_id)
-        .maybeSingle();
-
-      if (
-        prod &&
-        prod.low_stock_threshold > 0 &&
-        prod.available_keys <= prod.low_stock_threshold
-      ) {
-        await dispatchAdminAlert({
-          kind: "low_stock",
-          title: `Cảnh báo tồn kho thấp sau đổi bảo hành: ${prod.name}`,
-          lines: [
-            `Sản phẩm: ${prod.name} (/${prod.slug})`,
-            `Tồn kho FIFO còn lại: ${prod.available_keys} key (ngưỡng cảnh báo: ${prod.low_stock_threshold})`,
-            `Đơn vừa đổi bảo hành: ${orderRow.order_code}`,
-          ],
-        });
-      }
+    const prod = prodRes.data;
+    if (
+      orderRow &&
+      prod &&
+      prod.low_stock_threshold > 0 &&
+      prod.available_keys <= prod.low_stock_threshold
+    ) {
+      await dispatchAdminAlert({
+        kind: "low_stock",
+        title: `Cảnh báo tồn kho thấp sau đổi bảo hành: ${prod.name}`,
+        lines: [
+          `Sản phẩm: ${prod.name} (/${prod.slug})`,
+          `Tồn kho FIFO còn lại: ${prod.available_keys} key (ngưỡng cảnh báo: ${prod.low_stock_threshold})`,
+          `Đơn vừa đổi bảo hành: ${orderRow.order_code}`,
+        ],
+      });
     }
 
     invalidateCatalogCache();
@@ -384,6 +433,18 @@ export async function adminReplaceOrderKeyAction(input: {
       message: "Lỗi hệ thống khi đổi key bảo hành cho đơn hàng.",
     };
   }
+}
+
+export async function replaceOrderKeyWarrantyAction(input: {
+  orderId: string;
+  oldKeyId: string;
+  reason?: string;
+}): Promise<{
+  ok: boolean;
+  message: string;
+  newKeyValue?: string;
+}> {
+  return adminReplaceOrderKeyAction(input);
 }
 
 export interface AdminOrderDetailSnapshot {
@@ -417,7 +478,18 @@ export async function getAdminOrderDetailAction(
   orderId: string
 ): Promise<{ ok: boolean; message?: string; detail?: AdminOrderDetailSnapshot }> {
   try {
-    await requirePermission("manage_orders");
+    const ctx = await requirePermission("manage_orders");
+    const rl = await checkRateLimit(
+      "status",
+      `admin-order-detail:${ctx.userId}`
+    );
+    if (!rl.allowed) {
+      return {
+        ok: false,
+        message:
+          "Thao tác tải chi tiết đơn hàng quá nhanh. Vui lòng đợi ít giây rồi thử lại.",
+      };
+    }
     const validId = z.string().uuid("Mã đơn hàng không hợp lệ.").safeParse(orderId);
     if (!validId.success) {
       return { ok: false, message: "Mã đơn hàng không hợp lệ." };
@@ -459,7 +531,7 @@ export async function getAdminOrderDetailAction(
         .from("wallet_transactions")
         .select("*")
         .eq("reference_id", order.id)
-        .order("created_at", { ascending: false })
+        .order("seq", { ascending: false })
         .limit(10),
       supabase
         .from("support_tickets")

@@ -57,6 +57,24 @@ const ALLOWED_AUDIO_MIMES = new Set([
   "audio/aac",
 ]);
 
+const CANONICAL_EXT_BY_CONTENT_TYPE: Record<string, string> = {
+  "image/jpeg": "jpg",
+  "image/png": "png",
+  "image/webp": "webp",
+  "image/gif": "gif",
+  "video/mp4": "mp4",
+  "video/webm": "webm",
+  "audio/mpeg": "mp3",
+  "audio/mp3": "mp3",
+  "audio/ogg": "ogg",
+  "audio/wav": "wav",
+  "audio/x-wav": "wav",
+  "audio/mp4": "m4a",
+  "audio/x-m4a": "m4a",
+  "audio/aac": "aac",
+  "application/json": "json",
+};
+
 function normalizeSafePrefix(rawPrefix: string): string | null {
   const cleaned = rawPrefix.trim().replace(/^\/+|\/+$/g, "");
   if (
@@ -272,8 +290,20 @@ export async function createAdminPublicMediaSignedUploadAction(
       };
     }
 
-    const safeFileName = (input.fileName ?? "").trim() || "asset.bin";
-    const storagePath = buildSafeStoragePath(prefix, safeFileName);
+    const canonicalExt = CANONICAL_EXT_BY_CONTENT_TYPE[contentType];
+    if (!canonicalExt) {
+      return {
+        ok: false,
+        error: "Định dạng tệp không được hỗ trợ lưu trữ công khai.",
+      };
+    }
+
+    const safeFileName = (input.fileName ?? "").trim() || `asset.${canonicalExt}`;
+    const storagePath = buildSafeStoragePath(
+      prefix,
+      safeFileName,
+      canonicalExt
+    );
 
     const { data: signedData, error: signErr } = await adminClient.storage
       .from(bucket)

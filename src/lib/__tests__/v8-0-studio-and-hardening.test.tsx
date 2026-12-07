@@ -441,7 +441,7 @@ describe("v8.0 Hardening, HyperFrames Loops, Motion & GEO", () => {
       version: string;
       uptimeSeconds: number;
     };
-    expect(healthJson.version).toBe("13.2.0");
+    expect(healthJson.version).toBe("14.0.0");
     expect(typeof healthJson.uptimeSeconds).toBe("number");
 
     const llmsRes = await getLlmsFullRoute();

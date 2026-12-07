@@ -1,5 +1,10 @@
 import { NextResponse, type NextRequest } from "next/server";
-import { readBoundedJsonBody } from "@/lib/http/request-guard";
+import {
+  extractClientIpFromHeaders,
+  peekL1AuthFailureShield,
+  readBoundedJsonBody,
+  recordL1AuthFailure,
+} from "@/lib/http/request-guard";
 import { dispatchAdminAlert } from "@/lib/notifications/admin-alerts";
 import {
   isBankWebhookConfigured,
@@ -10,6 +15,20 @@ import { handleCheckoutIntentSideEffects } from "@/lib/payments/checkout-intent-
 import { tryCreateAdminClient } from "@/lib/supabase/admin";
 import type { Json } from "@/lib/supabase/types";
 import { runAfterResponse } from "@/lib/utils/after-response";
+
+const NO_STORE_HEADERS = {
+  "Cache-Control": "private, no-store, max-age=0",
+} as const;
+
+function jsonNoStore(body: unknown, init?: ResponseInit): NextResponse {
+  return NextResponse.json(body, {
+    ...init,
+    headers: {
+      ...NO_STORE_HEADERS,
+      ...(init?.headers ?? {}),
+    },
+  });
+}
 
 interface WebhookProcessItemResult {
   bankRef: string;
@@ -87,14 +106,36 @@ async function recordUnmatchedTransferAndAlert(
 
 export async function POST(request: NextRequest) {
   if (!isBankWebhookConfigured()) {
-    return NextResponse.json(
+    return jsonNoStore(
       { success: false, error: "bank webhook is not configured" },
       { status: 503 }
     );
   }
 
+  const clientIp = extractClientIpFromHeaders(request.headers);
+  const preAuthRl = peekL1AuthFailureShield("bank-webhook-auth", clientIp);
+  if (!preAuthRl.allowed) {
+    return jsonNoStore(
+      { success: false, error: "too many unauthorized webhook attempts" },
+      {
+        status: 429,
+        headers: { "Retry-After": String(preAuthRl.retryAfterSeconds) },
+      }
+    );
+  }
+
   if (!verifyBankWebhookAuth(request.headers)) {
-    return NextResponse.json(
+    const failedRl = recordL1AuthFailure("bank-webhook-auth", clientIp);
+    if (!failedRl.allowed) {
+      return jsonNoStore(
+        { success: false, error: "too many unauthorized webhook attempts" },
+        {
+          status: 429,
+          headers: { "Retry-After": String(failedRl.retryAfterSeconds) },
+        }
+      );
+    }
+    return jsonNoStore(
       { success: false, error: "unauthorized" },
       { status: 401 }
     );
@@ -102,7 +143,7 @@ export async function POST(request: NextRequest) {
 
   const parsedBody = await readBoundedJsonBody(request, 131_072);
   if (!parsedBody.ok) {
-    return NextResponse.json(
+    return jsonNoStore(
       {
         success: false,
         error:
@@ -118,7 +159,7 @@ export async function POST(request: NextRequest) {
 
   const events = parseBankWebhookPayload(body);
   if (events.length === 0) {
-    return NextResponse.json({
+    return jsonNoStore({
       success: true,
       processed: 0,
       credited: 0,
@@ -128,7 +169,7 @@ export async function POST(request: NextRequest) {
 
   const admin = tryCreateAdminClient();
   if (!admin) {
-    return NextResponse.json(
+    return jsonNoStore(
       { success: false, error: "database temporarily unavailable" },
       { status: 503 }
     );
@@ -400,7 +441,7 @@ export async function POST(request: NextRequest) {
     });
   }
 
-  return NextResponse.json({
+  return jsonNoStore({
     success: true,
     processed: results.length,
     credited: creditedCount,

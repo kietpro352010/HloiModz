@@ -86,9 +86,12 @@ export function resolveCookieSecureFlag(
   return false;
 }
 
+export const MAX_SUPABASE_COOKIE_AGE_SECONDS = 30 * 24 * 60 * 60;
+
 /**
  * Enforces `HttpOnly: true`, `SameSite=Lax` (unless explicitly overridden), `Path=/`,
- * and context-aware `Secure` while preserving `maxAge: 0` / `expires` during logout.
+ * bounded positive `maxAge <= 30 days` (OWASP ASVS V3.3), and context-aware `Secure`
+ * while preserving `maxAge: 0` / `expires` during logout.
  */
 export function hardenSupabaseCookieOptions<
   T extends SupabaseCookieOptionShape,
@@ -101,8 +104,17 @@ export function hardenSupabaseCookieOptions<
   path: string;
   secure: boolean;
 } {
+  const rawMaxAge = options?.maxAge;
+  const boundedMaxAge =
+    typeof rawMaxAge === "number" &&
+    Number.isFinite(rawMaxAge) &&
+    rawMaxAge > MAX_SUPABASE_COOKIE_AGE_SECONDS
+      ? MAX_SUPABASE_COOKIE_AGE_SECONDS
+      : rawMaxAge;
+
   return {
     ...(options ?? ({} as T)),
+    ...(boundedMaxAge !== undefined ? { maxAge: boundedMaxAge } : {}),
     httpOnly: true,
     sameSite: options?.sameSite ?? "lax",
     path: options?.path ?? "/",

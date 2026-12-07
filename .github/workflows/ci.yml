@@ -33,12 +33,10 @@ jobs:
           cache: "npm"
 
       - name: Install dependencies cleanly
-        run: npm ci
+        run: npm ci --ignore-scripts
 
       - name: Verify SQL full-setup bundle sync
-        run: |
-          npm run db:bundle
-          git diff --exit-code supabase/full-setup.sql
+        run: npm run db:bundle -- --check
 
       - name: Run TypeScript typecheck
         run: npm run typecheck

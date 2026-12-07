@@ -1,3 +1,4 @@
+import type { Metadata } from "next";
 import { forbidden } from "next/navigation";
 import { Suspense } from "react";
 import { PageSectionSkeleton } from "@/components/shared/PageSectionSkeleton";
@@ -6,6 +7,10 @@ import { ErrorState } from "@/components/shared/ErrorState";
 import { evaluateStaffAccess, getAdminPageAccessOrRedirect } from "@/lib/auth/guards";
 import { getSiteSettings } from "@/lib/settings/site-settings";
 import { tryCreateClient } from "@/lib/supabase/server";
+
+export const metadata: Metadata = {
+  title: "Giao diện, Banner & Nhạc nền | Admin",
+};
 
 async function AppearanceAdminContent() {
   const [access, settings, supabase] = await Promise.all([

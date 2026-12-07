@@ -770,10 +770,10 @@ describe("HLoi Mods v12.2 — Final Hardening, Dual-Bucket Isolation, License/Va
     }
   });
 
-  it("0. Schema & Bundle Parity: loads all 22 migrations (0001..0022) and executes supabase/full-setup.sql twice idempotently", async () => {
-    expect(migrationsLoaded.length).toBe(23);
+  it("0. Schema & Bundle Parity: loads all 24 migrations (0001..0024) and executes supabase/full-setup.sql twice idempotently", async () => {
+    expect(migrationsLoaded.length).toBe(24);
     expect(migrationsLoaded.at(-1)).toBe(
-      "202612060023_v13_2_simulation_remediation_and_hardening.sql"
+      "202612060024_v14_0_postgres_rls_initplan_fk_indexes_and_hwid_telemetry.sql"
     );
 
     const bundleSql = fs.readFileSync(

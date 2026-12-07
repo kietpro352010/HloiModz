@@ -1,4 +1,5 @@
 import "server-only";
+import { readBoundedResponseJson } from "@/lib/http/request-guard";
 
 export function isTurnstileConfigured(): boolean {
   return Boolean(
@@ -57,6 +58,7 @@ export async function verifyTurnstileToken(
           "Content-Type": "application/x-www-form-urlencoded",
         },
         body: body.toString(),
+        redirect: "error",
         signal: AbortSignal.timeout(5000),
       }
     );
@@ -69,7 +71,20 @@ export async function verifyTurnstileToken(
       };
     }
 
-    const result = (await response.json()) as CloudflareTurnstileResponse;
+    const parsedJson =
+      await readBoundedResponseJson<CloudflareTurnstileResponse>(
+        response,
+        32_768
+      );
+    if (!parsedJson.ok) {
+      return {
+        success: false,
+        configured: true,
+        errorMessage: "Xác minh Turnstile bị gián đoạn. Vui lòng thử lại.",
+      };
+    }
+
+    const result = parsedJson.data;
     if (!result.success) {
       return {
         success: false,

@@ -40,6 +40,13 @@ async function AdminGate({ children }: { children: ReactNode }) {
 
   return (
     <div className="min-h-dvh bg-[var(--bg-primary)] text-[var(--text-primary)]">
+      <a
+        href="#main-content"
+        className="visually-hidden fixed top-3 left-3 z-50 rounded-xl bg-[var(--accent-solid)] px-4 py-2 text-xs font-semibold text-white shadow-lg"
+      >
+        Chuyển đến nội dung chính
+      </a>
+
       <AdminNav
         role={access.ctx.profile.role}
         email={`@${access.ctx.username}`}

@@ -1,5 +1,5 @@
-import { z } from "zod";
 import type { Json, OrderStatus } from "@/lib/supabase/types";
+import { z } from "@/lib/validation/zod-config";
 
 export const ORDER_STATUS_VALUES = [
   "pending_approval",

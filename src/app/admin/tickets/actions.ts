@@ -5,6 +5,7 @@ import { AuthorizationError, requirePermission } from "@/lib/auth/guards";
 import { tryCreateClient } from "@/lib/supabase/server";
 import type { TicketStatus } from "@/lib/supabase/types";
 import { mapRpcErrorToVietnamese } from "@/lib/utils/errors";
+import { checkRateLimit } from "@/lib/utils/rate-limit";
 import {
   buildPrivateVaultReferenceUrl,
   extractOwnedTicketVaultPath,
@@ -46,6 +47,14 @@ export async function adminReplyTicketAction(
       return { ok: false, error: err.message };
     }
     return { ok: false, error: "Không có quyền xử lý ticket." };
+  }
+
+  const rl = await checkRateLimit("purchase", `admin-tickets:${actorUserId}`);
+  if (!rl.allowed) {
+    return {
+      ok: false,
+      error: "Thao tác phản hồi ticket quá nhanh. Vui lòng đợi ít giây rồi thử lại.",
+    };
   }
 
   const parsed = replyTicketSchema.safeParse(input);
@@ -137,13 +146,24 @@ export async function adminReplyTicketAction(
 export async function adminSetTicketStatusAction(
   input: SetTicketStatusInput
 ): Promise<AdminTicketMutationResult> {
+  let actorUserId: string;
   try {
-    await requirePermission("manage_orders");
+    const ctx = await requirePermission("manage_orders");
+    actorUserId = ctx.userId;
   } catch (err) {
     if (err instanceof AuthorizationError) {
       return { ok: false, error: err.message };
     }
     return { ok: false, error: "Không có quyền cập nhật trạng thái ticket." };
+  }
+
+  const rl = await checkRateLimit("purchase", `admin-tickets:${actorUserId}`);
+  if (!rl.allowed) {
+    return {
+      ok: false,
+      error:
+        "Thao tác cập nhật trạng thái ticket quá nhanh. Vui lòng đợi ít giây rồi thử lại.",
+    };
   }
 
   const parsed = setTicketStatusSchema.safeParse(input);

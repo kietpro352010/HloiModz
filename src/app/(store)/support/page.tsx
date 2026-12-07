@@ -21,6 +21,8 @@ import Link from "next/link";
 import type { ReactNode } from "react";
 import { BreadcrumbNav } from "@/components/shared/BreadcrumbNav";
 import { MarkdownContent } from "@/components/shared/MarkdownContent";
+import { CommercialFaqSection } from "@/components/store/CommercialFaqSection";
+import { SupportBankCopyButton } from "@/components/store/SupportBankCopyButton";
 import {
   buildPublicSubpageMetadata,
   resolveRuntimeSiteBaseUrl,
@@ -46,6 +48,7 @@ function isSafeExternalUrl(href: string): boolean {
   if (!href) return false;
   try {
     const parsed = new URL(href);
+    if (parsed.username || parsed.password) return false;
     return parsed.protocol === "https:" || parsed.protocol === "http:";
   } catch {
     return false;
@@ -131,7 +134,7 @@ export default async function SupportPage() {
     {
       href: "/deposit",
       title: "Ví & Nạp tiền",
-      description: "Vào Ví tạo đơn nạp mệnh giá chẵn 10k & quét VietQR kèm mã số ngẫu nhiên (08:00–23:00).",
+      description: `Vào Ví tạo đơn nạp mệnh giá chẵn 10k & quét VietQR kèm mã đối soát HLM+9 số (${hoursStart}–${hoursEnd}).`,
       icon: Wallet,
       accentClass: "text-emerald-300 border-emerald-500/30 bg-emerald-500/12",
     },
@@ -360,7 +363,7 @@ export default async function SupportPage() {
                       <Icon className="h-4 w-4" aria-hidden="true" />
                     </span>
                     <ArrowRight
-                      className="h-4 w-4 text-zinc-500 transition-transform group-hover:translate-x-0.5 group-hover:text-white"
+                      className="h-4 w-4 text-zinc-400 transition-transform group-hover:translate-x-0.5 group-hover:text-white"
                       aria-hidden="true"
                     />
                   </div>
@@ -415,8 +418,15 @@ export default async function SupportPage() {
                 </div>
                 <div>
                   <dt className="text-zinc-400">Số tài khoản</dt>
-                  <dd className="mt-1 select-all font-mono font-semibold text-[var(--accent-primary)] tabular-nums">
-                    {bankInfo.account_number || "Chưa cập nhật"}
+                  <dd className="mt-1">
+                    <span className="block select-all font-mono font-semibold text-[var(--accent-primary)] tabular-nums">
+                      {bankInfo.account_number || "Chưa cập nhật"}
+                    </span>
+                    {bankInfo.account_number && (
+                      <SupportBankCopyButton
+                        accountNumber={bankInfo.account_number}
+                      />
+                    )}
                   </dd>
                 </div>
                 <div>
@@ -523,6 +533,14 @@ export default async function SupportPage() {
           </div>
         </aside>
       </div>
+
+      <CommercialFaqSection
+        items={settings.faq_items}
+        supportEmail={email}
+        discordUrl={discord_url}
+        hideSupportCenterLink
+        noOuterPadding
+      />
     </div>
   );
 }

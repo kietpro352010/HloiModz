@@ -8,15 +8,33 @@ import { tryCreateAdminClient } from "@/lib/supabase/admin";
 import { checkRateLimit } from "@/lib/utils/rate-limit";
 import { depositStatusQuerySchema } from "@/lib/validation/payment";
 
+const NO_STORE_HEADERS = {
+  "Cache-Control": "private, no-store, max-age=0",
+} as const;
+
+function jsonNoStore(body: unknown, init?: ResponseInit): NextResponse {
+  return NextResponse.json(body, {
+    ...init,
+    headers: {
+      ...NO_STORE_HEADERS,
+      ...(init?.headers ?? {}),
+    },
+  });
+}
+
 export async function GET(request: NextRequest) {
   try {
     const ctx = await requireUser();
 
     const rl = await checkRateLimit("status", ctx.userId);
     if (!rl.allowed) {
-      return NextResponse.json(
+      const retryAfter = Math.max(
+        1,
+        Math.ceil((rl.resetAt.getTime() - Date.now()) / 1000)
+      );
+      return jsonNoStore(
         { error: "Bạn kiểm tra trạng thái quá nhanh. Vui lòng chờ giây lát." },
-        { status: 429 }
+        { status: 429, headers: { "Retry-After": String(retryAfter) } }
       );
     }
 
@@ -24,7 +42,7 @@ export async function GET(request: NextRequest) {
       depositId: request.nextUrl.searchParams.get("depositId") ?? "",
     });
     if (!parsed.success) {
-      return NextResponse.json(
+      return jsonNoStore(
         { error: parsed.error.issues[0]?.message ?? "Mã giao dịch không hợp lệ." },
         { status: 400 }
       );
@@ -32,7 +50,7 @@ export async function GET(request: NextRequest) {
 
     const admin = tryCreateAdminClient();
     if (!admin) {
-      return NextResponse.json(
+      return jsonNoStore(
         { error: "Chưa cấu hình kết nối máy chủ cơ sở dữ liệu." },
         { status: 503 }
       );
@@ -46,14 +64,14 @@ export async function GET(request: NextRequest) {
       .maybeSingle();
 
     if (fetchError) {
-      return NextResponse.json(
+      return jsonNoStore(
         { error: "Không thể truy vấn giao dịch nạp tiền." },
         { status: 500 }
       );
     }
 
     if (!deposit) {
-      return NextResponse.json(
+      return jsonNoStore(
         { error: "Không tìm thấy giao dịch nạp tiền." },
         { status: 404 }
       );
@@ -70,7 +88,7 @@ export async function GET(request: NextRequest) {
       .eq("id", ctx.userId)
       .maybeSingle();
 
-    return NextResponse.json({
+    return jsonNoStore({
       deposit: {
         ...outcome.deposit,
         raw_callback: null,
@@ -83,12 +101,12 @@ export async function GET(request: NextRequest) {
     });
   } catch (err) {
     if (err instanceof AuthorizationError) {
-      return NextResponse.json(
+      return jsonNoStore(
         { error: err.message, code: err.code },
         { status: err.status }
       );
     }
-    return NextResponse.json(
+    return jsonNoStore(
       { error: "Không thể kiểm tra trạng thái giao dịch." },
       { status: 500 }
     );

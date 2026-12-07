@@ -7,7 +7,7 @@ FROM node:24-alpine AS deps
 WORKDIR /app
 
 COPY package.json package-lock.json ./
-RUN npm ci
+RUN npm ci --ignore-scripts
 
 # -----------------------------------------------------------------------------
 # Stage 2: Build ứng dụng Next.js Standalone & kiểm tra chống rò rỉ khóa bí mật

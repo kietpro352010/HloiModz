@@ -352,11 +352,10 @@ async function MaintenanceProtectedShell({
 }
 
 export default async function StoreLayout({ children }: { children: ReactNode }) {
-  const [settings, activeTracks] = await Promise.all([
-    getSiteSettings(),
-    getActiveMusicTracks(),
-  ]);
-  const musicTracks = settings.music_widget_enabled ? activeTracks : [];
+  const settings = await getSiteSettings();
+  const musicTracks = settings.music_widget_enabled
+    ? await getActiveMusicTracks()
+    : [];
 
   if (settings.maintenance_mode) {
     return (

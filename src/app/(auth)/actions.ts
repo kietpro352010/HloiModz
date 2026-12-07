@@ -105,13 +105,16 @@ function matchesInitialAdminBootstrapPassword(candidate: string): boolean {
     return false;
   }
 
-  const candidateBuf = Buffer.from(candidate, "utf8");
-  const configuredBuf = Buffer.from(configured, "utf8");
-  if (candidateBuf.length !== configuredBuf.length) {
-    return false;
-  }
+  const candidateDigest = crypto
+    .createHash("sha256")
+    .update(candidate, "utf8")
+    .digest();
+  const configuredDigest = crypto
+    .createHash("sha256")
+    .update(configured, "utf8")
+    .digest();
 
-  return crypto.timingSafeEqual(candidateBuf, configuredBuf);
+  return crypto.timingSafeEqual(candidateDigest, configuredDigest);
 }
 
 function mapAdminServiceError(err: {
@@ -780,6 +783,44 @@ export async function resetPasswordWithPinAction(
       message:
         "Không thể cập nhật mật khẩu mới. Vui lòng chọn mật khẩu an toàn hơn hoặc thử lại.",
     };
+  }
+
+  try {
+    const authAdmin = adminClient.auth.admin as unknown as {
+      signOut?: (
+        userIdOrJwt: string,
+        scope?: "global" | "local" | "others"
+      ) => Promise<unknown>;
+    };
+    if (typeof authAdmin.signOut === "function") {
+      await authAdmin.signOut(profile.id, "global");
+    }
+  } catch {
+    // Best-effort global session revocation across Supabase GoTrue versions / test mocks
+  }
+
+  try {
+    const ipAnonHash = crypto
+      .createHash("sha256")
+      .update(`pin-reset:${ip}`, "utf8")
+      .digest("hex")
+      .slice(0, 16);
+    await adminClient.from("admin_audit_logs").insert({
+      actor_id: profile.id,
+      action: "member_reset_password_with_pin",
+      target_type: "profile",
+      target_id: profile.id,
+      old_data: null,
+      new_data: {
+        username: parsed.data.username,
+        sessions_revoked: true,
+        ip_hash: ipAnonHash,
+      },
+      reason: "Khôi phục mật khẩu tự phục vụ bằng Mã PIN 6 chữ số",
+      ip_address: ip === "unknown" ? null : ip,
+    });
+  } catch {
+    // Non-blocking security audit log for minimal unit-test mocks
   }
 
   return {

@@ -3,7 +3,7 @@ services:
     name: hloi-mods-web
     runtime: node
     plan: starter
-    buildCommand: npm ci && npm run build && npm run check:secrets
+    buildCommand: npm ci --ignore-scripts && npm run build && npm run check:secrets
     startCommand: node index.js
     healthCheckPath: /api/health
     autoDeployTrigger: commit
@@ -42,11 +42,17 @@ services:
       - key: INITIAL_ADMIN_EMAIL
         value: ""
       - key: BANK_WEBHOOK_SECRET
-        value: ""
+        sync: false
       - key: SEPAY_WEBHOOK_SECRET
-        value: ""
+        sync: false
       - key: CASSO_WEBHOOK_SECRET
-        value: ""
+        sync: false
+      - key: ZALOPAY_APP_ID
+        sync: false
+      - key: ZALOPAY_KEY1
+        sync: false
+      - key: ZALOPAY_KEY2
+        sync: false
       - key: CRON_SECRET
         generateValue: true
       - key: LICENSE_HWID_SALT
@@ -58,13 +64,13 @@ services:
       - key: LICENSE_CANARY_KEYS
         sync: false
       - key: NEXT_PUBLIC_TURNSTILE_SITE_KEY
-        value: ""
+        sync: false
       - key: TURNSTILE_SECRET_KEY
-        value: ""
+        sync: false
       - key: UPSTASH_REDIS_REST_URL
-        value: ""
+        sync: false
       - key: UPSTASH_REDIS_REST_TOKEN
-        value: ""
+        sync: false
 
   - type: cron
     name: hloi-mods-reconcile-deposits

@@ -78,9 +78,12 @@ export function isPublicSupabaseConfigured(): boolean {
 }
 
 export function hasSupabaseAuthCookie(
-  cookies: readonly { name: string }[]
+  cookies: readonly { name: string; value?: string }[]
 ): boolean {
-  return cookies.some(
-    (c) => c.name.startsWith("sb-") || c.name.includes("-auth-token")
-  );
+  return cookies.some((c) => {
+    if (c.value !== undefined && c.value.trim() === "") {
+      return false;
+    }
+    return c.name.startsWith("sb-") || c.name.includes("-auth-token");
+  });
 }

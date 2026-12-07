@@ -1,5 +1,12 @@
 "use client";
 
+import { AutoHeight } from "@animate-ui/react/primitives/effects/auto-height";
+import {
+  scale,
+  spring,
+  transition as motionTransition,
+  useShouldReduceMotion,
+} from "@animate-ui/react/utils/motion";
 import {
   Bell,
   CheckCheck,
@@ -10,12 +17,21 @@ import {
   Wallet,
   X,
 } from "lucide-react";
+import { AnimatePresence, motion } from "motion/react";
 import Link from "next/link";
-import { useCallback, useEffect, useRef, useState, useTransition } from "react";
+import {
+  useCallback,
+  useEffect,
+  useId,
+  useRef,
+  useState,
+  useTransition,
+} from "react";
 import {
   fetchLatestNotificationsAction,
   markNotificationsReadAction,
 } from "@/app/(member)/notifications-actions";
+import { GlidingPillIndicator } from "@/components/motion/MotionPrimitives";
 import type { UserNotification } from "@/lib/supabase/types";
 
 export interface NotificationBellProps {
@@ -23,6 +39,16 @@ export interface NotificationBellProps {
 }
 
 type NotificationCategory = "all" | "order" | "wallet" | "support";
+
+const NOTIFICATION_TABS: readonly {
+  id: NotificationCategory;
+  label: string;
+}[] = [
+  { id: "all", label: "Tất cả" },
+  { id: "order", label: "Đơn hàng" },
+  { id: "wallet", label: "Ví & Nạp" },
+  { id: "support", label: "Hỗ trợ" },
+] as const;
 
 const VN_SHORT_DTF = new Intl.DateTimeFormat("vi-VN", {
   dateStyle: "short",
@@ -116,6 +142,8 @@ function buildNotificationsSignature(list: UserNotification[]): string {
 export function NotificationBell({
   initialNotifications,
 }: NotificationBellProps) {
+  const baseId = useId();
+  const reduceMotion = useShouldReduceMotion();
   const initialSig = buildNotificationsSignature(initialNotifications);
   const [open, setOpen] = useState(false);
   const [category, setCategory] = useState<NotificationCategory>("all");
@@ -128,7 +156,14 @@ export function NotificationBell({
   const [isPending, startTransition] = useTransition();
   const containerRef = useRef<HTMLDivElement | null>(null);
   const triggerRef = useRef<HTMLButtonElement | null>(null);
+  const popoverRef = useRef<HTMLDivElement | null>(null);
+  const tabRefs = useRef<Array<HTMLButtonElement | null>>([]);
+  const categoryRef = useRef<NotificationCategory>(category);
   const lastFetchedAtRef = useRef<number>(0);
+
+  useEffect(() => {
+    categoryRef.current = category;
+  }, [category]);
 
   // Automatically adopt fresh RSC `initialNotifications` whenever route navigation changes `initialSig`
   const sourceItems =
@@ -175,6 +210,16 @@ export function NotificationBell({
 
   useEffect(() => {
     if (!open) return;
+
+    const focusFrame = requestAnimationFrame(() => {
+      const activeIdx = NOTIFICATION_TABS.findIndex(
+        (t) => t.id === categoryRef.current
+      );
+      const firstTarget =
+        tabRefs.current[activeIdx >= 0 ? activeIdx : 0] ?? popoverRef.current;
+      firstTarget?.focus();
+    });
+
     const handleOutside = (event: MouseEvent) => {
       if (
         containerRef.current &&
@@ -188,11 +233,33 @@ export function NotificationBell({
         event.preventDefault();
         setOpen(false);
         triggerRef.current?.focus();
+        return;
+      }
+
+      if (event.key === "Tab" && popoverRef.current) {
+        const focusables = Array.from(
+          popoverRef.current.querySelectorAll<HTMLElement>(
+            'button:not([disabled]), [href], [tabindex]:not([tabindex="-1"])'
+          )
+        );
+        if (focusables.length === 0) return;
+        const first = focusables[0];
+        const last = focusables[focusables.length - 1];
+        if (!first || !last) return;
+
+        if (event.shiftKey && document.activeElement === first) {
+          event.preventDefault();
+          last.focus();
+        } else if (!event.shiftKey && document.activeElement === last) {
+          event.preventDefault();
+          first.focus();
+        }
       }
     };
     document.addEventListener("mousedown", handleOutside);
     document.addEventListener("keydown", handleKeyDown);
     return () => {
+      cancelAnimationFrame(focusFrame);
       document.removeEventListener("mousedown", handleOutside);
       document.removeEventListener("keydown", handleKeyDown);
     };
@@ -231,6 +298,37 @@ export function NotificationBell({
     });
   };
 
+  const handleTabKeyDown = (
+    event: React.KeyboardEvent<HTMLButtonElement>,
+    index: number
+  ) => {
+    let nextIndex: number | null = null;
+    if (event.key === "ArrowRight") {
+      nextIndex = (index + 1) % NOTIFICATION_TABS.length;
+    } else if (event.key === "ArrowLeft") {
+      nextIndex =
+        (index - 1 + NOTIFICATION_TABS.length) % NOTIFICATION_TABS.length;
+    } else if (event.key === "Home") {
+      nextIndex = 0;
+    } else if (event.key === "End") {
+      nextIndex = NOTIFICATION_TABS.length - 1;
+    }
+
+    if (nextIndex !== null) {
+      event.preventDefault();
+      const nextTab = NOTIFICATION_TABS[nextIndex];
+      if (nextTab) {
+        setCategory(nextTab.id);
+        tabRefs.current[nextIndex]?.focus();
+      }
+    }
+  };
+
+  const popoverHidden = {
+    opacity: 0,
+    scale: reduceMotion ? 1 : scale.popover,
+  };
+
   return (
     <div ref={containerRef} className="relative">
       <button
@@ -241,7 +339,7 @@ export function NotificationBell({
         aria-haspopup="dialog"
         aria-label="Thông báo tài khoản"
         title="Hộp thư thông báo của bạn"
-        className="relative inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-lg border border-white/[0.08] bg-[var(--bg-secondary)] text-zinc-200 transition-colors hover:border-white/20 hover:text-white sm:h-10 sm:w-10"
+        className="vault-surface relative inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-lg border border-white/[0.08] bg-[var(--bg-secondary)] text-zinc-200 transition-colors hover:border-white/20 hover:text-white sm:h-10 sm:w-10"
       >
         <Bell className="h-4 w-4 text-[var(--accent-text,var(--accent-primary))]" aria-hidden="true" />
         {unreadCount > 0 && (
@@ -251,158 +349,224 @@ export function NotificationBell({
         )}
       </button>
 
-      {open && (
-        <div
-          role="dialog"
-          aria-label="Danh sách thông báo"
-          className="fixed inset-x-3 top-[4.25rem] z-50 overflow-hidden rounded-2xl border border-white/15 bg-[var(--bg-secondary)] shadow-2xl shadow-black/80 overscroll-contain sm:absolute sm:inset-x-auto sm:top-auto sm:right-0 sm:mt-2 sm:w-96"
-        >
-          <div className="flex items-center justify-between border-b border-white/10 px-4 py-2.5">
-            <span className="inline-flex items-center gap-1.5 text-xs font-bold text-white">
-              <Sparkles className="h-3.5 w-3.5 text-[var(--accent-text,var(--accent-primary))]" aria-hidden="true" />
-              <span>Hộp thư thông báo ({unreadCount} mới)</span>
-            </span>
-            <div className="flex items-center gap-1.5">
-              <button
-                type="button"
-                onClick={() => void refreshInbox()}
-                disabled={isRefreshing}
-                aria-label="Làm mới thông báo"
-                className="inline-flex h-9 w-9 items-center justify-center rounded-lg border border-white/10 text-slate-300 hover:border-white/25 hover:text-white disabled:opacity-50"
-              >
-                <RefreshCw
-                  className={`h-3.5 w-3.5 ${isRefreshing ? "animate-spin" : ""}`}
+      <AnimatePresence>
+        {open && (
+          <motion.div
+            ref={popoverRef}
+            role="dialog"
+            aria-modal="true"
+            aria-label="Danh sách thông báo"
+            tabIndex={-1}
+            style={{ transformOrigin: "top right" }}
+            initial={popoverHidden}
+            animate={{
+              opacity: 1,
+              scale: 1,
+              transition: reduceMotion ? motionTransition.instant : spring.pop,
+            }}
+            exit={{
+              ...popoverHidden,
+              transition: reduceMotion
+                ? motionTransition.instant
+                : motionTransition.dismiss,
+            }}
+            className="vault-card fixed inset-x-3 top-[4.25rem] z-50 flex max-h-[calc(100dvh-5rem)] flex-col overflow-hidden rounded-2xl border border-[var(--border-specular,rgba(255,255,255,0.16))] bg-[var(--bg-secondary)] shadow-2xl shadow-black/80 outline-none overscroll-contain sm:absolute sm:inset-x-auto sm:top-auto sm:right-0 sm:mt-2 sm:w-96"
+          >
+            <div className="flex shrink-0 items-center justify-between border-b border-white/10 px-4 py-2.5">
+              <span className="inline-flex items-center gap-1.5 text-xs font-bold text-white tabular-nums">
+                <Sparkles
+                  className="h-3.5 w-3.5 text-[var(--accent-text,var(--accent-primary))]"
                   aria-hidden="true"
                 />
-              </button>
-              {unreadCount > 0 && (
+                <span>Hộp thư thông báo ({unreadCount} mới)</span>
+              </span>
+              <div className="flex items-center gap-1.5">
                 <button
                   type="button"
-                  disabled={isPending}
-                  onClick={markAllRead}
-                  className="inline-flex min-h-9 items-center gap-1 rounded-lg px-2 text-[11px] font-semibold text-[var(--accent-text,var(--accent-primary))] hover:bg-white/[0.06] hover:text-white disabled:opacity-50"
+                  onClick={() => void refreshInbox()}
+                  disabled={isRefreshing}
+                  aria-label="Làm mới thông báo"
+                  className="vault-surface inline-flex h-11 w-11 items-center justify-center rounded-lg border border-white/10 text-zinc-300 hover:border-white/25 hover:text-white disabled:opacity-50 sm:h-9 sm:w-9"
                 >
-                  <CheckCheck className="h-3.5 w-3.5" aria-hidden="true" />
-                  <span>Đã đọc hết</span>
+                  <RefreshCw
+                    className={`h-3.5 w-3.5 ${isRefreshing ? "animate-spin" : ""}`}
+                    aria-hidden="true"
+                  />
                 </button>
-              )}
-              <button
-                type="button"
-                onClick={() => {
-                  setOpen(false);
-                  triggerRef.current?.focus();
-                }}
-                aria-label="Đóng hộp thư thông báo"
-                className="inline-flex h-9 w-9 items-center justify-center rounded-lg border border-white/10 text-slate-300 hover:border-white/25 hover:text-white"
-              >
-                <X className="h-4 w-4" aria-hidden="true" />
-              </button>
-            </div>
-          </div>
-
-          <div
-            role="tablist"
-            aria-label="Lọc thông báo theo danh mục"
-            className="flex flex-wrap gap-1 border-b border-white/10 bg-black/20 px-3 py-2"
-          >
-            {(
-              [
-                { id: "all", label: "Tất cả" },
-                { id: "order", label: "Đơn hàng" },
-                { id: "wallet", label: "Ví & Nạp" },
-                { id: "support", label: "Hỗ trợ" },
-              ] as const
-            ).map((tab) => {
-              const active = category === tab.id;
-              return (
+                {unreadCount > 0 && (
+                  <button
+                    type="button"
+                    disabled={isPending}
+                    onClick={markAllRead}
+                    className="inline-flex min-h-11 items-center gap-1 rounded-lg px-2.5 text-[11px] font-semibold text-[var(--accent-text,var(--accent-primary))] hover:bg-white/[0.06] hover:text-white disabled:opacity-50 sm:min-h-9 sm:px-2"
+                  >
+                    <CheckCheck className="h-3.5 w-3.5" aria-hidden="true" />
+                    <span>Đã đọc hết</span>
+                  </button>
+                )}
                 <button
-                  key={tab.id}
                   type="button"
-                  role="tab"
-                  aria-selected={active}
-                  onClick={() => setCategory(tab.id)}
-                  className={`min-h-8 rounded-lg px-2.5 py-1 text-[11px] font-medium transition ${
-                    active
-                      ? "bg-[var(--accent-solid,var(--accent-primary))] text-white"
-                      : "text-slate-300 hover:bg-white/[0.06] hover:text-white"
-                  }`}
+                  onClick={() => {
+                    setOpen(false);
+                    triggerRef.current?.focus();
+                  }}
+                  aria-label="Đóng hộp thư thông báo"
+                  className="vault-surface inline-flex h-11 w-11 items-center justify-center rounded-lg border border-white/10 text-zinc-300 hover:border-white/25 hover:text-white sm:h-9 sm:w-9"
                 >
-                  {tab.label}
+                  <X className="h-4 w-4" aria-hidden="true" />
                 </button>
-              );
-            })}
-          </div>
-
-          {filteredItems.length === 0 ? (
-            <div className="px-4 py-8 text-center text-xs text-slate-400">
-              {items.length === 0
-                ? "Chưa có thông báo nào. Mọi cập nhật đơn hàng, duyệt/từ chối nạp ví và hỗ trợ sẽ hiển thị riêng tại đây."
-                : "Không có thông báo nào trong mục này."}
+              </div>
             </div>
-          ) : (
-            <ul className="scroll-panel max-h-80 divide-y divide-white/[0.06]">
-              {filteredItems.map((notif) => {
-                const cat = getNotificationCategory(notif.kind);
-                const tone = getNotificationTone(notif.kind, notif.title);
-                const safeHref = sanitizeNotificationHref(notif.href);
+
+            <div
+              role="tablist"
+              aria-label="Lọc thông báo theo danh mục"
+              className="flex shrink-0 flex-wrap gap-1 border-b border-white/10 bg-black/20 px-3 py-2"
+            >
+              {NOTIFICATION_TABS.map((tab, idx) => {
+                const active = category === tab.id;
                 return (
-                  <li key={notif.id}>
-                    <Link
-                      href={safeHref}
-                      onClick={() => markSingleRead(notif)}
-                      className={`flex items-start gap-2.5 px-4 py-3 transition-colors hover:bg-white/[0.05] ${
-                        notif.is_read ? "opacity-75" : "bg-[var(--accent-primary)]/10"
-                      }`}
-                    >
-                      <span
-                        className={`mt-0.5 inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-lg border ${tone.iconBg}`}
-                        aria-hidden="true"
-                      >
-                        {cat === "wallet" ? (
-                          <Wallet className="h-3.5 w-3.5" />
-                        ) : cat === "support" ? (
-                          <LifeBuoy className="h-3.5 w-3.5" />
-                        ) : (
-                          <PackageCheck className="h-3.5 w-3.5" />
-                        )}
-                      </span>
-                      <div className="min-w-0 flex-1">
-                        <div className="flex items-start justify-between gap-2">
-                          <p className="text-xs font-semibold text-white">
-                            {notif.title}
-                          </p>
-                          {!notif.is_read && (
-                            <span
-                              aria-hidden="true"
-                              className="mt-1 h-2 w-2 shrink-0 rounded-full bg-[var(--accent-primary)]"
-                            />
-                          )}
-                        </div>
-                        {notif.body && (
-                          <p className="mt-1 line-clamp-3 text-[11px] leading-relaxed text-slate-300">
-                            {notif.body}
-                          </p>
-                        )}
-                        <div className="mt-1 flex items-center justify-between gap-2">
-                          <span className="text-[10px] font-medium text-slate-400">
-                            {tone.label}
-                          </span>
-                          <time
-                            dateTime={notif.created_at}
-                            className="font-mono text-[10px] text-slate-400"
-                          >
-                            {VN_SHORT_DTF.format(new Date(notif.created_at))}
-                          </time>
-                        </div>
-                      </div>
-                    </Link>
-                  </li>
+                  <button
+                    key={tab.id}
+                    ref={(el) => {
+                      tabRefs.current[idx] = el;
+                    }}
+                    id={`${baseId}-tab-${tab.id}`}
+                    type="button"
+                    role="tab"
+                    tabIndex={active ? 0 : -1}
+                    aria-selected={active}
+                    aria-controls={`${baseId}-tabpanel`}
+                    onClick={() => setCategory(tab.id)}
+                    onKeyDown={(e) => handleTabKeyDown(e, idx)}
+                    className={`relative inline-flex min-h-11 items-center justify-center overflow-hidden rounded-lg px-2.5 py-1 text-[11px] font-medium transition sm:min-h-8 ${
+                      active
+                        ? "text-white"
+                        : "text-zinc-300 hover:bg-white/[0.06] hover:text-white"
+                    }`}
+                  >
+                    {active && (
+                      <GlidingPillIndicator
+                        layoutId={`${baseId}-notif-tab-pill`}
+                        className="pointer-events-none absolute inset-0 rounded-lg border border-[var(--accent-primary)]/50 bg-[var(--accent-solid,var(--accent-primary))] shadow-[inset_0_1px_0_0_rgba(255,255,255,0.14)]"
+                      />
+                    )}
+                    <span className="relative z-10">{tab.label}</span>
+                  </button>
                 );
               })}
-            </ul>
-          )}
-        </div>
-      )}
+            </div>
+
+            <div
+              id={`${baseId}-tabpanel`}
+              role="tabpanel"
+              aria-labelledby={`${baseId}-tab-${category}`}
+              className="min-h-0 flex-1 overflow-y-auto"
+            >
+              <AutoHeight
+                deps={[category, filteredItems.length]}
+                transition={
+                  reduceMotion ? motionTransition.instant : spring.height
+                }
+              >
+                {filteredItems.length === 0 ? (
+                  <div className="px-4 py-8 text-center text-xs text-zinc-400">
+                    {items.length === 0
+                      ? "Chưa có thông báo nào. Mọi cập nhật đơn hàng, duyệt/từ chối nạp ví và hỗ trợ sẽ hiển thị riêng tại đây."
+                      : "Không có thông báo nào trong mục này."}
+                  </div>
+                ) : (
+                  <ul className="scroll-panel max-h-[min(20rem,calc(100dvh-12.5rem))] divide-y divide-white/[0.06]">
+                    <AnimatePresence initial={false}>
+                      {filteredItems.map((notif) => {
+                        const cat = getNotificationCategory(notif.kind);
+                        const tone = getNotificationTone(
+                          notif.kind,
+                          notif.title
+                        );
+                        const safeHref = sanitizeNotificationHref(notif.href);
+                        return (
+                          <motion.li
+                            key={notif.id}
+                            layout={reduceMotion ? false : "position"}
+                            initial={
+                              reduceMotion ? false : { opacity: 0, y: -4 }
+                            }
+                            animate={{ opacity: 1, y: 0 }}
+                            exit={
+                              reduceMotion
+                                ? { opacity: 0 }
+                                : {
+                                    opacity: 0,
+                                    transition: motionTransition.fade,
+                                  }
+                            }
+                            transition={spring.reflow}
+                          >
+                            <Link
+                              href={safeHref}
+                              onClick={() => markSingleRead(notif)}
+                              className={`flex items-start gap-2.5 px-4 py-3 transition-colors hover:bg-white/[0.05] ${
+                                notif.is_read
+                                  ? "opacity-75"
+                                  : "bg-[var(--accent-primary)]/10"
+                              }`}
+                            >
+                              <span
+                                className={`mt-0.5 inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-lg border ${tone.iconBg}`}
+                                aria-hidden="true"
+                              >
+                                {cat === "wallet" ? (
+                                  <Wallet className="h-3.5 w-3.5" />
+                                ) : cat === "support" ? (
+                                  <LifeBuoy className="h-3.5 w-3.5" />
+                                ) : (
+                                  <PackageCheck className="h-3.5 w-3.5" />
+                                )}
+                              </span>
+                              <div className="min-w-0 flex-1">
+                                <div className="flex items-start justify-between gap-2">
+                                  <p className="text-xs font-semibold text-white">
+                                    {notif.title}
+                                  </p>
+                                  {!notif.is_read && (
+                                    <span
+                                      aria-hidden="true"
+                                      className="mt-1 h-2 w-2 shrink-0 rounded-full bg-[var(--accent-primary)]"
+                                    />
+                                  )}
+                                </div>
+                                {notif.body && (
+                                  <p className="mt-1 line-clamp-3 text-[11px] leading-relaxed text-zinc-300">
+                                    {notif.body}
+                                  </p>
+                                )}
+                                <div className="mt-1 flex items-center justify-between gap-2">
+                                  <span className="text-[10px] font-medium text-zinc-400">
+                                    {tone.label}
+                                  </span>
+                                  <time
+                                    dateTime={notif.created_at}
+                                    className="font-mono text-[10px] text-zinc-400 tabular-nums"
+                                  >
+                                    {VN_SHORT_DTF.format(
+                                      new Date(notif.created_at)
+                                    )}
+                                  </time>
+                                </div>
+                              </div>
+                            </Link>
+                          </motion.li>
+                        );
+                      })}
+                    </AnimatePresence>
+                  </ul>
+                )}
+              </AutoHeight>
+            </div>
+          </motion.div>
+        )}
+      </AnimatePresence>
     </div>
   );
 }

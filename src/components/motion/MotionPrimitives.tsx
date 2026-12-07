@@ -1,7 +1,6 @@
 "use client";
 
 import { CountingNumber } from "@animate-ui/react/primitives/texts/counting-number";
-import { AnimateUIProvider } from "@animate-ui/react/provider";
 import {
   motionTokens,
   useShouldReduceMotion,
@@ -12,16 +11,12 @@ import type {
   PointerEvent,
   ReactNode,
 } from "react";
+import { AppMotionProvider } from "./AppMotionProvider";
+
+export { AppMotionProvider };
 
 export const MOTION_SPRINGS = motionTokens.spring;
 export const MOTION_TRANSITIONS = motionTokens.transition;
-
-/**
- * Root motion provider configured with user reduced-motion preference.
- */
-export function AppMotionProvider({ children }: { children: ReactNode }) {
-  return <AnimateUIProvider reducedMotion="user">{children}</AnimateUIProvider>;
-}
 
 export interface AnimatedMetricValueProps {
   value: number;
@@ -109,24 +104,31 @@ export function TactileCopyIcon({
             : {
                 opacity: 0,
                 filter: motionTokens.blur.icon,
-                transform: `scale(${motionTokens.scale.icon})`,
+                scale: motionTokens.scale.icon,
               }
         }
-        animate={{
-          opacity: 1,
-          filter: "blur(0px)",
-          transform: "scale(1)",
-        }}
+        animate={
+          reduce
+            ? { opacity: 1 }
+            : {
+                opacity: 1,
+                filter: "blur(0px)",
+                scale: 1,
+                transitionEnd: { filter: "none" },
+              }
+        }
         exit={
           reduce
             ? { opacity: 0 }
             : {
                 opacity: 0,
                 filter: motionTokens.blur.icon,
-                transform: `scale(${motionTokens.scale.icon})`,
+                scale: motionTokens.scale.icon,
               }
         }
-        transition={motionTokens.transition.swap}
+        transition={
+          reduce ? motionTokens.transition.instant : motionTokens.transition.swap
+        }
         className="inline-flex items-center justify-center"
       >
         {copied ? copiedIcon : idleIcon}

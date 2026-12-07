@@ -42,7 +42,6 @@ import {
   upsertCategoryAction,
   upsertProductAction,
 } from "@/app/admin/products/actions";
-import { createClient as createSupabaseJsClient } from "@supabase/supabase-js";
 import {
   deleteAdminDraftDeliveryAssetsAction,
   uploadAdminDeliveryAssetAction,
@@ -62,6 +61,7 @@ import type {
   ServiceFieldConfig,
   VolumeTierConfig,
 } from "@/lib/supabase/types";
+import { uploadFileViaSignedToken } from "@/lib/supabase/browser-signed-upload";
 import { getPublicSupabaseEnv } from "@/lib/supabase/url";
 import { analyzeRawKeyBatch } from "@/lib/utils/admin-tools";
 import { optimizeImageForUpload } from "@/lib/utils/client-image";
@@ -701,14 +701,6 @@ export function ProductsAdminClient({
     const uploadedUrls: string[] = [];
 
     try {
-      const storageClient = createSupabaseJsClient(env.url, env.anonKey, {
-        auth: {
-          persistSession: false,
-          autoRefreshToken: false,
-          detectSessionInUrl: false,
-        },
-      });
-
       for (const file of files) {
         const validation = validateProductImageFile(file);
         if (!validation.ok) {
@@ -746,17 +738,18 @@ export function ProductsAdminClient({
           continue;
         }
 
-        const { error } = await storageClient.storage
-          .from("public-media")
-          .uploadToSignedUrl(signed.storagePath, signed.token, optimized.file, {
-            contentType: optimized.contentType,
-            cacheControl: "31536000",
-            upsert: false,
-          });
-        if (error) {
+        // Delegates uploadToSignedUrl via lazy browser-signed-upload helper (-242 KB initial bundle)
+        const { errorMessage } = await uploadFileViaSignedToken({
+          bucket: "public-media",
+          storagePath: signed.storagePath,
+          token: signed.token,
+          file: optimized.file,
+          contentType: optimized.contentType,
+        });
+        if (errorMessage) {
           setFeedback({
             type: "error",
-            text: `Không thể tải ảnh minh họa lên public-media: ${error.message}`,
+            text: `Không thể tải ảnh minh họa lên public-media: ${errorMessage}`,
           });
           continue;
         }
@@ -1336,21 +1329,24 @@ export function ProductsAdminClient({
             e.preventDefault();
             pushFilters({ q: searchInput });
           }}
-          className="flex items-center gap-2"
+          className="flex w-full items-center gap-2 sm:w-auto"
         >
-          <div className="relative">
-            <Search className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-slate-400" />
+          <div className="relative min-w-0 flex-1 sm:w-56 sm:flex-none">
+            <Search className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-zinc-400" />
             <input
               type="search"
+              autoCorrect="off"
+              autoCapitalize="none"
+              spellCheck={false}
               value={searchInput}
               onChange={(e) => setSearchInput(e.target.value)}
               placeholder="Tìm tên, slug hoặc key..."
-              className="w-56 rounded-lg border border-white/10 bg-[#09090B] py-1.5 pl-8 pr-3 text-[#FAFAFA] placeholder:text-slate-500"
+              className="w-full rounded-lg border border-white/10 bg-[#09090B] py-1.5 pl-8 pr-3 text-[#FAFAFA] placeholder:text-zinc-500"
             />
           </div>
           <button
             type="submit"
-            className="rounded-lg border border-white/10 bg-[#09090B] px-3 py-1.5 font-medium text-slate-200 hover:border-white/25"
+            className="shrink-0 rounded-lg border border-white/10 bg-[#09090B] px-3 py-1.5 font-medium text-zinc-200 hover:border-white/25"
           >
             Tìm
           </button>
@@ -1406,7 +1402,7 @@ export function ProductsAdminClient({
                               className="h-11 w-11 shrink-0 rounded-lg border border-white/10 object-cover"
                             />
                           ) : (
-                            <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-lg border border-white/10 bg-[#121217] text-slate-500">
+                            <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-lg border border-white/10 bg-[#121217] text-zinc-400">
                               <Package className="h-4 w-4" />
                             </div>
                           )}
@@ -1557,12 +1553,12 @@ export function ProductsAdminClient({
                 <div className="hidden overflow-x-auto md:block">
                 <table className="w-full border-collapse text-left text-xs">
                   <thead>
-                    <tr className="border-b border-white/10 uppercase text-slate-400">
-                      <th className="py-2.5 pr-4 font-medium">Sản phẩm</th>
-                      <th className="py-2.5 pr-4 font-medium">Cách giao đơn</th>
-                      <th className="py-2.5 pr-4 font-medium">Giá bán</th>
-                      <th className="py-2.5 pr-4 font-medium">Trạng thái</th>
-                      <th className="py-2.5 text-right font-medium">Thao tác</th>
+                    <tr className="border-b border-white/10 uppercase text-zinc-400">
+                      <th scope="col" className="py-2.5 pr-4 font-medium">Sản phẩm</th>
+                      <th scope="col" className="py-2.5 pr-4 font-medium">Cách giao đơn</th>
+                      <th scope="col" className="py-2.5 pr-4 font-medium">Giá bán</th>
+                      <th scope="col" className="py-2.5 pr-4 font-medium">Trạng thái</th>
+                      <th scope="col" className="py-2.5 text-right font-medium">Thao tác</th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-white/5">
@@ -1591,7 +1587,7 @@ export function ProductsAdminClient({
                                   className="h-11 w-11 shrink-0 rounded-lg border border-white/10 object-cover"
                                 />
                               ) : (
-                                <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-lg border border-white/10 bg-[#09090B] text-slate-500">
+                                <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-lg border border-white/10 bg-[#09090B] text-zinc-400">
                                   <Package className="h-4 w-4" />
                                 </div>
                               )}
@@ -1870,12 +1866,12 @@ export function ProductsAdminClient({
               <div className="overflow-x-auto">
                 <table className="w-full border-collapse text-left">
                   <thead>
-                    <tr className="border-b border-white/10 uppercase text-slate-400">
-                      <th className="py-2 pr-3 font-medium">Thứ tự</th>
-                      <th className="py-2 pr-4 font-medium">Sản phẩm</th>
-                      <th className="py-2 pr-4 font-medium">Nội dung bàn giao</th>
-                      <th className="py-2 pr-4 font-medium">Trạng thái</th>
-                      <th className="py-2 text-right font-medium">Thao tác</th>
+                    <tr className="border-b border-white/10 uppercase text-zinc-400">
+                      <th scope="col" className="py-2 pr-3 font-medium">Thứ tự</th>
+                      <th scope="col" className="py-2 pr-4 font-medium">Sản phẩm</th>
+                      <th scope="col" className="py-2 pr-4 font-medium">Nội dung bàn giao</th>
+                      <th scope="col" className="py-2 pr-4 font-medium">Trạng thái</th>
+                      <th scope="col" className="py-2 text-right font-medium">Thao tác</th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-white/5">
@@ -2024,12 +2020,12 @@ export function ProductsAdminClient({
               <div className="overflow-x-auto">
                 <table className="w-full border-collapse text-left">
                   <thead>
-                    <tr className="border-b border-white/10 uppercase text-slate-400">
-                      <th className="py-2 pr-4 font-medium">Danh mục</th>
-                      <th className="py-2 pr-4 font-medium">Sản phẩm</th>
-                      <th className="py-2 pr-4 font-medium">Vị trí hiển thị</th>
-                      <th className="py-2 pr-4 font-medium">Hiển thị</th>
-                      <th className="py-2 text-right font-medium">Thao tác</th>
+                    <tr className="border-b border-white/10 uppercase text-zinc-400">
+                      <th scope="col" className="py-2 pr-4 font-medium">Danh mục</th>
+                      <th scope="col" className="py-2 pr-4 font-medium">Sản phẩm</th>
+                      <th scope="col" className="py-2 pr-4 font-medium">Vị trí hiển thị</th>
+                      <th scope="col" className="py-2 pr-4 font-medium">Hiển thị</th>
+                      <th scope="col" className="py-2 text-right font-medium">Thao tác</th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-white/5">
@@ -2038,11 +2034,11 @@ export function ProductsAdminClient({
                         <td className="py-3 pr-4">
                           <p className="font-semibold text-[#FAFAFA]">{cat.name}</p>
                           {cat.description ? (
-                            <p className="mt-0.5 line-clamp-1 text-[11px] text-slate-400">
+                            <p className="mt-0.5 line-clamp-1 text-[11px] text-zinc-400">
                               {cat.description}
                             </p>
                           ) : (
-                            <p className="mt-0.5 font-mono text-[11px] text-slate-500">
+                            <p className="mt-0.5 font-mono text-[11px] text-zinc-400">
                               /{cat.slug}
                             </p>
                           )}
@@ -2334,10 +2330,13 @@ export function ProductsAdminClient({
                     />
                   </div>
                   <div className="space-y-1">
-                    <label className="block font-medium text-slate-200">Đường dẫn (Slug)</label>
+                    <label className="block font-medium text-zinc-200">Đường dẫn (Slug)</label>
                     <input
                       type="text"
                       required
+                      autoCorrect="off"
+                      autoCapitalize="none"
+                      spellCheck={false}
                       value={productForm.slug}
                       onChange={(e) => {
                         setSlugTouched(true);

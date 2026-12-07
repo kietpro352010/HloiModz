@@ -12,6 +12,8 @@ import {
 } from "@/lib/supabase/url";
 
 const HSTS_HEADER_VALUE = "max-age=63072000; includeSubDomains; preload";
+const SENSITIVE_NO_STORE_CACHE_CONTROL =
+  "private, no-store, max-age=0, must-revalidate";
 
 const ADMIN_FORBIDDEN_HTML = `<!DOCTYPE html>
 <html lang="vi" class="dark">
@@ -136,6 +138,57 @@ function isAdminProxyPath(pathname: string): boolean {
   return pathname === "/admin" || pathname.startsWith("/admin/");
 }
 
+function isAuthFormProxyPath(pathname: string): boolean {
+  return (
+    pathname === "/login" ||
+    pathname.startsWith("/login/") ||
+    pathname === "/register" ||
+    pathname.startsWith("/register/") ||
+    pathname === "/forgot-password" ||
+    pathname.startsWith("/forgot-password/")
+  );
+}
+
+function applySensitiveRouteHeaders(
+  pathname: string,
+  response: NextResponse
+): NextResponse {
+  if (isProtectedProxyPath(pathname)) {
+    response.headers.set("Cache-Control", SENSITIVE_NO_STORE_CACHE_CONTROL);
+    response.headers.set("X-Robots-Tag", "noindex, nofollow");
+  } else if (isAuthFormProxyPath(pathname)) {
+    response.headers.set("Cache-Control", SENSITIVE_NO_STORE_CACHE_CONTROL);
+  }
+  return response;
+}
+
+function isSupabaseAuthCookieName(name: string): boolean {
+  return name.startsWith("sb-") || name.includes("-auth-token");
+}
+
+function expireSupabaseAuthCookies(
+  incomingCookies: readonly { name: string }[],
+  request: NextRequest,
+  response: NextResponse,
+  isSecureCookie: boolean
+): void {
+  for (const cookie of incomingCookies) {
+    if (isSupabaseAuthCookieName(cookie.name)) {
+      if (typeof request.cookies.delete === "function") {
+        request.cookies.delete(cookie.name);
+      }
+      response.cookies.set(
+        cookie.name,
+        "",
+        hardenSupabaseCookieOptions(
+          { maxAge: 0, expires: new Date(0) },
+          isSecureCookie
+        )
+      );
+    }
+  }
+}
+
 function hasPermFlag(
   rawPermissions: unknown,
   key: StaffPermissionKey
@@ -201,6 +254,18 @@ function hasScopedStaffAdminSubrouteAccess(
   }
 }
 
+function areForwardedHeadersTrusted(): boolean {
+  if (process.env.TRUST_CLOUDFLARE_HEADERS === "true") {
+    return true;
+  }
+  const rawHops = process.env.TRUSTED_PROXY_HOPS?.trim();
+  const hops =
+    rawHops !== undefined && rawHops !== ""
+      ? Number.parseInt(rawHops, 10)
+      : 1;
+  return Number.isFinite(hops) && hops > 0;
+}
+
 function applyRuntimeHttpsSecurityHeaders(
   request: NextRequest,
   response: NextResponse
@@ -209,11 +274,13 @@ function applyRuntimeHttpsSecurityHeaders(
     return response;
   }
 
-  const forwardedProto = request.headers
-    .get("x-forwarded-proto")
-    ?.split(",")[0]
-    ?.trim()
-    .toLowerCase();
+  const forwardedProto = areForwardedHeadersTrusted()
+    ? request.headers
+        .get("x-forwarded-proto")
+        ?.split(",")[0]
+        ?.trim()
+        .toLowerCase()
+    : undefined;
 
   if (forwardedProto === "https" || request.nextUrl.protocol === "https:") {
     response.headers.set("Strict-Transport-Security", HSTS_HEADER_VALUE);
@@ -231,17 +298,47 @@ export async function proxy(request: NextRequest): Promise<NextResponse> {
 
   let supabaseResponse = NextResponse.next({ request });
   let isAuthenticated = false;
+  const trustForwarded = areForwardedHeadersTrusted();
   const isSecureCookie = resolveCookieSecureFlag({
     protocol: request.nextUrl.protocol,
-    forwardedProto: request.headers.get("x-forwarded-proto"),
+    forwardedProto: trustForwarded
+      ? request.headers.get("x-forwarded-proto")
+      : null,
     host:
-      request.headers.get("x-forwarded-host") ??
+      (trustForwarded ? request.headers.get("x-forwarded-host") : null) ??
       request.headers.get("host") ??
       request.nextUrl.host,
   });
 
   const env = getPublicSupabaseEnv();
-  const hasAuthCookie = hasSupabaseAuthCookie(request.cookies.getAll());
+  const incomingCookies = request.cookies.getAll();
+  const hasAuthCookie = hasSupabaseAuthCookie(incomingCookies);
+
+  if (
+    pathname === "/login" &&
+    request.nextUrl.searchParams.get("error") === "account_banned" &&
+    incomingCookies.some((c) => isSupabaseAuthCookieName(c.name))
+  ) {
+    for (const cookie of incomingCookies) {
+      if (
+        isSupabaseAuthCookieName(cookie.name) &&
+        typeof request.cookies.delete === "function"
+      ) {
+        request.cookies.delete(cookie.name);
+      }
+    }
+    supabaseResponse = NextResponse.next({ request });
+    expireSupabaseAuthCookies(
+      incomingCookies,
+      request,
+      supabaseResponse,
+      isSecureCookie
+    );
+    return applyRuntimeHttpsSecurityHeaders(
+      request,
+      applySensitiveRouteHeaders(pathname, supabaseResponse)
+    );
+  }
 
   // Bỏ qua Supabase Auth RPC ở các request ẩn danh không có cookie phiên để tiết kiệm egress/CPU
   if (env && hasAuthCookie) {
@@ -294,16 +391,25 @@ export async function proxy(request: NextRequest): Promise<NextResponse> {
               status: 403,
               headers: {
                 "Content-Type": "text/html; charset=utf-8",
-                "Cache-Control": "no-store",
+                "Cache-Control": SENSITIVE_NO_STORE_CACHE_CONTROL,
                 "X-Robots-Tag": "noindex, nofollow",
               },
             });
-            for (const cookie of supabaseResponse.cookies.getAll()) {
-              forbiddenResponse.cookies.set(
-                cookie.name,
-                cookie.value,
-                hardenSupabaseCookieOptions(cookie, isSecureCookie)
+            if (prof?.is_banned) {
+              expireSupabaseAuthCookies(
+                incomingCookies,
+                request,
+                forbiddenResponse,
+                isSecureCookie
               );
+            } else {
+              for (const cookie of supabaseResponse.cookies.getAll()) {
+                forbiddenResponse.cookies.set(
+                  cookie.name,
+                  cookie.value,
+                  hardenSupabaseCookieOptions(cookie, isSecureCookie)
+                );
+              }
             }
             return applyRuntimeHttpsSecurityHeaders(request, forbiddenResponse);
           }
@@ -326,10 +432,16 @@ export async function proxy(request: NextRequest): Promise<NextResponse> {
         hardenSupabaseCookieOptions(cookie, isSecureCookie)
       );
     }
-    return applyRuntimeHttpsSecurityHeaders(request, redirectResponse);
+    return applyRuntimeHttpsSecurityHeaders(
+      request,
+      applySensitiveRouteHeaders(pathname, redirectResponse)
+    );
   }
 
-  return applyRuntimeHttpsSecurityHeaders(request, supabaseResponse);
+  return applyRuntimeHttpsSecurityHeaders(
+    request,
+    applySensitiveRouteHeaders(pathname, supabaseResponse)
+  );
 }
 
 export const config = {

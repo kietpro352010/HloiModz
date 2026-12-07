@@ -39,12 +39,14 @@ interface ProductCardProps {
   product: ProductPublic;
   categoryName?: string | null;
   referenceNowMs?: number;
+  priority?: boolean;
 }
 
 export function ProductCard({
   product,
   categoryName,
   referenceNowMs,
+  priority = false,
 }: ProductCardProps) {
   const [clientNowMs, setClientNowMs] = useState<number | undefined>(undefined);
 
@@ -245,6 +247,8 @@ export function ProductCard({
               src={product.thumbnail_url}
               alt={product.name}
               fill
+              priority={priority}
+              fetchPriority={priority ? "high" : undefined}
               sizes="(max-width: 640px) 100vw, (max-width: 1024px) 50vw, 33vw"
               className="object-cover transition-transform duration-300 group-hover:scale-[1.03] motion-reduce:transition-none motion-reduce:group-hover:scale-100"
             />

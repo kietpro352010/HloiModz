@@ -44,6 +44,9 @@ function getSafeHttpUrl(raw?: string): string | null {
   if (!trimmed) return null;
   try {
     const parsed = new URL(trimmed);
+    if (parsed.username || parsed.password) {
+      return null;
+    }
     return parsed.protocol === "https:" || parsed.protocol === "http:"
       ? parsed.toString()
       : null;
@@ -220,13 +223,22 @@ export function ForgotPasswordForm({
               id="forgot-username"
               type="text"
               autoComplete="username"
+              autoCorrect="off"
+              autoCapitalize="none"
+              spellCheck={false}
+              aria-invalid={Boolean(errors.username)}
+              aria-describedby={
+                errors.username ? "forgot-username-error" : undefined
+              }
               placeholder="Nhập tên đăng nhập cần khôi phục"
               className="vault-surface w-full rounded-xl border border-[var(--border-subtle)] bg-[var(--surface-inset)] py-2.5 pl-10 pr-3.5 text-sm text-[var(--text-primary)] placeholder:text-zinc-500 transition-[border-color,box-shadow,background-color] duration-150 focus:border-[var(--accent-primary)] focus:bg-[var(--bg-primary)] focus:outline-none focus:ring-2 focus:ring-[var(--accent-primary)]/25"
               {...register("username")}
             />
           </div>
           {errors.username && (
-            <p className="text-xs text-red-400">{errors.username.message}</p>
+            <p id="forgot-username-error" className="text-xs text-red-400">
+              {errors.username.message}
+            </p>
           )}
         </div>
 
@@ -246,15 +258,25 @@ export function ForgotPasswordForm({
               id="forgot-recovery-pin"
               type="password"
               inputMode="numeric"
+              pattern="[0-9]*"
               maxLength={6}
               autoComplete="off"
+              autoCorrect="off"
+              autoCapitalize="none"
+              spellCheck={false}
+              aria-invalid={Boolean(errors.recoveryPin)}
+              aria-describedby={
+                errors.recoveryPin ? "forgot-recovery-pin-error" : undefined
+              }
               placeholder="Nhập đúng 6 chữ số (0–9)"
               className="vault-surface w-full rounded-xl border border-[var(--border-subtle)] bg-[var(--surface-inset)] py-2.5 pl-10 pr-3.5 font-mono text-sm tracking-widest text-[var(--text-primary)] placeholder:font-sans placeholder:tracking-normal placeholder:text-zinc-500 transition-[border-color,box-shadow,background-color] duration-150 focus:border-[var(--accent-primary)] focus:bg-[var(--bg-primary)] focus:outline-none focus:ring-2 focus:ring-[var(--accent-primary)]/25"
               {...register("recoveryPin")}
             />
           </div>
           {errors.recoveryPin && (
-            <p className="text-xs text-red-400">{errors.recoveryPin.message}</p>
+            <p id="forgot-recovery-pin-error" className="text-xs text-red-400">
+              {errors.recoveryPin.message}
+            </p>
           )}
         </div>
 
@@ -274,13 +296,22 @@ export function ForgotPasswordForm({
               id="forgot-new-password"
               type="password"
               autoComplete="new-password"
+              autoCorrect="off"
+              autoCapitalize="none"
+              spellCheck={false}
+              aria-invalid={Boolean(errors.newPassword)}
+              aria-describedby={
+                errors.newPassword ? "forgot-new-password-error" : undefined
+              }
               placeholder="Trên 6 ký tự, gồm ít nhất 1 chữ và 1 số"
               className="vault-surface w-full rounded-xl border border-[var(--border-subtle)] bg-[var(--surface-inset)] py-2.5 pl-10 pr-3.5 text-sm text-[var(--text-primary)] placeholder:text-zinc-500 transition-[border-color,box-shadow,background-color] duration-150 focus:border-[var(--accent-primary)] focus:bg-[var(--bg-primary)] focus:outline-none focus:ring-2 focus:ring-[var(--accent-primary)]/25"
               {...register("newPassword")}
             />
           </div>
           {errors.newPassword && (
-            <p className="text-xs text-red-400">{errors.newPassword.message}</p>
+            <p id="forgot-new-password-error" className="text-xs text-red-400">
+              {errors.newPassword.message}
+            </p>
           )}
         </div>
 
@@ -300,13 +331,25 @@ export function ForgotPasswordForm({
               id="forgot-confirm-password"
               type="password"
               autoComplete="new-password"
+              autoCorrect="off"
+              autoCapitalize="none"
+              spellCheck={false}
+              aria-invalid={Boolean(errors.confirmPassword)}
+              aria-describedby={
+                errors.confirmPassword
+                  ? "forgot-confirm-password-error"
+                  : undefined
+              }
               placeholder="Nhập lại mật khẩu mới"
               className="vault-surface w-full rounded-xl border border-[var(--border-subtle)] bg-[var(--surface-inset)] py-2.5 pl-10 pr-3.5 text-sm text-[var(--text-primary)] placeholder:text-zinc-500 transition-[border-color,box-shadow,background-color] duration-150 focus:border-[var(--accent-primary)] focus:bg-[var(--bg-primary)] focus:outline-none focus:ring-2 focus:ring-[var(--accent-primary)]/25"
               {...register("confirmPassword")}
             />
           </div>
           {errors.confirmPassword && (
-            <p className="text-xs text-red-400">
+            <p
+              id="forgot-confirm-password-error"
+              className="text-xs text-red-400"
+            >
               {errors.confirmPassword.message}
             </p>
           )}

@@ -1,8 +1,9 @@
 import type { Metadata, Viewport } from "next";
 import { Be_Vietnam_Pro, JetBrains_Mono } from "next/font/google";
 import { Suspense, type CSSProperties, type ReactNode } from "react";
-import { AppMotionProvider } from "@/components/motion/MotionPrimitives";
+import { AppMotionProvider } from "@/components/motion/AppMotionProvider";
 import { RouteProgressBar } from "@/components/shared/RouteProgressBar";
+import { ToastProvider } from "@/components/shared/ToastProvider";
 import { MusicWidget } from "@/components/store/MusicWidget";
 import { getActiveMusicTracks } from "@/lib/catalog/music-tracks";
 import {
@@ -10,6 +11,7 @@ import {
   resolveRuntimeSiteBaseUrl,
 } from "@/lib/seo/site-url";
 import { getSafeThemeCssVars, getSiteSettings } from "@/lib/settings/site-settings";
+import { isSafePublicMediaUrl } from "@/lib/utils/public-media-url";
 import "./globals.css";
 
 const beVietnamPro = Be_Vietnam_Pro({
@@ -38,12 +40,20 @@ export async function generateMetadata(): Promise<Metadata> {
   ]);
   const titleDefault = `${settings.store_name} — ${settings.store_tagline}`;
   const ogFallbackUrl = buildAbsoluteUrlForBase(baseUrl, "/opengraph-image");
-  const customOgUrl = settings.og_image_url?.trim()
-    ? settings.og_image_url.startsWith("/")
-      ? buildAbsoluteUrlForBase(baseUrl, settings.og_image_url)
-      : settings.og_image_url
+  const trimmedOgUrl = settings.og_image_url?.trim() || "";
+  const safeOgUrl =
+    trimmedOgUrl && isSafePublicMediaUrl(trimmedOgUrl) ? trimmedOgUrl : "";
+  const customOgUrl = safeOgUrl
+    ? safeOgUrl.startsWith("/")
+      ? buildAbsoluteUrlForBase(baseUrl, safeOgUrl)
+      : safeOgUrl
     : "";
   const primaryOgImage = customOgUrl || ogFallbackUrl;
+  const trimmedFaviconUrl = settings.favicon_url?.trim() || "";
+  const safeFaviconUrl =
+    trimmedFaviconUrl && isSafePublicMediaUrl(trimmedFaviconUrl)
+      ? trimmedFaviconUrl
+      : "";
 
   return {
     metadataBase: new URL(baseUrl),
@@ -57,11 +67,11 @@ export async function generateMetadata(): Promise<Metadata> {
         "text/plain": "/llms.txt",
       },
     },
-    icons: settings.favicon_url
+    icons: safeFaviconUrl
       ? {
-          icon: settings.favicon_url,
-          shortcut: settings.favicon_url,
-          apple: settings.favicon_url,
+          icon: safeFaviconUrl,
+          shortcut: safeFaviconUrl,
+          apple: safeFaviconUrl,
         }
       : {
           icon: "/favicon.ico",
@@ -101,11 +111,10 @@ interface RootLayoutProps {
 export default async function RootLayout({
   children,
 }: Readonly<RootLayoutProps>) {
-  const [settings, activeTracks] = await Promise.all([
-    getSiteSettings(),
-    getActiveMusicTracks(),
-  ]);
-  const musicTracks = settings.music_widget_enabled ? activeTracks : [];
+  const settings = await getSiteSettings();
+  const musicTracks = settings.music_widget_enabled
+    ? await getActiveMusicTracks()
+    : [];
   const themeVars = getSafeThemeCssVars(settings);
 
   return (
@@ -120,12 +129,15 @@ export default async function RootLayout({
         </Suspense>
         <AppMotionProvider>
           {children}
-          <Suspense fallback={null}>
-            <MusicWidget
-              tracks={musicTracks}
-              settingsEnabled={settings.music_widget_enabled}
-            />
-          </Suspense>
+          {settings.music_widget_enabled && (
+            <Suspense fallback={null}>
+              <MusicWidget
+                tracks={musicTracks}
+                settingsEnabled={settings.music_widget_enabled}
+              />
+            </Suspense>
+          )}
+          <ToastProvider />
         </AppMotionProvider>
       </body>
     </html>

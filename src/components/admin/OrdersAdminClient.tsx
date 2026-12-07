@@ -608,22 +608,25 @@ export function OrdersAdminClient({
             e.preventDefault();
             pushFilters({ q: searchInput });
           }}
-          className="flex flex-wrap items-center gap-2 text-xs"
+          className="flex w-full flex-wrap items-center gap-2 text-xs sm:w-auto"
         >
-          <div className="relative">
-            <Search className="pointer-events-none absolute top-1/2 left-2.5 h-3.5 w-3.5 -translate-y-1/2 text-slate-400" />
+          <div className="relative min-w-0 flex-1 sm:w-56 sm:flex-none">
+            <Search className="pointer-events-none absolute top-1/2 left-2.5 h-3.5 w-3.5 -translate-y-1/2 text-zinc-400" />
             <input
               type="text"
+              autoCorrect="off"
+              autoCapitalize="none"
+              spellCheck={false}
               value={searchInput}
               onChange={(e) => setSearchInput(e.target.value)}
               placeholder="Mã đơn HLOI-, CART-, @username..."
-              className="w-56 rounded-lg border border-white/10 bg-[#09090B] py-1.5 pr-3 pl-8 text-[#FAFAFA] placeholder:text-slate-500"
+              className="w-full rounded-lg border border-white/10 bg-[#09090B] py-1.5 pr-3 pl-8 text-[#FAFAFA] placeholder:text-zinc-500"
             />
           </div>
           <button
             type="submit"
             disabled={isPending}
-            className="rounded-lg border border-white/10 bg-[#09090B] px-3 py-1.5 font-medium text-slate-200 hover:border-white/25"
+            className="shrink-0 rounded-lg border border-white/10 bg-[#09090B] px-3 py-1.5 font-medium text-zinc-200 hover:border-white/25"
           >
             Lọc
           </button>
@@ -649,13 +652,13 @@ export function OrdersAdminClient({
         <div className="overflow-x-auto">
           <table className="w-full border-collapse text-left text-xs">
             <thead>
-              <tr className="border-b border-white/10 uppercase text-slate-400">
-                <th className="py-2.5 pr-4 font-medium">Mã đơn / Thời gian</th>
-                <th className="py-2.5 pr-4 font-medium">Khách</th>
-                <th className="py-2.5 pr-4 font-medium">Sản phẩm &amp; Ghi chú</th>
-                <th className="py-2.5 pr-4 font-medium">Tổng tiền</th>
-                <th className="py-2.5 pr-4 font-medium">Trạng thái</th>
-                <th className="py-2.5 text-right font-medium">Thao tác</th>
+              <tr className="border-b border-white/10 uppercase text-zinc-400">
+                <th scope="col" className="py-2.5 pr-4 font-medium">Mã đơn / Thời gian</th>
+                <th scope="col" className="py-2.5 pr-4 font-medium">Khách</th>
+                <th scope="col" className="py-2.5 pr-4 font-medium">Sản phẩm &amp; Ghi chú</th>
+                <th scope="col" className="py-2.5 pr-4 font-medium">Tổng tiền</th>
+                <th scope="col" className="py-2.5 pr-4 font-medium">Trạng thái</th>
+                <th scope="col" className="py-2.5 text-right font-medium">Thao tác</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-white/5">
@@ -684,7 +687,7 @@ export function OrdersAdminClient({
                         {copiedToken === `code-${order.id}` ? (
                           <Check className="h-3 w-3 text-emerald-400" />
                         ) : (
-                          <Copy className="h-3 w-3 text-slate-500" />
+                          <Copy className="h-3 w-3 text-zinc-400" />
                         )}
                       </button>
                       <p className="mt-0.5 text-[11px] text-slate-400">
@@ -1007,7 +1010,7 @@ export function OrdersAdminClient({
                               : "text-emerald-300"
                           }`}
                         >
-                          <span className="mr-1.5 text-slate-500">{idx + 1}.</span>
+                          <span className="mr-1.5 text-zinc-400">{idx + 1}.</span>
                           {singleItem.kind === "file" ? (
                             <a
                               href={singleItem.value}

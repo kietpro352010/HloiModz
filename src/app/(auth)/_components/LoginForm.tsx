@@ -101,7 +101,7 @@ export function LoginForm() {
           role="alert"
           className="flex items-start gap-2.5 rounded-xl border border-red-500/30 bg-red-500/10 p-3 text-sm text-red-200"
         >
-          <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-red-400" />
+          <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-red-400" aria-hidden="true" />
           <span>{serverError}</span>
         </div>
       )}
@@ -115,18 +115,27 @@ export function LoginForm() {
             Tên đăng nhập
           </label>
           <div className="group relative">
-            <User className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-zinc-400 transition-colors group-focus-within:text-[var(--accent-text)]" />
+            <User className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-zinc-400 transition-colors group-focus-within:text-[var(--accent-text)]" aria-hidden="true" />
             <input
               id="login-username"
               type="text"
               autoComplete="username"
+              autoCorrect="off"
+              autoCapitalize="none"
+              spellCheck={false}
               placeholder="Nhập tên đăng nhập (VD: hloi_user01)"
+              aria-invalid={Boolean(errors.username)}
+              aria-describedby={
+                errors.username ? "login-username-error" : undefined
+              }
               className="vault-surface w-full rounded-xl border border-[var(--border-subtle)] bg-[var(--surface-inset)] py-2.5 pl-10 pr-3.5 text-sm text-[var(--text-primary)] placeholder:text-zinc-500 transition-[border-color,box-shadow,background-color] duration-150 focus:border-[var(--accent-primary)] focus:bg-[var(--bg-primary)] focus:outline-none focus:ring-2 focus:ring-[var(--accent-primary)]/25"
               {...register("username")}
             />
           </div>
           {errors.username && (
-            <p className="text-xs text-red-400">{errors.username.message}</p>
+            <p id="login-username-error" className="text-xs text-red-400">
+              {errors.username.message}
+            </p>
           )}
         </div>
 
@@ -146,18 +155,27 @@ export function LoginForm() {
             </Link>
           </div>
           <div className="group relative">
-            <Lock className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-zinc-400 transition-colors group-focus-within:text-[var(--accent-text)]" />
+            <Lock className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-zinc-400 transition-colors group-focus-within:text-[var(--accent-text)]" aria-hidden="true" />
             <input
               id="login-password"
               type="password"
               autoComplete="current-password"
+              autoCorrect="off"
+              autoCapitalize="none"
+              spellCheck={false}
               placeholder="••••••••"
+              aria-invalid={Boolean(errors.password)}
+              aria-describedby={
+                errors.password ? "login-password-error" : undefined
+              }
               className="vault-surface w-full rounded-xl border border-[var(--border-subtle)] bg-[var(--surface-inset)] py-2.5 pl-10 pr-3.5 text-sm text-[var(--text-primary)] placeholder:text-zinc-500 transition-[border-color,box-shadow,background-color] duration-150 focus:border-[var(--accent-primary)] focus:bg-[var(--bg-primary)] focus:outline-none focus:ring-2 focus:ring-[var(--accent-primary)]/25"
               {...register("password")}
             />
           </div>
           {errors.password && (
-            <p className="text-xs text-red-400">{errors.password.message}</p>
+            <p id="login-password-error" className="text-xs text-red-400">
+              {errors.password.message}
+            </p>
           )}
         </div>
 

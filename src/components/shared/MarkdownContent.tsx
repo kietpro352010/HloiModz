@@ -1,6 +1,7 @@
 import type { Components } from "react-markdown";
 import Markdown from "react-markdown";
 import { cn } from "@/lib/utils/cn";
+import { isSafePublicMediaUrl } from "@/lib/utils/public-media-url";
 
 interface MarkdownContentProps {
   content: string;
@@ -10,7 +11,7 @@ interface MarkdownContentProps {
 export function sanitizeMarkdownHref(href: string | undefined): string | null {
   if (!href) return null;
   const trimmed = href.trim();
-  if (!trimmed) return null;
+  if (!trimmed || /[\u0000-\u001F\u007F\\]/.test(trimmed)) return null;
 
   if (trimmed.startsWith("/") && !trimmed.startsWith("//")) {
     return trimmed;
@@ -21,6 +22,9 @@ export function sanitizeMarkdownHref(href: string | undefined): string | null {
 
   try {
     const parsed = new URL(trimmed);
+    if (parsed.username || parsed.password) {
+      return null;
+    }
     if (
       parsed.protocol === "https:" ||
       parsed.protocol === "http:" ||
@@ -37,7 +41,7 @@ export function sanitizeMarkdownHref(href: string | undefined): string | null {
 export function sanitizeMarkdownImageSrc(src: unknown): string | null {
   if (typeof src !== "string") return null;
   const trimmed = src.trim();
-  if (!trimmed) return null;
+  if (!isSafePublicMediaUrl(trimmed)) return null;
 
   if (trimmed.startsWith("/") && !trimmed.startsWith("//")) {
     return trimmed;
@@ -45,10 +49,7 @@ export function sanitizeMarkdownImageSrc(src: unknown): string | null {
 
   try {
     const parsed = new URL(trimmed);
-    if (parsed.protocol === "https:" || parsed.protocol === "http:") {
-      return parsed.toString();
-    }
-    return null;
+    return parsed.toString();
   } catch {
     return null;
   }
@@ -56,9 +57,9 @@ export function sanitizeMarkdownImageSrc(src: unknown): string | null {
 
 const markdownComponents: Components = {
   h1: ({ children }) => (
-    <h1 className="mt-6 mb-3 text-2xl font-bold tracking-tight text-[var(--text-primary)] first:mt-0">
+    <h2 className="mt-6 mb-3 text-xl font-bold tracking-tight text-[var(--text-primary)] first:mt-0">
       {children}
-    </h1>
+    </h2>
   ),
   h2: ({ children }) => (
     <h2 className="mt-6 mb-2.5 text-xl font-bold tracking-tight text-[var(--text-primary)] first:mt-0">
@@ -71,17 +72,17 @@ const markdownComponents: Components = {
     </h3>
   ),
   p: ({ children }) => (
-    <p className="mb-3 text-sm leading-relaxed text-slate-300 last:mb-0">
+    <p className="mb-3 text-sm leading-relaxed text-zinc-300 last:mb-0">
       {children}
     </p>
   ),
   ul: ({ children }) => (
-    <ul className="mb-4 list-disc space-y-1.5 pl-5 text-sm text-slate-300">
+    <ul className="mb-4 list-disc space-y-1.5 pl-5 text-sm text-zinc-300">
       {children}
     </ul>
   ),
   ol: ({ children }) => (
-    <ol className="mb-4 list-decimal space-y-1.5 pl-5 text-sm text-slate-300">
+    <ol className="mb-4 list-decimal space-y-1.5 pl-5 text-sm text-zinc-300">
       {children}
     </ol>
   ),
@@ -89,9 +90,9 @@ const markdownComponents: Components = {
   strong: ({ children }) => (
     <strong className="font-semibold text-[var(--text-primary)]">{children}</strong>
   ),
-  em: ({ children }) => <em className="italic text-slate-200">{children}</em>,
+  em: ({ children }) => <em className="italic text-zinc-200">{children}</em>,
   blockquote: ({ children }) => (
-    <blockquote className="my-4 border-l-2 border-[var(--accent-primary)] bg-white/[0.03] py-2 pr-3 pl-4 text-sm text-slate-300">
+    <blockquote className="my-4 border-l-2 border-[var(--accent-primary)] bg-white/[0.03] py-2 pr-3 pl-4 text-sm text-zinc-300">
       {children}
     </blockquote>
   ),
@@ -100,7 +101,7 @@ const markdownComponents: Components = {
     const isBlock = Boolean(codeClassName?.includes("language-"));
     if (isBlock) {
       return (
-        <code className="block overflow-x-auto rounded-xl border border-white/10 bg-[var(--bg-primary,#09090B)] p-3.5 font-mono text-xs text-zinc-200">
+        <code className="block overflow-x-auto rounded-xl border border-white/10 bg-[var(--bg-primary)] p-3.5 font-mono text-xs text-zinc-200">
           {children}
         </code>
       );
@@ -115,7 +116,7 @@ const markdownComponents: Components = {
   a: ({ href, children }) => {
     const safeHref = sanitizeMarkdownHref(href);
     if (!safeHref) {
-      return <span className="text-slate-400 underline">{children}</span>;
+      return <span className="text-zinc-400 underline">{children}</span>;
     }
     const isExternal =
       safeHref.startsWith("https://") || safeHref.startsWith("http://");
@@ -134,7 +135,7 @@ const markdownComponents: Components = {
     const safeSrc = sanitizeMarkdownImageSrc(src);
     if (!safeSrc) {
       return alt ? (
-        <span className="text-xs text-slate-400">[{alt}]</span>
+        <span className="text-xs text-zinc-400">[{alt}]</span>
       ) : null;
     }
     return (
@@ -143,6 +144,8 @@ const markdownComponents: Components = {
         src={safeSrc}
         alt={typeof alt === "string" ? alt : ""}
         loading="lazy"
+        decoding="async"
+        referrerPolicy="no-referrer"
         className="my-3 max-w-full rounded-xl border border-white/10"
       />
     );

@@ -59,6 +59,8 @@ function describeProductLine(
           : "Giao tự động 24/7 (Còn hàng)";
     } else if (product.available_keys > 0) {
       statusLabel = `Giao tự động 24/7 · Còn ${product.available_keys} key`;
+    } else if (product.in_stock) {
+      statusLabel = "Giao tự động 24/7 (Còn hàng)";
     } else {
       statusLabel = product.allow_preorder ? "Đặt trước" : "Hết hàng";
     }
@@ -80,6 +82,14 @@ function describeProductLine(
   return `- [${product.name}](${buildAbsoluteUrlForBase(baseUrl, `/store/${encodeURIComponent(product.slug)}`)}) — ${priceLabel} | ${statusLabel}${tierText}${warrantyText}${product.short_description.trim() ? `\n  ${product.short_description.trim()}` : ""}`;
 }
 
+function excludeDemoWhenCommercialExists<
+  T extends { is_demo?: boolean | null },
+>(rows: T[]): T[] {
+  return rows.some((row) => !row.is_demo)
+    ? rows.filter((row) => !row.is_demo)
+    : rows;
+}
+
 export async function GET(request?: Request): Promise<Response> {
   const [settings, statusSnapshot] = await Promise.all([
     getSiteSettings(),
@@ -93,8 +103,8 @@ export async function GET(request?: Request): Promise<Response> {
     statusSnapshot.categories.map((cat) => [cat.id, cat.name])
   );
 
-  const visibleProducts = statusSnapshot.products.filter(
-    (p) => !p.hide_from_store_grid
+  const visibleProducts = excludeDemoWhenCommercialExists(
+    statusSnapshot.products.filter((p) => !p.hide_from_store_grid)
   );
   const workingCount = visibleProducts.filter(
     (p) => (p.operational_status ?? "working") === "working"

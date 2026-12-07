@@ -30,6 +30,7 @@ import {
 import { mapRpcErrorToVietnamese } from "@/lib/utils/errors";
 import {
   signPrivateVaultAssetUrl,
+  signPrivateVaultBatchUrls,
   signStructuredDeliveryNoteAssets,
 } from "@/lib/utils/private-vault";
 import { checkRateLimit, getClientIp } from "@/lib/utils/rate-limit";
@@ -51,6 +52,20 @@ export interface CartViewerContext {
 }
 
 export async function getCartViewerContextAction(): Promise<CartViewerContext> {
+  const ctx = await getOptionalAuthContextFast();
+  const rlKey = ctx
+    ? `cart-viewer:uid:${ctx.userId}`
+    : `cart-viewer:ip:${await getClientIp()}`;
+  const rl = await checkRateLimit("status", rlKey);
+  if (!rl.allowed) {
+    return {
+      authenticated: Boolean(ctx),
+      balance: ctx?.profile.balance ?? 0,
+      username: ctx?.username ?? null,
+      publicCoupons: [],
+    };
+  }
+
   const admin = tryCreateAdminClient();
 
   const fetchPublicCoupons = async (): Promise<PublicHintCoupon[]> => {
@@ -66,10 +81,7 @@ export async function getCartViewerContextAction(): Promise<CartViewerContext> {
     }
   };
 
-  const [ctx, publicCoupons] = await Promise.all([
-    getOptionalAuthContextFast(),
-    fetchPublicCoupons(),
-  ]);
+  const publicCoupons = await fetchPublicCoupons();
 
   return {
     authenticated: Boolean(ctx),
@@ -427,6 +439,16 @@ export async function getCompletedOrdersKeysBatchAction(
     };
   }
 
+  const rl = await checkRateLimit("status", `cart-keys:uid:${userId}`);
+  if (!rl.allowed) {
+    return {
+      ok: false,
+      keysByOrderId: {},
+      notesByOrderId: {},
+      downloadUrlsByOrderId: {},
+    };
+  }
+
   const supabase = await tryCreateClient();
   if (!supabase) {
     return {
@@ -449,18 +471,55 @@ export async function getCompletedOrdersKeysBatchAction(
       .in("id", uniqueOrderIds),
   ]);
 
-  const completedSet = new Set(
-    (ordersRes.data ?? [])
-      .filter((row) => row.status === "completed")
-      .map((row) => row.id)
+  const completedRows = (ordersRes.data ?? []).filter(
+    (row) => row.status === "completed"
   );
+  const completedSet = new Set(completedRows.map((row) => row.id));
+
+  const validKeyItems =
+    !keysRes.error && Array.isArray(keysRes.data)
+      ? keysRes.data.filter(
+          (item) =>
+            completedSet.has(item.order_id) &&
+            item.status !== "revoked" &&
+            Boolean(item.key_value)
+        )
+      : [];
+
+  const classifiedKeyItems = validKeyItems.map((item) => ({
+    item,
+    single: classifySingleDeliveredItem(item.key_value),
+  }));
+
+  const parsedSnapshotsByOrderId = new Map<
+    string,
+    ReturnType<typeof parseProductSnapshot>
+  >();
+  const batchSignCandidates: string[] = [];
+
+  for (const row of completedRows) {
+    const snapshot = parseProductSnapshot(row.product_snapshot);
+    parsedSnapshotsByOrderId.set(row.id, snapshot);
+    if (snapshot.download_url) {
+      batchSignCandidates.push(snapshot.download_url);
+    }
+  }
+  for (const { single } of classifiedKeyItems) {
+    if (single.kind === "image") {
+      batchSignCandidates.push(single.value);
+    }
+  }
+
+  const batchSignedMap =
+    batchSignCandidates.length > 0
+      ? await signPrivateVaultBatchUrls(batchSignCandidates)
+      : new Map<string, string>();
 
   const notesByOrderId: Record<string, string> = {};
   const downloadUrlsByOrderId: Record<string, string> = {};
 
   await Promise.all(
-    (ordersRes.data ?? []).map(async (row) => {
-      if (row.status !== "completed") return;
+    completedRows.map(async (row) => {
       if (
         typeof row.admin_delivery_note === "string" &&
         row.admin_delivery_note.trim() !== ""
@@ -470,30 +529,25 @@ export async function getCompletedOrdersKeysBatchAction(
         );
         notesByOrderId[row.id] = signedNote ?? row.admin_delivery_note.trim();
       }
-      const snapshot = parseProductSnapshot(row.product_snapshot);
-      if (snapshot.download_url) {
-        downloadUrlsByOrderId[row.id] = await signPrivateVaultAssetUrl(
-          snapshot.download_url
-        );
+      const snapshot = parsedSnapshotsByOrderId.get(row.id);
+      if (snapshot?.download_url) {
+        downloadUrlsByOrderId[row.id] =
+          batchSignedMap.get(snapshot.download_url.trim()) ??
+          (await signPrivateVaultAssetUrl(snapshot.download_url));
       }
     })
   );
 
   const keysByOrderId: Record<string, string[]> = {};
-  if (!keysRes.error && Array.isArray(keysRes.data)) {
-    const validItems = keysRes.data.filter(
-      (item) =>
-        completedSet.has(item.order_id) &&
-        item.status !== "revoked" &&
-        Boolean(item.key_value)
-    );
+  if (classifiedKeyItems.length > 0) {
     const signedEntries = await Promise.all(
-      validItems.map(async (item) => {
-        const single = classifySingleDeliveredItem(item.key_value);
+      classifiedKeyItems.map(async ({ item, single }) => {
         if (single.kind === "image") {
           return {
             orderId: item.order_id,
-            value: await signPrivateVaultAssetUrl(single.value),
+            value:
+              batchSignedMap.get(single.value.trim()) ??
+              (await signPrivateVaultAssetUrl(single.value)),
           };
         }
         if (single.kind === "file") {
@@ -544,6 +598,11 @@ export async function getFulfilledCartBatchSummaryAction(
     userId = ctx.userId;
     balance = ctx.profile.balance;
   } catch {
+    return { ok: false };
+  }
+
+  const rl = await checkRateLimit("status", `cart-batch:uid:${userId}`);
+  if (!rl.allowed) {
     return { ok: false };
   }
 

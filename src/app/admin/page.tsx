@@ -12,6 +12,7 @@ import {
   Users,
   Wallet,
 } from "lucide-react";
+import type { Metadata } from "next";
 import Link from "next/link";
 import { forbidden } from "next/navigation";
 import { Suspense } from "react";
@@ -35,6 +36,10 @@ import { tryCreateClient } from "@/lib/supabase/server";
 import type { Database } from "@/lib/supabase/types";
 import { parseProductSnapshot } from "@/lib/validation/order";
 import type { SupabaseClient } from "@supabase/supabase-js";
+
+export const metadata: Metadata = {
+  title: "Tổng quan Quản trị | Admin",
+};
 
 interface AdminDashboardMetrics {
   totalRevenue: number;
@@ -517,7 +522,7 @@ async function AdminDashboardContent({
       href: "/admin/appearance",
       label: "Giao diện, Banner & Nhạc nền",
       icon: Palette,
-      iconClass: "text-[#8B5CF6]",
+      iconClass: "text-[var(--accent-text)]",
       allowed: canTheme || canMusic,
     },
     {
@@ -533,11 +538,11 @@ async function AdminDashboardContent({
     <div className="space-y-6">
       <div className="flex flex-wrap items-center justify-between gap-4">
         <div className="flex items-center gap-3">
-          <div className="flex h-10 w-10 items-center justify-center rounded-xl border border-[#8B5CF6]/30 bg-[#8B5CF6]/15">
-            <ShieldCheck className="h-5 w-5 text-[#8B5CF6]" />
+          <div className="flex h-10 w-10 items-center justify-center rounded-xl border border-[var(--accent-primary)]/30 bg-[var(--accent-primary)]/15">
+            <ShieldCheck className="h-5 w-5 text-[var(--accent-text)]" />
           </div>
           <div>
-            <h1 className="text-2xl font-bold tracking-tight text-[#FAFAFA]">
+            <h1 className="text-2xl font-bold tracking-tight text-[var(--text-primary)]">
               Tổng quan
             </h1>
             <p className="text-xs text-zinc-400">
@@ -561,7 +566,7 @@ async function AdminDashboardContent({
             )}
             <Link
               href="/admin/transactions?tab=audit"
-              className="inline-flex h-9 items-center rounded-lg border border-white/[0.08] bg-[#121217] px-3.5 text-xs font-medium text-zinc-200 transition hover:border-white/25 hover:text-white"
+              className="inline-flex h-9 items-center rounded-lg border border-white/[0.08] bg-[var(--bg-secondary)] px-3.5 text-xs font-medium text-zinc-200 transition hover:border-white/25 hover:text-white"
             >
               Nhật ký hệ thống
             </Link>
@@ -585,15 +590,15 @@ async function AdminDashboardContent({
             Phát hiện sự chênh lệch giữa số dư hồ sơ (`profiles.balance`) và tổng
             biến động (`wallet_transactions`) hoặc đứt chuỗi số dư:
           </p>
-          <div className="overflow-x-auto rounded-xl border border-red-500/25 bg-[#09090B]/85">
+          <div className="overflow-x-auto rounded-xl border border-red-500/25 bg-[var(--bg-primary)]/85">
             <table className="w-full border-collapse text-left text-xs">
               <thead>
                 <tr className="border-b border-red-500/20 text-red-300">
-                  <th className="px-3 py-2 font-medium">Người dùng</th>
-                  <th className="px-3 py-2 font-medium">Số dư hồ sơ</th>
-                  <th className="px-3 py-2 font-medium">Số dư sổ cái</th>
-                  <th className="px-3 py-2 font-medium">Sai lệch</th>
-                  <th className="px-3 py-2 font-medium">Chuỗi seq</th>
+                  <th scope="col" className="px-3 py-2 font-medium">Người dùng</th>
+                  <th scope="col" className="px-3 py-2 font-medium">Số dư hồ sơ</th>
+                  <th scope="col" className="px-3 py-2 font-medium">Số dư sổ cái</th>
+                  <th scope="col" className="px-3 py-2 font-medium">Sai lệch</th>
+                  <th scope="col" className="px-3 py-2 font-medium">Chuỗi seq</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-red-500/10">
@@ -634,12 +639,12 @@ async function AdminDashboardContent({
       <section className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
         {isOwnerAdmin ? (
           <>
-            <div className="rounded-2xl border border-white/[0.08] bg-[#121217] p-4">
+            <div className="vault-card rounded-2xl p-4">
               <div className="flex items-center justify-between text-xs text-zinc-400">
                 <span>Tổng doanh thu</span>
-                <TrendingUp className="h-4 w-4 text-[#8B5CF6]" />
+                <TrendingUp className="h-4 w-4 text-[var(--accent-text)]" />
               </div>
-              <p className="mt-2 font-mono text-xl font-bold text-[#FAFAFA] tabular-nums">
+              <p className="mt-2 font-mono text-xl font-bold text-[var(--text-primary)] tabular-nums">
                 <AnimatedMetricValue value={totalRevenue} suffix={"\u00A0₫"} />
               </p>
               <p className="mt-1 text-[11px] text-zinc-400 tabular-nums">
@@ -647,12 +652,12 @@ async function AdminDashboardContent({
               </p>
             </div>
 
-            <div className="rounded-2xl border border-white/[0.08] bg-[#121217] p-4">
+            <div className="vault-card rounded-2xl p-4">
               <div className="flex items-center justify-between text-xs text-zinc-400">
                 <span>Tổng tiền đã nạp ví</span>
                 <Wallet className="h-4 w-4 text-indigo-400" />
               </div>
-              <p className="mt-2 font-mono text-xl font-bold text-[#FAFAFA] tabular-nums">
+              <p className="mt-2 font-mono text-xl font-bold text-[var(--text-primary)] tabular-nums">
                 <AnimatedMetricValue value={totalDepositsPaid} suffix={"\u00A0₫"} />
               </p>
               <p className="mt-1 text-[11px] text-amber-300 tabular-nums">
@@ -663,12 +668,12 @@ async function AdminDashboardContent({
           </>
         ) : (
           <>
-            <div className="rounded-2xl border border-white/[0.08] bg-[#121217] p-4">
+            <div className="vault-card rounded-2xl p-4">
               <div className="flex items-center justify-between text-xs text-zinc-400">
                 <span>Hàng đợi đơn &amp; Ticket</span>
-                <ShoppingBag className="h-4 w-4 text-[#8B5CF6]" />
+                <ShoppingBag className="h-4 w-4 text-[var(--accent-text)]" />
               </div>
-              <p className="mt-2 font-mono text-xl font-bold text-[#FAFAFA] tabular-nums">
+              <p className="mt-2 font-mono text-xl font-bold text-[var(--text-primary)] tabular-nums">
                 <AnimatedMetricValue value={pendingManualOrdersCount + openTicketsCount} />
               </p>
               <p className="mt-1 text-[11px] text-zinc-400 tabular-nums">
@@ -676,12 +681,12 @@ async function AdminDashboardContent({
               </p>
             </div>
 
-            <div className="rounded-2xl border border-white/[0.08] bg-[#121217] p-4">
+            <div className="vault-card rounded-2xl p-4">
               <div className="flex items-center justify-between text-xs text-zinc-400">
                 <span>Hàng đợi nạp / rút ví</span>
                 <Wallet className="h-4 w-4 text-indigo-400" />
               </div>
-              <p className="mt-2 font-mono text-xl font-bold text-[#FAFAFA] tabular-nums">
+              <p className="mt-2 font-mono text-xl font-bold text-[var(--text-primary)] tabular-nums">
                 <AnimatedMetricValue
                   value={pendingDepositsCount + pendingWithdrawalsCount + unmatchedTransfersCount}
                 />
@@ -694,12 +699,12 @@ async function AdminDashboardContent({
           </>
         )}
 
-        <div className="rounded-2xl border border-white/[0.08] bg-[#121217] p-4">
+        <div className="vault-card rounded-2xl p-4">
           <div className="flex items-center justify-between text-xs text-zinc-400">
             <span>Đơn hàng hoàn tất</span>
             <ShoppingBag className="h-4 w-4 text-emerald-400" />
           </div>
-          <p className="mt-2 font-mono text-xl font-bold text-[#FAFAFA] tabular-nums">
+          <p className="mt-2 font-mono text-xl font-bold text-[var(--text-primary)] tabular-nums">
             <AnimatedMetricValue value={completedOrdersCount} />
           </p>
           <p className="mt-1 text-[11px] text-zinc-400 tabular-nums">
@@ -707,12 +712,12 @@ async function AdminDashboardContent({
           </p>
         </div>
 
-        <div className="rounded-2xl border border-white/[0.08] bg-[#121217] p-4">
+        <div className="vault-card rounded-2xl p-4">
           <div className="flex items-center justify-between text-xs text-zinc-400">
             <span>Khách hàng &amp; Kho hàng</span>
             <Users className="h-4 w-4 text-violet-300" />
           </div>
-          <p className="mt-2 font-mono text-xl font-bold text-[#FAFAFA] tabular-nums">
+          <p className="mt-2 font-mono text-xl font-bold text-[var(--text-primary)] tabular-nums">
             <AnimatedMetricValue value={registeredUsersCount} />{" "}
             <span className="text-xs font-normal text-zinc-400">khách</span>
           </p>
@@ -757,10 +762,10 @@ async function AdminDashboardContent({
       {/* 3. Lower Grid: Revenue Chart (Owner Admin) + Authorized Quick Shortcuts */}
       <div className="grid gap-6 lg:grid-cols-12">
         {isOwnerAdmin && (
-          <section className="rounded-2xl border border-white/[0.08] bg-[#121217] p-5 sm:p-6 lg:col-span-8">
+          <section className="vault-card rounded-2xl p-5 sm:p-6 lg:col-span-8">
             <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
               <div>
-                <h2 className="text-base font-bold text-[#FAFAFA]">
+                <h2 className="text-base font-bold text-[var(--text-primary)]">
                   Doanh thu &amp; Nạp ví 14 ngày gần nhất
                 </h2>
                 <p className="text-xs text-zinc-400">
@@ -769,7 +774,7 @@ async function AdminDashboardContent({
               </div>
               <div className="flex items-center gap-4 text-xs text-zinc-300">
                 <span className="inline-flex items-center gap-1.5">
-                  <span className="h-2.5 w-2.5 rounded-full bg-[#8B5CF6]" />
+                  <span className="h-2.5 w-2.5 rounded-full bg-[var(--accent-primary)]" />
                   Doanh thu đơn hàng
                 </span>
                 <span className="inline-flex items-center gap-1.5">
@@ -786,12 +791,12 @@ async function AdminDashboardContent({
         {shortcutItems.length > 0 && (
           <section
             aria-label="Lối tắt quản trị nhanh"
-            className={`space-y-3 rounded-2xl border border-white/[0.08] bg-[#121217] p-5 sm:p-6 ${
+            className={`vault-card space-y-3 rounded-2xl p-5 sm:p-6 ${
               isOwnerAdmin ? "lg:col-span-4" : "lg:col-span-12"
             }`}
           >
             <div className="border-b border-white/[0.08] pb-3">
-              <h2 className="text-sm font-bold text-[#FAFAFA]">
+              <h2 className="text-sm font-bold text-[var(--text-primary)]">
                 Lối tắt quản lý
               </h2>
               <p className="text-[11px] text-zinc-400">
@@ -810,13 +815,13 @@ async function AdminDashboardContent({
                   <Link
                     key={item.href}
                     href={item.href}
-                    className="flex items-center justify-between gap-2 rounded-xl border border-white/[0.06] bg-[#09090B] px-3.5 py-2.5 transition-colors hover:border-white/20 hover:text-white"
+                    className="flex items-center justify-between gap-2 rounded-xl border border-white/[0.06] bg-[var(--bg-primary)] px-3.5 py-2.5 transition-colors hover:border-white/20 hover:text-white"
                   >
                     <span className="flex items-center gap-2.5 font-medium text-zinc-200">
                       <Icon className={`h-4 w-4 shrink-0 ${item.iconClass}`} />
                       <span>{item.label}</span>
                     </span>
-                    <ArrowRight className="h-3.5 w-3.5 shrink-0 text-zinc-500" />
+                    <ArrowRight className="h-3.5 w-3.5 shrink-0 text-zinc-400" />
                   </Link>
                 );
               })}

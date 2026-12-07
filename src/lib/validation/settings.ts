@@ -68,29 +68,25 @@ export const CharacterSlotSchema = z.object({
   poster_url: SafeMediaUrlSchema.optional().default(null),
 });
 
-export interface CharacterSlotLike {
-  enabled?: boolean;
-  label?: string;
-  subtitle?: string;
-  media_url?: string | null;
-}
+import {
+  type CharacterSlotLike,
+  countActiveCharacterSlots,
+  DEFAULT_ANNOUNCEMENT_SETTINGS,
+  DEFAULT_BANK_INFO_SETTINGS,
+  DEFAULT_GLOBAL_ANNOUNCEMENT_SETTINGS,
+  DEFAULT_HERO_HIGHLIGHTS,
+  isCharacterSlotActive,
+} from "@/lib/settings/defaults";
 
-export function isCharacterSlotActive(slot: CharacterSlotLike): boolean {
-  if (slot.enabled === false) return false;
-  return Boolean(
-    slot.label?.trim() || slot.media_url?.trim() || slot.subtitle?.trim()
-  );
-}
-
-export function countActiveCharacterSlots(slots: {
-  gojo: CharacterSlotLike;
-  sukuna: CharacterSlotLike;
-  leon: CharacterSlotLike;
-}): number {
-  return (["gojo", "sukuna", "leon"] as const).filter((k) =>
-    isCharacterSlotActive(slots[k])
-  ).length;
-}
+export {
+  type CharacterSlotLike,
+  countActiveCharacterSlots,
+  DEFAULT_ANNOUNCEMENT_SETTINGS,
+  DEFAULT_BANK_INFO_SETTINGS,
+  DEFAULT_GLOBAL_ANNOUNCEMENT_SETTINGS,
+  DEFAULT_HERO_HIGHLIGHTS,
+  isCharacterSlotActive,
+};
 
 export const ThemeSettingsSchema = z.object({
   bg_primary: HexColorSchema,
@@ -99,12 +95,6 @@ export const ThemeSettingsSchema = z.object({
   accent_secondary: HexColorSchema,
   text_primary: HexColorSchema,
 });
-
-export const DEFAULT_HERO_HIGHLIGHTS: string[] = [
-  "Giao License Key tự động 24/7 (< 1 Giây)",
-  "Nạp ví VietQR tự động kèm mã HLM đối soát",
-  "Bảo hành 1-đổi-1 & hỗ trợ dịch vụ 08:00–23:00",
-];
 
 export const HeroSettingsSchema = z.object({
   badge: z.string().trim().min(1).max(80),
@@ -493,35 +483,6 @@ export const PoliciesSettingsSchema = z.object({
   privacy_md: z.string().max(30000),
   refund_md: z.string().max(30000),
 });
-
-export const DEFAULT_ANNOUNCEMENT_SETTINGS = {
-  enabled: true,
-  badge: "TỰ ĐỘNG 24/7",
-  text: "Giao Key Tự Động 24/7 (< 1 Giây) · Nạp ví VietQR tự động & hỗ trợ dịch vụ kỹ thuật 08:00–23:00",
-  href: "/store",
-};
-
-export const DEFAULT_BANK_INFO_SETTINGS = {
-  enabled: false,
-  bank_code: "",
-  bank_name: "",
-  account_number: "",
-  account_holder: "",
-  qr_image_url: null,
-  note: "Chuyển khoản đúng nội dung để Admin xác nhận cộng tiền vào ví nhanh chóng.",
-};
-
-export const DEFAULT_GLOBAL_ANNOUNCEMENT_SETTINGS = {
-  enabled: false,
-  title: "Thông báo hằng ngày",
-  content_md:
-    "- Khung giờ trực duyệt đơn & nạp ví VietQR: **08:00 – 23:00 (GMT+7)** hằng ngày.\n- Nạp ví mệnh giá chẵn **10.000 ₫, 20.000 ₫, 50.000 ₫...** kèm mã số đơn 9 chữ số tự động.\n- Cần hỗ trợ đơn hàng, mở **Chat hỗ trợ trực tiếp** gửi kèm chữ, số mã đơn và hình ảnh.",
-  level: "info" as const,
-  frequency: "daily" as const,
-  show_date_badge: true,
-  cta_label: "Khám phá Cửa hàng",
-  cta_href: "/store",
-};
 
 export const DEFAULT_FAQ_ITEMS: z.infer<typeof FaqItemSchema>[] = [
   {

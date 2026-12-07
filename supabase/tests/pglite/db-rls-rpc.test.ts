@@ -263,12 +263,28 @@ describe("HLoi Mods Database Schema, RLS, and 6 Atomic RPCs (PGlite)", () => {
     }
   });
 
-  it("enforces cross-user RLS isolation and denies product_keys & rate_limits & wallet_integrity to members/anon", async () => {
+  it("enforces cross-user RLS isolation, column-level 42501 locks on hwid_hash/raw_callback/raw_payload, and denies product_keys & rate_limits & wallet_integrity to members/anon", async () => {
     await expect(
       asRole(db, "authenticated", MEMBER_A_ID, () =>
-        db.query(`SELECT * FROM public.product_keys`)
+        db.query(`SELECT id, status FROM public.product_keys`)
       )
     ).resolves.toMatchObject({ rows: [] });
+
+    for (const forbiddenColSql of [
+      `SELECT hwid_hash FROM public.product_keys`,
+      `SELECT raw_callback FROM public.deposits`,
+      `SELECT raw_payload FROM public.unmatched_bank_transfers`,
+    ]) {
+      let colErrCode: string | undefined;
+      try {
+        await asRole(db, "authenticated", MEMBER_A_ID, () =>
+          db.query(forbiddenColSql)
+        );
+      } catch (err) {
+        colErrCode = (err as { code?: string }).code;
+      }
+      expect(colErrCode, `Expected 42501 for: ${forbiddenColSql}`).toBe("42501");
+    }
 
     await expect(
       asRole(db, "anon", null, () =>
@@ -353,7 +369,7 @@ describe("HLoi Mods Database Schema, RLS, and 6 Atomic RPCs (PGlite)", () => {
 
   it("prevents member B from reading member A deposits/wallet_transactions", async () => {
     const depRes = await asRole(db, "authenticated", MEMBER_B_ID, () =>
-      db.query(`SELECT * FROM public.deposits`)
+      db.query(`SELECT id, status FROM public.deposits`)
     );
     expect(depRes.rows).toHaveLength(0);
 
@@ -571,7 +587,7 @@ describe("HLoi Mods Database Schema, RLS, and 6 Atomic RPCs (PGlite)", () => {
       db,
       "authenticated",
       STAFF_MUSIC_ID,
-      () => db.query(`SELECT * FROM public.deposits`)
+      () => db.query(`SELECT id, status FROM public.deposits`)
     );
     expect(musicDeposits.rows).toHaveLength(0);
 
@@ -593,7 +609,7 @@ describe("HLoi Mods Database Schema, RLS, and 6 Atomic RPCs (PGlite)", () => {
       db,
       "authenticated",
       STAFF_ORDERS_ID,
-      () => db.query(`SELECT * FROM public.deposits`)
+      () => db.query(`SELECT id, status FROM public.deposits`)
     );
     expect(ordersStaffDeposits.rows).toHaveLength(0);
 

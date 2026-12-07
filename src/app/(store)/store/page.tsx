@@ -1,6 +1,4 @@
-import { createClient } from "@supabase/supabase-js";
 import type { Metadata } from "next";
-import { cacheLife, cacheTag } from "next/cache";
 import { SearchX, Store } from "lucide-react";
 import { Suspense } from "react";
 import { connection } from "next/server";
@@ -10,7 +8,10 @@ import { ErrorState } from "@/components/shared/ErrorState";
 import { PaginationBar } from "@/components/shared/PaginationBar";
 import { ProductGridAnimated } from "@/components/store/ProductGridAnimated";
 import { StoreFilterBar } from "@/components/store/StoreFilterBar";
-import { getFilteredStoreCatalog } from "@/lib/catalog/store-catalog";
+import {
+  getFilteredStoreCatalog,
+  getPublicCategories,
+} from "@/lib/catalog/store-catalog";
 import {
   buildAbsoluteUrlForBase,
   buildPublicSubpageMetadata,
@@ -18,41 +19,12 @@ import {
   serializeJsonLd,
 } from "@/lib/seo/site-url";
 import { getSiteSettings } from "@/lib/settings/site-settings";
-import type { Database } from "@/lib/supabase/types";
-import { getPublicSupabaseEnv } from "@/lib/supabase/url";
-import { resolveEffectiveUnitPriceClient } from "@/lib/utils/credential-format";
+import {
+  parseVolumeTiers,
+  resolveEffectiveUnitPriceClient,
+} from "@/lib/utils/credential-format";
 import { DEFAULT_PAGE_SIZE } from "@/lib/utils/pagination";
-
-interface PublicCategoryMeta {
-  id: string;
-  name: string;
-  slug: string;
-  description: string | null;
-}
-
-async function getPublicCategories(): Promise<PublicCategoryMeta[]> {
-  "use cache";
-  cacheLife("minutes");
-  cacheTag("catalog");
-
-  const env = getPublicSupabaseEnv();
-  if (!env) return [];
-
-  try {
-    const supabase = createClient<Database>(env.url, env.anonKey, {
-      auth: { autoRefreshToken: false, persistSession: false },
-    });
-    const { data, error } = await supabase
-      .from("categories")
-      .select("id, name, slug, description")
-      .eq("is_visible", true)
-      .order("sort_order", { ascending: true });
-    if (error || !Array.isArray(data)) return [];
-    return data;
-  } catch {
-    return [];
-  }
-}
+import { isSafeProductImageUrl } from "@/lib/utils/product-media";
 
 type RawSearchParams = Record<string, string | string[] | undefined>;
 
@@ -284,6 +256,17 @@ async function StoreCatalogContent({
             ? 0
             : resolveEffectiveUnitPriceClient(product, 1).unitPrice;
           const inStock = Boolean(product.in_stock);
+          const tiers = !isFree ? parseVolumeTiers(product.volume_tiers) : [];
+          const tierPrices = tiers.map((t) => Math.min(effective, t.unit_price));
+          const rawThumb = product.thumbnail_url?.trim() ?? "";
+          const safeImageUrl = isSafeProductImageUrl(rawThumb)
+            ? rawThumb.startsWith("/")
+              ? buildAbsoluteUrlForBase(baseUrl, rawThumb)
+              : rawThumb
+            : null;
+          const availabilityUrl = inStock
+            ? "https://schema.org/InStock"
+            : "https://schema.org/OutOfStock";
 
           return {
             "@type": "ListItem",
@@ -296,14 +279,23 @@ async function StoreCatalogContent({
                 baseUrl,
                 `/store/${encodeURIComponent(product.slug)}`
               ),
-              offers: {
-                "@type": "Offer",
-                priceCurrency: "VND",
-                price: effective,
-                availability: inStock
-                  ? "https://schema.org/InStock"
-                  : "https://schema.org/OutOfStock",
-              },
+              ...(safeImageUrl ? { image: safeImageUrl } : {}),
+              offers:
+                tiers.length > 0
+                  ? {
+                      "@type": "AggregateOffer",
+                      priceCurrency: "VND",
+                      lowPrice: Math.min(effective, ...tierPrices),
+                      highPrice: Math.max(effective, ...tierPrices),
+                      offerCount: 1 + tiers.length,
+                      availability: availabilityUrl,
+                    }
+                  : {
+                      "@type": "Offer",
+                      priceCurrency: "VND",
+                      price: effective,
+                      availability: availabilityUrl,
+                    },
             },
           };
         }),

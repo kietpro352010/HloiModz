@@ -29,11 +29,15 @@ import {
   createManualDepositAction,
 } from "@/app/(member)/deposit/actions";
 import { WithdrawalTabSection } from "@/components/member/WithdrawalTabSection";
+import { TactileCopyIcon } from "@/components/motion/MotionPrimitives";
+import { dispatchToast } from "@/components/shared/ToastProvider";
+import { TransferProgressStepper } from "@/components/shared/TransferProgressStepper";
 import { downloadVietQrReceiptPng } from "@/components/store/vietqr-receipt-card";
 import {
   buildVietQrImageUrl,
   resolveVietQrBankId,
 } from "@/lib/payments/vietqr";
+import { DEFAULT_BANK_INFO_SETTINGS } from "@/lib/settings/defaults";
 import type {
   Deposit,
   DepositStatus,
@@ -45,10 +49,7 @@ import {
   MAX_PENDING_DEPOSITS_PER_USER,
   createDepositAmountSchema,
 } from "@/lib/validation/payment";
-import {
-  DEFAULT_BANK_INFO_SETTINGS,
-  type BankInfoSettings,
-} from "@/lib/validation/settings";
+import type { BankInfoSettings } from "@/lib/validation/settings";
 
 export interface DepositClientProps {
   initialBalance: number;
@@ -472,23 +473,31 @@ export function DepositClient({
     };
   }, []);
 
-  const copyValue = useCallback(async (text: string, key: string) => {
-    try {
-      await navigator.clipboard.writeText(text);
-      setCopiedKey(key);
-      if (copyTimerRef.current) {
-        clearTimeout(copyTimerRef.current);
+  const copyValue = useCallback(
+    async (text: string, key: string, toastTitle?: string) => {
+      try {
+        await navigator.clipboard.writeText(text);
+        setCopiedKey(key);
+        dispatchToast({
+          title: toastTitle || "Đã sao chép vào khay nhớ tạm!",
+          tone: "success",
+          durationMs: 2400,
+        });
+        if (copyTimerRef.current) {
+          clearTimeout(copyTimerRef.current);
+        }
+        copyTimerRef.current = setTimeout(() => {
+          setCopiedKey(null);
+        }, 2000);
+      } catch {
+        setStatusNotice({
+          type: "error",
+          text: "Trình duyệt không hỗ trợ sao chép tự động. Vui lòng chọn nội dung và sao chép thủ công.",
+        });
       }
-      copyTimerRef.current = setTimeout(() => {
-        setCopiedKey(null);
-      }, 2000);
-    } catch {
-      setStatusNotice({
-        type: "error",
-        text: "Trình duyệt không hỗ trợ sao chép tự động. Vui lòng chọn nội dung và sao chép thủ công.",
-      });
-    }
-  }, []);
+    },
+    []
+  );
 
   const activeDeposit = useMemo(
     () => deposits.find((d) => d.id === activeDepositId) ?? null,
@@ -814,6 +823,15 @@ export function DepositClient({
     resolvedBankInfo.bank_code,
     resolvedBankInfo.bank_name
   );
+  const cleanBankAccountNumber = resolvedBankInfo.account_number.replace(
+    /\s+/g,
+    ""
+  );
+  const depositProgressStep: 1 | 2 | 3 = !activeDeposit
+    ? 1
+    : activeDeposit.status === "paid" || Boolean(activeDeposit.user_confirmed_at)
+      ? 3
+      : 2;
 
   const activeDepositTransferCode = activeDeposit
     ? activeDeposit.transfer_note || activeDeposit.app_trans_id
@@ -1057,7 +1075,7 @@ export function DepositClient({
         <>
           <div className="grid gap-6 lg:grid-cols-12">
             {/* Left column: Bank Account & DB-First Deposit Creation Form */}
-            <section className="min-w-0 rounded-2xl border border-white/10 bg-[var(--bg-secondary)] p-4 sm:p-6 lg:col-span-6">
+            <section className="vault-card min-w-0 rounded-2xl border border-[var(--border-subtle,rgba(255,255,255,0.1))] bg-[var(--bg-secondary)] p-4 sm:p-6 lg:col-span-6">
               <div className="flex items-start justify-between gap-4 border-b border-white/10 pb-4">
                 <div className="min-w-0">
                   <p className="text-xs font-medium uppercase tracking-wider text-slate-400">
@@ -1189,25 +1207,33 @@ export function DepositClient({
                             </span>
                             <button
                               type="button"
+                              aria-label="Sao chép số tài khoản nhận"
                               onClick={() =>
                                 void copyValue(
-                                  resolvedBankInfo.account_number,
-                                  "bank-account-number"
+                                  cleanBankAccountNumber,
+                                  "bank-account-number",
+                                  `Đã chép số TK ${cleanBankAccountNumber}!`
                                 )
                               }
-                              className="inline-flex min-h-8 items-center gap-1 rounded-lg border border-white/10 bg-[var(--bg-secondary)] px-2.5 py-1 text-[11px] font-medium text-slate-200 transition hover:border-white/25"
+                              className="vault-surface inline-flex min-h-11 items-center gap-1.5 rounded-lg border border-white/10 bg-[var(--bg-secondary)] px-3 py-1.5 text-[11px] font-medium text-zinc-200 transition hover:border-white/25 hover:text-white sm:min-h-9"
                             >
-                              {copiedKey === "bank-account-number" ? (
-                                <>
-                                  <Check className="h-3 w-3 text-emerald-400" />
-                                  <span>Đã chép</span>
-                                </>
-                              ) : (
-                                <>
-                                  <Copy className="h-3 w-3" />
-                                  <span>Copy</span>
-                                </>
-                              )}
+                              <TactileCopyIcon
+                                copied={copiedKey === "bank-account-number"}
+                                idleIcon={
+                                  <Copy className="h-3 w-3" aria-hidden="true" />
+                                }
+                                copiedIcon={
+                                  <Check
+                                    className="h-3 w-3 text-emerald-400"
+                                    aria-hidden="true"
+                                  />
+                                }
+                              />
+                              <span>
+                                {copiedKey === "bank-account-number"
+                                  ? "Đã chép!"
+                                  : "Copy số TK"}
+                              </span>
                             </button>
                           </div>
                         </div>
@@ -1295,16 +1321,17 @@ export function DepositClient({
                             void copyValue(
                               pendingManualDeposit.transfer_note ||
                                 pendingManualDeposit.app_trans_id,
-                              `manual-note-banner-${pendingManualDeposit.id}`
+                              `manual-note-banner-${pendingManualDeposit.id}`,
+                              "Đã chép mã nội dung chuyển khoản!"
                             )
                           }
-                          className="inline-flex min-h-9 items-center gap-1 rounded-lg border border-amber-400/40 bg-amber-500/15 px-2.5 py-1 text-[11px] font-semibold text-amber-100 hover:bg-amber-500/25"
+                          className="inline-flex min-h-11 items-center gap-1.5 rounded-lg border border-amber-400/40 bg-amber-500/15 px-3 py-1.5 text-[11px] font-semibold text-amber-100 hover:bg-amber-500/25 sm:min-h-9"
                         >
                           {copiedKey ===
                           `manual-note-banner-${pendingManualDeposit.id}` ? (
                             <>
                               <Check className="h-3.5 w-3.5 text-emerald-400" />
-                              <span>Đã chép</span>
+                              <span>Đã chép!</span>
                             </>
                           ) : (
                             <>
@@ -1551,7 +1578,7 @@ export function DepositClient({
             {/* Right column: Active DB-Locked Deposit Order Panel */}
             <section
               ref={detailPanelRef}
-              className="min-w-0 rounded-2xl border border-white/10 bg-[var(--bg-secondary)] p-4 sm:p-6 lg:col-span-6"
+              className="vault-card min-w-0 rounded-2xl border border-[var(--border-subtle,rgba(255,255,255,0.1))] bg-[var(--bg-secondary)] p-4 sm:p-6 lg:col-span-6"
             >
               <div className="flex flex-wrap items-center justify-between gap-3 border-b border-white/10 pb-4">
                 <h2 className="text-base font-bold text-[var(--text-primary)]">
@@ -1568,6 +1595,13 @@ export function DepositClient({
                     {getDepositStatusLabel(activeDeposit, bankWebhookConfigured)}
                   </span>
                 )}
+              </div>
+
+              <div className="mt-4">
+                <TransferProgressStepper
+                  mode="deposit"
+                  currentStep={depositProgressStep}
+                />
               </div>
 
               {!activeDeposit ? (
@@ -1798,88 +1832,160 @@ export function DepositClient({
                         </div>
                       )}
 
-                      <div className="space-y-2.5 rounded-xl border border-amber-400/40 bg-[var(--bg-primary)] p-4">
+                      <div className="vault-surface space-y-3 rounded-xl border border-amber-400/40 bg-[var(--bg-primary)] p-4">
                         {(resolvedBankInfo.bank_name.trim() ||
-                          resolvedBankInfo.account_number.trim()) && (
-                          <div className="flex flex-wrap items-center justify-between gap-2 border-b border-white/[0.08] pb-2 text-xs">
-                            <span className="text-slate-400">
-                              Tài khoản nhận
-                            </span>
-                            <span className="font-mono font-semibold text-zinc-100">
-                              {resolvedBankInfo.bank_name ||
-                                detectedVietQrBankId}{" "}
-                              · {resolvedBankInfo.account_number}
-                            </span>
+                          cleanBankAccountNumber) && (
+                          <div className="flex flex-wrap items-center justify-between gap-2 border-b border-white/[0.08] pb-2.5 text-xs">
+                            <div className="min-w-0">
+                              <span className="block text-[11px] text-zinc-400">
+                                Số tài khoản nhận
+                              </span>
+                              <span className="mt-0.5 block font-mono text-sm font-bold text-zinc-100">
+                                {resolvedBankInfo.bank_name ||
+                                  detectedVietQrBankId}
+                                {cleanBankAccountNumber
+                                  ? ` · ${resolvedBankInfo.account_number.trim()}`
+                                  : ""}
+                              </span>
+                            </div>
+                            {cleanBankAccountNumber && (
+                              <button
+                                type="button"
+                                aria-label="Sao chép số tài khoản ngân hàng"
+                                onClick={() =>
+                                  void copyValue(
+                                    cleanBankAccountNumber,
+                                    `detail-account-${activeDeposit.id}`,
+                                    `Đã chép số TK ${cleanBankAccountNumber}!`
+                                  )
+                                }
+                                className="inline-flex min-h-11 shrink-0 items-center gap-1.5 rounded-lg border border-white/12 bg-[var(--bg-secondary)] px-3 py-1.5 text-[11px] font-semibold text-zinc-200 transition hover:border-white/25 hover:text-white sm:min-h-10"
+                              >
+                                <TactileCopyIcon
+                                  copied={
+                                    copiedKey ===
+                                    `detail-account-${activeDeposit.id}`
+                                  }
+                                  idleIcon={
+                                    <Copy
+                                      className="h-3.5 w-3.5"
+                                      aria-hidden="true"
+                                    />
+                                  }
+                                  copiedIcon={
+                                    <Check
+                                      className="h-3.5 w-3.5 text-emerald-400"
+                                      aria-hidden="true"
+                                    />
+                                  }
+                                />
+                                <span>
+                                  {copiedKey ===
+                                  `detail-account-${activeDeposit.id}`
+                                    ? "Đã chép!"
+                                    : "Copy số TK"}
+                                </span>
+                              </button>
+                            )}
                           </div>
                         )}
 
-                        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-white/[0.08] pb-2">
-                          <span className="text-xs text-slate-400">
-                            Số tiền chuyển chính xác
-                          </span>
-                          <div className="flex items-center gap-2">
-                            <span className="font-mono text-sm font-bold text-[var(--text-primary)] tabular-nums">
+                        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-white/[0.08] pb-2.5">
+                          <div className="min-w-0">
+                            <span className="block text-[11px] text-zinc-400">
+                              Số tiền chuyển chính xác
+                            </span>
+                            <span className="mt-0.5 block font-mono text-sm font-bold text-[var(--text-primary)] tabular-nums">
                               {activeDeposit.amount.toLocaleString("vi-VN")} ₫
+                            </span>
+                          </div>
+                          <button
+                            type="button"
+                            aria-label="Sao chép số tiền chuyển khoản"
+                            onClick={() =>
+                              void copyValue(
+                                String(activeDeposit.amount),
+                                `detail-amount-${activeDeposit.id}`,
+                                `Đã chép số tiền ${activeDeposit.amount.toLocaleString("vi-VN")} ₫!`
+                              )
+                            }
+                            className="inline-flex min-h-11 shrink-0 items-center gap-1.5 rounded-lg border border-white/12 bg-[var(--bg-secondary)] px-3 py-1.5 text-[11px] font-semibold text-zinc-200 transition hover:border-white/25 hover:text-white sm:min-h-10"
+                          >
+                            <TactileCopyIcon
+                              copied={
+                                copiedKey ===
+                                `detail-amount-${activeDeposit.id}`
+                              }
+                              idleIcon={
+                                <Copy
+                                  className="h-3.5 w-3.5"
+                                  aria-hidden="true"
+                                />
+                              }
+                              copiedIcon={
+                                <Check
+                                  className="h-3.5 w-3.5 text-emerald-400"
+                                  aria-hidden="true"
+                                />
+                              }
+                            />
+                            <span>
+                              {copiedKey === `detail-amount-${activeDeposit.id}`
+                                ? "Đã chép!"
+                                : "Copy số tiền"}
+                            </span>
+                          </button>
+                        </div>
+
+                        <div className="space-y-1.5">
+                          <p className="text-xs font-medium text-amber-200">
+                            Nội dung chuyển khoản bắt buộc (mã HLM + 9 chữ số)
+                          </p>
+                          <div className="flex flex-wrap items-center justify-between gap-2">
+                            <span className="font-mono text-lg font-bold tracking-wider text-amber-300">
+                              {activeDepositTransferCode}
                             </span>
                             <button
                               type="button"
+                              aria-label="Sao chép nội dung chuyển khoản"
                               onClick={() =>
                                 void copyValue(
-                                  String(activeDeposit.amount),
-                                  `detail-amount-${activeDeposit.id}`
+                                  activeDepositTransferCode ??
+                                    activeDeposit.app_trans_id,
+                                  `detail-transfer-${activeDeposit.id}`,
+                                  `Đã chép mã nội dung ${activeDepositTransferCode ?? activeDeposit.app_trans_id}!`
                                 )
                               }
-                              className="inline-flex min-h-8 items-center gap-1 rounded-lg border border-white/10 bg-[var(--bg-secondary)] px-2.5 py-1 text-[11px] font-medium text-slate-200 hover:border-white/25"
+                              className="inline-flex min-h-11 shrink-0 items-center gap-1.5 rounded-xl border border-amber-400/40 bg-amber-500/15 px-3.5 py-1.5 text-xs font-semibold text-amber-100 transition hover:bg-amber-500/25 sm:min-h-10"
                             >
-                              {copiedKey ===
-                              `detail-amount-${activeDeposit.id}` ? (
-                                <>
-                                  <Check className="h-3 w-3 text-emerald-400" />
-                                  <span>Đã chép</span>
-                                </>
-                              ) : (
-                                <>
-                                  <Copy className="h-3 w-3" />
-                                  <span>Copy</span>
-                                </>
-                              )}
+                              <TactileCopyIcon
+                                copied={
+                                  copiedKey ===
+                                  `detail-transfer-${activeDeposit.id}`
+                                }
+                                idleIcon={
+                                  <Copy
+                                    className="h-3.5 w-3.5"
+                                    aria-hidden="true"
+                                  />
+                                }
+                                copiedIcon={
+                                  <Check
+                                    className="h-3.5 w-3.5 text-emerald-400"
+                                    aria-hidden="true"
+                                  />
+                                }
+                              />
+                              <span>
+                                {copiedKey ===
+                                `detail-transfer-${activeDeposit.id}`
+                                  ? "Đã chép!"
+                                  : "Copy nội dung"}
+                              </span>
                             </button>
                           </div>
                         </div>
-
-                        <p className="text-xs font-medium text-amber-200">
-                          Nội dung chuyển khoản bắt buộc (mã HLM + 9 chữ số)
-                        </p>
-                        <div className="flex flex-wrap items-center justify-between gap-2">
-                          <span className="font-mono text-lg font-bold tracking-wider text-amber-300">
-                            {activeDepositTransferCode}
-                          </span>
-                          <button
-                            type="button"
-                            onClick={() =>
-                              void copyValue(
-                                activeDepositTransferCode ??
-                                  activeDeposit.app_trans_id,
-                                `detail-transfer-${activeDeposit.id}`
-                              )
-                            }
-                            className="inline-flex min-h-10 items-center gap-1.5 rounded-xl border border-amber-400/40 bg-amber-500/15 px-3.5 py-1.5 text-xs font-semibold text-amber-100 transition hover:bg-amber-500/25"
-                          >
-                            {copiedKey ===
-                            `detail-transfer-${activeDeposit.id}` ? (
-                              <>
-                                <Check className="h-3.5 w-3.5 text-emerald-400" />
-                                <span>Đã chép</span>
-                              </>
-                            ) : (
-                              <>
-                                <Copy className="h-3.5 w-3.5" />
-                                <span>Copy nội dung</span>
-                              </>
-                            )}
-                          </button>
-                        </div>
-                        <p className="text-[11px] text-slate-400">
+                        <p className="text-[11px] text-zinc-400">
                           Giữ nguyên chính xác mã nội dung trên khi chuyển khoản để
                           hệ thống đối soát đúng đơn nạp ví của bạn.
                         </p>
@@ -2219,18 +2325,26 @@ export function DepositClient({
                 <div className="mt-4 hidden overflow-x-auto md:block">
                   <table className="w-full border-collapse text-left text-sm">
                     <thead>
-                      <tr className="border-b border-white/10 text-xs uppercase text-slate-400">
-                        <th className="py-2.5 pr-4 font-medium">Kênh nạp</th>
-                        <th className="py-2.5 pr-4 font-medium">
+                      <tr className="border-b border-white/10 text-xs uppercase text-zinc-400">
+                        <th scope="col" className="py-2.5 pr-4 font-medium">
+                          Kênh nạp
+                        </th>
+                        <th scope="col" className="py-2.5 pr-4 font-medium">
                           Mã chuyển khoản / Mã đơn
                         </th>
-                        <th className="py-2.5 pr-4 font-medium">Số tiền</th>
-                        <th className="py-2.5 pr-4 font-medium">Trạng thái</th>
-                        <th className="py-2.5 pr-4 font-medium">
+                        <th scope="col" className="py-2.5 pr-4 font-medium">
+                          Số tiền
+                        </th>
+                        <th scope="col" className="py-2.5 pr-4 font-medium">
+                          Trạng thái
+                        </th>
+                        <th scope="col" className="py-2.5 pr-4 font-medium">
                           Ghi chú / Phản hồi
                         </th>
-                        <th className="py-2.5 pr-4 font-medium">Thời gian</th>
-                        <th className="py-2.5 text-right font-medium">
+                        <th scope="col" className="py-2.5 pr-4 font-medium">
+                          Thời gian
+                        </th>
+                        <th scope="col" className="py-2.5 text-right font-medium">
                           Thao tác
                         </th>
                       </tr>
@@ -2301,7 +2415,7 @@ export function DepositClient({
                                 {dep.user_note}
                               </span>
                             ) : (
-                              <span className="text-slate-500">—</span>
+                              <span className="text-zinc-400">—</span>
                             )}
                           </td>
                           <td className="py-3 pr-4 text-xs text-slate-400">

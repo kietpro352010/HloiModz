@@ -285,10 +285,13 @@ export function CouponsAdminClient({
               <input
                 type="search"
                 suppressHydrationWarning
+                autoCorrect="off"
+                autoCapitalize="none"
+                spellCheck={false}
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
                 placeholder="Tìm theo mã hoặc mô tả..."
-                className="w-full rounded-xl border border-white/10 bg-[#09090B] py-2 pr-3.5 pl-8 text-xs text-[#FAFAFA] placeholder:text-slate-500"
+                className="w-full rounded-xl border border-white/10 bg-[#09090B] py-2 pr-3.5 pl-8 text-xs text-[#FAFAFA] placeholder:text-zinc-500"
               />
             </div>
             <button
@@ -405,13 +408,13 @@ export function CouponsAdminClient({
             <div className="hidden overflow-x-auto md:block">
             <table className="w-full border-collapse text-left text-xs">
               <thead>
-                <tr className="border-b border-white/10 uppercase text-slate-400">
-                  <th className="py-2.5 pr-4 font-medium">Mã / Mô tả</th>
-                  <th className="py-2.5 pr-4 font-medium">Mức giảm</th>
-                  <th className="py-2.5 pr-4 font-medium">Phạm vi</th>
-                  <th className="py-2.5 pr-4 font-medium">Lượt dùng</th>
-                  <th className="py-2.5 pr-4 font-medium">Trạng thái</th>
-                  <th className="py-2.5 text-right font-medium">Thao tác</th>
+                <tr className="border-b border-white/10 uppercase text-zinc-400">
+                  <th scope="col" className="py-2.5 pr-4 font-medium">Mã / Mô tả</th>
+                  <th scope="col" className="py-2.5 pr-4 font-medium">Mức giảm</th>
+                  <th scope="col" className="py-2.5 pr-4 font-medium">Phạm vi</th>
+                  <th scope="col" className="py-2.5 pr-4 font-medium">Lượt dùng</th>
+                  <th scope="col" className="py-2.5 pr-4 font-medium">Trạng thái</th>
+                  <th scope="col" className="py-2.5 text-right font-medium">Thao tác</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-white/5">
@@ -453,7 +456,7 @@ export function CouponsAdminClient({
                       <td className="py-3 pr-4 text-slate-300">{scopeName}</td>
                       <td className="py-3 pr-4 font-mono text-slate-300 tabular-nums">
                         {c.used_count} / {c.max_uses ?? "∞"}
-                        <p className="text-[11px] text-slate-500">
+                        <p className="text-[11px] text-zinc-400">
                           {c.max_uses_per_user}/người
                         </p>
                       </td>
@@ -544,6 +547,9 @@ export function CouponsAdminClient({
                     required
                     minLength={3}
                     maxLength={40}
+                    autoCorrect="off"
+                    autoCapitalize="none"
+                    spellCheck={false}
                     value={form.code}
                     onChange={(e) =>
                       setForm((p) => ({

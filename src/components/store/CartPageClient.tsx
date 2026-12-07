@@ -1,6 +1,11 @@
 "use client";
 
-import { useShouldReduceMotion } from "@animate-ui/react/utils/motion";
+import { AutoHeight } from "@animate-ui/react/primitives/effects/auto-height";
+import { SlidingNumber } from "@animate-ui/react/primitives/texts/sliding-number";
+import {
+  motionTokens,
+  useShouldReduceMotion,
+} from "@animate-ui/react/utils/motion";
 import {
   AlertCircle,
   ArrowLeft,
@@ -27,6 +32,7 @@ import {
   Wrench,
 } from "lucide-react";
 import { AnimatePresence, motion } from "motion/react";
+import dynamic from "next/dynamic";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
@@ -46,10 +52,11 @@ import {
   previewCartCouponAction,
   syncCartProductsAction,
 } from "@/app/(store)/cart/actions";
-import { InlineQuickAuth } from "@/components/auth/InlineQuickAuth";
-import { ConfettiBurst } from "@/components/motion/ConfettiBurst";
-import { MOTION_SPRINGS } from "@/components/motion/MotionPrimitives";
-import { DirectQrCheckoutBox } from "@/components/store/DirectQrCheckoutBox";
+import {
+  MOTION_SPRINGS,
+  TactileCopyIcon,
+} from "@/components/motion/MotionPrimitives";
+import { dispatchToast } from "@/components/shared/ToastProvider";
 import {
   clearCart,
   getCartItemMaxQuantity,
@@ -77,6 +84,26 @@ export interface CartPageClientProps {
   initialBalance: number;
   initialPublicCoupons: PublicHintCoupon[];
 }
+
+const LazyInlineQuickAuth = dynamic(
+  () =>
+    import("@/components/auth/InlineQuickAuth").then((m) => m.InlineQuickAuth),
+  { ssr: false }
+);
+
+const LazyDirectQrCheckoutBox = dynamic(
+  () =>
+    import("@/components/store/DirectQrCheckoutBox").then(
+      (m) => m.DirectQrCheckoutBox
+    ),
+  { ssr: false }
+);
+
+const LazyConfettiBurst = dynamic(
+  () =>
+    import("@/components/motion/ConfettiBurst").then((m) => m.ConfettiBurst),
+  { ssr: false }
+);
 
 const CART_SERVICE_DRAFT_KEY = "hloi_cart_service_draft_v1";
 const CART_SERVICE_DRAFT_TTL_MS = 30 * 60 * 1000;
@@ -171,11 +198,13 @@ export function CartPageClient({
   const shouldReduceMotion = useShouldReduceMotion();
   const formIdPrefix = useId();
   const couponInputId = `${formIdPrefix}-cart-coupon`;
+  const couponMsgId = `${formIdPrefix}-cart-coupon-msg`;
   const isCartHydrated = useCartHydrated();
   const items = useCartItems();
   const [revealedServiceFields, setRevealedServiceFields] = useState<
     Record<string, boolean>
   >({});
+  const [showValidationErrors, setShowValidationErrors] = useState(false);
   const [liveAuth, setLiveAuth] = useState(initialAuthenticated);
   const [liveBalance, setLiveBalance] = useState(initialBalance);
   const [publicCoupons, setPublicCoupons] = useState(initialPublicCoupons);
@@ -520,6 +549,7 @@ export function CartPageClient({
       return;
     }
     if (missingRequiredService) {
+      setShowValidationErrors(true);
       setErrorMsg(
         "Vui lòng điền đầy đủ thông tin bắt buộc (*) cho các dịch vụ trong giỏ."
       );
@@ -607,6 +637,10 @@ export function CartPageClient({
     try {
       await navigator.clipboard.writeText(text);
       setCopiedToken(tokenKey);
+      dispatchToast({
+        title: "Đã sao chép vào bộ nhớ tạm",
+        tone: "success",
+      });
       window.setTimeout(() => setCopiedToken(null), 1600);
     } catch {
       // Ignore clipboard failures
@@ -616,7 +650,7 @@ export function CartPageClient({
   if (checkoutSuccess) {
     return (
       <>
-        <ConfettiBurst trigger={celebrateTrigger} />
+        <LazyConfettiBurst trigger={celebrateTrigger} />
         <div className="vault-card mx-auto max-w-3xl space-y-6 rounded-2xl border border-emerald-500/30 bg-[var(--bg-secondary)] p-6 sm:p-8">
           <div className="flex items-start gap-3">
             <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border border-emerald-400/40 bg-emerald-500/15 text-emerald-300">
@@ -734,19 +768,20 @@ export function CartPageClient({
                             <button
                               type="button"
                               onClick={() => void copyText(tokenId, keyVal)}
-                              className="inline-flex min-h-8 shrink-0 items-center gap-1 rounded bg-emerald-500/20 px-2.5 py-1 text-[11px] font-semibold text-emerald-200 hover:bg-emerald-500/30"
+                              className="inline-flex min-h-9 shrink-0 items-center gap-1.5 rounded bg-emerald-500/20 px-2.5 py-1 text-[11px] font-semibold text-emerald-200 transition hover:bg-emerald-500/30 active:scale-[0.97]"
                             >
-                              {copiedToken === tokenId ? (
-                                <>
-                                  <Check className="h-3 w-3" aria-hidden="true" />
-                                  <span>Đã chép</span>
-                                </>
-                              ) : (
-                                <>
+                              <TactileCopyIcon
+                                copied={copiedToken === tokenId}
+                                idleIcon={
                                   <Copy className="h-3 w-3" aria-hidden="true" />
-                                  <span>Sao chép</span>
-                                </>
-                              )}
+                                }
+                                copiedIcon={
+                                  <Check className="h-3 w-3" aria-hidden="true" />
+                                }
+                              />
+                              <span>
+                                {copiedToken === tokenId ? "Đã chép" : "Sao chép"}
+                              </span>
                             </button>
                           </div>
                         );
@@ -764,19 +799,22 @@ export function CartPageClient({
                             onClick={() =>
                               void copyText(`${ord.orderId}-note`, deliveryNote)
                             }
-                            className="inline-flex min-h-8 shrink-0 items-center gap-1 rounded bg-emerald-500/20 px-2.5 py-1 text-[11px] font-semibold text-emerald-200 hover:bg-emerald-500/30"
+                            className="inline-flex min-h-9 shrink-0 items-center gap-1.5 rounded bg-emerald-500/20 px-2.5 py-1 text-[11px] font-semibold text-emerald-200 transition hover:bg-emerald-500/30 active:scale-[0.97]"
                           >
-                            {copiedToken === `${ord.orderId}-note` ? (
-                              <>
-                                <Check className="h-3 w-3" aria-hidden="true" />
-                                <span>Đã chép</span>
-                              </>
-                            ) : (
-                              <>
+                            <TactileCopyIcon
+                              copied={copiedToken === `${ord.orderId}-note`}
+                              idleIcon={
                                 <Copy className="h-3 w-3" aria-hidden="true" />
-                                <span>Sao chép</span>
-                              </>
-                            )}
+                              }
+                              copiedIcon={
+                                <Check className="h-3 w-3" aria-hidden="true" />
+                              }
+                            />
+                            <span>
+                              {copiedToken === `${ord.orderId}-note`
+                                ? "Đã chép"
+                                : "Sao chép"}
+                            </span>
                           </button>
                         </div>
                       )}
@@ -1010,9 +1048,14 @@ export function CartPageClient({
                     exit={
                       shouldReduceMotion
                         ? { opacity: 0 }
-                        : { opacity: 0, scale: 0.98, y: -6 }
+                        : {
+                            opacity: 0,
+                            scale: 0.98,
+                            y: -6,
+                            transition: motionTokens.transition.dismiss,
+                          }
                     }
-                    transition={MOTION_SPRINGS.pop}
+                    transition={MOTION_SPRINGS.reflow}
                     className={`vault-card space-y-3 rounded-2xl border p-4 sm:p-5 ${
                       isItemUnavailable
                         ? "border-rose-500/35 bg-rose-500/5"
@@ -1109,7 +1152,7 @@ export function CartPageClient({
                           disabled={isPending || item.quantity <= 1}
                           onClick={() => handleQtyStep(item.quantity - 1)}
                           aria-label={`Giảm số lượng ${item.name}`}
-                          className="inline-flex h-9 w-9 items-center justify-center rounded-lg text-zinc-300 hover:bg-white/10 disabled:opacity-40"
+                          className="inline-flex h-11 w-11 items-center justify-center rounded-lg text-zinc-300 transition hover:bg-white/10 active:scale-[0.97] disabled:opacity-40 sm:h-9 sm:w-9"
                         >
                           <Minus className="h-3.5 w-3.5" aria-hidden="true" />
                         </button>
@@ -1123,7 +1166,7 @@ export function CartPageClient({
                           }
                           onClick={() => handleQtyStep(item.quantity + 1)}
                           aria-label={`Tăng số lượng ${item.name}`}
-                          className="inline-flex h-9 w-9 items-center justify-center rounded-lg text-zinc-300 hover:bg-white/10 disabled:opacity-40"
+                          className="inline-flex h-11 w-11 items-center justify-center rounded-lg text-zinc-300 transition hover:bg-white/10 active:scale-[0.97] disabled:opacity-40 sm:h-9 sm:w-9"
                         >
                           <Plus className="h-3.5 w-3.5" aria-hidden="true" />
                         </button>
@@ -1139,7 +1182,7 @@ export function CartPageClient({
                           disabled={isPending}
                           onClick={handleRemove}
                           aria-label={`Xóa ${item.name} khỏi giỏ`}
-                          className="inline-flex h-9 w-9 items-center justify-center rounded-lg border border-white/10 text-zinc-400 hover:border-rose-400/50 hover:text-rose-300"
+                          className="inline-flex h-11 w-11 items-center justify-center rounded-lg border border-white/10 text-zinc-400 transition hover:border-rose-400/50 hover:text-rose-300 active:scale-[0.97] sm:h-9 sm:w-9"
                         >
                           <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
                         </button>
@@ -1157,6 +1200,7 @@ export function CartPageClient({
                         <div className="grid gap-2 sm:grid-cols-2">
                           {item.serviceFields.map((field) => {
                             const fieldInputId = `${formIdPrefix}-sf-${item.productId}-${field.id}`;
+                            const fieldErrorId = `${formIdPrefix}-sf-err-${item.productId}-${field.id}`;
                             const revealKey = `${item.productId}:${field.id}`;
                             const isSensitive = isSensitiveServiceField(
                               field.id,
@@ -1165,6 +1209,12 @@ export function CartPageClient({
                             const isRevealed = Boolean(
                               revealedServiceFields[revealKey]
                             );
+                            const fieldVal = item.serviceInputs[field.id] ?? "";
+                            const isFieldInvalid =
+                              showValidationErrors &&
+                              item.isAvailable !== false &&
+                              field.required !== false &&
+                              !fieldVal.trim();
                             return (
                               <div key={field.id}>
                                 <label
@@ -1192,7 +1242,11 @@ export function CartPageClient({
                                     autoCorrect="off"
                                     autoCapitalize="none"
                                     spellCheck={false}
-                                    value={item.serviceInputs[field.id] ?? ""}
+                                    aria-invalid={isFieldInvalid || undefined}
+                                    aria-describedby={
+                                      isFieldInvalid ? fieldErrorId : undefined
+                                    }
+                                    value={fieldVal}
                                     onChange={(e) =>
                                       updateCartItem(item.productId, {
                                         serviceInputs: {
@@ -1204,9 +1258,11 @@ export function CartPageClient({
                                     placeholder={
                                       field.placeholder || field.label
                                     }
-                                    className={`w-full rounded-lg border border-white/10 bg-[var(--bg-primary)] py-2 pl-2.5 text-xs text-white placeholder:text-zinc-500 ${
-                                      isSensitive ? "pr-9" : "pr-2.5"
-                                    }`}
+                                    className={`w-full rounded-lg border bg-[var(--bg-primary)] py-2.5 pl-2.5 text-xs text-white placeholder:text-zinc-500 ${
+                                      isFieldInvalid
+                                        ? "border-rose-500/60"
+                                        : "border-white/10"
+                                    } ${isSensitive ? "pr-11" : "pr-2.5"}`}
                                   />
                                   {isSensitive && (
                                     <button
@@ -1223,7 +1279,7 @@ export function CartPageClient({
                                           [revealKey]: !prev[revealKey],
                                         }))
                                       }
-                                      className="absolute right-1 inline-flex h-7 w-7 items-center justify-center rounded-md text-zinc-400 transition-colors hover:bg-white/10 hover:text-white"
+                                      className="absolute right-0.5 inline-flex h-10 w-10 items-center justify-center rounded-md text-zinc-400 transition-colors hover:bg-white/10 hover:text-white sm:h-7 sm:w-7"
                                     >
                                       {isRevealed ? (
                                         <EyeOff
@@ -1239,6 +1295,14 @@ export function CartPageClient({
                                     </button>
                                   )}
                                 </div>
+                                {isFieldInvalid && (
+                                  <p
+                                    id={fieldErrorId}
+                                    className="mt-1 text-[11px] text-rose-300"
+                                  >
+                                    Vui lòng nhập {field.label.toLowerCase()}.
+                                  </p>
+                                )}
                               </div>
                             );
                           })}
@@ -1330,11 +1394,18 @@ export function CartPageClient({
                     type="text"
                     value={couponInput}
                     maxLength={40}
+                    autoComplete="off"
+                    autoCorrect="off"
+                    autoCapitalize="none"
+                    spellCheck={false}
+                    aria-invalid={couponMsg?.type === "error" || undefined}
+                    aria-describedby={couponMsg ? couponMsgId : undefined}
                     onChange={(e) =>
                       setCouponInput(e.target.value.toUpperCase())
                     }
                     onKeyDown={(e) => {
                       if (e.key === "Enter") {
+                        if (e.nativeEvent.isComposing || e.keyCode === 229) return;
                         e.preventDefault();
                         if (
                           !isPending &&
@@ -1346,13 +1417,17 @@ export function CartPageClient({
                       }
                     }}
                     placeholder="Nhập mã giảm giá..."
-                    className="min-w-0 flex-1 rounded-xl border border-white/10 bg-[var(--bg-secondary)] px-3 py-2 font-mono text-xs uppercase text-white placeholder:normal-case placeholder:text-zinc-500"
+                    className={`min-w-0 flex-1 rounded-xl border bg-[var(--bg-secondary)] px-3 py-2 font-mono text-xs uppercase text-white placeholder:normal-case placeholder:text-zinc-500 ${
+                      couponMsg?.type === "error"
+                        ? "border-rose-500/60"
+                        : "border-white/10"
+                    }`}
                   />
                   <button
                     type="button"
                     disabled={couponLoading || !couponInput.trim()}
                     onClick={() => void applyCoupon(couponInput)}
-                    className="inline-flex h-9 shrink-0 whitespace-nowrap items-center justify-center rounded-xl border border-white/15 bg-[var(--bg-secondary)] px-3.5 text-xs font-semibold text-zinc-200 hover:border-[var(--accent-primary)]/50 hover:text-white disabled:opacity-50"
+                    className="inline-flex min-h-11 shrink-0 whitespace-nowrap items-center justify-center rounded-xl border border-white/15 bg-[var(--bg-secondary)] px-3.5 text-xs font-semibold text-zinc-200 transition hover:border-[var(--accent-primary)]/50 hover:text-white active:scale-[0.97] disabled:opacity-50 sm:min-h-9"
                   >
                     {couponLoading ? (
                       <Loader2
@@ -1365,17 +1440,23 @@ export function CartPageClient({
                   </button>
                 </div>
 
-                {couponMsg && (
-                  <p
-                    className={`text-[11px] ${
-                      couponMsg.type === "success"
-                        ? "text-emerald-300"
-                        : "text-rose-300"
-                    }`}
-                  >
-                    {couponMsg.text}
-                  </p>
-                )}
+                <AutoHeight
+                  deps={[couponMsg?.text ?? ""]}
+                  transition={motionTokens.spring.height}
+                >
+                  {couponMsg && (
+                    <p
+                      id={couponMsgId}
+                      className={`pt-1 text-[11px] ${
+                        couponMsg.type === "success"
+                          ? "text-emerald-300"
+                          : "text-rose-300"
+                      }`}
+                    >
+                      {couponMsg.text}
+                    </p>
+                  )}
+                </AutoHeight>
               </div>
 
               <div className="vault-surface space-y-2 rounded-xl border border-white/10 bg-[var(--bg-primary)] p-3.5 text-xs">
@@ -1399,8 +1480,18 @@ export function CartPageClient({
                   <span className="font-semibold text-zinc-200">
                     Tổng thanh toán
                   </span>
-                  <span className="font-mono text-lg font-bold text-white tabular-nums">
-                    {totalAmount.toLocaleString("vi-VN")} ₫
+                  <span className="inline-flex items-baseline font-mono text-lg font-bold text-white tabular-nums">
+                    {shouldReduceMotion ? (
+                      totalAmount.toLocaleString("vi-VN")
+                    ) : (
+                      <SlidingNumber
+                        number={totalAmount}
+                        thousandSeparator="."
+                        transition={motionTokens.spring.number}
+                        initiallyStable
+                      />
+                    )}
+                    <span>&nbsp;₫</span>
                   </span>
                 </div>
                 {liveAuth && (
@@ -1438,24 +1529,28 @@ export function CartPageClient({
                 </div>
               )}
 
-              {!liveAuth ? (
-                <InlineQuickAuth onAuthenticated={handleAuthenticated} />
-              ) : (
-                insufficientBalance && (
-                  <div className="space-y-3">
-                    <div className="rounded-xl border border-amber-500/30 bg-amber-500/10 p-3.5 text-xs">
-                      <p className="font-semibold text-amber-200">
-                        Số dư ví chưa đủ — còn thiếu{" "}
-                        <span className="font-mono tabular-nums">
-                          {shortfallAbs.toLocaleString("vi-VN")} ₫
-                        </span>
-                      </p>
-                      <p className="mt-0.5 text-[11px] leading-relaxed text-amber-100/85">
-                        Quét mã VietQR nạp bù ngay bên dưới để hệ thống tự chốt giỏ hàng &amp; hiển thị Key tại chỗ.
-                      </p>
-                    </div>
+              <AutoHeight
+                deps={[liveAuth, insufficientBalance, shortfallAbs]}
+                transition={motionTokens.spring.height}
+              >
+                {!liveAuth ? (
+                  <LazyInlineQuickAuth onAuthenticated={handleAuthenticated} />
+                ) : (
+                  insufficientBalance && (
+                    <div className="space-y-3">
+                      <div className="rounded-xl border border-amber-500/30 bg-amber-500/10 p-3.5 text-xs">
+                        <p className="font-semibold text-amber-200">
+                          Số dư ví chưa đủ — còn thiếu{" "}
+                          <span className="font-mono tabular-nums">
+                            {shortfallAbs.toLocaleString("vi-VN")} ₫
+                          </span>
+                        </p>
+                        <p className="mt-0.5 text-[11px] leading-relaxed text-amber-100/85">
+                          Quét mã VietQR nạp bù ngay bên dưới để hệ thống tự chốt giỏ hàng &amp; hiển thị Key tại chỗ.
+                        </p>
+                      </div>
 
-                    <DirectQrCheckoutBox
+                      <LazyDirectQrCheckoutBox
                       shortfallAmount={shortfallAbs}
                       requiredTotal={totalAmount}
                       checkoutIntent={cartCheckoutIntent}
@@ -1526,10 +1621,11 @@ export function CartPageClient({
                       <span>
                         Mở trang Ví nạp {roundedDepositAmount.toLocaleString("vi-VN")} ₫
                       </span>
-                    </Link>
-                  </div>
-                )
-              )}
+                      </Link>
+                    </div>
+                  )
+                )}
+              </AutoHeight>
 
               {errorMsg && (
                 <div

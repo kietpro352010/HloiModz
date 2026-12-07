@@ -126,6 +126,7 @@ export async function finalizeCheckoutSideEffects(
   safeRevalidatePath("/store");
   safeRevalidatePath("/transactions");
   safeRevalidatePath("/deposit");
+  safeRevalidatePath("/account");
   safeRevalidatePath("/admin");
   safeRevalidatePath("/admin/orders");
 

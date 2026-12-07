@@ -21,7 +21,6 @@ import Image from "next/image";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useState, useTransition } from "react";
-import { createClient as createSupabaseJsClient } from "@supabase/supabase-js";
 import {
   saveGeneralSettingsAction,
   savePrivateAlertSettingsAction,
@@ -36,6 +35,7 @@ import {
   resolveVietQrBankId,
 } from "@/lib/payments/vietqr";
 import type { PrivateAlertSettings } from "@/lib/supabase/types";
+import { uploadFileViaSignedToken } from "@/lib/supabase/browser-signed-upload";
 import { getPublicSupabaseEnv } from "@/lib/supabase/url";
 import { optimizeImageForUpload } from "@/lib/utils/client-image";
 import { isSafePublicMediaUrl } from "@/lib/utils/public-media-url";
@@ -272,26 +272,19 @@ export function SettingsAdminClient({
         return;
       }
 
-      const storageClient = createSupabaseJsClient(env.url, env.anonKey, {
-        auth: {
-          persistSession: false,
-          autoRefreshToken: false,
-          detectSessionInUrl: false,
-        },
+      // Delegates uploadToSignedUrl via lazy browser-signed-upload helper (-242 KB initial bundle)
+      const { errorMessage } = await uploadFileViaSignedToken({
+        bucket: "public-media",
+        storagePath: signed.storagePath,
+        token: signed.token,
+        file: optimized.file,
+        contentType: optimized.contentType,
       });
 
-      const { error } = await storageClient.storage
-        .from("public-media")
-        .uploadToSignedUrl(signed.storagePath, signed.token, optimized.file, {
-          contentType: optimized.contentType,
-          cacheControl: "31536000",
-          upsert: false,
-        });
-
-      if (error) {
+      if (errorMessage) {
         setFeedback({
           type: "error",
-          text: `Tải ảnh thất bại: ${error.message}`,
+          text: `Tải ảnh thất bại: ${errorMessage}`,
         });
         return;
       }
@@ -416,7 +409,7 @@ export function SettingsAdminClient({
 
       <AdminFeedbackBanner feedback={feedback} onDismiss={() => setFeedback(null)} />
 
-      <div className="sticky top-14 z-20 flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-white/[0.08] bg-[#121217]/95 px-3.5 py-2.5 text-xs shadow-lg shadow-black/40 backdrop-blur-md">
+      <div className="static z-20 flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-white/[0.08] bg-[#121217]/95 px-3.5 py-2.5 text-xs shadow-lg shadow-black/40 backdrop-blur-md sm:sticky sm:top-14">
         <div
           role="tablist"
           aria-label="Khu vực cài đặt hệ thống"
@@ -430,7 +423,40 @@ export function SettingsAdminClient({
                 type="button"
                 role="tab"
                 aria-selected={isSelected}
+                tabIndex={isSelected ? 0 : -1}
                 onClick={() => handleSelectTab(tab.key)}
+                onKeyDown={(e) => {
+                  if (
+                    e.key !== "ArrowRight" &&
+                    e.key !== "ArrowLeft" &&
+                    e.key !== "Home" &&
+                    e.key !== "End"
+                  ) {
+                    return;
+                  }
+                  e.preventDefault();
+                  const idx = SETTINGS_TABS.findIndex(
+                    (item) => item.key === tab.key
+                  );
+                  if (idx < 0 || SETTINGS_TABS.length === 0) return;
+                  const nextIdx =
+                    e.key === "Home"
+                      ? 0
+                      : e.key === "End"
+                        ? SETTINGS_TABS.length - 1
+                        : e.key === "ArrowRight"
+                          ? (idx + 1) % SETTINGS_TABS.length
+                          : (idx - 1 + SETTINGS_TABS.length) %
+                            SETTINGS_TABS.length;
+                  const nextTab = SETTINGS_TABS[nextIdx];
+                  if (!nextTab) return;
+                  handleSelectTab(nextTab.key);
+                  const tabEls =
+                    e.currentTarget.parentElement?.querySelectorAll<HTMLButtonElement>(
+                      '[role="tab"]'
+                    );
+                  tabEls?.[nextIdx]?.focus();
+                }}
                 className={`rounded-lg px-3 py-1.5 text-[11px] font-semibold transition ${
                   isSelected
                     ? "bg-[#8B5CF6]/20 text-white ring-1 ring-inset ring-[#8B5CF6]/45"
@@ -655,7 +681,7 @@ export function SettingsAdminClient({
                         className="h-full w-full object-contain"
                       />
                     ) : (
-                      <Globe className="h-5 w-5 text-slate-500" />
+                      <Globe className="h-5 w-5 text-zinc-400" />
                     )}
                   </div>
                   <div className="min-w-0 flex-1 space-y-2">
@@ -726,7 +752,7 @@ export function SettingsAdminClient({
                         className="h-full w-full object-cover"
                       />
                     ) : (
-                      <ImageIcon className="h-5 w-5 text-slate-500" />
+                      <ImageIcon className="h-5 w-5 text-zinc-400" />
                     )}
                   </div>
                   <div className="min-w-0 flex-1 space-y-2">
@@ -901,12 +927,15 @@ export function SettingsAdminClient({
               />
             </div>
             <div className="space-y-1">
-              <label className="block font-medium text-slate-200">
+              <label className="block font-medium text-zinc-200">
                 Số tài khoản
               </label>
               <input
                 type="text"
                 maxLength={50}
+                autoCorrect="off"
+                autoCapitalize="none"
+                spellCheck={false}
                 value={bankInfo.account_number}
                 onChange={(e) =>
                   setBankInfo((prev) => ({
@@ -972,11 +1001,11 @@ export function SettingsAdminClient({
                     className="h-full w-full object-contain"
                   />
                 ) : (
-                  <QrCode className="h-8 w-8 text-slate-500" />
+                  <QrCode className="h-8 w-8 text-zinc-400" />
                 )}
               </div>
 
-              <div className="min-w-[220px] flex-1 space-y-2">
+              <div className="min-w-0 flex-1 space-y-2 sm:min-w-[220px]">
                 <div className="flex flex-wrap items-center gap-2">
                   <input
                     type="text"

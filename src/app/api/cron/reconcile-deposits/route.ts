@@ -1,12 +1,31 @@
 import "server-only";
 import crypto from "node:crypto";
 import { NextResponse, type NextRequest } from "next/server";
+import {
+  extractClientIpFromHeaders,
+  peekL1AuthFailureShield,
+  recordL1AuthFailure,
+} from "@/lib/http/request-guard";
 import { dispatchAdminAlert } from "@/lib/notifications/admin-alerts";
 import {
   ZALOPAY_QUERY_THROTTLE_MS,
   reconcilePendingDeposits,
 } from "@/lib/payments/zalopay";
 import { tryCreateAdminClient } from "@/lib/supabase/admin";
+
+const NO_STORE_HEADERS = {
+  "Cache-Control": "private, no-store, max-age=0",
+} as const;
+
+function jsonNoStore(body: unknown, init?: ResponseInit): NextResponse {
+  return NextResponse.json(body, {
+    ...init,
+    headers: {
+      ...NO_STORE_HEADERS,
+      ...(init?.headers ?? {}),
+    },
+  });
+}
 
 function verifyCronAuthorization(authHeader: string | null): {
   ok: boolean;
@@ -30,14 +49,16 @@ function verifyCronAuthorization(authHeader: string | null): {
     };
   }
 
-  const expectedHeader = `Bearer ${cronSecret}`;
-  const expectedBuf = Buffer.from(expectedHeader, "utf8");
-  const actualBuf = Buffer.from(authHeader, "utf8");
+  const expectedDigest = crypto
+    .createHash("sha256")
+    .update(`Bearer ${cronSecret}`, "utf8")
+    .digest();
+  const actualDigest = crypto
+    .createHash("sha256")
+    .update(authHeader, "utf8")
+    .digest();
 
-  if (
-    expectedBuf.length !== actualBuf.length ||
-    !crypto.timingSafeEqual(expectedBuf, actualBuf)
-  ) {
+  if (!crypto.timingSafeEqual(expectedDigest, actualDigest)) {
     return {
       ok: false,
       status: 401,
@@ -104,9 +125,30 @@ async function acquireDailySummaryLock(
 }
 
 async function handleReconcile(request: NextRequest) {
+  const clientIp = extractClientIpFromHeaders(request.headers);
+  const preRl = peekL1AuthFailureShield("cron-auth", clientIp);
+  if (!preRl.allowed) {
+    return jsonNoStore(
+      { error: "Too many unauthorized attempts." },
+      { status: 429, headers: { "Retry-After": String(preRl.retryAfterSeconds) } }
+    );
+  }
+
   const auth = verifyCronAuthorization(request.headers.get("authorization"));
   if (!auth.ok) {
-    return NextResponse.json({ error: auth.error }, { status: auth.status });
+    if (auth.status === 401) {
+      const failedRl = recordL1AuthFailure("cron-auth", clientIp);
+      if (!failedRl.allowed) {
+        return jsonNoStore(
+          { error: "Too many unauthorized attempts." },
+          {
+            status: 429,
+            headers: { "Retry-After": String(failedRl.retryAfterSeconds) },
+          }
+        );
+      }
+    }
+    return jsonNoStore({ error: auth.error }, { status: auth.status });
   }
 
   const summary = await reconcilePendingDeposits({
@@ -176,7 +218,7 @@ async function handleReconcile(request: NextRequest) {
     }
   }
 
-  return NextResponse.json({
+  return jsonNoStore({
     ok: true,
     ...summary,
     ...(isDailySummary ? { dailySummarySent } : {}),

@@ -818,7 +818,7 @@ export function StoreFilterBar({
                 </span>
               )}
 
-              <div className="flex shrink-0 items-center gap-2">
+              <div className="flex w-full min-w-0 items-center gap-2 sm:w-auto sm:shrink-0">
                 <label htmlFor="store-filter-sort" className="visually-hidden">
                   Sắp xếp
                 </label>
@@ -839,7 +839,7 @@ export function StoreFilterBar({
                       maxPrice,
                     });
                   }}
-                  className="vault-surface h-10 rounded-lg border border-white/[0.08] bg-[var(--bg-primary)] px-3 text-xs font-medium text-[var(--text-primary)]"
+                  className="vault-surface h-10 min-w-0 flex-1 rounded-lg border border-white/[0.08] bg-[var(--bg-primary)] px-3 text-xs font-medium text-[var(--text-primary)] sm:flex-none"
                 >
                   <option value="featured">Sắp xếp: Nổi bật</option>
                   <option value="newest">Sắp xếp: Mới nhất</option>
@@ -1051,6 +1051,7 @@ export function StoreFilterBar({
               isPending ? "opacity-65 transition-opacity" : "transition-opacity"
             }
           >
+            <h2 className="visually-hidden">Danh sách sản phẩm</h2>
             {children}
           </div>
         )}

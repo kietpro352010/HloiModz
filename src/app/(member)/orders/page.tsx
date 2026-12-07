@@ -935,14 +935,28 @@ async function OrdersContent({ searchParams }: OrdersPageProps) {
             <div className="hidden overflow-x-auto md:block">
               <table className="w-full border-collapse text-left text-sm">
                 <thead>
-                  <tr className="border-b border-white/10 text-xs uppercase text-slate-400">
-                    <th className="py-2.5 pr-4 font-medium">Mã đơn</th>
-                    <th className="py-2.5 pr-4 font-medium">Sản phẩm</th>
-                    <th className="py-2.5 pr-4 font-medium">Số lượng</th>
-                    <th className="py-2.5 pr-4 font-medium">Tổng tiền</th>
-                    <th className="py-2.5 pr-4 font-medium">Trạng thái</th>
-                    <th className="py-2.5 pr-4 font-medium">Thời gian</th>
-                    <th className="py-2.5 text-right font-medium">Thao tác</th>
+                  <tr className="border-b border-white/10 text-xs uppercase text-zinc-400">
+                    <th scope="col" className="py-2.5 pr-4 font-medium">
+                      Mã đơn
+                    </th>
+                    <th scope="col" className="py-2.5 pr-4 font-medium">
+                      Sản phẩm
+                    </th>
+                    <th scope="col" className="py-2.5 pr-4 font-medium">
+                      Số lượng
+                    </th>
+                    <th scope="col" className="py-2.5 pr-4 font-medium">
+                      Tổng tiền
+                    </th>
+                    <th scope="col" className="py-2.5 pr-4 font-medium">
+                      Trạng thái
+                    </th>
+                    <th scope="col" className="py-2.5 pr-4 font-medium">
+                      Thời gian
+                    </th>
+                    <th scope="col" className="py-2.5 text-right font-medium">
+                      Thao tác
+                    </th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-white/5">

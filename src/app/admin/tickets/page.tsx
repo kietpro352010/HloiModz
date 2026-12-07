@@ -1,3 +1,4 @@
+import type { Metadata } from "next";
 import * as nextNavigation from "next/navigation";
 import { Suspense } from "react";
 import {
@@ -13,6 +14,7 @@ import { formatAccountHandle } from "@/lib/auth/username";
 import { tryCreateClient } from "@/lib/supabase/server";
 import type { SupportTicket, SupportTicketMessage } from "@/lib/supabase/types";
 import { DEFAULT_PAGE_SIZE, getPaginationRange } from "@/lib/utils/pagination";
+import { classifySingleDeliveredItem } from "@/lib/utils/delivery-payload";
 import {
   extractOwnedTicketVaultPath,
   extractPrivateVaultObjectPath,
@@ -21,6 +23,10 @@ import {
 import { escapeIlikePattern } from "@/lib/utils/store-search";
 import { isTrustedTicketStorageUrl } from "@/lib/utils/ticket-image";
 import { parseProductSnapshot } from "@/lib/validation/order";
+
+export const metadata: Metadata = {
+  title: "Hỗ trợ & Bảo hành Ticket | Admin",
+};
 
 function triggerForbidden(): never {
   if (
@@ -225,11 +231,39 @@ async function TicketsAdminContent({
         }),
       ]);
 
+      const rawKeys = keysRes.data ?? [];
+      const classifiedKeyRows = rawKeys.map((row) => ({
+        row,
+        single: classifySingleDeliveredItem(row.key_value),
+      }));
+      const keyImageCandidates = classifiedKeyRows
+        .filter(
+          ({ single }) =>
+            single.kind === "image" &&
+            Boolean(extractPrivateVaultObjectPath(single.value))
+        )
+        .map(({ single }) => single.value);
+
+      const batchKeyImageMap =
+        keyImageCandidates.length > 0
+          ? await signPrivateVaultBatchUrls(keyImageCandidates)
+          : new Map<string, string>();
+
       const signedKeys = await Promise.all(
-        (keysRes.data ?? []).map(async (row) => ({
-          ...row,
-          key_value: await signDeliveredKeyLineForView(row.key_value),
-        }))
+        classifiedKeyRows.map(async ({ row, single }) => {
+          if (single.kind === "image") {
+            const signedImg =
+              batchKeyImageMap.get(single.value.trim()) ?? row.key_value;
+            return { ...row, key_value: signedImg };
+          }
+          if (single.kind === "file") {
+            return {
+              ...row,
+              key_value: await signDeliveredKeyLineForView(row.key_value),
+            };
+          }
+          return row;
+        })
       );
 
       const snapshot = parseProductSnapshot(orderRow.product_snapshot);

@@ -74,10 +74,10 @@ export function PaginationBar({
 
   return (
     <div className="flex flex-col items-center justify-between gap-4 border-t border-white/10 pt-6 sm:flex-row">
-      <p className="text-xs text-slate-400 tabular-nums">
-        Hiển thị <span className="font-medium text-slate-200">{startItem}</span>–
-        <span className="font-medium text-slate-200">{endItem}</span> trên{" "}
-        <span className="font-medium text-slate-200">{totalItems}</span> kết quả
+      <p className="text-xs text-zinc-400 tabular-nums">
+        Hiển thị <span className="font-medium text-zinc-200">{startItem}</span>–
+        <span className="font-medium text-zinc-200">{endItem}</span> trên{" "}
+        <span className="font-medium text-zinc-200">{totalItems}</span> kết quả
       </p>
 
       <nav aria-label="Phân trang" className="flex flex-wrap items-center gap-1.5">
@@ -85,7 +85,7 @@ export function PaginationBar({
           <Link
             href={buildHref(basePath, currentPage - 1, queryParams)}
             aria-label="Trang trước"
-            className="inline-flex min-h-9 min-w-9 items-center justify-center rounded-xl border border-white/10 bg-[var(--bg-secondary)] px-2.5 text-xs font-medium text-slate-200 transition-colors hover:border-[var(--accent-primary)]/50 hover:text-white"
+            className="inline-flex min-h-9 min-w-9 items-center justify-center rounded-xl border border-white/10 bg-[var(--bg-secondary)] px-2.5 text-xs font-medium text-zinc-200 transition-colors hover:border-[var(--accent-primary)]/50 hover:text-white"
           >
             <ChevronLeft className="h-4 w-4" aria-hidden="true" />
             <span className="sr-only sm:not-sr-only sm:ml-1">Trước</span>
@@ -93,7 +93,7 @@ export function PaginationBar({
         ) : (
           <span
             aria-disabled="true"
-            className="inline-flex min-h-9 min-w-9 cursor-not-allowed items-center justify-center rounded-xl border border-white/5 bg-white/[0.02] px-2.5 text-xs text-slate-500"
+            className="inline-flex min-h-9 min-w-9 cursor-not-allowed items-center justify-center rounded-xl border border-white/5 bg-white/[0.02] px-2.5 text-xs text-zinc-400 opacity-60"
           >
             <ChevronLeft className="h-4 w-4" aria-hidden="true" />
             <span className="sr-only sm:not-sr-only sm:ml-1">Trước</span>
@@ -105,7 +105,7 @@ export function PaginationBar({
             <span
               key={`ellipsis-${idx}`}
               aria-hidden="true"
-              className="px-2 text-xs text-slate-500"
+              className="px-2 text-xs text-zinc-400"
             >
               …
             </span>
@@ -118,7 +118,7 @@ export function PaginationBar({
                 "inline-flex min-h-9 min-w-9 items-center justify-center rounded-xl border px-3 text-xs font-medium tabular-nums transition-colors",
                 entry === currentPage
                   ? "border-[var(--accent-primary)] bg-[var(--accent-primary)]/20 text-white"
-                  : "border-white/10 bg-[var(--bg-secondary)] text-slate-300 hover:border-white/25 hover:text-white"
+                  : "border-white/10 bg-[var(--bg-secondary)] text-zinc-300 hover:border-white/25 hover:text-white"
               )}
             >
               {entry}
@@ -130,7 +130,7 @@ export function PaginationBar({
           <Link
             href={buildHref(basePath, currentPage + 1, queryParams)}
             aria-label="Trang sau"
-            className="inline-flex min-h-9 min-w-9 items-center justify-center rounded-xl border border-white/10 bg-[var(--bg-secondary)] px-2.5 text-xs font-medium text-slate-200 transition-colors hover:border-[var(--accent-primary)]/50 hover:text-white"
+            className="inline-flex min-h-9 min-w-9 items-center justify-center rounded-xl border border-white/10 bg-[var(--bg-secondary)] px-2.5 text-xs font-medium text-zinc-200 transition-colors hover:border-[var(--accent-primary)]/50 hover:text-white"
           >
             <span className="sr-only sm:not-sr-only sm:mr-1">Sau</span>
             <ChevronRight className="h-4 w-4" aria-hidden="true" />
@@ -138,7 +138,7 @@ export function PaginationBar({
         ) : (
           <span
             aria-disabled="true"
-            className="inline-flex min-h-9 min-w-9 cursor-not-allowed items-center justify-center rounded-xl border border-white/5 bg-white/[0.02] px-2.5 text-xs text-slate-500"
+            className="inline-flex min-h-9 min-w-9 cursor-not-allowed items-center justify-center rounded-xl border border-white/5 bg-white/[0.02] px-2.5 text-xs text-zinc-400 opacity-60"
           >
             <span className="sr-only sm:not-sr-only sm:mr-1">Sau</span>
             <ChevronRight className="h-4 w-4" aria-hidden="true" />

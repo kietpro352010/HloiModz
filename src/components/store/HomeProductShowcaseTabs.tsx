@@ -11,7 +11,7 @@ import {
 } from "lucide-react";
 import { AnimatePresence, motion } from "motion/react";
 import Link from "next/link";
-import { useId, useMemo, useState } from "react";
+import { useId, useMemo, useRef, useState } from "react";
 import {
   GlidingPillIndicator,
   MOTION_SPRINGS,
@@ -45,6 +45,7 @@ export function HomeProductShowcaseTabs({
 }: HomeProductShowcaseTabsProps) {
   const [activeTabId, setActiveTabId] = useState<string>("all");
   const tabPillId = useId();
+  const tabRefs = useRef<Array<HTMLButtonElement | null>>([]);
   const shouldReduceMotion = useShouldReduceMotion();
 
   const categoryMap = useMemo(
@@ -156,7 +157,7 @@ export function HomeProductShowcaseTabs({
           aria-label="Lọc nhanh sản phẩm nổi bật"
           className="mb-6 flex flex-wrap items-center gap-2"
         >
-          {tabs.map((tab) => {
+          {tabs.map((tab, tabIndex) => {
             const isSelected = activeTab.id === tab.id;
             const tabDomId = `${tabPillId}-tab-${tab.id}`;
             const panelDomId = `${tabPillId}-panel`;
@@ -173,13 +174,37 @@ export function HomeProductShowcaseTabs({
             return (
               <button
                 key={tab.id}
+                ref={(el) => {
+                  tabRefs.current[tabIndex] = el;
+                }}
                 id={tabDomId}
                 type="button"
                 role="tab"
+                tabIndex={isSelected ? 0 : -1}
                 aria-selected={isSelected}
                 aria-controls={panelDomId}
                 onClick={() => setActiveTabId(tab.id)}
-                className={`relative inline-flex min-h-9 items-center gap-1.5 rounded-full border px-3.5 py-1.5 text-xs font-medium transition-colors ${
+                onKeyDown={(e) => {
+                  let nextIdx: number | null = null;
+                  if (e.key === "ArrowRight") {
+                    nextIdx = (tabIndex + 1) % tabs.length;
+                  } else if (e.key === "ArrowLeft") {
+                    nextIdx = (tabIndex - 1 + tabs.length) % tabs.length;
+                  } else if (e.key === "Home") {
+                    nextIdx = 0;
+                  } else if (e.key === "End") {
+                    nextIdx = tabs.length - 1;
+                  }
+                  if (nextIdx !== null) {
+                    e.preventDefault();
+                    const target = tabs[nextIdx];
+                    if (target) {
+                      setActiveTabId(target.id);
+                      tabRefs.current[nextIdx]?.focus();
+                    }
+                  }
+                }}
+                className={`relative inline-flex min-h-11 items-center gap-1.5 rounded-full border px-3.5 py-1.5 text-xs font-medium transition-colors sm:min-h-9 ${
                   isSelected
                     ? "border-[var(--accent-primary)]/50 text-white"
                     : "vault-surface border-white/[0.08] bg-[var(--bg-secondary)] text-zinc-300 hover:border-white/25 hover:text-white"
@@ -222,10 +247,11 @@ export function HomeProductShowcaseTabs({
             transition={MOTION_SPRINGS.pop}
             className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3"
           >
-            {visibleProducts.map((product) => (
+            {visibleProducts.map((product, index) => (
               <ProductCard
                 key={product.id}
                 product={product}
+                priority={index < 3}
                 categoryName={
                   product.category_id
                     ? categoryMap.get(product.category_id) ?? null

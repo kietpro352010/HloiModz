@@ -1,3 +1,4 @@
+import type { Metadata } from "next";
 import { forbidden } from "next/navigation";
 import { Suspense } from "react";
 import { CouponsAdminClient } from "@/components/admin/CouponsAdminClient";
@@ -8,6 +9,10 @@ import { tryCreateClient } from "@/lib/supabase/server";
 import type { Coupon } from "@/lib/supabase/types";
 import { DEFAULT_PAGE_SIZE, getPaginationRange } from "@/lib/utils/pagination";
 import { escapeIlikePattern } from "@/lib/utils/store-search";
+
+export const metadata: Metadata = {
+  title: "Mã giảm giá & Khuyến mãi | Admin",
+};
 
 type RawSearchParams = Record<string, string | string[] | undefined>;
 

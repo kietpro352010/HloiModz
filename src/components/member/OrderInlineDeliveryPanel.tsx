@@ -22,6 +22,7 @@ import { resetOrderKeyHwidAction } from "@/app/(member)/orders/[code]/actions";
 import { DeliveryImageLightbox } from "@/components/member/DeliveryImageLightbox";
 import { LiveTotpBadge } from "@/components/member/LiveTotpBadge";
 import { TactileCopyIcon } from "@/components/motion/MotionPrimitives";
+import { isSensitiveServiceField } from "@/lib/store/cart";
 import type { OrderKeyRow, OrderStatus } from "@/lib/supabase/types";
 import { parseStructuredCredential } from "@/lib/utils/credential-format";
 import {
@@ -305,17 +306,41 @@ export function OrderInlineDeliveryPanel({
             <span>Thông tin dịch vụ đã gửi</span>
           </p>
           <dl className="grid gap-1.5 sm:grid-cols-2">
-            {entry.serviceInputs.map(([label, value], sIdx) => (
-              <div
-                key={`${label}-${sIdx}`}
-                className="rounded border border-white/10 bg-[var(--bg-secondary)] px-2 py-1"
-              >
-                <dt className="text-[10px] text-slate-400">{label}</dt>
-                <dd className="break-all font-mono text-[11px] text-white">
-                  {value}
-                </dd>
-              </div>
-            ))}
+            {entry.serviceInputs.map(([label, value], sIdx) => {
+              const isSensitive = isSensitiveServiceField(label, label);
+              const svcSecretKey = `svc-${entry.orderCode}-${sIdx}`;
+              const isSvcRevealed = revealedSecrets.has(svcSecretKey);
+              return (
+                <div
+                  key={`${label}-${sIdx}`}
+                  className="flex items-center justify-between gap-2 rounded border border-white/10 bg-[var(--bg-secondary)] px-2.5 py-1.5"
+                >
+                  <div className="min-w-0 flex-1">
+                    <dt className="text-[10px] text-zinc-400">{label}</dt>
+                    <dd className="break-all font-mono text-[11px] text-white">
+                      {isSensitive && !isSvcRevealed ? "••••••••" : value}
+                    </dd>
+                  </div>
+                  {isSensitive && (
+                    <button
+                      type="button"
+                      onClick={() => toggleSecret(svcSecretKey)}
+                      aria-label={
+                        isSvcRevealed ? `Ẩn ${label}` : `Hiện ${label}`
+                      }
+                      aria-pressed={isSvcRevealed}
+                      className="inline-flex min-h-8 min-w-8 shrink-0 items-center justify-center rounded-md text-zinc-400 transition hover:bg-white/10 hover:text-white"
+                    >
+                      {isSvcRevealed ? (
+                        <EyeOff className="h-3.5 w-3.5" aria-hidden="true" />
+                      ) : (
+                        <Eye className="h-3.5 w-3.5" aria-hidden="true" />
+                      )}
+                    </button>
+                  )}
+                </div>
+              );
+            })}
           </dl>
         </div>
       )}

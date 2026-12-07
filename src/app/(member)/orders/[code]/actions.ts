@@ -38,7 +38,16 @@ export async function cancelOverdueServiceOrderAction(
   orderId: string
 ): Promise<CancelOverdueOrderResult> {
   try {
-    await requireUser();
+    const ctx = await requireUser();
+
+    const rl = await checkRateLimit("purchase", `cancel-overdue:${ctx.userId}`);
+    if (!rl.allowed) {
+      return {
+        ok: false,
+        message:
+          "Bạn thao tác hủy đơn quá hạn quá nhanh. Vui lòng thử lại sau ít phút.",
+      };
+    }
 
     const parsedId = uuidSchema.safeParse(orderId);
     if (!parsedId.success) {

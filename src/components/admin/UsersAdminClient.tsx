@@ -422,19 +422,19 @@ export function UsersAdminClient({
                     </div>
                     <div className="grid grid-cols-3 gap-1.5 rounded-lg border border-white/5 bg-[#121217] p-2 text-[11px]">
                       <div>
-                        <span className="block text-slate-500">Đã nạp</span>
+                        <span className="block text-zinc-400">Đã nạp</span>
                         <span className="font-mono text-emerald-300 tabular-nums">
                           {st.totalDepositedVnd.toLocaleString("vi-VN")} ₫
                         </span>
                       </div>
                       <div>
-                        <span className="block text-slate-500">Đã tiêu</span>
+                        <span className="block text-zinc-400">Đã tiêu</span>
                         <span className="font-mono text-cyan-300 tabular-nums">
                           {st.totalSpentVnd.toLocaleString("vi-VN")} ₫
                         </span>
                       </div>
                       <div>
-                        <span className="block text-slate-500">Đơn xong</span>
+                        <span className="block text-zinc-400">Đơn xong</span>
                         <span className="font-mono text-white tabular-nums">
                           {st.completedOrdersCount} đơn
                         </span>
@@ -546,12 +546,12 @@ export function UsersAdminClient({
             <div className="hidden overflow-x-auto md:block">
               <table className="w-full border-collapse text-left text-xs">
                 <thead>
-                  <tr className="border-b border-white/10 uppercase text-slate-400">
-                    <th className="py-2.5 pr-4 font-medium">Tài khoản</th>
-                    <th className="py-2.5 pr-4 font-medium">Số dư ví</th>
-                    <th className="py-2.5 pr-4 font-medium">Tổng nạp / Chi tiêu</th>
-                    <th className="py-2.5 pr-4 font-medium">Đơn &amp; Trạng thái</th>
-                    <th className="py-2.5 text-right font-medium">Thao tác</th>
+                  <tr className="border-b border-white/10 uppercase text-zinc-400">
+                    <th scope="col" className="py-2.5 pr-4 font-medium">Tài khoản</th>
+                    <th scope="col" className="py-2.5 pr-4 font-medium">Số dư ví</th>
+                    <th scope="col" className="py-2.5 pr-4 font-medium">Tổng nạp / Chi tiêu</th>
+                    <th scope="col" className="py-2.5 pr-4 font-medium">Đơn &amp; Trạng thái</th>
+                    <th scope="col" className="py-2.5 text-right font-medium">Thao tác</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-white/5">
@@ -1342,11 +1342,46 @@ export function UsersAdminClient({
                         type="button"
                         role="tab"
                         aria-selected={active}
+                        tabIndex={active ? 0 : -1}
                         onClick={() => setProfileTab(t.id)}
+                        onKeyDown={(e) => {
+                          if (
+                            e.key !== "ArrowRight" &&
+                            e.key !== "ArrowLeft" &&
+                            e.key !== "Home" &&
+                            e.key !== "End"
+                          ) {
+                            return;
+                          }
+                          e.preventDefault();
+                          const tabIds = [
+                            "orders",
+                            "deposits",
+                            "transactions",
+                            "tickets",
+                          ] as const;
+                          const idx = tabIds.indexOf(t.id);
+                          const nextIdx =
+                            e.key === "Home"
+                              ? 0
+                              : e.key === "End"
+                                ? tabIds.length - 1
+                                : e.key === "ArrowRight"
+                                  ? (idx + 1) % tabIds.length
+                                  : (idx - 1 + tabIds.length) % tabIds.length;
+                          const nextTabId = tabIds[nextIdx];
+                          if (!nextTabId) return;
+                          setProfileTab(nextTabId);
+                          const tabEls =
+                            e.currentTarget.parentElement?.querySelectorAll<HTMLButtonElement>(
+                              '[role="tab"]'
+                            );
+                          tabEls?.[nextIdx]?.focus();
+                        }}
                         className={`inline-flex items-center justify-center gap-1.5 rounded-lg px-2 py-1.5 text-[11px] font-semibold transition ${
                           active
                             ? "bg-[#8B5CF6] text-white"
-                            : "text-slate-300 hover:text-white"
+                            : "text-zinc-300 hover:text-white"
                         }`}
                       >
                         <TabIcon className="h-3.5 w-3.5 shrink-0" />

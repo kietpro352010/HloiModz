@@ -20,6 +20,7 @@ import {
   GlidingPillIndicator,
   TactileCopyIcon,
 } from "@/components/motion/MotionPrimitives";
+import { isSensitiveServiceField } from "@/lib/store/cart";
 import type { Order, OrderStatus, ProductKey } from "@/lib/supabase/types";
 import { parseStructuredCredential } from "@/lib/utils/credential-format";
 import { parseStructuredDeliveryPayload } from "@/lib/utils/delivery-payload";
@@ -337,17 +338,56 @@ export function LibraryClient({ entries }: LibraryClientProps) {
                       <span>Thông tin dịch vụ đã gửi</span>
                     </p>
                     <dl className="grid gap-2 sm:grid-cols-2">
-                      {serviceInputEntries.map(([label, value]) => (
-                        <div
-                          key={label}
-                          className="rounded-lg border border-white/10 bg-[var(--bg-primary)] px-2.5 py-1.5"
-                        >
-                          <dt className="text-[10px] text-slate-400">{label}</dt>
-                          <dd className="mt-0.5 break-all font-mono text-white">
-                            {value}
-                          </dd>
-                        </div>
-                      ))}
+                      {serviceInputEntries.map(([label, value], sIdx) => {
+                        const isSensitive = isSensitiveServiceField(
+                          label,
+                          label
+                        );
+                        const svcSecretKey = `svc-${order.id}-${sIdx}`;
+                        const isSvcRevealed = revealedSecrets.has(svcSecretKey);
+                        return (
+                          <div
+                            key={`${label}-${sIdx}`}
+                            className="flex items-center justify-between gap-2 rounded-lg border border-white/10 bg-[var(--bg-primary)] px-2.5 py-1.5"
+                          >
+                            <div className="min-w-0 flex-1">
+                              <dt className="text-[10px] text-zinc-400">
+                                {label}
+                              </dt>
+                              <dd className="mt-0.5 break-all font-mono text-white">
+                                {isSensitive && !isSvcRevealed
+                                  ? "••••••••"
+                                  : value}
+                              </dd>
+                            </div>
+                            {isSensitive && (
+                              <button
+                                type="button"
+                                onClick={() => toggleSecret(svcSecretKey)}
+                                aria-label={
+                                  isSvcRevealed
+                                    ? `Ẩn ${label}`
+                                    : `Hiện ${label}`
+                                }
+                                aria-pressed={isSvcRevealed}
+                                className="inline-flex min-h-8 min-w-8 shrink-0 items-center justify-center rounded-md text-zinc-400 transition hover:bg-white/10 hover:text-white"
+                              >
+                                {isSvcRevealed ? (
+                                  <EyeOff
+                                    className="h-3.5 w-3.5"
+                                    aria-hidden="true"
+                                  />
+                                ) : (
+                                  <Eye
+                                    className="h-3.5 w-3.5"
+                                    aria-hidden="true"
+                                  />
+                                )}
+                              </button>
+                            )}
+                          </div>
+                        );
+                      })}
                     </dl>
                   </div>
                 )}
@@ -363,7 +403,7 @@ export function LibraryClient({ entries }: LibraryClientProps) {
                             className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-white/10 bg-[var(--bg-primary)] px-3.5 py-2.5 text-xs"
                           >
                             <div className="min-w-0 flex-1">
-                              <span className="mr-2 font-mono text-[11px] text-slate-500">
+                              <span className="mr-2 font-mono text-[11px] text-zinc-400">
                                 #{idx + 1}
                               </span>
                               <span className="select-all break-all font-mono font-semibold text-emerald-300">
@@ -442,7 +482,7 @@ export function LibraryClient({ entries }: LibraryClientProps) {
                                         type="button"
                                         onClick={() => toggleSecret(secretKey)}
                                         aria-label={isRevealed ? "Ẩn" : "Hiện"}
-                                        className="inline-flex h-7 w-7 items-center justify-center rounded-md text-slate-400 hover:bg-white/10 hover:text-white"
+                                        className="inline-flex min-h-8 min-w-8 items-center justify-center rounded-md text-zinc-400 hover:bg-white/10 hover:text-white"
                                       >
                                         {isRevealed ? (
                                           <EyeOff className="h-3.5 w-3.5" aria-hidden="true" />
@@ -457,7 +497,7 @@ export function LibraryClient({ entries }: LibraryClientProps) {
                                         void handleCopy(field.value, secretKey)
                                       }
                                       aria-label={`Copy ${field.label}`}
-                                      className="inline-flex h-7 w-7 items-center justify-center rounded-md text-slate-300 hover:bg-white/10 hover:text-white"
+                                      className="inline-flex min-h-8 min-w-8 items-center justify-center rounded-md text-zinc-300 hover:bg-white/10 hover:text-white"
                                     >
                                       {copiedId === secretKey ? (
                                         <Check className="h-3.5 w-3.5 text-emerald-400" aria-hidden="true" />

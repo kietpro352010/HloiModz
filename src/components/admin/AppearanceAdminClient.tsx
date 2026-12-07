@@ -25,7 +25,6 @@ import {
 import Image from "next/image";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useMemo, useState, useTransition } from "react";
-import { createClient as createSupabaseJsClient } from "@supabase/supabase-js";
 import {
   deleteMusicTrackAction,
   saveAppearanceSettingsAction,
@@ -38,6 +37,7 @@ import {
 import { AdminConfirmDialog, AdminDialog } from "@/components/admin/AdminDialog";
 import { AdminFeedbackBanner } from "@/components/admin/AdminFeedbackBanner";
 import type { MusicTrack } from "@/lib/supabase/types";
+import { uploadFileViaSignedToken } from "@/lib/supabase/browser-signed-upload";
 import { getPublicSupabaseEnv } from "@/lib/supabase/url";
 import { optimizeImageForUpload } from "@/lib/utils/client-image";
 import { isSafePublicMediaUrl } from "@/lib/utils/public-media-url";
@@ -89,24 +89,17 @@ async function uploadAdminPublicAsset(params: {
     return { ok: false, error: signed.error };
   }
 
-  const storageClient = createSupabaseJsClient(env.url, env.anonKey, {
-    auth: {
-      persistSession: false,
-      autoRefreshToken: false,
-      detectSessionInUrl: false,
-    },
+  // Delegates uploadToSignedUrl via lazy browser-signed-upload helper (-242 KB initial bundle)
+  const { errorMessage } = await uploadFileViaSignedToken({
+    bucket: signed.bucket,
+    storagePath: signed.storagePath,
+    token: signed.token,
+    file: params.file,
+    contentType: params.contentType,
   });
 
-  const { error } = await storageClient.storage
-    .from(signed.bucket)
-    .uploadToSignedUrl(signed.storagePath, signed.token, params.file, {
-      contentType: params.contentType,
-      cacheControl: "31536000",
-      upsert: false,
-    });
-
-  if (error) {
-    return { ok: false, error: error.message };
+  if (errorMessage) {
+    return { ok: false, error: errorMessage };
   }
 
   return { ok: true, publicUrl: signed.publicUrl };
@@ -1287,7 +1280,7 @@ export function AppearanceAdminClient({
                       className="object-cover"
                     />
                   ) : (
-                    <ImageIcon className="h-6 w-6 text-slate-500" />
+                    <ImageIcon className="h-6 w-6 text-zinc-400" />
                   )}
                 </div>
                 <div className="space-y-2">
@@ -1694,7 +1687,7 @@ export function AppearanceAdminClient({
                             {slot.media_type === "audio" ? (
                               <Music className="h-4 w-4 text-[#c084fc]" />
                             ) : (
-                              <ImageIcon className="h-4 w-4 text-slate-500" />
+                              <ImageIcon className="h-4 w-4 text-zinc-400" />
                             )}
                             <span>
                               {slot.media_type === "fallback"
@@ -3201,7 +3194,7 @@ export function AppearanceAdminClient({
       <AdminFeedbackBanner feedback={feedback} onDismiss={() => setFeedback(null)} />
 
       {(canTheme || canMusic) && (
-        <div className="sticky top-14 z-20 flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-white/[0.08] bg-[#121217]/95 px-3.5 py-2.5 text-xs shadow-lg shadow-black/40 backdrop-blur-md">
+        <div className="static z-20 flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-white/[0.08] bg-[#121217]/95 px-3.5 py-2.5 text-xs shadow-lg shadow-black/40 backdrop-blur-md sm:sticky sm:top-14">
           <div
             role="tablist"
             aria-label="Khu vực tùy biến giao diện"
@@ -3215,7 +3208,40 @@ export function AppearanceAdminClient({
                   type="button"
                   role="tab"
                   aria-selected={isSelected}
+                  tabIndex={isSelected ? 0 : -1}
                   onClick={() => setActiveTab(tab.key)}
+                  onKeyDown={(e) => {
+                    if (
+                      e.key !== "ArrowRight" &&
+                      e.key !== "ArrowLeft" &&
+                      e.key !== "Home" &&
+                      e.key !== "End"
+                    ) {
+                      return;
+                    }
+                    e.preventDefault();
+                    const idx = appearanceTabs.findIndex(
+                      (item) => item.key === tab.key
+                    );
+                    if (idx < 0 || appearanceTabs.length === 0) return;
+                    const nextIdx =
+                      e.key === "Home"
+                        ? 0
+                        : e.key === "End"
+                          ? appearanceTabs.length - 1
+                          : e.key === "ArrowRight"
+                            ? (idx + 1) % appearanceTabs.length
+                            : (idx - 1 + appearanceTabs.length) %
+                              appearanceTabs.length;
+                    const nextTab = appearanceTabs[nextIdx];
+                    if (!nextTab) return;
+                    setActiveTab(nextTab.key);
+                    const tabEls =
+                      e.currentTarget.parentElement?.querySelectorAll<HTMLButtonElement>(
+                        '[role="tab"]'
+                      );
+                    tabEls?.[nextIdx]?.focus();
+                  }}
                   className={`rounded-lg px-3 py-1.5 text-[11px] font-semibold transition ${
                     isSelected
                       ? "bg-[#8B5CF6]/20 text-white ring-1 ring-inset ring-[#8B5CF6]/45"
@@ -3386,7 +3412,7 @@ export function AppearanceAdminClient({
                     )}
                     <div className="min-w-0">
                       <div className="flex flex-wrap items-center gap-2">
-                        <span className="font-mono text-[11px] text-slate-500">
+                        <span className="font-mono text-[11px] text-zinc-400">
                           #{idx + 1}
                         </span>
                         <p className="truncate font-semibold text-[#FAFAFA]">

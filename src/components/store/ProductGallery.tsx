@@ -102,7 +102,15 @@ export function ProductGallery({
                       ? { opacity: 0 }
                       : { opacity: 0, filter: "blur(5px)" }
                   }
-                  animate={{ opacity: 1, filter: "blur(0px)" }}
+                  animate={
+                    shouldReduceMotion
+                      ? { opacity: 1 }
+                      : {
+                          opacity: 1,
+                          filter: "blur(0px)",
+                          transitionEnd: { filter: "none" },
+                        }
+                  }
                   exit={
                     shouldReduceMotion
                       ? { opacity: 0 }
@@ -140,7 +148,16 @@ export function ProductGallery({
                         ? { opacity: 0 }
                         : { opacity: 0, filter: "blur(6px)", scale: 1.015 }
                     }
-                    animate={{ opacity: 1, filter: "blur(0px)", scale: 1 }}
+                    animate={
+                      shouldReduceMotion
+                        ? { opacity: 1 }
+                        : {
+                            opacity: 1,
+                            filter: "blur(0px)",
+                            scale: 1,
+                            transitionEnd: { filter: "none" },
+                          }
+                    }
                     exit={
                       shouldReduceMotion
                         ? { opacity: 0 }
@@ -154,6 +171,7 @@ export function ProductGallery({
                       alt={`${productName} — ảnh ${safeIndex + 1}`}
                       fill
                       priority={safeIndex === 0}
+                      fetchPriority={safeIndex === 0 ? "high" : undefined}
                       sizes="(max-width: 1024px) 100vw, 50vw"
                       className="object-cover transition-transform duration-300 group-hover:scale-[1.02] motion-reduce:transition-none motion-reduce:group-hover:scale-100"
                     />
@@ -210,7 +228,7 @@ export function ProductGallery({
               className="h-14 w-14 text-[var(--accent-primary)]/80"
               aria-hidden="true"
             />
-            <span className="text-xs text-slate-400">
+            <span className="text-xs text-zinc-400">
               Chưa có ảnh hoặc video xem trước
             </span>
           </div>
@@ -220,7 +238,7 @@ export function ProductGallery({
       {totalItems > 1 && (
         <div className="space-y-2.5">
           <div className="flex items-center justify-between gap-2">
-            <p className="font-mono text-[11px] text-slate-400 tabular-nums">
+            <p className="font-mono text-[11px] text-zinc-400 tabular-nums">
               {hasVideo ? "Media" : "Ảnh"} {safeIndex + 1} / {totalItems}
             </p>
             <button

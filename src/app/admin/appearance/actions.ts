@@ -1,6 +1,6 @@
 "use server";
 
-import { revalidatePath, updateTag } from "next/cache";
+import { revalidatePath, revalidateTag, updateTag } from "next/cache";
 import { z } from "zod";
 import {
   computeAuditJsonDiff,
@@ -18,6 +18,18 @@ import {
   type MusicTrackUpsertInput,
 } from "@/lib/validation/admin";
 import { GlobalAnnouncementSchema } from "@/lib/validation/settings";
+
+function expireMusicTracksCache(): void {
+  try {
+    updateTag("music-tracks");
+  } catch {
+    try {
+      revalidateTag("music-tracks", { expire: 0 });
+    } catch {
+      // Safe fallback outside Next.js Request/Action AsyncStorage
+    }
+  }
+}
 
 export async function saveAppearanceSettingsAction(
   input: AppearanceSettingsInput
@@ -180,7 +192,7 @@ export async function upsertMusicTrackAction(
       });
     }
 
-    updateTag("music-tracks");
+    expireMusicTracksCache();
     revalidatePath("/");
     revalidatePath("/store");
     revalidatePath("/admin/appearance");
@@ -242,7 +254,7 @@ export async function deleteMusicTrackAction(
       newData: null,
     });
 
-    updateTag("music-tracks");
+    expireMusicTracksCache();
     revalidatePath("/");
     revalidatePath("/store");
     revalidatePath("/admin/appearance");

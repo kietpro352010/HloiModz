@@ -1,3 +1,4 @@
+import type { Metadata } from "next";
 import { forbidden } from "next/navigation";
 import { Suspense } from "react";
 import { PageSectionSkeleton } from "@/components/shared/PageSectionSkeleton";
@@ -12,6 +13,10 @@ import {
 import { getAdminPageAccessOrRedirect } from "@/lib/auth/guards";
 import { getSiteSettings } from "@/lib/settings/site-settings";
 import { tryCreateClient } from "@/lib/supabase/server";
+
+export const metadata: Metadata = {
+  title: "Cài đặt Cửa hàng & Ngân hàng | Admin",
+};
 
 const DEFAULT_MASKED_ALERT_VIEW: MaskedPrivateAlertView = {
   telegram_enabled: false,

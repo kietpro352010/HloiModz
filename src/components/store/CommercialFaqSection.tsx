@@ -10,6 +10,8 @@ export interface CommercialFaqSectionProps {
   eyebrow?: string;
   title?: string;
   description?: string;
+  hideSupportCenterLink?: boolean;
+  noOuterPadding?: boolean;
 }
 
 export function CommercialFaqSection({
@@ -19,6 +21,8 @@ export function CommercialFaqSection({
   eyebrow = "Giải đáp & Cam kết",
   title = "Câu Hỏi Thường Gặp Về Giao Key & Bảo Hành",
   description = "Thông tin minh bạch về tốc độ xử lý giao dịch, nạp ví qua VietQR ngân hàng và quyền lợi hoàn tiền vào số dư ví.",
+  hideSupportCenterLink = false,
+  noOuterPadding = false,
 }: CommercialFaqSectionProps) {
   if (items.length === 0) {
     return null;
@@ -28,6 +32,7 @@ export function CommercialFaqSection({
     if (!discordUrl) return false;
     try {
       const parsed = new URL(discordUrl);
+      if (parsed.username || parsed.password) return false;
       return parsed.protocol === "https:" || parsed.protocol === "http:";
     } catch {
       return false;
@@ -50,7 +55,7 @@ export function CommercialFaqSection({
   return (
     <section
       aria-labelledby="faq-heading"
-      className="mx-auto max-w-7xl px-4 py-10 sm:px-6"
+      className={noOuterPadding ? "" : "mx-auto max-w-7xl px-4 py-10 sm:px-6"}
     >
       <script
         type="application/ld+json"
@@ -93,25 +98,29 @@ export function CommercialFaqSection({
             )}
           </div>
 
-          <div className="flex flex-wrap gap-2.5 pt-1">
-            <Link
-              href="/support"
-              className="inline-flex min-h-11 shrink-0 whitespace-nowrap items-center gap-1.5 rounded-xl bg-[var(--accent-solid)] px-4 text-xs font-semibold text-white shadow-[inset_0_1px_0_rgba(255,255,255,0.2)] transition hover:opacity-95"
-            >
-              <LifeBuoy className="h-3.5 w-3.5" aria-hidden="true" />
-              <span>Trung tâm hỗ trợ</span>
-            </Link>
-            {hasSafeDiscord && (
-              <a
-                href={discordUrl}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="vault-surface inline-flex min-h-11 shrink-0 whitespace-nowrap items-center rounded-xl border border-white/[0.08] bg-[var(--bg-primary)] px-4 text-xs font-medium text-zinc-200 transition-colors hover:border-white/25 hover:text-white"
-              >
-                Tham gia Discord
-              </a>
-            )}
-          </div>
+          {(!hideSupportCenterLink || hasSafeDiscord) && (
+            <div className="flex flex-wrap gap-2.5 pt-1">
+              {!hideSupportCenterLink && (
+                <Link
+                  href="/support"
+                  className="inline-flex min-h-11 shrink-0 whitespace-nowrap items-center gap-1.5 rounded-xl bg-[var(--accent-solid)] px-4 text-xs font-semibold text-white shadow-[inset_0_1px_0_rgba(255,255,255,0.2)] transition hover:opacity-95"
+                >
+                  <LifeBuoy className="h-3.5 w-3.5" aria-hidden="true" />
+                  <span>Trung tâm hỗ trợ</span>
+                </Link>
+              )}
+              {hasSafeDiscord && (
+                <a
+                  href={discordUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="vault-surface inline-flex min-h-11 shrink-0 whitespace-nowrap items-center rounded-xl border border-white/[0.08] bg-[var(--bg-primary)] px-4 text-xs font-medium text-zinc-200 transition-colors hover:border-white/25 hover:text-white"
+                >
+                  Tham gia Discord
+                </a>
+              )}
+            </div>
+          )}
         </div>
 
         <div className="space-y-3 lg:col-span-7">

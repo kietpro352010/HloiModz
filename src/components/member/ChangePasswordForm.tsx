@@ -12,12 +12,12 @@ import {
 } from "lucide-react";
 import { useState, useTransition } from "react";
 import { useForm } from "react-hook-form";
-import { z } from "zod";
 import {
   changePasswordAction,
   type ChangePasswordInput,
 } from "@/app/(member)/account/actions";
 import { strongPasswordSchema } from "@/lib/validation/auth";
+import { z } from "@/lib/validation/zod-config";
 
 const changePasswordFormSchema = z
   .object({
@@ -141,9 +141,18 @@ export function ChangePasswordForm() {
             id="account-current-password"
             type={showCurrent ? "text" : "password"}
             autoComplete="current-password"
+            autoCorrect="off"
+            autoCapitalize="none"
+            spellCheck={false}
             maxLength={128}
+            aria-invalid={Boolean(errors.currentPassword)}
+            aria-describedby={
+              errors.currentPassword
+                ? "account-current-password-error"
+                : undefined
+            }
             placeholder="Nhập mật khẩu đang sử dụng"
-            className="w-full rounded-xl border border-white/10 bg-[var(--bg-primary)] py-2.5 pr-11 pl-10 text-sm text-[var(--text-primary)] placeholder:text-slate-500 focus:border-[var(--accent-primary)] focus:outline-none focus:ring-1 focus:ring-[var(--accent-primary)]"
+            className="w-full rounded-xl border border-white/10 bg-[var(--bg-primary)] py-2.5 pr-11 pl-10 text-sm text-[var(--text-primary)] placeholder:text-zinc-500 focus:border-[var(--accent-primary)] focus:outline-none focus:ring-1 focus:ring-[var(--accent-primary)]"
             {...register("currentPassword")}
           />
           <button
@@ -153,7 +162,7 @@ export function ChangePasswordForm() {
               showCurrent ? "Ẩn mật khẩu hiện tại" : "Hiện mật khẩu hiện tại"
             }
             aria-pressed={showCurrent}
-            className="absolute top-1/2 right-1.5 flex h-9 w-9 -translate-y-1/2 items-center justify-center rounded-lg text-slate-400 transition hover:bg-white/5 hover:text-slate-200"
+            className="absolute top-1/2 right-1 flex h-10 w-10 -translate-y-1/2 items-center justify-center rounded-lg text-zinc-400 transition hover:bg-white/5 hover:text-zinc-200 sm:right-1.5 sm:h-9 sm:w-9"
           >
             {showCurrent ? (
               <EyeOff className="h-4 w-4" aria-hidden="true" />
@@ -163,7 +172,11 @@ export function ChangePasswordForm() {
           </button>
         </div>
         {errors.currentPassword && (
-          <p className="text-xs text-red-400">
+          <p
+            id="account-current-password-error"
+            role="alert"
+            className="text-xs text-red-400"
+          >
             {errors.currentPassword.message}
           </p>
         )}
@@ -173,22 +186,29 @@ export function ChangePasswordForm() {
         <div className="space-y-1.5">
           <label
             htmlFor="account-new-password"
-            className="block text-sm font-medium text-slate-200"
+            className="block text-sm font-medium text-zinc-200"
           >
             Mật khẩu mới
           </label>
           <div className="relative">
             <KeyRound
-              className="pointer-events-none absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 text-slate-400"
+              className="pointer-events-none absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 text-zinc-400"
               aria-hidden="true"
             />
             <input
               id="account-new-password"
               type={showNew ? "text" : "password"}
               autoComplete="new-password"
+              autoCorrect="off"
+              autoCapitalize="none"
+              spellCheck={false}
               maxLength={128}
+              aria-invalid={Boolean(errors.newPassword)}
+              aria-describedby={
+                errors.newPassword ? "account-new-password-error" : undefined
+              }
               placeholder="Trên 6 ký tự, có ít nhất 1 chữ và 1 số"
-              className="w-full rounded-xl border border-white/10 bg-[var(--bg-primary)] py-2.5 pr-11 pl-10 text-sm text-[var(--text-primary)] placeholder:text-slate-500 focus:border-[var(--accent-primary)] focus:outline-none focus:ring-1 focus:ring-[var(--accent-primary)]"
+              className="w-full rounded-xl border border-white/10 bg-[var(--bg-primary)] py-2.5 pr-11 pl-10 text-sm text-[var(--text-primary)] placeholder:text-zinc-500 focus:border-[var(--accent-primary)] focus:outline-none focus:ring-1 focus:ring-[var(--accent-primary)]"
               {...register("newPassword")}
             />
             <button
@@ -196,7 +216,7 @@ export function ChangePasswordForm() {
               onClick={() => setShowNew((prev) => !prev)}
               aria-label={showNew ? "Ẩn mật khẩu mới" : "Hiện mật khẩu mới"}
               aria-pressed={showNew}
-              className="absolute top-1/2 right-1.5 flex h-9 w-9 -translate-y-1/2 items-center justify-center rounded-lg text-slate-400 transition hover:bg-white/5 hover:text-slate-200"
+              className="absolute top-1/2 right-1 flex h-10 w-10 -translate-y-1/2 items-center justify-center rounded-lg text-zinc-400 transition hover:bg-white/5 hover:text-zinc-200 sm:right-1.5 sm:h-9 sm:w-9"
             >
               {showNew ? (
                 <EyeOff className="h-4 w-4" aria-hidden="true" />
@@ -206,29 +226,44 @@ export function ChangePasswordForm() {
             </button>
           </div>
           {errors.newPassword && (
-            <p className="text-xs text-red-400">{errors.newPassword.message}</p>
+            <p
+              id="account-new-password-error"
+              role="alert"
+              className="text-xs text-red-400"
+            >
+              {errors.newPassword.message}
+            </p>
           )}
         </div>
 
         <div className="space-y-1.5">
           <label
             htmlFor="account-confirm-password"
-            className="block text-sm font-medium text-slate-200"
+            className="block text-sm font-medium text-zinc-200"
           >
             Nhập lại mật khẩu mới
           </label>
           <div className="relative">
             <KeyRound
-              className="pointer-events-none absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 text-slate-400"
+              className="pointer-events-none absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 text-zinc-400"
               aria-hidden="true"
             />
             <input
               id="account-confirm-password"
               type={showConfirm ? "text" : "password"}
               autoComplete="new-password"
+              autoCorrect="off"
+              autoCapitalize="none"
+              spellCheck={false}
               maxLength={128}
+              aria-invalid={Boolean(errors.confirmPassword)}
+              aria-describedby={
+                errors.confirmPassword
+                  ? "account-confirm-password-error"
+                  : undefined
+              }
               placeholder="Nhập lại mật khẩu mới"
-              className="w-full rounded-xl border border-white/10 bg-[var(--bg-primary)] py-2.5 pr-11 pl-10 text-sm text-[var(--text-primary)] placeholder:text-slate-500 focus:border-[var(--accent-primary)] focus:outline-none focus:ring-1 focus:ring-[var(--accent-primary)]"
+              className="w-full rounded-xl border border-white/10 bg-[var(--bg-primary)] py-2.5 pr-11 pl-10 text-sm text-[var(--text-primary)] placeholder:text-zinc-500 focus:border-[var(--accent-primary)] focus:outline-none focus:ring-1 focus:ring-[var(--accent-primary)]"
               {...register("confirmPassword")}
             />
             <button
@@ -240,7 +275,7 @@ export function ChangePasswordForm() {
                   : "Hiện mật khẩu xác nhận"
               }
               aria-pressed={showConfirm}
-              className="absolute top-1/2 right-1.5 flex h-9 w-9 -translate-y-1/2 items-center justify-center rounded-lg text-slate-400 transition hover:bg-white/5 hover:text-slate-200"
+              className="absolute top-1/2 right-1 flex h-10 w-10 -translate-y-1/2 items-center justify-center rounded-lg text-zinc-400 transition hover:bg-white/5 hover:text-zinc-200 sm:right-1.5 sm:h-9 sm:w-9"
             >
               {showConfirm ? (
                 <EyeOff className="h-4 w-4" aria-hidden="true" />
@@ -250,7 +285,11 @@ export function ChangePasswordForm() {
             </button>
           </div>
           {errors.confirmPassword && (
-            <p className="text-xs text-red-400">
+            <p
+              id="account-confirm-password-error"
+              role="alert"
+              className="text-xs text-red-400"
+            >
               {errors.confirmPassword.message}
             </p>
           )}

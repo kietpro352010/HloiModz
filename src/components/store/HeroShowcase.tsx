@@ -20,12 +20,10 @@ import {
   type ReactNode,
 } from "react";
 import { PAUSE_OTHER_AUDIO_EVENT } from "@/components/store/MusicWidget";
+import { isCharacterSlotActive } from "@/lib/settings/defaults";
 import { isSupabaseStorageUrl } from "@/lib/utils/product-media";
 import { isSafePublicMediaUrl } from "@/lib/utils/public-media-url";
-import {
-  isCharacterSlotActive,
-  type CharacterSlot,
-} from "@/lib/validation/settings";
+import type { CharacterSlot } from "@/lib/validation/settings";
 
 export type CharacterSlotInput = Omit<
   CharacterSlot,

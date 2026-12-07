@@ -909,16 +909,16 @@ export function TransactionsAdminClient({
                     <div className="hidden overflow-x-auto md:block">
                     <table className="w-full border-collapse text-left text-xs">
                       <thead>
-                        <tr className="border-b border-white/10 uppercase text-slate-400">
-                          <th className="py-2.5 pr-4 font-medium">
+                        <tr className="border-b border-white/10 uppercase text-zinc-400">
+                          <th scope="col" className="py-2.5 pr-4 font-medium">
                             Mã giao dịch &amp; Nội dung CK
                           </th>
-                          <th className="py-2.5 pr-4 font-medium">Kênh nạp</th>
-                          <th className="py-2.5 pr-4 font-medium">Người dùng</th>
-                          <th className="py-2.5 pr-4 font-medium">Số tiền</th>
-                          <th className="py-2.5 pr-4 font-medium">Trạng thái</th>
-                          <th className="py-2.5 pr-4 font-medium">Thời gian</th>
-                          <th className="py-2.5 text-right font-medium">Thao tác</th>
+                          <th scope="col" className="py-2.5 pr-4 font-medium">Kênh nạp</th>
+                          <th scope="col" className="py-2.5 pr-4 font-medium">Người dùng</th>
+                          <th scope="col" className="py-2.5 pr-4 font-medium">Số tiền</th>
+                          <th scope="col" className="py-2.5 pr-4 font-medium">Trạng thái</th>
+                          <th scope="col" className="py-2.5 pr-4 font-medium">Thời gian</th>
+                          <th scope="col" className="py-2.5 text-right font-medium">Thao tác</th>
                         </tr>
                       </thead>
                       <tbody className="divide-y divide-white/5">
@@ -1082,7 +1082,7 @@ export function TransactionsAdminClient({
                                     <span>Duyệt cứu đơn muộn</span>
                                   </button>
                                 ) : (
-                                  <span className="text-[11px] text-slate-500">
+                                  <span className="text-[11px] text-zinc-400">
                                     Đã chốt
                                   </span>
                                 )}
@@ -1212,13 +1212,13 @@ export function TransactionsAdminClient({
                     <div className="hidden overflow-x-auto md:block">
                     <table className="w-full border-collapse text-left text-xs">
                       <thead>
-                        <tr className="border-b border-white/10 uppercase text-slate-400">
-                          <th className="py-2.5 pr-4 font-medium">Thành viên</th>
-                          <th className="py-2.5 pr-4 font-medium">Số tiền rút</th>
-                          <th className="py-2.5 pr-4 font-medium">Tài khoản nhận tiền</th>
-                          <th className="py-2.5 pr-4 font-medium">Trạng thái</th>
-                          <th className="py-2.5 pr-4 font-medium">Thời gian</th>
-                          <th className="py-2.5 text-right font-medium">Thao tác</th>
+                        <tr className="border-b border-white/10 uppercase text-zinc-400">
+                          <th scope="col" className="py-2.5 pr-4 font-medium">Thành viên</th>
+                          <th scope="col" className="py-2.5 pr-4 font-medium">Số tiền rút</th>
+                          <th scope="col" className="py-2.5 pr-4 font-medium">Tài khoản nhận tiền</th>
+                          <th scope="col" className="py-2.5 pr-4 font-medium">Trạng thái</th>
+                          <th scope="col" className="py-2.5 pr-4 font-medium">Thời gian</th>
+                          <th scope="col" className="py-2.5 text-right font-medium">Thao tác</th>
                         </tr>
                       </thead>
                       <tbody className="divide-y divide-white/5">
@@ -1309,7 +1309,7 @@ export function TransactionsAdminClient({
                                     </button>
                                   </div>
                                 ) : (
-                                  <span className="text-[11px] text-slate-500">Đã chốt</span>
+                                  <span className="text-[11px] text-zinc-400">Đã chốt</span>
                                 )}
                               </td>
                             </tr>
@@ -1433,13 +1433,13 @@ export function TransactionsAdminClient({
                     <div className="hidden overflow-x-auto md:block">
                     <table className="w-full border-collapse text-left text-xs">
                       <thead>
-                        <tr className="border-b border-white/10 uppercase text-slate-400">
-                          <th className="py-2.5 pr-4 font-medium">Mã tham chiếu NH</th>
-                          <th className="py-2.5 pr-4 font-medium">Số tiền thực nhận</th>
-                          <th className="py-2.5 pr-4 font-medium">Nội dung CK &amp; Lý do treo</th>
-                          <th className="py-2.5 pr-4 font-medium">Trạng thái</th>
-                          <th className="py-2.5 pr-4 font-medium">Thời gian</th>
-                          <th className="py-2.5 text-right font-medium">Thao tác</th>
+                        <tr className="border-b border-white/10 uppercase text-zinc-400">
+                          <th scope="col" className="py-2.5 pr-4 font-medium">Mã tham chiếu NH</th>
+                          <th scope="col" className="py-2.5 pr-4 font-medium">Số tiền thực nhận</th>
+                          <th scope="col" className="py-2.5 pr-4 font-medium">Nội dung CK &amp; Lý do treo</th>
+                          <th scope="col" className="py-2.5 pr-4 font-medium">Trạng thái</th>
+                          <th scope="col" className="py-2.5 pr-4 font-medium">Thời gian</th>
+                          <th scope="col" className="py-2.5 text-right font-medium">Thao tác</th>
                         </tr>
                       </thead>
                       <tbody className="divide-y divide-white/5">
@@ -1530,7 +1530,7 @@ export function TransactionsAdminClient({
                                     </button>
                                   </div>
                                 ) : (
-                                  <span className="text-[11px] text-slate-500">Đã chốt</span>
+                                  <span className="text-[11px] text-zinc-400">Đã chốt</span>
                                 )}
                               </td>
                             </tr>
@@ -1611,14 +1611,14 @@ export function TransactionsAdminClient({
                     <div className="hidden overflow-x-auto md:block">
                     <table className="w-full border-collapse text-left text-xs">
                       <thead>
-                        <tr className="border-b border-white/10 uppercase text-slate-400">
-                          <th className="py-2.5 pr-4 font-medium">#Seq</th>
-                          <th className="py-2.5 pr-4 font-medium">Người dùng</th>
-                          <th className="py-2.5 pr-4 font-medium">Loại</th>
-                          <th className="py-2.5 pr-4 font-medium">Biến động</th>
-                          <th className="py-2.5 pr-4 font-medium">Trước → Sau</th>
-                          <th className="py-2.5 pr-4 font-medium">Ghi chú</th>
-                          <th className="py-2.5 text-right font-medium">Thời gian</th>
+                        <tr className="border-b border-white/10 uppercase text-zinc-400">
+                          <th scope="col" className="py-2.5 pr-4 font-medium">#Seq</th>
+                          <th scope="col" className="py-2.5 pr-4 font-medium">Người dùng</th>
+                          <th scope="col" className="py-2.5 pr-4 font-medium">Loại</th>
+                          <th scope="col" className="py-2.5 pr-4 font-medium">Biến động</th>
+                          <th scope="col" className="py-2.5 pr-4 font-medium">Trước → Sau</th>
+                          <th scope="col" className="py-2.5 pr-4 font-medium">Ghi chú</th>
+                          <th scope="col" className="py-2.5 text-right font-medium">Thời gian</th>
                         </tr>
                       </thead>
                       <tbody className="divide-y divide-white/5">

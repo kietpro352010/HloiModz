@@ -274,12 +274,22 @@ export function WalletLedgerSection({
           <div className="hidden overflow-x-auto md:block">
             <table className="w-full border-collapse text-left text-sm">
               <thead>
-                <tr className="border-b border-white/10 text-xs uppercase text-slate-400">
-                  <th className="py-2.5 pr-4 font-medium">Loại</th>
-                  <th className="py-2.5 pr-4 font-medium">Biến động</th>
-                  <th className="py-2.5 pr-4 font-medium">Số dư trước → sau</th>
-                  <th className="py-2.5 pr-4 font-medium">Ghi chú</th>
-                  <th className="py-2.5 text-right font-medium">Thời gian</th>
+                <tr className="border-b border-white/10 text-xs uppercase text-zinc-400">
+                  <th scope="col" className="py-2.5 pr-4 font-medium">
+                    Loại
+                  </th>
+                  <th scope="col" className="py-2.5 pr-4 font-medium">
+                    Biến động
+                  </th>
+                  <th scope="col" className="py-2.5 pr-4 font-medium">
+                    Số dư trước → sau
+                  </th>
+                  <th scope="col" className="py-2.5 pr-4 font-medium">
+                    Ghi chú
+                  </th>
+                  <th scope="col" className="py-2.5 text-right font-medium">
+                    Thời gian
+                  </th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-white/5">

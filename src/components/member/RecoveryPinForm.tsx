@@ -176,13 +176,26 @@ export function RecoveryPinForm({
               id="recovery-pin-current-password"
               type="password"
               autoComplete="current-password"
+              autoCorrect="off"
+              autoCapitalize="none"
+              spellCheck={false}
+              aria-invalid={Boolean(errors.currentPassword)}
+              aria-describedby={
+                errors.currentPassword
+                  ? "recovery-pin-current-password-error"
+                  : undefined
+              }
               placeholder="Nhập mật khẩu đang đăng nhập"
-              className="w-full rounded-xl border border-white/10 bg-[var(--bg-primary)] py-2.5 pl-10 pr-3.5 text-sm text-[var(--text-primary)] placeholder:text-slate-500 focus:border-[var(--accent-primary)] focus:outline-none focus:ring-2 focus:ring-[var(--accent-primary)]/25"
+              className="w-full rounded-xl border border-white/10 bg-[var(--bg-primary)] py-2.5 pl-10 pr-3.5 text-sm text-[var(--text-primary)] placeholder:text-zinc-500 focus:border-[var(--accent-primary)] focus:outline-none focus:ring-2 focus:ring-[var(--accent-primary)]/25"
               {...register("currentPassword")}
             />
           </div>
           {errors.currentPassword && (
-            <p className="text-xs text-red-400">
+            <p
+              id="recovery-pin-current-password-error"
+              role="alert"
+              className="text-xs text-red-400"
+            >
               {errors.currentPassword.message}
             </p>
           )}
@@ -192,7 +205,7 @@ export function RecoveryPinForm({
           <div className="space-y-1.5">
             <label
               htmlFor="recovery-pin-new"
-              className="block text-sm font-medium text-slate-200"
+              className="block text-sm font-medium text-zinc-200"
             >
               {configured
                 ? "Mã PIN khôi phục 6 số mới"
@@ -200,22 +213,34 @@ export function RecoveryPinForm({
             </label>
             <div className="relative">
               <KeyRound
-                className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400"
+                className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-zinc-400"
                 aria-hidden="true"
               />
               <input
                 id="recovery-pin-new"
                 type="password"
                 inputMode="numeric"
+                pattern="[0-9]*"
                 maxLength={6}
                 autoComplete="off"
+                autoCorrect="off"
+                autoCapitalize="none"
+                spellCheck={false}
+                aria-invalid={Boolean(errors.recoveryPin)}
+                aria-describedby={
+                  errors.recoveryPin ? "recovery-pin-new-error" : undefined
+                }
                 placeholder="Gồm đúng 6 chữ số (0–9)"
-                className="w-full rounded-xl border border-white/10 bg-[var(--bg-primary)] py-2.5 pl-10 pr-3.5 font-mono text-sm tracking-widest text-[var(--text-primary)] placeholder:font-sans placeholder:tracking-normal placeholder:text-slate-500 focus:border-[var(--accent-primary)] focus:outline-none focus:ring-2 focus:ring-[var(--accent-primary)]/25"
+                className="w-full rounded-xl border border-white/10 bg-[var(--bg-primary)] py-2.5 pl-10 pr-3.5 font-mono text-sm tracking-widest text-[var(--text-primary)] placeholder:font-sans placeholder:tracking-normal placeholder:text-zinc-500 focus:border-[var(--accent-primary)] focus:outline-none focus:ring-2 focus:ring-[var(--accent-primary)]/25"
                 {...register("recoveryPin")}
               />
             </div>
             {errors.recoveryPin && (
-              <p className="text-xs text-red-400">
+              <p
+                id="recovery-pin-new-error"
+                role="alert"
+                className="text-xs text-red-400"
+              >
                 {errors.recoveryPin.message}
               </p>
             )}
@@ -224,28 +249,42 @@ export function RecoveryPinForm({
           <div className="space-y-1.5">
             <label
               htmlFor="recovery-pin-confirm"
-              className="block text-sm font-medium text-slate-200"
+              className="block text-sm font-medium text-zinc-200"
             >
               Nhập lại Mã PIN 6 số
             </label>
             <div className="relative">
               <KeyRound
-                className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400"
+                className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-zinc-400"
                 aria-hidden="true"
               />
               <input
                 id="recovery-pin-confirm"
                 type="password"
                 inputMode="numeric"
+                pattern="[0-9]*"
                 maxLength={6}
                 autoComplete="off"
+                autoCorrect="off"
+                autoCapitalize="none"
+                spellCheck={false}
+                aria-invalid={Boolean(errors.confirmRecoveryPin)}
+                aria-describedby={
+                  errors.confirmRecoveryPin
+                    ? "recovery-pin-confirm-error"
+                    : undefined
+                }
                 placeholder="Nhập lại 6 chữ số"
-                className="w-full rounded-xl border border-white/10 bg-[var(--bg-primary)] py-2.5 pl-10 pr-3.5 font-mono text-sm tracking-widest text-[var(--text-primary)] placeholder:font-sans placeholder:tracking-normal placeholder:text-slate-500 focus:border-[var(--accent-primary)] focus:outline-none focus:ring-2 focus:ring-[var(--accent-primary)]/25"
+                className="w-full rounded-xl border border-white/10 bg-[var(--bg-primary)] py-2.5 pl-10 pr-3.5 font-mono text-sm tracking-widest text-[var(--text-primary)] placeholder:font-sans placeholder:tracking-normal placeholder:text-zinc-500 focus:border-[var(--accent-primary)] focus:outline-none focus:ring-2 focus:ring-[var(--accent-primary)]/25"
                 {...register("confirmRecoveryPin")}
               />
             </div>
             {errors.confirmRecoveryPin && (
-              <p className="text-xs text-red-400">
+              <p
+                id="recovery-pin-confirm-error"
+                role="alert"
+                className="text-xs text-red-400"
+              >
                 {errors.confirmRecoveryPin.message}
               </p>
             )}

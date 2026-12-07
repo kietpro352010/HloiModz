@@ -730,12 +730,12 @@ export function AdminQuickApprovalHub({
                           <span className="font-mono text-zinc-400">
                             @{order.buyerHandle}
                           </span>
-                          <span className="text-[11px] text-zinc-500">
+                          <span className="text-[11px] text-zinc-400">
                             {formatVnCompactTime(order.created_at)}
                           </span>
                         </div>
 
-                        <p className="text-slate-200">
+                        <p className="text-zinc-200">
                           <span className="font-semibold text-white">
                             {order.productName}
                           </span>{" "}

@@ -18,6 +18,7 @@ import type {
   WalletTransaction,
 } from "@/lib/supabase/types";
 import { mapRpcErrorToVietnamese } from "@/lib/utils/errors";
+import { checkRateLimit } from "@/lib/utils/rate-limit";
 import { parseProductSnapshot } from "@/lib/validation/order";
 import {
   adjustBalanceSchema,
@@ -40,6 +41,13 @@ export async function adminSetUserBanAction(
 ): Promise<AdminUserActionResult> {
   try {
     const ctx = await requirePermission("manage_users");
+    const rl = await checkRateLimit("purchase", `admin-users:${ctx.userId}`);
+    if (!rl.allowed) {
+      return {
+        ok: false,
+        message: "Thao tác quản trị quá nhanh. Vui lòng đợi ít giây rồi thử lại.",
+      };
+    }
     const parsed = setUserBanSchema.safeParse(input);
     if (!parsed.success) {
       return {
@@ -112,6 +120,13 @@ export async function adminAdjustBalanceAction(
         message: "Chỉ quản trị viên (Admin) mới có quyền điều chỉnh số dư ví.",
       };
     }
+    const rl = await checkRateLimit("purchase", `admin-users:${ctx.userId}`);
+    if (!rl.allowed) {
+      return {
+        ok: false,
+        message: "Thao tác điều chỉnh số dư quá nhanh. Vui lòng đợi ít giây rồi thử lại.",
+      };
+    }
 
     const parsed = adjustBalanceSchema.safeParse(input);
     if (!parsed.success) {
@@ -178,6 +193,13 @@ export async function adminUpdateUserRoleAction(
         message: "Chỉ quản trị viên (Admin) mới có quyền thay đổi vai trò.",
       };
     }
+    const rl = await checkRateLimit("purchase", `admin-users:${ctx.userId}`);
+    if (!rl.allowed) {
+      return {
+        ok: false,
+        message: "Thao tác phân quyền quá nhanh. Vui lòng đợi ít giây rồi thử lại.",
+      };
+    }
 
     const parsed = updateUserRoleSchema.safeParse(input);
     if (!parsed.success) {
@@ -241,6 +263,13 @@ export async function adminResetUserPasswordAction(
         message: "Chỉ quản trị viên (Admin) mới có quyền đặt lại mật khẩu tài khoản.",
       };
     }
+    const rl = await checkRateLimit("purchase", `admin-users:${ctx.userId}`);
+    if (!rl.allowed) {
+      return {
+        ok: false,
+        message: "Thao tác đặt lại mật khẩu quá nhanh. Vui lòng đợi ít giây rồi thử lại.",
+      };
+    }
 
     const parsed = resetUserPasswordSchema.safeParse(input);
     if (!parsed.success) {
@@ -280,6 +309,18 @@ export async function adminResetUserPasswordAction(
         ok: false,
         message: "Không thể đặt lại mật khẩu lúc này. Vui lòng kiểm tra lại và thử sau.",
       };
+    }
+
+    try {
+      const adminAuth = adminClient.auth.admin as {
+        signOut?: (
+          jwtOrUserId: string,
+          scope?: "global" | "local" | "others"
+        ) => Promise<unknown>;
+      };
+      await adminAuth.signOut?.(parsed.data.targetUserId, "global");
+    } catch {
+      // Best-effort global session revocation after admin password reset
     }
 
     await writeAdminAuditLog(supabase, {
@@ -404,7 +445,7 @@ export async function getAdminCustomerOverviewAction(
           .from("wallet_transactions")
           .select("*")
           .eq("user_id", validId.data)
-          .order("created_at", { ascending: false })
+          .order("seq", { ascending: false })
           .limit(15),
         historyDb
           .from("support_tickets")

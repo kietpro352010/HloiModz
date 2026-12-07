@@ -1,6 +1,10 @@
 import "server-only";
 import crypto from "node:crypto";
 import type { SupabaseClient } from "@supabase/supabase-js";
+import {
+  isSafeExternalUpstreamHost,
+  readBoundedResponseJson,
+} from "@/lib/http/request-guard";
 import { dispatchAdminAlert } from "@/lib/notifications/admin-alerts";
 import {
   buildAbsoluteUrlForBase,
@@ -64,7 +68,10 @@ interface ZaloPayApiQueryResponse {
 function isValidHttpsEndpoint(value: string): boolean {
   try {
     const url = new URL(value);
-    return url.protocol === "https:";
+    if (url.protocol !== "https:" || url.username || url.password) {
+      return false;
+    }
+    return isSafeExternalUpstreamHost(url.hostname);
   } catch {
     return false;
   }
@@ -346,10 +353,28 @@ export class ZaloPayAdapter implements PaymentProvider {
           "Content-Type": "application/json",
         },
         body: JSON.stringify(requestBody),
+        redirect: "error",
         signal: AbortSignal.timeout(ZALOPAY_HTTP_TIMEOUT_MS),
       });
 
-      const data = (await response.json()) as ZaloPayApiCreateResponse;
+      const parsedJson =
+        await readBoundedResponseJson<ZaloPayApiCreateResponse>(
+          response,
+          32_768
+        );
+      if (!parsedJson.ok) {
+        return {
+          ok: false,
+          appTransId: input.appTransId,
+          orderUrl: null,
+          qrCode: null,
+          zpTransToken: null,
+          returnCode: -1,
+          returnMessage: "Không nhận được phản hồi hợp lệ từ ZaloPay",
+        };
+      }
+
+      const data = parsedJson.data;
       const returnCode = typeof data.return_code === "number" ? data.return_code : -1;
       const returnMessage =
         typeof data.return_message === "string"
@@ -420,10 +445,25 @@ export class ZaloPayAdapter implements PaymentProvider {
           app_trans_id: appTransId,
           mac,
         }),
+        redirect: "error",
         signal: AbortSignal.timeout(ZALOPAY_HTTP_TIMEOUT_MS),
       });
 
-      const data = (await response.json()) as ZaloPayApiQueryResponse;
+      const parsedJson =
+        await readBoundedResponseJson<ZaloPayApiQueryResponse>(
+          response,
+          32_768
+        );
+      if (!parsedJson.ok) {
+        return {
+          ok: false,
+          status: "pending",
+          returnCode: -1,
+          returnMessage: "Phản hồi truy vấn ZaloPay không hợp lệ.",
+        };
+      }
+
+      const data = parsedJson.data;
       const returnCode = typeof data.return_code === "number" ? data.return_code : 3;
       const subReturnCode =
         typeof data.sub_return_code === "number" ? data.sub_return_code : undefined;

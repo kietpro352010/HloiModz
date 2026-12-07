@@ -3,13 +3,18 @@
 import { AuthorizationError, requireUser } from "@/lib/auth/guards";
 import { tryCreateClient } from "@/lib/supabase/server";
 import type { UserNotification } from "@/lib/supabase/types";
+import { checkRateLimit } from "@/lib/utils/rate-limit";
 
 export async function fetchLatestNotificationsAction(): Promise<{
   ok: boolean;
   items: UserNotification[];
 }> {
   try {
-    await requireUser();
+    const ctx = await requireUser();
+    const rl = await checkRateLimit("status", `notif-read:${ctx.userId}`);
+    if (!rl.allowed) {
+      return { ok: false, items: [] };
+    }
     const supabase = await tryCreateClient();
     if (!supabase) {
       return { ok: false, items: [] };
@@ -38,7 +43,11 @@ export async function markNotificationsReadAction(
   notificationIds?: string[]
 ): Promise<{ ok: boolean; markedCount: number }> {
   try {
-    await requireUser();
+    const ctx = await requireUser();
+    const rl = await checkRateLimit("status", `notif-mark:${ctx.userId}`);
+    if (!rl.allowed) {
+      return { ok: false, markedCount: 0 };
+    }
     const supabase = await tryCreateClient();
     if (!supabase) {
       return { ok: false, markedCount: 0 };

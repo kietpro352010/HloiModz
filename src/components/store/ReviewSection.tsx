@@ -1,7 +1,7 @@
 "use client";
 
 import { CheckCircle2, MessageSquarePlus, Star } from "lucide-react";
-import { useState, useTransition } from "react";
+import { useRef, useState, useTransition } from "react";
 import { submitReviewAction } from "@/app/(store)/store/[slug]/actions";
 import { VerifiedBuyerBadge } from "@/components/shared/VerifiedBuyerBadge";
 
@@ -54,6 +54,7 @@ export function ReviewSection({
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [successMsg, setSuccessMsg] = useState<string | null>(null);
   const [isPending, startTransition] = useTransition();
+  const starRefs = useRef<Array<HTMLButtonElement | null>>([]);
 
   const avgRating =
     reviews.length > 0
@@ -105,7 +106,7 @@ export function ReviewSection({
           >
             Đánh giá từ khách hàng
           </h2>
-          <p className="text-xs text-slate-400">
+          <p className="text-xs text-zinc-400">
             Chỉ người dùng đã mua thành công mới được gửi đánh giá và hiển thị sau khi duyệt.
           </p>
         </div>
@@ -115,7 +116,7 @@ export function ReviewSection({
           <span className="font-mono text-sm font-bold text-[var(--text-primary)] tabular-nums">
             {avgRating ?? "—"}
           </span>
-          <span className="text-xs text-slate-400 tabular-nums">
+          <span className="text-xs text-zinc-400 tabular-nums">
             ({reviews.length} đánh giá)
           </span>
         </div>
@@ -135,25 +136,46 @@ export function ReviewSection({
           </div>
 
           <div>
-            <span className="mb-1.5 block text-xs font-medium text-slate-300">
+            <span className="mb-1.5 block text-xs font-medium text-zinc-300">
               Chọn số sao
             </span>
             <div className="flex items-center gap-1.5" role="radiogroup" aria-label="Đánh giá sao">
               {[1, 2, 3, 4, 5].map((star) => (
                 <button
                   key={star}
+                  ref={(el) => {
+                    starRefs.current[star - 1] = el;
+                  }}
                   type="button"
                   role="radio"
+                  tabIndex={rating === star ? 0 : -1}
                   aria-checked={rating === star}
                   aria-label={`${star} sao`}
                   onClick={() => setRating(star)}
-                  className="inline-flex h-10 w-10 items-center justify-center rounded-lg border border-white/10 bg-[var(--bg-secondary)] transition-colors hover:border-[var(--accent-primary)]/50 sm:h-9 sm:w-9"
+                  onKeyDown={(e) => {
+                    let target: number | null = null;
+                    if (e.key === "ArrowRight" || e.key === "ArrowUp") {
+                      target = star < 5 ? star + 1 : 1;
+                    } else if (e.key === "ArrowLeft" || e.key === "ArrowDown") {
+                      target = star > 1 ? star - 1 : 5;
+                    } else if (e.key === "Home") {
+                      target = 1;
+                    } else if (e.key === "End") {
+                      target = 5;
+                    }
+                    if (target !== null) {
+                      e.preventDefault();
+                      setRating(target);
+                      starRefs.current[target - 1]?.focus();
+                    }
+                  }}
+                  className="inline-flex h-11 w-11 items-center justify-center rounded-lg border border-white/10 bg-[var(--bg-secondary)] transition-colors hover:border-[var(--accent-primary)]/50 sm:h-9 sm:w-9"
                 >
                   <Star
                     className={`h-4 w-4 ${
                       star <= rating
                         ? "fill-amber-400 text-amber-400"
-                        : "text-slate-600"
+                        : "text-zinc-600"
                     }`}
                     aria-hidden="true"
                   />
@@ -165,7 +187,7 @@ export function ReviewSection({
           <div className="space-y-2">
             <label
               htmlFor="review-comment"
-              className="block text-xs font-medium text-slate-300"
+              className="block text-xs font-medium text-zinc-300"
             >
               Ghi chú trải nghiệm kích hoạt &amp; sử dụng (tối thiểu 5 ký tự)
             </label>
@@ -175,7 +197,7 @@ export function ReviewSection({
                   key={chip}
                   type="button"
                   onClick={() => handleAppendActivationChip(chip)}
-                  className="rounded-lg border border-white/10 bg-[var(--bg-secondary)] px-2.5 py-1 text-[11px] font-medium text-slate-300 transition hover:border-[var(--accent-primary)]/50 hover:text-white"
+                  className="rounded-lg border border-white/10 bg-[var(--bg-secondary)] px-2.5 py-1 text-[11px] font-medium text-zinc-300 transition hover:border-[var(--accent-primary)]/50 hover:text-white"
                 >
                   + {chip}
                 </button>
@@ -187,15 +209,21 @@ export function ReviewSection({
               required
               minLength={5}
               maxLength={1000}
+              aria-invalid={Boolean(errorMsg) || undefined}
+              aria-describedby={errorMsg ? "review-comment-error" : undefined}
               value={comment}
               onChange={(e) => setComment(e.target.value)}
               placeholder="Ví dụ: Key kích hoạt nhanh trong 1 phút trên Windows 11, hướng dẫn cài đặt rõ ràng..."
-              className="w-full rounded-xl border border-white/10 bg-[var(--bg-secondary)] px-3 py-2 text-sm text-[var(--text-primary)] placeholder:text-slate-500"
+              className="w-full rounded-xl border border-white/10 bg-[var(--bg-secondary)] px-3 py-2 text-sm text-[var(--text-primary)] placeholder:text-zinc-500"
             />
           </div>
 
           {errorMsg && (
-            <p role="alert" className="text-xs font-medium text-rose-400">
+            <p
+              id="review-comment-error"
+              role="alert"
+              className="text-xs font-medium text-rose-400"
+            >
               {errorMsg}
             </p>
           )}
@@ -203,7 +231,7 @@ export function ReviewSection({
           <button
             type="submit"
             disabled={isPending}
-            className="inline-flex min-h-10 items-center rounded-xl bg-[var(--accent-solid,#7C3AED)] px-4 py-2 text-xs font-semibold text-white transition-opacity hover:opacity-95 disabled:opacity-60"
+            className="inline-flex min-h-11 items-center rounded-xl bg-[var(--accent-solid)] px-4 py-2 text-xs font-semibold text-white transition-opacity hover:opacity-95 disabled:opacity-60"
           >
             {isPending ? "Đang gửi..." : "Gửi đánh giá"}
           </button>
@@ -248,18 +276,18 @@ export function ReviewSection({
                     className={`h-3.5 w-3.5 ${
                       idx < ownReview.rating
                         ? "fill-amber-400 text-amber-400"
-                        : "text-slate-700"
+                        : "text-zinc-700"
                     }`}
                     aria-hidden="true"
                   />
                 ))}
               </div>
-              <p className="text-sm leading-relaxed text-slate-200">
+              <p className="text-sm leading-relaxed text-zinc-200">
                 {ownReview.comment}
               </p>
             </>
           ) : (
-            <p className="text-slate-300">
+            <p className="text-zinc-300">
               Bạn đã gửi đánh giá cho sản phẩm này.
             </p>
           )}
@@ -267,7 +295,7 @@ export function ReviewSection({
       )}
 
       {!eligibleOrderId && !hasAlreadyReviewed && !successMsg && (
-        <p className="rounded-xl border border-white/10 bg-[var(--bg-primary)]/60 px-4 py-3 text-xs text-slate-400">
+        <p className="rounded-xl border border-white/10 bg-[var(--bg-primary)]/60 px-4 py-3 text-xs text-zinc-400">
           {isAuthenticated
             ? "Bạn cần hoàn tất ít nhất 1 đơn hàng sản phẩm này để gửi đánh giá."
             : "Đăng nhập và mua sản phẩm thành công để gửi đánh giá xác thực."}
@@ -276,7 +304,7 @@ export function ReviewSection({
 
       {reviews.length === 0 ? (
         hasAlreadyReviewed || Boolean(ownReview) || Boolean(successMsg) ? null : (
-          <p className="py-4 text-center text-sm text-slate-400">
+          <p className="py-4 text-center text-sm text-zinc-400">
             Chưa có đánh giá nào được hiển thị cho sản phẩm này.
           </p>
         )
@@ -300,7 +328,7 @@ export function ReviewSection({
                         className={`h-3.5 w-3.5 ${
                           idx < review.rating
                             ? "fill-amber-400 text-amber-400"
-                            : "text-slate-700"
+                            : "text-zinc-700"
                         }`}
                         aria-hidden="true"
                       />
@@ -310,7 +338,7 @@ export function ReviewSection({
 
                 <time
                   dateTime={review.created_at}
-                  className="font-mono text-[11px] text-slate-500"
+                  className="font-mono text-[11px] text-zinc-400"
                 >
                   {new Intl.DateTimeFormat("vi-VN", {
                     dateStyle: "medium",
@@ -318,7 +346,7 @@ export function ReviewSection({
                   }).format(new Date(review.created_at))}
                 </time>
               </div>
-              <p className="mt-2 text-sm leading-relaxed text-slate-300">
+              <p className="mt-2 text-sm leading-relaxed text-zinc-300">
                 {review.comment}
               </p>
             </li>

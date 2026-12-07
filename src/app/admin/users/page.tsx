@@ -1,3 +1,4 @@
+import type { Metadata } from "next";
 import { forbidden } from "next/navigation";
 import { Suspense } from "react";
 import { PageSectionSkeleton } from "@/components/shared/PageSectionSkeleton";
@@ -11,6 +12,10 @@ import { tryCreateClient } from "@/lib/supabase/server";
 import type { UserRole } from "@/lib/supabase/types";
 import { DEFAULT_PAGE_SIZE, getPaginationRange } from "@/lib/utils/pagination";
 import { escapeIlikePattern } from "@/lib/utils/store-search";
+
+export const metadata: Metadata = {
+  title: "Thành viên & Phân quyền | Admin",
+};
 
 type RawSearchParams = Record<string, string | string[] | undefined>;
 

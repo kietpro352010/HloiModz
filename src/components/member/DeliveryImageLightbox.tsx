@@ -98,6 +98,7 @@ export function DeliveryImageLightbox({
   return (
     <dialog
       ref={dialogRef}
+      aria-modal="true"
       {...({ closedby: "any" } as Record<string, unknown>)}
       aria-labelledby={titleId}
       onClose={() => {
@@ -106,7 +107,7 @@ export function DeliveryImageLightbox({
         }
         onClose();
       }}
-      className="m-auto w-[min(94vw,56rem)] rounded-2xl border border-white/15 bg-[var(--bg-secondary)] p-0 text-[var(--text-primary)] shadow-2xl overscroll-contain backdrop:bg-black/80 backdrop:backdrop-blur-xs"
+      className="vault-card m-auto w-[min(94vw,56rem)] rounded-2xl border border-[var(--border-specular,rgba(255,255,255,0.16))] bg-[var(--bg-secondary)] p-0 text-[var(--text-primary)] shadow-2xl overscroll-contain backdrop:bg-black/80 backdrop:backdrop-blur-xs"
     >
       <div className="flex flex-wrap items-center justify-between gap-2 border-b border-white/10 px-4 py-3">
         <h1 id={titleId} className="text-xs font-bold text-white">
@@ -118,7 +119,7 @@ export function DeliveryImageLightbox({
             target="_blank"
             rel="noopener noreferrer"
             referrerPolicy="no-referrer"
-            className="inline-flex min-h-9 items-center gap-1.5 rounded-lg border border-white/10 bg-[var(--bg-primary)] px-3 py-1.5 text-xs font-medium text-cyan-200 hover:border-cyan-400/50"
+            className="vault-surface inline-flex min-h-11 items-center gap-1.5 rounded-lg border border-white/10 bg-[var(--bg-primary)] px-3 py-1.5 text-xs font-medium text-cyan-200 hover:border-cyan-400/50 sm:min-h-9"
           >
             <ExternalLink className="h-3.5 w-3.5" aria-hidden="true" />
             <span>Mở ảnh gốc</span>

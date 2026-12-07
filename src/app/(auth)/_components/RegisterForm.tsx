@@ -115,7 +115,7 @@ export function RegisterForm() {
           role="alert"
           className="flex items-start gap-2.5 rounded-xl border border-red-500/30 bg-red-500/10 p-3 text-sm text-red-200"
         >
-          <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-red-400" />
+          <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-red-400" aria-hidden="true" />
           <span>{serverError}</span>
         </div>
       )}
@@ -125,7 +125,7 @@ export function RegisterForm() {
           role="status"
           className="flex items-start gap-2.5 rounded-xl border border-emerald-500/30 bg-emerald-500/10 p-3 text-sm text-emerald-200"
         >
-          <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-emerald-400" />
+          <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-emerald-400" aria-hidden="true" />
           <span>{successMessage}</span>
         </div>
       )}
@@ -139,18 +139,27 @@ export function RegisterForm() {
             Tên đăng nhập
           </label>
           <div className="group relative">
-            <AtSign className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-zinc-400 transition-colors group-focus-within:text-[var(--accent-text)]" />
+            <AtSign className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-zinc-400 transition-colors group-focus-within:text-[var(--accent-text)]" aria-hidden="true" />
             <input
               id="register-username"
               type="text"
               autoComplete="username"
+              autoCorrect="off"
+              autoCapitalize="none"
+              spellCheck={false}
               placeholder="VD: hloi_user01 (chữ thường, số, _)"
+              aria-invalid={Boolean(errors.username)}
+              aria-describedby={
+                errors.username ? "register-username-error" : undefined
+              }
               className="vault-surface w-full rounded-xl border border-[var(--border-subtle)] bg-[var(--surface-inset)] py-2.5 pl-10 pr-3.5 text-sm text-[var(--text-primary)] placeholder:text-zinc-500 transition-[border-color,box-shadow,background-color] duration-150 focus:border-[var(--accent-primary)] focus:bg-[var(--bg-primary)] focus:outline-none focus:ring-2 focus:ring-[var(--accent-primary)]/25"
               {...register("username")}
             />
           </div>
           {errors.username && (
-            <p className="text-xs text-red-400">{errors.username.message}</p>
+            <p id="register-username-error" className="text-xs text-red-400">
+              {errors.username.message}
+            </p>
           )}
         </div>
 
@@ -162,18 +171,27 @@ export function RegisterForm() {
             Mật khẩu
           </label>
           <div className="group relative">
-            <Lock className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-zinc-400 transition-colors group-focus-within:text-[var(--accent-text)]" />
+            <Lock className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-zinc-400 transition-colors group-focus-within:text-[var(--accent-text)]" aria-hidden="true" />
             <input
               id="register-password"
               type="password"
               autoComplete="new-password"
+              autoCorrect="off"
+              autoCapitalize="none"
+              spellCheck={false}
               placeholder="Trên 6 ký tự, gồm ít nhất 1 chữ và 1 số"
+              aria-invalid={Boolean(errors.password)}
+              aria-describedby={
+                errors.password ? "register-password-error" : undefined
+              }
               className="vault-surface w-full rounded-xl border border-[var(--border-subtle)] bg-[var(--surface-inset)] py-2.5 pl-10 pr-3.5 text-sm text-[var(--text-primary)] placeholder:text-zinc-500 transition-[border-color,box-shadow,background-color] duration-150 focus:border-[var(--accent-primary)] focus:bg-[var(--bg-primary)] focus:outline-none focus:ring-2 focus:ring-[var(--accent-primary)]/25"
               {...register("password")}
             />
           </div>
           {errors.password && (
-            <p className="text-xs text-red-400">{errors.password.message}</p>
+            <p id="register-password-error" className="text-xs text-red-400">
+              {errors.password.message}
+            </p>
           )}
         </div>
 
@@ -185,18 +203,30 @@ export function RegisterForm() {
             Xác nhận mật khẩu
           </label>
           <div className="group relative">
-            <Lock className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-zinc-400 transition-colors group-focus-within:text-[var(--accent-text)]" />
+            <Lock className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-zinc-400 transition-colors group-focus-within:text-[var(--accent-text)]" aria-hidden="true" />
             <input
               id="register-confirm-password"
               type="password"
               autoComplete="new-password"
+              autoCorrect="off"
+              autoCapitalize="none"
+              spellCheck={false}
               placeholder="Nhập lại mật khẩu"
+              aria-invalid={Boolean(errors.confirmPassword)}
+              aria-describedby={
+                errors.confirmPassword
+                  ? "register-confirm-password-error"
+                  : undefined
+              }
               className="vault-surface w-full rounded-xl border border-[var(--border-subtle)] bg-[var(--surface-inset)] py-2.5 pl-10 pr-3.5 text-sm text-[var(--text-primary)] placeholder:text-zinc-500 transition-[border-color,box-shadow,background-color] duration-150 focus:border-[var(--accent-primary)] focus:bg-[var(--bg-primary)] focus:outline-none focus:ring-2 focus:ring-[var(--accent-primary)]/25"
               {...register("confirmPassword")}
             />
           </div>
           {errors.confirmPassword && (
-            <p className="text-xs text-red-400">
+            <p
+              id="register-confirm-password-error"
+              className="text-xs text-red-400"
+            >
               {errors.confirmPassword.message}
             </p>
           )}
@@ -221,15 +251,28 @@ export function RegisterForm() {
               id="register-recovery-pin"
               type="password"
               inputMode="numeric"
+              pattern="[0-9]*"
               maxLength={6}
               autoComplete="off"
+              autoCorrect="off"
+              autoCapitalize="none"
+              spellCheck={false}
               placeholder="6 chữ số (0–9) hoặc để trống cài sau"
+              aria-invalid={Boolean(errors.recoveryPin)}
+              aria-describedby={
+                errors.recoveryPin ? "register-recovery-pin-error" : undefined
+              }
               className="vault-surface w-full rounded-xl border border-[var(--border-subtle)] bg-[var(--surface-inset)] py-2.5 pl-10 pr-3.5 font-mono text-sm tracking-widest text-[var(--text-primary)] placeholder:font-sans placeholder:tracking-normal placeholder:text-zinc-500 transition-[border-color,box-shadow,background-color] duration-150 focus:border-[var(--accent-primary)] focus:bg-[var(--bg-primary)] focus:outline-none focus:ring-2 focus:ring-[var(--accent-primary)]/25"
               {...register("recoveryPin")}
             />
           </div>
           {errors.recoveryPin && (
-            <p className="text-xs text-red-400">{errors.recoveryPin.message}</p>
+            <p
+              id="register-recovery-pin-error"
+              className="text-xs text-red-400"
+            >
+              {errors.recoveryPin.message}
+            </p>
           )}
         </div>
 

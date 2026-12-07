@@ -114,13 +114,18 @@ function isCanaryLicenseIndicator(
   if (/^(?:hloi-canary-|canary-)/i.test(licenseKey.trim())) {
     return true;
   }
+  const normalizedTarget = licenseKey.trim();
   const envCanaries = process.env.LICENSE_CANARY_KEYS?.trim();
   if (envCanaries) {
-    const normalizedTarget = licenseKey.trim();
+    let matchedEnvCanary = false;
     for (const entry of envCanaries.split(",")) {
-      if (entry.trim() && entry.trim() === normalizedTarget) {
-        return true;
+      const candidate = entry.trim();
+      if (candidate && timingSafeHexEqual(candidate, normalizedTarget)) {
+        matchedEnvCanary = true;
       }
+    }
+    if (matchedEnvCanary) {
+      return true;
     }
   }
   if (
@@ -132,13 +137,19 @@ function isCanaryLicenseIndicator(
     if (rec.is_canary === true || rec.canary === true) {
       return true;
     }
-    if (
-      Array.isArray(rec.canary_keys) &&
-      rec.canary_keys.some(
-        (k) => typeof k === "string" && k.trim() === licenseKey.trim()
-      )
-    ) {
-      return true;
+    if (Array.isArray(rec.canary_keys)) {
+      let matchedSpecCanary = false;
+      for (const k of rec.canary_keys) {
+        if (typeof k === "string") {
+          const candidate = k.trim();
+          if (candidate && timingSafeHexEqual(candidate, normalizedTarget)) {
+            matchedSpecCanary = true;
+          }
+        }
+      }
+      if (matchedSpecCanary) {
+        return true;
+      }
     }
   }
   return false;

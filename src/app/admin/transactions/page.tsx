@@ -1,3 +1,4 @@
+import type { Metadata } from "next";
 import { forbidden } from "next/navigation";
 import { Suspense } from "react";
 import type { AdminOrderListItem } from "@/components/admin/OrdersAdminClient";
@@ -28,6 +29,10 @@ import type {
 import { DEFAULT_PAGE_SIZE, getPaginationRange } from "@/lib/utils/pagination";
 import { escapeIlikePattern } from "@/lib/utils/store-search";
 import { WALLET_TRANSACTION_TYPES } from "@/lib/validation/payment";
+
+export const metadata: Metadata = {
+  title: "Dòng tiền, Nạp rút & Nhật ký | Admin",
+};
 
 type RawSearchParams = Record<string, string | string[] | undefined>;
 
@@ -141,6 +146,11 @@ async function TransactionsAdminContent({
       />
     );
   }
+
+  const pendingCountsPromise = getCachedAdminPendingCounts(
+    canOrders,
+    canDeposits
+  );
 
   const q = (readParam(params, "q") || readParam(params, "search")).slice(0, 100);
   const rawStatus = readParam(params, "status");
@@ -568,7 +578,7 @@ async function TransactionsAdminContent({
   const clientKey = `${activeTab}|${q}|${statusFilter}|${txTypeFilter}|${clamped.page}`;
   const bankWebhookStatus = getMaskedBankWebhookStatus();
   const zaloPayStatus = getMaskedZaloPayStatus();
-  const pendingCounts = await getCachedAdminPendingCounts(canOrders, canDeposits);
+  const pendingCounts = await pendingCountsPromise;
 
   return (
     <TransactionsAdminClient

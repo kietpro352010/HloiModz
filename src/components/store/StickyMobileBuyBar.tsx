@@ -3,8 +3,12 @@
 import { ShoppingBag } from "lucide-react";
 import { useEffect, useState } from "react";
 import { FLASH_SALE_EXPIRED_EVENT } from "@/components/store/FlashSaleCountdown";
+import {
+  PDP_QUANTITY_CHANGE_EVENT,
+  PURCHASE_MODAL_OPEN_EVENT,
+} from "@/components/store/PurchaseModal";
 import { SaveProductButton } from "@/components/store/SaveProductButton";
-import type { ProductMode } from "@/lib/supabase/types";
+import type { ProductMode, VolumeTierConfig } from "@/lib/supabase/types";
 import { resolveEffectiveUnitPriceClient } from "@/lib/utils/credential-format";
 
 export interface StickyMobileBuyBarProps {
@@ -16,6 +20,7 @@ export interface StickyMobileBuyBarProps {
   basePrice?: number;
   flashSalePrice?: number | null;
   flashSaleEndsAt?: string | null;
+  volumeTiers?: VolumeTierConfig[];
   productMode: ProductMode;
   badgeText: string | null;
   isAvailable: boolean;
@@ -31,6 +36,7 @@ export function StickyMobileBuyBar({
   basePrice,
   flashSalePrice = null,
   flashSaleEndsAt = null,
+  volumeTiers = [],
   productMode,
   badgeText,
   isAvailable,
@@ -38,6 +44,7 @@ export function StickyMobileBuyBar({
 }: StickyMobileBuyBarProps) {
   const [visible, setVisible] = useState(false);
   const [clientNowMs, setClientNowMs] = useState<number | null>(null);
+  const [selectedQty, setSelectedQty] = useState(1);
 
   useEffect(() => {
     const target = document.getElementById(targetElementId);
@@ -57,6 +64,27 @@ export function StickyMobileBuyBar({
     observer.observe(target);
     return () => observer.disconnect();
   }, [targetElementId]);
+
+  useEffect(() => {
+    const handleQtyChange = (event: Event) => {
+      const custom = event as CustomEvent<{
+        productId?: string;
+        quantity?: number;
+      }>;
+      if (custom.detail?.productId !== productId) return;
+      if (
+        typeof custom.detail.quantity === "number" &&
+        Number.isFinite(custom.detail.quantity) &&
+        custom.detail.quantity >= 1
+      ) {
+        setSelectedQty(custom.detail.quantity);
+      }
+    };
+    window.addEventListener(PDP_QUANTITY_CHANGE_EVENT, handleQtyChange);
+    return () => {
+      window.removeEventListener(PDP_QUANTITY_CHANGE_EVENT, handleQtyChange);
+    };
+  }, [productId]);
 
   useEffect(() => {
     if (typeof basePrice !== "number") return;
@@ -96,21 +124,31 @@ export function StickyMobileBuyBar({
     return null;
   }
 
-  const effectivePrice =
-    clientNowMs !== null && typeof basePrice === "number"
+  const effectiveUnitPrice =
+    typeof basePrice === "number"
       ? resolveEffectiveUnitPriceClient(
           {
             price: basePrice,
             flash_sale_price: flashSalePrice,
             flash_sale_ends_at: flashSaleEndsAt,
-            volume_tiers: [],
+            volume_tiers: volumeTiers,
           },
-          1,
-          clientNowMs
+          selectedQty,
+          clientNowMs ?? undefined
         ).unitPrice
       : displayPrice;
 
+  const totalPrice = effectiveUnitPrice * selectedQty;
+
   const handleQuickTrigger = () => {
+    if (selectedQty > 1 && typeof window !== "undefined") {
+      window.dispatchEvent(
+        new CustomEvent(PURCHASE_MODAL_OPEN_EVENT, {
+          detail: { productId, quantity: selectedQty },
+        })
+      );
+      return;
+    }
     const container = document.getElementById(targetElementId);
     const primaryBtn = container?.querySelector<HTMLButtonElement>(
       "button:not([disabled])"
@@ -128,6 +166,9 @@ export function StickyMobileBuyBar({
     });
   };
 
+  const buttonLabel =
+    selectedQty > 1 ? `${ctaLabel} · x${selectedQty}` : ctaLabel;
+
   return (
     <div
       data-testid="sticky-mobile-buy-bar"
@@ -139,7 +180,9 @@ export function StickyMobileBuyBar({
             {productName}
           </p>
           <p className="font-mono text-sm font-bold text-white tabular-nums">
-            {effectivePrice.toLocaleString("vi-VN")} ₫
+            {selectedQty > 1
+              ? `${totalPrice.toLocaleString("vi-VN")} ₫ (x${selectedQty})`
+              : `${effectiveUnitPrice.toLocaleString("vi-VN")} ₫`}
           </p>
         </div>
 
@@ -147,11 +190,11 @@ export function StickyMobileBuyBar({
           <button
             type="button"
             onClick={handleQuickTrigger}
-            aria-label={`${ctaLabel} ${productName}`}
-            className="inline-flex h-10 shrink-0 items-center justify-center gap-1.5 rounded-xl bg-[var(--accent-solid)] px-4 text-xs font-semibold text-white transition hover:opacity-95"
+            aria-label={`${buttonLabel} ${productName}`}
+            className="inline-flex min-h-11 shrink-0 items-center justify-center gap-1.5 rounded-xl bg-[var(--accent-solid)] px-4 text-xs font-semibold text-white transition hover:opacity-95 active:scale-[0.97]"
           >
             <ShoppingBag className="h-3.5 w-3.5" aria-hidden="true" />
-            <span>{ctaLabel}</span>
+            <span>{buttonLabel}</span>
           </button>
         ) : (
           <SaveProductButton
@@ -160,7 +203,7 @@ export function StickyMobileBuyBar({
               id: productId,
               slug: productSlug,
               name: productName,
-              price: effectivePrice,
+              price: effectiveUnitPrice,
               product_mode: productMode,
               badge_text: badgeText,
             }}

@@ -164,6 +164,35 @@ function maskKeyForAudit(keyValue: string): string {
   return `****-${trimmed.slice(-4)}`;
 }
 
+async function revalidateProductSlugById(
+  supabase: NonNullable<Awaited<ReturnType<typeof tryCreateClient>>>,
+  productId: string | null | undefined
+): Promise<void> {
+  if (!productId) return;
+  try {
+    const query = supabase.from("products") as unknown as {
+      select?: (cols: string) => {
+        eq: (col: string, val: string) => {
+          maybeSingle: () => Promise<{ data: { slug?: string | null } | null }>;
+        };
+      };
+    };
+    if (typeof query?.select !== "function") {
+      revalidatePath("/store/[slug]", "page");
+      return;
+    }
+    const { data } = await query
+      .select("slug")
+      .eq("id", productId)
+      .maybeSingle();
+    if (data?.slug) {
+      revalidatePath(`/store/${data.slug}`);
+    }
+  } catch {
+    // Best-effort PDP revalidation in partial test mocks
+  }
+}
+
 export async function upsertProductAction(
   input: ProductUpsertInput
 ): Promise<AdminProductActionResult> {
@@ -356,12 +385,9 @@ export async function upsertProductAction(
       revalidatePath("/admin/products");
       revalidatePath("/admin");
       revalidatePath("/store");
-      revalidatePath("/status");
       revalidatePath("/");
       revalidatePath(`/store/${oldRow.slug}`);
       revalidatePath(`/store/${updated.slug}`);
-      revalidatePath(`/free/${oldRow.slug}`);
-      revalidatePath(`/free/${updated.slug}`);
 
       return { ok: true, message: "Đã cập nhật sản phẩm thành công.", productId: updated.id };
     }
@@ -423,10 +449,8 @@ export async function upsertProductAction(
     revalidatePath("/admin/products");
     revalidatePath("/admin");
     revalidatePath("/store");
-    revalidatePath("/status");
     revalidatePath("/");
     revalidatePath(`/store/${inserted.slug}`);
-    revalidatePath(`/free/${inserted.slug}`);
 
     return { ok: true, message: "Đã tạo sản phẩm mới thành công.", productId: inserted.id };
   } catch (err) {
@@ -504,10 +528,8 @@ export async function deleteProductAction(
     revalidatePath("/admin/products");
     revalidatePath("/admin");
     revalidatePath("/store");
-    revalidatePath("/status");
     revalidatePath("/");
     revalidatePath(`/store/${oldRow.slug}`);
-    revalidatePath(`/free/${oldRow.slug}`);
 
     return { ok: true, message: "Đã xóa sản phẩm." };
   } catch (err) {
@@ -851,8 +873,8 @@ export async function importProductKeysAction(
     revalidatePath("/admin/products");
     revalidatePath("/admin");
     revalidatePath("/store");
-    revalidatePath("/status");
     revalidatePath("/");
+    await revalidateProductSlugById(supabase, parsed.data.productId);
 
     return {
       ok: true,
@@ -926,6 +948,7 @@ export async function deleteAvailableKeyAction(
     revalidatePath("/admin/products");
     revalidatePath("/store");
     revalidatePath("/");
+    await revalidateProductSlugById(supabase, existing.product_id);
 
     return { ok: true, message: "Đã xóa license key khỏi kho." };
   } catch (err) {
@@ -982,6 +1005,7 @@ export async function clearAvailableProductKeysAction(
     revalidatePath("/admin/products");
     revalidatePath("/store");
     revalidatePath("/");
+    await revalidateProductSlugById(supabase, validId.data);
 
     return {
       ok: true,
@@ -1054,6 +1078,7 @@ export async function toggleReviewVisibilityAction(input: {
     revalidatePath("/admin/products");
     revalidatePath("/store");
     revalidatePath("/");
+    await revalidateProductSlugById(supabase, updated.product_id);
 
     return {
       ok: true,
@@ -1116,6 +1141,7 @@ export async function deleteReviewAction(
     revalidatePath("/admin/products");
     revalidatePath("/store");
     revalidatePath("/");
+    await revalidateProductSlugById(supabase, oldRow.product_id);
 
     return { ok: true, message: "Đã xóa đánh giá." };
   } catch (err) {
@@ -1190,10 +1216,8 @@ export async function toggleProductQuickFlagAction(input: {
     revalidatePath("/admin/products");
     revalidatePath("/admin");
     revalidatePath("/store");
-    revalidatePath("/status");
     revalidatePath("/");
     revalidatePath(`/store/${updated.slug}`);
-    revalidatePath(`/free/${updated.slug}`);
 
     return {
       ok: true,

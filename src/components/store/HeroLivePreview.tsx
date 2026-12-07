@@ -310,6 +310,7 @@ export function HeroLivePreview({
   );
 
   const rootRef = useRef<HTMLDivElement | null>(null);
+  const tabRefs = useRef<Array<HTMLButtonElement | null>>([]);
   const timerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const baseId = useId();
 
@@ -446,17 +447,42 @@ export function HeroLivePreview({
         aria-label="Các bước quy trình cấp phát Key"
         className="grid grid-cols-3 gap-1 border-b border-white/[0.08] bg-[var(--bg-primary)]/65 p-1.5"
       >
-        {PREVIEW_TABS.map((tab) => {
+        {PREVIEW_TABS.map((tab, tabIndex) => {
           const isSelected = activeTab === tab.key;
           return (
             <button
               key={tab.key}
+              ref={(el) => {
+                tabRefs.current[tabIndex] = el;
+              }}
               id={`${baseId}-tab-${tab.key}`}
               type="button"
               role="tab"
+              tabIndex={isSelected ? 0 : -1}
               aria-selected={isSelected}
               aria-controls={`${baseId}-panel-${tab.key}`}
               onClick={() => selectTabManually(tab.key)}
+              onKeyDown={(e) => {
+                let nextIdx: number | null = null;
+                if (e.key === "ArrowRight") {
+                  nextIdx = (tabIndex + 1) % PREVIEW_TABS.length;
+                } else if (e.key === "ArrowLeft") {
+                  nextIdx =
+                    (tabIndex - 1 + PREVIEW_TABS.length) % PREVIEW_TABS.length;
+                } else if (e.key === "Home") {
+                  nextIdx = 0;
+                } else if (e.key === "End") {
+                  nextIdx = PREVIEW_TABS.length - 1;
+                }
+                if (nextIdx !== null) {
+                  e.preventDefault();
+                  const nextTab = PREVIEW_TABS[nextIdx];
+                  if (nextTab) {
+                    selectTabManually(nextTab.key);
+                    tabRefs.current[nextIdx]?.focus();
+                  }
+                }
+              }}
               className={`relative min-h-11 min-w-0 overflow-hidden whitespace-nowrap rounded-xl px-2 py-2 text-center text-[11px] font-semibold transition-colors ${
                 isSelected
                   ? "text-white"
@@ -506,7 +532,16 @@ export function HeroLivePreview({
                   filter: "blur(4px)",
                 }
           }
-          animate={{ opacity: 1, x: 0, filter: "blur(0px)" }}
+          animate={
+            reducedMotion
+              ? { opacity: 1, x: 0 }
+              : {
+                  opacity: 1,
+                  x: 0,
+                  filter: "blur(0px)",
+                  transitionEnd: { filter: "none" },
+                }
+          }
           transition={MOTION_SPRINGS.slide}
         >
           {activeTab === "topup" && (

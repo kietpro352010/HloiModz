@@ -206,7 +206,7 @@ export function ProductDetailPriceHeader({
 
       <div className="flex flex-wrap items-baseline justify-between gap-3">
         <div>
-          <p className="text-xs text-slate-400">
+          <p className="text-xs text-zinc-400">
             {isFlashSaleActive ? "Giá Flash Sale" : "Giá bán"}
           </p>
           <div className="mt-1 flex items-baseline gap-2.5">
@@ -214,7 +214,7 @@ export function ProductDetailPriceHeader({
               {displayPrice.toLocaleString("vi-VN")} ₫
             </span>
             {strikePrice !== null && strikePrice > displayPrice && (
-              <span className="font-mono text-sm text-slate-500 line-through tabular-nums">
+              <span className="font-mono text-sm text-zinc-400 line-through tabular-nums">
                 {strikePrice.toLocaleString("vi-VN")} ₫
               </span>
             )}
@@ -222,8 +222,8 @@ export function ProductDetailPriceHeader({
         </div>
 
         <div className="text-right">
-          <p className="text-xs text-slate-400">Đã giao</p>
-          <p className="mt-1 font-mono text-sm font-semibold text-slate-200 tabular-nums">
+          <p className="text-xs text-zinc-400">Đã giao</p>
+          <p className="mt-1 font-mono text-sm font-semibold text-zinc-200 tabular-nums">
             {soldCount} lượt
           </p>
         </div>

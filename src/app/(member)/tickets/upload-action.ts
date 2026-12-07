@@ -150,13 +150,14 @@ export async function deleteDraftTicketImageAction(
       return { ok: false };
     }
 
-    const { data: referencedRows } = await admin
+    const { data: referencedRows, error: refErr } = await admin
       .from("support_ticket_messages")
       .select("id")
       .eq("attachment_url", canonicalUrl)
       .limit(1);
 
-    if (Array.isArray(referencedRows) && referencedRows.length > 0) {
+    // Fail-closed: abort deletion if reference lookup errored or matched a submitted message
+    if (refErr || (Array.isArray(referencedRows) && referencedRows.length > 0)) {
       return { ok: false };
     }
 
@@ -168,19 +169,29 @@ export async function deleteDraftTicketImageAction(
         col: string,
         pattern: string
       ) => {
-        limit: (n: number) => Promise<{ data: Array<{ id: string }> | null }>;
+        limit: (
+          n: number
+        ) => Promise<{ data: Array<{ id: string }> | null; error?: unknown }>;
       };
     };
     if (typeof fuzzySelect.ilike === "function") {
-      const { data: variantRows } = await fuzzySelect
+      const { data: variantRows, error: variantErr } = await fuzzySelect
         .ilike("attachment_url", `%/${escapedOwnedPath}%`)
         .limit(1);
-      if (Array.isArray(variantRows) && variantRows.length > 0) {
+      if (
+        variantErr ||
+        (Array.isArray(variantRows) && variantRows.length > 0)
+      ) {
         return { ok: false };
       }
     }
 
-    await admin.storage.from(PRIVATE_VAULT_BUCKET).remove([ownedPath]);
+    const { error: removeErr } = await admin.storage
+      .from(PRIVATE_VAULT_BUCKET)
+      .remove([ownedPath]);
+    if (removeErr) {
+      return { ok: false };
+    }
     return { ok: true };
   } catch {
     return { ok: false };

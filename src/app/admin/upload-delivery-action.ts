@@ -297,6 +297,12 @@ export async function deleteAdminDraftDeliveryAssetsAction(
   const auth = await requireDeliveryUploadStaff();
   if (!auth.ok) return { ok: false };
 
+  const rl = await checkRateLimit(
+    "status",
+    `admin-delivery-draft-del:${auth.userId}`
+  );
+  if (!rl.allowed) return { ok: false };
+
   const admin = tryCreateAdminClient();
   if (!admin) return { ok: false };
 
@@ -313,38 +319,65 @@ export async function deleteAdminDraftDeliveryAssetsAction(
     return { ok: true };
   }
 
-  const safeToRemove: string[] = [];
-  for (const objectPath of candidatePaths) {
-    const escapedPath = objectPath.replace(/[%_\\]/g, "\\$&");
-    const [orderRef, productRef, keyRef] = await Promise.all([
-      admin
-        .from("orders")
-        .select("id")
-        .ilike("admin_delivery_note", `%${escapedPath}%`)
-        .limit(1),
-      admin
-        .from("products")
-        .select("id")
-        .ilike("free_public_code", `%${escapedPath}%`)
-        .limit(1),
-      admin
-        .from("product_keys")
-        .select("id")
-        .ilike("key_value", `%${escapedPath}%`)
-        .limit(1),
-    ]);
+  const checkResults = await Promise.all(
+    candidatePaths.map(async (objectPath) => {
+      const escapedPath = objectPath.replace(/[%_\\]/g, "\\$&");
+      const [orderRef, prodFreeRef, prodDownloadRef, keyRef] =
+        await Promise.all([
+          admin
+            .from("orders")
+            .select("id")
+            .ilike("admin_delivery_note", `%${escapedPath}%`)
+            .limit(1),
+          admin
+            .from("products")
+            .select("id")
+            .ilike("free_public_code", `%${escapedPath}%`)
+            .limit(1),
+          admin
+            .from("products")
+            .select("id")
+            .ilike("download_url", `%${escapedPath}%`)
+            .limit(1),
+          admin
+            .from("product_keys")
+            .select("id")
+            .ilike("key_value", `%${escapedPath}%`)
+            .limit(1),
+        ]);
 
-    if (
-      (orderRef.data?.length ?? 0) === 0 &&
-      (productRef.data?.length ?? 0) === 0 &&
-      (keyRef.data?.length ?? 0) === 0
-    ) {
-      safeToRemove.push(objectPath);
-    }
-  }
+      // Fail-closed: never delete an asset if any reference query failed
+      if (
+        orderRef.error ||
+        prodFreeRef.error ||
+        prodDownloadRef.error ||
+        keyRef.error
+      ) {
+        return null;
+      }
+
+      if (
+        (orderRef.data?.length ?? 0) === 0 &&
+        (prodFreeRef.data?.length ?? 0) === 0 &&
+        (prodDownloadRef.data?.length ?? 0) === 0 &&
+        (keyRef.data?.length ?? 0) === 0
+      ) {
+        return objectPath;
+      }
+
+      return null;
+    })
+  );
+
+  const safeToRemove = checkResults.filter((p): p is string => p !== null);
 
   if (safeToRemove.length > 0) {
-    await admin.storage.from("private-vault").remove(safeToRemove);
+    const { error: removeErr } = await admin.storage
+      .from("private-vault")
+      .remove(safeToRemove);
+    if (removeErr) {
+      return { ok: false };
+    }
   }
 
   return { ok: true };

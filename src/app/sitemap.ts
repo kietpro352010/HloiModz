@@ -12,6 +12,15 @@ import { getPublicSupabaseEnv } from "@/lib/supabase/url";
 interface SitemapProductRow {
   slug: string;
   updated_at: string;
+  is_demo?: boolean | null;
+}
+
+function excludeDemoWhenCommercialExists<
+  T extends { is_demo?: boolean | null },
+>(rows: T[]): T[] {
+  return rows.some((row) => !row.is_demo)
+    ? rows.filter((row) => !row.is_demo)
+    : rows;
 }
 
 interface SitemapCategoryRow {
@@ -67,7 +76,7 @@ async function getPublicSitemapSnapshot(): Promise<{
     const [initialProductsRes, initialCategoriesRes] = await Promise.all([
       supabase
         .from("products_public")
-        .select("slug, updated_at")
+        .select("slug, updated_at, is_demo")
         .eq("is_visible", true)
         .eq("hide_from_store_grid", false)
         .order("updated_at", { ascending: false })
@@ -80,7 +89,7 @@ async function getPublicSitemapSnapshot(): Promise<{
         .limit(100),
     ]);
 
-    let productsData = initialProductsRes.data;
+    let productsData: SitemapProductRow[] | null = initialProductsRes.data;
     if (
       initialProductsRes.error &&
       isMissingColumnError(initialProductsRes.error)
@@ -110,10 +119,12 @@ async function getPublicSitemapSnapshot(): Promise<{
       categoriesData = fallbackCat.data;
     }
 
+    const validProducts = excludeDemoWhenCommercialExists(
+      (productsData ?? []).filter((row) => row.slug.trim().length > 0)
+    );
+
     return {
-      products: (productsData ?? []).filter(
-        (row) => row.slug.trim().length > 0
-      ),
+      products: validProducts,
       categories: (categoriesData ?? []).filter(
         (row) => row.slug.trim().length > 0
       ),

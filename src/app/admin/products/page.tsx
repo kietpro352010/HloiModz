@@ -1,3 +1,4 @@
+import type { Metadata } from "next";
 import { forbidden } from "next/navigation";
 import { Suspense } from "react";
 import { PageSectionSkeleton } from "@/components/shared/PageSectionSkeleton";
@@ -18,6 +19,13 @@ import {
   buildStoreSearchOrFilter,
   escapeIlikePattern,
 } from "@/lib/utils/store-search";
+
+export const metadata: Metadata = {
+  title: "Sản phẩm & Kho Key | Admin",
+};
+
+const SAFE_ADMIN_PRODUCT_KEY_SELECT =
+  "id, seq, product_id, key_value, status, order_id, sold_to, sold_at, revoked_at, hwid_bound_at, hwid_reset_count, hwid_last_reset_at, created_by, created_at, updated_at" as const;
 
 type RawSearchParams = Record<string, string | string[] | undefined>;
 
@@ -132,7 +140,7 @@ async function ProductsAdminContent({
     if (activeTab === "keys") {
       let query = supabase
         .from("product_keys")
-        .select("*", countOpt)
+        .select(SAFE_ADMIN_PRODUCT_KEY_SELECT, countOpt)
         .order("status", { ascending: true })
         .order("created_at", { ascending: true })
         .order("id", { ascending: true });
@@ -213,9 +221,13 @@ async function ProductsAdminContent({
     categories = (activeTabRes.data ?? []) as Category[];
   } else if (activeTab === "keys") {
     const productNameMap = new Map(productOptions.map((p) => [p.id, p.name]));
-    const keyRows = (activeTabRes.data ?? []) as AdminKeyListItem[];
+    const keyRows = (activeTabRes.data ?? []) as Omit<
+      AdminKeyListItem,
+      "productName" | "hwid_hash"
+    >[];
     keys = keyRows.map((row) => ({
       ...row,
+      hwid_hash: null,
       productName: productNameMap.get(row.product_id) ?? row.product_id,
     }));
   } else if (activeTab === "reviews") {

@@ -23,24 +23,92 @@ import {
   createDepositRequestSchema,
 } from "@/lib/validation/payment";
 
+const NO_STORE_HEADERS = {
+  "Cache-Control": "private, no-store, max-age=0",
+} as const;
+
+function jsonNoStore(body: unknown, init?: ResponseInit): NextResponse {
+  return NextResponse.json(body, {
+    ...init,
+    headers: {
+      ...NO_STORE_HEADERS,
+      ...(init?.headers ?? {}),
+    },
+  });
+}
+
 function getSiteOrigin(request: NextRequest): string {
   return resolveRequestBaseUrl(request);
 }
 
+function isCrossSiteCsrfRequest(request: NextRequest): boolean {
+  const secFetchSite =
+    request.headers.get("sec-fetch-site")?.trim().toLowerCase() ?? "";
+  if (secFetchSite === "cross-site") {
+    return true;
+  }
+
+  const rawOrigin = request.headers.get("origin")?.trim();
+  if (!rawOrigin) {
+    return false;
+  }
+  if (rawOrigin.toLowerCase() === "null") {
+    return true;
+  }
+
+  let originUrl: URL;
+  try {
+    originUrl = new URL(rawOrigin);
+  } catch {
+    return true;
+  }
+
+  const allowedHosts = new Set<string>();
+  try {
+    allowedHosts.add(new URL(resolveRequestBaseUrl(request)).host.toLowerCase());
+  } catch {
+    // Ignore fallback parse error
+  }
+  const directHost = request.headers
+    .get("host")
+    ?.split(",")[0]
+    ?.trim()
+    .toLowerCase();
+  if (directHost) {
+    allowedHosts.add(directHost);
+  }
+  if (request.nextUrl.host) {
+    allowedHosts.add(request.nextUrl.host.toLowerCase());
+  }
+
+  return !allowedHosts.has(originUrl.host.toLowerCase());
+}
+
 export async function POST(request: NextRequest) {
   try {
+    if (isCrossSiteCsrfRequest(request)) {
+      return jsonNoStore(
+        { error: "Yêu cầu khác nguồn (Cross-Site) bị từ chối." },
+        { status: 403 }
+      );
+    }
+
     const ctx = await requireUser();
 
     const rl = await checkRateLimit("deposit", ctx.userId);
     if (!rl.allowed) {
-      return NextResponse.json(
+      const retryAfter = Math.max(
+        1,
+        Math.ceil((rl.resetAt.getTime() - Date.now()) / 1000)
+      );
+      return jsonNoStore(
         { error: "Bạn thao tác quá nhanh. Vui lòng thử lại sau 1 phút." },
-        { status: 429 }
+        { status: 429, headers: { "Retry-After": String(retryAfter) } }
       );
     }
 
     if (!ZaloPayProvider.isConfigured()) {
-      return NextResponse.json(
+      return jsonNoStore(
         {
           error: "Chưa cấu hình khóa ZaloPay API",
           configured: false,
@@ -51,7 +119,7 @@ export async function POST(request: NextRequest) {
 
     const admin = tryCreateAdminClient();
     if (!admin) {
-      return NextResponse.json(
+      return jsonNoStore(
         { error: "Chưa cấu hình kết nối máy chủ cơ sở dữ liệu." },
         { status: 503 }
       );
@@ -59,7 +127,7 @@ export async function POST(request: NextRequest) {
 
     const parsedBody = await readBoundedJsonBody(request, 16_384);
     if (!parsedBody.ok) {
-      return NextResponse.json(
+      return jsonNoStore(
         {
           error:
             parsedBody.reason === "payload_too_large"
@@ -79,7 +147,7 @@ export async function POST(request: NextRequest) {
     const parsed = schema.safeParse(rawBody);
     if (!parsed.success) {
       const firstIssue = parsed.error.issues[0]?.message ?? "Số tiền nạp không hợp lệ.";
-      return NextResponse.json({ error: firstIssue }, { status: 400 });
+      return jsonNoStore({ error: firstIssue }, { status: 400 });
     }
 
     const amount = parsed.data.amount;
@@ -91,12 +159,25 @@ export async function POST(request: NextRequest) {
         : null;
     const rawCheckoutIntent =
       rawRecord?.checkoutIntent ?? rawRecord?.checkout_intent ?? null;
-    const checkoutIntent: Json | null =
-      rawCheckoutIntent &&
-      typeof rawCheckoutIntent === "object" &&
-      !Array.isArray(rawCheckoutIntent)
-        ? (rawCheckoutIntent as Json)
-        : null;
+    let checkoutIntent: Json | null = null;
+    if (rawCheckoutIntent !== undefined && rawCheckoutIntent !== null) {
+      if (
+        typeof rawCheckoutIntent !== "object" ||
+        Array.isArray(rawCheckoutIntent)
+      ) {
+        return jsonNoStore(
+          { error: "Dữ liệu đơn hàng đính kèm không hợp lệ." },
+          { status: 400 }
+        );
+      }
+      if (JSON.stringify(rawCheckoutIntent).length > 8192) {
+        return jsonNoStore(
+          { error: "Dữ liệu đơn hàng đính kèm vượt quá giới hạn cho phép." },
+          { status: 400 }
+        );
+      }
+      checkoutIntent = rawCheckoutIntent as Json;
+    }
 
     let insertedDeposit: Deposit | null = null;
 
@@ -125,7 +206,7 @@ export async function POST(request: NextRequest) {
             errMsg.includes("TOO_MANY_PENDING_DEPOSITS") ||
             errMsg.includes("INVALID_AMOUNT") ||
             errMsg.includes("ACCOUNT_BANNED");
-          return NextResponse.json(
+          return jsonNoStore(
             { error: mapRpcErrorToVietnamese(rpcRes.error) },
             { status: isBusinessLimit ? 400 : 500 }
           );
@@ -153,14 +234,14 @@ export async function POST(request: NextRequest) {
         .gte("expires_at", staleCutoffIso);
 
       if (countError) {
-        return NextResponse.json(
+        return jsonNoStore(
           { error: "Không thể kiểm tra giao dịch nạp tiền hiện có." },
           { status: 500 }
         );
       }
 
       if ((pendingCount ?? 0) >= MAX_PENDING_DEPOSITS_PER_USER) {
-        return NextResponse.json(
+        return jsonNoStore(
           {
             error: `Bạn chỉ được giữ tối đa ${MAX_PENDING_DEPOSITS_PER_USER} giao dịch nạp tiền đang chờ thanh toán.`,
           },
@@ -183,7 +264,7 @@ export async function POST(request: NextRequest) {
         .single();
 
       if (insertError || !legacyInserted) {
-        return NextResponse.json(
+        return jsonNoStore(
           { error: "Không thể tạo bản ghi giao dịch nạp tiền." },
           { status: 500 }
         );
@@ -214,7 +295,7 @@ export async function POST(request: NextRequest) {
         })
         .eq("id", insertedDeposit.id);
 
-      return NextResponse.json(
+      return jsonNoStore(
         {
           error:
             providerResult.returnMessage ||
@@ -235,7 +316,7 @@ export async function POST(request: NextRequest) {
       .single();
 
     if (updateError || !updatedDeposit) {
-      return NextResponse.json(
+      return jsonNoStore(
         {
           deposit: {
             ...insertedDeposit,
@@ -247,15 +328,15 @@ export async function POST(request: NextRequest) {
       );
     }
 
-    return NextResponse.json({ deposit: updatedDeposit }, { status: 201 });
+    return jsonNoStore({ deposit: updatedDeposit }, { status: 201 });
   } catch (err) {
     if (err instanceof AuthorizationError) {
-      return NextResponse.json(
+      return jsonNoStore(
         { error: err.message, code: err.code },
         { status: err.status }
       );
     }
-    return NextResponse.json(
+    return jsonNoStore(
       { error: "Đã xảy ra lỗi hệ thống khi tạo giao dịch nạp tiền." },
       { status: 500 }
     );

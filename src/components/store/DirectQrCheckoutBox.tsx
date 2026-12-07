@@ -23,6 +23,9 @@ import {
   pollCheckoutWalletStatusAction,
   updatePendingDepositCheckoutIntentAction,
 } from "@/app/(store)/store/[slug]/purchase-actions";
+import { TactileCopyIcon } from "@/components/motion/MotionPrimitives";
+import { dispatchToast } from "@/components/shared/ToastProvider";
+import { TransferProgressStepper } from "@/components/shared/TransferProgressStepper";
 import { downloadVietQrReceiptPng } from "@/components/store/vietqr-receipt-card";
 import { buildVietQrImageUrl } from "@/lib/payments/vietqr";
 import type { Deposit, Json } from "@/lib/supabase/types";
@@ -493,10 +496,15 @@ export function DirectQrCheckoutBox({
     }
   };
 
-  const copyValue = async (key: string, value: string) => {
+  const copyValue = async (key: string, value: string, label: string) => {
     try {
       await navigator.clipboard.writeText(value);
       setCopiedKey(key);
+      dispatchToast({
+        title: `Đã sao chép ${label}`,
+        description: value,
+        tone: "success",
+      });
       window.setTimeout(() => setCopiedKey(null), 1500);
     } catch {
       // Ignore clipboard failures
@@ -562,12 +570,19 @@ export function DirectQrCheckoutBox({
   };
 
   const qrDimmed = creating || isIntentDirty || intentSyncPaused;
+  const currentStepperStep: 1 | 2 | 3 =
+    !deposit || isDepositClosed
+      ? 1
+      : isDepositPaid || Boolean(confirmedAt)
+        ? 3
+        : 2;
 
   return (
     <div
       data-testid="direct-qr-checkout-box"
       className="space-y-3 rounded-xl border border-emerald-500/30 bg-emerald-500/5 p-3.5 text-xs"
     >
+      <TransferProgressStepper mode="checkout" currentStep={currentStepperStep} />
       <div className="space-y-1">
         <p className="inline-flex items-center gap-1.5 font-semibold text-emerald-200">
           <QrCode className="h-4 w-4 text-emerald-400" aria-hidden="true" />
@@ -767,38 +782,70 @@ export function DirectQrCheckoutBox({
                   <button
                     type="button"
                     onClick={() =>
-                      void copyValue("acc", bankInfo.account_number)
+                      void copyValue(
+                        "acc",
+                        bankInfo.account_number.replace(/\s+/g, ""),
+                        "số tài khoản"
+                      )
                     }
-                    className="inline-flex min-h-8 items-center gap-1 font-mono font-semibold text-white hover:text-emerald-300"
+                    className="inline-flex min-h-11 items-center gap-1.5 rounded-lg border border-white/10 bg-[var(--bg-secondary)] px-2.5 py-1 font-mono font-semibold text-white transition hover:border-emerald-400/50 hover:text-emerald-300 active:scale-[0.97] sm:min-h-10"
                   >
                     <span>{bankInfo.account_number}</span>
-                    {copiedKey === "acc" ? (
-                      <Check className="h-3 w-3 text-emerald-400" aria-hidden="true" />
-                    ) : (
-                      <Copy className="h-3 w-3 text-zinc-400" aria-hidden="true" />
-                    )}
+                    <TactileCopyIcon
+                      copied={copiedKey === "acc"}
+                      idleIcon={
+                        <Copy className="h-3 w-3 text-zinc-400" aria-hidden="true" />
+                      }
+                      copiedIcon={
+                        <Check className="h-3 w-3 text-emerald-400" aria-hidden="true" />
+                      }
+                    />
                   </button>
                 </div>
               )}
               <div className="flex items-center justify-between gap-2">
                 <span className="text-zinc-400">Số tiền cần chuyển</span>
-                <span className="font-mono font-bold text-emerald-300 tabular-nums">
-                  {deposit.amount.toLocaleString("vi-VN")} ₫
-                </span>
+                <button
+                  type="button"
+                  onClick={() =>
+                    void copyValue(
+                      "amount",
+                      String(deposit.amount),
+                      "số tiền nguyên số"
+                    )
+                  }
+                  aria-label={`Sao chép số tiền ${deposit.amount}`}
+                  className="inline-flex min-h-11 items-center gap-1.5 rounded-lg border border-white/10 bg-[var(--bg-secondary)] px-2.5 py-1 font-mono font-bold text-emerald-300 tabular-nums transition hover:border-emerald-400/50 hover:text-emerald-200 active:scale-[0.97] sm:min-h-10"
+                >
+                  <span>{deposit.amount.toLocaleString("vi-VN")} ₫</span>
+                  <TactileCopyIcon
+                    copied={copiedKey === "amount"}
+                    idleIcon={
+                      <Copy className="h-3 w-3 text-zinc-400" aria-hidden="true" />
+                    }
+                    copiedIcon={
+                      <Check className="h-3 w-3 text-emerald-400" aria-hidden="true" />
+                    }
+                  />
+                </button>
               </div>
               <div className="flex items-center justify-between gap-2">
                 <span className="text-zinc-400">Nội dung CK (bắt buộc)</span>
                 <button
                   type="button"
-                  onClick={() => void copyValue("note", transferCode)}
-                  className="inline-flex min-h-8 items-center gap-1 rounded bg-emerald-500/15 px-2 py-0.5 font-mono font-bold text-emerald-200 hover:bg-emerald-500/25"
+                  onClick={() =>
+                    void copyValue("note", transferCode, "nội dung chuyển khoản")
+                  }
+                  className="inline-flex min-h-11 items-center gap-1.5 rounded-lg border border-emerald-500/35 bg-emerald-500/15 px-2.5 py-1 font-mono font-bold text-emerald-200 transition hover:bg-emerald-500/25 active:scale-[0.97] sm:min-h-10"
                 >
                   <span>{transferCode}</span>
-                  {copiedKey === "note" ? (
-                    <Check className="h-3 w-3 text-emerald-300" aria-hidden="true" />
-                  ) : (
-                    <Copy className="h-3 w-3" aria-hidden="true" />
-                  )}
+                  <TactileCopyIcon
+                    copied={copiedKey === "note"}
+                    idleIcon={<Copy className="h-3 w-3" aria-hidden="true" />}
+                    copiedIcon={
+                      <Check className="h-3 w-3 text-emerald-300" aria-hidden="true" />
+                    }
+                  />
                 </button>
               </div>
             </div>
