@@ -1,7 +1,7 @@
 "use client";
 
 import { KeyRound, Loader2, LogIn, UserPlus } from "lucide-react";
-import { useState, useTransition } from "react";
+import { useId, useState, useTransition } from "react";
 import {
   inlineLoginAction,
   inlineRegisterAction,
@@ -17,6 +17,10 @@ export function InlineQuickAuth({
   onAuthenticated,
   compactTitle = "Đăng nhập / Đăng ký 5 giây để thanh toán ngay",
 }: InlineQuickAuthProps) {
+  const idPrefix = useId();
+  const usernameInputId = `${idPrefix}-username`;
+  const passwordInputId = `${idPrefix}-password`;
+  const confirmPasswordInputId = `${idPrefix}-confirm-password`;
   const [tab, setTab] = useState<"login" | "register">("login");
   const [username, setUsername] = useState("");
   const [password, setPassword] = useState("");
@@ -93,6 +97,7 @@ export function InlineQuickAuth({
       <div className="grid grid-cols-2 gap-1.5 rounded-lg border border-white/10 bg-[var(--bg-secondary)] p-1">
         <button
           type="button"
+          aria-pressed={tab === "login"}
           onClick={() => {
             if (tab !== "login") {
               setTurnstileToken("");
@@ -113,6 +118,7 @@ export function InlineQuickAuth({
         </button>
         <button
           type="button"
+          aria-pressed={tab === "register"}
           onClick={() => {
             if (tab !== "register") {
               setTurnstileToken("");
@@ -135,10 +141,15 @@ export function InlineQuickAuth({
 
       <form onSubmit={handleSubmit} className="space-y-2.5">
         <div>
-          <label className="mb-1 block text-[11px] font-medium text-slate-300">
+          <label
+            htmlFor={usernameInputId}
+            className="mb-1 block text-[11px] font-medium text-slate-300"
+          >
             Tên đăng nhập
           </label>
           <input
+            id={usernameInputId}
+            name="username"
             type="text"
             required
             minLength={3}
@@ -156,10 +167,15 @@ export function InlineQuickAuth({
         </div>
 
         <div>
-          <label className="mb-1 block text-[11px] font-medium text-slate-300">
+          <label
+            htmlFor={passwordInputId}
+            className="mb-1 block text-[11px] font-medium text-slate-300"
+          >
             Mật khẩu
           </label>
           <input
+            id={passwordInputId}
+            name="password"
             type="password"
             required
             minLength={tab === "register" ? 7 : 6}
@@ -178,10 +194,15 @@ export function InlineQuickAuth({
 
         {tab === "register" && (
           <div>
-            <label className="mb-1 block text-[11px] font-medium text-slate-300">
+            <label
+              htmlFor={confirmPasswordInputId}
+              className="mb-1 block text-[11px] font-medium text-slate-300"
+            >
               Nhập lại mật khẩu
             </label>
             <input
+              id={confirmPasswordInputId}
+              name="confirmPassword"
               type="password"
               required
               minLength={7}

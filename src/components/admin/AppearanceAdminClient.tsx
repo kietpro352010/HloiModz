@@ -1295,7 +1295,7 @@ export function AppearanceAdminClient({
                         }))
                       }
                       placeholder="https://... (Ảnh Banner Hero tỷ lệ 16:10)"
-                      className="min-w-[180px] flex-1 rounded-xl border border-white/10 bg-[#121217] px-3 py-2 font-mono text-[#FAFAFA]"
+                      className="min-w-0 w-full flex-1 rounded-xl border border-white/10 bg-[#121217] px-3 py-2 font-mono text-[#FAFAFA] sm:w-auto sm:min-w-[180px]"
                     />
                     <label className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl border border-[#8B5CF6]/40 bg-[#8B5CF6]/15 px-3 py-2 font-medium text-purple-200 hover:bg-[#8B5CF6]/25">
                       {uploadingHeroBanner ? (

@@ -718,10 +718,10 @@ describe("HLoi Mods v12.1 Surgical Hardening & Smoothness Regression Lock Suite 
     }
   });
 
-  it("0. Schema & Bundle Parity: loads all 24 migrations (0001..0024) and executes supabase/full-setup.sql twice consecutively with 0 errors", async () => {
-    expect(migrationsLoaded.length).toBe(24);
+  it("0. Schema & Bundle Parity: loads all 25 migrations (0001..0025) and executes supabase/full-setup.sql twice consecutively with 0 errors", async () => {
+    expect(migrationsLoaded.length).toBe(25);
     expect(migrationsLoaded.at(-1)).toBe(
-      "202612060024_v14_0_postgres_rls_initplan_fk_indexes_and_hwid_telemetry.sql"
+      "202612080025_db_acl_lock_and_ledger_hardening.sql"
     );
 
     const bundleSql = fs.readFileSync(

@@ -15,11 +15,15 @@ import {
   isFixedAutoProduct,
 } from "@/lib/utils/product-media";
 
-function describeProductLine(
+function resolveProductPricingSummary(
   product: ProductPublic,
-  referenceNowMs: number,
-  baseUrl: string
-): string {
+  referenceNowMs: number
+): {
+  priceLabel: string;
+  statusLabel: string;
+  tierText: string;
+  warrantyText: string;
+} {
   const mode = product.product_mode ?? "paid_auto";
   const op = product.operational_status ?? "working";
   const isFree = mode === "free_link" || mode === "free_direct";
@@ -59,10 +63,12 @@ function describeProductLine(
           : "Giao tự động 24/7 (Còn hàng)";
     } else if (product.available_keys > 0) {
       statusLabel = `Giao tự động 24/7 · Còn ${product.available_keys} key`;
+    } else if (product.allow_preorder) {
+      statusLabel = "Đặt trước";
     } else if (product.in_stock) {
       statusLabel = "Giao tự động 24/7 (Còn hàng)";
     } else {
-      statusLabel = product.allow_preorder ? "Đặt trước" : "Hết hàng";
+      statusLabel = "Hết hàng";
     }
   }
 
@@ -79,7 +85,31 @@ function describeProductLine(
     ? ` | Bảo hành: ${product.warranty_label.trim()}`
     : "";
 
+  return { priceLabel, statusLabel, tierText, warrantyText };
+}
+
+function describeProductLine(
+  product: ProductPublic,
+  referenceNowMs: number,
+  baseUrl: string
+): string {
+  const { priceLabel, statusLabel, tierText, warrantyText } =
+    resolveProductPricingSummary(product, referenceNowMs);
+
   return `- [${product.name}](${buildAbsoluteUrlForBase(baseUrl, `/store/${encodeURIComponent(product.slug)}`)}) — ${priceLabel} | ${statusLabel}${tierText}${warrantyText}${product.short_description.trim() ? `\n  ${product.short_description.trim()}` : ""}`;
+}
+
+function describeVariantSiblingLine(
+  sibling: ProductPublic,
+  referenceNowMs: number,
+  baseUrl: string
+): string {
+  const { priceLabel, statusLabel, tierText } = resolveProductPricingSummary(
+    sibling,
+    referenceNowMs
+  );
+  const label = sibling.variant_label?.trim() || sibling.name;
+  return `  - Gói biến thể: [${label}](${buildAbsoluteUrlForBase(baseUrl, `/store/${encodeURIComponent(sibling.slug)}`)}) — ${priceLabel} | ${statusLabel}${tierText}`;
 }
 
 function excludeDemoWhenCommercialExists<
@@ -103,16 +133,47 @@ export async function GET(request?: Request): Promise<Response> {
     statusSnapshot.categories.map((cat) => [cat.id, cat.name])
   );
 
-  const visibleProducts = excludeDemoWhenCommercialExists(
-    statusSnapshot.products.filter((p) => !p.hide_from_store_grid)
+  const allPublicProducts = excludeDemoWhenCommercialExists(
+    statusSnapshot.products
   );
-  const workingCount = visibleProducts.filter(
+  const primaryVariantGroups = new Set(
+    allPublicProducts
+      .filter((p) => !p.hide_from_store_grid && p.variant_group?.trim())
+      .map((p) => p.variant_group!.trim())
+  );
+  const hiddenVariantsByGroup = new Map<string, ProductPublic[]>();
+  const visibleProducts: ProductPublic[] = [];
+
+  for (const product of allPublicProducts) {
+    const groupKey = product.variant_group?.trim() || "";
+    if (
+      product.hide_from_store_grid &&
+      groupKey &&
+      primaryVariantGroups.has(groupKey)
+    ) {
+      const bucket = hiddenVariantsByGroup.get(groupKey) ?? [];
+      bucket.push(product);
+      hiddenVariantsByGroup.set(groupKey, bucket);
+    } else {
+      visibleProducts.push(product);
+    }
+  }
+
+  for (const bucket of hiddenVariantsByGroup.values()) {
+    bucket.sort(
+      (a, b) =>
+        (a.variant_sort_order ?? 0) - (b.variant_sort_order ?? 0) ||
+        a.price - b.price
+    );
+  }
+
+  const workingCount = allPublicProducts.filter(
     (p) => (p.operational_status ?? "working") === "working"
   ).length;
-  const updatingCount = visibleProducts.filter(
+  const updatingCount = allPublicProducts.filter(
     (p) => p.operational_status === "updating"
   ).length;
-  const maintenanceCount = visibleProducts.filter(
+  const maintenanceCount = allPublicProducts.filter(
     (p) => p.operational_status === "maintenance"
   ).length;
 
@@ -147,17 +208,30 @@ export async function GET(request?: Request): Promise<Response> {
     "",
     "## Public Service Status",
     statusSnapshot.configured
-      ? `- Total Public Products: ${visibleProducts.length} | Working: ${workingCount} | Updating: ${updatingCount} | Maintenance: ${maintenanceCount}`
+      ? `- Total Public Products: ${allPublicProducts.length} | Working: ${workingCount} | Updating: ${updatingCount} | Maintenance: ${maintenanceCount}`
       : "- Catalog status: Default seed preview mode.",
     "",
   ];
 
   if (grouped.size > 0) {
+    const emittedVariantGroups = new Set<string>();
     lines.push("## Full Catalog by Category");
     for (const [categoryName, items] of grouped.entries()) {
       lines.push(`### ${categoryName} (${items.length})`);
       for (const product of items) {
         lines.push(describeProductLine(product, referenceNowMs, baseUrl));
+        const groupKey = product.variant_group?.trim() || "";
+        if (groupKey && !emittedVariantGroups.has(groupKey)) {
+          const hiddenSiblings = hiddenVariantsByGroup.get(groupKey);
+          if (hiddenSiblings && hiddenSiblings.length > 0) {
+            emittedVariantGroups.add(groupKey);
+            for (const sib of hiddenSiblings) {
+              lines.push(
+                describeVariantSiblingLine(sib, referenceNowMs, baseUrl)
+              );
+            }
+          }
+        }
       }
       lines.push("");
     }

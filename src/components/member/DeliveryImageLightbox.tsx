@@ -23,21 +23,36 @@ export function DeliveryImageLightbox({
   const currentUrl = isOpen ? images[activeIndex]! : null;
 
   useEffect(() => {
+    if (!isOpen) return;
     const dialog = dialogRef.current;
     if (!dialog) return;
 
-    if (isOpen) {
-      if (!dialog.open) {
+    const opener =
+      document.activeElement instanceof HTMLElement
+        ? document.activeElement
+        : null;
+
+    if (!dialog.open) {
+      try {
+        dialog.showModal();
+      } catch {
+        // Safe guard for non-browser SSR test environments
+      }
+    }
+
+    return () => {
+      if (dialog.open) {
         try {
-          dialog.showModal();
+          dialog.returnValue = "";
+          dialog.close();
         } catch {
-          // Safe guard for non-browser SSR test environments
+          dialog.removeAttribute("open");
         }
       }
-    } else if (dialog.open) {
-      dialog.returnValue = "";
-      dialog.close();
-    }
+      if (opener && opener.isConnected) {
+        opener.focus();
+      }
+    };
   }, [isOpen]);
 
   // Keyboard navigation (`ArrowLeft` / `ArrowRight`) across multi-image delivery galleries
@@ -89,7 +104,7 @@ export function DeliveryImageLightbox({
     return () => {
       dialog.removeEventListener("click", handleBackdropClick);
     };
-  }, []);
+  }, [isOpen]);
 
   if (!isOpen || !currentUrl) return null;
 
@@ -110,9 +125,9 @@ export function DeliveryImageLightbox({
       className="vault-card m-auto w-[min(94vw,56rem)] rounded-2xl border border-[var(--border-specular,rgba(255,255,255,0.16))] bg-[var(--bg-secondary)] p-0 text-[var(--text-primary)] shadow-2xl overscroll-contain backdrop:bg-black/80 backdrop:backdrop-blur-xs"
     >
       <div className="flex flex-wrap items-center justify-between gap-2 border-b border-white/10 px-4 py-3">
-        <h1 id={titleId} className="text-xs font-bold text-white">
+        <h2 id={titleId} className="text-xs font-bold text-white">
           Ảnh bàn giao ({activeIndex + 1}/{total})
-        </h1>
+        </h2>
         <div className="flex items-center gap-2">
           <a
             href={currentUrl}

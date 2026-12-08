@@ -8,7 +8,12 @@ import {
   writeAdminAuditLog,
 } from "@/lib/admin/audit";
 import { removeMusicBucketUrls } from "@/lib/admin/private-vault";
-import { AuthorizationError, requirePermission } from "@/lib/auth/guards";
+import {
+  AuthorizationError,
+  evaluateStaffAccess,
+  requirePermission,
+  requireStaff,
+} from "@/lib/auth/guards";
 import { tryCreateClient } from "@/lib/supabase/server";
 import type { Json } from "@/lib/supabase/types";
 import {
@@ -75,7 +80,17 @@ export async function saveDailyAnnouncementAction(
   input: z.input<typeof GlobalAnnouncementSchema>
 ): Promise<{ ok: boolean; message: string }> {
   try {
-    const ctx = await requirePermission("manage_theme");
+    const ctx = await requireStaff();
+    if (
+      !evaluateStaffAccess(ctx.profile, "manage_theme").ok &&
+      !evaluateStaffAccess(ctx.profile, "manage_settings").ok
+    ) {
+      throw new AuthorizationError(
+        "Bạn không có quyền thực hiện thao tác này (manage_theme | manage_settings).",
+        403,
+        "FORBIDDEN"
+      );
+    }
     const parsed = GlobalAnnouncementSchema.safeParse(input);
     if (!parsed.success) {
       return {

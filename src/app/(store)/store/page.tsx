@@ -19,14 +19,52 @@ import {
   serializeJsonLd,
 } from "@/lib/seo/site-url";
 import { getSiteSettings } from "@/lib/settings/site-settings";
+import type { ProductPublic } from "@/lib/supabase/types";
 import {
   parseVolumeTiers,
   resolveEffectiveUnitPriceClient,
 } from "@/lib/utils/credential-format";
 import { DEFAULT_PAGE_SIZE } from "@/lib/utils/pagination";
-import { isSafeProductImageUrl } from "@/lib/utils/product-media";
+import {
+  getRemainingStockLimit,
+  isFixedAutoProduct,
+  isSafeProductImageUrl,
+} from "@/lib/utils/product-media";
 
 type RawSearchParams = Record<string, string | string[] | undefined>;
+
+function resolveStoreItemSchemaAvailability(
+  product: ProductPublic
+):
+  | "https://schema.org/InStock"
+  | "https://schema.org/PreOrder"
+  | "https://schema.org/OutOfStock" {
+  const mode = product.product_mode ?? "paid_auto";
+  const isMaint = (product.operational_status ?? "working") === "maintenance";
+  if (isMaint || !product.is_on_sale) {
+    return "https://schema.org/OutOfStock";
+  }
+  const fixedAuto = isFixedAutoProduct(product);
+  const finiteLimit = getRemainingStockLimit(product);
+  if (mode === "paid_auto") {
+    if (fixedAuto) {
+      return finiteLimit === null || finiteLimit >= 1
+        ? "https://schema.org/InStock"
+        : "https://schema.org/OutOfStock";
+    }
+    if (product.available_keys >= 1) {
+      return "https://schema.org/InStock";
+    }
+    if (product.allow_preorder === true) {
+      return "https://schema.org/PreOrder";
+    }
+    return "https://schema.org/OutOfStock";
+  }
+  return (finiteLimit === null || finiteLimit >= 1) &&
+    product.in_stock !== false
+    ? "https://schema.org/InStock"
+    : "https://schema.org/OutOfStock";
+}
 
 function readSingleParam(params: RawSearchParams, key: string): string {
   const raw = params[key];
@@ -255,7 +293,6 @@ async function StoreCatalogContent({
           const effective = isFree
             ? 0
             : resolveEffectiveUnitPriceClient(product, 1).unitPrice;
-          const inStock = Boolean(product.in_stock);
           const tiers = !isFree ? parseVolumeTiers(product.volume_tiers) : [];
           const tierPrices = tiers.map((t) => Math.min(effective, t.unit_price));
           const rawThumb = product.thumbnail_url?.trim() ?? "";
@@ -263,10 +300,9 @@ async function StoreCatalogContent({
             ? rawThumb.startsWith("/")
               ? buildAbsoluteUrlForBase(baseUrl, rawThumb)
               : rawThumb
-            : null;
-          const availabilityUrl = inStock
-            ? "https://schema.org/InStock"
-            : "https://schema.org/OutOfStock";
+            : buildAbsoluteUrlForBase(baseUrl, "/opengraph-image");
+          const availabilityUrl = resolveStoreItemSchemaAvailability(product);
+          const avgRatingNum = Number(product.avg_rating);
 
           return {
             "@type": "ListItem",
@@ -279,7 +315,20 @@ async function StoreCatalogContent({
                 baseUrl,
                 `/store/${encodeURIComponent(product.slug)}`
               ),
-              ...(safeImageUrl ? { image: safeImageUrl } : {}),
+              image: safeImageUrl,
+              ...(product.review_count > 0 &&
+              Number.isFinite(avgRatingNum) &&
+              avgRatingNum >= 1
+                ? {
+                    aggregateRating: {
+                      "@type": "AggregateRating",
+                      ratingValue: avgRatingNum,
+                      reviewCount: product.review_count,
+                      bestRating: 5,
+                      worstRating: 1,
+                    },
+                  }
+                : {}),
               offers:
                 tiers.length > 0
                   ? {

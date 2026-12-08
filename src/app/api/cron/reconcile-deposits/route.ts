@@ -83,41 +83,92 @@ function getVietnamDateKey(now = new Date()): string {
   return `${year}-${month}-${day}`;
 }
 
-type UntypedRpcCaller = (
-  fn: string,
-  args: Record<string, unknown>
-) => Promise<{ data: unknown; error: { code?: string; message?: string } | null }>;
+const ZALOPAY_RECONCILE_BATCH_LIMIT = 50;
+const DAILY_SUMMARY_LOCK_WINDOW_SECONDS = 172_800;
+const DAILY_SUMMARY_AUDIT_ACTION = "system_daily_financial_summary";
 
 async function acquireDailySummaryLock(
   admin: NonNullable<ReturnType<typeof tryCreateAdminClient>>,
   vnDateKey: string
 ): Promise<boolean> {
-  const lockArgs = {
+  const res = await admin.rpc("consume_rate_limit", {
     p_key: `daily_summary:${vnDateKey}`,
     p_limit: 1,
-    p_window_seconds: 72_000,
-  };
-
-  const callRpc = admin.rpc.bind(admin) as unknown as UntypedRpcCaller;
-
-  // Try `check_rate_limit` if defined/mocked, falling back seamlessly to `consume_rate_limit`
-  let res = await callRpc("check_rate_limit", lockArgs);
-  if (res.error) {
-    res = await admin.rpc("consume_rate_limit", lockArgs);
-  }
+    p_window_seconds: DAILY_SUMMARY_LOCK_WINDOW_SECONDS,
+  });
 
   if (res.error) {
-    return true;
+    return false;
   }
 
+  let allowed = false;
   if (typeof res.data === "boolean") {
-    return res.data;
-  }
-
-  if (res.data && typeof res.data === "object" && !Array.isArray(res.data)) {
+    allowed = res.data;
+  } else if (
+    res.data &&
+    typeof res.data === "object" &&
+    !Array.isArray(res.data)
+  ) {
     const rec = res.data as Record<string, unknown>;
     if (typeof rec.allowed === "boolean") {
-      return rec.allowed;
+      allowed = rec.allowed;
+    }
+  }
+
+  if (!allowed) {
+    return false;
+  }
+
+  // Secondary durable guard in `admin_audit_logs` so `prune_lean_free_tier_data`
+  // (which sweeps `rate_limits` rows older than 2 hours) cannot re-open the same Vietnam date.
+  if (typeof (admin as { from?: unknown }).from === "function") {
+    const auditTable = admin.from("admin_audit_logs") as unknown as {
+      select?: (cols: string) => {
+        eq: (c1: string, v1: string) => {
+          eq: (c2: string, v2: string) => {
+            eq: (c3: string, v3: string) => {
+              limit: (n: number) => Promise<{
+                data: unknown[] | null;
+                error: { message?: string } | null;
+              }>;
+            };
+          };
+        };
+      };
+      insert?: (row: Record<string, unknown>) => Promise<{
+        error: { message?: string } | null;
+      }>;
+    };
+
+    if (auditTable && typeof auditTable.select === "function") {
+      const { data: existingLogs, error: logCheckErr } = await auditTable
+        .select("id")
+        .eq("action", DAILY_SUMMARY_AUDIT_ACTION)
+        .eq("target_type", "daily_summary")
+        .eq("target_id", vnDateKey)
+        .limit(1);
+
+      if (logCheckErr) {
+        return false;
+      }
+      if (Array.isArray(existingLogs) && existingLogs.length > 0) {
+        return false;
+      }
+
+      if (typeof auditTable.insert === "function") {
+        const { error: logInsertErr } = await auditTable.insert({
+          actor_id: null,
+          action: DAILY_SUMMARY_AUDIT_ACTION,
+          target_type: "daily_summary",
+          target_id: vnDateKey,
+          old_data: null,
+          new_data: { date: vnDateKey },
+          reason: `Khóa chống gửi trùng báo cáo tổng kết tài chính (${vnDateKey})`,
+        });
+        if (logInsertErr) {
+          return false;
+        }
+      }
     }
   }
 
@@ -153,22 +204,43 @@ async function handleReconcile(request: NextRequest) {
 
   const summary = await reconcilePendingDeposits({
     throttleMs: ZALOPAY_QUERY_THROTTLE_MS,
-    limit: 50,
+    limit: ZALOPAY_RECONCILE_BATCH_LIMIT,
     providerFilter: "zalopay",
   });
+
+  const hasUnsettledZaloPayPending =
+    summary.stillPending > 0 ||
+    summary.errors > 0 ||
+    summary.scanned >= ZALOPAY_RECONCILE_BATCH_LIMIT;
 
   const isDailySummary =
     request.nextUrl.searchParams.get("dailySummary") === "1";
   let dailySummarySent = false;
   const admin = tryCreateAdminClient();
   if (admin && typeof admin.rpc === "function") {
-    try {
-      await admin.rpc("prune_lean_free_tier_data", {
-        p_user_id: null,
-        p_include_global: true,
-      });
-    } catch {
-      // Non-fatal maintenance pruning during scheduled cron
+    if (!hasUnsettledZaloPayPending) {
+      try {
+        await admin.rpc("prune_lean_free_tier_data", {
+          p_user_id: null,
+          p_include_global: true,
+        });
+      } catch {
+        // Non-fatal maintenance pruning during scheduled cron
+      }
+    } else if (typeof (admin as { from?: unknown }).from === "function") {
+      // Defer global `prune_lean_free_tier_data` while ZaloPay deposits remain within
+      // their 5-minute grace window (`ZALOPAY_EXPIRE_GRACE_MS`) or unqueried overflow batch,
+      // while still expiring stale non-ZaloPay pending deposits.
+      try {
+        await admin
+          .from("deposits")
+          .update({ status: "expired" })
+          .eq("status", "pending")
+          .neq("provider", "zalopay")
+          .lt("expires_at", new Date().toISOString());
+      } catch {
+        // Non-fatal maintenance fallback during grace-window hold
+      }
     }
 
     try {

@@ -110,6 +110,7 @@ const ADMIN_FORBIDDEN_HTML = `<!DOCTYPE html>
       font-weight: 600;
     }
     .btn-primary:hover { filter: brightness(1.1); }
+    .btn:focus-visible { outline: 2px solid #a78bfa; outline-offset: 2px; }
   </style>
 </head>
 <body>
@@ -133,6 +134,19 @@ const ADMIN_FORBIDDEN_HTML = `<!DOCTYPE html>
   </main>
 </body>
 </html>`;
+
+function renderAdminForbiddenHtml(isScopedStaff: boolean): string {
+  if (!isScopedStaff) {
+    return ADMIN_FORBIDDEN_HTML;
+  }
+  return ADMIN_FORBIDDEN_HTML.replace(
+    "Khu vực quản trị chỉ dành cho nhân viên được cấp quyền và quản trị viên.",
+    "Tài khoản nhân viên của bạn chưa được cấp quyền truy cập phân khu quản trị này."
+  ).replace(
+    `<a href="/account" class="btn btn-secondary">Về tài khoản</a>\n        <a href="/" class="btn btn-primary">Về trang chủ</a>`,
+    `<a href="/admin" class="btn btn-primary">Về tổng quan Admin</a>\n        <a href="/" class="btn btn-secondary">Về trang chủ</a>`
+  );
+}
 
 function isAdminProxyPath(pathname: string): boolean {
   return pathname === "/admin" || pathname.startsWith("/admin/");
@@ -233,12 +247,17 @@ function hasScopedStaffAdminSubrouteAccess(
       return hasPermFlag(rawPermissions, "manage_settings");
     case "users":
       return hasPermFlag(rawPermissions, "manage_users");
-    case "products":
-      return (
-        hasPermFlag(rawPermissions, "manage_products") ||
-        hasPermFlag(rawPermissions, "manage_keys") ||
-        hasPermFlag(rawPermissions, "manage_reviews")
-      );
+    case "products": {
+      const canProducts = hasPermFlag(rawPermissions, "manage_products");
+      const canKeys = hasPermFlag(rawPermissions, "manage_keys");
+      const canReviews = hasPermFlag(rawPermissions, "manage_reviews");
+      const tab = searchParams.get("tab")?.trim() ?? "";
+
+      if (tab === "products" || tab === "categories") return canProducts;
+      if (tab === "keys") return canKeys;
+      if (tab === "reviews") return canReviews;
+      return canProducts || canKeys || canReviews;
+    }
     case "coupons":
       return hasPermFlag(rawPermissions, "manage_products");
     case "orders":
@@ -411,14 +430,19 @@ export async function proxy(request: NextRequest): Promise<NextResponse> {
                 )));
 
           if (isForbiddenRole) {
-            const forbiddenResponse = new NextResponse(ADMIN_FORBIDDEN_HTML, {
-              status: 403,
-              headers: {
-                "Content-Type": "text/html; charset=utf-8",
-                "Cache-Control": SENSITIVE_NO_STORE_CACHE_CONTROL,
-                "X-Robots-Tag": "noindex, nofollow",
-              },
-            });
+            const isActiveScopedStaff =
+              prof?.role === "staff" && !prof.is_banned;
+            const forbiddenResponse = new NextResponse(
+              renderAdminForbiddenHtml(isActiveScopedStaff),
+              {
+                status: 403,
+                headers: {
+                  "Content-Type": "text/html; charset=utf-8",
+                  "Cache-Control": SENSITIVE_NO_STORE_CACHE_CONTROL,
+                  "X-Robots-Tag": "noindex, nofollow",
+                },
+              }
+            );
             if (prof?.is_banned) {
               expireSupabaseAuthCookies(
                 incomingCookies,

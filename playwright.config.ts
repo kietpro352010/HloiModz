@@ -2,6 +2,9 @@ import { defineConfig } from "@playwright/test";
 
 const E2E_PORT = process.env.PLAYWRIGHT_PORT ?? "3120";
 const BASE_URL = `http://127.0.0.1:${E2E_PORT}`;
+const E2E_CHANNEL =
+  process.env.PLAYWRIGHT_CHANNEL?.trim() ||
+  (process.platform === "win32" ? "msedge" : undefined);
 
 export default defineConfig({
   testDir: "./tests/e2e",
@@ -12,7 +15,7 @@ export default defineConfig({
   reporter: "list",
   use: {
     baseURL: BASE_URL,
-    channel: "msedge",
+    ...(E2E_CHANNEL ? { channel: E2E_CHANNEL } : {}),
     headless: true,
     trace: "on-first-retry",
   },
@@ -26,6 +29,11 @@ export default defineConfig({
       PORT: E2E_PORT,
       HOSTNAME: "127.0.0.1",
       NODE_ENV: "production",
+      NEXT_PUBLIC_SUPABASE_URL: process.env.PLAYWRIGHT_SUPABASE_URL ?? "",
+      NEXT_PUBLIC_SUPABASE_ANON_KEY:
+        process.env.PLAYWRIGHT_SUPABASE_ANON_KEY ?? "",
+      SUPABASE_SERVICE_ROLE_KEY:
+        process.env.PLAYWRIGHT_SUPABASE_SERVICE_ROLE_KEY ?? "",
     },
   },
 });

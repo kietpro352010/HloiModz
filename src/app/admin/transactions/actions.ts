@@ -90,6 +90,7 @@ export async function reconcileSingleDepositAdminAction(
     const outcome = await reconcileDepositRecord(deposit, {
       admin,
       throttleMs: 0,
+      allowExpiredRecovery: true,
     });
 
     const supabase = await tryCreateClient();

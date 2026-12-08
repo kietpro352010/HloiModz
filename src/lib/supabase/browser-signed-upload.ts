@@ -6,6 +6,7 @@ export interface SignedTokenUploadParams {
   token: string;
   file: File;
   contentType?: string;
+  cacheControl?: string;
 }
 
 /**
@@ -37,7 +38,7 @@ export async function uploadFileViaSignedToken(
     .uploadToSignedUrl(params.storagePath, params.token, params.file, {
       contentType:
         params.contentType || params.file.type || "application/octet-stream",
-      cacheControl: "3600",
+      cacheControl: params.cacheControl ?? "31536000",
       upsert: false,
     });
 

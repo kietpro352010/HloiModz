@@ -77,12 +77,23 @@ function isValidHttpsEndpoint(value: string): boolean {
   }
 }
 
-export function getZaloPayCallbackUrl(request?: Request): string {
+export function getZaloPayCallbackUrl(
+  requestOrBaseUrl?: Request | string
+): string {
   const explicit = process.env.ZALOPAY_CALLBACK_URL?.trim();
   if (explicit) {
     return explicit;
   }
-  const baseUrl = request ? resolveRequestBaseUrl(request) : getSiteBaseUrl();
+  if (typeof requestOrBaseUrl === "string") {
+    const trimmedBase = requestOrBaseUrl.trim();
+    return buildAbsoluteUrlForBase(
+      trimmedBase || getSiteBaseUrl(),
+      "/api/payments/zalopay/callback"
+    );
+  }
+  const baseUrl = requestOrBaseUrl
+    ? resolveRequestBaseUrl(requestOrBaseUrl)
+    : getSiteBaseUrl();
   return buildAbsoluteUrlForBase(baseUrl, "/api/payments/zalopay/callback");
 }
 
@@ -546,6 +557,7 @@ export interface ReconcileDepositOptions {
   now?: Date;
   throttleMs?: number;
   providerFilter?: string;
+  allowExpiredRecovery?: boolean;
 }
 
 export interface ReconcileDepositOutcome {
@@ -590,7 +602,10 @@ export async function reconcileDepositRecord(
   deposit: Deposit,
   options: ReconcileDepositOptions = {}
 ): Promise<ReconcileDepositOutcome> {
-  if (deposit.provider !== "zalopay" || deposit.status !== "pending") {
+  const isRecoverableStatus =
+    deposit.status === "pending" ||
+    (Boolean(options.allowExpiredRecovery) && deposit.status === "expired");
+  if (deposit.provider !== "zalopay" || !isRecoverableStatus) {
     return {
       deposit,
       action: "unchanged",
@@ -626,7 +641,7 @@ export async function reconcileDepositRecord(
       .from("deposits")
       .update({ last_queried_at: nowIso })
       .eq("id", currentDeposit.id)
-      .eq("status", "pending")
+      .eq("status", currentDeposit.status)
       .or(`last_queried_at.is.null,last_queried_at.lte.${cutoffIso}`)
       .select("*")
       .maybeSingle();
@@ -639,7 +654,7 @@ export async function reconcileDepositRecord(
         .maybeSingle();
 
       if (latestRow) {
-        if (latestRow.status !== "pending") {
+        if (latestRow.status !== currentDeposit.status) {
           return {
             deposit: latestRow,
             action: latestRow.status === "paid" ? "credited" : "unchanged",
@@ -880,7 +895,10 @@ export async function reconcileDepositRecord(
     }
   }
 
-  if (isPastExpiryGrace(currentDeposit.expires_at, now)) {
+  if (
+    currentDeposit.status === "pending" &&
+    isPastExpiryGrace(currentDeposit.expires_at, now)
+  ) {
     const { data: expiredRow } = await admin
       .from("deposits")
       .update({ status: "expired" })
@@ -916,7 +934,7 @@ export async function reconcileDepositRecord(
 
   return {
     deposit: currentDeposit,
-    action: "pending",
+    action: currentDeposit.status === "expired" ? "unchanged" : "pending",
     queried,
     credited: false,
   };

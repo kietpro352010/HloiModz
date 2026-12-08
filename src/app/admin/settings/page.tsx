@@ -11,6 +11,7 @@ import {
   getMaskedZaloPayStatus,
 } from "@/lib/admin/audit";
 import { getAdminPageAccessOrRedirect } from "@/lib/auth/guards";
+import { resolveRuntimeSiteBaseUrl } from "@/lib/seo/site-url";
 import { getSiteSettings } from "@/lib/settings/site-settings";
 import { tryCreateClient } from "@/lib/supabase/server";
 
@@ -81,10 +82,11 @@ function parseMaskedPrivateAlertView(raw: unknown): MaskedPrivateAlertView {
 }
 
 async function SettingsAdminContent() {
-  const [access, settings, supabase] = await Promise.all([
+  const [access, settings, supabase, runtimeBaseUrl] = await Promise.all([
     getAdminPageAccessOrRedirect("manage_settings"),
     getSiteSettings(),
     tryCreateClient(),
+    resolveRuntimeSiteBaseUrl(),
   ]);
   if (!access.allowed) {
     forbidden();
@@ -116,8 +118,12 @@ async function SettingsAdminContent() {
       initialSettings={sanitizedSettings}
       isOwnerAdmin={isOwnerAdmin}
       maskedAlertView={isOwnerAdmin ? maskedAlertView : undefined}
-      zalopayStatus={isOwnerAdmin ? getMaskedZaloPayStatus() : undefined}
-      bankWebhookStatus={isOwnerAdmin ? getMaskedBankWebhookStatus() : undefined}
+      zalopayStatus={
+        isOwnerAdmin ? getMaskedZaloPayStatus(runtimeBaseUrl) : undefined
+      }
+      bankWebhookStatus={
+        isOwnerAdmin ? getMaskedBankWebhookStatus(runtimeBaseUrl) : undefined
+      }
     />
   );
 }

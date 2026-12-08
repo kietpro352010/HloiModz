@@ -1471,6 +1471,29 @@ export function OrderInvoiceClient({
                       );
                     }
 
+                    const override = hwidOverrides[item.key_id];
+                    const isHwidBound = override
+                      ? override.bound
+                      : Boolean(item.hwid_bound);
+                    const hwidResetCount =
+                      override?.resetCount ?? item.hwid_reset_count ?? 0;
+                    const hwidNextResetAt =
+                      override !== undefined
+                        ? override.nextResetAt
+                        : (item.hwid_next_reset_at ?? null);
+                    const nextResetMs = hwidNextResetAt
+                      ? Date.parse(hwidNextResetAt)
+                      : Number.NaN;
+                    const isHwidCooldownActive =
+                      Number.isFinite(nextResetMs) &&
+                      clientNowMs !== null &&
+                      nextResetMs > clientNowMs;
+                    const showHwidTelemetry =
+                      hwidLockEnabled ||
+                      item.hwid_bound !== undefined ||
+                      hwidResetCount > 0 ||
+                      Boolean(hwidNextResetAt);
+
                     const structured = parseStructuredCredential(item.key_value);
                     if (structured.isStructured) {
                       return (
@@ -1479,15 +1502,54 @@ export function OrderInvoiceClient({
                           className="space-y-2.5 rounded-xl border border-emerald-500/25 bg-[var(--bg-primary)] p-3.5 print:border-slate-300 print:bg-white"
                         >
                           <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] text-slate-400 print:text-slate-600">
-                            <div>
-                              <span className="font-mono font-semibold text-emerald-300 print:text-slate-900">
-                                Tài khoản / Gói #{idx + 1}
-                              </span>
-                              {item.sold_at && (
-                                <span>
-                                  {" "}
-                                  · Giao lúc {formatVnDateTime(item.sold_at)}
+                            <div className="space-y-1">
+                              <div className="flex flex-wrap items-center gap-2">
+                                <span className="font-mono font-semibold text-emerald-300 print:text-slate-900">
+                                  Tài khoản / Gói #{idx + 1}
                                 </span>
+                                {item.sold_at && (
+                                  <span>
+                                    · Giao lúc {formatVnDateTime(item.sold_at)}
+                                  </span>
+                                )}
+                                {showHwidTelemetry && (
+                                  <span
+                                    className={`inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-[10px] font-semibold print:hidden ${
+                                      isHwidBound
+                                        ? "border-cyan-500/35 bg-cyan-500/12 text-cyan-200"
+                                        : "border-emerald-500/35 bg-emerald-500/12 text-emerald-200"
+                                    }`}
+                                  >
+                                    {isHwidBound
+                                      ? "Đã khóa 1 thiết bị (HWID)"
+                                      : "Chưa khóa máy · Sẵn sàng kích hoạt"}
+                                  </span>
+                                )}
+                              </div>
+                              {showHwidTelemetry && (
+                                <div className="flex flex-wrap items-center gap-2 text-[11px] text-zinc-400 tabular-nums print:hidden">
+                                  {isHwidCooldownActive && hwidNextResetAt ? (
+                                    <span className="inline-flex items-center gap-1 text-amber-200">
+                                      <Clock
+                                        className="h-3 w-3 shrink-0 text-amber-400"
+                                        aria-hidden="true"
+                                      />
+                                      <span>
+                                        Mở chu kỳ đặt lại HWID tiếp theo lúc{" "}
+                                        <strong className="font-mono">
+                                          {formatVnDateTime(hwidNextResetAt)}
+                                        </strong>
+                                      </span>
+                                    </span>
+                                  ) : (
+                                    <span>
+                                      Chu kỳ tự gỡ khóa HWID: 1 lần / 7 ngày
+                                      {hwidResetCount > 0
+                                        ? ` · Đã dùng ${hwidResetCount} lần`
+                                        : ""}
+                                    </span>
+                                  )}
+                                </div>
                               )}
                             </div>
                             <div className="flex flex-wrap items-center gap-1.5 print:hidden">
@@ -1508,6 +1570,30 @@ export function OrderInvoiceClient({
                                   </>
                                 )}
                               </button>
+                              {hwidLockEnabled && (
+                                <button
+                                  type="button"
+                                  disabled={isResettingHwid || isHwidCooldownActive}
+                                  onClick={() => handleResetHwid(item.key_id)}
+                                  title={
+                                    isHwidCooldownActive && hwidNextResetAt
+                                      ? `Mỗi Key được đặt lại HWID 1 lần / 7 ngày. Mở lại lúc ${formatVnDateTime(hwidNextResetAt)}`
+                                      : "Đặt lại khóa thiết bị (HWID) khi đổi máy mới (tối đa 1 lần / 7 ngày)"
+                                  }
+                                  className="inline-flex min-h-9 items-center gap-1 rounded-lg border border-cyan-500/40 bg-cyan-500/15 px-2.5 py-1 text-[11px] font-medium text-cyan-100 transition hover:bg-cyan-500/25 disabled:cursor-not-allowed disabled:opacity-50"
+                                >
+                                  {resettingKeyId === item.key_id ? (
+                                    <Loader2 className="h-3 w-3 animate-spin" />
+                                  ) : (
+                                    <RotateCcw className="h-3 w-3" aria-hidden="true" />
+                                  )}
+                                  <span>
+                                    {isHwidCooldownActive
+                                      ? "Đang hồi chiêu 7 ngày"
+                                      : "Đặt lại HWID"}
+                                  </span>
+                                </button>
+                              )}
                               <Link
                                 href={perKeyWarrantyHref}
                                 className="inline-flex min-h-9 items-center gap-1 rounded-lg border border-amber-500/35 bg-amber-500/10 px-2.5 py-1 text-[11px] font-medium text-amber-200 hover:border-amber-400/50"
@@ -1565,32 +1651,20 @@ export function OrderInvoiceClient({
                               );
                             })}
                           </div>
+
+                          {hwidFeedback && hwidFeedback.keyId === item.key_id && (
+                            <p
+                              role={hwidFeedback.ok ? "status" : "alert"}
+                              className={`text-xs font-medium print:hidden ${
+                                hwidFeedback.ok ? "text-emerald-300" : "text-rose-300"
+                              }`}
+                            >
+                              {hwidFeedback.message}
+                            </p>
+                          )}
                         </li>
                       );
                     }
-
-                    const override = hwidOverrides[item.key_id];
-                    const isHwidBound = override
-                      ? override.bound
-                      : Boolean(item.hwid_bound);
-                    const hwidResetCount =
-                      override?.resetCount ?? item.hwid_reset_count ?? 0;
-                    const hwidNextResetAt =
-                      override !== undefined
-                        ? override.nextResetAt
-                        : (item.hwid_next_reset_at ?? null);
-                    const nextResetMs = hwidNextResetAt
-                      ? Date.parse(hwidNextResetAt)
-                      : Number.NaN;
-                    const isHwidCooldownActive =
-                      Number.isFinite(nextResetMs) &&
-                      clientNowMs !== null &&
-                      nextResetMs > clientNowMs;
-                    const showHwidTelemetry =
-                      hwidLockEnabled ||
-                      item.hwid_bound !== undefined ||
-                      hwidResetCount > 0 ||
-                      Boolean(hwidNextResetAt);
 
                     return (
                       <li

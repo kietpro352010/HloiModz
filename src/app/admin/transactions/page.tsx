@@ -104,6 +104,7 @@ async function TransactionsAdminContent({
   const canAudit = isOwnerAdmin;
 
   const rawTab = readParam(params, "tab");
+  const approveDepositParam = readParam(params, "approveDeposit");
 
   if (
     (rawTab === "orders" && !canOrders) ||
@@ -130,13 +131,15 @@ async function TransactionsAdminContent({
               ? "ledger"
               : rawTab === "audit" && canAudit
                 ? "audit"
-                : canOrders
-                  ? "orders"
-                  : canDeposits
-                    ? "deposits"
-                    : canLedger
-                      ? "ledger"
-                      : "audit";
+                : approveDepositParam && canDeposits
+                  ? "deposits"
+                  : canOrders
+                    ? "orders"
+                    : canDeposits
+                      ? "deposits"
+                      : canLedger
+                        ? "ledger"
+                        : "audit";
 
   if (!supabase) {
     return (
@@ -322,6 +325,23 @@ async function TransactionsAdminContent({
         clampedPage.to
       );
       if (clampedRows) rows = clampedRows;
+    }
+
+    if (
+      approveDepositParam &&
+      /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(
+        approveDepositParam
+      ) &&
+      !rows.some((r) => r.id === approveDepositParam)
+    ) {
+      const { data: targetDeposit } = await supabase
+        .from("deposits")
+        .select(LEAN_DEPOSIT_SELECT)
+        .eq("id", approveDepositParam)
+        .maybeSingle();
+      if (targetDeposit) {
+        rows = [targetDeposit, ...rows];
+      }
     }
 
     const userIds = Array.from(new Set(rows.map((r) => r.user_id)));
@@ -575,7 +595,7 @@ async function TransactionsAdminContent({
   }
 
   const clamped = getPaginationRange(pageParam, DEFAULT_PAGE_SIZE, totalCount);
-  const clientKey = `${activeTab}|${q}|${statusFilter}|${txTypeFilter}|${clamped.page}`;
+  const clientKey = `${activeTab}|${q}|${statusFilter}|${txTypeFilter}|${clamped.page}|${approveDepositParam}`;
   const bankWebhookStatus = getMaskedBankWebhookStatus();
   const zaloPayStatus = getMaskedZaloPayStatus();
   const pendingCounts = await pendingCountsPromise;
@@ -591,6 +611,7 @@ async function TransactionsAdminContent({
       totalPages={clamped.totalPages ?? 1}
       totalItems={totalCount}
       isOwnerAdmin={isOwnerAdmin}
+      initialApproveDepositId={approveDepositParam || undefined}
       permissions={{
         canOrders,
         canDeposits,

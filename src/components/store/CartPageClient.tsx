@@ -245,6 +245,7 @@ export function CartPageClient({
   const restoredDraftIdsRef = useRef<Set<string>>(new Set());
   const hasHydratedDraftRef = useRef(false);
   const lastAutoCouponSyncKeyRef = useRef<string>("");
+  const couponReqSeqRef = useRef(0);
   const itemsRef = useRef<CartItem[]>(items);
   const lastFocusSyncAtRef = useRef(0);
 
@@ -415,6 +416,7 @@ export function CartPageClient({
 
   const applyCoupon = useCallback(
     async (rawCode: string, overrideItems?: CartItem[]) => {
+      const reqSeq = ++couponReqSeqRef.current;
       const targetItems = (overrideItems ?? items).filter(
         (entry) => entry.isAvailable !== false
       );
@@ -422,6 +424,7 @@ export function CartPageClient({
       if (!clean || targetItems.length === 0) {
         setAppliedCoupon(null);
         setCouponMsg(null);
+        setCouponLoading(false);
         return;
       }
       setCouponInput(clean);
@@ -437,6 +440,7 @@ export function CartPageClient({
             quantity: i.quantity,
           })),
         });
+        if (couponReqSeqRef.current !== reqSeq) return;
         if (!res.ok) {
           setAppliedCoupon(null);
           setCouponMsg({ type: "error", text: res.error });
@@ -449,13 +453,16 @@ export function CartPageClient({
           text: `Đã áp dụng mã ${res.data.code} (-${res.data.discountAmount.toLocaleString("vi-VN")} ₫).`,
         });
       } catch {
+        if (couponReqSeqRef.current !== reqSeq) return;
         setAppliedCoupon(null);
         setCouponMsg({
           type: "error",
           text: "Không thể kiểm tra mã giảm giá lúc này.",
         });
       } finally {
-        setCouponLoading(false);
+        if (couponReqSeqRef.current === reqSeq) {
+          setCouponLoading(false);
+        }
       }
     },
     [items]
@@ -479,6 +486,8 @@ export function CartPageClient({
     lastAutoCouponSyncKeyRef.current = syncKey;
     const timer = window.setTimeout(() => {
       if (subtotalAmount <= 0) {
+        couponReqSeqRef.current += 1;
+        setCouponLoading(false);
         setAppliedCoupon(null);
         setCouponMsg(null);
         return;
@@ -945,10 +954,13 @@ export function CartPageClient({
                 type="button"
                 disabled={isPending}
                 onClick={() => {
+                  couponReqSeqRef.current += 1;
+                  setCouponLoading(false);
                   clearCart();
                   clearCartServiceDraft();
                   setAppliedCoupon(null);
                   setCouponMsg(null);
+                  setIdempotencyKey(safeRandomUUID());
                 }}
                 className="inline-flex min-h-9 shrink-0 whitespace-nowrap items-center gap-1.5 rounded-xl border border-rose-500/30 bg-rose-500/10 px-3 text-xs font-semibold text-rose-200 hover:bg-rose-500/20 disabled:opacity-50"
               >
@@ -1029,6 +1041,8 @@ export function CartPageClient({
                       (entry) => entry.productId !== item.productId
                     );
                     if (nextItems.length === 0) {
+                      couponReqSeqRef.current += 1;
+                      setCouponLoading(false);
                       setAppliedCoupon(null);
                       setCouponMsg(null);
                     } else {
@@ -1361,9 +1375,12 @@ export function CartPageClient({
                     <button
                       type="button"
                       onClick={() => {
+                        couponReqSeqRef.current += 1;
+                        setCouponLoading(false);
                         setCouponInput("");
                         setAppliedCoupon(null);
                         setCouponMsg(null);
+                        setIdempotencyKey(safeRandomUUID());
                       }}
                       className="text-[11px] font-medium text-rose-300 hover:underline"
                     >

@@ -66,6 +66,7 @@ import {
 } from "@/lib/seo/site-url";
 import { getSiteSettings } from "@/lib/settings/site-settings";
 import { tryCreateClient } from "@/lib/supabase/server";
+import type { ProductPublic } from "@/lib/supabase/types";
 import {
   parseServiceFields,
   parseVolumeTiers,
@@ -134,7 +135,51 @@ export async function generateMetadata({
       description,
       images: [ogImageUrl],
     },
+    ...(product.is_demo ? { robots: { index: false, follow: false } } : {}),
   };
+}
+
+type SchemaAvailabilityUrl =
+  | "https://schema.org/InStock"
+  | "https://schema.org/PreOrder"
+  | "https://schema.org/OutOfStock";
+
+function resolveProductSchemaAvailability(input: {
+  product_mode?: ProductPublic["product_mode"];
+  operational_status?: ProductPublic["operational_status"];
+  is_on_sale?: boolean;
+  available_keys: number;
+  in_stock?: boolean;
+  allow_preorder?: boolean;
+  is_fixed_auto?: boolean | null;
+  stock_limit?: number | null;
+  product_specs?: ProductPublic["product_specs"];
+}): SchemaAvailabilityUrl {
+  const mode = input.product_mode ?? "paid_auto";
+  const isMaint = (input.operational_status ?? "working") === "maintenance";
+  const isOnSale = input.is_on_sale !== false;
+  if (isMaint || !isOnSale) {
+    return "https://schema.org/OutOfStock";
+  }
+  const fixedAuto = isFixedAutoProduct(input);
+  const finiteLimit = getRemainingStockLimit(input);
+  if (mode === "paid_auto") {
+    if (fixedAuto) {
+      return finiteLimit === null || finiteLimit >= 1
+        ? "https://schema.org/InStock"
+        : "https://schema.org/OutOfStock";
+    }
+    if (input.available_keys >= 1) {
+      return "https://schema.org/InStock";
+    }
+    if (input.allow_preorder === true) {
+      return "https://schema.org/PreOrder";
+    }
+    return "https://schema.org/OutOfStock";
+  }
+  return (finiteLimit === null || finiteLimit >= 1) && input.in_stock !== false
+    ? "https://schema.org/InStock"
+    : "https://schema.org/OutOfStock";
 }
 
 function parseGalleryUrls(raw: unknown, thumbnailUrl: string | null): string[] {
@@ -257,6 +302,10 @@ async function ProductDetailContent({
       ? buildAbsoluteUrlForBase(baseUrl, itemUrl)
       : itemUrl
   );
+  const productSchemaImages =
+    absoluteGallery.length > 0
+      ? absoluteGallery
+      : [buildAbsoluteUrlForBase(baseUrl, "/opengraph-image")];
   const buyerSpecs = resolveBuyerProductSpecs(product);
   const finiteStock = getRemainingStockLimit(product);
   const effectiveStock =
@@ -332,6 +381,18 @@ async function ProductDetailContent({
       ? volumeTiers.map((tier) => Math.min(effectiveBasePrice, tier.unit_price))
       : [];
 
+  const primarySchemaAvailability = resolveProductSchemaAvailability(product);
+  const siblingSchemaAvailabilities =
+    variantSiblings.length > 1
+      ? variantSiblings.map((sib) => resolveProductSchemaAvailability(sib))
+      : [];
+  const aggregateSiblingAvailability: SchemaAvailabilityUrl =
+    siblingSchemaAvailabilities.includes("https://schema.org/InStock")
+      ? "https://schema.org/InStock"
+      : siblingSchemaAvailabilities.includes("https://schema.org/PreOrder")
+        ? "https://schema.org/PreOrder"
+        : "https://schema.org/OutOfStock";
+
   const volumeTierOfferEntries =
     !isFreeMode && volumeTiers.length > 0
       ? [
@@ -345,9 +406,7 @@ async function ProductDetailContent({
               "@type": "QuantitativeValue" as const,
               minValue: 1,
             },
-            availability: isAvailable
-              ? "https://schema.org/InStock"
-              : "https://schema.org/OutOfStock",
+            availability: primarySchemaAvailability,
             ...(priceResolution.isFlashSaleActive && product.flash_sale_ends_at
               ? { priceValidUntil: product.flash_sale_ends_at }
               : {}),
@@ -363,9 +422,7 @@ async function ProductDetailContent({
               "@type": "QuantitativeValue" as const,
               minValue: tier.min_qty,
             },
-            availability: isAvailable
-              ? "https://schema.org/InStock"
-              : "https://schema.org/OutOfStock",
+            availability: primarySchemaAvailability,
             ...baseShippingAndReturn,
           })),
         ]
@@ -390,9 +447,7 @@ async function ProductDetailContent({
             (volumeTierOfferEntries.length > 0
               ? volumeTiers.length
               : 0),
-          availability: variantSiblings.some((s) => s.in_stock)
-            ? "https://schema.org/InStock"
-            : "https://schema.org/OutOfStock",
+          availability: aggregateSiblingAvailability,
           offers: [
             ...variantSiblings.map((sib, idx) => ({
               "@type": "Offer",
@@ -407,9 +462,9 @@ async function ProductDetailContent({
                 "@type": "QuantitativeValue",
                 minValue: 1,
               },
-              availability: sib.in_stock
-                ? "https://schema.org/InStock"
-                : "https://schema.org/OutOfStock",
+              availability:
+                siblingSchemaAvailabilities[idx] ??
+                resolveProductSchemaAvailability(sib),
               ...baseShippingAndReturn,
             })),
             ...(!isFreeMode
@@ -423,9 +478,7 @@ async function ProductDetailContent({
                     "@type": "QuantitativeValue",
                     minValue: tier.min_qty,
                   },
-                  availability: isAvailable
-                    ? "https://schema.org/InStock"
-                    : "https://schema.org/OutOfStock",
+                  availability: primarySchemaAvailability,
                   ...baseShippingAndReturn,
                 }))
               : []),
@@ -439,9 +492,7 @@ async function ProductDetailContent({
             lowPrice: Math.min(effectiveBasePrice, ...volumeTierEffectivePrices),
             highPrice: Math.max(effectiveBasePrice, ...volumeTierEffectivePrices),
             offerCount: volumeTierOfferEntries.length,
-            availability: isAvailable
-              ? "https://schema.org/InStock"
-              : "https://schema.org/OutOfStock",
+            availability: primarySchemaAvailability,
             offers: volumeTierOfferEntries,
           }
         : {
@@ -449,9 +500,7 @@ async function ProductDetailContent({
             url: canonicalProductUrl,
             priceCurrency: "VND",
             price: isFreeMode ? 0 : effectiveBasePrice,
-            availability: isAvailable
-              ? "https://schema.org/InStock"
-              : "https://schema.org/OutOfStock",
+            availability: primarySchemaAvailability,
             ...(priceResolution.isFlashSaleActive && product.flash_sale_ends_at
               ? { priceValidUntil: product.flash_sale_ends_at }
               : {}),
@@ -465,7 +514,7 @@ async function ProductDetailContent({
     description: product.short_description || product.name,
     sku: product.slug,
     url: canonicalProductUrl,
-    ...(absoluteGallery.length > 0 ? { image: absoluteGallery } : {}),
+    image: productSchemaImages,
     ...(category ? { category: category.name } : {}),
     offers: offersJsonLd,
     ...(product.review_count > 0 &&
@@ -951,6 +1000,9 @@ async function ProductDetailContent({
                   isAvailable={isAvailable}
                   maxPurchasableQty={maxPurchasableQty}
                   baseUnitPrice={effectiveBasePrice}
+                  regularBasePrice={product.price}
+                  flashSalePrice={product.flash_sale_price}
+                  flashSaleEndsAt={product.flash_sale_ends_at}
                 />
               )}
 

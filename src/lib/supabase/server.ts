@@ -3,6 +3,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { cookies, headers } from "next/headers";
 import { connection } from "next/server";
 import {
+  areForwardedHeadersTrusted,
   hardenSupabaseCookieOptions,
   resolveCookieSecureFlag,
 } from "./cookie-options";
@@ -28,9 +29,14 @@ export async function createClient(): Promise<SupabaseClient<Database>> {
   let isSecureCookie = resolveCookieSecureFlag();
   try {
     const headerStore = await headers();
+    const trustForwarded = areForwardedHeadersTrusted();
     isSecureCookie = resolveCookieSecureFlag({
-      forwardedProto: headerStore.get("x-forwarded-proto"),
-      host: headerStore.get("x-forwarded-host") ?? headerStore.get("host"),
+      forwardedProto: trustForwarded
+        ? headerStore.get("x-forwarded-proto")
+        : null,
+      host:
+        (trustForwarded ? headerStore.get("x-forwarded-host") : null) ??
+        headerStore.get("host"),
     });
   } catch {
     // Fallback when headers() is unavailable outside standard HTTP request context

@@ -69,6 +69,14 @@ async function ProductsAdminContent({
   }
 
   const rawTab = readParam(params, "tab");
+  if (
+    ((rawTab === "products" || rawTab === "categories") && !canProducts) ||
+    (rawTab === "keys" && !canKeys) ||
+    (rawTab === "reviews" && !canReviews)
+  ) {
+    forbidden();
+  }
+
   const defaultTab: ProductsAdminTab = canProducts
     ? "products"
     : canKeys

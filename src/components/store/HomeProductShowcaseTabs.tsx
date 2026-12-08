@@ -247,11 +247,10 @@ export function HomeProductShowcaseTabs({
             transition={MOTION_SPRINGS.pop}
             className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3"
           >
-            {visibleProducts.map((product, index) => (
+            {visibleProducts.map((product) => (
               <ProductCard
                 key={product.id}
                 product={product}
-                priority={index < 3}
                 categoryName={
                   product.category_id
                     ? categoryMap.get(product.category_id) ?? null

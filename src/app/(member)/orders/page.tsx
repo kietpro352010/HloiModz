@@ -457,6 +457,10 @@ async function OrdersContent({ searchParams }: OrdersPageProps) {
           status: row.status,
           sold_at: row.sold_at,
           revoked_at: row.revoked_at,
+          hwid_bound: row.hwid_bound,
+          hwid_reset_count: row.hwid_reset_count,
+          hwid_last_reset_at: row.hwid_last_reset_at,
+          hwid_next_reset_at: row.hwid_next_reset_at,
         });
         keysByOrderId.set(row.order_id, list);
       }

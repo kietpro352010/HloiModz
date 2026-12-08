@@ -1,12 +1,18 @@
 "use server";
 
+import { createClient as createSupabaseClient } from "@supabase/supabase-js";
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { writeAdminAuditLog } from "@/lib/admin/audit";
 import { AuthorizationError, requirePermission } from "@/lib/auth/guards";
-import { formatAccountHandle } from "@/lib/auth/username";
+import {
+  formatAccountHandle,
+  usernameToInternalEmail,
+} from "@/lib/auth/username";
+import { CATALOG_LIST_TAG, expireCatalogTag } from "@/lib/catalog/store-catalog";
 import { tryCreateAdminClient } from "@/lib/supabase/admin";
 import { tryCreateClient } from "@/lib/supabase/server";
+import { getPublicSupabaseEnv } from "@/lib/supabase/url";
 import type {
   Deposit,
   Json,
@@ -92,8 +98,19 @@ export async function adminSetUserBanAction(
       }
     }
 
-    revalidatePath("/admin/users");
-    revalidatePath("/admin/transactions");
+    try {
+      expireCatalogTag(CATALOG_LIST_TAG);
+    } catch {
+      // Safe fallback outside Next.js cache context
+    }
+    try {
+      revalidatePath("/");
+      revalidatePath("/admin");
+      revalidatePath("/admin/users");
+      revalidatePath("/admin/transactions");
+    } catch {
+      // Safe fallback outside Next.js request context
+    }
 
     return {
       ok: true,
@@ -154,12 +171,16 @@ export async function adminAdjustBalanceAction(
       return { ok: false, message: mapRpcErrorToVietnamese(error) };
     }
 
-    revalidatePath("/admin/users");
-    revalidatePath("/admin");
-    revalidatePath("/admin/transactions");
-    revalidatePath("/deposit");
-    revalidatePath("/transactions");
-    revalidatePath("/account");
+    try {
+      revalidatePath("/admin/users");
+      revalidatePath("/admin");
+      revalidatePath("/admin/transactions");
+      revalidatePath("/deposit");
+      revalidatePath("/transactions");
+      revalidatePath("/account");
+    } catch {
+      // Safe fallback outside Next.js request context
+    }
 
     const walletKindLabel =
       parsed.data.amount > 0
@@ -237,8 +258,13 @@ export async function adminUpdateUserRoleAction(
       return { ok: false, message: mapRpcErrorToVietnamese(error) };
     }
 
-    revalidatePath("/admin/users");
-    revalidatePath("/admin/transactions");
+    try {
+      revalidatePath("/admin");
+      revalidatePath("/admin/users");
+      revalidatePath("/admin/transactions");
+    } catch {
+      // Safe fallback outside Next.js request context
+    }
 
     return {
       ok: true,
@@ -311,14 +337,39 @@ export async function adminResetUserPasswordAction(
       };
     }
 
+    let sessionsRevoked = false;
     try {
       const adminAuth = adminClient.auth.admin as {
         signOut?: (
-          jwtOrUserId: string,
+          jwt: string,
           scope?: "global" | "local" | "others"
-        ) => Promise<unknown>;
+        ) => Promise<{ error?: unknown } | null>;
       };
-      await adminAuth.signOut?.(parsed.data.targetUserId, "global");
+      const env = getPublicSupabaseEnv();
+      const targetEmail =
+        typeof targetProfile.email === "string" &&
+        targetProfile.email.trim().length > 0
+          ? targetProfile.email.trim()
+          : usernameToInternalEmail(targetProfile.username);
+      if (env && typeof adminAuth.signOut === "function") {
+        const ephemeralClient = createSupabaseClient(env.url, env.anonKey, {
+          auth: {
+            autoRefreshToken: false,
+            persistSession: false,
+            detectSessionInUrl: false,
+          },
+        });
+        const { data: signInData, error: signInErr } =
+          await ephemeralClient.auth.signInWithPassword({
+            email: targetEmail,
+            password: parsed.data.newPassword,
+          });
+        const accessToken = signInData?.session?.access_token?.trim() ?? "";
+        if (!signInErr && accessToken) {
+          const signOutRes = await adminAuth.signOut(accessToken, "global");
+          sessionsRevoked = !signOutRes?.error;
+        }
+      }
     } catch {
       // Best-effort global session revocation after admin password reset
     }
@@ -329,7 +380,11 @@ export async function adminResetUserPasswordAction(
       targetType: "profile",
       targetId: parsed.data.targetUserId,
       oldData: { username: targetProfile.username },
-      newData: { username: targetProfile.username, password_reset: true },
+      newData: {
+        username: targetProfile.username,
+        password_reset: true,
+        sessions_revoked: sessionsRevoked,
+      },
       reason: parsed.data.reason,
     });
 

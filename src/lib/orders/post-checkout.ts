@@ -43,10 +43,19 @@ function safeRevalidatePath(targetPath: string): void {
   }
 }
 
-async function safeInvalidateCatalogCache(): Promise<void> {
+async function safeInvalidateCatalogCache(
+  slugs?: readonly string[]
+): Promise<void> {
   try {
-    const { invalidateCatalogCache } = await import("@/lib/catalog/store-catalog");
-    invalidateCatalogCache();
+    const {
+      invalidateCatalogCache,
+      invalidateProductCatalogCache,
+    } = await import("@/lib/catalog/store-catalog");
+    if (slugs && slugs.length > 0) {
+      invalidateProductCatalogCache(slugs);
+    } else {
+      invalidateCatalogCache();
+    }
   } catch {
     // Ignore outside Next.js cache context
   }
@@ -79,11 +88,26 @@ export async function finalizeCheckoutSideEffects(
       const { data: products } = await client
         .from("products_public")
         .select(
-          "id, name, product_mode, available_keys, low_stock_threshold, stock_limit, product_specs"
+          "id, slug, name, product_mode, available_keys, low_stock_threshold, stock_limit, product_specs"
         )
         .in("id", uniqueProductIds);
 
       if (!Array.isArray(products)) return;
+
+      const resolvedSlugs: string[] = [];
+      for (const prod of products) {
+        const rawSlug =
+          typeof (prod as { slug?: unknown } | null)?.slug === "string"
+            ? (prod as { slug: string }).slug.trim()
+            : "";
+        if (rawSlug && /^[a-z0-9-]+$/i.test(rawSlug)) {
+          resolvedSlugs.push(rawSlug);
+          safeRevalidatePath(`/store/${rawSlug}`);
+        }
+      }
+      if (resolvedSlugs.length > 0) {
+        await safeInvalidateCatalogCache(resolvedSlugs);
+      }
 
       for (const prod of products) {
         if (!prod || prod.low_stock_threshold <= 0) continue;
@@ -119,7 +143,11 @@ export async function finalizeCheckoutSideEffects(
     });
   }
 
-  await safeInvalidateCatalogCache();
+  const cleanedInputSlugs = (input.productSlugs ?? [])
+    .map((rawSlug) => rawSlug.trim())
+    .filter((slug) => Boolean(slug && /^[a-z0-9-]+$/i.test(slug)));
+
+  await safeInvalidateCatalogCache(cleanedInputSlugs);
   safeRevalidatePath("/");
   safeRevalidatePath("/orders");
   safeRevalidatePath("/library");
@@ -130,10 +158,7 @@ export async function finalizeCheckoutSideEffects(
   safeRevalidatePath("/admin");
   safeRevalidatePath("/admin/orders");
 
-  for (const rawSlug of input.productSlugs ?? []) {
-    const slug = rawSlug.trim();
-    if (slug && /^[a-z0-9-]+$/i.test(slug)) {
-      safeRevalidatePath(`/store/${slug}`);
-    }
+  for (const slug of cleanedInputSlugs) {
+    safeRevalidatePath(`/store/${slug}`);
   }
 }

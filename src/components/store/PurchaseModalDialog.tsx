@@ -153,6 +153,7 @@ export default function PurchaseModalDialog({
   const dialogRef = useRef<HTMLDivElement | null>(null);
   const pointerDownOnBackdropRef = useRef(false);
   const submitLockRef = useRef(false);
+  const couponReqSeqRef = useRef(0);
 
   const isManualMode = productMode === "paid_manual";
   const isServiceMode = productMode === "service";
@@ -171,6 +172,7 @@ export default function PurchaseModalDialog({
 
   useEffect(() => {
     if (!open) return;
+    couponReqSeqRef.current += 1;
     const boundedInitial =
       effectiveMax > 0
         ? Math.min(Math.max(1, initialQuantity), effectiveMax)
@@ -281,10 +283,12 @@ export default function PurchaseModalDialog({
 
   const applyCouponCode = useCallback(
     async (rawCode: string, qtyOverride?: number) => {
+      const reqSeq = ++couponReqSeqRef.current;
       const cleanCode = rawCode.trim().toUpperCase();
       if (!cleanCode) {
         setAppliedCoupon(null);
         setCouponMsg(null);
+        setCouponLoading(false);
         return;
       }
 
@@ -299,6 +303,7 @@ export default function PurchaseModalDialog({
           productId,
           quantity: qtyOverride ?? clampedQuantity,
         });
+        if (couponReqSeqRef.current !== reqSeq) return;
 
         if (!res.ok) {
           setAppliedCoupon(null);
@@ -313,13 +318,16 @@ export default function PurchaseModalDialog({
           text: `Đã áp dụng mã ${res.data.code} (-${res.data.discountAmount.toLocaleString("vi-VN")} ₫).`,
         });
       } catch {
+        if (couponReqSeqRef.current !== reqSeq) return;
         setAppliedCoupon(null);
         setCouponMsg({
           type: "error",
           text: "Không thể kiểm tra mã giảm giá lúc này.",
         });
       } finally {
-        setCouponLoading(false);
+        if (couponReqSeqRef.current === reqSeq) {
+          setCouponLoading(false);
+        }
       }
     },
     [productId, clampedQuantity]
@@ -356,6 +364,8 @@ export default function PurchaseModalDialog({
   ]);
 
   const clearCoupon = () => {
+    couponReqSeqRef.current += 1;
+    setCouponLoading(false);
     setCouponInput("");
     setAppliedCoupon(null);
     setCouponMsg(null);

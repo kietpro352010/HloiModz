@@ -3,12 +3,14 @@
 import { Calculator, ShoppingBag, Sparkles, Tag } from "lucide-react";
 import dynamic from "next/dynamic";
 import { useCallback, useEffect, useRef, useState } from "react";
+import { FLASH_SALE_EXPIRED_EVENT } from "@/components/store/FlashSaleCountdown";
 import { isSensitiveServiceField } from "@/lib/store/cart";
 import type {
   PublicHintCoupon,
   ServiceFieldConfig,
   VolumeTierConfig,
 } from "@/lib/supabase/types";
+import { resolveEffectiveUnitPriceClient } from "@/lib/utils/credential-format";
 import { MAX_PURCHASE_QUANTITY } from "@/lib/validation/order";
 
 export interface PurchaseModalProps {
@@ -73,6 +75,9 @@ export interface VolumeTierQuickSelectProps {
   isAvailable: boolean;
   maxPurchasableQty?: number | null;
   baseUnitPrice?: number;
+  regularBasePrice?: number;
+  flashSalePrice?: number | null;
+  flashSaleEndsAt?: string | null;
 }
 
 export function VolumeTierQuickSelect({
@@ -81,8 +86,12 @@ export function VolumeTierQuickSelect({
   isAvailable,
   maxPurchasableQty = null,
   baseUnitPrice,
+  regularBasePrice,
+  flashSalePrice = null,
+  flashSaleEndsAt = null,
 }: VolumeTierQuickSelectProps) {
   const [selectedQty, setSelectedQty] = useState(1);
+  const [clientNowMs, setClientNowMs] = useState<number | null>(null);
 
   useEffect(() => {
     const handleQuantitySync = (event: Event) => {
@@ -104,6 +113,40 @@ export function VolumeTierQuickSelect({
       window.removeEventListener(PDP_QUANTITY_CHANGE_EVENT, handleQuantitySync);
     };
   }, [productId]);
+
+  useEffect(() => {
+    if (typeof regularBasePrice !== "number") return;
+    const initTimer = window.setTimeout(() => {
+      setClientNowMs(Date.now());
+    }, 0);
+
+    let expireTimer: number | null = null;
+    if (flashSaleEndsAt) {
+      const endMs = Date.parse(flashSaleEndsAt);
+      if (!Number.isNaN(endMs)) {
+        const delay = Math.max(0, endMs - Date.now()) + 60;
+        if (delay <= 86_400_000) {
+          expireTimer = window.setTimeout(() => {
+            setClientNowMs(Date.now());
+          }, delay);
+        }
+      }
+    }
+
+    const handleExpiredEvent = (event: Event) => {
+      const custom = event as CustomEvent<{ productId?: string | null }>;
+      if (!custom.detail?.productId || custom.detail.productId === productId) {
+        setClientNowMs(Date.now());
+      }
+    };
+
+    window.addEventListener(FLASH_SALE_EXPIRED_EVENT, handleExpiredEvent);
+    return () => {
+      window.clearTimeout(initTimer);
+      if (expireTimer !== null) window.clearTimeout(expireTimer);
+      window.removeEventListener(FLASH_SALE_EXPIRED_EVENT, handleExpiredEvent);
+    };
+  }, [regularBasePrice, flashSaleEndsAt, productId]);
 
   if (volumeTiers.length === 0) return null;
 
@@ -134,9 +177,23 @@ export function VolumeTierQuickSelect({
     );
   };
 
+  const resolvedBaseUnitPrice =
+    clientNowMs !== null && typeof regularBasePrice === "number"
+      ? resolveEffectiveUnitPriceClient(
+          {
+            price: regularBasePrice,
+            flash_sale_price: flashSalePrice,
+            flash_sale_ends_at: flashSaleEndsAt,
+            volume_tiers: [],
+          },
+          1,
+          clientNowMs
+        ).unitPrice
+      : baseUnitPrice;
+
   const effectiveRetailUnit =
-    typeof baseUnitPrice === "number" && baseUnitPrice > 0
-      ? baseUnitPrice
+    typeof resolvedBaseUnitPrice === "number" && resolvedBaseUnitPrice > 0
+      ? resolvedBaseUnitPrice
       : null;
 
   const activeTierForSelected = (() => {

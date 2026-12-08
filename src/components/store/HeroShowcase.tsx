@@ -380,7 +380,7 @@ function ShowcaseVideoPlayer({
   muted: boolean;
 }) {
   const videoRef = useRef<HTMLVideoElement | null>(null);
-  const visibleRef = useRef(true);
+  const visibleRef = useRef(false);
 
   useEffect(() => {
     const videoEl = videoRef.current;
@@ -408,7 +408,11 @@ function ShowcaseVideoPlayer({
           )
         : null;
 
-    observer?.observe(videoEl);
+    if (observer) {
+      observer.observe(videoEl);
+    } else {
+      visibleRef.current = true;
+    }
     document.addEventListener("visibilitychange", syncPlayback);
     syncPlayback();
 
@@ -425,7 +429,6 @@ function ShowcaseVideoPlayer({
       poster={poster}
       width={960}
       height={540}
-      autoPlay
       muted
       playsInline
       loop
@@ -631,9 +634,7 @@ export function HeroShowcase({
       : activeCount === 2
         ? "grid grid-cols-1 gap-5 sm:grid-cols-2"
         : "grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3";
-  const mediaOverlayAspectClass = isSingleSpotlight
-    ? "aspect-[16/9] sm:aspect-[21/9]"
-    : "aspect-[16/10]";
+  const mediaOverlayAspectClass = "aspect-[16/9]";
   const mediaAspectClass = `relative ${mediaOverlayAspectClass} w-full overflow-hidden`;
   const hasSectionHeader = Boolean(
     eyebrow?.trim() || title?.trim() || description?.trim()

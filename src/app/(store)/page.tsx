@@ -769,7 +769,8 @@ export default async function HomePage() {
                             settings.hero.banner_caption || settings.hero.title
                           }
                           fill
-                          priority
+                          preload
+                          fetchPriority="high"
                           unoptimized={!canOptimizeNextImageSrc(safeBannerUrl)}
                           sizes="(max-width: 1024px) 100vw, 42vw"
                           className="object-cover transition-transform duration-300 group-hover:scale-[1.02]"

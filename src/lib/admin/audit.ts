@@ -139,7 +139,9 @@ export interface MaskedZaloPayStatus {
   missingVars: string[];
 }
 
-export function getMaskedZaloPayStatus(): MaskedZaloPayStatus {
+export function getMaskedZaloPayStatus(
+  baseUrl?: string
+): MaskedZaloPayStatus {
   const rawAppId = process.env.ZALOPAY_APP_ID?.trim() ?? "";
   const key1 = process.env.ZALOPAY_KEY1?.trim() ?? "";
   const key2 = process.env.ZALOPAY_KEY2?.trim() ?? "";
@@ -167,7 +169,7 @@ export function getMaskedZaloPayStatus(): MaskedZaloPayStatus {
     configured,
     environment,
     maskedAppId: rawAppId ? maskZaloPayAppId(rawAppId) : null,
-    callbackUrl: getZaloPayCallbackUrl(),
+    callbackUrl: getZaloPayCallbackUrl(baseUrl),
     missingVars,
   };
 }
@@ -182,12 +184,14 @@ export interface MaskedBankWebhookStatus {
   webhookUrl: string;
 }
 
-export function getMaskedBankWebhookStatus(): MaskedBankWebhookStatus {
+export function getMaskedBankWebhookStatus(
+  baseUrl?: string
+): MaskedBankWebhookStatus {
   const cfg = getBankWebhookSecretConfig();
   return {
     configured: cfg !== null,
     providerSource: cfg?.source ?? null,
-    webhookUrl: getBankWebhookUrl(),
+    webhookUrl: getBankWebhookUrl(baseUrl),
   };
 }
 

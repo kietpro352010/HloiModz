@@ -2,9 +2,9 @@ import fs from "node:fs";
 import path from "node:path";
 import { expect, test, type Page } from "@playwright/test";
 
-const SCREENSHOT_DIR = path.resolve(
-  "C:/Users/kietp/.gemini/antigravity/brain/3b7ff659-4583-4de3-81e7-10f35ad4dd59/screenshots"
-);
+const SCREENSHOT_DIR = process.env.PLAYWRIGHT_SCREENSHOT_DIR
+  ? path.resolve(process.env.PLAYWRIGHT_SCREENSHOT_DIR)
+  : path.resolve(process.cwd(), "test-results", "screenshots");
 
 interface HloiWindowPerf extends Window {
   __hloiClsTotal?: number;

@@ -13,6 +13,7 @@ interface SitemapProductRow {
   slug: string;
   updated_at: string;
   is_demo?: boolean | null;
+  category_id?: string | null;
 }
 
 function excludeDemoWhenCommercialExists<
@@ -24,6 +25,7 @@ function excludeDemoWhenCommercialExists<
 }
 
 interface SitemapCategoryRow {
+  id?: string | null;
   slug: string;
   created_at: string;
   updated_at?: string | null;
@@ -76,14 +78,13 @@ async function getPublicSitemapSnapshot(): Promise<{
     const [initialProductsRes, initialCategoriesRes] = await Promise.all([
       supabase
         .from("products_public")
-        .select("slug, updated_at, is_demo")
+        .select("slug, updated_at, is_demo, category_id")
         .eq("is_visible", true)
-        .eq("hide_from_store_grid", false)
         .order("updated_at", { ascending: false })
         .limit(1000),
       supabase
         .from("categories")
-        .select("slug, created_at, updated_at")
+        .select("id, slug, created_at, updated_at")
         .eq("is_visible", true)
         .order("sort_order", { ascending: true })
         .limit(100),
@@ -119,15 +120,30 @@ async function getPublicSitemapSnapshot(): Promise<{
       categoriesData = fallbackCat.data;
     }
 
-    const validProducts = excludeDemoWhenCommercialExists(
-      (productsData ?? []).filter((row) => row.slug.trim().length > 0)
+    const rawProducts = (productsData ?? []).filter(
+      (row) => row.slug.trim().length > 0
     );
+    const hasCommercialProducts = rawProducts.some((row) => !row.is_demo);
+    const validProducts = excludeDemoWhenCommercialExists(rawProducts);
+
+    const rawCategories = (categoriesData ?? []).filter(
+      (row) => row.slug.trim().length > 0
+    );
+    const referencedCategoryIds = new Set(
+      validProducts
+        .map((row) => row.category_id?.trim() ?? "")
+        .filter((id) => id.length > 0)
+    );
+    const validCategories =
+      hasCommercialProducts && referencedCategoryIds.size > 0
+        ? rawCategories.filter(
+            (cat) => !cat.id || referencedCategoryIds.has(cat.id)
+          )
+        : rawCategories;
 
     return {
       products: validProducts,
-      categories: (categoriesData ?? []).filter(
-        (row) => row.slug.trim().length > 0
-      ),
+      categories: validCategories,
     };
   } catch {
     return { products: [], categories: [] };

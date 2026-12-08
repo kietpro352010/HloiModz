@@ -117,6 +117,7 @@ export function HeroWorkflowVideoPanel({
   );
 
   const [pausedByUser, setPausedByUser] = useState(false);
+  const [manualPlayAllowed, setManualPlayAllowed] = useState(false);
   const [isVideoPlaying, setIsVideoPlaying] = useState(false);
   const containerRef = useRef<HTMLDivElement | null>(null);
   const videoRef = useRef<HTMLVideoElement | null>(null);
@@ -127,13 +128,13 @@ export function HeroWorkflowVideoPanel({
     const videoEl = videoRef.current;
     if (!el || !videoEl) return;
 
-    if (reducedMotion) {
-      videoEl.pause();
-      return;
-    }
-
     const syncPlayback = () => {
-      if (pausedByUser || !isIntersectingRef.current || document.hidden) {
+      if (
+        (reducedMotion && !manualPlayAllowed) ||
+        pausedByUser ||
+        !isIntersectingRef.current ||
+        document.hidden
+      ) {
         videoEl.pause();
       } else {
         void videoEl.play().catch(() => {});
@@ -161,18 +162,32 @@ export function HeroWorkflowVideoPanel({
       observer?.disconnect();
       document.removeEventListener("visibilitychange", syncPlayback);
     };
-  }, [pausedByUser, reducedMotion, safeVideo]);
+  }, [manualPlayAllowed, pausedByUser, reducedMotion, safeVideo]);
 
   function toggleVideoPlayback() {
     const videoEl = videoRef.current;
     if (!videoEl) {
-      setPausedByUser((prev) => !prev);
+      setPausedByUser((prev) => {
+        const nextPaused = !prev;
+        if (!nextPaused && reducedMotion) {
+          setManualPlayAllowed(true);
+        } else if (nextPaused) {
+          setManualPlayAllowed(false);
+        }
+        return nextPaused;
+      });
       return;
     }
     if (videoEl.paused) {
+      if (reducedMotion) {
+        setManualPlayAllowed(true);
+      }
       setPausedByUser(false);
-      void videoEl.play().catch(() => {});
+      if (isIntersectingRef.current && !document.hidden) {
+        void videoEl.play().catch(() => {});
+      }
     } else {
+      setManualPlayAllowed(false);
       setPausedByUser(true);
       videoEl.pause();
     }
@@ -252,8 +267,22 @@ export function HeroWorkflowVideoPanel({
           loop
           playsInline
           preload="metadata"
-          onPlay={() => setIsVideoPlaying(true)}
-          onPause={() => setIsVideoPlaying(false)}
+          onPlay={() => {
+            setIsVideoPlaying(true);
+            if (reducedMotion) {
+              setManualPlayAllowed(true);
+              setPausedByUser(false);
+            }
+          }}
+          onPause={() => {
+            setIsVideoPlaying(false);
+            if (isIntersectingRef.current && !document.hidden) {
+              setPausedByUser(true);
+              if (reducedMotion) {
+                setManualPlayAllowed(false);
+              }
+            }
+          }}
           onClick={() => {
             if (!reducedMotion && !pausedByUser) {
               toggleVideoPlayback();

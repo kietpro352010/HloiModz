@@ -51,7 +51,7 @@ export function roundUpRequestedDepositAmount(
 }
 
 const SAFE_DEPOSIT_SELECT_COLUMNS =
-  "id, user_id, provider, amount, requested_amount, status, app_trans_id, zp_trans_id, order_url, qr_code, error_note, transfer_note, user_note, checkout_intent, fulfilled_order_id, fulfilled_batch_code, user_confirmed_at, reviewed_by, reviewed_at, expires_at, paid_at, last_queried_at, created_at, updated_at";
+  "id, user_id, provider, amount, requested_amount, status, app_trans_id, zp_trans_id, order_url, qr_code, error_note, transfer_note, user_note, fulfilled_order_id, fulfilled_batch_code, user_confirmed_at, reviewed_by, reviewed_at, expires_at, paid_at, last_queried_at, created_at, updated_at";
 
 async function fetchServerSnapshotNowMs(): Promise<number> {
   return Date.now();
@@ -137,6 +137,7 @@ async function DepositContent({
   const safeDeposits: Deposit[] = (depositsRes.data ?? []).map((row) => ({
     ...row,
     raw_callback: null,
+    checkout_intent: null,
   }));
 
   const totalLedgerItems = ledgerRes.count ?? 0;

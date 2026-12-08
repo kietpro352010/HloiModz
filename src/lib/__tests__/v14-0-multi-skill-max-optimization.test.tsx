@@ -217,13 +217,13 @@ describe("HLoi Mods v14.0 — Multi-Skill Max Optimization, RLS InitPlan, Bundle
     }
   });
 
-  it("1. [DB-01..07] Verifies 24/24 SQL migrations + 2x idempotent rerun, 37/37 FK leading B-Tree indexes, 57/57 RLS InitPlan policies, 68/68 SECURITY DEFINER search_path='', and HWID 7-day telemetry RPCs without leaking hwid_hash", async () => {
-    expect(migrationFiles).toHaveLength(24);
+  it("1. [DB-01..07] Verifies 25/25 SQL migrations + 2x idempotent rerun, 37/37 FK leading B-Tree indexes, 57/57 RLS InitPlan policies, 68/68 SECURITY DEFINER search_path='', and HWID 7-day telemetry RPCs without leaking hwid_hash", async () => {
+    expect(migrationFiles).toHaveLength(25);
     expect(migrationFiles.at(-1)).toBe(
-      "202612060024_v14_0_postgres_rls_initplan_fk_indexes_and_hwid_telemetry.sql"
+      "202612080025_db_acl_lock_and_ledger_hardening.sql"
     );
 
-    // Re-execute migration 0024 twice + full-setup.sql twice idempotently
+    // Re-execute migrations 0024 + 0025 twice + full-setup.sql twice idempotently
     const mig0024Sql = fs.readFileSync(
       path.join(
         ROOT,
@@ -231,8 +231,16 @@ describe("HLoi Mods v14.0 — Multi-Skill Max Optimization, RLS InitPlan, Bundle
       ),
       "utf8"
     );
+    const mig0025Sql = fs.readFileSync(
+      path.join(
+        ROOT,
+        "supabase/migrations/202612080025_db_acl_lock_and_ledger_hardening.sql"
+      ),
+      "utf8"
+    );
     await db.exec(mig0024Sql);
-    await db.exec(mig0024Sql);
+    await db.exec(mig0025Sql);
+    await db.exec(mig0025Sql);
 
     const fullSetupSql = fs.readFileSync(
       path.join(ROOT, "supabase/full-setup.sql"),
@@ -243,6 +251,65 @@ describe("HLoi Mods v14.0 — Multi-Skill Max Optimization, RLS InitPlan, Bundle
       await bootstrapPgliteRolesAndSchemas(bundleDb);
       await bundleDb.exec(fullSetupSql);
       await bundleDb.exec(fullSetupSql);
+
+      // 0-diff ACL parity between sequential 0001..0025 (`db`) and `supabase/full-setup.sql` (`bundleDb`)
+      const aclSnapshotSql = `
+        SELECT 'col:' || c.relname || '.' || a.attname AS obj,
+               has_column_privilege('anon', c.oid, a.attnum, 'SELECT') AS anon_r,
+               has_column_privilege('authenticated', c.oid, a.attnum, 'SELECT') AS auth_r,
+               has_column_privilege('authenticated', c.oid, a.attnum, 'INSERT') AS auth_i,
+               has_column_privilege('authenticated', c.oid, a.attnum, 'UPDATE') AS auth_u,
+               has_column_privilege('service_role', c.oid, a.attnum, 'SELECT') AS svc_r
+        FROM pg_class c
+        JOIN pg_namespace n ON n.oid = c.relnamespace
+        JOIN pg_attribute a ON a.attrelid = c.oid
+        WHERE n.nspname = 'public'
+          AND c.relkind IN ('r', 'v')
+          AND a.attnum > 0
+          AND NOT a.attisdropped
+        UNION ALL
+        SELECT 'fn:' || p.proname || '(' || pg_get_function_identity_arguments(p.oid) || ')' AS obj,
+               has_function_privilege('anon', p.oid, 'EXECUTE') AS anon_r,
+               has_function_privilege('authenticated', p.oid, 'EXECUTE') AS auth_r,
+               false AS auth_i,
+               false AS auth_u,
+               has_function_privilege('service_role', p.oid, 'EXECUTE') AS svc_r
+        FROM pg_proc p
+        JOIN pg_namespace n ON n.oid = p.pronamespace
+        WHERE n.nspname = 'public'
+        ORDER BY obj ASC;
+      `;
+      const [seqAcl, bundleAcl] = await Promise.all([
+        db.query<{
+          obj: string;
+          anon_r: boolean;
+          auth_r: boolean;
+          auth_i: boolean;
+          auth_u: boolean;
+          svc_r: boolean;
+        }>(aclSnapshotSql),
+        bundleDb.query<{
+          obj: string;
+          anon_r: boolean;
+          auth_r: boolean;
+          auth_i: boolean;
+          auth_u: boolean;
+          svc_r: boolean;
+        }>(aclSnapshotSql),
+      ]);
+      expect(bundleAcl.rows).toEqual(seqAcl.rows);
+
+      const depositCheckoutIntentAcl = seqAcl.rows.find(
+        (r) => r.obj === "col:deposits.checkout_intent"
+      );
+      expect(depositCheckoutIntentAcl).toEqual({
+        obj: "col:deposits.checkout_intent",
+        anon_r: false,
+        auth_r: false,
+        auth_i: false,
+        auth_u: false,
+        svc_r: true,
+      });
     } finally {
       await bundleDb.close();
     }

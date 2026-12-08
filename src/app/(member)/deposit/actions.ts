@@ -99,7 +99,7 @@ function parseDepositFromRpc(raw: unknown): Deposit | null {
     error_note: strOrNull(r.error_note),
     transfer_note: strOrNull(r.transfer_note),
     user_note: strOrNull(r.user_note),
-    checkout_intent: (r.checkout_intent as Json | undefined) ?? null,
+    checkout_intent: null,
     fulfilled_order_id: strOrNull(r.fulfilled_order_id),
     fulfilled_batch_code: strOrNull(r.fulfilled_batch_code),
     user_confirmed_at: strOrNull(r.user_confirmed_at),
@@ -371,7 +371,7 @@ export async function confirmManualDepositTransferredAction(
           lines: [
             `Thành viên: @${ctx.username || "member"}`,
             `Mã đối soát: ${transferNote || parsedId.data}`,
-            `Duyệt nhanh: /admin/transactions?approveDeposit=${parsedId.data}`,
+            `Duyệt nhanh: /admin?approveDeposit=${parsedId.data}`,
           ],
         })
       );

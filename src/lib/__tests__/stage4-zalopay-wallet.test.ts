@@ -783,6 +783,11 @@ describe("Stage 4 — PaymentProvider, ZaloPay v2, API Routes, Cron & Wallet Int
 
       const recentDeposit = makeDeposit({
         last_queried_at: new Date(Date.now() - 3_000).toISOString(),
+        raw_callback: { mac: "sensitive-upstream-mac" },
+        checkout_intent: {
+          kind: "single",
+          service_inputs: { game_password: "PlaintextPassword123!" },
+        },
       });
 
       const fakeAdmin = {
@@ -828,6 +833,8 @@ describe("Stage 4 — PaymentProvider, ZaloPay v2, API Routes, Cron & Wallet Int
       const json = (await res.json()) as { queried: boolean; deposit: Deposit };
       expect(json.queried).toBe(false);
       expect(json.deposit.status).toBe("pending");
+      expect(json.deposit.raw_callback).toBeNull();
+      expect(json.deposit.checkout_intent).toBeNull();
       expect(fetchSpy).not.toHaveBeenCalled();
     });
 

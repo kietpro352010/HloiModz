@@ -58,8 +58,19 @@ export function isBankWebhookConfigured(): boolean {
   return getBankWebhookSecretConfigs().length > 0;
 }
 
-export function getBankWebhookUrl(request?: Request): string {
-  const baseUrl = request ? resolveRequestBaseUrl(request) : getSiteBaseUrl();
+export function getBankWebhookUrl(
+  requestOrBaseUrl?: Request | string
+): string {
+  if (typeof requestOrBaseUrl === "string") {
+    const trimmedBase = requestOrBaseUrl.trim();
+    return buildAbsoluteUrlForBase(
+      trimmedBase || getSiteBaseUrl(),
+      "/api/payments/bank-webhook"
+    );
+  }
+  const baseUrl = requestOrBaseUrl
+    ? resolveRequestBaseUrl(requestOrBaseUrl)
+    : getSiteBaseUrl();
   return buildAbsoluteUrlForBase(baseUrl, "/api/payments/bank-webhook");
 }
 

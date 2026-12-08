@@ -302,6 +302,29 @@ function getAnonSupabase() {
   }
 }
 
+async function hasLiveCommercialCatalog(
+  supabase: NonNullable<ReturnType<typeof getAnonSupabase>>
+): Promise<boolean> {
+  try {
+    const probe = await supabase
+      .from("products_public")
+      .select("id, is_demo")
+      .eq("is_visible", true)
+      .eq("is_demo", false)
+      .in("product_mode", [...COMMERCIAL_PRODUCT_MODES])
+      .limit(1);
+    if (probe.error) {
+      return false;
+    }
+    return (
+      Array.isArray(probe.data) &&
+      probe.data.some((row) => !Boolean(row?.is_demo))
+    );
+  } catch {
+    return false;
+  }
+}
+
 export function expireCatalogTag(tag: string): void {
   try {
     updateTag(tag);
@@ -328,16 +351,13 @@ export function invalidateProductCatalogCache(
     .map((rawSlug) => rawSlug.trim().toLowerCase())
     .filter((s) => s.length > 0);
 
+  expireCatalogTag(CATALOG_CACHE_TAG);
   expireCatalogTag(CATALOG_LIST_TAG);
   expireCatalogTag(CATALOG_SITEMAP_TAG);
   expireCatalogTag(CATALOG_RECENT_SALES_TAG);
 
-  if (cleanedSlugs.length > 0) {
-    for (const clean of cleanedSlugs) {
-      expireCatalogTag(getProductCacheTag(clean));
-    }
-  } else {
-    expireCatalogTag(CATALOG_CACHE_TAG);
+  for (const clean of cleanedSlugs) {
+    expireCatalogTag(getProductCacheTag(clean));
   }
 }
 
@@ -434,6 +454,7 @@ export async function getHomeCatalogSnapshot(): Promise<HomeCatalogSnapshot> {
             .order("is_featured", { ascending: false })
             .order("created_at", { ascending: false })
             .limit(6),
+          Promise.resolve({ count: null as number | null, error: null }),
         ]);
       }
 
@@ -475,6 +496,13 @@ export async function getHomeCatalogSnapshot(): Promise<HomeCatalogSnapshot> {
           .order("is_featured", { ascending: false })
           .order("created_at", { ascending: false })
           .limit(6),
+        supabase
+          .from("products_public")
+          .select("id", { count: "exact", head: true })
+          .eq("is_visible", true)
+          .eq("hide_from_store_grid", false)
+          .eq("is_demo", false)
+          .in("product_mode", [...COMMERCIAL_PRODUCT_MODES]),
       ]);
     };
 
@@ -483,6 +511,7 @@ export async function getHomeCatalogSnapshot(): Promise<HomeCatalogSnapshot> {
       initialProductSets,
       reviewsRes,
       topUsersRes,
+      liveCommercialExists,
     ] = await Promise.all([
       supabase
         .from("categories")
@@ -506,16 +535,18 @@ export async function getHomeCatalogSnapshot(): Promise<HomeCatalogSnapshot> {
           return { data: [] as PublicTopUserRow[], error: null };
         }
       })(),
+      hasLiveCommercialCatalog(supabase),
     ]);
 
-    let [featuredRes, newestRes, countRes, trendingRes] = initialProductSets;
+    let [featuredRes, newestRes, countRes, trendingRes, nonDemoCountRes] =
+      initialProductSets;
 
     if (
       (featuredRes.error && isMissingColumnError(featuredRes.error)) ||
       (newestRes.error && isMissingColumnError(newestRes.error)) ||
       (trendingRes.error && isMissingColumnError(trendingRes.error))
     ) {
-      [featuredRes, newestRes, countRes, trendingRes] =
+      [featuredRes, newestRes, countRes, trendingRes, nonDemoCountRes] =
         await fetchProductSets(true);
     }
 
@@ -545,11 +576,11 @@ export async function getHomeCatalogSnapshot(): Promise<HomeCatalogSnapshot> {
       !trendingRes?.error && Array.isArray(trendingRes?.data)
         ? (trendingRes.data as ProductCardRow[]).map(toCardProductPublic)
         : [];
-    const hasLiveHomeProduct = [
-      ...rawFeaturedProducts,
-      ...rawNewestProducts,
-      ...rawTrending,
-    ].some((p) => !p.is_demo);
+    const hasLiveHomeProduct =
+      liveCommercialExists ||
+      [...rawFeaturedProducts, ...rawNewestProducts, ...rawTrending].some(
+        (p) => !p.is_demo
+      );
     const demoDroppedInFeatured = hasLiveHomeProduct
       ? rawFeaturedProducts.filter((p) => Boolean(p.is_demo)).length
       : 0;
@@ -626,9 +657,15 @@ export async function getHomeCatalogSnapshot(): Promise<HomeCatalogSnapshot> {
         : [];
     const rawTotalCount = countRes.count ?? featuredProducts.length;
     const totalProductsCount =
-      hasLiveHomeProduct && countRes.count !== null && demoDroppedInFeatured > 0
-        ? Math.max(featuredProducts.length, rawTotalCount - demoDroppedInFeatured)
-        : rawTotalCount;
+      hasLiveHomeProduct &&
+      !nonDemoCountRes?.error &&
+      typeof nonDemoCountRes?.count === "number"
+        ? nonDemoCountRes.count
+        : hasLiveHomeProduct &&
+            countRes.count !== null &&
+            demoDroppedInFeatured > 0
+          ? Math.max(featuredProducts.length, rawTotalCount - demoDroppedInFeatured)
+          : rawTotalCount;
 
     return {
       configured: true,
@@ -724,9 +761,16 @@ function normalizeStoreCatalogFilterInput(
 export async function getFilteredStoreCatalog(
   filters: StoreCatalogFilterInput
 ): Promise<FilteredStoreCatalogResult> {
-  return getFilteredStoreCatalogCached(
-    normalizeStoreCatalogFilterInput(filters)
-  );
+  const normalized = normalizeStoreCatalogFilterInput(filters);
+  const isHighCardinalityFilter =
+    normalized.q !== "" ||
+    normalized.minPrice !== null ||
+    normalized.maxPrice !== null ||
+    Number(normalized.pageParam) > 5;
+  if (isHighCardinalityFilter) {
+    return queryFilteredStoreCatalog(normalized);
+  }
+  return getFilteredStoreCatalogCached(normalized);
 }
 
 async function getFilteredStoreCatalogCached(
@@ -735,7 +779,12 @@ async function getFilteredStoreCatalogCached(
   "use cache";
   cacheTag(CATALOG_CACHE_TAG, CATALOG_LIST_TAG);
   cacheLife("minutes");
+  return queryFilteredStoreCatalog(filters);
+}
 
+async function queryFilteredStoreCatalog(
+  filters: StoreCatalogFilterInput
+): Promise<FilteredStoreCatalogResult> {
   const supabase = getAnonSupabase();
   if (!supabase) {
     return {
@@ -757,6 +806,7 @@ async function getFilteredStoreCatalogCached(
       .select("*")
       .eq("is_visible", true)
       .order("sort_order", { ascending: true });
+    const excludeDemo = await hasLiveCommercialCatalog(supabase);
 
     const parsedPageNum = Number.parseInt(filters.pageParam || "1", 10);
     const safePageParam = String(
@@ -815,6 +865,9 @@ async function getFilteredStoreCatalogCached(
             )
             .eq("is_visible", true)
             .eq("hide_from_store_grid", false);
+      if (excludeDemo && !useLegacySchema) {
+        query = query.eq("is_demo", false);
+      }
       if (matchedCategory) {
         query = query.eq("category_id", matchedCategory.id);
       }
@@ -998,7 +1051,9 @@ async function getFilteredStoreCatalogCached(
       );
     }
 
-    const products = filterDemoProductsWhenLiveExists(rawProducts);
+    const products = excludeDemo
+      ? rawProducts.filter((item) => !item.is_demo)
+      : filterDemoProductsWhenLiveExists(rawProducts);
     const removedDemoCount = rawProducts.length - products.length;
     const totalCount =
       removedDemoCount > 0
@@ -1098,6 +1153,22 @@ async function getProductDetailBySlugCached(
     }
 
     if (!rawProduct) {
+      return {
+        configured: true,
+        error: null,
+        product: null,
+        category: null,
+        reviews: [],
+        relatedProducts: [],
+        variantSiblings: [],
+        publicCoupons: [],
+      };
+    }
+
+    if (
+      Boolean((rawProduct as { is_demo?: boolean | null }).is_demo) &&
+      (await hasLiveCommercialCatalog(supabase))
+    ) {
       return {
         configured: true,
         error: null,
@@ -1444,7 +1515,22 @@ export async function getStoreStatusSnapshot(): Promise<StoreStatusSnapshot> {
       };
     }
 
-    const products = (productsData ?? []).map(toCardProductPublic);
+    const rawProducts = (productsData ?? []).map(toCardProductPublic);
+    const hasLiveNonDemoProduct = rawProducts.some((p) => !p.is_demo);
+    const products = hasLiveNonDemoProduct
+      ? rawProducts.filter((p) => !p.is_demo)
+      : rawProducts;
+    const rawCategories = catRes.data ?? [];
+    const categories = hasLiveNonDemoProduct
+      ? (() => {
+          const activeCategoryIds = new Set(
+            products
+              .filter((p) => !p.hide_from_store_grid && p.category_id)
+              .map((p) => p.category_id as string)
+          );
+          return rawCategories.filter((cat) => activeCategoryIds.has(cat.id));
+        })()
+      : rawCategories;
     const working = products.filter(
       (p) => (p.operational_status ?? "working") === "working"
     ).length;
@@ -1461,7 +1547,7 @@ export async function getStoreStatusSnapshot(): Promise<StoreStatusSnapshot> {
     return {
       configured: true,
       error: null,
-      categories: catRes.data ?? [],
+      categories,
       products,
       stats: {
         total: products.length,
@@ -1493,6 +1579,9 @@ export async function searchQuickProducts(
   if (!orFilter) {
     return [];
   }
+  if (normalizedQuery.length > 24) {
+    return queryQuickProducts(normalizedQuery);
+  }
   return searchQuickProductsCached(normalizedQuery);
 }
 
@@ -1501,8 +1590,13 @@ async function searchQuickProductsCached(
 ): Promise<QuickSearchProductItem[]> {
   "use cache";
   cacheTag(CATALOG_CACHE_TAG, CATALOG_LIST_TAG);
-  cacheLife("hours");
+  cacheLife("minutes");
+  return queryQuickProducts(rawQuery);
+}
 
+async function queryQuickProducts(
+  rawQuery: string
+): Promise<QuickSearchProductItem[]> {
   const trimmed = rawQuery.trim().slice(0, 80);
   if (trimmed.length < 2) {
     return [];
@@ -1519,23 +1613,27 @@ async function searchQuickProductsCached(
   }
 
   try {
-    const { data, error } = await supabase
-      .from("products_public")
-      .select(
-        "id, name, slug, price, product_mode, operational_status, is_on_sale, is_demo, available_keys, in_stock, badge_text, flash_sale_price, flash_sale_ends_at, allow_preorder, stock_limit, product_specs"
-      )
-      .eq("is_visible", true)
-      .eq("hide_from_store_grid", false)
-      .in("product_mode", [
-        ...COMMERCIAL_PRODUCT_MODES,
-        "free_link",
-        "free_direct",
-      ])
-      .or(orFilter)
-      .order("is_demo", { ascending: true })
-      .order("is_featured", { ascending: false })
-      .order("sold_count", { ascending: false })
-      .limit(10);
+    const [excludeDemo, queryRes] = await Promise.all([
+      hasLiveCommercialCatalog(supabase),
+      supabase
+        .from("products_public")
+        .select(
+          "id, name, slug, price, product_mode, operational_status, is_on_sale, is_demo, available_keys, in_stock, badge_text, flash_sale_price, flash_sale_ends_at, allow_preorder, stock_limit, product_specs"
+        )
+        .eq("is_visible", true)
+        .eq("hide_from_store_grid", false)
+        .in("product_mode", [
+          ...COMMERCIAL_PRODUCT_MODES,
+          "free_link",
+          "free_direct",
+        ])
+        .or(orFilter)
+        .order("is_demo", { ascending: true })
+        .order("is_featured", { ascending: false })
+        .order("sold_count", { ascending: false })
+        .limit(10),
+    ]);
+    const { data, error } = queryRes;
 
     if (error && isMissingColumnError(error)) {
       const legacyRes = await supabase
@@ -1558,14 +1656,22 @@ async function searchQuickProductsCached(
       if (legacyRes.error || !legacyRes.data) {
         return [];
       }
-      return filterDemoProductsWhenLiveExists(legacyRes.data).slice(0, 6);
+      return (
+        excludeDemo
+          ? legacyRes.data.filter((item) => !item.is_demo)
+          : filterDemoProductsWhenLiveExists(legacyRes.data)
+      ).slice(0, 6);
     }
 
     if (error || !data) {
       return [];
     }
 
-    const filteredQuickData = filterDemoProductsWhenLiveExists(data).slice(0, 6);
+    const filteredQuickData = (
+      excludeDemo
+        ? data.filter((item) => !item.is_demo)
+        : filterDemoProductsWhenLiveExists(data)
+    ).slice(0, 6);
     return filteredQuickData.map((item) => {
       const rec = item as QuickSearchProductItem & {
         stock_limit?: number | null;

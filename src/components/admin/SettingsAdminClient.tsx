@@ -552,14 +552,14 @@ export function SettingsAdminClient({
                 )}
               </div>
 
-              <div className="min-w-[220px] flex-1 space-y-2">
+              <div className="min-w-0 w-full flex-1 space-y-2 sm:w-auto sm:min-w-[220px]">
                 <div className="flex flex-wrap items-center gap-2">
                   <input
                     type="text"
                     value={logoUrl}
                     onChange={(e) => setLogoUrl(e.target.value)}
                     placeholder="https://... hoặc /logo.png (để trống dùng biểu tượng mặc định)"
-                    className="min-w-[200px] flex-1 rounded-xl border border-white/10 bg-[#121217] px-3 py-2 font-mono text-[#FAFAFA]"
+                    className="min-w-0 w-full flex-1 rounded-xl border border-white/10 bg-[#121217] px-3 py-2 font-mono text-[#FAFAFA] sm:w-auto sm:min-w-[200px]"
                   />
                   <label className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl border border-[#8B5CF6]/40 bg-[#8B5CF6]/15 px-3 py-2 font-medium text-purple-200 hover:bg-[#8B5CF6]/25">
                     {uploadingAsset === "logo" ? (
@@ -1017,7 +1017,7 @@ export function SettingsAdminClient({
                       }))
                     }
                     placeholder="https://... (URL ảnh VietQR / QR ngân hàng)"
-                    className="min-w-[200px] flex-1 rounded-xl border border-white/10 bg-[#121217] px-3 py-2 font-mono text-[#FAFAFA]"
+                    className="min-w-0 w-full flex-1 rounded-xl border border-white/10 bg-[#121217] px-3 py-2 font-mono text-[#FAFAFA] sm:w-auto sm:min-w-[200px]"
                   />
                   <label className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl border border-[#3B82F6]/40 bg-[#3B82F6]/15 px-3 py-2 font-medium text-blue-200 hover:bg-[#3B82F6]/25">
                     {uploadingAsset === "qr" ? (
@@ -1096,7 +1096,7 @@ export function SettingsAdminClient({
                     className="h-28 w-28 object-contain"
                   />
                 </div>
-                <div className="min-w-[200px] flex-1 space-y-1">
+                <div className="min-w-0 w-full flex-1 space-y-1 sm:w-auto sm:min-w-[200px]">
                   <p className="text-xs font-semibold text-emerald-300">
                     Xem trước mã VietQR tự sinh cho khách khi nạp Ví (Mẫu 50.000 ₫ · Mã đơn HLOI DEMO01)
                   </p>

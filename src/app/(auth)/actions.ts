@@ -1,6 +1,7 @@
 "use server";
 
 import crypto from "node:crypto";
+import { createClient as createSupabaseClient } from "@supabase/supabase-js";
 import { redirect } from "next/navigation";
 import { verifyTurnstileToken } from "@/lib/auth/turnstile";
 import {
@@ -9,6 +10,7 @@ import {
 } from "@/lib/auth/username";
 import { tryCreateAdminClient } from "@/lib/supabase/admin";
 import { tryCreateClient } from "@/lib/supabase/server";
+import { getPublicSupabaseEnv } from "@/lib/supabase/url";
 import {
   checkRateLimit,
   getClientIp,
@@ -38,10 +40,122 @@ const DUMMY_PIN_SALT = Buffer.from(
 );
 const DUMMY_PIN_HASH = crypto.scryptSync("000000", DUMMY_PIN_SALT, 32);
 
-function formatRateLimitWaitSeconds(resetAt: Date): number {
+const PIN_RECOVERY_LIMIT = 5;
+const PIN_RECOVERY_WINDOW_SECONDS = 30 * 60;
+
+function formatRateLimitWaitSeconds(
+  resetAt: Date,
+  maxSeconds = 300
+): number {
   const diffMs = resetAt.getTime() - Date.now();
   if (!Number.isFinite(diffMs) || diffMs <= 0) return 60;
-  return Math.max(1, Math.min(300, Math.ceil(diffMs / 1000)));
+  return Math.max(1, Math.min(maxSeconds, Math.ceil(diffMs / 1000)));
+}
+
+async function consumePinRecoveryQuota(
+  acctIdentifier: string,
+  adminClient: NonNullable<ReturnType<typeof tryCreateAdminClient>>
+): Promise<{ allowed: boolean; remaining: number; resetAt: Date }> {
+  const nowMs = Date.now();
+  const defaultLockoutResetAt = new Date(
+    nowMs + PIN_RECOVERY_WINDOW_SECONDS * 1000
+  );
+
+  if (typeof (adminClient as { rpc?: unknown }).rpc === "function") {
+    try {
+      const { data, error } = await adminClient.rpc("consume_rate_limit", {
+        p_key: `pin_recovery:${acctIdentifier}`,
+        p_limit: PIN_RECOVERY_LIMIT,
+        p_window_seconds: PIN_RECOVERY_WINDOW_SECONDS,
+      });
+
+      if (!error && data && typeof data === "object" && !Array.isArray(data)) {
+        const rec = data as Record<string, unknown>;
+        if (typeof rec.allowed === "boolean") {
+          const remaining =
+            typeof rec.remaining === "number" && Number.isFinite(rec.remaining)
+              ? Math.max(0, Math.floor(rec.remaining))
+              : rec.allowed
+                ? Math.max(0, PIN_RECOVERY_LIMIT - 1)
+                : 0;
+          const parsedReset =
+            typeof rec.reset_at === "string"
+              ? new Date(rec.reset_at)
+              : defaultLockoutResetAt;
+          const resetAt = Number.isFinite(parsedReset.getTime())
+            ? parsedReset
+            : defaultLockoutResetAt;
+          if (!rec.allowed) {
+            markRateLimitBlocked("auth", acctIdentifier, resetAt);
+          }
+          return { allowed: rec.allowed, remaining, resetAt };
+        }
+      }
+    } catch {
+      // Fall through to shared rate-limit engine (Upstash / Postgres table / L1 fallback)
+    }
+  }
+
+  const rl = await checkRateLimit("auth", acctIdentifier);
+  if (!rl.allowed) {
+    const extendedResetAt =
+      rl.resetAt.getTime() > nowMs + 60_000
+        ? rl.resetAt
+        : defaultLockoutResetAt;
+    markRateLimitBlocked("auth", acctIdentifier, extendedResetAt);
+    return { allowed: false, remaining: 0, resetAt: extendedResetAt };
+  }
+
+  return {
+    allowed: true,
+    remaining: rl.remaining,
+    resetAt:
+      rl.resetAt.getTime() > nowMs + 60_000
+        ? rl.resetAt
+        : defaultLockoutResetAt,
+  };
+}
+
+async function revokeUserSessionsGloballyAfterPasswordReset(
+  adminClient: NonNullable<ReturnType<typeof tryCreateAdminClient>>,
+  email: string,
+  newPassword: string
+): Promise<boolean> {
+  if (typeof adminClient.auth.admin.signOut !== "function") {
+    return false;
+  }
+
+  const env = getPublicSupabaseEnv();
+  if (!env) {
+    return false;
+  }
+
+  try {
+    const ephemeralClient = createSupabaseClient(env.url, env.anonKey, {
+      auth: {
+        autoRefreshToken: false,
+        persistSession: false,
+        detectSessionInUrl: false,
+      },
+    });
+    const { data: signInData, error: signInErr } =
+      await ephemeralClient.auth.signInWithPassword({
+        email,
+        password: newPassword,
+      });
+    const accessToken = signInData?.session?.access_token?.trim() ?? "";
+    if (signInErr || !accessToken) {
+      return false;
+    }
+
+    const signOutRes = await adminClient.auth.admin.signOut(
+      accessToken,
+      "global"
+    );
+    return !signOutRes?.error;
+  } catch {
+    return false;
+  }
 }
 
 function createRecoveryPinMetadata(pin: string): RecoveryPinMetadataV1 {
@@ -709,16 +823,6 @@ export async function resetPasswordWithPinAction(
     };
   }
 
-  const acctIdentifier = `reset:acct:${parsed.data.username}`;
-  const preAcctRl = await peekRateLimit("auth", acctIdentifier);
-  if (!preAcctRl.allowed || preAcctRl.remaining === 0) {
-    const waitSec = formatRateLimitWaitSeconds(preAcctRl.resetAt);
-    return {
-      ok: false,
-      message: `Tài khoản này đang có quá nhiều yêu cầu đặt lại mật khẩu. Vui lòng thử lại sau ${waitSec} giây.`,
-    };
-  }
-
   const adminClient = tryCreateAdminClient();
   if (!adminClient) {
     return {
@@ -729,18 +833,41 @@ export async function resetPasswordWithPinAction(
     };
   }
 
+  const acctIdentifier = `reset:acct:${parsed.data.username}`;
+  const acctRl = await consumePinRecoveryQuota(acctIdentifier, adminClient);
+  if (!acctRl.allowed) {
+    const waitSec = formatRateLimitWaitSeconds(
+      acctRl.resetAt,
+      PIN_RECOVERY_WINDOW_SECONDS
+    );
+    return {
+      ok: false,
+      message: `Tài khoản này đang có quá nhiều yêu cầu đặt lại mật khẩu. Vui lòng thử lại sau ${waitSec} giây.`,
+    };
+  }
+
   const { data: profile } = await adminClient
     .from("profiles")
-    .select("id, is_banned")
+    .select("id, email, is_banned")
     .eq("username", parsed.data.username)
     .maybeSingle();
 
   let rawPinRecord: unknown = null;
+  let authUserEmail: string | null =
+    typeof profile?.email === "string" && profile.email.trim().length > 0
+      ? profile.email.trim()
+      : null;
   if (profile?.id && !profile.is_banned) {
     const { data: userRes, error: userErr } =
       await adminClient.auth.admin.getUserById(profile.id);
     if (!userErr && userRes?.user) {
       rawPinRecord = userRes.user.user_metadata?.recovery_pin_v1 ?? null;
+      if (
+        typeof userRes.user.email === "string" &&
+        userRes.user.email.trim().length > 0
+      ) {
+        authUserEmail = userRes.user.email.trim();
+      }
     }
   }
 
@@ -751,14 +878,8 @@ export async function resetPasswordWithPinAction(
   );
 
   if (!profile?.id || profile.is_banned || !pinMatched) {
-    const failedAcctRl = await checkRateLimit("auth", acctIdentifier);
-    if (!failedAcctRl.allowed || failedAcctRl.remaining === 0) {
-      markRateLimitBlocked("auth", acctIdentifier, failedAcctRl.resetAt);
-      const waitSec = formatRateLimitWaitSeconds(failedAcctRl.resetAt);
-      return {
-        ok: false,
-        message: `Tài khoản này đang có quá nhiều yêu cầu đặt lại mật khẩu. Vui lòng thử lại sau ${waitSec} giây.`,
-      };
+    if (acctRl.remaining === 0) {
+      markRateLimitBlocked("auth", acctIdentifier, acctRl.resetAt);
     }
     return {
       ok: false,
@@ -766,8 +887,6 @@ export async function resetPasswordWithPinAction(
         "Tên đăng nhập hoặc Mã PIN khôi phục 6 số không chính xác (hoặc tài khoản chưa thiết lập Mã PIN).",
     };
   }
-
-  await checkRateLimit("auth", acctIdentifier);
 
   const { error: updateErr } = await adminClient.auth.admin.updateUserById(
     profile.id,
@@ -785,19 +904,14 @@ export async function resetPasswordWithPinAction(
     };
   }
 
-  try {
-    const authAdmin = adminClient.auth.admin as unknown as {
-      signOut?: (
-        userIdOrJwt: string,
-        scope?: "global" | "local" | "others"
-      ) => Promise<unknown>;
-    };
-    if (typeof authAdmin.signOut === "function") {
-      await authAdmin.signOut(profile.id, "global");
-    }
-  } catch {
-    // Best-effort global session revocation across Supabase GoTrue versions / test mocks
-  }
+  const targetEmail =
+    authUserEmail ?? usernameToInternalEmail(parsed.data.username);
+  const sessionsRevoked =
+    await revokeUserSessionsGloballyAfterPasswordReset(
+      adminClient,
+      targetEmail,
+      parsed.data.newPassword
+    );
 
   try {
     const ipAnonHash = crypto
@@ -813,7 +927,7 @@ export async function resetPasswordWithPinAction(
       old_data: null,
       new_data: {
         username: parsed.data.username,
-        sessions_revoked: true,
+        sessions_revoked: sessionsRevoked,
         ip_hash: ipAnonHash,
       },
       reason: "Khôi phục mật khẩu tự phục vụ bằng Mã PIN 6 chữ số",

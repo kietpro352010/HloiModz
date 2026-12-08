@@ -105,6 +105,33 @@ function collectFulfilledProductIds(outcome: Record<string, unknown>): string[] 
   return Array.from(ids);
 }
 
+function collectFulfilledOrderIds(outcome: Record<string, unknown>): string[] {
+  const ids = new Set<string>();
+  const pushId = (candidate: unknown) => {
+    if (typeof candidate === "string") {
+      const trimmed = candidate.trim();
+      if (UUID_RE.test(trimmed)) {
+        ids.add(trimmed.toLowerCase());
+      }
+    }
+  };
+
+  pushId(outcome.order_id);
+  const result = isRecord(outcome.result) ? outcome.result : null;
+  if (result) {
+    pushId(result.order_id);
+    if (Array.isArray(result.orders)) {
+      for (const ord of result.orders) {
+        if (!isRecord(ord)) continue;
+        pushId(ord.order_id);
+        pushId(ord.id);
+      }
+    }
+  }
+
+  return Array.from(ids);
+}
+
 function toFiniteAmount(value: unknown): number | null {
   if (typeof value === "number" && Number.isFinite(value)) return value;
   if (typeof value === "string" && /^[0-9]+$/.test(value.trim())) {
@@ -128,12 +155,12 @@ export async function handleCheckoutIntentSideEffects(
   }
 
   const fulfilledSlugs = collectFulfilledSlugs(outcome);
+  const revalidatedSlugSet = new Set<string>(fulfilledSlugs);
 
   try {
+    invalidateCatalogCache();
     if (fulfilledSlugs.length > 0) {
       invalidateProductCatalogCache(fulfilledSlugs);
-    } else {
-      invalidateCatalogCache();
     }
   } catch {
     // Safe fallback outside Next.js Request/Action AsyncStorage (e.g. unit tests)
@@ -241,6 +268,55 @@ export async function handleCheckoutIntentSideEffects(
   }
 
   const fulfilledProductIds = collectFulfilledProductIds(outcome);
+  const fulfilledOrderIds = collectFulfilledOrderIds(outcome);
+
+  if (
+    fulfilledProductIds.length === 0 &&
+    fulfilledSlugs.length === 0 &&
+    fulfilledOrderIds.length > 0
+  ) {
+    try {
+      const orderLookupClient =
+        tryCreateAdminClient() ?? (await tryCreateClient().catch(() => null));
+      if (orderLookupClient && typeof orderLookupClient.from === "function") {
+        if (fulfilledOrderIds.length === 1) {
+          const { data: orderRow } = await orderLookupClient
+            .from("orders")
+            .select("product_id")
+            .eq("id", fulfilledOrderIds[0]!)
+            .maybeSingle();
+          if (
+            orderRow &&
+            typeof orderRow.product_id === "string" &&
+            UUID_RE.test(orderRow.product_id.trim())
+          ) {
+            fulfilledProductIds.push(
+              orderRow.product_id.trim().toLowerCase()
+            );
+          }
+        } else {
+          const { data: orderRows } = await orderLookupClient
+            .from("orders")
+            .select("product_id")
+            .in("id", fulfilledOrderIds);
+          if (Array.isArray(orderRows)) {
+            for (const row of orderRows) {
+              if (
+                row &&
+                typeof row.product_id === "string" &&
+                UUID_RE.test(row.product_id.trim())
+              ) {
+                fulfilledProductIds.push(row.product_id.trim().toLowerCase());
+              }
+            }
+          }
+        }
+      }
+    } catch {
+      // Non-fatal order product_id lookup fallback
+    }
+  }
+
   if (fulfilledProductIds.length > 0 || fulfilledSlugs.length > 0) {
     try {
       const client =
@@ -249,7 +325,7 @@ export async function handleCheckoutIntentSideEffects(
         const baseSelect = client
           .from("products_public")
           .select(
-            "id, name, product_mode, available_keys, low_stock_threshold, stock_limit, product_specs"
+            "id, slug, name, product_mode, available_keys, low_stock_threshold, stock_limit, product_specs"
           );
         const { data: products } =
           fulfilledProductIds.length > 0
@@ -257,6 +333,34 @@ export async function handleCheckoutIntentSideEffects(
             : await baseSelect.in("slug", fulfilledSlugs);
 
         if (Array.isArray(products)) {
+          const resolvedSlugs: string[] = [];
+          for (const prod of products) {
+            const rawSlug =
+              typeof (prod as { slug?: unknown } | null)?.slug === "string"
+                ? ((prod as { slug: string }).slug.trim().toLowerCase())
+                : "";
+            if (rawSlug && /^[a-z0-9-]+$/.test(rawSlug)) {
+              resolvedSlugs.push(rawSlug);
+            }
+          }
+
+          if (resolvedSlugs.length > 0) {
+            try {
+              invalidateProductCatalogCache(resolvedSlugs);
+            } catch {
+              // Safe fallback outside Next.js Request/Action AsyncStorage
+            }
+            for (const slug of resolvedSlugs) {
+              if (revalidatedSlugSet.has(slug)) continue;
+              revalidatedSlugSet.add(slug);
+              try {
+                revalidatePath(`/store/${slug}`);
+              } catch {
+                // Safe fallback outside Next.js Request/Action AsyncStorage
+              }
+            }
+          }
+
           for (const prod of products) {
             if (!prod || !prod.low_stock_threshold || prod.low_stock_threshold <= 0) {
               continue;

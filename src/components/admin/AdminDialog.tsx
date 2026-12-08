@@ -39,30 +39,40 @@ export function AdminDialog({
 }: AdminDialogProps) {
   const dialogRef = useRef<HTMLDialogElement | null>(null);
   const titleId = useId();
-  const previousFocusRef = useRef<HTMLElement | null>(null);
   const pointerDownOnBackdropRef = useRef(false);
 
   useEffect(() => {
     pointerDownOnBackdropRef.current = false;
+    if (!open) return;
+
     const dialog = dialogRef.current;
     if (!dialog) return;
 
-    if (open) {
-      if (!dialog.open) {
-        previousFocusRef.current =
-          document.activeElement instanceof HTMLElement
-            ? document.activeElement
-            : null;
+    const opener =
+      document.activeElement instanceof HTMLElement
+        ? document.activeElement
+        : null;
+
+    if (!dialog.open) {
+      try {
+        dialog.showModal();
+      } catch {
+        dialog.setAttribute("open", "");
+      }
+    }
+
+    return () => {
+      if (dialog.open) {
         try {
-          dialog.showModal();
+          dialog.close();
         } catch {
-          dialog.setAttribute("open", "");
+          dialog.removeAttribute("open");
         }
       }
-    } else if (dialog.open) {
-      dialog.close();
-      previousFocusRef.current?.focus?.();
-    }
+      if (opener && opener.isConnected) {
+        opener.focus();
+      }
+    };
   }, [open]);
 
   if (!open) return null;

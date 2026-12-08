@@ -92,6 +92,7 @@ export async function GET(request: NextRequest) {
       deposit: {
         ...outcome.deposit,
         raw_callback: null,
+        checkout_intent: null,
       },
       balance: latestProfile?.balance ?? ctx.profile.balance,
       bonusBalance:

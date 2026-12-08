@@ -657,9 +657,9 @@ describe("EPIC v13.2 — Full-Stack Simulation Remediation & Hardening Suite", (
   });
 
   it("5. [BUG-05 & F7] Allows loopback :54321 media & ticket attachments in TS + SQL 0023 (blocking external HTTP & prod :54321), enforces JWT role guard, and sets is_bonus on refunds with 0 wallet_integrity drift", async () => {
-    expect(loadedMigrations).toHaveLength(24);
+    expect(loadedMigrations).toHaveLength(25);
     expect(loadedMigrations.at(-1)).toBe(
-      "202612060024_v14_0_postgres_rls_initplan_fk_indexes_and_hwid_telemetry.sql"
+      "202612080025_db_acl_lock_and_ledger_hardening.sql"
     );
 
     // Execute full-setup.sql twice idempotently on a fresh PGlite instance

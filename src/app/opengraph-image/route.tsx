@@ -185,6 +185,7 @@ export async function GET(): Promise<Response> {
       headers: {
         "Content-Type": "image/png",
         "Cache-Control": "public, max-age=3600, s-maxage=86400",
+        "Cross-Origin-Resource-Policy": "cross-origin",
       },
     }
   );

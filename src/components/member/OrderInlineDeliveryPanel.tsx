@@ -3,6 +3,7 @@
 import {
   AlertTriangle,
   Check,
+  Clock,
   Copy,
   Download,
   ExternalLink,
@@ -17,7 +18,7 @@ import {
   Wrench,
 } from "lucide-react";
 import Link from "next/link";
-import { useState, useTransition } from "react";
+import { useEffect, useState, useTransition } from "react";
 import { resetOrderKeyHwidAction } from "@/app/(member)/orders/[code]/actions";
 import { DeliveryImageLightbox } from "@/components/member/DeliveryImageLightbox";
 import { LiveTotpBadge } from "@/components/member/LiveTotpBadge";
@@ -48,6 +49,19 @@ export interface OrderDeliveryVaultEntry {
   status?: OrderStatus;
   hwidLockEnabled?: boolean;
   serverNowMs?: number;
+}
+
+const VN_INLINE_DTF = new Intl.DateTimeFormat("vi-VN", {
+  dateStyle: "short",
+  timeStyle: "short",
+  timeZone: "Asia/Ho_Chi_Minh",
+});
+
+function formatVnDateTime(iso: string | null | undefined): string {
+  if (!iso) return "—";
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return "—";
+  return VN_INLINE_DTF.format(d);
 }
 
 function triggerTextDownload(filename: string, content: string) {
@@ -173,8 +187,32 @@ export function OrderInlineDeliveryPanel({
     ok: boolean;
     message: string;
   } | null>(null);
+  const [hwidOverrides, setHwidOverrides] = useState<
+    Record<
+      string,
+      {
+        bound: boolean;
+        resetCount?: number;
+        nextResetAt?: string | null;
+      }
+    >
+  >({});
+  const [clientNowMs, setClientNowMs] = useState<number | null>(
+    typeof entry.serverNowMs === "number" && Number.isFinite(entry.serverNowMs)
+      ? entry.serverNowMs
+      : null
+  );
   const [resettingKeyId, setResettingKeyId] = useState<string | null>(null);
   const [isResettingHwid, startResetHwidTransition] = useTransition();
+
+  useEffect(() => {
+    const syncTimer = window.setTimeout(() => {
+      setClientNowMs(Date.now());
+    }, 0);
+    return () => {
+      window.clearTimeout(syncTimer);
+    };
+  }, []);
 
   const isCompleted =
     entry.status === undefined || entry.status === "completed";
@@ -232,6 +270,17 @@ export function OrderInlineDeliveryPanel({
           ok: res.ok,
           message: res.message,
         });
+        if (res.ok) {
+          setHwidOverrides((prev) => ({
+            ...prev,
+            [keyId]: {
+              bound: false,
+              resetCount: res.resetCount,
+              nextResetAt: res.nextResetAvailableAt ?? null,
+            },
+          }));
+          setClientNowMs(Date.now());
+        }
       } finally {
         setResettingKeyId(null);
       }
@@ -449,6 +498,29 @@ export function OrderInlineDeliveryPanel({
               );
             }
 
+            const override = hwidOverrides[item.key_id];
+            const isHwidBound = override
+              ? override.bound
+              : Boolean(item.hwid_bound);
+            const hwidResetCount =
+              override?.resetCount ?? item.hwid_reset_count ?? 0;
+            const hwidNextResetAt =
+              override !== undefined
+                ? override.nextResetAt
+                : (item.hwid_next_reset_at ?? null);
+            const nextResetMs = hwidNextResetAt
+              ? Date.parse(hwidNextResetAt)
+              : Number.NaN;
+            const isHwidCooldownActive =
+              Number.isFinite(nextResetMs) &&
+              clientNowMs !== null &&
+              nextResetMs > clientNowMs;
+            const showHwidTelemetry =
+              Boolean(entry.hwidLockEnabled) ||
+              item.hwid_bound !== undefined ||
+              hwidResetCount > 0 ||
+              Boolean(hwidNextResetAt);
+
             const parsed = parseStructuredCredential(item.key_value);
             if (!parsed.isStructured) {
               return (
@@ -457,13 +529,53 @@ export function OrderInlineDeliveryPanel({
                   className="space-y-1.5 rounded-lg border border-white/10 bg-[var(--bg-secondary)] px-3 py-2"
                 >
                   <div className="flex flex-wrap items-center justify-between gap-2">
-                    <div className="min-w-0 flex-1">
-                      <span className="mr-2 font-mono text-[10px] text-slate-400">
-                        #{idx + 1}
-                      </span>
-                      <span className="select-all break-all font-mono font-semibold text-emerald-300">
-                        {item.key_value}
-                      </span>
+                    <div className="min-w-0 flex-1 space-y-1">
+                      <div className="flex flex-wrap items-center gap-1.5">
+                        <span className="font-mono text-[10px] text-slate-400">
+                          #{idx + 1}
+                        </span>
+                        <span className="select-all break-all font-mono font-semibold text-emerald-300">
+                          {item.key_value}
+                        </span>
+                        {showHwidTelemetry && (
+                          <span
+                            className={`inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-[10px] font-semibold ${
+                              isHwidBound
+                                ? "border-cyan-500/35 bg-cyan-500/12 text-cyan-200"
+                                : "border-emerald-500/35 bg-emerald-500/12 text-emerald-200"
+                            }`}
+                          >
+                            {isHwidBound
+                              ? "Đã khóa 1 thiết bị (HWID)"
+                              : "Chưa khóa máy · Sẵn sàng kích hoạt"}
+                          </span>
+                        )}
+                      </div>
+                      {showHwidTelemetry && (
+                        <div className="flex flex-wrap items-center gap-1.5 text-[10px] text-zinc-400 tabular-nums">
+                          {isHwidCooldownActive && hwidNextResetAt ? (
+                            <span className="inline-flex items-center gap-1 text-amber-200">
+                              <Clock
+                                className="h-3 w-3 shrink-0 text-amber-400"
+                                aria-hidden="true"
+                              />
+                              <span>
+                                Mở chu kỳ đặt lại HWID tiếp theo lúc{" "}
+                                <strong className="font-mono">
+                                  {formatVnDateTime(hwidNextResetAt)}
+                                </strong>
+                              </span>
+                            </span>
+                          ) : (
+                            <span>
+                              Chu kỳ tự gỡ khóa HWID: 1 lần / 7 ngày
+                              {hwidResetCount > 0
+                                ? ` · Đã dùng ${hwidResetCount} lần`
+                                : ""}
+                            </span>
+                          )}
+                        </div>
+                      )}
                     </div>
                     <div className="flex flex-wrap items-center gap-1.5">
                       <button
@@ -489,17 +601,25 @@ export function OrderInlineDeliveryPanel({
                       {entry.orderId && entry.hwidLockEnabled && (
                         <button
                           type="button"
-                          disabled={isResettingHwid}
+                          disabled={isResettingHwid || isHwidCooldownActive}
                           onClick={() => handleResetHwid(item.key_id)}
-                          title="Đặt lại khóa thiết bị (HWID) khi đổi máy mới (tối đa 1 lần / 7 ngày)"
-                          className="inline-flex min-h-9 items-center gap-1 rounded-lg border border-cyan-500/35 bg-cyan-500/10 px-2.5 py-1.5 text-[11px] font-medium text-cyan-200 hover:bg-cyan-500/20 disabled:opacity-50"
+                          title={
+                            isHwidCooldownActive && hwidNextResetAt
+                              ? `Mỗi Key được đặt lại HWID 1 lần / 7 ngày. Mở lại lúc ${formatVnDateTime(hwidNextResetAt)}`
+                              : "Đặt lại khóa thiết bị (HWID) khi đổi máy mới (tối đa 1 lần / 7 ngày)"
+                          }
+                          className="inline-flex min-h-9 items-center gap-1 rounded-lg border border-cyan-500/35 bg-cyan-500/10 px-2.5 py-1.5 text-[11px] font-medium text-cyan-200 hover:bg-cyan-500/20 disabled:cursor-not-allowed disabled:opacity-50"
                         >
                           {resettingKeyId === item.key_id ? (
                             <Loader2 className="h-3 w-3 animate-spin" />
                           ) : (
                             <RotateCcw className="h-3 w-3" aria-hidden="true" />
                           )}
-                          <span>Đặt lại HWID</span>
+                          <span>
+                            {isHwidCooldownActive
+                              ? "Đang hồi chiêu 7 ngày"
+                              : "Đặt lại HWID"}
+                          </span>
                         </button>
                       )}
 
@@ -534,9 +654,51 @@ export function OrderInlineDeliveryPanel({
                 className="space-y-2 rounded-lg border border-emerald-500/20 bg-[var(--bg-secondary)] p-2.5"
               >
                 <div className="flex flex-wrap items-center justify-between gap-2">
-                  <span className="font-mono text-[11px] font-semibold text-emerald-300">
-                    Tài khoản / Gói #{idx + 1}
-                  </span>
+                  <div className="space-y-0.5">
+                    <div className="flex flex-wrap items-center gap-1.5">
+                      <span className="font-mono text-[11px] font-semibold text-emerald-300">
+                        Tài khoản / Gói #{idx + 1}
+                      </span>
+                      {showHwidTelemetry && (
+                        <span
+                          className={`inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-[10px] font-semibold ${
+                            isHwidBound
+                              ? "border-cyan-500/35 bg-cyan-500/12 text-cyan-200"
+                              : "border-emerald-500/35 bg-emerald-500/12 text-emerald-200"
+                          }`}
+                        >
+                          {isHwidBound
+                            ? "Đã khóa 1 thiết bị (HWID)"
+                            : "Chưa khóa máy · Sẵn sàng kích hoạt"}
+                        </span>
+                      )}
+                    </div>
+                    {showHwidTelemetry && (
+                      <div className="flex flex-wrap items-center gap-1.5 text-[10px] text-zinc-400 tabular-nums">
+                        {isHwidCooldownActive && hwidNextResetAt ? (
+                          <span className="inline-flex items-center gap-1 text-amber-200">
+                            <Clock
+                              className="h-3 w-3 shrink-0 text-amber-400"
+                              aria-hidden="true"
+                            />
+                            <span>
+                              Mở chu kỳ đặt lại HWID tiếp theo lúc{" "}
+                              <strong className="font-mono">
+                                {formatVnDateTime(hwidNextResetAt)}
+                              </strong>
+                            </span>
+                          </span>
+                        ) : (
+                          <span>
+                            Chu kỳ tự gỡ khóa HWID: 1 lần / 7 ngày
+                            {hwidResetCount > 0
+                              ? ` · Đã dùng ${hwidResetCount} lần`
+                              : ""}
+                          </span>
+                        )}
+                      </div>
+                    )}
+                  </div>
                   <div className="flex flex-wrap items-center gap-1.5">
                     <button
                       type="button"
@@ -560,6 +722,30 @@ export function OrderInlineDeliveryPanel({
                         </>
                       )}
                     </button>
+                    {entry.orderId && entry.hwidLockEnabled && (
+                      <button
+                        type="button"
+                        disabled={isResettingHwid || isHwidCooldownActive}
+                        onClick={() => handleResetHwid(item.key_id)}
+                        title={
+                          isHwidCooldownActive && hwidNextResetAt
+                            ? `Mỗi Key được đặt lại HWID 1 lần / 7 ngày. Mở lại lúc ${formatVnDateTime(hwidNextResetAt)}`
+                            : "Đặt lại khóa thiết bị (HWID) khi đổi máy mới (tối đa 1 lần / 7 ngày)"
+                        }
+                        className="inline-flex min-h-8 items-center gap-1 rounded-md border border-cyan-500/35 bg-cyan-500/10 px-2.5 py-1 text-[11px] font-medium text-cyan-200 hover:bg-cyan-500/20 disabled:cursor-not-allowed disabled:opacity-50"
+                      >
+                        {resettingKeyId === item.key_id ? (
+                          <Loader2 className="h-3 w-3 animate-spin" />
+                        ) : (
+                          <RotateCcw className="h-3 w-3" aria-hidden="true" />
+                        )}
+                        <span>
+                          {isHwidCooldownActive
+                            ? "Đang hồi chiêu 7 ngày"
+                            : "Đặt lại HWID"}
+                        </span>
+                      </button>
+                    )}
                     {warrantyHref && (
                       <Link
                         href={warrantyHref}
@@ -640,6 +826,16 @@ export function OrderInlineDeliveryPanel({
                     );
                   })}
                 </div>
+                {hwidFeedback && hwidFeedback.keyId === item.key_id && (
+                  <p
+                    role={hwidFeedback.ok ? "status" : "alert"}
+                    className={`text-[11px] font-medium ${
+                      hwidFeedback.ok ? "text-emerald-300" : "text-rose-300"
+                    }`}
+                  >
+                    {hwidFeedback.message}
+                  </p>
+                )}
               </div>
             );
           })}

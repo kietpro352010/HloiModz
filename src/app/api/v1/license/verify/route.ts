@@ -1,4 +1,5 @@
 import "server-only";
+import crypto from "node:crypto";
 import { NextResponse, type NextRequest } from "next/server";
 import {
   hashHwidIdentifier,
@@ -12,7 +13,9 @@ import {
 } from "@/lib/auth/license";
 import {
   extractClientIpFromHeaders,
+  peekL1AuthFailureShield,
   readBoundedJsonBody,
+  recordL1AuthFailure,
 } from "@/lib/http/request-guard";
 import { dispatchAdminAlert } from "@/lib/notifications/admin-alerts";
 import { tryCreateAdminClient } from "@/lib/supabase/admin";
@@ -44,6 +47,50 @@ interface ProductSummaryRow {
   operational_status: OperationalStatus;
   version_label: string;
   product_specs?: unknown;
+}
+
+interface OrderSummaryRow {
+  id: string;
+  status: string;
+}
+
+function verifyRequestLoaderSignature(
+  rawBody: string,
+  signatureHeader: string | null,
+  timestampHeader: string | null
+): boolean {
+  if (!verifyOptionalLoaderSignature(rawBody, signatureHeader, timestampHeader)) {
+    return false;
+  }
+
+  const secret = process.env.LICENSE_API_SECRET?.trim() ?? "";
+  const cleanTimestamp = timestampHeader?.trim() ?? "";
+  if (!secret || !cleanTimestamp) {
+    return true;
+  }
+
+  if (!signatureHeader) {
+    return false;
+  }
+
+  const normalizedHeader = signatureHeader
+    .trim()
+    .replace(/^sha256=/i, "")
+    .toLowerCase();
+  if (!/^[0-9a-f]{64}$/.test(normalizedHeader)) {
+    return false;
+  }
+
+  const actualBuf = Buffer.from(normalizedHeader, "hex");
+  const expectedTsBoundBuf = crypto
+    .createHmac("sha256", secret)
+    .update(`${cleanTimestamp}.${rawBody}`, "utf8")
+    .digest();
+
+  return (
+    expectedTsBoundBuf.length === actualBuf.length &&
+    crypto.timingSafeEqual(expectedTsBoundBuf, actualBuf)
+  );
 }
 
 interface AuditHwidEventRow {
@@ -181,24 +228,20 @@ export async function POST(request: NextRequest) {
     );
   }
 
-  const ipRl = await checkRateLimit("purchase", `license:ip:${ip}`);
-  if (!ipRl.allowed) {
-    const retryAfter = Math.max(
-      1,
-      Math.ceil((ipRl.resetAt.getTime() - Date.now()) / 1000)
-    );
+  const preAuthShield = peekL1AuthFailureShield("license-hmac", ip);
+  if (!preAuthShield.allowed) {
     return NextResponse.json(
       {
         ok: false,
         valid: false,
         code: "RATE_LIMITED",
-        error: "Quá nhiều yêu cầu xác thực key. Vui lòng thử lại sau giây lát.",
+        error: "Quá nhiều yêu cầu sai chữ ký xác thực. Vui lòng thử lại sau giây lát.",
       },
       {
         status: 429,
         headers: {
           ...NO_STORE_HEADERS,
-          "Retry-After": String(retryAfter),
+          "Retry-After": String(preAuthShield.retryAfterSeconds),
         },
       }
     );
@@ -224,12 +267,31 @@ export async function POST(request: NextRequest) {
   }
 
   if (
-    !verifyOptionalLoaderSignature(
+    !verifyRequestLoaderSignature(
       parsedBody.rawText,
       request.headers.get("x-hloi-signature"),
       request.headers.get("x-hloi-timestamp")
     )
   ) {
+    const failedRl = recordL1AuthFailure("license-hmac", ip);
+    if (!failedRl.allowed) {
+      return NextResponse.json(
+        {
+          ok: false,
+          valid: false,
+          code: "RATE_LIMITED",
+          error:
+            "Quá nhiều yêu cầu sai chữ ký xác thực. Vui lòng thử lại sau giây lát.",
+        },
+        {
+          status: 429,
+          headers: {
+            ...NO_STORE_HEADERS,
+            "Retry-After": String(failedRl.retryAfterSeconds),
+          },
+        }
+      );
+    }
     return NextResponse.json(
       {
         ok: false,
@@ -238,6 +300,29 @@ export async function POST(request: NextRequest) {
         error: "Chữ ký xác thực Loader không hợp lệ.",
       },
       { status: 401, headers: NO_STORE_HEADERS }
+    );
+  }
+
+  const ipRl = await checkRateLimit("purchase", `license:ip:${ip}`);
+  if (!ipRl.allowed) {
+    const retryAfter = Math.max(
+      1,
+      Math.ceil((ipRl.resetAt.getTime() - Date.now()) / 1000)
+    );
+    return NextResponse.json(
+      {
+        ok: false,
+        valid: false,
+        code: "RATE_LIMITED",
+        error: "Quá nhiều yêu cầu xác thực key. Vui lòng thử lại sau giây lát.",
+      },
+      {
+        status: 429,
+        headers: {
+          ...NO_STORE_HEADERS,
+          "Retry-After": String(retryAfter),
+        },
+      }
     );
   }
 
@@ -327,16 +412,32 @@ export async function POST(request: NextRequest) {
 
   let keyRow: ProductKeyCandidateRow | null = null;
   let productRow: ProductSummaryRow | null = null;
+  const orderMap = new Map<string, OrderSummaryRow>();
   let sawSoldOnDifferentProduct = false;
 
   if (soldRows.length > 0) {
     const uniqueProductIds = Array.from(
       new Set(soldRows.map((r) => r.product_id))
     );
-    const { data: productsData, error: prodErr } = await admin
-      .from("products")
-      .select("id, slug, name, operational_status, version_label, product_specs")
-      .in("id", uniqueProductIds);
+    const uniqueOrderIds = Array.from(
+      new Set(
+        soldRows
+          .map((r) => r.order_id)
+          .filter((id): id is string => Boolean(id))
+      )
+    );
+    const [{ data: productsData, error: prodErr }, { data: ordersData }] =
+      await Promise.all([
+        admin
+          .from("products")
+          .select(
+            "id, slug, name, operational_status, version_label, product_specs"
+          )
+          .in("id", uniqueProductIds),
+        uniqueOrderIds.length > 0
+          ? admin.from("orders").select("id, status").in("id", uniqueOrderIds)
+          : Promise.resolve({ data: [] as OrderSummaryRow[], error: null }),
+      ]);
 
     if (prodErr) {
       return NextResponse.json(
@@ -348,6 +449,10 @@ export async function POST(request: NextRequest) {
         },
         { status: 500, headers: NO_STORE_HEADERS }
       );
+    }
+
+    for (const o of (ordersData ?? []) as OrderSummaryRow[]) {
+      orderMap.set(o.id, o);
     }
 
     const productMap = new Map<string, ProductSummaryRow>();
@@ -517,11 +622,7 @@ export async function POST(request: NextRequest) {
   }
 
   if (keyRow.order_id) {
-    const { data: orderRow } = await admin
-      .from("orders")
-      .select("id, status")
-      .eq("id", keyRow.order_id)
-      .maybeSingle();
+    const orderRow = orderMap.get(keyRow.order_id);
 
     if (orderRow && orderRow.status !== "completed") {
       return NextResponse.json(

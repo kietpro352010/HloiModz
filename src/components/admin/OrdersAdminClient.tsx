@@ -7,6 +7,8 @@ import {
   Copy,
   Download,
   ExternalLink,
+  Eye,
+  EyeOff,
   FileDown,
   ImagePlus,
   KeyRound,
@@ -41,6 +43,7 @@ import {
   type AdminFeedbackState,
 } from "@/components/admin/AdminFeedbackBanner";
 import { PaginationBar } from "@/components/shared/PaginationBar";
+import { isSensitiveServiceField } from "@/lib/store/cart";
 import type { Order, OrderStatus } from "@/lib/supabase/types";
 import { downloadUtf8Csv } from "@/lib/utils/admin-tools";
 import {
@@ -130,6 +133,12 @@ function formatShortVnTime(iso: string | null | undefined): string {
   }).format(d);
 }
 
+function maskDeliveredKeyValue(value: string): string {
+  const trimmed = value.trim();
+  if (trimmed.length <= 6) return "••••••••";
+  return `••••••••••••${trimmed.slice(-4)}`;
+}
+
 export function OrdersAdminClient({
   orders,
   searchQuery,
@@ -149,6 +158,15 @@ export function OrdersAdminClient({
   const [searchInput, setSearchInput] = useState(searchQuery);
   const [copiedToken, setCopiedToken] = useState<string | null>(null);
   const [feedback, setFeedback] = useState<AdminFeedbackState | null>(null);
+  const [revealedSecrets, setRevealedSecrets] = useState<
+    Record<string, boolean>
+  >({});
+  const [revealedModalSecrets, setRevealedModalSecrets] = useState<
+    Record<string, boolean>
+  >({});
+  const [revealedDeliveredKeys, setRevealedDeliveredKeys] = useState<
+    Record<string, boolean>
+  >({});
 
   // Saved delivery snippets
   const [savedSnippets, setSavedSnippets] = useState<string[]>(() => {
@@ -266,6 +284,7 @@ export function OrdersAdminClient({
     setInspectError(null);
     setConfirmReplaceKeyId(null);
     setReplacingKeyId(null);
+    setRevealedDeliveredKeys({});
     startTransition(async () => {
       const res = await getAdminOrderDetailAction(order.id);
       if (!res.ok || !res.detail) {
@@ -324,6 +343,7 @@ export function OrdersAdminClient({
     }
     setDraftUploadedUrls([]);
     setApproveOrder(nextOrder);
+    setRevealedModalSecrets({});
     setApproveRawKeys("");
     setApproveDeliveryNote("");
     setApproveImages([]);
@@ -649,195 +669,455 @@ export function OrdersAdminClient({
           Không có đơn hàng nào khớp bộ lọc.
         </div>
       ) : (
-        <div className="overflow-x-auto">
-          <table className="w-full border-collapse text-left text-xs">
-            <thead>
-              <tr className="border-b border-white/10 uppercase text-zinc-400">
-                <th scope="col" className="py-2.5 pr-4 font-medium">Mã đơn / Thời gian</th>
-                <th scope="col" className="py-2.5 pr-4 font-medium">Khách</th>
-                <th scope="col" className="py-2.5 pr-4 font-medium">Sản phẩm &amp; Ghi chú</th>
-                <th scope="col" className="py-2.5 pr-4 font-medium">Tổng tiền</th>
-                <th scope="col" className="py-2.5 pr-4 font-medium">Trạng thái</th>
-                <th scope="col" className="py-2.5 text-right font-medium">Thao tác</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-white/5">
-              {orders.map((order) => {
-                const statusMeta = ORDER_STATUS_META[order.status];
-                const isAuto = order.fulfillment_mode === "auto";
-                const canDeliver =
-                  order.fulfillment_mode === "manual" &&
-                  (order.status === "pending_approval" ||
-                    order.status === "in_progress");
-                const canStartProcessing =
-                  order.fulfillment_mode === "manual" &&
-                  order.status === "pending_approval";
-                const canRefund = order.status !== "refunded";
-                const serviceEntries = extractServiceInputEntries(order);
+        <>
+          {/* Mobile Cards (320px–767px) */}
+          <div className="space-y-3 md:hidden">
+            {orders.map((order) => {
+              const statusMeta = ORDER_STATUS_META[order.status];
+              const isAuto = order.fulfillment_mode === "auto";
+              const canDeliver =
+                order.fulfillment_mode === "manual" &&
+                (order.status === "pending_approval" ||
+                  order.status === "in_progress");
+              const canStartProcessing =
+                order.fulfillment_mode === "manual" &&
+                order.status === "pending_approval";
+              const canRefund = order.status !== "refunded";
+              const serviceEntries = extractServiceInputEntries(order);
 
-                return (
-                  <tr key={order.id} className="text-slate-200">
-                    <td className="py-3 pr-4 align-top">
+              return (
+                <div
+                  key={`mob-order-${order.id}`}
+                  className="space-y-2.5 rounded-xl border border-white/10 bg-[#09090B] p-3.5 text-xs text-slate-200"
+                >
+                  <div className="flex flex-wrap items-start justify-between gap-2">
+                    <div className="min-w-0">
                       <button
                         type="button"
-                        onClick={() => handleCopy(`code-${order.id}`, order.order_code)}
+                        onClick={() =>
+                          handleCopy(`code-${order.id}`, order.order_code)
+                        }
                         className="inline-flex items-center gap-1 font-mono font-semibold text-[#FAFAFA] hover:text-[#c084fc]"
                       >
-                        <span>{order.order_code}</span>
+                        <span className="break-all">{order.order_code}</span>
                         {copiedToken === `code-${order.id}` ? (
-                          <Check className="h-3 w-3 text-emerald-400" />
+                          <Check className="h-3 w-3 shrink-0 text-emerald-400" />
                         ) : (
-                          <Copy className="h-3 w-3 text-zinc-400" />
+                          <Copy className="h-3 w-3 shrink-0 text-zinc-400" />
                         )}
                       </button>
-                      <p className="mt-0.5 text-[11px] text-slate-400">
-                        {formatShortVnTime(order.created_at)}
+                      <p className="mt-0.5 font-mono text-[11px] text-slate-300">
+                        {order.buyerEmail} · {formatShortVnTime(order.created_at)}
                       </p>
                       {order.batch_code && (
                         <button
                           type="button"
-                          onClick={() => pushFilters({ q: order.batch_code ?? "" })}
+                          onClick={() =>
+                            pushFilters({ q: order.batch_code ?? "" })
+                          }
                           className="mt-1 inline-flex items-center rounded border border-cyan-500/30 bg-cyan-500/10 px-1.5 py-0.5 font-mono text-[10px] text-cyan-200 hover:border-cyan-400/50"
                         >
                           Lô: {order.batch_code}
                         </button>
                       )}
-                    </td>
+                    </div>
+                    <span
+                      className={`inline-flex shrink-0 rounded-full border px-2.5 py-0.5 text-[11px] font-medium ${statusMeta.badgeClass}`}
+                    >
+                      {statusMeta.label}
+                    </span>
+                  </div>
 
-                    <td className="py-3 pr-4 align-top font-mono text-[11px] text-slate-300">
-                      {order.buyerEmail}
-                    </td>
-
-                    <td className="max-w-sm py-3 pr-4 align-top">
-                      <div className="flex flex-wrap items-center gap-1.5">
-                        <span className="font-medium text-white">
-                          {order.productName}
-                        </span>
-                        <span className="font-mono text-slate-400">
-                          ×{order.quantity}
-                        </span>
-                        <span
-                          className={`inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-[10px] font-medium ${
-                            isAuto
-                              ? "border-violet-500/35 bg-violet-500/15 text-violet-200"
-                              : "border-amber-500/35 bg-amber-500/10 text-amber-200"
-                          }`}
-                        >
-                          {isAuto ? (
-                            <Zap className="h-2.5 w-2.5" />
-                          ) : (
-                            <Clock className="h-2.5 w-2.5" />
-                          )}
-                          <span>{isAuto ? "Tự động" : "Thủ công"}</span>
-                        </span>
-                      </div>
-
-                      {serviceEntries.length > 0 && (
-                        <div className="mt-1.5 flex flex-wrap gap-1">
-                          {serviceEntries.map(([k, v]) => (
-                            <button
-                              key={k}
-                              type="button"
-                              onClick={() => handleCopy(`svc-${order.id}-${k}`, v)}
-                              className="inline-flex items-center gap-1 rounded border border-white/10 bg-[#09090B] px-1.5 py-0.5 font-mono text-[10px] text-cyan-200 hover:border-cyan-400/50"
-                            >
-                              <span className="text-slate-400">{k}:</span>
-                              <span>{v}</span>
-                            </button>
-                          ))}
-                        </div>
-                      )}
-
-                      {order.customer_note && (
-                        <p className="mt-1 flex items-start gap-1 text-[11px] text-blue-200">
-                          <MessageSquare className="mt-0.5 h-3 w-3 shrink-0" />
-                          <span>{order.customer_note}</span>
-                        </p>
-                      )}
-
-                      {order.status === "refunded" && order.refund_reason && (
-                        <p className="mt-1 text-[11px] text-purple-300">
-                          Lý do hoàn: {order.refund_reason}
-                        </p>
-                      )}
-                    </td>
-
-                    <td className="py-3 pr-4 align-top font-mono font-semibold text-[#c084fc] tabular-nums">
+                  <div className="flex flex-wrap items-center justify-between gap-2 border-t border-white/5 pt-2">
+                    <div className="min-w-0 flex-1">
+                      <span className="font-medium text-white">
+                        {order.productName}
+                      </span>{" "}
+                      <span className="font-mono text-slate-400">
+                        ×{order.quantity}
+                      </span>{" "}
+                      <span
+                        className={`ml-1 inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-[10px] font-medium ${
+                          isAuto
+                            ? "border-violet-500/35 bg-violet-500/15 text-violet-200"
+                            : "border-amber-500/35 bg-amber-500/10 text-amber-200"
+                        }`}
+                      >
+                        {isAuto ? (
+                          <Zap className="h-2.5 w-2.5" />
+                        ) : (
+                          <Clock className="h-2.5 w-2.5" />
+                        )}
+                        <span>{isAuto ? "Tự động" : "Thủ công"}</span>
+                      </span>
+                    </div>
+                    <div className="shrink-0 text-right font-mono font-semibold text-[#c084fc] tabular-nums">
                       <div>{order.total_amount.toLocaleString("vi-VN")} ₫</div>
                       {(order.bonus_paid ?? 0) > 0 && (
-                        <div className="mt-0.5 text-[10px] font-normal text-amber-300">
-                          Thưởng: {(order.bonus_paid ?? 0).toLocaleString("vi-VN")} ₫
+                        <div className="text-[10px] font-normal text-amber-300">
+                          Thưởng:{" "}
+                          {(order.bonus_paid ?? 0).toLocaleString("vi-VN")} ₫
                         </div>
                       )}
-                    </td>
+                    </div>
+                  </div>
 
-                    <td className="py-3 pr-4 align-top">
-                      <span
-                        className={`inline-flex rounded-full border px-2.5 py-0.5 text-[11px] font-medium ${statusMeta.badgeClass}`}
+                  {serviceEntries.length > 0 && (
+                    <div className="flex flex-wrap gap-1.5">
+                      {serviceEntries.map(([k, v]) => {
+                        const isSensitive = isSensitiveServiceField(k, k);
+                        const secretToken = `svc-${order.id}-${k}`;
+                        const isRevealed = Boolean(revealedSecrets[secretToken]);
+                        return (
+                          <span
+                            key={k}
+                            className="inline-flex max-w-full items-center gap-1 rounded border border-white/10 bg-[#121217] px-1.5 py-0.5 font-mono text-[10px] text-cyan-200"
+                          >
+                            <button
+                              type="button"
+                              onClick={() => handleCopy(secretToken, v)}
+                              className="inline-flex min-w-0 items-center gap-1 text-left hover:text-white"
+                            >
+                              <span className="shrink-0 text-slate-400">{k}:</span>
+                              <span className="truncate">
+                                {isSensitive && !isRevealed ? "••••••••" : v}
+                              </span>
+                            </button>
+                            {isSensitive && (
+                              <button
+                                type="button"
+                                aria-label={
+                                  isRevealed
+                                    ? "Ẩn thông tin nhạy cảm"
+                                    : "Hiện thông tin nhạy cảm"
+                                }
+                                aria-pressed={isRevealed}
+                                onClick={() =>
+                                  setRevealedSecrets((prev) => ({
+                                    ...prev,
+                                    [secretToken]: !prev[secretToken],
+                                  }))
+                                }
+                                className="inline-flex h-5 w-5 shrink-0 items-center justify-center rounded text-slate-400 hover:bg-white/10 hover:text-white"
+                              >
+                                {isRevealed ? (
+                                  <EyeOff className="h-3 w-3" aria-hidden="true" />
+                                ) : (
+                                  <Eye className="h-3 w-3" aria-hidden="true" />
+                                )}
+                              </button>
+                            )}
+                          </span>
+                        );
+                      })}
+                    </div>
+                  )}
+
+                  {order.customer_note && (
+                    <p className="flex items-start gap-1 text-[11px] text-blue-200">
+                      <MessageSquare className="mt-0.5 h-3 w-3 shrink-0" />
+                      <span className="break-words">{order.customer_note}</span>
+                    </p>
+                  )}
+
+                  {order.status === "refunded" && order.refund_reason && (
+                    <p className="text-[11px] text-purple-300">
+                      Lý do hoàn: {order.refund_reason}
+                    </p>
+                  )}
+
+                  <div className="flex flex-wrap gap-1.5 pt-1">
+                    {canStartProcessing && (
+                      <button
+                        type="button"
+                        disabled={isPending}
+                        onClick={() => handleStartProcessing(order)}
+                        title="Khóa quyền tự hủy SLA của khách"
+                        className="inline-flex min-h-9 items-center gap-1 rounded-lg border border-cyan-500/35 bg-cyan-500/15 px-2.5 py-1.5 font-medium text-cyan-200 hover:bg-cyan-500/25 disabled:opacity-50"
                       >
-                        {statusMeta.label}
-                      </span>
-                    </td>
+                        <Play className="h-3.5 w-3.5" />
+                        <span>Nhận xử lý</span>
+                      </button>
+                    )}
+                    {canDeliver && (
+                      <button
+                        type="button"
+                        disabled={isPending}
+                        onClick={() => {
+                          setFeedback(null);
+                          resetApproveModal(order, false);
+                        }}
+                        className="inline-flex min-h-9 items-center gap-1 rounded-lg bg-[var(--accent-solid)] px-2.5 py-1.5 font-semibold text-white hover:brightness-110 disabled:opacity-50"
+                      >
+                        <Send className="h-3.5 w-3.5" />
+                        <span>Giao đơn</span>
+                      </button>
+                    )}
+                    <button
+                      type="button"
+                      onClick={() => handleInspectOrder(order)}
+                      className="inline-flex min-h-9 items-center gap-1 rounded-lg border border-white/10 bg-[#121217] px-2.5 py-1.5 text-slate-200 hover:border-white/25"
+                    >
+                      <KeyRound className="h-3.5 w-3.5 text-emerald-400" />
+                      <span>Chi tiết / Key</span>
+                    </button>
+                    {canRefund && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setFeedback(null);
+                          setRefundOrder(order);
+                          setRefundReason("");
+                          setRevokeKeys(true);
+                        }}
+                        className="inline-flex min-h-9 items-center gap-1 rounded-lg border border-red-500/35 bg-red-500/10 px-2.5 py-1.5 text-red-200 hover:bg-red-500/20"
+                      >
+                        <RotateCcw className="h-3.5 w-3.5" />
+                        <span>Hoàn tiền</span>
+                      </button>
+                    )}
+                  </div>
+                </div>
+              );
+            })}
+          </div>
 
-                    <td className="py-3 text-right align-top">
-                      <div className="inline-flex flex-wrap justify-end gap-1.5">
-                        {canStartProcessing && (
-                          <button
-                            type="button"
-                            disabled={isPending}
-                            onClick={() => handleStartProcessing(order)}
-                            title="Khóa quyền tự hủy SLA của khách"
-                            className="inline-flex items-center gap-1 rounded-lg border border-cyan-500/35 bg-cyan-500/15 px-2.5 py-1.5 font-medium text-cyan-200 hover:bg-cyan-500/25 disabled:opacity-50"
-                          >
-                            <Play className="h-3.5 w-3.5" />
-                            <span>Nhận xử lý</span>
-                          </button>
-                        )}
-                        {canDeliver && (
-                          <button
-                            type="button"
-                            disabled={isPending}
-                            onClick={() => {
-                              setFeedback(null);
-                              resetApproveModal(order, false);
-                            }}
-                            className="inline-flex items-center gap-1 rounded-lg bg-[var(--accent-solid)] px-2.5 py-1.5 font-semibold text-white hover:brightness-110 disabled:opacity-50"
-                          >
-                            <Send className="h-3.5 w-3.5" />
-                            <span>Giao đơn</span>
-                          </button>
-                        )}
+          {/* Desktop Table (md+) */}
+          <div className="hidden overflow-x-auto md:block">
+            <table className="w-full border-collapse text-left text-xs">
+              <thead>
+                <tr className="border-b border-white/10 uppercase text-zinc-400">
+                  <th scope="col" className="py-2.5 pr-4 font-medium">Mã đơn / Thời gian</th>
+                  <th scope="col" className="py-2.5 pr-4 font-medium">Khách</th>
+                  <th scope="col" className="py-2.5 pr-4 font-medium">Sản phẩm &amp; Ghi chú</th>
+                  <th scope="col" className="py-2.5 pr-4 font-medium">Tổng tiền</th>
+                  <th scope="col" className="py-2.5 pr-4 font-medium">Trạng thái</th>
+                  <th scope="col" className="py-2.5 text-right font-medium">Thao tác</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-white/5">
+                {orders.map((order) => {
+                  const statusMeta = ORDER_STATUS_META[order.status];
+                  const isAuto = order.fulfillment_mode === "auto";
+                  const canDeliver =
+                    order.fulfillment_mode === "manual" &&
+                    (order.status === "pending_approval" ||
+                      order.status === "in_progress");
+                  const canStartProcessing =
+                    order.fulfillment_mode === "manual" &&
+                    order.status === "pending_approval";
+                  const canRefund = order.status !== "refunded";
+                  const serviceEntries = extractServiceInputEntries(order);
+
+                  return (
+                    <tr key={order.id} className="text-slate-200">
+                      <td className="py-3 pr-4 align-top">
                         <button
                           type="button"
-                          onClick={() => handleInspectOrder(order)}
-                          className="inline-flex items-center gap-1 rounded-lg border border-white/10 bg-[#09090B] px-2.5 py-1.5 text-slate-200 hover:border-white/25"
+                          onClick={() => handleCopy(`code-${order.id}`, order.order_code)}
+                          className="inline-flex items-center gap-1 font-mono font-semibold text-[#FAFAFA] hover:text-[#c084fc]"
                         >
-                          <KeyRound className="h-3.5 w-3.5 text-emerald-400" />
-                          <span>Chi tiết / Key</span>
+                          <span>{order.order_code}</span>
+                          {copiedToken === `code-${order.id}` ? (
+                            <Check className="h-3 w-3 text-emerald-400" />
+                          ) : (
+                            <Copy className="h-3 w-3 text-zinc-400" />
+                          )}
                         </button>
-                        {canRefund && (
+                        <p className="mt-0.5 text-[11px] text-slate-400">
+                          {formatShortVnTime(order.created_at)}
+                        </p>
+                        {order.batch_code && (
                           <button
                             type="button"
-                            onClick={() => {
-                              setFeedback(null);
-                              setRefundOrder(order);
-                              setRefundReason("");
-                              setRevokeKeys(true);
-                            }}
-                            className="inline-flex items-center gap-1 rounded-lg border border-red-500/35 bg-red-500/10 px-2.5 py-1.5 text-red-200 hover:bg-red-500/20"
+                            onClick={() => pushFilters({ q: order.batch_code ?? "" })}
+                            className="mt-1 inline-flex items-center rounded border border-cyan-500/30 bg-cyan-500/10 px-1.5 py-0.5 font-mono text-[10px] text-cyan-200 hover:border-cyan-400/50"
                           >
-                            <RotateCcw className="h-3.5 w-3.5" />
-                            <span>Hoàn tiền</span>
+                            Lô: {order.batch_code}
                           </button>
                         )}
-                      </div>
-                    </td>
-                  </tr>
-                );
-              })}
-            </tbody>
-          </table>
-        </div>
+                      </td>
+
+                      <td className="py-3 pr-4 align-top font-mono text-[11px] text-slate-300">
+                        {order.buyerEmail}
+                      </td>
+
+                      <td className="max-w-sm py-3 pr-4 align-top">
+                        <div className="flex flex-wrap items-center gap-1.5">
+                          <span className="font-medium text-white">
+                            {order.productName}
+                          </span>
+                          <span className="font-mono text-slate-400">
+                            ×{order.quantity}
+                          </span>
+                          <span
+                            className={`inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-[10px] font-medium ${
+                              isAuto
+                                ? "border-violet-500/35 bg-violet-500/15 text-violet-200"
+                                : "border-amber-500/35 bg-amber-500/10 text-amber-200"
+                            }`}
+                          >
+                            {isAuto ? (
+                              <Zap className="h-2.5 w-2.5" />
+                            ) : (
+                              <Clock className="h-2.5 w-2.5" />
+                            )}
+                            <span>{isAuto ? "Tự động" : "Thủ công"}</span>
+                          </span>
+                        </div>
+
+                        {serviceEntries.length > 0 && (
+                          <div className="mt-1.5 flex flex-wrap gap-1">
+                            {serviceEntries.map(([k, v]) => {
+                              const isSensitive = isSensitiveServiceField(k, k);
+                              const secretToken = `svc-${order.id}-${k}`;
+                              const isRevealed = Boolean(
+                                revealedSecrets[secretToken]
+                              );
+                              return (
+                                <span
+                                  key={k}
+                                  className="inline-flex items-center gap-1 rounded border border-white/10 bg-[#09090B] px-1.5 py-0.5 font-mono text-[10px] text-cyan-200 hover:border-cyan-400/50"
+                                >
+                                  <button
+                                    type="button"
+                                    onClick={() => handleCopy(secretToken, v)}
+                                    className="inline-flex items-center gap-1 text-left"
+                                  >
+                                    <span className="text-slate-400">{k}:</span>
+                                    <span>
+                                      {isSensitive && !isRevealed
+                                        ? "••••••••"
+                                        : v}
+                                    </span>
+                                  </button>
+                                  {isSensitive && (
+                                    <button
+                                      type="button"
+                                      aria-label={
+                                        isRevealed
+                                          ? "Ẩn thông tin nhạy cảm"
+                                          : "Hiện thông tin nhạy cảm"
+                                      }
+                                      aria-pressed={isRevealed}
+                                      onClick={() =>
+                                        setRevealedSecrets((prev) => ({
+                                          ...prev,
+                                          [secretToken]: !prev[secretToken],
+                                        }))
+                                      }
+                                      className="inline-flex h-4 w-4 items-center justify-center rounded text-slate-400 hover:bg-white/10 hover:text-white"
+                                    >
+                                      {isRevealed ? (
+                                        <EyeOff
+                                          className="h-2.5 w-2.5"
+                                          aria-hidden="true"
+                                        />
+                                      ) : (
+                                        <Eye
+                                          className="h-2.5 w-2.5"
+                                          aria-hidden="true"
+                                        />
+                                      )}
+                                    </button>
+                                  )}
+                                </span>
+                              );
+                            })}
+                          </div>
+                        )}
+
+                        {order.customer_note && (
+                          <p className="mt-1 flex items-start gap-1 text-[11px] text-blue-200">
+                            <MessageSquare className="mt-0.5 h-3 w-3 shrink-0" />
+                            <span>{order.customer_note}</span>
+                          </p>
+                        )}
+
+                        {order.status === "refunded" && order.refund_reason && (
+                          <p className="mt-1 text-[11px] text-purple-300">
+                            Lý do hoàn: {order.refund_reason}
+                          </p>
+                        )}
+                      </td>
+
+                      <td className="py-3 pr-4 align-top font-mono font-semibold text-[#c084fc] tabular-nums">
+                        <div>{order.total_amount.toLocaleString("vi-VN")} ₫</div>
+                        {(order.bonus_paid ?? 0) > 0 && (
+                          <div className="mt-0.5 text-[10px] font-normal text-amber-300">
+                            Thưởng: {(order.bonus_paid ?? 0).toLocaleString("vi-VN")} ₫
+                          </div>
+                        )}
+                      </td>
+
+                      <td className="py-3 pr-4 align-top">
+                        <span
+                          className={`inline-flex rounded-full border px-2.5 py-0.5 text-[11px] font-medium ${statusMeta.badgeClass}`}
+                        >
+                          {statusMeta.label}
+                        </span>
+                      </td>
+
+                      <td className="py-3 text-right align-top">
+                        <div className="inline-flex flex-wrap justify-end gap-1.5">
+                          {canStartProcessing && (
+                            <button
+                              type="button"
+                              disabled={isPending}
+                              onClick={() => handleStartProcessing(order)}
+                              title="Khóa quyền tự hủy SLA của khách"
+                              className="inline-flex items-center gap-1 rounded-lg border border-cyan-500/35 bg-cyan-500/15 px-2.5 py-1.5 font-medium text-cyan-200 hover:bg-cyan-500/25 disabled:opacity-50"
+                            >
+                              <Play className="h-3.5 w-3.5" />
+                              <span>Nhận xử lý</span>
+                            </button>
+                          )}
+                          {canDeliver && (
+                            <button
+                              type="button"
+                              disabled={isPending}
+                              onClick={() => {
+                                setFeedback(null);
+                                resetApproveModal(order, false);
+                              }}
+                              className="inline-flex items-center gap-1 rounded-lg bg-[var(--accent-solid)] px-2.5 py-1.5 font-semibold text-white hover:brightness-110 disabled:opacity-50"
+                            >
+                              <Send className="h-3.5 w-3.5" />
+                              <span>Giao đơn</span>
+                            </button>
+                          )}
+                          <button
+                            type="button"
+                            onClick={() => handleInspectOrder(order)}
+                            className="inline-flex items-center gap-1 rounded-lg border border-white/10 bg-[#09090B] px-2.5 py-1.5 text-slate-200 hover:border-white/25"
+                          >
+                            <KeyRound className="h-3.5 w-3.5 text-emerald-400" />
+                            <span>Chi tiết / Key</span>
+                          </button>
+                          {canRefund && (
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setFeedback(null);
+                                setRefundOrder(order);
+                                setRefundReason("");
+                                setRevokeKeys(true);
+                              }}
+                              className="inline-flex items-center gap-1 rounded-lg border border-red-500/35 bg-red-500/10 px-2.5 py-1.5 text-red-200 hover:bg-red-500/20"
+                            >
+                              <RotateCcw className="h-3.5 w-3.5" />
+                              <span>Hoàn tiền</span>
+                            </button>
+                          )}
+                        </div>
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
+        </>
       )}
 
       <PaginationBar
@@ -859,6 +1139,7 @@ export function OrdersAdminClient({
         onClose={() => {
           setInspectOrder(null);
           setConfirmReplaceKeyId(null);
+          setRevealedDeliveredKeys({});
           setFeedback(null);
         }}
         maxWidthClassName="max-w-2xl"
@@ -993,6 +1274,7 @@ export function OrdersAdminClient({
                   const singleItem = classifySingleDeliveredItem(k.key_value);
                   const isRevoked = k.status === "revoked";
                   const isConfirmingThisKey = confirmReplaceKeyId === k.key_id;
+                  const isKeyRevealed = Boolean(revealedDeliveredKeys[k.key_id]);
                   return (
                     <div
                       key={k.key_id}
@@ -1021,7 +1303,11 @@ export function OrdersAdminClient({
                               [Tệp] {singleItem.fileName}
                             </a>
                           ) : (
-                            <span>{singleItem.value}</span>
+                            <span>
+                              {isKeyRevealed
+                                ? singleItem.value
+                                : maskDeliveredKeyValue(singleItem.value)}
+                            </span>
                           )}
                           {isRevoked && (
                             <span className="ml-2 inline-block rounded border border-red-500/30 bg-red-500/15 px-1.5 py-0.5 font-sans text-[10px] font-semibold text-red-200 no-underline">
@@ -1030,6 +1316,26 @@ export function OrdersAdminClient({
                           )}
                         </div>
                         <div className="flex shrink-0 items-center gap-1.5 font-sans">
+                          {singleItem.kind !== "file" && (
+                            <button
+                              type="button"
+                              aria-label={isKeyRevealed ? "Ẩn key" : "Hiện key"}
+                              aria-pressed={isKeyRevealed}
+                              onClick={() =>
+                                setRevealedDeliveredKeys((prev) => ({
+                                  ...prev,
+                                  [k.key_id]: !prev[k.key_id],
+                                }))
+                              }
+                              className="inline-flex h-6 w-6 items-center justify-center rounded border border-white/10 bg-[#09090B] text-slate-300 hover:text-white"
+                            >
+                              {isKeyRevealed ? (
+                                <EyeOff className="h-3 w-3" aria-hidden="true" />
+                              ) : (
+                                <Eye className="h-3 w-3" aria-hidden="true" />
+                              )}
+                            </button>
+                          )}
                           {!isRevoked && orderDetail!.canReplaceFifoKey && (
                             <button
                               type="button"
@@ -1168,23 +1474,54 @@ export function OrdersAdminClient({
                   <p className="text-[11px] font-semibold text-cyan-300">
                     Thông tin khách gửi để xử lý:
                   </p>
-                  {extractServiceInputEntries(approveOrder).map(([k, v]) => (
-                    <div
-                      key={k}
-                      className="flex items-center justify-between gap-2 rounded-lg border border-cyan-500/20 bg-[#121217] px-2.5 py-1.5"
-                    >
-                      <p className="min-w-0 flex-1 break-all font-mono text-cyan-200">
-                        <span className="text-slate-400">{k}:</span> {v}
-                      </p>
-                      <button
-                        type="button"
-                        onClick={() => handleCopy(`modal-svc-${k}`, v)}
-                        className="inline-flex shrink-0 items-center gap-1 rounded border border-white/10 bg-[#09090B] px-2 py-0.5 text-[10px] text-slate-200 hover:border-cyan-400/40"
+                  {extractServiceInputEntries(approveOrder).map(([k, v]) => {
+                    const isSensitive = isSensitiveServiceField(k, k);
+                    const isRevealed = Boolean(revealedModalSecrets[k]);
+                    return (
+                      <div
+                        key={k}
+                        className="flex items-center justify-between gap-2 rounded-lg border border-cyan-500/20 bg-[#121217] px-2.5 py-1.5"
                       >
-                        {copiedToken === `modal-svc-${k}` ? "Đã chép" : "Copy"}
-                      </button>
-                    </div>
-                  ))}
+                        <p className="min-w-0 flex-1 break-all font-mono text-cyan-200">
+                          <span className="text-slate-400">{k}:</span>{" "}
+                          {isSensitive && !isRevealed ? "••••••••" : v}
+                        </p>
+                        <div className="flex shrink-0 items-center gap-1">
+                          {isSensitive && (
+                            <button
+                              type="button"
+                              aria-label={
+                                isRevealed
+                                  ? "Ẩn thông tin nhạy cảm"
+                                  : "Hiện thông tin nhạy cảm"
+                              }
+                              aria-pressed={isRevealed}
+                              onClick={() =>
+                                setRevealedModalSecrets((prev) => ({
+                                  ...prev,
+                                  [k]: !prev[k],
+                                }))
+                              }
+                              className="inline-flex h-6 w-6 items-center justify-center rounded border border-white/10 bg-[#09090B] text-slate-300 hover:text-white"
+                            >
+                              {isRevealed ? (
+                                <EyeOff className="h-3 w-3" aria-hidden="true" />
+                              ) : (
+                                <Eye className="h-3 w-3" aria-hidden="true" />
+                              )}
+                            </button>
+                          )}
+                          <button
+                            type="button"
+                            onClick={() => handleCopy(`modal-svc-${k}`, v)}
+                            className="inline-flex shrink-0 items-center gap-1 rounded border border-white/10 bg-[#09090B] px-2 py-0.5 text-[10px] text-slate-200 hover:border-cyan-400/40"
+                          >
+                            {copiedToken === `modal-svc-${k}` ? "Đã chép" : "Copy"}
+                          </button>
+                        </div>
+                      </div>
+                    );
+                  })}
                 </div>
               )}
               {approveOrder.customer_note && (

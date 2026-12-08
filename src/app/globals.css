@@ -203,6 +203,7 @@ dialog:modal {
   overscroll-behavior: contain;
 }
 
+dialog,
 dialog:modal {
   opacity: 0;
   transition-property: opacity, transform, display, overlay;
@@ -211,11 +212,13 @@ dialog:modal {
   transition-behavior: allow-discrete;
 }
 
+dialog[open],
 dialog:modal[open] {
   opacity: 1;
 }
 
 @starting-style {
+  dialog[open],
   dialog:modal[open] {
     opacity: 0;
   }
@@ -246,7 +249,9 @@ dialog:modal[open]::backdrop {
 }
 
 @media (prefers-reduced-motion: reduce) {
+  dialog,
   dialog:modal,
+  dialog::backdrop,
   dialog:modal::backdrop {
     transition-duration: 0.08s;
   }
@@ -267,15 +272,18 @@ dialog:modal[open]::backdrop {
     scale: 0.98;
   }
 
+  dialog,
   dialog:modal {
     transform: scale(0.96) translateY(6px);
   }
 
+  dialog[open],
   dialog:modal[open] {
     transform: scale(1) translateY(0);
   }
 
   @starting-style {
+    dialog[open],
     dialog:modal[open] {
       opacity: 0;
       transform: scale(0.96) translateY(6px);

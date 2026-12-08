@@ -9,6 +9,8 @@ import {
   CheckCircle2,
   Clock,
   Copy,
+  Eye,
+  EyeOff,
   ImagePlus,
   LifeBuoy,
   MessageSquare,
@@ -43,6 +45,7 @@ import {
   AdminFeedbackBanner,
   type AdminFeedbackState,
 } from "@/components/admin/AdminFeedbackBanner";
+import { isSensitiveServiceField } from "@/lib/store/cart";
 import type { OrderStatus, TicketStatus } from "@/lib/supabase/types";
 import {
   encodeStructuredDeliveryPayload,
@@ -156,6 +159,12 @@ export function AdminQuickApprovalHub({
   const [activeTab, setActiveTab] = useState<HubFilterTab>("all");
   const [copiedToken, setCopiedToken] = useState<string | null>(null);
   const [feedback, setFeedback] = useState<AdminFeedbackState | null>(null);
+  const [revealedSecrets, setRevealedSecrets] = useState<
+    Record<string, boolean>
+  >({});
+  const [revealedModalSecrets, setRevealedModalSecrets] = useState<
+    Record<string, boolean>
+  >({});
 
   // Order approve modal
   const [approveOrderTarget, setApproveOrderTarget] =
@@ -234,6 +243,7 @@ export function AdminQuickApprovalHub({
     setApproveOrderImages([]);
     setApproveOrderFiles([]);
     setApproveOrderTarget(null);
+    setRevealedModalSecrets({});
     setHubUploadError(null);
     setFeedback((prev) => (prev?.type === "error" ? null : prev));
   };
@@ -752,23 +762,68 @@ export function AdminQuickApprovalHub({
                           <div className="flex flex-wrap gap-1.5">
                             {serviceEntries.map(([fieldKey, fieldVal]) => {
                               const token = `hub-${order.id}-${fieldKey}`;
+                              const isSensitive = isSensitiveServiceField(
+                                fieldKey,
+                                fieldKey
+                              );
+                              const isRevealed = Boolean(
+                                revealedSecrets[token]
+                              );
                               return (
-                                <button
+                                <span
                                   key={fieldKey}
-                                  type="button"
-                                  onClick={() => handleCopy(token, fieldVal)}
                                   className="inline-flex items-center gap-1 rounded-md border border-purple-500/30 bg-purple-500/10 px-2 py-0.5 font-mono text-[11px] text-purple-100 hover:border-purple-400/50"
                                 >
-                                  <span className="text-purple-300">
-                                    {fieldKey}:
-                                  </span>
-                                  <span>{fieldVal}</span>
-                                  {copiedToken === token ? (
-                                    <Check className="h-3 w-3 text-emerald-400" />
-                                  ) : (
-                                    <Copy className="h-3 w-3 text-purple-300" />
+                                  <button
+                                    type="button"
+                                    onClick={() => handleCopy(token, fieldVal)}
+                                    className="inline-flex items-center gap-1 text-left"
+                                  >
+                                    <span className="text-purple-300">
+                                      {fieldKey}:
+                                    </span>
+                                    <span>
+                                      {isSensitive && !isRevealed
+                                        ? "••••••••"
+                                        : fieldVal}
+                                    </span>
+                                    {copiedToken === token ? (
+                                      <Check className="h-3 w-3 text-emerald-400" />
+                                    ) : (
+                                      <Copy className="h-3 w-3 text-purple-300" />
+                                    )}
+                                  </button>
+                                  {isSensitive && (
+                                    <button
+                                      type="button"
+                                      aria-label={
+                                        isRevealed
+                                          ? "Ẩn thông tin nhạy cảm"
+                                          : "Hiện thông tin nhạy cảm"
+                                      }
+                                      aria-pressed={isRevealed}
+                                      onClick={() =>
+                                        setRevealedSecrets((prev) => ({
+                                          ...prev,
+                                          [token]: !prev[token],
+                                        }))
+                                      }
+                                      className="inline-flex h-4 w-4 items-center justify-center rounded text-purple-200 hover:bg-white/10 hover:text-white"
+                                    >
+                                      {isRevealed ? (
+                                        <EyeOff
+                                          className="h-3 w-3"
+                                          aria-hidden="true"
+                                        />
+                                      ) : (
+                                        <Eye
+                                          className="h-3 w-3"
+                                          aria-hidden="true"
+                                        />
+                                      )}
+                                    </button>
                                   )}
-                                </button>
+                                </span>
                               );
                             })}
                           </div>
@@ -803,6 +858,7 @@ export function AdminQuickApprovalHub({
                           onClick={() => {
                             setFeedback(null);
                             setApproveOrderTarget(order);
+                            setRevealedModalSecrets({});
                             setApproveOrderKeys("");
                             setApproveOrderNote("");
                             setApproveOrderImages([]);
@@ -934,27 +990,63 @@ export function AdminQuickApprovalHub({
                   </button>
                 </div>
               )}
-              {Object.entries(approveOrderTarget.service_inputs).map(([k, v]) => (
-                <div
-                  key={k}
-                  className="mt-1 flex items-center justify-between gap-2 rounded-lg border border-purple-500/20 bg-[#121217] px-2.5 py-1 font-mono text-purple-200"
-                >
-                  <span className="break-all">
-                    {k}: {v}
-                  </span>
-                  <button
-                    type="button"
-                    onClick={() =>
-                      handleCopy(`hub-modal-svc-${approveOrderTarget.id}-${k}`, v)
-                    }
-                    className="inline-flex shrink-0 items-center gap-1 rounded border border-white/10 px-1.5 py-0.5 font-sans text-[10px] text-slate-300"
-                  >
-                    {copiedToken === `hub-modal-svc-${approveOrderTarget.id}-${k}`
-                      ? "Đã chép"
-                      : "Copy"}
-                  </button>
-                </div>
-              ))}
+              {Object.entries(approveOrderTarget.service_inputs).map(
+                ([k, v]) => {
+                  const isSensitive = isSensitiveServiceField(k, k);
+                  const isRevealed = Boolean(revealedModalSecrets[k]);
+                  return (
+                    <div
+                      key={k}
+                      className="mt-1 flex items-center justify-between gap-2 rounded-lg border border-purple-500/20 bg-[#121217] px-2.5 py-1 font-mono text-purple-200"
+                    >
+                      <span className="min-w-0 flex-1 break-all">
+                        {k}: {isSensitive && !isRevealed ? "••••••••" : v}
+                      </span>
+                      <div className="flex shrink-0 items-center gap-1 font-sans">
+                        {isSensitive && (
+                          <button
+                            type="button"
+                            aria-label={
+                              isRevealed
+                                ? "Ẩn thông tin nhạy cảm"
+                                : "Hiện thông tin nhạy cảm"
+                            }
+                            aria-pressed={isRevealed}
+                            onClick={() =>
+                              setRevealedModalSecrets((prev) => ({
+                                ...prev,
+                                [k]: !prev[k],
+                              }))
+                            }
+                            className="inline-flex h-6 w-6 items-center justify-center rounded border border-white/10 bg-[#09090B] text-slate-300 hover:text-white"
+                          >
+                            {isRevealed ? (
+                              <EyeOff className="h-3 w-3" aria-hidden="true" />
+                            ) : (
+                              <Eye className="h-3 w-3" aria-hidden="true" />
+                            )}
+                          </button>
+                        )}
+                        <button
+                          type="button"
+                          onClick={() =>
+                            handleCopy(
+                              `hub-modal-svc-${approveOrderTarget.id}-${k}`,
+                              v
+                            )
+                          }
+                          className="inline-flex shrink-0 items-center gap-1 rounded border border-white/10 px-1.5 py-0.5 text-[10px] text-slate-300"
+                        >
+                          {copiedToken ===
+                          `hub-modal-svc-${approveOrderTarget.id}-${k}`
+                            ? "Đã chép"
+                            : "Copy"}
+                        </button>
+                      </div>
+                    </div>
+                  );
+                }
+              )}
             </div>
 
             {(permissions.canKeys ?? true) ? (

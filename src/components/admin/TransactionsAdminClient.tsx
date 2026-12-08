@@ -102,6 +102,7 @@ interface TransactionsAdminClientProps {
   totalPages: number;
   totalItems: number;
   isOwnerAdmin?: boolean;
+  initialApproveDepositId?: string;
   permissions: {
     canOrders?: boolean;
     canDeposits: boolean;
@@ -190,6 +191,7 @@ export function TransactionsAdminClient({
   totalPages,
   totalItems,
   isOwnerAdmin = false,
+  initialApproveDepositId,
   permissions,
   pendingCounts,
   bankWebhookConfigured = false,
@@ -219,10 +221,32 @@ export function TransactionsAdminClient({
     }, 1800);
   };
 
-  // Manual deposit review modals
+  // Manual deposit review modals (supporting deep-link ?approveDeposit=<id>)
   const [approveDeposit, setApproveDeposit] =
-    useState<AdminDepositItem | null>(null);
-  const [approveNote, setApproveNote] = useState("");
+    useState<AdminDepositItem | null>(() => {
+      if (!initialApproveDepositId || !permissions.canDeposits) return null;
+      return (
+        deposits.find(
+          (d) =>
+            d.id === initialApproveDepositId &&
+            d.provider === "manual_bank" &&
+            (d.status === "pending" || (d.status === "expired" && isOwnerAdmin))
+        ) ?? null
+      );
+    });
+  const [approveNote, setApproveNote] = useState(() => {
+    if (!initialApproveDepositId || !permissions.canDeposits) return "";
+    const target = deposits.find(
+      (d) =>
+        d.id === initialApproveDepositId &&
+        d.provider === "manual_bank" &&
+        (d.status === "pending" || (d.status === "expired" && isOwnerAdmin))
+    );
+    if (!target) return "";
+    return target.transfer_note
+      ? `Đã đối soát CK ${target.transfer_note}`
+      : "Đã đối soát giao dịch VietQR";
+  });
   const [rejectDeposit, setRejectDeposit] = useState<AdminDepositItem | null>(
     null
   );

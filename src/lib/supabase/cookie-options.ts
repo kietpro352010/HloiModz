@@ -16,8 +16,42 @@ export interface SupabaseCookieOptionShape {
   partitioned?: boolean;
 }
 
+export function areForwardedHeadersTrusted(): boolean {
+  if (process.env.TRUST_CLOUDFLARE_HEADERS === "true") {
+    return true;
+  }
+  const rawHops = process.env.TRUSTED_PROXY_HOPS?.trim();
+  const hops =
+    rawHops !== undefined && rawHops !== ""
+      ? Number.parseInt(rawHops, 10)
+      : 1;
+  return Number.isFinite(hops) && hops > 0;
+}
+
+function resolveTrustedHopCount(): number {
+  const rawHops = process.env.TRUSTED_PROXY_HOPS?.trim();
+  if (rawHops !== undefined && rawHops !== "") {
+    const parsed = Number.parseInt(rawHops, 10);
+    if (Number.isFinite(parsed) && parsed >= 1) {
+      return Math.min(16, Math.floor(parsed));
+    }
+  }
+  return 1;
+}
+
+function pickTrustedHeaderHop(rawValue: string | null | undefined): string {
+  if (!rawValue) return "";
+  const parts = rawValue
+    .split(",")
+    .map((part) => part.trim())
+    .filter((part) => part.length > 0);
+  if (parts.length === 0) return "";
+  const hops = resolveTrustedHopCount();
+  return parts[Math.max(0, parts.length - hops)] ?? "";
+}
+
 function extractBareHostname(rawHost: string | null | undefined): string {
-  const trimmed = (rawHost ?? "").split(",")[0]?.trim().toLowerCase() ?? "";
+  const trimmed = pickTrustedHeaderHop(rawHost).toLowerCase();
   if (!trimmed) return "";
 
   if (trimmed.startsWith("[")) {
@@ -53,8 +87,7 @@ export function isLocalLoopbackHostname(
 export function resolveCookieSecureFlag(
   ctx: CookieSecurityContext = {}
 ): boolean {
-  const forwardedProto =
-    ctx.forwardedProto?.split(",")[0]?.trim().toLowerCase() ?? "";
+  const forwardedProto = pickTrustedHeaderHop(ctx.forwardedProto).toLowerCase();
   const protocol = ctx.protocol?.trim().toLowerCase() ?? "";
 
   if (

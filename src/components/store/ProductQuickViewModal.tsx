@@ -1,10 +1,7 @@
 "use client";
 
 import { AutoHeight } from "@animate-ui/react/primitives/effects/auto-height";
-import {
-  motionTokens,
-  useShouldReduceMotion,
-} from "@animate-ui/react/utils/motion";
+import { motionTokens } from "@animate-ui/react/utils/motion";
 import {
   ArrowUpRight,
   ChevronLeft,
@@ -22,7 +19,6 @@ import {
   Wrench,
   X,
 } from "lucide-react";
-import { AnimatePresence, motion } from "motion/react";
 import Image from "next/image";
 import Link from "next/link";
 import { useCallback, useEffect, useId, useMemo, useRef, useState } from "react";
@@ -53,12 +49,12 @@ export function ProductQuickViewButton({
   referenceNowMs,
 }: ProductQuickViewButtonProps) {
   const [isOpen, setIsOpen] = useState(false);
+  const [hasOpened, setHasOpened] = useState(false);
   const [imageIndex, setImageIndex] = useState(0);
   const [clientNowMs, setClientNowMs] = useState<number | undefined>(undefined);
   const dialogRef = useRef<HTMLDialogElement | null>(null);
   const pointerDownOnBackdropRef = useRef(false);
   const quickViewPillId = useId();
-  const shouldReduceMotion = useShouldReduceMotion();
 
   useEffect(() => {
     if (
@@ -166,6 +162,7 @@ export function ProductQuickViewButton({
 
   const openModal = useCallback(() => {
     setImageIndex(0);
+    setHasOpened(true);
     setIsOpen(true);
   }, []);
 
@@ -180,7 +177,7 @@ export function ProductQuickViewButton({
     } else if (dialog.open && typeof dialog.close === "function") {
       dialog.close();
     }
-  }, [isOpen]);
+  }, [isOpen, hasOpened]);
 
   return (
     <>
@@ -194,8 +191,7 @@ export function ProductQuickViewButton({
         <Eye className="h-4 w-4" aria-hidden="true" />
       </button>
 
-      <AnimatePresence>
-      {isOpen && (
+      {hasOpened && (
         <dialog
           ref={dialogRef}
           aria-modal="true"
@@ -215,30 +211,7 @@ export function ProductQuickViewButton({
           }}
           className="vault-card m-auto w-[min(94vw,860px)] max-w-none overflow-hidden rounded-2xl border border-[var(--border-specular,rgba(255,255,255,0.16))] bg-[var(--bg-secondary)] p-0 text-[var(--text-primary)] shadow-2xl backdrop:bg-black/80 backdrop:backdrop-blur-sm"
         >
-          <motion.div
-            initial={
-              shouldReduceMotion
-                ? { opacity: 0 }
-                : { opacity: 0, scale: motionTokens.scale.dialog, y: 10 }
-            }
-            animate={{ opacity: 1, scale: 1, y: 0 }}
-            exit={
-              shouldReduceMotion
-                ? { opacity: 0, transition: motionTokens.transition.instant }
-                : {
-                    opacity: 0,
-                    scale: 0.96,
-                    y: 6,
-                    transition: motionTokens.transition.dismiss,
-                  }
-            }
-            transition={
-              shouldReduceMotion
-                ? motionTokens.transition.instant
-                : motionTokens.spring.dialog
-            }
-            className="scroll-panel flex max-h-[90vh] flex-col overflow-y-auto"
-          >
+          <div className="scroll-panel flex max-h-[90vh] flex-col overflow-y-auto">
             <div className="flex items-center justify-between gap-3 border-b border-white/10 px-5 py-3.5">
               <div className="flex min-w-0 items-center gap-2">
                 <Sparkles
@@ -563,10 +536,9 @@ export function ProductQuickViewButton({
                 </div>
               </div>
             </div>
-          </motion.div>
+          </div>
         </dialog>
       )}
-      </AnimatePresence>
     </>
   );
 }
