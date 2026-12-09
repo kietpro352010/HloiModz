@@ -4,6 +4,7 @@ import {
   ArrowDown,
   ArrowUp,
   Check,
+  Clock,
   Copy,
   Eye,
   EyeOff,
@@ -21,6 +22,7 @@ import {
   Star,
   TicketPercent,
   Trash2,
+  XCircle,
   Zap,
 } from "lucide-react";
 import Image from "next/image";
@@ -36,6 +38,7 @@ import {
   getAdminProductPrivateFieldsAction,
   importProductKeysAction,
   reorderCategoryAction,
+  reviewSellerProductApprovalAction,
   toggleProductQuickFlagAction,
   toggleReviewVisibilityAction,
   upsertCategoryAction,
@@ -48,8 +51,21 @@ import {
 import { createAdminPublicMediaSignedUploadAction } from "@/app/admin/upload-public-media-action";
 import { AdminDialog } from "@/components/admin/AdminDialog";
 import { AdminFeedbackBanner } from "@/components/admin/AdminFeedbackBanner";
+import { ProductCatalogSummaryBar } from "@/components/admin/ProductCatalogSummaryBar";
+import {
+  ProductLivePreview,
+  type ProductPreviewData,
+} from "@/components/admin/ProductLivePreview";
 import { PaginationBar } from "@/components/shared/PaginationBar";
-import { getProductSellerInfo } from "@/lib/auth/roles";
+import {
+  classifyProductStockHealth,
+  type ProductCatalogSummary,
+} from "@/lib/admin/product-analytics";
+import {
+  getProductSellerApproval,
+  getProductSellerInfo,
+  type SellerProductApprovalStatus,
+} from "@/lib/auth/roles";
 import type {
   Category,
   DownloadVisibility,
@@ -108,6 +124,9 @@ interface ProductsAdminClientProps {
   totalItems: number;
   isOwnerAdmin?: boolean;
   isSeller?: boolean;
+  pendingSellerProductsCount?: number;
+  catalogSummary?: ProductCatalogSummary;
+  filterSellerId?: string;
   basePath?: string;
   couponsHref?: string;
   permissions: {
@@ -181,6 +200,9 @@ interface ProductFormState {
   is_on_sale: boolean;
   sort_order: string;
   rawInitialKeys: string;
+  existingAvailableKeys?: number;
+  sellerApprovalStatus?: SellerProductApprovalStatus;
+  sellerRejectionReason?: string | null;
 }
 
 interface CategoryFormState {
@@ -388,6 +410,9 @@ export function ProductsAdminClient({
   totalItems,
   isOwnerAdmin = false,
   isSeller = false,
+  pendingSellerProductsCount = 0,
+  catalogSummary,
+  filterSellerId = "",
   basePath = "/admin/products",
   couponsHref = "/admin/coupons",
   permissions,
@@ -417,6 +442,10 @@ export function ProductsAdminClient({
 
   // Add/Edit Product Modal
   const [productModalOpen, setProductModalOpen] = useState(false);
+  const [productModalTab, setProductModalTab] = useState<"edit" | "preview">("edit");
+  const [previewTarget, setPreviewTarget] = useState<ProductPublic | null>(null);
+  const [rejectTarget, setRejectTarget] = useState<ProductPublic | null>(null);
+  const [rejectReason, setRejectReason] = useState("");
   const [slugTouched, setSlugTouched] = useState(false);
   const [uploadingImage, setUploadingImage] = useState(false);
   const [galleryUrlInput, setGalleryUrlInput] = useState("");
@@ -481,6 +510,7 @@ export function ProductsAdminClient({
     const prodVal = overrides?.productId ?? selectedProductId;
 
     params.set("tab", tabVal);
+    if (filterSellerId) params.set("sellerId", filterSellerId);
     if (qVal) params.set("q", qVal);
     if (tabVal === "products" && modeVal) params.set("mode", modeVal);
     if (tabVal === "keys" && prodVal) params.set("productId", prodVal);
@@ -551,6 +581,7 @@ export function ProductsAdminClient({
 
   const openCreateProduct = () => {
     setFeedback(null);
+    setProductModalTab("edit");
     setLoadingPrivateFields(false);
     setPrivateFieldsError(null);
     setDraftVaultUrls([]);
@@ -560,12 +591,23 @@ export function ProductsAdminClient({
     setFixedImageLinkInput("");
     setFixedFileNameInput("");
     setFixedFileUrlInput("");
-    setProductForm(createEmptyProductForm(allCategories[0]?.id ?? ""));
+    setProductForm({
+      ...createEmptyProductForm(allCategories[0]?.id ?? ""),
+      ...(isSeller
+        ? {
+            is_visible: false,
+            is_on_sale: false,
+            sellerApprovalStatus: "pending" as SellerProductApprovalStatus,
+            sellerRejectionReason: null,
+          }
+        : {}),
+    });
     setProductModalOpen(true);
   };
 
   const openEditProduct = (product: ProductPublic) => {
     setFeedback(null);
+    setProductModalTab("edit");
     setPrivateFieldsError(null);
     setDraftVaultUrls([]);
     setPrivatePreviewUrls({});
@@ -592,6 +634,7 @@ export function ProductsAdminClient({
           .filter(Boolean)
       )
     ).slice(0, 8);
+    const approval = getProductSellerApproval(product);
     setProductForm({
       id: product.id,
       original_product_mode: mode,
@@ -648,6 +691,9 @@ export function ProductsAdminClient({
       is_on_sale: product.is_on_sale,
       sort_order: String(product.sort_order),
       rawInitialKeys: "",
+      existingAvailableKeys: product.available_keys,
+      sellerApprovalStatus: approval.status,
+      sellerRejectionReason: approval.rejectionReason,
     });
     setProductModalOpen(true);
     void loadPrivateFieldsForProduct(product.id, (prev) => prev.id === product.id);
@@ -1113,6 +1159,121 @@ export function ProductsAdminClient({
     });
   };
 
+  const handleReviewSellerProduct = (
+    product: ProductPublic,
+    decision: "approve" | "reject",
+    reason?: string
+  ) => {
+    setFeedback(null);
+    startTransition(async () => {
+      try {
+        const res = await reviewSellerProductApprovalAction({
+          productId: product.id,
+          decision,
+          reason,
+        });
+        setFeedback({ type: res.ok ? "success" : "error", text: res.message });
+        if (res.ok) {
+          setPreviewTarget(null);
+          setRejectTarget(null);
+          setRejectReason("");
+          router.refresh();
+        }
+      } catch {
+        setFeedback({
+          type: "error",
+          text: "Lỗi kết nối khi xét duyệt sản phẩm. Vui lòng thử lại.",
+        });
+      }
+    });
+  };
+
+  const buildPreviewFromProductRow = (p: ProductPublic): ProductPreviewData => {
+    const sellerInfo = getProductSellerInfo(p.product_specs);
+    const approval = getProductSellerApproval(p);
+    return {
+      name: p.name,
+      slug: p.slug,
+      categoryName: p.category_id ? categoryNameMap.get(p.category_id) ?? null : null,
+      shortDescription: p.short_description,
+      description: p.description,
+      productMode: p.product_mode ?? "paid_auto",
+      isFixedAuto: isFixedAutoProduct(p),
+      price: p.price,
+      originalPrice: p.original_price,
+      flashSalePrice: p.flash_sale_price,
+      flashSaleEndsAt: p.flash_sale_ends_at,
+      badgeText: p.badge_text,
+      thumbnailUrl: p.thumbnail_url,
+      galleryUrls: parseGalleryArray(p.gallery_urls),
+      availableKeys: p.available_keys,
+      stockLimit: getRemainingStockLimit(p),
+      operationalStatus: p.operational_status,
+      slaLabel: p.sla_label,
+      customSpecs: resolveConfiguredProductSpecs(p),
+      volumeTiers: parseVolumeTiers(p.volume_tiers),
+      serviceFields: parseServiceFields(p.service_fields),
+      sellerHandle: sellerInfo.sellerHandle,
+      approvalStatus: approval.isSellerProduct ? approval.status : undefined,
+      rejectionReason: approval.rejectionReason,
+    };
+  };
+
+  const formPreviewData: ProductPreviewData = {
+    name: productForm.name,
+    slug: productForm.slug,
+    categoryName: productForm.category_id
+      ? categoryNameMap.get(productForm.category_id) ?? null
+      : null,
+    shortDescription: productForm.short_description,
+    description: productForm.description,
+    productMode:
+      productForm.product_mode === "paid_manual" && productForm.service_fields.length > 0
+        ? "service"
+        : productForm.product_mode,
+    isFixedAuto:
+      productForm.product_mode === "paid_auto" &&
+      productForm.auto_delivery_kind === "fixed",
+    price: (() => {
+      const n = Number.parseInt(productForm.price || "0", 10);
+      return Number.isFinite(n) && n >= 0 ? n : 0;
+    })(),
+    originalPrice: (() => {
+      if (!productForm.original_price.trim()) return null;
+      const n = Number.parseInt(productForm.original_price, 10);
+      return Number.isFinite(n) && n >= 0 ? n : null;
+    })(),
+    flashSalePrice: (() => {
+      if (!productForm.flash_sale_price.trim()) return null;
+      const n = Number.parseInt(productForm.flash_sale_price, 10);
+      return Number.isFinite(n) && n >= 0 ? n : null;
+    })(),
+    flashSaleEndsAt: productForm.flash_sale_ends_at || null,
+    badgeText: productForm.badge_text || null,
+    thumbnailUrl: productForm.thumbnail_url || productForm.gallery_urls[0] || null,
+    galleryUrls: productForm.gallery_urls,
+    availableKeys: (() => {
+      const existingCount = productForm.id ? (productForm.existingAvailableKeys ?? 0) : 0;
+      const addedCount = productForm.rawInitialKeys
+        ? analyzeRawKeyBatch(productForm.rawInitialKeys).validUniqueKeys.length
+        : 0;
+      if (productForm.id) return existingCount + addedCount;
+      return productForm.rawInitialKeys ? addedCount : undefined;
+    })(),
+    stockLimit: (() => {
+      if (!productForm.stock_limit.trim()) return null;
+      const n = Number.parseInt(productForm.stock_limit, 10);
+      return Number.isFinite(n) && n >= 0 ? n : null;
+    })(),
+    operationalStatus: productForm.operational_status,
+    slaLabel: productForm.sla_label,
+    customSpecs: productForm.product_specs.custom_specs,
+    volumeTiers: productForm.volume_tiers,
+    serviceFields: productForm.service_fields,
+    approvalStatus: isSeller ? (productForm.sellerApprovalStatus ?? "pending") : undefined,
+    rejectionReason: productForm.sellerRejectionReason ?? null,
+  };
+
   const handleImportKeysTabSubmit = (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();
     if (!importProductId || !rawKeysText.trim()) return;
@@ -1224,7 +1385,11 @@ export function ProductsAdminClient({
             return (
               <Link
                 key={t.id}
-                href={`${basePath}?tab=${t.id}`}
+                href={
+                  filterSellerId
+                    ? `${basePath}?tab=${t.id}&sellerId=${encodeURIComponent(filterSellerId)}`
+                    : `${basePath}?tab=${t.id}`
+                }
                 className={`inline-flex items-center gap-1.5 rounded-xl border px-3.5 py-2 text-xs font-medium transition ${
                   active
                     ? "border-[#8B5CF6] bg-[#8B5CF6]/20 text-white"
@@ -1240,6 +1405,15 @@ export function ProductsAdminClient({
 
       <AdminFeedbackBanner feedback={feedback} onDismiss={() => setFeedback(null)} />
 
+      {activeTab === "products" && catalogSummary && (
+        <ProductCatalogSummaryBar
+          summary={catalogSummary}
+          isSeller={isSeller}
+          activeModeFilter={modeFilter}
+          onSelectMode={(nextMode) => pushFilters({ mode: nextMode })}
+        />
+      )}
+
       {/* Search & Mode Filters */}
       <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-white/10 bg-[#121217] p-4 text-xs">
         {activeTab === "products" ? (
@@ -1248,6 +1422,49 @@ export function ProductsAdminClient({
               { value: "", label: "Tất cả" },
               { value: "paid_auto", label: "Hàng tự động" },
               { value: "paid_manual", label: "Hàng thủ công" },
+              {
+                value: "stock_alert",
+                label:
+                  catalogSummary && catalogSummary.stockAlertCount > 0
+                    ? `Sắp hết / Hết hàng (${catalogSummary.stockAlertCount})`
+                    : "Sắp hết / Hết hàng",
+              },
+              {
+                value: "inactive",
+                label:
+                  catalogSummary && catalogSummary.inactive > 0
+                    ? `Đang ẩn (${catalogSummary.inactive})`
+                    : "Đang ẩn",
+              },
+              ...(!isSeller &&
+              (pendingSellerProductsCount > 0 || modeFilter === "seller_pending")
+                ? [
+                    {
+                      value: "seller_pending",
+                      label: `Chờ duyệt Seller (${pendingSellerProductsCount})`,
+                    },
+                  ]
+                : []),
+              ...(isSeller &&
+              ((catalogSummary?.sellerPendingCount ?? 0) > 0 ||
+                modeFilter === "seller_pending")
+                ? [
+                    {
+                      value: "seller_pending",
+                      label: `Chờ duyệt (${catalogSummary?.sellerPendingCount ?? 0})`,
+                    },
+                  ]
+                : []),
+              ...(isSeller &&
+              ((catalogSummary?.sellerRejectedCount ?? 0) > 0 ||
+                modeFilter === "seller_rejected")
+                ? [
+                    {
+                      value: "seller_rejected",
+                      label: `Bị từ chối (${catalogSummary?.sellerRejectedCount ?? 0})`,
+                    },
+                  ]
+                : []),
             ].map((pill) => {
               const active =
                 modeFilter === pill.value ||
@@ -1256,6 +1473,7 @@ export function ProductsAdminClient({
                 <button
                   key={pill.value || "all"}
                   type="button"
+                  aria-pressed={active}
                   onClick={() => pushFilters({ mode: pill.value })}
                   className={`rounded-lg border px-3 py-1.5 font-medium transition ${
                     active
@@ -1373,6 +1591,10 @@ export function ProductsAdminClient({
                     const isFreeItem =
                       mode === "free_direct" || mode === "free_link";
                     const sellerInfo = getProductSellerInfo(p.product_specs);
+                    const approval = getProductSellerApproval(p);
+                    const stockStatus = classifyProductStockHealth(p);
+                    const isSellerLockedPending =
+                      isSeller && approval.status !== "approved";
 
                     return (
                       <div
@@ -1407,6 +1629,31 @@ export function ProductsAdminClient({
                               <span className="mt-1 inline-flex rounded-full border border-cyan-500/35 bg-cyan-500/15 px-2 py-0.5 font-mono text-[10px] text-cyan-200">
                                 Đối tác: @{sellerInfo.sellerHandle ?? "seller"}
                               </span>
+                            )}
+                            {approval.isSellerProduct && (
+                              <span
+                                className={`mt-1 ml-1 inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-[10px] font-medium ${
+                                  approval.status === "approved"
+                                    ? "border-emerald-500/35 bg-emerald-500/15 text-emerald-200"
+                                    : approval.status === "rejected"
+                                      ? "border-rose-500/35 bg-rose-500/15 text-rose-200"
+                                      : "border-amber-500/35 bg-amber-500/15 text-amber-200"
+                                }`}
+                              >
+                                <Clock className="h-3 w-3" aria-hidden="true" />
+                                <span>
+                                  {approval.status === "approved"
+                                    ? "Đã duyệt lên shop"
+                                    : approval.status === "rejected"
+                                      ? "Admin từ chối"
+                                      : "Chờ Admin duyệt"}
+                                </span>
+                              </span>
+                            )}
+                            {approval.status === "rejected" && approval.rejectionReason && (
+                              <p className="mt-1 rounded-md border border-rose-500/25 bg-rose-500/10 px-2 py-1 text-[10px] text-rose-200">
+                                Lý do: {approval.rejectionReason}
+                              </p>
                             )}
                           </div>
                           <div className="shrink-0 text-right">
@@ -1463,11 +1710,28 @@ export function ProductsAdminClient({
                               Còn {finiteStock} suất
                             </span>
                           )}
+                          {(stockStatus.health === "out_of_stock" ||
+                            stockStatus.health === "low_stock") && (
+                            <span
+                              className={`inline-flex rounded-lg border px-2 py-0.5 text-[10px] font-semibold ${
+                                stockStatus.health === "out_of_stock"
+                                  ? "border-rose-500/40 bg-rose-500/15 text-rose-200"
+                                  : "border-amber-500/40 bg-amber-500/15 text-amber-200"
+                              }`}
+                            >
+                              {stockStatus.label}
+                            </span>
+                          )}
                           <button
                             type="button"
-                            disabled={isPending}
+                            disabled={isPending || (isSellerLockedPending && !p.is_on_sale)}
+                            title={
+                              isSellerLockedPending && !p.is_on_sale
+                                ? "Sản phẩm cần Admin duyệt trước khi mở bán"
+                                : undefined
+                            }
                             onClick={() => handleToggleQuickFlag(p, "is_on_sale")}
-                            className={`rounded-lg border px-2 py-0.5 text-[11px] font-medium ${
+                            className={`rounded-lg border px-2 py-0.5 text-[11px] font-medium disabled:cursor-not-allowed disabled:opacity-50 ${
                               p.is_on_sale
                                 ? "border-emerald-500/35 bg-emerald-500/15 text-emerald-200"
                                 : "border-red-500/30 bg-red-500/10 text-red-300"
@@ -1477,9 +1741,14 @@ export function ProductsAdminClient({
                           </button>
                           <button
                             type="button"
-                            disabled={isPending}
+                            disabled={isPending || (isSellerLockedPending && !p.is_visible)}
+                            title={
+                              isSellerLockedPending && !p.is_visible
+                                ? "Sản phẩm cần Admin duyệt trước khi hiển thị trên shop"
+                                : undefined
+                            }
                             onClick={() => handleToggleQuickFlag(p, "is_visible")}
-                            className={`inline-flex items-center gap-1 rounded-lg border px-2 py-0.5 text-[11px] ${
+                            className={`inline-flex items-center gap-1 rounded-lg border px-2 py-0.5 text-[11px] disabled:cursor-not-allowed disabled:opacity-50 ${
                               p.is_visible
                                 ? "border-white/15 bg-[#121217] text-slate-200"
                                 : "border-slate-500/30 bg-slate-500/10 text-slate-400"
@@ -1490,6 +1759,27 @@ export function ProductsAdminClient({
                         </div>
 
                         <div className="flex flex-wrap items-center justify-end gap-1.5 border-t border-white/10 pt-2.5">
+                          <button
+                            type="button"
+                            onClick={() => setPreviewTarget(p)}
+                            className="inline-flex min-h-9 items-center gap-1 rounded-lg border border-white/15 bg-[#121217] px-3 py-1.5 font-medium text-violet-200 hover:border-violet-400/50"
+                          >
+                            <Eye className="h-3.5 w-3.5" />
+                            <span>Xem trước</span>
+                          </button>
+                          {!isSeller &&
+                            approval.isSellerProduct &&
+                            approval.status !== "approved" && (
+                              <button
+                                type="button"
+                                disabled={isPending}
+                                onClick={() => handleReviewSellerProduct(p, "approve")}
+                                className="inline-flex min-h-9 items-center gap-1 rounded-lg bg-emerald-600 px-3 py-1.5 font-semibold text-white hover:bg-emerald-500 disabled:opacity-50"
+                              >
+                                <Check className="h-3.5 w-3.5" />
+                                <span>Duyệt</span>
+                              </button>
+                            )}
                           {isAuto && !isFixedAuto && permissions.canKeys && (
                             <button
                               type="button"
@@ -1566,6 +1856,10 @@ export function ProductsAdminClient({
                         ? parseServiceFields(p.service_fields).length
                         : 0;
                       const sellerInfo = getProductSellerInfo(p.product_specs);
+                      const approval = getProductSellerApproval(p);
+                      const stockStatus = classifyProductStockHealth(p);
+                      const isSellerLockedPending =
+                        isSeller && approval.status !== "approved";
 
                       return (
                         <tr key={p.id} className="text-slate-200">
@@ -1596,6 +1890,31 @@ export function ProductsAdminClient({
                                   <span className="mt-1 inline-flex rounded-full border border-cyan-500/35 bg-cyan-500/15 px-2 py-0.5 font-mono text-[10px] text-cyan-200">
                                     Đối tác: @{sellerInfo.sellerHandle ?? "seller"}
                                   </span>
+                                )}
+                                {approval.isSellerProduct && (
+                                  <span
+                                    className={`mt-1 ml-1 inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-[10px] font-medium ${
+                                      approval.status === "approved"
+                                        ? "border-emerald-500/35 bg-emerald-500/15 text-emerald-200"
+                                        : approval.status === "rejected"
+                                          ? "border-rose-500/35 bg-rose-500/15 text-rose-200"
+                                          : "border-amber-500/35 bg-amber-500/15 text-amber-200"
+                                    }`}
+                                  >
+                                    <Clock className="h-3 w-3" aria-hidden="true" />
+                                    <span>
+                                      {approval.status === "approved"
+                                        ? "Đã duyệt lên shop"
+                                        : approval.status === "rejected"
+                                          ? "Admin từ chối"
+                                          : "Chờ Admin duyệt"}
+                                    </span>
+                                  </span>
+                                )}
+                                {approval.status === "rejected" && approval.rejectionReason && (
+                                  <p className="mt-1 max-w-xs rounded-md border border-rose-500/25 bg-rose-500/10 px-2 py-1 text-[10px] text-rose-200">
+                                    Lý do: {approval.rejectionReason}
+                                  </p>
                                 )}
                               </div>
                             </div>
@@ -1667,6 +1986,22 @@ export function ProductsAdminClient({
                                   Còn {finiteStock} suất
                                 </span>
                               )}
+                              {(stockStatus.health === "out_of_stock" ||
+                                stockStatus.health === "low_stock") && (
+                                <span
+                                  className={`inline-flex rounded-lg border px-2 py-0.5 text-[10px] font-semibold ${
+                                    stockStatus.health === "out_of_stock"
+                                      ? "border-rose-500/40 bg-rose-500/15 text-rose-200"
+                                      : "border-amber-500/40 bg-amber-500/15 text-amber-200"
+                                  }`}
+                                >
+                                  {stockStatus.label}
+                                  {stockStatus.health === "low_stock" &&
+                                  stockStatus.threshold > 0
+                                    ? ` (≤${stockStatus.threshold})`
+                                    : ""}
+                                </span>
+                              )}
                             </div>
                           </td>
 
@@ -1683,9 +2018,16 @@ export function ProductsAdminClient({
                             <div className="flex flex-wrap gap-1.5">
                               <button
                                 type="button"
-                                disabled={isPending}
+                                disabled={
+                                  isPending || (isSellerLockedPending && !p.is_on_sale)
+                                }
+                                title={
+                                  isSellerLockedPending && !p.is_on_sale
+                                    ? "Sản phẩm cần Admin duyệt trước khi mở bán"
+                                    : undefined
+                                }
                                 onClick={() => handleToggleQuickFlag(p, "is_on_sale")}
-                                className={`rounded-lg border px-2 py-1 text-[11px] font-medium ${
+                                className={`rounded-lg border px-2 py-1 text-[11px] font-medium disabled:cursor-not-allowed disabled:opacity-50 ${
                                   p.is_on_sale
                                     ? "border-emerald-500/35 bg-emerald-500/15 text-emerald-200"
                                     : "border-red-500/30 bg-red-500/10 text-red-300"
@@ -1695,9 +2037,16 @@ export function ProductsAdminClient({
                               </button>
                               <button
                                 type="button"
-                                disabled={isPending}
+                                disabled={
+                                  isPending || (isSellerLockedPending && !p.is_visible)
+                                }
+                                title={
+                                  isSellerLockedPending && !p.is_visible
+                                    ? "Sản phẩm cần Admin duyệt trước khi hiển thị trên shop"
+                                    : undefined
+                                }
                                 onClick={() => handleToggleQuickFlag(p, "is_visible")}
-                                className={`inline-flex items-center gap-1 rounded-lg border px-2 py-1 text-[11px] ${
+                                className={`inline-flex items-center gap-1 rounded-lg border px-2 py-1 text-[11px] disabled:cursor-not-allowed disabled:opacity-50 ${
                                   p.is_visible
                                     ? "border-white/15 bg-[#09090B] text-slate-200"
                                     : "border-slate-500/30 bg-slate-500/10 text-slate-400"
@@ -1720,6 +2069,27 @@ export function ProductsAdminClient({
 
                           <td className="py-3 text-right align-top">
                             <div className="inline-flex flex-wrap justify-end gap-1.5">
+                              <button
+                                type="button"
+                                onClick={() => setPreviewTarget(p)}
+                                className="inline-flex items-center gap-1 rounded-lg border border-white/15 bg-[#09090B] px-2.5 py-1.5 font-medium text-violet-200 hover:border-violet-400/50"
+                              >
+                                <Eye className="h-3.5 w-3.5" />
+                                <span>Xem trước</span>
+                              </button>
+                              {!isSeller &&
+                                approval.isSellerProduct &&
+                                approval.status !== "approved" && (
+                                  <button
+                                    type="button"
+                                    disabled={isPending}
+                                    onClick={() => handleReviewSellerProduct(p, "approve")}
+                                    className="inline-flex items-center gap-1 rounded-lg bg-emerald-600 px-2.5 py-1.5 font-semibold text-white hover:bg-emerald-500 disabled:opacity-50"
+                                  >
+                                    <Check className="h-3.5 w-3.5" />
+                                    <span>Duyệt</span>
+                                  </button>
+                                )}
                               {isAuto && !isFixedAuto && permissions.canKeys && (
                                 <button
                                   type="button"
@@ -2257,6 +2627,7 @@ export function ProductsAdminClient({
           basePath={basePath}
           queryParams={{
             tab: activeTab,
+            sellerId: filterSellerId || undefined,
             q: searchQuery || undefined,
             mode: activeTab === "products" && modeFilter ? modeFilter : undefined,
             productId:
@@ -2304,7 +2675,60 @@ export function ProductsAdminClient({
             />
           )}
 
-          <form onSubmit={handleSaveProduct} className="space-y-5">
+          {/* Editor / Storefront Live Preview Tabs */}
+          <div className="flex items-center gap-2 border-b border-white/10 pb-2.5">
+            <button
+              type="button"
+              onClick={() => setProductModalTab("edit")}
+              className={`inline-flex min-h-8 items-center gap-1.5 rounded-lg border px-3 py-1.5 font-medium transition ${
+                productModalTab === "edit"
+                  ? "border-[#8B5CF6] bg-[#8B5CF6]/20 text-white"
+                  : "border-white/10 bg-[#09090B] text-slate-300 hover:border-white/25"
+              }`}
+            >
+              <Pencil className="h-3.5 w-3.5" aria-hidden="true" />
+              <span>Chỉnh sửa thông tin</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => setProductModalTab("preview")}
+              className={`inline-flex min-h-8 items-center gap-1.5 rounded-lg border px-3 py-1.5 font-medium transition ${
+                productModalTab === "preview"
+                  ? "border-[#8B5CF6] bg-[#8B5CF6]/20 text-white"
+                  : "border-white/10 bg-[#09090B] text-slate-300 hover:border-white/25"
+              }`}
+            >
+              <Eye className="h-3.5 w-3.5 text-violet-300" aria-hidden="true" />
+              <span>Xem trước trên Cửa hàng</span>
+            </button>
+          </div>
+
+          {productModalTab === "preview" && (
+            <div className="space-y-4">
+              <ProductLivePreview product={formPreviewData} defaultTab="card" />
+              <div className="flex justify-end gap-2 border-t border-white/10 pt-3">
+                <button
+                  type="button"
+                  onClick={() => setProductModalTab("edit")}
+                  className="rounded-xl border border-white/10 px-4 py-2 text-slate-300 hover:text-white"
+                >
+                  Quay lại chỉnh sửa
+                </button>
+                <button
+                  type="button"
+                  onClick={closeProductModalWithCleanup}
+                  className="rounded-xl border border-white/10 px-4 py-2 text-slate-300"
+                >
+                  Đóng
+                </button>
+              </div>
+            </div>
+          )}
+
+          <form
+            onSubmit={handleSaveProduct}
+            className={productModalTab === "edit" ? "space-y-5" : "hidden"}
+          >
               {/* 1. Basic Info */}
               <div className="space-y-3 rounded-xl border border-white/10 bg-[#09090B] p-4">
                 <p className="font-semibold text-white">1. Thông tin sản phẩm</p>
@@ -3780,26 +4204,44 @@ export function ProductsAdminClient({
 
               {/* Compact Visibility & Status Controls */}
               <div className="flex flex-wrap items-center gap-4 rounded-xl border border-white/10 bg-[#09090B] px-4 py-3">
-                <label className="flex items-center gap-2 text-slate-200">
-                  <input
-                    type="checkbox"
-                    checked={productForm.is_on_sale}
-                    onChange={(e) =>
-                      setProductForm((prev) => ({ ...prev, is_on_sale: e.target.checked }))
-                    }
-                  />
-                  <span>Mở bán</span>
-                </label>
-                <label className="flex items-center gap-2 text-slate-200">
-                  <input
-                    type="checkbox"
-                    checked={productForm.is_visible}
-                    onChange={(e) =>
-                      setProductForm((prev) => ({ ...prev, is_visible: e.target.checked }))
-                    }
-                  />
-                  <span>Hiện trên cửa hàng</span>
-                </label>
+                {isSeller &&
+                (!productForm.id ||
+                  productForm.sellerApprovalStatus !== "approved") ? (
+                  <p className="min-w-0 flex-1 text-[11px] leading-relaxed text-amber-200">
+                    {productForm.sellerApprovalStatus === "rejected"
+                      ? `Bị từ chối (${productForm.sellerRejectionReason || "Cần chỉnh sửa"}): Lưu lại để gửi Admin xem xét duyệt lại.`
+                      : "Sản phẩm Seller mới sẽ gửi Admin kiểm tra & phê duyệt trước khi hiển thị công khai trên Cửa hàng."}
+                  </p>
+                ) : (
+                  <>
+                    <label className="flex items-center gap-2 text-slate-200">
+                      <input
+                        type="checkbox"
+                        checked={productForm.is_on_sale}
+                        onChange={(e) =>
+                          setProductForm((prev) => ({
+                            ...prev,
+                            is_on_sale: e.target.checked,
+                          }))
+                        }
+                      />
+                      <span>Mở bán</span>
+                    </label>
+                    <label className="flex items-center gap-2 text-slate-200">
+                      <input
+                        type="checkbox"
+                        checked={productForm.is_visible}
+                        onChange={(e) =>
+                          setProductForm((prev) => ({
+                            ...prev,
+                            is_visible: e.target.checked,
+                          }))
+                        }
+                      />
+                      <span>Hiện trên cửa hàng</span>
+                    </label>
+                  </>
+                )}
                 {!isSeller && (
                   <label className="flex items-center gap-2 text-slate-200">
                     <input
@@ -4044,6 +4486,124 @@ export function ProductsAdminClient({
             </button>
           </div>
         </form>
+      </AdminDialog>
+
+      {/* Quick Storefront Preview & Seller Approval Modal */}
+      <AdminDialog
+        open={Boolean(previewTarget)}
+        onClose={() => setPreviewTarget(null)}
+        feedback={feedback}
+        onDismissFeedback={() => setFeedback(null)}
+        maxWidthClassName="max-w-3xl"
+        title={previewTarget ? `Xem trước: ${previewTarget.name}` : "Xem trước sản phẩm"}
+        subtitle={
+          previewTarget
+            ? `Đường dẫn: /store/${previewTarget.slug}`
+            : undefined
+        }
+      >
+        {previewTarget && (() => {
+          const previewApproval = getProductSellerApproval(previewTarget);
+          return (
+            <div className="space-y-4 text-xs">
+              <ProductLivePreview
+                product={buildPreviewFromProductRow(previewTarget)}
+                defaultTab="card"
+              />
+              <div className="flex flex-wrap items-center justify-end gap-2 border-t border-white/10 pt-3">
+                {!isSeller && previewApproval.isSellerProduct && (
+                  <>
+                    <button
+                      type="button"
+                      disabled={isPending}
+                      onClick={() => {
+                        const target = previewTarget;
+                        setPreviewTarget(null);
+                        setRejectTarget(target);
+                        setRejectReason(previewApproval.rejectionReason ?? "");
+                      }}
+                      className="inline-flex min-h-9 items-center gap-1.5 rounded-xl border border-rose-500/40 bg-rose-500/15 px-3.5 py-2 font-semibold text-rose-200 hover:bg-rose-500/25 disabled:opacity-50"
+                    >
+                      <XCircle className="h-4 w-4" />
+                      <span>Từ chối</span>
+                    </button>
+                    <button
+                      type="button"
+                      disabled={isPending}
+                      onClick={() => handleReviewSellerProduct(previewTarget, "approve")}
+                      className="inline-flex min-h-9 items-center gap-1.5 rounded-xl bg-emerald-600 px-4 py-2 font-semibold text-white hover:bg-emerald-500 disabled:opacity-50"
+                    >
+                      <Check className="h-4 w-4" />
+                      <span>
+                        {previewApproval.status === "approved"
+                          ? "Đã duyệt (Bật lại lên shop)"
+                          : "Duyệt đưa lên cửa hàng"}
+                      </span>
+                    </button>
+                  </>
+                )}
+                <button
+                  type="button"
+                  onClick={() => setPreviewTarget(null)}
+                  className="min-h-9 rounded-xl border border-white/10 px-4 py-2 text-slate-300 hover:text-white"
+                >
+                  Đóng
+                </button>
+              </div>
+            </div>
+          );
+        })()}
+      </AdminDialog>
+
+      {/* Reject Seller Product Modal */}
+      <AdminDialog
+        open={Boolean(rejectTarget)}
+        onClose={() => setRejectTarget(null)}
+        disableBackdropClose={isPending}
+        feedback={feedback}
+        onDismissFeedback={() => setFeedback(null)}
+        maxWidthClassName="max-w-md"
+        title={rejectTarget ? `Từ chối sản phẩm: ${rejectTarget.name}` : "Từ chối sản phẩm"}
+        subtitle="Ghi rõ điểm cần chỉnh sửa để Seller cập nhật và gửi duyệt lại."
+      >
+        {rejectTarget && (
+          <form
+            onSubmit={(e) => {
+              e.preventDefault();
+              handleReviewSellerProduct(rejectTarget, "reject", rejectReason);
+            }}
+            className="space-y-3 text-xs"
+          >
+            <textarea
+              rows={3}
+              required
+              minLength={3}
+              maxLength={400}
+              value={rejectReason}
+              onChange={(e) => setRejectReason(e.target.value)}
+              placeholder="VD: Vui lòng bổ sung ảnh minh họa và ghi rõ điều kiện bảo hành..."
+              className="w-full rounded-xl border border-white/10 bg-[#09090B] px-3 py-2 text-[#FAFAFA] focus:border-rose-400 focus:outline-none"
+            />
+            <div className="flex justify-end gap-2">
+              <button
+                type="button"
+                disabled={isPending}
+                onClick={() => setRejectTarget(null)}
+                className="min-h-9 rounded-xl border border-white/10 px-4 py-2 text-slate-300"
+              >
+                Hủy
+              </button>
+              <button
+                type="submit"
+                disabled={isPending || rejectReason.trim().length < 3}
+                className="inline-flex min-h-9 items-center gap-1.5 rounded-xl bg-rose-600 px-4 py-2 font-semibold text-white hover:bg-rose-500 disabled:opacity-50"
+              >
+                <XCircle className="h-4 w-4" />
+                <span>{isPending ? "Đang gửi..." : "Xác nhận từ chối"}</span>
+              </button>
+            </div>
+          </form>
+        )}
       </AdminDialog>
     </div>
   );

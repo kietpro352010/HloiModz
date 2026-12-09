@@ -2,11 +2,13 @@ import {
   AlertTriangle,
   ArrowRight,
   CheckCircle2,
+  KeyRound,
   Package,
   Palette,
   Settings,
   ShieldCheck,
   ShoppingBag,
+  Store,
   TicketPercent,
   TrendingUp,
   Users,
@@ -24,27 +26,60 @@ import {
 } from "@/components/admin/AdminQuickApprovalHub";
 import { AdminDailyAnnouncementCard } from "@/components/admin/AdminDailyAnnouncementCard";
 import {
+  AdminSystemStatsPanel,
+  type AdminSystemStatsData,
+} from "@/components/admin/AdminSystemStatsPanel";
+import {
   AdminSellerPayoutsCard,
   type AdminSellerPayoutRow,
 } from "@/components/admin/AdminSellerPayoutsCard";
+import {
+  AdminSellerProductApprovalsCard,
+  type PendingSellerProductItem,
+} from "@/components/admin/AdminSellerProductApprovalsCard";
+import type {
+  OrderStatusChartPoint,
+  TopProductChartPoint,
+} from "@/components/admin/DashboardBreakdownCharts";
+import { DashboardBreakdownChartsLoader } from "@/components/admin/DashboardBreakdownChartsLoader";
 import type { DailyRevenuePoint } from "@/components/admin/RevenueChart";
 import { RevenueChartLoader } from "@/components/admin/RevenueChartLoader";
 import { AnimatedMetricValue } from "@/components/motion/MotionPrimitives";
 import { ErrorState } from "@/components/shared/ErrorState";
 import { PageSectionSkeleton } from "@/components/shared/PageSectionSkeleton";
+import {
+  getMaskedBankWebhookStatus,
+  getMaskedZaloPayStatus,
+} from "@/lib/admin/audit";
 import { getCachedAdminPendingCounts } from "@/lib/admin/pending-counts";
+import {
+  classifyProductStockHealth,
+  computeProductCatalogSummary,
+  computeProductMargin,
+  type ProductStockHealth,
+} from "@/lib/admin/product-analytics";
 import { evaluateStaffAccess, getAdminPageAccessOrRedirect } from "@/lib/auth/guards";
 import {
+  getProductSellerApproval,
   getProductSellerInfo,
+  isDeletedTombstoneProfile,
   isProductOwnedBySeller,
   isSellerProfile,
   parseOrderSellerSettlement,
 } from "@/lib/auth/roles";
+import { isTurnstileConfigured } from "@/lib/auth/turnstile";
 import { formatAccountHandle } from "@/lib/auth/username";
+import { getCachedPrivateAlertSettings } from "@/lib/notifications/admin-alerts";
 import { getSiteSettings } from "@/lib/settings/site-settings";
 import { tryCreateAdminClient } from "@/lib/supabase/admin";
 import { tryCreateClient } from "@/lib/supabase/server";
 import type { Database } from "@/lib/supabase/types";
+import { parseServiceFields, parseVolumeTiers } from "@/lib/utils/credential-format";
+import {
+  getRemainingStockLimit,
+  isFixedAutoProduct,
+  resolveConfiguredProductSpecs,
+} from "@/lib/utils/product-media";
 import { parseProductSnapshot } from "@/lib/validation/order";
 import type { SupabaseClient } from "@supabase/supabase-js";
 
@@ -398,6 +433,443 @@ async function fetchDashboardSnapshot(
   };
 }
 
+interface LowStockAlertRow {
+  id: string;
+  name: string;
+  slug: string;
+  health: Extract<ProductStockHealth, "out_of_stock" | "low_stock">;
+  remaining: number;
+  threshold: number;
+  isKeyPool: boolean;
+  sellerHandle: string | null;
+  isActive: boolean;
+}
+
+interface ProductProfitBreakdownRow {
+  id: string;
+  name: string;
+  slug: string;
+  sellerHandle: string | null;
+  units: number;
+  revenue: number;
+  cost: number;
+  profit: number;
+  marginPercent: number | null;
+  stockHealth: ProductStockHealth;
+  remainingStock: number | null;
+  isKeyPool: boolean;
+}
+
+async function fetchAdminAnalytics30d(
+  analyticsDb: SupabaseClient<Database>,
+  isOwnerAdmin: boolean,
+  includeCatalogHealth: boolean
+): Promise<{
+  series30d: DailyRevenuePoint[] | null;
+  topProducts: TopProductChartPoint[];
+  shopRevenue: number;
+  shopOrdersCount: number;
+  sellerRevenue: number;
+  sellerOrdersCount: number;
+  topProductProfitRows: ProductProfitBreakdownRow[];
+  lowStockAlerts: LowStockAlertRow[];
+  sellerProductIds: string[];
+}> {
+  const nowMs = Date.now();
+  const firstDayKey = getVnDateKey(new Date(nowMs - 29 * 24 * 60 * 60 * 1000));
+  const thirtyDaysAgoIso = new Date(`${firstDayKey}T00:00:00+07:00`).toISOString();
+
+  const [orders30Res, deposits30Res, catalogRes] = await Promise.all([
+    analyticsDb
+      .from("orders")
+      .select(
+        "id, product_id, quantity, total_amount, status, created_at, approved_at, product_snapshot"
+      )
+      .eq("status", "completed")
+      .gte("created_at", thirtyDaysAgoIso)
+      .order("created_at", { ascending: false })
+      .limit(500),
+    isOwnerAdmin
+      ? analyticsDb
+          .from("deposits")
+          .select("amount, paid_at, created_at")
+          .eq("status", "paid")
+          .gte("created_at", thirtyDaysAgoIso)
+          .limit(500)
+      : Promise.resolve({ data: [] }),
+    isOwnerAdmin || includeCatalogHealth
+      ? analyticsDb
+          .from("products_public")
+          .select(
+            "id, name, slug, price, product_mode, available_keys, stock_limit, low_stock_threshold, sold_count, is_visible, is_on_sale, product_specs"
+          )
+          .order("sold_count", { ascending: false })
+      : Promise.resolve({ data: [] }),
+  ]);
+
+  const completedOrders = orders30Res.data ?? [];
+  const orderIds = completedOrders.map((o) => o.id);
+
+  const [orderCostsRes, privateCostsRes] = isOwnerAdmin
+    ? await Promise.all([
+        orderIds.length > 0
+          ? analyticsDb
+              .from("order_costs")
+              .select("order_id, total_cost")
+              .in("order_id", orderIds)
+          : Promise.resolve({ data: [] }),
+        analyticsDb.from("products").select("id, cost_price"),
+      ])
+    : [{ data: [] }, { data: [] }];
+
+  const orderCostMap = new Map(
+    (orderCostsRes.data ?? []).map((c) => [c.order_id, toSafeInt(c.total_cost)])
+  );
+  const productUnitCostMap = new Map(
+    (privateCostsRes.data ?? []).map((p) => [p.id, toSafeInt(p.cost_price)])
+  );
+  const catalogRows = catalogRes.data ?? [];
+  const catalogMap = new Map(catalogRows.map((p) => [p.id, p]));
+
+  const buckets = new Map<string, DailyRevenuePoint>();
+  for (let offset = 29; offset >= 0; offset -= 1) {
+    const dayDate = new Date(nowMs - offset * 24 * 60 * 60 * 1000);
+    const dateKey = getVnDateKey(dayDate);
+    const [, mm = "01", dd = "01"] = dateKey.split("-");
+    buckets.set(dateKey, {
+      dateKey,
+      label: `${dd}/${mm}`,
+      revenue: 0,
+      deposits: 0,
+    });
+  }
+
+  let shopRevenue = 0;
+  let shopOrdersCount = 0;
+  let sellerRevenue = 0;
+  let sellerOrdersCount = 0;
+
+  const prodRevMap = new Map<
+    string,
+    {
+      id: string;
+      name: string;
+      slug: string;
+      sellerHandle: string | null;
+      revenue: number;
+      cost: number;
+      units: number;
+    }
+  >();
+
+  for (const ord of completedOrders) {
+    const key = getVnDateKey(new Date(ord.approved_at || ord.created_at));
+    const b = buckets.get(key);
+    if (b) b.revenue += ord.total_amount;
+
+    const prod = catalogMap.get(ord.product_id);
+    const prodSeller = getProductSellerInfo(prod?.product_specs);
+    const settlement = parseOrderSellerSettlement(ord.product_snapshot);
+    const sellerId = settlement?.seller_id ?? prodSeller.sellerId;
+    const sellerHandle =
+      settlement?.seller_handle ?? prodSeller.sellerHandle ?? (sellerId ? "seller" : null);
+
+    if (sellerId) {
+      sellerRevenue += ord.total_amount;
+      sellerOrdersCount += 1;
+    } else {
+      shopRevenue += ord.total_amount;
+      shopOrdersCount += 1;
+    }
+
+    const snap = parseProductSnapshot(ord.product_snapshot);
+    const resolvedCost =
+      orderCostMap.get(ord.id) ??
+      (productUnitCostMap.get(ord.product_id) ?? 0) * ord.quantity;
+
+    const existing = prodRevMap.get(ord.product_id) ?? {
+      id: ord.product_id,
+      name: prod?.name ?? snap.name ?? "Sản phẩm",
+      slug: prod?.slug ?? "",
+      sellerHandle,
+      revenue: 0,
+      cost: 0,
+      units: 0,
+    };
+    existing.revenue += ord.total_amount;
+    existing.cost += resolvedCost;
+    existing.units += ord.quantity;
+    if (!existing.sellerHandle && sellerHandle) {
+      existing.sellerHandle = sellerHandle;
+    }
+    prodRevMap.set(ord.product_id, existing);
+  }
+
+  for (const dep of deposits30Res.data ?? []) {
+    const key = getVnDateKey(new Date(dep.paid_at || dep.created_at));
+    const b = buckets.get(key);
+    if (b) b.deposits += dep.amount;
+  }
+
+  const sortedByRevenue = Array.from(prodRevMap.values()).sort(
+    (a, b) => b.revenue - a.revenue
+  );
+
+  const topProducts = sortedByRevenue.slice(0, 6).map((item) => ({
+    name: item.name,
+    revenue: item.revenue,
+    units: item.units,
+  }));
+
+  const topProductProfitRows: ProductProfitBreakdownRow[] = isOwnerAdmin
+    ? sortedByRevenue.slice(0, 8).map((item) => {
+        const prod = catalogMap.get(item.id);
+        const stock = prod
+          ? classifyProductStockHealth(prod)
+          : {
+              health: "unlimited" as ProductStockHealth,
+              remaining: null,
+              threshold: 0,
+              isKeyPool: false,
+              label: "—",
+            };
+        const { profit, marginPercent } = computeProductMargin(
+          item.revenue,
+          item.cost
+        );
+        return {
+          id: item.id,
+          name: item.name,
+          slug: item.slug,
+          sellerHandle: item.sellerHandle,
+          units: item.units,
+          revenue: item.revenue,
+          cost: item.cost,
+          profit,
+          marginPercent,
+          stockHealth: stock.health,
+          remainingStock: stock.remaining,
+          isKeyPool: stock.isKeyPool,
+        };
+      })
+    : [];
+
+  const lowStockAlerts: LowStockAlertRow[] = [];
+  if (isOwnerAdmin || includeCatalogHealth) {
+    for (const prod of catalogRows) {
+      const approval = getProductSellerApproval(prod);
+      if (approval.isSellerProduct && approval.status === "rejected") {
+        continue;
+      }
+      const stock = classifyProductStockHealth(prod);
+      if (stock.health !== "out_of_stock" && stock.health !== "low_stock") {
+        continue;
+      }
+      const seller = getProductSellerInfo(prod.product_specs);
+      lowStockAlerts.push({
+        id: prod.id,
+        name: prod.name,
+        slug: prod.slug,
+        health: stock.health,
+        remaining: stock.remaining ?? 0,
+        threshold: stock.threshold,
+        isKeyPool: stock.isKeyPool,
+        sellerHandle: seller.sellerHandle,
+        isActive: Boolean(prod.is_visible && prod.is_on_sale),
+      });
+    }
+    lowStockAlerts.sort((a, b) => {
+      if (a.health !== b.health) {
+        return a.health === "out_of_stock" ? -1 : 1;
+      }
+      return a.remaining - b.remaining;
+    });
+  }
+
+  const sellerProductIds: string[] = [];
+  for (const p of catalogRows) {
+    if (getProductSellerInfo(p.product_specs).sellerId) {
+      sellerProductIds.push(p.id);
+    }
+  }
+
+  return {
+    series30d: isOwnerAdmin ? Array.from(buckets.values()) : null,
+    topProducts,
+    shopRevenue,
+    shopOrdersCount,
+    sellerRevenue,
+    sellerOrdersCount,
+    topProductProfitRows,
+    lowStockAlerts: lowStockAlerts.slice(0, 12),
+    sellerProductIds,
+  };
+}
+
+const TELEMETRY_PAGE_SIZE = 1000;
+const TELEMETRY_MAX_PAGES = 10;
+
+async function fetchAdminSystemTelemetry(
+  adminDb: SupabaseClient<Database>,
+  input: {
+    totalRevenue: number;
+    totalCost: number;
+    netProfit: number;
+    completedOrdersCount: number;
+    pendingApprovalOrdersCount: number;
+    inProgressOrdersCount: number;
+    refundedOrdersCount: number;
+    totalDepositsPaid: number;
+    registeredUsersCount: number;
+    bannedUsersCount: number;
+    openTicketsCount: number;
+    walletDiscrepancyCount: number;
+    shopRevenue: number;
+    shopOrdersCount: number;
+    sellerRevenue: number;
+    sellerOrdersCount: number;
+  }
+): Promise<AdminSystemStatsData> {
+  const aggregatePositiveBalances = async () => {
+    let realTotal = 0;
+    let bonusTotal = 0;
+    for (let page = 0; page < TELEMETRY_MAX_PAGES; page += 1) {
+      const from = page * TELEMETRY_PAGE_SIZE;
+      const to = from + TELEMETRY_PAGE_SIZE - 1;
+      const { data } = await adminDb
+        .from("profiles")
+        .select("balance, bonus_balance")
+        .or("balance.gt.0,bonus_balance.gt.0")
+        .range(from, to);
+      const rows = data ?? [];
+      for (const row of rows) {
+        realTotal += toSafeInt(row.balance);
+        bonusTotal += toSafeInt(row.bonus_balance);
+      }
+      if (rows.length < TELEMETRY_PAGE_SIZE) break;
+    }
+    return { realTotal, bonusTotal };
+  };
+
+  const aggregateWithdrawals = async () => {
+    let completedTotal = 0;
+    let pendingTotal = 0;
+    for (let page = 0; page < TELEMETRY_MAX_PAGES; page += 1) {
+      const from = page * TELEMETRY_PAGE_SIZE;
+      const to = from + TELEMETRY_PAGE_SIZE - 1;
+      const { data } = await adminDb
+        .from("withdrawal_requests")
+        .select("amount, status")
+        .in("status", ["completed", "pending"])
+        .range(from, to);
+      const rows = data ?? [];
+      for (const req of rows) {
+        if (req.status === "completed") {
+          completedTotal += toSafeInt(req.amount);
+        } else if (req.status === "pending") {
+          pendingTotal += toSafeInt(req.amount);
+        }
+      }
+      if (rows.length < TELEMETRY_PAGE_SIZE) break;
+    }
+    return { completedTotal, pendingTotal };
+  };
+
+  const [staffRes, walletBalances, withdrawalTotals, alertSettings] =
+    await Promise.all([
+      adminDb
+        .from("profiles")
+        .select("role, staff_permissions, is_banned, username, email")
+        .eq("role", "staff")
+        .limit(TELEMETRY_PAGE_SIZE),
+      aggregatePositiveBalances(),
+      aggregateWithdrawals(),
+      getCachedPrivateAlertSettings(),
+    ]);
+
+  let activeSellersCount = 0;
+  let staffCount = 0;
+  for (const prof of staffRes.data ?? []) {
+    if (isDeletedTombstoneProfile(prof) || prof.is_banned) continue;
+    if (isSellerProfile(prof)) {
+      activeSellersCount += 1;
+    } else {
+      staffCount += 1;
+    }
+  }
+
+  const mem = process.memoryUsage();
+  const heapUsedMb = Math.max(1, Math.round(mem.heapUsed / (1024 * 1024)));
+  const rssMb = Math.max(1, Math.round(mem.rss / (1024 * 1024)));
+  const uptimeSeconds = process.uptime();
+
+  const bankStatus = getMaskedBankWebhookStatus();
+  const zaloStatus = getMaskedZaloPayStatus();
+  const margin = computeProductMargin(input.totalRevenue, input.totalCost);
+  const terminalOrders = input.completedOrdersCount + input.refundedOrdersCount;
+  const orderCompletionRate =
+    terminalOrders > 0
+      ? Math.round((input.completedOrdersCount / terminalOrders) * 1000) / 10
+      : null;
+  const grossRevenueOrderCount =
+    input.completedOrdersCount +
+    input.pendingApprovalOrdersCount +
+    input.inProgressOrdersCount;
+  const averageOrderValue =
+    grossRevenueOrderCount > 0
+      ? Math.round(input.totalRevenue / grossRevenueOrderCount)
+      : 0;
+
+  return {
+    totalRevenue: input.totalRevenue,
+    totalCost: input.totalCost,
+    netProfit: input.netProfit,
+    grossMarginPercent: margin.marginPercent,
+    averageOrderValue,
+    orderCompletionRate,
+    completedOrdersCount: input.completedOrdersCount,
+    refundedOrdersCount: input.refundedOrdersCount,
+    totalMemberRealBalance: walletBalances.realTotal,
+    totalMemberBonusBalance: walletBalances.bonusTotal,
+    totalDepositsPaid: input.totalDepositsPaid,
+    totalWithdrawnCompleted: withdrawalTotals.completedTotal,
+    pendingWithdrawalAmount: withdrawalTotals.pendingTotal,
+    netCashFlow: input.totalDepositsPaid - withdrawalTotals.completedTotal,
+    shopRevenue: input.shopRevenue,
+    shopOrdersCount: input.shopOrdersCount,
+    sellerRevenue: input.sellerRevenue,
+    sellerOrdersCount: input.sellerOrdersCount,
+    totalUsers: input.registeredUsersCount,
+    activeSellersCount,
+    staffCount,
+    bannedUsersCount: input.bannedUsersCount,
+    openTicketsCount: input.openTicketsCount,
+    walletDiscrepancyCount: input.walletDiscrepancyCount,
+    heapUsedMb,
+    rssMb,
+    memoryBudgetMb: 384,
+    uptimeSeconds,
+    bankWebhookConfigured: bankStatus.configured,
+    bankWebhookProvider: bankStatus.providerSource,
+    zaloPayConfigured: zaloStatus.configured,
+    zaloPayEnvironment: zaloStatus.environment,
+    turnstileConfigured: isTurnstileConfigured(),
+    telegramAlertEnabled: Boolean(
+      alertSettings?.telegram_enabled &&
+        alertSettings.telegram_bot_token.trim() &&
+        alertSettings.telegram_chat_id.trim()
+    ),
+    discordAlertEnabled: Boolean(
+      alertSettings?.discord_enabled &&
+        alertSettings.discord_webhook_url.trim()
+    ),
+    redisConfigured: Boolean(
+      process.env.UPSTASH_REDIS_REST_URL &&
+        process.env.UPSTASH_REDIS_REST_TOKEN
+    ),
+  };
+}
+
 async function AdminDashboardContent({
   searchParamsPromise,
 }: {
@@ -461,19 +933,9 @@ async function AdminDashboardContent({
             { count: 0, error: null },
           ];
 
-    const activeSellingCount = sellerProducts.filter(
-      (p) => p.is_visible && p.is_on_sale
-    ).length;
-    const lowOrEmptyCount = sellerProducts.filter((p) => {
-      if (p.product_mode === "paid_auto") {
-        return p.available_keys <= (p.low_stock_threshold ?? 3);
-      }
-      return (
-        p.stock_limit !== null &&
-        p.stock_limit !== undefined &&
-        p.stock_limit <= (p.low_stock_threshold ?? 3)
-      );
-    }).length;
+    const sellerCatalogSummary = computeProductCatalogSummary(sellerProducts);
+    const activeSellingCount = sellerCatalogSummary.active;
+    const lowOrEmptyCount = sellerCatalogSummary.stockAlertCount;
     const pendingManualCount = !pendingManualCountRes.error
       ? (pendingManualCountRes.count ?? 0)
       : 0;
@@ -680,7 +1142,8 @@ async function AdminDashboardContent({
   const approveDepositParam = readDashParam(rawParams, "approveDeposit");
   const deliverOrderParam = readDashParam(rawParams, "deliverOrder");
 
-  const [snapshot, siteSettings, sellerPayoutQueues] = await Promise.all([
+  const [snapshot, siteSettings, pendingSellerProducts, analytics30d] =
+    await Promise.all([
     fetchDashboardSnapshot(
       supabase,
       {
@@ -694,8 +1157,94 @@ async function AdminDashboardContent({
       }
     ),
     getSiteSettings(),
-    isOwnerAdmin
-      ? (async (): Promise<{
+    canProducts
+      ? (async (): Promise<PendingSellerProductItem[]> => {
+          const prodDb = tryCreateAdminClient() ?? supabase;
+          const [prodsRes, catsRes] = await Promise.all([
+            prodDb
+              .from("products_public")
+              .select("*")
+              .contains("product_specs", { seller_approval_status: "pending" })
+              .order("created_at", { ascending: false })
+              .limit(40),
+            prodDb.from("categories").select("id, name"),
+          ]);
+          const catMap = new Map(
+            (catsRes.data ?? []).map((c) => [c.id, c.name])
+          );
+          const pendingList: PendingSellerProductItem[] = [];
+          for (const prod of prodsRes.data ?? []) {
+            const approval = getProductSellerApproval(prod);
+            if (!approval.isSellerProduct || approval.status !== "pending") {
+              continue;
+            }
+            const sellerInfo = getProductSellerInfo(prod.product_specs);
+            const galleryUrls = Array.isArray(prod.gallery_urls)
+              ? prod.gallery_urls.filter((u): u is string => typeof u === "string")
+              : [];
+            pendingList.push({
+              id: prod.id,
+              name: prod.name,
+              slug: prod.slug,
+              price: prod.price,
+              productMode: prod.product_mode ?? "paid_auto",
+              isFixedAuto: isFixedAutoProduct(prod),
+              sellerHandle: sellerInfo.sellerHandle ?? "seller",
+              submittedAt: approval.submittedAt ?? prod.created_at,
+              preview: {
+                name: prod.name,
+                slug: prod.slug,
+                categoryName: prod.category_id
+                  ? catMap.get(prod.category_id) ?? null
+                  : null,
+                shortDescription: prod.short_description,
+                description: prod.description,
+                productMode: prod.product_mode ?? "paid_auto",
+                isFixedAuto: isFixedAutoProduct(prod),
+                price: prod.price,
+                originalPrice: prod.original_price,
+                flashSalePrice: prod.flash_sale_price,
+                flashSaleEndsAt: prod.flash_sale_ends_at,
+                badgeText: prod.badge_text,
+                thumbnailUrl: prod.thumbnail_url,
+                galleryUrls,
+                availableKeys: prod.available_keys,
+                stockLimit: getRemainingStockLimit(prod),
+                operationalStatus: prod.operational_status,
+                slaLabel: prod.sla_label,
+                customSpecs: resolveConfiguredProductSpecs(prod),
+                volumeTiers: parseVolumeTiers(prod.volume_tiers),
+                serviceFields: parseServiceFields(prod.service_fields),
+                sellerHandle: sellerInfo.sellerHandle ?? "seller",
+                approvalStatus: "pending",
+              },
+            });
+          }
+          return pendingList.slice(0, 20);
+        })()
+      : Promise.resolve([]),
+    isOwnerAdmin || canOrders || canProducts || canKeys
+      ? fetchAdminAnalytics30d(
+          tryCreateAdminClient() ?? supabase,
+          isOwnerAdmin,
+          canProducts || canKeys
+        )
+      : Promise.resolve({
+          series30d: null,
+          topProducts: [],
+          shopRevenue: 0,
+          shopOrdersCount: 0,
+          sellerRevenue: 0,
+          sellerOrdersCount: 0,
+          topProductProfitRows: [],
+          lowStockAlerts: [],
+          sellerProductIds: [],
+        }),
+  ]);
+
+  const sellerPayoutQueues =
+    isOwnerAdmin && analytics30d.sellerProductIds.length > 0
+      ? await (async (): Promise<{
           pendingRows: AdminSellerPayoutRow[];
           settledRows: AdminSellerPayoutRow[];
         }> => {
@@ -706,8 +1255,9 @@ async function AdminDashboardContent({
               "id, order_code, user_id, product_id, quantity, total_amount, fulfillment_mode, approved_at, created_at, product_snapshot"
             )
             .eq("status", "completed")
+            .in("product_id", analytics30d.sellerProductIds)
             .order("approved_at", { ascending: false, nullsFirst: false })
-            .limit(80);
+            .limit(200);
 
           const ordersList = completedRows ?? [];
           if (ordersList.length === 0) {
@@ -781,8 +1331,7 @@ async function AdminDashboardContent({
             settledRows: settledRows.slice(0, 10),
           };
         })()
-      : Promise.resolve({ pendingRows: [], settledRows: [] }),
-  ]);
+      : { pendingRows: [], settledRows: [] };
 
   const {
     discrepancies,
@@ -793,8 +1342,11 @@ async function AdminDashboardContent({
     pendingDeposits,
     openTickets,
     totalRevenue,
+    totalCost,
     netProfit,
     completedOrdersCount,
+    pendingApprovalOrdersCount,
+    inProgressOrdersCount,
     refundedOrdersCount,
     totalDepositsPaid,
     pendingDepositsCount,
@@ -807,6 +1359,35 @@ async function AdminDashboardContent({
     bannedUsersCount,
     series,
   } = snapshot;
+
+  const systemStats = isOwnerAdmin
+    ? await fetchAdminSystemTelemetry(tryCreateAdminClient() ?? supabase, {
+        totalRevenue,
+        totalCost,
+        netProfit,
+        completedOrdersCount,
+        pendingApprovalOrdersCount,
+        inProgressOrdersCount,
+        refundedOrdersCount,
+        totalDepositsPaid,
+        registeredUsersCount,
+        bannedUsersCount,
+        openTicketsCount,
+        walletDiscrepancyCount: discrepancies.length,
+        shopRevenue: analytics30d.shopRevenue,
+        shopOrdersCount: analytics30d.shopOrdersCount,
+        sellerRevenue: analytics30d.sellerRevenue,
+        sellerOrdersCount: analytics30d.sellerOrdersCount,
+      })
+    : null;
+
+  const chartSeries = analytics30d.series30d ?? series;
+  const orderStatusBreakdown: OrderStatusChartPoint[] = [
+    { name: "Hoàn tất", count: completedOrdersCount, color: "#10B981" },
+    { name: "Đang xử lý", count: inProgressOrdersCount, color: "#06B6D4" },
+    { name: "Chờ tiếp nhận", count: pendingApprovalOrdersCount, color: "#F59E0B" },
+    { name: "Đã hoàn tiền", count: refundedOrdersCount, color: "#F43F5E" },
+  ];
 
   const shortcutItems = [
     {
@@ -843,6 +1424,13 @@ async function AdminDashboardContent({
       icon: Users,
       iconClass: "text-sky-400",
       allowed: canUsers,
+    },
+    {
+      href: "/admin/sellers",
+      label: "Quản lý Đối tác (Seller)",
+      icon: Store,
+      iconClass: "text-indigo-300",
+      allowed: canProducts || canOrders || canUsers,
     },
     {
       href: "/admin/appearance",
@@ -1078,6 +1666,12 @@ async function AdminDashboardContent({
         }}
       />
 
+      {canProducts && (
+        <AdminSellerProductApprovalsCard
+          pendingProducts={pendingSellerProducts}
+        />
+      )}
+
       {isOwnerAdmin && (
         <AdminSellerPayoutsCard
           pendingRows={sellerPayoutQueues.pendingRows}
@@ -1099,7 +1693,7 @@ async function AdminDashboardContent({
             <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
               <div>
                 <h2 className="text-base font-bold text-[var(--text-primary)]">
-                  Doanh thu &amp; Nạp ví 14 ngày gần nhất
+                  Biểu đồ Doanh thu &amp; Nạp ví (7 / 14 / 30 ngày)
                 </h2>
                 <p className="text-xs text-zinc-400">
                   Thống kê theo múi giờ Việt Nam (UTC+7), đơn vị VND.
@@ -1117,7 +1711,7 @@ async function AdminDashboardContent({
               </div>
             </div>
 
-            <RevenueChartLoader data={series} />
+            <RevenueChartLoader data={chartSeries} />
           </section>
         )}
 
@@ -1162,6 +1756,237 @@ async function AdminDashboardContent({
           </section>
         )}
       </div>
+
+      {/* 4. Breakdown Analytics Charts (Order Status Donut + Top Revenue Products) */}
+      {(isOwnerAdmin || canOrders) && (
+        <DashboardBreakdownChartsLoader
+          statusBreakdown={orderStatusBreakdown}
+          topProducts={analytics30d.topProducts}
+          statusTitle="Tỷ lệ trạng thái đơn hàng toàn hệ thống"
+          topProductsTitle="Top sản phẩm doanh thu cao (30 ngày)"
+        />
+      )}
+
+      {/* 5. Owner Admin Only: System Telemetry, Custody, Channel Split & Infrastructure */}
+      {isOwnerAdmin && systemStats && <AdminSystemStatsPanel data={systemStats} />}
+
+      {/* 6. Low-Stock & Out-of-Stock Actionable Product Alerts */}
+      {(isOwnerAdmin || canProducts || canKeys) &&
+        analytics30d.lowStockAlerts.length > 0 && (
+          <section
+            aria-label="Cảnh báo tồn kho sản phẩm"
+            className="vault-card space-y-3 rounded-2xl p-5"
+          >
+            <div className="flex flex-wrap items-center justify-between gap-2 border-b border-white/[0.08] pb-3">
+              <div>
+                <h2 className="text-sm font-bold text-[#FAFAFA]">
+                  Cảnh báo kho hàng cần nhập ({analytics30d.lowStockAlerts.length})
+                </h2>
+                <p className="text-[11px] text-zinc-400">
+                  Sản phẩm thương mại đang hết hàng hoặc chạm ngưỡng sắp hết — thao tác nạp kho trực tiếp.
+                </p>
+              </div>
+              <Link
+                href="/admin/products?mode=stock_alert"
+                className="text-xs font-medium text-[#c084fc] hover:underline"
+              >
+                Lọc toàn bộ kho yếu →
+              </Link>
+            </div>
+
+            <div className="overflow-x-auto">
+              <table className="w-full border-collapse text-left text-xs">
+                <thead>
+                  <tr className="border-b border-white/10 uppercase text-zinc-400">
+                    <th scope="col" className="py-2 pr-4 font-medium">
+                      Sản phẩm
+                    </th>
+                    <th scope="col" className="py-2 pr-4 font-medium">
+                      Chủ sở hữu
+                    </th>
+                    <th scope="col" className="py-2 pr-4 font-medium">
+                      Tình trạng kho
+                    </th>
+                    <th scope="col" className="py-2 pr-4 font-medium">
+                      Còn lại
+                    </th>
+                    <th scope="col" className="py-2 text-right font-medium">
+                      Thao tác
+                    </th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-white/5">
+                  {analytics30d.lowStockAlerts.map((item) => (
+                    <tr key={item.id} className="text-zinc-200">
+                      <td className="py-2.5 pr-4">
+                        <p className="font-medium text-white">{item.name}</p>
+                        <p className="font-mono text-[10px] text-zinc-400">
+                          /{item.slug}
+                          {!item.isActive ? " · Đang tạm ẩn" : ""}
+                        </p>
+                      </td>
+                      <td className="py-2.5 pr-4">
+                        {item.sellerHandle ? (
+                          <span className="inline-flex rounded-full border border-cyan-500/35 bg-cyan-500/15 px-2 py-0.5 font-mono text-[10px] text-cyan-200">
+                            @{item.sellerHandle}
+                          </span>
+                        ) : (
+                          <span className="inline-flex rounded-full border border-violet-500/35 bg-violet-500/15 px-2 py-0.5 text-[10px] text-violet-200">
+                            Shop
+                          </span>
+                        )}
+                      </td>
+                      <td className="py-2.5 pr-4">
+                        <span
+                          className={`inline-flex rounded-full border px-2 py-0.5 text-[10px] font-medium ${
+                            item.health === "out_of_stock"
+                              ? "border-rose-500/35 bg-rose-500/15 text-rose-200"
+                              : "border-amber-500/35 bg-amber-500/15 text-amber-200"
+                          }`}
+                        >
+                          {item.health === "out_of_stock" ? "Hết hàng" : "Sắp hết"}
+                        </span>
+                      </td>
+                      <td className="py-2.5 pr-4 font-mono tabular-nums">
+                        {item.remaining} {item.isKeyPool ? "key" : "suất"}
+                        <span className="ml-1 text-[10px] text-zinc-400">
+                          (ngưỡng ≤{item.threshold})
+                        </span>
+                      </td>
+                      <td className="py-2.5 text-right">
+                        {item.isKeyPool && canKeys ? (
+                          <Link
+                            href={`/admin/products?tab=keys&productId=${encodeURIComponent(item.id)}`}
+                            className="inline-flex items-center gap-1 rounded-lg border border-emerald-500/35 bg-emerald-500/15 px-2.5 py-1 font-medium text-emerald-200 hover:bg-emerald-500/25"
+                          >
+                            <KeyRound className="h-3 w-3" />
+                            <span>Nạp kho</span>
+                          </Link>
+                        ) : (
+                          <Link
+                            href={`/admin/products?q=${encodeURIComponent(item.slug)}`}
+                            className="inline-flex items-center gap-1 rounded-lg border border-white/10 bg-[#09090B] px-2.5 py-1 font-medium text-zinc-200 hover:border-white/25"
+                          >
+                            <span>Cập nhật</span>
+                          </Link>
+                        )}
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </section>
+        )}
+
+      {/* 7. Owner Admin Only: 30-Day Product Revenue, COGS & Gross Margin Breakdown */}
+      {isOwnerAdmin && analytics30d.topProductProfitRows.length > 0 && (
+        <section
+          aria-label="Hiệu suất và biên lợi nhuận sản phẩm 30 ngày"
+          className="vault-card space-y-3 rounded-2xl p-5"
+        >
+          <div className="flex flex-wrap items-center justify-between gap-2 border-b border-white/[0.08] pb-3">
+            <div>
+              <h2 className="text-sm font-bold text-[#FAFAFA]">
+                Hiệu suất &amp; Biên lợi nhuận Sản phẩm (30 ngày)
+              </h2>
+              <p className="text-[11px] text-zinc-400">
+                Tổng hợp doanh thu, giá vốn ghi nhận (COGS), lợi nhuận và tình trạng tồn kho theo từng sản phẩm.
+              </p>
+            </div>
+            <Link
+              href="/admin/products"
+              className="text-xs font-medium text-[#c084fc] hover:underline"
+            >
+              Quản lý toàn bộ SP →
+            </Link>
+          </div>
+
+          <div className="overflow-x-auto">
+            <table className="w-full border-collapse text-left text-xs">
+              <thead>
+                <tr className="border-b border-white/10 uppercase text-zinc-400">
+                  <th scope="col" className="py-2 pr-4 font-medium">
+                    Sản phẩm
+                  </th>
+                  <th scope="col" className="py-2 pr-4 font-medium">
+                    Tồn kho
+                  </th>
+                  <th scope="col" className="py-2 pr-4 font-medium">
+                    Đã bán
+                  </th>
+                  <th scope="col" className="py-2 pr-4 font-medium">
+                    Doanh thu
+                  </th>
+                  <th scope="col" className="py-2 pr-4 font-medium">
+                    Giá vốn
+                  </th>
+                  <th scope="col" className="py-2 pr-4 font-medium">
+                    Lợi nhuận
+                  </th>
+                  <th scope="col" className="py-2 text-right font-medium">
+                    Biên LN
+                  </th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-white/5">
+                {analytics30d.topProductProfitRows.map((row) => (
+                  <tr key={row.id} className="text-zinc-200">
+                    <td className="py-2.5 pr-4">
+                      <div className="flex flex-wrap items-center gap-1.5">
+                        <span className="font-medium text-white">{row.name}</span>
+                        {row.sellerHandle ? (
+                          <span className="inline-flex rounded-full border border-cyan-500/35 bg-cyan-500/15 px-2 py-0.5 font-mono text-[10px] text-cyan-200">
+                            @{row.sellerHandle}
+                          </span>
+                        ) : (
+                          <span className="inline-flex rounded-full border border-violet-500/35 bg-violet-500/15 px-2 py-0.5 text-[10px] text-violet-200">
+                            Shop
+                          </span>
+                        )}
+                      </div>
+                    </td>
+                    <td className="py-2.5 pr-4 font-mono tabular-nums">
+                      <span
+                        className={
+                          row.stockHealth === "out_of_stock"
+                            ? "text-rose-300"
+                            : row.stockHealth === "low_stock"
+                              ? "text-amber-300"
+                              : "text-emerald-300"
+                        }
+                      >
+                        {row.remainingStock === null
+                          ? "Không GH"
+                          : `${row.remainingStock} ${row.isKeyPool ? "key" : "suất"}`}
+                      </span>
+                    </td>
+                    <td className="py-2.5 pr-4 font-mono tabular-nums">
+                      {row.units.toLocaleString("vi-VN")}
+                    </td>
+                    <td className="py-2.5 pr-4 font-mono text-[#c084fc] tabular-nums">
+                      {row.revenue.toLocaleString("vi-VN")} ₫
+                    </td>
+                    <td className="py-2.5 pr-4 font-mono text-zinc-400 tabular-nums">
+                      {row.cost.toLocaleString("vi-VN")} ₫
+                    </td>
+                    <td
+                      className={`py-2.5 pr-4 font-mono font-semibold tabular-nums ${
+                        row.profit >= 0 ? "text-emerald-300" : "text-rose-300"
+                      }`}
+                    >
+                      {row.profit.toLocaleString("vi-VN")} ₫
+                    </td>
+                    <td className="py-2.5 text-right font-mono tabular-nums">
+                      {row.marginPercent !== null ? `${row.marginPercent}%` : "—"}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </section>
+      )}
     </div>
   );
 }

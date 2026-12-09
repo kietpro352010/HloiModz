@@ -4,11 +4,73 @@ import {
   parseOrderSellerSettlement,
   type OrderSellerSettlement,
 } from "@/lib/auth/roles";
+import { formatAccountHandle } from "@/lib/auth/username";
 import { dispatchAdminAlert } from "@/lib/notifications/admin-alerts";
 import { tryCreateAdminClient } from "@/lib/supabase/admin";
 import type { Json } from "@/lib/supabase/types";
+import { parseServiceFields } from "@/lib/utils/credential-format";
+import { isSensitiveServiceField } from "@/lib/validation/service-inputs";
 
 type AdminDbClient = NonNullable<ReturnType<typeof tryCreateAdminClient>>;
+
+function formatServiceInputsNotificationSummary(
+  serviceInputs: unknown,
+  rawServiceFields?: unknown
+): string {
+  if (!serviceInputs || typeof serviceInputs !== "object" || Array.isArray(serviceInputs)) {
+    return "";
+  }
+  const sensitiveKeys = new Set<string>();
+  for (const field of parseServiceFields(rawServiceFields)) {
+    if (isSensitiveServiceField(field.id, field.label)) {
+      sensitiveKeys.add(field.id.trim().toLowerCase());
+      sensitiveKeys.add(field.label.trim().toLowerCase());
+    }
+  }
+  const parts: string[] = [];
+  for (const [key, rawVal] of Object.entries(
+    serviceInputs as Record<string, unknown>
+  )) {
+    if (typeof rawVal !== "string" || !rawVal.trim()) continue;
+    const isSensitive =
+      sensitiveKeys.has(key.trim().toLowerCase()) ||
+      isSensitiveServiceField(key, key);
+    const displayVal = isSensitive
+      ? "•••••••• (đã ẩn)"
+      : rawVal.trim().slice(0, 80);
+    parts.push(`${key}: ${displayVal}`);
+    if (parts.length >= 4) break;
+  }
+  return parts.join(" · ");
+}
+
+export async function notifySellerLowStock(
+  adminClient: AdminDbClient,
+  params: {
+    sellerId: string;
+    productId: string;
+    productName: string;
+    remaining: number;
+    threshold: number;
+    isKeyPool: boolean;
+  }
+): Promise<void> {
+  try {
+    const unitLabel = params.isKeyPool ? "key" : "suất";
+    const href = params.isKeyPool
+      ? `/seller/products?tab=keys&productId=${encodeURIComponent(params.productId)}`
+      : "/seller/products";
+    await adminClient.from("user_notifications").insert({
+      user_id: params.sellerId,
+      kind: "system",
+      title: `Cảnh báo sắp hết ${unitLabel}: ${params.productName}`,
+      body: `Còn ${params.remaining} ${unitLabel} (ngưỡng cảnh báo ≤ ${params.threshold}). Vui lòng nạp thêm kho để không gián đoạn đơn mới.`,
+      href,
+    });
+  } catch {
+    // Non-fatal low-stock Seller notification
+  }
+}
 
 export async function notifyAdminsSellerOrderCompleted(
   adminClient: AdminDbClient,
@@ -81,7 +143,7 @@ export async function processPostCheckoutSellerOrders(
     const { data: orders } = await adminClient
       .from("orders")
       .select(
-        "id, order_code, product_id, quantity, total_amount, status, fulfillment_mode, product_snapshot"
+        "id, order_code, user_id, product_id, quantity, total_amount, status, fulfillment_mode, service_inputs, customer_note, product_snapshot"
       )
       .in("id", uniqueOrderIds);
 
@@ -90,15 +152,30 @@ export async function processPostCheckoutSellerOrders(
     const productIds = Array.from(
       new Set(orders.map((o) => o.product_id).filter(Boolean))
     );
-    const { data: products } =
+    const buyerIds = Array.from(
+      new Set(orders.map((o) => o.user_id).filter(Boolean))
+    );
+    const [productsRes, buyersRes] = await Promise.all([
       productIds.length > 0
-        ? await adminClient
+        ? adminClient
             .from("products")
-            .select("id, name, product_specs")
+            .select("id, name, product_specs, service_fields")
             .in("id", productIds)
-        : { data: [] };
+        : Promise.resolve({ data: [] }),
+      buyerIds.length > 0
+        ? Promise.resolve(
+            adminClient
+              .from("profiles")
+              .select("id, username, email")
+              .in("id", buyerIds)
+          ).catch(() => ({ data: [] }))
+        : Promise.resolve({ data: [] }),
+    ]);
 
-    const productMap = new Map((products ?? []).map((p) => [p.id, p]));
+    const productMap = new Map((productsRes.data ?? []).map((p) => [p.id, p]));
+    const buyerHandleMap = new Map(
+      (buyersRes?.data ?? []).map((u) => [u.id, `@${formatAccountHandle(u)}`])
+    );
     const nowIso = new Date().toISOString();
 
     for (const order of orders) {
@@ -109,6 +186,7 @@ export async function processPostCheckoutSellerOrders(
 
       const sellerId = sellerInfo.sellerId;
       const sellerHandle = sellerInfo.sellerHandle ?? "seller";
+      const buyerLabel = buyerHandleMap.get(order.user_id) ?? "Khách hàng";
 
       if (order.status === "completed") {
         const existingSettlement = parseOrderSellerSettlement(
@@ -141,33 +219,60 @@ export async function processPostCheckoutSellerOrders(
               } as unknown as Json,
             })
             .eq("id", order.id);
-        }
 
-        await Promise.all([
-          adminClient.from("user_notifications").insert({
-            user_id: sellerId,
-            kind: "order",
-            title: `Đơn tự động ${order.order_code} đã bán`,
-            body: `${product.name} (×${order.quantity}) · ${order.total_amount.toLocaleString("vi-VN")} ₫ — Đã báo Admin chờ xác nhận cộng tiền.`,
-            href: `/seller/orders?q=${encodeURIComponent(order.order_code)}`,
-          }),
-          notifyAdminsSellerOrderCompleted(adminClient, {
-            orderId: order.id,
-            orderCode: order.order_code,
-            productName: product.name,
-            quantity: order.quantity,
-            totalAmount: order.total_amount,
-            sellerId,
-            sellerHandle,
-            fulfillmentMode: "auto",
-          }),
-        ]);
+          await Promise.all([
+            adminClient.from("user_notifications").insert({
+              user_id: sellerId,
+              kind: "order",
+              title: `Đơn tự động ${order.order_code} đã bán`,
+              body: `Khách ${buyerLabel} mua ${product.name} (×${order.quantity}) · ${order.total_amount.toLocaleString("vi-VN")} ₫ — Đã báo Admin chờ xác nhận cộng tiền.`,
+              href: `/seller/orders?q=${encodeURIComponent(order.order_code)}`,
+            }),
+            notifyAdminsSellerOrderCompleted(adminClient, {
+              orderId: order.id,
+              orderCode: order.order_code,
+              productName: product.name,
+              quantity: order.quantity,
+              totalAmount: order.total_amount,
+              sellerId,
+              sellerHandle,
+              fulfillmentMode: "auto",
+            }),
+          ]);
+        }
       } else if (order.status === "pending_approval") {
+        const snapInputs =
+          order.product_snapshot &&
+          typeof order.product_snapshot === "object" &&
+          !Array.isArray(order.product_snapshot)
+            ? (order.product_snapshot as Record<string, unknown>).service_inputs
+            : null;
+        const serviceSummary =
+          formatServiceInputsNotificationSummary(
+            order.service_inputs,
+            product.service_fields
+          ) ||
+          formatServiceInputsNotificationSummary(
+            snapInputs,
+            product.service_fields
+          );
+        const noteText =
+          typeof order.customer_note === "string" && order.customer_note.trim()
+            ? order.customer_note.trim().slice(0, 120)
+            : "";
+
+        const detailParts = [
+          `Khách ${buyerLabel} đặt ${product.name} (×${order.quantity}) · ${order.total_amount.toLocaleString("vi-VN")} ₫`,
+          ...(serviceSummary ? [`Thông tin: ${serviceSummary}`] : []),
+          ...(noteText ? [`Ghi chú: ${noteText}`] : []),
+          "Mở Kênh Seller để nhận & giao đơn cho khách.",
+        ];
+
         await adminClient.from("user_notifications").insert({
           user_id: sellerId,
           kind: "order",
           title: `Đơn thủ công mới: ${order.order_code}`,
-          body: `${product.name} (×${order.quantity}) · ${order.total_amount.toLocaleString("vi-VN")} ₫ — Vào Kênh Seller để nhận & giao đơn cho khách.`,
+          body: detailParts.join(" · "),
           href: `/seller/orders?q=${encodeURIComponent(order.order_code)}`,
         });
       }

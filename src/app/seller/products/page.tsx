@@ -10,6 +10,11 @@ import { ErrorState } from "@/components/shared/ErrorState";
 import { PageSectionSkeleton } from "@/components/shared/PageSectionSkeleton";
 import { getAdminPageAccessOrRedirect } from "@/lib/auth/guards";
 import {
+  classifyProductStockHealth,
+  computeProductCatalogSummary,
+} from "@/lib/admin/product-analytics";
+import {
+  getProductSellerApproval,
   getProductSellerInfo,
   isProductOwnedBySeller,
   isSellerProfile,
@@ -65,32 +70,49 @@ async function SellerProductsContent({
 
   const requestedTab = readParam(rawParams, "tab");
   const activeTab: ProductsAdminTab = requestedTab === "keys" ? "keys" : "products";
-  const searchQuery = readParam(rawParams, "q") || readParam(rawParams, "search");
+  const searchQuery = (readParam(rawParams, "q") || readParam(rawParams, "search")).slice(
+    0,
+    100
+  );
   const modeFilter = readParam(rawParams, "mode");
   const selectedProductId = readParam(rawParams, "productId");
-  const pageRaw = Number.parseInt(readParam(rawParams, "page") || "1", 10);
-  const currentPage = Number.isFinite(pageRaw) && pageRaw > 0 ? pageRaw : 1;
+  const rawSellerId = isOwnerAdmin ? readParam(rawParams, "sellerId") : "";
+  const validSellerId = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(
+    rawSellerId
+  )
+    ? rawSellerId
+    : "";
+  const scopedSellerId = isOwnerAdmin ? validSellerId || null : access.ctx.userId;
+  const pageParam = readParam(rawParams, "page") || "1";
+
+  let publicProductsQuery = db
+    .from("products_public")
+    .select("*")
+    .order("created_at", { ascending: false });
+  if (scopedSellerId) {
+    publicProductsQuery = publicProductsQuery.contains("product_specs", {
+      seller_id: scopedSellerId,
+    });
+  }
 
   const [categoriesRes, publicProductsRes] = await Promise.all([
     db.from("categories").select("*").order("sort_order", { ascending: true }),
-    db
-      .from("products_public")
-      .select("*")
-      .order("created_at", { ascending: false }),
+    publicProductsQuery,
   ]);
 
   const allCategories = categoriesRes.data ?? [];
   const allPublicProducts = (publicProductsRes.data ?? []) as ProductPublic[];
 
   const ownedPublicProducts = allPublicProducts.filter((p) => {
-    if (isOwnerAdmin) {
-      return Boolean(getProductSellerInfo(p.product_specs).sellerId);
+    if (scopedSellerId) {
+      return isProductOwnedBySeller(p.product_specs, scopedSellerId);
     }
-    return isProductOwnedBySeller(p.product_specs, access.ctx.userId);
+    return Boolean(getProductSellerInfo(p.product_specs).sellerId);
   });
 
   const ownedProductMap = new Map(ownedPublicProducts.map((p) => [p.id, p]));
   const ownedProductIds = ownedPublicProducts.map((p) => p.id);
+  const catalogSummary = computeProductCatalogSummary(ownedPublicProducts);
 
   const categoryProductCounts: Record<string, number> = {};
   for (const prod of ownedPublicProducts) {
@@ -112,6 +134,8 @@ async function SellerProductsContent({
   let pagedProducts: ProductPublic[] = [];
   let keys: AdminKeyListItem[] = [];
   let totalItems = 0;
+  let currentPage = 1;
+  let totalPages = 1;
 
   if (activeTab === "products") {
     const normalizedQuery = searchQuery.toLowerCase();
@@ -122,6 +146,27 @@ async function SellerProductsContent({
         }
       } else if (modeFilter === "free") {
         if (p.product_mode !== "free_link" && p.product_mode !== "free_direct") {
+          return false;
+        }
+      } else if (modeFilter === "stock_alert") {
+        const approval = getProductSellerApproval(p);
+        if (approval.isSellerProduct && approval.status === "rejected") {
+          return false;
+        }
+        const stock = classifyProductStockHealth(p);
+        if (stock.health !== "out_of_stock" && stock.health !== "low_stock") {
+          return false;
+        }
+      } else if (modeFilter === "inactive") {
+        if (p.is_visible && p.is_on_sale) {
+          return false;
+        }
+      } else if (modeFilter === "seller_pending") {
+        if (getProductSellerApproval(p).status !== "pending") {
+          return false;
+        }
+      } else if (modeFilter === "seller_rejected") {
+        if (getProductSellerApproval(p).status !== "rejected") {
           return false;
         }
       } else if (modeFilter && p.product_mode !== modeFilter) {
@@ -136,42 +181,60 @@ async function SellerProductsContent({
     });
 
     totalItems = filtered.length;
-    const start = (currentPage - 1) * DEFAULT_PAGE_SIZE;
-    pagedProducts = filtered.slice(start, start + DEFAULT_PAGE_SIZE);
+    const clamped = getPaginationRange(pageParam, DEFAULT_PAGE_SIZE, totalItems);
+    currentPage = clamped.page;
+    totalPages = clamped.totalPages ?? 1;
+    pagedProducts = filtered.slice(clamped.from, clamped.to + 1);
   } else if (ownedProductIds.length > 0) {
     const validSelectedProductId =
       selectedProductId && ownedProductMap.has(selectedProductId)
         ? selectedProductId
         : "";
-    const { from, to } = getPaginationRange(currentPage, DEFAULT_PAGE_SIZE);
+    const initialRange = getPaginationRange(pageParam, DEFAULT_PAGE_SIZE);
 
-    let keyQuery = db
-      .from("product_keys")
-      .select(SAFE_ADMIN_PRODUCT_KEY_SELECT, { count: "exact" })
-      .in("product_id", ownedProductIds)
-      .order("created_at", { ascending: false })
-      .range(from, to);
+    const buildKeyQuery = (withCount: boolean) => {
+      let keyQuery = db
+        .from("product_keys")
+        .select(
+          SAFE_ADMIN_PRODUCT_KEY_SELECT,
+          withCount ? { count: "exact" } : undefined
+        )
+        .in("product_id", ownedProductIds)
+        .order("created_at", { ascending: false });
 
-    if (validSelectedProductId) {
-      keyQuery = keyQuery.eq("product_id", validSelectedProductId);
-    }
-    if (searchQuery) {
-      const escaped = escapeIlikePattern(searchQuery);
-      keyQuery = keyQuery.ilike("key_value", `%${escaped}%`);
-    }
+      if (validSelectedProductId) {
+        keyQuery = keyQuery.eq("product_id", validSelectedProductId);
+      }
+      if (searchQuery) {
+        const escaped = escapeIlikePattern(searchQuery);
+        keyQuery = keyQuery.ilike("key_value", `%${escaped}%`);
+      }
+      return keyQuery;
+    };
 
-    const { data: keyRows, count } = await keyQuery;
-    totalItems = count ?? (keyRows ?? []).length;
-    keys = ((keyRows ?? []) as ProductKey[]).map((row) => ({
+    const initialKeysRes = await buildKeyQuery(true).range(
+      initialRange.from,
+      initialRange.to
+    );
+    totalItems = initialKeysRes.count ?? (initialKeysRes.data ?? []).length;
+    const clamped = getPaginationRange(pageParam, DEFAULT_PAGE_SIZE, totalItems);
+    currentPage = clamped.page;
+    totalPages = clamped.totalPages ?? 1;
+
+    const finalKeysRes =
+      totalItems > 0 && clamped.page < initialRange.page
+        ? await buildKeyQuery(false).range(clamped.from, clamped.to)
+        : initialKeysRes;
+
+    keys = ((finalKeysRes.data ?? []) as ProductKey[]).map((row) => ({
       ...row,
       productName: ownedProductMap.get(row.product_id)?.name ?? row.product_id,
     }));
   }
 
-  const totalPages = Math.max(1, Math.ceil(totalItems / DEFAULT_PAGE_SIZE));
-
   return (
     <ProductsAdminClient
+      key={`${activeTab}|${searchQuery}|${modeFilter}|${selectedProductId}|${validSellerId}|${currentPage}`}
       activeTab={activeTab}
       searchQuery={searchQuery}
       modeFilter={modeFilter}
@@ -181,6 +244,9 @@ async function SellerProductsContent({
       totalItems={totalItems}
       isOwnerAdmin={false}
       isSeller
+      pendingSellerProductsCount={catalogSummary.sellerPendingCount}
+      catalogSummary={catalogSummary}
+      filterSellerId={isOwnerAdmin && validSellerId ? validSellerId : ""}
       basePath="/seller/products"
       couponsHref="/seller/coupons"
       permissions={{

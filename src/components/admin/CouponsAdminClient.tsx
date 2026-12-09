@@ -31,6 +31,8 @@ interface CouponsAdminClientProps {
   coupons: Coupon[];
   productOptions: CouponProductOption[];
   isSeller?: boolean;
+  creatorHandles?: Record<string, string>;
+  filterSellerId?: string;
   basePath?: string;
   searchQuery?: string;
   currentPage?: number;
@@ -93,6 +95,8 @@ export function CouponsAdminClient({
   coupons,
   productOptions,
   isSeller = false,
+  creatorHandles = {},
+  filterSellerId = "",
   basePath = "/admin/coupons",
   searchQuery = "",
   currentPage = 1,
@@ -123,11 +127,12 @@ export function CouponsAdminClient({
   const handleSearchSubmit = (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();
     const trimmed = search.trim();
+    const params = new URLSearchParams();
+    if (filterSellerId) params.set("sellerId", filterSellerId);
+    if (trimmed) params.set("q", trimmed);
+    const qs = params.toString();
     startTransition(() => {
-      router.push(
-        trimmed ? `${basePath}?q=${encodeURIComponent(trimmed)}` : basePath,
-        { scroll: false }
-      );
+      router.push(qs ? `${basePath}?${qs}` : basePath, { scroll: false });
     });
   };
 
@@ -339,6 +344,11 @@ export function CouponsAdminClient({
                               Gợi ý công khai
                             </span>
                           )}
+                          {!isSeller && c.created_by && creatorHandles[c.created_by] && (
+                            <span className="rounded-full border border-indigo-500/35 bg-indigo-500/15 px-2 py-0.5 font-mono text-[10px] text-indigo-200">
+                              Seller: @{creatorHandles[c.created_by]}
+                            </span>
+                          )}
                         </div>
                         {c.title && (
                           <p className="text-[11px] text-slate-400">{c.title}</p>
@@ -439,6 +449,11 @@ export function CouponsAdminClient({
                               Gợi ý công khai
                             </span>
                           )}
+                          {!isSeller && c.created_by && creatorHandles[c.created_by] && (
+                            <span className="rounded-full border border-indigo-500/35 bg-indigo-500/15 px-2 py-0.5 font-mono text-[10px] text-indigo-200">
+                              Seller: @{creatorHandles[c.created_by]}
+                            </span>
+                          )}
                         </div>
                         {c.title && (
                           <p className="mt-1 text-slate-400">{c.title}</p>
@@ -520,7 +535,10 @@ export function CouponsAdminClient({
           totalItems={totalItems ?? filteredCoupons.length}
           pageSize={DEFAULT_PAGE_SIZE}
           basePath={basePath}
-          queryParams={{ q: searchQuery || undefined }}
+          queryParams={{
+            q: searchQuery || undefined,
+            sellerId: filterSellerId || undefined,
+          }}
         />
       </div>
 

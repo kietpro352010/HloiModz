@@ -85,6 +85,7 @@ interface OrdersAdminClientProps {
   canTickets?: boolean;
   canManageKeys?: boolean;
   embedded?: boolean;
+  filterSellerId?: string;
   basePath?: string;
 }
 
@@ -160,6 +161,7 @@ export function OrdersAdminClient({
   canTickets = true,
   canManageKeys = true,
   embedded = false,
+  filterSellerId = "",
   basePath = "/admin/transactions",
 }: OrdersAdminClientProps) {
   const router = useRouter();
@@ -273,6 +275,9 @@ export function OrdersAdminClient({
     const params = new URLSearchParams();
     if (basePath === "/admin/transactions") {
       params.set("tab", "orders");
+    }
+    if (filterSellerId) {
+      params.set("sellerId", filterSellerId);
     }
     const qVal = (overrides?.q ?? searchInput).trim();
     const stVal = overrides?.status ?? statusFilter;
@@ -1266,6 +1271,7 @@ export function OrdersAdminClient({
         basePath={basePath}
         queryParams={{
           tab: basePath === "/admin/transactions" ? "orders" : undefined,
+          sellerId: filterSellerId || undefined,
           q: searchQuery || undefined,
           status: statusFilter || undefined,
         }}

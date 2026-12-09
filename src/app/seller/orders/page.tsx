@@ -60,23 +60,37 @@ async function SellerOrdersContent({
     return <ErrorState message="Chưa cấu hình kết nối Supabase." />;
   }
 
-  const searchQuery = readParam(rawParams, "q") || readParam(rawParams, "search");
+  const searchQuery = (readParam(rawParams, "q") || readParam(rawParams, "search")).slice(
+    0,
+    100
+  );
   const statusFilter = readParam(rawParams, "status");
-  const requestedPageRaw = Number.parseInt(readParam(rawParams, "page") || "1", 10);
-  const currentPage =
-    Number.isFinite(requestedPageRaw) && requestedPageRaw > 0
-      ? requestedPageRaw
-      : 1;
+  const requestedPage = readParam(rawParams, "page") || "1";
+  const initialPage = getPaginationRange(requestedPage, DEFAULT_PAGE_SIZE);
 
-  const { data: allProducts } = await db
+  const rawSellerId = isOwnerAdmin ? readParam(rawParams, "sellerId") : "";
+  const requestedSellerId = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(
+    rawSellerId
+  )
+    ? rawSellerId
+    : "";
+  const scopedSellerId = isOwnerAdmin ? requestedSellerId || null : access.ctx.userId;
+
+  let productsQuery = db
     .from("products")
     .select("id, name, product_specs");
+  if (scopedSellerId) {
+    productsQuery = productsQuery.contains("product_specs", {
+      seller_id: scopedSellerId,
+    });
+  }
+  const { data: allProducts } = await productsQuery;
 
   const ownedProducts = (allProducts ?? []).filter((p) => {
-    if (isOwnerAdmin) {
-      return Boolean(getProductSellerInfo(p.product_specs).sellerId);
+    if (scopedSellerId) {
+      return isProductOwnedBySeller(p.product_specs, scopedSellerId);
     }
-    return isProductOwnedBySeller(p.product_specs, access.ctx.userId);
+    return Boolean(getProductSellerInfo(p.product_specs).sellerId);
   });
 
   const ownedProductIds = ownedProducts.map((p) => p.id);
@@ -84,39 +98,57 @@ async function SellerOrdersContent({
 
   let orders: AdminOrderListItem[] = [];
   let totalItems = 0;
+  let currentPage = initialPage.page;
+  let totalPages = 1;
 
   if (ownedProductIds.length > 0) {
-    const { from, to } = getPaginationRange(currentPage, DEFAULT_PAGE_SIZE);
-    let query = db
-      .from("orders")
-      .select("*", { count: "exact" })
-      .in("product_id", ownedProductIds)
-      .order("created_at", { ascending: false })
-      .range(from, to);
+    const buildOrdersQuery = (withCount: boolean) => {
+      let query = db
+        .from("orders")
+        .select("*", withCount ? { count: "exact" } : undefined)
+        .in("product_id", ownedProductIds)
+        .order("created_at", { ascending: false });
 
-    if (statusFilter === "actionable") {
-      query = query
-        .eq("fulfillment_mode", "manual")
-        .in("status", ["pending_approval", "in_progress"]);
-    } else if (
-      statusFilter === "pending_approval" ||
-      statusFilter === "in_progress" ||
-      statusFilter === "completed" ||
-      statusFilter === "refunded"
-    ) {
-      query = query.eq("status", statusFilter as OrderStatus);
-    }
+      if (statusFilter === "actionable") {
+        query = query
+          .eq("fulfillment_mode", "manual")
+          .in("status", ["pending_approval", "in_progress"]);
+      } else if (
+        statusFilter === "pending_approval" ||
+        statusFilter === "in_progress" ||
+        statusFilter === "completed" ||
+        statusFilter === "refunded"
+      ) {
+        query = query.eq("status", statusFilter as OrderStatus);
+      }
 
-    if (searchQuery) {
-      const escaped = escapeIlikePattern(searchQuery);
-      query = query.or(
-        `order_code.ilike.%${escaped}%,batch_code.ilike.%${escaped}%`
-      );
-    }
+      if (searchQuery) {
+        const escaped = `"%${escapeIlikePattern(searchQuery)}%"`;
+        query = query.or(
+          `order_code.ilike.${escaped},batch_code.ilike.${escaped}`
+        );
+      }
+      return query;
+    };
 
-    const { data: rowsData, count } = await query;
-    const rows = rowsData ?? [];
-    totalItems = count ?? rows.length;
+    const initialOrdersRes = await buildOrdersQuery(true).range(
+      initialPage.from,
+      initialPage.to
+    );
+    totalItems = initialOrdersRes.count ?? (initialOrdersRes.data ?? []).length;
+    const clamped = getPaginationRange(
+      requestedPage,
+      DEFAULT_PAGE_SIZE,
+      totalItems
+    );
+    currentPage = clamped.page;
+    totalPages = clamped.totalPages ?? 1;
+
+    const rowsRes =
+      totalItems > 0 && clamped.page < initialPage.page
+        ? await buildOrdersQuery(false).range(clamped.from, clamped.to)
+        : initialOrdersRes;
+    const rows = rowsRes.data ?? [];
 
     const userIds = Array.from(new Set(rows.map((r) => r.user_id)));
     const { data: profilesData } =
@@ -151,13 +183,13 @@ async function SellerOrdersContent({
     });
   }
 
-  const totalPages = Math.max(1, Math.ceil(totalItems / DEFAULT_PAGE_SIZE));
-
   return (
     <OrdersAdminClient
+      key={`${searchQuery}|${statusFilter}|${scopedSellerId ?? ""}|${currentPage}`}
       orders={orders}
       searchQuery={searchQuery}
       statusFilter={statusFilter}
+      filterSellerId={isOwnerAdmin && requestedSellerId ? requestedSellerId : ""}
       currentPage={currentPage}
       totalPages={totalPages}
       totalItems={totalItems}

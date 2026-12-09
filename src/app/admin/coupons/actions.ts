@@ -169,6 +169,7 @@ export async function upsertCouponAction(
 
     invalidateCatalogCache();
     revalidatePath("/admin/coupons");
+    revalidatePath("/admin/sellers");
     revalidatePath("/seller");
     revalidatePath("/seller/coupons");
     revalidatePath("/store");
@@ -239,6 +240,7 @@ export async function toggleCouponActiveAction(
 
     invalidateCatalogCache();
     revalidatePath("/admin/coupons");
+    revalidatePath("/admin/sellers");
     revalidatePath("/seller");
     revalidatePath("/seller/coupons");
     revalidatePath("/store");
@@ -311,6 +313,7 @@ export async function deleteCouponAction(
 
     invalidateCatalogCache();
     revalidatePath("/admin/coupons");
+    revalidatePath("/admin/sellers");
     revalidatePath("/seller");
     revalidatePath("/seller/coupons");
     revalidatePath("/store");

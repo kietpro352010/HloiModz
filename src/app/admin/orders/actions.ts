@@ -490,6 +490,7 @@ export async function adminApproveManualOrderAction(
       revalidatePath("/admin/orders");
       revalidatePath("/admin/transactions");
       revalidatePath("/admin");
+      revalidatePath("/admin/sellers");
       revalidatePath("/admin/products");
       revalidatePath("/seller");
       revalidatePath("/seller/orders");
@@ -649,6 +650,7 @@ export async function adminStartOrderProcessingAction(
       revalidatePath("/admin/orders");
       revalidatePath("/admin/transactions");
       revalidatePath("/admin");
+      revalidatePath("/admin/sellers");
       revalidatePath("/seller");
       revalidatePath("/seller/orders");
       revalidatePath("/orders");
@@ -923,6 +925,7 @@ export async function adminReplaceOrderKeyAction(input: {
       revalidatePath("/admin/orders");
       revalidatePath("/admin/transactions");
       revalidatePath("/admin");
+      revalidatePath("/admin/sellers");
       revalidatePath("/admin/products");
       revalidatePath("/seller");
       revalidatePath("/seller/orders");
@@ -1441,6 +1444,7 @@ export async function adminConfirmSellerOrderPayoutAction(
       revalidatePath("/admin");
       revalidatePath("/admin/transactions");
       revalidatePath("/admin/users");
+      revalidatePath("/admin/sellers");
       revalidatePath("/seller");
       revalidatePath("/seller/orders");
       revalidatePath("/transactions");

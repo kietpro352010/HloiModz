@@ -117,6 +117,87 @@ export function isProductOwnedBySeller(
   return sellerId === sellerUserId;
 }
 
+export type SellerProductApprovalStatus = "pending" | "approved" | "rejected";
+
+export interface SellerProductApprovalInfo {
+  isSellerProduct: boolean;
+  status: SellerProductApprovalStatus;
+  submittedAt: string | null;
+  reviewedAt: string | null;
+  reviewedBy: string | null;
+  rejectionReason: string | null;
+}
+
+export function getProductSellerApproval(
+  productOrSpecs: unknown
+): SellerProductApprovalInfo {
+  const { sellerId } = getProductSellerInfo(productOrSpecs);
+  if (!sellerId) {
+    return {
+      isSellerProduct: false,
+      status: "approved",
+      submittedAt: null,
+      reviewedAt: null,
+      reviewedBy: null,
+      rejectionReason: null,
+    };
+  }
+
+  const obj = toPlainRecord(productOrSpecs);
+  const specs =
+    obj && "product_specs" in obj
+      ? toPlainRecord(obj.product_specs)
+      : obj;
+
+  const rawStatus = specs?.seller_approval_status;
+  const submittedAt =
+    typeof specs?.seller_submitted_at === "string" &&
+    specs.seller_submitted_at.trim()
+      ? specs.seller_submitted_at.trim()
+      : null;
+  const reviewedAt =
+    typeof specs?.seller_reviewed_at === "string" &&
+    specs.seller_reviewed_at.trim()
+      ? specs.seller_reviewed_at.trim()
+      : null;
+  const reviewedBy =
+    typeof specs?.seller_reviewed_by === "string" &&
+    specs.seller_reviewed_by.trim()
+      ? specs.seller_reviewed_by.trim()
+      : null;
+  const rejectionReason =
+    typeof specs?.seller_rejection_reason === "string" &&
+    specs.seller_rejection_reason.trim()
+      ? specs.seller_rejection_reason.trim()
+      : null;
+
+  if (
+    rawStatus === "pending" ||
+    rawStatus === "approved" ||
+    rawStatus === "rejected"
+  ) {
+    return {
+      isSellerProduct: true,
+      status: rawStatus,
+      submittedAt,
+      reviewedAt,
+      reviewedBy,
+      rejectionReason,
+    };
+  }
+
+  // Backward compatibility for legacy Seller products created before approval workflow
+  const legacyVisible = obj?.is_visible === true;
+  return {
+    isSellerProduct: true,
+    status: legacyVisible ? "approved" : "pending",
+    submittedAt,
+    reviewedAt,
+    reviewedBy,
+    rejectionReason,
+  };
+}
+
 export interface OrderSellerSettlement {
   seller_id: string;
   seller_handle: string;

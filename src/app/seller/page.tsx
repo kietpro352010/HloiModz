@@ -1,8 +1,10 @@
 import {
+  AlertTriangle,
   ArrowRight,
   BadgeCheck,
   Clock,
   Coins,
+  KeyRound,
   Package,
   ShoppingBag,
   Store,
@@ -13,20 +15,34 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { forbidden } from "next/navigation";
 import { Suspense } from "react";
+import type {
+  OrderStatusChartPoint,
+  TopProductChartPoint,
+} from "@/components/admin/DashboardBreakdownCharts";
+import { DashboardBreakdownChartsLoader } from "@/components/admin/DashboardBreakdownChartsLoader";
 import type { DailyRevenuePoint } from "@/components/admin/RevenueChart";
 import { RevenueChartLoader } from "@/components/admin/RevenueChartLoader";
+import { SellerNotificationsCard } from "@/components/seller/SellerNotificationsCard";
 import { AnimatedMetricValue } from "@/components/motion/MotionPrimitives";
 import { ErrorState } from "@/components/shared/ErrorState";
 import { PageSectionSkeleton } from "@/components/shared/PageSectionSkeleton";
 import { getAdminPageAccessOrRedirect } from "@/lib/auth/guards";
 import {
+  classifyProductStockHealth,
+  computeProductCatalogSummary,
+  type ProductStockHealth,
+} from "@/lib/admin/product-analytics";
+import {
+  getProductSellerApproval,
   getProductSellerInfo,
   isProductOwnedBySeller,
   isSellerProfile,
   parseOrderSellerSettlement,
 } from "@/lib/auth/roles";
+import { formatAccountHandle } from "@/lib/auth/username";
 import { tryCreateAdminClient } from "@/lib/supabase/admin";
 import { tryCreateClient } from "@/lib/supabase/server";
+import type { Json, ProductMode } from "@/lib/supabase/types";
 import { isFixedAutoProduct } from "@/lib/utils/product-media";
 import { parseProductSnapshot } from "@/lib/validation/order";
 
@@ -63,82 +79,53 @@ function formatShortVnTime(iso: string | null | undefined): string {
   }).format(d);
 }
 
-async function SellerDashboardContent({
-  searchParamsPromise,
-}: {
-  searchParamsPromise: Promise<RawSearchParams>;
-}) {
-  const [access, supabase, rawParams] = await Promise.all([
-    getAdminPageAccessOrRedirect(),
-    tryCreateClient(),
-    searchParamsPromise,
-  ]);
-  const profile = access.ctx.profile;
-  const isOwnerAdmin = profile.role === "admin";
-  const isSeller = isSellerProfile(profile);
+interface SellerOwnedProductRow {
+  id: string;
+  name: string;
+  slug: string;
+  price: number;
+  product_mode: ProductMode;
+  available_keys: number;
+  stock_limit: number | null;
+  low_stock_threshold: number;
+  sold_count: number;
+  is_visible: boolean;
+  is_on_sale: boolean;
+  product_specs: Json | undefined;
+}
 
-  if (!isOwnerAdmin && !isSeller) {
-    forbidden();
-  }
+interface SellerOrderSummaryRow {
+  id: string;
+  order_code: string;
+  product_id: string;
+  quantity: number;
+  total_amount: number;
+  fulfillment_mode: string;
+  status: string;
+  created_at: string;
+  approved_at: string | null;
+  product_snapshot: Json;
+}
 
-  const db = tryCreateAdminClient() ?? supabase;
-  if (!db) {
-    return <ErrorState message="Chưa cấu hình kết nối Supabase." />;
-  }
+interface SellerStockAlertItem {
+  id: string;
+  name: string;
+  slug: string;
+  health: Extract<ProductStockHealth, "out_of_stock" | "low_stock">;
+  remaining: number;
+  threshold: number;
+  isKeyPool: boolean;
+  isActive: boolean;
+}
 
-  const requestedSellerId = isOwnerAdmin ? readParam(rawParams, "sellerId") : "";
-  const scopedSellerId = isOwnerAdmin ? requestedSellerId || null : access.ctx.userId;
-
-  const { data: allProducts } = await db
-    .from("products")
-    .select(
-      "id, name, slug, price, product_mode, stock_limit, is_visible, is_on_sale, product_specs"
-    )
-    .order("created_at", { ascending: false });
-
-  const ownedProducts = (allProducts ?? []).filter((p) => {
-    if (scopedSellerId) {
-      return isProductOwnedBySeller(p.product_specs, scopedSellerId);
-    }
-    return Boolean(getProductSellerInfo(p.product_specs).sellerId);
-  });
-
-  const ownedProductIds = ownedProducts.map((p) => p.id);
-  const ownedProductMap = new Map(ownedProducts.map((p) => [p.id, p]));
-
-  const [keysRes, ordersRes] = await Promise.all([
-    ownedProductIds.length > 0
-      ? db
-          .from("product_keys")
-          .select("id, product_id, status")
-          .in("product_id", ownedProductIds)
-      : Promise.resolve({ data: [] }),
-    ownedProductIds.length > 0
-      ? db
-          .from("orders")
-          .select(
-            "id, order_code, product_id, quantity, total_amount, fulfillment_mode, status, created_at, approved_at, product_snapshot"
-          )
-          .in("product_id", ownedProductIds)
-          .order("created_at", { ascending: false })
-          .limit(300)
-      : Promise.resolve({ data: [] }),
-  ]);
-
-  const availableKeysByProduct = new Map<string, number>();
-  for (const key of keysRes.data ?? []) {
-    if (key.status === "available") {
-      availableKeysByProduct.set(
-        key.product_id,
-        (availableKeysByProduct.get(key.product_id) ?? 0) + 1
-      );
-    }
-  }
-
-  const orders = ordersRes.data ?? [];
-
+function buildSellerDashboardAnalytics(
+  ownedProducts: readonly SellerOwnedProductRow[],
+  orders: readonly SellerOrderSummaryRow[]
+) {
   let totalCompletedRevenue = 0;
   let completedCount = 0;
+  let inProgressCount = 0;
+  let pendingApprovalCount = 0;
   let refundedCount = 0;
   let settledPayoutTotal = 0;
   let settledCount = 0;
@@ -146,11 +133,10 @@ async function SellerDashboardContent({
   let pendingSettlementCount = 0;
   let pendingManualCount = 0;
 
-  // Build 14-day chart series (revenue = Seller sales, deposits = Admin settled payouts)
   const dayBuckets = new Map<string, DailyRevenuePoint>();
-  const now = new Date();
-  for (let offset = 13; offset >= 0; offset -= 1) {
-    const d = new Date(now.getTime() - offset * 86_400_000);
+  const nowMs = Date.now();
+  for (let offset = 29; offset >= 0; offset -= 1) {
+    const d = new Date(nowMs - offset * 86_400_000);
     const key = getVnDateKey(d);
     const [, month, day] = key.split("-");
     dayBuckets.set(key, {
@@ -206,18 +192,245 @@ async function SellerDashboardContent({
       }
     } else if (ord.status === "refunded") {
       refundedCount += 1;
-    } else if (
-      ord.fulfillment_mode === "manual" &&
-      (ord.status === "pending_approval" || ord.status === "in_progress")
-    ) {
-      pendingManualCount += 1;
-      stats.pendingManual += 1;
+    } else {
+      if (ord.status === "in_progress") {
+        inProgressCount += 1;
+      } else if (ord.status === "pending_approval") {
+        pendingApprovalCount += 1;
+      }
+      if (
+        ord.fulfillment_mode === "manual" &&
+        (ord.status === "pending_approval" || ord.status === "in_progress")
+      ) {
+        pendingManualCount += 1;
+        stats.pendingManual += 1;
+      }
     }
 
     productStatsMap.set(ord.product_id, stats);
   }
 
   const series = Array.from(dayBuckets.values());
+  const sellerStatusBreakdown: OrderStatusChartPoint[] = [
+    { name: "Hoàn tất", count: completedCount, color: "#10B981" },
+    { name: "Đang xử lý", count: inProgressCount, color: "#06B6D4" },
+    { name: "Chờ giao tay", count: pendingApprovalCount, color: "#F59E0B" },
+    { name: "Đã hoàn tiền", count: refundedCount, color: "#F43F5E" },
+  ];
+
+  const sellerTopProducts: TopProductChartPoint[] = ownedProducts
+    .map((p) => {
+      const st = productStatsMap.get(p.id);
+      return {
+        name: p.name,
+        revenue: st?.revenue ?? 0,
+        units: st?.completedUnits ?? 0,
+      };
+    })
+    .filter((p) => p.revenue > 0)
+    .sort((a, b) => b.revenue - a.revenue)
+    .slice(0, 6);
+
+  const enrichedProducts = ownedProducts;
+  const catalogSummary = computeProductCatalogSummary(enrichedProducts);
+
+  const stockAlerts: SellerStockAlertItem[] = [];
+  for (const prod of enrichedProducts) {
+    const approval = getProductSellerApproval(prod);
+    if (approval.status === "rejected") continue;
+    const stock = classifyProductStockHealth(prod);
+    if (stock.health !== "out_of_stock" && stock.health !== "low_stock") {
+      continue;
+    }
+    stockAlerts.push({
+      id: prod.id,
+      name: prod.name,
+      slug: prod.slug,
+      health: stock.health,
+      remaining: stock.remaining ?? 0,
+      threshold: stock.threshold,
+      isKeyPool: stock.isKeyPool,
+      isActive: Boolean(prod.is_visible && prod.is_on_sale),
+    });
+  }
+  stockAlerts.sort((a, b) => {
+    if (a.health !== b.health) {
+      return a.health === "out_of_stock" ? -1 : 1;
+    }
+    return a.remaining - b.remaining;
+  });
+
+  const sortedProducts = [...enrichedProducts].sort((a, b) => {
+    const revDiff =
+      (productStatsMap.get(b.id)?.revenue ?? 0) -
+      (productStatsMap.get(a.id)?.revenue ?? 0);
+    if (revDiff !== 0) return revDiff;
+    return (
+      (productStatsMap.get(b.id)?.completedUnits ?? 0) -
+      (productStatsMap.get(a.id)?.completedUnits ?? 0)
+    );
+  });
+
+  const averageOrderValue =
+    completedCount > 0 ? Math.round(totalCompletedRevenue / completedCount) : 0;
+  const terminalOrders = completedCount + refundedCount;
+  const completionRate =
+    terminalOrders > 0
+      ? Math.round((completedCount / terminalOrders) * 1000) / 10
+      : null;
+  const settlementRatio =
+    totalCompletedRevenue > 0
+      ? Math.min(
+          100,
+          Math.round((settledPayoutTotal / totalCompletedRevenue) * 1000) / 10
+        )
+      : null;
+
+  return {
+    totalCompletedRevenue,
+    completedCount,
+    inProgressCount,
+    pendingApprovalCount,
+    refundedCount,
+    settledPayoutTotal,
+    settledCount,
+    pendingSettlementTotal,
+    pendingSettlementCount,
+    pendingManualCount,
+    series,
+    sellerStatusBreakdown,
+    sellerTopProducts,
+    productStatsMap,
+    catalogSummary,
+    stockAlerts,
+    sortedProducts,
+    averageOrderValue,
+    completionRate,
+    settlementRatio,
+  };
+}
+
+async function SellerDashboardContent({
+  searchParamsPromise,
+}: {
+  searchParamsPromise: Promise<RawSearchParams>;
+}) {
+  const [access, supabase, rawParams] = await Promise.all([
+    getAdminPageAccessOrRedirect(),
+    tryCreateClient(),
+    searchParamsPromise,
+  ]);
+  if (!access.allowed) {
+    forbidden();
+  }
+
+  const profile = access.ctx.profile;
+  const isOwnerAdmin = profile.role === "admin";
+  const isSeller = isSellerProfile(profile);
+
+  if (!isOwnerAdmin && !isSeller) {
+    forbidden();
+  }
+
+  const db = tryCreateAdminClient() ?? supabase;
+  if (!db) {
+    return <ErrorState message="Chưa cấu hình kết nối Supabase." />;
+  }
+
+  const rawSellerId = isOwnerAdmin ? readParam(rawParams, "sellerId") : "";
+  const validSellerId = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(
+    rawSellerId
+  )
+    ? rawSellerId
+    : "";
+  const scopedSellerId = isOwnerAdmin ? validSellerId || null : access.ctx.userId;
+  const withSellerScope = (href: string): string => {
+    if (!isOwnerAdmin || !validSellerId) return href;
+    const sep = href.includes("?") ? "&" : "?";
+    return `${href}${sep}sellerId=${encodeURIComponent(validSellerId)}`;
+  };
+
+  let productsQuery = db
+    .from("products_public")
+    .select(
+      "id, name, slug, price, product_mode, available_keys, stock_limit, low_stock_threshold, sold_count, is_visible, is_on_sale, product_specs"
+    )
+    .order("created_at", { ascending: false });
+
+  if (scopedSellerId) {
+    productsQuery = productsQuery.contains("product_specs", {
+      seller_id: scopedSellerId,
+    });
+  }
+
+  const [productsRes, scopedProfileRes] = await Promise.all([
+    productsQuery,
+    isOwnerAdmin && validSellerId
+      ? db
+          .from("profiles")
+          .select("id, username, email, balance, bonus_balance")
+          .eq("id", validSellerId)
+          .maybeSingle()
+      : Promise.resolve({ data: null }),
+  ]);
+
+  const ownedProducts = (productsRes.data ?? []).filter((p) => {
+    if (scopedSellerId) {
+      return isProductOwnedBySeller(p.product_specs, scopedSellerId);
+    }
+    return Boolean(getProductSellerInfo(p.product_specs).sellerId);
+  }) as SellerOwnedProductRow[];
+
+  const ownedProductIds = ownedProducts.map((p) => p.id);
+  const ownedProductMap = new Map(ownedProducts.map((p) => [p.id, p]));
+
+  const [ordersRes, notificationsRes] = await Promise.all([
+    ownedProductIds.length > 0
+      ? db
+          .from("orders")
+          .select(
+            "id, order_code, product_id, quantity, total_amount, fulfillment_mode, status, created_at, approved_at, product_snapshot"
+          )
+          .in("product_id", ownedProductIds)
+          .order("created_at", { ascending: false })
+          .limit(300)
+      : Promise.resolve({ data: [] }),
+    scopedSellerId
+      ? db
+          .from("user_notifications")
+          .select("*")
+          .eq("user_id", scopedSellerId)
+          .order("created_at", { ascending: false })
+          .limit(10)
+      : Promise.resolve({ data: [] }),
+  ]);
+
+  const orders = (ordersRes.data ?? []) as SellerOrderSummaryRow[];
+  const {
+    totalCompletedRevenue,
+    completedCount,
+    refundedCount,
+    settledPayoutTotal,
+    settledCount,
+    pendingSettlementTotal,
+    pendingSettlementCount,
+    pendingManualCount,
+    series,
+    sellerStatusBreakdown,
+    sellerTopProducts,
+    productStatsMap,
+    catalogSummary,
+    stockAlerts,
+    sortedProducts,
+    averageOrderValue,
+    completionRate,
+    settlementRatio,
+  } = buildSellerDashboardAnalytics(ownedProducts, orders);
+
+  const approvedProductCount = catalogSummary.sellerApprovedCount;
+  const pendingProductApprovalCount = catalogSummary.sellerPendingCount;
+  const rejectedProductCount = catalogSummary.sellerRejectedCount;
+  const outOfStockCount = catalogSummary.outOfStockCount;
 
   const pendingManualOrders = orders
     .filter(
@@ -227,32 +440,42 @@ async function SellerDashboardContent({
     )
     .slice(0, 6);
 
-  const activeProductsCount = ownedProducts.filter(
-    (p) => p.is_visible && p.is_on_sale
-  ).length;
-  const outOfStockCount = ownedProducts.filter((p) => {
-    if (
-      !p.is_visible ||
-      !p.is_on_sale ||
-      p.product_mode === "free_link" ||
-      p.product_mode === "free_direct"
-    ) {
-      return false;
-    }
-    if (p.product_mode === "paid_auto") {
-      if (isFixedAutoProduct(p)) {
-        return typeof p.stock_limit === "number" && p.stock_limit <= 0;
-      }
-      return (availableKeysByProduct.get(p.id) ?? 0) <= 0;
-    }
-    return typeof p.stock_limit === "number" && p.stock_limit <= 0;
-  }).length;
-
+  const inspectedSellerHandle =
+    isOwnerAdmin && scopedProfileRes.data
+      ? formatAccountHandle(scopedProfileRes.data)
+      : validSellerId
+        ? "seller"
+        : null;
+  const walletSource =
+    isOwnerAdmin && scopedProfileRes.data ? scopedProfileRes.data : profile;
   const walletBalance =
-    Number(profile.balance ?? 0) + Number(profile.bonus_balance ?? 0);
+    Number(walletSource.balance ?? 0) + Number(walletSource.bonus_balance ?? 0);
 
   return (
     <div className="space-y-6">
+      {isOwnerAdmin && inspectedSellerHandle && (
+        <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-indigo-500/35 bg-indigo-500/10 px-4 py-2.5 text-xs text-indigo-100">
+          <span>
+            Chế độ Admin giám sát kênh Đối tác{" "}
+            <strong className="font-mono text-white">@{inspectedSellerHandle}</strong>
+          </span>
+          <div className="flex items-center gap-3">
+            <Link
+              href="/admin/sellers"
+              className="text-indigo-200 hover:text-white hover:underline"
+            >
+              Về Quản lý Seller
+            </Link>
+            <Link
+              href="/seller"
+              className="rounded-lg border border-white/15 bg-[#09090B] px-2.5 py-1 font-medium text-white hover:border-white/30"
+            >
+              Xem tổng hợp tất cả Seller
+            </Link>
+          </div>
+        </div>
+      )}
+
       <div className="flex flex-wrap items-center justify-between gap-4">
         <div className="flex items-center gap-3">
           <div className="flex h-10 w-10 items-center justify-center rounded-xl border border-indigo-500/35 bg-indigo-500/15">
@@ -272,14 +495,14 @@ async function SellerDashboardContent({
 
         <div className="flex flex-wrap items-center gap-2 text-xs">
           <Link
-            href="/seller/orders?status=actionable"
+            href={withSellerScope("/seller/orders?status=actionable")}
             className="inline-flex min-h-9 items-center gap-1.5 rounded-xl bg-[var(--accent-solid)] px-3.5 py-2 font-semibold text-white hover:brightness-110"
           >
             <ShoppingBag className="h-4 w-4" />
             <span>Xử lý đơn ({pendingManualCount})</span>
           </Link>
           <Link
-            href="/seller/products"
+            href={withSellerScope("/seller/products")}
             className="inline-flex min-h-9 items-center gap-1.5 rounded-xl border border-white/10 bg-[#121217] px-3.5 py-2 font-medium text-zinc-200 hover:border-white/25"
           >
             <Package className="h-4 w-4 text-amber-400" />
@@ -338,10 +561,160 @@ async function SellerDashboardContent({
             <AnimatedMetricValue value={pendingManualCount} />
           </p>
           <p className="mt-1 text-[11px] text-zinc-400 tabular-nums">
-            {activeProductsCount} SP đang bán · {outOfStockCount} hết hàng
+            {approvedProductCount} đã duyệt · {pendingProductApprovalCount} chờ Admin duyệt
+            {rejectedProductCount > 0 ? ` · ${rejectedProductCount} bị từ chối` : ""}
+            {outOfStockCount > 0 ? ` · ${outOfStockCount} hết hàng` : ""}
           </p>
         </div>
       </section>
+
+      {/* Seller Operational Efficiency & Inventory Strip */}
+      <section
+        aria-label="Chỉ số hiệu suất kênh Seller"
+        className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4"
+      >
+        <div className="rounded-xl border border-white/[0.08] bg-[#121217] p-3.5">
+          <p className="text-[11px] text-zinc-400">Giá trị đơn trung bình (AOV)</p>
+          <p className="mt-1 font-mono text-base font-bold text-[#FAFAFA] tabular-nums">
+            {averageOrderValue.toLocaleString("vi-VN")} ₫
+          </p>
+          <p className="mt-0.5 text-[10px] text-zinc-500">
+            Tính trên {completedCount} đơn hoàn tất của bạn
+          </p>
+        </div>
+
+        <div className="rounded-xl border border-white/[0.08] bg-[#121217] p-3.5">
+          <p className="text-[11px] text-zinc-400">Tỷ lệ giao đơn thành công</p>
+          <p className="mt-1 font-mono text-base font-bold text-emerald-300 tabular-nums">
+            {completionRate !== null ? `${completionRate}%` : "—"}
+          </p>
+          <p className="mt-0.5 text-[10px] text-zinc-500">
+            {refundedCount} đơn bị hoàn tiền / quá SLA
+          </p>
+        </div>
+
+        <div className="rounded-xl border border-white/[0.08] bg-[#121217] p-3.5">
+          <div className="flex items-center justify-between text-[11px] text-zinc-400">
+            <span>Tiến độ Admin đối soát</span>
+            <span className="font-mono text-emerald-300 tabular-nums">
+              {settlementRatio !== null ? `${settlementRatio}%` : "—"}
+            </span>
+          </div>
+          <div className="mt-2 h-2 w-full overflow-hidden rounded-full bg-white/[0.08]">
+            <div
+              style={{ width: `${settlementRatio ?? 0}%` }}
+              className="h-full bg-emerald-400 transition-all"
+            />
+          </div>
+          <p className="mt-1.5 text-[10px] text-zinc-500">
+            {settledCount} đơn đã cộng · {pendingSettlementCount} đơn chờ xác nhận
+          </p>
+        </div>
+
+        <Link
+          href={withSellerScope(
+            catalogSummary.stockAlertCount > 0
+              ? "/seller/products?mode=stock_alert"
+              : "/seller/products?tab=keys"
+          )}
+          className="rounded-xl border border-white/[0.08] bg-[#121217] p-3.5 transition hover:border-white/25"
+        >
+          <div className="flex items-center justify-between text-[11px] text-zinc-400">
+            <span>Tổng kho Key FIFO &amp; Cảnh báo</span>
+            <KeyRound className="h-3.5 w-3.5 text-cyan-300" />
+          </div>
+          <p className="mt-1 font-mono text-base font-bold text-cyan-300 tabular-nums">
+            {catalogSummary.totalAvailableKeys.toLocaleString("vi-VN")} key sẵn
+          </p>
+          <p className="mt-0.5 text-[10px] text-zinc-400">
+            {catalogSummary.stockAlertCount > 0
+              ? `${catalogSummary.outOfStockCount} hết hàng · ${catalogSummary.lowStockCount} sắp hết`
+              : `${catalogSummary.active}/${catalogSummary.total} SP đang mở bán`}
+          </p>
+        </Link>
+      </section>
+
+      {stockAlerts.length > 0 && (
+        <section
+          aria-label="Cảnh báo tồn kho sản phẩm Seller"
+          className="rounded-2xl border border-rose-500/30 bg-rose-500/10 p-4 text-xs"
+        >
+          <div className="flex flex-wrap items-center justify-between gap-2 pb-2.5">
+            <div className="flex items-center gap-2 font-semibold text-rose-100">
+              <AlertTriangle className="h-4 w-4 text-rose-400" />
+              <span>Cảnh báo kho hàng sắp hết / hết hàng ({stockAlerts.length})</span>
+            </div>
+            <Link
+              href={withSellerScope("/seller/products?mode=stock_alert")}
+              className="text-xs font-medium text-rose-200 hover:text-white hover:underline"
+            >
+              Lọc tất cả trên Quản lý SP →
+            </Link>
+          </div>
+          <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
+            {stockAlerts.slice(0, 6).map((item) => (
+              <div
+                key={item.id}
+                className="flex items-center justify-between gap-2 rounded-xl border border-white/10 bg-[#09090B]/90 px-3 py-2"
+              >
+                <div className="min-w-0">
+                  <p className="truncate font-semibold text-white">{item.name}</p>
+                  <p className="mt-0.5 font-mono text-[10px] text-zinc-400">
+                    {item.health === "out_of_stock"
+                      ? "Hết hàng (0)"
+                      : `Còn ${item.remaining} (ngưỡng ≤${item.threshold})`}
+                    {!item.isActive ? " · Đang ẩn" : ""}
+                  </p>
+                </div>
+                <Link
+                  href={withSellerScope(
+                    item.isKeyPool
+                      ? `/seller/products?tab=keys&productId=${encodeURIComponent(item.id)}`
+                      : `/seller/products?q=${encodeURIComponent(item.slug)}`
+                  )}
+                  className="shrink-0 rounded-lg border border-emerald-500/35 bg-emerald-500/15 px-2.5 py-1 text-[11px] font-medium text-emerald-200 hover:bg-emerald-500/25"
+                >
+                  {item.isKeyPool ? "Nạp kho" : "Cập nhật"}
+                </Link>
+              </div>
+            ))}
+          </div>
+        </section>
+      )}
+
+      {(pendingProductApprovalCount > 0 || rejectedProductCount > 0) && (
+        <section className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-amber-500/30 bg-amber-500/10 px-4 py-3 text-xs text-amber-100">
+          <div>
+            <p className="font-semibold text-white">
+              Quy trình duyệt sản phẩm Seller lên Cửa hàng
+            </p>
+            <p className="mt-0.5 text-[11px] text-amber-100/85">
+              Hiện có{" "}
+              <strong className="font-mono text-white">{pendingProductApprovalCount}</strong>{" "}
+              sản phẩm đang chờ Admin phê duyệt
+              {rejectedProductCount > 0
+                ? ` và ${rejectedProductCount} sản phẩm cần chỉnh sửa lại theo góp ý Admin`
+                : ""}
+              . Sản phẩm chỉ xuất hiện công khai sau khi Admin bấm duyệt.
+            </p>
+          </div>
+          <Link
+            href={withSellerScope("/seller/products")}
+            className="inline-flex min-h-8 items-center gap-1 rounded-lg border border-amber-400/40 bg-[#09090B] px-3 py-1.5 font-semibold text-amber-200 hover:text-white"
+          >
+            <span>Kiểm tra &amp; Xem trước SP</span>
+            <ArrowRight className="h-3.5 w-3.5" />
+          </Link>
+        </section>
+      )}
+
+      {scopedSellerId && (
+        <SellerNotificationsCard
+          key={scopedSellerId}
+          notifications={notificationsRes.data ?? []}
+          readOnly={Boolean(isOwnerAdmin && scopedSellerId !== access.ctx.userId)}
+        />
+      )}
 
       {/* Pending Manual Fulfillment Queue + Quick Shortcuts */}
       <div className="grid gap-6 lg:grid-cols-12">
@@ -356,7 +729,7 @@ async function SellerDashboardContent({
               </p>
             </div>
             <Link
-              href="/seller/orders?status=actionable"
+              href={withSellerScope("/seller/orders?status=actionable")}
               className="text-xs text-[#c084fc] hover:underline"
             >
               Xử lý tất cả →
@@ -404,7 +777,9 @@ async function SellerDashboardContent({
                       </p>
                     </div>
                     <Link
-                      href={`/seller/orders?q=${encodeURIComponent(ord.order_code)}`}
+                      href={withSellerScope(
+                        `/seller/orders?q=${encodeURIComponent(ord.order_code)}`
+                      )}
                       className="inline-flex min-h-8 items-center gap-1 rounded-lg bg-[var(--accent-solid)] px-3 py-1.5 font-semibold text-white hover:brightness-110"
                     >
                       <span>Mở giao đơn</span>
@@ -431,7 +806,7 @@ async function SellerDashboardContent({
           </div>
           <div className="space-y-2 text-xs">
             <Link
-              href="/seller/products"
+              href={withSellerScope("/seller/products")}
               className="flex items-center justify-between rounded-xl border border-white/[0.06] bg-[var(--bg-primary)] px-3.5 py-2.5 text-zinc-200 hover:border-white/20"
             >
               <span className="flex items-center gap-2 font-medium">
@@ -441,7 +816,7 @@ async function SellerDashboardContent({
               <ArrowRight className="h-3.5 w-3.5 text-zinc-400" />
             </Link>
             <Link
-              href="/seller/orders"
+              href={withSellerScope("/seller/orders")}
               className="flex items-center justify-between rounded-xl border border-white/[0.06] bg-[var(--bg-primary)] px-3.5 py-2.5 text-zinc-200 hover:border-white/20"
             >
               <span className="flex items-center gap-2 font-medium">
@@ -451,7 +826,7 @@ async function SellerDashboardContent({
               <ArrowRight className="h-3.5 w-3.5 text-zinc-400" />
             </Link>
             <Link
-              href="/seller/coupons"
+              href={withSellerScope("/seller/coupons")}
               className="flex items-center justify-between rounded-xl border border-white/[0.06] bg-[var(--bg-primary)] px-3.5 py-2.5 text-zinc-200 hover:border-white/20"
             >
               <span className="flex items-center gap-2 font-medium">
@@ -464,12 +839,12 @@ async function SellerDashboardContent({
         </section>
       </div>
 
-      {/* 14-Day Chart */}
+      {/* 30-Day Chart */}
       <section className="vault-card rounded-2xl p-5 sm:p-6">
         <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
           <div>
             <h2 className="text-base font-bold text-[var(--text-primary)]">
-              Doanh thu &amp; Tiền Admin đã cộng (14 ngày gần nhất)
+              Doanh thu &amp; Tiền Admin đã cộng (7 / 14 / 30 ngày)
             </h2>
             <p className="text-xs text-zinc-400">
               Thống kê theo múi giờ Việt Nam (UTC+7), đơn vị VND.
@@ -486,8 +861,20 @@ async function SellerDashboardContent({
             </span>
           </div>
         </div>
-        <RevenueChartLoader data={series} />
+        <RevenueChartLoader
+          data={series}
+          primaryLabel="Doanh thu đơn Seller"
+          secondaryLabel="Tiền Admin đã cộng"
+        />
       </section>
+
+      {/* Seller Breakdown Analytics */}
+      <DashboardBreakdownChartsLoader
+        statusBreakdown={sellerStatusBreakdown}
+        topProducts={sellerTopProducts}
+        statusTitle="Phân bổ trạng thái đơn hàng của bạn"
+        topProductsTitle="Top sản phẩm bán chạy nhất của bạn"
+      />
 
       {/* Per-Product Breakdown */}
       <section className="vault-card space-y-3 rounded-2xl p-5">
@@ -496,7 +883,7 @@ async function SellerDashboardContent({
             Hiệu suất theo từng sản phẩm ({ownedProducts.length})
           </h2>
           <Link
-            href="/seller/products"
+            href={withSellerScope("/seller/products")}
             className="text-xs text-[#c084fc] hover:underline"
           >
             Quản lý SP →
@@ -527,19 +914,22 @@ async function SellerDashboardContent({
                   <th scope="col" className="py-2 pr-4 font-medium">
                     Đã bán
                   </th>
+                  <th scope="col" className="py-2 pr-4 font-medium">
+                    Doanh thu &amp; Tỷ trọng
+                  </th>
                   <th scope="col" className="py-2 text-right font-medium">
-                    Doanh thu
+                    Thao tác
                   </th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-white/5">
-                {ownedProducts.map((prod) => {
+                {sortedProducts.map((prod) => {
                   const st = productStatsMap.get(prod.id) ?? {
                     completedUnits: 0,
                     revenue: 0,
                     pendingManual: 0,
                   };
-                  const keyCount = availableKeysByProduct.get(prod.id) ?? 0;
+                  const keyCount = prod.available_keys ?? 0;
                   const fixedAuto = isFixedAutoProduct(prod);
                   const stockDisplay =
                     prod.product_mode === "paid_auto"
@@ -552,6 +942,15 @@ async function SellerDashboardContent({
                         ? "Không giới hạn"
                         : `${prod.stock_limit} lượt`;
 
+                  const stockStatus = classifyProductStockHealth(prod);
+                  const revenueShare =
+                    totalCompletedRevenue > 0
+                      ? Math.min(
+                          100,
+                          Math.round((st.revenue / totalCompletedRevenue) * 1000) / 10
+                        )
+                      : 0;
+
                   const modeLabel =
                     prod.product_mode === "paid_auto"
                       ? "Tự động"
@@ -560,14 +959,20 @@ async function SellerDashboardContent({
                         ? "Thủ công"
                         : "Miễn phí";
 
+                  const approval = getProductSellerApproval(prod);
+
                   return (
                     <tr key={prod.id} className="text-zinc-200">
                       <td className="py-2.5 pr-4">
                         <p className="font-medium text-white">{prod.name}</p>
-                        <p className="font-mono text-[10px] text-zinc-500">
-                          {prod.is_visible && prod.is_on_sale
-                            ? "Đang mở bán"
-                            : "Đang tạm ẩn"}
+                        <p className="font-mono text-[10px] text-zinc-400">
+                          {approval.status === "pending"
+                            ? "Chờ Admin duyệt lên shop"
+                            : approval.status === "rejected"
+                              ? `Admin từ chối${approval.rejectionReason ? `: ${approval.rejectionReason}` : ""}`
+                              : prod.is_visible && prod.is_on_sale
+                                ? "Đã duyệt · Đang mở bán"
+                                : "Đã duyệt · Đang tạm ẩn"}
                           {st.pendingManual > 0
                             ? ` · ${st.pendingManual} đơn chờ giao`
                             : ""}
@@ -578,13 +983,64 @@ async function SellerDashboardContent({
                         {prod.price.toLocaleString("vi-VN")} ₫
                       </td>
                       <td className="py-2.5 pr-4 font-mono tabular-nums">
-                        {stockDisplay}
+                        <div className="flex flex-wrap items-center gap-1.5">
+                          <span
+                            className={
+                              stockStatus.health === "out_of_stock"
+                                ? "text-rose-300"
+                                : stockStatus.health === "low_stock"
+                                  ? "text-amber-300"
+                                  : "text-emerald-300"
+                            }
+                          >
+                            {stockDisplay}
+                          </span>
+                          {(stockStatus.health === "out_of_stock" ||
+                            stockStatus.health === "low_stock") && (
+                            <span
+                              className={`rounded-full border px-1.5 py-0.5 text-[10px] ${
+                                stockStatus.health === "out_of_stock"
+                                  ? "border-rose-500/35 bg-rose-500/15 text-rose-200"
+                                  : "border-amber-500/35 bg-amber-500/15 text-amber-200"
+                              }`}
+                            >
+                              {stockStatus.label}
+                            </span>
+                          )}
+                        </div>
                       </td>
                       <td className="py-2.5 pr-4 font-mono tabular-nums">
                         {st.completedUnits}
                       </td>
-                      <td className="py-2.5 text-right font-mono font-semibold text-[#c084fc] tabular-nums">
-                        {st.revenue.toLocaleString("vi-VN")} ₫
+                      <td className="py-2.5 pr-4">
+                        <p className="font-mono font-semibold text-[#c084fc] tabular-nums">
+                          {st.revenue.toLocaleString("vi-VN")} ₫
+                        </p>
+                        {totalCompletedRevenue > 0 && (
+                          <div className="mt-1 flex items-center gap-1.5">
+                            <div className="h-1.5 w-16 overflow-hidden rounded-full bg-white/[0.08]">
+                              <div
+                                style={{ width: `${revenueShare}%` }}
+                                className="h-full bg-[#8B5CF6]"
+                              />
+                            </div>
+                            <span className="font-mono text-[10px] text-zinc-400 tabular-nums">
+                              {revenueShare}%
+                            </span>
+                          </div>
+                        )}
+                      </td>
+                      <td className="py-2.5 text-right">
+                        <Link
+                          href={withSellerScope(
+                            stockStatus.isKeyPool
+                              ? `/seller/products?tab=keys&productId=${encodeURIComponent(prod.id)}`
+                              : `/seller/products?q=${encodeURIComponent(prod.slug)}`
+                          )}
+                          className="inline-flex items-center gap-1 rounded-lg border border-white/10 bg-[#09090B] px-2.5 py-1 text-[11px] font-medium text-zinc-200 hover:border-white/25 hover:text-white"
+                        >
+                          {stockStatus.isKeyPool ? "Nạp kho" : "Quản lý"}
+                        </Link>
                       </td>
                     </tr>
                   );
@@ -602,7 +1058,7 @@ async function SellerDashboardContent({
             Đối soát đơn hàng &amp; Xác nhận cộng tiền gần đây
           </h2>
           <Link
-            href="/seller/orders"
+            href={withSellerScope("/seller/orders")}
             className="text-xs text-[#c084fc] hover:underline"
           >
             Xem tất cả →

@@ -27,6 +27,9 @@ import {
   resolveUnmatchedBankTransferAction,
   reviewWithdrawalRequestAction,
 } from "@/app/admin/transactions/actions";
+import {
+  AdminAuditLogList,
+} from "@/components/admin/AdminAuditLogList";
 import { AdminDialog } from "@/components/admin/AdminDialog";
 import {
   AdminFeedbackBanner,
@@ -103,6 +106,7 @@ interface TransactionsAdminClientProps {
   totalItems: number;
   isOwnerAdmin?: boolean;
   isSeller?: boolean;
+  filterSellerId?: string;
   initialApproveDepositId?: string;
   permissions: {
     canOrders?: boolean;
@@ -193,6 +197,7 @@ export function TransactionsAdminClient({
   totalItems,
   isOwnerAdmin = false,
   isSeller = false,
+  filterSellerId = "",
   initialApproveDepositId,
   permissions,
   pendingCounts,
@@ -651,6 +656,7 @@ export function TransactionsAdminClient({
             embedded
             isOwnerAdmin={isOwnerAdmin}
             isSeller={isSeller}
+            filterSellerId={filterSellerId}
             canUsers={permissions.canUsers ?? isOwnerAdmin}
             canTickets={!isSeller && (permissions.canOrders ?? true)}
             canManageKeys={permissions.canKeys ?? true}
@@ -1702,71 +1708,7 @@ export function TransactionsAdminClient({
             )}
 
             {activeTab === "audit" && (
-              <>
-                {auditLogs.length === 0 ? (
-                  <p className="py-8 text-center text-sm text-slate-400">
-                    Chưa có bản ghi Audit Log nào phù hợp.
-                  </p>
-                ) : (
-                  <div className="space-y-3">
-                    {auditLogs.map((log) => (
-                      <div
-                        key={log.id}
-                        className="space-y-2 rounded-xl border border-white/10 bg-[#09090B] p-4 text-xs"
-                      >
-                        <div className="flex flex-wrap items-center justify-between gap-2">
-                          <div className="flex flex-wrap items-center gap-2">
-                            <span className="rounded-lg border border-[#8B5CF6]/30 bg-[#8B5CF6]/15 px-2 py-0.5 font-mono font-semibold text-purple-200">
-                              {log.action}
-                            </span>
-                            <span className="font-mono text-slate-300">
-                              {log.target_type}
-                              {log.target_id ? `:${log.target_id}` : ""}
-                            </span>
-                            {log.actorEmail && (
-                              <span className="text-slate-400">
-                                bởi{" "}
-                                <span className="font-mono text-slate-200">
-                                  {log.actorEmail}
-                                </span>
-                              </span>
-                            )}
-                          </div>
-                          <span className="text-[11px] text-slate-400">
-                            {new Intl.DateTimeFormat("vi-VN", {
-                              dateStyle: "short",
-                              timeStyle: "medium",
-                              timeZone: "Asia/Ho_Chi_Minh",
-                            }).format(new Date(log.created_at))}
-                          </span>
-                        </div>
-
-                        {log.reason && (
-                          <p className="text-slate-300">
-                            <span className="text-slate-400">Lý do:</span> {log.reason}
-                          </p>
-                        )}
-
-                        {(log.old_data || log.new_data) && (
-                          <details className="rounded-lg border border-white/5 bg-[#121217] p-2">
-                            <summary className="cursor-pointer text-[11px] text-slate-400 hover:text-slate-200">
-                              Xem dữ liệu thay đổi (old_data / new_data)
-                            </summary>
-                            <div className="mt-2 grid gap-2 sm:grid-cols-2">
-                              <pre className="overflow-x-auto rounded bg-[#09090B] p-2 font-mono text-[10px] text-slate-300">
-                                {JSON.stringify(log.old_data, null, 2)}
-                              </pre>
-                              <pre className="overflow-x-auto rounded bg-[#09090B] p-2 font-mono text-[10px] text-slate-300">
-                                {JSON.stringify(log.new_data, null, 2)}
-                              </pre>
-                            </div>
-                          </details>
-                        )}
-                      </div>
-                    ))}
-                  </div>
-                )}
-              </>
+              <AdminAuditLogList auditLogs={auditLogs} />
             )}
 
             <PaginationBar

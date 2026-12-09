@@ -9,6 +9,9 @@ import { formatAccountHandle } from "@/lib/auth/username";
 
 async function SellerLayoutShell({ children }: { children: React.ReactNode }) {
   const access = await getAdminPageAccessOrRedirect();
+  if (!access.allowed) {
+    forbidden();
+  }
   const profile = access.ctx.profile;
   const isOwnerAdmin = profile.role === "admin";
   const isSeller = isSellerProfile(profile);

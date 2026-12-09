@@ -13,6 +13,7 @@ import {
   Palette,
   Settings,
   ShieldCheck,
+  Store,
   Users,
   X,
 } from "lucide-react";
@@ -88,6 +89,13 @@ const ADMIN_NAV_ITEMS: readonly AdminNavItem[] = [
     icon: Users,
     exact: false,
     requiredAnyPermissions: ["manage_users"],
+  },
+  {
+    href: "/admin/sellers",
+    label: "Đối tác",
+    icon: Store,
+    exact: false,
+    requiredAnyPermissions: ["manage_products", "manage_orders", "manage_users"],
   },
   {
     href: "/admin/appearance",

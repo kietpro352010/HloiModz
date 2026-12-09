@@ -1,11 +1,15 @@
 import "server-only";
 import { revalidatePath } from "next/cache";
+import { getProductSellerInfo } from "@/lib/auth/roles";
 import {
   invalidateCatalogCache,
   invalidateProductCatalogCache,
 } from "@/lib/catalog/store-catalog";
 import { dispatchAdminAlert } from "@/lib/notifications/admin-alerts";
-import { processPostCheckoutSellerOrders } from "@/lib/orders/seller-settlement";
+import {
+  notifySellerLowStock,
+  processPostCheckoutSellerOrders,
+} from "@/lib/orders/seller-settlement";
 import { tryCreateAdminClient } from "@/lib/supabase/admin";
 import { tryCreateClient } from "@/lib/supabase/server";
 import { isFixedAutoProduct } from "@/lib/utils/product-media";
@@ -23,6 +27,7 @@ const REVALIDATE_PATHS = [
   "/library",
   "/admin/orders",
   "/admin/transactions",
+  "/admin/sellers",
   "/seller",
   "/seller/orders",
 ] as const;
@@ -320,10 +325,18 @@ export async function handleCheckoutIntentSideEffects(
     }
   }
 
+  if (fulfilledOrderIds.length > 0) {
+    try {
+      await processPostCheckoutSellerOrders(fulfilledOrderIds);
+    } catch {
+      // Non-fatal seller settlement side-effect
+    }
+  }
+
   if (fulfilledProductIds.length > 0 || fulfilledSlugs.length > 0) {
     try {
       const client =
-        (await tryCreateClient().catch(() => null)) ?? tryCreateAdminClient();
+        tryCreateAdminClient() ?? (await tryCreateClient().catch(() => null));
       if (client && typeof client.from === "function") {
         const baseSelect = client
           .from("products_public")
@@ -336,9 +349,6 @@ export async function handleCheckoutIntentSideEffects(
             : await baseSelect.in("slug", fulfilledSlugs);
 
         if (Array.isArray(products)) {
-          if (fulfilledOrderIds.length > 0) {
-            await processPostCheckoutSellerOrders(fulfilledOrderIds);
-          }
           const resolvedSlugs: string[] = [];
           for (const prod of products) {
             const rawSlug =
@@ -378,6 +388,7 @@ export async function handleCheckoutIntentSideEffects(
             const isKeyPoolAuto =
               prod.product_mode === "paid_auto" && !isFixedAutoProduct(prod);
 
+            const sellerOwnerId = getProductSellerInfo(prod.product_specs).sellerId;
             if (
               isKeyPoolAuto &&
               typeof prod.available_keys === "number" &&
@@ -390,6 +401,19 @@ export async function handleCheckoutIntentSideEffects(
                   `Tồn kho key còn: ${prod.available_keys} key (ngưỡng <= ${prod.low_stock_threshold}).`,
                 ],
               });
+              if (sellerOwnerId) {
+                const adminDb = tryCreateAdminClient();
+                if (adminDb) {
+                  await notifySellerLowStock(adminDb, {
+                    sellerId: sellerOwnerId,
+                    productId: prod.id,
+                    productName: prod.name,
+                    remaining: prod.available_keys,
+                    threshold: prod.low_stock_threshold,
+                    isKeyPool: true,
+                  });
+                }
+              }
             } else if (
               usesFiniteLimit &&
               typeof prod.stock_limit === "number" &&
@@ -402,6 +426,19 @@ export async function handleCheckoutIntentSideEffects(
                   `Số suất còn lại: ${prod.stock_limit} suất (ngưỡng <= ${prod.low_stock_threshold}).`,
                 ],
               });
+              if (sellerOwnerId) {
+                const adminDb = tryCreateAdminClient();
+                if (adminDb) {
+                  await notifySellerLowStock(adminDb, {
+                    sellerId: sellerOwnerId,
+                    productId: prod.id,
+                    productName: prod.name,
+                    remaining: prod.stock_limit,
+                    threshold: prod.low_stock_threshold,
+                    isKeyPool: false,
+                  });
+                }
+              }
             }
           }
         }

@@ -338,6 +338,7 @@ export async function adminUpdateUserRoleAction(
     try {
       revalidatePath("/admin");
       revalidatePath("/admin/users");
+      revalidatePath("/admin/sellers");
       revalidatePath("/admin/products");
       revalidatePath("/admin/coupons");
       revalidatePath("/admin/transactions");
@@ -680,6 +681,7 @@ export async function adminDeleteUserAction(
       revalidatePath("/store");
       revalidatePath("/admin");
       revalidatePath("/admin/users");
+      revalidatePath("/admin/sellers");
       revalidatePath("/admin/products");
       revalidatePath("/admin/transactions");
       revalidatePath("/seller");

@@ -195,6 +195,15 @@ export const productSpecsSchema = z
       .default([]),
     seller_id: z.string().uuid().nullable().optional(),
     seller_handle: z.string().trim().max(64).nullable().optional(),
+    seller_approval_status: z
+      .enum(["pending", "approved", "rejected"])
+      .nullable()
+      .optional(),
+    seller_submitted_at: z.string().trim().max(64).nullable().optional(),
+    seller_reviewed_at: z.string().trim().max(64).nullable().optional(),
+    seller_reviewed_by: z.string().trim().max(80).nullable().optional(),
+    seller_rejection_reason: z.string().trim().max(500).nullable().optional(),
+    admin_hidden: z.boolean().optional(),
     key_type: z
       .string()
       .trim()

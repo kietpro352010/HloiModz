@@ -13,15 +13,18 @@ import {
   type AuthContext,
 } from "@/lib/auth/guards";
 import {
+  getProductSellerApproval,
   getProductSellerInfo,
   isProductOwnedBySeller,
   isSellerProfile,
 } from "@/lib/auth/roles";
 import { invalidateCatalogCache } from "@/lib/catalog/store-catalog";
+import { dispatchAdminAlert } from "@/lib/notifications/admin-alerts";
 import { tryCreateAdminClient } from "@/lib/supabase/admin";
 import { tryCreateClient } from "@/lib/supabase/server";
-import type { Json } from "@/lib/supabase/types";
+import type { Database, Json } from "@/lib/supabase/types";
 import { analyzeRawKeyBatch } from "@/lib/utils/admin-tools";
+import { runAfterResponse } from "@/lib/utils/after-response";
 import { mapRpcErrorToVietnamese } from "@/lib/utils/errors";
 import {
   categoryUpsertSchema,
@@ -306,12 +309,26 @@ export async function upsertProductAction(
       stock_limit: null,
     };
 
+    const nowIso = new Date().toISOString();
+
     if (isSeller) {
       syncedSpecs.seller_id = ctx.userId;
       syncedSpecs.seller_handle = ctx.username;
+      if (!id) {
+        syncedSpecs.seller_approval_status = "pending";
+        syncedSpecs.seller_submitted_at = nowIso;
+        syncedSpecs.seller_reviewed_at = null;
+        syncedSpecs.seller_reviewed_by = null;
+        syncedSpecs.seller_rejection_reason = null;
+      }
     } else {
       delete syncedSpecs.seller_id;
       delete syncedSpecs.seller_handle;
+      delete syncedSpecs.seller_approval_status;
+      delete syncedSpecs.seller_submitted_at;
+      delete syncedSpecs.seller_reviewed_at;
+      delete syncedSpecs.seller_reviewed_by;
+      delete syncedSpecs.seller_rejection_reason;
     }
 
     const buildSpecsPayload = (
@@ -329,6 +346,8 @@ export async function upsertProductAction(
       original_price: isFreeMode ? null : rawFields.original_price,
       cost_price: isFreeMode ? 0 : isOwnerAdmin ? rawFields.cost_price : 0,
       is_featured: isSeller ? false : rawFields.is_featured,
+      is_visible: isSeller && !id ? false : rawFields.is_visible,
+      is_on_sale: isSeller && !id ? false : rawFields.is_on_sale,
       bypass_url:
         effectiveMode === "free_link" ? rawFields.bypass_url : null,
       free_instruction: isFreeMode ? rawFields.free_instruction : "",
@@ -395,17 +414,104 @@ export async function upsertProductAction(
         };
       }
 
-      if (!isSeller) {
-        const oldSeller = getProductSellerInfo(oldRow);
-        if (oldSeller.sellerId) {
-          syncedSpecs.seller_id = oldSeller.sellerId;
-          syncedSpecs.seller_handle = oldSeller.sellerHandle;
+      const oldApproval = getProductSellerApproval(oldRow);
+      const oldSeller = getProductSellerInfo(oldRow);
+      const oldSpecs =
+        oldRow.product_specs &&
+        typeof oldRow.product_specs === "object" &&
+        !Array.isArray(oldRow.product_specs)
+          ? (oldRow.product_specs as Record<string, unknown>)
+          : {};
+      let requiresReapprovalFromApproved = false;
+
+      if (isSeller) {
+        fields.is_featured = oldRow.is_featured;
+        if (oldApproval.status === "pending" || oldApproval.status === "rejected") {
+          fields.is_visible = false;
+          fields.is_on_sale = false;
+          syncedSpecs.seller_approval_status = "pending";
+          syncedSpecs.seller_submitted_at = nowIso;
+          syncedSpecs.seller_reviewed_at = null;
+          syncedSpecs.seller_reviewed_by = null;
+          syncedSpecs.seller_rejection_reason = null;
+        } else {
+          const privRes = await db
+            .from("products")
+            .select("download_url, free_public_code")
+            .eq("id", id)
+            .maybeSingle();
+          const oldPriv = privRes.data as
+            | { download_url?: string | null; free_public_code?: string | null }
+            | null
+            | undefined;
+
+          const materialChanged =
+            oldRow.name !== fields.name ||
+            oldRow.slug !== fields.slug ||
+            oldRow.short_description !== fields.short_description ||
+            oldRow.description !== fields.description ||
+            oldRow.price !== fields.price ||
+            (oldRow.original_price ?? null) !== (fields.original_price ?? null) ||
+            (oldRow.flash_sale_price ?? null) !== (fields.flash_sale_price ?? null) ||
+            oldRow.product_mode !== fields.product_mode ||
+            (oldRow.bypass_url ?? null) !== (fields.bypass_url ?? null) ||
+            (oldRow.free_instruction ?? "") !== (fields.free_instruction ?? "") ||
+            (oldRow.thumbnail_url ?? null) !== (fields.thumbnail_url ?? null) ||
+            oldRow.download_visibility !== fields.download_visibility ||
+            JSON.stringify(oldRow.gallery_urls ?? []) !==
+              JSON.stringify(fields.gallery_urls ?? []) ||
+            JSON.stringify(oldRow.service_fields ?? []) !==
+              JSON.stringify(fields.service_fields ?? []) ||
+            JSON.stringify(oldRow.volume_tiers ?? []) !==
+              JSON.stringify(fields.volume_tiers ?? []) ||
+            (oldSpecs.auto_delivery_kind ?? "key_pool") !==
+              (syncedSpecs.auto_delivery_kind ?? "key_pool") ||
+            (oldSpecs.preview_video_url ?? null) !==
+              (syncedSpecs.preview_video_url ?? null) ||
+            JSON.stringify(oldSpecs.custom_specs ?? []) !==
+              JSON.stringify(syncedSpecs.custom_specs ?? []) ||
+            (oldPriv?.download_url ?? null) !== (fields.download_url ?? null) ||
+            (oldPriv?.free_public_code ?? null) !== (fields.free_public_code ?? null);
+
+          if (materialChanged) {
+            requiresReapprovalFromApproved = true;
+            fields.is_visible = false;
+            fields.is_on_sale = false;
+            syncedSpecs.seller_approval_status = "pending";
+            syncedSpecs.seller_submitted_at = nowIso;
+            syncedSpecs.seller_reviewed_at = null;
+            syncedSpecs.seller_reviewed_by = null;
+            syncedSpecs.seller_rejection_reason = null;
+          } else {
+            syncedSpecs.seller_approval_status = "approved";
+            syncedSpecs.seller_submitted_at = oldApproval.submittedAt;
+            syncedSpecs.seller_reviewed_at = oldApproval.reviewedAt;
+            syncedSpecs.seller_reviewed_by = oldApproval.reviewedBy;
+            syncedSpecs.seller_rejection_reason = null;
+            if (oldSpecs.admin_hidden === true) {
+              fields.is_visible = false;
+              syncedSpecs.admin_hidden = true;
+            }
+          }
+        }
+      } else if (oldSeller.sellerId) {
+        syncedSpecs.seller_id = oldSeller.sellerId;
+        syncedSpecs.seller_handle = oldSeller.sellerHandle;
+        if (fields.is_visible && oldApproval.status !== "approved") {
+          syncedSpecs.seller_approval_status = "approved";
+          syncedSpecs.seller_submitted_at = oldApproval.submittedAt ?? nowIso;
+          syncedSpecs.seller_reviewed_at = nowIso;
+          syncedSpecs.seller_reviewed_by = ctx.username || ctx.userId;
+          syncedSpecs.seller_rejection_reason = null;
+        } else {
+          syncedSpecs.seller_approval_status = oldApproval.status;
+          syncedSpecs.seller_submitted_at = oldApproval.submittedAt;
+          syncedSpecs.seller_reviewed_at = oldApproval.reviewedAt;
+          syncedSpecs.seller_reviewed_by = oldApproval.reviewedBy;
+          syncedSpecs.seller_rejection_reason = oldApproval.rejectionReason;
         }
       }
       fields.product_specs = syncedSpecs as unknown as Json;
-      if (isSeller) {
-        fields.is_featured = oldRow.is_featured;
-      }
 
       if (!isOwnerAdmin) {
         delete (fields as { cost_price?: number }).cost_price;
@@ -483,8 +589,25 @@ export async function upsertProductAction(
         ["products"]
       );
 
+      if (isSeller && (oldApproval.status === "rejected" || requiresReapprovalFromApproved)) {
+        runAfterResponse(() =>
+          dispatchAdminAlert({
+            kind: "order",
+            title: requiresReapprovalFromApproved
+              ? `Seller @${ctx.username || "seller"} chỉnh sửa SP đã duyệt — cần duyệt lại`
+              : `Seller @${ctx.username || "seller"} gửi duyệt lại sản phẩm`,
+            lines: [
+              `Sản phẩm: ${updated.name}`,
+              `Giá bán: ${updated.price.toLocaleString("vi-VN")} ₫`,
+              "Mở Admin → Sản phẩm để xem trước & duyệt lên shop.",
+            ],
+          })
+        );
+      }
+
       invalidateCatalogCache();
       revalidatePath("/admin/products");
+      revalidatePath("/admin/sellers");
       revalidatePath("/seller");
       revalidatePath("/seller/products");
       revalidatePath("/admin");
@@ -493,7 +616,19 @@ export async function upsertProductAction(
       revalidatePath(`/store/${oldRow.slug}`);
       revalidatePath(`/store/${updated.slug}`);
 
-      return { ok: true, message: "Đã cập nhật sản phẩm thành công.", productId: updated.id };
+      return {
+        ok: true,
+        message: isSeller
+          ? requiresReapprovalFromApproved
+            ? "Đã lưu thay đổi nội dung/giá và chuyển sản phẩm về hàng đợi Admin duyệt lại trước khi hiển thị."
+            : oldApproval.status === "rejected"
+              ? "Đã cập nhật và gửi lại sản phẩm cho Admin duyệt."
+              : oldApproval.status === "pending"
+                ? "Đã lưu thay đổi. Sản phẩm vẫn đang chờ Admin phê duyệt."
+                : "Đã cập nhật sản phẩm thành công."
+          : "Đã cập nhật sản phẩm thành công.",
+        productId: updated.id,
+      };
     }
 
     let insertRes = await db
@@ -542,15 +677,41 @@ export async function upsertProductAction(
 
     await writeAdminAuditLog(db, {
       actorId: ctx.userId,
-      action: "admin_create_product",
+      action: isSeller ? "seller_submit_product" : "admin_create_product",
       targetType: "product",
       targetId: inserted.id,
       oldData: null,
-      newData: inserted as unknown as Json,
+      newData: isSeller
+        ? ({
+            name: inserted.name,
+            slug: inserted.slug,
+            product_mode: inserted.product_mode,
+            price: inserted.price,
+            seller_handle: ctx.username,
+            seller_approval_status: "pending",
+            is_visible: inserted.is_visible,
+            is_on_sale: inserted.is_on_sale,
+          } as unknown as Json)
+        : (inserted as unknown as Json),
     });
+
+    if (isSeller) {
+      runAfterResponse(() =>
+        dispatchAdminAlert({
+          kind: "order",
+          title: `Sản phẩm Seller mới chờ duyệt: ${inserted.name}`,
+          lines: [
+            `Đối tác: @${ctx.username || "seller"}`,
+            `Giá bán: ${inserted.price.toLocaleString("vi-VN")} ₫`,
+            "Mở Admin → Tổng quan / Sản phẩm để xem trước và phê duyệt lên shop.",
+          ],
+        })
+      );
+    }
 
     invalidateCatalogCache();
     revalidatePath("/admin/products");
+    revalidatePath("/admin/sellers");
     revalidatePath("/seller");
     revalidatePath("/seller/products");
     revalidatePath("/admin");
@@ -558,7 +719,13 @@ export async function upsertProductAction(
     revalidatePath("/");
     revalidatePath(`/store/${inserted.slug}`);
 
-    return { ok: true, message: "Đã tạo sản phẩm mới thành công.", productId: inserted.id };
+    return {
+      ok: true,
+      message: isSeller
+        ? "Đã gửi sản phẩm cho Admin duyệt. Sản phẩm sẽ lên cửa hàng ngay sau khi Admin phê duyệt."
+        : "Đã tạo sản phẩm mới thành công.",
+      productId: inserted.id,
+    };
   } catch (err) {
     if (err instanceof AuthorizationError) {
       return { ok: false, message: err.message };
@@ -651,6 +818,7 @@ export async function deleteProductAction(
 
     invalidateCatalogCache();
     revalidatePath("/admin/products");
+    revalidatePath("/admin/sellers");
     revalidatePath("/seller");
     revalidatePath("/seller/products");
     revalidatePath("/admin");
@@ -1504,19 +1672,22 @@ export async function toggleProductQuickFlagAction(input: {
       return { ok: false, message: "Chưa cấu hình đầy đủ quyền dịch vụ máy chủ." };
     }
 
-    const { data: oldRow, error: findErr } = isSeller
-      ? await db
-          .from("products")
-          .select(PRODUCT_ADMIN_SELECT)
-          .eq("id", parsed.data.id)
-          .maybeSingle()
-      : await db
-          .from("products")
-          .select(LEGACY_PRODUCT_ADMIN_SELECT)
-          .eq("id", parsed.data.id)
-          .maybeSingle();
+    let findRes = await db
+      .from("products")
+      .select(PRODUCT_ADMIN_SELECT)
+      .eq("id", parsed.data.id)
+      .maybeSingle();
 
-    if (findErr || !oldRow) {
+    if (findRes.error && isMissingProductColumnError(findRes.error)) {
+      findRes = await db
+        .from("products")
+        .select(LEGACY_PRODUCT_ADMIN_SELECT as unknown as typeof PRODUCT_ADMIN_SELECT)
+        .eq("id", parsed.data.id)
+        .maybeSingle();
+    }
+
+    const oldRow = findRes.data;
+    if (findRes.error || !oldRow) {
       return { ok: false, message: "Không tìm thấy sản phẩm." };
     }
 
@@ -1527,32 +1698,106 @@ export async function toggleProductQuickFlagAction(input: {
       };
     }
 
-    const patch = {
+    const oldApproval = getProductSellerApproval(oldRow);
+    const oldSpecs =
+      oldRow.product_specs &&
+      typeof oldRow.product_specs === "object" &&
+      !Array.isArray(oldRow.product_specs)
+        ? (oldRow.product_specs as Record<string, unknown>)
+        : {};
+    if (
+      isSeller &&
+      parsed.data.value === true &&
+      (parsed.data.field === "is_visible" || parsed.data.field === "is_on_sale") &&
+      oldApproval.status !== "approved"
+    ) {
+      return {
+        ok: false,
+        message:
+          "Sản phẩm đang chờ Admin duyệt hoặc bị từ chối — bạn không thể tự mở bán trước khi Admin phê duyệt.",
+      };
+    }
+
+    if (
+      isSeller &&
+      parsed.data.field === "is_visible" &&
+      parsed.data.value === true &&
+      oldSpecs.admin_hidden === true
+    ) {
+      return {
+        ok: false,
+        message:
+          "Sản phẩm này đang bị Admin tạm ẩn khỏi cửa hàng. Vui lòng liên hệ Admin để mở hiển thị lại.",
+      };
+    }
+
+    const patch: Database["public"]["Tables"]["products"]["Update"] = {
       [parsed.data.field]: parsed.data.value,
-    } as Record<"is_visible" | "is_on_sale" | "is_featured", boolean>;
+    };
+
+    if (
+      !isSeller &&
+      parsed.data.field === "is_visible" &&
+      oldApproval.isSellerProduct
+    ) {
+      if (parsed.data.value === false) {
+        patch.product_specs = {
+          ...oldSpecs,
+          admin_hidden: true,
+        } as unknown as Json;
+      } else {
+        patch.product_specs = {
+          ...oldSpecs,
+          admin_hidden: false,
+          ...(oldApproval.status !== "approved"
+            ? {
+                seller_approval_status: "approved",
+                seller_reviewed_at: new Date().toISOString(),
+                seller_reviewed_by: ctx.username || ctx.userId,
+                seller_rejection_reason: null,
+              }
+            : {}),
+        } as unknown as Json;
+      }
+    }
 
     const { data: updated, error: updateErr } = await db
       .from("products")
       .update(patch)
       .eq("id", parsed.data.id)
-      .select(LEGACY_PRODUCT_ADMIN_SELECT)
+      .select(PRODUCT_ADMIN_SELECT)
       .single();
 
     if (updateErr || !updated) {
       return { ok: false, message: "Không thể cập nhật trạng thái sản phẩm." };
     }
 
+    const { oldDiff, newDiff } = computeAuditJsonDiff(
+      oldRow as unknown as Record<string, unknown>,
+      updated as unknown as Record<string, unknown>
+    );
     await writeAdminAuditLog(db, {
       actorId: ctx.userId,
       action: "admin_toggle_product_flag",
       targetType: "product",
       targetId: updated.id,
-      oldData: oldRow as unknown as Json,
-      newData: updated as unknown as Json,
+      oldData: {
+        name: updated.name,
+        ...((oldDiff && typeof oldDiff === "object" && !Array.isArray(oldDiff)
+          ? oldDiff
+          : {}) as Record<string, Json>),
+      } as Json,
+      newData: {
+        name: updated.name,
+        ...((newDiff && typeof newDiff === "object" && !Array.isArray(newDiff)
+          ? newDiff
+          : {}) as Record<string, Json>),
+      } as Json,
     });
 
     invalidateCatalogCache();
     revalidatePath("/admin/products");
+    revalidatePath("/admin/sellers");
     revalidatePath("/seller");
     revalidatePath("/seller/products");
     revalidatePath("/admin");
@@ -1663,5 +1908,180 @@ export async function convertAllProductsToManualAction(): Promise<AdminProductAc
       return { ok: false, message: err.message };
     }
     return { ok: false, message: "Lỗi hệ thống khi chuyển chế độ sản phẩm." };
+  }
+}
+
+const reviewSellerProductSchema = z.object({
+  productId: z.string().uuid("Mã sản phẩm không hợp lệ."),
+  decision: z.enum(["approve", "reject"]),
+  reason: z.string().trim().max(400, "Lý do tối đa 400 ký tự.").optional(),
+});
+
+export async function reviewSellerProductApprovalAction(input: {
+  productId: string;
+  decision: "approve" | "reject";
+  reason?: string;
+}): Promise<AdminProductActionResult> {
+  try {
+    const ctx = await requirePermission("manage_products");
+    if (isSellerProfile(ctx.profile)) {
+      return {
+        ok: false,
+        message: "Đối tác (Seller) không có quyền tự duyệt sản phẩm lên cửa hàng.",
+      };
+    }
+
+    const parsed = reviewSellerProductSchema.safeParse(input);
+    if (!parsed.success) {
+      return {
+        ok: false,
+        message:
+          parsed.error.issues[0]?.message ?? "Thông tin xét duyệt sản phẩm không hợp lệ.",
+      };
+    }
+
+    const cleanReason = (parsed.data.reason ?? "").trim();
+    if (parsed.data.decision === "reject" && cleanReason.length < 3) {
+      return {
+        ok: false,
+        message:
+          "Vui lòng nhập lý do từ chối (tối thiểu 3 ký tự) để Seller biết cách chỉnh sửa.",
+      };
+    }
+
+    const supabase = await tryCreateClient();
+    if (!supabase) {
+      return { ok: false, message: "Chưa cấu hình kết nối Supabase." };
+    }
+    const db = tryCreateAdminClient() ?? supabase;
+
+    const { data: oldRow, error: findErr } = await db
+      .from("products")
+      .select(PRODUCT_ADMIN_SELECT)
+      .eq("id", parsed.data.productId)
+      .maybeSingle();
+
+    if (findErr || !oldRow) {
+      return { ok: false, message: "Không tìm thấy sản phẩm cần xét duyệt." };
+    }
+
+    const sellerInfo = getProductSellerInfo(oldRow);
+    if (!sellerInfo.sellerId) {
+      return {
+        ok: false,
+        message: "Sản phẩm này thuộc cửa hàng chính, không nằm trong hàng đợi Seller.",
+      };
+    }
+
+    const oldApproval = getProductSellerApproval(oldRow);
+    const oldSpecs =
+      oldRow.product_specs &&
+      typeof oldRow.product_specs === "object" &&
+      !Array.isArray(oldRow.product_specs)
+        ? (oldRow.product_specs as Record<string, unknown>)
+        : {};
+    const nowIso = new Date().toISOString();
+    const reviewer = ctx.username || ctx.userId;
+    const isApprove = parsed.data.decision === "approve";
+
+    const nextSpecs: Record<string, unknown> = {
+      ...oldSpecs,
+      seller_approval_status: isApprove ? "approved" : "rejected",
+      seller_submitted_at: oldApproval.submittedAt ?? oldRow.created_at,
+      seller_reviewed_at: nowIso,
+      seller_reviewed_by: reviewer,
+      seller_rejection_reason: isApprove ? null : cleanReason,
+    };
+
+    const updatePayload: Database["public"]["Tables"]["products"]["Update"] = {
+      is_visible: isApprove,
+      is_on_sale: isApprove,
+      product_specs: nextSpecs as unknown as Json,
+    };
+
+    const { data: updated, error: updErr } = await db
+      .from("products")
+      .update(updatePayload)
+      .eq("id", oldRow.id)
+      .select(PRODUCT_ADMIN_SELECT)
+      .single();
+
+    if (updErr || !updated) {
+      return {
+        ok: false,
+        message: "Không thể lưu kết quả xét duyệt sản phẩm lúc này.",
+      };
+    }
+
+    await writeAdminAuditLog(db, {
+      actorId: ctx.userId,
+      action: isApprove
+        ? "admin_approve_seller_product"
+        : "admin_reject_seller_product",
+      targetType: "product",
+      targetId: updated.id,
+      reason: isApprove ? cleanReason || "Admin duyệt đưa sản phẩm Seller lên shop" : cleanReason,
+      oldData: {
+        name: oldRow.name,
+        slug: oldRow.slug,
+        seller_handle: sellerInfo.sellerHandle ?? "seller",
+        seller_approval_status: oldApproval.status,
+        is_visible: oldRow.is_visible,
+        is_on_sale: oldRow.is_on_sale,
+      } as Json,
+      newData: {
+        name: updated.name,
+        slug: updated.slug,
+        seller_handle: sellerInfo.sellerHandle ?? "seller",
+        seller_approval_status: isApprove ? "approved" : "rejected",
+        is_visible: updated.is_visible,
+        is_on_sale: updated.is_on_sale,
+        ...(isApprove ? {} : { seller_rejection_reason: cleanReason }),
+      } as Json,
+    });
+
+    if (sellerInfo.sellerId) {
+      try {
+        await db.from("user_notifications").insert({
+          user_id: sellerInfo.sellerId,
+          kind: "system",
+          title: isApprove
+            ? `Sản phẩm đã được Admin duyệt lên shop: ${updated.name}`
+            : `Sản phẩm bị từ chối — cần chỉnh sửa: ${updated.name}`,
+          body: isApprove
+            ? `${updated.name} hiện đã mở bán và hiển thị công khai trên cửa hàng.`
+            : `Lý do từ Admin: ${cleanReason}`,
+          href: "/seller/products",
+        });
+      } catch {
+        // Non-fatal Seller notification on approval decision
+      }
+    }
+
+    invalidateCatalogCache();
+    revalidatePath("/admin");
+    revalidatePath("/admin/products");
+    revalidatePath("/admin/sellers");
+    revalidatePath("/seller");
+    revalidatePath("/seller/products");
+    revalidatePath("/store");
+    revalidatePath("/");
+    revalidatePath(`/store/${updated.slug}`);
+
+    return {
+      ok: true,
+      productId: updated.id,
+      message: isApprove
+        ? `Đã duyệt và đưa sản phẩm "${updated.name}" của @${sellerInfo.sellerHandle ?? "seller"} lên cửa hàng.`
+        : `Đã từ chối sản phẩm "${updated.name}" và gửi lý do để @${sellerInfo.sellerHandle ?? "seller"} chỉnh sửa.`,
+    };
+  } catch (err) {
+    if (err instanceof AuthorizationError) {
+      return { ok: false, message: err.message };
+    }
+    return {
+      ok: false,
+      message: "Lỗi hệ thống khi xét duyệt sản phẩm Seller.",
+    };
   }
 }

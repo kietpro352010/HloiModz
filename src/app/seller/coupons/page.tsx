@@ -12,7 +12,7 @@ import {
 } from "@/lib/auth/roles";
 import { tryCreateAdminClient } from "@/lib/supabase/admin";
 import { tryCreateClient } from "@/lib/supabase/server";
-import { DEFAULT_PAGE_SIZE } from "@/lib/utils/pagination";
+import { DEFAULT_PAGE_SIZE, getPaginationRange } from "@/lib/utils/pagination";
 
 export const metadata: Metadata = {
   title: "Mã giảm giá Seller | Kênh Đối tác",
@@ -53,23 +53,47 @@ async function SellerCouponsContent({
     return <ErrorState message="Chưa cấu hình kết nối Supabase." />;
   }
 
-  const searchQuery = readParam(rawParams, "q") || readParam(rawParams, "search");
-  const pageRaw = Number.parseInt(readParam(rawParams, "page") || "1", 10);
-  const currentPage = Number.isFinite(pageRaw) && pageRaw > 0 ? pageRaw : 1;
+  const searchQuery = (readParam(rawParams, "q") || readParam(rawParams, "search")).slice(
+    0,
+    100
+  );
+  const rawSellerId = isOwnerAdmin ? readParam(rawParams, "sellerId") : "";
+  const requestedSellerId = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(
+    rawSellerId
+  )
+    ? rawSellerId
+    : "";
+  const scopedSellerId = isOwnerAdmin ? requestedSellerId || null : access.ctx.userId;
+  const pageParam = readParam(rawParams, "page") || "1";
+
+  let productsQuery = db
+    .from("products")
+    .select("id, name, product_mode, product_specs")
+    .order("name", { ascending: true });
+  if (scopedSellerId) {
+    productsQuery = productsQuery.contains("product_specs", {
+      seller_id: scopedSellerId,
+    });
+  }
+
+  let couponsQuery = db
+    .from("coupons")
+    .select("*")
+    .order("created_at", { ascending: false });
+  if (scopedSellerId) {
+    couponsQuery = couponsQuery.eq("created_by", scopedSellerId);
+  }
 
   const [productsRes, couponsRes] = await Promise.all([
-    db
-      .from("products")
-      .select("id, name, product_mode, product_specs")
-      .order("name", { ascending: true }),
-    db.from("coupons").select("*").order("created_at", { ascending: false }),
+    productsQuery,
+    couponsQuery,
   ]);
 
   const ownedProducts = (productsRes.data ?? []).filter((p) => {
-    if (isOwnerAdmin) {
-      return Boolean(getProductSellerInfo(p.product_specs).sellerId);
+    if (scopedSellerId) {
+      return isProductOwnedBySeller(p.product_specs, scopedSellerId);
     }
-    return isProductOwnedBySeller(p.product_specs, access.ctx.userId);
+    return Boolean(getProductSellerInfo(p.product_specs).sellerId);
   });
 
   const ownedProductIds = new Set(ownedProducts.map((p) => p.id));
@@ -92,19 +116,20 @@ async function SellerCouponsContent({
   });
 
   const totalItems = scopedCoupons.length;
-  const totalPages = Math.max(1, Math.ceil(totalItems / DEFAULT_PAGE_SIZE));
-  const start = (currentPage - 1) * DEFAULT_PAGE_SIZE;
-  const pagedCoupons = scopedCoupons.slice(start, start + DEFAULT_PAGE_SIZE);
+  const clamped = getPaginationRange(pageParam, DEFAULT_PAGE_SIZE, totalItems);
+  const pagedCoupons = scopedCoupons.slice(clamped.from, clamped.to + 1);
 
   return (
     <CouponsAdminClient
+      key={`${searchQuery}|${requestedSellerId}|${clamped.page}`}
       coupons={pagedCoupons}
       productOptions={productOptions}
       isSeller
+      filterSellerId={isOwnerAdmin && requestedSellerId ? requestedSellerId : ""}
       basePath="/seller/coupons"
       searchQuery={searchQuery}
-      currentPage={currentPage}
-      totalPages={totalPages}
+      currentPage={clamped.page}
+      totalPages={clamped.totalPages ?? 1}
       totalItems={totalItems}
     />
   );

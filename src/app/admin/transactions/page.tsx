@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import Link from "next/link";
 import { forbidden } from "next/navigation";
 import { Suspense } from "react";
 import type { AdminOrderListItem } from "@/components/admin/OrdersAdminClient";
@@ -17,6 +18,7 @@ import {
   getMaskedBankWebhookStatus,
   getMaskedZaloPayStatus,
 } from "@/lib/admin/audit";
+import { redactAuditJson } from "@/lib/admin/audit-format";
 import { getCachedAdminPendingCounts } from "@/lib/admin/pending-counts";
 import { evaluateStaffAccess, getAdminPageAccessOrRedirect } from "@/lib/auth/guards";
 import {
@@ -158,7 +160,15 @@ async function TransactionsAdminContent({
     );
   }
 
-  const db = isSeller ? (tryCreateAdminClient() ?? supabase) : supabase;
+  const rawSellerId = !isSeller ? readParam(params, "sellerId") : "";
+  const filterSellerId = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(
+    rawSellerId
+  )
+    ? rawSellerId
+    : "";
+  const scopedOrderSellerId = isSeller ? access.ctx.userId : filterSellerId;
+
+  const db = isSeller || filterSellerId ? (tryCreateAdminClient() ?? supabase) : supabase;
 
   const pendingCountsPromise = getCachedAdminPendingCounts(
     canOrders,
@@ -167,14 +177,29 @@ async function TransactionsAdminContent({
   );
 
   let sellerProductIds: string[] | null = null;
-  if (isSeller) {
-    const { data: sellerProductsRaw } = await db
-      .from("products")
-      .select("id, product_specs")
-      .contains("product_specs", { seller_id: access.ctx.userId });
-    sellerProductIds = (sellerProductsRaw ?? [])
-      .filter((p) => isProductOwnedBySeller(p, access.ctx.userId))
+  let filterSellerHandle: string | null = null;
+  if (scopedOrderSellerId) {
+    const [sellerProductsRes, sellerProfRes] = await Promise.all([
+      db
+        .from("products")
+        .select("id, product_specs")
+        .contains("product_specs", { seller_id: scopedOrderSellerId }),
+      filterSellerId
+        ? db
+            .from("profiles")
+            .select("id, username, email")
+            .eq("id", filterSellerId)
+            .maybeSingle()
+        : Promise.resolve({ data: null }),
+    ]);
+    sellerProductIds = (sellerProductsRes.data ?? [])
+      .filter((p) => isProductOwnedBySeller(p, scopedOrderSellerId))
       .map((p) => p.id);
+    if (filterSellerId) {
+      filterSellerHandle = sellerProfRes.data
+        ? formatAccountHandle(sellerProfRes.data)
+        : "seller";
+    }
   }
 
   const q = (readParam(params, "q") || readParam(params, "search")).slice(0, 100);
@@ -232,7 +257,7 @@ async function TransactionsAdminContent({
   let totalCount = 0;
 
   if (activeTab === "orders") {
-    if (isSeller && (!sellerProductIds || sellerProductIds.length === 0)) {
+    if (scopedOrderSellerId && (!sellerProductIds || sellerProductIds.length === 0)) {
       orders = [];
       totalCount = 0;
     } else {
@@ -242,7 +267,7 @@ async function TransactionsAdminContent({
           .select("*", withCount ? { count: "exact" } : undefined)
           .order("created_at", { ascending: false });
 
-        if (isSeller && sellerProductIds) {
+        if (scopedOrderSellerId && sellerProductIds) {
           query = query.in("product_id", sellerProductIds);
         }
 
@@ -629,23 +654,49 @@ async function TransactionsAdminContent({
     );
     auditLogs = rows.map((row) => ({
       ...row,
+      old_data: redactAuditJson(row.old_data),
+      new_data: redactAuditJson(row.new_data),
       actorEmail: row.actor_id ? emailMap.get(row.actor_id) ?? row.actor_id : null,
     }));
   }
 
   const clamped = getPaginationRange(pageParam, DEFAULT_PAGE_SIZE, totalCount);
-  const clientKey = `${activeTab}|${q}|${statusFilter}|${txTypeFilter}|${clamped.page}|${approveDepositParam}`;
+  const clientKey = `${activeTab}|${q}|${statusFilter}|${txTypeFilter}|${filterSellerId}|${clamped.page}|${approveDepositParam}`;
   const bankWebhookStatus = getMaskedBankWebhookStatus();
   const zaloPayStatus = getMaskedZaloPayStatus();
   const pendingCounts = await pendingCountsPromise;
 
   return (
-    <TransactionsAdminClient
-      key={clientKey}
+    <div className="space-y-4">
+      {activeTab === "orders" && filterSellerHandle && (
+        <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-indigo-500/35 bg-indigo-500/10 px-4 py-2.5 text-xs text-indigo-100">
+          <span>
+            Đang lọc đơn hàng thuộc Đối tác{" "}
+            <strong className="font-mono text-white">@{filterSellerHandle}</strong>
+          </span>
+          <div className="flex items-center gap-3">
+            <Link
+              href="/admin/sellers"
+              className="text-indigo-200 hover:text-white hover:underline"
+            >
+              Về Quản lý Seller
+            </Link>
+            <Link
+              href="/admin/transactions?tab=orders"
+              className="rounded-lg border border-white/15 bg-[#09090B] px-2.5 py-1 font-medium text-white hover:border-white/30"
+            >
+              Xem tất cả đơn
+            </Link>
+          </div>
+        </div>
+      )}
+      <TransactionsAdminClient
+        key={clientKey}
       activeTab={activeTab}
       searchQuery={q}
       statusFilter={statusFilter}
       txTypeFilter={txTypeFilter}
+      filterSellerId={activeTab === "orders" ? filterSellerId : ""}
       currentPage={clamped.page}
       totalPages={clamped.totalPages ?? 1}
       totalItems={totalCount}
@@ -670,6 +721,7 @@ async function TransactionsAdminContent({
       ledger={ledger}
       auditLogs={auditLogs}
     />
+    </div>
   );
 }
 

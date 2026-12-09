@@ -3,6 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { AuthorizationError, requireUser } from "@/lib/auth/guards";
+import { getProductSellerInfo } from "@/lib/auth/roles";
 import { dispatchAdminAlert } from "@/lib/notifications/admin-alerts";
 import { tryCreateAdminClient } from "@/lib/supabase/admin";
 import { tryCreateClient } from "@/lib/supabase/server";
@@ -96,15 +97,44 @@ export async function cancelOverdueServiceOrderAction(
     const balanceAfter =
       typeof rec.balance_after === "number" ? rec.balance_after : undefined;
 
-    runAfterResponse(() =>
-      dispatchAdminAlert({
+    runAfterResponse(async () => {
+      await dispatchAdminAlert({
         kind: "order",
         title: `Khách tự hủy đơn quá hạn SLA: ${orderCode}`,
         lines: [
           `Hệ thống đã hoàn 100% (${refundedAmount.toLocaleString("vi-VN")} ₫) về Ví khách hàng.`,
         ],
-      })
-    );
+      });
+      const adminDb = tryCreateAdminClient();
+      if (adminDb) {
+        try {
+          const { data: ordRow } = await adminDb
+            .from("orders")
+            .select("product_id")
+            .eq("id", parsedId.data)
+            .maybeSingle();
+          if (ordRow?.product_id) {
+            const { data: prodRow } = await adminDb
+              .from("products")
+              .select("name, product_specs")
+              .eq("id", ordRow.product_id)
+              .maybeSingle();
+            const sellerId = getProductSellerInfo(prodRow).sellerId;
+            if (sellerId) {
+              await adminDb.from("user_notifications").insert({
+                user_id: sellerId,
+                kind: "order",
+                title: `Đơn quá hạn SLA đã tự hủy: ${orderCode}`,
+                body: `Khách tự hủy đơn ${prodRow?.name ?? orderCode} do quá cam kết SLA và hệ thống đã hoàn ${refundedAmount.toLocaleString("vi-VN")} ₫ về ví khách.`,
+                href: `/seller/orders?q=${encodeURIComponent(orderCode)}`,
+              });
+            }
+          }
+        } catch {
+          // Non-fatal Seller cancellation notification
+        }
+      }
+    });
 
     await safeInvalidateCatalogCache();
 
@@ -119,6 +149,8 @@ export async function cancelOverdueServiceOrderAction(
       revalidatePath("/admin");
       revalidatePath("/admin/users");
       revalidatePath("/admin/transactions");
+      revalidatePath("/seller");
+      revalidatePath("/seller/orders");
       revalidatePath("/store");
       revalidatePath("/");
     } catch {
@@ -315,7 +347,7 @@ export async function updatePendingOrderServiceInputsAction(input: {
 
     const { data: prodMeta } = await supabase
       .from("products_public")
-      .select("id, name, product_mode, service_fields")
+      .select("id, name, product_mode, service_fields, product_specs")
       .eq("id", order.product_id)
       .maybeSingle();
 
@@ -349,6 +381,7 @@ export async function updatePendingOrderServiceInputsAction(input: {
 
     // Preserve display keys in existing order.service_inputs (fallback to field.label / input key)
     const normalizedRecord: Record<string, string> = {};
+    const sensitiveDisplayKeys = new Set<string>();
     if (serviceFields.length > 0) {
       const seenKeys = new Set<string>();
       for (const field of serviceFields) {
@@ -364,6 +397,9 @@ export async function updatePendingOrderServiceInputsAction(input: {
         }
         seenKeys.add(displayKey);
         normalizedRecord[displayKey] = trimmed;
+        if (isSensitiveServiceField(field.id, field.label)) {
+          sensitiveDisplayKeys.add(displayKey);
+        }
       }
     } else {
       for (const [k, v] of Object.entries(parsed.data.serviceInputs)) {
@@ -371,6 +407,9 @@ export async function updatePendingOrderServiceInputsAction(input: {
         const cleanVal = v.trim().slice(0, 500);
         if (cleanKey && cleanVal) {
           normalizedRecord[cleanKey] = cleanVal;
+          if (isSensitiveServiceField(cleanKey, cleanKey)) {
+            sensitiveDisplayKeys.add(cleanKey);
+          }
         }
       }
     }
@@ -404,26 +443,43 @@ export async function updatePendingOrderServiceInputsAction(input: {
       };
     }
 
-    runAfterResponse(() =>
-      dispatchAdminAlert({
+    const maskedEntries = Object.entries(normalizedRecord).map(([k, v]) =>
+      sensitiveDisplayKeys.has(k) || isSensitiveServiceField(k, k)
+        ? { k, v: "•••••••• (đã ẩn)" }
+        : { k, v }
+    );
+    const maskedLines = maskedEntries.map(({ k, v }) => `- ${k}: ${v}`);
+    const sellerOwnerId = getProductSellerInfo(prodMeta).sellerId;
+
+    runAfterResponse(async () => {
+      await dispatchAdminAlert({
         kind: "order",
         title: `Khách cập nhật thông tin đơn ${order.order_code}`,
-        lines: [
-          `Tài khoản: @${ctx.username || "member"}`,
-          ...Object.entries(normalizedRecord).map(([k, v]) =>
-            isSensitiveServiceField(k, k)
-              ? `- ${k}: •••••••• (đã ẩn)`
-              : `- ${k}: ${v}`
-          ),
-        ],
-      })
-    );
+        lines: [`Tài khoản: @${ctx.username || "member"}`, ...maskedLines],
+      });
+      if (sellerOwnerId) {
+        try {
+          await adminClient.from("user_notifications").insert({
+            user_id: sellerOwnerId,
+            kind: "order",
+            title: `Khách cập nhật thông tin đơn ${order.order_code}`,
+            body: `@${ctx.username || "member"} vừa sửa thông tin nhận dịch vụ: ${maskedEntries
+              .map(({ k, v }) => `${k}: ${v}`)
+              .join(" · ")}`,
+            href: `/seller/orders?q=${encodeURIComponent(order.order_code)}`,
+          });
+        } catch {
+          // Non-fatal Seller notification
+        }
+      }
+    });
 
     try {
       revalidatePath("/orders");
       revalidatePath(`/orders/${order.order_code}`);
       revalidatePath("/admin/orders");
       revalidatePath("/admin/transactions");
+      revalidatePath("/seller");
       revalidatePath("/seller/orders");
     } catch {
       // Ignore outside Next.js request context

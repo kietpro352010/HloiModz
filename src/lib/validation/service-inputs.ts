@@ -35,7 +35,7 @@ export const GMAIL_TYPO_DOMAINS = new Set<string>([
 ]);
 
 const SENSITIVE_SERVICE_FIELD_RE =
-  /(?:pass|mat[_-\s]*khau|secret|otp|token|cookie|2fa|auth|pin)|(?:^|[^a-z0-9])mk(?:$|[^a-z0-9])/i;
+  /(?:pass|pwd|mat[_-\s]*khau|mat[_-\s]*ma|secret|otp|token|cookie|2fa|auth|pin|recovery|backup[_-\s]*code)|(?:^|[^a-z0-9])mk(?:$|[^a-z0-9])/i;
 
 function foldVietnameseAscii(value: string): string {
   return value

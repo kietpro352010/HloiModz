@@ -34,10 +34,12 @@ async function OrdersRedirectContent({
 
   const q = readParam(params, "q") || readParam(params, "search");
   const status = readParam(params, "status");
+  const sellerId = readParam(params, "sellerId");
   const page = readParam(params, "page");
 
   if (q) next.set("q", q);
   if (status) next.set("status", status);
+  if (sellerId) next.set("sellerId", sellerId);
   if (page) next.set("page", page);
 
   redirect(`/admin/transactions?${next.toString()}`);

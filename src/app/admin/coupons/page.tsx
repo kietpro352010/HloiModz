@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import Link from "next/link";
 import { forbidden } from "next/navigation";
 import { Suspense } from "react";
 import { CouponsAdminClient } from "@/components/admin/CouponsAdminClient";
@@ -6,6 +7,7 @@ import { ErrorState } from "@/components/shared/ErrorState";
 import { PageSectionSkeleton } from "@/components/shared/PageSectionSkeleton";
 import { getAdminPageAccessOrRedirect } from "@/lib/auth/guards";
 import { isProductOwnedBySeller, isSellerProfile } from "@/lib/auth/roles";
+import { formatAccountHandle } from "@/lib/auth/username";
 import { tryCreateAdminClient } from "@/lib/supabase/admin";
 import { tryCreateClient } from "@/lib/supabase/server";
 import type { Coupon } from "@/lib/supabase/types";
@@ -49,7 +51,15 @@ async function CouponsAdminContent({
   }
 
   const isSeller = isSellerProfile(access.ctx.profile);
+  const rawSellerId = !isSeller ? readParam(params, "sellerId") : "";
+  const filterSellerId = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(
+    rawSellerId
+  )
+    ? rawSellerId
+    : "";
+  const scopedSellerId = isSeller ? access.ctx.userId : filterSellerId;
   const db = isSeller ? (tryCreateAdminClient() ?? supabase) : supabase;
+  const adminDb = tryCreateAdminClient() ?? db;
 
   const q = readParam(params, "q").slice(0, 100);
   const pageParam = readParam(params, "page");
@@ -61,8 +71,8 @@ async function CouponsAdminContent({
       .select("*", withCount ? { count: "exact" } : undefined)
       .order("created_at", { ascending: false });
 
-    if (isSeller) {
-      query = query.eq("created_by", access.ctx.userId);
+    if (scopedSellerId) {
+      query = query.eq("created_by", scopedSellerId);
     }
 
     if (q) {
@@ -79,15 +89,22 @@ async function CouponsAdminContent({
     .order("sort_order", { ascending: true })
     .limit(200);
 
-  if (isSeller) {
+  if (scopedSellerId) {
     productsQuery = productsQuery.contains("product_specs", {
-      seller_id: access.ctx.userId,
+      seller_id: scopedSellerId,
     });
   }
 
-  const [initialCouponsRes, productsRes] = await Promise.all([
+  const [initialCouponsRes, productsRes, filterSellerProfRes] = await Promise.all([
     buildCouponsQuery(true).range(initialPage.from, initialPage.to),
     productsQuery,
+    filterSellerId
+      ? adminDb
+          .from("profiles")
+          .select("id, username, role, staff_permissions")
+          .eq("id", filterSellerId)
+          .maybeSingle()
+      : Promise.resolve({ data: null }),
   ]);
 
   if (initialCouponsRes.error) {
@@ -107,20 +124,71 @@ async function CouponsAdminContent({
       : initialCouponsRes;
 
   const filteredProducts = (productsRes.data ?? [])
-    .filter((p) => !isSeller || isProductOwnedBySeller(p, access.ctx.userId))
+    .filter((p) => !scopedSellerId || isProductOwnedBySeller(p, scopedSellerId))
     .map(({ id, name }) => ({ id, name }));
 
+  const couponRows = (couponsRes.data ?? []) as Coupon[];
+  const creatorIds = Array.from(
+    new Set(
+      couponRows
+        .map((c) => c.created_by)
+        .filter((id): id is string => Boolean(id))
+    )
+  );
+  const creatorHandles: Record<string, string> = {};
+  if (!isSeller && creatorIds.length > 0) {
+    const { data: creatorProfiles } = await db
+      .from("profiles")
+      .select("id, username, email, role, staff_permissions")
+      .in("id", creatorIds);
+    for (const cp of creatorProfiles ?? []) {
+      if (isSellerProfile(cp)) {
+        creatorHandles[cp.id] = formatAccountHandle(cp);
+      }
+    }
+  }
+  const filterSellerHandle =
+    filterSellerProfRes.data && isSellerProfile(filterSellerProfRes.data)
+      ? formatAccountHandle(filterSellerProfRes.data)
+      : null;
+
   return (
-    <CouponsAdminClient
-      key={`${q}|${clamped.page}`}
-      coupons={(couponsRes.data ?? []) as Coupon[]}
-      productOptions={filteredProducts}
-      isSeller={isSeller}
-      searchQuery={q}
-      currentPage={clamped.page}
-      totalPages={clamped.totalPages ?? 1}
-      totalItems={totalCount}
-    />
+    <div className="space-y-4">
+      {filterSellerHandle && (
+        <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-indigo-500/35 bg-indigo-500/10 px-4 py-2.5 text-xs text-indigo-100">
+          <span>
+            Đang lọc mã giảm giá tạo bởi Đối tác{" "}
+            <strong className="font-mono text-white">@{filterSellerHandle}</strong>
+          </span>
+          <div className="flex items-center gap-3">
+            <Link
+              href="/admin/sellers"
+              className="text-indigo-200 hover:text-white hover:underline"
+            >
+              Về Quản lý Seller
+            </Link>
+            <Link
+              href="/admin/coupons"
+              className="rounded-lg border border-white/15 bg-[#09090B] px-2.5 py-1 font-medium text-white hover:border-white/30"
+            >
+              Xem tất cả mã
+            </Link>
+          </div>
+        </div>
+      )}
+      <CouponsAdminClient
+        key={`${q}|${filterSellerId}|${clamped.page}`}
+        coupons={couponRows}
+        productOptions={filteredProducts}
+        isSeller={isSeller}
+        creatorHandles={creatorHandles}
+        filterSellerId={filterSellerId}
+        searchQuery={q}
+        currentPage={clamped.page}
+        totalPages={clamped.totalPages ?? 1}
+        totalItems={totalCount}
+      />
+    </div>
   );
 }
 
