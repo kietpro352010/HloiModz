@@ -356,7 +356,7 @@ export default function CommandPaletteDialog({
 
     const controller = new AbortController();
     const timer = window.setTimeout(() => {
-      setLiveState((prev) => ({ ...prev, query: cacheKey, loading: true }));
+      setLiveState({ query: cacheKey, items: [], loading: true });
       void fetch(`/api/catalog/search?q=${encodeURIComponent(trimmed)}`, {
         signal: controller.signal,
       })
@@ -402,7 +402,9 @@ export default function CommandPaletteDialog({
         })
         .catch(() => {
           setLiveState((prev) =>
-            prev.query === cacheKey ? { ...prev, loading: false } : prev
+            prev.query === cacheKey
+              ? { query: cacheKey, items: [], loading: false }
+              : prev
           );
         });
     }, 200);

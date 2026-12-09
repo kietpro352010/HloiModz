@@ -697,16 +697,18 @@ export function OrdersAdminClient({
           >
             Lọc
           </button>
-          <button
-            type="button"
-            disabled={isPending || totalItems === 0}
-            onClick={handleExportServerOrdersCsv}
-            title="Xuất toàn bộ đơn hàng khớp bộ lọc hiện tại (tối đa 2.000 dòng)"
-            className="inline-flex items-center gap-1 rounded-lg border border-white/10 bg-[#09090B] px-2.5 py-1.5 text-slate-300 hover:border-white/25 disabled:opacity-40"
-          >
-            <Download className="h-3.5 w-3.5 text-emerald-400" />
-            <span>Xuất CSV ({totalItems > 2000 ? "2.000" : totalItems})</span>
-          </button>
+          {!isSeller && (
+            <button
+              type="button"
+              disabled={isPending || totalItems === 0}
+              onClick={handleExportServerOrdersCsv}
+              title="Xuất toàn bộ đơn hàng khớp bộ lọc hiện tại (tối đa 2.000 dòng)"
+              className="inline-flex items-center gap-1 rounded-lg border border-white/10 bg-[#09090B] px-2.5 py-1.5 text-slate-300 hover:border-white/25 disabled:opacity-40"
+            >
+              <Download className="h-3.5 w-3.5 text-emerald-400" />
+              <span>Xuất CSV ({totalItems > 2000 ? "2.000" : totalItems})</span>
+            </button>
+          )}
         </form>
       </div>
 

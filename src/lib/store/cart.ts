@@ -10,6 +10,9 @@ import {
   parseServiceFields,
   parseVolumeTiers,
 } from "@/lib/utils/credential-format";
+import { isSensitiveServiceField } from "@/lib/validation/service-inputs";
+
+export { isSensitiveServiceField };
 
 export interface CartItem {
   productId: string;
@@ -62,25 +65,6 @@ export function getCartItemMaxQuantity(
 const STORAGE_KEY = "hloi_cart_v1";
 const MAX_CART_ITEMS = 10;
 const EMPTY_CART: CartItem[] = [];
-const SENSITIVE_SERVICE_FIELD_RE =
-  /(?:pass|mat[_-\s]*khau|secret|otp|token|cookie|2fa|auth|pin)|(?:^|[^a-z0-9])mk(?:$|[^a-z0-9])/i;
-
-function foldVietnameseAscii(value: string): string {
-  return value
-    .normalize("NFD")
-    .replace(/[\u0300-\u036f]/g, "")
-    .replace(/đ/gi, "d");
-}
-
-export function isSensitiveServiceField(
-  id: string,
-  label?: string
-): boolean {
-  return (
-    SENSITIVE_SERVICE_FIELD_RE.test(foldVietnameseAscii(id)) ||
-    SENSITIVE_SERVICE_FIELD_RE.test(foldVietnameseAscii(label ?? ""))
-  );
-}
 
 const listeners = new Set<() => void>();
 let cachedRaw: string | null = null;

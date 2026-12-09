@@ -34,6 +34,26 @@ export const GMAIL_TYPO_DOMAINS = new Set<string>([
   "gmaol.com",
 ]);
 
+const SENSITIVE_SERVICE_FIELD_RE =
+  /(?:pass|mat[_-\s]*khau|secret|otp|token|cookie|2fa|auth|pin)|(?:^|[^a-z0-9])mk(?:$|[^a-z0-9])/i;
+
+function foldVietnameseAscii(value: string): string {
+  return value
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .replace(/đ/gi, "d");
+}
+
+export function isSensitiveServiceField(
+  id: string,
+  label?: string
+): boolean {
+  return (
+    SENSITIVE_SERVICE_FIELD_RE.test(foldVietnameseAscii(id)) ||
+    SENSITIVE_SERVICE_FIELD_RE.test(foldVietnameseAscii(label ?? ""))
+  );
+}
+
 export function isEmailServiceField(
   fieldId: string,
   fieldLabel: string
@@ -42,7 +62,7 @@ export function isEmailServiceField(
     .normalize("NFD")
     .replace(/[\u0300-\u036f]/g, "")
     .toLowerCase();
-  return /(^|[\s_\-.:])(e-?mail|gmail|mail)($|[\s_\-.:])/i.test(combined);
+  return /(^|[^a-z0-9])(e-?mail|gmail|mail)([^a-z0-9]|$)/i.test(combined);
 }
 
 export function isGmailSpecificField(
@@ -53,7 +73,7 @@ export function isGmailSpecificField(
     .normalize("NFD")
     .replace(/[\u0300-\u036f]/g, "")
     .toLowerCase();
-  return /\bgmail\b/i.test(combined);
+  return /(^|[^a-z0-9])gmail([^a-z0-9]|$)/i.test(combined);
 }
 
 export interface ServiceFieldValidationResult {
@@ -154,6 +174,52 @@ export function validateServiceInputsForProduct(
       }
     } else if (res.warning) {
       fieldWarnings[field.id] = res.warning;
+    }
+  }
+
+  return {
+    ok: firstError === null,
+    fieldErrors,
+    fieldWarnings,
+    suggestedValues,
+    firstError,
+  };
+}
+
+export function validateRawServiceInputsEntries(
+  entries: Record<string, string> | undefined
+): ServiceInputsValidationSummary {
+  const fieldErrors: Record<string, string> = {};
+  const fieldWarnings: Record<string, string> = {};
+  const suggestedValues: Record<string, string> = {};
+  let firstError: string | null = null;
+
+  if (!entries || typeof entries !== "object") {
+    return {
+      ok: true,
+      fieldErrors,
+      fieldWarnings,
+      suggestedValues,
+      firstError,
+    };
+  }
+
+  for (const [k, rawVal] of Object.entries(entries)) {
+    if (typeof rawVal !== "string") continue;
+    const res = validateServiceFieldValue(
+      { id: k, label: k, required: false },
+      rawVal
+    );
+    if (!res.valid && res.error) {
+      fieldErrors[k] = res.error;
+      if (!firstError) {
+        firstError = res.error;
+      }
+      if (res.suggestedValue) {
+        suggestedValues[k] = res.suggestedValue;
+      }
+    } else if (res.warning) {
+      fieldWarnings[k] = res.warning;
     }
   }
 

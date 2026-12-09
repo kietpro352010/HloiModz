@@ -485,6 +485,8 @@ export async function upsertProductAction(
 
       invalidateCatalogCache();
       revalidatePath("/admin/products");
+      revalidatePath("/seller");
+      revalidatePath("/seller/products");
       revalidatePath("/admin");
       revalidatePath("/store");
       revalidatePath("/");
@@ -549,6 +551,8 @@ export async function upsertProductAction(
 
     invalidateCatalogCache();
     revalidatePath("/admin/products");
+    revalidatePath("/seller");
+    revalidatePath("/seller/products");
     revalidatePath("/admin");
     revalidatePath("/store");
     revalidatePath("/");
@@ -647,6 +651,8 @@ export async function deleteProductAction(
 
     invalidateCatalogCache();
     revalidatePath("/admin/products");
+    revalidatePath("/seller");
+    revalidatePath("/seller/products");
     revalidatePath("/admin");
     revalidatePath("/store");
     revalidatePath("/");
@@ -727,6 +733,8 @@ export async function upsertCategoryAction(
 
       invalidateCatalogCache();
       revalidatePath("/admin/products");
+      revalidatePath("/seller");
+      revalidatePath("/seller/products");
       revalidatePath("/store");
       revalidatePath("/");
 
@@ -773,6 +781,8 @@ export async function upsertCategoryAction(
 
     invalidateCatalogCache();
     revalidatePath("/admin/products");
+    revalidatePath("/seller");
+    revalidatePath("/seller/products");
     revalidatePath("/store");
     revalidatePath("/");
 
@@ -869,6 +879,8 @@ export async function reorderCategoryAction(
 
     invalidateCatalogCache();
     revalidatePath("/admin/products");
+    revalidatePath("/seller");
+    revalidatePath("/seller/products");
     revalidatePath("/store");
     revalidatePath("/");
 
@@ -932,6 +944,8 @@ export async function deleteCategoryAction(
 
     invalidateCatalogCache();
     revalidatePath("/admin/products");
+    revalidatePath("/seller");
+    revalidatePath("/seller/products");
     revalidatePath("/store");
     revalidatePath("/");
 
@@ -1061,6 +1075,8 @@ export async function importProductKeysAction(
 
       invalidateCatalogCache();
       revalidatePath("/admin/products");
+      revalidatePath("/seller");
+      revalidatePath("/seller/products");
       revalidatePath("/admin");
       revalidatePath("/store");
       revalidatePath("/");
@@ -1106,6 +1122,8 @@ export async function importProductKeysAction(
 
     invalidateCatalogCache();
     revalidatePath("/admin/products");
+    revalidatePath("/seller");
+    revalidatePath("/seller/products");
     revalidatePath("/admin");
     revalidatePath("/store");
     revalidatePath("/");
@@ -1201,6 +1219,8 @@ export async function deleteAvailableKeyAction(
 
     invalidateCatalogCache();
     revalidatePath("/admin/products");
+    revalidatePath("/seller");
+    revalidatePath("/seller/products");
     revalidatePath("/store");
     revalidatePath("/");
     await revalidateProductSlugById(db, existing.product_id);
@@ -1278,6 +1298,8 @@ export async function clearAvailableProductKeysAction(
 
     invalidateCatalogCache();
     revalidatePath("/admin/products");
+    revalidatePath("/seller");
+    revalidatePath("/seller/products");
     revalidatePath("/store");
     revalidatePath("/");
     await revalidateProductSlugById(db, validId.data);
@@ -1357,6 +1379,8 @@ export async function toggleReviewVisibilityAction(input: {
 
     invalidateCatalogCache();
     revalidatePath("/admin/products");
+    revalidatePath("/seller");
+    revalidatePath("/seller/products");
     revalidatePath("/store");
     revalidatePath("/");
     await revalidateProductSlugById(supabase, updated.product_id);
@@ -1426,6 +1450,8 @@ export async function deleteReviewAction(
 
     invalidateCatalogCache();
     revalidatePath("/admin/products");
+    revalidatePath("/seller");
+    revalidatePath("/seller/products");
     revalidatePath("/store");
     revalidatePath("/");
     await revalidateProductSlugById(supabase, oldRow.product_id);
@@ -1527,6 +1553,8 @@ export async function toggleProductQuickFlagAction(input: {
 
     invalidateCatalogCache();
     revalidatePath("/admin/products");
+    revalidatePath("/seller");
+    revalidatePath("/seller/products");
     revalidatePath("/admin");
     revalidatePath("/store");
     revalidatePath("/");
@@ -1617,6 +1645,8 @@ export async function convertAllProductsToManualAction(): Promise<AdminProductAc
 
     invalidateCatalogCache();
     revalidatePath("/admin/products");
+    revalidatePath("/seller");
+    revalidatePath("/seller/products");
     revalidatePath("/admin");
     revalidatePath("/store");
     revalidatePath("/");

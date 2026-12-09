@@ -1662,13 +1662,17 @@ export function CartPageClient({
                       requiredTotal={totalAmount}
                       checkoutIntent={cartCheckoutIntent}
                       intentSyncPaused={
-                        hasUnavailableItems || missingRequiredService
+                        hasUnavailableItems ||
+                        missingRequiredService ||
+                        (hasActiveServiceFields && !serviceConfirmChecked)
                       }
                       intentPausedReason={
                         hasUnavailableItems
                           ? "Vui lòng xóa sản phẩm hết hàng / ngừng bán khỏi giỏ trước khi quét QR."
-                          : firstServiceValidationError ||
-                            "Vui lòng điền đủ thông tin dịch vụ bắt buộc (*) trong giỏ để khóa vào mã QR."
+                          : missingRequiredService
+                            ? firstServiceValidationError ||
+                              "Vui lòng điền đủ thông tin dịch vụ bắt buộc (*) trong giỏ để khóa vào mã QR."
+                            : "Vui lòng tích xác nhận lại Email / thông tin dịch vụ ở bên dưới trước khi tạo mã QR tự động chốt đơn."
                       }
                       onWalletBalanceSync={(newBalance, paidAmount) => {
                         setLiveBalance(newBalance);

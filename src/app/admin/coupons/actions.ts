@@ -136,6 +136,8 @@ export async function upsertCouponAction(
 
       invalidateCatalogCache();
       revalidatePath("/admin/coupons");
+      revalidatePath("/seller");
+      revalidatePath("/seller/coupons");
       revalidatePath("/store");
       return { ok: true, message: `Đã cập nhật mã ${updated.code}.` };
     }
@@ -167,6 +169,8 @@ export async function upsertCouponAction(
 
     invalidateCatalogCache();
     revalidatePath("/admin/coupons");
+    revalidatePath("/seller");
+    revalidatePath("/seller/coupons");
     revalidatePath("/store");
     return { ok: true, message: `Đã tạo mã giảm giá ${inserted.code}.` };
   } catch (err) {
@@ -235,6 +239,8 @@ export async function toggleCouponActiveAction(
 
     invalidateCatalogCache();
     revalidatePath("/admin/coupons");
+    revalidatePath("/seller");
+    revalidatePath("/seller/coupons");
     revalidatePath("/store");
     return {
       ok: true,
@@ -305,6 +311,8 @@ export async function deleteCouponAction(
 
     invalidateCatalogCache();
     revalidatePath("/admin/coupons");
+    revalidatePath("/seller");
+    revalidatePath("/seller/coupons");
     revalidatePath("/store");
     return { ok: true, message: `Đã xóa mã ${oldRow.code}.` };
   } catch (err) {

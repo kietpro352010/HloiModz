@@ -3922,7 +3922,7 @@ export function ProductsAdminClient({
             )}
             <div className="flex flex-wrap items-center justify-between gap-2 pt-2">
               <Link
-                href={`/admin/products?tab=keys&productId=${encodeURIComponent(quickKeyTarget.id)}`}
+                href={`${basePath}?tab=keys&productId=${encodeURIComponent(quickKeyTarget.id)}`}
                 className="text-cyan-300 hover:underline"
               >
                 Xem / Xóa key hiện có →

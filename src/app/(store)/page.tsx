@@ -270,7 +270,7 @@ async function HomeCatalogSections({
           <section
             aria-labelledby="top-users-heading"
             data-testid="home-top-users-section"
-            className="cv-section content-visibility-auto mx-auto max-w-7xl px-4 py-8 sm:px-6"
+            className="mx-auto max-w-7xl px-4 py-8 sm:px-6"
           >
           <div className="vault-card rounded-2xl border border-white/[0.08] bg-[var(--bg-secondary)] p-5 sm:p-7">
             <div className="mb-5 flex flex-wrap items-end justify-between gap-3">
@@ -364,7 +364,7 @@ async function HomeCatalogSections({
         <HomeScrollReveal>
           <section
             aria-labelledby="recent-reviews-heading"
-            className="cv-section content-visibility-auto mx-auto max-w-7xl px-4 py-8 sm:px-6 sm:py-10"
+            className="mx-auto max-w-7xl px-4 py-8 sm:px-6 sm:py-10"
           >
           <div className="mb-5 flex flex-wrap items-end justify-between gap-4">
             <div>

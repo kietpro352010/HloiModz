@@ -20,6 +20,7 @@ import {
   type PurchaseActionResult,
   type PurchaseProductInput,
 } from "@/lib/validation/order";
+import { validateCheckoutIntentServiceInputs } from "@/lib/validation/checkout-intent-server";
 import { validateServiceInputsForProduct } from "@/lib/validation/service-inputs";
 import type { BankInfoSettings } from "@/lib/validation/settings";
 
@@ -402,6 +403,16 @@ export async function updatePendingDepositCheckoutIntentAction(
   const supabase = await tryCreateClient();
   if (!supabase) {
     return { ok: false, error: "Chưa cấu hình máy chủ dữ liệu." };
+  }
+
+  if (checkoutIntent !== null) {
+    const intentValidation = await validateCheckoutIntentServiceInputs(
+      supabase,
+      checkoutIntent
+    );
+    if (!intentValidation.ok) {
+      return { ok: false, error: intentValidation.error };
+    }
   }
 
   const { error } = await supabase.rpc(

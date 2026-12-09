@@ -12,7 +12,11 @@ import { parseServiceFields } from "@/lib/utils/credential-format";
 import { mapRpcErrorToVietnamese } from "@/lib/utils/errors";
 import { checkRateLimit } from "@/lib/utils/rate-limit";
 import { serviceInputsRecordSchema } from "@/lib/validation/order";
-import { validateServiceInputsForProduct } from "@/lib/validation/service-inputs";
+import {
+  isSensitiveServiceField,
+  validateRawServiceInputsEntries,
+  validateServiceInputsForProduct,
+} from "@/lib/validation/service-inputs";
 
 const uuidSchema = z.string().trim().uuid("Mã định danh không hợp lệ.");
 
@@ -329,6 +333,18 @@ export async function updatePendingOrderServiceInputsAction(input: {
             "Vui lòng kiểm tra lại Email / thông tin dịch vụ bắt buộc.",
         };
       }
+    } else {
+      const fallbackValidation = validateRawServiceInputsEntries(
+        parsed.data.serviceInputs
+      );
+      if (!fallbackValidation.ok) {
+        return {
+          ok: false,
+          message:
+            fallbackValidation.firstError ??
+            "Vui lòng kiểm tra lại Email / thông tin dịch vụ.",
+        };
+      }
     }
 
     // Preserve display keys in existing order.service_inputs (fallback to field.label / input key)
@@ -394,7 +410,11 @@ export async function updatePendingOrderServiceInputsAction(input: {
         title: `Khách cập nhật thông tin đơn ${order.order_code}`,
         lines: [
           `Tài khoản: @${ctx.username || "member"}`,
-          ...Object.entries(normalizedRecord).map(([k, v]) => `- ${k}: ${v}`),
+          ...Object.entries(normalizedRecord).map(([k, v]) =>
+            isSensitiveServiceField(k, k)
+              ? `- ${k}: •••••••• (đã ẩn)`
+              : `- ${k}: ${v}`
+          ),
         ],
       })
     );

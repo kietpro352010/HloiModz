@@ -1392,10 +1392,15 @@ export default function PurchaseModalDialog({
                         shortfallAmount={shortfallAbs}
                         requiredTotal={totalAmount}
                         checkoutIntent={singleCheckoutIntent}
-                        intentSyncPaused={Boolean(missingRequiredServiceField)}
+                        intentSyncPaused={Boolean(
+                          missingRequiredServiceField ||
+                            (needsServiceStep2Confirm && !serviceConfirmChecked)
+                        )}
                         intentPausedReason={
-                          serviceValidation.firstError ||
-                          "Vui lòng điền đủ thông tin dịch vụ bắt buộc (*) ở trên để khóa vào mã QR."
+                          missingRequiredServiceField
+                            ? serviceValidation.firstError ||
+                              "Vui lòng điền đủ thông tin dịch vụ bắt buộc (*) ở trên để khóa vào mã QR."
+                            : "Vui lòng tích xác nhận lại Email / thông tin dịch vụ ở trên trước khi tạo mã QR tự động chốt đơn."
                         }
                         onWalletBalanceSync={(newBalance, paidAmount) => {
                           setLiveBalance(newBalance);

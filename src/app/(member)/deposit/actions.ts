@@ -23,6 +23,7 @@ import { checkRateLimit } from "@/lib/utils/rate-limit";
 import { RECOVERY_PIN_REGEX } from "@/lib/validation/auth";
 import { withdrawalRequestSchema } from "@/lib/validation/order";
 import { createDepositAmountSchema } from "@/lib/validation/payment";
+import { validateCheckoutIntentServiceInputs } from "@/lib/validation/checkout-intent-server";
 
 export interface CancelDepositActionResult {
   ok: boolean;
@@ -226,6 +227,19 @@ export async function createManualDepositAction(
         ok: false,
         message: "Chưa cấu hình kết nối Supabase.",
       };
+    }
+
+    if (input.checkoutIntent !== undefined && input.checkoutIntent !== null) {
+      const intentValidation = await validateCheckoutIntentServiceInputs(
+        supabase,
+        input.checkoutIntent
+      );
+      if (!intentValidation.ok) {
+        return {
+          ok: false,
+          message: intentValidation.error,
+        };
+      }
     }
 
     const rpcArgs: {

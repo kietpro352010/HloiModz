@@ -305,6 +305,10 @@ export async function adminUpdateUserRoleAction(
         revalidatePath("/admin/products");
         revalidatePath("/admin/coupons");
         revalidatePath("/admin/transactions");
+        revalidatePath("/seller");
+        revalidatePath("/seller/orders");
+        revalidatePath("/seller/products");
+        revalidatePath("/seller/coupons");
       } catch {
         // Safe fallback outside Next.js request context
       }
@@ -337,6 +341,10 @@ export async function adminUpdateUserRoleAction(
       revalidatePath("/admin/products");
       revalidatePath("/admin/coupons");
       revalidatePath("/admin/transactions");
+      revalidatePath("/seller");
+      revalidatePath("/seller/orders");
+      revalidatePath("/seller/products");
+      revalidatePath("/seller/coupons");
     } catch {
       // Safe fallback outside Next.js request context
     }
@@ -674,6 +682,10 @@ export async function adminDeleteUserAction(
       revalidatePath("/admin/users");
       revalidatePath("/admin/products");
       revalidatePath("/admin/transactions");
+      revalidatePath("/seller");
+      revalidatePath("/seller/orders");
+      revalidatePath("/seller/products");
+      revalidatePath("/seller/coupons");
     } catch {
       // Safe fallback outside Next.js request context
     }
