@@ -7,6 +7,11 @@ import {
   inlineRegisterAction,
 } from "@/app/(auth)/actions";
 import { TurnstileWidget } from "@/components/shared/TurnstileWidget";
+import {
+  isNextRouterSignalError,
+  isStaleDeploymentActionError,
+  tryRecoverFromStaleDeployment,
+} from "@/lib/utils/deployment-skew";
 
 export interface InlineQuickAuthProps {
   onAuthenticated: () => void | Promise<void>;
@@ -37,51 +42,67 @@ export function InlineQuickAuth({
     setStatusMsg(null);
 
     startTransition(async () => {
-      if (tab === "login") {
-        const res = await inlineLoginAction({
+      try {
+        if (tab === "login") {
+          const res = await inlineLoginAction({
+            username: username.trim(),
+            password,
+            turnstileToken,
+          });
+          if (!res.ok) {
+            setErrorMsg(res.message ?? "Đăng nhập thất bại.");
+            setTurnstileToken("");
+            setTurnstileResetKey((prev) => prev + 1);
+            return;
+          }
+          await onAuthenticated();
+          return;
+        }
+
+        if (password !== confirmPassword) {
+          setErrorMsg("Mật khẩu xác nhận không khớp.");
+          return;
+        }
+
+        const res = await inlineRegisterAction({
           username: username.trim(),
           password,
+          confirmPassword,
           turnstileToken,
         });
         if (!res.ok) {
-          setErrorMsg(res.message ?? "Đăng nhập thất bại.");
+          setErrorMsg(res.message ?? "Đăng ký tài khoản thất bại.");
           setTurnstileToken("");
           setTurnstileResetKey((prev) => prev + 1);
           return;
         }
+        if (res.requiresManualLogin) {
+          setTab("login");
+          setPassword("");
+          setConfirmPassword("");
+          setTurnstileToken("");
+          setTurnstileResetKey((prev) => prev + 1);
+          setStatusMsg(
+            res.message ?? "Tạo tài khoản thành công! Vui lòng đăng nhập."
+          );
+          return;
+        }
         await onAuthenticated();
-        return;
+      } catch (err) {
+        if (isNextRouterSignalError(err)) {
+          throw err;
+        }
+        if (isStaleDeploymentActionError(err)) {
+          if (tryRecoverFromStaleDeployment()) {
+            return;
+          }
+          setErrorMsg(
+            "Hệ thống vừa cập nhật phiên bản mới. Vui lòng bấm Ctrl + Shift + R tải lại trang rồi thử lại."
+          );
+          return;
+        }
+        throw err;
       }
-
-      if (password !== confirmPassword) {
-        setErrorMsg("Mật khẩu xác nhận không khớp.");
-        return;
-      }
-
-      const res = await inlineRegisterAction({
-        username: username.trim(),
-        password,
-        confirmPassword,
-        turnstileToken,
-      });
-      if (!res.ok) {
-        setErrorMsg(res.message ?? "Đăng ký tài khoản thất bại.");
-        setTurnstileToken("");
-        setTurnstileResetKey((prev) => prev + 1);
-        return;
-      }
-      if (res.requiresManualLogin) {
-        setTab("login");
-        setPassword("");
-        setConfirmPassword("");
-        setTurnstileToken("");
-        setTurnstileResetKey((prev) => prev + 1);
-        setStatusMsg(
-          res.message ?? "Tạo tài khoản thành công! Vui lòng đăng nhập."
-        );
-        return;
-      }
-      await onAuthenticated();
     });
   };
 

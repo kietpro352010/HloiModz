@@ -169,9 +169,11 @@ function applySensitiveRouteHeaders(
 ): NextResponse {
   if (isProtectedProxyPath(pathname)) {
     response.headers.set("Cache-Control", SENSITIVE_NO_STORE_CACHE_CONTROL);
+    response.headers.set("CDN-Cache-Control", "no-store");
     response.headers.set("X-Robots-Tag", "noindex, nofollow");
   } else if (isAuthFormProxyPath(pathname)) {
     response.headers.set("Cache-Control", SENSITIVE_NO_STORE_CACHE_CONTROL);
+    response.headers.set("CDN-Cache-Control", "no-store");
   }
   return response;
 }

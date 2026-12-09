@@ -7,14 +7,18 @@ interface ErrorStateProps {
   title?: string;
   message?: string;
   onRetry?: () => void;
+  retryLabel?: string;
   showHomeLink?: boolean;
+  hardReloadHome?: boolean;
 }
 
 export function ErrorState({
   title = "Đã xảy ra sự cố",
   message = "Hệ thống gặp lỗi ngoài ý muốn. Vui lòng thử tải lại trang hoặc quay về trang chủ.",
   onRetry,
+  retryLabel = "Thử lại",
   showHomeLink = true,
+  hardReloadHome = false,
 }: ErrorStateProps) {
   return (
     <div className="flex flex-col items-center justify-center rounded-2xl border border-red-500/25 bg-[var(--bg-secondary,#121217)] px-6 py-12 text-center">
@@ -31,18 +35,30 @@ export function ErrorState({
             className="inline-flex items-center gap-2 rounded-xl bg-[var(--accent-primary,#8B5CF6)] px-4 py-2 text-sm font-semibold text-white transition hover:brightness-110 active:scale-[0.98]"
           >
             <RotateCcw className="h-4 w-4" />
-            <span>Thử lại</span>
+            <span>{retryLabel}</span>
           </button>
         )}
-        {showHomeLink && (
-          <Link
-            href="/"
-            className="inline-flex items-center gap-2 rounded-xl border border-white/10 bg-[var(--bg-primary,#09090B)] px-4 py-2 text-sm font-medium text-zinc-200 transition hover:border-white/25"
-          >
-            <Home className="h-4 w-4" />
-            <span>Về trang chủ</span>
-          </Link>
-        )}
+        {showHomeLink &&
+          (hardReloadHome ? (
+            <button
+              type="button"
+              onClick={() =>
+                window.location.assign(new URL("/", window.location.origin).href)
+              }
+              className="inline-flex items-center gap-2 rounded-xl border border-white/10 bg-[var(--bg-primary,#09090B)] px-4 py-2 text-sm font-medium text-zinc-200 transition hover:border-white/25"
+            >
+              <Home className="h-4 w-4" />
+              <span>Về trang chủ</span>
+            </button>
+          ) : (
+            <Link
+              href="/"
+              className="inline-flex items-center gap-2 rounded-xl border border-white/10 bg-[var(--bg-primary,#09090B)] px-4 py-2 text-sm font-medium text-zinc-200 transition hover:border-white/25"
+            >
+              <Home className="h-4 w-4" />
+              <span>Về trang chủ</span>
+            </Link>
+          ))}
       </div>
     </div>
   );

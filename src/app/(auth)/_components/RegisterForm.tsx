@@ -18,6 +18,11 @@ import { useForm } from "react-hook-form";
 import { registerAction } from "@/app/(auth)/actions";
 import { TurnstileWidget } from "@/components/shared/TurnstileWidget";
 import { isPublicSupabaseConfigured as isSupabaseConfigured } from "@/lib/supabase/url";
+import {
+  isNextRouterSignalError,
+  isStaleDeploymentActionError,
+  tryRecoverFromStaleDeployment,
+} from "@/lib/utils/deployment-skew";
 import { sanitizeNextPath } from "@/lib/utils/redirect";
 import { registerSchema, type RegisterInput } from "@/lib/validation/auth";
 
@@ -76,25 +81,41 @@ export function RegisterForm() {
       return;
     }
     startTransition(async () => {
-      const result = await registerAction({
-        ...values,
-        turnstileToken,
-        next: explicitNext,
-      });
-      if (!result) return;
-      if (result.ok) {
-        setSuccessMessage(
-          result.message ?? "Đăng ký thành công! Bạn có thể đăng nhập ngay."
-        );
-        setTurnstileToken("");
-        setTurnstileResetKey((prev) => prev + 1);
-      } else {
-        setServerError(result.message ?? "Không thể hoàn tất đăng ký.");
-        if (result.fieldErrors?.username?.[0]) {
-          setError("username", { message: result.fieldErrors.username[0] });
+      try {
+        const result = await registerAction({
+          ...values,
+          turnstileToken,
+          next: explicitNext,
+        });
+        if (!result) return;
+        if (result.ok) {
+          setSuccessMessage(
+            result.message ?? "Đăng ký thành công! Bạn có thể đăng nhập ngay."
+          );
+          setTurnstileToken("");
+          setTurnstileResetKey((prev) => prev + 1);
+        } else {
+          setServerError(result.message ?? "Không thể hoàn tất đăng ký.");
+          if (result.fieldErrors?.username?.[0]) {
+            setError("username", { message: result.fieldErrors.username[0] });
+          }
+          setTurnstileToken("");
+          setTurnstileResetKey((prev) => prev + 1);
         }
-        setTurnstileToken("");
-        setTurnstileResetKey((prev) => prev + 1);
+      } catch (err) {
+        if (isNextRouterSignalError(err)) {
+          throw err;
+        }
+        if (isStaleDeploymentActionError(err)) {
+          if (tryRecoverFromStaleDeployment()) {
+            return;
+          }
+          setServerError(
+            "Hệ thống vừa cập nhật phiên bản mới. Vui lòng bấm Ctrl + Shift + R tải lại trang rồi đăng ký lại."
+          );
+          return;
+        }
+        throw err;
       }
     });
   };

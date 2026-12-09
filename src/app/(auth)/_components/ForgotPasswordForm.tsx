@@ -26,6 +26,11 @@ import { resetPasswordWithPinAction } from "@/app/(auth)/actions";
 import { TurnstileWidget } from "@/components/shared/TurnstileWidget";
 import { isPublicSupabaseConfigured as isSupabaseConfigured } from "@/lib/supabase/url";
 import {
+  isNextRouterSignalError,
+  isStaleDeploymentActionError,
+  tryRecoverFromStaleDeployment,
+} from "@/lib/utils/deployment-skew";
+import {
   resetPasswordWithPinSchema,
   type ResetPasswordWithPinInput,
 } from "@/lib/validation/auth";
@@ -116,38 +121,54 @@ export function ForgotPasswordForm({
     }
 
     startTransition(async () => {
-      const result = await resetPasswordWithPinAction({
-        ...values,
-        turnstileToken,
-      });
+      try {
+        const result = await resetPasswordWithPinAction({
+          ...values,
+          turnstileToken,
+        });
 
-      setTurnstileToken("");
-      setTurnstileResetKey((prev) => prev + 1);
+        setTurnstileToken("");
+        setTurnstileResetKey((prev) => prev + 1);
 
-      if (result.ok) {
-        setSuccessMessage(
-          result.message ??
-            "Đặt lại mật khẩu thành công! Bạn có thể đăng nhập ngay bằng mật khẩu mới."
-        );
-        reset();
-      } else {
-        setServerError(
-          result.message ?? "Không thể đặt lại mật khẩu. Vui lòng thử lại."
-        );
-        if (result.fieldErrors) {
-          for (const [field, messages] of Object.entries(result.fieldErrors)) {
-            const firstMsg = messages[0];
-            if (
-              firstMsg &&
-              (field === "username" ||
-                field === "recoveryPin" ||
-                field === "newPassword" ||
-                field === "confirmPassword")
-            ) {
-              setError(field, { message: firstMsg });
+        if (result.ok) {
+          setSuccessMessage(
+            result.message ??
+              "Đặt lại mật khẩu thành công! Bạn có thể đăng nhập ngay bằng mật khẩu mới."
+          );
+          reset();
+        } else {
+          setServerError(
+            result.message ?? "Không thể đặt lại mật khẩu. Vui lòng thử lại."
+          );
+          if (result.fieldErrors) {
+            for (const [field, messages] of Object.entries(result.fieldErrors)) {
+              const firstMsg = messages[0];
+              if (
+                firstMsg &&
+                (field === "username" ||
+                  field === "recoveryPin" ||
+                  field === "newPassword" ||
+                  field === "confirmPassword")
+              ) {
+                setError(field, { message: firstMsg });
+              }
             }
           }
         }
+      } catch (err) {
+        if (isNextRouterSignalError(err)) {
+          throw err;
+        }
+        if (isStaleDeploymentActionError(err)) {
+          if (tryRecoverFromStaleDeployment()) {
+            return;
+          }
+          setServerError(
+            "Hệ thống vừa cập nhật phiên bản mới. Vui lòng bấm Ctrl + Shift + R tải lại trang rồi thử lại."
+          );
+          return;
+        }
+        throw err;
       }
     });
   };

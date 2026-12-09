@@ -10,6 +10,11 @@ import { useForm } from "react-hook-form";
 import { loginAction } from "@/app/(auth)/actions";
 import { TurnstileWidget } from "@/components/shared/TurnstileWidget";
 import { isPublicSupabaseConfigured as isSupabaseConfigured } from "@/lib/supabase/url";
+import {
+  isNextRouterSignalError,
+  isStaleDeploymentActionError,
+  tryRecoverFromStaleDeployment,
+} from "@/lib/utils/deployment-skew";
 import { sanitizeNextPath } from "@/lib/utils/redirect";
 import { loginSchema, type LoginInput } from "@/lib/validation/auth";
 
@@ -72,15 +77,31 @@ export function LoginForm() {
       return;
     }
     startTransition(async () => {
-      const result = await loginAction({
-        ...values,
-        turnstileToken,
-        next: explicitNext,
-      });
-      if (result && !result.ok) {
-        setServerError(result.message ?? "Không thể đăng nhập.");
-        setTurnstileToken("");
-        setTurnstileResetKey((prev) => prev + 1);
+      try {
+        const result = await loginAction({
+          ...values,
+          turnstileToken,
+          next: explicitNext,
+        });
+        if (result && !result.ok) {
+          setServerError(result.message ?? "Không thể đăng nhập.");
+          setTurnstileToken("");
+          setTurnstileResetKey((prev) => prev + 1);
+        }
+      } catch (err) {
+        if (isNextRouterSignalError(err)) {
+          throw err;
+        }
+        if (isStaleDeploymentActionError(err)) {
+          if (tryRecoverFromStaleDeployment()) {
+            return;
+          }
+          setServerError(
+            "Hệ thống vừa cập nhật phiên bản mới. Vui lòng bấm Ctrl + Shift + R tải lại trang rồi đăng nhập lại."
+          );
+          return;
+        }
+        throw err;
       }
     });
   };
