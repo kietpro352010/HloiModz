@@ -32,7 +32,6 @@ yarn-error.log*
 
 # env files
 .env*
-!.env.example
 
 # supabase local temp
 /supabase/.temp
@@ -45,3 +44,20 @@ yarn-error.log*
 *.tsbuildinfo
 next-env.d.ts
 .hyperframes/
+
+# local-only dev, SQL, docs & test suites (kept on local disk, excluded from GitHub deploy repo)
+/.github/
+/docs/
+/hyperframes/
+/supabase/
+/tests/
+/src/lib/__tests__/
+/scripts/bootstrap-admin.mjs
+/scripts/build-supabase-bundle.mjs
+/AGENTS.md
+/DEPLOY_RENDER_SUPABASE.md
+/PROGRESS.md
+/README.md
+/eslint.config.mjs
+/playwright.config.ts
+/vitest.config.mts

@@ -3,7 +3,7 @@ services:
     name: hloi-mods-web
     runtime: node
     plan: starter
-    buildCommand: npm ci --ignore-scripts && npm run build && npm run check:secrets
+    buildCommand: npm ci --omit=dev --ignore-scripts --no-audit --no-fund --loglevel=error && npm run build && npm run check:secrets
     startCommand: node index.js
     healthCheckPath: /api/health
     autoDeployTrigger: commit
@@ -76,7 +76,7 @@ services:
     name: hloi-mods-reconcile-deposits
     runtime: node
     schedule: "*/10 * * * *"
-    buildCommand: npm ci --ignore-scripts
+    buildCommand: node --check scripts/trigger-reconcile.mjs
     startCommand: node scripts/trigger-reconcile.mjs
     envVars:
       - key: NODE_ENV
