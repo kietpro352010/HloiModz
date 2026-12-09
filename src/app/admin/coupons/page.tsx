@@ -5,6 +5,8 @@ import { CouponsAdminClient } from "@/components/admin/CouponsAdminClient";
 import { ErrorState } from "@/components/shared/ErrorState";
 import { PageSectionSkeleton } from "@/components/shared/PageSectionSkeleton";
 import { getAdminPageAccessOrRedirect } from "@/lib/auth/guards";
+import { isProductOwnedBySeller, isSellerProfile } from "@/lib/auth/roles";
+import { tryCreateAdminClient } from "@/lib/supabase/admin";
 import { tryCreateClient } from "@/lib/supabase/server";
 import type { Coupon } from "@/lib/supabase/types";
 import { DEFAULT_PAGE_SIZE, getPaginationRange } from "@/lib/utils/pagination";
@@ -46,15 +48,22 @@ async function CouponsAdminContent({
     );
   }
 
+  const isSeller = isSellerProfile(access.ctx.profile);
+  const db = isSeller ? (tryCreateAdminClient() ?? supabase) : supabase;
+
   const q = readParam(params, "q").slice(0, 100);
   const pageParam = readParam(params, "page");
   const initialPage = getPaginationRange(pageParam, DEFAULT_PAGE_SIZE);
 
   const buildCouponsQuery = (withCount: boolean) => {
-    let query = supabase
+    let query = db
       .from("coupons")
       .select("*", withCount ? { count: "exact" } : undefined)
       .order("created_at", { ascending: false });
+
+    if (isSeller) {
+      query = query.eq("created_by", access.ctx.userId);
+    }
 
     if (q) {
       const escaped = `"%${escapeIlikePattern(q)}%"`;
@@ -63,14 +72,22 @@ async function CouponsAdminContent({
     return query;
   };
 
+  let productsQuery = db
+    .from("products")
+    .select("id, name, product_specs")
+    .in("product_mode", ["paid_auto", "paid_manual", "service"])
+    .order("sort_order", { ascending: true })
+    .limit(200);
+
+  if (isSeller) {
+    productsQuery = productsQuery.contains("product_specs", {
+      seller_id: access.ctx.userId,
+    });
+  }
+
   const [initialCouponsRes, productsRes] = await Promise.all([
     buildCouponsQuery(true).range(initialPage.from, initialPage.to),
-    supabase
-      .from("products")
-      .select("id, name")
-      .in("product_mode", ["paid_auto", "paid_manual", "service"])
-      .order("sort_order", { ascending: true })
-      .limit(200),
+    productsQuery,
   ]);
 
   if (initialCouponsRes.error) {
@@ -89,11 +106,16 @@ async function CouponsAdminContent({
       ? await buildCouponsQuery(false).range(clamped.from, clamped.to)
       : initialCouponsRes;
 
+  const filteredProducts = (productsRes.data ?? [])
+    .filter((p) => !isSeller || isProductOwnedBySeller(p, access.ctx.userId))
+    .map(({ id, name }) => ({ id, name }));
+
   return (
     <CouponsAdminClient
       key={`${q}|${clamped.page}`}
       coupons={(couponsRes.data ?? []) as Coupon[]}
-      productOptions={productsRes.data ?? []}
+      productOptions={filteredProducts}
+      isSeller={isSeller}
       searchQuery={q}
       currentPage={clamped.page}
       totalPages={clamped.totalPages ?? 1}

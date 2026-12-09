@@ -10,6 +10,7 @@ import {
 } from "@/components/admin/ProductsAdminClient";
 import { ErrorState } from "@/components/shared/ErrorState";
 import { evaluateStaffAccess, getAdminPageAccessOrRedirect } from "@/lib/auth/guards";
+import { isProductOwnedBySeller, isSellerProfile } from "@/lib/auth/roles";
 import { formatAccountHandle } from "@/lib/auth/username";
 import { tryCreateAdminClient } from "@/lib/supabase/admin";
 import { tryCreateClient } from "@/lib/supabase/server";
@@ -51,9 +52,11 @@ async function ProductsAdminContent({
   }
 
   const isOwnerAdmin = access.ctx.profile.role === "admin";
+  const isSeller = isSellerProfile(access.ctx.profile);
   const canProducts = evaluateStaffAccess(access.ctx.profile, "manage_products").ok;
   const canKeys = evaluateStaffAccess(access.ctx.profile, "manage_keys").ok;
-  const canReviews = evaluateStaffAccess(access.ctx.profile, "manage_reviews").ok;
+  const canReviews =
+    !isSeller && evaluateStaffAccess(access.ctx.profile, "manage_reviews").ok;
 
   if (!canProducts && !canKeys && !canReviews) {
     forbidden();
@@ -68,9 +71,12 @@ async function ProductsAdminContent({
     );
   }
 
+  const db = isSeller ? (tryCreateAdminClient() ?? supabase) : supabase;
+
   const rawTab = readParam(params, "tab");
   if (
-    ((rawTab === "products" || rawTab === "categories") && !canProducts) ||
+    (rawTab === "products" && !canProducts) ||
+    (rawTab === "categories" && (!canProducts || isSeller)) ||
     (rawTab === "keys" && !canKeys) ||
     (rawTab === "reviews" && !canReviews)
   ) {
@@ -105,6 +111,33 @@ async function ProductsAdminContent({
 
   const initialPage = getPaginationRange(pageParam, DEFAULT_PAGE_SIZE);
 
+  const categoriesQuery = db
+    .from("categories")
+    .select("*")
+    .order("sort_order", { ascending: true });
+  let productOptionsQuery = db
+    .from("products")
+    .select("id, name, product_mode, product_specs, category_id")
+    .order("sort_order", { ascending: true })
+    .order("created_at", { ascending: false });
+
+  if (isSeller) {
+    productOptionsQuery = productOptionsQuery.contains("product_specs", {
+      seller_id: access.ctx.userId,
+    });
+  }
+
+  const [allCategoriesRes, productOptionsRes] = await Promise.all([
+    categoriesQuery,
+    productOptionsQuery,
+  ]);
+
+  const allCategories = allCategoriesRes.data ?? [];
+  const rawProductOptions = (productOptionsRes.data ?? []).filter(
+    (p) => !isSeller || isProductOwnedBySeller(p, access.ctx.userId)
+  );
+  const sellerOwnedProductIds = rawProductOptions.map((p) => p.id);
+
   const buildActiveTabPromise = async (
     from: number,
     to: number,
@@ -112,11 +145,15 @@ async function ProductsAdminContent({
   ) => {
     const countOpt = withCount ? ({ count: "exact" } as const) : undefined;
     if (activeTab === "products") {
-      let query = supabase
+      let query = db
         .from("products_public")
         .select("*", countOpt)
         .order("sort_order", { ascending: true })
         .order("created_at", { ascending: false });
+
+      if (isSeller) {
+        query = query.contains("product_specs", { seller_id: access.ctx.userId });
+      }
 
       const orFilter = buildStoreSearchOrFilter(q);
       if (orFilter) {
@@ -133,7 +170,7 @@ async function ProductsAdminContent({
     }
 
     if (activeTab === "categories") {
-      let query = supabase
+      let query = db
         .from("categories")
         .select("*", countOpt)
         .order("sort_order", { ascending: true });
@@ -146,13 +183,24 @@ async function ProductsAdminContent({
     }
 
     if (activeTab === "keys") {
-      let query = supabase
+      if (
+        isSeller &&
+        (sellerOwnedProductIds.length === 0 ||
+          (selectedProductId && !sellerOwnedProductIds.includes(selectedProductId)))
+      ) {
+        return { data: [], count: 0, error: null };
+      }
+
+      let query = db
         .from("product_keys")
         .select(SAFE_ADMIN_PRODUCT_KEY_SELECT, countOpt)
         .order("status", { ascending: true })
         .order("created_at", { ascending: true })
         .order("id", { ascending: true });
 
+      if (isSeller) {
+        query = query.in("product_id", sellerOwnedProductIds);
+      }
       if (selectedProductId) {
         query = query.eq("product_id", selectedProductId);
       }
@@ -162,7 +210,7 @@ async function ProductsAdminContent({
       return query.range(from, to);
     }
 
-    let query = supabase
+    let query = db
       .from("reviews")
       .select("*", countOpt)
       .order("created_at", { ascending: false });
@@ -173,21 +221,11 @@ async function ProductsAdminContent({
     return query.range(from, to);
   };
 
-  const [allCategoriesRes, productOptionsRes, initialTabRes] = await Promise.all([
-    supabase
-      .from("categories")
-      .select("*")
-      .order("sort_order", { ascending: true }),
-    supabase
-      .from("products")
-      .select("id, name, product_mode, product_specs, category_id")
-      .order("sort_order", { ascending: true })
-      .order("created_at", { ascending: false }),
-    buildActiveTabPromise(initialPage.from, initialPage.to, true),
-  ]);
-
-  const allCategories = allCategoriesRes.data ?? [];
-  const rawProductOptions = productOptionsRes.data ?? [];
+  const initialTabRes = await buildActiveTabPromise(
+    initialPage.from,
+    initialPage.to,
+    true
+  );
   const productOptions = rawProductOptions.map(
     ({ id, name, product_mode, product_specs }) => {
       const specsRec =
@@ -295,6 +333,7 @@ async function ProductsAdminContent({
       totalPages={clamped.totalPages ?? 1}
       totalItems={totalCount}
       isOwnerAdmin={isOwnerAdmin}
+      isSeller={isSeller}
       permissions={{ canProducts, canKeys, canReviews }}
       categories={categories}
       allCategories={allCategories}

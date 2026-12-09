@@ -7,6 +7,7 @@ import Loading from "@/app/loading";
 import { AdminNav } from "@/components/admin/AdminNav";
 import { getCachedAdminPendingCounts } from "@/lib/admin/pending-counts";
 import { evaluateStaffAccess, getAdminPageAccessOrRedirect } from "@/lib/auth/guards";
+import { isSellerProfile } from "@/lib/auth/roles";
 import type { StaffPermissionKey } from "@/lib/supabase/types";
 
 export const metadata: Metadata = {
@@ -23,6 +24,7 @@ async function AdminGate({ children }: { children: ReactNode }) {
     forbidden();
   }
 
+  const isSeller = isSellerProfile(access.ctx.profile);
   const canOrders = evaluateStaffAccess(access.ctx.profile, "manage_orders").ok;
   const canDeposits = evaluateStaffAccess(
     access.ctx.profile,
@@ -30,7 +32,8 @@ async function AdminGate({ children }: { children: ReactNode }) {
   ).ok;
   const pendingCounts = await getCachedAdminPendingCounts(
     canOrders,
-    canDeposits
+    canDeposits,
+    isSeller ? access.ctx.userId : null
   );
   const rawPerms = access.ctx.profile.staff_permissions;
   const staffPermissions: Partial<Record<StaffPermissionKey, boolean>> =
@@ -52,13 +55,18 @@ async function AdminGate({ children }: { children: ReactNode }) {
         email={`@${access.ctx.username}`}
         pendingCounts={pendingCounts}
         staffPermissions={staffPermissions}
+        isSeller={isSeller}
       />
 
       <div className="min-w-0 lg:pl-64">
         <div className="sticky top-0 z-20 hidden h-14 items-center justify-between border-b border-white/[0.08] bg-[var(--bg-primary)]/95 px-8 backdrop-blur-md lg:flex">
           <div className="flex items-center gap-2 text-xs text-zinc-400">
             <ShieldCheck className="h-4 w-4 text-[var(--accent-text)]" aria-hidden="true" />
-            <span>Bảng điều khiển quản trị hệ thống</span>
+            <span>
+              {isSeller
+                ? "Khu vực Đối tác bán hàng (Seller)"
+                : "Bảng điều khiển quản trị hệ thống"}
+            </span>
           </div>
 
           <div className="flex items-center gap-2.5 text-xs">

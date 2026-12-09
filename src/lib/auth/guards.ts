@@ -2,6 +2,7 @@ import "server-only";
 import { cache } from "react";
 import { redirect } from "next/navigation";
 import { connection } from "next/server";
+import { isDeletedTombstoneProfile, isSellerProfile } from "@/lib/auth/roles";
 import { formatAccountHandle } from "@/lib/auth/username";
 import { tryCreateAdminClient } from "@/lib/supabase/admin";
 import { tryCreateClient } from "@/lib/supabase/server";
@@ -59,6 +60,18 @@ export function evaluateStaffAccess(
   }
 
   if (profile.role === "staff") {
+    if (isSellerProfile(profile)) {
+      if (
+        !requiredPermission ||
+        requiredPermission === "manage_products" ||
+        requiredPermission === "manage_keys" ||
+        requiredPermission === "manage_orders"
+      ) {
+        return { ok: true };
+      }
+      return { ok: false, status: 403, code: "FORBIDDEN" };
+    }
+
     if (!requiredPermission) {
       return { ok: true };
     }
@@ -121,6 +134,10 @@ const getAuthResolution = cache(
 
     if (profileError || !profileRow) {
       return { ctx: null, isBannedSession: false };
+    }
+
+    if (isDeletedTombstoneProfile(profileRow)) {
+      return { ctx: null, isBannedSession: true };
     }
 
     let profile = profileRow;

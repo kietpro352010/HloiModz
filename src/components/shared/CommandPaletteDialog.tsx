@@ -1079,7 +1079,9 @@ export default function CommandPaletteDialog({
           )}
 
           {normalizedQuery.length >= 2 &&
-            (isSearchingLive || visibleLiveProducts.length > 0) && (
+            (isSearchingLive ||
+              isLiveQueryReady ||
+              visibleLiveProducts.length > 0) && (
               <div role="presentation">
                 <div className="flex items-center justify-between px-2 pb-1.5">
                   <p className="text-[11px] font-semibold uppercase tracking-wider text-zinc-400">
@@ -1092,6 +1094,13 @@ export default function CommandPaletteDialog({
                     />
                   )}
                 </div>
+                {!isSearchingLive &&
+                  isLiveQueryReady &&
+                  visibleLiveProducts.length === 0 && (
+                    <p className="rounded-xl border border-white/[0.06] bg-[var(--bg-primary)]/70 px-3 py-2.5 text-xs text-zinc-400">
+                      Không tìm thấy sản phẩm nào khớp với &ldquo;{query.trim()}&rdquo;.
+                    </p>
+                  )}
                 {visibleLiveProducts.length > 0 && (
                   <ul role="presentation" className="space-y-1">
                     {visibleLiveProducts.map((item) => {
@@ -1111,6 +1120,24 @@ export default function CommandPaletteDialog({
                           ).unitPrice;
                       const optionId = `${titleId}-opt-live-${item.id}`;
                       const isActive = activeOption?.id === optionId;
+                      const matchIdx = item.name
+                        .toLowerCase()
+                        .indexOf(normalizedQuery);
+                      const highlightedName =
+                        matchIdx >= 0 ? (
+                          <>
+                            {item.name.slice(0, matchIdx)}
+                            <mark className="rounded bg-[var(--accent-primary)]/25 px-0.5 text-white">
+                              {item.name.slice(
+                                matchIdx,
+                                matchIdx + normalizedQuery.length
+                              )}
+                            </mark>
+                            {item.name.slice(matchIdx + normalizedQuery.length)}
+                          </>
+                        ) : (
+                          item.name
+                        );
                       return (
                         <li key={item.id} role="presentation">
                           <button
@@ -1138,7 +1165,7 @@ export default function CommandPaletteDialog({
                               </span>
                               <div className="min-w-0">
                                 <p className="truncate text-xs font-semibold text-[var(--text-primary)]">
-                                  {item.name}
+                                  {highlightedName}
                                 </p>
                                 <p className="truncate text-[11px] text-zinc-400">
                                   {item.operational_status === "maintenance"

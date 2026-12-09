@@ -43,6 +43,7 @@ import {
   type CheckoutCartActionSuccessData,
   type CouponPreviewActionResult,
 } from "@/lib/validation/order";
+import { validateServiceInputsForProduct } from "@/lib/validation/service-inputs";
 
 export interface CartViewerContext {
   authenticated: boolean;
@@ -321,6 +322,38 @@ export async function checkoutCartAction(
     };
   }
 
+  if (typeof supabase.from === "function") {
+    const uniqueIds = Array.from(
+      new Set(parsed.data.items.map((item) => item.productId))
+    );
+    const { data: cartProducts } = await supabase
+      .from("products_public")
+      .select("id, name, product_mode, service_fields")
+      .in("id", uniqueIds);
+
+    if (Array.isArray(cartProducts)) {
+      const cartProductMap = new Map(cartProducts.map((p) => [p.id, p]));
+      for (const item of parsed.data.items) {
+        const prod = cartProductMap.get(item.productId);
+        if (prod?.product_mode !== "service") continue;
+        const fields = parseServiceFields(prod.service_fields);
+        if (fields.length === 0) continue;
+        const validation = validateServiceInputsForProduct(
+          fields,
+          item.serviceInputs
+        );
+        if (!validation.ok) {
+          return {
+            ok: false,
+            error:
+              validation.firstError ??
+              `Vui lòng kiểm tra lại thông tin dịch vụ của "${prod.name}".`,
+          };
+        }
+      }
+    }
+  }
+
   const payloadItems = parsed.data.items.map((item) => ({
     product_id: item.productId,
     quantity: item.quantity,
@@ -378,6 +411,7 @@ export async function checkoutCartAction(
       ],
     },
     productIds: resolvedOrders.map((o) => o.product_id),
+    orderIds: resolvedOrders.map((o) => o.order_id),
   });
 
   return {

@@ -4,10 +4,15 @@ import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { AuthorizationError, requireUser } from "@/lib/auth/guards";
 import { dispatchAdminAlert } from "@/lib/notifications/admin-alerts";
+import { tryCreateAdminClient } from "@/lib/supabase/admin";
 import { tryCreateClient } from "@/lib/supabase/server";
+import type { Json } from "@/lib/supabase/types";
 import { runAfterResponse } from "@/lib/utils/after-response";
+import { parseServiceFields } from "@/lib/utils/credential-format";
 import { mapRpcErrorToVietnamese } from "@/lib/utils/errors";
 import { checkRateLimit } from "@/lib/utils/rate-limit";
+import { serviceInputsRecordSchema } from "@/lib/validation/order";
+import { validateServiceInputsForProduct } from "@/lib/validation/service-inputs";
 
 const uuidSchema = z.string().trim().uuid("Mã định danh không hợp lệ.");
 
@@ -220,6 +225,202 @@ export async function resetOrderKeyHwidAction(input: {
     return {
       ok: false,
       message: "Đã xảy ra lỗi khi đặt lại khóa thiết bị (HWID).",
+    };
+  }
+}
+
+export const ORDER_SERVICE_INPUT_EDIT_WINDOW_MS = 15 * 60 * 1000;
+
+export interface UpdatePendingOrderServiceInputsResult {
+  ok: boolean;
+  message: string;
+  updatedInputs?: Record<string, string>;
+}
+
+const updatePendingServiceInputsSchema = z.object({
+  orderId: uuidSchema,
+  serviceInputs: serviceInputsRecordSchema,
+});
+
+export async function updatePendingOrderServiceInputsAction(input: {
+  orderId: string;
+  serviceInputs: Record<string, string>;
+}): Promise<UpdatePendingOrderServiceInputsResult> {
+  try {
+    const ctx = await requireUser();
+
+    const rl = await checkRateLimit("purchase", `edit-svc:${ctx.userId}`);
+    if (!rl.allowed) {
+      return {
+        ok: false,
+        message: "Bạn chỉnh sửa thông tin đơn quá nhanh. Vui lòng thử lại sau ít phút.",
+      };
+    }
+
+    const parsed = updatePendingServiceInputsSchema.safeParse(input);
+    if (!parsed.success) {
+      return {
+        ok: false,
+        message:
+          parsed.error.issues[0]?.message ?? "Dữ liệu cập nhật thông tin đơn không hợp lệ.",
+      };
+    }
+
+    const supabase = await tryCreateClient();
+    const adminClient = tryCreateAdminClient();
+    if (!supabase || !adminClient) {
+      return {
+        ok: false,
+        message: "Chưa cấu hình đầy đủ kết nối Supabase.",
+      };
+    }
+
+    const { data: order, error: orderErr } = await supabase
+      .from("orders")
+      .select("id, order_code, user_id, product_id, status, created_at, service_inputs, product_snapshot")
+      .eq("id", parsed.data.orderId)
+      .eq("user_id", ctx.userId)
+      .maybeSingle();
+
+    if (orderErr || !order) {
+      return {
+        ok: false,
+        message: "Không tìm thấy đơn hàng hợp lệ thuộc tài khoản của bạn.",
+      };
+    }
+
+    if (order.status !== "pending_approval") {
+      return {
+        ok: false,
+        message:
+          "Chỉ có thể sửa thông tin khi đơn hàng đang ở trạng thái Chờ tiếp nhận.",
+      };
+    }
+
+    const createdMs = Date.parse(order.created_at);
+    if (
+      !Number.isFinite(createdMs) ||
+      Date.now() - createdMs > ORDER_SERVICE_INPUT_EDIT_WINDOW_MS
+    ) {
+      return {
+        ok: false,
+        message:
+          "Đã quá thời hạn 15 phút tự chỉnh sửa thông tin đơn. Vui lòng mở Chat hỗ trợ để Admin cập nhật giúp bạn.",
+      };
+    }
+
+    const { data: prodMeta } = await supabase
+      .from("products_public")
+      .select("id, name, product_mode, service_fields")
+      .eq("id", order.product_id)
+      .maybeSingle();
+
+    const serviceFields = parseServiceFields(prodMeta?.service_fields);
+    if (serviceFields.length > 0) {
+      const validation = validateServiceInputsForProduct(
+        serviceFields,
+        parsed.data.serviceInputs
+      );
+      if (!validation.ok) {
+        return {
+          ok: false,
+          message:
+            validation.firstError ??
+            "Vui lòng kiểm tra lại Email / thông tin dịch vụ bắt buộc.",
+        };
+      }
+    }
+
+    // Preserve display keys in existing order.service_inputs (fallback to field.label / input key)
+    const normalizedRecord: Record<string, string> = {};
+    if (serviceFields.length > 0) {
+      const seenKeys = new Set<string>();
+      for (const field of serviceFields) {
+        const rawVal =
+          parsed.data.serviceInputs[field.id] ??
+          parsed.data.serviceInputs[field.label] ??
+          "";
+        const trimmed = rawVal.trim().slice(0, 500);
+        if (!trimmed) continue;
+        let displayKey = (field.label || field.id).trim().slice(0, 80);
+        if (seenKeys.has(displayKey)) {
+          displayKey = `${displayKey.slice(0, 64)} (${field.id.slice(0, 12)})`;
+        }
+        seenKeys.add(displayKey);
+        normalizedRecord[displayKey] = trimmed;
+      }
+    } else {
+      for (const [k, v] of Object.entries(parsed.data.serviceInputs)) {
+        const cleanKey = k.trim().slice(0, 80);
+        const cleanVal = v.trim().slice(0, 500);
+        if (cleanKey && cleanVal) {
+          normalizedRecord[cleanKey] = cleanVal;
+        }
+      }
+    }
+
+    const baseSnap =
+      order.product_snapshot &&
+      typeof order.product_snapshot === "object" &&
+      !Array.isArray(order.product_snapshot)
+        ? (order.product_snapshot as Record<string, unknown>)
+        : {};
+    const nextSnapshot: Json = {
+      ...baseSnap,
+      service_inputs: normalizedRecord,
+    } as unknown as Json;
+
+    const { data: updatedRows, error: updErr } = await adminClient
+      .from("orders")
+      .update({
+        service_inputs: normalizedRecord as unknown as Json,
+        product_snapshot: nextSnapshot,
+      })
+      .eq("id", order.id)
+      .eq("user_id", ctx.userId)
+      .eq("status", "pending_approval")
+      .select("id");
+
+    if (updErr || !updatedRows || updatedRows.length === 0) {
+      return {
+        ok: false,
+        message: "Đơn hàng đã chuyển trạng thái xử lý hoặc không thể cập nhật.",
+      };
+    }
+
+    runAfterResponse(() =>
+      dispatchAdminAlert({
+        kind: "order",
+        title: `Khách cập nhật thông tin đơn ${order.order_code}`,
+        lines: [
+          `Tài khoản: @${ctx.username || "member"}`,
+          ...Object.entries(normalizedRecord).map(([k, v]) => `- ${k}: ${v}`),
+        ],
+      })
+    );
+
+    try {
+      revalidatePath("/orders");
+      revalidatePath(`/orders/${order.order_code}`);
+      revalidatePath("/admin/orders");
+      revalidatePath("/admin/transactions");
+      revalidatePath("/seller/orders");
+    } catch {
+      // Ignore outside Next.js request context
+    }
+
+    return {
+      ok: true,
+      message: "Đã cập nhật thông tin nhận dịch vụ cho đơn hàng.",
+      updatedInputs: normalizedRecord,
+    };
+  } catch (err) {
+    if (err instanceof AuthorizationError) {
+      return { ok: false, message: err.message };
+    }
+    return {
+      ok: false,
+      message: "Đã xảy ra lỗi hệ thống khi cập nhật thông tin đơn hàng.",
     };
   }
 }

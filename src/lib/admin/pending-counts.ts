@@ -1,12 +1,15 @@
 import "server-only";
 import { cache } from "react";
 import type { AdminNavPendingCounts } from "@/components/admin/AdminNav";
+import { isProductOwnedBySeller } from "@/lib/auth/roles";
+import { tryCreateAdminClient } from "@/lib/supabase/admin";
 import { tryCreateClient } from "@/lib/supabase/server";
 
 export const getCachedAdminPendingCounts = cache(
   async (
     canOrders: boolean,
-    canDeposits: boolean
+    canDeposits: boolean,
+    sellerUserId: string | null = null
   ): Promise<Required<AdminNavPendingCounts>> => {
     const counts: Required<AdminNavPendingCounts> = {
       orders: 0,
@@ -17,6 +20,35 @@ export const getCachedAdminPendingCounts = cache(
     };
 
     if (!canOrders && !canDeposits) {
+      return counts;
+    }
+
+    if (sellerUserId) {
+      if (!canOrders) return counts;
+      const adminClient = tryCreateAdminClient();
+      if (!adminClient) return counts;
+
+      const { data: sellerProducts } = await adminClient
+        .from("products")
+        .select("id, product_specs")
+        .contains("product_specs", { seller_id: sellerUserId });
+
+      const ownedIds = (sellerProducts ?? [])
+        .filter((p) => isProductOwnedBySeller(p, sellerUserId))
+        .map((p) => p.id);
+
+      if (ownedIds.length === 0) {
+        return counts;
+      }
+
+      const { count, error } = await adminClient
+        .from("orders")
+        .select("id", { count: "exact", head: true })
+        .in("product_id", ownedIds)
+        .eq("fulfillment_mode", "manual")
+        .in("status", ["pending_approval", "in_progress"]);
+
+      counts.orders = !error ? (count ?? 0) : 0;
       return counts;
     }
 

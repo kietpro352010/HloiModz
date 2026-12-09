@@ -10,6 +10,7 @@ import {
   ShieldCheck,
 } from "lucide-react";
 import { useRouter } from "next/navigation";
+import Link from "next/link";
 import { useEffect, useState, useTransition } from "react";
 import {
   cancelMyWithdrawalAction,
@@ -55,6 +56,7 @@ export interface WithdrawalTabSectionProps {
   balance: number;
   bonusBalance?: number;
   withdrawals: WithdrawalRequest[];
+  hasRecoveryPin?: boolean;
   onBalanceChange: (nextBalance: number) => void;
   onWithdrawalsChange: (nextRows: WithdrawalRequest[]) => void;
 }
@@ -75,6 +77,7 @@ export function WithdrawalTabSection({
   balance,
   bonusBalance = 0,
   withdrawals,
+  hasRecoveryPin = false,
   onBalanceChange,
   onWithdrawalsChange,
 }: WithdrawalTabSectionProps) {
@@ -92,6 +95,7 @@ export function WithdrawalTabSection({
     () => latestSavedWithdrawal?.account_holder || ""
   );
   const [userNote, setUserNote] = useState("");
+  const [withdrawalPin, setWithdrawalPin] = useState("");
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [successMsg, setSuccessMsg] = useState<string | null>(null);
   const [isPending, startTransition] = useTransition();
@@ -159,6 +163,11 @@ export function WithdrawalTabSection({
       return;
     }
 
+    if (hasRecoveryPin && !/^[0-9]{6}$/.test(withdrawalPin.trim())) {
+      setErrorMsg("Vui lòng nhập đủ 6 chữ số Mã PIN bảo mật để xác nhận rút tiền.");
+      return;
+    }
+
     startTransition(async () => {
       const res = await createWithdrawalRequestAction({
         amount: parsedAmount,
@@ -166,6 +175,7 @@ export function WithdrawalTabSection({
         accountNumber: accountNumber.trim(),
         accountHolder: accountHolder.trim().toUpperCase(),
         userNote: userNote.trim(),
+        withdrawalPin: withdrawalPin.trim(),
       });
 
       if (!res.ok) {
@@ -193,6 +203,7 @@ export function WithdrawalTabSection({
         // Ignore storage quota / privacy mode errors
       }
       setUserNote("");
+      setWithdrawalPin("");
       setSuccessMsg(res.message);
       router.refresh();
     });
@@ -374,6 +385,46 @@ export function WithdrawalTabSection({
               className="w-full rounded-xl border border-white/10 bg-[var(--bg-primary)] px-3 py-2.5 text-xs text-white placeholder:text-slate-500"
             />
           </div>
+
+          {hasRecoveryPin ? (
+            <div>
+              <label
+                htmlFor="withdraw-pin-input"
+                className="mb-1 block font-medium text-slate-200"
+              >
+                Mã PIN bảo mật 6 số (Xác nhận rút tiền){" "}
+                <span className="text-rose-400">*</span>
+              </label>
+              <input
+                id="withdraw-pin-input"
+                type="password"
+                inputMode="numeric"
+                pattern="[0-9]{6}"
+                maxLength={6}
+                required
+                disabled={isPending}
+                autoComplete="off"
+                value={withdrawalPin}
+                onChange={(e) =>
+                  setWithdrawalPin(e.target.value.replace(/\D/g, "").slice(0, 6))
+                }
+                placeholder="Nhập 6 chữ số PIN của tài khoản"
+                className="w-full rounded-xl border border-white/15 bg-[var(--bg-primary)] px-3 py-2.5 font-mono text-sm tracking-widest text-white placeholder:font-sans placeholder:tracking-normal placeholder:text-slate-500"
+              />
+            </div>
+          ) : (
+            <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-white/10 bg-[var(--bg-primary)]/70 px-3 py-2 text-xs text-zinc-400">
+              <span>
+                Mẹo bảo mật: Cài đặt Mã PIN 6 số để yêu cầu xác nhận khi rút tiền.
+              </span>
+              <Link
+                href="/account"
+                className="font-semibold text-[var(--accent-text)] hover:underline"
+              >
+                Cài PIN ngay →
+              </Link>
+            </div>
+          )}
 
           {errorMsg && (
             <div

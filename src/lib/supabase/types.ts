@@ -105,6 +105,8 @@ export interface ProductSpecsConfig {
   hwid_lock?: boolean;
   require_hwid?: boolean;
   custom_specs?: ProductCustomSpecItem[];
+  seller_id?: string | null;
+  seller_handle?: string | null;
   key_type?: string;
   duration_label?: string;
   device_limit?: string;

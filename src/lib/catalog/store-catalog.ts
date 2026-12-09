@@ -1677,11 +1677,28 @@ async function queryQuickProducts(
       return [];
     }
 
+    const queryLower = trimmed.toLowerCase();
+    const scoreProductMatch = (item: {
+      name?: string | null;
+      slug?: string | null;
+    }): number => {
+      const nameLower = (item.name ?? "").toLowerCase();
+      const slugLower = (item.slug ?? "").toLowerCase();
+      if (nameLower === queryLower) return 0;
+      if (nameLower.startsWith(queryLower)) return 1;
+      if (nameLower.includes(queryLower)) return 2;
+      if (slugLower.includes(queryLower)) return 3;
+      return 4;
+    };
+
     const filteredQuickData = (
       excludeDemo
         ? data.filter((item) => !item.is_demo)
         : filterDemoProductsWhenLiveExists(data)
-    ).slice(0, 6);
+    )
+      .slice()
+      .sort((a, b) => scoreProductMatch(a) - scoreProductMatch(b))
+      .slice(0, 6);
     return filteredQuickData.map((item) => {
       const rec = item as QuickSearchProductItem & {
         stock_limit?: number | null;

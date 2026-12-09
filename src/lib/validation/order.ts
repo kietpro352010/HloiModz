@@ -143,6 +143,12 @@ export const withdrawalRequestSchema = z.object({
     .max(300, "Ghi chú rút tiền tối đa 300 ký tự.")
     .optional()
     .default(""),
+  withdrawalPin: z
+    .string()
+    .trim()
+    .max(6, "Mã PIN xác nhận gồm 6 chữ số.")
+    .optional()
+    .default(""),
 });
 
 export const couponPreviewInputSchema = z.object({

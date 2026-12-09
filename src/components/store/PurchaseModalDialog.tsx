@@ -48,6 +48,7 @@ import {
   PURCHASE_DIALOG_SCROLL_CLASS,
   type PurchaseModalProps,
 } from "@/components/store/PurchaseModal";
+import { isSensitiveServiceField } from "@/lib/store/cart";
 import type { Json } from "@/lib/supabase/types";
 import { resolveEffectiveUnitPriceClient } from "@/lib/utils/credential-format";
 import {
@@ -58,6 +59,10 @@ import {
   MAX_PURCHASE_QUANTITY,
   type CouponPreviewSuccessData,
 } from "@/lib/validation/order";
+import {
+  isEmailServiceField,
+  validateServiceInputsForProduct,
+} from "@/lib/validation/service-inputs";
 
 const LazyInlineQuickAuth = dynamic(
   () =>
@@ -128,6 +133,10 @@ export default function PurchaseModalDialog({
   const [revealedServiceFields, setRevealedServiceFields] = useState<
     Record<string, boolean>
   >({});
+  const [touchedServiceFields, setTouchedServiceFields] = useState<
+    Record<string, boolean>
+  >({});
+  const [serviceConfirmChecked, setServiceConfirmChecked] = useState(false);
   const [showValidationErrors, setShowValidationErrors] = useState(false);
   const [couponInput, setCouponInput] = useState("");
   const [appliedCoupon, setAppliedCoupon] =
@@ -151,6 +160,7 @@ export default function PurchaseModalDialog({
   const [isPending, startTransition] = useTransition();
 
   const dialogRef = useRef<HTMLDivElement | null>(null);
+  const shortfallSectionRef = useRef<HTMLDivElement | null>(null);
   const pointerDownOnBackdropRef = useRef(false);
   const submitLockRef = useRef(false);
   const couponReqSeqRef = useRef(0);
@@ -184,6 +194,8 @@ export default function PurchaseModalDialog({
       setCustomerNote("");
       setServiceInputs({});
       setRevealedServiceFields({});
+      setTouchedServiceFields({});
+      setServiceConfirmChecked(false);
       setShowValidationErrors(false);
       setCouponInput("");
       setAppliedCoupon(null);
@@ -245,12 +257,24 @@ export default function PurchaseModalDialog({
   const shortfallAbs = Math.max(0, Math.abs(remainingBalance));
   const roundedDepositAmount = roundUpToDepositStep(shortfallAbs, 10_000, 10_000);
 
+  const serviceValidation = useMemo(
+    () =>
+      isServiceMode && serviceFields.length > 0
+        ? validateServiceInputsForProduct(serviceFields, serviceInputs)
+        : {
+            ok: true,
+            fieldErrors: {},
+            fieldWarnings: {},
+            suggestedValues: {},
+            firstError: null,
+          },
+    [isServiceMode, serviceFields, serviceInputs]
+  );
+
   const missingRequiredServiceField =
-    isServiceMode &&
-    serviceFields.some(
-      (field) =>
-        field.required !== false && !(serviceInputs[field.id] ?? "").trim()
-    );
+    isServiceMode && serviceFields.length > 0 && !serviceValidation.ok;
+  const needsServiceStep2Confirm =
+    isServiceMode && serviceFields.length > 0 && serviceValidation.ok;
 
   const nextVolumeTierUpsell = useMemo(() => {
     for (const tier of volumeTiers) {
@@ -472,7 +496,15 @@ export default function PurchaseModalDialog({
     if (missingRequiredServiceField) {
       setShowValidationErrors(true);
       setErrorMsg(
-        "Vui lòng điền đầy đủ các trường thông tin dịch vụ bắt buộc (*)."
+        serviceValidation.firstError ??
+          "Vui lòng điền đầy đủ các trường thông tin dịch vụ bắt buộc (*)."
+      );
+      return;
+    }
+    if (needsServiceStep2Confirm && !serviceConfirmChecked) {
+      setShowValidationErrors(true);
+      setErrorMsg(
+        "Vui lòng kiểm tra và tích xác nhận lại thông tin dịch vụ bên trên trước khi thanh toán."
       );
       return;
     }
@@ -530,6 +562,9 @@ export default function PurchaseModalDialog({
     isPending,
     effectiveMax,
     missingRequiredServiceField,
+    needsServiceStep2Confirm,
+    serviceConfirmChecked,
+    serviceValidation.firstError,
     idempotencyKey,
     customerNote,
     productId,
@@ -545,11 +580,29 @@ export default function PurchaseModalDialog({
   ]);
 
   const handleConfirmPurchase = () => {
-    if (!liveAuth || insufficientBalance) return;
+    if (!liveAuth) return;
+    if (insufficientBalance) {
+      setErrorMsg(
+        `Số dư ví không đủ — cần nạp thêm ${shortfallAbs.toLocaleString("vi-VN")} ₫. Hãy quét mã VietQR ở trên hoặc bấm Nạp thêm.`
+      );
+      shortfallSectionRef.current?.scrollIntoView({
+        behavior: "smooth",
+        block: "nearest",
+      });
+      return;
+    }
     if (missingRequiredServiceField) {
       setShowValidationErrors(true);
       setErrorMsg(
-        "Vui lòng điền đầy đủ các trường thông tin dịch vụ bắt buộc (*)."
+        serviceValidation.firstError ??
+          "Vui lòng điền đầy đủ các trường thông tin dịch vụ bắt buộc (*)."
+      );
+      return;
+    }
+    if (needsServiceStep2Confirm && !serviceConfirmChecked) {
+      setShowValidationErrors(true);
+      setErrorMsg(
+        "Vui lòng kiểm tra và tích xác nhận lại thông tin nhận dịch vụ trước khi thanh toán."
       );
       return;
     }
@@ -886,11 +939,19 @@ export default function PurchaseModalDialog({
                       field.label,
                       isRevealed
                     );
+                    const isEmailField =
+                      !inputAttrs.isSensitive &&
+                      isEmailServiceField(field.id, field.label);
                     const fieldVal = serviceInputs[field.id] ?? "";
-                    const isFieldInvalid =
-                      showValidationErrors &&
-                      field.required !== false &&
-                      !fieldVal.trim();
+                    const validationErr = serviceValidation.fieldErrors[field.id];
+                    const validationWarn = serviceValidation.fieldWarnings[field.id];
+                    const suggestedValue =
+                      serviceValidation.suggestedValues[field.id];
+                    const showErr =
+                      Boolean(validationErr) &&
+                      (showValidationErrors ||
+                        Boolean(touchedServiceFields[field.id]) ||
+                        (fieldVal.trim().length > 0 && Boolean(suggestedValue)));
 
                     return (
                       <div key={field.id} className="space-y-1">
@@ -906,32 +967,43 @@ export default function PurchaseModalDialog({
                         <div className="relative flex items-center">
                           <input
                             id={fieldInputId}
-                            type={inputAttrs.type}
+                            type={isEmailField ? "email" : inputAttrs.type}
                             required={field.required !== false}
                             maxLength={500}
                             disabled={isPending}
-                            autoComplete={inputAttrs.autoComplete}
+                            autoComplete={
+                              isEmailField ? "email" : inputAttrs.autoComplete
+                            }
                             autoCorrect="off"
                             autoCapitalize="none"
                             spellCheck={false}
-                            aria-invalid={isFieldInvalid || undefined}
-                            aria-describedby={
-                              isFieldInvalid ? fieldErrId : undefined
-                            }
+                            aria-invalid={showErr || undefined}
+                            aria-describedby={showErr ? fieldErrId : undefined}
                             value={fieldVal}
-                            onChange={(e) =>
-                              setServiceInputs((prev) => ({
+                            onBlur={() =>
+                              setTouchedServiceFields((prev) => ({
                                 ...prev,
-                                [field.id]: e.target.value,
+                                [field.id]: true,
                               }))
                             }
+                            onChange={(e) => {
+                              const nextVal = e.target.value;
+                              setServiceInputs((prev) => ({
+                                ...prev,
+                                [field.id]: nextVal,
+                              }));
+                              setServiceConfirmChecked(false);
+                              setErrorMsg(null);
+                            }}
                             placeholder={
                               field.placeholder ||
-                              `Nhập ${field.label.toLowerCase()}...`
+                              (isEmailField
+                                ? "tenban@gmail.com"
+                                : `Nhập ${field.label.toLowerCase()}...`)
                             }
                             className={`w-full rounded-lg border bg-[var(--bg-primary)] py-2.5 pl-3 text-xs text-white placeholder:text-zinc-500 ${
-                              isFieldInvalid
-                                ? "border-rose-500/60"
+                              showErr
+                                ? "border-rose-500/70 focus:border-rose-400 focus:outline-none focus:ring-1 focus:ring-rose-500/30"
                                 : "border-white/10"
                             } ${inputAttrs.isSensitive ? "pr-12" : "pr-3"}`}
                           />
@@ -966,17 +1038,72 @@ export default function PurchaseModalDialog({
                             </button>
                           )}
                         </div>
-                        {isFieldInvalid && (
-                          <p
-                            id={fieldErrId}
-                            className="text-[11px] text-rose-300"
-                          >
-                            Vui lòng nhập {field.label.toLowerCase()}.
+                        {showErr && validationErr && (
+                          <div id={fieldErrId} className="space-y-1">
+                            <p role="alert" className="text-[11px] text-rose-300">
+                              {validationErr}
+                            </p>
+                            {suggestedValue && (
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  setServiceInputs((prev) => ({
+                                    ...prev,
+                                    [field.id]: suggestedValue,
+                                  }));
+                                  setServiceConfirmChecked(false);
+                                  setErrorMsg(null);
+                                }}
+                                className="inline-flex min-h-8 items-center rounded-md border border-emerald-500/40 bg-emerald-500/15 px-2.5 py-1 text-[11px] font-semibold text-emerald-200 hover:bg-emerald-500/25"
+                              >
+                                Sửa nhanh thành {suggestedValue}
+                              </button>
+                            )}
+                          </div>
+                        )}
+                        {!showErr && validationWarn && (
+                          <p className="text-[11px] text-amber-300">
+                            {validationWarn}
                           </p>
                         )}
                       </div>
                     );
                   })}
+
+                  {needsServiceStep2Confirm && (
+                    <label
+                      className={`flex cursor-pointer items-start gap-2.5 rounded-lg border p-2.5 text-[11px] leading-relaxed transition ${
+                        showValidationErrors && !serviceConfirmChecked
+                          ? "border-rose-500/70 bg-rose-500/10 text-rose-100"
+                          : serviceConfirmChecked
+                            ? "border-emerald-500/40 bg-emerald-500/10 text-emerald-100"
+                            : "border-white/15 bg-[var(--bg-primary)]/90 text-zinc-200"
+                      }`}
+                    >
+                      <input
+                        type="checkbox"
+                        checked={serviceConfirmChecked}
+                        disabled={isPending}
+                        onChange={(e) => {
+                          setServiceConfirmChecked(e.target.checked);
+                          if (e.target.checked) setErrorMsg(null);
+                        }}
+                        className="mt-0.5 h-4 w-4 shrink-0 rounded border-white/25 accent-[var(--accent-primary)]"
+                      />
+                      <span>
+                        <strong className="text-white">Bước 2 · Xác nhận:</strong>{" "}
+                        {serviceFields
+                          .filter(
+                            (f) =>
+                              !isSensitiveServiceField(f.id, f.label) &&
+                              Boolean((serviceInputs[f.id] ?? "").trim())
+                          )
+                          .map((f) => `${f.label}: ${(serviceInputs[f.id] ?? "").trim()}`)
+                          .join(" · ") || "Thông tin yêu cầu"}{" "}
+                        — tôi xác nhận chính xác để nhận dịch vụ.
+                      </span>
+                    </label>
+                  )}
                 </div>
               )}
 
@@ -1248,7 +1375,7 @@ export default function PurchaseModalDialog({
                   />
                 ) : (
                   insufficientBalance && (
-                    <div className="space-y-3">
+                    <div ref={shortfallSectionRef} className="space-y-3">
                       <div className="rounded-xl border border-amber-500/30 bg-amber-500/10 p-3 text-xs">
                         <p className="font-semibold text-amber-200">
                           Số dư ví chưa đủ — còn thiếu{" "}
@@ -1266,7 +1393,10 @@ export default function PurchaseModalDialog({
                         requiredTotal={totalAmount}
                         checkoutIntent={singleCheckoutIntent}
                         intentSyncPaused={Boolean(missingRequiredServiceField)}
-                        intentPausedReason="Vui lòng điền đủ thông tin dịch vụ bắt buộc (*) ở trên để khóa vào mã QR."
+                        intentPausedReason={
+                          serviceValidation.firstError ||
+                          "Vui lòng điền đủ thông tin dịch vụ bắt buộc (*) ở trên để khóa vào mã QR."
+                        }
                         onWalletBalanceSync={(newBalance, paidAmount) => {
                           setLiveBalance(newBalance);
                           setWalletCreditedNotice(
@@ -1326,6 +1456,26 @@ export default function PurchaseModalDialog({
               )}
             </div>
 
+            {liveAuth && insufficientBalance && (
+              <div
+                role="status"
+                className="flex flex-wrap items-center justify-between gap-2 border-t border-amber-500/30 bg-amber-500/12 px-5 py-2 text-xs text-amber-200 sm:px-6"
+              >
+                <span className="font-medium tabular-nums">
+                  Số dư không đủ, cần nạp thêm{" "}
+                  <strong className="font-mono text-white">
+                    {shortfallAbs.toLocaleString("vi-VN")} ₫
+                  </strong>
+                </span>
+                <Link
+                  href={`/deposit?amount=${roundedDepositAmount}`}
+                  className="inline-flex min-h-8 items-center gap-1 rounded-lg bg-amber-400 px-2.5 py-1 text-[11px] font-bold text-zinc-950 hover:bg-amber-300"
+                >
+                  Nạp thêm ngay
+                </Link>
+              </div>
+            )}
+
             <div className="flex shrink-0 items-center gap-2.5 border-t border-white/10 bg-[var(--bg-secondary)] px-5 py-3.5 sm:px-6">
               <button
                 type="button"
@@ -1339,13 +1489,12 @@ export default function PurchaseModalDialog({
                 type="button"
                 onClick={handleConfirmPurchase}
                 aria-describedby={errorMsg ? modalErrorId : undefined}
-                disabled={
-                  !liveAuth ||
-                  isPending ||
-                  insufficientBalance ||
-                  effectiveMax < 1
-                }
-                className="inline-flex min-h-11 flex-1 items-center justify-center gap-2 rounded-xl bg-[var(--accent-solid)] px-4 py-2 text-sm font-semibold text-white transition hover:opacity-95 active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-50"
+                disabled={!liveAuth || isPending || effectiveMax < 1}
+                className={`inline-flex min-h-11 flex-1 items-center justify-center gap-2 rounded-xl px-4 py-2 text-sm font-semibold transition hover:opacity-95 active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-50 ${
+                  insufficientBalance
+                    ? "border border-amber-400/50 bg-amber-500/20 text-amber-100"
+                    : "bg-[var(--accent-solid)] text-white"
+                }`}
               >
                 {isPending ? (
                   <>
@@ -1354,6 +1503,13 @@ export default function PurchaseModalDialog({
                       aria-hidden="true"
                     />
                     <span>Đang thanh toán...</span>
+                  </>
+                ) : insufficientBalance ? (
+                  <>
+                    <Wallet className="h-4 w-4" aria-hidden="true" />
+                    <span>
+                      Thiếu {shortfallAbs.toLocaleString("vi-VN")} ₫ — Xem QR nạp ngay
+                    </span>
                   </>
                 ) : (
                   <>

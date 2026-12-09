@@ -16,6 +16,12 @@ import {
   changePasswordAction,
   type ChangePasswordInput,
 } from "@/app/(member)/account/actions";
+import { dispatchToast } from "@/components/shared/ToastProvider";
+import {
+  isNextRouterSignalError,
+  isStaleDeploymentActionError,
+  tryRecoverFromStaleDeployment,
+} from "@/lib/utils/deployment-skew";
 import { strongPasswordSchema } from "@/lib/validation/auth";
 import { z } from "@/lib/validation/zod-config";
 
@@ -54,6 +60,7 @@ export function ChangePasswordForm() {
     register,
     handleSubmit,
     setError,
+    setFocus,
     reset,
     formState: { errors },
   } = useForm<ChangePasswordInput>({
@@ -68,34 +75,64 @@ export function ChangePasswordForm() {
   const onSubmit = (values: ChangePasswordInput) => {
     setStatusMessage(null);
     startTransition(async () => {
-      const result = await changePasswordAction(values);
+      try {
+        const result = await changePasswordAction(values);
 
-      if (!result.ok) {
-        if (result.fieldErrors) {
-          for (const fieldName of [
-            "currentPassword",
-            "newPassword",
-            "confirmPassword",
-          ] as const) {
-            const firstMsg = result.fieldErrors[fieldName]?.[0];
-            if (firstMsg) {
-              setError(fieldName, { message: firstMsg });
+        if (!result.ok) {
+          if (result.fieldErrors) {
+            for (const fieldName of [
+              "currentPassword",
+              "newPassword",
+              "confirmPassword",
+            ] as const) {
+              const firstMsg = result.fieldErrors[fieldName]?.[0];
+              if (firstMsg) {
+                setError(fieldName, { message: firstMsg });
+              }
+            }
+            if (result.fieldErrors.currentPassword?.[0]) {
+              setFocus("currentPassword");
             }
           }
+          setStatusMessage({ type: "error", text: result.message });
+          dispatchToast({
+            title: "Không thể đổi mật khẩu",
+            description: result.message,
+            tone: "error",
+          });
+          return;
         }
-        setStatusMessage({ type: "error", text: result.message });
-        return;
-      }
 
-      reset({
-        currentPassword: "",
-        newPassword: "",
-        confirmPassword: "",
-      });
-      setShowCurrent(false);
-      setShowNew(false);
-      setShowConfirm(false);
-      setStatusMessage({ type: "success", text: result.message });
+        reset({
+          currentPassword: "",
+          newPassword: "",
+          confirmPassword: "",
+        });
+        setShowCurrent(false);
+        setShowNew(false);
+        setShowConfirm(false);
+        setStatusMessage({ type: "success", text: result.message });
+        dispatchToast({
+          title: "Đổi mật khẩu thành công",
+          description: result.message,
+          tone: "success",
+        });
+      } catch (err) {
+        if (isNextRouterSignalError(err)) {
+          throw err;
+        }
+        if (isStaleDeploymentActionError(err) && tryRecoverFromStaleDeployment()) {
+          return;
+        }
+        const fallbackMsg =
+          "Không thể kết nối máy chủ đổi mật khẩu. Vui lòng thử lại.";
+        setStatusMessage({ type: "error", text: fallbackMsg });
+        dispatchToast({
+          title: "Lỗi đổi mật khẩu",
+          description: fallbackMsg,
+          tone: "error",
+        });
+      }
     });
   };
 
@@ -152,7 +189,11 @@ export function ChangePasswordForm() {
                 : undefined
             }
             placeholder="Nhập mật khẩu đang sử dụng"
-            className="w-full rounded-xl border border-white/10 bg-[var(--bg-primary)] py-2.5 pr-11 pl-10 text-sm text-[var(--text-primary)] placeholder:text-zinc-500 focus:border-[var(--accent-primary)] focus:outline-none focus:ring-1 focus:ring-[var(--accent-primary)]"
+            className={`w-full rounded-xl border bg-[var(--bg-primary)] py-2.5 pr-11 pl-10 text-sm text-[var(--text-primary)] placeholder:text-zinc-500 focus:outline-none focus:ring-1 ${
+              errors.currentPassword
+                ? "border-red-500/70 focus:border-red-400 focus:ring-red-500/30"
+                : "border-white/10 focus:border-[var(--accent-primary)] focus:ring-[var(--accent-primary)]"
+            }`}
             {...register("currentPassword")}
           />
           <button
@@ -208,7 +249,11 @@ export function ChangePasswordForm() {
                 errors.newPassword ? "account-new-password-error" : undefined
               }
               placeholder="Trên 6 ký tự, có ít nhất 1 chữ và 1 số"
-              className="w-full rounded-xl border border-white/10 bg-[var(--bg-primary)] py-2.5 pr-11 pl-10 text-sm text-[var(--text-primary)] placeholder:text-zinc-500 focus:border-[var(--accent-primary)] focus:outline-none focus:ring-1 focus:ring-[var(--accent-primary)]"
+              className={`w-full rounded-xl border bg-[var(--bg-primary)] py-2.5 pr-11 pl-10 text-sm text-[var(--text-primary)] placeholder:text-zinc-500 focus:outline-none focus:ring-1 ${
+                errors.newPassword
+                  ? "border-red-500/70 focus:border-red-400 focus:ring-red-500/30"
+                  : "border-white/10 focus:border-[var(--accent-primary)] focus:ring-[var(--accent-primary)]"
+              }`}
               {...register("newPassword")}
             />
             <button
@@ -263,7 +308,11 @@ export function ChangePasswordForm() {
                   : undefined
               }
               placeholder="Nhập lại mật khẩu mới"
-              className="w-full rounded-xl border border-white/10 bg-[var(--bg-primary)] py-2.5 pr-11 pl-10 text-sm text-[var(--text-primary)] placeholder:text-zinc-500 focus:border-[var(--accent-primary)] focus:outline-none focus:ring-1 focus:ring-[var(--accent-primary)]"
+              className={`w-full rounded-xl border bg-[var(--bg-primary)] py-2.5 pr-11 pl-10 text-sm text-[var(--text-primary)] placeholder:text-zinc-500 focus:outline-none focus:ring-1 ${
+                errors.confirmPassword
+                  ? "border-red-500/70 focus:border-red-400 focus:ring-red-500/30"
+                  : "border-white/10 focus:border-[var(--accent-primary)] focus:ring-[var(--accent-primary)]"
+              }`}
               {...register("confirmPassword")}
             />
             <button

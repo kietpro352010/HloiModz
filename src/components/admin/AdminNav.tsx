@@ -20,6 +20,7 @@ import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useRef, useState, useTransition } from "react";
 import { logoutAction } from "@/app/(auth)/actions";
+import { isSellerProfile } from "@/lib/auth/roles";
 import type { StaffPermissionKey, UserRole } from "@/lib/supabase/types";
 import { cn } from "@/lib/utils/cn";
 
@@ -36,6 +37,7 @@ interface AdminNavProps {
   email: string;
   pendingCounts?: AdminNavPendingCounts;
   staffPermissions?: Partial<Record<StaffPermissionKey, boolean>>;
+  isSeller?: boolean;
 }
 
 interface AdminNavItem {
@@ -108,6 +110,7 @@ export function AdminNav({
   email,
   pendingCounts,
   staffPermissions,
+  isSeller,
 }: AdminNavProps) {
   const pathname = usePathname();
   const router = useRouter();
@@ -189,14 +192,35 @@ export function AdminNav({
   };
 
   const safePerms = staffPermissions ?? {};
+  const effectiveIsSeller =
+    Boolean(isSeller) ||
+    isSellerProfile({ role, staff_permissions: safePerms });
+  const roleBadgeLabel = effectiveIsSeller ? "SELLER" : role;
+  const brandLabel = effectiveIsSeller ? "HLoi Partner" : "HLoi Admin";
+
   const visibleNavItems =
     role === "admin"
       ? ADMIN_NAV_ITEMS
-      : ADMIN_NAV_ITEMS.filter(
-          (item) =>
-            !item.requiredAnyPermissions ||
-            item.requiredAnyPermissions.some((perm) => Boolean(safePerms[perm]))
-        );
+      : effectiveIsSeller
+        ? ADMIN_NAV_ITEMS.filter(
+            (item) =>
+              item.href === "/admin" ||
+              item.href === "/admin/products" ||
+              item.href === "/admin/transactions"
+          ).map((item) =>
+            item.href === "/admin/transactions"
+              ? {
+                  ...item,
+                  href: "/admin/transactions?tab=orders",
+                  label: "Đơn hàng",
+                }
+              : item
+          )
+        : ADMIN_NAV_ITEMS.filter(
+            (item) =>
+              !item.requiredAnyPermissions ||
+              item.requiredAnyPermissions.some((perm) => Boolean(safePerms[perm]))
+          );
 
   const renderNavItems = () => (
     <nav
@@ -263,7 +287,7 @@ export function AdminNav({
       <div className="flex items-center justify-between gap-2 rounded-lg border border-white/[0.06] bg-[#09090B] px-3 py-2">
         <span className="truncate font-mono text-zinc-200">{email}</span>
         <span className="shrink-0 rounded-full border border-[#8B5CF6]/35 bg-[#8B5CF6]/15 px-2 py-0.5 font-mono text-[10px] uppercase text-violet-200">
-          {role}
+          {roleBadgeLabel}
         </span>
       </div>
 
@@ -309,11 +333,11 @@ export function AdminNav({
               <ShieldCheck className="h-4 w-4 text-[#8B5CF6]" aria-hidden="true" />
             </span>
             <span className="text-sm font-bold tracking-tight text-[#FAFAFA]">
-              HLoi Admin
+              {brandLabel}
             </span>
           </Link>
           <span className="rounded-full border border-[#8B5CF6]/30 bg-[#8B5CF6]/15 px-2 py-0.5 font-mono text-[10px] uppercase text-violet-200">
-            {role}
+            {roleBadgeLabel}
           </span>
         </div>
 
@@ -350,7 +374,7 @@ export function AdminNav({
             <Link href="/admin" className="flex items-center gap-2">
               <ShieldCheck className="h-4 w-4 text-[#8B5CF6]" aria-hidden="true" />
               <span className="text-sm font-bold text-[#FAFAFA]">
-                HLoi Admin
+                {brandLabel}
               </span>
             </Link>
           </div>

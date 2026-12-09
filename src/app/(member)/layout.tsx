@@ -12,6 +12,7 @@ import { NotificationBell } from "@/components/shared/NotificationBell";
 import { StoreFooter } from "@/components/shared/StoreFooter";
 import { StoreHeader } from "@/components/shared/StoreHeader";
 import { evaluateStaffAccess, requireUserOrRedirect } from "@/lib/auth/guards";
+import { isSellerProfile } from "@/lib/auth/roles";
 import { getActiveMusicTracks } from "@/lib/catalog/music-tracks";
 import { getSafeThemeCssVars, getSiteSettings } from "@/lib/settings/site-settings";
 import { tryCreateClient } from "@/lib/supabase/server";
@@ -46,6 +47,7 @@ async function MemberGate({ children }: { children: ReactNode }) {
     fetchInitialMemberNotifications(),
   ]);
   const isStaff = evaluateStaffAccess(ctx.profile).ok;
+  const isSeller = isSellerProfile(ctx.profile);
 
   if (settings.maintenance_mode && !isStaff) {
     return <MaintenanceView settings={settings} />;
@@ -77,6 +79,7 @@ async function MemberGate({ children }: { children: ReactNode }) {
         userEmail={ctx.username ? `@${ctx.username}` : "Tài khoản"}
         balance={ctx.profile.balance}
         isStaff={isStaff}
+        isSeller={isSeller}
         hasGlobalBroadcast={hasGlobalBroadcast}
         notificationSlot={
           <NotificationBell initialNotifications={notifications} />
@@ -93,6 +96,7 @@ async function MemberGate({ children }: { children: ReactNode }) {
             balance={ctx.profile.balance}
             bonusBalance={ctx.profile.bonus_balance ?? 0}
             isStaff={isStaff}
+            isSeller={isSeller}
           />
           <main id="main-content" tabIndex={-1} className="min-w-0 outline-none">
             {children}

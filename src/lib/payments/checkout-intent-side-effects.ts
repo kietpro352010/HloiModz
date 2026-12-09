@@ -5,6 +5,7 @@ import {
   invalidateProductCatalogCache,
 } from "@/lib/catalog/store-catalog";
 import { dispatchAdminAlert } from "@/lib/notifications/admin-alerts";
+import { processPostCheckoutSellerOrders } from "@/lib/orders/seller-settlement";
 import { tryCreateAdminClient } from "@/lib/supabase/admin";
 import { tryCreateClient } from "@/lib/supabase/server";
 import { isFixedAutoProduct } from "@/lib/utils/product-media";
@@ -22,6 +23,8 @@ const REVALIDATE_PATHS = [
   "/library",
   "/admin/orders",
   "/admin/transactions",
+  "/seller",
+  "/seller/orders",
 ] as const;
 
 function isRecord(value: unknown): value is Record<string, unknown> {
@@ -333,6 +336,9 @@ export async function handleCheckoutIntentSideEffects(
             : await baseSelect.in("slug", fulfilledSlugs);
 
         if (Array.isArray(products)) {
+          if (fulfilledOrderIds.length > 0) {
+            await processPostCheckoutSellerOrders(fulfilledOrderIds);
+          }
           const resolvedSlugs: string[] = [];
           for (const prod of products) {
             const rawSlug =

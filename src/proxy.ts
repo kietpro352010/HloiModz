@@ -1,5 +1,6 @@
 import { createServerClient } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
+import { isSellerProfile } from "@/lib/auth/roles";
 import { isBypassedProxyPath, isProtectedProxyPath } from "@/lib/auth/routes";
 import {
   hardenSupabaseCookieOptions,
@@ -150,6 +151,76 @@ function renderAdminForbiddenHtml(isScopedStaff: boolean): string {
 
 function isAdminProxyPath(pathname: string): boolean {
   return pathname === "/admin" || pathname.startsWith("/admin/");
+}
+
+function isSellerProxyPath(pathname: string): boolean {
+  return pathname === "/seller" || pathname.startsWith("/seller/");
+}
+
+function resolveSellerAdminRedirect(
+  pathname: string,
+  searchParams: URLSearchParams
+): string | null {
+  const segment = pathname.slice("/admin".length).split("/").filter(Boolean)[0];
+  if (!segment) {
+    return "/seller";
+  }
+
+  switch (segment) {
+    case "products": {
+      const tab = searchParams.get("tab")?.trim() ?? "";
+      if (tab === "categories" || tab === "reviews") return null;
+      const nextParams = new URLSearchParams();
+      if (tab) nextParams.set("tab", tab);
+      for (const key of ["q", "mode", "productId", "page"] as const) {
+        const val = searchParams.get(key)?.trim();
+        if (val) nextParams.set(key, val);
+      }
+      const qs = nextParams.toString();
+      return qs ? `/seller/products?${qs}` : "/seller/products";
+    }
+    case "coupons": {
+      const nextParams = new URLSearchParams();
+      for (const key of ["q", "page"] as const) {
+        const val = searchParams.get(key)?.trim();
+        if (val) nextParams.set(key, val);
+      }
+      const qs = nextParams.toString();
+      return qs ? `/seller/coupons?${qs}` : "/seller/coupons";
+    }
+    case "orders": {
+      const nextParams = new URLSearchParams();
+      for (const key of ["q", "status", "page"] as const) {
+        const val = searchParams.get(key)?.trim();
+        if (val) nextParams.set(key, val);
+      }
+      const qs = nextParams.toString();
+      return qs ? `/seller/orders?${qs}` : "/seller/orders";
+    }
+    case "transactions": {
+      const tab = searchParams.get("tab")?.trim() ?? "";
+      if (tab !== "" && tab !== "orders") return null;
+      const nextParams = new URLSearchParams();
+      for (const key of ["q", "status", "page"] as const) {
+        const val = searchParams.get(key)?.trim();
+        if (val) nextParams.set(key, val);
+      }
+      const qs = nextParams.toString();
+      return qs ? `/seller/orders?${qs}` : "/seller/orders";
+    }
+    default:
+      return null;
+  }
+}
+
+function renderSellerForbiddenHtml(): string {
+  return ADMIN_FORBIDDEN_HTML.replace(
+    "Khu vực quản trị chỉ dành cho nhân viên được cấp quyền và quản trị viên.",
+    "Khu vực này chỉ dành cho Quản trị viên. Tài khoản Seller vui lòng thao tác tại Kênh Seller."
+  ).replace(
+    `<a href="/account" class="btn btn-secondary">Về tài khoản</a>\n        <a href="/" class="btn btn-primary">Về trang chủ</a>`,
+    `<a href="/seller" class="btn btn-primary">Về Kênh Seller</a>\n        <a href="/" class="btn btn-secondary">Về trang chủ</a>`
+  );
 }
 
 function isAuthFormProxyPath(pathname: string): boolean {
@@ -412,7 +483,10 @@ export async function proxy(request: NextRequest): Promise<NextResponse> {
     } else if (!error && data?.claims?.sub) {
       isAuthenticated = true;
 
-      if (isAdminProxyPath(pathname) && typeof supabase.from === "function") {
+      if (
+        (isAdminProxyPath(pathname) || isSellerProxyPath(pathname)) &&
+        typeof supabase.from === "function"
+      ) {
         try {
           const { data: prof } = await supabase
             .from("profiles")
@@ -420,20 +494,67 @@ export async function proxy(request: NextRequest): Promise<NextResponse> {
             .eq("id", data.claims.sub)
             .maybeSingle();
 
+          const isSellerAccount = Boolean(prof && isSellerProfile(prof));
+
+          if (prof && !prof.is_banned && isSellerAccount && isAdminProxyPath(pathname)) {
+            const redirectTarget = resolveSellerAdminRedirect(
+              pathname,
+              request.nextUrl.searchParams
+            );
+            if (redirectTarget) {
+              const redirectRes = NextResponse.redirect(
+                new URL(redirectTarget, request.url)
+              );
+              for (const cookie of supabaseResponse.cookies.getAll()) {
+                redirectRes.cookies.set(
+                  cookie.name,
+                  cookie.value,
+                  hardenSupabaseCookieOptions(cookie, isSecureCookie)
+                );
+              }
+              return applyRuntimeHttpsSecurityHeaders(
+                request,
+                applySensitiveRouteHeaders(pathname, redirectRes)
+              );
+            }
+
+            const sellerForbiddenRes = new NextResponse(
+              renderSellerForbiddenHtml(),
+              {
+                status: 403,
+                headers: {
+                  "Content-Type": "text/html; charset=utf-8",
+                  "Cache-Control": SENSITIVE_NO_STORE_CACHE_CONTROL,
+                  "X-Robots-Tag": "noindex, nofollow",
+                },
+              }
+            );
+            for (const cookie of supabaseResponse.cookies.getAll()) {
+              sellerForbiddenRes.cookies.set(
+                cookie.name,
+                cookie.value,
+                hardenSupabaseCookieOptions(cookie, isSecureCookie)
+              );
+            }
+            return applyRuntimeHttpsSecurityHeaders(request, sellerForbiddenRes);
+          }
+
           const isForbiddenRole =
             Boolean(prof) &&
             (Boolean(prof!.is_banned) ||
-              (prof!.role !== "admin" && prof!.role !== "staff") ||
-              (prof!.role === "staff" &&
-                !hasScopedStaffAdminSubrouteAccess(
-                  pathname,
-                  request.nextUrl.searchParams,
-                  prof!.staff_permissions
-                )));
+              (isSellerProxyPath(pathname)
+                ? prof!.role !== "admin" && !isSellerAccount
+                : (prof!.role !== "admin" && prof!.role !== "staff") ||
+                  (prof!.role === "staff" &&
+                    !hasScopedStaffAdminSubrouteAccess(
+                      pathname,
+                      request.nextUrl.searchParams,
+                      prof!.staff_permissions
+                    ))));
 
           if (isForbiddenRole) {
             const isActiveScopedStaff =
-              prof?.role === "staff" && !prof.is_banned;
+              prof?.role === "staff" && !isSellerAccount && !prof.is_banned;
             const forbiddenResponse = new NextResponse(
               renderAdminForbiddenHtml(isActiveScopedStaff),
               {

@@ -19,7 +19,14 @@ import {
 } from "@/lib/admin/audit";
 import { getCachedAdminPendingCounts } from "@/lib/admin/pending-counts";
 import { evaluateStaffAccess, getAdminPageAccessOrRedirect } from "@/lib/auth/guards";
+import {
+  getProductSellerInfo,
+  isProductOwnedBySeller,
+  isSellerProfile,
+  parseOrderSellerSettlement,
+} from "@/lib/auth/roles";
 import { formatAccountHandle } from "@/lib/auth/username";
+import { tryCreateAdminClient } from "@/lib/supabase/admin";
 import { tryCreateClient } from "@/lib/supabase/server";
 import type {
   DepositStatus,
@@ -90,17 +97,18 @@ async function TransactionsAdminContent({
   }
 
   const isOwnerAdmin = access.ctx.profile.role === "admin";
+  const isSeller = isSellerProfile(access.ctx.profile);
   const canOrders = evaluateStaffAccess(
     access.ctx.profile,
     "manage_orders"
   ).ok;
-  const canDeposits = evaluateStaffAccess(
-    access.ctx.profile,
-    "manage_deposits"
-  ).ok;
-  const canUsers = evaluateStaffAccess(access.ctx.profile, "manage_users").ok;
+  const canDeposits =
+    !isSeller &&
+    evaluateStaffAccess(access.ctx.profile, "manage_deposits").ok;
+  const canUsers =
+    !isSeller && evaluateStaffAccess(access.ctx.profile, "manage_users").ok;
   const canKeys = evaluateStaffAccess(access.ctx.profile, "manage_keys").ok;
-  const canLedger = canDeposits || canUsers;
+  const canLedger = !isSeller && (canDeposits || canUsers);
   const canAudit = isOwnerAdmin;
 
   const rawTab = readParam(params, "tab");
@@ -150,10 +158,24 @@ async function TransactionsAdminContent({
     );
   }
 
+  const db = isSeller ? (tryCreateAdminClient() ?? supabase) : supabase;
+
   const pendingCountsPromise = getCachedAdminPendingCounts(
     canOrders,
-    canDeposits
+    canDeposits,
+    isSeller ? access.ctx.userId : null
   );
+
+  let sellerProductIds: string[] | null = null;
+  if (isSeller) {
+    const { data: sellerProductsRaw } = await db
+      .from("products")
+      .select("id, product_specs")
+      .contains("product_specs", { seller_id: access.ctx.userId });
+    sellerProductIds = (sellerProductsRaw ?? [])
+      .filter((p) => isProductOwnedBySeller(p, access.ctx.userId))
+      .map((p) => p.id);
+  }
 
   const q = (readParam(params, "q") || readParam(params, "search")).slice(0, 100);
   const rawStatus = readParam(params, "status");
@@ -186,11 +208,11 @@ async function TransactionsAdminContent({
   const initialPage = getPaginationRange(pageParam, DEFAULT_PAGE_SIZE);
 
   let matchedUserIds: string[] = [];
-  if (q) {
+  if (q && !isSeller) {
     const userNeedle = q.startsWith("@") ? q.slice(1).trim() : q;
     if (userNeedle.length > 0) {
       const userEscaped = `"%${escapeIlikePattern(userNeedle)}%"`;
-      const { data: matchedUsers } = await supabase
+      const { data: matchedUsers } = await db
         .from("profiles")
         .select("id")
         .or(
@@ -210,83 +232,100 @@ async function TransactionsAdminContent({
   let totalCount = 0;
 
   if (activeTab === "orders") {
-    const buildOrdersQuery = (withCount: boolean) => {
-      let query = supabase
-        .from("orders")
-        .select("*", withCount ? { count: "exact" } : undefined)
-        .order("created_at", { ascending: false });
+    if (isSeller && (!sellerProductIds || sellerProductIds.length === 0)) {
+      orders = [];
+      totalCount = 0;
+    } else {
+      const buildOrdersQuery = (withCount: boolean) => {
+        let query = db
+          .from("orders")
+          .select("*", withCount ? { count: "exact" } : undefined)
+          .order("created_at", { ascending: false });
 
-      if (q) {
-        const escaped = `"%${escapeIlikePattern(q)}%"`;
-        const orParts = [
-          `order_code.ilike.${escaped}`,
-          `batch_code.ilike.${escaped}`,
-          `customer_note.ilike.${escaped}`,
-        ];
-        if (matchedUserIds.length > 0) {
-          orParts.push(`user_id.in.(${matchedUserIds.join(",")})`);
+        if (isSeller && sellerProductIds) {
+          query = query.in("product_id", sellerProductIds);
         }
-        query = query.or(orParts.join(","));
-      }
-      if (statusFilter === "actionable") {
-        query = query
-          .eq("fulfillment_mode", "manual")
-          .in("status", ["pending_approval", "in_progress"]);
-      } else if (statusFilter) {
-        query = query.eq("status", statusFilter as OrderStatus);
-      }
-      return query;
-    };
 
-    const { data, count } = await buildOrdersQuery(true).range(
-      initialPage.from,
-      initialPage.to
-    );
-    let rows = data ?? [];
-    totalCount = count ?? 0;
-    const clampedPage = getPaginationRange(pageParam, DEFAULT_PAGE_SIZE, totalCount);
-    if (totalCount > 0 && clampedPage.page < initialPage.page) {
-      const { data: clampedRows } = await buildOrdersQuery(false).range(
-        clampedPage.from,
-        clampedPage.to
-      );
-      if (clampedRows) rows = clampedRows;
-    }
-
-    const userIds = Array.from(new Set(rows.map((r) => r.user_id)));
-    const productIds = Array.from(new Set(rows.map((r) => r.product_id)));
-    const [profilesRes, productsRes] = await Promise.all([
-      userIds.length > 0
-        ? supabase.from("profiles").select("id, username, email").in("id", userIds)
-        : Promise.resolve({ data: [] }),
-      productIds.length > 0
-        ? supabase.from("products").select("id, name").in("id", productIds)
-        : Promise.resolve({ data: [] }),
-    ]);
-
-    const emailMap = new Map(
-      (profilesRes.data ?? []).map((p) => [p.id, `@${formatAccountHandle(p)}`])
-    );
-    const productMap = new Map(
-      (productsRes.data ?? []).map((p) => [p.id, p.name])
-    );
-
-    orders = rows.map((row) => {
-      const snapName =
-        row.product_snapshot &&
-        typeof row.product_snapshot === "object" &&
-        !Array.isArray(row.product_snapshot) &&
-        typeof (row.product_snapshot as Record<string, unknown>).name === "string"
-          ? ((row.product_snapshot as Record<string, unknown>).name as string)
-          : null;
-
-      return {
-        ...row,
-        buyerEmail: emailMap.get(row.user_id) ?? row.user_id,
-        productName:
-          productMap.get(row.product_id) ?? snapName ?? row.product_id,
+        if (q) {
+          const escaped = `"%${escapeIlikePattern(q)}%"`;
+          const orParts = [
+            `order_code.ilike.${escaped}`,
+            `batch_code.ilike.${escaped}`,
+            `customer_note.ilike.${escaped}`,
+          ];
+          if (matchedUserIds.length > 0) {
+            orParts.push(`user_id.in.(${matchedUserIds.join(",")})`);
+          }
+          query = query.or(orParts.join(","));
+        }
+        if (statusFilter === "actionable") {
+          query = query
+            .eq("fulfillment_mode", "manual")
+            .in("status", ["pending_approval", "in_progress"]);
+        } else if (statusFilter) {
+          query = query.eq("status", statusFilter as OrderStatus);
+        }
+        return query;
       };
-    });
+
+      const { data, count } = await buildOrdersQuery(true).range(
+        initialPage.from,
+        initialPage.to
+      );
+      let rows = data ?? [];
+      totalCount = count ?? 0;
+      const clampedPage = getPaginationRange(pageParam, DEFAULT_PAGE_SIZE, totalCount);
+      if (totalCount > 0 && clampedPage.page < initialPage.page) {
+        const { data: clampedRows } = await buildOrdersQuery(false).range(
+          clampedPage.from,
+          clampedPage.to
+        );
+        if (clampedRows) rows = clampedRows;
+      }
+
+      const userIds = Array.from(new Set(rows.map((r) => r.user_id)));
+      const productIds = Array.from(new Set(rows.map((r) => r.product_id)));
+      const [profilesRes, productsRes] = await Promise.all([
+        userIds.length > 0
+          ? db.from("profiles").select("id, username, email").in("id", userIds)
+          : Promise.resolve({ data: [] }),
+        productIds.length > 0
+          ? db
+              .from("products")
+              .select("id, name, product_specs")
+              .in("id", productIds)
+          : Promise.resolve({ data: [] }),
+      ]);
+
+      const emailMap = new Map(
+        (profilesRes.data ?? []).map((p) => [p.id, `@${formatAccountHandle(p)}`])
+      );
+      const productMap = new Map(
+        (productsRes.data ?? []).map((p) => [p.id, p])
+      );
+
+      orders = rows.map((row) => {
+        const snapName =
+          row.product_snapshot &&
+          typeof row.product_snapshot === "object" &&
+          !Array.isArray(row.product_snapshot) &&
+          typeof (row.product_snapshot as Record<string, unknown>).name === "string"
+            ? ((row.product_snapshot as Record<string, unknown>).name as string)
+            : null;
+        const prod = productMap.get(row.product_id);
+        const sellerInfo = getProductSellerInfo(prod?.product_specs);
+        const sellerSettlement = parseOrderSellerSettlement(row.product_snapshot);
+
+        return {
+          ...row,
+          buyerEmail: emailMap.get(row.user_id) ?? row.user_id,
+          productName: prod?.name ?? snapName ?? row.product_id,
+          sellerId: sellerSettlement?.seller_id ?? sellerInfo.sellerId,
+          sellerHandle: sellerSettlement?.seller_handle ?? sellerInfo.sellerHandle,
+          sellerSettlement,
+        };
+      });
+    }
   } else if (activeTab === "deposits") {
     const buildDepositsQuery = (withCount: boolean) => {
       let query = supabase
@@ -611,6 +650,7 @@ async function TransactionsAdminContent({
       totalPages={clamped.totalPages ?? 1}
       totalItems={totalCount}
       isOwnerAdmin={isOwnerAdmin}
+      isSeller={isSeller}
       initialApproveDepositId={approveDepositParam || undefined}
       permissions={{
         canOrders,

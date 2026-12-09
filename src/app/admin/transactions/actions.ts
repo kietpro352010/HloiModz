@@ -9,6 +9,7 @@ import {
   requirePermission,
   requireStaff,
 } from "@/lib/auth/guards";
+import { isProductOwnedBySeller, isSellerProfile } from "@/lib/auth/roles";
 import { formatAccountHandle } from "@/lib/auth/username";
 import { handleCheckoutIntentSideEffects } from "@/lib/payments/checkout-intent-side-effects";
 import { reconcileDepositRecord } from "@/lib/payments/zalopay";
@@ -20,7 +21,7 @@ import type {
   WalletTransactionType,
 } from "@/lib/supabase/types";
 import { mapRpcErrorToVietnamese } from "@/lib/utils/errors";
-import { checkRateLimit } from "@/lib/utils/rate-limit";
+import { checkRateLimit, getClientIp } from "@/lib/utils/rate-limit";
 import { escapeIlikePattern } from "@/lib/utils/store-search";
 import {
   adminWithdrawalReviewSchema,
@@ -205,6 +206,25 @@ export async function adminApproveManualDepositAction(
         depositId: parsed.data.depositId,
         amount,
       });
+
+      const adminClient = tryCreateAdminClient();
+      if (adminClient) {
+        const ip = await getClientIp();
+        await writeAdminAuditLog(adminClient, {
+          actorId: ctx.userId,
+          action: "admin_approve_manual_deposit_meta",
+          targetType: "deposit",
+          targetId: parsed.data.depositId,
+          newData: {
+            amount,
+            bonus_amount: bonusAmount,
+            ip_address: ip,
+            reviewed_at: new Date().toISOString(),
+          },
+          reason: parsed.data.note || "Admin duyệt nạp tiền thủ công",
+          ipAddress: ip === "unknown" ? null : ip,
+        });
+      }
     }
 
     revalidatePath("/admin/transactions");
@@ -576,9 +596,12 @@ export async function exportAdminRecordsCsvAction(input: {
           "Thao tác xuất báo cáo CSV quá nhanh. Vui lòng đợi ít giây rồi thử lại.",
       };
     }
+    const isSeller = isSellerProfile(ctx.profile);
     const canOrders = evaluateStaffAccess(ctx.profile, "manage_orders").ok;
-    const canDeposits = evaluateStaffAccess(ctx.profile, "manage_deposits").ok;
-    const canUsers = evaluateStaffAccess(ctx.profile, "manage_users").ok;
+    const canDeposits =
+      !isSeller && evaluateStaffAccess(ctx.profile, "manage_deposits").ok;
+    const canUsers =
+      !isSeller && evaluateStaffAccess(ctx.profile, "manage_users").ok;
 
     if (input.tab === "orders" && !canOrders) {
       return { ok: false, message: "Bạn không có quyền xuất dữ liệu đơn hàng." };
@@ -606,16 +629,18 @@ export async function exportAdminRecordsCsvAction(input: {
       return { ok: false, message: "Chưa cấu hình kết nối Supabase." };
     }
 
+    const db = isSeller ? (tryCreateAdminClient() ?? supabase) : supabase;
+
     const q = (input.q ?? "").trim().slice(0, 100);
     const status = (input.status ?? "").trim();
     const txType = (input.type ?? "").trim();
 
     let matchedUserIds: string[] = [];
-    if (q) {
+    if (q && !isSeller) {
       const needle = q.startsWith("@") ? q.slice(1).trim() : q;
       if (needle) {
         const esc = `"%${escapeIlikePattern(needle)}%"`;
-        const { data: uRows } = await supabase
+        const { data: uRows } = await db
           .from("profiles")
           .select("id")
           .or(`username.ilike.${esc},email.ilike.${esc},full_name.ilike.${esc}`)
@@ -627,13 +652,48 @@ export async function exportAdminRecordsCsvAction(input: {
     const dateTag = new Date().toISOString().slice(0, 10);
 
     if (input.tab === "orders") {
-      let query = supabase
+      let sellerProductIds: string[] | null = null;
+      if (isSeller) {
+        const { data: sellerProductsRaw } = await db
+          .from("products")
+          .select("id, product_specs")
+          .contains("product_specs", { seller_id: ctx.userId });
+        sellerProductIds = (sellerProductsRaw ?? [])
+          .filter((p) => isProductOwnedBySeller(p, ctx.userId))
+          .map((p) => p.id);
+        if (sellerProductIds.length === 0) {
+          return {
+            ok: true,
+            filename: `hloi-orders-${dateTag}.csv`,
+            headers: [
+              "Mã đơn",
+              "Mã lô giỏ hàng",
+              "Khách hàng",
+              "Sản phẩm",
+              "Chế độ",
+              "SL",
+              "Tổng tiền (VND)",
+              "Tiền mặt (VND)",
+              "Tiền thưởng (VND)",
+              "Trạng thái",
+              "Thời gian tạo",
+            ],
+            rows: [],
+          };
+        }
+      }
+
+      let query = db
         .from("orders")
         .select(
           "id, order_code, batch_code, user_id, product_id, fulfillment_mode, quantity, total_amount, cash_paid, bonus_paid, status, created_at"
         )
         .order("created_at", { ascending: false })
         .limit(2000);
+
+      if (sellerProductIds) {
+        query = query.in("product_id", sellerProductIds);
+      }
 
       if (q) {
         const esc = `"%${escapeIlikePattern(q)}%"`;
@@ -662,10 +722,10 @@ export async function exportAdminRecordsCsvAction(input: {
       const pIds = Array.from(new Set(list.map((r) => r.product_id)));
       const [uRes, pRes] = await Promise.all([
         uIds.length > 0
-          ? supabase.from("profiles").select("id, username, email").in("id", uIds)
+          ? db.from("profiles").select("id, username, email").in("id", uIds)
           : Promise.resolve({ data: [] }),
         pIds.length > 0
-          ? supabase.from("products").select("id, name").in("id", pIds)
+          ? db.from("products").select("id, name").in("id", pIds)
           : Promise.resolve({ data: [] }),
       ]);
       const uMap = new Map(

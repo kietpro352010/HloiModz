@@ -2,6 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 import { AuthorizationError, requirePermission } from "@/lib/auth/guards";
+import { isSellerProfile } from "@/lib/auth/roles";
 import { tryCreateClient } from "@/lib/supabase/server";
 import type { TicketStatus } from "@/lib/supabase/types";
 import { mapRpcErrorToVietnamese } from "@/lib/utils/errors";
@@ -41,6 +42,12 @@ export async function adminReplyTicketAction(
   let actorUserId: string;
   try {
     const ctx = await requirePermission("manage_orders");
+    if (isSellerProfile(ctx.profile)) {
+      return {
+        ok: false,
+        error: "Đối tác (Seller) không có quyền truy cập hộp thư hỗ trợ chung.",
+      };
+    }
     actorUserId = ctx.userId;
   } catch (err) {
     if (err instanceof AuthorizationError) {
@@ -149,6 +156,12 @@ export async function adminSetTicketStatusAction(
   let actorUserId: string;
   try {
     const ctx = await requirePermission("manage_orders");
+    if (isSellerProfile(ctx.profile)) {
+      return {
+        ok: false,
+        error: "Đối tác (Seller) không có quyền cập nhật trạng thái ticket.",
+      };
+    }
     actorUserId = ctx.userId;
   } catch (err) {
     if (err instanceof AuthorizationError) {

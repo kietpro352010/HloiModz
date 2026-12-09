@@ -67,6 +67,7 @@ export interface DepositClientProps {
   initialWalletSection?: "deposit" | "withdraw";
   initialRequestedAmount?: number;
   requestedAmountRoundedFrom?: number;
+  hasRecoveryPin?: boolean;
 }
 
 const PRESET_AMOUNTS = [
@@ -306,6 +307,7 @@ export function DepositClient({
   initialWalletSection = "deposit",
   initialRequestedAmount,
   requestedAmountRoundedFrom,
+  hasRecoveryPin = false,
 }: DepositClientProps) {
   const router = useRouter();
   const resolvedBankInfo = useMemo<BankInfoSettings>(
@@ -1065,6 +1067,7 @@ export function DepositClient({
           balance={balance}
           bonusBalance={bonusBalance}
           withdrawals={withdrawals}
+          hasRecoveryPin={hasRecoveryPin}
           onBalanceChange={(nextBal) => {
             setBalance(nextBal);
             broadcastWalletBalanceSync(nextBal, bonusBalance);
@@ -1325,7 +1328,7 @@ export function DepositClient({
                               "Đã chép mã nội dung chuyển khoản!"
                             )
                           }
-                          className="inline-flex min-h-11 items-center gap-1.5 rounded-lg border border-amber-400/40 bg-amber-500/15 px-3 py-1.5 text-[11px] font-semibold text-amber-100 hover:bg-amber-500/25 sm:min-h-9"
+                          className="inline-flex min-h-11 items-center gap-1.5 rounded-lg border border-amber-400/40 bg-amber-500/15 px-3 py-1.5 text-xs font-semibold text-amber-100 hover:bg-amber-500/25 sm:min-h-9"
                         >
                           {copiedKey ===
                           `manual-note-banner-${pendingManualDeposit.id}` ? (

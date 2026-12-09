@@ -10,6 +10,7 @@ import {
   Search,
   Shield,
   ShoppingBag,
+  Trash2,
   Unlock,
   Wallet,
 } from "lucide-react";
@@ -18,6 +19,7 @@ import { useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
 import {
   adminAdjustBalanceAction,
+  adminDeleteUserAction,
   adminResetUserPasswordAction,
   adminSetUserBanAction,
   adminUpdateUserRoleAction,
@@ -27,26 +29,29 @@ import {
 import { AdminDialog } from "@/components/admin/AdminDialog";
 import { AdminFeedbackBanner } from "@/components/admin/AdminFeedbackBanner";
 import { PaginationBar } from "@/components/shared/PaginationBar";
-import { formatAccountHandle } from "@/lib/auth/username";
 import {
-  STAFF_PERMISSION_KEYS,
-  type OrderStatus,
-  type Profile,
-  type StaffPermissionKey,
-  type UserRole,
-} from "@/lib/supabase/types";
+  getUserRoleBadgeLabel,
+  isSellerProfile,
+  resolveAdminUiRole,
+  type AdminUiRole,
+} from "@/lib/auth/roles";
+import { formatAccountHandle } from "@/lib/auth/username";
+import type { OrderStatus, Profile } from "@/lib/supabase/types";
 import { DEFAULT_PAGE_SIZE } from "@/lib/utils/pagination";
-import { STAFF_PERMISSION_LABELS } from "@/lib/validation/admin";
 import {
   DEPOSIT_STATUS_LABELS,
   WALLET_TRANSACTION_TYPE_LABELS,
 } from "@/lib/validation/payment";
 
-const USER_ROLE_LABELS: Record<UserRole, string> = {
-  member: "Khách hàng",
-  staff: "Nhân viên",
-  admin: "Quản trị viên",
-};
+function getRoleBadgeClassName(profile: Pick<Profile, "role" | "staff_permissions">): string {
+  if (profile.role === "admin") {
+    return "border-[#8B5CF6]/35 bg-[#8B5CF6]/15 text-purple-200";
+  }
+  if (isSellerProfile(profile) || profile.role === "staff") {
+    return "border-cyan-500/35 bg-cyan-500/15 text-cyan-200";
+  }
+  return "border-white/10 bg-white/[0.04] text-zinc-300";
+}
 
 const CUSTOMER_ORDER_STATUS_LABELS: Record<OrderStatus, string> = {
   pending_approval: "Chờ duyệt",
@@ -96,24 +101,6 @@ function formatShortVnDate(iso: string): string {
   }).format(d);
 }
 
-function buildEmptyPermissions(): Record<StaffPermissionKey, boolean> {
-  return Object.fromEntries(
-    STAFF_PERMISSION_KEYS.map((key) => [key, false])
-  ) as Record<StaffPermissionKey, boolean>;
-}
-
-function normalizePermissions(raw: unknown): Record<StaffPermissionKey, boolean> {
-  const base = buildEmptyPermissions();
-  if (!raw || typeof raw !== "object" || Array.isArray(raw)) {
-    return base;
-  }
-  const obj = raw as Record<string, unknown>;
-  for (const key of STAFF_PERMISSION_KEYS) {
-    base[key] = obj[key] === true;
-  }
-  return base;
-}
-
 export function UsersAdminClient({
   users,
   userStats = {},
@@ -152,16 +139,18 @@ export function UsersAdminClient({
 
   // Role Modal
   const [roleTarget, setRoleTarget] = useState<Profile | null>(null);
-  const [nextRole, setNextRole] = useState<UserRole>("member");
-  const [staffPerms, setStaffPerms] = useState<Record<StaffPermissionKey, boolean>>(
-    buildEmptyPermissions
-  );
+  const [nextRole, setNextRole] = useState<AdminUiRole>("member");
   const [roleReason, setRoleReason] = useState("");
 
   // Reset Password Modal
   const [pwTarget, setPwTarget] = useState<Profile | null>(null);
   const [pwNewValue, setPwNewValue] = useState("");
   const [pwReason, setPwReason] = useState("");
+
+  // Delete Account Modal
+  const [deleteTarget, setDeleteTarget] = useState<Profile | null>(null);
+  const [deleteConfirmHandle, setDeleteConfirmHandle] = useState("");
+  const [deleteReason, setDeleteReason] = useState("");
 
   // Customer 360 Profile Modal (v9.0)
   const [profileTarget, setProfileTarget] = useState<Profile | null>(null);
@@ -266,13 +255,33 @@ export function UsersAdminClient({
       const res = await adminUpdateUserRoleAction({
         targetUserId: roleTarget.id,
         role: nextRole,
-        staffPermissions: staffPerms,
         reason: roleReason,
       });
       setFeedback({ type: res.ok ? "success" : "error", text: res.message });
       if (res.ok) {
         setRoleTarget(null);
         setRoleReason("");
+        router.refresh();
+      }
+    });
+  };
+
+  const handleDeleteUserSubmit = (e: React.FormEvent<HTMLFormElement>) => {
+    e.preventDefault();
+    if (!deleteTarget) return;
+    setFeedback(null);
+
+    startTransition(async () => {
+      const res = await adminDeleteUserAction({
+        targetUserId: deleteTarget.id,
+        confirmHandle: deleteConfirmHandle,
+        reason: deleteReason,
+      });
+      setFeedback({ type: res.ok ? "success" : "error", text: res.message });
+      if (res.ok) {
+        setDeleteTarget(null);
+        setDeleteConfirmHandle("");
+        setDeleteReason("");
         router.refresh();
       }
     });
@@ -306,7 +315,7 @@ export function UsersAdminClient({
           Quản lý Người dùng &amp; Phân quyền
         </h1>
         <p className="text-xs text-slate-400">
-          Tìm kiếm thành viên theo tên đăng nhập, khóa/mở khóa, đặt lại mật khẩu, điều chỉnh số dư và phân quyền nhân viên (Admin).
+          Quản lý tài khoản khách hàng, Seller (Đối tác bán hàng) &amp; Quản trị viên: khóa/mở khóa, đổi mật khẩu, điều chỉnh ví, phân quyền và xóa tài khoản.
         </p>
       </div>
 
@@ -342,7 +351,7 @@ export function UsersAdminClient({
         >
           <option value="">Tất cả vai trò</option>
           <option value="member">Khách hàng</option>
-          <option value="staff">Nhân viên</option>
+          <option value="seller">Seller (Đối tác)</option>
           <option value="admin">Quản trị viên</option>
         </select>
 
@@ -441,8 +450,10 @@ export function UsersAdminClient({
                       </div>
                     </div>
                     <div className="flex flex-wrap gap-1.5 text-[11px]">
-                      <span className="rounded-full border border-[#8B5CF6]/30 bg-[#8B5CF6]/15 px-2.5 py-0.5 text-purple-200">
-                        {USER_ROLE_LABELS[u.role]}
+                      <span
+                        className={`rounded-full border px-2.5 py-0.5 ${getRoleBadgeClassName(u)}`}
+                      >
+                        {getUserRoleBadgeLabel(u)}
                       </span>
                       <span
                         className={`rounded-full border px-2 py-0.5 ${
@@ -524,15 +535,26 @@ export function UsersAdminClient({
                             onClick={() => {
                               setFeedback(null);
                               setRoleTarget(u);
-                              setNextRole(u.role);
-                              setStaffPerms(
-                                normalizePermissions(u.staff_permissions)
-                              );
+                              setNextRole(resolveAdminUiRole(u));
                               setRoleReason("");
                             }}
                             className="rounded-lg border border-[#8B5CF6]/30 bg-[#8B5CF6]/15 px-2.5 py-1 text-purple-200 disabled:opacity-40"
                           >
                             Phân quyền
+                          </button>
+                          <button
+                            type="button"
+                            disabled={isSelf || u.role === "admin"}
+                            onClick={() => {
+                              setFeedback(null);
+                              setDeleteTarget(u);
+                              setDeleteConfirmHandle("");
+                              setDeleteReason("");
+                            }}
+                            className="inline-flex items-center gap-1 rounded-lg border border-red-500/30 bg-red-500/10 px-2.5 py-1 text-red-200 disabled:opacity-40"
+                          >
+                            <Trash2 className="h-3 w-3" />
+                            <span>Xóa</span>
                           </button>
                         </>
                       )}
@@ -569,8 +591,10 @@ export function UsersAdminClient({
                                 Bạn
                               </span>
                             )}
-                            <span className="rounded-full border border-[#8B5CF6]/30 bg-[#8B5CF6]/15 px-2 py-0.5 font-sans text-[10px] font-medium text-purple-200">
-                              {USER_ROLE_LABELS[u.role]}
+                            <span
+                              className={`rounded-full border px-2 py-0.5 font-sans text-[10px] font-medium ${getRoleBadgeClassName(u)}`}
+                            >
+                              {getUserRoleBadgeLabel(u)}
                             </span>
                           </div>
                           <div className="mt-0.5 text-[11px] text-slate-400">
@@ -677,16 +701,32 @@ export function UsersAdminClient({
                                   onClick={() => {
                                     setFeedback(null);
                                     setRoleTarget(u);
-                                    setNextRole(u.role);
-                                    setStaffPerms(
-                                      normalizePermissions(u.staff_permissions)
-                                    );
+                                    setNextRole(resolveAdminUiRole(u));
                                     setRoleReason("");
                                   }}
                                   className="inline-flex items-center gap-1 rounded-lg border border-[#8B5CF6]/30 bg-[#8B5CF6]/15 px-2.5 py-1.5 text-purple-200 hover:bg-[#8B5CF6]/25 disabled:cursor-not-allowed disabled:opacity-40"
                                 >
                                   <Shield className="h-3.5 w-3.5" />
                                   <span>Phân quyền</span>
+                                </button>
+                                <button
+                                  type="button"
+                                  disabled={isSelf || u.role === "admin"}
+                                  title={
+                                    u.role === "admin"
+                                      ? "Không thể xóa trực tiếp Quản trị viên. Hãy hạ quyền trước."
+                                      : "Xóa tài khoản"
+                                  }
+                                  onClick={() => {
+                                    setFeedback(null);
+                                    setDeleteTarget(u);
+                                    setDeleteConfirmHandle("");
+                                    setDeleteReason("");
+                                  }}
+                                  className="inline-flex items-center gap-1 rounded-lg border border-red-500/30 bg-red-500/10 px-2.5 py-1.5 text-red-200 hover:bg-red-500/20 disabled:cursor-not-allowed disabled:opacity-40"
+                                >
+                                  <Trash2 className="h-3.5 w-3.5" />
+                                  <span>Xóa</span>
                                 </button>
                               </>
                             )}
@@ -1025,7 +1065,7 @@ export function UsersAdminClient({
         )}
       </AdminDialog>
 
-      {/* Update Role & Permissions Modal */}
+      {/* Update Role Modal */}
       <AdminDialog
         open={Boolean(roleTarget)}
         onClose={() => {
@@ -1034,7 +1074,7 @@ export function UsersAdminClient({
         }}
         disableBackdropClose={isPending}
         maxWidthClassName="max-w-lg"
-        title="Phân quyền vai trò & Quyền nhân viên"
+        title="Phân quyền vai trò tài khoản"
       >
         {roleTarget && (
           <form onSubmit={handleRoleSubmit} className="space-y-4 text-xs">
@@ -1049,56 +1089,64 @@ export function UsersAdminClient({
               @{formatAccountHandle(roleTarget)}
             </p>
 
-            <div className="space-y-1">
+            <div className="space-y-2">
               <label className="block font-medium text-slate-200">
-                Vai trò tài khoản
+                Chọn vai trò (3 cấp quyền)
               </label>
-              <select
-                value={nextRole}
-                onChange={(e) => setNextRole(e.target.value as UserRole)}
-                className="w-full rounded-xl border border-white/10 bg-[#09090B] px-3 py-2 text-[#FAFAFA]"
-              >
-                <option value="member">Khách hàng (Thành viên mua hàng)</option>
-                <option value="staff">Nhân viên (Phân quyền theo mảng)</option>
-                <option value="admin">Quản trị viên (Toàn quyền hệ thống)</option>
-              </select>
-            </div>
-
-            {nextRole === "staff" && (
-              <div className="space-y-2 rounded-xl border border-white/10 bg-[#09090B] p-3.5">
-                <p className="font-medium text-slate-200">
-                  Chọn quyền chi tiết cho nhân viên (9 quyền):
-                </p>
-                <div className="grid gap-2 sm:grid-cols-2">
-                  {STAFF_PERMISSION_KEYS.map((permKey) => (
+              <div className="space-y-2">
+                {(
+                  [
+                    {
+                      id: "member",
+                      title: "Khách hàng",
+                      desc: "Mua hàng trên Storefront, nạp tiền ví, quản lý đơn hàng và gửi ticket hỗ trợ.",
+                      ring: "border-white/20 bg-white/[0.04]",
+                    },
+                    {
+                      id: "seller",
+                      title: "Seller (Đối tác bán hàng)",
+                      desc: "Đăng bán & quản lý sản phẩm của riêng mình, nạp kho tự động, tạo mã giảm giá riêng cho sản phẩm và giao đơn thủ công của sản phẩm đó. Mọi dòng tiền, nạp/rút ví, ngân hàng & cài đặt đi qua Admin.",
+                      ring: "border-cyan-500/50 bg-cyan-500/10",
+                    },
+                    {
+                      id: "admin",
+                      title: "Quản trị viên (Admin)",
+                      desc: "Toàn quyền hệ thống, dòng tiền, đối soát VietQR, quản lý tất cả sản phẩm, khách hàng & cấu hình cửa hàng.",
+                      ring: "border-[#8B5CF6]/60 bg-[#8B5CF6]/15",
+                    },
+                  ] as const
+                ).map((option) => {
+                  const selected = nextRole === option.id;
+                  return (
                     <label
-                      key={permKey}
-                      className="flex items-start gap-2 rounded-lg border border-white/5 bg-[#121217] p-2 text-slate-200"
+                      key={option.id}
+                      className={`flex cursor-pointer items-start gap-2.5 rounded-xl border p-3 transition ${
+                        selected
+                          ? option.ring
+                          : "border-white/10 bg-[#09090B] hover:border-white/20"
+                      }`}
                     >
                       <input
-                        type="checkbox"
-                        checked={staffPerms[permKey]}
-                        onChange={(e) =>
-                          setStaffPerms((prev) => ({
-                            ...prev,
-                            [permKey]: e.target.checked,
-                          }))
-                        }
-                        className="mt-0.5"
+                        type="radio"
+                        name="admin-role-tier"
+                        value={option.id}
+                        checked={selected}
+                        onChange={() => setNextRole(option.id)}
+                        className="mt-0.5 accent-[#8B5CF6]"
                       />
-                      <span>
-                        <span className="block font-medium">
-                          {STAFF_PERMISSION_LABELS[permKey]}
+                      <span className="min-w-0 flex-1">
+                        <span className="block font-semibold text-[#FAFAFA]">
+                          {option.title}
                         </span>
-                        <span className="font-mono text-[10px] text-slate-400">
-                          {permKey}
+                        <span className="mt-0.5 block text-[11px] leading-relaxed text-slate-300">
+                          {option.desc}
                         </span>
                       </span>
                     </label>
-                  ))}
-                </div>
+                  );
+                })}
               </div>
-            )}
+            </div>
 
             <div className="space-y-1">
               <label className="block font-medium text-slate-200">
@@ -1217,6 +1265,113 @@ export function UsersAdminClient({
         )}
       </AdminDialog>
 
+      {/* Delete User Account Modal */}
+      <AdminDialog
+        open={Boolean(deleteTarget)}
+        onClose={() => {
+          setDeleteTarget(null);
+          setFeedback((prev) => (prev?.type === "error" ? null : prev));
+        }}
+        disableBackdropClose={isPending}
+        maxWidthClassName="max-w-md"
+        title="Xóa tài khoản (Admin)"
+      >
+        {deleteTarget && (
+          <form onSubmit={handleDeleteUserSubmit} className="space-y-4 text-xs">
+            {feedback?.type === "error" && (
+              <AdminFeedbackBanner
+                feedback={feedback}
+                onDismiss={() => setFeedback(null)}
+                inlineOnly
+              />
+            )}
+            <div className="space-y-2 rounded-xl border border-red-500/35 bg-red-500/10 p-3 text-red-100">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <span className="font-mono font-semibold text-white">
+                  @{formatAccountHandle(deleteTarget)}
+                </span>
+                <span
+                  className={`rounded-full border px-2 py-0.5 text-[10px] ${getRoleBadgeClassName(deleteTarget)}`}
+                >
+                  {getUserRoleBadgeLabel(deleteTarget)}
+                </span>
+              </div>
+              <p className="text-[11px] text-red-200/90">
+                Số dư ví hiện tại:{" "}
+                <strong className="font-mono tabular-nums text-white">
+                  {deleteTarget.balance.toLocaleString("vi-VN")} ₫
+                </strong>
+              </p>
+              <ul className="list-disc space-y-1 pl-4 text-[11px] leading-relaxed text-red-200/90">
+                <li>
+                  Nếu tài khoản có đơn thủ công đang xử lý hoặc lệnh rút tiền chờ duyệt, hệ thống sẽ chặn để tránh thất thoát.
+                </li>
+                <li>
+                  Nếu là Seller, các sản phẩm đối tác đang đăng bán sẽ tự động ẩn và ngừng bán.
+                </li>
+                <li>
+                  Nếu tài khoản đã có giao dịch ví trên sổ cái bất biến, số dư còn lại được thu hồi về 0 ₫, khóa vĩnh viễn và giải phóng tên đăng nhập.
+                </li>
+              </ul>
+            </div>
+
+            <div className="space-y-1">
+              <label className="block font-medium text-slate-200">
+                Nhập chính xác tên tài khoản (
+                <span className="font-mono text-red-300">
+                  @{formatAccountHandle(deleteTarget)}
+                </span>
+                ) để xác nhận *
+              </label>
+              <input
+                type="text"
+                required
+                value={deleteConfirmHandle}
+                onChange={(e) => setDeleteConfirmHandle(e.target.value)}
+                placeholder={formatAccountHandle(deleteTarget)}
+                className="w-full rounded-xl border border-white/10 bg-[#09090B] px-3 py-2 font-mono text-[#FAFAFA]"
+              />
+            </div>
+
+            <div className="space-y-1">
+              <label className="block font-medium text-slate-200">
+                Lý do xóa tài khoản (tối thiểu 5 ký tự) *
+              </label>
+              <textarea
+                rows={2}
+                required
+                minLength={5}
+                maxLength={500}
+                value={deleteReason}
+                onChange={(e) => setDeleteReason(e.target.value)}
+                placeholder="Ví dụ: Khách yêu cầu xóa tài khoản hoặc tài khoản spam..."
+                className="w-full rounded-xl border border-white/10 bg-[#09090B] px-3 py-2 text-[#FAFAFA]"
+              />
+            </div>
+
+            <div className="flex justify-end gap-2 pt-2">
+              <button
+                type="button"
+                onClick={() => {
+                  setDeleteTarget(null);
+                  setFeedback((prev) => (prev?.type === "error" ? null : prev));
+                }}
+                className="rounded-xl border border-white/10 px-4 py-2 text-slate-300"
+              >
+                Hủy
+              </button>
+              <button
+                type="submit"
+                disabled={isPending}
+                className="rounded-xl bg-red-600 px-4 py-2 font-semibold text-white hover:bg-red-500 active:scale-[0.98] disabled:opacity-50"
+              >
+                {isPending ? "Đang xóa..." : "Xác nhận xóa tài khoản"}
+              </button>
+            </div>
+          </form>
+        )}
+      </AdminDialog>
+
       {/* Customer 360 Profile Modal */}
       <AdminDialog
         open={Boolean(profileTarget)}
@@ -1226,8 +1381,10 @@ export function UsersAdminClient({
           profileTarget ? (
             <span className="inline-flex flex-wrap items-center gap-2 font-mono">
               <span>@{formatAccountHandle(profileTarget)}</span>
-              <span className="rounded-full border border-[#8B5CF6]/30 bg-[#8B5CF6]/15 px-2.5 py-0.5 font-sans text-[11px] font-medium text-purple-200">
-                {USER_ROLE_LABELS[profileTarget.role]}
+              <span
+                className={`rounded-full border px-2.5 py-0.5 font-sans text-[11px] font-medium ${getRoleBadgeClassName(profileTarget)}`}
+              >
+                {getUserRoleBadgeLabel(profileTarget)}
               </span>
               <span
                 className={`rounded-full border px-2.5 py-0.5 font-sans text-[11px] ${
@@ -1567,21 +1724,41 @@ export function UsersAdminClient({
                       )
                     )}
                     {isAdmin && (
-                      <button
-                        type="button"
-                        onClick={() => {
-                          const target = profileTarget;
-                          setFeedback(null);
-                          setProfileTarget(null);
-                          setBalanceTarget(target);
-                          setBalanceDelta("");
-                          setBalanceIsBonus(true);
-                          setBalanceReason("");
-                        }}
-                        className="rounded-xl border border-blue-500/35 bg-blue-500/15 px-3 py-2 font-medium text-blue-200 hover:bg-blue-500/25"
-                      >
-                        +/- Số dư ví
-                      </button>
+                      <>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            const target = profileTarget;
+                            setFeedback(null);
+                            setProfileTarget(null);
+                            setBalanceTarget(target);
+                            setBalanceDelta("");
+                            setBalanceIsBonus(true);
+                            setBalanceReason("");
+                          }}
+                          className="rounded-xl border border-blue-500/35 bg-blue-500/15 px-3 py-2 font-medium text-blue-200 hover:bg-blue-500/25"
+                        >
+                          +/- Số dư ví
+                        </button>
+                        {profileTarget.id !== currentUserId &&
+                          profileTarget.role !== "admin" && (
+                            <button
+                              type="button"
+                              onClick={() => {
+                                const target = profileTarget;
+                                setFeedback(null);
+                                setProfileTarget(null);
+                                setDeleteTarget(target);
+                                setDeleteConfirmHandle("");
+                                setDeleteReason("");
+                              }}
+                              className="inline-flex items-center gap-1 rounded-xl border border-red-500/35 bg-red-500/15 px-3 py-2 font-medium text-red-200 hover:bg-red-500/25"
+                            >
+                              <Trash2 className="h-3.5 w-3.5" />
+                              <span>Xóa tài khoản</span>
+                            </button>
+                          )}
+                      </>
                     )}
                   </div>
                   <button

@@ -6,6 +6,7 @@ export const PROTECTED_ROUTE_PREFIXES = [
   "/orders",
   "/tickets",
   "/admin",
+  "/seller",
 ] as const;
 
 export const PROXY_BYPASS_PREFIXES = [

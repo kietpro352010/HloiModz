@@ -26,6 +26,7 @@ export interface MemberSidebarProps {
   balance: number;
   bonusBalance?: number;
   isStaff: boolean;
+  isSeller?: boolean;
 }
 
 const ROLE_LABELS: Record<UserRole, string> = {
@@ -48,6 +49,7 @@ export function MemberSidebar({
   balance,
   bonusBalance = 0,
   isStaff,
+  isSeller = false,
 }: MemberSidebarProps) {
   const pathname = usePathname() ?? "";
   const navInstanceId = useId();
@@ -205,11 +207,11 @@ export function MemberSidebar({
           })}
           {isStaff && (
             <Link
-              href="/admin"
+              href={isSeller ? "/seller" : "/admin"}
               className="inline-flex min-h-10 shrink-0 snap-start whitespace-nowrap items-center gap-1.5 rounded-xl border border-[var(--accent-primary)]/35 bg-[var(--accent-primary)]/12 px-3.5 text-xs font-semibold text-white"
             >
               <LayoutDashboard className="h-3.5 w-3.5" aria-hidden="true" />
-              <span>Quản trị</span>
+              <span>{isSeller ? "Kênh Seller" : "Quản trị"}</span>
             </Link>
           )}
         </nav>
@@ -231,7 +233,7 @@ export function MemberSidebar({
               </p>
             )}
             <p className="truncate text-[11px] text-zinc-400">
-              {ROLE_LABELS[role] ?? role}
+              {isSeller ? "Seller (Đối tác)" : ROLE_LABELS[role] ?? role}
             </p>
           </div>
         </div>
@@ -305,11 +307,11 @@ export function MemberSidebar({
 
           {isStaff && (
             <Link
-              href="/admin"
+              href={isSeller ? "/seller" : "/admin"}
               className="mt-2 flex min-h-10 items-center gap-2.5 rounded-xl border border-[var(--accent-primary)]/30 bg-[var(--accent-primary)]/10 px-3 py-2 text-xs font-semibold text-white transition-colors hover:bg-[var(--accent-primary)]/20"
             >
               <LayoutDashboard className="h-4 w-4 shrink-0 text-[var(--accent-text,var(--accent-primary))]" aria-hidden="true" />
-              <span>Quản trị cửa hàng</span>
+              <span>{isSeller ? "Kênh đối tác Seller" : "Quản trị cửa hàng"}</span>
             </Link>
           )}
         </nav>

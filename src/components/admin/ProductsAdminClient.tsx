@@ -49,6 +49,7 @@ import { createAdminPublicMediaSignedUploadAction } from "@/app/admin/upload-pub
 import { AdminDialog } from "@/components/admin/AdminDialog";
 import { AdminFeedbackBanner } from "@/components/admin/AdminFeedbackBanner";
 import { PaginationBar } from "@/components/shared/PaginationBar";
+import { getProductSellerInfo } from "@/lib/auth/roles";
 import type {
   Category,
   DownloadVisibility,
@@ -106,6 +107,9 @@ interface ProductsAdminClientProps {
   totalPages: number;
   totalItems: number;
   isOwnerAdmin?: boolean;
+  isSeller?: boolean;
+  basePath?: string;
+  couponsHref?: string;
   permissions: {
     canProducts: boolean;
     canKeys: boolean;
@@ -383,6 +387,9 @@ export function ProductsAdminClient({
   totalPages,
   totalItems,
   isOwnerAdmin = false,
+  isSeller = false,
+  basePath = "/admin/products",
+  couponsHref = "/admin/coupons",
   permissions,
   categories,
   allCategories,
@@ -479,7 +486,7 @@ export function ProductsAdminClient({
     if (tabVal === "keys" && prodVal) params.set("productId", prodVal);
 
     startTransition(() => {
-      router.push(`/admin/products?${params.toString()}`, { scroll: false });
+      router.push(`${basePath}?${params.toString()}`, { scroll: false });
     });
   };
 
@@ -1162,8 +1169,13 @@ export function ProductsAdminClient({
   }[] = [
     { id: "products", label: "Sản phẩm", icon: Package, allowed: permissions.canProducts },
     { id: "keys", label: "Kho hàng tự động", icon: KeyRound, allowed: permissions.canKeys },
-    { id: "categories", label: "Danh mục", icon: FolderTree, allowed: permissions.canProducts },
-    { id: "reviews", label: "Đánh giá", icon: Star, allowed: permissions.canReviews },
+    {
+      id: "categories",
+      label: "Danh mục",
+      icon: FolderTree,
+      allowed: !isSeller && permissions.canProducts,
+    },
+    { id: "reviews", label: "Đánh giá", icon: Star, allowed: !isSeller && permissions.canReviews },
   ];
 
   return (
@@ -1191,7 +1203,7 @@ export function ProductsAdminClient({
                 <span>Thêm sản phẩm</span>
               </button>
               <Link
-                href="/admin/coupons"
+                href={couponsHref}
                 className="inline-flex items-center gap-1.5 rounded-xl border border-white/10 bg-[#121217] px-3.5 py-2 font-medium text-slate-200 hover:border-white/25"
               >
                 <TicketPercent className="h-4 w-4 text-violet-300" />
@@ -1212,7 +1224,7 @@ export function ProductsAdminClient({
             return (
               <Link
                 key={t.id}
-                href={`/admin/products?tab=${t.id}`}
+                href={`${basePath}?tab=${t.id}`}
                 className={`inline-flex items-center gap-1.5 rounded-xl border px-3.5 py-2 text-xs font-medium transition ${
                   active
                     ? "border-[#8B5CF6] bg-[#8B5CF6]/20 text-white"
@@ -1360,6 +1372,7 @@ export function ProductsAdminClient({
                     const finiteStock = getRemainingStockLimit(p);
                     const isFreeItem =
                       mode === "free_direct" || mode === "free_link";
+                    const sellerInfo = getProductSellerInfo(p.product_specs);
 
                     return (
                       <div
@@ -1390,6 +1403,11 @@ export function ProductsAdminClient({
                                 : "Chưa phân loại"}{" "}
                               · <span className="font-mono">/{p.slug}</span>
                             </p>
+                            {isOwnerAdmin && sellerInfo.sellerId && (
+                              <span className="mt-1 inline-flex rounded-full border border-cyan-500/35 bg-cyan-500/15 px-2 py-0.5 font-mono text-[10px] text-cyan-200">
+                                Đối tác: @{sellerInfo.sellerHandle ?? "seller"}
+                              </span>
+                            )}
                           </div>
                           <div className="shrink-0 text-right">
                             <p className="font-mono font-semibold text-[#c084fc] tabular-nums">
@@ -1547,6 +1565,7 @@ export function ProductsAdminClient({
                       const customFieldsCount = isManualLike
                         ? parseServiceFields(p.service_fields).length
                         : 0;
+                      const sellerInfo = getProductSellerInfo(p.product_specs);
 
                       return (
                         <tr key={p.id} className="text-slate-200">
@@ -1573,6 +1592,11 @@ export function ProductsAdminClient({
                                     : "Chưa phân loại"}{" "}
                                   · <span className="font-mono">/{p.slug}</span>
                                 </p>
+                                {isOwnerAdmin && sellerInfo.sellerId && (
+                                  <span className="mt-1 inline-flex rounded-full border border-cyan-500/35 bg-cyan-500/15 px-2 py-0.5 font-mono text-[10px] text-cyan-200">
+                                    Đối tác: @{sellerInfo.sellerHandle ?? "seller"}
+                                  </span>
+                                )}
                               </div>
                             </div>
                           </td>
@@ -2230,7 +2254,7 @@ export function ProductsAdminClient({
           totalPages={totalPages}
           totalItems={totalItems}
           pageSize={DEFAULT_PAGE_SIZE}
-          basePath="/admin/products"
+          basePath={basePath}
           queryParams={{
             tab: activeTab,
             q: searchQuery || undefined,
@@ -3776,16 +3800,21 @@ export function ProductsAdminClient({
                   />
                   <span>Hiện trên cửa hàng</span>
                 </label>
-                <label className="flex items-center gap-2 text-slate-200">
-                  <input
-                    type="checkbox"
-                    checked={productForm.is_featured}
-                    onChange={(e) =>
-                      setProductForm((prev) => ({ ...prev, is_featured: e.target.checked }))
-                    }
-                  />
-                  <span>Ghim nổi bật trang chủ</span>
-                </label>
+                {!isSeller && (
+                  <label className="flex items-center gap-2 text-slate-200">
+                    <input
+                      type="checkbox"
+                      checked={productForm.is_featured}
+                      onChange={(e) =>
+                        setProductForm((prev) => ({
+                          ...prev,
+                          is_featured: e.target.checked,
+                        }))
+                      }
+                    />
+                    <span>Ghim nổi bật trang chủ</span>
+                  </label>
+                )}
                 <select
                   aria-label="Trạng thái vận hành"
                   value={productForm.operational_status}

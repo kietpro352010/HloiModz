@@ -3,6 +3,10 @@
 import crypto from "node:crypto";
 import { createClient as createSupabaseClient } from "@supabase/supabase-js";
 import { redirect } from "next/navigation";
+import {
+  createRecoveryPinMetadata,
+  verifyRecoveryPinConstantTime,
+} from "@/lib/auth/recovery-pin";
 import { verifyTurnstileToken } from "@/lib/auth/turnstile";
 import {
   RESERVED_ADMIN_USERNAME,
@@ -27,18 +31,6 @@ import {
   type RegisterInput,
   type ResetPasswordWithPinInput,
 } from "@/lib/validation/auth";
-
-interface RecoveryPinMetadataV1 {
-  salt: string;
-  hash: string;
-  updated_at: string;
-}
-
-const DUMMY_PIN_SALT = Buffer.from(
-  "686c6f696d6f64735f7265636f766572",
-  "hex"
-);
-const DUMMY_PIN_HASH = crypto.scryptSync("000000", DUMMY_PIN_SALT, 32);
 
 const PIN_RECOVERY_LIMIT = 5;
 const PIN_RECOVERY_WINDOW_SECONDS = 30 * 60;
@@ -158,47 +150,6 @@ async function revokeUserSessionsGloballyAfterPasswordReset(
   }
 }
 
-function createRecoveryPinMetadata(pin: string): RecoveryPinMetadataV1 {
-  const saltBuf = crypto.randomBytes(16);
-  const hashBuf = crypto.scryptSync(pin, saltBuf, 32);
-  return {
-    salt: saltBuf.toString("hex"),
-    hash: hashBuf.toString("hex"),
-    updated_at: new Date().toISOString(),
-  };
-}
-
-function verifyRecoveryPinConstantTime(
-  candidatePin: string,
-  rawRecord: unknown
-): boolean {
-  const rec =
-    rawRecord && typeof rawRecord === "object" && !Array.isArray(rawRecord)
-      ? (rawRecord as Record<string, unknown>)
-      : null;
-  const saltHex = typeof rec?.salt === "string" ? rec.salt.trim() : "";
-  const hashHex = typeof rec?.hash === "string" ? rec.hash.trim() : "";
-
-  const hasValidRecord =
-    /^[0-9a-f]{16,128}$/i.test(saltHex) &&
-    saltHex.length % 2 === 0 &&
-    /^[0-9a-f]{64}$/i.test(hashHex);
-
-  const saltBuf = hasValidRecord
-    ? Buffer.from(saltHex, "hex")
-    : DUMMY_PIN_SALT;
-  const expectedBuf = hasValidRecord
-    ? Buffer.from(hashHex, "hex")
-    : DUMMY_PIN_HASH;
-
-  const derivedBuf = crypto.scryptSync(candidatePin, saltBuf, 32);
-  const hashesMatch =
-    derivedBuf.length === expectedBuf.length &&
-    crypto.timingSafeEqual(derivedBuf, expectedBuf);
-
-  return hasValidRecord && hashesMatch;
-}
-
 function readConfiguredAdminBootstrapPassword(): string {
   const raw =
     process.env.INITIAL_ADMIN_PASSWORD || process.env.ADMIN_PASSWORD || "";
@@ -263,6 +214,7 @@ export interface AuthActionResult {
   fieldErrors?: Record<string, string[]>;
   configured?: boolean;
   requiresManualLogin?: boolean;
+  redirectTo?: string;
 }
 
 function mapZodIssues(
@@ -763,7 +715,11 @@ async function performRegister(
       const targetPath = requestedNext
         ? sanitizeNextPath(requestedNext, "/account")
         : "/account";
-      redirect(targetPath);
+      return {
+        ok: true,
+        redirectTo: targetPath,
+        message: "Đăng ký thành công! Đang chuyển sang trang tài khoản...",
+      };
     }
     return {
       ok: true,

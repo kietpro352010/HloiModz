@@ -30,6 +30,8 @@ interface CouponProductOption {
 interface CouponsAdminClientProps {
   coupons: Coupon[];
   productOptions: CouponProductOption[];
+  isSeller?: boolean;
+  basePath?: string;
   searchQuery?: string;
   currentPage?: number;
   totalPages?: number;
@@ -90,6 +92,8 @@ function fromDateTimeLocalInput(value: string): string | null {
 export function CouponsAdminClient({
   coupons,
   productOptions,
+  isSeller = false,
+  basePath = "/admin/coupons",
   searchQuery = "",
   currentPage = 1,
   totalPages = 1,
@@ -121,9 +125,7 @@ export function CouponsAdminClient({
     const trimmed = search.trim();
     startTransition(() => {
       router.push(
-        trimmed
-          ? `/admin/coupons?q=${encodeURIComponent(trimmed)}`
-          : "/admin/coupons",
+        trimmed ? `${basePath}?q=${encodeURIComponent(trimmed)}` : basePath,
         { scroll: false }
       );
     });
@@ -131,7 +133,10 @@ export function CouponsAdminClient({
 
   const openCreate = () => {
     setFeedback(null);
-    setForm(EMPTY_FORM);
+    setForm({
+      ...EMPTY_FORM,
+      product_id: isSeller ? (productOptions[0]?.id ?? "") : "",
+    });
     setModalOpen(true);
   };
 
@@ -514,7 +519,7 @@ export function CouponsAdminClient({
           totalPages={totalPages}
           totalItems={totalItems ?? filteredCoupons.length}
           pageSize={DEFAULT_PAGE_SIZE}
-          basePath="/admin/coupons"
+          basePath={basePath}
           queryParams={{ q: searchQuery || undefined }}
         />
       </div>
@@ -640,16 +645,23 @@ export function CouponsAdminClient({
               <div className="grid gap-3 sm:grid-cols-2">
                 <div className="space-y-1">
                   <label className="block font-medium text-slate-200">
-                    Áp dụng cho sản phẩm
+                    Áp dụng cho sản phẩm {isSeller ? "*" : ""}
                   </label>
                   <select
+                    required={isSeller}
                     value={form.product_id}
                     onChange={(e) =>
                       setForm((p) => ({ ...p, product_id: e.target.value }))
                     }
                     className="w-full rounded-xl border border-white/10 bg-[#09090B] px-3 py-2 text-[#FAFAFA]"
                   >
-                    <option value="">Toàn bộ sản phẩm trả phí</option>
+                    {!isSeller ? (
+                      <option value="">Toàn bộ sản phẩm trả phí</option>
+                    ) : productOptions.length === 0 ? (
+                      <option value="">
+                        Cần tạo ít nhất 1 sản phẩm trả phí trước
+                      </option>
+                    ) : null}
                     {productOptions.map((opt) => (
                       <option key={opt.id} value={opt.id}>
                         {opt.name}

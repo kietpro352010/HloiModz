@@ -1,9 +1,11 @@
 import "server-only";
 import { revalidatePath } from "next/cache";
+import { getProductSellerInfo } from "@/lib/auth/roles";
 import {
   dispatchAdminAlert,
   type AdminAlertPayload,
 } from "@/lib/notifications/admin-alerts";
+import { processPostCheckoutSellerOrders } from "@/lib/orders/seller-settlement";
 import { tryCreateAdminClient } from "@/lib/supabase/admin";
 import { tryCreateClient } from "@/lib/supabase/server";
 import { runAfterResponse } from "@/lib/utils/after-response";
@@ -13,6 +15,7 @@ export interface FinalizeCheckoutInput {
   idempotent: boolean;
   orderAlert: AdminAlertPayload;
   productIds: string[];
+  orderIds?: string[];
   productSlugs?: string[];
   client?: { from: unknown } | null;
 }
@@ -94,6 +97,13 @@ export async function finalizeCheckoutSideEffects(
 
       if (!Array.isArray(products)) return;
 
+      const hasSellerProduct = products.some((prod) =>
+        Boolean(getProductSellerInfo(prod.product_specs).sellerId)
+      );
+      if (hasSellerProduct && input.orderIds && input.orderIds.length > 0) {
+        await processPostCheckoutSellerOrders(input.orderIds);
+      }
+
       const resolvedSlugs: string[] = [];
       for (const prod of products) {
         const rawSlug =
@@ -157,6 +167,8 @@ export async function finalizeCheckoutSideEffects(
   safeRevalidatePath("/account");
   safeRevalidatePath("/admin");
   safeRevalidatePath("/admin/orders");
+  safeRevalidatePath("/seller");
+  safeRevalidatePath("/seller/orders");
 
   for (const slug of cleanedInputSlugs) {
     safeRevalidatePath(`/store/${slug}`);

@@ -193,6 +193,8 @@ export const productSpecsSchema = z
       .max(20, "Tối đa 20 thông số kỹ thuật tùy chỉnh.")
       .optional()
       .default([]),
+    seller_id: z.string().uuid().nullable().optional(),
+    seller_handle: z.string().trim().max(64).nullable().optional(),
     key_type: z
       .string()
       .trim()
@@ -615,6 +617,21 @@ export const replaceOrderKeySchema = z.object({
     .max(500, "Lý do đổi bảo hành tối đa 500 ký tự."),
 });
 
+export const confirmSellerPayoutSchema = z.object({
+  orderId: z.string().uuid("Mã đơn hàng không hợp lệ."),
+  payoutAmount: z
+    .number({ error: "Số tiền cộng cho Seller phải là số nguyên VND." })
+    .int("Số tiền cộng cho Seller phải là số nguyên VND.")
+    .min(0, "Số tiền cộng cho Seller không được âm.")
+    .max(500_000_000, "Số tiền cộng cho Seller tối đa 500.000.000 ₫."),
+  isBonus: z.boolean().optional().default(false),
+  note: z
+    .string()
+    .trim()
+    .min(5, "Ghi chú xác nhận cộng tiền tối thiểu 5 ký tự.")
+    .max(400, "Ghi chú xác nhận tối đa 400 ký tự."),
+});
+
 export const resolveUnmatchedTransferSchema = z
   .object({
     transferId: z.string().uuid("Mã giao dịch treo không hợp lệ."),
@@ -663,18 +680,38 @@ const staffPermissionsShape = Object.fromEntries(
   z.ZodDefault<z.ZodOptional<z.ZodBoolean>>
 >;
 
+const DEFAULT_FALSE_STAFF_PERMISSIONS = Object.fromEntries(
+  STAFF_PERMISSION_KEYS.map((key) => [key, false])
+) as Record<StaffPermissionKey, boolean>;
+
 export const staffPermissionsRecordSchema = z.object(staffPermissionsShape);
 
 export const updateUserRoleSchema = z.object({
   targetUserId: z.string().uuid("Mã người dùng không hợp lệ."),
-  role: z.enum(["member", "staff", "admin"], {
+  role: z.enum(["member", "seller", "staff", "admin"], {
     error: "Vai trò tài khoản không hợp lệ.",
   }),
-  staffPermissions: staffPermissionsRecordSchema,
+  staffPermissions: staffPermissionsRecordSchema
+    .optional()
+    .default(DEFAULT_FALSE_STAFF_PERMISSIONS),
   reason: z
     .string()
     .trim()
     .min(5, "Lý do thay đổi phân quyền tối thiểu 5 ký tự.")
+    .max(500, "Lý do tối đa 500 ký tự."),
+});
+
+export const deleteUserAccountSchema = z.object({
+  targetUserId: z.string().uuid("Mã người dùng không hợp lệ."),
+  confirmHandle: z
+    .string()
+    .trim()
+    .min(1, "Vui lòng nhập tên tài khoản để xác nhận xóa.")
+    .max(80, "Tên tài khoản xác nhận không hợp lệ."),
+  reason: z
+    .string()
+    .trim()
+    .min(5, "Lý do xóa tài khoản tối thiểu 5 ký tự.")
     .max(500, "Lý do tối đa 500 ký tự."),
 });
 
@@ -1164,6 +1201,7 @@ export type RejectManualDepositInput = z.input<typeof rejectManualDepositSchema>
 export type AdjustBalanceInput = z.input<typeof adjustBalanceSchema>;
 export type SetUserBanInput = z.input<typeof setUserBanSchema>;
 export type UpdateUserRoleInput = z.input<typeof updateUserRoleSchema>;
+export type DeleteUserAccountInput = z.input<typeof deleteUserAccountSchema>;
 export type ResetUserPasswordInput = z.input<typeof resetUserPasswordSchema>;
 export type MusicTrackUpsertInput = z.input<typeof musicTrackUpsertSchema>;
 export type AppearanceSettingsInput = z.input<typeof appearanceSettingsSchema>;
@@ -1171,6 +1209,7 @@ export type GeneralSettingsInput = z.input<typeof generalSettingsSchema>;
 export type PrivateAlertSettingsInput = z.input<typeof privateAlertSettingsSchema>;
 export type AdminWithdrawalReviewInput = z.input<typeof adminWithdrawalReviewSchema>;
 export type ReplaceOrderKeyInput = z.input<typeof replaceOrderKeySchema>;
+export type ConfirmSellerPayoutInput = z.input<typeof confirmSellerPayoutSchema>;
 export type ResolveUnmatchedTransferInput = z.input<
   typeof resolveUnmatchedTransferSchema
 >;

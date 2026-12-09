@@ -814,7 +814,7 @@ export default async function HomePage() {
         <HomeScrollReveal>
           <section
             aria-labelledby="how-it-works-heading"
-            className="cv-section content-visibility-auto mx-auto max-w-7xl px-4 py-7 sm:px-6 sm:py-9"
+            className="mx-auto max-w-7xl px-4 py-5 sm:px-6 sm:py-9"
           >
           <div className="vault-card rounded-2xl border border-white/[0.08] bg-[var(--bg-secondary)] p-5 sm:p-7">
             <div className="mb-5 flex flex-wrap items-end justify-between gap-3">
@@ -903,7 +903,7 @@ export default async function HomePage() {
       {/* 5. Commercial FAQ */}
       {sections.show_faq && (
         <HomeScrollReveal>
-          <div className="cv-section content-visibility-auto">
+          <div>
             <CommercialFaqSection
               items={settings.faq_items}
               supportEmail={settings.support.email}

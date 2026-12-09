@@ -54,7 +54,11 @@ async function UsersAdminContent({
   const roleFilter: UserRole | "" =
     rawRole === "member" || rawRole === "staff" || rawRole === "admin"
       ? rawRole
-      : "";
+      : rawRole === "seller"
+        ? "staff"
+        : "";
+  const uiRoleFilter =
+    roleFilter === "staff" ? "seller" : roleFilter;
   const rawBanned = readParam(params, "banned");
   const bannedFilter =
     rawBanned === "true" || rawBanned === "false" ? rawBanned : "";
@@ -66,6 +70,7 @@ async function UsersAdminContent({
     let query = supabase
       .from("profiles")
       .select("*", withCount ? { count: "exact" } : undefined)
+      .not("username", "like", "deleted_%")
       .order("created_at", { ascending: false });
 
     if (q) {
@@ -179,7 +184,7 @@ async function UsersAdminContent({
     }
   }
 
-  const clientKey = `${q}|${roleFilter}|${bannedFilter}|${clamped.page}`;
+  const clientKey = `${q}|${uiRoleFilter}|${bannedFilter}|${clamped.page}`;
   const isOwnerAdmin = access.ctx.profile.role === "admin";
   const canOrders = evaluateStaffAccess(access.ctx.profile, "manage_orders").ok;
   const canDeposits = evaluateStaffAccess(access.ctx.profile, "manage_deposits").ok;
@@ -197,7 +202,7 @@ async function UsersAdminContent({
         canLedger: true,
       }}
       searchQuery={q}
-      roleFilter={roleFilter}
+      roleFilter={uiRoleFilter}
       bannedFilter={bannedFilter}
       currentPage={clamped.page}
       totalPages={clamped.totalPages ?? 1}

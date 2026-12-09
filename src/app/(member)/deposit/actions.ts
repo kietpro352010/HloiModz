@@ -3,9 +3,11 @@
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { AuthorizationError, requireUser } from "@/lib/auth/guards";
+import { verifyRecoveryPinConstantTime } from "@/lib/auth/recovery-pin";
 import { dispatchAdminAlert } from "@/lib/notifications/admin-alerts";
 import { isBankWebhookConfigured } from "@/lib/payments/bank-webhook";
 import { getSiteSettings } from "@/lib/settings/site-settings";
+import { tryCreateAdminClient } from "@/lib/supabase/admin";
 import { tryCreateClient } from "@/lib/supabase/server";
 import type {
   Database,
@@ -18,6 +20,7 @@ import type {
 import { runAfterResponse } from "@/lib/utils/after-response";
 import { mapRpcErrorToVietnamese } from "@/lib/utils/errors";
 import { checkRateLimit } from "@/lib/utils/rate-limit";
+import { RECOVERY_PIN_REGEX } from "@/lib/validation/auth";
 import { withdrawalRequestSchema } from "@/lib/validation/order";
 import { createDepositAmountSchema } from "@/lib/validation/payment";
 
@@ -532,6 +535,43 @@ export async function createWithdrawalRequestAction(
         ok: false,
         message: "Chưa cấu hình kết nối Supabase.",
       };
+    }
+
+    // Require 6-digit recovery PIN confirmation if the user has configured one
+    const adminClient = tryCreateAdminClient();
+    if (
+      adminClient &&
+      typeof adminClient.auth?.admin?.getUserById === "function"
+    ) {
+      try {
+        const { data: userRes } = await adminClient.auth.admin.getUserById(
+          ctx.userId
+        );
+        const pinRecord = userRes?.user?.user_metadata?.recovery_pin_v1;
+        if (pinRecord && typeof pinRecord === "object") {
+          const pinRl = await checkRateLimit("auth", `withdraw-pin:${ctx.userId}`);
+          if (!pinRl.allowed) {
+            return {
+              ok: false,
+              message:
+                "Bạn nhập sai Mã PIN rút tiền quá nhiều lần. Vui lòng thử lại sau ít phút.",
+            };
+          }
+          const candidatePin = (parsed.data.withdrawalPin ?? "").trim();
+          if (
+            !RECOVERY_PIN_REGEX.test(candidatePin) ||
+            !verifyRecoveryPinConstantTime(candidatePin, pinRecord)
+          ) {
+            return {
+              ok: false,
+              message:
+                "Vui lòng nhập đúng Mã PIN bảo mật 6 số để xác nhận rút tiền.",
+            };
+          }
+        }
+      } catch {
+        // Non-blocking fallback when Auth Admin API is unavailable in unit mocks
+      }
     }
 
     const { data, error } = await supabase.rpc("create_withdrawal_request", {

@@ -12,10 +12,11 @@ import {
   ShieldCheck,
 } from "lucide-react";
 import Link from "next/link";
-import { usePathname, useSearchParams } from "next/navigation";
+import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useState, useTransition } from "react";
 import { useForm } from "react-hook-form";
 import { registerAction } from "@/app/(auth)/actions";
+import { dispatchToast } from "@/components/shared/ToastProvider";
 import { TurnstileWidget } from "@/components/shared/TurnstileWidget";
 import { isPublicSupabaseConfigured as isSupabaseConfigured } from "@/lib/supabase/url";
 import {
@@ -28,6 +29,7 @@ import { registerSchema, type RegisterInput } from "@/lib/validation/auth";
 
 export function RegisterForm() {
   const pathname = usePathname();
+  const router = useRouter();
   const searchParams = useSearchParams();
   const rawNext = searchParams.get("next");
   const explicitNext = rawNext ? sanitizeNextPath(rawNext, "/account") : undefined;
@@ -89,11 +91,28 @@ export function RegisterForm() {
         });
         if (!result) return;
         if (result.ok) {
-          setSuccessMessage(
-            result.message ?? "Đăng ký thành công! Bạn có thể đăng nhập ngay."
-          );
+          const msg =
+            result.message ?? "Đăng ký thành công! Bạn có thể đăng nhập ngay.";
+          setSuccessMessage(msg);
+          dispatchToast({
+            title: "Chào mừng bạn đến với HLoi Mods!",
+            description: result.redirectTo
+              ? "Tài khoản đã sẵn sàng. Đang chuyển đến trang cá nhân..."
+              : msg,
+            tone: "success",
+          });
           setTurnstileToken("");
           setTurnstileResetKey((prev) => prev + 1);
+          if (result.redirectTo) {
+            const target = result.redirectTo;
+            router.replace(target);
+            router.refresh();
+            window.setTimeout(() => {
+              if (window.location.pathname === "/register") {
+                window.location.assign(target);
+              }
+            }, 600);
+          }
         } else {
           setServerError(result.message ?? "Không thể hoàn tất đăng ký.");
           if (result.fieldErrors?.username?.[0]) {

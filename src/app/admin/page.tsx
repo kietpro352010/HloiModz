@@ -23,6 +23,10 @@ import {
   type HubPendingOrder,
 } from "@/components/admin/AdminQuickApprovalHub";
 import { AdminDailyAnnouncementCard } from "@/components/admin/AdminDailyAnnouncementCard";
+import {
+  AdminSellerPayoutsCard,
+  type AdminSellerPayoutRow,
+} from "@/components/admin/AdminSellerPayoutsCard";
 import type { DailyRevenuePoint } from "@/components/admin/RevenueChart";
 import { RevenueChartLoader } from "@/components/admin/RevenueChartLoader";
 import { AnimatedMetricValue } from "@/components/motion/MotionPrimitives";
@@ -30,8 +34,15 @@ import { ErrorState } from "@/components/shared/ErrorState";
 import { PageSectionSkeleton } from "@/components/shared/PageSectionSkeleton";
 import { getCachedAdminPendingCounts } from "@/lib/admin/pending-counts";
 import { evaluateStaffAccess, getAdminPageAccessOrRedirect } from "@/lib/auth/guards";
+import {
+  getProductSellerInfo,
+  isProductOwnedBySeller,
+  isSellerProfile,
+  parseOrderSellerSettlement,
+} from "@/lib/auth/roles";
 import { formatAccountHandle } from "@/lib/auth/username";
 import { getSiteSettings } from "@/lib/settings/site-settings";
+import { tryCreateAdminClient } from "@/lib/supabase/admin";
 import { tryCreateClient } from "@/lib/supabase/server";
 import type { Database } from "@/lib/supabase/types";
 import { parseProductSnapshot } from "@/lib/validation/order";
@@ -410,6 +421,233 @@ async function AdminDashboardContent({
     );
   }
 
+  if (isSellerProfile(access.ctx.profile)) {
+    const db = tryCreateAdminClient() ?? supabase;
+    const { data: sellerProductsRaw } = await db
+      .from("products_public")
+      .select("id, name, slug, price, is_visible, is_on_sale, product_mode, available_keys, stock_limit, low_stock_threshold, sold_count, product_specs")
+      .contains("product_specs", { seller_id: access.ctx.userId })
+      .order("created_at", { ascending: false });
+
+    const sellerProducts = (sellerProductsRaw ?? []).filter((p) =>
+      isProductOwnedBySeller(p, access.ctx.userId)
+    );
+    const sellerProductIds = sellerProducts.map((p) => p.id);
+
+    const [recentOrdersRes, pendingManualCountRes, completedCountRes] =
+      sellerProductIds.length > 0
+        ? await Promise.all([
+            db
+              .from("orders")
+              .select("id, order_code, product_id, product_snapshot, quantity, total_amount, status, fulfillment_mode, created_at")
+              .in("product_id", sellerProductIds)
+              .order("created_at", { ascending: false })
+              .limit(8),
+            db
+              .from("orders")
+              .select("id", { count: "exact", head: true })
+              .in("product_id", sellerProductIds)
+              .eq("fulfillment_mode", "manual")
+              .in("status", ["pending_approval", "in_progress"]),
+            db
+              .from("orders")
+              .select("id", { count: "exact", head: true })
+              .in("product_id", sellerProductIds)
+              .eq("status", "completed"),
+          ])
+        : [
+            { data: [], error: null },
+            { count: 0, error: null },
+            { count: 0, error: null },
+          ];
+
+    const activeSellingCount = sellerProducts.filter(
+      (p) => p.is_visible && p.is_on_sale
+    ).length;
+    const lowOrEmptyCount = sellerProducts.filter((p) => {
+      if (p.product_mode === "paid_auto") {
+        return p.available_keys <= (p.low_stock_threshold ?? 3);
+      }
+      return (
+        p.stock_limit !== null &&
+        p.stock_limit !== undefined &&
+        p.stock_limit <= (p.low_stock_threshold ?? 3)
+      );
+    }).length;
+    const pendingManualCount = !pendingManualCountRes.error
+      ? (pendingManualCountRes.count ?? 0)
+      : 0;
+    const completedOrders = !completedCountRes.error
+      ? (completedCountRes.count ?? 0)
+      : 0;
+    const recentOrders = recentOrdersRes.data ?? [];
+
+    return (
+      <div className="space-y-6">
+        <div className="flex flex-wrap items-center justify-between gap-4">
+          <div className="flex items-center gap-3">
+            <div className="flex h-10 w-10 items-center justify-center rounded-xl border border-cyan-500/30 bg-cyan-500/15">
+              <Package className="h-5 w-5 text-cyan-300" />
+            </div>
+            <div>
+              <h1 className="text-2xl font-bold tracking-tight text-[var(--text-primary)]">
+                Tổng quan Đối tác (Seller)
+              </h1>
+              <p className="text-xs text-zinc-400">
+                Quản lý sản phẩm của riêng bạn (@{access.ctx.username}), nạp kho tự động &amp; xử lý đơn hàng thủ công thuộc gian hàng của bạn.
+              </p>
+            </div>
+          </div>
+          <Link
+            href="/admin/products"
+            className="inline-flex h-9 items-center gap-1.5 rounded-lg bg-[var(--accent-solid,#7C3AED)] px-4 text-xs font-semibold text-white transition hover:brightness-110"
+          >
+            <Package className="h-4 w-4" />
+            <span>Đăng &amp; Quản lý sản phẩm</span>
+          </Link>
+        </div>
+
+        <div className="rounded-2xl border border-cyan-500/25 bg-cyan-500/10 p-4 text-xs leading-relaxed text-cyan-100">
+          <strong className="font-semibold text-white">Cơ chế phân quyền Đối tác:</strong>{" "}
+          Bạn chỉ có quyền xem và thao tác trên sản phẩm, kho tự động, mã giảm giá và đơn hàng thuộc về chính bạn. Mọi dòng tiền, nạp/rút ví khách hàng, hoàn tiền và cài đặt hệ thống đều đi qua Quản trị viên (Admin).
+        </div>
+
+        <section className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+          <div className="vault-card rounded-2xl p-4">
+            <p className="text-xs text-zinc-400">Sản phẩm của bạn</p>
+            <p className="mt-2 font-mono text-xl font-bold text-[var(--text-primary)] tabular-nums">
+              {sellerProducts.length}
+            </p>
+            <p className="mt-1 text-[11px] text-emerald-300 tabular-nums">
+              {activeSellingCount} đang mở bán
+            </p>
+          </div>
+          <div className="vault-card rounded-2xl p-4">
+            <p className="text-xs text-zinc-400">Đơn thủ công chờ giao</p>
+            <p className="mt-2 font-mono text-xl font-bold text-amber-300 tabular-nums">
+              {pendingManualCount}
+            </p>
+            <p className="mt-1 text-[11px] text-zinc-400">
+              Thuộc sản phẩm của bạn
+            </p>
+          </div>
+          <div className="vault-card rounded-2xl p-4">
+            <p className="text-xs text-zinc-400">Đơn đã hoàn tất</p>
+            <p className="mt-2 font-mono text-xl font-bold text-emerald-300 tabular-nums">
+              {completedOrders}
+            </p>
+            <p className="mt-1 text-[11px] text-zinc-400">
+              Tính trên sản phẩm của bạn
+            </p>
+          </div>
+          <div className="vault-card rounded-2xl p-4">
+            <p className="text-xs text-zinc-400">Cảnh báo tồn kho</p>
+            <p className="mt-2 font-mono text-xl font-bold text-[var(--text-primary)] tabular-nums">
+              {lowOrEmptyCount}
+            </p>
+            <p className="mt-1 text-[11px] text-zinc-400">
+              SP sắp hết hoặc hết hàng
+            </p>
+          </div>
+        </section>
+
+        <section className="grid gap-4 md:grid-cols-3 text-xs">
+          <Link
+            href="/admin/products"
+            className="vault-card flex items-center justify-between rounded-2xl p-4 transition hover:border-white/25"
+          >
+            <span className="flex items-center gap-2.5 font-semibold text-zinc-100">
+              <Package className="h-4 w-4 text-amber-400" />
+              <span>Sản phẩm &amp; Kho hàng</span>
+            </span>
+            <ArrowRight className="h-4 w-4 text-zinc-400" />
+          </Link>
+          <Link
+            href="/admin/coupons"
+            className="vault-card flex items-center justify-between rounded-2xl p-4 transition hover:border-white/25"
+          >
+            <span className="flex items-center gap-2.5 font-semibold text-zinc-100">
+              <TicketPercent className="h-4 w-4 text-violet-300" />
+              <span>Mã giảm giá sản phẩm</span>
+            </span>
+            <ArrowRight className="h-4 w-4 text-zinc-400" />
+          </Link>
+          <Link
+            href="/admin/transactions?tab=orders"
+            className="vault-card flex items-center justify-between rounded-2xl p-4 transition hover:border-white/25"
+          >
+            <span className="flex items-center gap-2.5 font-semibold text-zinc-100">
+              <ShoppingBag className="h-4 w-4 text-emerald-400" />
+              <span>Đơn hàng sản phẩm của tôi</span>
+            </span>
+            <ArrowRight className="h-4 w-4 text-zinc-400" />
+          </Link>
+        </section>
+
+        <section className="vault-card space-y-3 rounded-2xl p-5">
+          <div className="flex items-center justify-between gap-2">
+            <h2 className="text-sm font-bold text-[#FAFAFA]">
+              Đơn hàng gần đây cho sản phẩm của bạn
+            </h2>
+            <Link
+              href="/admin/transactions?tab=orders"
+              className="text-xs text-[#c084fc] hover:underline"
+            >
+              Xem tất cả →
+            </Link>
+          </div>
+          {recentOrders.length === 0 ? (
+            <p className="py-6 text-center text-xs text-zinc-400">
+              Chưa có đơn hàng nào phát sinh trên các sản phẩm của bạn.
+            </p>
+          ) : (
+            <div className="overflow-x-auto">
+              <table className="w-full border-collapse text-left text-xs">
+                <thead>
+                  <tr className="border-b border-white/10 uppercase text-zinc-400">
+                    <th scope="col" className="py-2 pr-4 font-medium">Mã đơn</th>
+                    <th scope="col" className="py-2 pr-4 font-medium">Sản phẩm</th>
+                    <th scope="col" className="py-2 pr-4 font-medium">SL</th>
+                    <th scope="col" className="py-2 pr-4 font-medium">Giá trị đơn</th>
+                    <th scope="col" className="py-2 text-right font-medium">Trạng thái</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-white/5">
+                  {recentOrders.map((ord) => {
+                    const snapName = parseProductSnapshot(ord.product_snapshot).name || "Sản phẩm";
+                    const statusLabel =
+                      ord.status === "completed"
+                        ? "Hoàn tất"
+                        : ord.status === "in_progress"
+                          ? "Đang xử lý"
+                          : ord.status === "pending_approval"
+                            ? "Chờ giao tay"
+                            : "Đã hoàn tiền";
+                    return (
+                      <tr key={ord.id} className="text-zinc-200">
+                        <td className="py-2.5 pr-4 font-mono font-semibold text-white">
+                          {ord.order_code}
+                        </td>
+                        <td className="py-2.5 pr-4">{snapName}</td>
+                        <td className="py-2.5 pr-4 font-mono tabular-nums">×{ord.quantity}</td>
+                        <td className="py-2.5 pr-4 font-mono text-[#c084fc] tabular-nums">
+                          {ord.total_amount.toLocaleString("vi-VN")} ₫
+                        </td>
+                        <td className="py-2.5 text-right text-[11px] text-zinc-300">
+                          {statusLabel}
+                        </td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            </div>
+          )}
+        </section>
+      </div>
+    );
+  }
+
   const isOwnerAdmin = access.ctx.profile.role === "admin";
   const canOrders = evaluateStaffAccess(
     access.ctx.profile,
@@ -442,7 +680,7 @@ async function AdminDashboardContent({
   const approveDepositParam = readDashParam(rawParams, "approveDeposit");
   const deliverOrderParam = readDashParam(rawParams, "deliverOrder");
 
-  const [snapshot, siteSettings] = await Promise.all([
+  const [snapshot, siteSettings, sellerPayoutQueues] = await Promise.all([
     fetchDashboardSnapshot(
       supabase,
       {
@@ -456,6 +694,94 @@ async function AdminDashboardContent({
       }
     ),
     getSiteSettings(),
+    isOwnerAdmin
+      ? (async (): Promise<{
+          pendingRows: AdminSellerPayoutRow[];
+          settledRows: AdminSellerPayoutRow[];
+        }> => {
+          const payoutDb = tryCreateAdminClient() ?? supabase;
+          const { data: completedRows } = await payoutDb
+            .from("orders")
+            .select(
+              "id, order_code, user_id, product_id, quantity, total_amount, fulfillment_mode, approved_at, created_at, product_snapshot"
+            )
+            .eq("status", "completed")
+            .order("approved_at", { ascending: false, nullsFirst: false })
+            .limit(80);
+
+          const ordersList = completedRows ?? [];
+          if (ordersList.length === 0) {
+            return { pendingRows: [], settledRows: [] };
+          }
+
+          const prodIds = Array.from(new Set(ordersList.map((o) => o.product_id)));
+          const buyerIds = Array.from(new Set(ordersList.map((o) => o.user_id)));
+
+          const [prodsRes, buyersRes] = await Promise.all([
+            prodIds.length > 0
+              ? payoutDb
+                  .from("products")
+                  .select("id, name, product_specs")
+                  .in("id", prodIds)
+              : Promise.resolve({ data: [] }),
+            buyerIds.length > 0
+              ? payoutDb
+                  .from("profiles")
+                  .select("id, username, email")
+                  .in("id", buyerIds)
+              : Promise.resolve({ data: [] }),
+          ]);
+
+          const prodMap = new Map((prodsRes.data ?? []).map((p) => [p.id, p]));
+          const buyerMap = new Map(
+            (buyersRes.data ?? []).map((u) => [u.id, formatAccountHandle(u)])
+          );
+
+          const pendingRows: AdminSellerPayoutRow[] = [];
+          const settledRows: AdminSellerPayoutRow[] = [];
+
+          for (const ord of ordersList) {
+            const prod = prodMap.get(ord.product_id);
+            const prodSeller = getProductSellerInfo(prod?.product_specs);
+            const settlement = parseOrderSellerSettlement(ord.product_snapshot);
+            const sellerId = settlement?.seller_id ?? prodSeller.sellerId;
+            if (!sellerId) continue;
+
+            const snapName = parseProductSnapshot(ord.product_snapshot).name;
+            const row: AdminSellerPayoutRow = {
+              orderId: ord.id,
+              orderCode: ord.order_code,
+              productName: prod?.name ?? snapName ?? ord.product_id,
+              quantity: ord.quantity,
+              totalAmount: ord.total_amount,
+              buyerHandle: buyerMap.get(ord.user_id) ?? "member",
+              sellerId,
+              sellerHandle:
+                settlement?.seller_handle ?? prodSeller.sellerHandle ?? "seller",
+              fulfillmentMode: ord.fulfillment_mode,
+              completedAt: ord.approved_at ?? ord.created_at,
+              settlementStatus:
+                settlement?.status === "settled"
+                  ? "settled"
+                  : "pending_admin_review",
+              payoutAmount: settlement?.settled_amount ?? null,
+              settledAt: settlement?.settled_at ?? null,
+              note: settlement?.settlement_note ?? null,
+            };
+
+            if (row.settlementStatus === "settled") {
+              settledRows.push(row);
+            } else {
+              pendingRows.push(row);
+            }
+          }
+
+          return {
+            pendingRows: pendingRows.slice(0, 20),
+            settledRows: settledRows.slice(0, 10),
+          };
+        })()
+      : Promise.resolve({ pendingRows: [], settledRows: [] }),
   ]);
 
   const {
@@ -751,6 +1077,13 @@ async function AdminDashboardContent({
           canKeys,
         }}
       />
+
+      {isOwnerAdmin && (
+        <AdminSellerPayoutsCard
+          pendingRows={sellerPayoutQueues.pendingRows}
+          settledRows={sellerPayoutQueues.settledRows}
+        />
+      )}
 
       {/* Daily Announcement Quick Editor for Admin */}
       {(canTheme || canSettings) && (

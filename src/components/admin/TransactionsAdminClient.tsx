@@ -102,6 +102,7 @@ interface TransactionsAdminClientProps {
   totalPages: number;
   totalItems: number;
   isOwnerAdmin?: boolean;
+  isSeller?: boolean;
   initialApproveDepositId?: string;
   permissions: {
     canOrders?: boolean;
@@ -191,6 +192,7 @@ export function TransactionsAdminClient({
   totalPages,
   totalItems,
   isOwnerAdmin = false,
+  isSeller = false,
   initialApproveDepositId,
   permissions,
   pendingCounts,
@@ -501,10 +503,14 @@ export function TransactionsAdminClient({
     <div className="space-y-6">
       <div>
         <h1 className="text-2xl font-bold text-[#FAFAFA]">
-          Lịch sử Đơn hàng, Nạp / Rút ví &amp; Đối soát
+          {isSeller
+            ? "Đơn hàng sản phẩm của tôi"
+            : "Lịch sử Đơn hàng, Nạp / Rút ví & Đối soát"}
         </h1>
         <p className="text-xs text-slate-400">
-          Theo dõi đơn hàng, duyệt nạp ví VietQR, giải ngân rút ví, đối soát giao dịch lệch mã và sổ cái biến động.
+          {isSeller
+            ? "Xem đơn hàng và bàn giao đơn thủ công cho các sản phẩm do bạn đăng bán. Mọi dòng tiền & hoàn tiền ví do Admin quản lý."
+            : "Theo dõi đơn hàng, duyệt nạp ví VietQR, giải ngân rút ví, đối soát giao dịch lệch mã và sổ cái biến động."}
         </p>
       </div>
 
@@ -644,8 +650,9 @@ export function TransactionsAdminClient({
           <OrdersAdminClient
             embedded
             isOwnerAdmin={isOwnerAdmin}
+            isSeller={isSeller}
             canUsers={permissions.canUsers ?? isOwnerAdmin}
-            canTickets={permissions.canOrders ?? true}
+            canTickets={!isSeller && (permissions.canOrders ?? true)}
             canManageKeys={permissions.canKeys ?? true}
             basePath="/admin/transactions"
             orders={orders}

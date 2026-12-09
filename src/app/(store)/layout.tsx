@@ -28,6 +28,7 @@ import type { PublicMusicTrack } from "@/components/store/MusicWidget";
 import { RecentSalesToast } from "@/components/store/RecentSalesToast";
 import { evaluateStaffAccess } from "@/lib/auth/guards";
 import { getOptionalAuthContextFast } from "@/lib/auth/optional-auth";
+import { isSellerProfile } from "@/lib/auth/roles";
 import { getActiveMusicTracks } from "@/lib/catalog/music-tracks";
 import { getCachedRecentAnonymizedSales } from "@/lib/catalog/store-catalog";
 import { getSiteSettings } from "@/lib/settings/site-settings";
@@ -38,6 +39,7 @@ import type { SiteSettings } from "@/lib/validation/settings";
 async function StoreHeaderDesktopAuth() {
   const ctx = await getOptionalAuthContextFast();
   const isStaff = ctx ? evaluateStaffAccess(ctx.profile).ok : false;
+  const isSeller = ctx ? isSellerProfile(ctx.profile) : false;
   let notifications: UserNotification[] = [];
 
   if (ctx) {
@@ -61,6 +63,7 @@ async function StoreHeaderDesktopAuth() {
           username={ctx.username ? `@${ctx.username}` : "Tài khoản"}
           balance={ctx.profile.balance}
           isStaff={isStaff}
+          isSeller={isSeller}
           logoutAction={logoutAction}
         />
       ) : (
@@ -94,6 +97,7 @@ async function StoreHeaderDesktopAuth() {
 async function StoreHeaderMobileAuth() {
   const ctx = await getOptionalAuthContextFast();
   const isStaff = ctx ? evaluateStaffAccess(ctx.profile).ok : false;
+  const isSeller = ctx ? isSellerProfile(ctx.profile) : false;
 
   if (!ctx) {
     return (
@@ -157,11 +161,11 @@ async function StoreHeaderMobileAuth() {
 
       {isStaff && (
         <Link
-          href="/admin"
+          href={isSeller ? "/seller" : "/admin"}
           className="flex min-h-10 items-center gap-2.5 rounded-lg px-3 py-2 text-sm font-semibold text-[var(--accent-text)] transition-colors hover:bg-white/[0.05]"
         >
           <LayoutDashboard className="h-4 w-4 shrink-0 text-[var(--accent-primary)]" aria-hidden="true" />
-          <span>Trang quản trị</span>
+          <span>{isSeller ? "Kênh Seller" : "Trang quản trị"}</span>
         </Link>
       )}
 
@@ -185,6 +189,7 @@ async function StoreDynamicWidgets({
 }) {
   const ctx = await getOptionalAuthContextFast();
   const isStaff = ctx ? evaluateStaffAccess(ctx.profile).ok : false;
+  const isSeller = ctx ? isSellerProfile(ctx.profile) : false;
   let recentSales: RecentAnonymizedSale[] = [];
 
   if (showRecentSalesToast) {
@@ -200,6 +205,7 @@ async function StoreDynamicWidgets({
       {isStaff && (
         <AdminQuickBar
           isStaff={isStaff}
+          isSeller={isSeller}
           role={ctx?.profile.role ?? null}
           staffPermissions={
             ctx?.profile.staff_permissions &&

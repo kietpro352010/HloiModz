@@ -218,7 +218,11 @@ export function LoginForm() {
       <div className="space-y-3 border-t border-[var(--border-subtle)] pt-4">
         <div className="vault-surface flex items-center justify-center gap-2 rounded-xl border border-[var(--border-subtle)] px-3 py-2 text-xs text-zinc-400">
           <ShieldCheck className="h-3.5 w-3.5 shrink-0 text-[var(--accent-text)]" aria-hidden="true" />
-          <span>Phiên đăng nhập HttpOnly · Chống tự động hóa bảo mật</span>
+          <span>
+            {process.env.NEXT_PUBLIC_TURNSTILE_SITE_KEY?.trim()
+              ? "Phiên đăng nhập HttpOnly · Xác minh Turnstile bảo mật"
+              : "Phiên đăng nhập HttpOnly · Giới hạn số lần thử tự động"}
+          </span>
         </div>
 
         <p className="text-center text-sm text-zinc-400">

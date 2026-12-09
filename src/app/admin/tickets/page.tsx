@@ -10,6 +10,7 @@ import { ErrorState } from "@/components/shared/ErrorState";
 import { PageSectionSkeleton } from "@/components/shared/PageSectionSkeleton";
 import { signDeliveredKeyLineForView } from "@/lib/admin/private-vault";
 import { getAdminPageAccessOrRedirect } from "@/lib/auth/guards";
+import { isSellerProfile } from "@/lib/auth/roles";
 import { formatAccountHandle } from "@/lib/auth/username";
 import { tryCreateClient } from "@/lib/supabase/server";
 import type { SupportTicket, SupportTicketMessage } from "@/lib/supabase/types";
@@ -57,7 +58,7 @@ async function TicketsAdminContent({
     tryCreateClient(),
     searchParamsPromise,
   ]);
-  if (!access.allowed) {
+  if (!access.allowed || isSellerProfile(access.ctx.profile)) {
     triggerForbidden();
   }
 

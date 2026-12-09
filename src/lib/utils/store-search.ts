@@ -15,5 +15,5 @@ export function buildStoreSearchOrFilter(rawQuery: string): string | null {
 
   const escaped = escapeIlikePattern(trimmed);
   const quotedPattern = `"%${escaped}%"`;
-  return `name.ilike.${quotedPattern},short_description.ilike.${quotedPattern}`;
+  return `name.ilike.${quotedPattern},slug.ilike.${quotedPattern},short_description.ilike.${quotedPattern}`;
 }

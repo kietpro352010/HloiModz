@@ -78,6 +78,10 @@ import type {
   CheckoutCartActionSuccessData,
   CouponPreviewSuccessData,
 } from "@/lib/validation/order";
+import {
+  isEmailServiceField,
+  validateServiceInputsForProduct,
+} from "@/lib/validation/service-inputs";
 
 export interface CartPageClientProps {
   initialAuthenticated: boolean;
@@ -239,6 +243,10 @@ export function CartPageClient({
     {}
   );
   const [copiedToken, setCopiedToken] = useState<string | null>(null);
+  const [touchedServiceFields, setTouchedServiceFields] = useState<
+    Record<string, boolean>
+  >({});
+  const [serviceConfirmChecked, setServiceConfirmChecked] = useState(false);
   const [celebrateTrigger, setCelebrateTrigger] = useState(0);
   const [isPending, startTransition] = useTransition();
   const syncedProductIdsRef = useRef<Set<string>>(new Set());
@@ -405,13 +413,35 @@ export function CartPageClient({
   const roundedDepositAmount = roundUpToDepositStep(shortfallAbs, 10_000, 10_000);
 
   const hasUnavailableItems = items.some((item) => item.isAvailable === false);
-  const missingRequiredService = items.some(
+  const serviceValidationByProductId = useMemo(() => {
+    const map = new Map<
+      string,
+      ReturnType<typeof validateServiceInputsForProduct>
+    >();
+    for (const item of items) {
+      if (item.isAvailable !== false && item.productMode === "service") {
+        map.set(
+          item.productId,
+          validateServiceInputsForProduct(item.serviceFields, item.serviceInputs)
+        );
+      }
+    }
+    return map;
+  }, [items]);
+
+  let firstServiceValidationError: string | null = null;
+  for (const summary of serviceValidationByProductId.values()) {
+    if (!summary.ok && summary.firstError) {
+      firstServiceValidationError = summary.firstError;
+      break;
+    }
+  }
+  const missingRequiredService = firstServiceValidationError !== null;
+  const hasActiveServiceFields = items.some(
     (item) =>
       item.isAvailable !== false &&
       item.productMode === "service" &&
-      item.serviceFields.some(
-        (f) => f.required !== false && !(item.serviceInputs[f.id] ?? "").trim()
-      )
+      item.serviceFields.length > 0
   );
 
   const applyCoupon = useCallback(
@@ -560,7 +590,15 @@ export function CartPageClient({
     if (missingRequiredService) {
       setShowValidationErrors(true);
       setErrorMsg(
-        "Vui lòng điền đầy đủ thông tin bắt buộc (*) cho các dịch vụ trong giỏ."
+        firstServiceValidationError ??
+          "Vui lòng điền đầy đủ thông tin bắt buộc (*) cho các dịch vụ trong giỏ."
+      );
+      return;
+    }
+    if (hasActiveServiceFields && !serviceConfirmChecked) {
+      setShowValidationErrors(true);
+      setErrorMsg(
+        "Vui lòng tích xác nhận lại thông tin dịch vụ ở khung thanh toán trước khi xác nhận đơn."
       );
       return;
     }
@@ -609,6 +647,9 @@ export function CartPageClient({
     items,
     hasUnavailableItems,
     missingRequiredService,
+    firstServiceValidationError,
+    hasActiveServiceFields,
+    serviceConfirmChecked,
     idempotencyKey,
     appliedCoupon,
     totalAmount,
@@ -1220,15 +1261,28 @@ export function CartPageClient({
                               field.id,
                               field.label
                             );
+                            const isEmailField =
+                              !isSensitive &&
+                              isEmailServiceField(field.id, field.label);
                             const isRevealed = Boolean(
                               revealedServiceFields[revealKey]
                             );
                             const fieldVal = item.serviceInputs[field.id] ?? "";
+                            const itemValidation =
+                              serviceValidationByProductId.get(item.productId);
+                            const validationErr =
+                              itemValidation?.fieldErrors[field.id];
+                            const validationWarn =
+                              itemValidation?.fieldWarnings[field.id];
+                            const suggestedValue =
+                              itemValidation?.suggestedValues[field.id];
                             const isFieldInvalid =
-                              showValidationErrors &&
+                              Boolean(validationErr) &&
                               item.isAvailable !== false &&
-                              field.required !== false &&
-                              !fieldVal.trim();
+                              (showValidationErrors ||
+                                Boolean(touchedServiceFields[revealKey]) ||
+                                (fieldVal.trim().length > 0 &&
+                                  Boolean(suggestedValue)));
                             return (
                               <div key={field.id}>
                                 <label
@@ -1244,14 +1298,20 @@ export function CartPageClient({
                                   <input
                                     id={fieldInputId}
                                     type={
-                                      isSensitive && !isRevealed
-                                        ? "password"
-                                        : "text"
+                                      isEmailField
+                                        ? "email"
+                                        : isSensitive && !isRevealed
+                                          ? "password"
+                                          : "text"
                                     }
                                     maxLength={500}
                                     disabled={isPending}
                                     autoComplete={
-                                      isSensitive ? "new-password" : "off"
+                                      isEmailField
+                                        ? "email"
+                                        : isSensitive
+                                          ? "new-password"
+                                          : "off"
                                     }
                                     autoCorrect="off"
                                     autoCapitalize="none"
@@ -1261,20 +1321,30 @@ export function CartPageClient({
                                       isFieldInvalid ? fieldErrorId : undefined
                                     }
                                     value={fieldVal}
-                                    onChange={(e) =>
+                                    onBlur={() =>
+                                      setTouchedServiceFields((prev) => ({
+                                        ...prev,
+                                        [revealKey]: true,
+                                      }))
+                                    }
+                                    onChange={(e) => {
+                                      setServiceConfirmChecked(false);
                                       updateCartItem(item.productId, {
                                         serviceInputs: {
                                           ...item.serviceInputs,
                                           [field.id]: e.target.value,
                                         },
-                                      })
-                                    }
+                                      });
+                                    }}
                                     placeholder={
-                                      field.placeholder || field.label
+                                      field.placeholder ||
+                                      (isEmailField
+                                        ? "tenban@gmail.com"
+                                        : field.label)
                                     }
                                     className={`w-full rounded-lg border bg-[var(--bg-primary)] py-2.5 pl-2.5 text-xs text-white placeholder:text-zinc-500 ${
                                       isFieldInvalid
-                                        ? "border-rose-500/60"
+                                        ? "border-rose-500/70 focus:border-rose-400 focus:outline-none focus:ring-1 focus:ring-rose-500/30"
                                         : "border-white/10"
                                     } ${isSensitive ? "pr-11" : "pr-2.5"}`}
                                   />
@@ -1309,12 +1379,33 @@ export function CartPageClient({
                                     </button>
                                   )}
                                 </div>
-                                {isFieldInvalid && (
-                                  <p
-                                    id={fieldErrorId}
-                                    className="mt-1 text-[11px] text-rose-300"
-                                  >
-                                    Vui lòng nhập {field.label.toLowerCase()}.
+                                {isFieldInvalid && validationErr && (
+                                  <div id={fieldErrorId} className="mt-1 space-y-1">
+                                    <p role="alert" className="text-[11px] text-rose-300">
+                                      {validationErr}
+                                    </p>
+                                    {suggestedValue && (
+                                      <button
+                                        type="button"
+                                        onClick={() => {
+                                          setServiceConfirmChecked(false);
+                                          updateCartItem(item.productId, {
+                                            serviceInputs: {
+                                              ...item.serviceInputs,
+                                              [field.id]: suggestedValue,
+                                            },
+                                          });
+                                        }}
+                                        className="inline-flex min-h-8 items-center rounded-md border border-emerald-500/40 bg-emerald-500/15 px-2.5 py-1 text-[11px] font-semibold text-emerald-200 hover:bg-emerald-500/25"
+                                      >
+                                        Sửa nhanh thành {suggestedValue}
+                                      </button>
+                                    )}
+                                  </div>
+                                )}
+                                {!isFieldInvalid && validationWarn && (
+                                  <p className="mt-1 text-[11px] text-amber-300">
+                                    {validationWarn}
                                   </p>
                                 )}
                               </div>
@@ -1576,7 +1667,8 @@ export function CartPageClient({
                       intentPausedReason={
                         hasUnavailableItems
                           ? "Vui lòng xóa sản phẩm hết hàng / ngừng bán khỏi giỏ trước khi quét QR."
-                          : "Vui lòng điền đủ thông tin dịch vụ bắt buộc (*) trong giỏ để khóa vào mã QR."
+                          : firstServiceValidationError ||
+                            "Vui lòng điền đủ thông tin dịch vụ bắt buộc (*) trong giỏ để khóa vào mã QR."
                       }
                       onWalletBalanceSync={(newBalance, paidAmount) => {
                         setLiveBalance(newBalance);
@@ -1642,6 +1734,34 @@ export function CartPageClient({
                   )
                 )}
               </AutoHeight>
+
+              {hasActiveServiceFields && !missingRequiredService && liveAuth && (
+                <label
+                  className={`flex cursor-pointer items-start gap-2.5 rounded-xl border p-3 text-xs leading-relaxed transition ${
+                    showValidationErrors && !serviceConfirmChecked
+                      ? "border-rose-500/70 bg-rose-500/10 text-rose-100"
+                      : serviceConfirmChecked
+                        ? "border-emerald-500/40 bg-emerald-500/10 text-emerald-100"
+                        : "border-white/15 bg-[var(--bg-primary)] text-zinc-200"
+                  }`}
+                >
+                  <input
+                    type="checkbox"
+                    checked={serviceConfirmChecked}
+                    disabled={isPending}
+                    onChange={(e) => {
+                      setServiceConfirmChecked(e.target.checked);
+                      if (e.target.checked) setErrorMsg(null);
+                    }}
+                    className="mt-0.5 h-4 w-4 shrink-0 rounded border-white/25 accent-[var(--accent-primary)]"
+                  />
+                  <span>
+                    Tôi đã kiểm tra kỹ{" "}
+                    <strong className="text-white">Email / thông tin dịch vụ</strong>{" "}
+                    đã nhập ở giỏ hàng và xác nhận chính xác để nhận hàng.
+                  </span>
+                </label>
+              )}
 
               {errorMsg && (
                 <div

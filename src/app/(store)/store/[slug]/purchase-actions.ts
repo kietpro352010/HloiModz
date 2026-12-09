@@ -8,6 +8,7 @@ import { isBankWebhookConfigured } from "@/lib/payments/bank-webhook";
 import { getSiteSettings } from "@/lib/settings/site-settings";
 import { tryCreateClient } from "@/lib/supabase/server";
 import type { Json } from "@/lib/supabase/types";
+import { parseServiceFields } from "@/lib/utils/credential-format";
 import { mapRpcErrorToVietnamese } from "@/lib/utils/errors";
 import { checkRateLimit, getClientIp } from "@/lib/utils/rate-limit";
 import {
@@ -19,6 +20,7 @@ import {
   type PurchaseActionResult,
   type PurchaseProductInput,
 } from "@/lib/validation/order";
+import { validateServiceInputsForProduct } from "@/lib/validation/service-inputs";
 import type { BankInfoSettings } from "@/lib/validation/settings";
 
 const purchaseProductWithPriceLockSchema = purchaseProductSchema.extend({
@@ -178,6 +180,32 @@ export async function purchaseProductAction(
     rpcArgs.p_expected_total_amount = parsed.data.expectedTotalAmount;
   }
 
+  if (typeof supabase.from === "function") {
+    const { data: prodMeta } = await supabase
+      .from("products_public")
+      .select("id, product_mode, service_fields")
+      .eq("id", parsed.data.productId)
+      .maybeSingle();
+
+    if (prodMeta?.product_mode === "service") {
+      const fields = parseServiceFields(prodMeta.service_fields);
+      if (fields.length > 0) {
+        const validation = validateServiceInputsForProduct(
+          fields,
+          parsed.data.serviceInputs
+        );
+        if (!validation.ok) {
+          return {
+            ok: false,
+            error:
+              validation.firstError ??
+              "Vui lòng kiểm tra lại thông tin dịch vụ bắt buộc.",
+          };
+        }
+      }
+    }
+  }
+
   const { data, error } = await supabase.rpc("purchase_product", rpcArgs);
 
   if (error) {
@@ -211,6 +239,7 @@ export async function purchaseProductAction(
       ],
     },
     productIds: [parsed.data.productId],
+    orderIds: [parsedRpc.data.order_id],
     productSlugs: input.productSlug ? [input.productSlug] : [],
   });
 

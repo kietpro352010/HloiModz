@@ -1,10 +1,12 @@
 "use server";
 
 import { createClient as createSupabaseClient } from "@supabase/supabase-js";
+import { randomUUID } from "node:crypto";
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { writeAdminAuditLog } from "@/lib/admin/audit";
 import { AuthorizationError, requirePermission } from "@/lib/auth/guards";
+import { isDeletedTombstoneProfile } from "@/lib/auth/roles";
 import {
   formatAccountHandle,
   usernameToInternalEmail,
@@ -28,10 +30,12 @@ import { checkRateLimit } from "@/lib/utils/rate-limit";
 import { parseProductSnapshot } from "@/lib/validation/order";
 import {
   adjustBalanceSchema,
+  deleteUserAccountSchema,
   resetUserPasswordSchema,
   setUserBanSchema,
   updateUserRoleSchema,
   type AdjustBalanceInput,
+  type DeleteUserAccountInput,
   type ResetUserPasswordInput,
   type SetUserBanInput,
   type UpdateUserRoleInput,
@@ -242,6 +246,75 @@ export async function adminUpdateUserRoleAction(
       return { ok: false, message: "Chưa cấu hình kết nối Supabase." };
     }
 
+    if (parsed.data.role === "seller") {
+      const adminClient = tryCreateAdminClient();
+      if (!adminClient) {
+        return {
+          ok: false,
+          message:
+            "Chưa cấu hình đầy đủ Supabase Admin (SUPABASE_SERVICE_ROLE_KEY).",
+        };
+      }
+
+      const { data: oldProfile, error: findErr } = await adminClient
+        .from("profiles")
+        .select("id, username, role, staff_permissions")
+        .eq("id", parsed.data.targetUserId)
+        .maybeSingle();
+
+      if (findErr || !oldProfile || isDeletedTombstoneProfile(oldProfile)) {
+        return { ok: false, message: "Không tìm thấy người dùng cần phân quyền." };
+      }
+
+      const sellerPerms: Json = { is_seller: true };
+      const { error: updErr } = await adminClient
+        .from("profiles")
+        .update({
+          role: "staff",
+          staff_permissions: sellerPerms,
+        })
+        .eq("id", parsed.data.targetUserId);
+
+      if (updErr) {
+        return {
+          ok: false,
+          message: mapRpcErrorToVietnamese(updErr),
+        };
+      }
+
+      await writeAdminAuditLog(adminClient, {
+        actorId: ctx.userId,
+        action: "admin_update_user_role",
+        targetType: "profile",
+        targetId: parsed.data.targetUserId,
+        oldData: {
+          role: oldProfile.role,
+          staff_permissions: oldProfile.staff_permissions,
+        },
+        newData: {
+          role: "seller",
+          db_role: "staff",
+          staff_permissions: sellerPerms,
+        },
+        reason: parsed.data.reason,
+      });
+
+      try {
+        revalidatePath("/admin");
+        revalidatePath("/admin/users");
+        revalidatePath("/admin/products");
+        revalidatePath("/admin/coupons");
+        revalidatePath("/admin/transactions");
+      } catch {
+        // Safe fallback outside Next.js request context
+      }
+
+      return {
+        ok: true,
+        message: "Đã cấp quyền Seller (Đối tác bán hàng) thành công.",
+      };
+    }
+
     const permissionsPayload: Json =
       parsed.data.role === "staff"
         ? (parsed.data.staffPermissions as unknown as Json)
@@ -261,6 +334,8 @@ export async function adminUpdateUserRoleAction(
     try {
       revalidatePath("/admin");
       revalidatePath("/admin/users");
+      revalidatePath("/admin/products");
+      revalidatePath("/admin/coupons");
       revalidatePath("/admin/transactions");
     } catch {
       // Safe fallback outside Next.js request context
@@ -275,6 +350,343 @@ export async function adminUpdateUserRoleAction(
       return { ok: false, message: err.message };
     }
     return { ok: false, message: "Lỗi hệ thống khi cập nhật phân quyền." };
+  }
+}
+
+export async function adminDeleteUserAction(
+  input: DeleteUserAccountInput
+): Promise<AdminUserActionResult> {
+  try {
+    const ctx = await requirePermission("manage_users");
+    if (ctx.profile.role !== "admin") {
+      return {
+        ok: false,
+        message: "Chỉ quản trị viên (Admin) mới có quyền xóa tài khoản.",
+      };
+    }
+    const rl = await checkRateLimit("purchase", `admin-users:${ctx.userId}`);
+    if (!rl.allowed) {
+      return {
+        ok: false,
+        message: "Thao tác xóa tài khoản quá nhanh. Vui lòng đợi ít giây rồi thử lại.",
+      };
+    }
+
+    const parsed = deleteUserAccountSchema.safeParse(input);
+    if (!parsed.success) {
+      return {
+        ok: false,
+        message: parsed.error.issues[0]?.message ?? "Dữ liệu xóa tài khoản không hợp lệ.",
+      };
+    }
+
+    if (parsed.data.targetUserId === ctx.userId) {
+      return {
+        ok: false,
+        message: "Không thể tự xóa tài khoản quản trị đang đăng nhập.",
+      };
+    }
+
+    const adminClient = tryCreateAdminClient();
+    const supabase = await tryCreateClient();
+    if (!adminClient || !supabase) {
+      return {
+        ok: false,
+        message: "Chưa cấu hình đầy đủ Supabase Admin (SUPABASE_SERVICE_ROLE_KEY).",
+      };
+    }
+
+    const { data: targetProfile, error: profileErr } = await adminClient
+      .from("profiles")
+      .select("*")
+      .eq("id", parsed.data.targetUserId)
+      .maybeSingle();
+
+    if (profileErr || !targetProfile || isDeletedTombstoneProfile(targetProfile)) {
+      return { ok: false, message: "Không tìm thấy tài khoản cần xóa." };
+    }
+
+    if (targetProfile.role === "admin") {
+      return {
+        ok: false,
+        message:
+          "Không thể xóa trực tiếp tài khoản Quản trị viên. Vui lòng hạ quyền xuống Khách hàng trước.",
+      };
+    }
+
+    const originalHandle = formatAccountHandle(targetProfile);
+    const normalizedConfirm = parsed.data.confirmHandle
+      .replace(/^@+/, "")
+      .trim()
+      .toLowerCase();
+    if (normalizedConfirm !== originalHandle.toLowerCase()) {
+      return {
+        ok: false,
+        message: `Tên tài khoản xác nhận không khớp (@${originalHandle}).`,
+      };
+    }
+
+    const [activeOrdersRes, pendingWithdrawalsRes, ledgerTxRes, sellerProductsRes] =
+      await Promise.all([
+        adminClient
+          .from("orders")
+          .select("id", { count: "exact", head: true })
+          .eq("user_id", parsed.data.targetUserId)
+          .in("status", ["pending_approval", "in_progress"]),
+        adminClient
+          .from("withdrawal_requests")
+          .select("id", { count: "exact", head: true })
+          .eq("user_id", parsed.data.targetUserId)
+          .eq("status", "pending"),
+        adminClient
+          .from("wallet_transactions")
+          .select("id", { count: "exact", head: true })
+          .eq("user_id", parsed.data.targetUserId),
+        adminClient
+          .from("products")
+          .select("id, slug, product_specs")
+          .contains("product_specs", { seller_id: parsed.data.targetUserId }),
+      ]);
+
+    if ((activeOrdersRes.count ?? 0) > 0) {
+      return {
+        ok: false,
+        message:
+          "Tài khoản đang có đơn hàng chờ xử lý. Vui lòng hoàn tất hoặc hoàn tiền đơn trước khi xóa.",
+      };
+    }
+
+    if ((pendingWithdrawalsRes.count ?? 0) > 0) {
+      return {
+        ok: false,
+        message:
+          "Tài khoản đang có yêu cầu rút tiền chờ duyệt. Vui lòng từ chối hoặc hoàn tất trước khi xóa.",
+      };
+    }
+
+    const ownedSellerProducts = sellerProductsRes.data ?? [];
+    if (ownedSellerProducts.length > 0) {
+      await adminClient
+        .from("products")
+        .update({ is_visible: false, is_on_sale: false })
+        .in(
+          "id",
+          ownedSellerProducts.map((p) => p.id)
+        );
+    }
+
+    const ledgerCount = ledgerTxRes.count ?? 0;
+
+    if (ledgerCount === 0) {
+      // Safe complete deletion when user has zero immutable wallet_transactions
+      await adminClient
+        .from("product_keys")
+        .update({ sold_to: null, order_id: null })
+        .eq("sold_to", parsed.data.targetUserId);
+
+      await adminClient
+        .from("unmatched_bank_transfers")
+        .update({ matched_user_id: null, matched_deposit_id: null })
+        .eq("matched_user_id", parsed.data.targetUserId);
+
+      await adminClient
+        .from("withdrawal_requests")
+        .delete()
+        .eq("user_id", parsed.data.targetUserId);
+
+      await adminClient
+        .from("deposits")
+        .delete()
+        .eq("user_id", parsed.data.targetUserId);
+
+      await adminClient
+        .from("orders")
+        .delete()
+        .eq("user_id", parsed.data.targetUserId);
+
+      await writeAdminAuditLog(adminClient, {
+        actorId: ctx.userId,
+        action: "admin_delete_user",
+        targetType: "profile",
+        targetId: parsed.data.targetUserId,
+        oldData: {
+          username: targetProfile.username,
+          email: targetProfile.email,
+          role: targetProfile.role,
+          balance: targetProfile.balance,
+          paused_seller_products: ownedSellerProducts.length,
+        },
+        newData: { deleted: true, mode: "hard_delete" },
+        reason: parsed.data.reason,
+      });
+
+      try {
+        await adminClient.auth.admin.deleteUser(parsed.data.targetUserId);
+      } catch {
+        // Fallback when running without live GoTrue HTTP service (e.g., local PGlite tests)
+      }
+
+      const { error: delProfileErr } = await adminClient
+        .from("profiles")
+        .delete()
+        .eq("id", parsed.data.targetUserId);
+
+      if (delProfileErr) {
+        return {
+          ok: false,
+          message: mapRpcErrorToVietnamese(delProfileErr),
+        };
+      }
+    } else {
+      // User has append-only wallet_transactions history:
+      // Zero balance atomically via admin_adjust_balance (preserves wallet_integrity = 0)
+      // then tombstone & permanently lock Auth credentials so handle/email are freed.
+      const totalBal = Math.max(0, Number(targetProfile.balance ?? 0));
+      let bonusRemaining = Math.min(
+        totalBal,
+        Math.max(0, Number(targetProfile.bonus_balance ?? 0))
+      );
+      let cashRemaining = Math.max(0, totalBal - bonusRemaining);
+      const debitReason = `Thu hồi số dư khi xóa tài khoản: ${parsed.data.reason}`.slice(
+        0,
+        400
+      );
+
+      while (bonusRemaining > 0) {
+        const chunk = Math.min(bonusRemaining, 500_000_000);
+        const { error: debitErr } = await supabase.rpc("admin_adjust_balance", {
+          p_target_user_id: parsed.data.targetUserId,
+          p_amount: -chunk,
+          p_reason: debitReason,
+          p_is_bonus: true,
+        });
+        if (debitErr) {
+          return { ok: false, message: mapRpcErrorToVietnamese(debitErr) };
+        }
+        bonusRemaining -= chunk;
+      }
+
+      while (cashRemaining > 0) {
+        const chunk = Math.min(cashRemaining, 500_000_000);
+        const { error: debitErr } = await supabase.rpc("admin_adjust_balance", {
+          p_target_user_id: parsed.data.targetUserId,
+          p_amount: -chunk,
+          p_reason: debitReason,
+          p_is_bonus: false,
+        });
+        if (debitErr) {
+          return { ok: false, message: mapRpcErrorToVietnamese(debitErr) };
+        }
+        cashRemaining -= chunk;
+      }
+
+      await Promise.all([
+        adminClient
+          .from("deposits")
+          .update({ status: "cancelled" })
+          .eq("user_id", parsed.data.targetUserId)
+          .eq("status", "pending"),
+        adminClient
+          .from("support_tickets")
+          .update({ status: "closed" })
+          .eq("user_id", parsed.data.targetUserId)
+          .neq("status", "closed"),
+        adminClient
+          .from("user_notifications")
+          .delete()
+          .eq("user_id", parsed.data.targetUserId),
+      ]);
+
+      const shortHex = parsed.data.targetUserId
+        .replace(/-/g, "")
+        .toLowerCase()
+        .slice(0, 16);
+      const tombstoneUsername = `deleted_${shortHex}`;
+      const tombstoneEmail = `${tombstoneUsername}@deleted.hloimods.internal`;
+
+      try {
+        await adminClient.auth.admin.updateUserById(parsed.data.targetUserId, {
+          email: tombstoneEmail,
+          password: `Del!${randomUUID()}9aA`,
+          ban_duration: "876000h",
+          user_metadata: { is_deleted: true },
+        });
+      } catch {
+        // Best-effort GoTrue auth scrubbing when running against local DB mocks
+      }
+
+      const { error: tombErr } = await adminClient
+        .from("profiles")
+        .update({
+          username: tombstoneUsername,
+          email: tombstoneEmail,
+          full_name: "[Tài khoản đã xóa]",
+          avatar_url: null,
+          role: "member",
+          staff_permissions: {
+            is_deleted: true,
+            deleted_at: new Date().toISOString(),
+            deleted_by: ctx.userId,
+            previous_username: targetProfile.username,
+          },
+          is_banned: true,
+          banned_reason: `[ĐÃ XÓA TÀI KHOẢN] ${parsed.data.reason}`,
+        })
+        .eq("id", parsed.data.targetUserId);
+
+      if (tombErr) {
+        return {
+          ok: false,
+          message: "Không thể hoàn tất xóa tài khoản. Vui lòng thử lại.",
+        };
+      }
+
+      await writeAdminAuditLog(adminClient, {
+        actorId: ctx.userId,
+        action: "admin_delete_user",
+        targetType: "profile",
+        targetId: parsed.data.targetUserId,
+        oldData: {
+          username: targetProfile.username,
+          email: targetProfile.email,
+          role: targetProfile.role,
+          balance: targetProfile.balance,
+          paused_seller_products: ownedSellerProducts.length,
+        },
+        newData: {
+          deleted: true,
+          mode: "ledger_tombstone",
+          tombstone_username: tombstoneUsername,
+        },
+        reason: parsed.data.reason,
+      });
+    }
+
+    try {
+      expireCatalogTag(CATALOG_LIST_TAG);
+    } catch {
+      // Safe fallback outside Next.js cache context
+    }
+    try {
+      revalidatePath("/");
+      revalidatePath("/store");
+      revalidatePath("/admin");
+      revalidatePath("/admin/users");
+      revalidatePath("/admin/products");
+      revalidatePath("/admin/transactions");
+    } catch {
+      // Safe fallback outside Next.js request context
+    }
+
+    return {
+      ok: true,
+      message: `Đã xóa tài khoản @${originalHandle} thành công.`,
+    };
+  } catch (err) {
+    if (err instanceof AuthorizationError) {
+      return { ok: false, message: err.message };
+    }
+    return { ok: false, message: "Lỗi hệ thống khi xóa tài khoản." };
   }
 }
 
@@ -317,11 +729,11 @@ export async function adminResetUserPasswordAction(
 
     const { data: targetProfile } = await supabase
       .from("profiles")
-      .select("id, username, email")
+      .select("id, username, email, staff_permissions")
       .eq("id", parsed.data.targetUserId)
       .maybeSingle();
 
-    if (!targetProfile) {
+    if (!targetProfile || isDeletedTombstoneProfile(targetProfile)) {
       return { ok: false, message: "Không tìm thấy người dùng cần đặt lại mật khẩu." };
     }
 

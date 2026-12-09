@@ -19,8 +19,11 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useMemo, useState } from "react";
 
+import { isSellerProfile } from "@/lib/auth/roles";
+
 export interface AdminQuickBarProps {
   isStaff: boolean;
+  isSeller?: boolean;
   role?: string | null;
   staffPermissions?: Record<string, boolean> | null;
 }
@@ -31,6 +34,29 @@ interface AdminShortcutItem {
   icon: LucideIcon;
   requiredAnyPermissions?: readonly string[];
 }
+
+const SELLER_SHORTCUTS: readonly AdminShortcutItem[] = [
+  {
+    href: "/seller",
+    label: "Tổng quan",
+    icon: LayoutDashboard,
+  },
+  {
+    href: "/seller/orders",
+    label: "Đơn hàng",
+    icon: ShoppingBag,
+  },
+  {
+    href: "/seller/products",
+    label: "Sản phẩm & Kho Key",
+    icon: Package,
+  },
+  {
+    href: "/seller/coupons",
+    label: "Mã giảm giá",
+    icon: TicketPercent,
+  },
+];
 
 const ADMIN_SHORTCUTS: readonly AdminShortcutItem[] = [
   {
@@ -90,6 +116,7 @@ const ADMIN_SHORTCUTS: readonly AdminShortcutItem[] = [
 
 export function AdminQuickBar({
   isStaff,
+  isSeller,
   role = null,
   staffPermissions = null,
 }: AdminQuickBarProps) {
@@ -97,7 +124,14 @@ export function AdminQuickBar({
   const [mobileExpanded, setMobileExpanded] = useState(false);
   const [desktopCollapsed, setDesktopCollapsed] = useState(true);
 
+  const effectiveIsSeller =
+    Boolean(isSeller) ||
+    isSellerProfile({ role, staff_permissions: staffPermissions });
+
   const visibleShortcuts = useMemo(() => {
+    if (effectiveIsSeller) {
+      return SELLER_SHORTCUTS;
+    }
     if (role === "admin" || (role === null && !staffPermissions)) {
       return ADMIN_SHORTCUTS;
     }
@@ -111,7 +145,7 @@ export function AdminQuickBar({
       }
       return item.requiredAnyPermissions.some((key) => perms[key] === true);
     });
-  }, [role, staffPermissions]);
+  }, [effectiveIsSeller, role, staffPermissions]);
 
   if (!isStaff) {
     return null;
@@ -150,11 +184,11 @@ export function AdminQuickBar({
 
       <div className="inline-flex max-w-[calc(100vw-9.5rem)] flex-wrap items-center gap-1.5 rounded-2xl border border-white/[0.12] bg-[var(--bg-secondary)]/95 p-1 shadow-xl shadow-black/60">
         <Link
-          href="/admin"
+          href={effectiveIsSeller ? "/seller" : "/admin"}
           className="inline-flex h-7 items-center gap-1.5 rounded-full bg-[var(--accent-primary)]/15 px-2.5 text-[11px] font-semibold text-[var(--accent-text)] transition hover:bg-[var(--accent-primary)]/25"
         >
           <ShieldCheck className="h-3.5 w-3.5 text-[var(--accent-primary)]" aria-hidden="true" />
-          <span>Quản trị</span>
+          <span>{effectiveIsSeller ? "Kênh Seller" : "Quản trị"}</span>
         </Link>
 
         {/* Desktop shortcuts (collapsible) */}

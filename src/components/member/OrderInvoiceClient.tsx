@@ -15,6 +15,7 @@ import {
   KeyRound,
   LifeBuoy,
   Loader2,
+  Pencil,
   Printer,
   RefreshCw,
   RotateCcw,
@@ -26,8 +27,10 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useRef, useState, useTransition } from "react";
 import {
+  ORDER_SERVICE_INPUT_EDIT_WINDOW_MS,
   cancelOverdueServiceOrderAction,
   resetOrderKeyHwidAction,
+  updatePendingOrderServiceInputsAction,
 } from "@/app/(member)/orders/[code]/actions";
 import { submitReviewAction } from "@/app/(store)/store/[slug]/actions";
 import { DeliveryImageLightbox } from "@/components/member/DeliveryImageLightbox";
@@ -51,6 +54,10 @@ import {
   ORDER_STATUS_LABELS,
   parseProductSnapshot,
 } from "@/lib/validation/order";
+import {
+  isEmailServiceField,
+  validateServiceFieldValue,
+} from "@/lib/validation/service-inputs";
 
 export interface OrderInvoiceClientProps {
   order: Order;
@@ -189,6 +196,17 @@ export function OrderInvoiceClient({
   const [reviewComment, setReviewComment] = useState("");
   const [reviewError, setReviewError] = useState<string | null>(null);
   const [reviewSuccess, setReviewSuccess] = useState<string | null>(null);
+  const [isEditingServiceInputs, setIsEditingServiceInputs] = useState(false);
+  const [draftServiceInputs, setDraftServiceInputs] = useState<
+    Record<string, string>
+  >({});
+  const [isSavingServiceInputs, startSaveServiceInputsTransition] =
+    useTransition();
+  const [serviceEditFeedback, setServiceEditFeedback] = useState<{
+    ok: boolean;
+    text: string;
+    suggested?: { key: string; value: string };
+  } | null>(null);
   const copyTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   const snapshot = parseProductSnapshot(order.product_snapshot);
@@ -252,6 +270,92 @@ export function OrderInvoiceClient({
       }
     };
   }, []);
+
+  // Auto-poll pending/in-progress order status every 20s while tab is visible (max 15m)
+  useEffect(() => {
+    if (!isDeferredOrder) return;
+    let pollCount = 0;
+    const intervalId = window.setInterval(() => {
+      if (document.visibilityState !== "visible") return;
+      pollCount += 1;
+      if (pollCount > 45) {
+        window.clearInterval(intervalId);
+        return;
+      }
+      router.refresh();
+    }, 20_000);
+    return () => {
+      window.clearInterval(intervalId);
+    };
+  }, [isDeferredOrder, router]);
+
+  const effectiveNowMs =
+    clientNowMs ?? (typeof serverNowMs === "number" ? serverNowMs : 0);
+  const orderCreatedMs = Date.parse(order.created_at);
+  const editWindowRemainingMs =
+    effectiveNowMs > 0 && Number.isFinite(orderCreatedMs)
+      ? Math.max(
+          0,
+          orderCreatedMs + ORDER_SERVICE_INPUT_EDIT_WINDOW_MS - effectiveNowMs
+        )
+      : 0;
+  const editWindowRemainingMins = Math.max(
+    1,
+    Math.ceil(editWindowRemainingMs / 60_000)
+  );
+  const canEditServiceInputs =
+    isPendingApproval &&
+    serviceInputEntries.length > 0 &&
+    editWindowRemainingMs > 0;
+
+  const openEditServiceInputs = () => {
+    setDraftServiceInputs({ ...serviceInputs });
+    setServiceEditFeedback(null);
+    setIsEditingServiceInputs(true);
+  };
+
+  const handleSaveServiceInputs = (e: React.FormEvent<HTMLFormElement>) => {
+    e.preventDefault();
+    setServiceEditFeedback(null);
+
+    for (const [label] of serviceInputEntries) {
+      const val = draftServiceInputs[label] ?? "";
+      const check = validateServiceFieldValue(
+        { id: label, label, required: true },
+        val
+      );
+      if (!check.valid) {
+        setServiceEditFeedback({
+          ok: false,
+          text: check.error ?? "Thông tin không hợp lệ.",
+          ...(check.suggestedValue
+            ? { suggested: { key: label, value: check.suggestedValue } }
+            : {}),
+        });
+        return;
+      }
+    }
+
+    startSaveServiceInputsTransition(async () => {
+      const res = await updatePendingOrderServiceInputsAction({
+        orderId: order.id,
+        serviceInputs: draftServiceInputs,
+      });
+      setServiceEditFeedback({
+        ok: res.ok,
+        text: res.message,
+      });
+      if (res.ok) {
+        setIsEditingServiceInputs(false);
+        dispatchToast({
+          title: "Đã cập nhật thông tin đơn hàng",
+          description: res.message,
+          tone: "success",
+        });
+        router.refresh();
+      }
+    });
+  };
 
   const handleOverdueChange = useCallback((overdue: boolean) => {
     setIsSlaOverdue(overdue);
@@ -871,53 +975,168 @@ export function OrderInvoiceClient({
         </section>
 
         {serviceInputEntries.length > 0 && (
-          <section className="space-y-2 rounded-xl border border-cyan-500/30 bg-cyan-500/5 p-4 text-xs print:border-slate-300 print:bg-white">
-            <p className="inline-flex items-center gap-1.5 font-bold text-cyan-200 print:text-slate-900">
-              <Wrench className="h-3.5 w-3.5 text-cyan-400" aria-hidden="true" />
-              <span>Thông tin yêu cầu dịch vụ đã cung cấp</span>
-            </p>
-            <dl className="grid gap-2 sm:grid-cols-2">
-              {serviceInputEntries.map(([label, value], sIdx) => {
-                const isSensitive = isSensitiveServiceField(label, label);
-                const svcKey = `svc-${sIdx}`;
-                const isSvcRevealed =
-                  !maskKeys || revealedServiceFields.has(svcKey);
-                const displayValue =
-                  isSensitive && !isSvcRevealed ? "••••••••" : value;
-                return (
-                  <div
-                    key={`${label}-${sIdx}`}
-                    className="flex items-center justify-between gap-2 rounded-lg border border-white/10 bg-[var(--bg-primary)] px-3 py-2 print:border-slate-300 print:bg-white"
-                  >
-                    <div className="min-w-0 flex-1">
-                      <dt className="text-[11px] text-zinc-400 print:text-slate-600">
-                        {label}
-                      </dt>
-                      <dd className="mt-0.5 break-all font-mono font-semibold text-white print:text-slate-950">
-                        {displayValue}
-                      </dd>
-                    </div>
-                    {isSensitive && (
+          <section className="space-y-2.5 rounded-xl border border-cyan-500/30 bg-cyan-500/5 p-4 text-xs print:border-slate-300 print:bg-white">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <p className="inline-flex items-center gap-1.5 font-bold text-cyan-200 print:text-slate-900">
+                <Wrench className="h-3.5 w-3.5 text-cyan-400" aria-hidden="true" />
+                <span>Thông tin yêu cầu dịch vụ đã cung cấp</span>
+              </p>
+              {canEditServiceInputs && !isEditingServiceInputs && (
+                <button
+                  type="button"
+                  onClick={openEditServiceInputs}
+                  className="inline-flex min-h-9 items-center gap-1.5 rounded-lg border border-cyan-400/40 bg-cyan-500/15 px-3 py-1.5 text-xs font-semibold text-cyan-100 transition hover:bg-cyan-500/25 print:hidden"
+                >
+                  <Pencil className="h-3.5 w-3.5" aria-hidden="true" />
+                  <span>Sửa thông tin (còn {editWindowRemainingMins} phút)</span>
+                </button>
+              )}
+            </div>
+
+            {serviceEditFeedback && !isEditingServiceInputs && (
+              <p
+                role={serviceEditFeedback.ok ? "status" : "alert"}
+                className={`rounded-lg border px-3 py-2 text-xs ${
+                  serviceEditFeedback.ok
+                    ? "border-emerald-500/35 bg-emerald-500/10 text-emerald-200"
+                    : "border-rose-500/35 bg-rose-500/10 text-rose-200"
+                }`}
+              >
+                {serviceEditFeedback.text}
+              </p>
+            )}
+
+            {isEditingServiceInputs ? (
+              <form
+                onSubmit={handleSaveServiceInputs}
+                className="space-y-3 rounded-xl border border-white/10 bg-[var(--bg-primary)] p-3.5 print:hidden"
+              >
+                <div className="grid gap-3 sm:grid-cols-2">
+                  {serviceInputEntries.map(([label]) => {
+                    const isSensitive = isSensitiveServiceField(label, label);
+                    const isEmail =
+                      !isSensitive && isEmailServiceField(label, label);
+                    return (
+                      <div key={label} className="space-y-1">
+                        <label
+                          htmlFor={`edit-svc-${label}`}
+                          className="block text-xs font-medium text-zinc-200"
+                        >
+                          {label}
+                        </label>
+                        <input
+                          id={`edit-svc-${label}`}
+                          type={
+                            isEmail ? "email" : isSensitive ? "password" : "text"
+                          }
+                          required
+                          maxLength={500}
+                          disabled={isSavingServiceInputs}
+                          value={draftServiceInputs[label] ?? ""}
+                          onChange={(e) => {
+                            const val = e.target.value;
+                            setDraftServiceInputs((prev) => ({
+                              ...prev,
+                              [label]: val,
+                            }));
+                            setServiceEditFeedback(null);
+                          }}
+                          className="w-full rounded-lg border border-white/15 bg-[var(--bg-secondary)] px-3 py-2 text-xs text-white focus:border-cyan-400 focus:outline-none"
+                        />
+                      </div>
+                    );
+                  })}
+                </div>
+
+                {serviceEditFeedback && !serviceEditFeedback.ok && (
+                  <div role="alert" className="space-y-1 text-xs text-rose-300">
+                    <p>{serviceEditFeedback.text}</p>
+                    {serviceEditFeedback.suggested && (
                       <button
                         type="button"
-                        onClick={() => toggleServiceFieldSecret(svcKey)}
-                        aria-label={
-                          isSvcRevealed ? `Ẩn ${label}` : `Hiện ${label}`
-                        }
-                        aria-pressed={isSvcRevealed}
-                        className="inline-flex min-h-9 min-w-9 shrink-0 items-center justify-center rounded-lg border border-white/10 bg-[var(--bg-secondary)] text-zinc-300 transition hover:border-white/25 hover:text-white print:hidden"
+                        onClick={() => {
+                          const sug = serviceEditFeedback.suggested!;
+                          setDraftServiceInputs((prev) => ({
+                            ...prev,
+                            [sug.key]: sug.value,
+                          }));
+                          setServiceEditFeedback(null);
+                        }}
+                        className="inline-flex min-h-8 items-center rounded-md border border-emerald-500/40 bg-emerald-500/15 px-2.5 py-1 text-xs font-semibold text-emerald-200"
                       >
-                        {isSvcRevealed ? (
-                          <EyeOff className="h-3.5 w-3.5" aria-hidden="true" />
-                        ) : (
-                          <Eye className="h-3.5 w-3.5" aria-hidden="true" />
-                        )}
+                        Sửa nhanh thành {serviceEditFeedback.suggested.value}
                       </button>
                     )}
                   </div>
-                );
-              })}
-            </dl>
+                )}
+
+                <div className="flex flex-wrap items-center justify-end gap-2">
+                  <button
+                    type="button"
+                    disabled={isSavingServiceInputs}
+                    onClick={() => {
+                      setIsEditingServiceInputs(false);
+                      setServiceEditFeedback(null);
+                    }}
+                    className="min-h-9 rounded-lg border border-white/10 px-3 py-1.5 text-xs text-zinc-300 hover:border-white/25"
+                  >
+                    Hủy
+                  </button>
+                  <button
+                    type="submit"
+                    disabled={isSavingServiceInputs}
+                    className="inline-flex min-h-9 items-center gap-1.5 rounded-lg bg-cyan-500 px-3.5 py-1.5 text-xs font-bold text-zinc-950 hover:bg-cyan-400 disabled:opacity-50"
+                  >
+                    {isSavingServiceInputs
+                      ? "Đang lưu..."
+                      : "Lưu thông tin mới"}
+                  </button>
+                </div>
+              </form>
+            ) : (
+              <dl className="grid gap-2 sm:grid-cols-2">
+                {serviceInputEntries.map(([label, value], sIdx) => {
+                  const isSensitive = isSensitiveServiceField(label, label);
+                  const svcKey = `svc-${sIdx}`;
+                  const isSvcRevealed =
+                    !maskKeys || revealedServiceFields.has(svcKey);
+                  const displayValue =
+                    isSensitive && !isSvcRevealed ? "••••••••" : value;
+                  return (
+                    <div
+                      key={`${label}-${sIdx}`}
+                      className="flex items-center justify-between gap-2 rounded-lg border border-white/10 bg-[var(--bg-primary)] px-3 py-2 print:border-slate-300 print:bg-white"
+                    >
+                      <div className="min-w-0 flex-1">
+                        <dt className="text-xs text-zinc-400 print:text-slate-600">
+                          {label}
+                        </dt>
+                        <dd className="mt-0.5 break-all font-mono text-[13px] font-semibold text-white print:text-slate-950">
+                          {displayValue}
+                        </dd>
+                      </div>
+                      {isSensitive && (
+                        <button
+                          type="button"
+                          onClick={() => toggleServiceFieldSecret(svcKey)}
+                          aria-label={
+                            isSvcRevealed ? `Ẩn ${label}` : `Hiện ${label}`
+                          }
+                          aria-pressed={isSvcRevealed}
+                          className="inline-flex min-h-11 min-w-11 shrink-0 items-center justify-center rounded-lg border border-white/10 bg-[var(--bg-secondary)] text-zinc-300 transition hover:border-white/25 hover:text-white print:hidden sm:min-h-9 sm:min-w-9"
+                        >
+                          {isSvcRevealed ? (
+                            <EyeOff className="h-3.5 w-3.5" aria-hidden="true" />
+                          ) : (
+                            <Eye className="h-3.5 w-3.5" aria-hidden="true" />
+                          )}
+                        </button>
+                      )}
+                    </div>
+                  );
+                })}
+              </dl>
+            )}
           </section>
         )}
 
@@ -956,24 +1175,29 @@ export function OrderInvoiceClient({
                       : "Đơn hàng đang chờ Admin tiếp nhận"}
                 </h2>
               </div>
-              <button
-                type="button"
-                disabled={isRefreshing}
-                onClick={() =>
-                  startRefreshTransition(() => {
-                    router.refresh();
-                  })
-                }
-                className="inline-flex min-h-9 items-center gap-1.5 rounded-lg border border-white/20 bg-[var(--bg-primary)]/70 px-3 py-1.5 text-[11px] font-semibold text-slate-100 transition hover:bg-white/10 disabled:opacity-50 print:hidden"
-              >
-                <RefreshCw
-                  className={`h-3 w-3 ${isRefreshing ? "animate-spin" : ""}`}
-                  aria-hidden="true"
-                />
-                <span>
-                  {isRefreshing ? "Đang cập nhật..." : "Làm mới trạng thái đơn"}
+              <div className="flex flex-col items-end gap-1 print:hidden">
+                <button
+                  type="button"
+                  disabled={isRefreshing}
+                  onClick={() =>
+                    startRefreshTransition(() => {
+                      router.refresh();
+                    })
+                  }
+                  className="inline-flex min-h-11 items-center gap-1.5 rounded-lg border border-white/20 bg-[var(--bg-primary)]/70 px-3 py-1.5 text-xs font-semibold text-slate-100 transition hover:bg-white/10 disabled:opacity-50 sm:min-h-9"
+                >
+                  <RefreshCw
+                    className={`h-3 w-3 ${isRefreshing ? "animate-spin" : ""}`}
+                    aria-hidden="true"
+                  />
+                  <span>
+                    {isRefreshing ? "Đang cập nhật..." : "Làm mới trạng thái đơn"}
+                  </span>
+                </button>
+                <span className="text-[11px] text-zinc-300/80">
+                  Tự động cập nhật trạng thái mỗi 20 giây
                 </span>
-              </button>
+              </div>
             </div>
 
             <div className="grid grid-cols-1 gap-2 rounded-lg border border-white/10 bg-[var(--bg-primary)]/60 p-2 text-center text-[11px] min-[400px]:grid-cols-3 print:hidden">
