@@ -732,7 +732,7 @@ export function CartPageClient({
                           <KeyRound className="h-3.5 w-3.5" aria-hidden="true" />
                           <span>
                             {keys.length > 0
-                              ? `Đã giao ${keys.length} License Key ngay lập tức`
+                              ? `Đã giao ${keys.length} sản phẩm ngay lập tức`
                               : "Nội dung bàn giao tự động"}
                           </span>
                         </span>
@@ -933,7 +933,7 @@ export function CartPageClient({
             Giỏ hàng đang trống
           </h2>
           <p className="mx-auto mt-1 max-w-md text-xs text-zinc-400">
-            Hãy thêm các gói License Key, tài khoản kỹ thuật số hoặc dịch vụ từ cửa hàng để gộp thanh toán 1 lần và áp dụng mã giảm giá chung.
+            Hãy thêm các sản phẩm tự động hoặc thủ công từ cửa hàng để gộp thanh toán 1 lần và áp dụng mã giảm giá chung.
           </p>
           <Link
             href="/store"

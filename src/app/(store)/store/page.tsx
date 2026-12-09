@@ -126,7 +126,7 @@ export async function generateMetadata({
     const catTitle = `${matchedCategory.name} — ${settings.storefront_content.store_title}`;
     const catDescription =
       matchedCategory.description?.trim() ||
-      `Danh mục ${matchedCategory.name} chính hãng, giao License Key tự động 24/7 và dịch vụ cam kết SLA tại ${settings.store_name}.`;
+      `Danh mục ${matchedCategory.name} chính hãng, giao sản phẩm tự động 24/7 và xử lý thủ công uy tín tại ${settings.store_name}.`;
     const canonicalCatPath = `/store?category=${encodeURIComponent(matchedCategory.slug)}`;
 
     return buildPublicSubpageMetadata({
@@ -188,7 +188,11 @@ async function StoreCatalogContent({
   const inStockOnly = inStockParam === "1" || inStockParam === "true";
   const rawMode = readSingleParam(params, "mode");
   const mode =
-    rawMode === "paid" || rawMode === "free" || rawMode === "service"
+    rawMode === "auto" ||
+    rawMode === "manual" ||
+    rawMode === "paid" ||
+    rawMode === "free" ||
+    rawMode === "service"
       ? rawMode
       : "all";
   const minPrice = parsePriceParam(readSingleParam(params, "min_price"));
@@ -377,7 +381,7 @@ async function StoreCatalogContent({
           <EmptyState
             icon={Store}
             title="Danh mục sản phẩm đang được cập nhật mở bán"
-            description="Các gói License Key và công cụ mới đang được đồng bộ lên cửa hàng. Liên hệ Hỗ trợ nếu bạn cần tư vấn đặt gói riêng."
+            description="Các sản phẩm và gói dịch vụ mới đang được đồng bộ lên cửa hàng. Liên hệ Hỗ trợ nếu bạn cần tư vấn đặt gói riêng."
             actionLabel="Liên hệ Hỗ trợ"
             actionHref="/support"
             secondaryActionLabel="Về trang chủ"

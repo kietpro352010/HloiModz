@@ -42,7 +42,7 @@ function describeProductAvailability(product: ProductPublic): string {
     return "Giao tự động 24/7 (Còn hàng)";
   }
   if (product.available_keys > 0) {
-    return `Giao tự động 24/7 · Còn ${product.available_keys} key`;
+    return `Giao tự động 24/7 · Còn ${product.available_keys} sản phẩm`;
   }
   if (product.in_stock) {
     return "Giao tự động 24/7 (Còn hàng)";
@@ -104,7 +104,7 @@ export async function GET(request?: Request): Promise<Response> {
     `- Canonical URL: ${baseUrl}/`,
     `- Currency: VND (Vietnamese Dong)`,
     `- Payment Methods: Ví thành viên — Nạp qua mã VietQR gắn mã đối soát HLM+9 số (tự động cộng ví & tự chốt đơn khi bật Webhook, hoặc Admin duyệt nhanh ${settings.support.working_hours_start}–${settings.support.working_hours_end} GMT+7)${zaloPaySuffix}`,
-    `- Fulfillment Model: Đa mô hình — Giao License Key & tài nguyên tự động tức thì 24/7 (<1 giây qua kho FIFO hoặc gói cố định) + Dịch vụ kỹ thuật / Duyệt thủ công cam kết SLA hoàn ví 100%`,
+    `- Fulfillment Model: Đa mô hình — Giao sản phẩm tự động tức thì 24/7 (<1 giây qua kho tự động hoặc gói cố định) + Sản phẩm xử lý thủ công uy tín hoàn ví 100%`,
     `- Working Hours: ${settings.support.working_hours_start}–${settings.support.working_hours_end} (Asia/Ho_Chi_Minh, GMT+7)`,
     ...(settings.support.email
       ? [`- Support Email: ${settings.support.email}`]
@@ -112,7 +112,7 @@ export async function GET(request?: Request): Promise<Response> {
     "",
     "## Key Public Pages",
     `- [Trang chủ](${abs("/")}): Giới thiệu, sản phẩm nổi bật & FAQ`,
-    `- [Cửa hàng sản phẩm số](${abs("/store")}): Danh mục License Key giao tự động 24/7, phần mềm & gói dịch vụ SLA`,
+    `- [Cửa hàng sản phẩm số](${abs("/store")}): Danh mục sản phẩm tự động 24/7 và sản phẩm xử lý thủ công`,
     `- [Trung tâm hỗ trợ](${abs("/support")}): Kênh liên hệ chính thức & tra cứu đơn hàng`,
     `- [Chính sách hoàn tiền](${abs("/refund-policy")}): Quy định bảo hành & hoàn ví 100% khi lỗi kỹ thuật hoặc quá hạn SLA`,
     `- [Điều khoản sử dụng](${abs("/terms")}): Quy định tài khoản & giao dịch`,

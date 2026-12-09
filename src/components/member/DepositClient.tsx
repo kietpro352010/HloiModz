@@ -2146,7 +2146,7 @@ export function DepositClient({
                             }
                             className="inline-flex min-h-9 items-center gap-1 rounded-lg bg-emerald-500 px-3 py-1.5 font-bold text-slate-950 hover:brightness-110"
                           >
-                            <span>Nhận Key ngay</span>
+                            <span>Nhận sản phẩm ngay</span>
                             <ArrowRight className="h-3.5 w-3.5" />
                           </Link>
                         </div>

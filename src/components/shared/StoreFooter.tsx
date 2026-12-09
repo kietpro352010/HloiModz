@@ -196,7 +196,7 @@ export function StoreFooter({
               <ul className="space-y-0.5 text-xs text-slate-400">
                 <li>
                   <Link href="/store" className="inline-flex min-h-11 items-center py-1.5 transition-colors hover:text-white sm:min-h-9 sm:py-1">
-                    Danh mục License Key
+                    Danh mục sản phẩm
                   </Link>
                 </li>
                 <li>
@@ -206,7 +206,7 @@ export function StoreFooter({
                 </li>
                 <li>
                   <Link href="/orders" className="inline-flex min-h-11 items-center py-1.5 transition-colors hover:text-white sm:min-h-9 sm:py-1">
-                    Đơn hàng &amp; Key đã mua
+                    Đơn hàng &amp; Sản phẩm đã mua
                   </Link>
                 </li>
                 <li>
@@ -219,7 +219,7 @@ export function StoreFooter({
               <ul className="space-y-0.5 text-xs text-slate-400">
                 <li>
                   <Link href="/store" className="inline-flex min-h-11 items-center py-1.5 transition-colors hover:text-white sm:min-h-9 sm:py-1">
-                    Danh mục License Key
+                    Danh mục sản phẩm
                   </Link>
                 </li>
                 <li>

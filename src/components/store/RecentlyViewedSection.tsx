@@ -163,7 +163,7 @@ export function RecentlyViewedSection({
                       />
                     )}
                     <span>
-                      {isFree ? "Miễn phí" : isService ? "Dịch vụ" : "License Key"}
+                      {isFree ? "Miễn phí" : isService ? "Thủ công" : "Sản phẩm"}
                     </span>
                   </span>
 

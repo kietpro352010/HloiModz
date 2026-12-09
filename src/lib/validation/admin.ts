@@ -159,6 +159,19 @@ export const OPERATIONAL_STATUS_VALUES = [
 
 export const DOWNLOAD_VISIBILITY_VALUES = ["public", "buyers_only"] as const;
 
+export const customSpecItemSchema = z.object({
+  label: z
+    .string()
+    .trim()
+    .min(1, "Tên thông số không được trống.")
+    .max(80, "Tên thông số tối đa 80 ký tự."),
+  value: z
+    .string()
+    .trim()
+    .min(1, "Chi tiết thông số không được trống.")
+    .max(240, "Chi tiết thông số tối đa 240 ký tự."),
+});
+
 export const productSpecsSchema = z
   .object({
     auto_delivery_kind: z.enum(["key_pool", "fixed"]).optional().default("key_pool"),
@@ -175,10 +188,15 @@ export const productSpecsSchema = z
       .transform((v) => (!v || v === "" ? null : v)),
     hwid_lock: z.boolean().optional().default(false),
     require_hwid: z.boolean().optional().default(false),
+    custom_specs: z
+      .array(customSpecItemSchema)
+      .max(20, "Tối đa 20 thông số kỹ thuật tùy chỉnh.")
+      .optional()
+      .default([]),
     key_type: z
       .string()
       .trim()
-      .max(120, "Loại key tối đa 120 ký tự.")
+      .max(120, "Loại sản phẩm tối đa 120 ký tự.")
       .optional()
       .default(""),
     duration_label: z
@@ -225,6 +243,7 @@ export const productSpecsSchema = z
     preview_video_url: null,
     hwid_lock: false,
     require_hwid: false,
+    custom_specs: [],
     key_type: "",
     duration_label: "",
     device_limit: "",

@@ -126,8 +126,8 @@ export default async function SupportPage() {
     },
     {
       href: "/orders",
-      title: "Đơn hàng & Key đã mua",
-      description: "Tra cứu mã đơn, hóa đơn và nhận lại License Key đã mua.",
+      title: "Đơn hàng & Sản phẩm đã mua",
+      description: "Tra cứu mã đơn, hóa đơn và nhận lại sản phẩm đã mua.",
       icon: PackageSearch,
       accentClass: "text-indigo-300 border-indigo-400/30 bg-indigo-500/12",
     },
@@ -159,8 +159,8 @@ export default async function SupportPage() {
     },
     {
       key: "orders",
-      label: "Tra cứu Đơn hàng & Nhận lại Key",
-      subtitle: "Xem lịch sử hóa đơn, sao chép hoặc tải lại License Key 24/7.",
+      label: "Tra cứu Đơn hàng & Nhận lại sản phẩm",
+      subtitle: "Xem lịch sử hóa đơn, sao chép hoặc tải lại sản phẩm đã mua 24/7.",
       href: "/orders",
       actionLabel: "Tra cứu",
       icon: <PackageSearch className="h-4 w-4 text-emerald-300" aria-hidden="true" />,
@@ -297,7 +297,7 @@ export default async function SupportPage() {
                 Trung tâm hỗ trợ
               </h1>
               <p className="mt-1.5 max-w-2xl text-xs leading-relaxed text-zinc-400 sm:text-sm">
-                Liên hệ đội ngũ {settings.store_name} hoặc sử dụng công cụ tự tra cứu để xử lý nhanh các vấn đề nạp ví, đơn hàng và kích hoạt License Key.
+                Liên hệ đội ngũ {settings.store_name} hoặc sử dụng công cụ tự tra cứu để xử lý nhanh các vấn đề nạp ví, đơn hàng và kích hoạt sản phẩm.
               </p>
             </div>
           </div>

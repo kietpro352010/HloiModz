@@ -1092,7 +1092,7 @@ export function OrderInvoiceClient({
             </dl>
 
             <p className="text-xs text-purple-200/90 print:text-slate-700">
-              Vì đơn hàng đã hoàn tiền, danh sách License Key và tài nguyên bàn giao không còn hiệu lực và đã được thu hồi.
+              Vì đơn hàng đã hoàn tiền, danh sách sản phẩm / mã bàn giao và tài nguyên đi kèm không còn hiệu lực và đã được thu hồi.
             </p>
           </section>
         ) : (
@@ -1217,7 +1217,7 @@ export function OrderInvoiceClient({
                     id="delivered-keys-heading"
                     className="text-sm font-bold"
                   >
-                    License Key đã bàn giao ({activeSoldKeys.length})
+                    Sản phẩm / Mã bàn giao ({activeSoldKeys.length})
                   </h2>
                 </div>
 
@@ -1347,7 +1347,7 @@ export function OrderInvoiceClient({
                       ? "Đơn hàng này đã được bàn giao qua nội dung phía trên."
                       : completedDownloadUrl
                         ? "Sản phẩm bàn giao qua link cố định — dùng nút Tải sản phẩm hoặc Copy link ở trên."
-                        : "Không có License Key khả dụng cho đơn hàng này."}
+                        : "Không có mã / nội dung bàn giao khả dụng cho đơn hàng này."}
                   </div>
                 </div>
               ) : (
@@ -2016,8 +2016,8 @@ export function OrderInvoiceClient({
 
         <footer className="flex flex-wrap items-center justify-between gap-3 border-t border-white/10 pt-4 text-[11px] text-slate-400 print:border-slate-300 print:text-slate-600">
           <p>
-            Lưu ý bảo mật: Vui lòng không chia sẻ License Key cho bên thứ ba.
-            Nếu gặp lỗi kích hoạt, liên hệ bộ phận hỗ trợ kèm mã đơn hàng{" "}
+            Lưu ý bảo mật: Vui lòng không chia sẻ sản phẩm / mã bàn giao cho bên thứ ba.
+            Nếu gặp lỗi sử dụng, liên hệ bộ phận hỗ trợ kèm mã đơn hàng{" "}
             <span className="font-mono font-semibold text-slate-200 print:text-slate-950">
               {order.order_code}
             </span>

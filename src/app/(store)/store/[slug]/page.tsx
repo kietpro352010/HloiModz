@@ -35,7 +35,8 @@ import {
   getRemainingStockLimit,
   isFixedAutoProduct,
   isSafeProductImageUrl,
-  resolveBuyerProductSpecs,
+  parseProductSpecs,
+  resolveConfiguredProductSpecs,
 } from "@/lib/utils/product-media";
 import { ProductGallery } from "@/components/store/ProductGallery";
 import {
@@ -306,7 +307,9 @@ async function ProductDetailContent({
     absoluteGallery.length > 0
       ? absoluteGallery
       : [buildAbsoluteUrlForBase(baseUrl, "/opengraph-image")];
-  const buyerSpecs = resolveBuyerProductSpecs(product);
+  const parsedSpecs = parseProductSpecs(product.product_specs);
+  const previewVideoUrl = parsedSpecs.preview_video_url ?? null;
+  const configuredSpecs = resolveConfiguredProductSpecs(product);
   const finiteStock = getRemainingStockLimit(product);
   const effectiveStock =
     finiteStock !== null ? finiteStock : product.available_keys;
@@ -681,7 +684,7 @@ async function ProductDetailContent({
           <ProductGallery
             productName={product.name}
             gallery={gallery}
-            previewVideoUrl={buyerSpecs.previewVideoUrl}
+            previewVideoUrl={previewVideoUrl}
             slug={product.slug}
           />
         </div>
@@ -771,7 +774,7 @@ async function ProductDetailContent({
                       ? finiteStock !== null
                         ? `Giao tự động · Còn ${finiteStock} suất`
                         : "Giao tự động tức thì"
-                      : `Còn hàng (${product.available_keys} key)`
+                      : `Còn hàng (${product.available_keys} sản phẩm)`
                     : product.is_on_sale
                       ? "Tạm hết hàng"
                       : "Ngừng kinh doanh"}
@@ -814,8 +817,8 @@ async function ProductDetailContent({
                     : isManualMode
                       ? "Sản phẩm duyệt thủ công, Admin kiểm tra và bàn giao vào hóa đơn sau khi thanh toán bằng số dư ví."
                       : isPreorderReady
-                        ? "Đơn đặt trước (Pre-order): thanh toán giữ suất và hệ thống ưu tiên giao key ngay khi kho nạp thêm."
-                        : "License Key kỹ thuật số, bàn giao tự động ngay sau khi thanh toán bằng số dư ví.")}
+                        ? "Đơn đặt trước (Pre-order): thanh toán giữ suất và hệ thống ưu tiên giao sản phẩm ngay khi kho nạp thêm."
+                        : "Sản phẩm kỹ thuật số, bàn giao tự động ngay sau khi thanh toán bằng số dư ví.")}
             </p>
           </div>
 
@@ -1048,7 +1051,7 @@ async function ProductDetailContent({
                 <div className="flex items-start gap-2 rounded-xl border border-amber-500/35 bg-amber-500/10 p-3 text-xs text-amber-200">
                   <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-amber-400" aria-hidden="true" />
                   <span>
-                    Mod đang trong đợt cập nhật phiên bản mới. Thời gian nhận key hoặc dùng Loader có thể chậm hơn bình thường.
+                    Sản phẩm đang trong đợt cập nhật phiên bản mới. Thời gian bàn giao có thể chậm hơn bình thường.
                   </span>
                 </div>
               )}
@@ -1212,7 +1215,7 @@ async function ProductDetailContent({
                         ? "Đơn hàng ở trạng thái Chờ Admin duyệt sau khi trừ ví, cấp mã trực tiếp vào hóa đơn."
                         : isPreorderReady
                           ? "Đơn đặt trước (Pre-order) đang giữ suất: Admin sẽ nạp kho và bàn giao trực tiếp vào hóa đơn."
-                          : "Giao key tự động ngay vào hóa đơn sau khi thanh toán."}
+                          : "Giao tự động ngay vào hóa đơn sau khi thanh toán."}
                   </span>
                 </li>
                 <li className="flex items-center gap-2">
@@ -1220,7 +1223,7 @@ async function ProductDetailContent({
                   <span>
                     {isServiceMode || isManualMode || isPreorderReady
                       ? "Hoàn tiền 100% về ví nếu hết suất hoặc không thể xử lý đơn."
-                      : "Hỗ trợ hoàn tiền vào ví nếu key lỗi kỹ thuật theo chính sách."}
+                      : "Hỗ trợ hoàn tiền vào ví nếu sản phẩm lỗi kỹ thuật theo chính sách."}
                   </span>
                 </li>
               </ul>
@@ -1229,69 +1232,40 @@ async function ProductDetailContent({
         </div>
       </div>
 
-      <section
-        aria-labelledby="product-specs-heading"
-        data-testid="product-specs-matrix"
-        className="vault-card rounded-2xl border border-[var(--border-subtle,rgba(255,255,255,0.1))] bg-[var(--bg-secondary)] p-5 sm:p-6"
-      >
-        <div className="mb-4 flex items-center gap-2.5 border-b border-white/10 pb-3">
-          <Cpu
-            className="h-5 w-5 shrink-0 text-[var(--accent-text)]"
-            aria-hidden="true"
-          />
-          <h2
-            id="product-specs-heading"
-            className="text-lg font-bold text-[var(--text-primary)]"
-          >
-            Thông số kỹ thuật &amp; Tương thích
-          </h2>
-        </div>
+      {configuredSpecs.length > 0 && (
+        <section
+          aria-labelledby="product-specs-heading"
+          data-testid="product-specs-matrix"
+          className="vault-card rounded-2xl border border-[var(--border-subtle,rgba(255,255,255,0.1))] bg-[var(--bg-secondary)] p-5 sm:p-6"
+        >
+          <div className="mb-4 flex items-center gap-2.5 border-b border-white/10 pb-3">
+            <Cpu
+              className="h-5 w-5 shrink-0 text-[var(--accent-text)]"
+              aria-hidden="true"
+            />
+            <h2
+              id="product-specs-heading"
+              className="text-lg font-bold text-[var(--text-primary)]"
+            >
+              Thông số kỹ thuật
+            </h2>
+          </div>
 
-        <dl className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-          <div className="vault-surface rounded-xl border border-white/[0.08] bg-[var(--bg-primary)] p-3.5 text-xs">
-            <dt className="text-zinc-400">Hình thức bàn giao</dt>
-            <dd className="mt-1 font-semibold text-zinc-100">
-              {buyerSpecs.keyType}
-            </dd>
-          </div>
-          <div className="vault-surface rounded-xl border border-white/[0.08] bg-[var(--bg-primary)] p-3.5 text-xs">
-            <dt className="text-zinc-400">Thời hạn gói</dt>
-            <dd className="mt-1 font-semibold text-zinc-100">
-              {buyerSpecs.durationLabel}
-            </dd>
-          </div>
-          <div className="vault-surface rounded-xl border border-white/[0.08] bg-[var(--bg-primary)] p-3.5 text-xs">
-            <dt className="text-zinc-400">Giới hạn thiết bị</dt>
-            <dd className="mt-1 font-semibold text-zinc-100">
-              {buyerSpecs.deviceLimit}
-            </dd>
-          </div>
-          <div className="vault-surface rounded-xl border border-white/[0.08] bg-[var(--bg-primary)] p-3.5 text-xs">
-            <dt className="text-zinc-400">Hệ điều hành / Tương thích</dt>
-            <dd className="mt-1 font-semibold text-cyan-200">
-              {buyerSpecs.compatibility}
-            </dd>
-          </div>
-          <div className="vault-surface rounded-xl border border-white/[0.08] bg-[var(--bg-primary)] p-3.5 text-xs">
-            <dt className="text-zinc-400">Thời gian nhận hàng</dt>
-            <dd className="mt-1 font-semibold text-zinc-100">
-              {buyerSpecs.deliveryTime}
-            </dd>
-          </div>
-          <div className="vault-surface rounded-xl border border-white/[0.08] bg-[var(--bg-primary)] p-3.5 text-xs">
-            <dt className="text-zinc-400">Chính sách bảo hành</dt>
-            <dd className="mt-1 font-semibold text-emerald-300">
-              {buyerSpecs.warrantyTerms}
-            </dd>
-          </div>
-          <div className="vault-surface rounded-xl border border-white/[0.08] bg-[var(--bg-primary)] p-3.5 text-xs sm:col-span-2 lg:col-span-3">
-            <dt className="text-zinc-400">Phương thức kích hoạt &amp; sử dụng</dt>
-            <dd className="mt-1 font-medium leading-relaxed text-zinc-200">
-              {buyerSpecs.activationMethod}
-            </dd>
-          </div>
-        </dl>
-      </section>
+          <dl className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+            {configuredSpecs.map((spec, idx) => (
+              <div
+                key={`${spec.label}-${idx}`}
+                className="vault-surface rounded-xl border border-white/[0.08] bg-[var(--bg-primary)] p-3.5 text-xs"
+              >
+                <dt className="text-zinc-400">{spec.label}</dt>
+                <dd className="mt-1 break-words font-semibold text-zinc-100">
+                  {spec.value}
+                </dd>
+              </div>
+            ))}
+          </dl>
+        </section>
+      )}
 
       <section
         aria-labelledby="product-description-heading"

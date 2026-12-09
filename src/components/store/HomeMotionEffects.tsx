@@ -1,7 +1,7 @@
 "use client";
 
 import { useShouldReduceMotion } from "@animate-ui/react/utils/motion";
-import { Flame, Pause, Play, Sparkles } from "lucide-react";
+import { Flame, Sparkles } from "lucide-react";
 import Link from "next/link";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import type { ProductPublic } from "@/lib/supabase/types";
@@ -74,8 +74,6 @@ export function HomeLoopMarquee({
 }) {
   const containerRef = useRef<HTMLDivElement | null>(null);
   const shouldReduceMotion = useShouldReduceMotion();
-  const [isUserPaused, setIsUserPaused] = useState(false);
-  const [isPointerHovered, setIsPointerHovered] = useState(false);
   const [isInViewport, setIsInViewport] = useState(true);
 
   useEffect(() => {
@@ -94,15 +92,13 @@ export function HomeLoopMarquee({
     return () => observer.disconnect();
   }, []);
 
-  const isPaused = Boolean(
-    shouldReduceMotion || isUserPaused || isPointerHovered || !isInViewport
-  );
+  const isPaused = Boolean(shouldReduceMotion || !isInViewport);
 
   const staticHighlights: TickerChip[] = [
     {
       id: "hl-instant",
       badge: "HOT",
-      label: "Giao License Key tự động & tức thì sau xác nhận",
+      label: "Giao sản phẩm tự động & tức thì sau xác nhận",
       href: "/store",
     },
     {
@@ -140,8 +136,6 @@ export function HomeLoopMarquee({
       ref={containerRef}
       aria-label="Bảng tin thịnh hành & tiện ích nổi bật"
       data-testid="home-loop-marquee"
-      onPointerEnter={() => setIsPointerHovered(true)}
-      onPointerLeave={() => setIsPointerHovered(false)}
       className="relative border-b border-white/[0.08] bg-[var(--bg-secondary)]/85 py-2"
     >
       <div className="mx-auto flex max-w-7xl items-center gap-3 px-4 sm:px-6">
@@ -219,32 +213,6 @@ export function HomeLoopMarquee({
             </div>
           )}
         </div>
-
-        {!shouldReduceMotion && (
-          <button
-            type="button"
-            onClick={() => setIsUserPaused((prev) => !prev)}
-            aria-label={
-              isUserPaused
-                ? "Chạy tiếp bảng tin chạy ngang"
-                : "Tạm dừng bảng tin chạy ngang"
-            }
-            data-testid="home-marquee-toggle"
-            className="vault-surface inline-flex min-h-10 shrink-0 items-center gap-1 rounded-lg border border-white/10 bg-[var(--bg-primary)] px-2.5 py-1.5 text-[11px] font-medium text-zinc-300 transition hover:border-white/25 hover:text-white sm:min-h-9 sm:py-1"
-          >
-            {isUserPaused ? (
-              <>
-                <Play className="h-3 w-3 text-emerald-300" aria-hidden="true" />
-                <span className="hidden sm:inline">Chạy tiếp</span>
-              </>
-            ) : (
-              <>
-                <Pause className="h-3 w-3 text-amber-300" aria-hidden="true" />
-                <span className="hidden sm:inline">Tạm dừng</span>
-              </>
-            )}
-          </button>
-        )}
       </div>
     </section>
   );

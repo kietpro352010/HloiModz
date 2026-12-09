@@ -180,7 +180,7 @@ export function CommandPalette({
         </div>
         <div className="border-b border-white/10 p-3">
           <label htmlFor={inputId} className="visually-hidden">
-            Nhập từ khóa tìm License Key hoặc lối tắt
+            Nhập từ khóa tìm sản phẩm hoặc lối tắt
           </label>
           <input
             id={inputId}
@@ -191,7 +191,7 @@ export function CommandPalette({
             aria-controls={listboxId}
             readOnly
             defaultValue=""
-            placeholder="Tìm License Key, nhập mã đơn #HLOI-... hoặc chọn lối tắt..."
+            placeholder="Tìm sản phẩm, nhập mã đơn #HLOI-... hoặc chọn lối tắt..."
             className="w-full rounded-xl border border-white/10 bg-[var(--bg-primary)] px-3 py-2 text-sm text-[var(--text-primary)]"
           />
         </div>
@@ -209,7 +209,7 @@ export function CommandPalette({
                 aria-selected="false"
                 className="w-full rounded-xl px-3 py-2 text-left text-sm text-[var(--text-primary)]"
               >
-                Cửa hàng License Key
+                Cửa hàng sản phẩm
               </button>
             </li>
           </ul>

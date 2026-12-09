@@ -170,7 +170,7 @@ export function LibraryClient({ entries }: LibraryClientProps) {
             Kho sản phẩm đã mua
           </h1>
           <p className="mt-1 text-sm text-zinc-400">
-            Quản lý tập trung toàn bộ License Key, Tài khoản, Loader và đơn Dịch vụ của bạn.
+            Quản lý tập trung toàn bộ sản phẩm, tài khoản, tệp tải và đơn thủ công của bạn.
           </p>
         </div>
 

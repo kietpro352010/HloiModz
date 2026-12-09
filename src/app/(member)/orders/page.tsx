@@ -48,9 +48,9 @@ import {
 } from "@/lib/validation/order";
 
 export const metadata: Metadata = {
-  title: "Đơn hàng & Key đã mua",
+  title: "Đơn hàng & Sản phẩm đã mua",
   description:
-    "Theo dõi đơn hàng, xem và tải lại toàn bộ License Key / tài khoản đã mua, đặt lại HWID, tải hóa đơn và mở Chat hỗ trợ.",
+    "Theo dõi đơn hàng, xem và tải lại toàn bộ sản phẩm / tài khoản đã mua, đặt lại thiết bị, tải hóa đơn và mở Chat hỗ trợ.",
 };
 
 interface OrdersPageProps {
@@ -820,7 +820,7 @@ async function OrdersContent({ searchParams }: OrdersPageProps) {
             description={
               hasActiveFilters
                 ? "Thử xóa bộ lọc hoặc nhập tên sản phẩm / mã đơn hàng để tra cứu."
-                : "Khi bạn mua License Key tại cửa hàng, đơn hàng và mã kích hoạt sẽ hiển thị tập trung ngay tại đây."
+                : "Khi bạn mua sản phẩm tại cửa hàng, đơn hàng và nội dung bàn giao sẽ hiển thị tập trung ngay tại đây."
             }
             actionLabel={
               hasActiveFilters ? "Xem tất cả đơn hàng" : "Khám phá cửa hàng"

@@ -6,7 +6,6 @@ import {
   ClipboardCheck,
   Layers,
   Sparkles,
-  Wrench,
   Zap,
 } from "lucide-react";
 import { AnimatePresence, motion } from "motion/react";
@@ -31,7 +30,7 @@ export interface HomeProductShowcaseTabsProps {
 type ShowcaseTabItem = {
   id: string;
   label: string;
-  kind: "all" | "instant" | "manual" | "service" | "category";
+  kind: "all" | "instant" | "manual" | "category";
   categoryId?: string;
 };
 
@@ -61,21 +60,16 @@ export function HomeProductShowcaseTabs({
     const hasInstant = products.some(
       (p) => (p.product_mode ?? "paid_auto") === "paid_auto"
     );
-    const hasManual = products.some(
-      (p) => (p.product_mode ?? "paid_auto") === "paid_manual"
-    );
-    const hasService = products.some(
-      (p) => (p.product_mode ?? "paid_auto") === "service"
-    );
+    const hasManual = products.some((p) => {
+      const m = p.product_mode ?? "paid_auto";
+      return m === "paid_manual" || m === "service";
+    });
 
     if (hasInstant) {
-      items.push({ id: "instant", label: "Giao ngay 1s", kind: "instant" });
+      items.push({ id: "instant", label: "Tự động", kind: "instant" });
     }
     if (hasManual) {
-      items.push({ id: "manual", label: "Duyệt thủ công", kind: "manual" });
-    }
-    if (hasService) {
-      items.push({ id: "service", label: "Dịch vụ theo yêu cầu", kind: "service" });
+      items.push({ id: "manual", label: "Thủ công", kind: "manual" });
     }
 
     for (const cat of categories) {
@@ -106,13 +100,10 @@ export function HomeProductShowcaseTabs({
         (p) => (p.product_mode ?? "paid_auto") === "paid_auto"
       );
     } else if (activeTab.kind === "manual") {
-      filtered = products.filter(
-        (p) => (p.product_mode ?? "paid_auto") === "paid_manual"
-      );
-    } else if (activeTab.kind === "service") {
-      filtered = products.filter(
-        (p) => (p.product_mode ?? "paid_auto") === "service"
-      );
+      filtered = products.filter((p) => {
+        const m = p.product_mode ?? "paid_auto";
+        return m === "paid_manual" || m === "service";
+      });
     } else if (activeTab.kind === "category" && activeTab.categoryId) {
       filtered = products.filter((p) => p.category_id === activeTab.categoryId);
     }
@@ -166,11 +157,9 @@ export function HomeProductShowcaseTabs({
                 ? Zap
                 : tab.kind === "manual"
                   ? ClipboardCheck
-                  : tab.kind === "service"
-                    ? Wrench
-                    : tab.kind === "category"
-                      ? Layers
-                      : Sparkles;
+                  : tab.kind === "category"
+                    ? Layers
+                    : Sparkles;
             return (
               <button
                 key={tab.id}

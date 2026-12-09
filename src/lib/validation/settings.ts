@@ -181,9 +181,9 @@ export const BottomCtaSchema = z.object({
 
 export const DEFAULT_TRUST_ITEMS: z.infer<typeof TrustItemSchema>[] = [
   {
-    title: "Giao Key Tự Động 24/7",
+    title: "Giao Tự Động 24/7",
     description:
-      "Sản phẩm giao tự động cấp License Key tức thì ngay sau khi thanh toán; đơn dịch vụ được kiểm duyệt kỹ 08:00–23:00.",
+      "Sản phẩm tự động bàn giao tức thì ngay sau khi thanh toán; đơn thủ công được kiểm duyệt kỹ 08:00–23:00.",
   },
   {
     title: "Nạp Ví VietQR Minh Bạch",
@@ -198,7 +198,7 @@ export const DEFAULT_TRUST_ITEMS: z.infer<typeof TrustItemSchema>[] = [
   {
     title: "Hỗ Trợ 08:00–23:00",
     description:
-      "Quản lý hóa đơn tập trung, tải lại key dễ dàng và xử lý Ticket bảo hành mỗi ngày.",
+      "Quản lý hóa đơn tập trung, tải lại sản phẩm dễ dàng và xử lý Ticket bảo hành mỗi ngày.",
   },
 ];
 
@@ -211,12 +211,12 @@ export const DEFAULT_HOW_IT_WORKS_STEPS: z.infer<typeof HowItWorksStepSchema>[] 
   {
     title: "Chọn gói sản phẩm phù hợp",
     description:
-      "Tìm kiếm theo danh mục, xem chi tiết gói bản quyền hoặc nhập thông tin dịch vụ cần hỗ trợ.",
+      "Lọc theo Sản phẩm tự động hoặc Thủ công, xem chi tiết gói và đặt mua chỉ với 1 chạm.",
   },
   {
-    title: "Admin duyệt & Bàn giao tại hóa đơn",
+    title: "Nhận sản phẩm & Hóa đơn tức thì",
     description:
-      "Quản trị viên kiểm duyệt đơn trong khung 08:00–23:00 (GMT+7) và gửi Key/kết quả vào Hóa đơn & Kho đã mua.",
+      "Đơn tự động giao ngay sau thanh toán (< 1s); đơn thủ công được Admin duyệt và gửi vào Hóa đơn & Kho đã mua.",
   },
 ];
 
@@ -224,7 +224,7 @@ export const DEFAULT_BOTTOM_CTA: z.infer<typeof BottomCtaSchema> = {
   eyebrow: "Sẵn sàng đặt hàng",
   title: "Chọn Gói Sản Phẩm Phù Hợp & Theo Dõi Tiến Độ Tại Hóa Đơn",
   description:
-    "Nạp số dư ví qua VietQR kèm mã đơn, thanh toán an toàn và được Admin trực duyệt trong khung 08:00–23:00.",
+    "Nạp số dư ví qua VietQR kèm mã đơn, thanh toán an toàn và nhận sản phẩm ngay tại hóa đơn.",
   primary_cta_label: "Khám phá cửa hàng",
   primary_cta_href: "/store",
   secondary_cta_label: "Nạp số dư ví",
@@ -234,28 +234,28 @@ export const DEFAULT_BOTTOM_CTA: z.infer<typeof BottomCtaSchema> = {
 export const DEFAULT_STOREFRONT_CONTENT = {
   trust_items: DEFAULT_TRUST_ITEMS,
   showcase_eyebrow: "Danh mục trọng tâm",
-  showcase_title: "Nhóm Sản Phẩm & Dịch Vụ Chính",
+  showcase_title: "Nhóm Sản Phẩm Tự Động & Thủ Công",
   showcase_description:
-    "Khám phá các dòng License Key, công cụ tối ưu PC và gói cài đặt kỹ thuật.",
+    "Khám phá đa dạng sản phẩm số giao tự động 24/7 và các gói xử lý thủ công uy tín.",
   featured_eyebrow: "Sản phẩm nổi bật",
-  featured_title: "License Key Được Quan Tâm Nhất",
+  featured_title: "Sản Phẩm Được Quan Tâm Nhất",
   free_eyebrow: "Miễn phí · Không cần đăng nhập",
-  free_title: "Kho Key Miễn Phí & Vượt Link",
+  free_title: "Kho Sản Phẩm Miễn Phí",
   free_subtitle: "Nhận mã nhanh · Không cần đăng nhập",
   newest_eyebrow: "Mới cập nhật",
   newest_title: "Sản Phẩm Mới Cập Nhật",
   reviews_eyebrow: "Phản hồi thực tế",
   reviews_title: "Đánh Giá Từ Khách Hàng Đã Mua",
   how_it_works_eyebrow: "Quy trình 3 bước",
-  how_it_works_title: "Mua & Nhận License Key Trong 3 Bước",
+  how_it_works_title: "Mua & Nhận Sản Phẩm Trong 3 Bước",
   how_it_works_steps: DEFAULT_HOW_IT_WORKS_STEPS,
   faq_eyebrow: "Giải đáp & Cam kết",
-  faq_title: "Câu Hỏi Thường Gặp Về Giao Key & Bảo Hành",
+  faq_title: "Câu Hỏi Thường Gặp Về Mua Hàng & Bảo Hành",
   faq_description:
     "Thông tin minh bạch về tốc độ xử lý giao dịch, nạp ví và quyền lợi bảo hành hoàn tiền.",
-  store_title: "Cửa hàng License Key",
+  store_title: "Cửa hàng sản phẩm",
   store_subtitle:
-    "Lọc theo danh mục, khoảng giá, trạng thái tồn kho và sắp xếp theo nhu cầu.",
+    "Lọc theo danh mục, Tự động / Thủ công, khoảng giá và trạng thái tồn kho theo nhu cầu.",
   custom_nav_links: [] as z.infer<typeof NavLinkItemSchema>[],
   bottom_cta: DEFAULT_BOTTOM_CTA,
 };
@@ -271,13 +271,13 @@ export const StorefrontContentSchema = z.object({
     .string()
     .trim()
     .max(120)
-    .default("Danh Mục Chủ Đề Chuyên Dụng"),
+    .default("Nhóm Sản Phẩm Tự Động & Thủ Công"),
   showcase_description: z
     .string()
     .trim()
     .max(240)
     .default(
-      "Khám phá các dòng License Key và công cụ tối ưu phổ biến nhất tại cửa hàng."
+      "Khám phá đa dạng sản phẩm số giao tự động 24/7 và các gói xử lý thủ công uy tín."
     ),
   featured_eyebrow: z.string().trim().max(60).default("Sản phẩm nổi bật"),
   featured_title: z
@@ -285,7 +285,7 @@ export const StorefrontContentSchema = z.object({
     .trim()
     .min(1, "Tiêu đề Sản phẩm nổi bật không được trống.")
     .max(120)
-    .default("License Key Được Quan Tâm Nhất"),
+    .default("Sản Phẩm Được Quan Tâm Nhất"),
   free_eyebrow: z
     .string()
     .trim()
@@ -294,14 +294,14 @@ export const StorefrontContentSchema = z.object({
   free_title: z
     .string()
     .trim()
-    .min(1, "Tiêu đề Kho Key Free không được trống.")
+    .min(1, "Tiêu đề Kho Miễn phí không được trống.")
     .max(120)
-    .default("Kho Key Miễn Phí & Vượt Link"),
+    .default("Kho Sản Phẩm Miễn Phí"),
   free_subtitle: z
     .string()
     .trim()
     .max(160)
-    .default("Nhận mã nhanh · Không cần đăng nhập"),
+    .default("Nhận nhanh · Không cần đăng nhập"),
   newest_eyebrow: z.string().trim().max(60).default("Mới cập nhật"),
   newest_title: z
     .string()
@@ -322,7 +322,7 @@ export const StorefrontContentSchema = z.object({
     .trim()
     .min(1, "Tiêu đề Quy trình không được trống.")
     .max(120)
-    .default("Mua & Nhận License Key Trong 3 Bước"),
+    .default("Mua & Nhận Sản Phẩm Trong 3 Bước"),
   how_it_works_steps: z
     .array(HowItWorksStepSchema)
     .min(1, "Cần ít nhất 1 bước quy trình.")
@@ -334,7 +334,7 @@ export const StorefrontContentSchema = z.object({
     .trim()
     .min(1, "Tiêu đề FAQ không được trống.")
     .max(120)
-    .default("Câu Hỏi Thường Gặp Về Giao Key & Bảo Hành"),
+    .default("Câu Hỏi Thường Gặp Về Mua Hàng & Bảo Hành"),
   faq_description: z
     .string()
     .trim()
@@ -347,13 +347,13 @@ export const StorefrontContentSchema = z.object({
     .trim()
     .min(1, "Tiêu đề trang Cửa hàng không được trống.")
     .max(100)
-    .default("Cửa hàng License Key"),
+    .default("Cửa hàng sản phẩm"),
   store_subtitle: z
     .string()
     .trim()
     .max(240)
     .default(
-      "Lọc theo danh mục, khoảng giá, trạng thái tồn kho và sắp xếp theo nhu cầu."
+      "Lọc theo danh mục, Tự động / Thủ công, khoảng giá và trạng thái tồn kho theo nhu cầu."
     ),
   custom_nav_links: z
     .array(NavLinkItemSchema)
@@ -399,7 +399,7 @@ export const AnnouncementSettingsSchema = z.object({
     .trim()
     .max(240)
     .default(
-      "Giao Key Tự Động 24/7 (< 1 Giây) · Nạp ví VietQR tự động & hỗ trợ dịch vụ kỹ thuật 08:00–23:00"
+      "Giao sản phẩm Tự Động 24/7 (< 1 Giây) · Nạp ví VietQR tự động & xử lý đơn thủ công 08:00–23:00"
     ),
   href: SafeHrefSchema.default("/store"),
 });
@@ -488,22 +488,22 @@ export const DEFAULT_FAQ_ITEMS: z.infer<typeof FaqItemSchema>[] = [
   {
     question: "Sau khi thanh toán bằng ví, bao lâu tôi nhận được đơn hàng?",
     answer:
-      "Với sản phẩm giao tự động, hệ thống cấp License Key tức thì 24/7 (< 1 Giây) ngay trong Hóa đơn & Kho đã mua. Với đơn duyệt thủ công hoặc gói dịch vụ kỹ thuật theo SLA, quản trị viên trực xử lý trong khung 08:00–23:00 (GMT+7).",
+      "Với sản phẩm tự động, hệ thống bàn giao tức thì 24/7 (< 1 Giây) ngay trong Hóa đơn & Kho đã mua. Với sản phẩm thủ công, quản trị viên trực xử lý trong khung 08:00–23:00 (GMT+7).",
   },
   {
     question: "Nạp ví mất bao lâu để số dư được cộng?",
     answer:
-      "Khi bạn vào trang Ví trên web và tạo đơn nạp tiền, hệ thống tự sinh mã QR ngân hàng (VietQR) gắn sẵn số tiền và mã đơn đối soát. Giao dịch được kiểm tra và cộng số dư thủ công trong khung giờ trực 08:00–23:00 (GMT+7) hàng ngày.",
+      "Khi bạn vào trang Ví trên web và tạo đơn nạp tiền, hệ thống tự sinh mã QR ngân hàng (VietQR) gắn sẵn số tiền và mã đơn đối soát. Giao dịch được kiểm tra và cộng số dư trong khung giờ trực 08:00–23:00 (GMT+7) hàng ngày.",
   },
   {
-    question: "Nếu gặp key lỗi kỹ thuật thì chính sách bảo hành thế nào?",
+    question: "Nếu sản phẩm gặp lỗi kỹ thuật thì chính sách bảo hành thế nào?",
     answer:
-      "Bạn chỉ cần gửi Ticket bảo hành kèm mã đơn hàng (HLOI-YYYYMMDD-XXXXXX) và ảnh/video chứng minh lỗi. Đội ngũ kỹ thuật sẽ cấp key mới thay thế hoặc hoàn 100% tiền về số dư ví theo Chính sách hoàn tiền.",
+      "Bạn chỉ cần gửi Ticket bảo hành kèm mã đơn hàng (HLOI-YYYYMMDD-XXXXXX) và ảnh/video chứng minh lỗi. Đội ngũ kỹ thuật sẽ cấp sản phẩm mới thay thế hoặc hoàn 100% tiền về số dư ví theo Chính sách hoàn tiền.",
   },
   {
-    question: "Tôi có thể xem lại hoặc tải xuống key đã mua trước đó không?",
+    question: "Tôi có thể xem lại hoặc tải xuống sản phẩm đã mua trước đó không?",
     answer:
-      "Có. Toàn bộ License Key đã mua được lưu trữ an toàn theo tài khoản của bạn trong mục Đơn hàng và Kho sản phẩm đã mua. Bạn có thể ẩn/hiện key, sao chép hoặc tải xuống tệp .txt bất cứ lúc nào.",
+      "Có. Toàn bộ sản phẩm và hóa đơn đã mua được lưu trữ an toàn theo tài khoản của bạn trong mục Đơn hàng và Kho sản phẩm đã mua. Bạn có thể xem lại, sao chép hoặc tải xuống tệp đính kèm bất cứ lúc nào.",
   },
   {
     question: "Dữ liệu tài khoản và giao dịch của tôi được bảo mật ra sao?",
@@ -579,30 +579,30 @@ export type StorefrontContent = z.infer<typeof StorefrontContentSchema>;
 export type FooterSettings = z.infer<typeof FooterSettingsSchema>;
 export type TopupBonusTier = z.infer<typeof TopupBonusTierSchema>;
 
-export const DEFAULT_TERMS_MD = `## 1. Phạm vi áp dụng & Phân loại dịch vụ
-Trang web **HLoi Mods** cung cấp nền tảng phân phối License Key bản quyền, công cụ hỗ trợ tối ưu máy tính và gói dịch vụ kỹ thuật số. Khi đăng ký tài khoản hoặc tạo đơn hàng, khách hàng xác nhận đã đọc, hiểu và đồng ý tuân thủ toàn bộ điều khoản dưới đây.
+export const DEFAULT_TERMS_MD = `## 1. Phạm vi áp dụng & Phân loại sản phẩm
+Trang web **HLoi Mods** cung cấp nền tảng phân phối sản phẩm kỹ thuật số, tài khoản, công cụ tối ưu máy tính và các gói xử lý theo yêu cầu. Khi đăng ký tài khoản hoặc tạo đơn hàng, khách hàng xác nhận đã đọc, hiểu và đồng ý tuân thủ toàn bộ điều khoản dưới đây.
 
-Mọi đơn hàng trên cửa hàng đều được quản trị viên **kiểm duyệt thủ công 100%** theo 2 hình thức minh bạch:
-- **Duyệt thủ công (Manual Order):** Khách thanh toán bằng số dư ví, quản trị viên kiểm tra và cấp phát License Key / tài khoản vào Hóa đơn & Kho sản phẩm đã mua trong khung giờ trực **08:00–23:00 (GMT+7)**.
-- **Dịch vụ theo yêu cầu (Service):** Gói cài đặt 1-1, cấu hình hoặc hỗ trợ kỹ thuật thực hiện theo thông tin khách cung cấp và cam kết thời gian (SLA) ghi rõ trên từng trang sản phẩm.
+Các sản phẩm trên cửa hàng được chia thành **2 hình thức minh bạch**:
+- **Sản phẩm Tự động:** Thanh toán bằng số dư ví để hệ thống tự động bàn giao nội dung/tài nguyên ngay lập tức (< 1 giây, 24/7) vào Hóa đơn & Kho sản phẩm đã mua.
+- **Sản phẩm Thủ công:** Các gói dịch vụ kỹ thuật, cấu hình hoặc đơn hàng duyệt tay do quản trị viên kiểm tra và bàn giao trực tiếp vào Hóa đơn trong khung giờ trực **08:00–23:00 (GMT+7)**.
 
 ## 2. Tài khoản & Ví điện tử thành viên
-- Khách hàng tự chịu trách nhiệm bảo mật tên đăng nhập, mật khẩu và phiên đăng nhập cá nhân. Không sử dụng chung tài khoản để tránh tranh chấp quyền sở hữu License Key.
-- Số dư ví trên hệ thống chỉ được dùng để thanh toán sản phẩm/dịch vụ niêm yết tại HLoi Mods và không hỗ trợ quy đổi ngược thành tiền mặt, trừ trường hợp hoàn tiền theo chính sách bảo hành hợp lệ.
-- Khi nạp tiền vào Ví trên web qua mã QR ngân hàng (VietQR), khách hàng cần quét đúng mã QR của đơn nạp hoặc nhập **chính xác số tiền và mã đơn chuyển khoản** hệ thống cấp. Giao dịch chuyển khoản được đối soát và cộng số dư trong khung giờ trực **08:00–23:00 (GMT+7)**.
+- Khách hàng tự chịu trách nhiệm bảo mật tên đăng nhập, mật khẩu và phiên đăng nhập cá nhân để tránh tranh chấp quyền sở hữu đơn hàng.
+- Số dư ví trên hệ thống chỉ được dùng để thanh toán sản phẩm niêm yết tại HLoi Mods và không hỗ trợ quy đổi ngược thành tiền mặt, trừ trường hợp hoàn tiền theo chính sách bảo hành hợp lệ.
+- Khi nạp tiền vào Ví trên web qua mã QR ngân hàng (VietQR), khách hàng cần quét đúng mã QR của đơn nạp hoặc nhập **chính xác số tiền và mã đơn chuyển khoản** hệ thống cấp. Giao dịch chuyển khoản được đối soát và cộng số dư nhanh chóng hoặc trong khung giờ trực **08:00–23:00 (GMT+7)**.
 
-## 3. Quy tắc sử dụng License Key & Giới hạn thiết bị
-- Mỗi License Key chỉ được cấp độc quyền cho **một đơn hàng duy nhất** sau khi thanh toán và duyệt đơn thành công.
-- Một số phần mềm áp dụng cơ chế khóa phần cứng (HWID) hoặc giới hạn số máy cài đặt cùng lúc theo quy định của nhà phát hành. Vui lòng đọc kỹ phần **Thông số & Hướng dẫn** trước khi kích hoạt.
+## 3. Quy tắc sử dụng sản phẩm & Giới hạn thiết bị
+- Mỗi sản phẩm bàn giao chỉ phục vụ cho **một đơn hàng duy nhất** sau khi thanh toán thành công.
+- Một số phần mềm áp dụng cơ chế khóa thiết bị hoặc giới hạn số máy sử dụng cùng lúc theo quy định riêng. Vui lòng đọc kỹ phần **Thông số & Hướng dẫn** trước khi sử dụng.
 - Khách hàng có trách nhiệm lưu giữ hoặc sao lưu tệp cấu hình cá nhân trước khi cài lại hệ điều hành hay thay đổi phần cứng.
 
 ## 4. Hành vi bị nghiêm cấm
-- Chia sẻ, rò rỉ hoặc bán lại trái phép License Key, liên kết tải nội bộ hay tài liệu hướng dẫn thuộc đơn hàng cá nhân.
-- Lợi dụng lỗi kỹ thuật, thực hiện thao tác spam đăng ký/đăng nhập, giả mạo biên lai chuyển khoản hoặc cố tình khiếu nại gian lận sau khi key đã được kích hoạt thành công.
+- Chia sẻ, rò rỉ hoặc bán lại trái phép sản phẩm, liên kết tải nội bộ hay tài liệu hướng dẫn thuộc đơn hàng cá nhân.
+- Lợi dụng lỗi kỹ thuật, thực hiện thao tác spam đăng ký/đăng nhập, giả mạo biên lai chuyển khoản hoặc cố tình khiếu nại gian lận sau khi đơn hàng đã được bàn giao thành công.
 - Tài khoản vi phạm có thể bị tạm khóa quyền truy cập hoặc từ chối bảo hành để bảo vệ an toàn chung cho cộng đồng.
 
 ## 5. Giới hạn trách nhiệm & Hỗ trợ khiếu nại
-- HLoi Mods không chịu trách nhiệm đối với rủi ro phát sinh do khách hàng tải tệp từ nguồn không chính thống ngoài hệ thống hoặc sử dụng phần mềm trái với điều khoản của bên thứ ba.
+- HLoi Mods không chịu trách nhiệm đối với rủi ro phát sinh do khách hàng tải tệp từ nguồn không chính thống ngoài hệ thống hoặc sử dụng trái với điều khoản của bên thứ ba.
 - Mọi thắc mắc, khiếu nại về đơn hàng hoặc giao dịch ví vui lòng gửi **Ticket bảo hành** tại [/tickets](/tickets) kèm mã đơn hàng để đội ngũ trực xử lý trong khung **08:00–23:00 (GMT+7)** hàng ngày.`;
 
 export const DEFAULT_PRIVACY_MD = `## 1. Cam kết tuân thủ Nghị định 13/2023/NĐ-CP
@@ -611,13 +611,13 @@ export const DEFAULT_PRIVACY_MD = `## 1. Cam kết tuân thủ Nghị định 13
 ## 2. Dữ liệu chúng tôi thu thập
 Chúng tôi áp dụng nguyên tắc **thu thập tối thiểu** — chỉ lưu trữ những thông tin thực sự cần thiết để vận hành mua bán và bảo hành đơn hàng:
 - **Thông tin tài khoản:** Tên đăng nhập (username), tên hiển thị tùy chọn và mật khẩu được mã hóa một chiều (hashing), không bao giờ lưu dưới dạng văn bản thuần.
-- **Dữ liệu giao dịch & Ví:** Lịch sử nạp tiền, mã đối soát chuyển khoản, sổ cái biến động số dư, danh sách đơn hàng và License Key đã mua.
-- **Thông tin kỹ thuật & Bảo hành:** Dữ liệu ghi chú bạn tự nguyện gửi kèm đơn dịch vụ hoặc ảnh/mô tả trong Ticket hỗ trợ nhằm mục đích xác minh lỗi và bảo hành.
+- **Dữ liệu giao dịch & Ví:** Lịch sử nạp tiền, mã đối soát chuyển khoản, sổ cái biến động số dư, danh sách đơn hàng và sản phẩm đã mua.
+- **Thông tin kỹ thuật & Bảo hành:** Dữ liệu ghi chú bạn tự nguyện gửi kèm đơn hàng thủ công hoặc ảnh/mô tả trong Ticket hỗ trợ nhằm mục đích xác minh lỗi và bảo hành.
 - **Nhật ký bảo mật tối thiểu:** Thông số phục vụ chống tấn công dò mật khẩu (rate-limit) và giữ trạng thái phiên đăng nhập an toàn qua cookie HttpOnly.
 
 ## 3. Mục đích sử dụng & Nguyên tắc không chia sẻ
 Dữ liệu của bạn chỉ phục vụ 3 mục đích cốt lõi:
-1. Cấp phát chính xác License Key, hóa đơn điện tử và lưu trữ lịch sử mua hàng trọn đời theo tài khoản.
+1. Cấp phát chính xác sản phẩm, hóa đơn điện tử và lưu trữ lịch sử mua hàng trọn đời theo tài khoản.
 2. Đối soát nạp tiền ngân hàng VietQR theo mã đơn, xử lý Ticket bảo hành và phòng chống gian lận tài khoản.
 3. Nâng cao độ ổn định kỹ thuật và gửi thông báo quan trọng liên quan trực tiếp đến đơn hàng của bạn.
 
@@ -625,7 +625,7 @@ HLoi Mods **không bán, cho thuê hoặc chia sẻ** thông tin tài khoản, l
 
 ## 4. Lưu trữ & Bảo vệ an toàn thông tin
 - Toàn bộ kết nối giữa trình duyệt và máy chủ được mã hóa qua HTTPS kèm các lớp phòng vệ tiêu chuẩn (CSP, HSTS, X-Frame-Options).
-- Dữ liệu đơn hàng và License Key được phân quyền truy cập nghiêm ngặt theo đúng chủ sở hữu tài khoản; thành viên khác không thể xem lịch sử hay khóa bản quyền của bạn.
+- Dữ liệu đơn hàng và sản phẩm đã mua được phân quyền truy cập nghiêm ngặt theo đúng chủ sở hữu tài khoản; thành viên khác không thể xem lịch sử hay đơn hàng của bạn.
 - Sổ cái ví và chứng từ đơn hàng được lưu trữ nhằm đảm bảo khả năng tra cứu hóa đơn và đối soát khiếu nại lâu dài.
 
 ## 5. Quyền của chủ thể dữ liệu & Thời gian phản hồi
@@ -634,27 +634,27 @@ Bạn có toàn quyền:
 - Yêu cầu giải thích, trích xuất lịch sử giao dịch cá nhân hoặc đề nghị khóa tài khoản ngừng sử dụng dịch vụ thông qua [Trung tâm hỗ trợ](/support) trong giờ trực **08:00–23:00 (GMT+7)**.
 - Mọi yêu cầu hợp lệ về dữ liệu cá nhân được tiếp nhận và phản hồi chậm nhất trong vòng **72 giờ làm việc** kể từ khi gửi yêu cầu xác thực.`;
 
-export const DEFAULT_REFUND_MD = `## 1. Nguyên tắc chung đối với sản phẩm số & License Key
-Vì **License Key** và phần mềm bản quyền là sản phẩm kỹ thuật số mang tính định danh duy nhất ngay tại thời điểm hiển thị mã kích hoạt, đơn hàng đã bàn giao key thành công mặc định **không hoàn tiền vì lý do thay đổi ý định cá nhân**. Tuy nhiên, HLoi Mods cam kết **bảo hành 1-đổi-1 hoặc hoàn 100% giá trị vào số dư ví** nếu lỗi xuất phát từ sản phẩm hoặc hệ thống.
+export const DEFAULT_REFUND_MD = `## 1. Nguyên tắc chung đối với sản phẩm số & dịch vụ
+Vì **sản phẩm kỹ thuật số** mang tính định danh duy nhất ngay tại thời điểm bàn giao nội dung, đơn hàng đã bàn giao thành công mặc định **không hoàn tiền vì lý do thay đổi ý định cá nhân**. Tuy nhiên, HLoi Mods cam kết **bảo hành 1-đổi-1 hoặc hoàn 100% giá trị vào số dư ví** nếu lỗi xuất phát từ sản phẩm hoặc hệ thống.
 
-## 2. Các trường hợp được bảo hành đổi key hoặc hoàn ví 100%
-Khách hàng được quyền yêu cầu cấp lại key mới miễn phí hoặc hoàn đủ số tiền đã thanh toán vào **Số dư ví HLoi Mods** trong các trường hợp sau:
-- **Key lỗi kỹ thuật từ nhà phát hành:** Mã kích hoạt không hợp lệ, đã bị vô hiệu hóa trước thời điểm giao hoặc không hoạt động trên đúng phiên bản hệ điều hành mà trang sản phẩm đã cam kết.
-- **Hết tồn kho đối với đơn duyệt thủ công / đặt trước:** Nếu đơn hàng chờ duyệt chưa thể bàn giao trong thời hạn cam kết và khách hàng không muốn chờ bổ sung kho.
-- **Quá hạn cam kết SLA dịch vụ:** Gói dịch vụ kỹ thuật hoặc cài đặt 1-1 không được xử lý trong khung thời gian SLA công khai mà nguyên nhân thuộc về phía cửa hàng.
+## 2. Các trường hợp được bảo hành đổi mới hoặc hoàn ví 100%
+Khách hàng được quyền yêu cầu cấp lại sản phẩm mới miễn phí hoặc hoàn đủ số tiền đã thanh toán vào **Số dư ví HLoi Mods** trong các trường hợp sau:
+- **Sản phẩm lỗi kỹ thuật:** Mã/tài nguyên bàn giao không hợp lệ, đã bị vô hiệu hóa trước thời điểm giao hoặc không hoạt động trên đúng điều kiện mà trang sản phẩm đã cam kết.
+- **Hết tồn kho đối với đơn thủ công / đặt trước:** Nếu đơn hàng chờ duyệt chưa thể bàn giao trong thời hạn cam kết và khách hàng không muốn chờ bổ sung kho.
+- **Quá hạn cam kết SLA:** Đơn hàng thủ công có cam kết thời gian xử lý không được bàn giao đúng hạn do nguyên nhân từ phía cửa hàng.
 - **Trừ tiền trùng lặp do lỗi kỹ thuật:** Hệ thống phát sinh hai giao dịch trừ ví giống nhau cho cùng một thao tác mua hàng.
 
 ## 3. Các trường hợp từ chối hoàn tiền & bảo hành
-- License Key đã được kích hoạt và xác nhận hoạt động thành công trên thiết bị của khách hàng tại thời điểm bàn giao.
-- Khách hàng tự chia sẻ key cho người khác, vi phạm giới hạn thiết bị (HWID) hoặc làm lộ key công khai dẫn đến bị khóa bản quyền.
-- Khách hàng mua nhầm sản phẩm khác nhu cầu hoặc thiết bị không đáp ứng cấu hình tối thiểu đã ghi chú rõ trước khi mua.
-- Tài khoản trò chơi/dịch vụ bên thứ ba bị xử phạt do vi phạm quy tắc sử dụng của nhà phát hành game hoặc bên thứ ba.
+- Sản phẩm đã được kích hoạt và xác nhận hoạt động thành công tại thời điểm bàn giao.
+- Khách hàng tự chia sẻ tài nguyên cho người khác, vi phạm giới hạn thiết bị hoặc làm lộ thông tin công khai dẫn đến bị khóa.
+- Khách hàng mua nhầm sản phẩm khác nhu cầu hoặc thiết bị không đáp ứng điều kiện tối thiểu đã ghi chú rõ trước khi mua.
+- Tài khoản bên thứ ba bị xử phạt do vi phạm quy tắc sử dụng của nhà phát hành.
 
 ## 4. Quy trình gửi yêu cầu bảo hành & Cam kết thời gian xử lý (SLA)
 1. Truy cập mục [Hỗ trợ đơn hàng](/tickets) hoặc [Trung tâm hỗ trợ](/support).
-2. Cung cấp **Mã đơn hàng ("HLOI-YYYYMMDD-XXXXXX")**, mô tả lỗi và đính kèm ảnh chụp/video màn hình lúc nhập key hoặc thông báo lỗi.
+2. Cung cấp **Mã đơn hàng ("HLOI-YYYYMMDD-XXXXXX")**, mô tả lỗi và đính kèm ảnh chụp/video màn hình lúc sử dụng hoặc thông báo lỗi.
 3. Đội ngũ kỹ thuật tiếp nhận và phản hồi lần đầu trong **15 – 60 phút** thuộc khung giờ trực **08:00–23:00 (GMT+7)** mỗi ngày (các yêu cầu gửi ngoài giờ sẽ được ưu tiên xử lý ngay từ **08:00** sáng hôm sau).
-4. Sau khi xác minh lỗi hợp lệ, chúng tôi cấp lại key mới hoặc thực hiện hoàn tiền trong vòng **tối đa 2 giờ làm việc**.
+4. Sau khi xác minh lỗi hợp lệ, chúng tôi đổi mới hoặc thực hiện hoàn tiền trong vòng **tối đa 2 giờ làm việc**.
 
 ## 5. Phương thức hoàn tiền & Xử lý nạp chuyển khoản nhầm
 - Mọi khoản hoàn tiền hợp lệ được cộng trực tiếp **ngay lập tức** vào **Số dư ví thành viên** sau khi duyệt hoàn và ghi nhận minh bạch trong Sổ cái ví để bạn đối chiếu hoặc chọn mua gói sản phẩm thay thế.
@@ -662,7 +662,7 @@ Khách hàng được quyền yêu cầu cấp lại key mới miễn phí hoặ
 
 export const DEFAULT_SITE_SETTINGS: SiteSettings = {
   store_name: "HLoi Mods",
-  store_tagline: "License Key, Công Cụ Số & Dịch Vụ Kỹ Thuật",
+  store_tagline: "Sản Phẩm Số Tự Động 24/7 & Xử Lý Thủ Công",
   logo_url: null,
   favicon_url: null,
   og_image_url: null,
@@ -683,10 +683,10 @@ export const DEFAULT_SITE_SETTINGS: SiteSettings = {
   announcement: DEFAULT_ANNOUNCEMENT_SETTINGS,
   global_announcement: DEFAULT_GLOBAL_ANNOUNCEMENT_SETTINGS,
   hero: {
-    badge: "Giao Key Tự Động 24/7 (< 1 Giây) · Hỗ Trợ Dịch Vụ 08:00–23:00",
-    title: "Nền Tảng License Key & Công Cụ Số Cao Cấp",
+    badge: "Giao Sản Phẩm Tự Động 24/7 (< 1 Giây) · Hỗ Trợ 08:00–23:00",
+    title: "Nền Tảng Sản Phẩm Số & Giải Pháp Cao Cấp",
     subtitle:
-      "Thanh toán bằng số dư ví hoặc quét VietQR tự động nhận License Key tức thì 24/7; gói dịch vụ kỹ thuật & bảo hành trực tiếp 08:00–23:00 (GMT+7).",
+      "Thanh toán bằng số dư ví hoặc quét VietQR nhận sản phẩm tự động tức thì 24/7; đơn hàng thủ công & bảo hành trực tiếp 08:00–23:00 (GMT+7).",
     primary_cta_label: "Khám phá cửa hàng",
     primary_cta_href: "/store",
     secondary_cta_label: "Nạp số dư ví",
@@ -703,9 +703,9 @@ export const DEFAULT_SITE_SETTINGS: SiteSettings = {
     gojo: {
       enabled: true,
       badge: "",
-      label: "License Key & Bản Quyền Số",
+      label: "Sản Phẩm Số & Bản Quyền",
       cta_label: "",
-      subtitle: "Từ 29.000 ₫ · Kiểm duyệt & giao qua hóa đơn",
+      subtitle: "Từ 29.000 ₫ · Giao tự động & Lưu hóa đơn",
       href: "/store",
       media_url: null,
       media_type: "fallback",
@@ -714,10 +714,10 @@ export const DEFAULT_SITE_SETTINGS: SiteSettings = {
     sukuna: {
       enabled: true,
       badge: "",
-      label: "Công Cụ & Tiện Ích Tối Ưu PC",
+      label: "Sản Phẩm Giao Tự Động 24/7",
       cta_label: "",
-      subtitle: "Từ 49.000 ₫ · Đóng gói sạch, hướng dẫn chi tiết",
-      href: "/store?mode=paid",
+      subtitle: "Từ 49.000 ₫ · Nhận ngay sau khi thanh toán",
+      href: "/store?mode=auto",
       media_url: null,
       media_type: "fallback",
       poster_url: null,
@@ -725,10 +725,10 @@ export const DEFAULT_SITE_SETTINGS: SiteSettings = {
     leon: {
       enabled: true,
       badge: "",
-      label: "Gói Dịch Vụ & Cài Đặt 1-1",
+      label: "Sản Phẩm Thủ Công & Theo Yêu Cầu",
       cta_label: "",
       subtitle: "Từ 99.000 ₫ · Hỗ trợ khung 08:00–23:00",
-      href: "/store?mode=service",
+      href: "/store?mode=manual",
       media_url: null,
       media_type: "fallback",
       poster_url: null,
@@ -761,7 +761,7 @@ export const DEFAULT_SITE_SETTINGS: SiteSettings = {
     tiktok_url: "",
     email: "",
     content_md:
-      "## Hỗ trợ khách hàng HLoi Mods\n\nNếu gặp sự cố khi nạp ví hoặc kích hoạt License Key, vui lòng cung cấp mã đơn hàng (`HLOI-YYYYMMDD-XXXXXX`) qua kênh hỗ trợ.",
+      "## Hỗ trợ khách hàng HLoi Mods\n\nNếu gặp sự cố khi nạp ví hoặc sử dụng sản phẩm đã mua, vui lòng cung cấp mã đơn hàng (`HLOI-YYYYMMDD-XXXXXX`) qua kênh hỗ trợ.",
     working_hours_start: "08:00",
     working_hours_end: "23:00",
     anti_phishing_note:
@@ -777,7 +777,10 @@ export const DEFAULT_SITE_SETTINGS: SiteSettings = {
 };
 
 const LEGACY_SEED_VALUES = {
-  storeTagline: new Set(["License Key & Sản phẩm số tự động 24/7"]),
+  storeTagline: new Set([
+    "License Key & Sản phẩm số tự động 24/7",
+    "License Key, Công Cụ Số & Dịch Vụ Kỹ Thuật",
+  ]),
   announcementBadge: new Set([
     "TỰ ĐỘNG 24/7 · DỊCH VỤ 08:00–23:00",
     "KHO KEY BẢN QUYỀN",
@@ -792,10 +795,12 @@ const LEGACY_SEED_VALUES = {
     "Mua bằng ví giao Key tự động 24/7 · ZaloPay tự động & VietQR duyệt trong giờ trực 08:00–23:00",
     "Mua bằng số dư ví giao Key tự động 24/7 · Nạp ví qua VietQR ngân hàng kèm mã đơn (08:00–23:00)",
     "Thanh toán bằng số dư ví · Nạp ví VietQR kèm mã đơn · Admin trực duyệt & bàn giao 08:00–23:00",
+    "Giao Key Tự Động 24/7 (< 1 Giây) · Nạp ví VietQR tự động & hỗ trợ dịch vụ kỹ thuật 08:00–23:00",
   ]),
-  trust1Title: new Set(["Giao Key Trong 1 Giây", "Kiểm Duyệt & Bàn Giao Kỹ"]),
+  trust1Title: new Set(["Giao Key Trong 1 Giây", "Giao Key Tự Động 24/7", "Kiểm Duyệt & Bàn Giao Kỹ"]),
   trust1Desc: new Set([
     "Với sản phẩm giao tự động, thanh toán bằng số dư ví sẽ cấp mã ngay trong hóa đơn 24/7.",
+    "Sản phẩm giao tự động cấp License Key tức thì ngay sau khi thanh toán; đơn dịch vụ được kiểm duyệt kỹ 08:00–23:00.",
     "Mỗi đơn hàng đều được quản trị viên kiểm tra và gửi License Key hoặc dịch vụ trực tiếp vào hóa đơn.",
   ]),
   trust2Desc: new Set([
@@ -804,12 +809,14 @@ const LEGACY_SEED_VALUES = {
   howStep1Desc: new Set([
     "Tạo tài khoản nhanh chỉ với tên đăng nhập, nạp tiền qua QR Ngân hàng (duyệt khung 08:00–23:00) hoặc ZaloPay (khi bật).",
   ]),
-  howStep3Title: new Set(["Nhận key tức thì tại hóa đơn"]),
+  howStep3Title: new Set(["Nhận key tức thì tại hóa đơn", "Admin duyệt & Bàn giao tại hóa đơn"]),
   howStep3Desc: new Set([
     "Đơn hàng giao tự động cấp mã sau 1 giây bằng số dư ví; sao chép hoặc tải tệp .txt bất cứ lúc nào.",
+    "Quản trị viên kiểm duyệt đơn trong khung 08:00–23:00 (GMT+7) và gửi Key/kết quả vào Hóa đơn & Kho đã mua.",
   ]),
   faq1Answer: new Set([
     "Ngay lập tức (1 giây, 24/7) đối với sản phẩm giao tự động khi bạn đã có số dư ví. Với đơn duyệt thủ công hoặc gói dịch vụ kỹ thuật, quản trị viên sẽ xử lý trong khung giờ trực 08:00–23:00 (GMT+7).",
+    "Với sản phẩm giao tự động, hệ thống cấp License Key tức thì 24/7 (< 1 Giây) ngay trong Hóa đơn & Kho đã mua. Với đơn duyệt thủ công hoặc gói dịch vụ kỹ thuật theo SLA, quản trị viên trực xử lý trong khung 08:00–23:00 (GMT+7).",
     "Mọi đơn hàng và yêu cầu dịch vụ đều được Admin kiểm duyệt trực tiếp trong khung giờ 08:00–23:00 (GMT+7) để đảm bảo giao đúng Key/tài khoản chuẩn và kèm hướng dẫn cụ thể vào Hóa đơn & Kho đã mua.",
   ]),
   faq2Answer: new Set([
@@ -818,20 +825,24 @@ const LEGACY_SEED_VALUES = {
   ]),
   heroBadge: new Set([
     "Giao Key Tự Động 24/7",
+    "Giao Key Tự Động 24/7 (< 1 Giây) · Hỗ Trợ Dịch Vụ 08:00–23:00",
     "Giao Key Qua Ví · Hỗ Trợ 08:00–23:00",
     "Duyệt Thủ Công · 08:00–23:00",
   ]),
+  heroTitle: new Set(["Nền Tảng License Key & Công Cụ Số Cao Cấp"]),
   heroSubtitle: new Set([
     "Nạp ví nhanh chóng qua QR Ngân hàng hoặc ZaloPay, thanh toán bằng số dư ví và nhận key ngay sau 1 giây.",
     "Thanh toán bằng số dư ví để nhận License Key tự động sau 1 giây (24/7). Nạp chuyển khoản ngân hàng & dịch vụ kỹ thuật được trực duyệt khung 08:00–23:00 (GMT+7).",
+    "Thanh toán bằng số dư ví hoặc quét VietQR tự động nhận License Key tức thì 24/7; gói dịch vụ kỹ thuật & bảo hành trực tiếp 08:00–23:00 (GMT+7).",
     "Thanh toán an toàn bằng số dư ví; quản trị viên trực duyệt nạp ví VietQR và bàn giao từng đơn hàng khung 08:00–23:00 (GMT+7).",
   ]),
   heroSecondaryCta: new Set(["Nạp ví ngay"]),
-  slotGojoLabel: new Set(["Bộ sưu tập nổi bật 01"]),
+  slotGojoLabel: new Set(["Bộ sưu tập nổi bật 01", "License Key & Bản Quyền Số"]),
   slotGojoSubtitle: new Set([
     "Tối ưu hiệu năng & Trải nghiệm",
     "Từ 29.000 ₫ · Cấp mã tức thì qua ví 24/7",
     "Từ 29.000 ₫ · Cấp mã tức thì qua ví thành viên",
+    "Từ 29.000 ₫ · Kiểm duyệt & giao qua hóa đơn",
     "",
   ]),
   slotSukunaLabel: new Set(["Bộ sưu tập nổi bật 02"]),
@@ -839,7 +850,12 @@ const LEGACY_SEED_VALUES = {
   slotLeonLabel: new Set(["Dịch vụ theo yêu cầu"]),
   slotLeonSubtitle: new Set(["Xử lý đơn SLA · Bảo hành minh bạch", ""]),
   showcaseEyebrow: new Set(["Bộ sưu tập nổi bật"]),
-  showcaseTitle: new Set(["Danh Mục Chủ Đề Chuyên Dụng"]),
+  showcaseTitle: new Set(["Danh Mục Chủ Đề Chuyên Dụng", "Nhóm Sản Phẩm & Dịch Vụ Chính"]),
+  showcaseDesc: new Set(["Khám phá các dòng License Key, công cụ tối ưu PC và gói cài đặt kỹ thuật."]),
+  featuredTitle: new Set(["License Key Được Quan Tâm Nhất"]),
+  howTitle: new Set(["Mua & Nhận License Key Trong 3 Bước"]),
+  faqTitle: new Set(["Câu Hỏi Thường Gặp Về Giao Key & Bảo Hành"]),
+  storeTitle: new Set(["Cửa hàng License Key"]),
   bottomSecondaryCta: new Set(["Nạp ví ZaloPay"]),
   footerCopyright: new Set([
     "Giao License Key tự động 24/7.",
@@ -904,6 +920,9 @@ export function upgradeLegacyDefaultSettings(
   }
   if (LEGACY_SEED_VALUES.heroBadge.has(next.hero.badge.trim())) {
     next.hero.badge = DEFAULT_SITE_SETTINGS.hero.badge;
+  }
+  if (LEGACY_SEED_VALUES.heroTitle.has(next.hero.title.trim())) {
+    next.hero.title = DEFAULT_SITE_SETTINGS.hero.title;
   }
   if (LEGACY_SEED_VALUES.heroSubtitle.has(next.hero.subtitle.trim())) {
     next.hero.subtitle = DEFAULT_SITE_SETTINGS.hero.subtitle;
@@ -971,6 +990,42 @@ export function upgradeLegacyDefaultSettings(
   ) {
     next.storefront_content.showcase_title =
       DEFAULT_STOREFRONT_CONTENT.showcase_title;
+  }
+  if (
+    LEGACY_SEED_VALUES.showcaseDesc.has(
+      next.storefront_content.showcase_description.trim()
+    )
+  ) {
+    next.storefront_content.showcase_description =
+      DEFAULT_STOREFRONT_CONTENT.showcase_description;
+  }
+  if (
+    LEGACY_SEED_VALUES.featuredTitle.has(
+      next.storefront_content.featured_title.trim()
+    )
+  ) {
+    next.storefront_content.featured_title =
+      DEFAULT_STOREFRONT_CONTENT.featured_title;
+  }
+  if (
+    LEGACY_SEED_VALUES.howTitle.has(
+      next.storefront_content.how_it_works_title.trim()
+    )
+  ) {
+    next.storefront_content.how_it_works_title =
+      DEFAULT_STOREFRONT_CONTENT.how_it_works_title;
+  }
+  if (
+    LEGACY_SEED_VALUES.faqTitle.has(next.storefront_content.faq_title.trim())
+  ) {
+    next.storefront_content.faq_title = DEFAULT_STOREFRONT_CONTENT.faq_title;
+  }
+  if (
+    LEGACY_SEED_VALUES.storeTitle.has(
+      next.storefront_content.store_title.trim()
+    )
+  ) {
+    next.storefront_content.store_title = DEFAULT_STOREFRONT_CONTENT.store_title;
   }
   if (
     LEGACY_SEED_VALUES.bottomSecondaryCta.has(

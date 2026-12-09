@@ -19,7 +19,7 @@ export async function generateMetadata(): Promise<Metadata> {
     storeName: settings.store_name,
     ogImageUrl: settings.og_image_url,
     title: "Chính sách hoàn tiền",
-    description: `Quy định bảo hành và hoàn tiền vào số dư ví đối với sản phẩm License Key số tại ${settings.store_name}.`,
+    description: `Quy định bảo hành và hoàn tiền vào số dư ví đối với sản phẩm số tại ${settings.store_name}.`,
     pathname: "/refund-policy",
   });
 }
@@ -50,7 +50,7 @@ export default async function RefundPolicyPage() {
             Chính sách hoàn tiền
           </h1>
           <p className="text-xs text-slate-400">
-            Quy tắc xử lý hoàn tiền đối với License Key và sản phẩm kỹ thuật số.
+            Quy tắc xử lý hoàn tiền đối với sản phẩm kỹ thuật số và đơn hàng thủ công.
           </p>
         </div>
       </div>
@@ -60,12 +60,12 @@ export default async function RefundPolicyPage() {
 
         <div className="mt-6 rounded-xl border border-white/10 bg-[var(--bg-primary)]/80 p-4 text-xs leading-relaxed text-slate-300">
           <p className="font-semibold text-[var(--text-primary)]">
-            Lưu ý đặc thù đối với License Key số
+            Lưu ý đặc thù đối với sản phẩm số
           </p>
           <p className="mt-1 text-slate-400">
-            Sau khi License Key đã được bàn giao và hiển thị trên hóa đơn, đơn hàng chỉ
-            được hoàn tiền về số dư ví khi xác nhận key lỗi kỹ thuật từ nhà phát hành và
-            không thể cấp key thay thế. Mọi giao dịch hoàn tiền được ghi nhận trong sổ cái ví.
+            Sau khi sản phẩm đã được bàn giao và hiển thị trên hóa đơn, đơn hàng chỉ
+            được hoàn tiền về số dư ví khi xác nhận lỗi kỹ thuật từ nhà cung cấp và
+            không thể cấp sản phẩm thay thế. Mọi giao dịch hoàn tiền được ghi nhận trong sổ cái ví.
           </p>
         </div>
       </article>

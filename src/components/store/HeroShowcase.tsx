@@ -102,7 +102,7 @@ const SLOT_CONFIGS: readonly SlotThemeConfig[] = [
   {
     key: "gojo",
     subtitle: "Từ 29.000 ₫ · Cấp mã tức thì qua ví thành viên",
-    emptySubtitle: "Sắp mở bán · Đang đồng bộ kho License Key",
+    emptySubtitle: "Sắp mở bán · Đang đồng bộ kho sản phẩm",
     accentFrom: "from-violet-500/20",
     accentTo: "to-indigo-500/10",
     ringColor: "#8B5CF6",
@@ -590,8 +590,8 @@ function SlotMedia({
 export function HeroShowcase({
   slots,
   eyebrow = "Danh mục trọng tâm",
-  title = "Nhóm Sản Phẩm & Dịch Vụ Chính",
-  description = "Khám phá các dòng License Key, công cụ tối ưu PC và gói cài đặt kỹ thuật.",
+  title = "Nhóm Sản Phẩm Tự Động & Thủ Công",
+  description = "Khám phá các dòng sản phẩm giao tự động 24/7 và các gói xử lý thủ công uy tín.",
   isCatalogEmpty = false,
 }: HeroShowcaseProps) {
   const isDesktop = useSyncExternalStore(

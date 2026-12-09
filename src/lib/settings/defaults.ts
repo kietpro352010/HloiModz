@@ -28,15 +28,15 @@ export function countActiveCharacterSlots(slots: {
 }
 
 export const DEFAULT_HERO_HIGHLIGHTS: string[] = [
-  "Giao License Key tự động 24/7 (< 1 Giây)",
+  "Giao sản phẩm tự động 24/7 (< 1 Giây)",
   "Nạp ví VietQR tự động kèm mã HLM đối soát",
-  "Bảo hành 1-đổi-1 & hỗ trợ dịch vụ 08:00–23:00",
+  "Bảo hành 1-đổi-1 & hỗ trợ 08:00–23:00",
 ];
 
 export const DEFAULT_ANNOUNCEMENT_SETTINGS = {
   enabled: true,
   badge: "TỰ ĐỘNG 24/7",
-  text: "Giao Key Tự Động 24/7 (< 1 Giây) · Nạp ví VietQR tự động & hỗ trợ dịch vụ kỹ thuật 08:00–23:00",
+  text: "Giao sản phẩm Tự Động 24/7 (< 1 Giây) · Nạp ví VietQR tự động & xử lý đơn thủ công 08:00–23:00",
   href: "/store",
 };
 

@@ -34,7 +34,8 @@ import {
   getRemainingStockLimit,
   isFixedAutoProduct,
   parseProductMediaItems,
-  resolveBuyerProductSpecs,
+  parseProductSpecs,
+  resolveConfiguredProductSpecs,
 } from "@/lib/utils/product-media";
 
 export interface ProductQuickViewButtonProps {
@@ -84,8 +85,12 @@ export function ProductQuickViewButton({
     };
   }, [product.flash_sale_ends_at, product.flash_sale_price]);
 
-  const buyerSpecs = useMemo(
-    () => resolveBuyerProductSpecs(product),
+  const parsedSpecs = useMemo(
+    () => parseProductSpecs(product.product_specs),
+    [product.product_specs]
+  );
+  const configuredSpecs = useMemo(
+    () => resolveConfiguredProductSpecs(product),
     [product]
   );
 
@@ -94,10 +99,10 @@ export function ProductQuickViewButton({
       parseProductMediaItems(
         product.gallery_urls,
         product.thumbnail_url,
-        buyerSpecs.previewVideoUrl,
+        parsedSpecs.preview_video_url ?? null,
         8
       ),
-    [product.gallery_urls, product.thumbnail_url, buyerSpecs.previewVideoUrl]
+    [product.gallery_urls, product.thumbnail_url, parsedSpecs.preview_video_url]
   );
 
   const mode = product.product_mode ?? "paid_auto";
@@ -386,7 +391,7 @@ export function ProductQuickViewButton({
                                 : "Tạm hết hàng"
                               : "Giao tự động tức thì"
                             : product.available_keys > 0
-                              ? `Còn ${product.available_keys} key`
+                              ? `Còn ${product.available_keys} sản phẩm`
                               : allowPreorder
                                 ? "Nhận đặt trước"
                                 : "Tạm hết hàng"}
@@ -459,32 +464,21 @@ export function ProductQuickViewButton({
                         )}
                       </div>
                     )}
-                    <dl className="vault-surface grid grid-cols-2 gap-2 rounded-xl border border-white/[0.08] bg-[var(--bg-primary)]/80 p-3 text-[11px]">
-                      <div>
-                        <dt className="text-zinc-400">Hình thức cấp</dt>
-                        <dd className="mt-0.5 truncate font-medium text-zinc-100">
-                          {buyerSpecs.keyType}
-                        </dd>
-                      </div>
-                      <div>
-                        <dt className="text-zinc-400">Thời hạn</dt>
-                        <dd className="mt-0.5 truncate font-medium text-zinc-100">
-                          {buyerSpecs.durationLabel}
-                        </dd>
-                      </div>
-                      <div>
-                        <dt className="text-zinc-400">Tương thích</dt>
-                        <dd className="mt-0.5 truncate font-medium text-zinc-100">
-                          {buyerSpecs.compatibility}
-                        </dd>
-                      </div>
-                      <div>
-                        <dt className="text-zinc-400">Bảo hành</dt>
-                        <dd className="mt-0.5 truncate font-medium text-emerald-300">
-                          {buyerSpecs.warrantyTerms}
-                        </dd>
-                      </div>
-                    </dl>
+                    {configuredSpecs.length > 0 && (
+                      <dl
+                        data-testid="quickview-specs-list"
+                        className="vault-surface grid grid-cols-2 gap-2 rounded-xl border border-white/[0.08] bg-[var(--bg-primary)]/80 p-3 text-[11px]"
+                      >
+                        {configuredSpecs.slice(0, 4).map((spec, idx) => (
+                          <div key={`${spec.label}-${idx}`}>
+                            <dt className="text-zinc-400">{spec.label}</dt>
+                            <dd className="mt-0.5 truncate font-medium text-zinc-100">
+                              {spec.value}
+                            </dd>
+                          </div>
+                        ))}
+                      </dl>
+                    )}
                     {product.pre_purchase_note && (
                       <p className="rounded-lg border border-amber-500/25 bg-amber-500/10 px-3 py-2 text-[11px] text-amber-200">
                         {product.pre_purchase_note}

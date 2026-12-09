@@ -226,10 +226,10 @@ export function StatusBoardClient({
                                 : item.in_stock
                                   ? isFixedAuto
                                     ? "Giao tự động"
-                                    : `Còn ${item.available_keys} key`
+                                    : `Còn ${item.available_keys} sản phẩm`
                                   : item.allow_preorder
                                     ? "Đặt trước"
-                                    : "Hết key"}
+                                    : "Hết hàng"}
                       </p>
                     </div>
                     <div>

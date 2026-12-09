@@ -425,11 +425,11 @@ export default function CommandPaletteDialog({
     () => [
       {
         id: "store",
-        label: "Cửa hàng License Key",
-        description: "Duyệt toàn bộ danh mục sản phẩm và lọc theo giá, tồn kho",
+        label: "Cửa hàng sản phẩm",
+        description: "Duyệt toàn bộ danh mục sản phẩm tự động / thủ công và lọc theo giá, tồn kho",
         href: "/store",
         icon: Store,
-        keywords: "cua hang store san pham key",
+        keywords: "cua hang store san pham tu dong thu cong key",
       },
       {
         id: "deposit",
@@ -443,12 +443,12 @@ export default function CommandPaletteDialog({
       },
       {
         id: "orders",
-        label: "Đơn hàng & Key đã mua",
+        label: "Đơn hàng & Sản phẩm đã mua",
         description:
-          "Xem lại hóa đơn điện tử, quản lý License Key và tải xuống từ kho đã mua",
+          "Xem lại hóa đơn điện tử, quản lý sản phẩm và tải xuống từ kho đã mua",
         href: "/orders",
         icon: PackageCheck,
-        keywords: "don hang orders hoa don license key kho da mua download",
+        keywords: "don hang orders hoa don san pham license key kho da mua download",
       },
       {
         id: "cart",
@@ -777,7 +777,7 @@ export default function CommandPaletteDialog({
 
         <form onSubmit={handleSubmit} className="border-b border-white/10 p-3">
           <label htmlFor={inputId} className="visually-hidden">
-            Nhập từ khóa tìm License Key hoặc lối tắt
+            Nhập từ khóa tìm sản phẩm hoặc lối tắt
           </label>
           <div className="relative flex items-center">
             <Search
@@ -811,7 +811,7 @@ export default function CommandPaletteDialog({
               onKeyDown={handleInputKeyDown}
               aria-controls={listboxId}
               aria-activedescendant={activeOption?.id}
-              placeholder="Tìm License Key, nhập mã đơn #HLOI-... hoặc chọn lối tắt..."
+              placeholder="Tìm sản phẩm, nhập mã đơn #HLOI-... hoặc chọn lối tắt..."
               className="w-full rounded-xl border border-white/10 bg-[var(--bg-primary)] py-2.5 pr-28 pl-10 text-sm text-[var(--text-primary)] placeholder:text-zinc-400"
             />
             {query.length > 0 && (
@@ -1067,7 +1067,7 @@ export default function CommandPaletteDialog({
                     Tìm &ldquo;{query.trim()}&rdquo; trong Cửa hàng
                   </p>
                   <p className="text-[11px] text-zinc-300">
-                    Nhấn Enter để lọc danh mục License Key
+                    Nhấn Enter để lọc danh mục sản phẩm
                   </p>
                 </div>
               </div>
@@ -1160,7 +1160,7 @@ export default function CommandPaletteDialog({
                                                 ? "Tạm hết suất"
                                                 : "Giao tự động 24/7"
                                               : item.available_keys > 0
-                                                ? `Còn ${item.available_keys} key`
+                                                ? `Còn ${item.available_keys} sản phẩm`
                                                 : item.allow_preorder
                                                   ? "Đặt trước"
                                                   : "Tạm hết hàng"}

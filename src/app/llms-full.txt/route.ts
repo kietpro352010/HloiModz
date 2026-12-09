@@ -62,7 +62,7 @@ function resolveProductPricingSummary(
             : "Tạm hết suất"
           : "Giao tự động 24/7 (Còn hàng)";
     } else if (product.available_keys > 0) {
-      statusLabel = `Giao tự động 24/7 · Còn ${product.available_keys} key`;
+      statusLabel = `Giao tự động 24/7 · Còn ${product.available_keys} sản phẩm`;
     } else if (product.allow_preorder) {
       statusLabel = "Đặt trước";
     } else if (product.in_stock) {
@@ -199,7 +199,7 @@ export async function GET(request?: Request): Promise<Response> {
     `- Compact Summary: ${abs("/llms.txt")}`,
     `- Currency: VND`,
     `- Settlement Methods: Ví thành viên — Nạp qua mã VietQR gắn mã đối soát HLM+9 số (tự động cộng ví & tự chốt đơn khi bật Webhook, hoặc Admin duyệt ${settings.support.working_hours_start}–${settings.support.working_hours_end} GMT+7)${zaloPaySuffix}`,
-    `- Fulfillment Policy: Đa mô hình — Giao License Key & tài nguyên tự động tức thì 24/7 (<1 giây qua kho FIFO hoặc gói cố định) + Dịch vụ kỹ thuật / Duyệt thủ công cam kết SLA hoàn ví 100%`,
+    `- Fulfillment Policy: Đa mô hình — Giao sản phẩm tự động tức thì 24/7 (<1 giây qua kho tự động hoặc gói cố định) + Sản phẩm xử lý thủ công hoàn ví 100%`,
     `- Support Window: ${settings.support.working_hours_start}–${settings.support.working_hours_end} (Asia/Ho_Chi_Minh, GMT+7)`,
     `- Anti-Phishing Notice: ${settings.support.anti_phishing_note}`,
     ...(settings.support.email
@@ -239,7 +239,7 @@ export async function GET(request?: Request): Promise<Response> {
 
   lines.push(
     "## Policies, SLA & Guarantees",
-    `- [Chính sách hoàn tiền](${abs("/refund-policy")}): Hoàn ví 100% khi License Key lỗi từ nhà cung cấp chưa thể thay thế hoặc đơn dịch vụ quá hạn SLA.`,
+    `- [Chính sách hoàn tiền](${abs("/refund-policy")}): Hoàn ví 100% khi sản phẩm lỗi từ nhà cung cấp chưa thể thay thế hoặc đơn thủ công quá hạn SLA.`,
     `- [Điều khoản sử dụng](${abs("/terms")}): Quy định cấp phép, giới hạn thiết bị và bảo mật hóa đơn.`,
     `- [Chính sách bảo mật](${abs("/privacy")}): Tuân thủ Nghị định 13/2023/NĐ-CP về bảo vệ dữ liệu cá nhân.`,
     ""

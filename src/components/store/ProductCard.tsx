@@ -138,14 +138,14 @@ export function ProductCard({
   const hasSales = !isFreeMode && product.sold_count > 0;
 
   const shortDescriptionFallback = isFreeLink
-    ? "Nhận key miễn phí qua liên kết vượt link, không cần đăng nhập."
+    ? "Nhận sản phẩm miễn phí qua liên kết vượt link, không cần đăng nhập."
     : isFreeDirect
-      ? "Nhận mã miễn phí trực tiếp ngay lập tức, không cần đăng nhập."
+      ? "Nhận sản phẩm miễn phí trực tiếp ngay lập tức, không cần đăng nhập."
       : isServiceMode
-        ? "Dịch vụ xử lý theo thông tin yêu cầu, có cam kết thời gian hoàn thành (SLA)."
+        ? "Sản phẩm thủ công xử lý theo thông tin yêu cầu, có cam kết thời gian hoàn thành (SLA)."
         : isManualMode
-          ? "Sản phẩm duyệt thủ công, Admin kiểm tra và cấp mã sau khi thanh toán."
-          : "Thanh toán bằng số dư ví, hệ thống tự trừ tiền và nhận key ngay.";
+          ? "Sản phẩm thủ công, Admin kiểm tra và bàn giao sau khi thanh toán."
+          : "Thanh toán bằng số dư ví, hệ thống tự trừ tiền và giao sản phẩm ngay.";
 
   const hasVariantGroup = Boolean(product.variant_group?.trim());
 
@@ -235,13 +235,17 @@ export function ProductCard({
     <article
       data-spotlight="true"
       onPointerMove={handleSpotlightMove}
-      className="group vault-card commercial-card-glow flex min-w-0 flex-col overflow-hidden rounded-2xl border border-[var(--border-subtle,rgba(255,255,255,0.08))] bg-[var(--bg-secondary)] hover:-translate-y-0.5 motion-reduce:hover:translate-y-0"
+      className="group vault-card commercial-card-glow relative flex min-w-0 cursor-pointer flex-col overflow-hidden rounded-2xl border border-[var(--border-subtle,rgba(255,255,255,0.08))] bg-[var(--bg-secondary)] hover:-translate-y-0.5 motion-reduce:hover:translate-y-0"
     >
+      <Link
+        href={`/store/${product.slug}`}
+        aria-label={`Xem chi tiết ${product.name}`}
+        tabIndex={-1}
+        data-testid="product-card-overlay-link"
+        className="absolute inset-0 z-[1] rounded-2xl focus:outline-none"
+      />
       <div className="relative aspect-[16/10] w-full overflow-hidden border-b border-white/[0.06] bg-[var(--bg-primary)]">
-        <Link
-          href={`/store/${product.slug}`}
-          className="relative block h-full w-full"
-        >
+        <div className="relative block h-full w-full">
           {isSafeProductImageUrl(product.thumbnail_url) ? (
             <Image
               src={product.thumbnail_url}
@@ -263,21 +267,21 @@ export function ProductCard({
             className="pointer-events-none absolute inset-x-0 bottom-0 h-16 bg-gradient-to-t from-black/55 via-transparent to-transparent"
           />
 
-          <div className="pointer-events-none absolute top-3 left-3 z-[1] flex max-w-[calc(100%-7rem)] flex-wrap gap-1.5">
+          <div className="pointer-events-none absolute top-3 left-3 z-[2] flex max-w-[calc(100%-7rem)] flex-wrap gap-1.5">
             {thumbnailBadges.slice(0, 2).map((b) => (
               <span key={b.key}>{b.node}</span>
             ))}
           </div>
 
           {galleryUrls.length > 1 && (
-            <span className="pointer-events-none absolute bottom-2.5 left-3 z-[1] inline-flex items-center gap-1 rounded-full border border-white/15 bg-zinc-950/80 px-2 py-0.5 font-mono text-[10px] font-medium text-zinc-100 shadow-sm backdrop-blur-sm tabular-nums">
+            <span className="pointer-events-none absolute bottom-2.5 left-3 z-[2] inline-flex items-center gap-1 rounded-full border border-white/15 bg-zinc-950/80 px-2 py-0.5 font-mono text-[10px] font-medium text-zinc-100 shadow-sm backdrop-blur-sm tabular-nums">
               <Images className="h-3 w-3 text-[var(--accent-primary)]" aria-hidden="true" />
               <span>{galleryUrls.length} ảnh</span>
             </span>
           )}
-        </Link>
+        </div>
 
-        <div className="absolute top-3 right-3 z-10 flex items-center gap-1.5">
+        <div className="absolute top-3 right-3 z-20 flex items-center gap-1.5">
           {hasDiscount && discountPercent > 0 && (
             <span className="pointer-events-none rounded-md bg-rose-500 px-2 py-1 font-mono text-[11px] font-bold text-white tabular-nums">
               -{discountPercent}%
@@ -379,15 +383,15 @@ export function ProductCard({
                 {isAvailable
                   ? isFixedAuto
                     ? finiteStock !== null
-                      ? `Giao ngay · Còn ${finiteStock}`
+                      ? `Giao tự động · Còn ${finiteStock}`
                       : "Giao tự động"
-                    : `Còn ${product.available_keys} key`
+                    : `Còn ${product.available_keys} sản phẩm`
                   : "Hết hàng"}
               </span>
             )}
           </div>
 
-          <h3 className="line-clamp-2 text-[15px] font-bold tracking-tight text-[var(--text-primary)]">
+          <h3 className="relative z-[2] line-clamp-2 text-[15px] font-bold tracking-tight text-[var(--text-primary)]">
             <Link
               href={`/store/${product.slug}`}
               className="transition-colors hover:text-[var(--accent-primary)]"
@@ -469,7 +473,7 @@ export function ProductCard({
             )}
           </div>
 
-          <div className="flex shrink-0 items-center gap-1.5">
+          <div className="relative z-10 flex shrink-0 items-center gap-1.5">
             {!isFreeMode && (
               <ProductQuickViewButton
                 product={product}

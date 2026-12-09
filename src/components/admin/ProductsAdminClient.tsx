@@ -9,7 +9,6 @@ import {
   EyeOff,
   FileUp,
   FolderTree,
-  Gift,
   ImagePlus,
   KeyRound,
   Package,
@@ -54,6 +53,7 @@ import type {
   Category,
   DownloadVisibility,
   OperationalStatus,
+  ProductCustomSpecItem,
   ProductKey,
   ProductMode,
   ProductPublic,
@@ -78,6 +78,7 @@ import {
   getRemainingStockLimit,
   isFixedAutoProduct,
   parseProductSpecs,
+  resolveConfiguredProductSpecs,
 } from "@/lib/utils/product-media";
 import {
   measureStructuredDeliveryBudget,
@@ -164,13 +165,7 @@ interface ProductFormState {
     preview_video_url: string;
     hwid_lock: boolean;
     require_hwid: boolean;
-    key_type: string;
-    duration_label: string;
-    device_limit: string;
-    compatibility: string;
-    activation_method: string;
-    delivery_time: string;
-    warranty_terms: string;
+    custom_specs: ProductCustomSpecItem[];
   };
   price: string;
   original_price: string;
@@ -287,13 +282,7 @@ function createEmptyProductForm(defaultCategoryId: string): ProductFormState {
       preview_video_url: "",
       hwid_lock: false,
       require_hwid: false,
-      key_type: "",
-      duration_label: "",
-      device_limit: "",
-      compatibility: "",
-      activation_method: "",
-      delivery_time: "",
-      warranty_terms: "",
+      custom_specs: [],
     },
     price: "",
     original_price: "",
@@ -317,7 +306,7 @@ const EMPTY_CATEGORY_FORM: CategoryFormState = {
 };
 
 const ORDER_SETUP_MODES: readonly {
-  value: "paid_auto" | "paid_manual" | "free_direct" | "free_link";
+  value: "paid_auto" | "paid_manual";
   title: string;
   desc: string;
   icon: typeof Zap;
@@ -325,26 +314,14 @@ const ORDER_SETUP_MODES: readonly {
   {
     value: "paid_auto",
     title: "Hàng tự động",
-    desc: "Khách mua tự trừ tiền & nhận ngay (kho FIFO hoặc link cố định).",
+    desc: "Khách mua tự trừ tiền & nhận ngay (kho tự động hoặc link cố định).",
     icon: Zap,
   },
   {
     value: "paid_manual",
-    title: "Hàng thủ công / Dịch vụ",
+    title: "Hàng thủ công",
     desc: "Khách đặt kèm thông tin (nếu có), Admin xử lý & bàn giao chữ/ảnh/tệp.",
     icon: ShieldCheck,
-  },
-  {
-    value: "free_direct",
-    title: "Miễn phí (Nhận mã ngay)",
-    desc: "Hiển thị mã dùng thử / link miễn phí trực tiếp trên trang sản phẩm.",
-    icon: Gift,
-  },
-  {
-    value: "free_link",
-    title: "Miễn phí (Vượt link)",
-    desc: "Điều hướng khách qua link rút gọn / vượt link để nhận bản miễn phí.",
-    icon: Gift,
   },
 ];
 
@@ -434,7 +411,6 @@ export function ProductsAdminClient({
   // Add/Edit Product Modal
   const [productModalOpen, setProductModalOpen] = useState(false);
   const [slugTouched, setSlugTouched] = useState(false);
-  const [hwidLockTouched, setHwidLockTouched] = useState(false);
   const [uploadingImage, setUploadingImage] = useState(false);
   const [galleryUrlInput, setGalleryUrlInput] = useState("");
   const [fixedImageLinkInput, setFixedImageLinkInput] = useState("");
@@ -573,7 +549,6 @@ export function ProductsAdminClient({
     setDraftVaultUrls([]);
     setPrivatePreviewUrls({});
     setSlugTouched(false);
-    setHwidLockTouched(false);
     setGalleryUrlInput("");
     setFixedImageLinkInput("");
     setFixedFileNameInput("");
@@ -588,7 +563,6 @@ export function ProductsAdminClient({
     setDraftVaultUrls([]);
     setPrivatePreviewUrls({});
     setSlugTouched(true);
-    setHwidLockTouched(true);
     setGalleryUrlInput("");
     setFixedImageLinkInput("");
     setFixedFileNameInput("");
@@ -655,13 +629,7 @@ export function ProductsAdminClient({
         preview_video_url: parsedSpecs.preview_video_url ?? "",
         hwid_lock: isProductHwidLockEnabledClient(product.product_specs),
         require_hwid: Boolean(rawSpecsObj.require_hwid),
-        key_type: parsedSpecs.key_type ?? "",
-        duration_label: parsedSpecs.duration_label ?? "",
-        device_limit: parsedSpecs.device_limit ?? "",
-        compatibility: parsedSpecs.compatibility ?? "",
-        activation_method: parsedSpecs.activation_method ?? "",
-        delivery_time: parsedSpecs.delivery_time ?? "",
-        warranty_terms: parsedSpecs.warranty_terms ?? "",
+        custom_specs: resolveConfiguredProductSpecs(product),
       },
       price: String(product.price),
       original_price: product.original_price !== null ? String(product.original_price) : "",
@@ -988,6 +956,14 @@ export function ProductsAdminClient({
           : -1;
 
     startTransition(async () => {
+      const cleanedCustomSpecs = productForm.product_specs.custom_specs
+        .map((item) => ({
+          label: item.label.trim().slice(0, 80),
+          value: item.value.trim().slice(0, 240),
+        }))
+        .filter((item) => item.label.length > 0 && item.value.length > 0)
+        .slice(0, 20);
+
       const res = await upsertProductAction({
         id: productForm.id,
         category_id: productForm.category_id || null,
@@ -1036,13 +1012,14 @@ export function ProductsAdminClient({
           preview_video_url: productForm.product_specs.preview_video_url.trim() || null,
           hwid_lock: productForm.product_specs.hwid_lock,
           require_hwid: productForm.product_specs.require_hwid,
-          key_type: productForm.product_specs.key_type.trim(),
-          duration_label: productForm.product_specs.duration_label.trim(),
-          device_limit: productForm.product_specs.device_limit.trim(),
-          compatibility: productForm.product_specs.compatibility.trim(),
-          activation_method: productForm.product_specs.activation_method.trim(),
-          delivery_time: productForm.product_specs.delivery_time.trim(),
-          warranty_terms: productForm.product_specs.warranty_terms.trim(),
+          custom_specs: cleanedCustomSpecs,
+          key_type: "",
+          duration_label: "",
+          device_limit: "",
+          compatibility: "",
+          activation_method: "",
+          delivery_time: "",
+          warranty_terms: "",
         },
         price: resolvedPrice,
         original_price: parsedOrig,
@@ -1259,13 +1236,10 @@ export function ProductsAdminClient({
               { value: "", label: "Tất cả" },
               { value: "paid_auto", label: "Hàng tự động" },
               { value: "paid_manual", label: "Hàng thủ công" },
-              { value: "free", label: "Miễn phí" },
             ].map((pill) => {
               const active =
                 modeFilter === pill.value ||
-                (pill.value === "paid_manual" && modeFilter === "service") ||
-                (pill.value === "free" &&
-                  (modeFilter === "free_link" || modeFilter === "free_direct"));
+                (pill.value === "paid_manual" && modeFilter === "service");
               return (
                 <button
                   key={pill.value || "all"}
@@ -1792,7 +1766,7 @@ export function ProductsAdminClient({
                     Nạp nhanh vào kho giao tự động (Xuất tuần tự từ trên xuống dưới, tự lọc trùng)
                   </p>
                   <p className="text-[11px] text-slate-400">
-                    Hỗ trợ license key, tài khoản <span className="font-mono">user|pass</span> hoặc link dùng một lần (mỗi dòng 1 mục).
+                    Hỗ trợ mã kích hoạt, tài khoản <span className="font-mono">user|pass</span> hoặc link dùng một lần (mỗi dòng 1 mục).
                   </p>
                 </div>
                 {rawKeysText.trim() && (
@@ -2593,11 +2567,6 @@ export function ProductsAdminClient({
                           setProductForm((prev) => ({
                             ...prev,
                             product_mode: opt.value,
-                            price:
-                              opt.value === "free_direct" ||
-                              opt.value === "free_link"
-                                ? "0"
-                                : prev.price,
                           }))
                         }
                         className={`flex flex-col gap-1 rounded-xl border p-3 text-left transition ${
@@ -3586,7 +3555,7 @@ export function ProductsAdminClient({
                   {/* Specs & HWID Lock */}
                   <div className="space-y-3 rounded-xl border border-white/10 bg-[#121217] p-3">
                     <p className="font-medium text-slate-200">
-                      Thông số kỹ thuật &amp; Cổng xác thực License / HWID
+                      Thông số kỹ thuật tùy chỉnh &amp; Xác thực HWID
                     </p>
                     <div className="grid gap-2.5 sm:grid-cols-2">
                       <label className="flex items-start gap-2 rounded-lg border border-cyan-500/20 bg-[#09090B] p-2.5 text-cyan-100">
@@ -3595,7 +3564,6 @@ export function ProductsAdminClient({
                           checked={productForm.product_specs.hwid_lock}
                           onChange={(e) => {
                             const checked = e.target.checked;
-                            setHwidLockTouched(true);
                             setProductForm((prev) => ({
                               ...prev,
                               product_specs: {
@@ -3622,9 +3590,6 @@ export function ProductsAdminClient({
                           checked={productForm.product_specs.require_hwid}
                           onChange={(e) => {
                             const checked = e.target.checked;
-                            if (checked) {
-                              setHwidLockTouched(true);
-                            }
                             setProductForm((prev) => ({
                               ...prev,
                               product_specs: {
@@ -3646,7 +3611,11 @@ export function ProductsAdminClient({
                         </span>
                       </label>
                     </div>
-                    <div className="grid gap-2.5 sm:grid-cols-2">
+
+                    <div className="space-y-1">
+                      <label className="block text-[11px] text-slate-400">
+                        Video preview MP4/WebM (tùy chọn)
+                      </label>
                       <input
                         type="text"
                         value={productForm.product_specs.preview_video_url}
@@ -3659,130 +3628,127 @@ export function ProductsAdminClient({
                             },
                           }))
                         }
-                        placeholder="Video preview MP4/WebM (https://...)"
-                        className="rounded-lg border border-white/10 bg-[#09090B] px-2.5 py-1.5 font-mono text-[#FAFAFA]"
+                        placeholder="https://... (để trống nếu không dùng)"
+                        className="w-full rounded-lg border border-white/10 bg-[#09090B] px-2.5 py-1.5 font-mono text-[#FAFAFA]"
                       />
-                      <input
-                        type="text"
-                        maxLength={120}
-                        value={productForm.product_specs.key_type}
-                        onChange={(e) =>
-                          setProductForm((prev) => ({
-                            ...prev,
-                            product_specs: {
-                              ...prev.product_specs,
-                              key_type: e.target.value,
-                            },
-                          }))
-                        }
-                        placeholder="Loại key (vd: License Key 1 PC)"
-                        className="rounded-lg border border-white/10 bg-[#09090B] px-2.5 py-1.5 text-[#FAFAFA]"
-                      />
-                      <input
-                        type="text"
-                        maxLength={120}
-                        value={productForm.product_specs.duration_label}
-                        onChange={(e) =>
-                          setProductForm((prev) => ({
-                            ...prev,
-                            product_specs: {
-                              ...prev.product_specs,
-                              duration_label: e.target.value,
-                            },
-                          }))
-                        }
-                        placeholder="Thời hạn sử dụng (vd: 30 Ngày)"
-                        className="rounded-lg border border-white/10 bg-[#09090B] px-2.5 py-1.5 text-[#FAFAFA]"
-                      />
-                      <input
-                        type="text"
-                        maxLength={120}
-                        value={productForm.product_specs.device_limit}
-                        onChange={(e) => {
-                          const nextLimit = e.target.value;
-                          setProductForm((prev) => ({
-                            ...prev,
-                            product_specs: {
-                              ...prev.product_specs,
-                              device_limit: nextLimit,
-                              hwid_lock:
-                                !prev.id && !hwidLockTouched
-                                  ? isProductHwidLockEnabledClient({
-                                      device_limit: nextLimit,
-                                      require_hwid:
-                                        prev.product_specs.require_hwid,
-                                    })
-                                  : prev.product_specs.hwid_lock,
-                            },
-                          }));
-                        }}
-                        placeholder="Giới hạn thiết bị (vd: 1 Thiết bị)"
-                        className="rounded-lg border border-white/10 bg-[#09090B] px-2.5 py-1.5 text-[#FAFAFA]"
-                      />
-                      <input
-                        type="text"
-                        maxLength={160}
-                        value={productForm.product_specs.compatibility}
-                        onChange={(e) =>
-                          setProductForm((prev) => ({
-                            ...prev,
-                            product_specs: {
-                              ...prev.product_specs,
-                              compatibility: e.target.value,
-                            },
-                          }))
-                        }
-                        placeholder="Tương thích (vd: Windows 10/11 64-bit)"
-                        className="rounded-lg border border-white/10 bg-[#09090B] px-2.5 py-1.5 text-[#FAFAFA]"
-                      />
-                      <input
-                        type="text"
-                        maxLength={240}
-                        value={productForm.product_specs.activation_method}
-                        onChange={(e) =>
-                          setProductForm((prev) => ({
-                            ...prev,
-                            product_specs: {
-                              ...prev.product_specs,
-                              activation_method: e.target.value,
-                            },
-                          }))
-                        }
-                        placeholder="Cách kích hoạt..."
-                        className="rounded-lg border border-white/10 bg-[#09090B] px-2.5 py-1.5 text-[#FAFAFA]"
-                      />
-                      <input
-                        type="text"
-                        maxLength={160}
-                        value={productForm.product_specs.delivery_time}
-                        onChange={(e) =>
-                          setProductForm((prev) => ({
-                            ...prev,
-                            product_specs: {
-                              ...prev.product_specs,
-                              delivery_time: e.target.value,
-                            },
-                          }))
-                        }
-                        placeholder="Tốc độ bàn giao (vd: Nhận tự động sau thanh toán)"
-                        className="rounded-lg border border-white/10 bg-[#09090B] px-2.5 py-1.5 text-[#FAFAFA]"
-                      />
-                      <input
-                        type="text"
-                        maxLength={240}
-                        value={productForm.product_specs.warranty_terms}
-                        onChange={(e) =>
-                          setProductForm((prev) => ({
-                            ...prev,
-                            product_specs: {
-                              ...prev.product_specs,
-                              warranty_terms: e.target.value,
-                            },
-                          }))
-                        }
-                        placeholder="Điều khoản bảo hành (vd: 1 đổi 1 suốt thời hạn gói)"
-                        className="rounded-lg border border-white/10 bg-[#09090B] px-2.5 py-1.5 text-[#FAFAFA]"
-                      />
+                    </div>
+
+                    <div className="space-y-2.5 border-t border-white/10 pt-3">
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <div>
+                          <p className="font-medium text-slate-200">
+                            Thẻ thông số tự đặt ({productForm.product_specs.custom_specs.length}/20)
+                          </p>
+                          <p className="text-[11px] text-slate-400">
+                            Chỉ các thông số bạn thêm ở đây mới hiển thị trên trang chi tiết sản phẩm.
+                          </p>
+                        </div>
+                        <button
+                          type="button"
+                          data-testid="add-custom-spec-btn"
+                          disabled={productForm.product_specs.custom_specs.length >= 20}
+                          onClick={() =>
+                            setProductForm((prev) => ({
+                              ...prev,
+                              product_specs: {
+                                ...prev.product_specs,
+                                custom_specs: [
+                                  ...prev.product_specs.custom_specs,
+                                  { label: "", value: "" },
+                                ],
+                              },
+                            }))
+                          }
+                          className="inline-flex items-center gap-1 rounded-lg border border-[#8B5CF6]/45 bg-[#8B5CF6]/15 px-3 py-1.5 text-[11px] font-semibold text-purple-200 transition hover:bg-[#8B5CF6]/25 disabled:cursor-not-allowed disabled:opacity-45"
+                        >
+                          <Plus className="h-3.5 w-3.5" aria-hidden="true" />
+                          <span>+ Thêm thông số</span>
+                        </button>
+                      </div>
+
+                      {productForm.product_specs.custom_specs.length === 0 ? (
+                        <p className="rounded-lg border border-dashed border-white/10 bg-[#09090B] px-3 py-2.5 text-[11px] text-slate-400">
+                          Chưa có thông số nào — trang sản phẩm sẽ tự ẩn mục Thông số kỹ thuật cho đến khi bạn thêm.
+                        </p>
+                      ) : (
+                        <div className="space-y-2">
+                          {productForm.product_specs.custom_specs.map((spec, idx) => (
+                            <div
+                              key={idx}
+                              data-testid={`custom-spec-row-${idx}`}
+                              className="grid gap-2 rounded-lg border border-white/10 bg-[#09090B] p-2 sm:grid-cols-[1fr_1.4fr_auto] sm:items-center"
+                            >
+                              <input
+                                type="text"
+                                maxLength={80}
+                                value={spec.label}
+                                aria-label={`Tên thông số ${idx + 1}`}
+                                onChange={(e) => {
+                                  const nextLabel = e.target.value;
+                                  setProductForm((prev) => ({
+                                    ...prev,
+                                    product_specs: {
+                                      ...prev.product_specs,
+                                      custom_specs:
+                                        prev.product_specs.custom_specs.map(
+                                          (row, rIdx) =>
+                                            rIdx === idx
+                                              ? { ...row, label: nextLabel }
+                                              : row
+                                        ),
+                                    },
+                                  }));
+                                }}
+                                placeholder="Tên thông số (vd: Phiên bản, Định dạng...)"
+                                className="rounded-lg border border-white/10 bg-[#121217] px-2.5 py-1.5 text-[#FAFAFA]"
+                              />
+                              <input
+                                type="text"
+                                maxLength={240}
+                                value={spec.value}
+                                aria-label={`Chi tiết thông số ${idx + 1}`}
+                                onChange={(e) => {
+                                  const nextValue = e.target.value;
+                                  setProductForm((prev) => ({
+                                    ...prev,
+                                    product_specs: {
+                                      ...prev.product_specs,
+                                      custom_specs:
+                                        prev.product_specs.custom_specs.map(
+                                          (row, rIdx) =>
+                                            rIdx === idx
+                                              ? { ...row, value: nextValue }
+                                              : row
+                                        ),
+                                    },
+                                  }));
+                                }}
+                                placeholder="Chi tiết (vd: Windows 11, Bảo hành 30 ngày...)"
+                                className="rounded-lg border border-white/10 bg-[#121217] px-2.5 py-1.5 text-[#FAFAFA]"
+                              />
+                              <button
+                                type="button"
+                                aria-label={`Xóa thông số ${idx + 1}`}
+                                onClick={() =>
+                                  setProductForm((prev) => ({
+                                    ...prev,
+                                    product_specs: {
+                                      ...prev.product_specs,
+                                      custom_specs:
+                                        prev.product_specs.custom_specs.filter(
+                                          (_, rIdx) => rIdx !== idx
+                                        ),
+                                    },
+                                  }))
+                                }
+                                className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-rose-500/30 bg-rose-500/10 text-rose-300 transition hover:bg-rose-500/20"
+                              >
+                                <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
+                              </button>
+                            </div>
+                          ))}
+                        </div>
+                      )}
                     </div>
                   </div>
                 </div>

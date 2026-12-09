@@ -27,7 +27,13 @@ export interface StoreCategoryOption {
   slug: string;
 }
 
-export type StorePricingMode = "all" | "paid" | "service" | "free";
+export type StorePricingMode =
+  | "all"
+  | "auto"
+  | "manual"
+  | "paid"
+  | "service"
+  | "free";
 
 interface StoreFilterBarProps {
   categories: StoreCategoryOption[];
@@ -44,9 +50,8 @@ interface StoreFilterBarProps {
 
 const MODE_OPTIONS: readonly { value: StorePricingMode; label: string }[] = [
   { value: "all", label: "Tất cả sản phẩm" },
-  { value: "paid", label: "Sản phẩm & License Key" },
-  { value: "service", label: "Dịch vụ theo yêu cầu" },
-  { value: "free", label: "Miễn phí (0 ₫)" },
+  { value: "auto", label: "Sản phẩm tự động" },
+  { value: "manual", label: "Sản phẩm thủ công" },
 ] as const;
 
 const SORT_LABELS: Record<string, string> = {
@@ -466,7 +471,9 @@ export function StoreFilterBar({
             className="flex flex-col gap-1.5"
           >
             {MODE_OPTIONS.map((option) => {
-              const isSelected = mode === option.value;
+              const isSelected =
+                mode === option.value ||
+                (option.value === "manual" && mode === "service");
               return (
                 <button
                   key={option.value}
@@ -759,7 +766,7 @@ export function StoreFilterBar({
           <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
             <div className="relative min-w-0 flex-1">
               <label htmlFor="store-search-q" className="visually-hidden">
-                Tìm kiếm License Key
+                Tìm kiếm sản phẩm
               </label>
               <Search
                 className="pointer-events-none absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 text-zinc-400"
@@ -772,7 +779,7 @@ export function StoreFilterBar({
                 type="search"
                 value={query}
                 onChange={(e) => setQuery(e.target.value)}
-                placeholder="Tìm License Key, phần mềm..."
+                placeholder="Tìm sản phẩm, gói dịch vụ..."
                 className={`vault-surface h-10 w-full rounded-lg border border-white/[0.08] bg-[var(--bg-primary)] ${
                   query.length > 0 ? "pr-9" : "pr-3 sm:pr-9"
                 } pl-9 text-sm text-[var(--text-primary)] placeholder:text-zinc-400 [&::-webkit-search-cancel-button]:hidden`}
@@ -904,13 +911,15 @@ export function StoreFilterBar({
                 >
                   <span>
                     Phân loại:{" "}
-                    {mode === "paid"
-                      ? "Giao ngay & Kho sẵn"
-                      : mode === "service"
-                        ? "Dịch vụ theo yêu cầu"
-                        : mode === "free"
-                          ? "Miễn phí (0 ₫)"
-                          : "Tất cả sản phẩm"}
+                    {mode === "auto"
+                      ? "Sản phẩm tự động"
+                      : mode === "manual" || mode === "service"
+                        ? "Sản phẩm thủ công"
+                        : mode === "paid"
+                          ? "Sản phẩm trả phí"
+                          : mode === "free"
+                            ? "Miễn phí (0 ₫)"
+                            : "Tất cả sản phẩm"}
                   </span>
                   <X className="h-3 w-3" aria-hidden="true" />
                 </button>

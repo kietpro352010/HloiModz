@@ -196,7 +196,13 @@ export interface HomeCatalogSnapshot {
   snapshotAtMs: number;
 }
 
-export type StorePricingFilterMode = "all" | "paid" | "service" | "free";
+export type StorePricingFilterMode =
+  | "all"
+  | "auto"
+  | "manual"
+  | "paid"
+  | "service"
+  | "free";
 
 export interface StoreCatalogFilterInput {
   q: string;
@@ -874,7 +880,11 @@ async function queryFilteredStoreCatalog(
       if (filters.inStockOnly) {
         query = query.eq("in_stock", true);
       }
-      if (filters.mode === "paid") {
+      if (filters.mode === "auto") {
+        query = query.eq("product_mode", "paid_auto");
+      } else if (filters.mode === "manual") {
+        query = query.in("product_mode", ["paid_manual", "service"]);
+      } else if (filters.mode === "paid") {
         query = query.in("product_mode", ["paid_manual", "paid_auto"]);
       } else if (filters.mode === "service") {
         query = query.eq("product_mode", "service");

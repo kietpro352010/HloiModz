@@ -20,10 +20,7 @@ import { Suspense, type ReactNode } from "react";
 import { ErrorState } from "@/components/shared/ErrorState";
 import { VerifiedBuyerBadge } from "@/components/shared/VerifiedBuyerBadge";
 import { CommercialFaqSection } from "@/components/store/CommercialFaqSection";
-import {
-  HeroLivePreview,
-  HeroWorkflowVideoPanel,
-} from "@/components/store/HeroLivePreview";
+import { HeroLivePreview } from "@/components/store/HeroLivePreview";
 import { HeroShowcase } from "@/components/store/HeroShowcase";
 import {
   HomeLoopMarquee,
@@ -139,7 +136,7 @@ async function HomeCatalogSections({
                   Danh mục sản phẩm đang được cập nhật
                 </h2>
                 <p className="mt-1 text-xs leading-relaxed text-zinc-400 sm:text-sm">
-                  Các gói License Key và công cụ mới đang được đồng bộ lên hệ thống. Vui lòng xem lại sau hoặc liên hệ bộ phận hỗ trợ.
+                  Các sản phẩm và gói dịch vụ mới đang được đồng bộ lên hệ thống. Vui lòng xem lại sau hoặc liên hệ bộ phận hỗ trợ.
                 </p>
               </div>
             </div>
@@ -388,7 +385,7 @@ async function HomeCatalogSections({
 
           {recentReviews.length === 0 ? (
             <div className="vault-card rounded-2xl border border-white/[0.08] bg-[var(--bg-secondary)] px-5 py-6 text-xs text-zinc-400 sm:text-sm">
-              Các đánh giá gắn nhãn “Đã mua” từ khách đã nhận key và hoàn tất đơn hàng sẽ được hiển thị công khai tại đây sau khi duyệt.
+              Các đánh giá gắn nhãn “Đã mua” từ khách đã nhận sản phẩm và hoàn tất đơn hàng sẽ được hiển thị công khai tại đây sau khi duyệt.
             </div>
           ) : (
             <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
@@ -726,7 +723,7 @@ export default async function HomePage() {
                       </div>
                       <p className="mt-0.5 truncate text-[11px] font-medium text-zinc-400">
                         <span className="sm:hidden">Giao tự động</span>
-                        <span className="hidden sm:inline">Cấp Key Tự Động</span>
+                        <span className="hidden sm:inline">Giao Tự Động</span>
                       </p>
                     </div>
 
@@ -783,16 +780,10 @@ export default async function HomePage() {
                       )}
                     </div>
                   )
-                ) : rightPanelMode === "video_loop" ? (
-                  <HeroWorkflowVideoPanel
-                    videoUrl={settings.hero.video_url}
-                    posterUrl={settings.hero.video_poster_url}
-                    caption={settings.hero.banner_caption}
-                  />
                 ) : (
                   <HeroLivePreview
-                    videoUrl={settings.hero.video_url}
                     posterUrl={settings.hero.video_poster_url}
+                    caption={settings.hero.banner_caption}
                   />
                 )}
               </div>

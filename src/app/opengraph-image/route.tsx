@@ -10,11 +10,11 @@ export async function GET(): Promise<Response> {
   const hoursStart = settings.support.working_hours_start || "08:00";
   const hoursEnd = settings.support.working_hours_end || "23:00";
   const badge =
-    settings.hero.badge || `Giao Key Tự Động 24/7 · Hỗ Trợ ${hoursStart}–${hoursEnd}`;
+    settings.hero.badge || `Giao Sản Phẩm Tự Động 24/7 · Hỗ Trợ ${hoursStart}–${hoursEnd}`;
   const title = settings.store_name || "HLoi Mods";
   const subtitle =
     settings.store_tagline ||
-    "Nền tảng License Key Bản Quyền, Công Cụ Số & Dịch Vụ Kỹ Thuật Cam Kết SLA";
+    "Nền tảng Sản Phẩm Số Tự Động 24/7 & Xử Lý Thủ Công Chuyên Nghiệp";
 
   return new ImageResponse(
     (

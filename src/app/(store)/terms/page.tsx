@@ -19,7 +19,7 @@ export async function generateMetadata(): Promise<Metadata> {
     storeName: settings.store_name,
     ogImageUrl: settings.og_image_url,
     title: "Điều khoản sử dụng",
-    description: `Quy định sử dụng tài khoản, ví điện tử và License Key tại ${settings.store_name}.`,
+    description: `Quy định sử dụng tài khoản, ví điện tử và sản phẩm tại ${settings.store_name}.`,
     pathname: "/terms",
   });
 }

@@ -1,4 +1,8 @@
-import type { ProductPublic, ProductSpecsConfig } from "@/lib/supabase/types";
+import type {
+  ProductCustomSpecItem,
+  ProductPublic,
+  ProductSpecsConfig,
+} from "@/lib/supabase/types";
 import { normalizeSupabaseUrl } from "@/lib/supabase/url";
 import { isSafePublicMediaUrl } from "@/lib/utils/public-media-url";
 
@@ -224,10 +228,26 @@ export function parseProductSpecs(raw: unknown): ProductSpecsConfig {
       ? rawStockLimit
       : null;
 
+  const customSpecs: ProductCustomSpecItem[] = [];
+  if (Array.isArray(obj.custom_specs)) {
+    for (const entry of obj.custom_specs) {
+      if (customSpecs.length >= 20) break;
+      if (!entry || typeof entry !== "object" || Array.isArray(entry)) continue;
+      const rec = entry as Record<string, unknown>;
+      const label =
+        typeof rec.label === "string" ? rec.label.trim().slice(0, 80) : "";
+      const value =
+        typeof rec.value === "string" ? rec.value.trim().slice(0, 240) : "";
+      if (!label || !value) continue;
+      customSpecs.push({ label, value });
+    }
+  }
+
   return {
     auto_delivery_kind: obj.auto_delivery_kind === "fixed" ? "fixed" : "key_pool",
     stock_limit: stockLimit,
     preview_video_url: previewVideoUrl,
+    custom_specs: customSpecs,
     key_type: readStr("key_type", 120),
     duration_label: readStr("duration_label", 120),
     device_limit: readStr("device_limit", 120),
@@ -236,6 +256,37 @@ export function parseProductSpecs(raw: unknown): ProductSpecsConfig {
     delivery_time: readStr("delivery_time", 160),
     warranty_terms: readStr("warranty_terms", 240),
   };
+}
+
+/**
+ * Resolve ONLY explicitly configured technical specs for storefront display.
+ * Returns an empty list when the admin left technical specs unset (never fabricates fallback/sample rows).
+ */
+export function resolveConfiguredProductSpecs(product: {
+  product_specs?: unknown;
+}): ProductCustomSpecItem[] {
+  const parsed = parseProductSpecs(product.product_specs);
+  if (parsed.custom_specs && parsed.custom_specs.length > 0) {
+    return parsed.custom_specs;
+  }
+
+  const legacyPairs: ProductCustomSpecItem[] = [];
+  const pushIfSet = (label: string, value: string | undefined) => {
+    const clean = value?.trim();
+    if (clean) {
+      legacyPairs.push({ label, value: clean });
+    }
+  };
+
+  pushIfSet("Loại sản phẩm", parsed.key_type);
+  pushIfSet("Thời hạn", parsed.duration_label);
+  pushIfSet("Giới hạn thiết bị", parsed.device_limit);
+  pushIfSet("Tương thích", parsed.compatibility);
+  pushIfSet("Thời gian giao", parsed.delivery_time);
+  pushIfSet("Bảo hành", parsed.warranty_terms);
+  pushIfSet("Cách kích hoạt / sử dụng", parsed.activation_method);
+
+  return legacyPairs;
 }
 
 export function isFixedAutoProduct(product: {

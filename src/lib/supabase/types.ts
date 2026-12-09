@@ -93,12 +93,18 @@ export interface VolumeTierConfig {
   unit_price: number;
 }
 
+export interface ProductCustomSpecItem {
+  label: string;
+  value: string;
+}
+
 export interface ProductSpecsConfig {
   auto_delivery_kind?: "key_pool" | "fixed";
   stock_limit?: number | null;
   preview_video_url?: string | null;
   hwid_lock?: boolean;
   require_hwid?: boolean;
+  custom_specs?: ProductCustomSpecItem[];
   key_type?: string;
   duration_label?: string;
   device_limit?: string;

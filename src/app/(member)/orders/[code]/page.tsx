@@ -20,7 +20,7 @@ import { parseProductSnapshot } from "@/lib/validation/order";
 
 export const metadata: Metadata = {
   title: "Chi tiết hóa đơn",
-  description: "Hóa đơn đơn hàng điện tử và danh sách License Key đã mua.",
+  description: "Hóa đơn đơn hàng điện tử và danh sách sản phẩm đã mua.",
 };
 
 interface OrderDetailPageProps {

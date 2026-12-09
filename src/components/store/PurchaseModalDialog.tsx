@@ -664,14 +664,14 @@ export default function PurchaseModalDialog({
                   className="text-lg font-bold text-[var(--text-primary)]"
                 >
                   {isServiceMode
-                    ? "Xác nhận đặt dịch vụ"
+                    ? "Xác nhận đặt sản phẩm thủ công"
                     : isManualMode
-                      ? "Xác nhận đặt mua (Duyệt tay)"
+                      ? "Xác nhận đặt mua (Thủ công)"
                       : isPreorderFlow
                         ? "Xác nhận Đặt trước (Pre-order)"
                         : isFixedAuto
                           ? "Xác nhận mua & Nhận tự động"
-                          : "Xác nhận mua License Key"}
+                          : "Xác nhận mua sản phẩm"}
                 </h2>
                 <p id={descriptionId} className="mt-1 text-xs text-zinc-400">
                   {isServiceMode
@@ -757,8 +757,8 @@ export default function PurchaseModalDialog({
                               ? `Còn ${availableKeys} suất · Giao tự động tức thì`
                               : `Tối đa ${effectiveMax} gói/lần (Giao tự động tức thì)`
                             : effectiveAllowPreorder
-                              ? `Kho sẵn ${availableKeys} key · Hỗ trợ Đặt trước tối đa ${effectiveMax}`
-                              : `Tối đa ${effectiveMax} · Kho còn ${availableKeys} key`}
+                              ? `Kho sẵn ${availableKeys} sản phẩm · Hỗ trợ Đặt trước tối đa ${effectiveMax}`
+                              : `Tối đa ${effectiveMax} · Kho còn ${availableKeys} sản phẩm`}
                     </span>
                   </div>
                   <div className="flex items-center gap-2">

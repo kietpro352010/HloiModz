@@ -748,7 +748,7 @@ export function AppearanceAdminClient({
                         }}
                         className="rounded-full border px-2 py-0.5 text-[10px] font-semibold"
                       >
-                        Còn 12 key
+                        Còn 12 sản phẩm
                       </span>
                       <span className="text-sm font-bold">
                         HLoi Mod Pro — 30 Ngày
@@ -2751,7 +2751,7 @@ export function AppearanceAdminClient({
             <div className="space-y-3 rounded-xl border border-white/10 bg-[#09090B] p-4">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <h3 className="text-sm font-bold text-[#FAFAFA]">
-                  Khối Quy trình mua &amp; nhận Key ({storefrontContent.how_it_works_steps.length}/4 bước)
+                  Khối Quy trình mua &amp; nhận sản phẩm ({storefrontContent.how_it_works_steps.length}/4 bước)
                 </h3>
                 <button
                   type="button"
