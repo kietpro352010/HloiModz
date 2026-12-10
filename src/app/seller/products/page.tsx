@@ -27,7 +27,7 @@ import { isFixedAutoProduct } from "@/lib/utils/product-media";
 import { escapeIlikePattern } from "@/lib/utils/store-search";
 
 export const metadata: Metadata = {
-  title: "Sản phẩm & Kho Key Seller | Kênh Đối tác",
+  title: "Sản phẩm & Kho hàng Seller | Kênh Đối tác",
 };
 
 const SAFE_ADMIN_PRODUCT_KEY_SELECT =

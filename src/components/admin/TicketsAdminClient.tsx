@@ -298,7 +298,7 @@ export function TicketsAdminClient({
               Hỗ trợ khách hàng
             </h1>
             <p className="text-xs text-zinc-400">
-              Đoạn chat trực tiếp với từng khách hàng (chữ, số mã đơn và hình ảnh). Hoàn tiền đơn thực hiện ở mục Lịch sử → Đơn hàng.
+              Đoạn chat trực tiếp với từng khách hàng (chữ, số mã đơn và hình ảnh). Hoàn tiền đơn thực hiện ở mục Đơn &amp; Dòng tiền → Đơn hàng.
             </p>
           </div>
         </div>

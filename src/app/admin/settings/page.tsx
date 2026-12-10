@@ -6,10 +6,7 @@ import {
   SettingsAdminClient,
   type MaskedPrivateAlertView,
 } from "@/components/admin/SettingsAdminClient";
-import {
-  getMaskedBankWebhookStatus,
-  getMaskedZaloPayStatus,
-} from "@/lib/admin/audit";
+import { getMaskedBankWebhookStatus } from "@/lib/admin/audit";
 import { getAdminPageAccessOrRedirect } from "@/lib/auth/guards";
 import { resolveRuntimeSiteBaseUrl } from "@/lib/seo/site-url";
 import { getSiteSettings } from "@/lib/settings/site-settings";
@@ -118,9 +115,6 @@ async function SettingsAdminContent() {
       initialSettings={sanitizedSettings}
       isOwnerAdmin={isOwnerAdmin}
       maskedAlertView={isOwnerAdmin ? maskedAlertView : undefined}
-      zalopayStatus={
-        isOwnerAdmin ? getMaskedZaloPayStatus(runtimeBaseUrl) : undefined
-      }
       bankWebhookStatus={
         isOwnerAdmin ? getMaskedBankWebhookStatus(runtimeBaseUrl) : undefined
       }

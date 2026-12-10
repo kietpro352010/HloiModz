@@ -9,7 +9,8 @@ export const getCachedAdminPendingCounts = cache(
   async (
     canOrders: boolean,
     canDeposits: boolean,
-    sellerUserId: string | null = null
+    sellerUserId: string | null = null,
+    canProducts = false
   ): Promise<Required<AdminNavPendingCounts>> => {
     const counts: Required<AdminNavPendingCounts> = {
       orders: 0,
@@ -17,9 +18,10 @@ export const getCachedAdminPendingCounts = cache(
       withdrawals: 0,
       unmatchedTransfers: 0,
       tickets: 0,
+      sellerPendingProducts: 0,
     };
 
-    if (!canOrders && !canDeposits) {
+    if (!canOrders && !canDeposits && !canProducts) {
       return counts;
     }
 
@@ -57,12 +59,16 @@ export const getCachedAdminPendingCounts = cache(
       return counts;
     }
 
+    const adminClient = tryCreateAdminClient();
+    const sellerPendingClient = adminClient ?? supabase;
+
     const [
       ordersCountRes,
       depositsCountRes,
       withdrawalsCountRes,
       unmatchedCountRes,
       ticketsCountRes,
+      sellerPendingProductsRes,
     ] = await Promise.all([
       canOrders
         ? supabase
@@ -95,6 +101,12 @@ export const getCachedAdminPendingCounts = cache(
             .select("id", { count: "exact", head: true })
             .in("status", ["open", "member_replied"])
         : Promise.resolve({ count: 0, error: null }),
+      canProducts
+        ? sellerPendingClient
+            .from("products")
+            .select("id", { count: "exact", head: true })
+            .contains("product_specs", { seller_approval_status: "pending" })
+        : Promise.resolve({ count: 0, error: null }),
     ]);
 
     counts.orders = !ordersCountRes.error ? (ordersCountRes.count ?? 0) : 0;
@@ -108,6 +120,9 @@ export const getCachedAdminPendingCounts = cache(
       ? (unmatchedCountRes.count ?? 0)
       : 0;
     counts.tickets = !ticketsCountRes.error ? (ticketsCountRes.count ?? 0) : 0;
+    counts.sellerPendingProducts = !sellerPendingProductsRes.error
+      ? (sellerPendingProductsRes.count ?? 0)
+      : 0;
 
     return counts;
   }

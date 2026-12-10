@@ -53,8 +53,6 @@ export interface AdminSystemStatsData {
   uptimeSeconds: number;
   bankWebhookConfigured: boolean;
   bankWebhookProvider: string | null;
-  zaloPayConfigured: boolean;
-  zaloPayEnvironment: "production" | "sandbox" | "unconfigured";
   turnstileConfigured: boolean;
   telegramAlertEnabled: boolean;
   discordAlertEnabled: boolean;
@@ -154,7 +152,7 @@ export function AdminSystemStatsPanel({
         <div className="rounded-xl border border-white/[0.07] bg-[#09090B] p-4">
           <div className="flex items-center justify-between text-xs text-zinc-400">
             <span>Giá trị đơn TB (AOV)</span>
-            <Activity className="h-4 w-4 text-cyan-400" />
+            <Activity className="h-4 w-4 text-zinc-400" />
           </div>
           <p className="mt-2 font-mono text-lg font-bold text-[#FAFAFA] tabular-nums">
             {data.averageOrderValue.toLocaleString("vi-VN")} ₫
@@ -175,7 +173,7 @@ export function AdminSystemStatsPanel({
             <span>Tổng ví khách đang lưu ký</span>
             <Wallet className="h-4 w-4 text-[#c084fc]" />
           </div>
-          <p className="mt-2 font-mono text-lg font-bold text-[#c084fc] tabular-nums">
+          <p className="mt-2 font-mono text-lg font-bold text-[#FAFAFA] tabular-nums">
             {totalCustodiedWallet.toLocaleString("vi-VN")} ₫
           </p>
           <p className="mt-1 text-[11px] text-zinc-400 tabular-nums">
@@ -187,11 +185,11 @@ export function AdminSystemStatsPanel({
         <div className="rounded-xl border border-white/[0.07] bg-[#09090B] p-4">
           <div className="flex items-center justify-between text-xs text-zinc-400">
             <span>Lưu chuyển Nạp / Rút ròng</span>
-            <Landmark className="h-4 w-4 text-amber-300" />
+            <Landmark className="h-4 w-4 text-zinc-400" />
           </div>
           <p
             className={`mt-2 font-mono text-lg font-bold tabular-nums ${
-              data.netCashFlow >= 0 ? "text-emerald-300" : "text-rose-300"
+              data.netCashFlow >= 0 ? "text-[#FAFAFA]" : "text-rose-300"
             }`}
           >
             {data.netCashFlow >= 0 ? "+" : ""}
@@ -291,7 +289,7 @@ export function AdminSystemStatsPanel({
             </div>
             <div className="rounded-lg border border-white/[0.06] bg-[#121217] px-3 py-2">
               <p className="text-[11px] text-zinc-400">Seller hoạt động</p>
-              <p className="font-mono text-sm font-bold text-cyan-300 tabular-nums">
+              <p className="font-mono text-sm font-bold text-white tabular-nums">
                 {data.activeSellersCount}
                 <span className="ml-1 text-[10px] font-normal text-zinc-400">
                   · {data.staffCount} staff
@@ -384,26 +382,6 @@ export function AdminSystemStatsPanel({
                   {data.bankWebhookConfigured
                     ? data.bankWebhookProvider ?? "Đã kích hoạt"
                     : "Duyệt nạp thủ công"}
-                </p>
-              </div>
-            </div>
-
-            <div
-              className={`flex items-center gap-2 rounded-lg border px-3 py-2 ${
-                data.zaloPayConfigured
-                  ? "border-emerald-500/25 bg-emerald-500/10 text-emerald-200"
-                  : "border-white/10 bg-[#121217] text-zinc-300"
-              }`}
-            >
-              <Wallet className="h-3.5 w-3.5 shrink-0" />
-              <div className="min-w-0">
-                <p className="font-semibold">ZaloPay API</p>
-                <p className="truncate text-[10px] opacity-85">
-                  {data.zaloPayEnvironment === "production"
-                    ? "Production"
-                    : data.zaloPayEnvironment === "sandbox"
-                      ? "Sandbox"
-                      : "Chưa gắn key"}
                 </p>
               </div>
             </div>

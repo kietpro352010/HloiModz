@@ -1,9 +1,5 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { AuthorizationError, requireUser } from "@/lib/auth/guards";
-import {
-  ZALOPAY_QUERY_THROTTLE_MS,
-  reconcileDepositRecord,
-} from "@/lib/payments/zalopay";
 import { tryCreateAdminClient } from "@/lib/supabase/admin";
 import { checkRateLimit } from "@/lib/utils/rate-limit";
 import { depositStatusQuerySchema } from "@/lib/validation/payment";
@@ -43,7 +39,9 @@ export async function GET(request: NextRequest) {
     });
     if (!parsed.success) {
       return jsonNoStore(
-        { error: parsed.error.issues[0]?.message ?? "Mã giao dịch không hợp lệ." },
+        {
+          error: parsed.error.issues[0]?.message ?? "Mã giao dịch không hợp lệ.",
+        },
         { status: 400 }
       );
     }
@@ -77,10 +75,24 @@ export async function GET(request: NextRequest) {
       );
     }
 
-    const outcome = await reconcileDepositRecord(deposit, {
-      admin,
-      throttleMs: ZALOPAY_QUERY_THROTTLE_MS,
-    });
+    let currentDeposit = deposit;
+    if (
+      currentDeposit.status === "pending" &&
+      currentDeposit.expires_at &&
+      Number.isFinite(Date.parse(currentDeposit.expires_at)) &&
+      Date.parse(currentDeposit.expires_at) <= Date.now()
+    ) {
+      const { data: expiredRow } = await admin
+        .from("deposits")
+        .update({ status: "expired" })
+        .eq("id", currentDeposit.id)
+        .eq("status", "pending")
+        .select("*")
+        .maybeSingle();
+      if (expiredRow) {
+        currentDeposit = expiredRow;
+      }
+    }
 
     const { data: latestProfile } = await admin
       .from("profiles")
@@ -90,15 +102,13 @@ export async function GET(request: NextRequest) {
 
     return jsonNoStore({
       deposit: {
-        ...outcome.deposit,
+        ...currentDeposit,
         raw_callback: null,
         checkout_intent: null,
       },
       balance: latestProfile?.balance ?? ctx.profile.balance,
       bonusBalance:
         latestProfile?.bonus_balance ?? ctx.profile.bonus_balance ?? 0,
-      queried: outcome.queried,
-      credited: outcome.credited,
     });
   } catch (err) {
     if (err instanceof AuthorizationError) {

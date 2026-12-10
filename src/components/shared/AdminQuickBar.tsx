@@ -48,7 +48,7 @@ const SELLER_SHORTCUTS: readonly AdminShortcutItem[] = [
   },
   {
     href: "/seller/products",
-    label: "Sản phẩm & Kho Key",
+    label: "Sản phẩm & Kho hàng",
     icon: Package,
   },
   {
@@ -67,7 +67,7 @@ const ADMIN_SHORTCUTS: readonly AdminShortcutItem[] = [
   },
   {
     href: "/admin/products",
-    label: "Sản phẩm & Kho Key",
+    label: "Sản phẩm & Kho hàng",
     icon: Package,
     requiredAnyPermissions: ["manage_products", "manage_keys", "manage_reviews"],
   },

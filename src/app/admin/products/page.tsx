@@ -31,7 +31,7 @@ import {
 } from "@/lib/utils/store-search";
 
 export const metadata: Metadata = {
-  title: "Sản phẩm & Kho Key | Admin",
+  title: "Sản phẩm & Kho hàng | Admin",
 };
 
 const SAFE_ADMIN_PRODUCT_KEY_SELECT =

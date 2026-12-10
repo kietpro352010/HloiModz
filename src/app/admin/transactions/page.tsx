@@ -14,10 +14,7 @@ import {
   type TransactionsAdminTab,
 } from "@/components/admin/TransactionsAdminClient";
 import { ErrorState } from "@/components/shared/ErrorState";
-import {
-  getMaskedBankWebhookStatus,
-  getMaskedZaloPayStatus,
-} from "@/lib/admin/audit";
+import { getMaskedBankWebhookStatus } from "@/lib/admin/audit";
 import { redactAuditJson } from "@/lib/admin/audit-format";
 import { getCachedAdminPendingCounts } from "@/lib/admin/pending-counts";
 import { evaluateStaffAccess, getAdminPageAccessOrRedirect } from "@/lib/auth/guards";
@@ -663,7 +660,6 @@ async function TransactionsAdminContent({
   const clamped = getPaginationRange(pageParam, DEFAULT_PAGE_SIZE, totalCount);
   const clientKey = `${activeTab}|${q}|${statusFilter}|${txTypeFilter}|${filterSellerId}|${clamped.page}|${approveDepositParam}`;
   const bankWebhookStatus = getMaskedBankWebhookStatus();
-  const zaloPayStatus = getMaskedZaloPayStatus();
   const pendingCounts = await pendingCountsPromise;
 
   return (
@@ -713,7 +709,6 @@ async function TransactionsAdminContent({
       }}
       pendingCounts={pendingCounts}
       bankWebhookConfigured={bankWebhookStatus.configured}
-      zaloPayConfigured={zaloPayStatus.configured}
       orders={orders}
       deposits={deposits}
       withdrawals={withdrawals}

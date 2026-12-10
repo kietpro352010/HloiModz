@@ -1,8 +1,12 @@
 "use client";
 
 import {
+  ArrowLeft,
   ArrowUpRight,
+  KeyRound,
   LayoutDashboard,
+  Loader2,
+  LogOut,
   Menu,
   Package,
   ShieldCheck,
@@ -13,8 +17,13 @@ import {
   X,
 } from "lucide-react";
 import Link from "next/link";
-import { usePathname } from "next/navigation";
-import { useState } from "react";
+import { usePathname, useRouter, useSearchParams } from "next/navigation";
+import { useEffect, useRef, useState, useTransition } from "react";
+import { logoutAction } from "@/app/(auth)/actions";
+import { cn } from "@/lib/utils/cn";
+
+const UUID_REGEX =
+  /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 interface SellerNavProps {
   sellerHandle: string;
@@ -30,211 +39,361 @@ export function SellerNav({
   isOwnerAdmin = false,
 }: SellerNavProps) {
   const pathname = usePathname();
+  const router = useRouter();
+  const searchParams = useSearchParams();
+  const [isPending, startTransition] = useTransition();
+  const [optimisticHref, setOptimisticHref] = useState<string | null>(null);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const [prevPathname, setPrevPathname] = useState(pathname);
+  const mobileHeaderRef = useRef<HTMLElement | null>(null);
+
+  if (prevPathname !== pathname) {
+    setPrevPathname(pathname);
+    if (mobileMenuOpen) {
+      setMobileMenuOpen(false);
+    }
+  }
+
+  useEffect(() => {
+    if (!mobileMenuOpen) return;
+
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key === "Escape") {
+        setMobileMenuOpen(false);
+      }
+    };
+
+    const handlePointerDown = (event: PointerEvent | MouseEvent) => {
+      const headerEl = mobileHeaderRef.current;
+      if (
+        headerEl &&
+        event.target instanceof Node &&
+        !headerEl.contains(event.target)
+      ) {
+        setMobileMenuOpen(false);
+      }
+    };
+
+    window.addEventListener("keydown", handleKeyDown);
+    document.addEventListener("pointerdown", handlePointerDown);
+    return () => {
+      window.removeEventListener("keydown", handleKeyDown);
+      document.removeEventListener("pointerdown", handlePointerDown);
+    };
+  }, [mobileMenuOpen]);
+
+  const rawSellerId = searchParams.get("sellerId")?.trim() ?? "";
+  const inspectedSellerId =
+    isOwnerAdmin && UUID_REGEX.test(rawSellerId) ? rawSellerId : null;
+
+  const withScope = (href: string): string => {
+    if (!inspectedSellerId) return href;
+    const sep = href.includes("?") ? "&" : "?";
+    return `${href}${sep}sellerId=${encodeURIComponent(inspectedSellerId)}`;
+  };
+
+  const effectivePath = isPending && optimisticHref ? optimisticHref : pathname;
 
   const navItems = [
     {
-      href: "/seller",
+      baseHref: "/seller",
+      href: withScope("/seller"),
       label: "Tổng quan & Thống kê",
       icon: LayoutDashboard,
       badge: 0,
     },
     {
-      href: "/seller/orders",
+      baseHref: "/seller/orders",
+      href: withScope("/seller/orders"),
       label: "Đơn hàng của tôi",
       icon: ShoppingBag,
-      badge: pendingOrdersCount,
+      badge: inspectedSellerId ? 0 : pendingOrdersCount,
     },
     {
-      href: "/seller/products",
-      label: "Sản phẩm & Kho Key",
+      baseHref: "/seller/products",
+      href: withScope("/seller/products"),
+      label: "Sản phẩm & Kho hàng",
       icon: Package,
       badge: 0,
     },
     {
-      href: "/seller/coupons",
+      baseHref: "/seller/coupons",
+      href: withScope("/seller/coupons"),
       label: "Mã giảm giá",
       icon: TicketPercent,
       badge: 0,
     },
   ];
 
-  const renderLinks = (onNavigate?: () => void) => (
-    <div className="space-y-1">
+  const handleNavigate = (
+    e: React.MouseEvent<HTMLAnchorElement>,
+    baseHref: string,
+    href: string
+  ) => {
+    setMobileMenuOpen(false);
+    if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button !== 0) {
+      return;
+    }
+    if (pathname === baseHref) return;
+    e.preventDefault();
+    setOptimisticHref(baseHref);
+    startTransition(() => {
+      router.push(href);
+    });
+  };
+
+  const renderLinks = () => (
+    <nav
+      aria-label="Điều hướng Kênh Seller"
+      aria-busy={isPending}
+      className="flex-1 space-y-1 overflow-y-auto px-3 py-4"
+    >
       {navItems.map((item) => {
         const Icon = item.icon;
         const isActive =
-          item.href === "/seller"
-            ? pathname === "/seller"
-            : pathname.startsWith(item.href);
+          item.baseHref === "/seller"
+            ? effectivePath === "/seller"
+            : effectivePath === item.baseHref ||
+              effectivePath.startsWith(`${item.baseHref}/`);
+        const isLoadingTab = isPending && optimisticHref === item.baseHref;
 
         return (
           <Link
-            key={item.href}
+            key={item.baseHref}
             href={item.href}
-            onClick={onNavigate}
+            onClick={(e) => handleNavigate(e, item.baseHref, item.href)}
             aria-current={isActive ? "page" : undefined}
-            className={`flex min-h-10 items-center justify-between gap-2 rounded-xl px-3 py-2 text-xs font-medium transition ${
+            className={cn(
+              "flex min-h-10 items-center justify-between gap-2 rounded-lg px-3 py-2.5 text-xs font-medium transition-colors",
               isActive
-                ? "border border-[var(--accent-primary)]/40 bg-[var(--accent-primary)]/15 text-white"
-                : "border border-transparent text-zinc-300 hover:border-white/10 hover:bg-white/[0.04] hover:text-white"
-            }`}
+                ? "bg-[#8B5CF6]/15 text-white ring-1 ring-inset ring-[#8B5CF6]/35"
+                : "text-zinc-400 hover:bg-white/[0.04] hover:text-zinc-100"
+            )}
           >
-            <span className="flex items-center gap-2.5">
-              <Icon
-                className={`h-4 w-4 shrink-0 ${
-                  isActive ? "text-[var(--accent-text)]" : "text-zinc-400"
-                }`}
-              />
-              <span>{item.label}</span>
+            <span className="flex min-w-0 items-center gap-2.5">
+              {isLoadingTab ? (
+                <Loader2
+                  className="h-4 w-4 shrink-0 animate-spin text-[#8B5CF6]"
+                  aria-hidden="true"
+                />
+              ) : (
+                <Icon
+                  className={cn(
+                    "h-4 w-4 shrink-0",
+                    isActive ? "text-[#8B5CF6]" : "text-zinc-400"
+                  )}
+                  aria-hidden="true"
+                />
+              )}
+              <span className="truncate">{item.label}</span>
             </span>
             {item.badge > 0 && (
-              <span className="inline-flex min-w-5 items-center justify-center rounded-full border border-amber-500/40 bg-amber-500/20 px-1.5 py-0.5 font-mono text-[10px] font-bold text-amber-200 tabular-nums">
-                {item.badge}
+              <span className="inline-flex min-w-5 shrink-0 items-center justify-center rounded-full border border-amber-500/40 bg-amber-500/20 px-1.5 py-0.5 font-mono text-[10px] font-bold text-amber-200 tabular-nums">
+                {item.badge > 99 ? "99+" : item.badge}
               </span>
             )}
           </Link>
         );
       })}
-    </div>
+    </nav>
   );
 
-  return (
-    <>
-      {/* Desktop Sidebar */}
-      <aside className="hidden w-64 shrink-0 flex-col justify-between border-r border-white/[0.08] bg-[var(--bg-secondary)] p-4 md:flex">
-        <div className="space-y-5">
-          <div className="rounded-2xl border border-white/[0.08] bg-[var(--bg-primary)] p-3.5">
-            <div className="flex items-center gap-2.5">
-              <div className="flex h-9 w-9 items-center justify-center rounded-xl border border-indigo-500/35 bg-indigo-500/15">
-                <Store className="h-4 w-4 text-indigo-300" />
-              </div>
-              <div className="min-w-0">
-                <p className="truncate text-xs font-bold text-[#FAFAFA]">
-                  Kênh Seller (Đối tác)
-                </p>
-                <p className="truncate font-mono text-[11px] text-zinc-400">
-                  @{sellerHandle}
-                </p>
-              </div>
-            </div>
-
-            <div className="mt-3 flex items-center justify-between border-t border-white/[0.06] pt-2.5 text-[11px]">
+  const renderAccountCard = () => (
+    <div className="mx-3 mt-3 rounded-xl border border-white/[0.08] bg-[#09090B] p-3">
+      {inspectedSellerId ? (
+        <div className="space-y-1.5">
+          <div className="flex items-center justify-between gap-2">
+            <span className="text-[11px] font-semibold text-indigo-200">
+              Admin giám sát Seller
+            </span>
+            <span className="rounded-full border border-indigo-500/35 bg-indigo-500/15 px-2 py-0.5 font-mono text-[10px] text-indigo-200">
+              SCOPED
+            </span>
+          </div>
+          <p className="font-mono text-[10px] text-zinc-400">
+            ID: {inspectedSellerId.slice(0, 8)}… · Giữ bộ lọc qua các tab
+          </p>
+          <Link
+            href="/admin/sellers"
+            onClick={() => setMobileMenuOpen(false)}
+            className="inline-flex items-center gap-1 text-[11px] font-medium text-[#c084fc] hover:underline"
+          >
+            <span>Đổi Seller / Về Trung tâm Seller</span>
+            <ArrowUpRight className="h-3 w-3" />
+          </Link>
+        </div>
+      ) : (
+        <>
+          <div className="flex items-center justify-between gap-2">
+            <span className="truncate font-mono text-xs text-zinc-200">
+              @{sellerHandle}
+            </span>
+            <span className="shrink-0 rounded-full border border-[#8B5CF6]/35 bg-[#8B5CF6]/15 px-2 py-0.5 font-mono text-[10px] uppercase text-violet-200">
+              {isOwnerAdmin ? "ADMIN" : "SELLER"}
+            </span>
+          </div>
+          {!isOwnerAdmin && (
+            <div className="mt-2.5 flex items-center justify-between border-t border-white/[0.06] pt-2 text-[11px]">
               <span className="text-zinc-400">Số dư ví</span>
               <span className="font-mono font-semibold text-emerald-400 tabular-nums">
                 {walletBalance.toLocaleString("vi-VN")} ₫
               </span>
             </div>
-          </div>
-
-          <nav aria-label="Điều hướng Kênh Seller">{renderLinks()}</nav>
-        </div>
-
-        <div className="space-y-1.5 border-t border-white/[0.08] pt-3 text-xs">
-          {isOwnerAdmin && (
-            <Link
-              href="/admin"
-              className="flex items-center justify-between rounded-xl border border-violet-500/30 bg-violet-500/10 px-3 py-2 font-medium text-violet-200 hover:bg-violet-500/20"
-            >
-              <span className="flex items-center gap-2">
-                <ShieldCheck className="h-3.5 w-3.5" />
-                <span>Quản trị Admin</span>
-              </span>
-              <ArrowUpRight className="h-3.5 w-3.5" />
-            </Link>
           )}
-          <Link
-            href="/transactions"
-            className="flex items-center justify-between rounded-xl border border-white/[0.06] bg-[var(--bg-primary)] px-3 py-2 text-zinc-300 hover:border-white/20 hover:text-white"
-          >
-            <span className="flex items-center gap-2">
-              <Wallet className="h-3.5 w-3.5 text-emerald-400" />
-              <span>Biến động ví</span>
+        </>
+      )}
+    </div>
+  );
+
+  const renderFooter = () => (
+    <div className="space-y-2.5 border-t border-white/[0.08] p-3 text-xs">
+      {isOwnerAdmin && (
+        <Link
+          href="/admin/sellers"
+          onClick={() => setMobileMenuOpen(false)}
+          className="flex items-center justify-between rounded-lg border border-[#8B5CF6]/35 bg-[#8B5CF6]/15 px-3 py-2 font-medium text-violet-100 transition-colors hover:bg-[#8B5CF6]/25"
+        >
+          <span className="flex items-center gap-2">
+            <ShieldCheck className="h-3.5 w-3.5 text-[#c084fc]" aria-hidden="true" />
+            <span>Quản trị Admin</span>
+          </span>
+          <ArrowUpRight className="h-3.5 w-3.5" aria-hidden="true" />
+        </Link>
+      )}
+
+      {!isOwnerAdmin && (
+        <Link
+          href="/transactions"
+          onClick={() => setMobileMenuOpen(false)}
+          className="flex items-center justify-between rounded-lg border border-white/[0.08] bg-[#09090B] px-3 py-2 text-zinc-300 transition-colors hover:border-white/25 hover:text-white"
+        >
+          <span className="flex items-center gap-2">
+            <Wallet className="h-3.5 w-3.5 text-emerald-400" aria-hidden="true" />
+            <span>Biến động ví</span>
+          </span>
+          <ArrowUpRight className="h-3.5 w-3.5 text-zinc-500" aria-hidden="true" />
+        </Link>
+      )}
+
+      <div className="grid grid-cols-2 gap-1.5">
+        <Link
+          href="/account#change-password"
+          onClick={() => setMobileMenuOpen(false)}
+          className="inline-flex items-center justify-center gap-1 rounded-lg border border-white/[0.08] bg-[#09090B] px-2.5 py-2 text-[11px] font-medium text-zinc-300 transition-colors hover:border-white/25 hover:text-white"
+        >
+          <KeyRound className="h-3.5 w-3.5 text-[#8B5CF6]" aria-hidden="true" />
+          <span>Đổi MK</span>
+        </Link>
+
+        <Link
+          href="/store"
+          onClick={() => setMobileMenuOpen(false)}
+          className="inline-flex items-center justify-center gap-1 rounded-lg border border-white/[0.08] bg-[#09090B] px-2.5 py-2 text-[11px] font-medium text-zinc-300 transition-colors hover:border-white/25 hover:text-white"
+        >
+          <ArrowLeft className="h-3.5 w-3.5 text-zinc-400" aria-hidden="true" />
+          <span>Cửa hàng</span>
+        </Link>
+      </div>
+
+      <form action={logoutAction}>
+        <button
+          type="submit"
+          className="flex w-full items-center justify-center gap-1.5 rounded-lg border border-white/[0.08] bg-[#09090B] px-3 py-2 text-xs font-medium text-zinc-300 transition-colors hover:border-red-500/40 hover:text-red-300"
+        >
+          <LogOut className="h-3.5 w-3.5" aria-hidden="true" />
+          <span>Đăng xuất</span>
+        </button>
+      </form>
+    </div>
+  );
+
+  return (
+    <>
+      {/* Desktop Fixed Left Sidebar (aligned with AdminNav) */}
+      <aside className="hidden lg:fixed lg:inset-y-0 lg:left-0 lg:z-30 lg:flex lg:w-64 lg:flex-col border-r border-white/[0.08] bg-[#0C0C10]">
+        <div className="flex h-14 items-center justify-between border-b border-white/[0.08] px-4">
+          <Link href={withScope("/seller")} className="flex items-center gap-2.5">
+            <span className="flex h-8 w-8 items-center justify-center rounded-lg border border-[#8B5CF6]/35 bg-[#8B5CF6]/15">
+              <Store className="h-4 w-4 text-[#8B5CF6]" aria-hidden="true" />
             </span>
-            <ArrowUpRight className="h-3.5 w-3.5 text-zinc-500" />
-          </Link>
-          <Link
-            href="/store"
-            className="flex items-center justify-between rounded-xl border border-white/[0.06] bg-[var(--bg-primary)] px-3 py-2 text-zinc-300 hover:border-white/20 hover:text-white"
-          >
-            <span className="flex items-center gap-2">
-              <Store className="h-3.5 w-3.5 text-zinc-400" />
-              <span>Xem cửa hàng</span>
+            <span className="text-sm font-bold tracking-tight text-[#FAFAFA]">
+              Kênh Seller
             </span>
-            <ArrowUpRight className="h-3.5 w-3.5 text-zinc-500" />
           </Link>
+          <span className="rounded-full border border-[#8B5CF6]/30 bg-[#8B5CF6]/15 px-2 py-0.5 font-mono text-[10px] uppercase text-violet-200">
+            PARTNER
+          </span>
         </div>
+
+        {renderAccountCard()}
+        {renderLinks()}
+        {renderFooter()}
       </aside>
 
-      {/* Mobile Top Bar & Drawer */}
-      <div className="border-b border-white/[0.08] bg-[var(--bg-secondary)] px-4 py-3 md:hidden">
-        <div className="flex items-center justify-between gap-2">
-          <div className="min-w-0">
-            <p className="truncate text-sm font-bold text-[#FAFAFA]">
-              Kênh Seller · @{sellerHandle}
-            </p>
-            <p className="font-mono text-[11px] text-emerald-400 tabular-nums">
-              Ví: {walletBalance.toLocaleString("vi-VN")} ₫
-              {pendingOrdersCount > 0
-                ? ` · ${pendingOrdersCount} đơn chờ giao`
-                : ""}
-            </p>
+      {/* Mobile Sticky Top Header & Collapsible Drawer */}
+      <header
+        ref={mobileHeaderRef}
+        className="sticky top-0 z-30 border-b border-white/[0.08] bg-[#0C0C10]/95 backdrop-blur-md lg:hidden"
+      >
+        <div className="flex h-14 items-center justify-between gap-3 px-4">
+          <div className="flex min-w-0 items-center gap-2.5">
+            <button
+              type="button"
+              onClick={() => setMobileMenuOpen((prev) => !prev)}
+              aria-expanded={mobileMenuOpen}
+              aria-controls="seller-mobile-drawer"
+              aria-label={mobileMenuOpen ? "Đóng menu Seller" : "Mở menu Seller"}
+              className="relative inline-flex min-h-10 min-w-10 shrink-0 items-center justify-center rounded-lg border border-white/[0.08] bg-[#121217] text-zinc-200"
+            >
+              {mobileMenuOpen ? (
+                <X className="h-4 w-4" aria-hidden="true" />
+              ) : (
+                <Menu className="h-4 w-4" aria-hidden="true" />
+              )}
+              {!inspectedSellerId && pendingOrdersCount > 0 && !mobileMenuOpen && (
+                <span className="absolute -top-1 -right-1 inline-flex min-w-4 items-center justify-center rounded-full bg-amber-500 px-1 font-mono text-[9px] font-bold text-zinc-950 tabular-nums">
+                  {pendingOrdersCount > 99 ? "99+" : pendingOrdersCount}
+                </span>
+              )}
+            </button>
+            <div className="min-w-0">
+              <Link
+                href={withScope("/seller")}
+                className="flex items-center gap-1.5 text-sm font-bold text-[#FAFAFA]"
+              >
+                <Store className="h-4 w-4 shrink-0 text-[#8B5CF6]" aria-hidden="true" />
+                <span className="truncate">
+                  {inspectedSellerId ? "Giám sát Seller" : `Kênh Seller`}
+                </span>
+              </Link>
+              {!isOwnerAdmin && (
+                <p className="truncate font-mono text-[10px] text-emerald-400 tabular-nums">
+                  Ví: {walletBalance.toLocaleString("vi-VN")} ₫
+                </p>
+              )}
+            </div>
           </div>
-          <button
-            type="button"
-            aria-expanded={mobileMenuOpen}
-            aria-controls="seller-mobile-drawer"
-            onClick={() => setMobileMenuOpen((prev) => !prev)}
-            className="inline-flex h-10 w-10 items-center justify-center rounded-xl border border-white/10 bg-[var(--bg-primary)] text-zinc-200"
-            aria-label={mobileMenuOpen ? "Đóng menu Seller" : "Mở menu Seller"}
+
+          <Link
+            href={isOwnerAdmin ? "/admin/sellers" : "/store"}
+            className="inline-flex min-h-10 shrink-0 items-center justify-center gap-1 rounded-lg border border-white/[0.08] bg-[#121217] px-3 text-xs font-medium text-zinc-200"
           >
-            {mobileMenuOpen ? (
-              <X className="h-5 w-5" />
-            ) : (
-              <Menu className="h-5 w-5" />
-            )}
-          </button>
+            <ArrowLeft className="h-3.5 w-3.5 text-[#8B5CF6]" aria-hidden="true" />
+            <span>{isOwnerAdmin ? "Admin" : "Cửa hàng"}</span>
+          </Link>
         </div>
 
         {mobileMenuOpen && (
           <div
             id="seller-mobile-drawer"
-            className="mt-3 space-y-3 border-t border-white/[0.08] pt-3"
+            className="max-h-[calc(100dvh-3.5rem)] overflow-y-auto overscroll-contain border-t border-white/[0.08] bg-[#0C0C10]"
           >
-            <nav aria-label="Điều hướng Kênh Seller Mobile">
-              {renderLinks(() => setMobileMenuOpen(false))}
-            </nav>
-            <div className="flex flex-wrap gap-2 border-t border-white/[0.06] pt-2 text-xs">
-              {isOwnerAdmin && (
-                <Link
-                  href="/admin"
-                  onClick={() => setMobileMenuOpen(false)}
-                  className="inline-flex items-center gap-1 rounded-lg border border-violet-500/30 bg-violet-500/15 px-3 py-1.5 text-violet-200"
-                >
-                  <ShieldCheck className="h-3.5 w-3.5" />
-                  <span>Admin CMS</span>
-                </Link>
-              )}
-              <Link
-                href="/transactions"
-                onClick={() => setMobileMenuOpen(false)}
-                className="inline-flex items-center gap-1 rounded-lg border border-white/10 bg-[var(--bg-primary)] px-3 py-1.5 text-zinc-300"
-              >
-                <Wallet className="h-3.5 w-3.5 text-emerald-400" />
-                <span>Biến động ví</span>
-              </Link>
-              <Link
-                href="/store"
-                onClick={() => setMobileMenuOpen(false)}
-                className="inline-flex items-center gap-1 rounded-lg border border-white/10 bg-[var(--bg-primary)] px-3 py-1.5 text-zinc-300"
-              >
-                <Store className="h-3.5 w-3.5" />
-                <span>Cửa hàng</span>
-              </Link>
-            </div>
+            {renderAccountCard()}
+            {renderLinks()}
+            {renderFooter()}
           </div>
         )}
-      </div>
+      </header>
     </>
   );
 }

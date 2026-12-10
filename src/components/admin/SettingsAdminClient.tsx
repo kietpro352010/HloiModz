@@ -42,14 +42,6 @@ import { isSafePublicMediaUrl } from "@/lib/utils/public-media-url";
 import { validateProductImageFile } from "@/lib/validation/admin";
 import type { SiteSettings, TopupBonusTier } from "@/lib/validation/settings";
 
-export interface MaskedZaloPayStatusView {
-  configured: boolean;
-  environment: "sandbox" | "production" | "unconfigured";
-  maskedAppId: string | null;
-  callbackUrl: string;
-  missingVars: string[];
-}
-
 export interface MaskedBankWebhookStatusView {
   configured: boolean;
   providerSource:
@@ -82,7 +74,6 @@ interface SettingsAdminClientProps {
   isOwnerAdmin?: boolean;
   maskedAlertView?: MaskedPrivateAlertView;
   initialAlertSettings?: PrivateAlertSettings;
-  zalopayStatus?: MaskedZaloPayStatusView;
   bankWebhookStatus?: MaskedBankWebhookStatusView;
 }
 

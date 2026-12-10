@@ -3,7 +3,7 @@
 import {
   AlertTriangle,
   Clock,
-  KeyRound,
+  Layers,
   Package,
   TrendingUp,
 } from "lucide-react";
@@ -35,13 +35,6 @@ export function ProductCatalogSummaryBar({
 
   const thirdCardActive = activeModeFilter === thirdCardTargetMode;
 
-  const thirdCardHelpText =
-    thirdCardTargetMode === "seller_pending"
-      ? "Bấm để lọc danh sách chờ Admin duyệt"
-      : thirdCardTargetMode === "seller_rejected"
-        ? "Bấm để lọc SP bị Admin từ chối"
-        : "Bấm để lọc SP đang tạm ẩn";
-
   return (
     <section
       aria-label="Thống kê danh mục sản phẩm"
@@ -52,7 +45,7 @@ export function ProductCatalogSummaryBar({
         type="button"
         aria-pressed={activeModeFilter === ""}
         onClick={() => onSelectMode("")}
-        className={`rounded-2xl border p-4 text-left transition ${
+        className={`rounded-2xl border p-3.5 text-left transition ${
           activeModeFilter === ""
             ? "border-[#8B5CF6]/55 bg-[#121217]"
             : "border-white/10 bg-[#121217] hover:border-white/25"
@@ -66,12 +59,9 @@ export function ProductCatalogSummaryBar({
           {summary.total.toLocaleString("vi-VN")}
         </p>
         <p className="mt-1 text-[11px] text-zinc-400 tabular-nums">
-          Đang bán: <strong className="text-emerald-300">{summary.active}</strong> · Tạm
-          ẩn: <strong className="text-zinc-200">{summary.inactive}</strong>
-        </p>
-        <p className="mt-0.5 text-[10px] text-zinc-500 tabular-nums">
-          Tự động: {summary.autoCount} · Thủ công: {summary.manualCount}
-          {summary.freeCount > 0 ? ` · Free: ${summary.freeCount}` : ""}
+          Mở bán: <strong className="text-emerald-300">{summary.active}</strong> · Ẩn:{" "}
+          <strong className="text-zinc-200">{summary.inactive}</strong> · Tự động:{" "}
+          {summary.autoCount} · Thủ công: {summary.manualCount}
         </p>
       </button>
 
@@ -82,7 +72,7 @@ export function ProductCatalogSummaryBar({
         onClick={() =>
           onSelectMode(activeModeFilter === "stock_alert" ? "" : "stock_alert")
         }
-        className={`rounded-2xl border p-4 text-left transition ${
+        className={`rounded-2xl border p-3.5 text-left transition ${
           activeModeFilter === "stock_alert"
             ? "border-amber-400/70 bg-amber-500/10"
             : summary.outOfStockCount > 0
@@ -100,7 +90,7 @@ export function ProductCatalogSummaryBar({
                 ? "text-rose-400"
                 : hasStockAlert
                   ? "text-amber-400"
-                  : "text-emerald-400"
+                  : "text-zinc-400"
             }`}
           />
         </div>
@@ -110,20 +100,21 @@ export function ProductCatalogSummaryBar({
               ? "text-rose-300"
               : hasStockAlert
                 ? "text-amber-300"
-                : "text-emerald-300"
+                : "text-[#FAFAFA]"
           }`}
         >
           {summary.stockAlertCount.toLocaleString("vi-VN")}
         </p>
         <p className="mt-1 text-[11px] text-zinc-400 tabular-nums">
-          Hết hàng:{" "}
-          <strong className="text-rose-300">{summary.outOfStockCount}</strong> · Sắp
-          hết: <strong className="text-amber-300">{summary.lowStockCount}</strong>
-        </p>
-        <p className="mt-0.5 text-[10px] text-zinc-500">
-          {hasStockAlert
-            ? "Bấm để lọc riêng SP cần nạp kho"
-            : "Tất cả kho đang đủ hàng"}
+          {hasStockAlert ? (
+            <>
+              Hết hàng:{" "}
+              <strong className="text-rose-300">{summary.outOfStockCount}</strong> · Sắp
+              hết: <strong className="text-amber-300">{summary.lowStockCount}</strong>
+            </>
+          ) : (
+            "Tất cả kho đang đủ hàng"
+          )}
         </p>
       </button>
 
@@ -134,7 +125,7 @@ export function ProductCatalogSummaryBar({
         onClick={() =>
           onSelectMode(activeModeFilter === thirdCardTargetMode ? "" : thirdCardTargetMode)
         }
-        className={`rounded-2xl border p-4 text-left transition ${
+        className={`rounded-2xl border p-3.5 text-left transition ${
           thirdCardActive
             ? "border-amber-400/60 bg-amber-500/10"
             : "border-white/10 bg-[#121217] hover:border-white/25"
@@ -144,11 +135,17 @@ export function ProductCatalogSummaryBar({
           <span>{isSeller ? "Trạng thái duyệt lên shop" : "Kiểm duyệt Đối tác"}</span>
           <Clock
             className={`h-4 w-4 ${
-              summary.sellerPendingCount > 0 ? "text-amber-400" : "text-cyan-400"
+              summary.sellerPendingCount > 0 ? "text-amber-400" : "text-zinc-400"
             }`}
           />
         </div>
-        <p className="mt-1.5 font-mono text-xl font-bold text-[#FAFAFA] tabular-nums">
+        <p
+          className={`mt-1.5 font-mono text-xl font-bold tabular-nums ${
+            !isSeller && summary.sellerPendingCount > 0
+              ? "text-amber-300"
+              : "text-[#FAFAFA]"
+          }`}
+        >
           {isSeller
             ? summary.sellerApprovedCount.toLocaleString("vi-VN")
             : summary.sellerPendingCount.toLocaleString("vi-VN")}
@@ -160,34 +157,36 @@ export function ProductCatalogSummaryBar({
           {isSeller ? (
             <>
               Chờ duyệt:{" "}
-              <strong className="text-amber-300">{summary.sellerPendingCount}</strong> · Từ
-              chối: <strong className="text-rose-300">{summary.sellerRejectedCount}</strong>
+              <strong className={summary.sellerPendingCount > 0 ? "text-amber-300" : "text-zinc-200"}>
+                {summary.sellerPendingCount}
+              </strong>{" "}
+              · Từ chối:{" "}
+              <strong className={summary.sellerRejectedCount > 0 ? "text-rose-300" : "text-zinc-200"}>
+                {summary.sellerRejectedCount}
+              </strong>
             </>
           ) : (
             <>
               SP Seller:{" "}
-              <strong className="text-cyan-200">{summary.sellerProductCount}</strong> · Đã
+              <strong className="text-zinc-200">{summary.sellerProductCount}</strong> · Đã
               duyệt: <strong className="text-emerald-300">{summary.sellerApprovedCount}</strong>
             </>
           )}
         </p>
-        <p className="mt-0.5 text-[10px] text-zinc-500">
-          {thirdCardHelpText}
-        </p>
       </button>
 
-      {/* Card 4: Available FIFO Keys & Cumulative Units Sold */}
-      <div className="rounded-2xl border border-white/10 bg-[#121217] p-4">
+      {/* Card 4: Auto Stock Pool & Cumulative Units Sold */}
+      <div className="rounded-2xl border border-white/10 bg-[#121217] p-3.5">
         <div className="flex items-center justify-between text-xs text-zinc-400">
-          <span>Kho Key FIFO &amp; Lượt bán</span>
-          <TrendingUp className="h-4 w-4 text-emerald-400" />
+          <span>Kho tự động &amp; Lượt bán</span>
+          <TrendingUp className="h-4 w-4 text-zinc-400" />
         </div>
-        <p className="mt-1.5 font-mono text-xl font-bold text-emerald-300 tabular-nums">
+        <p className="mt-1.5 font-mono text-xl font-bold text-[#FAFAFA] tabular-nums">
           {summary.totalAvailableKeys.toLocaleString("vi-VN")}
-          <span className="ml-1.5 text-xs font-normal text-zinc-400">key sẵn</span>
+          <span className="ml-1.5 text-xs font-normal text-zinc-400">mục sẵn</span>
         </p>
         <p className="mt-1 flex items-center gap-1 text-[11px] text-zinc-400 tabular-nums">
-          <KeyRound className="h-3 w-3 text-cyan-300" />
+          <Layers className="h-3 w-3 text-zinc-400" />
           <span>
             Đã bán tích lũy:{" "}
             <strong className="text-white">
@@ -195,9 +194,6 @@ export function ProductCatalogSummaryBar({
             </strong>{" "}
             lượt
           </span>
-        </p>
-        <p className="mt-0.5 text-[10px] text-zinc-500">
-          Tính trên toàn bộ {summary.total} sản phẩm trong phạm vi
         </p>
       </div>
     </section>

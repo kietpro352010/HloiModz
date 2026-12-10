@@ -11,7 +11,6 @@ import {
   Clock,
   Copy,
   Download,
-  ExternalLink,
   Loader2,
   PackageCheck,
   QrCode,
@@ -56,7 +55,6 @@ export interface DepositClientProps {
   initialBonusBalance?: number;
   minAmount: number;
   maxAmount: number;
-  zalopayConfigured?: boolean;
   bankWebhookConfigured?: boolean;
   bankInfo?: BankInfoSettings;
   storeName?: string;
@@ -135,14 +133,6 @@ function broadcastWalletBalanceSync(
   }
 }
 
-function isSafeHttpsExternalUrl(
-  value: string | null | undefined
-): value is string {
-  return Boolean(
-    value && isSafePublicMediaUrl(value, { allowRootRelative: false })
-  );
-}
-
 const VN_SHORT_DTF = new Intl.DateTimeFormat("vi-VN", {
   dateStyle: "short",
   timeStyle: "short",
@@ -157,24 +147,18 @@ function getProviderLabel(
   provider: string,
   bankWebhookConfigured = false
 ): string {
-  if (provider === "zalopay") {
-    return "ZaloPay QR / Cổng tự động";
-  }
   if (provider === "manual_bank") {
     return bankWebhookConfigured
       ? "VietQR Ngân hàng (Tự động)"
       : "VietQR Ngân hàng";
   }
-  return "Cổng QR tự động";
+  return "Chuyển khoản QR";
 }
 
 function getDepositStatusLabel(
   dep: Deposit,
   bankWebhookConfigured = false
 ): string {
-  if (dep.provider === "zalopay" && dep.status === "pending") {
-    return "Chờ thanh toán ZaloPay";
-  }
   if (dep.provider === "manual_bank" && dep.status === "pending") {
     if (dep.user_confirmed_at) {
       return bankWebhookConfigured ? "Đang đối soát sao kê" : "Chờ Admin duyệt";
@@ -562,7 +546,7 @@ export function DepositClient({
       if (manual) setCheckingStatus(true);
       try {
         const response = await fetch(
-          `/api/payments/zalopay/status?depositId=${encodeURIComponent(depositId)}`,
+          `/api/payments/deposit-status?depositId=${encodeURIComponent(depositId)}`,
           {
             method: "GET",
             cache: "no-store",
@@ -1586,9 +1570,7 @@ export function DepositClient({
               <div className="flex flex-wrap items-center justify-between gap-3 border-b border-white/10 pb-4">
                 <h2 className="text-base font-bold text-[var(--text-primary)]">
                   {activeDeposit
-                    ? activeDeposit.provider === "zalopay"
-                      ? "Chi tiết giao dịch ZaloPay QR"
-                      : "Mã VietQR & Mã đối soát của đơn nạp"
+                    ? "Mã VietQR & Mã đối soát của đơn nạp"
                     : "Khung nhận mã VietQR thanh toán"}
                 </h2>
                 {activeDeposit && (
@@ -1693,83 +1675,7 @@ export function DepositClient({
                     </div>
                   </div>
 
-                  {activeDeposit.status === "pending" &&
-                    activeDeposit.provider === "zalopay" && (
-                      <>
-                        <div className="flex items-center justify-between rounded-xl border border-amber-500/25 bg-amber-500/10 px-3.5 py-2.5 text-xs text-amber-200">
-                          <span className="inline-flex items-center gap-1.5">
-                            <Clock className="h-4 w-4 text-amber-400" />
-                            <span>Hiệu lực cổng ZaloPay còn lại</span>
-                          </span>
-                          <DepositExpiryCountdown
-                            expiresAt={activeDeposit.expires_at}
-                            serverNowMs={serverNowMs}
-                          />
-                        </div>
-
-                        <div className="space-y-3 rounded-xl border border-cyan-500/30 bg-[var(--bg-primary)] p-4 text-xs">
-                          <p className="font-semibold text-cyan-200">
-                            ZaloPay QR / Cổng thanh toán tự động
-                          </p>
-                          <p className="leading-relaxed text-slate-300">
-                            Giao dịch này thuộc cổng ZaloPay tự động (không chuyển khoản vào số tài khoản VietQR ngân hàng và không dùng mã HLM). Hãy mở trang thanh toán ZaloPay bên dưới hoặc hủy để tạo mã VietQR mới.
-                          </p>
-                          {isSafeHttpsExternalUrl(activeDeposit.order_url) && (
-                            <a
-                              href={activeDeposit.order_url}
-                              target="_blank"
-                              rel="noopener noreferrer"
-                              referrerPolicy="no-referrer"
-                              className="inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-xl bg-cyan-500 px-4 py-2.5 text-xs font-bold text-slate-950 transition hover:brightness-110"
-                            >
-                              <span>Mở cổng thanh toán ZaloPay</span>
-                              <ExternalLink className="h-4 w-4" aria-hidden="true" />
-                            </a>
-                          )}
-                        </div>
-
-                        <div className="space-y-2.5">
-                          <div className="flex flex-wrap gap-2.5">
-                            <button
-                              type="button"
-                              disabled={checkingStatus}
-                              onClick={() =>
-                                void pollDepositStatus(activeDeposit.id, true)
-                              }
-                              className="inline-flex min-h-11 flex-1 items-center justify-center gap-2 rounded-xl border border-emerald-500/35 bg-emerald-500/15 px-4 py-2.5 text-xs font-semibold text-emerald-200 transition hover:bg-emerald-500/25 disabled:opacity-50"
-                            >
-                              <RefreshCw
-                                className={`h-4 w-4 ${checkingStatus ? "animate-spin" : ""}`}
-                              />
-                              <span>Kiểm tra trạng thái ngay</span>
-                            </button>
-
-                            <button
-                              type="button"
-                              disabled={cancellingDepositId === activeDeposit.id}
-                              onClick={() =>
-                                requestCancelPendingDeposit(activeDeposit)
-                              }
-                              className="inline-flex min-h-11 items-center justify-center gap-1.5 rounded-xl border border-red-500/30 bg-red-500/10 px-4 py-2.5 text-xs font-medium text-red-200 transition hover:bg-red-500/20 disabled:opacity-50"
-                            >
-                              {cancellingDepositId === activeDeposit.id ? (
-                                <Loader2 className="h-4 w-4 animate-spin" />
-                              ) : (
-                                <Ban className="h-4 w-4" />
-                              )}
-                              <span>
-                                {cancellingDepositId === activeDeposit.id
-                                  ? "Đang hủy..."
-                                  : "Hủy đơn chờ"}
-                              </span>
-                            </button>
-                          </div>
-                        </div>
-                      </>
-                    )}
-
-                  {activeDeposit.status === "pending" &&
-                    activeDeposit.provider !== "zalopay" && (
+                  {activeDeposit.status === "pending" && (
                     <>
                       <div className="flex items-center justify-between rounded-xl border border-amber-500/25 bg-amber-500/10 px-3.5 py-2.5 text-xs text-amber-200">
                         <span className="inline-flex items-center gap-1.5">
@@ -2122,11 +2028,9 @@ export function DepositClient({
                   {activeDeposit.status === "paid" && (
                     <div className="space-y-3 rounded-xl border border-emerald-500/30 bg-emerald-500/10 p-4 text-sm text-emerald-200">
                       <p>
-                        {activeDeposit.provider === "zalopay"
-                          ? "Đơn nạp ZaloPay QR đã được đối soát tự động và cộng vào ví thành công."
-                          : bankWebhookConfigured
-                            ? "Đơn nạp VietQR đã được đối soát tự động và cộng vào ví thành công."
-                            : "Đơn nạp VietQR đã được Admin duyệt và cộng vào ví thành công."}
+                        {bankWebhookConfigured
+                          ? "Đơn nạp VietQR đã được đối soát tự động và cộng vào ví thành công."
+                          : "Đơn nạp VietQR đã được Admin duyệt và cộng vào ví thành công."}
                       </p>
                       {activeDeposit.transfer_note && (
                         <p className="font-mono text-xs text-emerald-300/90">
@@ -2434,9 +2338,7 @@ export function DepositClient({
                                 className="min-h-9 rounded-lg border border-white/10 bg-[var(--bg-primary)] px-3 py-1.5 text-xs font-medium text-slate-200 transition hover:border-[var(--accent-primary)]/50"
                               >
                                 {dep.status === "pending"
-                                  ? dep.provider === "zalopay"
-                                    ? "Mở ZaloPay"
-                                    : "Mở QR & Mã CK"
+                                  ? "Mở QR & Mã CK"
                                   : "Chi tiết"}
                               </button>
                               {dep.status === "pending" &&

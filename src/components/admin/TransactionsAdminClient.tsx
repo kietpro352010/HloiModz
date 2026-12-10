@@ -11,7 +11,6 @@ import {
   FileText,
   History,
   QrCode,
-  RefreshCw,
   Search,
   ShoppingBag,
   Wallet,
@@ -23,7 +22,6 @@ import {
   adminApproveManualDepositAction,
   adminRejectManualDepositAction,
   exportAdminRecordsCsvAction,
-  reconcileSingleDepositAdminAction,
   resolveUnmatchedBankTransferAction,
   reviewWithdrawalRequestAction,
 } from "@/app/admin/transactions/actions";
@@ -124,7 +122,6 @@ interface TransactionsAdminClientProps {
     tickets?: number;
   };
   bankWebhookConfigured?: boolean;
-  zaloPayConfigured?: boolean;
   orders?: AdminOrderListItem[];
   deposits: AdminDepositItem[];
   withdrawals?: AdminWithdrawalItem[];
@@ -184,7 +181,6 @@ const UNMATCHED_STATUS_LABELS: Record<
 const DETACHED_RECONCILIATION_REASONS = new Set([
   "paid_deposit_reused_transfer_note",
   "deposit_cancelled_or_stale",
-  "zalopay_deposit_not_payable",
 ]);
 
 export function TransactionsAdminClient({
@@ -202,7 +198,6 @@ export function TransactionsAdminClient({
   permissions,
   pendingCounts,
   bankWebhookConfigured = false,
-  zaloPayConfigured = false,
   orders = [],
   deposits,
   withdrawals = [],
@@ -342,15 +337,6 @@ export function TransactionsAdminClient({
         setRejectReason("");
         router.refresh();
       }
-    });
-  };
-
-  const handleReconcileZaloPay = (depositId: string) => {
-    setFeedback(null);
-    startTransition(async () => {
-      const res = await reconcileSingleDepositAdminAction(depositId);
-      setFeedback({ type: res.ok ? "success" : "error", text: res.message });
-      if (res.ok) router.refresh();
     });
   };
 
@@ -510,7 +496,7 @@ export function TransactionsAdminClient({
         <h1 className="text-2xl font-bold text-[#FAFAFA]">
           {isSeller
             ? "Đơn hàng sản phẩm của tôi"
-            : "Lịch sử Đơn hàng, Nạp / Rút ví & Đối soát"}
+            : "Đơn hàng, Nạp / Rút ví & Đối soát"}
         </h1>
         <p className="text-xs text-slate-400">
           {isSeller
@@ -840,7 +826,7 @@ export function TransactionsAdminClient({
                                     ? bankWebhookConfigured
                                       ? "VietQR (Auto Webhook)"
                                       : "VietQR (Duyệt tay)"
-                                    : "ZaloPay QR"}
+                                    : "Chuyển khoản QR"}
                                 </span>
                               </span>
                               <span>
@@ -880,46 +866,34 @@ export function TransactionsAdminClient({
                               </p>
                             )}
 
-                            {dep.status === "pending" ? (
-                              isManual ? (
-                                <div className="flex flex-wrap gap-2 pt-1">
-                                  <button
-                                    type="button"
-                                    disabled={isPending}
-                                    onClick={() => {
-                                      setFeedback(null);
-                                      setApproveDeposit(dep);
-                                      setApproveNote("");
-                                    }}
-                                    className="inline-flex min-h-9 flex-1 items-center justify-center gap-1 rounded-lg border border-emerald-500/40 bg-emerald-500/20 px-2.5 py-1.5 font-medium text-emerald-200 hover:bg-emerald-500/30 disabled:opacity-50"
-                                  >
-                                    <Check className="h-3.5 w-3.5" />
-                                    <span>Duyệt cộng tiền</span>
-                                  </button>
-                                  <button
-                                    type="button"
-                                    onClick={() => {
-                                      setFeedback(null);
-                                      setRejectDeposit(dep);
-                                      setRejectReason("");
-                                    }}
-                                    className="inline-flex min-h-9 items-center justify-center gap-1 rounded-lg border border-red-500/35 bg-red-500/10 px-3 py-1.5 font-medium text-red-200 hover:bg-red-500/20"
-                                  >
-                                    <Ban className="h-3.5 w-3.5" />
-                                    <span>Từ chối</span>
-                                  </button>
-                                </div>
-                              ) : (
+                            {dep.status === "pending" && isManual ? (
+                              <div className="flex flex-wrap gap-2 pt-1">
                                 <button
                                   type="button"
-                                  disabled={isPending || !zaloPayConfigured}
-                                  onClick={() => handleReconcileZaloPay(dep.id)}
-                                  className="inline-flex min-h-9 w-full items-center justify-center gap-1 rounded-lg border border-purple-500/35 bg-purple-500/15 px-2.5 py-1.5 font-medium text-purple-200 hover:bg-purple-500/25 disabled:opacity-45"
+                                  disabled={isPending}
+                                  onClick={() => {
+                                    setFeedback(null);
+                                    setApproveDeposit(dep);
+                                    setApproveNote("");
+                                  }}
+                                  className="inline-flex min-h-9 flex-1 items-center justify-center gap-1 rounded-lg border border-emerald-500/40 bg-emerald-500/20 px-2.5 py-1.5 font-medium text-emerald-200 hover:bg-emerald-500/30 disabled:opacity-50"
                                 >
-                                  <RefreshCw className="h-3 w-3" />
-                                  <span>Đối soát ZaloPay</span>
+                                  <Check className="h-3.5 w-3.5" />
+                                  <span>Duyệt cộng tiền</span>
                                 </button>
-                              )
+                                <button
+                                  type="button"
+                                  onClick={() => {
+                                    setFeedback(null);
+                                    setRejectDeposit(dep);
+                                    setRejectReason("");
+                                  }}
+                                  className="inline-flex min-h-9 items-center justify-center gap-1 rounded-lg border border-red-500/35 bg-red-500/10 px-3 py-1.5 font-medium text-red-200 hover:bg-red-500/20"
+                                >
+                                  <Ban className="h-3.5 w-3.5" />
+                                  <span>Từ chối</span>
+                                </button>
+                              </div>
                             ) : canRescueExpired ? (
                               <button
                                 type="button"
@@ -1020,7 +994,7 @@ export function TransactionsAdminClient({
                                       ? bankWebhookConfigured
                                         ? "VietQR (Auto Webhook)"
                                         : "VietQR (Duyệt tay)"
-                                      : "ZaloPay QR"}
+                                      : "Chuyển khoản QR"}
                                   </span>
                                 </span>
                               </td>
@@ -1057,51 +1031,34 @@ export function TransactionsAdminClient({
                                 }).format(new Date(dep.created_at))}
                               </td>
                               <td className="py-3 text-right align-top">
-                                {dep.status === "pending" ? (
-                                  isManual ? (
-                                    <div className="inline-flex flex-wrap items-center justify-end gap-1.5">
-                                      <button
-                                        type="button"
-                                        disabled={isPending}
-                                        onClick={() => {
-                                          setFeedback(null);
-                                          setApproveDeposit(dep);
-                                          setApproveNote("");
-                                        }}
-                                        className="inline-flex items-center gap-1 rounded-lg border border-emerald-500/40 bg-emerald-500/20 px-2.5 py-1.5 font-medium text-emerald-200 hover:bg-emerald-500/30 disabled:opacity-50"
-                                      >
-                                        <Check className="h-3.5 w-3.5" />
-                                        <span>Duyệt cộng tiền</span>
-                                      </button>
-                                      <button
-                                        type="button"
-                                        onClick={() => {
-                                          setFeedback(null);
-                                          setRejectDeposit(dep);
-                                          setRejectReason("");
-                                        }}
-                                        className="inline-flex items-center gap-1 rounded-lg border border-red-500/35 bg-red-500/10 px-2.5 py-1.5 font-medium text-red-200 hover:bg-red-500/20"
-                                      >
-                                        <Ban className="h-3.5 w-3.5" />
-                                        <span>Từ chối</span>
-                                      </button>
-                                    </div>
-                                  ) : (
+                                {dep.status === "pending" && isManual ? (
+                                  <div className="inline-flex flex-wrap items-center justify-end gap-1.5">
                                     <button
                                       type="button"
-                                      disabled={isPending || !zaloPayConfigured}
-                                      onClick={() => handleReconcileZaloPay(dep.id)}
-                                      title={
-                                        zaloPayConfigured
-                                          ? "Truy vấn trực tiếp trạng thái ZaloPay"
-                                          : "Chưa cấu hình biến môi trường ZaloPay"
-                                      }
-                                      className="inline-flex items-center gap-1 rounded-lg border border-purple-500/35 bg-purple-500/15 px-2.5 py-1.5 font-medium text-purple-200 hover:bg-purple-500/25 disabled:opacity-45"
+                                      disabled={isPending}
+                                      onClick={() => {
+                                        setFeedback(null);
+                                        setApproveDeposit(dep);
+                                        setApproveNote("");
+                                      }}
+                                      className="inline-flex items-center gap-1 rounded-lg border border-emerald-500/40 bg-emerald-500/20 px-2.5 py-1.5 font-medium text-emerald-200 hover:bg-emerald-500/30 disabled:opacity-50"
                                     >
-                                      <RefreshCw className="h-3 w-3" />
-                                      <span>Đối soát ZaloPay</span>
+                                      <Check className="h-3.5 w-3.5" />
+                                      <span>Duyệt cộng tiền</span>
                                     </button>
-                                  )
+                                    <button
+                                      type="button"
+                                      onClick={() => {
+                                        setFeedback(null);
+                                        setRejectDeposit(dep);
+                                        setRejectReason("");
+                                      }}
+                                      className="inline-flex items-center gap-1 rounded-lg border border-red-500/35 bg-red-500/10 px-2.5 py-1.5 font-medium text-red-200 hover:bg-red-500/20"
+                                    >
+                                      <Ban className="h-3.5 w-3.5" />
+                                      <span>Từ chối</span>
+                                    </button>
+                                  </div>
                                 ) : canRescueExpired ? (
                                   <button
                                     type="button"

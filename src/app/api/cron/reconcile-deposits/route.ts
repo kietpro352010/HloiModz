@@ -7,10 +7,6 @@ import {
   recordL1AuthFailure,
 } from "@/lib/http/request-guard";
 import { dispatchAdminAlert } from "@/lib/notifications/admin-alerts";
-import {
-  ZALOPAY_QUERY_THROTTLE_MS,
-  reconcilePendingDeposits,
-} from "@/lib/payments/zalopay";
 import { tryCreateAdminClient } from "@/lib/supabase/admin";
 
 const NO_STORE_HEADERS = {
@@ -83,7 +79,6 @@ function getVietnamDateKey(now = new Date()): string {
   return `${year}-${month}-${day}`;
 }
 
-const ZALOPAY_RECONCILE_BATCH_LIMIT = 50;
 const DAILY_SUMMARY_LOCK_WINDOW_SECONDS = 172_800;
 const DAILY_SUMMARY_AUDIT_ACTION = "system_daily_financial_summary";
 
@@ -202,45 +197,33 @@ async function handleReconcile(request: NextRequest) {
     return jsonNoStore({ error: auth.error }, { status: auth.status });
   }
 
-  const summary = await reconcilePendingDeposits({
-    throttleMs: ZALOPAY_QUERY_THROTTLE_MS,
-    limit: ZALOPAY_RECONCILE_BATCH_LIMIT,
-    providerFilter: "zalopay",
-  });
-
-  const hasUnsettledZaloPayPending =
-    summary.stillPending > 0 ||
-    summary.errors > 0 ||
-    summary.scanned >= ZALOPAY_RECONCILE_BATCH_LIMIT;
-
   const isDailySummary =
     request.nextUrl.searchParams.get("dailySummary") === "1";
   let dailySummarySent = false;
+  let expired = 0;
   const admin = tryCreateAdminClient();
   if (admin && typeof admin.rpc === "function") {
-    if (!hasUnsettledZaloPayPending) {
+    if (typeof (admin as { from?: unknown }).from === "function") {
       try {
-        await admin.rpc("prune_lean_free_tier_data", {
-          p_user_id: null,
-          p_include_global: true,
-        });
-      } catch {
-        // Non-fatal maintenance pruning during scheduled cron
-      }
-    } else if (typeof (admin as { from?: unknown }).from === "function") {
-      // Defer global `prune_lean_free_tier_data` while ZaloPay deposits remain within
-      // their 5-minute grace window (`ZALOPAY_EXPIRE_GRACE_MS`) or unqueried overflow batch,
-      // while still expiring stale non-ZaloPay pending deposits.
-      try {
-        await admin
+        const { data: expiredRows } = await admin
           .from("deposits")
           .update({ status: "expired" })
           .eq("status", "pending")
-          .neq("provider", "zalopay")
-          .lt("expires_at", new Date().toISOString());
+          .lt("expires_at", new Date().toISOString())
+          .select("id");
+        expired = Array.isArray(expiredRows) ? expiredRows.length : 0;
       } catch {
-        // Non-fatal maintenance fallback during grace-window hold
+        // Non-fatal stale deposit expiry sweep
       }
+    }
+
+    try {
+      await admin.rpc("prune_lean_free_tier_data", {
+        p_user_id: null,
+        p_include_global: true,
+      });
+    } catch {
+      // Non-fatal maintenance pruning during scheduled cron
     }
 
     try {
@@ -292,7 +275,7 @@ async function handleReconcile(request: NextRequest) {
 
   return jsonNoStore({
     ok: true,
-    ...summary,
+    expired,
     ...(isDailySummary ? { dailySummarySent } : {}),
   });
 }

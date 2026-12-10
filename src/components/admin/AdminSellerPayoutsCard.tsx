@@ -109,7 +109,7 @@ export function AdminSellerPayoutsCard({
             )}
           </h2>
           <p className="mt-0.5 text-xs text-zinc-400">
-            Seller tự giao đơn thủ công hoặc bán qua kho key của họ. Khi đơn hoàn tất, Admin kiểm tra và bấm xác nhận cộng tiền thủ công vào ví Seller.
+            Seller tự giao đơn thủ công hoặc bán qua kho tự động của họ. Khi đơn hoàn tất, Admin kiểm tra và bấm xác nhận cộng tiền thủ công vào ví Seller.
           </p>
         </div>
         <Link

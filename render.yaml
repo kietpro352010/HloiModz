@@ -47,12 +47,6 @@ services:
         sync: false
       - key: CASSO_WEBHOOK_SECRET
         sync: false
-      - key: ZALOPAY_APP_ID
-        sync: false
-      - key: ZALOPAY_KEY1
-        sync: false
-      - key: ZALOPAY_KEY2
-        sync: false
       - key: CRON_SECRET
         generateValue: true
       - key: LICENSE_HWID_SALT

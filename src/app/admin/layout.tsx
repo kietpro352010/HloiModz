@@ -30,10 +30,15 @@ async function AdminGate({ children }: { children: ReactNode }) {
     access.ctx.profile,
     "manage_deposits"
   ).ok;
+  const canProducts = evaluateStaffAccess(
+    access.ctx.profile,
+    "manage_products"
+  ).ok;
   const pendingCounts = await getCachedAdminPendingCounts(
     canOrders,
     canDeposits,
-    isSeller ? access.ctx.userId : null
+    isSeller ? access.ctx.userId : null,
+    canProducts
   );
   const rawPerms = access.ctx.profile.staff_permissions;
   const staffPermissions: Partial<Record<StaffPermissionKey, boolean>> =

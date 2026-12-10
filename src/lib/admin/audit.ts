@@ -11,10 +11,6 @@ import {
   getBankWebhookSecretConfig,
   getBankWebhookUrl,
 } from "@/lib/payments/bank-webhook";
-import {
-  getZaloPayCallbackUrl,
-  getZaloPayConfig,
-} from "@/lib/payments/zalopay";
 import { invalidateSiteSettings } from "@/lib/settings/site-settings";
 import { tryCreateClient } from "@/lib/supabase/server";
 import type { Database, Json } from "@/lib/supabase/types";
@@ -120,58 +116,6 @@ export async function writeAdminAuditLog(
     return { ok: false, error: error.message };
   }
   return { ok: true, error: null };
-}
-
-export function maskZaloPayAppId(appId: string): string {
-  const trimmed = appId.trim();
-  if (!trimmed) return "";
-  if (trimmed.length <= 2) {
-    return "*".repeat(trimmed.length);
-  }
-  return `${trimmed.slice(0, 2)}${"*".repeat(trimmed.length - 2)}`;
-}
-
-export interface MaskedZaloPayStatus {
-  configured: boolean;
-  environment: "sandbox" | "production" | "unconfigured";
-  maskedAppId: string | null;
-  callbackUrl: string;
-  missingVars: string[];
-}
-
-export function getMaskedZaloPayStatus(
-  baseUrl?: string
-): MaskedZaloPayStatus {
-  const rawAppId = process.env.ZALOPAY_APP_ID?.trim() ?? "";
-  const key1 = process.env.ZALOPAY_KEY1?.trim() ?? "";
-  const key2 = process.env.ZALOPAY_KEY2?.trim() ?? "";
-  const endpoint = process.env.ZALOPAY_ENDPOINT?.trim() ?? "";
-
-  const missingVars: string[] = [];
-  if (!rawAppId) missingVars.push("ZALOPAY_APP_ID");
-  if (!key1) missingVars.push("ZALOPAY_KEY1");
-  if (!key2) missingVars.push("ZALOPAY_KEY2");
-  if (!endpoint) missingVars.push("ZALOPAY_ENDPOINT");
-
-  const config = getZaloPayConfig();
-  const configured = config !== null;
-
-  let environment: MaskedZaloPayStatus["environment"] = "unconfigured";
-  if (configured) {
-    const lowerEndpoint = config.endpoint.toLowerCase();
-    environment =
-      lowerEndpoint.includes("sb-openapi") || lowerEndpoint.includes("sandbox")
-        ? "sandbox"
-        : "production";
-  }
-
-  return {
-    configured,
-    environment,
-    maskedAppId: rawAppId ? maskZaloPayAppId(rawAppId) : null,
-    callbackUrl: getZaloPayCallbackUrl(baseUrl),
-    missingVars,
-  };
 }
 
 export interface MaskedBankWebhookStatus {

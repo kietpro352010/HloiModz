@@ -4,11 +4,9 @@ import {
   BadgeCheck,
   Clock,
   Coins,
-  KeyRound,
   Package,
   ShoppingBag,
   Store,
-  TicketPercent,
   TrendingUp,
 } from "lucide-react";
 import type { Metadata } from "next";
@@ -20,6 +18,10 @@ import type {
   TopProductChartPoint,
 } from "@/components/admin/DashboardBreakdownCharts";
 import { DashboardBreakdownChartsLoader } from "@/components/admin/DashboardBreakdownChartsLoader";
+import {
+  DashboardViewTabs,
+  type DashboardTabItem,
+} from "@/components/admin/DashboardViewTabs";
 import type { DailyRevenuePoint } from "@/components/admin/RevenueChart";
 import { RevenueChartLoader } from "@/components/admin/RevenueChartLoader";
 import { SellerNotificationsCard } from "@/components/seller/SellerNotificationsCard";
@@ -451,189 +453,334 @@ async function SellerDashboardContent({
   const walletBalance =
     Number(walletSource.balance ?? 0) + Number(walletSource.bonus_balance ?? 0);
 
-  return (
-    <div className="space-y-6">
-      {isOwnerAdmin && inspectedSellerHandle && (
-        <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-indigo-500/35 bg-indigo-500/10 px-4 py-2.5 text-xs text-indigo-100">
-          <span>
-            Chế độ Admin giám sát kênh Đối tác{" "}
-            <strong className="font-mono text-white">@{inspectedSellerHandle}</strong>
-          </span>
-          <div className="flex items-center gap-3">
-            <Link
-              href="/admin/sellers"
-              className="text-indigo-200 hover:text-white hover:underline"
-            >
-              Về Quản lý Seller
-            </Link>
-            <Link
-              href="/seller"
-              className="rounded-lg border border-white/15 bg-[#09090B] px-2.5 py-1 font-medium text-white hover:border-white/30"
-            >
-              Xem tổng hợp tất cả Seller
-            </Link>
-          </div>
-        </div>
-      )}
+  const tabParam = readParam(rawParams, "tab");
+  const opsBadgeCount =
+    pendingManualCount +
+    stockAlerts.length +
+    pendingProductApprovalCount +
+    rejectedProductCount;
+  const resolvedInitialTab =
+    tabParam === "ops" || tabParam === "analytics"
+      ? tabParam
+      : pendingManualCount > 0 || stockAlerts.length > 0
+        ? "ops"
+        : "analytics";
 
-      <div className="flex flex-wrap items-center justify-between gap-4">
-        <div className="flex items-center gap-3">
-          <div className="flex h-10 w-10 items-center justify-center rounded-xl border border-indigo-500/35 bg-indigo-500/15">
-            <Store className="h-5 w-5 text-indigo-300" />
-          </div>
+  const analyticsTabContent = (
+    <>
+      {/* 30-Day Chart */}
+      <section className="vault-card rounded-2xl p-5 sm:p-6">
+        <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
           <div>
-            <h1 className="text-2xl font-bold tracking-tight text-[var(--text-primary)]">
-              Tổng quan Kênh Seller
-            </h1>
+            <h2 className="text-base font-bold text-[var(--text-primary)]">
+              Doanh thu &amp; Tiền Admin đã cộng (7 / 14 / 30 ngày)
+            </h2>
             <p className="text-xs text-zinc-400">
-              {isOwnerAdmin && !scopedSellerId
-                ? "Chế độ xem tổng hợp toàn bộ sản phẩm Đối tác (Seller). Dùng ?sellerId=<id> để lọc riêng từng Seller."
-                : "Quản lý sản phẩm, kho key, tự giao đơn thủ công và theo dõi xác nhận cộng tiền từ Admin."}
+              Thống kê theo múi giờ Việt Nam (UTC+7), đơn vị VND.
             </p>
           </div>
-        </div>
-
-        <div className="flex flex-wrap items-center gap-2 text-xs">
-          <Link
-            href={withSellerScope("/seller/orders?status=actionable")}
-            className="inline-flex min-h-9 items-center gap-1.5 rounded-xl bg-[var(--accent-solid)] px-3.5 py-2 font-semibold text-white hover:brightness-110"
-          >
-            <ShoppingBag className="h-4 w-4" />
-            <span>Xử lý đơn ({pendingManualCount})</span>
-          </Link>
-          <Link
-            href={withSellerScope("/seller/products")}
-            className="inline-flex min-h-9 items-center gap-1.5 rounded-xl border border-white/10 bg-[#121217] px-3.5 py-2 font-medium text-zinc-200 hover:border-white/25"
-          >
-            <Package className="h-4 w-4 text-amber-400" />
-            <span>Kho sản phẩm</span>
-          </Link>
-        </div>
-      </div>
-
-      {/* 4 KPI Cards */}
-      <section className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-        <div className="vault-card rounded-2xl p-4">
-          <div className="flex items-center justify-between text-xs text-zinc-400">
-            <span>Doanh thu đơn hoàn tất</span>
-            <TrendingUp className="h-4 w-4 text-[var(--accent-text)]" />
-          </div>
-          <p className="mt-2 font-mono text-xl font-bold text-[#c084fc] tabular-nums">
-            <AnimatedMetricValue value={totalCompletedRevenue} suffix={"\u00A0₫"} />
-          </p>
-          <p className="mt-1 text-[11px] text-zinc-400 tabular-nums">
-            {completedCount} đơn hoàn tất · {refundedCount} hoàn tiền
-          </p>
-        </div>
-
-        <div className="vault-card rounded-2xl p-4">
-          <div className="flex items-center justify-between text-xs text-zinc-400">
-            <span>Đã được Admin cộng</span>
-            <BadgeCheck className="h-4 w-4 text-emerald-400" />
-          </div>
-          <p className="mt-2 font-mono text-xl font-bold text-emerald-400 tabular-nums">
-            <AnimatedMetricValue value={settledPayoutTotal} suffix={"\u00A0₫"} />
-          </p>
-          <p className="mt-1 text-[11px] text-zinc-400 tabular-nums">
-            {settledCount} đơn đã đối soát · Ví: {walletBalance.toLocaleString("vi-VN")} ₫
-          </p>
-        </div>
-
-        <div className="vault-card rounded-2xl p-4">
-          <div className="flex items-center justify-between text-xs text-zinc-400">
-            <span>Chờ Admin xác nhận cộng tiền</span>
-            <Coins className="h-4 w-4 text-amber-400" />
-          </div>
-          <p className="mt-2 font-mono text-xl font-bold text-amber-300 tabular-nums">
-            <AnimatedMetricValue value={pendingSettlementTotal} suffix={"\u00A0₫"} />
-          </p>
-          <p className="mt-1 text-[11px] text-zinc-400 tabular-nums">
-            {pendingSettlementCount} đơn hoàn tất đang chờ Admin cộng
-          </p>
-        </div>
-
-        <div className="vault-card rounded-2xl p-4">
-          <div className="flex items-center justify-between text-xs text-zinc-400">
-            <span>Đơn thủ công cần giao</span>
-            <Clock className="h-4 w-4 text-cyan-400" />
-          </div>
-          <p className="mt-2 font-mono text-xl font-bold text-[#FAFAFA] tabular-nums">
-            <AnimatedMetricValue value={pendingManualCount} />
-          </p>
-          <p className="mt-1 text-[11px] text-zinc-400 tabular-nums">
-            {approvedProductCount} đã duyệt · {pendingProductApprovalCount} chờ Admin duyệt
-            {rejectedProductCount > 0 ? ` · ${rejectedProductCount} bị từ chối` : ""}
-            {outOfStockCount > 0 ? ` · ${outOfStockCount} hết hàng` : ""}
-          </p>
-        </div>
-      </section>
-
-      {/* Seller Operational Efficiency & Inventory Strip */}
-      <section
-        aria-label="Chỉ số hiệu suất kênh Seller"
-        className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4"
-      >
-        <div className="rounded-xl border border-white/[0.08] bg-[#121217] p-3.5">
-          <p className="text-[11px] text-zinc-400">Giá trị đơn trung bình (AOV)</p>
-          <p className="mt-1 font-mono text-base font-bold text-[#FAFAFA] tabular-nums">
-            {averageOrderValue.toLocaleString("vi-VN")} ₫
-          </p>
-          <p className="mt-0.5 text-[10px] text-zinc-500">
-            Tính trên {completedCount} đơn hoàn tất của bạn
-          </p>
-        </div>
-
-        <div className="rounded-xl border border-white/[0.08] bg-[#121217] p-3.5">
-          <p className="text-[11px] text-zinc-400">Tỷ lệ giao đơn thành công</p>
-          <p className="mt-1 font-mono text-base font-bold text-emerald-300 tabular-nums">
-            {completionRate !== null ? `${completionRate}%` : "—"}
-          </p>
-          <p className="mt-0.5 text-[10px] text-zinc-500">
-            {refundedCount} đơn bị hoàn tiền / quá SLA
-          </p>
-        </div>
-
-        <div className="rounded-xl border border-white/[0.08] bg-[#121217] p-3.5">
-          <div className="flex items-center justify-between text-[11px] text-zinc-400">
-            <span>Tiến độ Admin đối soát</span>
-            <span className="font-mono text-emerald-300 tabular-nums">
-              {settlementRatio !== null ? `${settlementRatio}%` : "—"}
+          <div className="flex items-center gap-4 text-xs text-zinc-300">
+            <span className="inline-flex items-center gap-1.5">
+              <span className="h-2.5 w-2.5 rounded-full bg-[var(--accent-primary)]" />
+              Doanh thu đơn Seller
+            </span>
+            <span className="inline-flex items-center gap-1.5">
+              <span className="h-2.5 w-2.5 rounded-full bg-[#10B981]" />
+              Tiền Admin đã cộng
             </span>
           </div>
-          <div className="mt-2 h-2 w-full overflow-hidden rounded-full bg-white/[0.08]">
-            <div
-              style={{ width: `${settlementRatio ?? 0}%` }}
-              className="h-full bg-emerald-400 transition-all"
-            />
-          </div>
-          <p className="mt-1.5 text-[10px] text-zinc-500">
-            {settledCount} đơn đã cộng · {pendingSettlementCount} đơn chờ xác nhận
-          </p>
         </div>
-
-        <Link
-          href={withSellerScope(
-            catalogSummary.stockAlertCount > 0
-              ? "/seller/products?mode=stock_alert"
-              : "/seller/products?tab=keys"
-          )}
-          className="rounded-xl border border-white/[0.08] bg-[#121217] p-3.5 transition hover:border-white/25"
-        >
-          <div className="flex items-center justify-between text-[11px] text-zinc-400">
-            <span>Tổng kho Key FIFO &amp; Cảnh báo</span>
-            <KeyRound className="h-3.5 w-3.5 text-cyan-300" />
-          </div>
-          <p className="mt-1 font-mono text-base font-bold text-cyan-300 tabular-nums">
-            {catalogSummary.totalAvailableKeys.toLocaleString("vi-VN")} key sẵn
-          </p>
-          <p className="mt-0.5 text-[10px] text-zinc-400">
-            {catalogSummary.stockAlertCount > 0
-              ? `${catalogSummary.outOfStockCount} hết hàng · ${catalogSummary.lowStockCount} sắp hết`
-              : `${catalogSummary.active}/${catalogSummary.total} SP đang mở bán`}
-          </p>
-        </Link>
+        <RevenueChartLoader
+          data={series}
+          primaryLabel="Doanh thu đơn Seller"
+          secondaryLabel="Tiền Admin đã cộng"
+        />
       </section>
 
+      {/* Seller Breakdown Analytics */}
+      <DashboardBreakdownChartsLoader
+        statusBreakdown={sellerStatusBreakdown}
+        topProducts={sellerTopProducts}
+        statusTitle="Phân bổ trạng thái đơn hàng của bạn"
+        topProductsTitle="Top sản phẩm bán chạy nhất của bạn"
+      />
+
+      {/* Per-Product Breakdown */}
+      <section className="vault-card space-y-3 rounded-2xl p-5">
+        <div className="flex items-center justify-between gap-2 border-b border-white/[0.08] pb-3">
+          <div>
+            <h2 className="text-sm font-bold text-[#FAFAFA]">
+              Hiệu suất theo từng sản phẩm ({ownedProducts.length})
+            </h2>
+            <p className="text-[11px] text-zinc-400">
+              Tồn kho, lượt bán và tỷ trọng doanh thu từng mặt hàng của gian hàng.
+            </p>
+          </div>
+          <Link
+            href={withSellerScope("/seller/products")}
+            className="text-xs font-medium text-[#c084fc] hover:underline"
+          >
+            Quản lý SP →
+          </Link>
+        </div>
+
+        {ownedProducts.length === 0 ? (
+          <p className="py-6 text-center text-xs text-zinc-400">
+            Bạn chưa đăng sản phẩm nào. Vào mục Sản phẩm &amp; Kho hàng để tạo sản phẩm đầu tiên.
+          </p>
+        ) : (
+          <>
+            {/* Mobile Cards */}
+            <div className="grid gap-2.5 md:hidden">
+              {sortedProducts.map((prod) => {
+                const st = productStatsMap.get(prod.id) ?? {
+                  completedUnits: 0,
+                  revenue: 0,
+                  pendingManual: 0,
+                };
+                const keyCount = prod.available_keys ?? 0;
+                const fixedAuto = isFixedAutoProduct(prod);
+                const stockDisplay =
+                  prod.product_mode === "paid_auto"
+                    ? fixedAuto
+                      ? prod.stock_limit === null
+                        ? "Không GH"
+                        : `${prod.stock_limit} lượt`
+                      : `${keyCount} mục`
+                    : prod.stock_limit === null
+                      ? "Không GH"
+                      : `${prod.stock_limit} lượt`;
+                const stockStatus = classifyProductStockHealth(prod);
+                const revenueShare =
+                  totalCompletedRevenue > 0
+                    ? Math.min(
+                        100,
+                        Math.round((st.revenue / totalCompletedRevenue) * 1000) / 10
+                      )
+                    : 0;
+                const approval = getProductSellerApproval(prod);
+
+                return (
+                  <div
+                    key={`mob-prod-${prod.id}`}
+                    className="space-y-2 rounded-xl border border-white/[0.08] bg-[#09090B] p-3.5 text-xs"
+                  >
+                    <div className="flex items-start justify-between gap-2">
+                      <div className="min-w-0">
+                        <p className="font-semibold text-white">{prod.name}</p>
+                        <p className="mt-0.5 text-[10px] text-zinc-400">
+                          {approval.status === "pending"
+                            ? "Chờ Admin duyệt"
+                            : approval.status === "rejected"
+                              ? "Admin từ chối"
+                              : prod.is_visible && prod.is_on_sale
+                                ? "Đang mở bán"
+                                : "Đang tạm ẩn"}
+                          {st.pendingManual > 0
+                            ? ` · ${st.pendingManual} đơn chờ giao`
+                            : ""}
+                        </p>
+                      </div>
+                      <span
+                        className={`shrink-0 font-mono text-[11px] tabular-nums ${
+                          stockStatus.health === "out_of_stock"
+                            ? "text-rose-300"
+                            : stockStatus.health === "low_stock"
+                              ? "text-amber-300"
+                              : "text-zinc-300"
+                        }`}
+                      >
+                        Kho: {stockDisplay}
+                      </span>
+                    </div>
+                    <div className="flex items-center justify-between border-t border-white/[0.06] pt-2 text-[11px]">
+                      <div>
+                        <span className="text-zinc-400">
+                          {prod.price.toLocaleString("vi-VN")} ₫ · Đã bán {st.completedUnits}
+                        </span>
+                        <p className="font-mono font-semibold text-white tabular-nums">
+                          {st.revenue.toLocaleString("vi-VN")} ₫
+                          {totalCompletedRevenue > 0 ? ` (${revenueShare}%)` : ""}
+                        </p>
+                      </div>
+                      <Link
+                        href={withSellerScope(
+                          stockStatus.isKeyPool
+                            ? `/seller/products?tab=keys&productId=${encodeURIComponent(prod.id)}`
+                            : `/seller/products?q=${encodeURIComponent(prod.slug)}`
+                        )}
+                        className="inline-flex min-h-8 items-center rounded-lg border border-white/10 bg-[#121217] px-2.5 py-1 text-[11px] font-medium text-zinc-200"
+                      >
+                        {stockStatus.isKeyPool ? "Nạp kho" : "Quản lý"}
+                      </Link>
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+
+            {/* Desktop Table */}
+            <div className="hidden overflow-x-auto md:block">
+              <table className="w-full border-collapse text-left text-xs">
+                <thead>
+                  <tr className="border-b border-white/10 uppercase text-zinc-400">
+                    <th scope="col" className="py-2 pr-4 font-medium">
+                      Sản phẩm
+                    </th>
+                    <th scope="col" className="py-2 pr-4 font-medium">
+                      Hình thức
+                    </th>
+                    <th scope="col" className="py-2 pr-4 font-medium">
+                      Đơn giá
+                    </th>
+                    <th scope="col" className="py-2 pr-4 font-medium">
+                      Tồn kho
+                    </th>
+                    <th scope="col" className="py-2 pr-4 font-medium">
+                      Đã bán
+                    </th>
+                    <th scope="col" className="py-2 pr-4 font-medium">
+                      Doanh thu &amp; Tỷ trọng
+                    </th>
+                    <th scope="col" className="py-2 text-right font-medium">
+                      Thao tác
+                    </th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-white/5">
+                  {sortedProducts.map((prod) => {
+                    const st = productStatsMap.get(prod.id) ?? {
+                      completedUnits: 0,
+                      revenue: 0,
+                      pendingManual: 0,
+                    };
+                    const keyCount = prod.available_keys ?? 0;
+                    const fixedAuto = isFixedAutoProduct(prod);
+                    const stockDisplay =
+                      prod.product_mode === "paid_auto"
+                        ? fixedAuto
+                          ? prod.stock_limit === null
+                            ? "Không giới hạn"
+                            : `${prod.stock_limit} lượt`
+                          : `${keyCount} mục`
+                        : prod.stock_limit === null
+                          ? "Không giới hạn"
+                          : `${prod.stock_limit} lượt`;
+
+                    const stockStatus = classifyProductStockHealth(prod);
+                    const revenueShare =
+                      totalCompletedRevenue > 0
+                        ? Math.min(
+                            100,
+                            Math.round((st.revenue / totalCompletedRevenue) * 1000) / 10
+                          )
+                        : 0;
+
+                    const modeLabel =
+                      prod.product_mode === "paid_auto"
+                        ? "Tự động"
+                        : prod.product_mode === "paid_manual" ||
+                            prod.product_mode === "service"
+                          ? "Thủ công"
+                          : "Miễn phí";
+
+                    const approval = getProductSellerApproval(prod);
+
+                    return (
+                      <tr key={prod.id} className="text-zinc-200">
+                        <td className="py-2.5 pr-4">
+                          <p className="font-medium text-white">{prod.name}</p>
+                          <p className="font-mono text-[10px] text-zinc-400">
+                            {approval.status === "pending"
+                              ? "Chờ Admin duyệt lên shop"
+                              : approval.status === "rejected"
+                                ? `Admin từ chối${approval.rejectionReason ? `: ${approval.rejectionReason}` : ""}`
+                                : prod.is_visible && prod.is_on_sale
+                                  ? "Đã duyệt · Đang mở bán"
+                                  : "Đã duyệt · Đang tạm ẩn"}
+                            {st.pendingManual > 0
+                              ? ` · ${st.pendingManual} đơn chờ giao`
+                              : ""}
+                          </p>
+                        </td>
+                        <td className="py-2.5 pr-4">{modeLabel}</td>
+                        <td className="py-2.5 pr-4 font-mono tabular-nums">
+                          {prod.price.toLocaleString("vi-VN")} ₫
+                        </td>
+                        <td className="py-2.5 pr-4 font-mono tabular-nums">
+                          <div className="flex flex-wrap items-center gap-1.5">
+                            <span
+                              className={
+                                stockStatus.health === "out_of_stock"
+                                  ? "text-rose-300"
+                                  : stockStatus.health === "low_stock"
+                                    ? "text-amber-300"
+                                    : "text-zinc-200"
+                              }
+                            >
+                              {stockDisplay}
+                            </span>
+                            {(stockStatus.health === "out_of_stock" ||
+                              stockStatus.health === "low_stock") && (
+                              <span
+                                className={`rounded-full border px-1.5 py-0.5 text-[10px] ${
+                                  stockStatus.health === "out_of_stock"
+                                    ? "border-rose-500/35 bg-rose-500/15 text-rose-200"
+                                    : "border-amber-500/35 bg-amber-500/15 text-amber-200"
+                                }`}
+                              >
+                                {stockStatus.label}
+                              </span>
+                            )}
+                          </div>
+                        </td>
+                        <td className="py-2.5 pr-4 font-mono tabular-nums">
+                          {st.completedUnits}
+                        </td>
+                        <td className="py-2.5 pr-4">
+                          <p className="font-mono font-semibold text-white tabular-nums">
+                            {st.revenue.toLocaleString("vi-VN")} ₫
+                          </p>
+                          {totalCompletedRevenue > 0 && (
+                            <div className="mt-1 flex items-center gap-1.5">
+                              <div className="h-1.5 w-16 overflow-hidden rounded-full bg-white/[0.08]">
+                                <div
+                                  style={{ width: `${revenueShare}%` }}
+                                  className="h-full bg-[#8B5CF6]"
+                                />
+                              </div>
+                              <span className="font-mono text-[10px] text-zinc-400 tabular-nums">
+                                {revenueShare}%
+                              </span>
+                            </div>
+                          )}
+                        </td>
+                        <td className="py-2.5 text-right">
+                          <Link
+                            href={withSellerScope(
+                              stockStatus.isKeyPool
+                                ? `/seller/products?tab=keys&productId=${encodeURIComponent(prod.id)}`
+                                : `/seller/products?q=${encodeURIComponent(prod.slug)}`
+                            )}
+                            className="inline-flex items-center gap-1 rounded-lg border border-white/10 bg-[#09090B] px-2.5 py-1 text-[11px] font-medium text-zinc-200 hover:border-white/25 hover:text-white"
+                          >
+                            {stockStatus.isKeyPool ? "Nạp kho" : "Quản lý"}
+                          </Link>
+                        </td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            </div>
+          </>
+        )}
+      </section>
+    </>
+  );
+
+  const opsTabContent = (
+    <>
       {stockAlerts.length > 0 && (
         <section
           aria-label="Cảnh báo tồn kho sản phẩm Seller"
@@ -716,350 +863,95 @@ async function SellerDashboardContent({
         />
       )}
 
-      {/* Pending Manual Fulfillment Queue + Quick Shortcuts */}
-      <div className="grid gap-6 lg:grid-cols-12">
-        <section className="vault-card space-y-3 rounded-2xl p-5 lg:col-span-8">
-          <div className="flex items-center justify-between gap-2 border-b border-white/[0.08] pb-3">
-            <div>
-              <h2 className="text-sm font-bold text-[#FAFAFA]">
-                Hàng đợi đơn thủ công cần Seller giao
-              </h2>
-              <p className="text-[11px] text-zinc-400">
-                Sau khi bạn giao đơn thành công, hệ thống tự động báo Admin để kiểm tra và cộng tiền vào ví của bạn.
-              </p>
-            </div>
-            <Link
-              href={withSellerScope("/seller/orders?status=actionable")}
-              className="text-xs text-[#c084fc] hover:underline"
-            >
-              Xử lý tất cả →
-            </Link>
-          </div>
-
-          {pendingManualOrders.length === 0 ? (
-            <p className="py-6 text-center text-xs text-zinc-400">
-              Tuyệt vời! Hiện không có đơn thủ công nào đang chờ giao.
-            </p>
-          ) : (
-            <div className="space-y-2 text-xs">
-              {pendingManualOrders.map((ord) => {
-                const prodName =
-                  ownedProductMap.get(ord.product_id)?.name ??
-                  parseProductSnapshot(ord.product_snapshot).name ??
-                  "Sản phẩm";
-                return (
-                  <div
-                    key={ord.id}
-                    className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-amber-500/20 bg-[#09090B] px-3.5 py-2.5"
-                  >
-                    <div className="min-w-0">
-                      <div className="flex flex-wrap items-center gap-2">
-                        <span className="font-mono font-semibold text-white">
-                          {ord.order_code}
-                        </span>
-                        <span
-                          className={`rounded-full border px-2 py-0.5 text-[10px] font-medium ${
-                            ord.status === "in_progress"
-                              ? "border-cyan-500/35 bg-cyan-500/15 text-cyan-200"
-                              : "border-amber-500/35 bg-amber-500/15 text-amber-200"
-                          }`}
-                        >
-                          {ord.status === "in_progress"
-                            ? "Đang xử lý"
-                            : "Chờ nhận SLA"}
-                        </span>
-                      </div>
-                      <p className="mt-0.5 text-zinc-300">
-                        {prodName} ×{ord.quantity} ·{" "}
-                        <span className="font-mono text-[#c084fc]">
-                          {ord.total_amount.toLocaleString("vi-VN")} ₫
-                        </span>
-                      </p>
-                    </div>
-                    <Link
-                      href={withSellerScope(
-                        `/seller/orders?q=${encodeURIComponent(ord.order_code)}`
-                      )}
-                      className="inline-flex min-h-8 items-center gap-1 rounded-lg bg-[var(--accent-solid)] px-3 py-1.5 font-semibold text-white hover:brightness-110"
-                    >
-                      <span>Mở giao đơn</span>
-                      <ArrowRight className="h-3.5 w-3.5" />
-                    </Link>
-                  </div>
-                );
-              })}
-            </div>
-          )}
-        </section>
-
-        <section
-          aria-label="Lối tắt Seller"
-          className="vault-card space-y-3 rounded-2xl p-5 lg:col-span-4"
-        >
-          <div className="border-b border-white/[0.08] pb-3">
+      {/* Pending Manual Fulfillment Queue (Full Width — sidebar already carries navigation) */}
+      <section className="vault-card space-y-3 rounded-2xl p-5">
+        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-white/[0.08] pb-3">
+          <div>
             <h2 className="text-sm font-bold text-[#FAFAFA]">
-              Công cụ Đối tác
+              Hàng đợi đơn thủ công cần Seller giao ({pendingManualCount})
             </h2>
             <p className="text-[11px] text-zinc-400">
-              Phạm vi quyền hạn riêng cho gian hàng của bạn
+              Sau khi bạn giao đơn thành công, hệ thống tự động báo Admin để kiểm tra và cộng tiền vào ví của bạn.
             </p>
           </div>
-          <div className="space-y-2 text-xs">
-            <Link
-              href={withSellerScope("/seller/products")}
-              className="flex items-center justify-between rounded-xl border border-white/[0.06] bg-[var(--bg-primary)] px-3.5 py-2.5 text-zinc-200 hover:border-white/20"
-            >
-              <span className="flex items-center gap-2 font-medium">
-                <Package className="h-4 w-4 text-amber-400" />
-                <span>Đăng bán SP &amp; Nạp Key FIFO</span>
-              </span>
-              <ArrowRight className="h-3.5 w-3.5 text-zinc-400" />
-            </Link>
-            <Link
-              href={withSellerScope("/seller/orders")}
-              className="flex items-center justify-between rounded-xl border border-white/[0.06] bg-[var(--bg-primary)] px-3.5 py-2.5 text-zinc-200 hover:border-white/20"
-            >
-              <span className="flex items-center gap-2 font-medium">
-                <ShoppingBag className="h-4 w-4 text-emerald-400" />
-                <span>Quản lý đơn &amp; Đổi key BH</span>
-              </span>
-              <ArrowRight className="h-3.5 w-3.5 text-zinc-400" />
-            </Link>
-            <Link
-              href={withSellerScope("/seller/coupons")}
-              className="flex items-center justify-between rounded-xl border border-white/[0.06] bg-[var(--bg-primary)] px-3.5 py-2.5 text-zinc-200 hover:border-white/20"
-            >
-              <span className="flex items-center gap-2 font-medium">
-                <TicketPercent className="h-4 w-4 text-violet-300" />
-                <span>Mã giảm giá riêng của tôi</span>
-              </span>
-              <ArrowRight className="h-3.5 w-3.5 text-zinc-400" />
-            </Link>
-          </div>
-        </section>
-      </div>
-
-      {/* 30-Day Chart */}
-      <section className="vault-card rounded-2xl p-5 sm:p-6">
-        <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
-          <div>
-            <h2 className="text-base font-bold text-[var(--text-primary)]">
-              Doanh thu &amp; Tiền Admin đã cộng (7 / 14 / 30 ngày)
-            </h2>
-            <p className="text-xs text-zinc-400">
-              Thống kê theo múi giờ Việt Nam (UTC+7), đơn vị VND.
-            </p>
-          </div>
-          <div className="flex items-center gap-4 text-xs text-zinc-300">
-            <span className="inline-flex items-center gap-1.5">
-              <span className="h-2.5 w-2.5 rounded-full bg-[var(--accent-primary)]" />
-              Doanh thu đơn Seller
-            </span>
-            <span className="inline-flex items-center gap-1.5">
-              <span className="h-2.5 w-2.5 rounded-full bg-[#10B981]" />
-              Tiền Admin đã cộng
-            </span>
-          </div>
-        </div>
-        <RevenueChartLoader
-          data={series}
-          primaryLabel="Doanh thu đơn Seller"
-          secondaryLabel="Tiền Admin đã cộng"
-        />
-      </section>
-
-      {/* Seller Breakdown Analytics */}
-      <DashboardBreakdownChartsLoader
-        statusBreakdown={sellerStatusBreakdown}
-        topProducts={sellerTopProducts}
-        statusTitle="Phân bổ trạng thái đơn hàng của bạn"
-        topProductsTitle="Top sản phẩm bán chạy nhất của bạn"
-      />
-
-      {/* Per-Product Breakdown */}
-      <section className="vault-card space-y-3 rounded-2xl p-5">
-        <div className="flex items-center justify-between gap-2">
-          <h2 className="text-sm font-bold text-[#FAFAFA]">
-            Hiệu suất theo từng sản phẩm ({ownedProducts.length})
-          </h2>
           <Link
-            href={withSellerScope("/seller/products")}
-            className="text-xs text-[#c084fc] hover:underline"
+            href={withSellerScope("/seller/orders?status=actionable")}
+            className="text-xs font-medium text-[#c084fc] hover:underline"
           >
-            Quản lý SP →
+            Xử lý tất cả →
           </Link>
         </div>
 
-        {ownedProducts.length === 0 ? (
+        {pendingManualOrders.length === 0 ? (
           <p className="py-6 text-center text-xs text-zinc-400">
-            Bạn chưa đăng sản phẩm nào. Vào mục Sản phẩm &amp; Kho Key để tạo sản phẩm đầu tiên.
+            Tuyệt vời! Hiện không có đơn thủ công nào đang chờ giao.
           </p>
         ) : (
-          <div className="overflow-x-auto">
-            <table className="w-full border-collapse text-left text-xs">
-              <thead>
-                <tr className="border-b border-white/10 uppercase text-zinc-400">
-                  <th scope="col" className="py-2 pr-4 font-medium">
-                    Sản phẩm
-                  </th>
-                  <th scope="col" className="py-2 pr-4 font-medium">
-                    Hình thức
-                  </th>
-                  <th scope="col" className="py-2 pr-4 font-medium">
-                    Đơn giá
-                  </th>
-                  <th scope="col" className="py-2 pr-4 font-medium">
-                    Tồn kho
-                  </th>
-                  <th scope="col" className="py-2 pr-4 font-medium">
-                    Đã bán
-                  </th>
-                  <th scope="col" className="py-2 pr-4 font-medium">
-                    Doanh thu &amp; Tỷ trọng
-                  </th>
-                  <th scope="col" className="py-2 text-right font-medium">
-                    Thao tác
-                  </th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-white/5">
-                {sortedProducts.map((prod) => {
-                  const st = productStatsMap.get(prod.id) ?? {
-                    completedUnits: 0,
-                    revenue: 0,
-                    pendingManual: 0,
-                  };
-                  const keyCount = prod.available_keys ?? 0;
-                  const fixedAuto = isFixedAutoProduct(prod);
-                  const stockDisplay =
-                    prod.product_mode === "paid_auto"
-                      ? fixedAuto
-                        ? prod.stock_limit === null
-                          ? "Không giới hạn"
-                          : `${prod.stock_limit} lượt`
-                        : `${keyCount} key`
-                      : prod.stock_limit === null
-                        ? "Không giới hạn"
-                        : `${prod.stock_limit} lượt`;
-
-                  const stockStatus = classifyProductStockHealth(prod);
-                  const revenueShare =
-                    totalCompletedRevenue > 0
-                      ? Math.min(
-                          100,
-                          Math.round((st.revenue / totalCompletedRevenue) * 1000) / 10
-                        )
-                      : 0;
-
-                  const modeLabel =
-                    prod.product_mode === "paid_auto"
-                      ? "Tự động"
-                      : prod.product_mode === "paid_manual" ||
-                          prod.product_mode === "service"
-                        ? "Thủ công"
-                        : "Miễn phí";
-
-                  const approval = getProductSellerApproval(prod);
-
-                  return (
-                    <tr key={prod.id} className="text-zinc-200">
-                      <td className="py-2.5 pr-4">
-                        <p className="font-medium text-white">{prod.name}</p>
-                        <p className="font-mono text-[10px] text-zinc-400">
-                          {approval.status === "pending"
-                            ? "Chờ Admin duyệt lên shop"
-                            : approval.status === "rejected"
-                              ? `Admin từ chối${approval.rejectionReason ? `: ${approval.rejectionReason}` : ""}`
-                              : prod.is_visible && prod.is_on_sale
-                                ? "Đã duyệt · Đang mở bán"
-                                : "Đã duyệt · Đang tạm ẩn"}
-                          {st.pendingManual > 0
-                            ? ` · ${st.pendingManual} đơn chờ giao`
-                            : ""}
-                        </p>
-                      </td>
-                      <td className="py-2.5 pr-4">{modeLabel}</td>
-                      <td className="py-2.5 pr-4 font-mono tabular-nums">
-                        {prod.price.toLocaleString("vi-VN")} ₫
-                      </td>
-                      <td className="py-2.5 pr-4 font-mono tabular-nums">
-                        <div className="flex flex-wrap items-center gap-1.5">
-                          <span
-                            className={
-                              stockStatus.health === "out_of_stock"
-                                ? "text-rose-300"
-                                : stockStatus.health === "low_stock"
-                                  ? "text-amber-300"
-                                  : "text-emerald-300"
-                            }
-                          >
-                            {stockDisplay}
-                          </span>
-                          {(stockStatus.health === "out_of_stock" ||
-                            stockStatus.health === "low_stock") && (
-                            <span
-                              className={`rounded-full border px-1.5 py-0.5 text-[10px] ${
-                                stockStatus.health === "out_of_stock"
-                                  ? "border-rose-500/35 bg-rose-500/15 text-rose-200"
-                                  : "border-amber-500/35 bg-amber-500/15 text-amber-200"
-                              }`}
-                            >
-                              {stockStatus.label}
-                            </span>
-                          )}
-                        </div>
-                      </td>
-                      <td className="py-2.5 pr-4 font-mono tabular-nums">
-                        {st.completedUnits}
-                      </td>
-                      <td className="py-2.5 pr-4">
-                        <p className="font-mono font-semibold text-[#c084fc] tabular-nums">
-                          {st.revenue.toLocaleString("vi-VN")} ₫
-                        </p>
-                        {totalCompletedRevenue > 0 && (
-                          <div className="mt-1 flex items-center gap-1.5">
-                            <div className="h-1.5 w-16 overflow-hidden rounded-full bg-white/[0.08]">
-                              <div
-                                style={{ width: `${revenueShare}%` }}
-                                className="h-full bg-[#8B5CF6]"
-                              />
-                            </div>
-                            <span className="font-mono text-[10px] text-zinc-400 tabular-nums">
-                              {revenueShare}%
-                            </span>
-                          </div>
-                        )}
-                      </td>
-                      <td className="py-2.5 text-right">
-                        <Link
-                          href={withSellerScope(
-                            stockStatus.isKeyPool
-                              ? `/seller/products?tab=keys&productId=${encodeURIComponent(prod.id)}`
-                              : `/seller/products?q=${encodeURIComponent(prod.slug)}`
-                          )}
-                          className="inline-flex items-center gap-1 rounded-lg border border-white/10 bg-[#09090B] px-2.5 py-1 text-[11px] font-medium text-zinc-200 hover:border-white/25 hover:text-white"
-                        >
-                          {stockStatus.isKeyPool ? "Nạp kho" : "Quản lý"}
-                        </Link>
-                      </td>
-                    </tr>
-                  );
-                })}
-              </tbody>
-            </table>
+          <div className="space-y-2 text-xs">
+            {pendingManualOrders.map((ord) => {
+              const prodName =
+                ownedProductMap.get(ord.product_id)?.name ??
+                parseProductSnapshot(ord.product_snapshot).name ??
+                "Sản phẩm";
+              return (
+                <div
+                  key={ord.id}
+                  className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-amber-500/20 bg-[#09090B] px-3.5 py-2.5"
+                >
+                  <div className="min-w-0">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <span className="font-mono font-semibold text-white">
+                        {ord.order_code}
+                      </span>
+                      <span
+                        className={`rounded-full border px-2 py-0.5 text-[10px] font-medium ${
+                          ord.status === "in_progress"
+                            ? "border-cyan-500/35 bg-cyan-500/15 text-cyan-200"
+                            : "border-amber-500/35 bg-amber-500/15 text-amber-200"
+                        }`}
+                      >
+                        {ord.status === "in_progress"
+                          ? "Đang xử lý"
+                          : "Chờ nhận SLA"}
+                      </span>
+                    </div>
+                    <p className="mt-0.5 text-zinc-300">
+                      {prodName} ×{ord.quantity} ·{" "}
+                      <span className="font-mono text-white">
+                        {ord.total_amount.toLocaleString("vi-VN")} ₫
+                      </span>
+                    </p>
+                  </div>
+                  <Link
+                    href={withSellerScope(
+                      `/seller/orders?q=${encodeURIComponent(ord.order_code)}`
+                    )}
+                    className="inline-flex min-h-8 items-center gap-1 rounded-lg bg-[var(--accent-solid)] px-3 py-1.5 font-semibold text-white hover:brightness-110"
+                  >
+                    <span>Mở giao đơn</span>
+                    <ArrowRight className="h-3.5 w-3.5" />
+                  </Link>
+                </div>
+              );
+            })}
           </div>
         )}
       </section>
 
-      {/* Settlement Tracker Table */}
+      {/* Settlement Tracker Table + Mobile Cards */}
       <section className="vault-card space-y-3 rounded-2xl p-5">
-        <div className="flex items-center justify-between gap-2">
-          <h2 className="text-sm font-bold text-[#FAFAFA]">
-            Đối soát đơn hàng &amp; Xác nhận cộng tiền gần đây
-          </h2>
+        <div className="flex items-center justify-between gap-2 border-b border-white/[0.08] pb-3">
+          <div>
+            <h2 className="text-sm font-bold text-[#FAFAFA]">
+              Đối soát đơn hàng &amp; Xác nhận cộng tiền gần đây
+            </h2>
+            <p className="text-[11px] text-zinc-400">
+              Tiến độ đối soát: {settlementRatio !== null ? `${settlementRatio}%` : "—"} ({settledCount} đã cộng · {pendingSettlementCount} chờ xác nhận)
+            </p>
+          </div>
           <Link
             href={withSellerScope("/seller/orders")}
-            className="text-xs text-[#c084fc] hover:underline"
+            className="text-xs font-medium text-[#c084fc] hover:underline"
           >
             Xem tất cả →
           </Link>
@@ -1070,88 +962,313 @@ async function SellerDashboardContent({
             Chưa có đơn hàng nào phát sinh cho sản phẩm của bạn.
           </p>
         ) : (
-          <div className="overflow-x-auto">
-            <table className="w-full border-collapse text-left text-xs">
-              <thead>
-                <tr className="border-b border-white/10 uppercase text-zinc-400">
-                  <th scope="col" className="py-2 pr-4 font-medium">
-                    Mã đơn
-                  </th>
-                  <th scope="col" className="py-2 pr-4 font-medium">
-                    Sản phẩm
-                  </th>
-                  <th scope="col" className="py-2 pr-4 font-medium">
-                    Giá trị đơn
-                  </th>
-                  <th scope="col" className="py-2 pr-4 font-medium">
-                    Trạng thái đơn
-                  </th>
-                  <th scope="col" className="py-2 pr-4 font-medium">
-                    Đối soát Admin
-                  </th>
-                  <th scope="col" className="py-2 text-right font-medium">
-                    Thời gian
-                  </th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-white/5">
-                {orders.slice(0, 12).map((ord) => {
-                  const snapName =
-                    ownedProductMap.get(ord.product_id)?.name ??
-                    parseProductSnapshot(ord.product_snapshot).name ??
-                    "Sản phẩm";
-                  const settlement = parseOrderSellerSettlement(
-                    ord.product_snapshot
-                  );
-                  const statusLabel =
-                    ord.status === "completed"
-                      ? "Hoàn tất"
-                      : ord.status === "in_progress"
-                        ? "Đang xử lý"
-                        : ord.status === "pending_approval"
-                          ? "Chờ giao tay"
-                          : "Đã hoàn tiền";
+          <>
+            {/* Mobile Cards */}
+            <div className="grid gap-2.5 md:hidden">
+              {orders.slice(0, 12).map((ord) => {
+                const snapName =
+                  ownedProductMap.get(ord.product_id)?.name ??
+                  parseProductSnapshot(ord.product_snapshot).name ??
+                  "Sản phẩm";
+                const settlement = parseOrderSellerSettlement(ord.product_snapshot);
+                const statusLabel =
+                  ord.status === "completed"
+                    ? "Hoàn tất"
+                    : ord.status === "in_progress"
+                      ? "Đang xử lý"
+                      : ord.status === "pending_approval"
+                        ? "Chờ giao tay"
+                        : "Đã hoàn tiền";
 
-                  return (
-                    <tr key={ord.id} className="text-zinc-200">
-                      <td className="py-2.5 pr-4 font-mono font-semibold text-white">
+                return (
+                  <div
+                    key={`mob-settle-${ord.id}`}
+                    className="space-y-2 rounded-xl border border-white/[0.08] bg-[#09090B] p-3.5 text-xs"
+                  >
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="font-mono font-semibold text-white">
                         {ord.order_code}
-                      </td>
-                      <td className="py-2.5 pr-4">
-                        {snapName} ×{ord.quantity}
-                      </td>
-                      <td className="py-2.5 pr-4 font-mono text-[#c084fc] tabular-nums">
-                        {ord.total_amount.toLocaleString("vi-VN")} ₫
-                      </td>
-                      <td className="py-2.5 pr-4">{statusLabel}</td>
-                      <td className="py-2.5 pr-4">
-                        {ord.status === "completed" ? (
-                          settlement?.status === "settled" ? (
-                            <span className="inline-flex items-center gap-1 rounded-full border border-emerald-500/30 bg-emerald-500/10 px-2 py-0.5 text-[11px] font-medium text-emerald-300">
-                              Admin đã cộng +
-                              {(settlement.settled_amount ?? ord.total_amount).toLocaleString("vi-VN")}{" "}
-                              ₫
-                            </span>
-                          ) : (
-                            <span className="inline-flex items-center gap-1 rounded-full border border-amber-500/35 bg-amber-500/10 px-2 py-0.5 text-[11px] font-medium text-amber-200">
-                              Chờ Admin xác nhận
-                            </span>
-                          )
-                        ) : (
-                          <span className="text-zinc-500">—</span>
-                        )}
-                      </td>
-                      <td className="py-2.5 text-right text-[11px] text-zinc-400">
+                      </span>
+                      <span className="text-[11px] text-zinc-400">
                         {formatShortVnTime(ord.approved_at ?? ord.created_at)}
-                      </td>
-                    </tr>
-                  );
-                })}
-              </tbody>
-            </table>
-          </div>
+                      </span>
+                    </div>
+                    <p className="text-zinc-200">
+                      {snapName} ×{ord.quantity}
+                    </p>
+                    <div className="flex flex-wrap items-center justify-between gap-2 border-t border-white/[0.06] pt-2">
+                      <span className="font-mono font-semibold text-white tabular-nums">
+                        {ord.total_amount.toLocaleString("vi-VN")} ₫ · {statusLabel}
+                      </span>
+                      {ord.status === "completed" ? (
+                        settlement?.status === "settled" ? (
+                          <span className="inline-flex rounded-full border border-emerald-500/30 bg-emerald-500/10 px-2 py-0.5 text-[10px] font-medium text-emerald-300">
+                            Đã cộng +
+                            {(settlement.settled_amount ?? ord.total_amount).toLocaleString("vi-VN")} ₫
+                          </span>
+                        ) : (
+                          <span className="inline-flex rounded-full border border-amber-500/35 bg-amber-500/10 px-2 py-0.5 text-[10px] font-medium text-amber-200">
+                            Chờ Admin cộng
+                          </span>
+                        )
+                      ) : null}
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+
+            {/* Desktop Table */}
+            <div className="hidden overflow-x-auto md:block">
+              <table className="w-full border-collapse text-left text-xs">
+                <thead>
+                  <tr className="border-b border-white/10 uppercase text-zinc-400">
+                    <th scope="col" className="py-2 pr-4 font-medium">
+                      Mã đơn
+                    </th>
+                    <th scope="col" className="py-2 pr-4 font-medium">
+                      Sản phẩm
+                    </th>
+                    <th scope="col" className="py-2 pr-4 font-medium">
+                      Giá trị đơn
+                    </th>
+                    <th scope="col" className="py-2 pr-4 font-medium">
+                      Trạng thái đơn
+                    </th>
+                    <th scope="col" className="py-2 pr-4 font-medium">
+                      Đối soát Admin
+                    </th>
+                    <th scope="col" className="py-2 text-right font-medium">
+                      Thời gian
+                    </th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-white/5">
+                  {orders.slice(0, 12).map((ord) => {
+                    const snapName =
+                      ownedProductMap.get(ord.product_id)?.name ??
+                      parseProductSnapshot(ord.product_snapshot).name ??
+                      "Sản phẩm";
+                    const settlement = parseOrderSellerSettlement(
+                      ord.product_snapshot
+                    );
+                    const statusLabel =
+                      ord.status === "completed"
+                        ? "Hoàn tất"
+                        : ord.status === "in_progress"
+                          ? "Đang xử lý"
+                          : ord.status === "pending_approval"
+                            ? "Chờ giao tay"
+                            : "Đã hoàn tiền";
+
+                    return (
+                      <tr key={ord.id} className="text-zinc-200">
+                        <td className="py-2.5 pr-4 font-mono font-semibold text-white">
+                          {ord.order_code}
+                        </td>
+                        <td className="py-2.5 pr-4">
+                          {snapName} ×{ord.quantity}
+                        </td>
+                        <td className="py-2.5 pr-4 font-mono text-white tabular-nums">
+                          {ord.total_amount.toLocaleString("vi-VN")} ₫
+                        </td>
+                        <td className="py-2.5 pr-4">{statusLabel}</td>
+                        <td className="py-2.5 pr-4">
+                          {ord.status === "completed" ? (
+                            settlement?.status === "settled" ? (
+                              <span className="inline-flex items-center gap-1 rounded-full border border-emerald-500/30 bg-emerald-500/10 px-2 py-0.5 text-[11px] font-medium text-emerald-300">
+                                Admin đã cộng +
+                                {(settlement.settled_amount ?? ord.total_amount).toLocaleString("vi-VN")}{" "}
+                                ₫
+                              </span>
+                            ) : (
+                              <span className="inline-flex items-center gap-1 rounded-full border border-amber-500/35 bg-amber-500/10 px-2 py-0.5 text-[11px] font-medium text-amber-200">
+                                Chờ Admin xác nhận
+                              </span>
+                            )
+                          ) : (
+                            <span className="text-zinc-500">—</span>
+                          )}
+                        </td>
+                        <td className="py-2.5 text-right text-[11px] text-zinc-400">
+                          {formatShortVnTime(ord.approved_at ?? ord.created_at)}
+                        </td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            </div>
+          </>
         )}
       </section>
+    </>
+  );
+
+  const sellerTabs: DashboardTabItem[] = [
+    {
+      id: "analytics",
+      label: "Thống kê & Hiệu suất SP",
+      content: analyticsTabContent,
+    },
+    {
+      id: "ops",
+      label: "Vận hành & Đối soát",
+      badge: opsBadgeCount,
+      badgeTone: outOfStockCount > 0 ? "rose" : "amber",
+      content: opsTabContent,
+    },
+  ];
+
+  return (
+    <div className="space-y-6">
+      {isOwnerAdmin && inspectedSellerHandle && (
+        <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-indigo-500/35 bg-indigo-500/10 px-4 py-2.5 text-xs text-indigo-100">
+          <span>
+            Chế độ Admin giám sát kênh Đối tác{" "}
+            <strong className="font-mono text-white">@{inspectedSellerHandle}</strong>
+            {" · "}
+            Ví hiện tại:{" "}
+            <strong className="font-mono text-emerald-300 tabular-nums">
+              {walletBalance.toLocaleString("vi-VN")} ₫
+            </strong>
+          </span>
+          <div className="flex items-center gap-3">
+            <Link
+              href="/admin/sellers"
+              className="text-indigo-200 hover:text-white hover:underline"
+            >
+              Về Quản lý Seller
+            </Link>
+            <Link
+              href="/seller"
+              className="rounded-lg border border-white/15 bg-[#09090B] px-2.5 py-1 font-medium text-white hover:border-white/30"
+            >
+              Xem tổng hợp tất cả Seller
+            </Link>
+          </div>
+        </div>
+      )}
+
+      <div className="flex flex-wrap items-center justify-between gap-4">
+        <div className="flex items-center gap-3">
+          <div className="flex h-10 w-10 items-center justify-center rounded-xl border border-[var(--accent-primary)]/30 bg-[var(--accent-primary)]/15">
+            <Store className="h-5 w-5 text-[var(--accent-text)]" />
+          </div>
+          <div>
+            <h1 className="text-2xl font-bold tracking-tight text-[var(--text-primary)]">
+              Tổng quan Kênh Seller
+            </h1>
+            <p className="text-xs text-zinc-400">
+              {isOwnerAdmin && !scopedSellerId
+                ? "Chế độ xem tổng hợp toàn bộ sản phẩm Đối tác (Seller). Chọn từng Seller từ Trung tâm Seller để lọc riêng."
+                : "Quản lý sản phẩm, kho hàng tự động, giao đơn thủ công và theo dõi xác nhận cộng tiền từ Admin."}
+            </p>
+          </div>
+        </div>
+
+        <div className="flex flex-wrap items-center gap-2 text-xs">
+          <Link
+            href={withSellerScope("/seller/orders?status=actionable")}
+            className="inline-flex min-h-9 items-center gap-1.5 rounded-xl bg-[var(--accent-solid)] px-3.5 py-2 font-semibold text-white hover:brightness-110"
+          >
+            <ShoppingBag className="h-4 w-4" />
+            <span>Xử lý đơn ({pendingManualCount})</span>
+          </Link>
+          <Link
+            href={withSellerScope("/seller/products")}
+            className="inline-flex min-h-9 items-center gap-1.5 rounded-xl border border-white/10 bg-[#121217] px-3.5 py-2 font-medium text-zinc-200 hover:border-white/25"
+          >
+            <Package className="h-4 w-4 text-zinc-400" />
+            <span>Kho sản phẩm</span>
+          </Link>
+        </div>
+      </div>
+
+      {/* Unified 4-Card KPI Overview (Replaces redundant 8-card dual strip) */}
+      <section
+        aria-label="Chỉ số tổng quan kênh Seller"
+        className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4"
+      >
+        <div className="vault-card rounded-2xl p-4">
+          <div className="flex items-center justify-between text-xs text-zinc-400">
+            <span>Doanh thu đơn hoàn tất</span>
+            <TrendingUp className="h-4 w-4 text-[var(--accent-text)]" />
+          </div>
+          <p className="mt-2 font-mono text-xl font-bold text-[#FAFAFA] tabular-nums">
+            <AnimatedMetricValue value={totalCompletedRevenue} suffix={"\u00A0₫"} />
+          </p>
+          <p className="mt-1 text-[11px] text-zinc-400 tabular-nums">
+            {completedCount} đơn (TB {averageOrderValue.toLocaleString("vi-VN")} ₫)
+            {completionRate !== null ? ` · Thành công ${completionRate}%` : ""}
+            {refundedCount > 0 ? ` · ${refundedCount} hoàn` : ""}
+          </p>
+        </div>
+
+        <div className="vault-card rounded-2xl p-4">
+          <div className="flex items-center justify-between text-xs text-zinc-400">
+            <span>Đã được Admin cộng</span>
+            <BadgeCheck className="h-4 w-4 text-emerald-400" />
+          </div>
+          <p className="mt-2 font-mono text-xl font-bold text-emerald-300 tabular-nums">
+            <AnimatedMetricValue value={settledPayoutTotal} suffix={"\u00A0₫"} />
+          </p>
+          <p className="mt-1 text-[11px] text-zinc-400 tabular-nums">
+            {settlementRatio !== null ? `Đối soát ${settlementRatio}%` : `${settledCount} đơn`}
+            {" · "}Ví: {walletBalance.toLocaleString("vi-VN")} ₫
+          </p>
+        </div>
+
+        <div className="vault-card rounded-2xl p-4">
+          <div className="flex items-center justify-between text-xs text-zinc-400">
+            <span>Chờ Admin cộng tiền</span>
+            <Coins className="h-4 w-4 text-zinc-400" />
+          </div>
+          <p
+            className={`mt-2 font-mono text-xl font-bold tabular-nums ${
+              pendingSettlementTotal > 0 ? "text-amber-300" : "text-[#FAFAFA]"
+            }`}
+          >
+            <AnimatedMetricValue value={pendingSettlementTotal} suffix={"\u00A0₫"} />
+          </p>
+          <p className="mt-1 text-[11px] text-zinc-400 tabular-nums">
+            {pendingSettlementCount > 0
+              ? `${pendingSettlementCount} đơn hoàn tất đang chờ xác nhận`
+              : "Tất cả đơn hoàn tất đã đối soát"}
+          </p>
+        </div>
+
+        <div className="vault-card rounded-2xl p-4">
+          <div className="flex items-center justify-between text-xs text-zinc-400">
+            <span>Đơn cần giao &amp; Kho hàng</span>
+            <Clock className="h-4 w-4 text-zinc-400" />
+          </div>
+          <p
+            className={`mt-2 font-mono text-xl font-bold tabular-nums ${
+              pendingManualCount > 0 ? "text-amber-300" : "text-[#FAFAFA]"
+            }`}
+          >
+            <AnimatedMetricValue value={pendingManualCount} />{" "}
+            <span className="text-xs font-normal text-zinc-400">đơn chờ</span>
+          </p>
+          <p className="mt-1 text-[11px] text-zinc-400 tabular-nums">
+            {approvedProductCount}/{catalogSummary.total} SP duyệt ·{" "}
+            {catalogSummary.totalAvailableKeys.toLocaleString("vi-VN")} mục kho
+            {stockAlerts.length > 0 ? (
+              <span className={outOfStockCount > 0 ? " text-rose-300" : " text-amber-300"}>
+                {` · ${stockAlerts.length} kho yếu`}
+              </span>
+            ) : null}
+          </p>
+        </div>
+      </section>
+
+      {/* Organized 2-Tab Seller Body */}
+      <DashboardViewTabs
+        tabs={sellerTabs}
+        initialTabId={resolvedInitialTab}
+        ariaLabel="Phân nhóm bảng điều khiển Kênh Seller"
+      />
     </div>
   );
 }

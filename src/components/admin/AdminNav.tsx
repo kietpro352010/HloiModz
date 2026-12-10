@@ -31,6 +31,7 @@ export interface AdminNavPendingCounts {
   withdrawals?: number;
   unmatchedTransfers?: number;
   tickets?: number;
+  sellerPendingProducts?: number;
 }
 
 interface AdminNavProps {
@@ -47,7 +48,7 @@ interface AdminNavItem {
   icon: typeof LayoutDashboard;
   exact: boolean;
   matchPrefixes?: readonly string[];
-  badgeKey?: "history" | "tickets";
+  badgeKey?: "history" | "tickets" | "sellers";
   requiredAnyPermissions?: readonly StaffPermissionKey[];
 }
 
@@ -60,7 +61,7 @@ const ADMIN_NAV_ITEMS: readonly AdminNavItem[] = [
   },
   {
     href: "/admin/transactions",
-    label: "Lịch sử",
+    label: "Đơn & Dòng tiền",
     icon: History,
     exact: false,
     matchPrefixes: ["/admin/transactions", "/admin/orders"],
@@ -95,6 +96,7 @@ const ADMIN_NAV_ITEMS: readonly AdminNavItem[] = [
     label: "Đối tác",
     icon: Store,
     exact: false,
+    badgeKey: "sellers",
     requiredAnyPermissions: ["manage_products", "manage_orders", "manage_users"],
   },
   {
@@ -165,13 +167,18 @@ export function AdminNav({
   const withdrawalCount = Math.max(0, pendingCounts?.withdrawals ?? 0);
   const unmatchedCount = Math.max(0, pendingCounts?.unmatchedTransfers ?? 0);
   const ticketCount = Math.max(0, pendingCounts?.tickets ?? 0);
+  const sellerPendingCount = Math.max(0, pendingCounts?.sellerPendingProducts ?? 0);
   const historyPendingCount =
     orderCount + depositCount + withdrawalCount + unmatchedCount;
-  const totalPendingCount = historyPendingCount + ticketCount;
+  const totalPendingCount =
+    historyPendingCount + ticketCount + sellerPendingCount;
 
-  const resolveBadgeCount = (badgeKey?: "history" | "tickets"): number => {
+  const resolveBadgeCount = (
+    badgeKey?: "history" | "tickets" | "sellers"
+  ): number => {
     if (badgeKey === "history") return historyPendingCount;
     if (badgeKey === "tickets") return ticketCount;
+    if (badgeKey === "sellers") return sellerPendingCount;
     return 0;
   };
 
@@ -210,20 +217,27 @@ export function AdminNav({
     role === "admin"
       ? ADMIN_NAV_ITEMS
       : effectiveIsSeller
-        ? ADMIN_NAV_ITEMS.filter(
-            (item) =>
-              item.href === "/admin" ||
-              item.href === "/admin/products" ||
-              item.href === "/admin/transactions"
-          ).map((item) =>
-            item.href === "/admin/transactions"
-              ? {
-                  ...item,
-                  href: "/admin/transactions?tab=orders",
-                  label: "Đơn hàng",
-                }
-              : item
-          )
+        ? [
+            {
+              href: "/seller",
+              label: "Tổng quan Seller",
+              icon: LayoutDashboard,
+              exact: true,
+            },
+            {
+              href: "/seller/orders",
+              label: "Đơn hàng của tôi",
+              icon: History,
+              exact: false,
+              badgeKey: "history" as const,
+            },
+            {
+              href: "/seller/products",
+              label: "Sản phẩm & Kho hàng",
+              icon: Package,
+              exact: false,
+            },
+          ]
         : ADMIN_NAV_ITEMS.filter(
             (item) =>
               !item.requiredAnyPermissions ||
