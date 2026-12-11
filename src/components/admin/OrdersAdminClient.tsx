@@ -907,7 +907,7 @@ export function OrdersAdminClient({
                   {order.customer_note && (
                     <p className="flex items-start gap-1 text-[11px] text-[#1447E6]">
                       <MessageSquare className="mt-0.5 h-3 w-3 shrink-0" />
-                      <span className="break-words">{order.customer_note}</span>
+                      <span className="whitespace-pre-wrap break-words">{order.customer_note}</span>
                     </p>
                   )}
 
@@ -1141,7 +1141,7 @@ export function OrdersAdminClient({
                         {order.customer_note && (
                           <p className="mt-1 flex items-start gap-1 text-[11px] text-[#1447E6]">
                             <MessageSquare className="mt-0.5 h-3 w-3 shrink-0" />
-                            <span>{order.customer_note}</span>
+                            <span className="whitespace-pre-wrap break-words">{order.customer_note}</span>
                           </p>
                         )}
 
@@ -1672,7 +1672,7 @@ export function OrdersAdminClient({
               )}
               {approveOrder.customer_note && (
                 <div className="flex items-center justify-between gap-2 rounded-lg border border-blue-200 bg-white px-2.5 py-1.5">
-                  <p className="min-w-0 flex-1 break-words text-[#1447E6]">
+                  <p className="min-w-0 flex-1 whitespace-pre-wrap break-words text-[#1447E6]">
                     <span className="text-slate-500">Ghi chú khách:</span>{" "}
                     {approveOrder.customer_note}
                   </p>

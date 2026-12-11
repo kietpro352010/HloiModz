@@ -86,6 +86,7 @@ export interface PurchaseModalDialogProps
   extends Omit<PurchaseModalProps, "triggerLabel" | "triggerClassName"> {
   open: boolean;
   initialQuantity: number;
+  initialCustomerNote?: string;
   openSeq: number;
   onRequestClose: () => void;
 }
@@ -93,6 +94,7 @@ export interface PurchaseModalDialogProps
 export default function PurchaseModalDialog({
   open,
   initialQuantity,
+  initialCustomerNote = "",
   openSeq,
   onRequestClose,
   productId,
@@ -128,7 +130,8 @@ export default function PurchaseModalDialog({
   const [liveAuth, setLiveAuth] = useState(isAuthenticated);
   const [liveBalance, setLiveBalance] = useState(currentBalance);
   const [quantity, setQuantity] = useState(initialQuantity);
-  const [customerNote, setCustomerNote] = useState("");
+  const [qtyDraft, setQtyDraft] = useState(String(initialQuantity));
+  const [customerNote, setCustomerNote] = useState(initialCustomerNote);
   const [serviceInputs, setServiceInputs] = useState<Record<string, string>>({});
   const [revealedServiceFields, setRevealedServiceFields] = useState<
     Record<string, boolean>
@@ -181,6 +184,7 @@ export default function PurchaseModalDialog({
           );
 
   const initialQuantityRef = useRef(initialQuantity);
+  const initialCustomerNoteRef = useRef(initialCustomerNote);
   const effectiveMaxRef = useRef(effectiveMax);
   const authPropRef = useRef(isAuthenticated);
   const balancePropRef = useRef(currentBalance);
@@ -199,10 +203,17 @@ export default function PurchaseModalDialog({
 
   useEffect(() => {
     initialQuantityRef.current = initialQuantity;
+    initialCustomerNoteRef.current = initialCustomerNote;
     effectiveMaxRef.current = effectiveMax;
     authPropRef.current = isAuthenticated;
     balancePropRef.current = currentBalance;
-  }, [initialQuantity, effectiveMax, isAuthenticated, currentBalance]);
+  }, [
+    initialQuantity,
+    initialCustomerNote,
+    effectiveMax,
+    isAuthenticated,
+    currentBalance,
+  ]);
 
   // Reset form state ONLY when opening a fresh modal session — never wipe user inputs or notices on auth/balance refresh
   useEffect(() => {
@@ -217,7 +228,8 @@ export default function PurchaseModalDialog({
       setLiveAuth(authPropRef.current);
       setLiveBalance(balancePropRef.current);
       setQuantity(boundedInitial);
-      setCustomerNote("");
+      setQtyDraft(String(boundedInitial));
+      setCustomerNote(initialCustomerNoteRef.current.slice(0, 500));
       setServiceInputs({});
       setRevealedServiceFields({});
       setTouchedServiceFields({});
@@ -843,23 +855,70 @@ export default function PurchaseModalDialog({
                   <div className="flex items-center gap-2">
                     <button
                       type="button"
-                      onClick={() => updateQuantity(clampedQuantity - 1)}
+                      onClick={() => {
+                        const next = Math.max(1, clampedQuantity - 1);
+                        setQtyDraft(String(next));
+                        updateQuantity(next);
+                      }}
                       disabled={isPending || clampedQuantity <= 1}
                       aria-label="Giảm số lượng"
                       className="inline-flex h-11 w-11 items-center justify-center rounded-lg border border-slate-200 bg-[var(--bg-secondary)] text-slate-800 transition-colors hover:border-slate-200 active:scale-[0.97] disabled:cursor-not-allowed disabled:opacity-40 sm:h-10 sm:w-10"
                     >
                       <Minus className="h-4 w-4" aria-hidden="true" />
                     </button>
-                    <span
+                    <input
                       data-testid="purchase-quantity"
-                      aria-live="polite"
-                      className="min-w-8 text-center font-mono text-sm font-bold text-[var(--text-primary)] tabular-nums"
-                    >
-                      {clampedQuantity}
-                    </span>
+                      type="number"
+                      inputMode="numeric"
+                      min={1}
+                      max={Math.max(1, effectiveMax)}
+                      disabled={isPending || effectiveMax < 1}
+                      aria-label="Số lượng mua"
+                      value={qtyDraft}
+                      onChange={(e) => {
+                        const raw = e.target.value;
+                        if (raw === "") {
+                          setQtyDraft("");
+                          return;
+                        }
+                        const digits = raw.replace(/[^\d]/g, "");
+                        if (!digits) {
+                          setQtyDraft("");
+                          return;
+                        }
+                        const parsed = Number.parseInt(digits, 10);
+                        if (Number.isFinite(parsed) && parsed >= 1) {
+                          const bounded = Math.min(
+                            Math.max(1, parsed),
+                            Math.max(1, effectiveMax)
+                          );
+                          setQtyDraft(String(bounded));
+                          updateQuantity(bounded);
+                        } else {
+                          setQtyDraft(digits);
+                        }
+                      }}
+                      onBlur={() => {
+                        const parsed = Number.parseInt(qtyDraft, 10);
+                        const bounded =
+                          Number.isFinite(parsed) && parsed >= 1
+                            ? Math.min(parsed, Math.max(1, effectiveMax))
+                            : 1;
+                        setQtyDraft(String(bounded));
+                        updateQuantity(bounded);
+                      }}
+                      className="h-11 w-14 rounded-lg border border-slate-200 bg-[var(--bg-secondary)] px-1.5 text-center font-mono text-sm font-bold text-[var(--text-primary)] tabular-nums focus:border-[var(--accent-primary)] focus:outline-none disabled:opacity-50 sm:h-10 [appearance:textfield] [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none"
+                    />
                     <button
                       type="button"
-                      onClick={() => updateQuantity(clampedQuantity + 1)}
+                      onClick={() => {
+                        const next = Math.min(
+                          Math.max(1, effectiveMax),
+                          clampedQuantity + 1
+                        );
+                        setQtyDraft(String(next));
+                        updateQuantity(next);
+                      }}
                       disabled={isPending || clampedQuantity >= effectiveMax}
                       aria-label="Tăng số lượng"
                       className="inline-flex h-11 w-11 items-center justify-center rounded-lg border border-slate-200 bg-[var(--bg-secondary)] text-slate-800 transition-colors hover:border-slate-200 active:scale-[0.97] disabled:cursor-not-allowed disabled:opacity-40 sm:h-10 sm:w-10"
@@ -889,7 +948,10 @@ export default function PurchaseModalDialog({
                     <button
                       type="button"
                       disabled={isPending}
-                      onClick={() => updateQuantity(nextVolumeTierUpsell.min_qty)}
+                      onClick={() => {
+                        setQtyDraft(String(nextVolumeTierUpsell.min_qty));
+                        updateQuantity(nextVolumeTierUpsell.min_qty);
+                      }}
                       className="inline-flex min-h-9 shrink-0 items-center rounded-md bg-emerald-500 px-2.5 py-1 text-[10px] font-bold text-zinc-950 hover:bg-emerald-400 active:scale-[0.97]"
                     >
                       Chọn x{nextVolumeTierUpsell.min_qty}
@@ -911,7 +973,10 @@ export default function PurchaseModalDialog({
                           type="button"
                           disabled={isPending}
                           aria-pressed={active}
-                          onClick={() => updateQuantity(preset)}
+                          onClick={() => {
+                            setQtyDraft(String(preset));
+                            updateQuantity(preset);
+                          }}
                           className={`min-h-11 rounded-lg border px-3 py-1 font-mono text-[11px] font-semibold transition active:scale-[0.97] sm:min-h-8 sm:px-2.5 sm:py-0.5 ${
                             active
                               ? "border-[var(--accent-primary)] bg-[var(--accent-primary)]/20 text-[var(--accent-primary)] font-semibold"
@@ -1135,12 +1200,12 @@ export default function PurchaseModalDialog({
 
               {isDeferredFulfillment && (
                 <div className="space-y-1.5">
-                  <div className="flex items-center justify-between gap-2">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
                     <label
                       htmlFor={noteId}
                       className="text-xs font-medium text-slate-800"
                     >
-                      Dữ liệu / Ghi chú gửi Admin xử lý (không bắt buộc)
+                      Thông tin giao thủ công (nhấn Enter để xuống dòng)
                     </label>
                     <span className="font-mono text-[10px] text-slate-500 tabular-nums">
                       {customerNote.length}/500
@@ -1148,13 +1213,15 @@ export default function PurchaseModalDialog({
                   </div>
                   <textarea
                     id={noteId}
-                    rows={2}
+                    rows={3}
                     maxLength={500}
                     disabled={isPending}
                     value={customerNote}
                     onChange={(e) => setCustomerNote(e.target.value)}
-                    placeholder="Nhập UID, tên nhân vật, link hoặc thông tin bạn muốn gửi kèm..."
-                    className="vault-surface w-full rounded-xl border border-slate-200 bg-[var(--bg-primary)] px-3 py-2 text-xs text-[var(--text-primary)] placeholder:text-slate-500 disabled:opacity-60"
+                    placeholder={
+                      "Nhập tài khoản, ID, email hoặc yêu cầu riêng...\nNhấn Enter để xuống dòng (mỗi dòng 1 suất nếu mua nhiều)."
+                    }
+                    className="vault-surface w-full resize-y rounded-xl border border-slate-200 bg-[var(--bg-primary)] px-3 py-2 text-xs leading-relaxed text-[var(--text-primary)] placeholder:text-slate-500 disabled:opacity-60"
                   />
                 </div>
               )}

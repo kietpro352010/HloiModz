@@ -1211,9 +1211,25 @@ export function CartPageClient({
                         >
                           <Minus className="h-3.5 w-3.5" aria-hidden="true" />
                         </button>
-                        <span className="min-w-6 text-center font-mono text-xs font-bold text-slate-900 tabular-nums">
-                          {item.quantity}
-                        </span>
+                        <input
+                          type="number"
+                          inputMode="numeric"
+                          min={1}
+                          max={Math.max(1, effectiveMaxQty)}
+                          disabled={isPending || effectiveMaxQty < 1}
+                          aria-label={`Nhập số lượng ${item.name}`}
+                          value={item.quantity}
+                          onChange={(e) => {
+                            const parsed = Number.parseInt(
+                              e.target.value.replace(/[^\d]/g, ""),
+                              10
+                            );
+                            if (Number.isFinite(parsed) && parsed >= 1) {
+                              handleQtyStep(parsed);
+                            }
+                          }}
+                          className="h-11 w-12 rounded-lg border border-slate-200 bg-[var(--bg-secondary)] px-1 text-center font-mono text-xs font-bold text-slate-900 tabular-nums focus:border-[var(--accent-primary)] focus:outline-none disabled:opacity-45 sm:h-9 [appearance:textfield] [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none"
+                        />
                         <button
                           type="button"
                           disabled={
@@ -1418,13 +1434,21 @@ export function CartPageClient({
                   {(item.productMode === "paid_manual" ||
                     item.productMode === "service" ||
                     isPreorderLine) && (
-                    <div>
-                      <label htmlFor={noteFieldId} className="visually-hidden">
-                        Ghi chú riêng cho {item.name}
-                      </label>
-                      <input
+                    <div className="space-y-1">
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <label
+                          htmlFor={noteFieldId}
+                          className="text-[11px] font-medium text-slate-700"
+                        >
+                          Thông tin giao thủ công cho {item.name} (nhấn Enter để xuống dòng)
+                        </label>
+                        <span className="font-mono text-[10px] text-slate-500 tabular-nums">
+                          {item.customerNote.length}/500
+                        </span>
+                      </div>
+                      <textarea
                         id={noteFieldId}
-                        type="text"
+                        rows={3}
                         maxLength={500}
                         disabled={isPending}
                         value={item.customerNote}
@@ -1433,8 +1457,10 @@ export function CartPageClient({
                             customerNote: e.target.value,
                           })
                         }
-                        placeholder="Ghi chú riêng cho món này (không bắt buộc)..."
-                        className="vault-surface w-full rounded-lg border border-slate-200 bg-[var(--bg-primary)] px-3 py-1.5 text-xs text-slate-900 placeholder:text-slate-500"
+                        placeholder={
+                          "Nhập tài khoản, ID, email hoặc yêu cầu riêng...\nCó thể nhấn Enter để xuống dòng (ví dụ mỗi dòng 1 suất)."
+                        }
+                        className="vault-surface w-full resize-y rounded-lg border border-slate-200 bg-[var(--bg-primary)] px-3 py-2 text-xs leading-relaxed text-slate-900 placeholder:text-slate-500"
                       />
                     </div>
                   )}

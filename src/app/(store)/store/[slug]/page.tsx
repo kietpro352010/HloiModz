@@ -29,6 +29,7 @@ import { PageSectionSkeleton } from "@/components/shared/PageSectionSkeleton";
 import { AddToCartButton } from "@/components/store/AddToCartButton";
 import { ProductDetailPriceHeader } from "@/components/store/FlashSaleCountdown";
 import { FreeProductClaimBox } from "@/components/store/FreeProductClaimBox";
+import { ProductBuyOptions } from "@/components/store/ProductBuyOptions";
 import { ProductCard } from "@/components/store/ProductCard";
 import {
   getRemainingStockLimit,
@@ -1126,6 +1127,20 @@ async function ProductDetailContent({
                   </div>
                 ) : (
                   <>
+                    <ProductBuyOptions
+                      productId={product.id}
+                      availableKeys={effectiveStock}
+                      productMode={
+                        isServiceMode
+                          ? "service"
+                          : isManualMode
+                            ? "paid_manual"
+                            : "paid_auto"
+                      }
+                      allowPreorder={allowPreorder}
+                      isFixedAuto={isFixedAuto}
+                      hasFiniteStock={finiteStock !== null}
+                    />
                     <div className="grid gap-2 sm:grid-cols-[minmax(0,1fr)_auto]">
                       <PurchaseModal
                         productId={product.id}

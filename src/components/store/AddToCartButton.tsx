@@ -4,7 +4,10 @@ import { Check, ShoppingCart } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { TactileCopyIcon } from "@/components/motion/MotionPrimitives";
 import { dispatchToast } from "@/components/shared/ToastProvider";
-import { PDP_QUANTITY_CHANGE_EVENT } from "@/components/store/PurchaseModal";
+import {
+  PDP_MANUAL_NOTE_CHANGE_EVENT,
+  PDP_QUANTITY_CHANGE_EVENT,
+} from "@/components/store/PurchaseModal";
 import { addToCart, type AddToCartInput } from "@/lib/store/cart";
 
 export interface AddToCartButtonProps {
@@ -25,6 +28,7 @@ export function AddToCartButton({
   syncWithPdpQuantity = false,
 }: AddToCartButtonProps) {
   const [syncedQuantity, setSyncedQuantity] = useState<number | null>(null);
+  const [syncedCustomerNote, setSyncedCustomerNote] = useState<string>("");
   const [feedback, setFeedback] = useState<
     "idle" | "added" | "cart_full" | "out_of_stock" | "max_qty"
   >("idle");
@@ -54,9 +58,24 @@ export function AddToCartButton({
         setSyncedQuantity(custom.detail.quantity);
       }
     };
+    const handleManualNoteSync = (event: Event) => {
+      const custom = event as CustomEvent<{
+        productId?: string;
+        customerNote?: string;
+      }>;
+      if (custom.detail?.productId !== item.productId) return;
+      if (typeof custom.detail.customerNote === "string") {
+        setSyncedCustomerNote(custom.detail.customerNote.slice(0, 500));
+      }
+    };
     window.addEventListener(PDP_QUANTITY_CHANGE_EVENT, handleQtySync);
+    window.addEventListener(PDP_MANUAL_NOTE_CHANGE_EVENT, handleManualNoteSync);
     return () => {
       window.removeEventListener(PDP_QUANTITY_CHANGE_EVENT, handleQtySync);
+      window.removeEventListener(
+        PDP_MANUAL_NOTE_CHANGE_EVENT,
+        handleManualNoteSync
+      );
     };
   }, [syncWithPdpQuantity, item.productId]);
 
@@ -73,6 +92,9 @@ export function AddToCartButton({
     const res = addToCart({
       ...item,
       quantity: effectiveQuantity,
+      ...(syncWithPdpQuantity && syncedCustomerNote.trim().length > 0
+        ? { customerNote: syncedCustomerNote }
+        : {}),
     });
     const nextState = res.ok ? "added" : (res.reason ?? "cart_full");
     setFeedback(nextState);
