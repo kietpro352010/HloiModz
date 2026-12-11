@@ -86,7 +86,6 @@ export interface PurchaseModalDialogProps
   extends Omit<PurchaseModalProps, "triggerLabel" | "triggerClassName"> {
   open: boolean;
   initialQuantity: number;
-  initialCustomerNote?: string;
   openSeq: number;
   onRequestClose: () => void;
 }
@@ -94,7 +93,6 @@ export interface PurchaseModalDialogProps
 export default function PurchaseModalDialog({
   open,
   initialQuantity,
-  initialCustomerNote = "",
   openSeq,
   onRequestClose,
   productId,
@@ -131,7 +129,7 @@ export default function PurchaseModalDialog({
   const [liveBalance, setLiveBalance] = useState(currentBalance);
   const [quantity, setQuantity] = useState(initialQuantity);
   const [qtyDraft, setQtyDraft] = useState(String(initialQuantity));
-  const [customerNote, setCustomerNote] = useState(initialCustomerNote);
+  const [customerNote, setCustomerNote] = useState("");
   const [serviceInputs, setServiceInputs] = useState<Record<string, string>>({});
   const [revealedServiceFields, setRevealedServiceFields] = useState<
     Record<string, boolean>
@@ -184,7 +182,6 @@ export default function PurchaseModalDialog({
           );
 
   const initialQuantityRef = useRef(initialQuantity);
-  const initialCustomerNoteRef = useRef(initialCustomerNote);
   const effectiveMaxRef = useRef(effectiveMax);
   const authPropRef = useRef(isAuthenticated);
   const balancePropRef = useRef(currentBalance);
@@ -203,17 +200,10 @@ export default function PurchaseModalDialog({
 
   useEffect(() => {
     initialQuantityRef.current = initialQuantity;
-    initialCustomerNoteRef.current = initialCustomerNote;
     effectiveMaxRef.current = effectiveMax;
     authPropRef.current = isAuthenticated;
     balancePropRef.current = currentBalance;
-  }, [
-    initialQuantity,
-    initialCustomerNote,
-    effectiveMax,
-    isAuthenticated,
-    currentBalance,
-  ]);
+  }, [initialQuantity, effectiveMax, isAuthenticated, currentBalance]);
 
   // Reset form state ONLY when opening a fresh modal session — never wipe user inputs or notices on auth/balance refresh
   useEffect(() => {
@@ -229,7 +219,7 @@ export default function PurchaseModalDialog({
       setLiveBalance(balancePropRef.current);
       setQuantity(boundedInitial);
       setQtyDraft(String(boundedInitial));
-      setCustomerNote(initialCustomerNoteRef.current.slice(0, 500));
+      setCustomerNote("");
       setServiceInputs({});
       setRevealedServiceFields({});
       setTouchedServiceFields({});
@@ -336,7 +326,8 @@ export default function PurchaseModalDialog({
               1,
               2,
               5,
-              effectiveMax,
+              10,
+              ...(effectiveMax <= 20 ? [effectiveMax] : []),
               ...volumeTiers.map((t) => t.min_qty),
             ].filter((q) => q >= 1 && q <= effectiveMax)
           )
@@ -837,19 +828,19 @@ export default function PurchaseModalDialog({
                     <span className="text-[11px] text-slate-500 tabular-nums">
                       {isServiceMode
                         ? hasFiniteStock
-                          ? `Còn ${availableKeys} suất · Tối đa ${effectiveMax}/lần`
-                          : `Tối đa ${effectiveMax} gói/lần`
+                          ? `Kho còn ${availableKeys} suất`
+                          : "Không giới hạn tồn kho"
                         : isManualMode
                           ? hasFiniteStock
-                            ? `Còn ${availableKeys} suất · Giao thủ công`
-                            : `Tối đa ${effectiveMax} gói/lần (Giao thủ công)`
+                            ? `Kho còn ${availableKeys} suất · Giao thủ công`
+                            : "Không giới hạn tồn kho (Giao thủ công)"
                           : isFixedAuto
                             ? hasFiniteStock
-                              ? `Còn ${availableKeys} suất · Giao tự động tức thì`
-                              : `Tối đa ${effectiveMax} gói/lần (Giao tự động tức thì)`
+                              ? `Kho còn ${availableKeys} suất · Giao tự động tức thì`
+                              : "Không giới hạn tồn kho (Giao tự động tức thì)"
                             : effectiveAllowPreorder
-                              ? `Kho sẵn ${availableKeys} sản phẩm · Hỗ trợ Đặt trước tối đa ${effectiveMax}`
-                              : `Tối đa ${effectiveMax} · Kho còn ${availableKeys} sản phẩm`}
+                              ? `Kho sẵn ${availableKeys} sản phẩm · Hỗ trợ Đặt trước`
+                              : `Kho còn ${availableKeys} sản phẩm`}
                     </span>
                   </div>
                   <div className="flex items-center gap-2">
@@ -1056,48 +1047,89 @@ export default function PurchaseModalDialog({
                           )}
                         </label>
                         <div className="relative flex items-center">
-                          <input
-                            id={fieldInputId}
-                            type={isEmailField ? "email" : inputAttrs.type}
-                            required={field.required !== false}
-                            maxLength={500}
-                            disabled={isPending}
-                            autoComplete={
-                              isEmailField ? "email" : inputAttrs.autoComplete
-                            }
-                            autoCorrect="off"
-                            autoCapitalize="none"
-                            spellCheck={false}
-                            aria-invalid={showErr || undefined}
-                            aria-describedby={showErr ? fieldErrId : undefined}
-                            value={fieldVal}
-                            onBlur={() =>
-                              setTouchedServiceFields((prev) => ({
-                                ...prev,
-                                [field.id]: true,
-                              }))
-                            }
-                            onChange={(e) => {
-                              const nextVal = e.target.value;
-                              setServiceInputs((prev) => ({
-                                ...prev,
-                                [field.id]: nextVal,
-                              }));
-                              setServiceConfirmChecked(false);
-                              setErrorMsg(null);
-                            }}
-                            placeholder={
-                              field.placeholder ||
-                              (isEmailField
-                                ? "tenban@gmail.com"
-                                : `Nhập ${field.label.toLowerCase()}...`)
-                            }
-                            className={`w-full rounded-lg border bg-[var(--bg-primary)] py-2.5 pl-3 text-xs text-slate-900 placeholder:text-slate-500 ${
-                              showErr
-                                ? "border-rose-500/70 focus:border-rose-400 focus:outline-none focus:ring-1 focus:ring-rose-500/30"
-                                : "border-slate-200"
-                            } ${inputAttrs.isSensitive ? "pr-12" : "pr-3"}`}
-                          />
+                          {inputAttrs.isSensitive ? (
+                            <input
+                              id={fieldInputId}
+                              type={inputAttrs.type}
+                              required={field.required !== false}
+                              maxLength={500}
+                              disabled={isPending}
+                              autoComplete={inputAttrs.autoComplete}
+                              autoCorrect="off"
+                              autoCapitalize="none"
+                              spellCheck={false}
+                              aria-invalid={showErr || undefined}
+                              aria-describedby={showErr ? fieldErrId : undefined}
+                              value={fieldVal}
+                              onBlur={() =>
+                                setTouchedServiceFields((prev) => ({
+                                  ...prev,
+                                  [field.id]: true,
+                                }))
+                              }
+                              onChange={(e) => {
+                                const nextVal = e.target.value;
+                                setServiceInputs((prev) => ({
+                                  ...prev,
+                                  [field.id]: nextVal,
+                                }));
+                                setServiceConfirmChecked(false);
+                                setErrorMsg(null);
+                              }}
+                              placeholder={
+                                field.placeholder ||
+                                `Nhập ${field.label.toLowerCase()}...`
+                              }
+                              className={`w-full rounded-lg border bg-[var(--bg-primary)] py-2.5 pr-12 pl-3 text-xs text-slate-900 placeholder:text-slate-500 ${
+                                showErr
+                                  ? "border-rose-500/70 focus:border-rose-400 focus:outline-none focus:ring-1 focus:ring-rose-500/30"
+                                  : "border-slate-200"
+                              }`}
+                            />
+                          ) : (
+                            <textarea
+                              id={fieldInputId}
+                              rows={2}
+                              required={field.required !== false}
+                              maxLength={500}
+                              disabled={isPending}
+                              autoComplete={
+                                isEmailField ? "email" : inputAttrs.autoComplete
+                              }
+                              autoCorrect="off"
+                              autoCapitalize="none"
+                              spellCheck={false}
+                              aria-invalid={showErr || undefined}
+                              aria-describedby={showErr ? fieldErrId : undefined}
+                              value={fieldVal}
+                              onBlur={() =>
+                                setTouchedServiceFields((prev) => ({
+                                  ...prev,
+                                  [field.id]: true,
+                                }))
+                              }
+                              onChange={(e) => {
+                                const nextVal = e.target.value;
+                                setServiceInputs((prev) => ({
+                                  ...prev,
+                                  [field.id]: nextVal,
+                                }));
+                                setServiceConfirmChecked(false);
+                                setErrorMsg(null);
+                              }}
+                              placeholder={
+                                field.placeholder ||
+                                (isEmailField
+                                  ? "tenban@gmail.com (nhấn Enter để xuống dòng nếu nhiều tài khoản)"
+                                  : `Nhập ${field.label.toLowerCase()} (nhấn Enter để xuống dòng)...`)
+                              }
+                              className={`w-full resize-y rounded-lg border bg-[var(--bg-primary)] px-3 py-2 text-xs leading-relaxed text-slate-900 placeholder:text-slate-500 ${
+                                showErr
+                                  ? "border-rose-500/70 focus:border-rose-400 focus:outline-none focus:ring-1 focus:ring-rose-500/30"
+                                  : "border-slate-200"
+                              }`}
+                            />
+                          )}
                           {inputAttrs.isSensitive && (
                             <button
                               type="button"
@@ -1189,7 +1221,12 @@ export default function PurchaseModalDialog({
                               !isSensitiveServiceField(f.id, f.label) &&
                               Boolean((serviceInputs[f.id] ?? "").trim())
                           )
-                          .map((f) => `${f.label}: ${(serviceInputs[f.id] ?? "").trim()}`)
+                          .map(
+                            (f) =>
+                              `${f.label}: ${(serviceInputs[f.id] ?? "")
+                                .trim()
+                                .replace(/\s*\r?\n\s*/g, ", ")}`
+                          )
                           .join(" · ") || "Thông tin yêu cầu"}{" "}
                         — tôi xác nhận chính xác để nhận dịch vụ.
                       </span>
@@ -1200,12 +1237,12 @@ export default function PurchaseModalDialog({
 
               {isDeferredFulfillment && (
                 <div className="space-y-1.5">
-                  <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div className="flex items-center justify-between gap-2">
                     <label
                       htmlFor={noteId}
                       className="text-xs font-medium text-slate-800"
                     >
-                      Thông tin giao thủ công (nhấn Enter để xuống dòng)
+                      Dữ liệu / Ghi chú gửi Admin xử lý (không bắt buộc)
                     </label>
                     <span className="font-mono text-[10px] text-slate-500 tabular-nums">
                       {customerNote.length}/500
@@ -1213,15 +1250,13 @@ export default function PurchaseModalDialog({
                   </div>
                   <textarea
                     id={noteId}
-                    rows={3}
+                    rows={2}
                     maxLength={500}
                     disabled={isPending}
                     value={customerNote}
                     onChange={(e) => setCustomerNote(e.target.value)}
-                    placeholder={
-                      "Nhập tài khoản, ID, email hoặc yêu cầu riêng...\nNhấn Enter để xuống dòng (mỗi dòng 1 suất nếu mua nhiều)."
-                    }
-                    className="vault-surface w-full resize-y rounded-xl border border-slate-200 bg-[var(--bg-primary)] px-3 py-2 text-xs leading-relaxed text-[var(--text-primary)] placeholder:text-slate-500 disabled:opacity-60"
+                    placeholder="Nhập UID, tên nhân vật, link hoặc thông tin bạn muốn gửi kèm..."
+                    className="vault-surface w-full rounded-xl border border-slate-200 bg-[var(--bg-primary)] px-3 py-2 text-xs text-[var(--text-primary)] placeholder:text-slate-500 disabled:opacity-60"
                   />
                 </div>
               )}

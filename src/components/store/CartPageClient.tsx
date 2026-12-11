@@ -193,6 +193,69 @@ function clearCartServiceDraft(): void {
   }
 }
 
+function CartQuantityInput({
+  value,
+  max,
+  disabled,
+  ariaLabel,
+  onCommit,
+}: {
+  value: number;
+  max: number;
+  disabled: boolean;
+  ariaLabel: string;
+  onCommit: (next: number) => void;
+}) {
+  const [draft, setDraft] = useState(String(value));
+  const [prevValue, setPrevValue] = useState(value);
+  if (prevValue !== value) {
+    setPrevValue(value);
+    setDraft(String(value));
+  }
+
+  return (
+    <input
+      type="number"
+      inputMode="numeric"
+      min={1}
+      max={Math.max(1, max)}
+      disabled={disabled}
+      aria-label={ariaLabel}
+      value={draft}
+      onChange={(e) => {
+        const raw = e.target.value;
+        if (raw === "") {
+          setDraft("");
+          return;
+        }
+        const digits = raw.replace(/[^\d]/g, "");
+        if (!digits) {
+          setDraft("");
+          return;
+        }
+        const parsed = Number.parseInt(digits, 10);
+        if (Number.isFinite(parsed) && parsed >= 1) {
+          const bounded = Math.min(Math.max(1, parsed), Math.max(1, max));
+          setDraft(String(bounded));
+          onCommit(bounded);
+        } else {
+          setDraft(digits);
+        }
+      }}
+      onBlur={() => {
+        const parsed = Number.parseInt(draft, 10);
+        const bounded =
+          Number.isFinite(parsed) && parsed >= 1
+            ? Math.min(parsed, Math.max(1, max))
+            : 1;
+        setDraft(String(bounded));
+        onCommit(bounded);
+      }}
+      className="h-11 w-14 rounded-lg border border-slate-200 bg-[var(--bg-secondary)] px-1 text-center font-mono text-xs font-bold text-slate-900 tabular-nums focus:border-[var(--accent-primary)] focus:outline-none disabled:opacity-45 sm:h-9 [appearance:textfield] [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none"
+    />
+  );
+}
+
 export function CartPageClient({
   initialAuthenticated,
   initialBalance,
@@ -1211,24 +1274,12 @@ export function CartPageClient({
                         >
                           <Minus className="h-3.5 w-3.5" aria-hidden="true" />
                         </button>
-                        <input
-                          type="number"
-                          inputMode="numeric"
-                          min={1}
-                          max={Math.max(1, effectiveMaxQty)}
-                          disabled={isPending || effectiveMaxQty < 1}
-                          aria-label={`Nhập số lượng ${item.name}`}
+                        <CartQuantityInput
                           value={item.quantity}
-                          onChange={(e) => {
-                            const parsed = Number.parseInt(
-                              e.target.value.replace(/[^\d]/g, ""),
-                              10
-                            );
-                            if (Number.isFinite(parsed) && parsed >= 1) {
-                              handleQtyStep(parsed);
-                            }
-                          }}
-                          className="h-11 w-12 rounded-lg border border-slate-200 bg-[var(--bg-secondary)] px-1 text-center font-mono text-xs font-bold text-slate-900 tabular-nums focus:border-[var(--accent-primary)] focus:outline-none disabled:opacity-45 sm:h-9 [appearance:textfield] [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none"
+                          max={effectiveMaxQty}
+                          disabled={isPending || effectiveMaxQty < 1}
+                          ariaLabel={`Nhập số lượng ${item.name}`}
+                          onCommit={(nextQty) => handleQtyStep(nextQty)}
                         />
                         <button
                           type="button"
@@ -1311,59 +1362,88 @@ export function CartPageClient({
                                   )}
                                 </label>
                                 <div className="relative flex items-center">
-                                  <input
-                                    id={fieldInputId}
-                                    type={
-                                      isEmailField
-                                        ? "email"
-                                        : isSensitive && !isRevealed
-                                          ? "password"
-                                          : "text"
-                                    }
-                                    maxLength={500}
-                                    disabled={isPending}
-                                    autoComplete={
-                                      isEmailField
-                                        ? "email"
-                                        : isSensitive
-                                          ? "new-password"
-                                          : "off"
-                                    }
-                                    autoCorrect="off"
-                                    autoCapitalize="none"
-                                    spellCheck={false}
-                                    aria-invalid={isFieldInvalid || undefined}
-                                    aria-describedby={
-                                      isFieldInvalid ? fieldErrorId : undefined
-                                    }
-                                    value={fieldVal}
-                                    onBlur={() =>
-                                      setTouchedServiceFields((prev) => ({
-                                        ...prev,
-                                        [revealKey]: true,
-                                      }))
-                                    }
-                                    onChange={(e) => {
-                                      setServiceConfirmChecked(false);
-                                      updateCartItem(item.productId, {
-                                        serviceInputs: {
-                                          ...item.serviceInputs,
-                                          [field.id]: e.target.value,
-                                        },
-                                      });
-                                    }}
-                                    placeholder={
-                                      field.placeholder ||
-                                      (isEmailField
-                                        ? "tenban@gmail.com"
-                                        : field.label)
-                                    }
-                                    className={`w-full rounded-lg border bg-[var(--bg-primary)] py-2.5 pl-2.5 text-xs text-slate-900 placeholder:text-slate-500 ${
-                                      isFieldInvalid
-                                        ? "border-rose-500/70 focus:border-rose-400 focus:outline-none focus:ring-1 focus:ring-rose-500/30"
-                                        : "border-slate-200"
-                                    } ${isSensitive ? "pr-11" : "pr-2.5"}`}
-                                  />
+                                  {isSensitive ? (
+                                    <input
+                                      id={fieldInputId}
+                                      type={!isRevealed ? "password" : "text"}
+                                      maxLength={500}
+                                      disabled={isPending}
+                                      autoComplete="new-password"
+                                      autoCorrect="off"
+                                      autoCapitalize="none"
+                                      spellCheck={false}
+                                      aria-invalid={isFieldInvalid || undefined}
+                                      aria-describedby={
+                                        isFieldInvalid ? fieldErrorId : undefined
+                                      }
+                                      value={fieldVal}
+                                      onBlur={() =>
+                                        setTouchedServiceFields((prev) => ({
+                                          ...prev,
+                                          [revealKey]: true,
+                                        }))
+                                      }
+                                      onChange={(e) => {
+                                        setServiceConfirmChecked(false);
+                                        updateCartItem(item.productId, {
+                                          serviceInputs: {
+                                            ...item.serviceInputs,
+                                            [field.id]: e.target.value,
+                                          },
+                                        });
+                                      }}
+                                      placeholder={field.placeholder || field.label}
+                                      className={`w-full rounded-lg border bg-[var(--bg-primary)] py-2.5 pr-11 pl-2.5 text-xs text-slate-900 placeholder:text-slate-500 ${
+                                        isFieldInvalid
+                                          ? "border-rose-500/70 focus:border-rose-400 focus:outline-none focus:ring-1 focus:ring-rose-500/30"
+                                          : "border-slate-200"
+                                      }`}
+                                    />
+                                  ) : (
+                                    <textarea
+                                      id={fieldInputId}
+                                      rows={2}
+                                      maxLength={500}
+                                      disabled={isPending}
+                                      autoComplete={
+                                        isEmailField ? "email" : "off"
+                                      }
+                                      autoCorrect="off"
+                                      autoCapitalize="none"
+                                      spellCheck={false}
+                                      aria-invalid={isFieldInvalid || undefined}
+                                      aria-describedby={
+                                        isFieldInvalid ? fieldErrorId : undefined
+                                      }
+                                      value={fieldVal}
+                                      onBlur={() =>
+                                        setTouchedServiceFields((prev) => ({
+                                          ...prev,
+                                          [revealKey]: true,
+                                        }))
+                                      }
+                                      onChange={(e) => {
+                                        setServiceConfirmChecked(false);
+                                        updateCartItem(item.productId, {
+                                          serviceInputs: {
+                                            ...item.serviceInputs,
+                                            [field.id]: e.target.value,
+                                          },
+                                        });
+                                      }}
+                                      placeholder={
+                                        field.placeholder ||
+                                        (isEmailField
+                                          ? "tenban@gmail.com (nhấn Enter để xuống dòng)"
+                                          : `${field.label} (nhấn Enter để xuống dòng)`)
+                                      }
+                                      className={`w-full resize-y rounded-lg border bg-[var(--bg-primary)] px-2.5 py-2 text-xs leading-relaxed text-slate-900 placeholder:text-slate-500 ${
+                                        isFieldInvalid
+                                          ? "border-rose-500/70 focus:border-rose-400 focus:outline-none focus:ring-1 focus:ring-rose-500/30"
+                                          : "border-slate-200"
+                                      }`}
+                                    />
+                                  )}
                                   {isSensitive && (
                                     <button
                                       type="button"
@@ -1434,21 +1514,13 @@ export function CartPageClient({
                   {(item.productMode === "paid_manual" ||
                     item.productMode === "service" ||
                     isPreorderLine) && (
-                    <div className="space-y-1">
-                      <div className="flex flex-wrap items-center justify-between gap-2">
-                        <label
-                          htmlFor={noteFieldId}
-                          className="text-[11px] font-medium text-slate-700"
-                        >
-                          Thông tin giao thủ công cho {item.name} (nhấn Enter để xuống dòng)
-                        </label>
-                        <span className="font-mono text-[10px] text-slate-500 tabular-nums">
-                          {item.customerNote.length}/500
-                        </span>
-                      </div>
-                      <textarea
+                    <div>
+                      <label htmlFor={noteFieldId} className="visually-hidden">
+                        Ghi chú riêng cho {item.name}
+                      </label>
+                      <input
                         id={noteFieldId}
-                        rows={3}
+                        type="text"
                         maxLength={500}
                         disabled={isPending}
                         value={item.customerNote}
@@ -1457,10 +1529,8 @@ export function CartPageClient({
                             customerNote: e.target.value,
                           })
                         }
-                        placeholder={
-                          "Nhập tài khoản, ID, email hoặc yêu cầu riêng...\nCó thể nhấn Enter để xuống dòng (ví dụ mỗi dòng 1 suất)."
-                        }
-                        className="vault-surface w-full resize-y rounded-lg border border-slate-200 bg-[var(--bg-primary)] px-3 py-2 text-xs leading-relaxed text-slate-900 placeholder:text-slate-500"
+                        placeholder="Ghi chú riêng cho món này (không bắt buộc)..."
+                        className="vault-surface w-full rounded-lg border border-slate-200 bg-[var(--bg-primary)] px-3 py-1.5 text-xs text-slate-900 placeholder:text-slate-500"
                       />
                     </div>
                   )}

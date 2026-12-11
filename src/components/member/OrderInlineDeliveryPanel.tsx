@@ -366,7 +366,7 @@ export function OrderInlineDeliveryPanel({
                 >
                   <div className="min-w-0 flex-1">
                     <dt className="text-[10px] text-slate-500">{label}</dt>
-                    <dd className="break-all font-mono text-[11px] text-slate-900">
+                    <dd className="whitespace-pre-wrap break-words font-mono text-[11px] text-slate-900">
                       {isSensitive && !isSvcRevealed ? "••••••••" : value}
                     </dd>
                   </div>

@@ -26,7 +26,7 @@ export const PRODUCT_MODE_LABELS: Record<
   free_direct: "Miễn phí · Nhận mã ngay",
 };
 
-export const MAX_PURCHASE_QUANTITY = 10;
+export const MAX_PURCHASE_QUANTITY = 10_000;
 
 export const serviceInputsRecordSchema = z
   .record(

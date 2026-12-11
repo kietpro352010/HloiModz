@@ -999,7 +999,7 @@ export function AdminQuickApprovalHub({
                       key={k}
                       className="mt-1 flex items-center justify-between gap-2 rounded-lg border border-blue-200 bg-white px-2.5 py-1 font-mono text-[#1447E6]"
                     >
-                      <span className="min-w-0 flex-1 break-all">
+                      <span className="min-w-0 flex-1 whitespace-pre-wrap break-words">
                         {k}: {isSensitive && !isRevealed ? "••••••••" : v}
                       </span>
                       <div className="flex shrink-0 items-center gap-1 font-sans">

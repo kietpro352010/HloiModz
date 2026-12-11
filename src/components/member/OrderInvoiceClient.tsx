@@ -55,7 +55,6 @@ import {
   parseProductSnapshot,
 } from "@/lib/validation/order";
 import {
-  isEmailServiceField,
   validateServiceFieldValue,
 } from "@/lib/validation/service-inputs";
 
@@ -1014,8 +1013,6 @@ export function OrderInvoiceClient({
                 <div className="grid gap-3 sm:grid-cols-2">
                   {serviceInputEntries.map(([label]) => {
                     const isSensitive = isSensitiveServiceField(label, label);
-                    const isEmail =
-                      !isSensitive && isEmailServiceField(label, label);
                     return (
                       <div key={label} className="space-y-1">
                         <label
@@ -1024,25 +1021,43 @@ export function OrderInvoiceClient({
                         >
                           {label}
                         </label>
-                        <input
-                          id={`edit-svc-${label}`}
-                          type={
-                            isEmail ? "email" : isSensitive ? "password" : "text"
-                          }
-                          required
-                          maxLength={500}
-                          disabled={isSavingServiceInputs}
-                          value={draftServiceInputs[label] ?? ""}
-                          onChange={(e) => {
-                            const val = e.target.value;
-                            setDraftServiceInputs((prev) => ({
-                              ...prev,
-                              [label]: val,
-                            }));
-                            setServiceEditFeedback(null);
-                          }}
-                          className="w-full rounded-lg border border-slate-200 bg-[var(--bg-secondary)] px-3 py-2 text-xs text-slate-900 focus:border-cyan-400 focus:outline-none"
-                        />
+                        {isSensitive ? (
+                          <input
+                            id={`edit-svc-${label}`}
+                            type="password"
+                            required
+                            maxLength={500}
+                            disabled={isSavingServiceInputs}
+                            value={draftServiceInputs[label] ?? ""}
+                            onChange={(e) => {
+                              const val = e.target.value;
+                              setDraftServiceInputs((prev) => ({
+                                ...prev,
+                                [label]: val,
+                              }));
+                              setServiceEditFeedback(null);
+                            }}
+                            className="w-full rounded-lg border border-slate-200 bg-[var(--bg-secondary)] px-3 py-2 text-xs text-slate-900 focus:border-cyan-400 focus:outline-none"
+                          />
+                        ) : (
+                          <textarea
+                            id={`edit-svc-${label}`}
+                            rows={2}
+                            required
+                            maxLength={500}
+                            disabled={isSavingServiceInputs}
+                            value={draftServiceInputs[label] ?? ""}
+                            onChange={(e) => {
+                              const val = e.target.value;
+                              setDraftServiceInputs((prev) => ({
+                                ...prev,
+                                [label]: val,
+                              }));
+                              setServiceEditFeedback(null);
+                            }}
+                            className="w-full resize-y rounded-lg border border-slate-200 bg-[var(--bg-secondary)] px-3 py-2 text-xs leading-relaxed text-slate-900 focus:border-cyan-400 focus:outline-none"
+                          />
+                        )}
                       </div>
                     );
                   })}
@@ -1111,7 +1126,7 @@ export function OrderInvoiceClient({
                         <dt className="text-xs text-slate-500 print:text-slate-600">
                           {label}
                         </dt>
-                        <dd className="mt-0.5 break-all font-mono text-[13px] font-semibold text-slate-900 print:text-slate-950">
+                        <dd className="mt-0.5 whitespace-pre-wrap break-words font-mono text-[13px] font-semibold text-slate-900 print:text-slate-950">
                           {displayValue}
                         </dd>
                       </div>
@@ -1361,7 +1376,7 @@ export function OrderInvoiceClient({
                   </div>
 
                   {parsedDeliveryNote.text && (
-                    <p className="whitespace-pre-wrap break-words text-xs leading-relaxed text-emerald-50/90 print:text-slate-900">
+                    <p className="whitespace-pre-wrap break-words text-xs leading-relaxed text-emerald-900 dark:text-emerald-100 print:text-slate-900">
                       {parsedDeliveryNote.text}
                     </p>
                   )}

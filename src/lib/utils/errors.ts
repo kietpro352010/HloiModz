@@ -3,7 +3,7 @@ const RPC_ERROR_MESSAGES: Record<string, string> = {
   OUT_OF_STOCK: "Sản phẩm hiện đã hết hàng hoặc không đủ số lượng key.",
   ACCOUNT_BANNED: "Tài khoản của bạn đã bị khóa. Vui lòng liên hệ hỗ trợ.",
   PRODUCT_UNAVAILABLE: "Sản phẩm hiện không khả dụng hoặc đã ngừng bán.",
-  INVALID_QUANTITY: "Số lượng mua không hợp lệ (từ 1 đến 10 sản phẩm/lần).",
+  INVALID_QUANTITY: "Số lượng mua không hợp lệ (tối thiểu 1 và không vượt quá tồn kho sản phẩm).",
   INVALID_IDEMPOTENCY_KEY: "Mã giao dịch không hợp lệ. Vui lòng tải lại trang và thử lại.",
   ALREADY_REFUNDED: "Đơn hàng này đã được hoàn tiền trước đó.",
   EMPTY_REASON: "Vui lòng nhập lý do tối thiểu 5 ký tự.",

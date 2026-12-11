@@ -4,11 +4,9 @@ import { Check, ShoppingCart } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { TactileCopyIcon } from "@/components/motion/MotionPrimitives";
 import { dispatchToast } from "@/components/shared/ToastProvider";
-import {
-  PDP_MANUAL_NOTE_CHANGE_EVENT,
-  PDP_QUANTITY_CHANGE_EVENT,
-} from "@/components/store/PurchaseModal";
+import { PDP_QUANTITY_CHANGE_EVENT } from "@/components/store/PurchaseModal";
 import { addToCart, type AddToCartInput } from "@/lib/store/cart";
+import { MAX_PURCHASE_QUANTITY } from "@/lib/validation/order";
 
 export interface AddToCartButtonProps {
   item: Omit<AddToCartInput, "quantity">;
@@ -28,7 +26,6 @@ export function AddToCartButton({
   syncWithPdpQuantity = false,
 }: AddToCartButtonProps) {
   const [syncedQuantity, setSyncedQuantity] = useState<number | null>(null);
-  const [syncedCustomerNote, setSyncedCustomerNote] = useState<string>("");
   const [feedback, setFeedback] = useState<
     "idle" | "added" | "cart_full" | "out_of_stock" | "max_qty"
   >("idle");
@@ -58,24 +55,9 @@ export function AddToCartButton({
         setSyncedQuantity(custom.detail.quantity);
       }
     };
-    const handleManualNoteSync = (event: Event) => {
-      const custom = event as CustomEvent<{
-        productId?: string;
-        customerNote?: string;
-      }>;
-      if (custom.detail?.productId !== item.productId) return;
-      if (typeof custom.detail.customerNote === "string") {
-        setSyncedCustomerNote(custom.detail.customerNote.slice(0, 500));
-      }
-    };
     window.addEventListener(PDP_QUANTITY_CHANGE_EVENT, handleQtySync);
-    window.addEventListener(PDP_MANUAL_NOTE_CHANGE_EVENT, handleManualNoteSync);
     return () => {
       window.removeEventListener(PDP_QUANTITY_CHANGE_EVENT, handleQtySync);
-      window.removeEventListener(
-        PDP_MANUAL_NOTE_CHANGE_EVENT,
-        handleManualNoteSync
-      );
     };
   }, [syncWithPdpQuantity, item.productId]);
 
@@ -92,9 +74,6 @@ export function AddToCartButton({
     const res = addToCart({
       ...item,
       quantity: effectiveQuantity,
-      ...(syncWithPdpQuantity && syncedCustomerNote.trim().length > 0
-        ? { customerNote: syncedCustomerNote }
-        : {}),
     });
     const nextState = res.ok ? "added" : (res.reason ?? "cart_full");
     setFeedback(nextState);
@@ -116,7 +95,7 @@ export function AddToCartButton({
           nextState === "out_of_stock"
             ? "Đã đạt giới hạn tồn kho khả dụng"
             : nextState === "max_qty"
-              ? "Mỗi sản phẩm tối đa 10 đơn vị"
+              ? `Mỗi sản phẩm tối đa ${MAX_PURCHASE_QUANTITY.toLocaleString("vi-VN")} đơn vị`
               : "Giỏ hàng đã đầy (tối đa 10 mặt hàng)",
         description: item.name,
         tone: "error",
@@ -145,7 +124,7 @@ export function AddToCartButton({
             : feedback === "out_of_stock"
               ? "Đã đạt giới hạn key còn lại trong kho"
               : feedback === "max_qty"
-                ? "Mỗi sản phẩm tối đa 10 đơn vị"
+                ? `Mỗi sản phẩm tối đa ${MAX_PURCHASE_QUANTITY.toLocaleString("vi-VN")} đơn vị`
                 : feedback === "cart_full"
                   ? "Giỏ hàng đã đầy (tối đa 10 mặt hàng)"
                   : "Thêm vào giỏ hàng"
@@ -195,7 +174,7 @@ export function AddToCartButton({
       ) : feedback === "out_of_stock" ? (
         <span>Đã đạt giới hạn kho</span>
       ) : feedback === "max_qty" ? (
-        <span>Tối đa 10 đơn vị</span>
+        <span>Đã đạt giới hạn số lượng</span>
       ) : feedback === "cart_full" ? (
         <span>Giỏ đầy (tối đa 10 món)</span>
       ) : (

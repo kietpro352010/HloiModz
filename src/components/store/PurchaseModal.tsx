@@ -39,7 +39,6 @@ export interface PurchaseModalProps {
 
 export const PURCHASE_MODAL_OPEN_EVENT = "hloi:open-purchase-modal";
 export const PDP_QUANTITY_CHANGE_EVENT = "hloi:pdp-quantity-change";
-export const PDP_MANUAL_NOTE_CHANGE_EVENT = "hloi:pdp-manual-note-change";
 
 export const PURCHASE_DIALOG_PANEL_CLASS =
   "vault-card flex max-h-[calc(100dvh-1.5rem)] w-full max-w-md flex-col overflow-hidden rounded-2xl border border-[var(--border-specular,rgba(255,255,255,0.16))] bg-[var(--bg-secondary)] text-[var(--text-primary)] shadow-2xl outline-none sm:max-h-[90dvh]";
@@ -388,7 +387,6 @@ export function PurchaseModal(props: PurchaseModalProps) {
 
   const triggerRef = useRef<HTMLButtonElement | null>(null);
   const [selectedQuantity, setSelectedQuantity] = useState(1);
-  const [selectedCustomerNote, setSelectedCustomerNote] = useState("");
   const [shouldLoadDialog, setShouldLoadDialog] = useState(false);
   const [openState, setOpenState] = useState<{
     open: boolean;
@@ -467,26 +465,11 @@ export function PurchaseModal(props: PurchaseModalProps) {
         setSelectedQuantity(custom.detail.quantity);
       }
     };
-    const handleManualNoteChange = (event: Event) => {
-      const custom = event as CustomEvent<{
-        productId?: string;
-        customerNote?: string;
-      }>;
-      if (custom.detail?.productId !== productId) return;
-      if (typeof custom.detail.customerNote === "string") {
-        setSelectedCustomerNote(custom.detail.customerNote.slice(0, 500));
-      }
-    };
     window.addEventListener(PDP_QUANTITY_CHANGE_EVENT, handleQuantityChange);
-    window.addEventListener(PDP_MANUAL_NOTE_CHANGE_EVENT, handleManualNoteChange);
     return () => {
       window.removeEventListener(
         PDP_QUANTITY_CHANGE_EVENT,
         handleQuantityChange
-      );
-      window.removeEventListener(
-        PDP_MANUAL_NOTE_CHANGE_EVENT,
-        handleManualNoteChange
       );
     };
   }, [productId]);
@@ -548,7 +531,6 @@ export function PurchaseModal(props: PurchaseModalProps) {
           {...props}
           open={openState.open}
           initialQuantity={openState.initialQuantity}
-          initialCustomerNote={selectedCustomerNote}
           openSeq={openState.openSeq}
           onRequestClose={handleRequestClose}
         />

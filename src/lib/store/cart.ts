@@ -10,6 +10,7 @@ import {
   parseServiceFields,
   parseVolumeTiers,
 } from "@/lib/utils/credential-format";
+import { MAX_PURCHASE_QUANTITY } from "@/lib/validation/order";
 import { isSensitiveServiceField } from "@/lib/validation/service-inputs";
 
 export { isSensitiveServiceField };
@@ -54,12 +55,12 @@ export function getCartItemMaxQuantity(
     item.autoDeliveryKind !== "fixed" &&
     !item.allowPreorder
   ) {
-    return Math.min(MAX_CART_ITEMS, Math.max(0, item.availableKeys));
+    return Math.min(MAX_PURCHASE_QUANTITY, Math.max(0, item.availableKeys));
   }
   if (item.hasFiniteStock) {
-    return Math.min(MAX_CART_ITEMS, Math.max(0, item.availableKeys));
+    return Math.min(MAX_PURCHASE_QUANTITY, Math.max(0, item.availableKeys));
   }
-  return MAX_CART_ITEMS;
+  return MAX_PURCHASE_QUANTITY;
 }
 
 const STORAGE_KEY = "hloi_cart_v1";
@@ -138,7 +139,7 @@ function sanitizeCartItems(raw: unknown): CartItem[] {
 
     const quantityRaw = Number(obj.quantity);
     const quantity = Number.isInteger(quantityRaw)
-      ? Math.min(10, Math.max(1, quantityRaw))
+      ? Math.min(MAX_PURCHASE_QUANTITY, Math.max(1, quantityRaw))
       : 1;
     const unitPriceRaw = Number(obj.unitPrice);
     const unitPrice =
@@ -391,12 +392,12 @@ export function addToCart(input: AddToCartInput): AddToCartResult {
   if (existingIdx >= 0) {
     const existing = current[existingIdx];
     if (existing && existing.quantity >= maxAllowed) {
-      const stockLimited = maxAllowed < MAX_CART_ITEMS;
+      const stockLimited = maxAllowed < MAX_PURCHASE_QUANTITY;
       return {
         ok: false,
         error: stockLimited
-          ? `Chỉ còn tối đa ${maxAllowed} key khả dụng trong kho.`
-          : `Mỗi sản phẩm tối đa ${MAX_CART_ITEMS} đơn vị.`,
+          ? `Chỉ còn tối đa ${maxAllowed} sản phẩm khả dụng trong kho.`
+          : `Mỗi sản phẩm tối đa ${MAX_PURCHASE_QUANTITY.toLocaleString("vi-VN")} đơn vị.`,
         reason: stockLimited ? "out_of_stock" : "max_qty",
       };
     }

@@ -99,43 +99,59 @@ export function validateServiceFieldValue(
   }
 
   if (isEmailServiceField(field.id, field.label)) {
-    if (!EMAIL_STRICT_REGEX.test(trimmed)) {
-      return {
-        valid: false,
-        error: `${field.label} không đúng định dạng email (VD: tenban@gmail.com).`,
-      };
+    const emailLines = trimmed
+      .split(/\r?\n/)
+      .map((line) => line.trim())
+      .filter(Boolean);
+
+    let gmailWarning: string | undefined;
+    for (const line of emailLines) {
+      if (!EMAIL_STRICT_REGEX.test(line)) {
+        return {
+          valid: false,
+          error: `${field.label} không đúng định dạng email (VD: tenban@gmail.com).`,
+        };
+      }
+
+      const atIndex = line.lastIndexOf("@");
+      const localPart = line.slice(0, atIndex);
+      const domain = line.slice(atIndex + 1).toLowerCase();
+
+      if (DISPOSABLE_EMAIL_DOMAINS.has(domain)) {
+        return {
+          valid: false,
+          error:
+            "Không hỗ trợ email tạm thời/email rác. Vui lòng nhập email thật của bạn.",
+        };
+      }
+
+      if (GMAIL_TYPO_DOMAINS.has(domain)) {
+        const suggestedLine = `${localPart}@gmail.com`;
+        const suggested =
+          emailLines.length === 1
+            ? suggestedLine
+            : emailLines.map((l) => (l === line ? suggestedLine : l)).join("\n");
+        return {
+          valid: false,
+          error: `Có vẻ bạn gõ nhầm tên miền (${domain}). Ý bạn là ${suggestedLine}?`,
+          suggestedValue: suggested,
+        };
+      }
+
+      if (
+        isGmailSpecificField(field.id, field.label) &&
+        domain !== "gmail.com" &&
+        domain !== "googlemail.com"
+      ) {
+        gmailWarning =
+          "Sản phẩm yêu cầu Gmail (@gmail.com) — vui lòng kiểm tra lại nếu bạn cố ý dùng tên miền khác.";
+      }
     }
 
-    const atIndex = trimmed.lastIndexOf("@");
-    const localPart = trimmed.slice(0, atIndex);
-    const domain = trimmed.slice(atIndex + 1).toLowerCase();
-
-    if (DISPOSABLE_EMAIL_DOMAINS.has(domain)) {
-      return {
-        valid: false,
-        error:
-          "Không hỗ trợ email tạm thời/email rác. Vui lòng nhập email thật của bạn.",
-      };
-    }
-
-    if (GMAIL_TYPO_DOMAINS.has(domain)) {
-      const suggested = `${localPart}@gmail.com`;
-      return {
-        valid: false,
-        error: `Có vẻ bạn gõ nhầm tên miền (${domain}). Ý bạn là ${suggested}?`,
-        suggestedValue: suggested,
-      };
-    }
-
-    if (
-      isGmailSpecificField(field.id, field.label) &&
-      domain !== "gmail.com" &&
-      domain !== "googlemail.com"
-    ) {
+    if (gmailWarning) {
       return {
         valid: true,
-        warning:
-          "Sản phẩm yêu cầu Gmail (@gmail.com) — vui lòng kiểm tra lại nếu bạn cố ý dùng tên miền khác.",
+        warning: gmailWarning,
       };
     }
   }

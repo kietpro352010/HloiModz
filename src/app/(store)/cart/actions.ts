@@ -38,6 +38,7 @@ import { escapeIlikePattern } from "@/lib/utils/store-search";
 import {
   checkoutCartRpcResultSchema,
   checkoutCartSchema,
+  MAX_PURCHASE_QUANTITY,
   parseProductSnapshot,
   type CheckoutCartActionResult,
   type CheckoutCartActionSuccessData,
@@ -98,7 +99,7 @@ const previewCartCouponSchema = z.object({
     .array(
       z.object({
         productId: z.string().uuid(),
-        quantity: z.number().int().min(1).max(10),
+        quantity: z.number().int().min(1).max(MAX_PURCHASE_QUANTITY),
       })
     )
     .min(1, "Giỏ hàng trống.")

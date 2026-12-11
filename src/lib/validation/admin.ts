@@ -1,4 +1,5 @@
 import { isSafePublicMediaUrl } from "@/lib/utils/public-media-url";
+import { MAX_PURCHASE_QUANTITY } from "@/lib/validation/order";
 import { z } from "@/lib/validation/zod-config";
 import {
   STAFF_PERMISSION_KEYS,
@@ -143,7 +144,10 @@ export const volumeTierSchema = z.object({
     .number({ error: "Số lượng tối thiểu phải là số nguyên." })
     .int("Số lượng tối thiểu phải là số nguyên.")
     .min(2, "Mức giá sỉ áp dụng từ 2 sản phẩm trở lên.")
-    .max(10, "Mỗi đơn mua tối đa 10 sản phẩm."),
+    .max(
+      MAX_PURCHASE_QUANTITY,
+      `Mức số lượng giá sỉ tối đa ${MAX_PURCHASE_QUANTITY.toLocaleString("vi-VN")} sản phẩm.`
+    ),
   unit_price: z
     .number({ error: "Đơn giá sỉ phải là số nguyên VND." })
     .int("Đơn giá sỉ phải là số nguyên VND.")

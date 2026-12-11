@@ -3888,7 +3888,7 @@ export function ProductsAdminClient({
                         <input
                           type="number"
                           min={2}
-                          max={10}
+                          max={10000}
                           value={tier.min_qty}
                           onChange={(e) => {
                             const val = Number.parseInt(e.target.value, 10);

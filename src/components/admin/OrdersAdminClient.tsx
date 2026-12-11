@@ -1628,7 +1628,7 @@ export function OrdersAdminClient({
                         key={k}
                         className="flex items-center justify-between gap-2 rounded-lg border border-sky-200 bg-white px-2.5 py-1.5"
                       >
-                        <p className="min-w-0 flex-1 break-all font-mono text-sky-700">
+                        <p className="min-w-0 flex-1 whitespace-pre-wrap break-words font-mono text-sky-700">
                           <span className="text-slate-500">{k}:</span>{" "}
                           {isSensitive && !isRevealed ? "••••••••" : v}
                         </p>

@@ -117,7 +117,7 @@ export function parseVolumeTiers(raw: Json | unknown): VolumeTierConfig[] {
     if (
       !Number.isInteger(minQty) ||
       minQty < 2 ||
-      minQty > 10 ||
+      minQty > 10_000 ||
       !Number.isInteger(unitPrice) ||
       unitPrice < 0
     ) {

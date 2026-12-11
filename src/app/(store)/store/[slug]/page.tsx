@@ -38,6 +38,7 @@ import {
   parseProductSpecs,
   resolveConfiguredProductSpecs,
 } from "@/lib/utils/product-media";
+import { MAX_PURCHASE_QUANTITY } from "@/lib/validation/order";
 import { ProductGallery } from "@/components/store/ProductGallery";
 import {
   PurchaseModal,
@@ -326,11 +327,11 @@ async function ProductDetailContent({
   const maxPurchasableQty =
     isServiceMode || isManualMode || isFixedAuto
       ? finiteStock !== null
-        ? Math.max(0, Math.min(finiteStock, 10))
-        : 10
+        ? Math.max(0, Math.min(finiteStock, MAX_PURCHASE_QUANTITY))
+        : MAX_PURCHASE_QUANTITY
       : allowPreorder
-        ? 10
-        : Math.max(0, Math.min(product.available_keys, 10));
+        ? MAX_PURCHASE_QUANTITY
+        : Math.max(0, Math.min(product.available_keys, MAX_PURCHASE_QUANTITY));
   const publicDownloadUrl = product.public_download_url;
   const isExternalPublicDownload = Boolean(
     publicDownloadUrl &&
