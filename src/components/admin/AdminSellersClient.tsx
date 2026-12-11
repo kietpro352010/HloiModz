@@ -180,8 +180,8 @@ export function AdminSellersClient({
                   <span
                     className={`rounded-full border px-2 py-0.5 text-[10px] font-medium ${
                       s.isBanned
-                        ? "border-rose-500/35 bg-rose-500/15 text-rose-200"
-                        : "border-emerald-500/35 bg-emerald-500/15 text-emerald-200"
+                        ? "border-rose-500/35 bg-rose-500/15 text-rose-700 dark:text-rose-300"
+                        : "border-emerald-500/35 bg-emerald-500/15 text-emerald-700 dark:text-emerald-300"
                     }`}
                   >
                     {s.isBanned ? "Đang khóa" : "Hoạt động"}

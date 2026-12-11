@@ -1199,7 +1199,7 @@ export default function CommandPaletteDialog({
                             <span
                               className={`shrink-0 font-mono text-xs font-bold tabular-nums ${
                                 isFree
-                                  ? "text-emerald-300"
+                                  ? "text-emerald-700 dark:text-emerald-300"
                                   : "text-[var(--accent-primary)]"
                               }`}
                             >
@@ -1268,7 +1268,7 @@ export default function CommandPaletteDialog({
                           <span
                             className={`shrink-0 font-mono text-xs font-bold tabular-nums ${
                               isFree
-                                ? "text-emerald-300"
+                                ? "text-emerald-700 dark:text-emerald-300"
                                 : "text-[var(--accent-text)]"
                             }`}
                           >
@@ -1332,7 +1332,7 @@ export default function CommandPaletteDialog({
                         </div>
                         <span
                           className={`shrink-0 font-mono text-xs font-bold tabular-nums ${
-                            isFree ? "text-emerald-300" : "text-slate-800"
+                            isFree ? "text-emerald-700 dark:text-emerald-300" : "text-slate-800"
                           }`}
                         >
                           {isFree

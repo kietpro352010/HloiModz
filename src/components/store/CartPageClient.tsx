@@ -1557,8 +1557,8 @@ export function CartPageClient({
                       id={couponMsgId}
                       className={`pt-1 text-[11px] ${
                         couponMsg.type === "success"
-                          ? "text-emerald-300"
-                          : "text-rose-300"
+                          ? "text-emerald-700 dark:text-emerald-300"
+                          : "text-rose-700 dark:text-rose-300"
                       }`}
                     >
                       {couponMsg.text}
@@ -1614,7 +1614,7 @@ export function CartPageClient({
                       className={`font-mono font-semibold tabular-nums ${
                         insufficientBalance
                           ? "text-rose-400"
-                          : "text-emerald-300"
+                          : "text-emerald-700 dark:text-emerald-300"
                       }`}
                     >
                       {liveBalance.toLocaleString("vi-VN")} ₫
@@ -1743,9 +1743,9 @@ export function CartPageClient({
                 <label
                   className={`flex cursor-pointer items-start gap-2.5 rounded-xl border p-3 text-xs leading-relaxed transition ${
                     showValidationErrors && !serviceConfirmChecked
-                      ? "border-rose-500/70 bg-rose-500/10 text-rose-100"
+                      ? "border-rose-500/70 bg-rose-500/10 text-rose-700 dark:text-rose-300"
                       : serviceConfirmChecked
-                        ? "border-emerald-500/40 bg-emerald-500/10 text-emerald-100"
+                        ? "border-emerald-500/40 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300"
                         : "border-slate-200 bg-[var(--bg-primary)] text-slate-800"
                   }`}
                 >

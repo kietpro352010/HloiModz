@@ -584,9 +584,9 @@ async function SellerDashboardContent({
                       <span
                         className={`shrink-0 font-mono text-[11px] tabular-nums ${
                           stockStatus.health === "out_of_stock"
-                            ? "text-rose-300"
+                            ? "text-rose-700 dark:text-rose-300"
                             : stockStatus.health === "low_stock"
-                              ? "text-amber-300"
+                              ? "text-amber-800 dark:text-amber-300"
                               : "text-slate-600"
                         }`}
                       >
@@ -725,8 +725,8 @@ async function SellerDashboardContent({
                               <span
                                 className={`rounded-full border px-1.5 py-0.5 text-[10px] ${
                                   stockStatus.health === "out_of_stock"
-                                    ? "border-rose-500/35 bg-rose-500/15 text-rose-200"
-                                    : "border-amber-500/35 bg-amber-500/15 text-amber-200"
+                                    ? "border-rose-500/35 bg-rose-500/15 text-rose-700 dark:text-rose-300"
+                                    : "border-amber-500/35 bg-amber-500/15 text-amber-800 dark:text-amber-300"
                                 }`}
                               >
                                 {stockStatus.label}
@@ -906,8 +906,8 @@ async function SellerDashboardContent({
                       <span
                         className={`rounded-full border px-2 py-0.5 text-[10px] font-medium ${
                           ord.status === "in_progress"
-                            ? "border-cyan-500/35 bg-cyan-500/15 text-cyan-200"
-                            : "border-amber-500/35 bg-amber-500/15 text-amber-200"
+                            ? "border-cyan-500/35 bg-cyan-500/15 text-sky-700 dark:text-sky-300"
+                            : "border-amber-500/35 bg-amber-500/15 text-amber-800 dark:text-amber-300"
                         }`}
                       >
                         {ord.status === "in_progress"
@@ -1226,7 +1226,7 @@ async function SellerDashboardContent({
           </div>
           <p
             className={`mt-2 font-mono text-xl font-bold tabular-nums ${
-              pendingSettlementTotal > 0 ? "text-amber-300" : "text-slate-900"
+              pendingSettlementTotal > 0 ? "text-amber-800 dark:text-amber-300" : "text-slate-900"
             }`}
           >
             <AnimatedMetricValue value={pendingSettlementTotal} suffix={"\u00A0₫"} />
@@ -1245,7 +1245,7 @@ async function SellerDashboardContent({
           </div>
           <p
             className={`mt-2 font-mono text-xl font-bold tabular-nums ${
-              pendingManualCount > 0 ? "text-amber-300" : "text-slate-900"
+              pendingManualCount > 0 ? "text-amber-800 dark:text-amber-300" : "text-slate-900"
             }`}
           >
             <AnimatedMetricValue value={pendingManualCount} />{" "}

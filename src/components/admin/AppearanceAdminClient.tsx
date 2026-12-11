@@ -226,7 +226,7 @@ export function AppearanceAdminClient({
   const initialSnapshotJson = useMemo(
     () =>
       JSON.stringify({
-        theme: initialSettings.theme,
+        theme,
         announcement: initialSettings.announcement,
         global_announcement: initialSettings.global_announcement,
         hero: initialSettings.hero,
@@ -237,7 +237,7 @@ export function AppearanceAdminClient({
         faq_items: initialSettings.faq_items,
         music_widget_enabled: Boolean(initialSettings.music_widget_enabled),
       }),
-    [initialSettings]
+    [initialSettings, theme]
   );
   const [savedSnapshotJson, setSavedSnapshotJson] = useState(initialSnapshotJson);
   const [prevInitialSnapshotJson, setPrevInitialSnapshotJson] =
@@ -534,7 +534,7 @@ export function AppearanceAdminClient({
             <div className="space-y-3 text-xs">
               <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-blue-200 bg-blue-50/70 px-3.5 py-2.5 text-slate-700">
                 <span>
-                  Bảng màu toàn hệ thống được <strong>cố định theo phong cách Trắng &amp; Xanh Biển</strong> để giữ giao diện sạch, sáng và đồng nhất trên mọi trang.
+                  Bảng màu toàn hệ thống được <strong>cố định theo phong cách Trắng – Xanh Biển (viền đậm rõ nét)</strong> kèm chế độ <strong>Tối Navy – Xanh Biển</strong> chuyển đổi 1 chạm trên thanh đầu trang.
                 </span>
                 <span className="shrink-0 rounded-full border border-blue-200 bg-white px-2.5 py-0.5 font-mono text-[11px] font-semibold text-[#1447E6]">
                   {THEME_PRESETS[0]?.name}
@@ -589,7 +589,7 @@ export function AppearanceAdminClient({
                       ),
                       borderColor: `${safePreviewHex(
                         theme.accent_primary,
-                        "#8B5CF6"
+                        "#1447E6"
                       )}55`,
                     }}
                     className="flex flex-wrap items-center gap-2 rounded-xl border px-3 py-1.5 text-[11px]"
@@ -598,10 +598,10 @@ export function AppearanceAdminClient({
                       style={{
                         backgroundColor: safePreviewHex(
                           theme.accent_primary,
-                          "#8B5CF6"
+                          "#1447E6"
                         ),
                       }}
-                      className="rounded-md px-2 py-0.5 font-bold text-slate-900"
+                      className="rounded-md px-2 py-0.5 font-bold text-white"
                     >
                       {announcement.badge || "THÔNG BÁO"}
                     </span>
@@ -615,7 +615,7 @@ export function AppearanceAdminClient({
                   style={{
                     backgroundColor: safePreviewHex(
                       theme.bg_secondary,
-                      "#121217"
+                      "#FFFFFF"
                     ),
                   }}
                   className="flex flex-wrap items-center justify-between gap-4 rounded-xl border border-slate-200 p-4"
@@ -626,15 +626,15 @@ export function AppearanceAdminClient({
                         style={{
                           backgroundColor: `${safePreviewHex(
                             theme.accent_secondary,
-                            "#3B82F6"
+                            "#0284C7"
                           )}28`,
                           color: safePreviewHex(
                             theme.accent_secondary,
-                            "#3B82F6"
+                            "#0284C7"
                           ),
                           borderColor: `${safePreviewHex(
                             theme.accent_secondary,
-                            "#3B82F6"
+                            "#0284C7"
                           )}66`,
                         }}
                         className="rounded-full border px-2 py-0.5 text-[10px] font-semibold"
@@ -642,12 +642,12 @@ export function AppearanceAdminClient({
                         Còn 12 sản phẩm
                       </span>
                       <span className="text-sm font-bold">
-                        HLoi Mod Pro — 30 Ngày
+                        KetStore Pro — 30 Ngày
                       </span>
                     </div>
                     <p
                       style={{
-                        color: safePreviewHex(theme.accent_primary, "#8B5CF6"),
+                        color: safePreviewHex(theme.accent_primary, "#1447E6"),
                       }}
                       className="font-mono text-base font-bold"
                     >
@@ -660,10 +660,10 @@ export function AppearanceAdminClient({
                     style={{
                       backgroundImage: `linear-gradient(to right, ${safePreviewHex(
                         theme.accent_primary,
-                        "#8B5CF6"
-                      )}, ${safePreviewHex(theme.accent_secondary, "#3B82F6")})`,
+                        "#1447E6"
+                      )}, ${safePreviewHex(theme.accent_secondary, "#0284C7")})`,
                     }}
-                    className="rounded-xl px-4 py-2 text-xs font-semibold text-slate-900 shadow-sm"
+                    className="rounded-xl px-4 py-2 text-xs font-semibold text-white shadow-sm"
                   >
                     Mua ngay bằng ví
                   </button>
@@ -946,7 +946,7 @@ export function AppearanceAdminClient({
                   ? "border-amber-500/35 bg-amber-500/10 text-amber-800"
                   : globalAnnouncement.level === "promo"
                     ? "border-blue-300 bg-blue-50 text-[#1447E6]"
-                    : "border-blue-500/35 bg-blue-500/10 text-blue-100"
+                    : "border-blue-500/35 bg-blue-500/10 text-blue-700 dark:text-blue-300"
               }`}
             >
               <div className="flex items-start gap-2.5">
@@ -955,7 +955,7 @@ export function AppearanceAdminClient({
                 ) : globalAnnouncement.level === "promo" ? (
                   <Sparkles className="mt-0.5 h-4 w-4 shrink-0 text-[#1447E6]" />
                 ) : (
-                  <Info className="mt-0.5 h-4 w-4 shrink-0 text-blue-300" />
+                  <Info className="mt-0.5 h-4 w-4 shrink-0 text-blue-700 dark:text-blue-300" />
                 )}
                 <div className="min-w-0 flex-1 space-y-1">
                   <div className="flex flex-wrap items-center justify-between gap-2">
@@ -1101,7 +1101,7 @@ export function AppearanceAdminClient({
                     onClick={() =>
                       setHero((prev) => ({ ...prev, banner_image_url: null }))
                     }
-                    className="inline-flex items-center gap-1 rounded-lg border border-red-500/30 bg-red-500/10 px-2.5 py-1 text-[11px] text-red-200 hover:bg-red-500/20"
+                    className="inline-flex items-center gap-1 rounded-lg border border-red-500/30 bg-red-500/10 px-2.5 py-1 text-[11px] text-red-700 dark:text-red-300 hover:bg-red-500/20"
                   >
                     <Trash2 className="h-3 w-3" />
                     <span>Xóa ảnh banner</span>
@@ -1336,7 +1336,7 @@ export function AppearanceAdminClient({
                             ),
                           }))
                         }
-                        className="rounded-xl border border-red-500/30 bg-red-500/10 p-1.5 text-red-300 hover:bg-red-500/20"
+                        className="rounded-xl border border-red-500/30 bg-red-500/10 p-1.5 text-red-700 dark:text-red-300 hover:bg-red-500/20"
                         aria-label={`Xóa chip nổi bật ${idx + 1}`}
                       >
                         <Trash2 className="h-3.5 w-3.5" />
@@ -1414,7 +1414,7 @@ export function AppearanceAdminClient({
                       leon: { ...prev.leon, enabled: false },
                     }))
                   }
-                  className="rounded-lg border border-red-500/30 bg-red-500/10 px-2.5 py-1 text-[11px] text-red-200 hover:bg-red-500/20"
+                  className="rounded-lg border border-red-500/30 bg-red-500/10 px-2.5 py-1 text-[11px] text-red-700 dark:text-red-300 hover:bg-red-500/20"
                 >
                   Tắt hết (0/3)
                 </button>
@@ -1548,7 +1548,7 @@ export function AppearanceAdminClient({
                               },
                             }))
                           }
-                          className="inline-flex items-center gap-1 rounded-lg border border-red-500/30 bg-red-500/10 px-2 py-1 text-[11px] text-red-200 hover:bg-red-500/20"
+                          className="inline-flex items-center gap-1 rounded-lg border border-red-500/30 bg-red-500/10 px-2 py-1 text-[11px] text-red-700 dark:text-red-300 hover:bg-red-500/20"
                         >
                           <Trash2 className="h-3 w-3" />
                           <span>Xóa trống</span>
@@ -2246,7 +2246,7 @@ export function AppearanceAdminClient({
                               prev.filter((_, i) => i !== idx)
                             )
                           }
-                          className="inline-flex items-center gap-1 rounded-lg border border-red-500/30 bg-red-500/10 px-2 py-1 text-[11px] text-red-300 hover:bg-red-500/20"
+                          className="inline-flex items-center gap-1 rounded-lg border border-red-500/30 bg-red-500/10 px-2 py-1 text-[11px] text-red-700 dark:text-red-300 hover:bg-red-500/20"
                         >
                           <Trash2 className="h-3 w-3" />
                           <span>Xóa</span>
@@ -2417,7 +2417,7 @@ export function AppearanceAdminClient({
                             ),
                           }))
                         }
-                        className="inline-flex items-center justify-center rounded-xl border border-red-500/30 bg-red-500/10 p-2 text-red-300 hover:bg-red-500/20"
+                        className="inline-flex items-center justify-center rounded-xl border border-red-500/30 bg-red-500/10 p-2 text-red-700 dark:text-red-300 hover:bg-red-500/20"
                         aria-label={`Xóa liên kết menu ${idx + 1}`}
                       >
                         <Trash2 className="h-4 w-4" />
@@ -2478,7 +2478,7 @@ export function AppearanceAdminClient({
                             ),
                           }))
                         }
-                        className="inline-flex items-center gap-1 rounded-lg border border-red-500/30 bg-red-500/10 px-2 py-0.5 text-[11px] text-red-300 hover:bg-red-500/20 disabled:opacity-40"
+                        className="inline-flex items-center gap-1 rounded-lg border border-red-500/30 bg-red-500/10 px-2 py-0.5 text-[11px] text-red-700 dark:text-red-300 hover:bg-red-500/20 disabled:opacity-40"
                       >
                         <Trash2 className="h-3 w-3" />
                         <span>Xóa</span>
@@ -2719,7 +2719,7 @@ export function AppearanceAdminClient({
                               ),
                           }))
                         }
-                        className="inline-flex items-center gap-1 rounded-lg border border-red-500/30 bg-red-500/10 px-2 py-0.5 text-[11px] text-red-300 hover:bg-red-500/20 disabled:opacity-40"
+                        className="inline-flex items-center gap-1 rounded-lg border border-red-500/30 bg-red-500/10 px-2 py-0.5 text-[11px] text-red-700 dark:text-red-300 hover:bg-red-500/20 disabled:opacity-40"
                       >
                         <Trash2 className="h-3 w-3" />
                         <span>Xóa</span>
@@ -3367,7 +3367,7 @@ export function AppearanceAdminClient({
                       disabled={isPending}
                       onClick={() => setDeleteTrackTarget(track)}
                       aria-label={`Xóa bài hát ${track.title}`}
-                      className="inline-flex items-center rounded-lg border border-red-500/30 bg-red-500/10 px-2.5 py-1.5 text-red-300 hover:bg-red-500/20"
+                      className="inline-flex items-center rounded-lg border border-red-500/30 bg-red-500/10 px-2.5 py-1.5 text-red-700 dark:text-red-300 hover:bg-red-500/20"
                     >
                       <Trash2 className="h-3.5 w-3.5" />
                     </button>

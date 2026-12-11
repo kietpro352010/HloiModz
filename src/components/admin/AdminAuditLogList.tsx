@@ -345,7 +345,7 @@ export function AdminAuditLogList({ auditLogs }: AdminAuditLogListProps) {
                                         className={`inline-block rounded px-1.5 py-0.5 ${
                                           c.kind === "info"
                                             ? "bg-slate-100/80 text-slate-800"
-                                            : "bg-emerald-500/15 font-medium text-emerald-200"
+                                            : "bg-emerald-500/15 font-medium text-emerald-700 dark:text-emerald-300"
                                         }`}
                                       >
                                         {c.after}

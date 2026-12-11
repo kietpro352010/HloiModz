@@ -1178,19 +1178,24 @@ export async function importProductKeysAction(
         };
       }
 
-      const { data: existingKeyRows, error: existingErr } = await adminClient
-        .from("product_keys")
-        .select("key_value")
-        .eq("product_id", parsed.data.productId)
-        .in("key_value", batch.validUniqueKeys);
+      const existingSet = new Set<string>();
+      const LOOKUP_CHUNK_SIZE = 200;
+      for (let i = 0; i < batch.validUniqueKeys.length; i += LOOKUP_CHUNK_SIZE) {
+        const chunk = batch.validUniqueKeys.slice(i, i + LOOKUP_CHUNK_SIZE);
+        const { data: existingKeyRows, error: existingErr } = await adminClient
+          .from("product_keys")
+          .select("key_value")
+          .eq("product_id", parsed.data.productId)
+          .in("key_value", chunk);
 
-      if (existingErr) {
-        return { ok: false, message: "Không thể kiểm tra danh sách kho hiện có." };
+        if (existingErr) {
+          return { ok: false, message: "Không thể kiểm tra danh sách kho hiện có." };
+        }
+        for (const row of existingKeyRows ?? []) {
+          existingSet.add(row.key_value);
+        }
       }
 
-      const existingSet = new Set(
-        (existingKeyRows ?? []).map((row) => row.key_value)
-      );
       const toInsert = batch.validUniqueKeys.filter((k) => !existingSet.has(k));
       let inserted = 0;
 
@@ -1216,14 +1221,22 @@ export async function importProductKeysAction(
           created_at: new Date(baseMs + idx).toISOString(),
         }));
 
-        const { error: insertKeysErr } = await adminClient
-          .from("product_keys")
-          .insert(rowsToInsert);
+        const INSERT_CHUNK_SIZE = 500;
+        for (let i = 0; i < rowsToInsert.length; i += INSERT_CHUNK_SIZE) {
+          const chunk = rowsToInsert.slice(i, i + INSERT_CHUNK_SIZE);
+          const { data: insertedRows, error: insertKeysErr } = await adminClient
+            .from("product_keys")
+            .upsert(chunk, {
+              onConflict: "product_id,key_value",
+              ignoreDuplicates: true,
+            })
+            .select("id");
 
-        if (insertKeysErr) {
-          return { ok: false, message: mapRpcErrorToVietnamese(insertKeysErr) };
+          if (insertKeysErr) {
+            return { ok: false, message: mapRpcErrorToVietnamese(insertKeysErr) };
+          }
+          inserted += insertedRows?.length ?? 0;
         }
-        inserted = toInsert.length;
       }
 
       const skipped = Math.max(0, submitted - inserted);
@@ -1362,14 +1375,21 @@ export async function deleteAvailableKeyAction(
       };
     }
 
-    const { error } = await db
+    const { data: deletedRows, error } = await db
       .from("product_keys")
       .delete()
       .eq("id", validId.data)
-      .eq("status", "available");
+      .eq("status", "available")
+      .select("id");
 
     if (error) {
-      return { ok: false, message: "Không thể xóa license key." };
+      return { ok: false, message: "Không thể xóa mục kho này." };
+    }
+    if (!deletedRows || deletedRows.length !== 1) {
+      return {
+        ok: false,
+        message: "Mục kho vừa được bán hoặc xóa trước đó.",
+      };
     }
 
     await writeAdminAuditLog(db, {
@@ -1986,6 +2006,7 @@ export async function reviewSellerProductApprovalAction(input: {
 
     const nextSpecs: Record<string, unknown> = {
       ...oldSpecs,
+      admin_hidden: isApprove ? false : oldSpecs.admin_hidden,
       seller_approval_status: isApprove ? "approved" : "rejected",
       seller_submitted_at: oldApproval.submittedAt ?? oldRow.created_at,
       seller_reviewed_at: nowIso,

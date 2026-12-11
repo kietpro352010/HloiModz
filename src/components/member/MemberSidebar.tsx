@@ -37,7 +37,7 @@ const ROLE_LABELS: Record<UserRole, string> = {
 
 const MEMBER_NAV_ITEMS = [
   { href: "/account", label: "Tài khoản", icon: UserCheck, exact: true },
-  { href: "/orders", label: "Đơn hàng & Key đã mua", icon: ShoppingBag, exact: false },
+  { href: "/orders", label: "Đơn hàng & Sản phẩm đã mua", icon: ShoppingBag, exact: false },
   { href: "/deposit", label: "Ví & Nạp tiền", icon: Wallet, exact: false },
   { href: "/tickets", label: "Chat hỗ trợ", icon: LifeBuoy, exact: false },
 ] as const;

@@ -25,13 +25,13 @@ export default function GlobalError({
 
   return (
     <html lang="vi">
-      <body className="flex min-h-dvh items-center justify-center bg-[var(--bg-primary,#09090B)] px-6 py-16 text-[var(--text-primary,#FAFAFA)] antialiased">
+      <body className="flex min-h-dvh items-center justify-center bg-[var(--bg-primary,#EAEFF5)] px-6 py-16 text-[var(--text-primary,#09090B)] antialiased">
         <main
           id="main-content"
           tabIndex={-1}
-          className="w-full max-w-md space-y-4 rounded-2xl border border-rose-200 bg-[var(--bg-secondary,#121217)] p-8 text-center outline-none"
+          className="vault-card w-full max-w-md space-y-4 rounded-2xl border border-rose-200 bg-[var(--bg-secondary,#FFFFFF)] p-8 text-center outline-none"
         >
-          <h1 className="text-xl font-bold text-[var(--text-primary,#FAFAFA)]">
+          <h1 className="text-xl font-bold text-[var(--text-primary,#09090B)]">
             {isSkew
               ? "Phiên bản web vừa được cập nhật"
               : "Hệ thống gặp sự cố nghiêm trọng"}

@@ -1242,8 +1242,8 @@ async function AdminDashboardContent({
                     <span
                       className={`shrink-0 rounded-full border px-2 py-0.5 text-[10px] font-medium ${
                         item.health === "out_of_stock"
-                          ? "border-rose-500/35 bg-rose-500/15 text-rose-200"
-                          : "border-amber-500/35 bg-amber-500/15 text-amber-200"
+                          ? "border-rose-500/35 bg-rose-500/15 text-rose-700 dark:text-rose-300"
+                          : "border-amber-500/35 bg-amber-500/15 text-amber-800 dark:text-amber-300"
                       }`}
                     >
                       {item.health === "out_of_stock" ? "Hết hàng" : "Sắp hết"}
@@ -1333,8 +1333,8 @@ async function AdminDashboardContent({
                         <span
                           className={`inline-flex rounded-full border px-2 py-0.5 text-[10px] font-medium ${
                             item.health === "out_of_stock"
-                              ? "border-rose-500/35 bg-rose-500/15 text-rose-200"
-                              : "border-amber-500/35 bg-amber-500/15 text-amber-200"
+                              ? "border-rose-500/35 bg-rose-500/15 text-rose-700 dark:text-rose-300"
+                              : "border-amber-500/35 bg-amber-500/15 text-amber-800 dark:text-amber-300"
                           }`}
                         >
                           {item.health === "out_of_stock" ? "Hết hàng" : "Sắp hết"}
@@ -1479,7 +1479,7 @@ async function AdminDashboardContent({
                     </p>
                     <p
                       className={`font-mono font-semibold tabular-nums ${
-                        row.profit >= 0 ? "text-emerald-300" : "text-rose-300"
+                        row.profit >= 0 ? "text-emerald-700 dark:text-emerald-300" : "text-rose-700 dark:text-rose-300"
                       }`}
                     >
                       {row.profit.toLocaleString("vi-VN")} ₫
@@ -1491,9 +1491,9 @@ async function AdminDashboardContent({
                   <span
                     className={`font-mono tabular-nums ${
                       row.stockHealth === "out_of_stock"
-                        ? "text-rose-300"
+                        ? "text-rose-700 dark:text-rose-300"
                         : row.stockHealth === "low_stock"
-                          ? "text-amber-300"
+                          ? "text-amber-800 dark:text-amber-300"
                           : "text-slate-600"
                     }`}
                   >
@@ -1578,7 +1578,7 @@ async function AdminDashboardContent({
                     </td>
                     <td
                       className={`py-2.5 pr-4 font-mono font-semibold tabular-nums ${
-                        row.profit >= 0 ? "text-emerald-300" : "text-rose-300"
+                        row.profit >= 0 ? "text-emerald-700 dark:text-emerald-300" : "text-rose-700 dark:text-rose-300"
                       }`}
                     >
                       {row.profit.toLocaleString("vi-VN")} ₫
@@ -1769,7 +1769,7 @@ async function AdminDashboardContent({
               </p>
               <p
                 className={`mt-1 text-[11px] tabular-nums ${
-                  pendingWalletQueue > 0 ? "text-amber-300" : "text-zinc-400"
+                  pendingWalletQueue > 0 ? "text-amber-800 dark:text-amber-300" : "text-zinc-400"
                 }`}
               >
                 {pendingWalletQueue > 0
@@ -1803,7 +1803,7 @@ async function AdminDashboardContent({
               </p>
               <p
                 className={`mt-1 text-[11px] tabular-nums ${
-                  pendingWalletQueue > 0 ? "text-amber-300" : "text-zinc-400"
+                  pendingWalletQueue > 0 ? "text-amber-800 dark:text-amber-300" : "text-zinc-400"
                 }`}
               >
                 Nạp: {pendingDepositsCount} · Rút: {pendingWithdrawalsCount}

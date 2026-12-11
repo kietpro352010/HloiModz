@@ -412,7 +412,7 @@ export function MemberTicketsClient({
                         onClick={() => handleAppendSymptomChip(chip)}
                         className={`min-h-10 rounded-lg border px-2.5 py-1 text-[11px] font-medium transition sm:min-h-8 ${
                           selected
-                            ? "border-amber-400/50 bg-amber-500/20 text-amber-100"
+                            ? "border-amber-400/50 bg-amber-500/20 text-amber-800 dark:text-amber-300"
                             : "vault-surface border-slate-200 bg-[var(--bg-primary)] text-slate-600 hover:border-amber-400/40 hover:text-slate-900"
                         }`}
                       >

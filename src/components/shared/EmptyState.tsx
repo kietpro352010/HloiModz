@@ -26,7 +26,7 @@ export function EmptyState({
   const HeadingTag = headingTag;
 
   return (
-    <div className="flex flex-col items-center justify-center rounded-2xl border border-slate-200 bg-[var(--bg-secondary)] px-6 py-12 text-center">
+    <div className="vault-card flex flex-col items-center justify-center rounded-2xl border border-slate-200 bg-[var(--bg-secondary)] px-6 py-12 text-center">
       <div className="mb-4 flex h-12 w-12 items-center justify-center rounded-2xl border border-slate-200 bg-[var(--bg-primary)]">
         <Icon className="h-6 w-6 text-[var(--accent-text)]" aria-hidden="true" />
       </div>

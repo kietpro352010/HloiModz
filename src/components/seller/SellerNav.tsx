@@ -20,6 +20,7 @@ import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useRef, useState, useTransition } from "react";
 import { logoutAction } from "@/app/(auth)/actions";
+import { ThemeToggleButton } from "@/components/shared/ThemeToggleButton";
 import { cn } from "@/lib/utils/cn";
 
 const UUID_REGEX =
@@ -274,6 +275,8 @@ export function SellerNav({
           <ArrowUpRight className="h-3.5 w-3.5 text-zinc-500" aria-hidden="true" />
         </Link>
       )}
+
+      <ThemeToggleButton showLabel className="h-9 w-full rounded-lg" />
 
       <div className="grid grid-cols-2 gap-1.5">
         <Link

@@ -541,8 +541,8 @@ export function OrderInlineDeliveryPanel({
                           <span
                             className={`inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-[10px] font-semibold ${
                               isHwidBound
-                                ? "border-cyan-500/35 bg-cyan-500/12 text-cyan-200"
-                                : "border-emerald-500/35 bg-emerald-500/12 text-emerald-200"
+                                ? "border-cyan-500/35 bg-cyan-500/12 text-sky-700 dark:text-sky-300"
+                                : "border-emerald-500/35 bg-emerald-500/12 text-emerald-700 dark:text-emerald-300"
                             }`}
                           >
                             {isHwidBound
@@ -638,7 +638,7 @@ export function OrderInlineDeliveryPanel({
                     <p
                       role={hwidFeedback.ok ? "status" : "alert"}
                       className={`text-[11px] font-medium ${
-                        hwidFeedback.ok ? "text-emerald-300" : "text-rose-300"
+                        hwidFeedback.ok ? "text-emerald-700 dark:text-emerald-300" : "text-rose-700 dark:text-rose-300"
                       }`}
                     >
                       {hwidFeedback.message}
@@ -663,8 +663,8 @@ export function OrderInlineDeliveryPanel({
                         <span
                           className={`inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-[10px] font-semibold ${
                             isHwidBound
-                              ? "border-cyan-500/35 bg-cyan-500/12 text-cyan-200"
-                              : "border-emerald-500/35 bg-emerald-500/12 text-emerald-200"
+                              ? "border-cyan-500/35 bg-cyan-500/12 text-sky-700 dark:text-sky-300"
+                              : "border-emerald-500/35 bg-emerald-500/12 text-emerald-700 dark:text-emerald-300"
                           }`}
                         >
                           {isHwidBound
@@ -830,7 +830,7 @@ export function OrderInlineDeliveryPanel({
                   <p
                     role={hwidFeedback.ok ? "status" : "alert"}
                     className={`text-[11px] font-medium ${
-                      hwidFeedback.ok ? "text-emerald-300" : "text-rose-300"
+                      hwidFeedback.ok ? "text-emerald-700 dark:text-emerald-300" : "text-rose-700 dark:text-rose-300"
                     }`}
                   >
                     {hwidFeedback.message}
@@ -864,7 +864,7 @@ export function OrderInlineDeliveryPanel({
                     onClick={() =>
                       void handleCopy(parsedNote.text, `note-${entry.orderCode}`)
                     }
-                    className="inline-flex min-h-8 items-center gap-1 rounded border border-emerald-200 bg-black/25 px-2.5 py-1 text-[11px] text-emerald-700 hover:bg-slate-900/45"
+                    className="inline-flex min-h-8 items-center gap-1 rounded border border-emerald-600/30 bg-white px-2.5 py-1 text-[11px] font-medium text-emerald-700 hover:bg-emerald-50 dark:border-emerald-500/35 dark:bg-emerald-500/15 dark:text-emerald-300 dark:hover:bg-emerald-500/25"
                   >
                     <Copy className="h-3 w-3" aria-hidden="true" />
                     <span>

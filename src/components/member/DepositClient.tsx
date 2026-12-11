@@ -1128,10 +1128,10 @@ export function DepositClient({
                   role={statusNotice.type === "error" ? "alert" : "status"}
                   className={`mt-4 flex items-start gap-2.5 rounded-xl border p-3 text-sm ${
                     statusNotice.type === "success"
-                      ? "border-emerald-500/30 bg-emerald-500/10 text-emerald-200"
+                      ? "border-emerald-500/30 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300"
                       : statusNotice.type === "error"
-                        ? "border-red-500/30 bg-red-500/10 text-red-200"
-                        : "border-blue-500/30 bg-blue-500/10 text-blue-200"
+                        ? "border-red-500/30 bg-red-500/10 text-red-700 dark:text-red-300"
+                        : "border-blue-500/30 bg-blue-500/10 text-blue-700 dark:text-blue-300"
                   }`}
                 >
                   {statusNotice.type === "success" ? (
@@ -2068,7 +2068,7 @@ export function DepositClient({
                         className={`rounded-xl border p-4 text-sm ${
                           activeDeposit.status === "failed" ||
                           activeDeposit.status === "cancelled"
-                            ? "border-rose-500/35 bg-rose-500/10 text-rose-100"
+                            ? "border-rose-500/35 bg-rose-500/10 text-rose-700 dark:text-rose-300"
                             : "border-slate-200 bg-[var(--bg-primary)] text-slate-600"
                         }`}
                       >
@@ -2149,7 +2149,7 @@ export function DepositClient({
                             className={`rounded-lg border px-2.5 py-1.5 text-[11px] ${
                               dep.status === "failed" ||
                               dep.status === "cancelled"
-                                ? "border-rose-500/30 bg-rose-500/10 text-rose-200"
+                                ? "border-rose-500/30 bg-rose-500/10 text-rose-700 dark:text-rose-300"
                                 : "border-slate-200 bg-[var(--bg-secondary)] text-slate-600"
                             }`}
                           >

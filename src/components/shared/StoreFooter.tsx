@@ -91,7 +91,7 @@ export function StoreFooter({
   const hoursEnd = workingHoursEnd?.trim() || "23:00";
   const copyrightText =
     footerSettings?.copyright_text?.trim() ||
-    `Giao Key tự động qua số dư ví 24/7 · Trực duyệt chuyển khoản & hỗ trợ ${hoursStart}–${hoursEnd} (GMT+7).`;
+    `Giao sản phẩm tự động qua số dư ví 24/7 · Trực duyệt chuyển khoản & hỗ trợ ${hoursStart}–${hoursEnd} (GMT+7).`;
   const complianceNote =
     footerSettings?.compliance_note?.trim() ||
     "Tuân thủ bảo vệ dữ liệu cá nhân theo Nghị định 13/2023/NĐ-CP.";
@@ -102,7 +102,7 @@ export function StoreFooter({
   }
 
   return (
-    <footer className="border-t border-slate-200 bg-white text-slate-600 print:hidden">
+    <footer className="border-t-[1.5px] border-slate-900/80 bg-white text-slate-600 dark:border-t dark:border-[#272D3D] dark:bg-[#111622] dark:text-[#9F9FA9] print:hidden">
       <div className="mx-auto max-w-7xl px-4 pt-10 pb-20 sm:px-6">
         <div className="grid gap-8 sm:grid-cols-2 lg:grid-cols-4">
           <div className="space-y-3">
@@ -362,7 +362,7 @@ export function StoreFooter({
           </div>
         </div>
 
-        <div className="mt-8 flex flex-col items-start justify-between gap-2 border-t border-slate-200 pt-6 text-xs text-slate-500 sm:flex-row sm:items-center">
+        <div className="mt-8 flex flex-col items-start justify-between gap-2 border-t border-slate-300 pt-6 text-xs text-slate-500 dark:border-[#272D3D] dark:text-[#9F9FA9] sm:flex-row sm:items-center">
           <p>
             © 2026 {storeName}. {copyrightText}
           </p>

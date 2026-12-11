@@ -797,9 +797,9 @@ export function TransactionsAdminClient({
                                 <span
                                   className={`mt-1 inline-block rounded-full border px-2 py-0.5 text-[10px] ${
                                     dep.status === "paid"
-                                      ? "border-emerald-500/30 bg-emerald-500/10 text-emerald-300"
+                                      ? "border-emerald-500/30 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300"
                                       : dep.status === "pending"
-                                        ? "border-amber-500/30 bg-amber-500/10 text-amber-200"
+                                        ? "border-amber-500/30 bg-amber-500/10 text-amber-800 dark:text-amber-300"
                                         : "border-slate-500/30 bg-slate-500/10 text-slate-600"
                                   }`}
                                 >
@@ -812,8 +812,8 @@ export function TransactionsAdminClient({
                               <span
                                 className={`inline-flex items-center gap-1 rounded-full border px-2 py-0.5 font-medium ${
                                   isManual
-                                    ? "border-cyan-500/30 bg-cyan-500/10 text-cyan-200"
-                                    : "border-purple-500/30 bg-purple-500/10 text-purple-200"
+                                    ? "border-cyan-500/30 bg-cyan-500/10 text-sky-700 dark:text-sky-300"
+                                    : "border-purple-500/30 bg-purple-500/10 text-blue-700 dark:text-blue-300"
                                 }`}
                               >
                                 {isManual ? (
@@ -980,8 +980,8 @@ export function TransactionsAdminClient({
                                 <span
                                   className={`inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-[11px] font-medium ${
                                     isManual
-                                      ? "border-cyan-500/30 bg-cyan-500/10 text-cyan-200"
-                                      : "border-purple-500/30 bg-purple-500/10 text-purple-200"
+                                      ? "border-cyan-500/30 bg-cyan-500/10 text-sky-700 dark:text-sky-300"
+                                      : "border-purple-500/30 bg-purple-500/10 text-blue-700 dark:text-blue-300"
                                   }`}
                                 >
                                   {isManual ? (
@@ -1014,9 +1014,9 @@ export function TransactionsAdminClient({
                                 <span
                                   className={`rounded-full border px-2.5 py-0.5 text-[11px] ${
                                     dep.status === "paid"
-                                      ? "border-emerald-500/30 bg-emerald-500/10 text-emerald-300"
+                                      ? "border-emerald-500/30 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300"
                                       : dep.status === "pending"
-                                        ? "border-amber-500/30 bg-amber-500/10 text-amber-200"
+                                        ? "border-amber-500/30 bg-amber-500/10 text-amber-800 dark:text-amber-300"
                                         : "border-slate-500/30 bg-slate-500/10 text-slate-600"
                                   }`}
                                 >

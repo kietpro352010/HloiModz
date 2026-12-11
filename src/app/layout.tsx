@@ -1,6 +1,6 @@
 import type { Metadata, Viewport } from "next";
 import { Be_Vietnam_Pro, JetBrains_Mono } from "next/font/google";
-import { Suspense, type CSSProperties, type ReactNode } from "react";
+import { Suspense, type ReactNode } from "react";
 import { AppMotionProvider } from "@/components/motion/AppMotionProvider";
 import { RouteProgressBar } from "@/components/shared/RouteProgressBar";
 import { ToastProvider } from "@/components/shared/ToastProvider";
@@ -10,7 +10,7 @@ import {
   buildAbsoluteUrlForBase,
   resolveRuntimeSiteBaseUrl,
 } from "@/lib/seo/site-url";
-import { getSafeThemeCssVars, getSiteSettings } from "@/lib/settings/site-settings";
+import { getSiteSettings } from "@/lib/settings/site-settings";
 import { isSafePublicMediaUrl } from "@/lib/utils/public-media-url";
 import "./globals.css";
 
@@ -29,8 +29,11 @@ const jetbrainsMono = JetBrains_Mono({
 });
 
 export const viewport: Viewport = {
-  themeColor: "#EAEFF5",
-  colorScheme: "light",
+  themeColor: [
+    { media: "(prefers-color-scheme: light)", color: "#EAEFF5" },
+    { media: "(prefers-color-scheme: dark)", color: "#0B111E" },
+  ],
+  colorScheme: "light dark",
 };
 
 export async function generateMetadata(): Promise<Metadata> {
@@ -108,6 +111,8 @@ interface RootLayoutProps {
   params?: Promise<Record<string, string | string[] | undefined>>;
 }
 
+const THEME_INIT_SCRIPT = `(function(){try{var s=localStorage.getItem("color-scheme");var m=document.querySelector('meta[name="color-scheme"]');if(!m){m=document.createElement("meta");m.name="color-scheme";document.head.appendChild(m);}if(s==="dark"||s==="light"){m.content=s;document.documentElement.classList.toggle("dark",s==="dark");document.documentElement.dataset.theme=s;}else{m.content="light dark";var d=window.matchMedia&&window.matchMedia("(prefers-color-scheme: dark)").matches;document.documentElement.classList.toggle("dark",d);document.documentElement.dataset.theme=d?"dark":"light";}}catch(e){}})();`;
+
 export default async function RootLayout({
   children,
 }: Readonly<RootLayoutProps>) {
@@ -115,14 +120,17 @@ export default async function RootLayout({
   const musicTracks = settings.music_widget_enabled
     ? await getActiveMusicTracks()
     : [];
-  const themeVars = getSafeThemeCssVars(settings);
 
   return (
     <html
       lang="vi"
-      style={themeVars as CSSProperties}
+      suppressHydrationWarning
       className={`${beVietnamPro.variable} ${jetbrainsMono.variable} h-full antialiased`}
     >
+      <head>
+        <meta name="color-scheme" content="light dark" />
+        <script dangerouslySetInnerHTML={{ __html: THEME_INIT_SCRIPT }} />
+      </head>
       <body className="min-h-full flex flex-col bg-[var(--bg-primary)] text-[var(--text-primary)] font-sans selection:bg-[var(--accent-primary)]/15 selection:text-[var(--accent-primary)]">
         <Suspense fallback={null}>
           <RouteProgressBar />

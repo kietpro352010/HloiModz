@@ -312,7 +312,7 @@ export async function adminApproveManualOrderAction(
                 message: `Mục bàn giao đã được sử dụng trước đó (${keyVal.slice(0, 6)}...).`,
               };
             }
-            const { error: updKeyErr } = await adminClient
+            const { data: claimedSingle, error: updKeyErr } = await adminClient
               .from("product_keys")
               .update({
                 status: "sold",
@@ -323,9 +323,16 @@ export async function adminApproveManualOrderAction(
                 hwid_bound_at: null,
               })
               .eq("id", found.id)
-              .eq("status", "available");
+              .eq("status", "available")
+              .select("id");
             if (updKeyErr) {
               return { ok: false, message: mapRpcErrorToVietnamese(updKeyErr) };
+            }
+            if (!claimedSingle || claimedSingle.length !== 1) {
+              return {
+                ok: false,
+                message: `Mục bàn giao vừa được giao cho đơn khác (${keyVal.slice(0, 6)}...). Vui lòng kiểm tra lại kho.`,
+              };
             }
           } else {
             const { error: insKeyErr } = await adminClient
@@ -356,7 +363,7 @@ export async function adminApproveManualOrderAction(
 
         const availIds = (availKeys ?? []).map((k) => k.id);
         if (availIds.length === order.quantity) {
-          const { error: pullErr } = await adminClient
+          const { data: pulledRows, error: pullErr } = await adminClient
             .from("product_keys")
             .update({
               status: "sold",
@@ -367,11 +374,33 @@ export async function adminApproveManualOrderAction(
               hwid_bound_at: null,
             })
             .in("id", availIds)
-            .eq("status", "available");
+            .eq("status", "available")
+            .select("id");
           if (pullErr) {
             return { ok: false, message: mapRpcErrorToVietnamese(pullErr) };
           }
-          deliveredCount = availIds.length;
+          const pulledIds = (pulledRows ?? []).map((r) => r.id);
+          if (pulledIds.length !== availIds.length) {
+            // Roll back partial claim so no keys remain stuck in sold state for an incomplete order
+            if (pulledIds.length > 0) {
+              await adminClient
+                .from("product_keys")
+                .update({
+                  status: "available",
+                  order_id: null,
+                  sold_to: null,
+                  sold_at: null,
+                })
+                .in("id", pulledIds)
+                .eq("order_id", order.id);
+            }
+            return {
+              ok: false,
+              message:
+                "Một số mục trong kho vừa được đơn khác lấy cùng lúc. Vui lòng thử duyệt lại.",
+            };
+          }
+          deliveredCount = pulledIds.length;
         } else if (!deliveryNote.trim()) {
           return {
             ok: false,
@@ -528,7 +557,11 @@ export async function adminApproveManualOrderAction(
     revalidatePath("/admin/orders");
     revalidatePath("/admin/transactions");
     revalidatePath("/admin");
+    revalidatePath("/admin/sellers");
     revalidatePath("/admin/products");
+    revalidatePath("/seller");
+    revalidatePath("/seller/orders");
+    revalidatePath("/seller/products");
     revalidatePath("/orders");
     revalidatePath("/library");
     revalidatePath("/transactions");
@@ -753,6 +786,7 @@ export async function adminRefundOrderAction(
     revalidatePath("/admin/transactions");
     revalidatePath("/admin");
     revalidatePath("/admin/users");
+    revalidatePath("/admin/sellers");
     revalidatePath("/admin/products");
     revalidatePath("/seller");
     revalidatePath("/seller/orders");
@@ -873,7 +907,7 @@ export async function adminReplaceOrderKeyAction(input: {
       }
 
       const nowIso = new Date().toISOString();
-      const { error: claimErr } = await adminClient
+      const { data: claimedReplacement, error: claimErr } = await adminClient
         .from("product_keys")
         .update({
           status: "sold",
@@ -884,10 +918,18 @@ export async function adminReplaceOrderKeyAction(input: {
           hwid_bound_at: null,
         })
         .eq("id", replacementKey.id)
-        .eq("status", "available");
+        .eq("status", "available")
+        .select("id");
 
       if (claimErr) {
         return { ok: false, message: mapRpcErrorToVietnamese(claimErr) };
+      }
+      if (!claimedReplacement || claimedReplacement.length !== 1) {
+        return {
+          ok: false,
+          message:
+            "Key thay thế vừa được đơn hàng khác lấy cùng lúc. Vui lòng bấm đổi bảo hành lại.",
+        };
       }
 
       await adminClient
@@ -1380,15 +1422,25 @@ export async function adminConfirmSellerOrderPayoutAction(
       seller_settlement: nextSettlement,
     } as unknown as Json;
 
-    const { error: updSnapErr } = await adminClient
+    const { data: settledOrders, error: updSnapErr } = await adminClient
       .from("orders")
-      .update({ product_snapshot: nextSnapshot })
-      .eq("id", order.id);
+      .update({ product_snapshot: nextSnapshot, updated_at: nowIso })
+      .eq("id", order.id)
+      .eq("updated_at", order.updated_at)
+      .select("id");
 
     if (updSnapErr) {
       return {
         ok: false,
         message: "Không thể lưu trạng thái quyết toán đơn hàng Seller.",
+      };
+    }
+
+    if (!settledOrders || settledOrders.length !== 1) {
+      return {
+        ok: false,
+        message:
+          "Đơn hàng Seller vừa được cập nhật hoặc quyết toán bởi thao tác khác. Vui lòng tải lại trang.",
       };
     }
 

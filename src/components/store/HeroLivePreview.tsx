@@ -125,40 +125,40 @@ function CleanOceanSlideGraphic({
 }) {
   if (slideIndex === 0) {
     return (
-      <div className="flex h-full w-full flex-col justify-between bg-gradient-to-br from-[#F4F8FF] via-white to-[#EAF2FF] py-4 px-11 sm:py-5 sm:px-12">
+      <div className="flex h-full w-full flex-col justify-between bg-gradient-to-br from-[#F4F8FF] via-white to-[#EAF2FF] py-4 px-11 dark:from-[#0F1523] dark:via-[#121928] dark:to-[#0B111E] sm:py-5 sm:px-12">
         <div className="flex items-center justify-between gap-2">
-          <span className="inline-flex items-center gap-1.5 rounded-full border border-blue-200 bg-white px-2.5 py-1 text-[11px] font-semibold text-[#1447E6] shadow-2xs">
+          <span className="inline-flex items-center gap-1.5 rounded-full border border-slate-900/25 bg-white px-2.5 py-1 text-[11px] font-semibold text-[#1447E6] shadow-2xs dark:border-[#272D3D] dark:bg-[#161B26] dark:text-[#60A5FA]">
             <ShoppingBag className="h-3.5 w-3.5" aria-hidden="true" />
             <span>KetStore</span>
           </span>
-          <span className="inline-flex items-center gap-1 rounded-full border border-emerald-200 bg-emerald-50 px-2.5 py-0.5 text-[10px] font-semibold text-emerald-700">
+          <span className="inline-flex items-center gap-1 rounded-full border border-emerald-600/35 bg-emerald-50 px-2.5 py-0.5 text-[10px] font-semibold text-emerald-700 dark:border-emerald-500/35 dark:bg-emerald-500/15 dark:text-emerald-300">
             <Zap className="h-3 w-3" aria-hidden="true" />
             <span>Tự động 24/7</span>
           </span>
         </div>
 
         <div className="grid grid-cols-2 gap-2.5">
-          <div className="rounded-xl border-2 border-[#1447E6] bg-blue-50/60 p-3 shadow-xs">
-            <div className="flex items-center justify-between">
-              <span className="text-[11px] font-bold text-slate-900">Gói Tự Động</span>
-              <span className="flex h-4 w-4 items-center justify-center rounded-full bg-[#1447E6] text-[9px] font-bold text-white">
+          <div className="rounded-xl border-2 border-[#1447E6] bg-blue-50/70 p-3 shadow-xs dark:border-[#3B82F6] dark:bg-[#3B82F6]/15">
+            <div className="flex items-center justify-between gap-1">
+              <span className="truncate text-[11px] font-bold text-slate-900 dark:text-white">Gói Tự Động</span>
+              <span className="flex h-4 w-4 shrink-0 items-center justify-center rounded-full bg-[#1447E6] text-[9px] font-bold text-white dark:bg-[#3B82F6]">
                 ✓
               </span>
             </div>
-            <p className="mt-1 font-mono text-sm font-bold text-[#1447E6]">49.000 ₫</p>
-            <p className="mt-0.5 text-[10px] text-slate-500">Giao tức thì &lt; 1 giây</p>
+            <p className="mt-1 font-mono text-sm font-bold text-[#1447E6] dark:text-[#60A5FA]">49.000 ₫</p>
+            <p className="mt-0.5 text-[10px] text-slate-600 dark:text-[#9F9FA9]">Giao tức thì &lt; 1 giây</p>
           </div>
 
-          <div className="rounded-xl border border-slate-200 bg-white p-3">
-            <span className="text-[11px] font-semibold text-slate-800">Gói Thủ Công</span>
-            <p className="mt-1 font-mono text-sm font-bold text-slate-900">99.000 ₫</p>
-            <p className="mt-0.5 text-[10px] text-slate-500">Hỗ trợ trực tiếp 1-1</p>
+          <div className="rounded-xl border border-slate-900/25 bg-white p-3 dark:border-[#272D3D] dark:bg-[#161B26]">
+            <span className="text-[11px] font-semibold text-slate-800 dark:text-slate-200">Gói Thủ Công</span>
+            <p className="mt-1 font-mono text-sm font-bold text-slate-900 dark:text-white">99.000 ₫</p>
+            <p className="mt-0.5 text-[10px] text-slate-600 dark:text-[#9F9FA9]">Hỗ trợ trực tiếp 1-1</p>
           </div>
         </div>
 
-        <div className="flex items-center justify-between rounded-xl border border-slate-200 bg-white px-3 py-2 text-[11px]">
-          <span className="font-medium text-slate-600">Kiểm tra tồn kho &amp; giá rõ ràng</span>
-          <span className="rounded-lg bg-[#1447E6] px-2.5 py-1 font-semibold text-white">
+        <div className="flex items-center justify-between gap-2 rounded-xl border border-slate-900/25 bg-white px-3 py-2 text-[11px] dark:border-[#272D3D] dark:bg-[#161B26]">
+          <span className="truncate font-medium text-slate-700 dark:text-slate-300">Kiểm tra tồn kho &amp; giá rõ ràng</span>
+          <span className="shrink-0 rounded-lg bg-[#1447E6] px-2.5 py-1 font-semibold text-white dark:bg-[#2563EB]">
             Mua ngay
           </span>
         </div>
@@ -168,27 +168,27 @@ function CleanOceanSlideGraphic({
 
   if (slideIndex === 1) {
     return (
-      <div className="flex h-full w-full flex-col justify-between bg-gradient-to-br from-[#F0F7FF] via-white to-[#E6F4FE] py-4 px-11 sm:py-5 sm:px-12">
+      <div className="flex h-full w-full flex-col justify-between bg-gradient-to-br from-[#F0F7FF] via-white to-[#E6F4FE] py-4 px-11 dark:from-[#0F1523] dark:via-[#121928] dark:to-[#0B111E] sm:py-5 sm:px-12">
         <div className="flex items-center justify-between gap-2">
-          <span className="inline-flex items-center gap-1.5 rounded-full border border-sky-200 bg-white px-2.5 py-1 text-[11px] font-semibold text-sky-700 shadow-2xs">
+          <span className="inline-flex items-center gap-1.5 rounded-full border border-sky-600/30 bg-white px-2.5 py-1 text-[11px] font-semibold text-sky-700 shadow-2xs dark:border-sky-500/35 dark:bg-[#161B26] dark:text-sky-300">
             <QrCode className="h-3.5 w-3.5" aria-hidden="true" />
             <span>Thanh toán VietQR</span>
           </span>
-          <span className="rounded-full border border-blue-200 bg-blue-50 px-2.5 py-0.5 font-mono text-[10px] font-semibold text-[#1447E6]">
+          <span className="rounded-full border border-blue-600/30 bg-blue-50 px-2.5 py-0.5 font-mono text-[10px] font-semibold text-[#1447E6] dark:border-[#3B82F6]/40 dark:bg-[#3B82F6]/15 dark:text-[#60A5FA]">
             0₫ phụ phí
           </span>
         </div>
 
-        <div className="flex items-center gap-3.5 rounded-xl border border-slate-200 bg-white p-3.5 shadow-xs">
-          <div className="flex h-16 w-16 shrink-0 items-center justify-center rounded-xl border border-blue-200 bg-blue-50 text-[#1447E6]">
+        <div className="flex items-center gap-3.5 rounded-xl border border-slate-900/25 bg-white p-3.5 shadow-xs dark:border-[#272D3D] dark:bg-[#161B26]">
+          <div className="flex h-16 w-16 shrink-0 items-center justify-center rounded-xl border border-blue-600/30 bg-blue-50 text-[#1447E6] dark:border-[#3B82F6]/40 dark:bg-[#3B82F6]/15 dark:text-[#60A5FA]">
             <QrCode className="h-9 w-9" aria-hidden="true" />
           </div>
           <div className="min-w-0 flex-1 space-y-1">
-            <p className="text-xs font-bold text-slate-900">Quét mã ngân hàng tự động</p>
-            <p className="text-[11px] text-slate-500">
+            <p className="text-xs font-bold text-slate-900 dark:text-white">Quét mã ngân hàng tự động</p>
+            <p className="text-[11px] text-slate-600 dark:text-[#9F9FA9]">
               Hệ thống tự điền số tiền và mã đối soát đơn hàng.
             </p>
-            <div className="inline-flex items-center gap-1 rounded-md bg-emerald-50 px-2 py-0.5 text-[10px] font-semibold text-emerald-700">
+            <div className="inline-flex items-center gap-1 rounded-md bg-emerald-50 px-2 py-0.5 text-[10px] font-semibold text-emerald-700 dark:bg-emerald-500/15 dark:text-emerald-300">
               <CheckCircle2 className="h-3 w-3" aria-hidden="true" />
               <span>Cộng số dư nhanh chóng</span>
             </div>
@@ -196,10 +196,10 @@ function CleanOceanSlideGraphic({
         </div>
 
         <div className="grid grid-cols-2 gap-2 text-[11px]">
-          <div className="rounded-lg border border-slate-200 bg-white px-3 py-1.5 font-medium text-slate-700">
+          <div className="rounded-lg border border-slate-900/25 bg-white px-3 py-1.5 font-medium text-slate-800 dark:border-[#272D3D] dark:bg-[#161B26] dark:text-slate-200">
             Ví thành viên
           </div>
-          <div className="rounded-lg border border-blue-200 bg-blue-50 px-3 py-1.5 font-semibold text-[#1447E6]">
+          <div className="rounded-lg border border-blue-600/35 bg-blue-50 px-3 py-1.5 font-semibold text-[#1447E6] dark:border-[#3B82F6]/40 dark:bg-[#3B82F6]/15 dark:text-[#60A5FA]">
             Chuyển khoản QR 24/7
           </div>
         </div>
@@ -208,31 +208,31 @@ function CleanOceanSlideGraphic({
   }
 
   return (
-    <div className="flex h-full w-full flex-col justify-between bg-gradient-to-br from-[#F2FBF7] via-white to-[#EEF5FF] py-4 px-11 sm:py-5 sm:px-12">
+    <div className="flex h-full w-full flex-col justify-between bg-gradient-to-br from-[#F2FBF7] via-white to-[#EEF5FF] py-4 px-11 dark:from-[#0F1523] dark:via-[#121928] dark:to-[#0B111E] sm:py-5 sm:px-12">
       <div className="flex items-center justify-between gap-2">
-        <span className="inline-flex items-center gap-1.5 rounded-full border border-emerald-200 bg-white px-2.5 py-1 text-[11px] font-semibold text-emerald-700 shadow-2xs">
+        <span className="inline-flex items-center gap-1.5 rounded-full border border-emerald-600/35 bg-white px-2.5 py-1 text-[11px] font-semibold text-emerald-700 shadow-2xs dark:border-emerald-500/35 dark:bg-[#161B26] dark:text-emerald-300">
           <PackageCheck className="h-3.5 w-3.5" aria-hidden="true" />
           <span>Đã bàn giao hóa đơn</span>
         </span>
-        <span className="font-mono text-[10px] font-semibold text-slate-500">
+        <span className="font-mono text-[10px] font-semibold text-slate-600 dark:text-[#9F9FA9]">
           HOÀN TẤT
         </span>
       </div>
 
-      <div className="space-y-2 rounded-xl border border-emerald-200/80 bg-white p-3.5 shadow-xs">
+      <div className="space-y-2 rounded-xl border border-emerald-600/35 bg-white p-3.5 shadow-xs dark:border-emerald-500/35 dark:bg-[#161B26]">
         <div className="flex items-center justify-between text-xs">
-          <span className="font-bold text-slate-900">Đơn hàng đã sẵn sàng</span>
-          <span className="inline-flex items-center gap-1 rounded-full bg-emerald-50 px-2 py-0.5 text-[10px] font-semibold text-emerald-700">
+          <span className="font-bold text-slate-900 dark:text-white">Đơn hàng đã sẵn sàng</span>
+          <span className="inline-flex items-center gap-1 rounded-full bg-emerald-50 px-2 py-0.5 text-[10px] font-semibold text-emerald-700 dark:bg-emerald-500/15 dark:text-emerald-300">
             <CheckCircle2 className="h-3 w-3" aria-hidden="true" />
             <span>Thành công</span>
           </span>
         </div>
-        <div className="rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 font-mono text-[11px] text-slate-700">
+        <div className="rounded-lg border border-slate-900/20 bg-slate-50 px-3 py-2 font-mono text-[11px] text-slate-700 dark:border-[#272D3D] dark:bg-[#0B111E] dark:text-slate-300">
           Lưu an toàn trong mục Đơn hàng &amp; Hóa đơn
         </div>
       </div>
 
-      <div className="flex items-center gap-2 rounded-xl border border-blue-200 bg-blue-50/70 px-3 py-2 text-[11px] font-semibold text-[#1447E6]">
+      <div className="flex items-center gap-2 rounded-xl border border-blue-600/30 bg-blue-50/70 px-3 py-2 text-[11px] font-semibold text-[#1447E6] dark:border-[#3B82F6]/35 dark:bg-[#3B82F6]/15 dark:text-[#60A5FA]">
         <ShieldCheck className="h-4 w-4 shrink-0" aria-hidden="true" />
         <span>Bảo hành 1-đổi-1 hoặc hoàn ví 100% nếu có lỗi</span>
       </div>

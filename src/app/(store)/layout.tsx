@@ -70,14 +70,14 @@ async function StoreHeaderDesktopAuth() {
         <>
           <Link
             href="/login"
-            className="inline-flex h-10 w-[88px] shrink-0 whitespace-nowrap items-center justify-center rounded-full bg-slate-900 px-3 text-xs font-semibold text-white transition hover:bg-slate-800 sm:hidden"
+            className="inline-flex h-9 shrink-0 whitespace-nowrap items-center justify-center rounded-full bg-[#0F172A] px-2.5 text-[11px] font-semibold text-white transition hover:bg-[#1E293B] dark:border dark:border-[#333B4E] dark:bg-[#1B2232] dark:text-[#FAFAFA] dark:hover:bg-[#242C40] sm:hidden"
           >
             Đăng nhập
           </Link>
           <div className="hidden shrink-0 items-center justify-end gap-2 sm:flex">
             <Link
               href="/login"
-              className="inline-flex h-10 shrink-0 whitespace-nowrap items-center rounded-full bg-slate-900 px-4 text-xs font-semibold text-white transition-colors hover:bg-slate-800"
+              className="inline-flex h-10 shrink-0 whitespace-nowrap items-center rounded-full bg-[#0F172A] px-4 text-xs font-semibold text-white transition-colors hover:bg-[#1E293B] dark:border dark:border-[#333B4E] dark:bg-[#1B2232] dark:text-[#FAFAFA] dark:hover:bg-[#242C40]"
             >
               Đăng nhập
             </Link>
@@ -104,7 +104,7 @@ async function StoreHeaderMobileAuth() {
       <div className="mt-3 grid grid-cols-2 gap-2 border-t border-slate-200 pt-3">
         <Link
           href="/login"
-          className="flex min-h-11 items-center justify-center rounded-full bg-slate-900 px-3 py-2 text-xs font-semibold text-white"
+          className="flex min-h-11 items-center justify-center rounded-full bg-[#0F172A] px-3 py-2 text-xs font-semibold text-white dark:border dark:border-[#333B4E] dark:bg-[#1B2232] dark:text-[#FAFAFA]"
         >
           Đăng nhập
         </Link>
@@ -264,10 +264,10 @@ function StoreChromeShell({
           <Suspense
             fallback={
               <div className="flex shrink-0 items-center" aria-hidden="true">
-                <div className="h-10 w-[88px] shrink-0 animate-pulse rounded-full bg-slate-200 sm:hidden" />
+                <div className="h-9 w-[74px] shrink-0 animate-pulse rounded-full bg-slate-200 dark:bg-[#1B2232] sm:hidden" />
                 <div className="hidden shrink-0 items-center justify-end gap-2 sm:flex">
                   <span className="h-10 w-[92px] animate-pulse rounded-full bg-slate-200" />
-                  <span className="h-10 w-[84px] animate-pulse rounded-full bg-blue-100" />
+                  <span className="h-10 w-[84px] animate-pulse rounded-full bg-blue-100 dark:bg-[#1E293B]" />
                 </div>
               </div>
             }

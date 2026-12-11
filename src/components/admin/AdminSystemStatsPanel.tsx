@@ -189,7 +189,7 @@ export function AdminSystemStatsPanel({
           </div>
           <p
             className={`mt-2 font-mono text-lg font-bold tabular-nums ${
-              data.netCashFlow >= 0 ? "text-slate-900" : "text-rose-300"
+              data.netCashFlow >= 0 ? "text-slate-900" : "text-rose-700 dark:text-rose-300"
             }`}
           >
             {data.netCashFlow >= 0 ? "+" : ""}
@@ -300,7 +300,7 @@ export function AdminSystemStatsPanel({
               <p className="text-[11px] text-slate-500">Tài khoản bị khóa</p>
               <p
                 className={`font-mono text-sm font-bold tabular-nums ${
-                  data.bannedUsersCount > 0 ? "text-rose-300" : "text-slate-800"
+                  data.bannedUsersCount > 0 ? "text-rose-700 dark:text-rose-300" : "text-slate-800"
                 }`}
               >
                 {data.bannedUsersCount}
@@ -310,7 +310,7 @@ export function AdminSystemStatsPanel({
               <p className="text-[11px] text-slate-500">Ticket đang mở</p>
               <p
                 className={`font-mono text-sm font-bold tabular-nums ${
-                  data.openTicketsCount > 0 ? "text-amber-300" : "text-emerald-300"
+                  data.openTicketsCount > 0 ? "text-amber-800 dark:text-amber-300" : "text-emerald-700 dark:text-emerald-300"
                 }`}
               >
                 {data.openTicketsCount}
@@ -349,8 +349,8 @@ export function AdminSystemStatsPanel({
             <div
               className={`flex items-center gap-2 rounded-lg border px-3 py-2 ${
                 data.walletDiscrepancyCount === 0
-                  ? "border-emerald-500/25 bg-emerald-500/10 text-emerald-200"
-                  : "border-rose-500/35 bg-rose-500/10 text-rose-200"
+                  ? "border-emerald-500/25 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300"
+                  : "border-rose-500/35 bg-rose-500/10 text-rose-700 dark:text-rose-300"
               }`}
             >
               {data.walletDiscrepancyCount === 0 ? (
@@ -371,8 +371,8 @@ export function AdminSystemStatsPanel({
             <div
               className={`flex items-center gap-2 rounded-lg border px-3 py-2 ${
                 data.bankWebhookConfigured
-                  ? "border-emerald-500/25 bg-emerald-500/10 text-emerald-200"
-                  : "border-amber-500/25 bg-amber-500/10 text-amber-200"
+                  ? "border-emerald-500/25 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300"
+                  : "border-amber-500/25 bg-amber-500/10 text-amber-800 dark:text-amber-300"
               }`}
             >
               <Landmark className="h-3.5 w-3.5 shrink-0" />
@@ -393,8 +393,8 @@ export function AdminSystemStatsPanel({
             <div
               className={`flex items-center gap-2 rounded-lg border px-3 py-2 ${
                 data.turnstileConfigured
-                  ? "border-emerald-500/25 bg-emerald-500/10 text-emerald-200"
-                  : "border-amber-500/25 bg-amber-500/10 text-amber-200"
+                  ? "border-emerald-500/25 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300"
+                  : "border-amber-500/25 bg-amber-500/10 text-amber-800 dark:text-amber-300"
               }`}
             >
               <ShieldCheck className="h-3.5 w-3.5 shrink-0" />
@@ -409,7 +409,7 @@ export function AdminSystemStatsPanel({
             <div
               className={`flex items-center gap-2 rounded-lg border px-3 py-2 ${
                 alertConfigured
-                  ? "border-emerald-500/25 bg-emerald-500/10 text-emerald-200"
+                  ? "border-emerald-500/25 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300"
                   : "border-slate-200 bg-white text-slate-600"
               }`}
             >
@@ -425,7 +425,7 @@ export function AdminSystemStatsPanel({
             <div
               className={`flex items-center gap-2 rounded-lg border px-3 py-2 ${
                 data.redisConfigured
-                  ? "border-emerald-500/25 bg-emerald-500/10 text-emerald-200"
+                  ? "border-emerald-500/25 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300"
                   : "border-slate-200 bg-white text-slate-600"
               }`}
             >

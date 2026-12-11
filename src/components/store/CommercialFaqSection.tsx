@@ -19,7 +19,7 @@ export function CommercialFaqSection({
   supportEmail = "",
   discordUrl = "",
   eyebrow = "Giải đáp & Cam kết",
-  title = "Câu Hỏi Thường Gặp Về Giao Key & Bảo Hành",
+  title = "Câu Hỏi Thường Gặp Về Mua Hàng & Bảo Hành",
   description = "Thông tin minh bạch về tốc độ xử lý giao dịch, nạp ví qua VietQR ngân hàng và quyền lợi hoàn tiền vào số dư ví.",
   hideSupportCenterLink = false,
   noOuterPadding = false,

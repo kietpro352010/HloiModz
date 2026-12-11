@@ -131,9 +131,9 @@ export function AddToCartButton({
         aria-label="Thêm vào giỏ hàng"
         className={`inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-lg border transition active:scale-[0.97] sm:h-9 sm:w-9 disabled:cursor-not-allowed disabled:opacity-45 ${
           feedback === "added"
-            ? "border-emerald-400/50 bg-emerald-500/20 text-emerald-200"
+            ? "border-emerald-400/50 bg-emerald-500/20 text-emerald-700 dark:text-emerald-300"
             : feedback !== "idle"
-              ? "border-rose-400/50 bg-rose-500/15 text-rose-200"
+              ? "border-rose-400/50 bg-rose-500/15 text-rose-700 dark:text-rose-300"
               : "border-slate-200 bg-[var(--bg-primary)] text-slate-800 hover:border-[var(--accent-primary)]/60 hover:text-slate-900"
         } ${className}`}
       >
@@ -153,9 +153,9 @@ export function AddToCartButton({
       disabled={disabled}
       className={`inline-flex min-h-11 shrink-0 whitespace-nowrap items-center justify-center gap-2 rounded-xl border px-4 text-sm font-semibold transition active:scale-[0.97] disabled:cursor-not-allowed disabled:opacity-45 ${
         feedback === "added"
-          ? "border-emerald-400/60 bg-emerald-500/15 text-emerald-200"
+          ? "border-emerald-400/60 bg-emerald-500/15 text-emerald-700 dark:text-emerald-300"
           : feedback !== "idle"
-            ? "border-rose-400/60 bg-rose-500/15 text-rose-200"
+            ? "border-rose-400/60 bg-rose-500/15 text-rose-700 dark:text-rose-300"
             : "border-slate-200 bg-[var(--bg-primary)] text-slate-800 hover:border-[var(--accent-primary)]/60 hover:text-slate-900"
       } ${className}`}
     >

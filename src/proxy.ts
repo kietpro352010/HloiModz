@@ -22,7 +22,7 @@ const ADMIN_FORBIDDEN_HTML = `<!DOCTYPE html>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <meta name="robots" content="noindex, nofollow" />
-  <title>403 · Không có quyền truy cập | HLoi Mods</title>
+  <title>403 · Không có quyền truy cập | KetStore</title>
   <style>
     :root { color-scheme: dark; }
     * { box-sizing: border-box; margin: 0; padding: 0; }
@@ -32,7 +32,7 @@ const ADMIN_FORBIDDEN_HTML = `<!DOCTYPE html>
       align-items: center;
       justify-content: center;
       padding: 4rem 1.5rem;
-      background-color: #09090b;
+      background-color: #0b111e;
       color: #fafafa;
       font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
     }
@@ -40,8 +40,8 @@ const ADMIN_FORBIDDEN_HTML = `<!DOCTYPE html>
       width: 100%;
       max-width: 28rem;
       border-radius: 1rem;
-      border: 1px solid rgba(239, 68, 68, 0.3);
-      background-color: #121217;
+      border: 1px solid rgba(239, 68, 68, 0.35);
+      background-color: #161b26;
       padding: 2rem;
       text-align: center;
       box-shadow: inset 0 1px 0 0 rgba(255, 255, 255, 0.06), 0 16px 36px -18px rgba(0, 0, 0, 0.75);
@@ -98,20 +98,20 @@ const ADMIN_FORBIDDEN_HTML = `<!DOCTYPE html>
       transition: filter 150ms ease, border-color 150ms ease;
     }
     .btn-secondary {
-      border: 1px solid rgba(255, 255, 255, 0.1);
-      background-color: #09090b;
+      border: 1px solid #272d3d;
+      background-color: #0b111e;
       color: #e4e4e7;
       font-weight: 500;
     }
-    .btn-secondary:hover { border-color: rgba(255, 255, 255, 0.25); }
+    .btn-secondary:hover { border-color: #3b82f6; }
     .btn-primary {
       border: 1px solid transparent;
-      background-color: #7c3aed;
+      background-color: #2563eb;
       color: #ffffff;
       font-weight: 600;
     }
     .btn-primary:hover { filter: brightness(1.1); }
-    .btn:focus-visible { outline: 2px solid #a78bfa; outline-offset: 2px; }
+    .btn:focus-visible { outline: 2px solid #60a5fa; outline-offset: 2px; }
   </style>
 </head>
 <body>
@@ -320,6 +320,12 @@ function hasScopedStaffAdminSubrouteAccess(
       return hasPermFlag(rawPermissions, "manage_settings");
     case "users":
       return hasPermFlag(rawPermissions, "manage_users");
+    case "sellers":
+      return (
+        hasPermFlag(rawPermissions, "manage_products") ||
+        hasPermFlag(rawPermissions, "manage_orders") ||
+        hasPermFlag(rawPermissions, "manage_users")
+      );
     case "products": {
       const canProducts = hasPermFlag(rawPermissions, "manage_products");
       const canKeys = hasPermFlag(rawPermissions, "manage_keys");

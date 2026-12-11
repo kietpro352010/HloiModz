@@ -103,12 +103,12 @@ async function postDiscordWebhook(
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
-        username: "HLoi Mods Alerts",
+        username: "KetStore Alerts",
         embeds: [
           {
             title: title.slice(0, 240),
             description: lines.join("\n").slice(0, 3800),
-            color: 0x8b5cf6,
+            color: 0x1447e6,
             timestamp: new Date().toISOString(),
           },
         ],
@@ -204,7 +204,7 @@ export async function dispatchAdminAlert(
     if (!shouldNotifyKind(data, payload.kind)) return;
 
     const formattedText = [
-      `[HLoi Mods] ${payload.title}`,
+      `[KetStore] ${payload.title}`,
       ...payload.lines,
     ].join("\n");
 
@@ -248,7 +248,7 @@ export async function sendTestAdminAlert(
   >
 ): Promise<{ ok: boolean; message: string }> {
   const stored = await getCachedPrivateAlertSettings();
-  const title = "Kiểm tra kết nối cảnh báo HLoi Mods";
+  const title = "Kiểm tra kết nối cảnh báo KetStore";
   const lines = [
     "Đây là tin nhắn thử nghiệm từ trang Quản trị /admin/settings.",
     `Thời gian: ${new Date().toLocaleString("vi-VN", {
@@ -264,7 +264,7 @@ export async function sendTestAdminAlert(
     const res = await postTelegramMessage(
       effectiveToken,
       effectiveChatId,
-      `[HLoi Mods] ${title}\n${lines.join("\n")}`
+      `[KetStore] ${title}\n${lines.join("\n")}`
     );
     return res.ok
       ? { ok: true, message: "Đã gửi tin nhắn thử tới Telegram Bot thành công." }

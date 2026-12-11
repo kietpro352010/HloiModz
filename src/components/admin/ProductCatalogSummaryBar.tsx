@@ -97,9 +97,9 @@ export function ProductCatalogSummaryBar({
         <p
           className={`mt-1.5 font-mono text-xl font-bold tabular-nums ${
             summary.outOfStockCount > 0
-              ? "text-rose-300"
+              ? "text-rose-700 dark:text-rose-300"
               : hasStockAlert
-                ? "text-amber-300"
+                ? "text-amber-800 dark:text-amber-300"
                 : "text-slate-900"
           }`}
         >
@@ -142,7 +142,7 @@ export function ProductCatalogSummaryBar({
         <p
           className={`mt-1.5 font-mono text-xl font-bold tabular-nums ${
             !isSeller && summary.sellerPendingCount > 0
-              ? "text-amber-300"
+              ? "text-amber-800 dark:text-amber-300"
               : "text-slate-900"
           }`}
         >

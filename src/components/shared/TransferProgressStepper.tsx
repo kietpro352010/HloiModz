@@ -40,14 +40,14 @@ export function TransferProgressStepper({
               isActive
                 ? "border border-[var(--accent-primary)]/40 bg-[var(--accent-primary)]/14 text-[var(--accent-primary)] font-semibold"
                 : isDone
-                  ? "text-emerald-300"
+                  ? "text-emerald-700 dark:text-emerald-300"
                   : "text-zinc-400"
             }`}
           >
             <span
               className={`inline-flex h-4 w-4 shrink-0 items-center justify-center rounded-full font-mono text-[10px] font-bold ${
                 isDone
-                  ? "bg-emerald-500/20 text-emerald-300"
+                  ? "bg-emerald-500/20 text-emerald-700 dark:text-emerald-300"
                   : isActive
                     ? "bg-[var(--accent-solid,#193CB8)] text-white"
                     : "bg-slate-50 text-slate-500"

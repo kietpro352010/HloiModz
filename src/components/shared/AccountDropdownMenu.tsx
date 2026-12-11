@@ -24,7 +24,7 @@ const WALLET_BALANCE_SYNC_EVENT = "hloi:wallet-balance-sync";
 
 const ACCOUNT_MENU_LINKS = [
   { href: "/account", label: "Tài khoản", icon: User },
-  { href: "/orders", label: "Đơn hàng & Key đã mua", icon: PackageCheck },
+  { href: "/orders", label: "Đơn hàng & Sản phẩm đã mua", icon: PackageCheck },
   { href: "/deposit", label: "Ví & Nạp tiền", icon: Wallet },
   { href: "/tickets", label: "Chat hỗ trợ", icon: LifeBuoy },
 ] as const;

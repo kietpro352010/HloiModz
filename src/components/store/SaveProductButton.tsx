@@ -45,7 +45,7 @@ export function SaveProductButton({
         aria-label={isSaved ? "Bỏ lưu sản phẩm yêu thích" : "Lưu sản phẩm yêu thích"}
         className={`inline-flex min-h-11 shrink-0 whitespace-nowrap items-center gap-1.5 rounded-lg border px-3 text-xs font-medium transition active:scale-[0.97] sm:min-h-9 ${
           isSaved
-            ? "border-rose-500/45 bg-rose-500/15 text-rose-200 hover:bg-rose-500/25"
+            ? "border-rose-500/45 bg-rose-500/15 text-rose-700 dark:text-rose-300 hover:bg-rose-500/25"
             : "border-slate-200 bg-[var(--bg-secondary)] text-slate-800 hover:border-slate-200 hover:text-slate-900"
         }`}
       >
@@ -69,7 +69,7 @@ export function SaveProductButton({
       title={isSaved ? "Bỏ khỏi danh sách đã lưu" : "Lưu xem sau"}
       className={`inline-flex h-11 w-11 items-center justify-center rounded-lg border backdrop-blur-sm transition active:scale-[0.97] sm:h-9 sm:w-9 ${
         isSaved
-          ? "border-rose-400/50 bg-rose-500/20 text-rose-300 hover:bg-rose-500/30"
+          ? "border-rose-400/50 bg-rose-500/20 text-rose-700 dark:text-rose-300 hover:bg-rose-500/30"
           : "border-slate-200 bg-[var(--bg-primary)]/85 text-slate-600 hover:border-slate-200 hover:text-slate-900"
       }`}
     >

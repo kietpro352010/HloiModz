@@ -159,9 +159,9 @@ export function FreeCodeCopyBox({
         aria-live="polite"
         className={`min-h-4 text-xs font-medium ${
           copyStatus === "copied"
-            ? "text-emerald-300"
+            ? "text-emerald-700 dark:text-emerald-300"
             : copyStatus === "error"
-              ? "text-amber-300"
+              ? "text-amber-800 dark:text-amber-300"
               : "text-transparent"
         }`}
       >

@@ -195,16 +195,16 @@ export default function RevenueChart({
                     <stop offset="95%" stopColor="#10B981" stopOpacity={0.02} />
                   </linearGradient>
                 </defs>
-                <CartesianGrid stroke="rgba(15,23,42,0.08)" strokeDasharray="3 3" />
+                <CartesianGrid stroke="var(--grid-line)" strokeDasharray="3 3" />
                 <XAxis
                   dataKey="label"
-                  stroke="#64748B"
+                  stroke="var(--text-muted)"
                   fontSize={11}
                   tickLine={false}
                   axisLine={false}
                 />
                 <YAxis
-                  stroke="#64748B"
+                  stroke="var(--text-muted)"
                   fontSize={11}
                   tickLine={false}
                   axisLine={false}
@@ -213,12 +213,12 @@ export default function RevenueChart({
                 />
                 <Tooltip
                   contentStyle={{
-                    backgroundColor: "#FFFFFF",
-                    borderColor: "#E2E8F0",
+                    backgroundColor: "var(--bg-secondary)",
+                    borderColor: "var(--border-subtle)",
                     borderRadius: "12px",
-                    color: "#0F172A",
+                    color: "var(--text-primary)",
                     fontSize: "12px",
-                    boxShadow: "0 10px 25px -5px rgba(15, 23, 42, 0.12)",
+                    boxShadow: "0 10px 25px -5px rgba(15, 23, 42, 0.2)",
                   }}
                   formatter={(value, name) => [
                     formatTooltipVnd(value),
@@ -247,16 +247,16 @@ export default function RevenueChart({
               data={slicedData}
               margin={{ top: 10, right: 12, left: 0, bottom: 0 }}
             >
-              <CartesianGrid stroke="rgba(15,23,42,0.08)" strokeDasharray="3 3" />
+              <CartesianGrid stroke="var(--grid-line)" strokeDasharray="3 3" />
               <XAxis
                 dataKey="label"
-                stroke="#64748B"
+                stroke="var(--text-muted)"
                 fontSize={11}
                 tickLine={false}
                 axisLine={false}
               />
               <YAxis
-                stroke="#64748B"
+                stroke="var(--text-muted)"
                 fontSize={11}
                 tickLine={false}
                 axisLine={false}
@@ -265,12 +265,12 @@ export default function RevenueChart({
               />
               <Tooltip
                 contentStyle={{
-                  backgroundColor: "#FFFFFF",
-                  borderColor: "#E2E8F0",
+                  backgroundColor: "var(--bg-secondary)",
+                  borderColor: "var(--border-subtle)",
                   borderRadius: "12px",
-                  color: "#0F172A",
+                  color: "var(--text-primary)",
                   fontSize: "12px",
-                  boxShadow: "0 10px 25px -5px rgba(15, 23, 42, 0.12)",
+                  boxShadow: "0 10px 25px -5px rgba(15, 23, 42, 0.2)",
                 }}
                 formatter={(value, name) => [
                   formatTooltipVnd(value),

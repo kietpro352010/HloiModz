@@ -223,7 +223,7 @@ export function ProductGallery({
             )}
           </>
         ) : (
-          <div className="flex h-full w-full flex-col items-center justify-center gap-3 bg-[radial-gradient(circle_at_top,rgba(168,85,247,0.22),transparent_65%),radial-gradient(circle_at_bottom_right,rgba(59,130,246,0.16),transparent_60%)]">
+          <div className="flex h-full w-full flex-col items-center justify-center gap-3 bg-[radial-gradient(circle_at_top,rgba(20,71,230,0.16),transparent_65%),radial-gradient(circle_at_bottom_right,rgba(2,132,199,0.14),transparent_60%)]">
             <Package
               className="h-14 w-14 text-[var(--accent-primary)]/80"
               aria-hidden="true"

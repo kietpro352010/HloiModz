@@ -170,7 +170,7 @@ export function DeliveryImageLightbox({
               onClick={() =>
                 onSelectIndex((activeIndex - 1 + total) % total)
               }
-              className="absolute top-1/2 left-3 inline-flex h-11 w-11 -translate-y-1/2 items-center justify-center rounded-full border border-slate-200 bg-slate-900/45 text-slate-900 transition hover:bg-black/90"
+              className="absolute top-1/2 left-3 inline-flex h-11 w-11 -translate-y-1/2 items-center justify-center rounded-full border border-white/25 bg-slate-950/75 text-white transition hover:bg-black/90"
             >
               <ChevronLeft className="h-5 w-5" aria-hidden="true" />
             </button>
@@ -178,7 +178,7 @@ export function DeliveryImageLightbox({
               type="button"
               aria-label="Ảnh tiếp theo"
               onClick={() => onSelectIndex((activeIndex + 1) % total)}
-              className="absolute top-1/2 right-3 inline-flex h-11 w-11 -translate-y-1/2 items-center justify-center rounded-full border border-slate-200 bg-slate-900/45 text-slate-900 transition hover:bg-black/90"
+              className="absolute top-1/2 right-3 inline-flex h-11 w-11 -translate-y-1/2 items-center justify-center rounded-full border border-white/25 bg-slate-950/75 text-white transition hover:bg-black/90"
             >
               <ChevronRight className="h-5 w-5" aria-hidden="true" />
             </button>

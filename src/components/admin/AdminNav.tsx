@@ -21,6 +21,7 @@ import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useRef, useState, useTransition } from "react";
 import { logoutAction } from "@/app/(auth)/actions";
+import { ThemeToggleButton } from "@/components/shared/ThemeToggleButton";
 import { isSellerProfile } from "@/lib/auth/roles";
 import type { StaffPermissionKey, UserRole } from "@/lib/supabase/types";
 import { cn } from "@/lib/utils/cn";
@@ -312,6 +313,8 @@ export function AdminNav({
           {roleBadgeLabel}
         </span>
       </div>
+
+      <ThemeToggleButton showLabel className="h-9 w-full rounded-lg" />
 
       <div className="grid grid-cols-2 gap-1.5">
         <Link

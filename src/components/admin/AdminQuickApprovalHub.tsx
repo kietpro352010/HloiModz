@@ -472,8 +472,8 @@ export function AdminQuickApprovalHub({
               <span
                 className={`rounded-full border px-2 py-0.5 font-mono text-[11px] font-semibold tabular-nums ${
                   totalActionable > 0
-                    ? "border-amber-500/40 bg-amber-500/15 text-amber-200"
-                    : "border-emerald-500/30 bg-emerald-500/10 text-emerald-300"
+                    ? "border-amber-500/40 bg-amber-500/15 text-amber-800 dark:text-amber-300"
+                    : "border-emerald-500/30 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300"
                 }`}
               >
                 {totalActionable > 0 ? `${totalActionable} mục chờ xử lý` : "Sạch hàng đợi"}
@@ -726,8 +726,8 @@ export function AdminQuickApprovalHub({
                           <span
                             className={`inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-[10px] font-semibold ${
                               order.status === "pending_approval"
-                                ? "border-amber-500/35 bg-amber-500/15 text-amber-200"
-                                : "border-cyan-500/35 bg-cyan-500/15 text-cyan-200"
+                                ? "border-amber-500/35 bg-amber-500/15 text-amber-800 dark:text-amber-300"
+                                : "border-cyan-500/35 bg-cyan-500/15 text-sky-700 dark:text-sky-300"
                             }`}
                           >
                             <Clock className="h-2.5 w-2.5" aria-hidden="true" />

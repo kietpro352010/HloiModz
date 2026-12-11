@@ -723,6 +723,8 @@ function normalizeStoreCatalogFilterInput(
   const sort = ALLOWED_STORE_SORTS.has(rawSort) ? rawSort : "featured";
   const inStockOnly = Boolean(filters.inStockOnly);
   const mode: StorePricingFilterMode =
+    filters.mode === "auto" ||
+    filters.mode === "manual" ||
     filters.mode === "paid" ||
     filters.mode === "service" ||
     filters.mode === "free"

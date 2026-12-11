@@ -100,8 +100,8 @@ export function RecoveryPinForm({
       <div
         className={`flex flex-wrap items-center justify-between gap-2 rounded-xl border px-4 py-3 text-xs ${
           configured
-            ? "border-emerald-500/30 bg-emerald-500/10 text-emerald-200"
-            : "border-amber-500/30 bg-amber-500/10 text-amber-200"
+            ? "border-emerald-500/30 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300"
+            : "border-amber-500/30 bg-amber-500/10 text-amber-800 dark:text-amber-300"
         }`}
       >
         <div className="flex items-center gap-2 font-medium">

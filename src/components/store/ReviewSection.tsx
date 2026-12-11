@@ -258,8 +258,8 @@ export function ReviewSection({
             <span
               className={`rounded-full border px-2 py-0.5 text-[10px] font-semibold ${
                 ownReview?.is_visible
-                  ? "border-emerald-500/35 bg-emerald-500/15 text-emerald-200"
-                  : "border-amber-500/35 bg-amber-500/15 text-amber-200"
+                  ? "border-emerald-500/35 bg-emerald-500/15 text-emerald-700 dark:text-emerald-300"
+                  : "border-amber-500/35 bg-amber-500/15 text-amber-800 dark:text-amber-300"
               }`}
             >
               {ownReview?.is_visible

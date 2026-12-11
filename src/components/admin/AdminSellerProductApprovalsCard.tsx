@@ -158,8 +158,8 @@ export function AdminSellerProductApprovalsCard({
           role={feedback.ok ? "status" : "alert"}
           className={`rounded-xl border px-3 py-2 text-xs ${
             feedback.ok
-              ? "border-emerald-500/35 bg-emerald-500/10 text-emerald-200"
-              : "border-rose-500/35 bg-rose-500/10 text-rose-200"
+              ? "border-emerald-500/35 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300"
+              : "border-rose-500/35 bg-rose-500/10 text-rose-700 dark:text-rose-300"
           }`}
         >
           {feedback.text}

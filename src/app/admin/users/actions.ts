@@ -11,7 +11,11 @@ import {
   formatAccountHandle,
   usernameToInternalEmail,
 } from "@/lib/auth/username";
-import { CATALOG_LIST_TAG, expireCatalogTag } from "@/lib/catalog/store-catalog";
+import {
+  CATALOG_LIST_TAG,
+  expireCatalogTag,
+  invalidateProductCatalogCache,
+} from "@/lib/catalog/store-catalog";
 import { tryCreateAdminClient } from "@/lib/supabase/admin";
 import { tryCreateClient } from "@/lib/supabase/server";
 import { getPublicSupabaseEnv } from "@/lib/supabase/url";
@@ -111,6 +115,7 @@ export async function adminSetUserBanAction(
       revalidatePath("/");
       revalidatePath("/admin");
       revalidatePath("/admin/users");
+      revalidatePath("/admin/sellers");
       revalidatePath("/admin/transactions");
     } catch {
       // Safe fallback outside Next.js request context
@@ -302,6 +307,7 @@ export async function adminUpdateUserRoleAction(
       try {
         revalidatePath("/admin");
         revalidatePath("/admin/users");
+        revalidatePath("/admin/sellers");
         revalidatePath("/admin/products");
         revalidatePath("/admin/coupons");
         revalidatePath("/admin/transactions");
@@ -672,13 +678,22 @@ export async function adminDeleteUserAction(
     }
 
     try {
-      expireCatalogTag(CATALOG_LIST_TAG);
+      if (ownedSellerProducts.length > 0) {
+        invalidateProductCatalogCache(ownedSellerProducts.map((p) => p.slug));
+      } else {
+        expireCatalogTag(CATALOG_LIST_TAG);
+      }
     } catch {
       // Safe fallback outside Next.js cache context
     }
     try {
       revalidatePath("/");
       revalidatePath("/store");
+      for (const prod of ownedSellerProducts) {
+        if (prod.slug) {
+          revalidatePath(`/store/${prod.slug}`);
+        }
+      }
       revalidatePath("/admin");
       revalidatePath("/admin/users");
       revalidatePath("/admin/sellers");

@@ -357,7 +357,7 @@ export function CouponsAdminClient({
                       <span
                         className={`shrink-0 rounded-full border px-2 py-0.5 text-[11px] ${
                           c.is_active
-                            ? "border-emerald-500/35 bg-emerald-500/10 text-emerald-300"
+                            ? "border-emerald-500/35 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300"
                             : "border-slate-500/35 bg-slate-500/10 text-slate-400"
                         }`}
                       >
@@ -484,7 +484,7 @@ export function CouponsAdminClient({
                         <span
                           className={`rounded-full border px-2 py-0.5 text-[11px] ${
                             c.is_active
-                              ? "border-emerald-500/35 bg-emerald-500/10 text-emerald-300"
+                              ? "border-emerald-500/35 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300"
                               : "border-slate-500/35 bg-slate-500/10 text-slate-400"
                           }`}
                         >

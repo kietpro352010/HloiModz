@@ -1634,10 +1634,10 @@ export function ProductsAdminClient({
                               <span
                                 className={`mt-1 ml-1 inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-[10px] font-medium ${
                                   approval.status === "approved"
-                                    ? "border-emerald-500/35 bg-emerald-500/15 text-emerald-200"
+                                    ? "border-emerald-500/35 bg-emerald-500/15 text-emerald-700 dark:text-emerald-300"
                                     : approval.status === "rejected"
-                                      ? "border-rose-500/35 bg-rose-500/15 text-rose-200"
-                                      : "border-amber-500/35 bg-amber-500/15 text-amber-200"
+                                      ? "border-rose-500/35 bg-rose-500/15 text-rose-700 dark:text-rose-300"
+                                      : "border-amber-500/35 bg-amber-500/15 text-amber-800 dark:text-amber-300"
                                 }`}
                               >
                                 <Clock className="h-3 w-3" aria-hidden="true" />
@@ -1679,8 +1679,8 @@ export function ProductsAdminClient({
                               <span
                                 className={`inline-flex items-center gap-1 rounded-lg border px-2 py-0.5 font-mono text-[11px] ${
                                   finiteStock === 0
-                                    ? "border-red-500/35 bg-red-500/10 text-red-300"
-                                    : "border-cyan-500/35 bg-cyan-500/10 text-cyan-200"
+                                    ? "border-red-500/35 bg-red-500/10 text-red-700 dark:text-red-300"
+                                    : "border-cyan-500/35 bg-cyan-500/10 text-sky-700 dark:text-sky-300"
                                 }`}
                               >
                                 {finiteStock !== null
@@ -1691,8 +1691,8 @@ export function ProductsAdminClient({
                               <span
                                 className={`inline-flex items-center gap-1 rounded-lg border px-2 py-0.5 font-mono text-[11px] ${
                                   p.available_keys > 0
-                                    ? "border-emerald-500/35 bg-emerald-500/10 text-emerald-300"
-                                    : "border-red-500/35 bg-red-500/10 text-red-300"
+                                    ? "border-emerald-500/35 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300"
+                                    : "border-red-500/35 bg-red-500/10 text-red-700 dark:text-red-300"
                                 }`}
                               >
                                 <KeyRound className="h-3 w-3" />
@@ -1703,8 +1703,8 @@ export function ProductsAdminClient({
                             <span
                               className={`inline-flex rounded-lg border px-2 py-0.5 font-mono text-[11px] ${
                                 finiteStock > 0
-                                  ? "border-amber-500/35 bg-amber-500/10 text-amber-200"
-                                  : "border-red-500/35 bg-red-500/10 text-red-300"
+                                  ? "border-amber-500/35 bg-amber-500/10 text-amber-800 dark:text-amber-300"
+                                  : "border-red-500/35 bg-red-500/10 text-red-700 dark:text-red-300"
                               }`}
                             >
                               Còn {finiteStock} suất
@@ -1715,8 +1715,8 @@ export function ProductsAdminClient({
                             <span
                               className={`inline-flex rounded-lg border px-2 py-0.5 text-[10px] font-semibold ${
                                 stockStatus.health === "out_of_stock"
-                                  ? "border-rose-500/40 bg-rose-500/15 text-rose-200"
-                                  : "border-amber-500/40 bg-amber-500/15 text-amber-200"
+                                  ? "border-rose-500/40 bg-rose-500/15 text-rose-700 dark:text-rose-300"
+                                  : "border-amber-500/40 bg-amber-500/15 text-amber-800 dark:text-amber-300"
                               }`}
                             >
                               {stockStatus.label}
@@ -1733,8 +1733,8 @@ export function ProductsAdminClient({
                             onClick={() => handleToggleQuickFlag(p, "is_on_sale")}
                             className={`rounded-lg border px-2 py-0.5 text-[11px] font-medium disabled:cursor-not-allowed disabled:opacity-50 ${
                               p.is_on_sale
-                                ? "border-emerald-500/35 bg-emerald-500/15 text-emerald-200"
-                                : "border-red-500/30 bg-red-500/10 text-red-300"
+                                ? "border-emerald-500/35 bg-emerald-500/15 text-emerald-700 dark:text-emerald-300"
+                                : "border-red-500/30 bg-red-500/10 text-red-700 dark:text-red-300"
                             }`}
                           >
                             {p.is_on_sale ? "Đang bán" : "Ngừng bán"}
@@ -1895,10 +1895,10 @@ export function ProductsAdminClient({
                                   <span
                                     className={`mt-1 ml-1 inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-[10px] font-medium ${
                                       approval.status === "approved"
-                                        ? "border-emerald-500/35 bg-emerald-500/15 text-emerald-200"
+                                        ? "border-emerald-500/35 bg-emerald-500/15 text-emerald-700 dark:text-emerald-300"
                                         : approval.status === "rejected"
-                                          ? "border-rose-500/35 bg-rose-500/15 text-rose-200"
-                                          : "border-amber-500/35 bg-amber-500/15 text-amber-200"
+                                          ? "border-rose-500/35 bg-rose-500/15 text-rose-700 dark:text-rose-300"
+                                          : "border-amber-500/35 bg-amber-500/15 text-amber-800 dark:text-amber-300"
                                     }`}
                                   >
                                     <Clock className="h-3 w-3" aria-hidden="true" />
@@ -1937,8 +1937,8 @@ export function ProductsAdminClient({
                                   <span
                                     className={`inline-flex items-center gap-1 rounded-lg border px-2 py-0.5 font-mono text-[11px] ${
                                       finiteStock === 0
-                                        ? "border-red-500/35 bg-red-500/10 text-red-300"
-                                        : "border-cyan-500/35 bg-cyan-500/10 text-cyan-200"
+                                        ? "border-red-500/35 bg-red-500/10 text-red-700 dark:text-red-300"
+                                        : "border-cyan-500/35 bg-cyan-500/10 text-sky-700 dark:text-sky-300"
                                     }`}
                                   >
                                     {finiteStock !== null
@@ -1955,8 +1955,8 @@ export function ProductsAdminClient({
                                     }}
                                     className={`inline-flex items-center gap-1 rounded-lg border px-2 py-0.5 font-mono text-[11px] ${
                                       p.available_keys > 0
-                                        ? "border-emerald-500/35 bg-emerald-500/10 text-emerald-300"
-                                        : "border-red-500/35 bg-red-500/10 text-red-300"
+                                        ? "border-emerald-500/35 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300"
+                                        : "border-red-500/35 bg-red-500/10 text-red-700 dark:text-red-300"
                                     }`}
                                   >
                                     <KeyRound className="h-3 w-3" />
@@ -1966,8 +1966,8 @@ export function ProductsAdminClient({
                                   <span
                                     className={`inline-flex items-center gap-1 rounded-lg border px-2 py-0.5 font-mono text-[11px] ${
                                       p.available_keys > 0
-                                        ? "border-emerald-500/35 bg-emerald-500/10 text-emerald-300"
-                                        : "border-red-500/35 bg-red-500/10 text-red-300"
+                                        ? "border-emerald-500/35 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300"
+                                        : "border-red-500/35 bg-red-500/10 text-red-700 dark:text-red-300"
                                     }`}
                                   >
                                     <KeyRound className="h-3 w-3" />
@@ -1979,8 +1979,8 @@ export function ProductsAdminClient({
                                 <span
                                   className={`inline-flex rounded-lg border px-2 py-0.5 font-mono text-[11px] ${
                                     finiteStock > 0
-                                      ? "border-amber-500/35 bg-amber-500/10 text-amber-200"
-                                      : "border-red-500/35 bg-red-500/10 text-red-300"
+                                      ? "border-amber-500/35 bg-amber-500/10 text-amber-800 dark:text-amber-300"
+                                      : "border-red-500/35 bg-red-500/10 text-red-700 dark:text-red-300"
                                   }`}
                                 >
                                   Còn {finiteStock} suất
@@ -1991,8 +1991,8 @@ export function ProductsAdminClient({
                                 <span
                                   className={`inline-flex rounded-lg border px-2 py-0.5 text-[10px] font-semibold ${
                                     stockStatus.health === "out_of_stock"
-                                      ? "border-rose-500/40 bg-rose-500/15 text-rose-200"
-                                      : "border-amber-500/40 bg-amber-500/15 text-amber-200"
+                                      ? "border-rose-500/40 bg-rose-500/15 text-rose-700 dark:text-rose-300"
+                                      : "border-amber-500/40 bg-amber-500/15 text-amber-800 dark:text-amber-300"
                                   }`}
                                 >
                                   {stockStatus.label}
@@ -2029,8 +2029,8 @@ export function ProductsAdminClient({
                                 onClick={() => handleToggleQuickFlag(p, "is_on_sale")}
                                 className={`rounded-lg border px-2 py-1 text-[11px] font-medium disabled:cursor-not-allowed disabled:opacity-50 ${
                                   p.is_on_sale
-                                    ? "border-emerald-500/35 bg-emerald-500/15 text-emerald-200"
-                                    : "border-red-500/30 bg-red-500/10 text-red-300"
+                                    ? "border-emerald-500/35 bg-emerald-500/15 text-emerald-700 dark:text-emerald-300"
+                                    : "border-red-500/30 bg-red-500/10 text-red-700 dark:text-red-300"
                                 }`}
                               >
                                 {p.is_on_sale ? "Đang bán" : "Ngừng bán"}
@@ -2296,10 +2296,10 @@ export function ProductsAdminClient({
                             <span
                               className={`rounded-full border px-2 py-0.5 text-[11px] ${
                                 k.status === "available"
-                                  ? "border-emerald-500/30 bg-emerald-500/10 text-emerald-300"
+                                  ? "border-emerald-500/30 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300"
                                   : k.status === "sold"
                                     ? "border-slate-200 bg-slate-100/80 text-slate-600"
-                                    : "border-red-500/30 bg-red-500/10 text-red-300"
+                                    : "border-red-500/30 bg-red-500/10 text-red-700 dark:text-red-300"
                               }`}
                             >
                               {k.status === "available"
@@ -2454,7 +2454,7 @@ export function ProductsAdminClient({
                           <span
                             className={`inline-flex rounded-full border px-2 py-0.5 text-[11px] ${
                               cat.is_visible
-                                ? "border-emerald-500/30 bg-emerald-500/10 text-emerald-300"
+                                ? "border-emerald-500/30 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300"
                                 : "border-slate-200 bg-slate-100/80 text-slate-500"
                             }`}
                           >

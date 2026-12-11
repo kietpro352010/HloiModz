@@ -458,8 +458,8 @@ export function UsersAdminClient({
                       <span
                         className={`rounded-full border px-2 py-0.5 ${
                           u.is_banned
-                            ? "border-red-500/30 bg-red-500/10 text-red-300"
-                            : "border-emerald-500/30 bg-emerald-500/10 text-emerald-300"
+                            ? "border-red-500/30 bg-red-500/10 text-red-700 dark:text-red-300"
+                            : "border-emerald-500/30 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300"
                         }`}
                       >
                         {u.is_banned ? "Bị khóa" : "Hoạt động"}
@@ -622,8 +622,8 @@ export function UsersAdminClient({
                             <span
                               className={`rounded-full border px-2 py-0.5 text-[11px] ${
                                 u.is_banned
-                                  ? "border-red-500/30 bg-red-500/10 text-red-300"
-                                  : "border-emerald-500/30 bg-emerald-500/10 text-emerald-300"
+                                  ? "border-red-500/30 bg-red-500/10 text-red-700 dark:text-red-300"
+                                  : "border-emerald-500/30 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300"
                               }`}
                             >
                               {u.is_banned ? "Bị khóa" : "Hoạt động"}
@@ -879,7 +879,7 @@ export function UsersAdminClient({
                       balanceDelta === String(preset.value)
                         ? "border-[#1447E6] bg-blue-50 text-[#1447E6]"
                         : preset.value < 0
-                          ? "border-red-500/25 bg-red-500/10 text-red-200 hover:border-red-400/50"
+                          ? "border-red-500/25 bg-red-500/10 text-red-700 dark:text-red-300 hover:border-red-400/50"
                           : "border-slate-200 bg-slate-50 text-slate-800 hover:border-blue-300"
                     }`}
                   >
@@ -940,7 +940,7 @@ export function UsersAdminClient({
                         onClick={() => setBalanceIsBonus(true)}
                         className={`rounded-xl border p-2.5 text-left transition ${
                           balanceIsBonus
-                            ? "border-amber-400/60 bg-amber-500/15 text-amber-100"
+                            ? "border-amber-400/60 bg-amber-500/15 text-amber-800 dark:text-amber-300"
                             : "border-slate-200 bg-slate-50 text-slate-600 hover:border-slate-200"
                         }`}
                       >
@@ -960,7 +960,7 @@ export function UsersAdminClient({
                         onClick={() => setBalanceIsBonus(false)}
                         className={`rounded-xl border p-2.5 text-left transition ${
                           !balanceIsBonus
-                            ? "border-emerald-400/60 bg-emerald-500/15 text-emerald-100"
+                            ? "border-emerald-400/60 bg-emerald-500/15 text-emerald-700 dark:text-emerald-300"
                             : "border-slate-200 bg-slate-50 text-slate-600 hover:border-slate-200"
                         }`}
                       >
@@ -980,7 +980,7 @@ export function UsersAdminClient({
                     <div
                       className={`rounded-xl border p-2.5 text-[11px] ${
                         nextTotal < 0 || exceedsTargetBucket
-                          ? "border-rose-500/40 bg-rose-500/10 text-rose-200"
+                          ? "border-rose-500/40 bg-rose-500/10 text-rose-700 dark:text-rose-300"
                           : "border-slate-200 bg-slate-50 text-slate-600"
                       }`}
                     >
@@ -1389,8 +1389,8 @@ export function UsersAdminClient({
               <span
                 className={`rounded-full border px-2.5 py-0.5 font-sans text-[11px] ${
                   profileTarget.is_banned
-                    ? "border-red-500/30 bg-red-500/10 text-red-300"
-                    : "border-emerald-500/30 bg-emerald-500/10 text-emerald-300"
+                    ? "border-red-500/30 bg-red-500/10 text-red-700 dark:text-red-300"
+                    : "border-emerald-500/30 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300"
                 }`}
               >
                 {profileTarget.is_banned ? "Đang bị khóa" : "Hoạt động"}
@@ -1643,8 +1643,8 @@ export function UsersAdminClient({
                           <span
                             className={`font-mono font-semibold tabular-nums ${
                               tx.amount >= 0
-                                ? "text-emerald-300"
-                                : "text-rose-300"
+                                ? "text-emerald-700 dark:text-emerald-300"
+                                : "text-rose-700 dark:text-rose-300"
                             }`}
                           >
                             {tx.amount >= 0 ? "+" : ""}

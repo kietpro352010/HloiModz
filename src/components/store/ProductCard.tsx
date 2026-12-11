@@ -235,7 +235,7 @@ export function ProductCard({
     <article
       data-spotlight="true"
       onPointerMove={handleSpotlightMove}
-      className="group vault-card commercial-card-glow relative flex min-w-0 cursor-pointer flex-col overflow-hidden rounded-2xl border border-slate-200/90 bg-[var(--bg-secondary)] hover:-translate-y-0.5 motion-reduce:hover:translate-y-0"
+      className="group vault-card commercial-card-glow relative flex h-full min-w-0 cursor-pointer flex-col overflow-hidden rounded-2xl bg-[var(--bg-secondary)] hover:-translate-y-0.5 motion-reduce:hover:translate-y-0"
     >
       <Link
         href={`/store/${product.slug}`}

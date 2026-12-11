@@ -23,15 +23,6 @@ export type SubmitReviewResult =
   | { ok: true; message: string }
   | { ok: false; error: string };
 
-async function safeInvalidateCatalogCache(): Promise<void> {
-  try {
-    const { invalidateCatalogCache } = await import("@/lib/catalog/store-catalog");
-    invalidateCatalogCache();
-  } catch {
-    // Ignore outside Next.js cache context
-  }
-}
-
 export async function submitReviewAction(
   input: z.input<typeof SubmitReviewSchema>
 ): Promise<SubmitReviewResult> {
@@ -113,7 +104,6 @@ export async function submitReviewAction(
   }
 
   // Pending review (`is_visible: false`) does not alter public catalog aggregates until approved by Admin.
-  void safeInvalidateCatalogCache;
   try {
     revalidatePath(`/store/${productSlug}`);
     if (orderCode) {

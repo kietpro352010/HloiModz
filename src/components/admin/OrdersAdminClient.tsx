@@ -802,8 +802,8 @@ export function OrdersAdminClient({
                       <span
                         className={`ml-1 inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-[10px] font-medium ${
                           isAuto
-                            ? "border-violet-500/35 bg-violet-500/15 text-violet-200"
-                            : "border-amber-500/35 bg-amber-500/10 text-amber-200"
+                            ? "border-violet-500/35 bg-violet-500/15 text-blue-700 dark:text-blue-300"
+                            : "border-amber-500/35 bg-amber-500/10 text-amber-800 dark:text-amber-300"
                         }`}
                       >
                         {isAuto ? (
@@ -1064,8 +1064,8 @@ export function OrdersAdminClient({
                           <span
                             className={`inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-[10px] font-medium ${
                               isAuto
-                                ? "border-violet-500/35 bg-violet-500/15 text-violet-200"
-                                : "border-amber-500/35 bg-amber-500/10 text-amber-200"
+                                ? "border-violet-500/35 bg-violet-500/15 text-blue-700 dark:text-blue-300"
+                                : "border-amber-500/35 bg-amber-500/10 text-amber-800 dark:text-amber-300"
                             }`}
                           >
                             {isAuto ? (
@@ -1435,7 +1435,7 @@ export function OrdersAdminClient({
                           className={`min-w-0 flex-1 break-all ${
                             isRevoked
                               ? "text-slate-400 line-through"
-                              : "text-emerald-300"
+                              : "text-emerald-700 dark:text-emerald-300"
                           }`}
                         >
                           <span className="mr-1.5 text-slate-500">{idx + 1}.</span>

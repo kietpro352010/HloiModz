@@ -1,9 +1,9 @@
 "use server";
 
-import crypto from "node:crypto";
 import { createClient as createSupabaseJsClient } from "@supabase/supabase-js";
 import { revalidatePath } from "next/cache";
 import { AuthorizationError, requireUser } from "@/lib/auth/guards";
+import { createRecoveryPinMetadata } from "@/lib/auth/recovery-pin";
 import { tryCreateAdminClient } from "@/lib/supabase/admin";
 import { tryCreateClient } from "@/lib/supabase/server";
 import type { Database } from "@/lib/supabase/types";
@@ -47,16 +47,6 @@ export interface UpdateRecoveryPinActionResult {
   message: string;
   fieldErrors?: Record<string, string[]>;
   updatedAt?: string;
-}
-
-function createRecoveryPinRecord(pin: string) {
-  const saltBuf = crypto.randomBytes(16);
-  const hashBuf = crypto.scryptSync(pin, saltBuf, 32);
-  return {
-    salt: saltBuf.toString("hex"),
-    hash: hashBuf.toString("hex"),
-    updated_at: new Date().toISOString(),
-  };
 }
 
 const changePasswordSchema = z
@@ -356,7 +346,7 @@ export async function updateRecoveryPinAction(
         .catch(() => undefined);
     }
 
-    const recoveryPinRecord = createRecoveryPinRecord(parsed.data.recoveryPin);
+    const recoveryPinRecord = createRecoveryPinMetadata(parsed.data.recoveryPin);
     const adminClient = tryCreateAdminClient();
 
     if (adminClient) {

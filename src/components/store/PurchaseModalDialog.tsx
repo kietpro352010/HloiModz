@@ -180,16 +180,42 @@ export default function PurchaseModalDialog({
             Math.min(maxPerOrder, availableKeys, MAX_PURCHASE_QUANTITY)
           );
 
+  const initialQuantityRef = useRef(initialQuantity);
+  const effectiveMaxRef = useRef(effectiveMax);
+  const authPropRef = useRef(isAuthenticated);
+  const balancePropRef = useRef(currentBalance);
+
+  const [prevAuthProp, setPrevAuthProp] = useState(isAuthenticated);
+  if (prevAuthProp !== isAuthenticated) {
+    setPrevAuthProp(isAuthenticated);
+    setLiveAuth(isAuthenticated);
+  }
+
+  const [prevBalanceProp, setPrevBalanceProp] = useState(currentBalance);
+  if (prevBalanceProp !== currentBalance) {
+    setPrevBalanceProp(currentBalance);
+    setLiveBalance(currentBalance);
+  }
+
+  useEffect(() => {
+    initialQuantityRef.current = initialQuantity;
+    effectiveMaxRef.current = effectiveMax;
+    authPropRef.current = isAuthenticated;
+    balancePropRef.current = currentBalance;
+  }, [initialQuantity, effectiveMax, isAuthenticated, currentBalance]);
+
+  // Reset form state ONLY when opening a fresh modal session — never wipe user inputs or notices on auth/balance refresh
   useEffect(() => {
     if (!open) return;
     couponReqSeqRef.current += 1;
+    const maxAllowed = effectiveMaxRef.current;
     const boundedInitial =
-      effectiveMax > 0
-        ? Math.min(Math.max(1, initialQuantity), effectiveMax)
+      maxAllowed > 0
+        ? Math.min(Math.max(1, initialQuantityRef.current), maxAllowed)
         : 1;
     const resetRaf = requestAnimationFrame(() => {
-      setLiveAuth(isAuthenticated);
-      setLiveBalance(currentBalance);
+      setLiveAuth(authPropRef.current);
+      setLiveBalance(balancePropRef.current);
       setQuantity(boundedInitial);
       setCustomerNote("");
       setServiceInputs({});
@@ -208,7 +234,7 @@ export default function PurchaseModalDialog({
       setIdempotencyKey(createIdempotencyKey());
     });
     return () => cancelAnimationFrame(resetRaf);
-  }, [open, openSeq, initialQuantity, effectiveMax, isAuthenticated, currentBalance]);
+  }, [open, openSeq]);
 
   const clampedQuantity =
     effectiveMax > 0 ? Math.min(Math.max(1, quantity), effectiveMax) : 1;
@@ -1074,9 +1100,9 @@ export default function PurchaseModalDialog({
                     <label
                       className={`flex cursor-pointer items-start gap-2.5 rounded-lg border p-2.5 text-[11px] leading-relaxed transition ${
                         showValidationErrors && !serviceConfirmChecked
-                          ? "border-rose-500/70 bg-rose-500/10 text-rose-100"
+                          ? "border-rose-500/70 bg-rose-500/10 text-rose-700 dark:text-rose-300"
                           : serviceConfirmChecked
-                            ? "border-emerald-500/40 bg-emerald-500/10 text-emerald-100"
+                            ? "border-emerald-500/40 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300"
                             : "border-slate-200 bg-[var(--bg-primary)]/90 text-slate-800"
                       }`}
                     >
@@ -1174,7 +1200,7 @@ export default function PurchaseModalDialog({
                           onClick={() => void applyCouponCode(coupon.code)}
                           className={`inline-flex min-h-11 items-center gap-1.5 rounded-lg border px-2.5 py-1 text-[11px] font-semibold transition active:scale-[0.97] sm:min-h-8 ${
                             active
-                              ? "border-emerald-400/60 bg-emerald-500/20 text-emerald-200"
+                              ? "border-emerald-400/60 bg-emerald-500/20 text-emerald-700 dark:text-emerald-300"
                               : "border-[var(--accent-primary)]/35 bg-[var(--accent-primary)]/10 text-[var(--accent-text)] hover:bg-[var(--accent-primary)]/20"
                           }`}
                         >
@@ -1254,8 +1280,8 @@ export default function PurchaseModalDialog({
                       id={couponFeedbackId}
                       className={`flex items-center gap-1.5 pt-1 text-[11px] ${
                         couponMsg.type === "success"
-                          ? "text-emerald-300"
-                          : "text-rose-300"
+                          ? "text-emerald-700 dark:text-emerald-300"
+                          : "text-rose-700 dark:text-rose-300"
                       }`}
                     >
                       {couponMsg.type === "success" ? (
@@ -1497,7 +1523,7 @@ export default function PurchaseModalDialog({
                 disabled={!liveAuth || isPending || effectiveMax < 1}
                 className={`inline-flex min-h-11 flex-1 items-center justify-center gap-2 rounded-xl px-4 py-2 text-sm font-semibold transition hover:opacity-95 active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-50 ${
                   insufficientBalance
-                    ? "border border-amber-400/50 bg-amber-500/20 text-amber-100"
+                    ? "border border-amber-700/30 bg-amber-600 text-white hover:bg-amber-500 dark:border-amber-400/50 dark:bg-amber-500/25 dark:text-amber-200 dark:hover:bg-amber-500/35"
                     : "bg-[var(--accent-solid)] text-white"
                 }`}
               >

@@ -98,7 +98,7 @@ export function AnnouncementBar({
     <div
       role="region"
       aria-label="Thông báo cửa hàng"
-      className="relative z-40 border-b border-blue-200/70 bg-white/95 text-xs text-slate-700 backdrop-blur-md print:hidden"
+      className="relative z-40 border-b border-slate-900/20 bg-white/95 text-xs text-slate-700 backdrop-blur-md dark:border-[#272D3D] dark:bg-[#111622]/95 dark:text-[#E4E4E7] print:hidden"
     >
       <div
         aria-hidden="true"

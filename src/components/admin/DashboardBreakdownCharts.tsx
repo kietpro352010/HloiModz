@@ -107,12 +107,12 @@ export default function DashboardBreakdownCharts({
                   </Pie>
                   <Tooltip
                     contentStyle={{
-                      backgroundColor: "#FFFFFF",
-                      borderColor: "#E2E8F0",
+                      backgroundColor: "var(--bg-secondary)",
+                      borderColor: "var(--border-subtle)",
                       borderRadius: "12px",
-                      color: "#0F172A",
+                      color: "var(--text-primary)",
                       fontSize: "12px",
-                      boxShadow: "0 10px 25px -5px rgba(15, 23, 42, 0.12)",
+                      boxShadow: "0 10px 25px -5px rgba(15, 23, 42, 0.2)",
                     }}
                     formatter={(value) => [
                       formatNumericTooltip(value, " đơn"),
@@ -179,13 +179,13 @@ export default function DashboardBreakdownCharts({
                 margin={{ top: 4, right: 16, left: 8, bottom: 4 }}
               >
                 <CartesianGrid
-                  stroke="rgba(15,23,42,0.08)"
+                  stroke="var(--grid-line)"
                   strokeDasharray="3 3"
                   horizontal={false}
                 />
                 <XAxis
                   type="number"
-                  stroke="#64748B"
+                  stroke="var(--text-muted)"
                   fontSize={11}
                   tickLine={false}
                   axisLine={false}
@@ -194,7 +194,7 @@ export default function DashboardBreakdownCharts({
                 <YAxis
                   type="category"
                   dataKey="name"
-                  stroke="#334155"
+                  stroke="var(--text-muted)"
                   fontSize={11}
                   tickLine={false}
                   axisLine={false}
@@ -203,12 +203,12 @@ export default function DashboardBreakdownCharts({
                 />
                 <Tooltip
                   contentStyle={{
-                    backgroundColor: "#FFFFFF",
-                    borderColor: "#E2E8F0",
+                    backgroundColor: "var(--bg-secondary)",
+                    borderColor: "var(--border-subtle)",
                     borderRadius: "12px",
-                    color: "#0F172A",
+                    color: "var(--text-primary)",
                     fontSize: "12px",
-                    boxShadow: "0 10px 25px -5px rgba(15, 23, 42, 0.12)",
+                    boxShadow: "0 10px 25px -5px rgba(15, 23, 42, 0.2)",
                   }}
                   formatter={(value) => [
                     formatNumericTooltip(value, " ₫"),

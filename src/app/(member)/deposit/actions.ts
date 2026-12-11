@@ -558,9 +558,15 @@ export async function createWithdrawalRequestAction(
       typeof adminClient.auth?.admin?.getUserById === "function"
     ) {
       try {
-        const { data: userRes } = await adminClient.auth.admin.getUserById(
-          ctx.userId
-        );
+        const { data: userRes, error: userErr } =
+          await adminClient.auth.admin.getUserById(ctx.userId);
+        if (userErr) {
+          return {
+            ok: false,
+            message:
+              "Không thể xác minh Mã PIN bảo mật lúc này. Vui lòng thử lại sau.",
+          };
+        }
         const pinRecord = userRes?.user?.user_metadata?.recovery_pin_v1;
         if (pinRecord && typeof pinRecord === "object") {
           const pinRl = await checkRateLimit("auth", `withdraw-pin:${ctx.userId}`);
@@ -584,7 +590,11 @@ export async function createWithdrawalRequestAction(
           }
         }
       } catch {
-        // Non-blocking fallback when Auth Admin API is unavailable in unit mocks
+        return {
+          ok: false,
+          message:
+            "Không thể xác minh Mã PIN bảo mật lúc này. Vui lòng thử lại sau.",
+        };
       }
     }
 

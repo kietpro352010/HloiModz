@@ -540,9 +540,9 @@ export default async function HomePage() {
         }}
       />
 
-      {/* 1. Ocean-White Clean Hero Stage */}
+      {/* 1. Ocean-White (Bold Dark Border) & DonAI Navy Dark Hero Stage */}
       {sections.show_hero && (
-        <section className="commercial-grid-bg relative overflow-hidden border-b border-slate-200/80 bg-white/60">
+        <section className="commercial-grid-bg relative overflow-hidden border-b-[1.5px] border-slate-900/75 bg-white/60 dark:border-b dark:border-[#272D3D] dark:bg-[#111622]/55">
           {sections.show_neon_particles && <NeonParticles />}
 
           {/* Soft ocean-blue wash */}
@@ -644,7 +644,7 @@ export default async function HomePage() {
               </div>
 
               {/* Compact 3-metric architectural strip */}
-              <div className="grid max-w-xl grid-cols-3 divide-x divide-slate-200 rounded-2xl border border-slate-200/90 bg-white shadow-xs">
+              <div className="grid max-w-xl grid-cols-3 divide-x divide-slate-900/20 rounded-2xl border-[1.5px] border-slate-900/75 bg-white shadow-xs dark:divide-[#272D3D] dark:border dark:border-[#272D3D] dark:bg-[#161B26]">
                 {isCatalogEmpty ? (
                   <>
                     <div className="min-w-0 px-2.5 py-2.5 sm:px-3.5 sm:py-3">
@@ -823,7 +823,7 @@ export default async function HomePage() {
               </p>
             </div>
 
-            <div className="grid gap-3.5 sm:gap-5 md:grid-cols-3">
+            <div className="grid gap-4 sm:gap-5 md:grid-cols-3">
               {content.how_it_works_steps.map((item, idx) => {
                 const StepIcon =
                   HOW_IT_WORKS_ICONS[idx % HOW_IT_WORKS_ICONS.length]!;
@@ -831,7 +831,7 @@ export default async function HomePage() {
                 return (
                   <div
                     key={`${stepNum}-${item.title}`}
-                    className="relative rounded-xl border border-slate-200/80 bg-slate-50/75 p-4 transition-colors hover:border-[#1447E6]/35 sm:p-5"
+                    className="relative flex h-full flex-col rounded-xl border border-slate-900/30 bg-slate-50/75 p-4 transition-colors hover:border-[#1447E6] dark:border-[#272D3D] dark:bg-[#0F1523] dark:hover:border-[#3B82F6] sm:p-5"
                   >
                     <div className="mb-3 flex items-center justify-between sm:mb-4">
                       <span className="flex h-9 w-9 items-center justify-center rounded-xl border border-blue-200 bg-blue-50">

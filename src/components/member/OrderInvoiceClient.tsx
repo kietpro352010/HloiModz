@@ -998,8 +998,8 @@ export function OrderInvoiceClient({
                 role={serviceEditFeedback.ok ? "status" : "alert"}
                 className={`rounded-lg border px-3 py-2 text-xs ${
                   serviceEditFeedback.ok
-                    ? "border-emerald-500/35 bg-emerald-500/10 text-emerald-200"
-                    : "border-rose-500/35 bg-rose-500/10 text-rose-200"
+                    ? "border-emerald-500/35 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300"
+                    : "border-rose-500/35 bg-rose-500/10 text-rose-700 dark:text-rose-300"
                 }`}
               >
                 {serviceEditFeedback.text}
@@ -1165,7 +1165,7 @@ export function OrderInvoiceClient({
                 <h2
                   id="pending-approval-heading"
                   className={`text-sm font-bold print:text-slate-950 ${
-                    isInProgress ? "text-cyan-100" : "text-amber-100"
+                    isInProgress ? "text-sky-700 dark:text-sky-300" : "text-amber-800 dark:text-amber-300"
                   }`}
                 >
                   {isInProgress
@@ -1207,7 +1207,7 @@ export function OrderInvoiceClient({
               <span
                 className={`rounded px-2 py-1 font-semibold ${
                   isInProgress
-                    ? "bg-cyan-500/25 text-cyan-200"
+                    ? "bg-cyan-500/25 text-sky-700 dark:text-sky-300"
                     : "text-zinc-400"
                 }`}
               >
@@ -1740,8 +1740,8 @@ export function OrderInvoiceClient({
                                   <span
                                     className={`inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-[10px] font-semibold print:hidden ${
                                       isHwidBound
-                                        ? "border-cyan-500/35 bg-cyan-500/12 text-cyan-200"
-                                        : "border-emerald-500/35 bg-emerald-500/12 text-emerald-200"
+                                        ? "border-cyan-500/35 bg-cyan-500/12 text-sky-700 dark:text-sky-300"
+                                        : "border-emerald-500/35 bg-emerald-500/12 text-emerald-700 dark:text-emerald-300"
                                     }`}
                                   >
                                     {isHwidBound
@@ -1880,7 +1880,7 @@ export function OrderInvoiceClient({
                             <p
                               role={hwidFeedback.ok ? "status" : "alert"}
                               className={`text-xs font-medium print:hidden ${
-                                hwidFeedback.ok ? "text-emerald-300" : "text-rose-300"
+                                hwidFeedback.ok ? "text-emerald-700 dark:text-emerald-300" : "text-rose-700 dark:text-rose-300"
                               }`}
                             >
                               {hwidFeedback.message}
@@ -1910,8 +1910,8 @@ export function OrderInvoiceClient({
                                 <span
                                   className={`inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-[10px] font-semibold print:hidden ${
                                     isHwidBound
-                                      ? "border-cyan-500/35 bg-cyan-500/12 text-cyan-200"
-                                      : "border-emerald-500/35 bg-emerald-500/12 text-emerald-200"
+                                      ? "border-cyan-500/35 bg-cyan-500/12 text-sky-700 dark:text-sky-300"
+                                      : "border-emerald-500/35 bg-emerald-500/12 text-emerald-700 dark:text-emerald-300"
                                   }`}
                                 >
                                   {isHwidBound
@@ -2018,7 +2018,7 @@ export function OrderInvoiceClient({
                           <p
                             role={hwidFeedback.ok ? "status" : "alert"}
                             className={`text-xs font-medium print:hidden ${
-                              hwidFeedback.ok ? "text-emerald-300" : "text-rose-300"
+                              hwidFeedback.ok ? "text-emerald-700 dark:text-emerald-300" : "text-rose-700 dark:text-rose-300"
                             }`}
                           >
                             {hwidFeedback.message}

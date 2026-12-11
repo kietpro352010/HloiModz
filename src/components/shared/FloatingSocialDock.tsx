@@ -220,7 +220,7 @@ export function FloatingSocialDock({
             href: discordUrl.trim(),
             accentClass:
               "hover:border-[#5865F2]/70 hover:bg-[#5865F2]/20 hover:text-slate-900",
-            badgeBgClass: "bg-[#5865F2]/20 text-[#9EA8FF]",
+            badgeBgClass: "bg-[#5865F2]/15 text-[#5865F2] dark:bg-[#5865F2]/20 dark:text-[#9EA8FF]",
             ariaLabel: "Tham gia Discord cộng đồng",
             title: "Tham gia Discord ngay",
           },

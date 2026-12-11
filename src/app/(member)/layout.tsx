@@ -14,7 +14,7 @@ import { StoreHeader } from "@/components/shared/StoreHeader";
 import { evaluateStaffAccess, requireUserOrRedirect } from "@/lib/auth/guards";
 import { isSellerProfile } from "@/lib/auth/roles";
 import { getActiveMusicTracks } from "@/lib/catalog/music-tracks";
-import { getSafeThemeCssVars, getSiteSettings } from "@/lib/settings/site-settings";
+import { getSiteSettings } from "@/lib/settings/site-settings";
 import { tryCreateClient } from "@/lib/supabase/server";
 import type { UserNotification } from "@/lib/supabase/types";
 
@@ -53,17 +53,13 @@ async function MemberGate({ children }: { children: ReactNode }) {
     return <MaintenanceView settings={settings} />;
   }
 
-  const themeVars = getSafeThemeCssVars(settings);
   const hasGlobalBroadcast =
     settings.global_announcement.enabled &&
     (Boolean(settings.global_announcement.content_md.trim()) ||
       Boolean(settings.global_announcement.title.trim()));
 
   return (
-    <div
-      style={themeVars}
-      className="flex min-h-dvh flex-col bg-[var(--bg-primary)] text-[var(--text-primary)] print:block print:bg-white print:text-slate-900"
-    >
+    <div className="flex min-h-dvh flex-col bg-[var(--bg-primary)] text-[var(--text-primary)] print:block print:bg-white print:text-slate-900">
       <AnnouncementBar
         enabled={settings.announcement.enabled}
         badge={settings.announcement.badge}

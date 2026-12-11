@@ -23,24 +23,6 @@ export interface FinalizeCheckoutInput {
   client?: { from: unknown } | null;
 }
 
-/**
- * Retained as a fast, side-effect-free no-op for caller compatibility.
- * Since migration 0020, `purchase_product` and `checkout_cart` atomically complete
- * `paid_auto` (`fixed`) orders inside the PostgreSQL transaction (including `sold_count`,
- * `order_costs`, and `user_notifications`).
- */
-export async function promoteFixedAutoOrdersIfNeeded(
-  _orders: Array<{
-    orderId: string;
-    productId: string;
-    status: string;
-    quantity: number;
-  }>
-): Promise<Set<string>> {
-  void _orders;
-  return new Set<string>();
-}
-
 function safeRevalidatePath(targetPath: string): void {
   try {
     revalidatePath(targetPath);
