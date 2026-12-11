@@ -129,25 +129,25 @@ export function AdminSellerProductApprovalsCard({
   return (
     <section
       aria-label="Sản phẩm Seller chờ duyệt"
-      className="vault-card space-y-3 rounded-2xl border border-cyan-500/30 bg-[#121217] p-5"
+      className="vault-card space-y-3 rounded-2xl border border-sky-200 bg-white p-5"
     >
-      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-white/10 pb-3">
+      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-200 pb-3">
         <div className="flex items-center gap-2.5">
-          <span className="flex h-8 w-8 items-center justify-center rounded-xl border border-cyan-500/35 bg-cyan-500/15">
-            <PackageCheck className="h-4 w-4 text-cyan-300" aria-hidden="true" />
+          <span className="flex h-8 w-8 items-center justify-center rounded-xl border border-sky-200 bg-cyan-500/15">
+            <PackageCheck className="h-4 w-4 text-sky-700" aria-hidden="true" />
           </span>
           <div>
-            <h2 className="text-sm font-bold text-[#FAFAFA]">
+            <h2 className="text-sm font-bold text-slate-900">
               Duyệt sản phẩm Seller mới ({pendingProducts.length})
             </h2>
-            <p className="text-[11px] text-zinc-400">
+            <p className="text-[11px] text-slate-500">
               Sản phẩm do Đối tác (Seller) tạo chỉ hiển thị công khai trên cửa hàng sau khi Admin xem trước và phê duyệt.
             </p>
           </div>
         </div>
         <Link
           href="/admin/products?mode=seller_pending"
-          className="text-xs font-medium text-cyan-300 hover:underline"
+          className="text-xs font-medium text-sky-700 hover:underline"
         >
           Mở danh sách chờ duyệt →
         </Link>
@@ -167,7 +167,7 @@ export function AdminSellerProductApprovalsCard({
       )}
 
       {pendingProducts.length === 0 ? (
-        <p className="py-3 text-center text-xs text-zinc-400">
+        <p className="py-3 text-center text-xs text-slate-500">
           Không còn sản phẩm Seller nào đang chờ duyệt.
         </p>
       ) : (
@@ -175,22 +175,22 @@ export function AdminSellerProductApprovalsCard({
           {pendingProducts.map((item) => (
             <div
               key={item.id}
-              className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-white/10 bg-[#09090B] p-3.5 text-xs"
+              className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-slate-200 bg-slate-50 p-3.5 text-xs"
             >
               <div className="min-w-0 flex-1 space-y-1">
                 <div className="flex flex-wrap items-center gap-2">
-                  <span className="font-semibold text-white">{item.name}</span>
-                  <span className="inline-flex items-center gap-1 rounded-full border border-cyan-500/35 bg-cyan-500/15 px-2 py-0.5 font-mono text-[10px] text-cyan-200">
+                  <span className="font-semibold text-slate-900">{item.name}</span>
+                  <span className="inline-flex items-center gap-1 rounded-full border border-sky-200 bg-cyan-500/15 px-2 py-0.5 font-mono text-[10px] text-sky-700">
                     <Store className="h-3 w-3" aria-hidden="true" />
                     <span>@{item.sellerHandle}</span>
                   </span>
-                  <span className="inline-flex items-center gap-1 rounded-full border border-amber-500/35 bg-amber-500/15 px-2 py-0.5 text-[10px] font-medium text-amber-200">
+                  <span className="inline-flex items-center gap-1 rounded-full border border-amber-200 bg-amber-500/15 px-2 py-0.5 text-[10px] font-medium text-amber-800">
                     <Clock className="h-3 w-3" aria-hidden="true" />
                     <span>Chờ duyệt</span>
                   </span>
                 </div>
-                <p className="text-[11px] text-zinc-400">
-                  <span className="font-mono font-semibold text-[#c084fc] tabular-nums">
+                <p className="text-[11px] text-slate-500">
+                  <span className="font-mono font-semibold text-[#1447E6] tabular-nums">
                     {item.price.toLocaleString("vi-VN")} ₫
                   </span>
                   {" · "}
@@ -211,9 +211,9 @@ export function AdminSellerProductApprovalsCard({
                   type="button"
                   disabled={isPending}
                   onClick={() => setPreviewTarget(item)}
-                  className="inline-flex min-h-8 items-center gap-1 rounded-lg border border-white/15 bg-[#121217] px-3 py-1.5 font-medium text-zinc-200 hover:border-white/30 hover:text-white"
+                  className="inline-flex min-h-8 items-center gap-1 rounded-lg border border-slate-200 bg-white px-3 py-1.5 font-medium text-slate-800 hover:border-slate-200 hover:text-slate-900"
                 >
-                  <Eye className="h-3.5 w-3.5 text-violet-300" aria-hidden="true" />
+                  <Eye className="h-3.5 w-3.5 text-[#1447E6]" aria-hidden="true" />
                   <span>Xem trước</span>
                 </button>
                 <button
@@ -232,7 +232,7 @@ export function AdminSellerProductApprovalsCard({
                     setRejectTarget(item);
                     setRejectReason("");
                   }}
-                  className="inline-flex min-h-8 items-center gap-1 rounded-lg border border-rose-500/35 bg-rose-500/10 px-3 py-1.5 font-medium text-rose-200 hover:bg-rose-500/20 disabled:opacity-50"
+                  className="inline-flex min-h-8 items-center gap-1 rounded-lg border border-rose-200 bg-rose-500/10 px-3 py-1.5 font-medium text-rose-700 hover:bg-rose-500/20 disabled:opacity-50"
                 >
                   <XCircle className="h-3.5 w-3.5" aria-hidden="true" />
                   <span>Từ chối</span>
@@ -260,11 +260,11 @@ export function AdminSellerProductApprovalsCard({
         {previewTarget && (
           <div className="space-y-4">
             <ProductLivePreview product={previewTarget.preview} defaultTab="detail" />
-            <div className="flex flex-wrap items-center justify-end gap-2 border-t border-white/10 pt-3 text-xs">
+            <div className="flex flex-wrap items-center justify-end gap-2 border-t border-slate-200 pt-3 text-xs">
               <button
                 type="button"
                 onClick={() => setPreviewTarget(null)}
-                className="min-h-9 rounded-xl border border-white/15 px-3.5 py-2 text-zinc-300 hover:text-white"
+                className="min-h-9 rounded-xl border border-slate-200 px-3.5 py-2 text-slate-600 hover:text-slate-900"
               >
                 Đóng
               </button>
@@ -277,7 +277,7 @@ export function AdminSellerProductApprovalsCard({
                   setRejectTarget(target);
                   setRejectReason("");
                 }}
-                className="inline-flex min-h-9 items-center gap-1.5 rounded-xl border border-rose-500/40 bg-rose-500/15 px-4 py-2 font-semibold text-rose-200 hover:bg-rose-500/25 disabled:opacity-50"
+                className="inline-flex min-h-9 items-center gap-1.5 rounded-xl border border-rose-200 bg-rose-500/15 px-4 py-2 font-semibold text-rose-700 hover:bg-rose-500/25 disabled:opacity-50"
               >
                 <XCircle className="h-4 w-4" />
                 <span>Từ chối</span>
@@ -317,14 +317,14 @@ export function AdminSellerProductApprovalsCard({
               value={rejectReason}
               onChange={(e) => setRejectReason(e.target.value)}
               placeholder="VD: Vui lòng bổ sung ảnh minh họa và mô tả rõ điều kiện bảo hành..."
-              className="w-full rounded-xl border border-white/15 bg-[#09090B] px-3 py-2 text-white focus:border-rose-400 focus:outline-none"
+              className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-slate-900 focus:border-rose-400 focus:outline-none"
             />
             <div className="flex justify-end gap-2">
               <button
                 type="button"
                 disabled={isPending}
                 onClick={() => setRejectTarget(null)}
-                className="min-h-9 rounded-xl border border-white/10 px-3.5 py-2 text-zinc-300"
+                className="min-h-9 rounded-xl border border-slate-200 px-3.5 py-2 text-slate-600"
               >
                 Hủy
               </button>

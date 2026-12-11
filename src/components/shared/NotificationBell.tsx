@@ -112,25 +112,25 @@ function getNotificationTone(
     t.includes("hủy đơn")
   ) {
     return {
-      iconBg: "border-rose-500/35 bg-rose-500/15 text-rose-300",
+      iconBg: "border-rose-200 bg-rose-500/15 text-rose-700",
       label: "Cần chú ý",
     };
   }
   const cat = getNotificationCategory(k);
   if (cat === "wallet") {
     return {
-      iconBg: "border-emerald-500/35 bg-emerald-500/15 text-emerald-300",
+      iconBg: "border-emerald-200 bg-emerald-500/15 text-emerald-700",
       label: "Ví & Số dư",
     };
   }
   if (cat === "support") {
     return {
-      iconBg: "border-cyan-500/35 bg-cyan-500/15 text-cyan-300",
+      iconBg: "border-sky-200 bg-cyan-500/15 text-sky-700",
       label: "Hỗ trợ",
     };
   }
   return {
-    iconBg: "border-violet-500/35 bg-violet-500/15 text-violet-300",
+    iconBg: "border-blue-200 bg-blue-50 text-[#1447E6]",
     label: "Đơn hàng",
   };
 }
@@ -339,7 +339,7 @@ export function NotificationBell({
         aria-haspopup="dialog"
         aria-label="Thông báo tài khoản"
         title="Hộp thư thông báo của bạn"
-        className="vault-surface relative inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-lg border border-white/[0.08] bg-[var(--bg-secondary)] text-zinc-200 transition-colors hover:border-white/20 hover:text-white sm:h-10 sm:w-10"
+        className="vault-surface relative inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-lg border border-slate-200 bg-[var(--bg-secondary)] text-slate-800 transition-colors hover:border-slate-200 hover:text-slate-900 sm:h-10 sm:w-10"
       >
         <Bell className="h-4 w-4 text-[var(--accent-text,var(--accent-primary))]" aria-hidden="true" />
         {unreadCount > 0 && (
@@ -370,10 +370,10 @@ export function NotificationBell({
                 ? motionTransition.instant
                 : motionTransition.dismiss,
             }}
-            className="vault-card fixed inset-x-3 top-[4.25rem] z-50 flex max-h-[calc(100dvh-5rem)] flex-col overflow-hidden rounded-2xl border border-[var(--border-specular,rgba(255,255,255,0.16))] bg-[var(--bg-secondary)] shadow-2xl shadow-black/80 outline-none overscroll-contain sm:absolute sm:inset-x-auto sm:top-auto sm:right-0 sm:mt-2 sm:w-96"
+            className="vault-card fixed inset-x-3 top-[4.25rem] z-50 flex max-h-[calc(100dvh-5rem)] flex-col overflow-hidden rounded-2xl border border-[var(--border-specular,rgba(255,255,255,0.16))] bg-[var(--bg-secondary)] shadow-2xl shadow-slate-900/10 outline-none overscroll-contain sm:absolute sm:inset-x-auto sm:top-auto sm:right-0 sm:mt-2 sm:w-96"
           >
-            <div className="flex shrink-0 items-center justify-between border-b border-white/10 px-4 py-2.5">
-              <span className="inline-flex items-center gap-1.5 text-xs font-bold text-white tabular-nums">
+            <div className="flex shrink-0 items-center justify-between border-b border-slate-200 px-4 py-2.5">
+              <span className="inline-flex items-center gap-1.5 text-xs font-bold text-slate-900 tabular-nums">
                 <Sparkles
                   className="h-3.5 w-3.5 text-[var(--accent-text,var(--accent-primary))]"
                   aria-hidden="true"
@@ -386,7 +386,7 @@ export function NotificationBell({
                   onClick={() => void refreshInbox()}
                   disabled={isRefreshing}
                   aria-label="Làm mới thông báo"
-                  className="vault-surface inline-flex h-11 w-11 items-center justify-center rounded-lg border border-white/10 text-zinc-300 hover:border-white/25 hover:text-white disabled:opacity-50 sm:h-9 sm:w-9"
+                  className="vault-surface inline-flex h-11 w-11 items-center justify-center rounded-lg border border-slate-200 text-slate-600 hover:border-slate-200 hover:text-slate-900 disabled:opacity-50 sm:h-9 sm:w-9"
                 >
                   <RefreshCw
                     className={`h-3.5 w-3.5 ${isRefreshing ? "animate-spin" : ""}`}
@@ -398,7 +398,7 @@ export function NotificationBell({
                     type="button"
                     disabled={isPending}
                     onClick={markAllRead}
-                    className="inline-flex min-h-11 items-center gap-1 rounded-lg px-2.5 text-[11px] font-semibold text-[var(--accent-text,var(--accent-primary))] hover:bg-white/[0.06] hover:text-white disabled:opacity-50 sm:min-h-9 sm:px-2"
+                    className="inline-flex min-h-11 items-center gap-1 rounded-lg px-2.5 text-[11px] font-semibold text-[var(--accent-text,var(--accent-primary))] hover:bg-slate-50 hover:text-slate-900 disabled:opacity-50 sm:min-h-9 sm:px-2"
                   >
                     <CheckCheck className="h-3.5 w-3.5" aria-hidden="true" />
                     <span>Đã đọc hết</span>
@@ -411,7 +411,7 @@ export function NotificationBell({
                     triggerRef.current?.focus();
                   }}
                   aria-label="Đóng hộp thư thông báo"
-                  className="vault-surface inline-flex h-11 w-11 items-center justify-center rounded-lg border border-white/10 text-zinc-300 hover:border-white/25 hover:text-white sm:h-9 sm:w-9"
+                  className="vault-surface inline-flex h-11 w-11 items-center justify-center rounded-lg border border-slate-200 text-slate-600 hover:border-slate-200 hover:text-slate-900 sm:h-9 sm:w-9"
                 >
                   <X className="h-4 w-4" aria-hidden="true" />
                 </button>
@@ -421,7 +421,7 @@ export function NotificationBell({
             <div
               role="tablist"
               aria-label="Lọc thông báo theo danh mục"
-              className="flex shrink-0 flex-wrap gap-1 border-b border-white/10 bg-black/20 px-3 py-2"
+              className="flex shrink-0 flex-wrap gap-1 border-b border-slate-200 bg-slate-100/80 px-3 py-2"
             >
               {NOTIFICATION_TABS.map((tab, idx) => {
                 const active = category === tab.id;
@@ -442,7 +442,7 @@ export function NotificationBell({
                     className={`relative inline-flex min-h-11 items-center justify-center overflow-hidden rounded-lg px-2.5 py-1 text-[11px] font-medium transition sm:min-h-8 ${
                       active
                         ? "text-white"
-                        : "text-zinc-300 hover:bg-white/[0.06] hover:text-white"
+                        : "text-slate-600 hover:bg-slate-50 hover:text-slate-900"
                     }`}
                   >
                     {active && (
@@ -470,13 +470,13 @@ export function NotificationBell({
                 }
               >
                 {filteredItems.length === 0 ? (
-                  <div className="px-4 py-8 text-center text-xs text-zinc-400">
+                  <div className="px-4 py-8 text-center text-xs text-slate-500">
                     {items.length === 0
                       ? "Chưa có thông báo nào. Mọi cập nhật đơn hàng, duyệt/từ chối nạp ví và hỗ trợ sẽ hiển thị riêng tại đây."
                       : "Không có thông báo nào trong mục này."}
                   </div>
                 ) : (
-                  <ul className="scroll-panel max-h-[min(20rem,calc(100dvh-12.5rem))] divide-y divide-white/[0.06]">
+                  <ul className="scroll-panel max-h-[min(20rem,calc(100dvh-12.5rem))] divide-y divide-slate-200">
                     <AnimatePresence initial={false}>
                       {filteredItems.map((notif) => {
                         const cat = getNotificationCategory(notif.kind);
@@ -506,7 +506,7 @@ export function NotificationBell({
                             <Link
                               href={safeHref}
                               onClick={() => markSingleRead(notif)}
-                              className={`flex items-start gap-2.5 px-4 py-3 transition-colors hover:bg-white/[0.05] ${
+                              className={`flex items-start gap-2.5 px-4 py-3 transition-colors hover:bg-slate-50 ${
                                 notif.is_read
                                   ? "opacity-75"
                                   : "bg-[var(--accent-primary)]/10"
@@ -526,7 +526,7 @@ export function NotificationBell({
                               </span>
                               <div className="min-w-0 flex-1">
                                 <div className="flex items-start justify-between gap-2">
-                                  <p className="text-xs font-semibold text-white">
+                                  <p className="text-xs font-semibold text-slate-900">
                                     {notif.title}
                                   </p>
                                   {!notif.is_read && (
@@ -537,17 +537,17 @@ export function NotificationBell({
                                   )}
                                 </div>
                                 {notif.body && (
-                                  <p className="mt-1 line-clamp-3 text-[11px] leading-relaxed text-zinc-300">
+                                  <p className="mt-1 line-clamp-3 text-[11px] leading-relaxed text-slate-600">
                                     {notif.body}
                                   </p>
                                 )}
                                 <div className="mt-1 flex items-center justify-between gap-2">
-                                  <span className="text-[10px] font-medium text-zinc-400">
+                                  <span className="text-[10px] font-medium text-slate-500">
                                     {tone.label}
                                   </span>
                                   <time
                                     dateTime={notif.created_at}
-                                    className="font-mono text-[10px] text-zinc-400 tabular-nums"
+                                    className="font-mono text-[10px] text-slate-500 tabular-nums"
                                   >
                                     {VN_SHORT_DTF.format(
                                       new Date(notif.created_at)

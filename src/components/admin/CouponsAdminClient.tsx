@@ -237,16 +237,16 @@ export function CouponsAdminClient({
 
   return (
     <div className="space-y-6">
-      <div className="flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-white/10 bg-[#121217] p-5">
+      <div className="flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-slate-200 bg-white p-5">
         <div className="flex items-center gap-3">
-          <div className="flex h-10 w-10 items-center justify-center rounded-xl border border-[#8B5CF6]/30 bg-[#8B5CF6]/15">
-            <TicketPercent className="h-5 w-5 text-[#8B5CF6]" aria-hidden="true" />
+          <div className="flex h-10 w-10 items-center justify-center rounded-xl border border-[#1447E6]/30 bg-[#1447E6]/15">
+            <TicketPercent className="h-5 w-5 text-[#1447E6]" aria-hidden="true" />
           </div>
           <div>
-            <h1 className="text-xl font-bold text-[#FAFAFA]">
+            <h1 className="text-xl font-bold text-slate-900">
               Quản lý Mã giảm giá (Coupons)
             </h1>
-            <p className="text-xs text-slate-400">
+            <p className="text-xs text-slate-500">
               Cấu hình mã giảm % / tiền cố định, giới hạn lượt dùng và gắn chip gợi ý 1-chạm ở Modal mua hàng.
             </p>
           </div>
@@ -255,7 +255,7 @@ export function CouponsAdminClient({
         <button
           type="button"
           onClick={openCreate}
-          className="inline-flex items-center gap-2 rounded-xl bg-[var(--accent-solid,#7C3AED)] hover:brightness-110 active:scale-[0.98] px-4 py-2.5 text-xs font-semibold text-white transition"
+          className="inline-flex items-center gap-2 rounded-xl bg-[var(--accent-solid,#193CB8)] hover:brightness-110 active:scale-[0.98] px-4 py-2.5 text-xs font-semibold text-white transition"
         >
           <Plus className="h-4 w-4" aria-hidden="true" />
           <span>Tạo mã giảm giá</span>
@@ -272,7 +272,7 @@ export function CouponsAdminClient({
         <div
           role="status"
           aria-live="polite"
-          className="pointer-events-auto fixed right-4 bottom-4 z-[100] flex max-w-md items-start gap-2.5 rounded-xl border border-emerald-500/40 bg-zinc-950/95 px-4 py-3 text-xs font-medium text-emerald-200 shadow-2xl backdrop-blur-md [body:has(dialog[open])_&:not(dialog_*)]:hidden"
+          className="pointer-events-auto fixed right-4 bottom-4 z-[100] flex max-w-md items-start gap-2.5 rounded-xl border border-emerald-200 bg-slate-50 px-4 py-3 text-xs font-medium text-emerald-700 shadow-2xl backdrop-blur-md [body:has(dialog[open])_&:not(dialog_*)]:hidden"
         >
           <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-emerald-400" />
           <span className="line-clamp-3 leading-relaxed">{feedback.text}</span>
@@ -280,18 +280,18 @@ export function CouponsAdminClient({
             type="button"
             onClick={() => setFeedback(null)}
             aria-label="Đóng thông báo"
-            className="ml-1 rounded p-0.5 text-zinc-400 hover:text-zinc-100"
+            className="ml-1 rounded p-0.5 text-slate-500 hover:text-slate-900"
           >
             <X className="h-3.5 w-3.5" />
           </button>
         </div>
       )}
 
-      <div className="rounded-2xl border border-white/10 bg-[#121217] p-5 space-y-4">
+      <div className="rounded-2xl border border-slate-200 bg-white p-5 space-y-4">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <form onSubmit={handleSearchSubmit} className="flex w-full max-w-md items-center gap-2">
             <div className="relative flex-1">
-              <Search className="pointer-events-none absolute top-1/2 left-3 h-3.5 w-3.5 -translate-y-1/2 text-slate-400" />
+              <Search className="pointer-events-none absolute top-1/2 left-3 h-3.5 w-3.5 -translate-y-1/2 text-slate-500" />
               <input
                 type="search"
                 suppressHydrationWarning
@@ -301,23 +301,23 @@ export function CouponsAdminClient({
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
                 placeholder="Tìm theo mã hoặc mô tả..."
-                className="w-full rounded-xl border border-white/10 bg-[#09090B] py-2 pr-3.5 pl-8 text-xs text-[#FAFAFA] placeholder:text-zinc-500"
+                className="w-full rounded-xl border border-slate-200 bg-slate-50 py-2 pr-3.5 pl-8 text-xs text-slate-900 placeholder:text-slate-500"
               />
             </div>
             <button
               type="submit"
-              className="rounded-xl border border-white/10 bg-[#09090B] px-3 py-2 text-xs font-medium text-slate-200 hover:border-white/25"
+              className="rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-xs font-medium text-slate-800 hover:border-slate-200"
             >
               Tìm
             </button>
           </form>
-          <span className="text-xs text-slate-400">
+          <span className="text-xs text-slate-500">
             Tổng: {(totalItems ?? filteredCoupons.length).toLocaleString("vi-VN")} mã
           </span>
         </div>
 
         {filteredCoupons.length === 0 ? (
-          <p className="py-8 text-center text-xs text-slate-400">
+          <p className="py-8 text-center text-xs text-slate-500">
             Chưa có mã giảm giá nào. Nhấn &ldquo;Tạo mã giảm giá&rdquo; để bắt đầu.
           </p>
         ) : (
@@ -331,27 +331,27 @@ export function CouponsAdminClient({
                 return (
                   <div
                     key={`mob-${c.id}`}
-                    className="space-y-2.5 rounded-xl border border-white/10 bg-[#09090B] p-3.5 text-xs"
+                    className="space-y-2.5 rounded-xl border border-slate-200 bg-slate-50 p-3.5 text-xs"
                   >
                     <div className="flex flex-wrap items-start justify-between gap-2">
                       <div className="space-y-1">
                         <div className="flex flex-wrap items-center gap-1.5">
-                          <span className="rounded border border-violet-500/40 bg-violet-500/15 px-2 py-0.5 font-mono font-bold text-violet-200">
+                          <span className="rounded border border-blue-200 bg-blue-50 px-2 py-0.5 font-mono font-bold text-[#1447E6]">
                             {c.code}
                           </span>
                           {c.is_public_hint && (
-                            <span className="rounded-full border border-cyan-500/30 bg-cyan-500/10 px-2 py-0.5 text-[10px] text-cyan-200">
+                            <span className="rounded-full border border-sky-200 bg-cyan-500/10 px-2 py-0.5 text-[10px] text-sky-700">
                               Gợi ý công khai
                             </span>
                           )}
                           {!isSeller && c.created_by && creatorHandles[c.created_by] && (
-                            <span className="rounded-full border border-indigo-500/35 bg-indigo-500/15 px-2 py-0.5 font-mono text-[10px] text-indigo-200">
+                            <span className="rounded-full border border-blue-200 bg-blue-50 px-2 py-0.5 font-mono text-[10px] text-[#1447E6]">
                               Seller: @{creatorHandles[c.created_by]}
                             </span>
                           )}
                         </div>
                         {c.title && (
-                          <p className="text-[11px] text-slate-400">{c.title}</p>
+                          <p className="text-[11px] text-slate-500">{c.title}</p>
                         )}
                       </div>
                       <span
@@ -365,8 +365,8 @@ export function CouponsAdminClient({
                       </span>
                     </div>
 
-                    <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-white/5 bg-[#121217] px-3 py-2">
-                      <div className="font-mono font-semibold text-slate-200 tabular-nums">
+                    <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-slate-200 bg-white px-3 py-2">
+                      <div className="font-mono font-semibold text-slate-800 tabular-nums">
                         {c.discount_type === "percent"
                           ? `-${c.discount_value}%${
                               c.max_discount_amount
@@ -375,23 +375,23 @@ export function CouponsAdminClient({
                             }`
                           : `-${c.discount_value.toLocaleString("vi-VN")} ₫`}
                       </div>
-                      <div className="font-mono text-[11px] text-slate-400 tabular-nums">
+                      <div className="font-mono text-[11px] text-slate-500 tabular-nums">
                         {c.used_count}/{c.max_uses ?? "∞"} lượt · {c.max_uses_per_user}/người
                       </div>
                     </div>
 
-                    <p className="text-[11px] text-slate-400">
-                      Phạm vi: <span className="text-slate-200">{scopeName}</span>
+                    <p className="text-[11px] text-slate-500">
+                      Phạm vi: <span className="text-slate-800">{scopeName}</span>
                       {c.min_order_amount > 0
                         ? ` · Đơn từ ${c.min_order_amount.toLocaleString("vi-VN")} ₫`
                         : ""}
                     </p>
 
-                    <div className="flex flex-wrap items-center justify-end gap-1.5 border-t border-white/10 pt-2">
+                    <div className="flex flex-wrap items-center justify-end gap-1.5 border-t border-slate-200 pt-2">
                       <button
                         type="button"
                         onClick={() => openEdit(c)}
-                        className="inline-flex min-h-9 items-center gap-1 rounded-lg border border-white/10 bg-[#121217] px-3 py-1.5 text-slate-200 hover:border-white/25"
+                        className="inline-flex min-h-9 items-center gap-1 rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-slate-800 hover:border-slate-200"
                       >
                         <Pencil className="h-3.5 w-3.5" />
                         <span>Sửa</span>
@@ -400,7 +400,7 @@ export function CouponsAdminClient({
                         type="button"
                         disabled={isPending}
                         onClick={() => handleToggle(c)}
-                        className="min-h-9 rounded-lg border border-white/10 bg-[#121217] px-3 py-1.5 text-slate-200 hover:border-white/25"
+                        className="min-h-9 rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-slate-800 hover:border-slate-200"
                       >
                         {c.is_active ? "Tạm dừng" : "Bật"}
                       </button>
@@ -409,7 +409,7 @@ export function CouponsAdminClient({
                         disabled={isPending}
                         onClick={() => setDeleteTarget(c)}
                         aria-label={`Xóa mã ${c.code}`}
-                        className="inline-flex min-h-9 items-center rounded-lg border border-red-500/30 bg-red-500/10 px-3 py-1.5 text-red-300 hover:bg-red-500/20"
+                        className="inline-flex min-h-9 items-center rounded-lg border border-rose-200 bg-red-500/10 px-3 py-1.5 text-rose-700 hover:bg-red-500/20"
                       >
                         <Trash2 className="h-3.5 w-3.5" />
                       </button>
@@ -423,7 +423,7 @@ export function CouponsAdminClient({
             <div className="hidden overflow-x-auto md:block">
             <table className="w-full border-collapse text-left text-xs">
               <thead>
-                <tr className="border-b border-white/10 uppercase text-zinc-400">
+                <tr className="border-b border-slate-200 uppercase text-slate-500">
                   <th scope="col" className="py-2.5 pr-4 font-medium">Mã / Mô tả</th>
                   <th scope="col" className="py-2.5 pr-4 font-medium">Mức giảm</th>
                   <th scope="col" className="py-2.5 pr-4 font-medium">Phạm vi</th>
@@ -432,7 +432,7 @@ export function CouponsAdminClient({
                   <th scope="col" className="py-2.5 text-right font-medium">Thao tác</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-white/5">
+              <tbody className="divide-y divide-slate-200">
                 {filteredCoupons.map((c) => {
                   const scopeName = c.product_id
                     ? (productNameById.get(c.product_id) ?? "Sản phẩm riêng")
@@ -441,25 +441,25 @@ export function CouponsAdminClient({
                     <tr key={c.id} className="align-middle">
                       <td className="py-3 pr-4">
                         <div className="flex items-center gap-2">
-                          <span className="rounded border border-violet-500/40 bg-violet-500/15 px-2 py-0.5 font-mono font-bold text-violet-200">
+                          <span className="rounded border border-blue-200 bg-blue-50 px-2 py-0.5 font-mono font-bold text-[#1447E6]">
                             {c.code}
                           </span>
                           {c.is_public_hint && (
-                            <span className="rounded-full border border-cyan-500/30 bg-cyan-500/10 px-2 py-0.5 text-[10px] text-cyan-200">
+                            <span className="rounded-full border border-sky-200 bg-cyan-500/10 px-2 py-0.5 text-[10px] text-sky-700">
                               Gợi ý công khai
                             </span>
                           )}
                           {!isSeller && c.created_by && creatorHandles[c.created_by] && (
-                            <span className="rounded-full border border-indigo-500/35 bg-indigo-500/15 px-2 py-0.5 font-mono text-[10px] text-indigo-200">
+                            <span className="rounded-full border border-blue-200 bg-blue-50 px-2 py-0.5 font-mono text-[10px] text-[#1447E6]">
                               Seller: @{creatorHandles[c.created_by]}
                             </span>
                           )}
                         </div>
                         {c.title && (
-                          <p className="mt-1 text-slate-400">{c.title}</p>
+                          <p className="mt-1 text-slate-500">{c.title}</p>
                         )}
                       </td>
-                      <td className="py-3 pr-4 font-mono text-slate-200 tabular-nums">
+                      <td className="py-3 pr-4 font-mono text-slate-800 tabular-nums">
                         {c.discount_type === "percent"
                           ? `-${c.discount_value}%${
                               c.max_discount_amount
@@ -468,15 +468,15 @@ export function CouponsAdminClient({
                             }`
                           : `-${c.discount_value.toLocaleString("vi-VN")} ₫`}
                         {c.min_order_amount > 0 && (
-                          <p className="text-[11px] text-slate-400">
+                          <p className="text-[11px] text-slate-500">
                             Đơn từ {c.min_order_amount.toLocaleString("vi-VN")} ₫
                           </p>
                         )}
                       </td>
-                      <td className="py-3 pr-4 text-slate-300">{scopeName}</td>
-                      <td className="py-3 pr-4 font-mono text-slate-300 tabular-nums">
+                      <td className="py-3 pr-4 text-slate-600">{scopeName}</td>
+                      <td className="py-3 pr-4 font-mono text-slate-600 tabular-nums">
                         {c.used_count} / {c.max_uses ?? "∞"}
-                        <p className="text-[11px] text-zinc-400">
+                        <p className="text-[11px] text-slate-500">
                           {c.max_uses_per_user}/người
                         </p>
                       </td>
@@ -496,7 +496,7 @@ export function CouponsAdminClient({
                           <button
                             type="button"
                             onClick={() => openEdit(c)}
-                            className="inline-flex items-center gap-1 rounded-lg border border-white/10 bg-[#09090B] px-2.5 py-1.5 text-slate-200 hover:border-white/25"
+                            className="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-1.5 text-slate-800 hover:border-slate-200"
                           >
                             <Pencil className="h-3.5 w-3.5" />
                             <span>Sửa</span>
@@ -505,7 +505,7 @@ export function CouponsAdminClient({
                             type="button"
                             disabled={isPending}
                             onClick={() => handleToggle(c)}
-                            className="rounded-lg border border-white/10 bg-[#09090B] px-2.5 py-1.5 text-slate-200 hover:border-white/25"
+                            className="rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-1.5 text-slate-800 hover:border-slate-200"
                           >
                             {c.is_active ? "Tạm dừng" : "Bật"}
                           </button>
@@ -514,7 +514,7 @@ export function CouponsAdminClient({
                             disabled={isPending}
                             onClick={() => setDeleteTarget(c)}
                             aria-label={`Xóa mã ${c.code}`}
-                            className="inline-flex items-center rounded-lg border border-red-500/30 bg-red-500/10 px-2.5 py-1.5 text-red-300 hover:bg-red-500/20"
+                            className="inline-flex items-center rounded-lg border border-rose-200 bg-red-500/10 px-2.5 py-1.5 text-rose-700 hover:bg-red-500/20"
                           >
                             <Trash2 className="h-3.5 w-3.5" />
                           </button>
@@ -562,7 +562,7 @@ export function CouponsAdminClient({
           )}
               <div className="grid gap-3 sm:grid-cols-2">
                 <div className="space-y-1">
-                  <label className="block font-medium text-slate-200">
+                  <label className="block font-medium text-slate-800">
                     Mã giảm giá * (IN HOA)
                   </label>
                   <input
@@ -581,12 +581,12 @@ export function CouponsAdminClient({
                       }))
                     }
                     placeholder="VD: HLOI10, SALE50K"
-                    className="w-full rounded-xl border border-white/10 bg-[#09090B] px-3 py-2 font-mono uppercase text-[#FAFAFA]"
+                    className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 font-mono uppercase text-slate-900"
                   />
                 </div>
 
                 <div className="space-y-1">
-                  <label className="block font-medium text-slate-200">
+                  <label className="block font-medium text-slate-800">
                     Mô tả ngắn
                   </label>
                   <input
@@ -597,14 +597,14 @@ export function CouponsAdminClient({
                       setForm((p) => ({ ...p, title: e.target.value }))
                     }
                     placeholder="Ưu đãi thành viên mới..."
-                    className="w-full rounded-xl border border-white/10 bg-[#09090B] px-3 py-2 text-[#FAFAFA]"
+                    className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-slate-900"
                   />
                 </div>
               </div>
 
               <div className="grid gap-3 sm:grid-cols-3">
                 <div className="space-y-1">
-                  <label className="block font-medium text-slate-200">
+                  <label className="block font-medium text-slate-800">
                     Loại giảm giá
                   </label>
                   <select
@@ -615,7 +615,7 @@ export function CouponsAdminClient({
                         discount_type: e.target.value as CouponDiscountType,
                       }))
                     }
-                    className="w-full rounded-xl border border-white/10 bg-[#09090B] px-3 py-2 text-[#FAFAFA]"
+                    className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-slate-900"
                   >
                     <option value="percent">Theo phần trăm (%)</option>
                     <option value="fixed">Số tiền cố định (VND)</option>
@@ -623,7 +623,7 @@ export function CouponsAdminClient({
                 </div>
 
                 <div className="space-y-1">
-                  <label className="block font-medium text-slate-200">
+                  <label className="block font-medium text-slate-800">
                     Giá trị giảm *
                   </label>
                   <input
@@ -635,12 +635,12 @@ export function CouponsAdminClient({
                     onChange={(e) =>
                       setForm((p) => ({ ...p, discount_value: e.target.value }))
                     }
-                    className="w-full rounded-xl border border-white/10 bg-[#09090B] px-3 py-2 font-mono text-[#FAFAFA]"
+                    className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 font-mono text-slate-900"
                   />
                 </div>
 
                 <div className="space-y-1">
-                  <label className="block font-medium text-slate-200">
+                  <label className="block font-medium text-slate-800">
                     Giảm tối đa (VND, nếu %)
                   </label>
                   <input
@@ -655,14 +655,14 @@ export function CouponsAdminClient({
                       }))
                     }
                     placeholder="Không giới hạn"
-                    className="w-full rounded-xl border border-white/10 bg-[#09090B] px-3 py-2 font-mono text-[#FAFAFA] disabled:opacity-40"
+                    className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 font-mono text-slate-900 disabled:opacity-40"
                   />
                 </div>
               </div>
 
               <div className="grid gap-3 sm:grid-cols-2">
                 <div className="space-y-1">
-                  <label className="block font-medium text-slate-200">
+                  <label className="block font-medium text-slate-800">
                     Áp dụng cho sản phẩm {isSeller ? "*" : ""}
                   </label>
                   <select
@@ -671,7 +671,7 @@ export function CouponsAdminClient({
                     onChange={(e) =>
                       setForm((p) => ({ ...p, product_id: e.target.value }))
                     }
-                    className="w-full rounded-xl border border-white/10 bg-[#09090B] px-3 py-2 text-[#FAFAFA]"
+                    className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-slate-900"
                   >
                     {!isSeller ? (
                       <option value="">Toàn bộ sản phẩm trả phí</option>
@@ -689,7 +689,7 @@ export function CouponsAdminClient({
                 </div>
 
                 <div className="space-y-1">
-                  <label className="block font-medium text-slate-200">
+                  <label className="block font-medium text-slate-800">
                     Đơn tối thiểu (VND)
                   </label>
                   <input
@@ -702,14 +702,14 @@ export function CouponsAdminClient({
                         min_order_amount: e.target.value,
                       }))
                     }
-                    className="w-full rounded-xl border border-white/10 bg-[#09090B] px-3 py-2 font-mono text-[#FAFAFA]"
+                    className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 font-mono text-slate-900"
                   />
                 </div>
               </div>
 
               <div className="grid gap-3 sm:grid-cols-2">
                 <div className="space-y-1">
-                  <label className="block font-medium text-slate-200">
+                  <label className="block font-medium text-slate-800">
                     Tổng lượt toàn hệ thống
                   </label>
                   <input
@@ -720,12 +720,12 @@ export function CouponsAdminClient({
                       setForm((p) => ({ ...p, max_uses: e.target.value }))
                     }
                     placeholder="Để trống = Không giới hạn"
-                    className="w-full rounded-xl border border-white/10 bg-[#09090B] px-3 py-2 font-mono text-[#FAFAFA]"
+                    className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 font-mono text-slate-900"
                   />
                 </div>
 
                 <div className="space-y-1">
-                  <label className="block font-medium text-slate-200">
+                  <label className="block font-medium text-slate-800">
                     Tối đa mỗi người dùng
                   </label>
                   <input
@@ -739,14 +739,14 @@ export function CouponsAdminClient({
                         max_uses_per_user: e.target.value,
                       }))
                     }
-                    className="w-full rounded-xl border border-white/10 bg-[#09090B] px-3 py-2 font-mono text-[#FAFAFA]"
+                    className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 font-mono text-slate-900"
                   />
                 </div>
               </div>
 
               <div className="grid gap-3 sm:grid-cols-2">
                 <div className="space-y-1">
-                  <label className="block font-medium text-slate-200">
+                  <label className="block font-medium text-slate-800">
                     Bắt đầu hiệu lực (GMT+7)
                   </label>
                   <input
@@ -755,11 +755,11 @@ export function CouponsAdminClient({
                     onChange={(e) =>
                       setForm((p) => ({ ...p, starts_at: e.target.value }))
                     }
-                    className="w-full rounded-xl border border-white/10 bg-[#09090B] px-3 py-2 font-mono text-[#FAFAFA]"
+                    className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 font-mono text-slate-900"
                   />
                 </div>
                 <div className="space-y-1">
-                  <label className="block font-medium text-slate-200">
+                  <label className="block font-medium text-slate-800">
                     Hết hạn lúc (GMT+7)
                   </label>
                   <input
@@ -768,13 +768,13 @@ export function CouponsAdminClient({
                     onChange={(e) =>
                       setForm((p) => ({ ...p, expires_at: e.target.value }))
                     }
-                    className="w-full rounded-xl border border-white/10 bg-[#09090B] px-3 py-2 font-mono text-[#FAFAFA]"
+                    className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 font-mono text-slate-900"
                   />
                 </div>
               </div>
 
               <div className="flex flex-wrap gap-4 pt-1">
-                <label className="inline-flex items-center gap-2 text-slate-200">
+                <label className="inline-flex items-center gap-2 text-slate-800">
                   <input
                     type="checkbox"
                     checked={form.is_active}
@@ -785,7 +785,7 @@ export function CouponsAdminClient({
                   <span>Đang hoạt động</span>
                 </label>
 
-                <label className="inline-flex items-center gap-2 text-slate-200">
+                <label className="inline-flex items-center gap-2 text-slate-800">
                   <input
                     type="checkbox"
                     checked={form.is_public_hint}
@@ -800,21 +800,21 @@ export function CouponsAdminClient({
                 </label>
               </div>
 
-              <div className="flex justify-end gap-2 border-t border-white/10 pt-4">
+              <div className="flex justify-end gap-2 border-t border-slate-200 pt-4">
                 <button
                   type="button"
                   onClick={() => {
                     setModalOpen(false);
                     setFeedback((prev) => (prev?.type === "error" ? null : prev));
                   }}
-                  className="rounded-xl border border-white/10 px-4 py-2 text-slate-300"
+                  className="rounded-xl border border-slate-200 px-4 py-2 text-slate-600"
                 >
                   Hủy
                 </button>
                 <button
                   type="submit"
                   disabled={isPending}
-                  className="rounded-xl bg-[var(--accent-solid,#7C3AED)] hover:brightness-110 active:scale-[0.98] px-5 py-2 font-semibold text-white disabled:opacity-50"
+                  className="rounded-xl bg-[var(--accent-solid,#193CB8)] hover:brightness-110 active:scale-[0.98] px-5 py-2 font-semibold text-white disabled:opacity-50"
                 >
                   {isPending ? "Đang lưu..." : "Lưu mã giảm giá"}
                 </button>
@@ -836,7 +836,7 @@ export function CouponsAdminClient({
           deleteTarget ? (
             <p>
               Bạn có chắc chắn muốn xóa mã giảm giá{" "}
-              <strong className="font-mono text-white">{deleteTarget.code}</strong>? Hành động này sẽ được ghi vào nhật ký kiểm toán.
+              <strong className="font-mono text-slate-900">{deleteTarget.code}</strong>? Hành động này sẽ được ghi vào nhật ký kiểm toán.
             </p>
           ) : null
         }

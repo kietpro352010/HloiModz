@@ -51,7 +51,7 @@ export function HomeScrollProgressBar() {
       ref={barRef}
       aria-hidden="true"
       data-testid="home-scroll-progress"
-      className="home-scroll-progress pointer-events-none fixed top-0 right-0 left-0 z-[60] h-[3px] bg-gradient-to-r from-[var(--accent-primary)] via-indigo-400 to-cyan-400"
+      className="home-scroll-progress pointer-events-none fixed top-0 right-0 left-0 z-[60] h-[3px] bg-gradient-to-r from-[var(--accent-primary)] via-blue-500 to-cyan-400"
     />
   );
 }
@@ -136,7 +136,7 @@ export function HomeLoopMarquee({
       ref={containerRef}
       aria-label="Bảng tin thịnh hành & tiện ích nổi bật"
       data-testid="home-loop-marquee"
-      className="relative border-b border-white/[0.08] bg-[var(--bg-secondary)]/85 py-2"
+      className="relative border-b border-slate-200 bg-[var(--bg-secondary)]/85 py-2"
     >
       <div className="mx-auto flex max-w-7xl items-center gap-3 px-4 sm:px-6">
         <div className="marquee-edge-fade min-w-0 flex-1 overflow-hidden py-1">
@@ -146,7 +146,7 @@ export function HomeLoopMarquee({
                 <Link
                   key={item.id}
                   href={item.href}
-                  className="vault-surface inline-flex min-h-10 items-center gap-1.5 rounded-full border border-white/10 bg-[var(--bg-primary)] px-3 py-1.5 text-xs text-zinc-200 tabular-nums transition hover:border-[var(--accent-primary)]/45 hover:text-white"
+                  className="vault-surface inline-flex min-h-10 items-center gap-1.5 rounded-full border border-slate-200 bg-[var(--bg-primary)] px-3 py-1.5 text-xs text-slate-800 tabular-nums transition hover:border-[var(--accent-primary)]/45 hover:text-slate-900"
                 >
                   {item.badge && (
                     <span className="rounded bg-[var(--accent-primary)]/20 px-1.5 py-0.5 font-mono text-[10px] font-bold text-[var(--accent-text)]">
@@ -166,7 +166,7 @@ export function HomeLoopMarquee({
                 <Link
                   key={`a-${item.id}`}
                   href={item.href}
-                  className="vault-surface inline-flex min-h-10 shrink-0 items-center gap-1.5 rounded-full border border-white/10 bg-[var(--bg-primary)] px-3.5 py-1.5 text-xs text-zinc-200 tabular-nums transition hover:border-[var(--accent-primary)]/45 hover:text-white"
+                  className="vault-surface inline-flex min-h-10 shrink-0 items-center gap-1.5 rounded-full border border-slate-200 bg-[var(--bg-primary)] px-3.5 py-1.5 text-xs text-slate-800 tabular-nums transition hover:border-[var(--accent-primary)]/45 hover:text-slate-900"
                 >
                   {item.badge?.includes("THỊNH HÀNH") ? (
                     <Flame className="h-3 w-3 text-amber-400" aria-hidden="true" />
@@ -177,7 +177,7 @@ export function HomeLoopMarquee({
                     />
                   )}
                   {item.badge && (
-                    <span className="font-mono text-[10px] font-bold text-amber-300">
+                    <span className="font-mono text-[10px] font-bold text-amber-800">
                       {item.badge}
                     </span>
                   )}
@@ -191,7 +191,7 @@ export function HomeLoopMarquee({
                 {items.map((item) => (
                   <span
                     key={`b-${item.id}`}
-                    className="vault-surface inline-flex min-h-10 shrink-0 items-center gap-1.5 rounded-full border border-white/10 bg-[var(--bg-primary)] px-3.5 py-1.5 text-xs text-zinc-200 tabular-nums"
+                    className="vault-surface inline-flex min-h-10 shrink-0 items-center gap-1.5 rounded-full border border-slate-200 bg-[var(--bg-primary)] px-3.5 py-1.5 text-xs text-slate-800 tabular-nums"
                   >
                     {item.badge?.includes("THỊNH HÀNH") ? (
                       <Flame className="h-3 w-3 text-amber-400" aria-hidden="true" />
@@ -202,7 +202,7 @@ export function HomeLoopMarquee({
                       />
                     )}
                     {item.badge && (
-                      <span className="font-mono text-[10px] font-bold text-amber-300">
+                      <span className="font-mono text-[10px] font-bold text-amber-800">
                         {item.badge}
                       </span>
                     )}

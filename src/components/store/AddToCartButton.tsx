@@ -134,7 +134,7 @@ export function AddToCartButton({
             ? "border-emerald-400/50 bg-emerald-500/20 text-emerald-200"
             : feedback !== "idle"
               ? "border-rose-400/50 bg-rose-500/15 text-rose-200"
-              : "border-white/10 bg-[var(--bg-primary)] text-slate-200 hover:border-[var(--accent-primary)]/60 hover:text-white"
+              : "border-slate-200 bg-[var(--bg-primary)] text-slate-800 hover:border-[var(--accent-primary)]/60 hover:text-slate-900"
         } ${className}`}
       >
         <TactileCopyIcon
@@ -156,7 +156,7 @@ export function AddToCartButton({
           ? "border-emerald-400/60 bg-emerald-500/15 text-emerald-200"
           : feedback !== "idle"
             ? "border-rose-400/60 bg-rose-500/15 text-rose-200"
-            : "border-white/15 bg-[var(--bg-primary)] text-slate-100 hover:border-[var(--accent-primary)]/60 hover:text-white"
+            : "border-slate-200 bg-[var(--bg-primary)] text-slate-800 hover:border-[var(--accent-primary)]/60 hover:text-slate-900"
       } ${className}`}
     >
       {feedback === "added" ? (
@@ -165,7 +165,7 @@ export function AddToCartButton({
             copied
             idleIcon={<ShoppingCart className="h-4 w-4" aria-hidden="true" />}
             copiedIcon={
-              <Check className="h-4 w-4 text-emerald-300" aria-hidden="true" />
+              <Check className="h-4 w-4 text-emerald-700" aria-hidden="true" />
             }
           />
           <span>Đã thêm vào giỏ</span>

@@ -109,13 +109,13 @@ export function InlineQuickAuth({
   return (
     <div className="space-y-3 rounded-xl border border-[var(--accent-primary)]/35 bg-[var(--bg-primary)] p-3.5">
       <div className="flex items-center justify-between gap-2">
-        <p className="inline-flex items-center gap-1.5 text-xs font-semibold text-violet-200">
+        <p className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#1447E6]">
           <KeyRound className="h-3.5 w-3.5 text-[var(--accent-primary)]" aria-hidden="true" />
           <span>{compactTitle}</span>
         </p>
       </div>
 
-      <div className="grid grid-cols-2 gap-1.5 rounded-lg border border-white/10 bg-[var(--bg-secondary)] p-1">
+      <div className="grid grid-cols-2 gap-1.5 rounded-lg border border-slate-200 bg-[var(--bg-secondary)] p-1">
         <button
           type="button"
           aria-pressed={tab === "login"}
@@ -130,8 +130,8 @@ export function InlineQuickAuth({
           }}
           className={`flex min-h-10 items-center justify-center gap-1.5 rounded-md py-2 text-xs font-semibold transition ${
             tab === "login"
-              ? "bg-[var(--accent-solid,#7C3AED)] text-white"
-              : "text-slate-300 hover:text-white"
+              ? "bg-[var(--accent-solid,#193CB8)] text-white"
+              : "text-slate-600 hover:text-slate-900"
           }`}
         >
           <LogIn className="h-3.5 w-3.5" aria-hidden="true" />
@@ -151,8 +151,8 @@ export function InlineQuickAuth({
           }}
           className={`flex min-h-10 items-center justify-center gap-1.5 rounded-md py-2 text-xs font-semibold transition ${
             tab === "register"
-              ? "bg-[var(--accent-solid,#7C3AED)] text-white"
-              : "text-slate-300 hover:text-white"
+              ? "bg-[var(--accent-solid,#193CB8)] text-white"
+              : "text-slate-600 hover:text-slate-900"
           }`}
         >
           <UserPlus className="h-3.5 w-3.5" aria-hidden="true" />
@@ -164,7 +164,7 @@ export function InlineQuickAuth({
         <div>
           <label
             htmlFor={usernameInputId}
-            className="mb-1 block text-[11px] font-medium text-slate-300"
+            className="mb-1 block text-[11px] font-medium text-slate-600"
           >
             Tên đăng nhập
           </label>
@@ -183,14 +183,14 @@ export function InlineQuickAuth({
             onChange={(e) => setUsername(e.target.value)}
             placeholder="vd: gamer_hloi"
             disabled={isPending}
-            className="w-full rounded-lg border border-white/10 bg-[var(--bg-secondary)] px-3 py-2 text-xs text-white placeholder:text-slate-500"
+            className="w-full rounded-lg border border-slate-200 bg-[var(--bg-secondary)] px-3 py-2 text-xs text-slate-900 placeholder:text-slate-500"
           />
         </div>
 
         <div>
           <label
             htmlFor={passwordInputId}
-            className="mb-1 block text-[11px] font-medium text-slate-300"
+            className="mb-1 block text-[11px] font-medium text-slate-600"
           >
             Mật khẩu
           </label>
@@ -209,7 +209,7 @@ export function InlineQuickAuth({
                 : "Nhập mật khẩu..."
             }
             disabled={isPending}
-            className="w-full rounded-lg border border-white/10 bg-[var(--bg-secondary)] px-3 py-2 text-xs text-white placeholder:text-slate-500"
+            className="w-full rounded-lg border border-slate-200 bg-[var(--bg-secondary)] px-3 py-2 text-xs text-slate-900 placeholder:text-slate-500"
           />
         </div>
 
@@ -217,7 +217,7 @@ export function InlineQuickAuth({
           <div>
             <label
               htmlFor={confirmPasswordInputId}
-              className="mb-1 block text-[11px] font-medium text-slate-300"
+              className="mb-1 block text-[11px] font-medium text-slate-600"
             >
               Nhập lại mật khẩu
             </label>
@@ -232,7 +232,7 @@ export function InlineQuickAuth({
               onChange={(e) => setConfirmPassword(e.target.value)}
               placeholder="Xác nhận mật khẩu..."
               disabled={isPending}
-              className="w-full rounded-lg border border-white/10 bg-[var(--bg-secondary)] px-3 py-2 text-xs text-white placeholder:text-slate-500"
+              className="w-full rounded-lg border border-slate-200 bg-[var(--bg-secondary)] px-3 py-2 text-xs text-slate-900 placeholder:text-slate-500"
             />
           </div>
         )}
@@ -245,14 +245,14 @@ export function InlineQuickAuth({
         {statusMsg && (
           <p
             role="status"
-            className="rounded-lg border border-emerald-500/30 bg-emerald-500/10 px-3 py-2 text-[11px] text-emerald-200"
+            className="rounded-lg border border-emerald-200 bg-emerald-500/10 px-3 py-2 text-[11px] text-emerald-700"
           >
             {statusMsg}
           </p>
         )}
 
         {errorMsg && (
-          <p role="alert" className="text-[11px] text-rose-300">
+          <p role="alert" className="text-[11px] text-rose-700">
             {errorMsg}
           </p>
         )}
@@ -260,7 +260,7 @@ export function InlineQuickAuth({
         <button
           type="submit"
           disabled={isPending}
-          className="inline-flex min-h-10 w-full items-center justify-center gap-2 rounded-lg bg-[var(--accent-solid,#7C3AED)] px-4 py-2 text-xs font-semibold text-white transition hover:brightness-110 disabled:opacity-50"
+          className="inline-flex min-h-10 w-full items-center justify-center gap-2 rounded-lg bg-[var(--accent-solid,#193CB8)] px-4 py-2 text-xs font-semibold text-white transition hover:brightness-110 disabled:opacity-50"
         >
           {isPending ? (
             <>

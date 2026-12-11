@@ -289,7 +289,7 @@ export function MemberTicketsClient({
             />
             <span>Chat hỗ trợ trực tiếp</span>
           </h1>
-          <p className="text-xs text-zinc-400">
+          <p className="text-xs text-slate-500">
             Mở phòng chat 2 chiều với Admin — hỗ trợ bảo hành từng Key, đối soát nạp ví và dán ảnh trực tiếp vào két bảo mật.
           </p>
         </div>
@@ -309,11 +309,11 @@ export function MemberTicketsClient({
           onSubmit={handleSubmit}
           className="vault-card space-y-4 rounded-2xl border border-[var(--accent-primary)]/35 bg-[var(--bg-secondary)] p-5 sm:p-6"
         >
-          <div className="border-b border-white/10 pb-3">
+          <div className="border-b border-slate-200 pb-3">
             <h2 className="text-sm font-bold text-[var(--text-primary)]">
               Mở cuộc trò chuyện hỗ trợ mới
             </h2>
-            <p className="mt-1 text-xs text-slate-400">
+            <p className="mt-1 text-xs text-slate-500">
               Hệ thống cho phép tối đa 5 cuộc trò chuyện đang mở cùng lúc để Admin phản hồi nhanh nhất.
             </p>
           </div>
@@ -322,7 +322,7 @@ export function MemberTicketsClient({
             <div className="space-y-1.5">
               <label
                 htmlFor="ticket-category"
-                className="block text-xs font-medium text-slate-200"
+                className="block text-xs font-medium text-slate-800"
               >
                 Loại yêu cầu
               </label>
@@ -331,7 +331,7 @@ export function MemberTicketsClient({
                 value={category}
                 disabled={isPending}
                 onChange={(e) => setCategory(e.target.value as TicketCategory)}
-                className="w-full rounded-xl border border-white/10 bg-[var(--bg-primary)] px-3 py-2.5 text-xs text-[var(--text-primary)]"
+                className="w-full rounded-xl border border-slate-200 bg-[var(--bg-primary)] px-3 py-2.5 text-xs text-[var(--text-primary)]"
               >
                 {TICKET_CATEGORY_VALUES.map((cat) => (
                   <option key={cat} value={cat}>
@@ -344,7 +344,7 @@ export function MemberTicketsClient({
             <div className="space-y-1.5">
               <label
                 htmlFor="ticket-order"
-                className="block text-xs font-medium text-slate-200"
+                className="block text-xs font-medium text-slate-800"
               >
                 Đơn hàng liên quan (nếu có)
               </label>
@@ -353,7 +353,7 @@ export function MemberTicketsClient({
                 value={orderId}
                 disabled={isPending}
                 onChange={(e) => handleSelectOrderChange(e.target.value)}
-                className="w-full rounded-xl border border-white/10 bg-[var(--bg-primary)] px-3 py-2.5 text-xs text-[var(--text-primary)]"
+                className="w-full rounded-xl border border-slate-200 bg-[var(--bg-primary)] px-3 py-2.5 text-xs text-[var(--text-primary)]"
               >
                 <option value="">-- Không gắn đơn hàng cụ thể --</option>
                 {orders.map((order) => (
@@ -370,7 +370,7 @@ export function MemberTicketsClient({
           <div className="space-y-1.5">
             <label
               htmlFor="ticket-subject"
-              className="block text-xs font-medium text-slate-200"
+              className="block text-xs font-medium text-slate-800"
             >
               Tiêu đề tóm tắt
             </label>
@@ -384,21 +384,21 @@ export function MemberTicketsClient({
               value={subject}
               onChange={(e) => setSubject(e.target.value)}
               placeholder="Ví dụ: Key báo lỗi HWID / Chưa nhận được tiền nạp VietQR..."
-              className="w-full rounded-xl border border-white/10 bg-[var(--bg-primary)] px-3.5 py-2.5 text-xs text-[var(--text-primary)] placeholder:text-slate-500"
+              className="w-full rounded-xl border border-slate-200 bg-[var(--bg-primary)] px-3.5 py-2.5 text-xs text-[var(--text-primary)] placeholder:text-slate-500"
             />
           </div>
 
           <div className="space-y-2">
             <label
               htmlFor="ticket-message"
-              className="block text-xs font-medium text-zinc-200"
+              className="block text-xs font-medium text-slate-800"
             >
               Mô tả chi tiết vấn đề
             </label>
 
             {showWarrantySymptomChips && (
               <div className="space-y-1.5">
-                <p className="text-[11px] text-zinc-400">
+                <p className="text-[11px] text-slate-500">
                   Chọn nhanh triệu chứng gặp phải (1 chạm):
                 </p>
                 <div className="flex flex-wrap gap-1.5">
@@ -413,7 +413,7 @@ export function MemberTicketsClient({
                         className={`min-h-10 rounded-lg border px-2.5 py-1 text-[11px] font-medium transition sm:min-h-8 ${
                           selected
                             ? "border-amber-400/50 bg-amber-500/20 text-amber-100"
-                            : "vault-surface border-white/10 bg-[var(--bg-primary)] text-zinc-300 hover:border-amber-400/40 hover:text-white"
+                            : "vault-surface border-slate-200 bg-[var(--bg-primary)] text-slate-600 hover:border-amber-400/40 hover:text-slate-900"
                         }`}
                       >
                         + {chip}
@@ -442,7 +442,7 @@ export function MemberTicketsClient({
                   ? "Mô tả rõ lỗi gặp phải (sai key, lỗi kích hoạt, sai mật khẩu...) hoặc dán ảnh màn hình (Ctrl+V) để Admin đổi bảo hành nhanh..."
                   : "Nhập nội dung hỗ trợ (chữ, số mã đơn/giao dịch hoặc Ctrl+V dán ảnh trực tiếp) để Admin kiểm tra nhanh..."
               }
-              className="vault-surface w-full rounded-xl border border-white/10 bg-[var(--bg-primary)] px-3.5 py-2.5 text-xs text-[var(--text-primary)] placeholder:text-zinc-500"
+              className="vault-surface w-full rounded-xl border border-slate-200 bg-[var(--bg-primary)] px-3.5 py-2.5 text-xs text-[var(--text-primary)] placeholder:text-slate-500"
             />
           </div>
 
@@ -464,7 +464,7 @@ export function MemberTicketsClient({
             <div
               id="ticket-form-error"
               role="alert"
-              className="flex items-start gap-2 rounded-xl border border-rose-500/35 bg-rose-500/10 p-3 text-xs text-rose-200"
+              className="flex items-start gap-2 rounded-xl border border-rose-200 bg-rose-500/10 p-3 text-xs text-rose-700"
             >
               <AlertCircle
                 className="mt-0.5 h-4 w-4 shrink-0 text-rose-400"
@@ -502,12 +502,12 @@ export function MemberTicketsClient({
       )}
 
       <section className="space-y-3">
-        <h2 className="text-sm font-semibold uppercase tracking-wider text-slate-300">
+        <h2 className="text-sm font-semibold uppercase tracking-wider text-slate-600">
           Phòng chat hỗ trợ của bạn ({displayCount})
         </h2>
 
         {tickets.length === 0 ? (
-          <div className="rounded-2xl border border-white/10 bg-[var(--bg-secondary)] p-8 text-center text-xs text-slate-400">
+          <div className="rounded-2xl border border-slate-200 bg-[var(--bg-secondary)] p-8 text-center text-xs text-slate-500">
             Bạn chưa có cuộc trò chuyện hỗ trợ nào. Hãy mở chat ở khung phía trên và gửi kèm chữ, số hoặc hình ảnh minh họa.
           </div>
         ) : (
@@ -516,19 +516,19 @@ export function MemberTicketsClient({
               <Link
                 key={ticket.id}
                 href={`/tickets/${ticket.id}`}
-                className="group block rounded-2xl border border-white/10 bg-[var(--bg-secondary)] p-4 transition hover:border-[var(--accent-primary)]/50"
+                className="group block rounded-2xl border border-slate-200 bg-[var(--bg-secondary)] p-4 transition hover:border-[var(--accent-primary)]/50"
               >
                 <div className="flex flex-wrap items-start justify-between gap-3">
                   <div className="min-w-0 space-y-1.5">
                     <div className="flex flex-wrap items-center gap-2">
-                      <span className="font-mono text-xs font-bold text-cyan-300">
+                      <span className="font-mono text-xs font-bold text-sky-700">
                         {ticket.ticket_code}
                       </span>
                       <TicketStatusBadge status={ticket.status} />
                       <TicketCategoryBadge category={ticket.category} />
                       <TicketPriorityBadge priority={ticket.priority} />
                       {ticket.orderCode && (
-                        <span className="rounded border border-white/10 bg-[var(--bg-primary)] px-2 py-0.5 font-mono text-[11px] text-slate-300">
+                        <span className="rounded border border-slate-200 bg-[var(--bg-primary)] px-2 py-0.5 font-mono text-[11px] text-slate-600">
                           Đơn: {ticket.orderCode}
                         </span>
                       )}
@@ -538,12 +538,12 @@ export function MemberTicketsClient({
                     </h3>
                   </div>
 
-                  <div className="flex items-center gap-2 text-xs text-slate-400">
+                  <div className="flex items-center gap-2 text-xs text-slate-500">
                     <span>
                       Cập nhật {formatTicketDateTime(ticket.last_message_at)}
                     </span>
                     <ArrowRight
-                      className="h-4 w-4 text-slate-400 group-hover:text-white"
+                      className="h-4 w-4 text-slate-500 group-hover:text-slate-900"
                       aria-hidden="true"
                     />
                   </div>

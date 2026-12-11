@@ -153,7 +153,7 @@ export function AccountDropdownMenu({
         aria-controls={menuId}
         onClick={() => setOpen((prev) => !prev)}
         onKeyDown={handleTriggerKeyDown}
-        className="inline-flex h-10 w-10 shrink-0 whitespace-nowrap items-center justify-center gap-1.5 rounded-lg border border-white/[0.08] bg-[var(--bg-secondary)] text-xs font-medium text-zinc-200 transition-colors hover:border-white/20 sm:w-auto sm:gap-2 sm:px-3"
+        className="inline-flex h-10 w-10 shrink-0 whitespace-nowrap items-center justify-center gap-1.5 rounded-lg border border-slate-200 bg-[var(--bg-secondary)] text-xs font-medium text-slate-800 transition-colors hover:border-slate-200 sm:w-auto sm:gap-2 sm:px-3"
       >
         <User className="h-4 w-4 shrink-0 text-[var(--accent-text)] sm:h-3.5 sm:w-3.5" aria-hidden="true" />
         <span className="hidden max-w-[110px] truncate sm:inline lg:max-w-[130px]">
@@ -165,7 +165,7 @@ export function AccountDropdownMenu({
           </span>
         )}
         <ChevronDown
-          className={`hidden h-3.5 w-3.5 shrink-0 text-zinc-400 transition-transform sm:inline ${open ? "rotate-180" : ""}`}
+          className={`hidden h-3.5 w-3.5 shrink-0 text-slate-500 transition-transform sm:inline ${open ? "rotate-180" : ""}`}
           aria-hidden="true"
         />
       </button>
@@ -176,12 +176,12 @@ export function AccountDropdownMenu({
         role="menu"
         data-testid="account-dropdown-menu"
         hidden={!open}
-        className={`absolute right-0 top-full z-50 mt-2 w-60 max-w-[calc(100vw-1.5rem)] rounded-2xl border border-white/12 bg-[var(--bg-secondary)] p-2 shadow-2xl ${
+        className={`absolute right-0 top-full z-50 mt-2 w-60 max-w-[calc(100vw-1.5rem)] rounded-2xl border border-slate-200 bg-[var(--bg-secondary)] p-2 shadow-2xl ${
           open ? "block" : "hidden"
         }`}
       >
-        <div className="mb-1.5 rounded-xl border border-white/[0.08] bg-[var(--bg-primary)] px-3 py-2">
-          <p className="truncate font-mono text-xs font-semibold text-white">
+        <div className="mb-1.5 rounded-xl border border-slate-200 bg-[var(--bg-primary)] px-3 py-2">
+          <p className="truncate font-mono text-xs font-semibold text-slate-900">
             {username || "Tài khoản thành viên"}
           </p>
           {typeof liveBalance === "number" && (
@@ -189,7 +189,7 @@ export function AccountDropdownMenu({
               href="/deposit"
               role="menuitem"
               onClick={() => setOpen(false)}
-              className="mt-0.5 block font-mono text-[11px] text-[var(--accent-text)] tabular-nums hover:text-white"
+              className="mt-0.5 block font-mono text-[11px] text-[var(--accent-text)] tabular-nums hover:text-slate-900"
             >
               Số dư ví: {liveBalance.toLocaleString("vi-VN")} ₫
             </Link>
@@ -203,7 +203,7 @@ export function AccountDropdownMenu({
               href={item.href}
               role="menuitem"
               onClick={() => setOpen(false)}
-              className="flex min-h-10 items-center gap-2.5 rounded-xl px-3 py-2 text-xs font-medium text-zinc-200 transition-colors hover:bg-white/[0.06] hover:text-white"
+              className="flex min-h-10 items-center gap-2.5 rounded-xl px-3 py-2 text-xs font-medium text-slate-800 transition-colors hover:bg-slate-50 hover:text-slate-900"
             >
               <item.icon className="h-4 w-4 shrink-0 text-[var(--accent-text)]" aria-hidden="true" />
               <span>{item.label}</span>
@@ -215,7 +215,7 @@ export function AccountDropdownMenu({
               href={isSeller ? "/seller" : "/admin"}
               role="menuitem"
               onClick={() => setOpen(false)}
-              className="flex min-h-10 items-center gap-2.5 rounded-xl px-3 py-2 text-xs font-semibold text-[var(--accent-text)] transition-colors hover:bg-[var(--accent-primary)]/15 hover:text-white"
+              className="flex min-h-10 items-center gap-2.5 rounded-xl px-3 py-2 text-xs font-semibold text-[var(--accent-text)] transition-colors hover:bg-[var(--accent-primary)]/15 hover:text-slate-900"
             >
               <LayoutDashboard className="h-4 w-4 shrink-0 text-[var(--accent-primary)]" aria-hidden="true" />
               <span>{isSeller ? "Kênh Seller" : "Quản trị hệ thống"}</span>
@@ -224,11 +224,11 @@ export function AccountDropdownMenu({
         </div>
 
         {logoutAction && (
-          <form action={logoutAction} className="mt-1.5 border-t border-white/10 pt-1.5">
+          <form action={logoutAction} className="mt-1.5 border-t border-slate-200 pt-1.5">
             <button
               type="submit"
               role="menuitem"
-              className="flex min-h-10 w-full items-center gap-2.5 rounded-xl px-3 py-2 text-left text-xs font-medium text-rose-300 transition-colors hover:bg-rose-500/10 hover:text-rose-200"
+              className="flex min-h-10 w-full items-center gap-2.5 rounded-xl px-3 py-2 text-left text-xs font-medium text-rose-700 transition-colors hover:bg-rose-500/10 hover:text-rose-700"
             >
               <LogOut className="h-4 w-4 shrink-0" aria-hidden="true" />
               <span>Đăng xuất</span>

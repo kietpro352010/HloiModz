@@ -34,9 +34,9 @@ function renderNotificationIcon(kind: UserNotification["kind"]) {
     return <ShoppingBag className="h-3.5 w-3.5 text-emerald-400" aria-hidden="true" />;
   }
   if (kind === "deposit") {
-    return <Coins className="h-3.5 w-3.5 text-amber-300" aria-hidden="true" />;
+    return <Coins className="h-3.5 w-3.5 text-amber-800" aria-hidden="true" />;
   }
-  return <AlertTriangle className="h-3.5 w-3.5 text-cyan-300" aria-hidden="true" />;
+  return <AlertTriangle className="h-3.5 w-3.5 text-sky-700" aria-hidden="true" />;
 }
 
 export function SellerNotificationsCard({
@@ -114,23 +114,23 @@ export function SellerNotificationsCard({
       aria-label="Thông báo đơn hàng & hệ thống cho Seller"
       className="vault-card space-y-3 rounded-2xl p-5"
     >
-      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-white/[0.08] pb-3">
+      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-200 pb-3">
         <div className="flex items-center gap-2.5">
-          <span className="flex h-8 w-8 items-center justify-center rounded-xl border border-violet-500/35 bg-violet-500/15">
-            <Bell className="h-4 w-4 text-violet-300" aria-hidden="true" />
+          <span className="flex h-8 w-8 items-center justify-center rounded-xl border border-blue-200 bg-blue-50">
+            <Bell className="h-4 w-4 text-[#1447E6]" aria-hidden="true" />
           </span>
           <div>
             <div className="flex flex-wrap items-center gap-2">
-              <h2 className="text-sm font-bold text-[#FAFAFA]">
+              <h2 className="text-sm font-bold text-slate-900">
                 Hộp thông báo đơn hàng &amp; vận hành Seller
               </h2>
               {unreadCount > 0 && (
-                <span className="rounded-full bg-emerald-500/20 px-2 py-0.5 font-mono text-[10px] font-bold text-emerald-300 tabular-nums">
+                <span className="rounded-full bg-emerald-500/20 px-2 py-0.5 font-mono text-[10px] font-bold text-emerald-700 tabular-nums">
                   {unreadCount} mới
                 </span>
               )}
             </div>
-            <p className="text-[11px] text-zinc-400">
+            <p className="text-[11px] text-slate-500">
               Đơn hàng mới, thông tin khách sửa, cảnh báo sắp hết kho và kết quả Admin duyệt SP / cộng tiền được đẩy trực tiếp về đây.
             </p>
           </div>
@@ -141,7 +141,7 @@ export function SellerNotificationsCard({
             type="button"
             disabled={isPending}
             onClick={handleMarkAllRead}
-            className="inline-flex min-h-8 items-center gap-1.5 rounded-lg border border-white/15 bg-[#09090B] px-3 py-1.5 text-xs font-medium text-zinc-200 hover:border-white/30 hover:text-white disabled:opacity-50"
+            className="inline-flex min-h-8 items-center gap-1.5 rounded-lg border border-slate-200 bg-slate-50 px-3 py-1.5 text-xs font-medium text-slate-800 hover:border-slate-200 hover:text-slate-900 disabled:opacity-50"
           >
             <CheckCheck className="h-3.5 w-3.5 text-emerald-400" aria-hidden="true" />
             <span>Đánh dấu đã đọc hết</span>
@@ -152,14 +152,14 @@ export function SellerNotificationsCard({
       {actionError && (
         <p
           role="alert"
-          className="rounded-lg border border-rose-500/35 bg-rose-500/10 px-3 py-2 text-xs text-rose-200"
+          className="rounded-lg border border-rose-200 bg-rose-500/10 px-3 py-2 text-xs text-rose-700"
         >
           {actionError}
         </p>
       )}
 
       {enriched.length === 0 ? (
-        <p className="py-5 text-center text-xs text-zinc-400">
+        <p className="py-5 text-center text-xs text-slate-500">
           Chưa có thông báo mới nào cho gian hàng của bạn.
         </p>
       ) : (
@@ -174,22 +174,22 @@ export function SellerNotificationsCard({
                 key={item.id}
                 className={`flex flex-col justify-between gap-2 rounded-xl border p-3.5 text-xs transition ${
                   item.effectivelyRead
-                    ? "border-white/[0.06] bg-[#09090B]/70 opacity-85"
+                    ? "border-slate-200 bg-slate-50 opacity-85"
                     : "border-emerald-500/35 bg-emerald-500/[0.06]"
                 }`}
               >
                 <div className="space-y-1">
                   <div className="flex items-start justify-between gap-2">
-                    <p className="inline-flex items-center gap-1.5 font-semibold text-white">
+                    <p className="inline-flex items-center gap-1.5 font-semibold text-slate-900">
                       {renderNotificationIcon(item.kind)}
                       <span>{item.title}</span>
                     </p>
-                    <span className="shrink-0 text-[10px] text-zinc-400 tabular-nums">
+                    <span className="shrink-0 text-[10px] text-slate-500 tabular-nums">
                       {formatVnTime(item.created_at)}
                     </span>
                   </div>
                   {item.body && (
-                    <p className="leading-relaxed text-zinc-300">{item.body}</p>
+                    <p className="leading-relaxed text-slate-600">{item.body}</p>
                   )}
                 </div>
 
@@ -201,7 +201,7 @@ export function SellerNotificationsCard({
                         handleMarkOneRead(item.id);
                       }
                     }}
-                    className="inline-flex items-center gap-1 text-[11px] font-semibold text-[#c084fc] hover:underline"
+                    className="inline-flex items-center gap-1 text-[11px] font-semibold text-[#1447E6] hover:underline"
                   >
                     <span>Mở xử lý ngay</span>
                     <ArrowRight className="h-3 w-3" aria-hidden="true" />
@@ -212,7 +212,7 @@ export function SellerNotificationsCard({
                       type="button"
                       disabled={isPending}
                       onClick={() => handleMarkOneRead(item.id)}
-                      className="text-[10px] text-zinc-400 hover:text-zinc-200"
+                      className="text-[10px] text-slate-500 hover:text-slate-800"
                     >
                       Đã xem
                     </button>

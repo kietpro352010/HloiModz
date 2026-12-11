@@ -258,7 +258,7 @@ async function handleReconcile(request: NextRequest) {
             const rec = metrics as Record<string, unknown>;
             await dispatchAdminAlert({
               kind: "order",
-              title: `Báo cáo tổng kết tài chính HLoi Mods (${vnDateKey})`,
+              title: `Báo cáo tổng kết tài chính KetStore (${vnDateKey})`,
               lines: [
                 `Doanh thu lũy kế: ${Number(rec.total_revenue ?? 0).toLocaleString("vi-VN")} ₫ • Lợi nhuận ròng: ${Number(rec.net_profit ?? 0).toLocaleString("vi-VN")} ₫`,
                 `Đơn chờ duyệt: ${Number(rec.pending_approval_orders_count ?? 0)} • Nạp chờ: ${Number(rec.pending_deposits_count ?? 0)} • CK treo: ${Number(rec.unmatched_transfers_count ?? 0)}`,

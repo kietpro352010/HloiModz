@@ -29,8 +29,8 @@ const jetbrainsMono = JetBrains_Mono({
 });
 
 export const viewport: Viewport = {
-  themeColor: "#09090B",
-  colorScheme: "dark",
+  themeColor: "#EAEFF5",
+  colorScheme: "light",
 };
 
 export async function generateMetadata(): Promise<Metadata> {
@@ -123,7 +123,7 @@ export default async function RootLayout({
       style={themeVars as CSSProperties}
       className={`${beVietnamPro.variable} ${jetbrainsMono.variable} h-full antialiased`}
     >
-      <body className="min-h-full flex flex-col bg-[var(--bg-primary)] text-[var(--text-primary)] font-sans selection:bg-[var(--accent-primary)]/30 selection:text-white">
+      <body className="min-h-full flex flex-col bg-[var(--bg-primary)] text-[var(--text-primary)] font-sans selection:bg-[var(--accent-primary)]/15 selection:text-[var(--accent-primary)]">
         <Suspense fallback={null}>
           <RouteProgressBar />
         </Suspense>

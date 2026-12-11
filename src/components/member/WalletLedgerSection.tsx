@@ -17,13 +17,13 @@ const VN_LEDGER_DTF = new Intl.DateTimeFormat("vi-VN", {
 function getTypeBadgeClass(type: WalletTransactionType): string {
   switch (type) {
     case "deposit":
-      return "border-emerald-500/35 bg-emerald-500/15 text-emerald-200";
+      return "border-emerald-200 bg-emerald-500/15 text-emerald-700";
     case "purchase":
-      return "border-indigo-500/35 bg-indigo-500/15 text-indigo-200";
+      return "border-blue-200 bg-blue-50 text-[#1447E6]";
     case "refund":
-      return "border-cyan-500/35 bg-cyan-500/15 text-cyan-200";
+      return "border-sky-200 bg-cyan-500/15 text-sky-700";
     default:
-      return "border-amber-500/35 bg-amber-500/15 text-amber-200";
+      return "border-amber-200 bg-amber-500/15 text-amber-800";
   }
 }
 
@@ -41,84 +41,84 @@ function resolveLedgerPoolAnnotation(tx: WalletTransaction): {
       if (explicitIsBonus === true) {
         return {
           label: "Thưởng nạp KM (Mua hàng)",
-          className: "border-amber-500/35 bg-amber-500/15 text-amber-200",
+          className: "border-amber-200 bg-amber-500/15 text-amber-800",
         };
       }
       return {
         label: "Tiền nạp (Rút được)",
-        className: "border-emerald-500/30 bg-emerald-500/10 text-emerald-300",
+        className: "border-emerald-200 bg-emerald-500/10 text-emerald-700",
       };
     case "withdrawal":
     case "withdrawal_refund":
       return {
         label: "Ngăn tiền nạp",
-        className: "border-cyan-500/30 bg-cyan-500/10 text-cyan-200",
+        className: "border-sky-200 bg-cyan-500/10 text-sky-700",
       };
     case "admin_credit":
       if (typeof explicitIsBonus === "boolean") {
         return explicitIsBonus
           ? {
               label: "Thưởng KM (Chỉ mua hàng)",
-              className: "border-amber-500/35 bg-amber-500/15 text-amber-200",
+              className: "border-amber-200 bg-amber-500/15 text-amber-800",
             }
           : {
               label: "Tiền mặt cộng ví (Rút được)",
               className:
-                "border-emerald-500/30 bg-emerald-500/10 text-emerald-300",
+                "border-emerald-200 bg-emerald-500/10 text-emerald-700",
             };
       }
       if (/thưởng|bonus|khuyến mãi|km\b|vip|sự kiện/i.test(note)) {
         return {
           label: "Thưởng KM (Chỉ mua hàng)",
-          className: "border-amber-500/35 bg-amber-500/15 text-amber-200",
+          className: "border-amber-200 bg-amber-500/15 text-amber-800",
         };
       }
       return {
         label: "Tiền mặt cộng ví (Rút được)",
-        className: "border-emerald-500/30 bg-emerald-500/10 text-emerald-300",
+        className: "border-emerald-200 bg-emerald-500/10 text-emerald-700",
       };
     case "admin_debit":
       if (typeof explicitIsBonus === "boolean") {
         return explicitIsBonus
           ? {
               label: "Thu hồi Ví thưởng KM",
-              className: "border-amber-500/35 bg-amber-500/15 text-amber-200",
+              className: "border-amber-200 bg-amber-500/15 text-amber-800",
             }
           : {
               label: "Trừ Ví tiền nạp thực",
-              className: "border-rose-500/30 bg-rose-500/10 text-rose-200",
+              className: "border-rose-200 bg-rose-500/10 text-rose-700",
             };
       }
       return {
         label: "Điều chỉnh trừ ví",
-        className: "border-rose-500/30 bg-rose-500/10 text-rose-200",
+        className: "border-rose-200 bg-rose-500/10 text-rose-700",
       };
     case "refund":
       if (typeof explicitIsBonus === "boolean" && explicitIsBonus) {
         return {
           label: "Hoàn về Ví thưởng KM",
-          className: "border-amber-500/35 bg-amber-500/15 text-amber-200",
+          className: "border-amber-200 bg-amber-500/15 text-amber-800",
         };
       }
       return {
         label: "Hoàn đúng ngăn gốc",
-        className: "border-cyan-500/30 bg-cyan-500/10 text-cyan-200",
+        className: "border-sky-200 bg-cyan-500/10 text-sky-700",
       };
     case "purchase":
       return {
         label: "Trừ Thưởng trước → Tiền nạp",
-        className: "border-white/10 bg-white/[0.04] text-slate-300",
+        className: "border-slate-200 bg-slate-50 text-slate-600",
       };
     default:
       if (explicitIsBonus === true) {
         return {
           label: "Thưởng KM (Chỉ mua hàng)",
-          className: "border-amber-500/35 bg-amber-500/15 text-amber-200",
+          className: "border-amber-200 bg-amber-500/15 text-amber-800",
         };
       }
       return {
         label: "Tiền nạp (Rút được)",
-        className: "border-emerald-500/30 bg-emerald-500/10 text-emerald-300",
+        className: "border-emerald-200 bg-emerald-500/10 text-emerald-700",
       };
   }
 }
@@ -145,7 +145,7 @@ export function WalletLedgerSection({
     <section
       id="lich-su-vi"
       aria-labelledby="wallet-ledger-heading"
-      className="space-y-4 rounded-2xl border border-white/10 bg-[var(--bg-secondary)] p-5 sm:p-6"
+      className="space-y-4 rounded-2xl border border-slate-200 bg-[var(--bg-secondary)] p-5 sm:p-6"
     >
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="flex items-center gap-2">
@@ -170,8 +170,8 @@ export function WalletLedgerSection({
             onClick={() => setActiveType(null)}
             className={`rounded-xl border px-3 py-1 text-xs font-medium transition ${
               activeType === null
-                ? "border-[var(--accent-primary)] bg-[var(--accent-primary)]/20 text-white"
-                : "border-white/10 bg-[var(--bg-primary)] text-slate-300 hover:border-white/25"
+                ? "border-[var(--accent-primary)] bg-[var(--accent-primary)]/20 text-[var(--accent-primary)] font-semibold"
+                : "border-slate-200 bg-[var(--bg-primary)] text-slate-600 hover:border-slate-200"
             }`}
           >
             Tất cả
@@ -183,8 +183,8 @@ export function WalletLedgerSection({
               onClick={() => setActiveType(txType)}
               className={`rounded-xl border px-3 py-1 text-xs font-medium transition ${
                 activeType === txType
-                  ? "border-[var(--accent-primary)] bg-[var(--accent-primary)]/20 text-white"
-                  : "border-white/10 bg-[var(--bg-primary)] text-slate-300 hover:border-white/25"
+                  ? "border-[var(--accent-primary)] bg-[var(--accent-primary)]/20 text-[var(--accent-primary)] font-semibold"
+                  : "border-slate-200 bg-[var(--bg-primary)] text-slate-600 hover:border-slate-200"
               }`}
             >
               {WALLET_TRANSACTION_TYPE_LABELS[txType]}
@@ -193,22 +193,22 @@ export function WalletLedgerSection({
         </div>
       </div>
 
-      <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-white/10 bg-[var(--bg-primary)] px-3.5 py-2.5 text-xs text-slate-300">
+      <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-slate-200 bg-[var(--bg-primary)] px-3.5 py-2.5 text-xs text-slate-600">
         <p className="leading-relaxed">
-          <strong className="text-emerald-300">Tiền nạp thực</strong> rút về ngân hàng 100%;{" "}
-          <strong className="text-amber-200">Tiền thưởng KM</strong> dùng mua hàng (khi thanh toán hệ thống tự ưu tiên trừ Ví thưởng trước).
+          <strong className="text-emerald-700">Tiền nạp thực</strong> rút về ngân hàng 100%;{" "}
+          <strong className="text-amber-800">Tiền thưởng KM</strong> dùng mua hàng (khi thanh toán hệ thống tự ưu tiên trừ Ví thưởng trước).
         </p>
         {typeof balance === "number" && (
-          <p className="font-mono text-[11px] text-slate-300 tabular-nums">
+          <p className="font-mono text-[11px] text-slate-600 tabular-nums">
             Trần rút hiện tại:{" "}
-            <strong className="text-emerald-300">
+            <strong className="text-emerald-700">
               {Math.max(0, balance - bonusBalance).toLocaleString("vi-VN")} ₫
             </strong>
             {bonusBalance > 0 && (
               <>
                 {" "}
                 · Thưởng KM:{" "}
-                <strong className="text-amber-200">
+                <strong className="text-amber-800">
                   {bonusBalance.toLocaleString("vi-VN")} ₫
                 </strong>
               </>
@@ -218,7 +218,7 @@ export function WalletLedgerSection({
       </div>
 
       {filteredTransactions.length === 0 ? (
-        <p className="rounded-xl border border-white/10 bg-[var(--bg-primary)] p-5 text-center text-xs text-slate-400">
+        <p className="rounded-xl border border-slate-200 bg-[var(--bg-primary)] p-5 text-center text-xs text-slate-500">
           {activeType
             ? `Chưa có giao dịch thuộc loại "${WALLET_TRANSACTION_TYPE_LABELS[activeType]}".`
             : "Khi bạn nạp tiền hoặc mua sản phẩm, mọi biến động số dư ví sẽ hiển thị tại đây."}
@@ -232,7 +232,7 @@ export function WalletLedgerSection({
               return (
                 <div
                   key={tx.id}
-                  className="space-y-1.5 rounded-xl border border-white/10 bg-[var(--bg-primary)] p-3.5 text-xs"
+                  className="space-y-1.5 rounded-xl border border-slate-200 bg-[var(--bg-primary)] p-3.5 text-xs"
                 >
                   <div className="flex flex-wrap items-center justify-between gap-2">
                     <div className="flex flex-wrap items-center gap-1.5">
@@ -256,8 +256,8 @@ export function WalletLedgerSection({
                       {tx.amount.toLocaleString("vi-VN")} ₫
                     </span>
                   </div>
-                  <p className="text-slate-300">{tx.note || "—"}</p>
-                  <div className="flex items-center justify-between text-[11px] text-slate-400">
+                  <p className="text-slate-600">{tx.note || "—"}</p>
+                  <div className="flex items-center justify-between text-[11px] text-slate-500">
                     <span className="font-mono tabular-nums">
                       {tx.balance_before.toLocaleString("vi-VN")} →{" "}
                       {tx.balance_after.toLocaleString("vi-VN")} ₫
@@ -274,7 +274,7 @@ export function WalletLedgerSection({
           <div className="hidden overflow-x-auto md:block">
             <table className="w-full border-collapse text-left text-sm">
               <thead>
-                <tr className="border-b border-white/10 text-xs uppercase text-zinc-400">
+                <tr className="border-b border-slate-200 text-xs uppercase text-slate-500">
                   <th scope="col" className="py-2.5 pr-4 font-medium">
                     Loại
                   </th>
@@ -292,12 +292,12 @@ export function WalletLedgerSection({
                   </th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-white/5">
+              <tbody className="divide-y divide-slate-200">
                 {filteredTransactions.map((tx) => {
                   const isPositive = tx.amount >= 0;
                   const poolTag = resolveLedgerPoolAnnotation(tx);
                   return (
-                    <tr key={tx.id} className="text-slate-200">
+                    <tr key={tx.id} className="text-slate-800">
                       <td className="py-3 pr-4">
                         <div className="flex flex-col items-start gap-1">
                           <span
@@ -320,16 +320,16 @@ export function WalletLedgerSection({
                         {isPositive ? "+" : ""}
                         {tx.amount.toLocaleString("vi-VN")} ₫
                       </td>
-                      <td className="py-3 pr-4 font-mono text-xs text-slate-300 tabular-nums">
+                      <td className="py-3 pr-4 font-mono text-xs text-slate-600 tabular-nums">
                         {tx.balance_before.toLocaleString("vi-VN")} ₫ →{" "}
                         <span className="font-semibold text-[var(--text-primary)]">
                           {tx.balance_after.toLocaleString("vi-VN")} ₫
                         </span>
                       </td>
-                      <td className="max-w-xs py-3 pr-4 text-xs text-slate-300">
+                      <td className="max-w-xs py-3 pr-4 text-xs text-slate-600">
                         {tx.note || "—"}
                       </td>
-                      <td className="py-3 text-right text-xs text-slate-400">
+                      <td className="py-3 text-right text-xs text-slate-500">
                         {VN_LEDGER_DTF.format(new Date(tx.created_at))}
                       </td>
                     </tr>

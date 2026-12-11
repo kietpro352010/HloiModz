@@ -96,24 +96,24 @@ export default function RevenueChart({
       {(showRangeToggle || showChartTypeToggle) && (
         <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
           {/* Period Totals Summary */}
-          <div className="flex flex-wrap items-center gap-3 text-[11px] text-zinc-300">
+          <div className="flex flex-wrap items-center gap-3 text-[11px] text-slate-600">
             <span>
               Tổng {primaryLabel.toLowerCase()}:{" "}
-              <strong className="font-mono text-[#c084fc] tabular-nums">
+              <strong className="font-mono text-[#1447E6] tabular-nums">
                 {periodTotals.revenue.toLocaleString("vi-VN")} ₫
               </strong>
             </span>
             <span className="text-zinc-600">·</span>
             <span>
               Tổng {secondaryLabel.toLowerCase()}:{" "}
-              <strong className="font-mono text-emerald-300 tabular-nums">
+              <strong className="font-mono text-emerald-700 tabular-nums">
                 {periodTotals.deposits.toLocaleString("vi-VN")} ₫
               </strong>
             </span>
             <span className="text-zinc-600">·</span>
             <span>
               TB/ngày:{" "}
-              <strong className="font-mono text-white tabular-nums">
+              <strong className="font-mono text-slate-900 tabular-nums">
                 {periodTotals.avgPerDay.toLocaleString("vi-VN")} ₫
               </strong>
             </span>
@@ -122,7 +122,7 @@ export default function RevenueChart({
           {/* Interactive Controls */}
           <div className="flex flex-wrap items-center gap-1.5">
             {showRangeToggle && availableRanges.length > 1 && (
-              <div className="inline-flex rounded-lg border border-white/10 bg-[#09090B] p-0.5">
+              <div className="inline-flex rounded-lg border border-slate-200 bg-slate-50 p-0.5">
                 {availableRanges.map((days) => (
                   <button
                     key={days}
@@ -131,8 +131,8 @@ export default function RevenueChart({
                     onClick={() => setRangeDays(days)}
                     className={`rounded-md px-2 py-1 text-[11px] font-medium transition ${
                       activeRange === days
-                        ? "bg-[#8B5CF6]/25 text-white"
-                        : "text-zinc-400 hover:text-zinc-200"
+                        ? "bg-blue-50 text-[#1447E6]"
+                        : "text-slate-500 hover:text-slate-800"
                     }`}
                   >
                     {days} ngày
@@ -142,15 +142,15 @@ export default function RevenueChart({
             )}
 
             {showChartTypeToggle && (
-              <div className="inline-flex rounded-lg border border-white/10 bg-[#09090B] p-0.5">
+              <div className="inline-flex rounded-lg border border-slate-200 bg-slate-50 p-0.5">
                 <button
                   type="button"
                   aria-pressed={chartType === "area"}
                   onClick={() => setChartType("area")}
                   className={`rounded-md px-2 py-1 text-[11px] font-medium transition ${
                     chartType === "area"
-                      ? "bg-[#8B5CF6]/25 text-white"
-                      : "text-zinc-400 hover:text-zinc-200"
+                      ? "bg-blue-50 text-[#1447E6]"
+                      : "text-slate-500 hover:text-slate-800"
                   }`}
                 >
                   Đường cong
@@ -161,8 +161,8 @@ export default function RevenueChart({
                   onClick={() => setChartType("bar")}
                   className={`rounded-md px-2 py-1 text-[11px] font-medium transition ${
                     chartType === "bar"
-                      ? "bg-[#8B5CF6]/25 text-white"
-                      : "text-zinc-400 hover:text-zinc-200"
+                      ? "bg-blue-50 text-[#1447E6]"
+                      : "text-slate-500 hover:text-slate-800"
                   }`}
                 >
                   Cột so sánh
@@ -174,7 +174,7 @@ export default function RevenueChart({
       )}
 
       {slicedData.length === 0 ? (
-        <div className="flex h-[300px] items-center justify-center rounded-xl border border-white/[0.06] bg-[#09090B] text-xs text-zinc-500">
+        <div className="flex h-[300px] items-center justify-center rounded-xl border border-slate-200 bg-slate-50 text-xs text-zinc-500">
           Chưa có dữ liệu biểu đồ cho khoảng thời gian đã chọn.
         </div>
       ) : (
@@ -187,24 +187,24 @@ export default function RevenueChart({
               >
                 <defs>
                   <linearGradient id={revGradId} x1="0" y1="0" x2="0" y2="1">
-                    <stop offset="5%" stopColor="#8B5CF6" stopOpacity={0.38} />
-                    <stop offset="95%" stopColor="#8B5CF6" stopOpacity={0.02} />
+                    <stop offset="5%" stopColor="#1447E6" stopOpacity={0.38} />
+                    <stop offset="95%" stopColor="#1447E6" stopOpacity={0.02} />
                   </linearGradient>
                   <linearGradient id={depGradId} x1="0" y1="0" x2="0" y2="1">
                     <stop offset="5%" stopColor="#10B981" stopOpacity={0.32} />
                     <stop offset="95%" stopColor="#10B981" stopOpacity={0.02} />
                   </linearGradient>
                 </defs>
-                <CartesianGrid stroke="rgba(255,255,255,0.06)" strokeDasharray="3 3" />
+                <CartesianGrid stroke="rgba(15,23,42,0.08)" strokeDasharray="3 3" />
                 <XAxis
                   dataKey="label"
-                  stroke="#A1A1AA"
+                  stroke="#64748B"
                   fontSize={11}
                   tickLine={false}
                   axisLine={false}
                 />
                 <YAxis
-                  stroke="#A1A1AA"
+                  stroke="#64748B"
                   fontSize={11}
                   tickLine={false}
                   axisLine={false}
@@ -213,11 +213,12 @@ export default function RevenueChart({
                 />
                 <Tooltip
                   contentStyle={{
-                    backgroundColor: "#121217",
-                    borderColor: "rgba(255,255,255,0.12)",
+                    backgroundColor: "#FFFFFF",
+                    borderColor: "#E2E8F0",
                     borderRadius: "12px",
-                    color: "#FAFAFA",
+                    color: "#0F172A",
                     fontSize: "12px",
+                    boxShadow: "0 10px 25px -5px rgba(15, 23, 42, 0.12)",
                   }}
                   formatter={(value, name) => [
                     formatTooltipVnd(value),
@@ -228,7 +229,7 @@ export default function RevenueChart({
                   type="monotone"
                   dataKey="revenue"
                   name="revenue"
-                  stroke="#8B5CF6"
+                  stroke="#1447E6"
                   strokeWidth={2}
                   fill={`url(#${revGradId})`}
                 />
@@ -246,16 +247,16 @@ export default function RevenueChart({
               data={slicedData}
               margin={{ top: 10, right: 12, left: 0, bottom: 0 }}
             >
-              <CartesianGrid stroke="rgba(255,255,255,0.06)" strokeDasharray="3 3" />
+              <CartesianGrid stroke="rgba(15,23,42,0.08)" strokeDasharray="3 3" />
               <XAxis
                 dataKey="label"
-                stroke="#A1A1AA"
+                stroke="#64748B"
                 fontSize={11}
                 tickLine={false}
                 axisLine={false}
               />
               <YAxis
-                stroke="#A1A1AA"
+                stroke="#64748B"
                 fontSize={11}
                 tickLine={false}
                 axisLine={false}
@@ -264,11 +265,12 @@ export default function RevenueChart({
               />
               <Tooltip
                 contentStyle={{
-                  backgroundColor: "#121217",
-                  borderColor: "rgba(255,255,255,0.12)",
+                  backgroundColor: "#FFFFFF",
+                  borderColor: "#E2E8F0",
                   borderRadius: "12px",
-                  color: "#FAFAFA",
+                  color: "#0F172A",
                   fontSize: "12px",
+                  boxShadow: "0 10px 25px -5px rgba(15, 23, 42, 0.12)",
                 }}
                 formatter={(value, name) => [
                   formatTooltipVnd(value),
@@ -278,7 +280,7 @@ export default function RevenueChart({
               <Bar
                 dataKey="revenue"
                 name="revenue"
-                fill="#8B5CF6"
+                fill="#1447E6"
                 radius={[4, 4, 0, 0]}
               />
               <Bar

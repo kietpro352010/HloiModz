@@ -96,9 +96,9 @@ export function ReviewSection({
   return (
     <section
       aria-labelledby="reviews-heading"
-      className="space-y-6 rounded-2xl border border-white/10 bg-[var(--bg-secondary)] p-5 sm:p-6"
+      className="space-y-6 rounded-2xl border border-slate-200 bg-[var(--bg-secondary)] p-5 sm:p-6"
     >
-      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-white/10 pb-4">
+      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-200 pb-4">
         <div>
           <h2
             id="reviews-heading"
@@ -106,17 +106,17 @@ export function ReviewSection({
           >
             Đánh giá từ khách hàng
           </h2>
-          <p className="text-xs text-zinc-400">
+          <p className="text-xs text-slate-500">
             Chỉ người dùng đã mua thành công mới được gửi đánh giá và hiển thị sau khi duyệt.
           </p>
         </div>
 
-        <div className="flex items-center gap-2 rounded-xl border border-white/10 bg-[var(--bg-primary)] px-3.5 py-2">
+        <div className="flex items-center gap-2 rounded-xl border border-slate-200 bg-[var(--bg-primary)] px-3.5 py-2">
           <Star className="h-4 w-4 fill-amber-400 text-amber-400" aria-hidden="true" />
           <span className="font-mono text-sm font-bold text-[var(--text-primary)] tabular-nums">
             {avgRating ?? "—"}
           </span>
-          <span className="text-xs text-zinc-400 tabular-nums">
+          <span className="text-xs text-slate-500 tabular-nums">
             ({reviews.length} đánh giá)
           </span>
         </div>
@@ -136,7 +136,7 @@ export function ReviewSection({
           </div>
 
           <div>
-            <span className="mb-1.5 block text-xs font-medium text-zinc-300">
+            <span className="mb-1.5 block text-xs font-medium text-slate-600">
               Chọn số sao
             </span>
             <div className="flex items-center gap-1.5" role="radiogroup" aria-label="Đánh giá sao">
@@ -169,7 +169,7 @@ export function ReviewSection({
                       starRefs.current[target - 1]?.focus();
                     }
                   }}
-                  className="inline-flex h-11 w-11 items-center justify-center rounded-lg border border-white/10 bg-[var(--bg-secondary)] transition-colors hover:border-[var(--accent-primary)]/50 sm:h-9 sm:w-9"
+                  className="inline-flex h-11 w-11 items-center justify-center rounded-lg border border-slate-200 bg-[var(--bg-secondary)] transition-colors hover:border-[var(--accent-primary)]/50 sm:h-9 sm:w-9"
                 >
                   <Star
                     className={`h-4 w-4 ${
@@ -187,7 +187,7 @@ export function ReviewSection({
           <div className="space-y-2">
             <label
               htmlFor="review-comment"
-              className="block text-xs font-medium text-zinc-300"
+              className="block text-xs font-medium text-slate-600"
             >
               Ghi chú trải nghiệm kích hoạt &amp; sử dụng (tối thiểu 5 ký tự)
             </label>
@@ -197,7 +197,7 @@ export function ReviewSection({
                   key={chip}
                   type="button"
                   onClick={() => handleAppendActivationChip(chip)}
-                  className="rounded-lg border border-white/10 bg-[var(--bg-secondary)] px-2.5 py-1 text-[11px] font-medium text-zinc-300 transition hover:border-[var(--accent-primary)]/50 hover:text-white"
+                  className="rounded-lg border border-slate-200 bg-[var(--bg-secondary)] px-2.5 py-1 text-[11px] font-medium text-slate-600 transition hover:border-[var(--accent-primary)]/50 hover:text-slate-900"
                 >
                   + {chip}
                 </button>
@@ -214,7 +214,7 @@ export function ReviewSection({
               value={comment}
               onChange={(e) => setComment(e.target.value)}
               placeholder="Ví dụ: Key kích hoạt nhanh trong 1 phút trên Windows 11, hướng dẫn cài đặt rõ ràng..."
-              className="w-full rounded-xl border border-white/10 bg-[var(--bg-secondary)] px-3 py-2 text-sm text-[var(--text-primary)] placeholder:text-zinc-500"
+              className="w-full rounded-xl border border-slate-200 bg-[var(--bg-secondary)] px-3 py-2 text-sm text-[var(--text-primary)] placeholder:text-slate-500"
             />
           </div>
 
@@ -241,7 +241,7 @@ export function ReviewSection({
       {successMsg && (
         <div
           role="status"
-          className="flex items-center gap-2 rounded-xl border border-emerald-500/30 bg-emerald-500/10 p-3.5 text-xs font-medium text-emerald-300"
+          className="flex items-center gap-2 rounded-xl border border-emerald-200 bg-emerald-500/10 p-3.5 text-xs font-medium text-emerald-700"
         >
           <CheckCircle2 className="h-4 w-4 shrink-0" aria-hidden="true" />
           <span>{successMsg}</span>
@@ -249,10 +249,10 @@ export function ReviewSection({
       )}
 
       {hasAlreadyReviewed && !successMsg && (
-        <div className="space-y-2 rounded-xl border border-emerald-500/25 bg-emerald-500/5 p-4 text-xs">
+        <div className="space-y-2 rounded-xl border border-emerald-200 bg-emerald-500/5 p-4 text-xs">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div className="flex items-center gap-2">
-              <span className="font-semibold text-white">Đánh giá của bạn</span>
+              <span className="font-semibold text-slate-900">Đánh giá của bạn</span>
               <VerifiedBuyerBadge />
             </div>
             <span
@@ -282,12 +282,12 @@ export function ReviewSection({
                   />
                 ))}
               </div>
-              <p className="text-sm leading-relaxed text-zinc-200">
+              <p className="text-sm leading-relaxed text-slate-800">
                 {ownReview.comment}
               </p>
             </>
           ) : (
-            <p className="text-zinc-300">
+            <p className="text-slate-600">
               Bạn đã gửi đánh giá cho sản phẩm này.
             </p>
           )}
@@ -295,7 +295,7 @@ export function ReviewSection({
       )}
 
       {!eligibleOrderId && !hasAlreadyReviewed && !successMsg && (
-        <p className="rounded-xl border border-white/10 bg-[var(--bg-primary)]/60 px-4 py-3 text-xs text-zinc-400">
+        <p className="rounded-xl border border-slate-200 bg-[var(--bg-primary)]/60 px-4 py-3 text-xs text-slate-500">
           {isAuthenticated
             ? "Bạn cần hoàn tất ít nhất 1 đơn hàng sản phẩm này để gửi đánh giá."
             : "Đăng nhập và mua sản phẩm thành công để gửi đánh giá xác thực."}
@@ -304,7 +304,7 @@ export function ReviewSection({
 
       {reviews.length === 0 ? (
         hasAlreadyReviewed || Boolean(ownReview) || Boolean(successMsg) ? null : (
-          <p className="py-4 text-center text-sm text-zinc-400">
+          <p className="py-4 text-center text-sm text-slate-500">
             Chưa có đánh giá nào được hiển thị cho sản phẩm này.
           </p>
         )
@@ -313,7 +313,7 @@ export function ReviewSection({
           {reviews.map((review) => (
             <li
               key={review.id}
-              className="rounded-xl border border-white/10 bg-[var(--bg-primary)]/80 p-4"
+              className="rounded-xl border border-slate-200 bg-[var(--bg-primary)]/80 p-4"
             >
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <div className="flex flex-wrap items-center gap-2">
@@ -338,7 +338,7 @@ export function ReviewSection({
 
                 <time
                   dateTime={review.created_at}
-                  className="font-mono text-[11px] text-zinc-400"
+                  className="font-mono text-[11px] text-slate-500"
                 >
                   {new Intl.DateTimeFormat("vi-VN", {
                     dateStyle: "medium",
@@ -346,7 +346,7 @@ export function ReviewSection({
                   }).format(new Date(review.created_at))}
                 </time>
               </div>
-              <p className="mt-2 text-sm leading-relaxed text-zinc-300">
+              <p className="mt-2 text-sm leading-relaxed text-slate-600">
                 {review.comment}
               </p>
             </li>

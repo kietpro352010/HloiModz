@@ -6,7 +6,7 @@ import type { RevenueChartProps } from "./RevenueChart";
 const RevenueChart = dynamic(() => import("./RevenueChart"), {
   ssr: false,
   loading: () => (
-    <div className="flex h-[320px] w-full items-center justify-center rounded-xl border border-white/[0.08] bg-[var(--bg-primary)]/80 text-xs text-zinc-400">
+    <div className="flex h-[320px] w-full items-center justify-center rounded-xl border border-slate-200 bg-[var(--bg-primary)]/80 text-xs text-slate-500">
       Đang tải biểu đồ doanh thu...
     </div>
   ),

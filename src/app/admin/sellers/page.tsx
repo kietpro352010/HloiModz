@@ -352,14 +352,14 @@ async function AdminSellersContent() {
     <div className="space-y-6">
       <div className="flex flex-wrap items-center justify-between gap-4">
         <div className="flex items-center gap-3">
-          <div className="flex h-10 w-10 items-center justify-center rounded-xl border border-indigo-500/35 bg-indigo-500/15">
-            <Store className="h-5 w-5 text-indigo-300" aria-hidden="true" />
+          <div className="flex h-10 w-10 items-center justify-center rounded-xl border border-blue-200 bg-blue-50">
+            <Store className="h-5 w-5 text-[#1447E6]" aria-hidden="true" />
           </div>
           <div>
             <h1 className="text-2xl font-bold tracking-tight text-[var(--text-primary)]">
               Quản lý Đối tác (Seller)
             </h1>
-            <p className="text-xs text-zinc-400">
+            <p className="text-xs text-slate-500">
               Trung tâm kiểm soát toàn bộ Seller: duyệt sản phẩm lên shop, giám sát đơn hàng, mã giảm giá và xác nhận cộng tiền.
             </p>
           </div>
@@ -369,7 +369,7 @@ async function AdminSellersContent() {
           {canUsers && (
             <Link
               href="/admin/users"
-              className="inline-flex min-h-9 items-center gap-1.5 rounded-xl border border-white/10 bg-[#121217] px-3.5 py-2 font-medium text-zinc-200 hover:border-white/25"
+              className="inline-flex min-h-9 items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3.5 py-2 font-medium text-slate-800 hover:border-slate-200"
             >
               <span>Cấp quyền Seller mới</span>
             </Link>
@@ -389,27 +389,27 @@ async function AdminSellersContent() {
       {/* 4 Global Seller KPIs */}
       <section className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
         <div className="vault-card rounded-2xl p-4">
-          <div className="flex items-center justify-between text-xs text-zinc-400">
+          <div className="flex items-center justify-between text-xs text-slate-500">
             <span>Tổng Đối tác Seller</span>
-            <Store className="h-4 w-4 text-indigo-300" aria-hidden="true" />
+            <Store className="h-4 w-4 text-[#1447E6]" aria-hidden="true" />
           </div>
-          <p className="mt-2 font-mono text-xl font-bold text-white tabular-nums">
+          <p className="mt-2 font-mono text-xl font-bold text-slate-900 tabular-nums">
             <AnimatedMetricValue value={sellerRows.length} />
           </p>
-          <p className="mt-1 text-[11px] text-zinc-400 tabular-nums">
+          <p className="mt-1 text-[11px] text-slate-500 tabular-nums">
             {sellerRows.filter((s) => !s.isBanned).length} đang hoạt động
           </p>
         </div>
 
         <div className="vault-card rounded-2xl p-4">
-          <div className="flex items-center justify-between text-xs text-zinc-400">
+          <div className="flex items-center justify-between text-xs text-slate-500">
             <span>SP Seller chờ duyệt</span>
             <Clock className="h-4 w-4 text-amber-400" aria-hidden="true" />
           </div>
-          <p className="mt-2 font-mono text-xl font-bold text-amber-300 tabular-nums">
+          <p className="mt-2 font-mono text-xl font-bold text-amber-800 tabular-nums">
             <AnimatedMetricValue value={totalPendingProducts} />
           </p>
-          <p className="mt-1 text-[11px] text-zinc-400">
+          <p className="mt-1 text-[11px] text-slate-500">
             Cần Admin xem trước &amp; phê duyệt
           </p>
         </div>
@@ -417,20 +417,20 @@ async function AdminSellersContent() {
         {isOwnerAdmin ? (
           <>
             <div className="vault-card rounded-2xl p-4">
-              <div className="flex items-center justify-between text-xs text-zinc-400">
+              <div className="flex items-center justify-between text-xs text-slate-500">
                 <span>Tổng doanh thu Seller</span>
-                <TrendingUp className="h-4 w-4 text-[#c084fc]" aria-hidden="true" />
+                <TrendingUp className="h-4 w-4 text-[#1447E6]" aria-hidden="true" />
               </div>
-              <p className="mt-2 font-mono text-xl font-bold text-[#c084fc] tabular-nums">
+              <p className="mt-2 font-mono text-xl font-bold text-[#1447E6] tabular-nums">
                 <AnimatedMetricValue value={totalSellerRevenue} suffix={"\u00A0₫"} />
               </p>
-              <p className="mt-1 text-[11px] text-emerald-300 tabular-nums">
+              <p className="mt-1 text-[11px] text-emerald-700 tabular-nums">
                 Đã cộng ví: {totalSettledPayout.toLocaleString("vi-VN")} ₫
               </p>
             </div>
 
             <div className="vault-card rounded-2xl p-4">
-              <div className="flex items-center justify-between text-xs text-zinc-400">
+              <div className="flex items-center justify-between text-xs text-slate-500">
                 <span>Chờ Admin cộng tiền</span>
                 {totalPendingSettlement > 0 ? (
                   <Coins className="h-4 w-4 text-amber-400" aria-hidden="true" />
@@ -438,10 +438,10 @@ async function AdminSellersContent() {
                   <BadgeCheck className="h-4 w-4 text-emerald-400" aria-hidden="true" />
                 )}
               </div>
-              <p className="mt-2 font-mono text-xl font-bold text-amber-300 tabular-nums">
+              <p className="mt-2 font-mono text-xl font-bold text-amber-800 tabular-nums">
                 <AnimatedMetricValue value={totalPendingSettlement} suffix={"\u00A0₫"} />
               </p>
-              <p className="mt-1 text-[11px] text-zinc-400 tabular-nums">
+              <p className="mt-1 text-[11px] text-slate-500 tabular-nums">
                 {pendingPayoutRows.length} đơn hoàn tất chưa cộng
               </p>
             </div>
@@ -449,27 +449,27 @@ async function AdminSellersContent() {
         ) : (
           <>
             <div className="vault-card rounded-2xl p-4">
-              <div className="flex items-center justify-between text-xs text-zinc-400">
+              <div className="flex items-center justify-between text-xs text-slate-500">
                 <span>Tổng sản phẩm Seller</span>
-                <Package className="h-4 w-4 text-[#c084fc]" aria-hidden="true" />
+                <Package className="h-4 w-4 text-[#1447E6]" aria-hidden="true" />
               </div>
-              <p className="mt-2 font-mono text-xl font-bold text-white tabular-nums">
+              <p className="mt-2 font-mono text-xl font-bold text-slate-900 tabular-nums">
                 <AnimatedMetricValue value={totalSellerProducts} />
               </p>
-              <p className="mt-1 text-[11px] text-zinc-400 tabular-nums">
+              <p className="mt-1 text-[11px] text-slate-500 tabular-nums">
                 Trên {sellerRows.length} gian hàng đối tác
               </p>
             </div>
 
             <div className="vault-card rounded-2xl p-4">
-              <div className="flex items-center justify-between text-xs text-zinc-400">
+              <div className="flex items-center justify-between text-xs text-slate-500">
                 <span>Đơn thủ công chờ giao</span>
                 <Clock className="h-4 w-4 text-cyan-400" aria-hidden="true" />
               </div>
-              <p className="mt-2 font-mono text-xl font-bold text-cyan-300 tabular-nums">
+              <p className="mt-2 font-mono text-xl font-bold text-sky-700 tabular-nums">
                 <AnimatedMetricValue value={totalPendingManualOrders} />
               </p>
-              <p className="mt-1 text-[11px] text-zinc-400">
+              <p className="mt-1 text-[11px] text-slate-500">
                 Đơn thuộc sản phẩm Seller cần xử lý
               </p>
             </div>

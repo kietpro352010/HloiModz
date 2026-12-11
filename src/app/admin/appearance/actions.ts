@@ -22,7 +22,10 @@ import {
   type AppearanceSettingsInput,
   type MusicTrackUpsertInput,
 } from "@/lib/validation/admin";
-import { GlobalAnnouncementSchema } from "@/lib/validation/settings";
+import {
+  DEFAULT_SITE_SETTINGS,
+  GlobalAnnouncementSchema,
+} from "@/lib/validation/settings";
 
 function expireMusicTracksCache(): void {
   try {
@@ -52,9 +55,12 @@ export async function saveAppearanceSettingsAction(
 
     const res = await updateSiteSettingsSection(ctx, {
       action: "admin_update_appearance_settings",
-      patch: parsed.data,
+      patch: {
+        ...parsed.data,
+        theme: DEFAULT_SITE_SETTINGS.theme,
+      },
       reason:
-        "Cập nhật giao diện, thông báo, Hero showcase, FAQ, hỗ trợ và bật/tắt nhạc",
+        "Cập nhật nội dung giao diện, thông báo, Hero, FAQ, hỗ trợ và bật/tắt nhạc",
     });
 
     if (!res.ok) {

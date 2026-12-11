@@ -28,7 +28,7 @@ export default function AuthLayout({ children }: { children: ReactNode }) {
             className="inline-flex items-center gap-2 rounded-full border border-[var(--border-subtle)] bg-[var(--bg-secondary)]/90 px-4 py-1.5 text-sm font-semibold tracking-wide text-[var(--text-primary)] shadow-[inset_0_1px_0_0_rgba(255,255,255,0.08)] backdrop-blur-md transition hover:border-[var(--border-specular)]"
           >
             <ShieldCheck className="h-4 w-4 text-[var(--accent-text)]" aria-hidden="true" />
-            <span>HLoi Mods</span>
+            <span>KetStore</span>
           </Link>
         </div>
 
@@ -44,9 +44,9 @@ export default function AuthLayout({ children }: { children: ReactNode }) {
           {children}
         </main>
 
-        <p className="text-center text-xs text-zinc-400">
+        <p className="text-center text-xs text-slate-500">
           Kết nối bảo mật · Mã hóa thông tin tài khoản ·{" "}
-          <Link href="/" className="text-zinc-200 underline-offset-4 transition-colors hover:text-white hover:underline">
+          <Link href="/" className="text-slate-800 underline-offset-4 transition-colors hover:text-slate-900 hover:underline">
             Về trang chủ
           </Link>
         </p>

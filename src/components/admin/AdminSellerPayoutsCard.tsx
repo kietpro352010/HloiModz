@@ -97,24 +97,24 @@ export function AdminSellerPayoutsCard({
       aria-label="Đối soát & Cộng tiền Seller (Đối tác)"
       className="vault-card space-y-4 rounded-2xl p-5 sm:p-6"
     >
-      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-white/[0.08] pb-3">
+      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-200 pb-3">
         <div>
-          <h2 className="flex items-center gap-2 text-base font-bold text-[#FAFAFA]">
+          <h2 className="flex items-center gap-2 text-base font-bold text-slate-900">
             <Coins className="h-4 w-4 text-emerald-400" />
             <span>Đối soát &amp; Cộng tiền Seller (Đối tác)</span>
             {pendingRows.length > 0 && (
-              <span className="inline-flex items-center rounded-full border border-amber-500/35 bg-amber-500/15 px-2 py-0.5 font-mono text-[11px] font-semibold text-amber-200 tabular-nums">
+              <span className="inline-flex items-center rounded-full border border-amber-200 bg-amber-500/15 px-2 py-0.5 font-mono text-[11px] font-semibold text-amber-800 tabular-nums">
                 {pendingRows.length} đơn chờ cộng tiền
               </span>
             )}
           </h2>
-          <p className="mt-0.5 text-xs text-zinc-400">
+          <p className="mt-0.5 text-xs text-slate-500">
             Seller tự giao đơn thủ công hoặc bán qua kho tự động của họ. Khi đơn hoàn tất, Admin kiểm tra và bấm xác nhận cộng tiền thủ công vào ví Seller.
           </p>
         </div>
         <Link
           href="/admin/transactions?tab=orders"
-          className="inline-flex items-center gap-1 rounded-lg border border-white/10 bg-[#09090B] px-3 py-1.5 text-xs font-medium text-zinc-200 hover:border-white/25"
+          className="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-slate-50 px-3 py-1.5 text-xs font-medium text-slate-800 hover:border-slate-200"
         >
           <span>Xem tất cả đơn hàng</span>
           <ExternalLink className="h-3.5 w-3.5" />
@@ -127,7 +127,7 @@ export function AdminSellerPayoutsCard({
       />
 
       {pendingRows.length === 0 ? (
-        <div className="rounded-xl border border-white/[0.08] bg-[#09090B] px-4 py-4 text-center text-xs text-zinc-400">
+        <div className="rounded-xl border border-slate-200 bg-slate-50 px-4 py-4 text-center text-xs text-slate-500">
           Không có đơn Seller nào đang chờ xác nhận cộng tiền.
         </div>
       ) : (
@@ -136,24 +136,24 @@ export function AdminSellerPayoutsCard({
             {pendingRows.map((row) => (
               <div
                 key={`mob-payout-${row.orderId}`}
-                className="space-y-2 rounded-xl border border-amber-500/20 bg-[#09090B] p-3.5 text-xs"
+                className="space-y-2 rounded-xl border border-amber-200 bg-slate-50 p-3.5 text-xs"
               >
                 <div className="flex flex-wrap items-start justify-between gap-2">
                   <div className="min-w-0">
-                    <p className="font-mono font-semibold text-white">
+                    <p className="font-mono font-semibold text-slate-900">
                       {row.orderCode}
                     </p>
-                    <p className="mt-0.5 text-zinc-300">
+                    <p className="mt-0.5 text-slate-600">
                       {row.productName} ×{row.quantity}
                     </p>
                   </div>
-                  <span className="rounded-full border border-indigo-500/30 bg-indigo-500/10 px-2 py-0.5 font-mono text-[11px] text-indigo-200">
+                  <span className="rounded-full border border-blue-200 bg-blue-50 px-2 py-0.5 font-mono text-[11px] text-[#1447E6]">
                     @{row.sellerHandle}
                   </span>
                 </div>
-                <div className="flex flex-wrap items-center justify-between gap-2 text-zinc-400">
+                <div className="flex flex-wrap items-center justify-between gap-2 text-slate-500">
                   <span>Khách: @{row.buyerHandle}</span>
-                  <span className="font-mono font-semibold text-[#c084fc] tabular-nums">
+                  <span className="font-mono font-semibold text-[#1447E6] tabular-nums">
                     {row.totalAmount.toLocaleString("vi-VN")} ₫
                   </span>
                 </div>
@@ -178,7 +178,7 @@ export function AdminSellerPayoutsCard({
           <div className="hidden overflow-x-auto md:block">
             <table className="w-full border-collapse text-left text-xs">
               <thead>
-                <tr className="border-b border-white/10 uppercase text-zinc-400">
+                <tr className="border-b border-slate-200 uppercase text-slate-500">
                   <th scope="col" className="py-2 pr-4 font-medium">
                     Mã đơn
                   </th>
@@ -199,32 +199,32 @@ export function AdminSellerPayoutsCard({
                   </th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-white/5">
+              <tbody className="divide-y divide-slate-200">
                 {pendingRows.map((row) => (
-                  <tr key={row.orderId} className="text-zinc-200">
-                    <td className="py-2.5 pr-4 font-mono font-semibold text-white">
+                  <tr key={row.orderId} className="text-slate-800">
+                    <td className="py-2.5 pr-4 font-mono font-semibold text-slate-900">
                       {row.orderCode}
                     </td>
                     <td className="py-2.5 pr-4">
-                      <span className="inline-flex rounded border border-indigo-500/30 bg-indigo-500/10 px-2 py-0.5 font-mono text-[11px] text-indigo-200">
+                      <span className="inline-flex rounded border border-blue-200 bg-blue-50 px-2 py-0.5 font-mono text-[11px] text-[#1447E6]">
                         @{row.sellerHandle}
                       </span>
                     </td>
                     <td className="py-2.5 pr-4">
-                      <p className="font-medium text-white">
+                      <p className="font-medium text-slate-900">
                         {row.productName} ×{row.quantity}
                       </p>
-                      <p className="text-[11px] text-zinc-400">
+                      <p className="text-[11px] text-slate-500">
                         Khách: @{row.buyerHandle} ·{" "}
                         {row.fulfillmentMode === "auto"
                           ? "Kho key tự động"
                           : "Giao thủ công"}
                       </p>
                     </td>
-                    <td className="py-2.5 pr-4 font-mono font-semibold text-[#c084fc] tabular-nums">
+                    <td className="py-2.5 pr-4 font-mono font-semibold text-[#1447E6] tabular-nums">
                       {row.totalAmount.toLocaleString("vi-VN")} ₫
                     </td>
-                    <td className="py-2.5 pr-4 text-[11px] text-zinc-400">
+                    <td className="py-2.5 pr-4 text-[11px] text-slate-500">
                       {formatShortVnTime(row.completedAt)}
                     </td>
                     <td className="py-2.5 text-right">
@@ -247,8 +247,8 @@ export function AdminSellerPayoutsCard({
       )}
 
       {settledRows.length > 0 && (
-        <div className="space-y-2 border-t border-white/[0.08] pt-3">
-          <h3 className="flex items-center gap-1.5 text-xs font-semibold text-emerald-300">
+        <div className="space-y-2 border-t border-slate-200 pt-3">
+          <h3 className="flex items-center gap-1.5 text-xs font-semibold text-emerald-700">
             <BadgeCheck className="h-3.5 w-3.5" />
             <span>Đã xác nhận cộng tiền gần đây</span>
           </h3>
@@ -256,17 +256,17 @@ export function AdminSellerPayoutsCard({
             {settledRows.slice(0, 6).map((row) => (
               <div
                 key={`settled-${row.orderId}`}
-                className="rounded-xl border border-emerald-500/20 bg-[#09090B] p-3"
+                className="rounded-xl border border-emerald-200 bg-slate-50 p-3"
               >
                 <div className="flex items-center justify-between gap-2">
-                  <span className="font-mono font-semibold text-white">
+                  <span className="font-mono font-semibold text-slate-900">
                     {row.orderCode}
                   </span>
                   <span className="font-mono font-semibold text-emerald-400 tabular-nums">
                     +{(row.payoutAmount ?? row.totalAmount).toLocaleString("vi-VN")} ₫
                   </span>
                 </div>
-                <p className="mt-1 truncate text-[11px] text-zinc-300">
+                <p className="mt-1 truncate text-[11px] text-slate-600">
                   @{row.sellerHandle} · {row.productName}
                 </p>
                 <p className="mt-0.5 text-[10px] text-zinc-500">
@@ -289,32 +289,32 @@ export function AdminSellerPayoutsCard({
             ? `Cộng tiền Seller — ${selectedRow.orderCode}`
             : "Cộng tiền Seller"
         }
-        subtitle="Hành động này cộng số dư vào ví Seller qua sổ cái và đánh dấu đơn đã đối soát."
+        subtitle="Cộng tiền vào ví Seller và đánh dấu đơn này đã thanh toán xong."
       >
         {selectedRow && (
           <form onSubmit={handleConfirmPayout} className="space-y-3 text-xs">
-            <div className="rounded-xl border border-white/10 bg-[#09090B] p-3 text-zinc-300">
+            <div className="rounded-xl border border-slate-200 bg-slate-50 p-3 text-slate-600">
               <p>
                 Sản phẩm:{" "}
-                <strong className="text-white">
+                <strong className="text-slate-900">
                   {selectedRow.productName}
                 </strong>{" "}
                 ×{selectedRow.quantity}
               </p>
               <p className="mt-1">
                 Seller nhận:{" "}
-                <strong className="font-mono text-indigo-300">
+                <strong className="font-mono text-[#1447E6]">
                   @{selectedRow.sellerHandle}
                 </strong>{" "}
                 · Doanh thu đơn:{" "}
-                <strong className="font-mono text-[#c084fc]">
+                <strong className="font-mono text-[#1447E6]">
                   {selectedRow.totalAmount.toLocaleString("vi-VN")} ₫
                 </strong>
               </p>
             </div>
 
             <div>
-              <label className="mb-1 block text-zinc-300">
+              <label className="mb-1 block text-slate-600">
                 Số tiền cộng vào ví Seller (VND)
               </label>
               <input
@@ -325,11 +325,11 @@ export function AdminSellerPayoutsCard({
                 required
                 value={payoutAmountInput}
                 onChange={(e) => setPayoutAmountInput(e.target.value)}
-                className="w-full rounded-xl border border-white/10 bg-[#09090B] px-3 py-2 font-mono text-[#FAFAFA]"
+                className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 font-mono text-slate-900"
               />
             </div>
 
-            <label className="flex items-center gap-2 text-zinc-200">
+            <label className="flex items-center gap-2 text-slate-800">
               <input
                 type="checkbox"
                 checked={isBonus}
@@ -341,7 +341,7 @@ export function AdminSellerPayoutsCard({
             </label>
 
             <div>
-              <label className="mb-1 block text-zinc-300">
+              <label className="mb-1 block text-slate-600">
                 Ghi chú đối soát (tối thiểu 5 ký tự)
               </label>
               <input
@@ -351,7 +351,7 @@ export function AdminSellerPayoutsCard({
                 maxLength={400}
                 value={note}
                 onChange={(e) => setNote(e.target.value)}
-                className="w-full rounded-xl border border-white/10 bg-[#09090B] px-3 py-2 text-[#FAFAFA]"
+                className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-slate-900"
               />
             </div>
 
@@ -359,7 +359,7 @@ export function AdminSellerPayoutsCard({
               <button
                 type="button"
                 onClick={() => setSelectedRow(null)}
-                className="rounded-xl border border-white/10 px-4 py-2 text-zinc-300"
+                className="rounded-xl border border-slate-200 px-4 py-2 text-slate-600"
               >
                 Hủy
               </button>

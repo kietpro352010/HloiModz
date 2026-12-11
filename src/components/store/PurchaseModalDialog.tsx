@@ -663,7 +663,7 @@ export default function PurchaseModalDialog({
               ? motionTokens.transition.instant
               : motionTokens.transition.fade
           }
-          className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-4 backdrop-blur-sm"
+          className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/45 p-4 backdrop-blur-sm"
           onPointerDown={(e) => {
             pointerDownOnBackdropRef.current = e.target === e.currentTarget;
           }}
@@ -710,7 +710,7 @@ export default function PurchaseModalDialog({
             }
             className={PURCHASE_DIALOG_PANEL_CLASS}
           >
-            <div className="flex shrink-0 items-start justify-between gap-3 border-b border-white/10 px-5 pt-5 pb-4 sm:px-6 sm:pt-6">
+            <div className="flex shrink-0 items-start justify-between gap-3 border-b border-slate-200 px-5 pt-5 pb-4 sm:px-6 sm:pt-6">
               <div>
                 <h2
                   id={titleId}
@@ -726,18 +726,18 @@ export default function PurchaseModalDialog({
                           ? "Xác nhận mua & Nhận tự động"
                           : "Xác nhận mua sản phẩm"}
                 </h2>
-                <p id={descriptionId} className="mt-1 text-xs text-zinc-400">
+                <p id={descriptionId} className="mt-1 text-xs text-slate-500">
                   {isServiceMode
                     ? slaHours || slaLabel
-                      ? "Điền thông tin yêu cầu và thanh toán bằng Ví — có cam kết hoàn thành SLA."
-                      : "Điền thông tin cần thiết và thanh toán bằng số dư ví, Admin sẽ kiểm tra và xử lý thủ công."
+                      ? "Điền thông tin yêu cầu và thanh toán bằng Ví — cam kết hoàn thành đúng hẹn."
+                      : "Điền thông tin cần thiết và thanh toán bằng Ví để shop xử lý."
                     : isManualMode
-                      ? "Thanh toán bằng số dư ví, Admin sẽ kiểm tra và cấp mã thủ công."
+                      ? "Thanh toán bằng Ví, shop kiểm tra và giao thủ công vào hóa đơn."
                       : isPreorderFlow
-                        ? "Kho hiện chưa đủ sẵn — đơn được ưu tiên bàn giao ngay khi có hàng."
+                        ? "Đặt trước giữ suất — ưu tiên giao ngay khi kho có hàng."
                         : isFixedAuto
-                          ? "Thanh toán bằng số dư ví, nhận link / nội dung bàn giao ngay lập tức."
-                          : "Thanh toán trực tiếp bằng số dư ví, bàn giao key ngay lập tức."}
+                          ? "Thanh toán bằng Ví và nhận nội dung ngay lập tức."
+                          : "Thanh toán bằng Ví và nhận sản phẩm ngay lập tức."}
                 </p>
               </div>
               <button
@@ -745,7 +745,7 @@ export default function PurchaseModalDialog({
                 onClick={closeModal}
                 disabled={isPending}
                 aria-label="Đóng hộp thoại mua hàng"
-                className="vault-surface inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border border-white/10 bg-[var(--bg-primary)] text-zinc-300 transition-colors hover:border-white/25 hover:text-white sm:h-9 sm:w-9 disabled:opacity-50"
+                className="vault-surface inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border border-slate-200 bg-[var(--bg-primary)] text-slate-600 transition-colors hover:border-slate-200 hover:text-slate-900 sm:h-9 sm:w-9 disabled:opacity-50"
               >
                 <X className="h-4 w-4" aria-hidden="true" />
               </button>
@@ -755,7 +755,7 @@ export default function PurchaseModalDialog({
               {priceExpiredNotice && (
                 <div
                   role="status"
-                  className="flex items-start gap-2 rounded-xl border border-amber-500/35 bg-amber-500/10 p-3 text-xs text-amber-200"
+                  className="flex items-start gap-2 rounded-xl border border-amber-200 bg-amber-500/10 p-3 text-xs text-amber-800"
                 >
                   <AlertCircle
                     className="mt-0.5 h-4 w-4 shrink-0 text-amber-400"
@@ -765,15 +765,15 @@ export default function PurchaseModalDialog({
                 </div>
               )}
 
-              <div className="vault-surface space-y-2 rounded-xl border border-white/10 bg-[var(--bg-primary)] p-3.5">
+              <div className="vault-surface space-y-2 rounded-xl border border-slate-200 bg-[var(--bg-primary)] p-3.5">
                 <p className="text-sm font-semibold text-[var(--text-primary)]">
                   {productName}
                 </p>
-                <div className="flex items-center justify-between text-xs text-zinc-400">
+                <div className="flex items-center justify-between text-xs text-slate-500">
                   <span className="inline-flex items-center gap-1.5">
                     <span>Đơn giá áp dụng</span>
                     {priceResolution.isFlashSaleActive && (
-                      <span className="inline-flex items-center gap-0.5 rounded bg-orange-500/20 px-1.5 py-0.5 text-[10px] font-bold text-orange-200">
+                      <span className="inline-flex items-center gap-0.5 rounded bg-orange-500/20 px-1.5 py-0.5 text-[10px] font-bold text-orange-700">
                         <Flame className="h-3 w-3" aria-hidden="true" />
                         Flash Sale
                       </span>
@@ -784,19 +784,19 @@ export default function PurchaseModalDialog({
                       </span>
                     )}
                   </span>
-                  <span className="font-mono font-semibold text-zinc-200 tabular-nums">
+                  <span className="font-mono font-semibold text-slate-800 tabular-nums">
                     {effectiveUnitPrice.toLocaleString("vi-VN")} ₫
                   </span>
                 </div>
               </div>
 
-              <div className="vault-surface rounded-xl border border-white/10 bg-[var(--bg-primary)] p-3.5">
+              <div className="vault-surface rounded-xl border border-slate-200 bg-[var(--bg-primary)] p-3.5">
                 <div className="flex items-center justify-between gap-3">
                   <div>
-                    <span className="block text-xs font-medium text-zinc-200">
+                    <span className="block text-xs font-medium text-slate-800">
                       Số lượng mua
                     </span>
-                    <span className="text-[11px] text-zinc-400 tabular-nums">
+                    <span className="text-[11px] text-slate-500 tabular-nums">
                       {isServiceMode
                         ? hasFiniteStock
                           ? `Còn ${availableKeys} suất · Tối đa ${effectiveMax}/lần`
@@ -820,7 +820,7 @@ export default function PurchaseModalDialog({
                       onClick={() => updateQuantity(clampedQuantity - 1)}
                       disabled={isPending || clampedQuantity <= 1}
                       aria-label="Giảm số lượng"
-                      className="inline-flex h-11 w-11 items-center justify-center rounded-lg border border-white/10 bg-[var(--bg-secondary)] text-zinc-200 transition-colors hover:border-white/25 active:scale-[0.97] disabled:cursor-not-allowed disabled:opacity-40 sm:h-10 sm:w-10"
+                      className="inline-flex h-11 w-11 items-center justify-center rounded-lg border border-slate-200 bg-[var(--bg-secondary)] text-slate-800 transition-colors hover:border-slate-200 active:scale-[0.97] disabled:cursor-not-allowed disabled:opacity-40 sm:h-10 sm:w-10"
                     >
                       <Minus className="h-4 w-4" aria-hidden="true" />
                     </button>
@@ -836,7 +836,7 @@ export default function PurchaseModalDialog({
                       onClick={() => updateQuantity(clampedQuantity + 1)}
                       disabled={isPending || clampedQuantity >= effectiveMax}
                       aria-label="Tăng số lượng"
-                      className="inline-flex h-11 w-11 items-center justify-center rounded-lg border border-white/10 bg-[var(--bg-secondary)] text-zinc-200 transition-colors hover:border-white/25 active:scale-[0.97] disabled:cursor-not-allowed disabled:opacity-40 sm:h-10 sm:w-10"
+                      className="inline-flex h-11 w-11 items-center justify-center rounded-lg border border-slate-200 bg-[var(--bg-secondary)] text-slate-800 transition-colors hover:border-slate-200 active:scale-[0.97] disabled:cursor-not-allowed disabled:opacity-40 sm:h-10 sm:w-10"
                     >
                       <Plus className="h-4 w-4" aria-hidden="true" />
                     </button>
@@ -844,7 +844,7 @@ export default function PurchaseModalDialog({
                 </div>
 
                 {nextVolumeTierUpsell && (
-                  <div className="mt-2.5 flex items-center justify-between gap-2 rounded-lg border border-emerald-500/30 bg-emerald-500/10 px-2.5 py-2 text-[11px] text-emerald-200">
+                  <div className="mt-2.5 flex items-center justify-between gap-2 rounded-lg border border-emerald-200 bg-emerald-500/10 px-2.5 py-2 text-[11px] text-emerald-700">
                     <span className="inline-flex items-center gap-1.5">
                       <Sparkles
                         className="h-3.5 w-3.5 shrink-0 text-emerald-400"
@@ -872,8 +872,8 @@ export default function PurchaseModalDialog({
                 )}
 
                 {quickQuantityPresets.length > 1 && (
-                  <div className="mt-3 flex flex-wrap items-center gap-1.5 border-t border-white/[0.06] pt-2.5">
-                    <span className="mr-1 text-[11px] text-zinc-400">
+                  <div className="mt-3 flex flex-wrap items-center gap-1.5 border-t border-slate-200 pt-2.5">
+                    <span className="mr-1 text-[11px] text-slate-500">
                       Chọn nhanh:
                     </span>
                     {quickQuantityPresets.map((preset) => {
@@ -888,8 +888,8 @@ export default function PurchaseModalDialog({
                           onClick={() => updateQuantity(preset)}
                           className={`min-h-11 rounded-lg border px-3 py-1 font-mono text-[11px] font-semibold transition active:scale-[0.97] sm:min-h-8 sm:px-2.5 sm:py-0.5 ${
                             active
-                              ? "border-[var(--accent-primary)] bg-[var(--accent-primary)]/20 text-white"
-                              : "border-white/10 bg-[var(--bg-secondary)] text-zinc-300 hover:border-white/25 hover:text-white"
+                              ? "border-[var(--accent-primary)] bg-[var(--accent-primary)]/20 text-[var(--accent-primary)] font-semibold"
+                              : "border-slate-200 bg-[var(--bg-secondary)] text-slate-600 hover:border-slate-200 hover:text-slate-900"
                           }`}
                         >
                           {tier
@@ -903,8 +903,8 @@ export default function PurchaseModalDialog({
               </div>
 
               {isServiceMode && (
-                <div className="space-y-3 rounded-xl border border-cyan-500/30 bg-cyan-500/5 p-3.5">
-                  <div className="flex items-start gap-2 text-xs text-cyan-200">
+                <div className="space-y-3 rounded-xl border border-sky-200 bg-cyan-500/5 p-3.5">
+                  <div className="flex items-start gap-2 text-xs text-sky-700">
                     <Wrench
                       className="mt-0.5 h-4 w-4 shrink-0 text-cyan-400"
                       aria-hidden="true"
@@ -914,7 +914,7 @@ export default function PurchaseModalDialog({
                         Thông tin cần cung cấp khi đặt đơn
                       </p>
                       {(slaLabel || slaHours) && (
-                        <p className="mt-0.5 inline-flex items-center gap-1 text-[11px] text-cyan-300">
+                        <p className="mt-0.5 inline-flex items-center gap-1 text-[11px] text-sky-700">
                           <Clock className="h-3 w-3" aria-hidden="true" />
                           <span>
                             {slaLabel ||
@@ -923,7 +923,7 @@ export default function PurchaseModalDialog({
                         </p>
                       )}
                       {clampedQuantity > 1 && serviceFields.length > 0 && (
-                        <p className="mt-1 text-[11px] text-cyan-100/90">
+                        <p className="mt-1 text-[11px] text-sky-700/90">
                           Bạn đang đặt x{clampedQuantity} suất: nếu mỗi suất áp dụng cho tài khoản khác nhau, hãy ghi rõ danh sách từng suất ở ô Ghi chú bên dưới.
                         </p>
                       )}
@@ -957,7 +957,7 @@ export default function PurchaseModalDialog({
                       <div key={field.id} className="space-y-1">
                         <label
                           htmlFor={fieldInputId}
-                          className="block text-[11px] font-medium text-zinc-200"
+                          className="block text-[11px] font-medium text-slate-800"
                         >
                           {field.label}{" "}
                           {field.required !== false && (
@@ -1001,10 +1001,10 @@ export default function PurchaseModalDialog({
                                 ? "tenban@gmail.com"
                                 : `Nhập ${field.label.toLowerCase()}...`)
                             }
-                            className={`w-full rounded-lg border bg-[var(--bg-primary)] py-2.5 pl-3 text-xs text-white placeholder:text-zinc-500 ${
+                            className={`w-full rounded-lg border bg-[var(--bg-primary)] py-2.5 pl-3 text-xs text-slate-900 placeholder:text-slate-500 ${
                               showErr
                                 ? "border-rose-500/70 focus:border-rose-400 focus:outline-none focus:ring-1 focus:ring-rose-500/30"
-                                : "border-white/10"
+                                : "border-slate-200"
                             } ${inputAttrs.isSensitive ? "pr-12" : "pr-3"}`}
                           />
                           {inputAttrs.isSensitive && (
@@ -1022,7 +1022,7 @@ export default function PurchaseModalDialog({
                                   [field.id]: !prev[field.id],
                                 }))
                               }
-                              className="absolute right-0.5 inline-flex h-11 w-11 items-center justify-center rounded-md text-zinc-400 transition-colors hover:bg-white/10 hover:text-white sm:h-8 sm:w-8"
+                              className="absolute right-0.5 inline-flex h-11 w-11 items-center justify-center rounded-md text-slate-500 transition-colors hover:bg-slate-100/80 hover:text-slate-900 sm:h-8 sm:w-8"
                             >
                               {isRevealed ? (
                                 <EyeOff
@@ -1040,7 +1040,7 @@ export default function PurchaseModalDialog({
                         </div>
                         {showErr && validationErr && (
                           <div id={fieldErrId} className="space-y-1">
-                            <p role="alert" className="text-[11px] text-rose-300">
+                            <p role="alert" className="text-[11px] text-rose-700">
                               {validationErr}
                             </p>
                             {suggestedValue && (
@@ -1054,7 +1054,7 @@ export default function PurchaseModalDialog({
                                   setServiceConfirmChecked(false);
                                   setErrorMsg(null);
                                 }}
-                                className="inline-flex min-h-8 items-center rounded-md border border-emerald-500/40 bg-emerald-500/15 px-2.5 py-1 text-[11px] font-semibold text-emerald-200 hover:bg-emerald-500/25"
+                                className="inline-flex min-h-8 items-center rounded-md border border-emerald-200 bg-emerald-500/15 px-2.5 py-1 text-[11px] font-semibold text-emerald-700 hover:bg-emerald-500/25"
                               >
                                 Sửa nhanh thành {suggestedValue}
                               </button>
@@ -1062,7 +1062,7 @@ export default function PurchaseModalDialog({
                           </div>
                         )}
                         {!showErr && validationWarn && (
-                          <p className="text-[11px] text-amber-300">
+                          <p className="text-[11px] text-amber-800">
                             {validationWarn}
                           </p>
                         )}
@@ -1077,7 +1077,7 @@ export default function PurchaseModalDialog({
                           ? "border-rose-500/70 bg-rose-500/10 text-rose-100"
                           : serviceConfirmChecked
                             ? "border-emerald-500/40 bg-emerald-500/10 text-emerald-100"
-                            : "border-white/15 bg-[var(--bg-primary)]/90 text-zinc-200"
+                            : "border-slate-200 bg-[var(--bg-primary)]/90 text-slate-800"
                       }`}
                     >
                       <input
@@ -1088,10 +1088,10 @@ export default function PurchaseModalDialog({
                           setServiceConfirmChecked(e.target.checked);
                           if (e.target.checked) setErrorMsg(null);
                         }}
-                        className="mt-0.5 h-4 w-4 shrink-0 rounded border-white/25 accent-[var(--accent-primary)]"
+                        className="mt-0.5 h-4 w-4 shrink-0 rounded border-slate-200 accent-[var(--accent-primary)]"
                       />
                       <span>
-                        <strong className="text-white">Bước 2 · Xác nhận:</strong>{" "}
+                        <strong className="text-slate-900">Bước 2 · Xác nhận:</strong>{" "}
                         {serviceFields
                           .filter(
                             (f) =>
@@ -1112,11 +1112,11 @@ export default function PurchaseModalDialog({
                   <div className="flex items-center justify-between gap-2">
                     <label
                       htmlFor={noteId}
-                      className="text-xs font-medium text-zinc-200"
+                      className="text-xs font-medium text-slate-800"
                     >
                       Dữ liệu / Ghi chú gửi Admin xử lý (không bắt buộc)
                     </label>
-                    <span className="font-mono text-[10px] text-zinc-400 tabular-nums">
+                    <span className="font-mono text-[10px] text-slate-500 tabular-nums">
                       {customerNote.length}/500
                     </span>
                   </div>
@@ -1128,16 +1128,16 @@ export default function PurchaseModalDialog({
                     value={customerNote}
                     onChange={(e) => setCustomerNote(e.target.value)}
                     placeholder="Nhập UID, tên nhân vật, link hoặc thông tin bạn muốn gửi kèm..."
-                    className="vault-surface w-full rounded-xl border border-white/10 bg-[var(--bg-primary)] px-3 py-2 text-xs text-[var(--text-primary)] placeholder:text-zinc-500 disabled:opacity-60"
+                    className="vault-surface w-full rounded-xl border border-slate-200 bg-[var(--bg-primary)] px-3 py-2 text-xs text-[var(--text-primary)] placeholder:text-slate-500 disabled:opacity-60"
                   />
                 </div>
               )}
 
-              <div className="vault-surface space-y-2.5 rounded-xl border border-white/10 bg-[var(--bg-primary)] p-3.5">
+              <div className="vault-surface space-y-2.5 rounded-xl border border-slate-200 bg-[var(--bg-primary)] p-3.5">
                 <div className="flex items-center justify-between gap-2">
                   <label
                     htmlFor={couponInputId}
-                    className="inline-flex items-center gap-1.5 text-xs font-medium text-zinc-200"
+                    className="inline-flex items-center gap-1.5 text-xs font-medium text-slate-800"
                   >
                     <TicketPercent
                       className="h-3.5 w-3.5 text-[var(--accent-primary)]"
@@ -1150,7 +1150,7 @@ export default function PurchaseModalDialog({
                       type="button"
                       onClick={clearCoupon}
                       disabled={isPending || couponLoading}
-                      className="min-h-9 px-2 text-[11px] font-medium text-rose-300 hover:underline disabled:opacity-50"
+                      className="min-h-9 px-2 text-[11px] font-medium text-rose-700 hover:underline disabled:opacity-50"
                     >
                       Gỡ mã
                     </button>
@@ -1218,10 +1218,10 @@ export default function PurchaseModalDialog({
                       }
                     }}
                     placeholder="Nhập mã voucher..."
-                    className={`min-w-0 flex-1 rounded-xl border bg-[var(--bg-secondary)] px-3 py-2 font-mono text-xs uppercase text-[var(--text-primary)] placeholder:normal-case placeholder:text-zinc-500 disabled:opacity-60 ${
+                    className={`min-w-0 flex-1 rounded-xl border bg-[var(--bg-secondary)] px-3 py-2 font-mono text-xs uppercase text-[var(--text-primary)] placeholder:normal-case placeholder:text-slate-500 disabled:opacity-60 ${
                       couponMsg?.type === "error"
                         ? "border-rose-500/60"
-                        : "border-white/10"
+                        : "border-slate-200"
                     }`}
                   />
                   <button
@@ -1232,7 +1232,7 @@ export default function PurchaseModalDialog({
                       couponInput.trim().length === 0
                     }
                     onClick={() => void applyCouponCode(couponInput)}
-                    className="inline-flex min-h-11 shrink-0 items-center justify-center rounded-xl border border-white/15 bg-[var(--bg-secondary)] px-3.5 py-2 text-xs font-semibold text-zinc-200 transition hover:border-[var(--accent-primary)]/50 hover:text-white active:scale-[0.97] disabled:cursor-not-allowed disabled:opacity-50 sm:min-h-9"
+                    className="inline-flex min-h-11 shrink-0 items-center justify-center rounded-xl border border-slate-200 bg-[var(--bg-secondary)] px-3.5 py-2 text-xs font-semibold text-slate-800 transition hover:border-[var(--accent-primary)]/50 hover:text-slate-900 active:scale-[0.97] disabled:cursor-not-allowed disabled:opacity-50 sm:min-h-9"
                   >
                     {couponLoading ? (
                       <Loader2
@@ -1275,20 +1275,20 @@ export default function PurchaseModalDialog({
                 </AutoHeight>
               </div>
 
-              <div className="vault-surface space-y-2 rounded-xl border border-white/10 bg-[var(--bg-primary)] p-3.5 text-xs">
+              <div className="vault-surface space-y-2 rounded-xl border border-slate-200 bg-[var(--bg-primary)] p-3.5 text-xs">
                 {wholesaleDiscountAmount > 0 && (
                   <>
                     <div className="flex items-center justify-between">
-                      <span className="text-zinc-400">
+                      <span className="text-slate-500">
                         Giá lẻ ({clampedQuantity} gói)
                       </span>
-                      <span className="font-mono text-zinc-400 line-through tabular-nums">
+                      <span className="font-mono text-slate-500 line-through tabular-nums">
                         {retailBaselineSubtotal.toLocaleString("vi-VN")} ₫
                       </span>
                     </div>
                     <div className="flex items-center justify-between">
-                      <span className="text-emerald-300">Ưu đãi mua sỉ:</span>
-                      <span className="font-mono font-semibold text-emerald-300 tabular-nums">
+                      <span className="text-emerald-700">Ưu đãi mua sỉ:</span>
+                      <span className="font-mono font-semibold text-emerald-700 tabular-nums">
                         -{wholesaleDiscountAmount.toLocaleString("vi-VN")} ₫
                       </span>
                     </div>
@@ -1298,23 +1298,23 @@ export default function PurchaseModalDialog({
                 {discountAmount > 0 && appliedCoupon && (
                   <>
                     <div className="flex items-center justify-between">
-                      <span className="text-zinc-400">Tạm tính</span>
-                      <span className="font-mono text-zinc-300 tabular-nums">
+                      <span className="text-slate-500">Tạm tính</span>
+                      <span className="font-mono text-slate-600 tabular-nums">
                         {subtotalAmount.toLocaleString("vi-VN")} ₫
                       </span>
                     </div>
                     <div className="flex items-center justify-between">
-                      <span className="text-emerald-300">
+                      <span className="text-emerald-700">
                         Giảm giá ({appliedCoupon.code})
                       </span>
-                      <span className="font-mono font-semibold text-emerald-300 tabular-nums">
+                      <span className="font-mono font-semibold text-emerald-700 tabular-nums">
                         -{discountAmount.toLocaleString("vi-VN")} ₫
                       </span>
                     </div>
                   </>
                 )}
                 <div className="flex items-center justify-between">
-                  <span className="text-zinc-400">Tổng thanh toán</span>
+                  <span className="text-slate-500">Tổng thanh toán</span>
                   <span className="inline-flex items-baseline font-mono text-base font-bold text-[var(--text-primary)] tabular-nums">
                     {shouldReduceMotion ? (
                       totalAmount.toLocaleString("vi-VN")
@@ -1331,13 +1331,13 @@ export default function PurchaseModalDialog({
                 {liveAuth && (
                   <>
                     <div className="flex items-center justify-between">
-                      <span className="text-zinc-400">Số dư ví hiện tại</span>
-                      <span className="font-mono font-medium text-zinc-200 tabular-nums">
+                      <span className="text-slate-500">Số dư ví hiện tại</span>
+                      <span className="font-mono font-medium text-slate-800 tabular-nums">
                         {liveBalance.toLocaleString("vi-VN")} ₫
                       </span>
                     </div>
-                    <div className="flex items-center justify-between border-t border-white/10 pt-2">
-                      <span className="text-zinc-400">Số dư còn lại sau mua</span>
+                    <div className="flex items-center justify-between border-t border-slate-200 pt-2">
+                      <span className="text-slate-500">Số dư còn lại sau mua</span>
                       <span
                         className={`font-mono font-semibold tabular-nums ${
                           insufficientBalance
@@ -1355,7 +1355,7 @@ export default function PurchaseModalDialog({
               {walletCreditedNotice && (
                 <div
                   role="status"
-                  className="flex items-start gap-2 rounded-xl border border-emerald-500/35 bg-emerald-500/10 p-3 text-xs text-emerald-200"
+                  className="flex items-start gap-2 rounded-xl border border-emerald-200 bg-emerald-500/10 p-3 text-xs text-emerald-700"
                 >
                   <CheckCircle2
                     className="mt-0.5 h-4 w-4 shrink-0 text-emerald-400"
@@ -1376,14 +1376,14 @@ export default function PurchaseModalDialog({
                 ) : (
                   insufficientBalance && (
                     <div ref={shortfallSectionRef} className="space-y-3">
-                      <div className="rounded-xl border border-amber-500/30 bg-amber-500/10 p-3 text-xs">
-                        <p className="font-semibold text-amber-200">
+                      <div className="rounded-xl border border-amber-200 bg-amber-500/10 p-3 text-xs">
+                        <p className="font-semibold text-amber-800">
                           Số dư ví chưa đủ — còn thiếu{" "}
                           <span className="font-mono tabular-nums">
                             {shortfallAbs.toLocaleString("vi-VN")} ₫
                           </span>
                         </p>
-                        <p className="mt-0.5 text-[11px] leading-relaxed text-amber-100/85">
+                        <p className="mt-0.5 text-[11px] leading-relaxed text-amber-800/85">
                           Bạn có thể quét VietQR ngay bên dưới để hệ thống tự cộng ví &amp; mở khóa đơn hàng, hoặc mở trang Ví để nạp qua các kênh khác.
                         </p>
                       </div>
@@ -1430,7 +1430,7 @@ export default function PurchaseModalDialog({
 
                       <Link
                         href={`/deposit?amount=${roundedDepositAmount}`}
-                        className="vault-surface inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-xl border border-white/12 bg-[var(--bg-primary)] px-4 py-2 text-xs font-semibold text-zinc-200 transition hover:border-[var(--accent-primary)]/50 hover:text-white tabular-nums"
+                        className="vault-surface inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-xl border border-slate-200 bg-[var(--bg-primary)] px-4 py-2 text-xs font-semibold text-slate-800 transition hover:border-[var(--accent-primary)]/50 hover:text-slate-900 tabular-nums"
                       >
                         <Wallet
                           className="h-4 w-4 text-[var(--accent-text)]"
@@ -1450,7 +1450,7 @@ export default function PurchaseModalDialog({
                 <div
                   id={modalErrorId}
                   role="alert"
-                  className="flex items-start gap-2 rounded-xl border border-rose-500/30 bg-rose-500/10 p-3 text-xs text-rose-200"
+                  className="flex items-start gap-2 rounded-xl border border-rose-200 bg-rose-500/10 p-3 text-xs text-rose-700"
                 >
                   <AlertCircle
                     className="mt-0.5 h-4 w-4 shrink-0 text-rose-400"
@@ -1464,11 +1464,11 @@ export default function PurchaseModalDialog({
             {liveAuth && insufficientBalance && (
               <div
                 role="status"
-                className="flex flex-wrap items-center justify-between gap-2 border-t border-amber-500/30 bg-amber-500/12 px-5 py-2 text-xs text-amber-200 sm:px-6"
+                className="flex flex-wrap items-center justify-between gap-2 border-t border-amber-200 bg-amber-500/12 px-5 py-2 text-xs text-amber-800 sm:px-6"
               >
                 <span className="font-medium tabular-nums">
                   Số dư không đủ, cần nạp thêm{" "}
-                  <strong className="font-mono text-white">
+                  <strong className="font-mono text-slate-900">
                     {shortfallAbs.toLocaleString("vi-VN")} ₫
                   </strong>
                 </span>
@@ -1481,12 +1481,12 @@ export default function PurchaseModalDialog({
               </div>
             )}
 
-            <div className="flex shrink-0 items-center gap-2.5 border-t border-white/10 bg-[var(--bg-secondary)] px-5 py-3.5 sm:px-6">
+            <div className="flex shrink-0 items-center gap-2.5 border-t border-slate-200 bg-[var(--bg-secondary)] px-5 py-3.5 sm:px-6">
               <button
                 type="button"
                 onClick={closeModal}
                 disabled={isPending}
-                className="vault-surface inline-flex min-h-11 items-center justify-center rounded-xl border border-white/10 bg-[var(--bg-primary)] px-4 py-2 text-xs font-medium text-zinc-300 transition-colors hover:border-white/25 hover:text-white active:scale-[0.97] disabled:cursor-not-allowed disabled:opacity-50"
+                className="vault-surface inline-flex min-h-11 items-center justify-center rounded-xl border border-slate-200 bg-[var(--bg-primary)] px-4 py-2 text-xs font-medium text-slate-600 transition-colors hover:border-slate-200 hover:text-slate-900 active:scale-[0.97] disabled:cursor-not-allowed disabled:opacity-50"
               >
                 Hủy
               </button>

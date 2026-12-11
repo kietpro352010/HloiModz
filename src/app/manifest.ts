@@ -3,7 +3,7 @@ import { getSiteSettings } from "@/lib/settings/site-settings";
 
 export default async function manifest(): Promise<MetadataRoute.Manifest> {
   const settings = await getSiteSettings();
-  const storeName = settings.store_name || "HLoi Mods";
+  const storeName = settings.store_name || "KetStore";
   const shortName =
     storeName.length <= 16 ? storeName : storeName.slice(0, 16).trim();
 
@@ -14,8 +14,8 @@ export default async function manifest(): Promise<MetadataRoute.Manifest> {
     start_url: "/",
     scope: "/",
     display: "standalone",
-    background_color: "#09090B",
-    theme_color: "#09090B",
+    background_color: "#EAEFF5",
+    theme_color: "#1447E6",
     lang: "vi",
     icons: [
       {

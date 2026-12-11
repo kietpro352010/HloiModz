@@ -57,8 +57,8 @@ async function SellerLayoutShell({ children }: { children: React.ReactNode }) {
       />
 
       <div className="min-w-0 lg:pl-64">
-        <div className="sticky top-0 z-20 hidden h-14 items-center justify-between border-b border-white/[0.08] bg-[var(--bg-primary)]/95 px-8 backdrop-blur-md lg:flex">
-          <div className="flex items-center gap-2 text-xs text-zinc-400">
+        <div className="sticky top-0 z-20 hidden h-14 items-center justify-between border-b border-slate-200 bg-[var(--bg-primary)]/95 px-8 backdrop-blur-md lg:flex">
+          <div className="flex items-center gap-2 text-xs text-slate-500">
             <Store className="h-4 w-4 text-[var(--accent-text)]" aria-hidden="true" />
             <span>
               {isOwnerAdmin
@@ -68,13 +68,13 @@ async function SellerLayoutShell({ children }: { children: React.ReactNode }) {
           </div>
 
           <div className="flex items-center gap-2.5 text-xs">
-            <span className="font-mono text-zinc-400">@{handle}</span>
+            <span className="font-mono text-slate-500">@{handle}</span>
             <Link
               href="/store"
-              className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-white/[0.08] bg-[var(--bg-secondary)] px-3 font-medium text-zinc-200 transition-colors hover:border-white/25 hover:text-white"
+              className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-slate-200 bg-[var(--bg-secondary)] px-3 font-medium text-slate-800 transition-colors hover:border-slate-200 hover:text-slate-900"
             >
               <span>Xem cửa hàng</span>
-              <ExternalLink className="h-3.5 w-3.5 text-zinc-400" aria-hidden="true" />
+              <ExternalLink className="h-3.5 w-3.5 text-slate-500" aria-hidden="true" />
             </Link>
           </div>
         </div>

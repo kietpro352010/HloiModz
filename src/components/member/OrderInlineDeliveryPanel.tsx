@@ -79,7 +79,7 @@ function triggerTextDownload(filename: string, content: string) {
 
 export function buildOrderTxtContent(entries: OrderDeliveryVaultEntry[]): string {
   const lines: string[] = [
-    "HLOI MODS — DANH SACH KEY & TAI KHOAN DA MUA",
+    "KETSTORE — DANH SACH SAN PHAM DA MUA",
     `Xuat luc: ${new Date().toLocaleString("vi-VN", { timeZone: "Asia/Ho_Chi_Minh" })}`,
     "============================================================",
     "",
@@ -161,7 +161,7 @@ export function BulkOrderKeysDownloadButton({
           buildOrderTxtContent(withDeliverables)
         );
       }}
-      className="inline-flex min-h-10 items-center gap-1.5 rounded-xl border border-emerald-500/35 bg-emerald-500/15 px-3.5 py-2 text-xs font-semibold text-emerald-200 transition hover:bg-emerald-500/25 active:scale-[0.98]"
+      className="inline-flex min-h-10 items-center gap-1.5 rounded-xl border border-emerald-200 bg-emerald-500/15 px-3.5 py-2 text-xs font-semibold text-emerald-700 transition hover:bg-emerald-500/25 active:scale-[0.98]"
     >
       <FileDown className="h-3.5 w-3.5" aria-hidden="true" />
       <span>Tải tất cả key (.TXT)</span>
@@ -290,14 +290,14 @@ export function OrderInlineDeliveryPanel({
   return (
     <div
       data-testid={`order-inline-keys-${entry.orderCode}`}
-      className="space-y-2.5 rounded-xl border border-emerald-500/25 bg-[var(--bg-primary)]/90 p-3 text-xs"
+      className="space-y-2.5 rounded-xl border border-emerald-200 bg-[var(--bg-primary)]/90 p-3 text-xs"
     >
       <span role="status" aria-live="polite" className="sr-only">
         {copiedId ? "Đã sao chép vào khay nhớ tạm." : ""}
       </span>
 
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <span className="inline-flex items-center gap-1.5 font-semibold text-emerald-300">
+        <span className="inline-flex items-center gap-1.5 font-semibold text-emerald-700">
           <KeyRound className="h-3.5 w-3.5" aria-hidden="true" />
           <span>
             {isCompleted
@@ -313,7 +313,7 @@ export function OrderInlineDeliveryPanel({
               target="_blank"
               rel="noopener noreferrer"
               referrerPolicy="no-referrer"
-              className="inline-flex min-h-9 items-center gap-1 rounded-lg border border-cyan-500/35 bg-cyan-500/15 px-2.5 py-1.5 text-[11px] font-semibold text-cyan-200 transition hover:bg-cyan-500/25"
+              className="inline-flex min-h-9 items-center gap-1 rounded-lg border border-sky-200 bg-cyan-500/15 px-2.5 py-1.5 text-[11px] font-semibold text-sky-700 transition hover:bg-cyan-500/25"
             >
               <Download className="h-3 w-3" aria-hidden="true" />
               <span>Tải Loader</span>
@@ -339,9 +339,9 @@ export function OrderInlineDeliveryPanel({
                   ])
                 )
               }
-              className="inline-flex min-h-9 items-center gap-1 rounded-lg border border-white/10 bg-[var(--bg-secondary)] px-2.5 py-1.5 text-[11px] font-medium text-slate-200 transition hover:border-white/25"
+              className="inline-flex min-h-9 items-center gap-1 rounded-lg border border-slate-200 bg-[var(--bg-secondary)] px-2.5 py-1.5 text-[11px] font-medium text-slate-800 transition hover:border-slate-200"
             >
-              <FileDown className="h-3 w-3 text-emerald-300" aria-hidden="true" />
+              <FileDown className="h-3 w-3 text-emerald-700" aria-hidden="true" />
               <span>Tải .TXT</span>
             </button>
           )}
@@ -349,8 +349,8 @@ export function OrderInlineDeliveryPanel({
       </div>
 
       {entry.serviceInputs.length > 0 && (
-        <div className="rounded-lg border border-cyan-500/20 bg-cyan-500/5 p-2.5">
-          <p className="mb-1.5 inline-flex items-center gap-1 font-semibold text-cyan-200">
+        <div className="rounded-lg border border-sky-200 bg-cyan-500/5 p-2.5">
+          <p className="mb-1.5 inline-flex items-center gap-1 font-semibold text-sky-700">
             <Wrench className="h-3 w-3" aria-hidden="true" />
             <span>Thông tin dịch vụ đã gửi</span>
           </p>
@@ -362,11 +362,11 @@ export function OrderInlineDeliveryPanel({
               return (
                 <div
                   key={`${label}-${sIdx}`}
-                  className="flex items-center justify-between gap-2 rounded border border-white/10 bg-[var(--bg-secondary)] px-2.5 py-1.5"
+                  className="flex items-center justify-between gap-2 rounded border border-slate-200 bg-[var(--bg-secondary)] px-2.5 py-1.5"
                 >
                   <div className="min-w-0 flex-1">
-                    <dt className="text-[10px] text-zinc-400">{label}</dt>
-                    <dd className="break-all font-mono text-[11px] text-white">
+                    <dt className="text-[10px] text-slate-500">{label}</dt>
+                    <dd className="break-all font-mono text-[11px] text-slate-900">
                       {isSensitive && !isSvcRevealed ? "••••••••" : value}
                     </dd>
                   </div>
@@ -378,7 +378,7 @@ export function OrderInlineDeliveryPanel({
                         isSvcRevealed ? `Ẩn ${label}` : `Hiện ${label}`
                       }
                       aria-pressed={isSvcRevealed}
-                      className="inline-flex min-h-8 min-w-8 shrink-0 items-center justify-center rounded-md text-zinc-400 transition hover:bg-white/10 hover:text-white"
+                      className="inline-flex min-h-8 min-w-8 shrink-0 items-center justify-center rounded-md text-slate-500 transition hover:bg-slate-100/80 hover:text-slate-900"
                     >
                       {isSvcRevealed ? (
                         <EyeOff className="h-3.5 w-3.5" aria-hidden="true" />
@@ -406,10 +406,10 @@ export function OrderInlineDeliveryPanel({
               return (
                 <div
                   key={item.key_id}
-                  className="space-y-2 rounded-lg border border-cyan-500/25 bg-[var(--bg-secondary)] p-2.5"
+                  className="space-y-2 rounded-lg border border-sky-200 bg-[var(--bg-secondary)] p-2.5"
                 >
                   <div className="flex flex-wrap items-center justify-between gap-2">
-                    <span className="inline-flex items-center gap-1.5 text-[11px] font-semibold text-cyan-200">
+                    <span className="inline-flex items-center gap-1.5 text-[11px] font-semibold text-sky-700">
                       <ImageIcon className="h-3.5 w-3.5" aria-hidden="true" />
                       <span>Ảnh bàn giao #{idx + 1}</span>
                     </span>
@@ -422,7 +422,7 @@ export function OrderInlineDeliveryPanel({
                             index: 0,
                           })
                         }
-                        className="inline-flex min-h-8 items-center gap-1 rounded-md border border-white/10 bg-[var(--bg-primary)] px-2.5 py-1 text-[11px] text-slate-200 hover:border-cyan-400/50"
+                        className="inline-flex min-h-8 items-center gap-1 rounded-md border border-slate-200 bg-[var(--bg-primary)] px-2.5 py-1 text-[11px] text-slate-800 hover:border-sky-200"
                       >
                         <Eye className="h-3 w-3" aria-hidden="true" />
                         <span>Phóng to</span>
@@ -430,7 +430,7 @@ export function OrderInlineDeliveryPanel({
                       <button
                         type="button"
                         onClick={() => void handleCopy(single.value, item.key_id)}
-                        className="inline-flex min-h-8 items-center gap-1 rounded-md border border-white/10 bg-[var(--bg-primary)] px-2.5 py-1 text-[11px] text-slate-200 hover:border-[var(--accent-primary)]/50"
+                        className="inline-flex min-h-8 items-center gap-1 rounded-md border border-slate-200 bg-[var(--bg-primary)] px-2.5 py-1 text-[11px] text-slate-800 hover:border-[var(--accent-primary)]/50"
                       >
                         {copiedId === item.key_id ? "Đã chép link" : "Copy link"}
                       </button>
@@ -444,7 +444,7 @@ export function OrderInlineDeliveryPanel({
                         index: 0,
                       })
                     }
-                    className="block max-w-xs overflow-hidden rounded-lg border border-white/10 bg-black/40 text-left"
+                    className="block max-w-xs overflow-hidden rounded-lg border border-slate-200 bg-slate-900/45 text-left"
                   >
                     {/* eslint-disable-next-line @next/next/no-img-element */}
                     <img
@@ -464,13 +464,13 @@ export function OrderInlineDeliveryPanel({
               return (
                 <div
                   key={item.key_id}
-                  className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-emerald-500/25 bg-[var(--bg-secondary)] px-3 py-2"
+                  className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-emerald-200 bg-[var(--bg-secondary)] px-3 py-2"
                 >
                   <div className="min-w-0 flex-1">
-                    <span className="mr-2 font-mono text-[10px] text-slate-400">
+                    <span className="mr-2 font-mono text-[10px] text-slate-500">
                       #{idx + 1}
                     </span>
-                    <span className="break-all font-mono font-semibold text-emerald-200">
+                    <span className="break-all font-mono font-semibold text-emerald-700">
                       {single.fileName}
                     </span>
                   </div>
@@ -481,7 +481,7 @@ export function OrderInlineDeliveryPanel({
                       rel="noopener noreferrer"
                       referrerPolicy="no-referrer"
                       download={single.fileName}
-                      className="inline-flex min-h-9 items-center gap-1 rounded-lg border border-emerald-500/35 bg-emerald-500/15 px-2.5 py-1 text-[11px] font-semibold text-emerald-200 hover:bg-emerald-500/25"
+                      className="inline-flex min-h-9 items-center gap-1 rounded-lg border border-emerald-200 bg-emerald-500/15 px-2.5 py-1 text-[11px] font-semibold text-emerald-700 hover:bg-emerald-500/25"
                     >
                       <Download className="h-3 w-3" aria-hidden="true" />
                       <span>Tải tệp</span>
@@ -489,7 +489,7 @@ export function OrderInlineDeliveryPanel({
                     <button
                       type="button"
                       onClick={() => void handleCopy(single.value, item.key_id)}
-                      className="inline-flex min-h-9 items-center gap-1 rounded-lg border border-white/10 bg-[var(--bg-primary)] px-2.5 py-1 text-[11px] text-zinc-200"
+                      className="inline-flex min-h-9 items-center gap-1 rounded-lg border border-slate-200 bg-[var(--bg-primary)] px-2.5 py-1 text-[11px] text-slate-800"
                     >
                       {copiedId === item.key_id ? "Đã chép" : "Copy"}
                     </button>
@@ -526,15 +526,15 @@ export function OrderInlineDeliveryPanel({
               return (
                 <div
                   key={item.key_id}
-                  className="space-y-1.5 rounded-lg border border-white/10 bg-[var(--bg-secondary)] px-3 py-2"
+                  className="space-y-1.5 rounded-lg border border-slate-200 bg-[var(--bg-secondary)] px-3 py-2"
                 >
                   <div className="flex flex-wrap items-center justify-between gap-2">
                     <div className="min-w-0 flex-1 space-y-1">
                       <div className="flex flex-wrap items-center gap-1.5">
-                        <span className="font-mono text-[10px] text-slate-400">
+                        <span className="font-mono text-[10px] text-slate-500">
                           #{idx + 1}
                         </span>
-                        <span className="select-all break-all font-mono font-semibold text-emerald-300">
+                        <span className="select-all break-all font-mono font-semibold text-emerald-700">
                           {item.key_value}
                         </span>
                         {showHwidTelemetry && (
@@ -552,9 +552,9 @@ export function OrderInlineDeliveryPanel({
                         )}
                       </div>
                       {showHwidTelemetry && (
-                        <div className="flex flex-wrap items-center gap-1.5 text-[10px] text-zinc-400 tabular-nums">
+                        <div className="flex flex-wrap items-center gap-1.5 text-[10px] text-slate-500 tabular-nums">
                           {isHwidCooldownActive && hwidNextResetAt ? (
-                            <span className="inline-flex items-center gap-1 text-amber-200">
+                            <span className="inline-flex items-center gap-1 text-amber-800">
                               <Clock
                                 className="h-3 w-3 shrink-0 text-amber-400"
                                 aria-hidden="true"
@@ -581,7 +581,7 @@ export function OrderInlineDeliveryPanel({
                       <button
                         type="button"
                         onClick={() => void handleCopy(item.key_value, item.key_id)}
-                        className="inline-flex min-h-9 items-center gap-1 rounded-lg border border-white/10 bg-[var(--bg-primary)] px-2.5 py-1.5 text-[11px] font-medium text-zinc-200 hover:border-[var(--accent-primary)]/50 active:scale-[0.98]"
+                        className="inline-flex min-h-9 items-center gap-1 rounded-lg border border-slate-200 bg-[var(--bg-primary)] px-2.5 py-1.5 text-[11px] font-medium text-slate-800 hover:border-[var(--accent-primary)]/50 active:scale-[0.98]"
                       >
                         <TactileCopyIcon
                           copied={copiedId === item.key_id}
@@ -608,7 +608,7 @@ export function OrderInlineDeliveryPanel({
                               ? `Mỗi Key được đặt lại HWID 1 lần / 7 ngày. Mở lại lúc ${formatVnDateTime(hwidNextResetAt)}`
                               : "Đặt lại khóa thiết bị (HWID) khi đổi máy mới (tối đa 1 lần / 7 ngày)"
                           }
-                          className="inline-flex min-h-9 items-center gap-1 rounded-lg border border-cyan-500/35 bg-cyan-500/10 px-2.5 py-1.5 text-[11px] font-medium text-cyan-200 hover:bg-cyan-500/20 disabled:cursor-not-allowed disabled:opacity-50"
+                          className="inline-flex min-h-9 items-center gap-1 rounded-lg border border-sky-200 bg-cyan-500/10 px-2.5 py-1.5 text-[11px] font-medium text-sky-700 hover:bg-cyan-500/20 disabled:cursor-not-allowed disabled:opacity-50"
                         >
                           {resettingKeyId === item.key_id ? (
                             <Loader2 className="h-3 w-3 animate-spin" />
@@ -626,7 +626,7 @@ export function OrderInlineDeliveryPanel({
                       {warrantyHref && (
                         <Link
                           href={warrantyHref}
-                          className="inline-flex min-h-9 items-center gap-1 rounded-lg border border-amber-500/30 bg-amber-500/10 px-2.5 py-1.5 text-[11px] font-medium text-amber-200 hover:border-amber-400/50"
+                          className="inline-flex min-h-9 items-center gap-1 rounded-lg border border-amber-200 bg-amber-500/10 px-2.5 py-1.5 text-[11px] font-medium text-amber-800 hover:border-amber-200"
                         >
                           <AlertTriangle className="h-3 w-3" aria-hidden="true" />
                           <span>Bảo hành</span>
@@ -651,12 +651,12 @@ export function OrderInlineDeliveryPanel({
             return (
               <div
                 key={item.key_id}
-                className="space-y-2 rounded-lg border border-emerald-500/20 bg-[var(--bg-secondary)] p-2.5"
+                className="space-y-2 rounded-lg border border-emerald-200 bg-[var(--bg-secondary)] p-2.5"
               >
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <div className="space-y-0.5">
                     <div className="flex flex-wrap items-center gap-1.5">
-                      <span className="font-mono text-[11px] font-semibold text-emerald-300">
+                      <span className="font-mono text-[11px] font-semibold text-emerald-700">
                         Tài khoản / Gói #{idx + 1}
                       </span>
                       {showHwidTelemetry && (
@@ -674,9 +674,9 @@ export function OrderInlineDeliveryPanel({
                       )}
                     </div>
                     {showHwidTelemetry && (
-                      <div className="flex flex-wrap items-center gap-1.5 text-[10px] text-zinc-400 tabular-nums">
+                      <div className="flex flex-wrap items-center gap-1.5 text-[10px] text-slate-500 tabular-nums">
                         {isHwidCooldownActive && hwidNextResetAt ? (
-                          <span className="inline-flex items-center gap-1 text-amber-200">
+                          <span className="inline-flex items-center gap-1 text-amber-800">
                             <Clock
                               className="h-3 w-3 shrink-0 text-amber-400"
                               aria-hidden="true"
@@ -705,7 +705,7 @@ export function OrderInlineDeliveryPanel({
                       onClick={() =>
                         void handleCopy(item.key_value, `${item.key_id}-all`)
                       }
-                      className="inline-flex min-h-8 items-center gap-1 rounded-md border border-white/10 bg-[var(--bg-primary)] px-2.5 py-1 text-[11px] text-slate-200 hover:border-white/25"
+                      className="inline-flex min-h-8 items-center gap-1 rounded-md border border-slate-200 bg-[var(--bg-primary)] px-2.5 py-1 text-[11px] text-slate-800 hover:border-slate-200"
                     >
                       {copiedId === `${item.key_id}-all` ? (
                         <>
@@ -732,7 +732,7 @@ export function OrderInlineDeliveryPanel({
                             ? `Mỗi Key được đặt lại HWID 1 lần / 7 ngày. Mở lại lúc ${formatVnDateTime(hwidNextResetAt)}`
                             : "Đặt lại khóa thiết bị (HWID) khi đổi máy mới (tối đa 1 lần / 7 ngày)"
                         }
-                        className="inline-flex min-h-8 items-center gap-1 rounded-md border border-cyan-500/35 bg-cyan-500/10 px-2.5 py-1 text-[11px] font-medium text-cyan-200 hover:bg-cyan-500/20 disabled:cursor-not-allowed disabled:opacity-50"
+                        className="inline-flex min-h-8 items-center gap-1 rounded-md border border-sky-200 bg-cyan-500/10 px-2.5 py-1 text-[11px] font-medium text-sky-700 hover:bg-cyan-500/20 disabled:cursor-not-allowed disabled:opacity-50"
                       >
                         {resettingKeyId === item.key_id ? (
                           <Loader2 className="h-3 w-3 animate-spin" />
@@ -749,7 +749,7 @@ export function OrderInlineDeliveryPanel({
                     {warrantyHref && (
                       <Link
                         href={warrantyHref}
-                        className="inline-flex min-h-8 items-center gap-1 rounded-md border border-amber-500/30 bg-amber-500/10 px-2.5 py-1 text-[11px] font-medium text-amber-200 hover:border-amber-400/50"
+                        className="inline-flex min-h-8 items-center gap-1 rounded-md border border-amber-200 bg-amber-500/10 px-2.5 py-1 text-[11px] font-medium text-amber-800 hover:border-amber-200"
                       >
                         <AlertTriangle className="h-3 w-3" aria-hidden="true" />
                         <span>Bảo hành</span>
@@ -765,14 +765,14 @@ export function OrderInlineDeliveryPanel({
                     return (
                       <div
                         key={secretKey}
-                        className="space-y-1 rounded border border-white/10 bg-[var(--bg-primary)] px-2.5 py-2"
+                        className="space-y-1 rounded border border-slate-200 bg-[var(--bg-primary)] px-2.5 py-2"
                       >
                         <div className="flex items-center justify-between gap-2">
                           <div className="min-w-0 flex-1">
-                            <p className="text-[10px] text-slate-400">
+                            <p className="text-[10px] text-slate-500">
                               {field.label}
                             </p>
-                            <p className="truncate font-mono text-[11px] font-semibold text-white">
+                            <p className="truncate font-mono text-[11px] font-semibold text-slate-900">
                               {field.isSecret && !isRevealed
                                 ? "•".repeat(Math.min(12, field.value.length))
                                 : field.value}
@@ -788,7 +788,7 @@ export function OrderInlineDeliveryPanel({
                                     ? `Ẩn ${field.label}`
                                     : `Hiện ${field.label}`
                                 }
-                                className="inline-flex h-9 w-9 items-center justify-center rounded-lg text-slate-400 hover:bg-white/10 hover:text-white"
+                                className="inline-flex h-9 w-9 items-center justify-center rounded-lg text-slate-500 hover:bg-slate-100/80 hover:text-slate-900"
                               >
                                 {isRevealed ? (
                                   <EyeOff className="h-3.5 w-3.5" aria-hidden="true" />
@@ -803,7 +803,7 @@ export function OrderInlineDeliveryPanel({
                                 void handleCopy(field.value, secretKey)
                               }
                               aria-label={`Copy ${field.label}`}
-                              className="inline-flex h-9 w-9 items-center justify-center rounded-lg text-slate-300 hover:bg-white/10 hover:text-white"
+                              className="inline-flex h-9 w-9 items-center justify-center rounded-lg text-slate-600 hover:bg-slate-100/80 hover:text-slate-900"
                             >
                               {copiedId === secretKey ? (
                                 <Check
@@ -852,9 +852,9 @@ export function OrderInlineDeliveryPanel({
           if (!hasAnyNoteContent) return null;
 
           return (
-            <div className="space-y-2 rounded-lg border border-emerald-500/20 bg-emerald-500/10 p-2.5 text-emerald-100">
+            <div className="space-y-2 rounded-lg border border-emerald-200 bg-emerald-500/10 p-2.5 text-emerald-700">
               <div className="flex items-center justify-between gap-2">
-                <p className="inline-flex items-center gap-1.5 font-semibold text-emerald-300">
+                <p className="inline-flex items-center gap-1.5 font-semibold text-emerald-700">
                   <FileText className="h-3.5 w-3.5" aria-hidden="true" />
                   <span>Kết quả bàn giao từ Admin</span>
                 </p>
@@ -864,7 +864,7 @@ export function OrderInlineDeliveryPanel({
                     onClick={() =>
                       void handleCopy(parsedNote.text, `note-${entry.orderCode}`)
                     }
-                    className="inline-flex min-h-8 items-center gap-1 rounded border border-emerald-400/30 bg-black/25 px-2.5 py-1 text-[11px] text-emerald-100 hover:bg-black/40"
+                    className="inline-flex min-h-8 items-center gap-1 rounded border border-emerald-200 bg-black/25 px-2.5 py-1 text-[11px] text-emerald-700 hover:bg-slate-900/45"
                   >
                     <Copy className="h-3 w-3" aria-hidden="true" />
                     <span>
@@ -895,7 +895,7 @@ export function OrderInlineDeliveryPanel({
                         })
                       }
                       aria-label={`Phóng to ảnh kết quả ${idx + 1}`}
-                      className="group relative aspect-video overflow-hidden rounded-lg border border-white/15 bg-black/40 text-left"
+                      className="group relative aspect-video overflow-hidden rounded-lg border border-slate-200 bg-slate-900/45 text-left"
                     >
                       {/* eslint-disable-next-line @next/next/no-img-element */}
                       <img
@@ -921,7 +921,7 @@ export function OrderInlineDeliveryPanel({
                       rel="noopener noreferrer"
                       referrerPolicy="no-referrer"
                       download={fileItem.name}
-                      className="inline-flex min-h-9 items-center gap-1.5 rounded-lg border border-emerald-400/35 bg-[var(--bg-primary)] px-2.5 py-1.5 text-[11px] font-semibold text-emerald-200 hover:bg-emerald-500/20"
+                      className="inline-flex min-h-9 items-center gap-1.5 rounded-lg border border-emerald-200 bg-[var(--bg-primary)] px-2.5 py-1.5 text-[11px] font-semibold text-emerald-700 hover:bg-emerald-500/20"
                     >
                       <Download className="h-3 w-3" aria-hidden="true" />
                       <span>{fileItem.name}</span>

@@ -142,10 +142,10 @@ export function ProductCard({
     : isFreeDirect
       ? "Nhận sản phẩm miễn phí trực tiếp ngay lập tức, không cần đăng nhập."
       : isServiceMode
-        ? "Sản phẩm thủ công xử lý theo thông tin yêu cầu, có cam kết thời gian hoàn thành (SLA)."
+        ? "Xử lý thủ công theo yêu cầu, cam kết hoàn thành đúng hẹn."
         : isManualMode
-          ? "Sản phẩm thủ công, Admin kiểm tra và bàn giao sau khi thanh toán."
-          : "Thanh toán bằng số dư ví, hệ thống tự trừ tiền và giao sản phẩm ngay.";
+          ? "Xử lý thủ công và giao trực tiếp sau khi thanh toán."
+          : "Thanh toán bằng ví và nhận sản phẩm ngay lập tức.";
 
   const hasVariantGroup = Boolean(product.variant_group?.trim());
 
@@ -184,7 +184,7 @@ export function ProductCard({
     thumbnailBadges.push({
       key: "maintenance",
       node: (
-        <span className="rounded-md border border-rose-500/40 bg-rose-950/90 px-2 py-0.5 text-[10px] font-semibold uppercase text-rose-200">
+        <span className="rounded-md border border-rose-200 bg-rose-50/95 px-2 py-0.5 text-[10px] font-semibold uppercase text-rose-700 shadow-xs backdrop-blur-xs">
           Bảo trì
         </span>
       ),
@@ -193,7 +193,7 @@ export function ProductCard({
     thumbnailBadges.push({
       key: "updating",
       node: (
-        <span className="rounded-md border border-amber-400/40 bg-amber-950/90 px-2 py-0.5 text-[10px] font-semibold uppercase text-amber-200">
+        <span className="rounded-md border border-amber-200 bg-amber-50/95 px-2 py-0.5 text-[10px] font-semibold uppercase text-amber-800 shadow-xs backdrop-blur-xs">
           Đang cập nhật
         </span>
       ),
@@ -203,8 +203,8 @@ export function ProductCard({
     thumbnailBadges.push({
       key: "flash",
       node: (
-        <span className="inline-flex items-center gap-1 rounded-md border border-orange-400/50 bg-orange-950/90 px-2 py-0.5 text-[10px] font-bold uppercase text-orange-200">
-          <Flame className="h-3 w-3 text-orange-400" aria-hidden="true" />
+        <span className="inline-flex items-center gap-1 rounded-md border border-orange-200 bg-orange-50/95 px-2 py-0.5 text-[10px] font-bold uppercase text-orange-700 shadow-xs backdrop-blur-xs">
+          <Flame className="h-3 w-3 text-orange-600" aria-hidden="true" />
           Flash Sale
         </span>
       ),
@@ -214,7 +214,7 @@ export function ProductCard({
     thumbnailBadges.push({
       key: "badge",
       node: (
-        <span className="rounded-md border border-[var(--accent-primary)]/35 bg-[var(--bg-primary)]/90 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-[var(--accent-text)]">
+        <span className="rounded-md border border-blue-200 bg-white/95 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-[var(--accent-primary)] shadow-xs backdrop-blur-xs">
           {product.badge_text}
         </span>
       ),
@@ -224,7 +224,7 @@ export function ProductCard({
     thumbnailBadges.push({
       key: "demo",
       node: (
-        <span className="rounded-md border border-amber-400/30 bg-amber-500/15 px-2 py-0.5 text-[10px] font-semibold uppercase text-amber-200">
+        <span className="rounded-md border border-amber-200 bg-amber-50/95 px-2 py-0.5 text-[10px] font-semibold uppercase text-amber-800 shadow-xs backdrop-blur-xs">
           MẪU
         </span>
       ),
@@ -235,7 +235,7 @@ export function ProductCard({
     <article
       data-spotlight="true"
       onPointerMove={handleSpotlightMove}
-      className="group vault-card commercial-card-glow relative flex min-w-0 cursor-pointer flex-col overflow-hidden rounded-2xl border border-[var(--border-subtle,rgba(255,255,255,0.08))] bg-[var(--bg-secondary)] hover:-translate-y-0.5 motion-reduce:hover:translate-y-0"
+      className="group vault-card commercial-card-glow relative flex min-w-0 cursor-pointer flex-col overflow-hidden rounded-2xl border border-slate-200/90 bg-[var(--bg-secondary)] hover:-translate-y-0.5 motion-reduce:hover:translate-y-0"
     >
       <Link
         href={`/store/${product.slug}`}
@@ -244,7 +244,7 @@ export function ProductCard({
         data-testid="product-card-overlay-link"
         className="absolute inset-0 z-[1] rounded-2xl focus:outline-none"
       />
-      <div className="relative aspect-[16/10] w-full overflow-hidden border-b border-white/[0.06] bg-[var(--bg-primary)]">
+      <div className="relative aspect-[16/10] w-full overflow-hidden border-b border-slate-100 bg-slate-50">
         <div className="relative block h-full w-full">
           {isSafeProductImageUrl(product.thumbnail_url) ? (
             <Image
@@ -257,14 +257,14 @@ export function ProductCard({
               className="object-cover transition-transform duration-300 group-hover:scale-[1.03] motion-reduce:transition-none motion-reduce:group-hover:scale-100"
             />
           ) : (
-            <div className="flex h-full w-full items-center justify-center bg-[radial-gradient(circle_at_top,rgba(139,92,246,0.16),transparent_68%)]">
-              <Package className="h-10 w-10 text-[var(--accent-primary)]/75" aria-hidden="true" />
+            <div className="flex h-full w-full items-center justify-center bg-[radial-gradient(circle_at_top,rgba(20,71,230,0.12),transparent_70%)]">
+              <Package className="h-10 w-10 text-[var(--accent-primary)]/70" aria-hidden="true" />
             </div>
           )}
 
           <div
             aria-hidden="true"
-            className="pointer-events-none absolute inset-x-0 bottom-0 h-16 bg-gradient-to-t from-black/55 via-transparent to-transparent"
+            className="pointer-events-none absolute inset-x-0 bottom-0 h-12 bg-gradient-to-t from-slate-900/15 via-transparent to-transparent"
           />
 
           <div className="pointer-events-none absolute top-3 left-3 z-[2] flex max-w-[calc(100%-7rem)] flex-wrap gap-1.5">
@@ -274,7 +274,7 @@ export function ProductCard({
           </div>
 
           {galleryUrls.length > 1 && (
-            <span className="pointer-events-none absolute bottom-2.5 left-3 z-[2] inline-flex items-center gap-1 rounded-full border border-white/15 bg-zinc-950/80 px-2 py-0.5 font-mono text-[10px] font-medium text-zinc-100 shadow-sm backdrop-blur-sm tabular-nums">
+            <span className="pointer-events-none absolute bottom-2.5 left-3 z-[2] inline-flex items-center gap-1 rounded-full border border-slate-200 bg-white/90 px-2 py-0.5 font-mono text-[10px] font-medium text-slate-700 shadow-xs backdrop-blur-sm tabular-nums">
               <Images className="h-3 w-3 text-[var(--accent-primary)]" aria-hidden="true" />
               <span>{galleryUrls.length} ảnh</span>
             </span>
@@ -283,7 +283,7 @@ export function ProductCard({
 
         <div className="absolute top-3 right-3 z-20 flex items-center gap-1.5">
           {hasDiscount && discountPercent > 0 && (
-            <span className="pointer-events-none rounded-md bg-rose-500 px-2 py-1 font-mono text-[11px] font-bold text-white tabular-nums">
+            <span className="pointer-events-none rounded-md bg-rose-500 px-2 py-1 font-mono text-[11px] font-bold text-white shadow-xs tabular-nums">
               -{discountPercent}%
             </span>
           )}
@@ -304,11 +304,11 @@ export function ProductCard({
         <div className="space-y-2.5">
           <div className="flex flex-wrap items-center justify-between gap-2">
             {categoryName ? (
-              <span className="truncate text-[11px] font-medium text-zinc-400">
+              <span className="truncate text-[11px] font-semibold text-slate-500">
                 {categoryName}
               </span>
             ) : (
-              <span className="text-[11px] font-medium text-zinc-400">
+              <span className="text-[11px] font-semibold text-slate-500">
                 Sản phẩm số
               </span>
             )}
@@ -317,8 +317,8 @@ export function ProductCard({
               <span
                 className={
                   product.is_on_sale
-                    ? "inline-flex items-center gap-1 rounded-full border border-emerald-500/30 bg-emerald-500/10 px-2 py-0.5 text-[11px] font-medium text-emerald-300"
-                    : "inline-flex items-center gap-1 rounded-full border border-rose-500/30 bg-rose-500/10 px-2 py-0.5 text-[11px] font-medium text-rose-300"
+                    ? "inline-flex items-center gap-1 rounded-full border border-emerald-200 bg-emerald-50 px-2 py-0.5 text-[11px] font-semibold text-emerald-700"
+                    : "inline-flex items-center gap-1 rounded-full border border-rose-200 bg-rose-50 px-2 py-0.5 text-[11px] font-semibold text-rose-700"
                 }
               >
                 {isFreeLink ? (
@@ -336,8 +336,8 @@ export function ProductCard({
               <span
                 className={
                   isAvailable
-                    ? "inline-flex items-center gap-1 rounded-full border border-cyan-500/35 bg-cyan-500/10 px-2 py-0.5 text-[11px] font-medium text-cyan-200 tabular-nums"
-                    : "inline-flex items-center gap-1 rounded-full border border-rose-500/30 bg-rose-500/10 px-2 py-0.5 text-[11px] font-medium text-rose-300"
+                    ? "inline-flex items-center gap-1 rounded-full border border-sky-200 bg-sky-50 px-2 py-0.5 text-[11px] font-semibold text-sky-700 tabular-nums"
+                    : "inline-flex items-center gap-1 rounded-full border border-rose-200 bg-rose-50 px-2 py-0.5 text-[11px] font-semibold text-rose-700"
                 }
               >
                 <Wrench className="h-3 w-3" aria-hidden="true" />
@@ -353,8 +353,8 @@ export function ProductCard({
               <span
                 className={
                   isAvailable
-                    ? "inline-flex items-center gap-1 rounded-full border border-sky-500/30 bg-sky-500/10 px-2 py-0.5 text-[11px] font-medium text-sky-300 tabular-nums"
-                    : "inline-flex items-center gap-1 rounded-full border border-rose-500/30 bg-rose-500/10 px-2 py-0.5 text-[11px] font-medium text-rose-300"
+                    ? "inline-flex items-center gap-1 rounded-full border border-blue-200 bg-blue-50 px-2 py-0.5 text-[11px] font-semibold text-[var(--accent-primary)] tabular-nums"
+                    : "inline-flex items-center gap-1 rounded-full border border-rose-200 bg-rose-50 px-2 py-0.5 text-[11px] font-semibold text-rose-700"
                 }
               >
                 <ClipboardCheck className="h-3 w-3" aria-hidden="true" />
@@ -367,7 +367,7 @@ export function ProductCard({
                       : "Thủ công"}
               </span>
             ) : isPreorderReady ? (
-              <span className="inline-flex items-center gap-1 rounded-full border border-amber-400/35 bg-amber-500/10 px-2 py-0.5 text-[11px] font-medium text-amber-200">
+              <span className="inline-flex items-center gap-1 rounded-full border border-amber-200 bg-amber-50 px-2 py-0.5 text-[11px] font-semibold text-amber-800">
                 <Clock className="h-3 w-3" aria-hidden="true" />
                 Đặt trước
               </span>
@@ -375,8 +375,8 @@ export function ProductCard({
               <span
                 className={
                   isAvailable
-                    ? "inline-flex items-center gap-1 rounded-full border border-emerald-500/30 bg-emerald-500/10 px-2 py-0.5 text-[11px] font-medium text-emerald-300 tabular-nums"
-                    : "inline-flex items-center gap-1 rounded-full border border-rose-500/30 bg-rose-500/10 px-2 py-0.5 text-[11px] font-medium text-rose-300"
+                    ? "inline-flex items-center gap-1 rounded-full border border-emerald-200 bg-emerald-50 px-2 py-0.5 text-[11px] font-semibold text-emerald-700 tabular-nums"
+                    : "inline-flex items-center gap-1 rounded-full border border-rose-200 bg-rose-50 px-2 py-0.5 text-[11px] font-semibold text-rose-700"
                 }
               >
                 <KeyRound className="h-3 w-3" aria-hidden="true" />
@@ -391,7 +391,7 @@ export function ProductCard({
             )}
           </div>
 
-          <h3 className="relative z-[2] line-clamp-2 text-[15px] font-bold tracking-tight text-[var(--text-primary)]">
+          <h3 className="relative z-[2] line-clamp-2 text-[15px] font-bold tracking-tight text-slate-900">
             <Link
               href={`/store/${product.slug}`}
               className="transition-colors hover:text-[var(--accent-primary)]"
@@ -400,49 +400,24 @@ export function ProductCard({
             </Link>
           </h3>
 
-          <p className="line-clamp-2 text-xs leading-relaxed text-zinc-400">
+          <p className="line-clamp-2 text-xs leading-relaxed text-slate-500">
             {product.short_description || shortDescriptionFallback}
           </p>
 
-          {(hasReviews ||
-            hasSales ||
-            Boolean(product.version_label) ||
-            Boolean(product.warranty_label) ||
-            volumeTiers.length > 0 ||
-            Boolean(product.sla_hours)) && (
-            <div className="flex flex-wrap items-center gap-x-3 gap-y-1 pt-0.5 text-[11px] text-zinc-400 tabular-nums">
-              {product.version_label && (
-                <span className="vault-surface rounded border border-white/10 bg-[var(--bg-primary)] px-1.5 py-0.5 font-mono text-[10px] text-cyan-300">
-                  {product.version_label}
-                </span>
-              )}
-              {product.sla_hours && (
-                <span className="rounded border border-cyan-500/30 bg-cyan-500/10 px-1.5 py-0.5 font-mono text-[10px] text-cyan-200">
-                  SLA {product.sla_hours}h
-                </span>
-              )}
-              {volumeTiers.length > 0 && (
-                <span className="rounded border border-[var(--accent-primary)]/30 bg-[var(--accent-primary)]/10 px-1.5 py-0.5 text-[10px] text-[var(--accent-text)]">
-                  Có giá sỉ
-                </span>
-              )}
-              {product.warranty_label && (
-                <span className="text-[11px] text-zinc-400">
-                  {product.warranty_label}
-                </span>
-              )}
+          {(hasReviews || hasSales) && (
+            <div className="flex flex-wrap items-center gap-x-3 gap-y-1 pt-0.5 text-[11px] text-slate-500 tabular-nums">
               {hasReviews && (
-                <span className="inline-flex items-center gap-1 text-amber-300">
+                <span className="inline-flex items-center gap-1 text-amber-600">
                   <Star className="h-3.5 w-3.5 fill-amber-400 text-amber-400" aria-hidden="true" />
-                  <span className="font-mono font-semibold text-zinc-200">
+                  <span className="font-mono font-semibold text-slate-800">
                     {Number(product.avg_rating).toFixed(1)}
                   </span>
-                  <span className="text-zinc-400">({product.review_count})</span>
+                  <span className="text-slate-500">({product.review_count})</span>
                 </span>
               )}
               {hasSales && (
-                <span className="inline-flex items-center gap-1 text-zinc-400">
-                  <ShoppingBag className="h-3 w-3 text-zinc-400" aria-hidden="true" />
+                <span className="inline-flex items-center gap-1 text-slate-500">
+                  <ShoppingBag className="h-3 w-3 text-slate-500" aria-hidden="true" />
                   <span>Đã giao {product.sold_count}</span>
                 </span>
               )}
@@ -450,22 +425,22 @@ export function ProductCard({
           )}
         </div>
 
-        <div className="flex flex-wrap items-center justify-between gap-2 border-t border-white/[0.06] pt-3">
+        <div className="flex flex-wrap items-center justify-between gap-2 border-t border-slate-100 pt-3">
           <div className="min-w-0">
             {isFreeMode ? (
               <>
-                <p className="font-mono text-base font-bold tracking-wide text-emerald-400 tabular-nums">
+                <p className="font-mono text-base font-bold tracking-wide text-emerald-600 tabular-nums">
                   MIỄN PHÍ
                 </p>
-                <p className="text-[11px] text-zinc-400">Không cần đăng nhập</p>
+                <p className="text-[11px] text-slate-500">Không cần đăng nhập</p>
               </>
             ) : (
               <>
-                <p className="font-mono text-lg font-bold tracking-tight text-[var(--text-primary)] tabular-nums">
+                <p className="font-mono text-lg font-bold tracking-tight text-[var(--accent-primary)] tabular-nums">
                   {displayPrice.toLocaleString("vi-VN")} ₫
                 </p>
                 {hasDiscount && strikePrice && (
-                  <p className="font-mono text-[11px] text-zinc-400 line-through tabular-nums">
+                  <p className="font-mono text-[11px] text-slate-500 line-through tabular-nums">
                     {strikePrice.toLocaleString("vi-VN")} ₫
                   </p>
                 )}
@@ -508,12 +483,12 @@ export function ProductCard({
 
             <Link
               href={`/store/${product.slug}`}
-              className={`inline-flex h-11 shrink-0 items-center justify-center gap-1.5 whitespace-nowrap rounded-lg px-3 text-xs font-semibold transition hover:brightness-110 active:scale-[0.98] sm:h-9 sm:px-3.5 ${
+              className={`inline-flex h-11 shrink-0 items-center justify-center gap-1.5 whitespace-nowrap rounded-xl px-3.5 text-xs font-semibold transition hover:brightness-105 active:scale-[0.98] sm:h-9 sm:px-3.5 ${
                 isMaintenance
-                  ? "border border-white/10 bg-white/5 text-slate-300"
+                  ? "border border-slate-200 bg-slate-100 text-slate-500"
                   : isFreeMode
-                    ? "bg-emerald-500 text-zinc-950"
-                    : "bg-[var(--accent-solid)] text-white"
+                    ? "bg-emerald-600 text-white"
+                    : "bg-[var(--accent-solid)] text-white shadow-xs"
               }`}
             >
               <span>{ctaLabel}</span>

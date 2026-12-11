@@ -75,7 +75,7 @@ export function DirectQrCheckoutBox({
   checkoutIntent = null,
   intentSyncPaused = false,
   intentPausedReason = null,
-  storeName = "HLoi Mods",
+  storeName = "KetStore",
   onSufficientBalance,
   onIntentFulfilled,
   onWalletBalanceSync,
@@ -580,23 +580,23 @@ export function DirectQrCheckoutBox({
   return (
     <div
       data-testid="direct-qr-checkout-box"
-      className="space-y-3 rounded-xl border border-emerald-500/30 bg-emerald-500/5 p-3.5 text-xs"
+      className="space-y-3 rounded-xl border border-emerald-200 bg-emerald-500/5 p-3.5 text-xs"
     >
       <TransferProgressStepper mode="checkout" currentStep={currentStepperStep} />
       <div className="space-y-1">
-        <p className="inline-flex items-center gap-1.5 font-semibold text-emerald-200">
+        <p className="inline-flex items-center gap-1.5 font-semibold text-emerald-700">
           <QrCode className="h-4 w-4 text-emerald-400" aria-hidden="true" />
           <span>Quét VietQR nạp bù &amp; tự chốt đơn ngay tại đây</span>
         </p>
-        <p className="text-[11px] leading-relaxed text-zinc-300">
+        <p className="text-[11px] leading-relaxed text-slate-600">
           {surplusAmount > 0 ? (
             <>
               Mệnh giá nạp chẵn 10k:{" "}
-              <strong className="font-mono text-emerald-200 tabular-nums">
+              <strong className="font-mono text-emerald-700 tabular-nums">
                 {recommendedAmount.toLocaleString("vi-VN")} ₫
               </strong>{" "}
               (phần dư{" "}
-              <strong className="font-mono text-emerald-200 tabular-nums">
+              <strong className="font-mono text-emerald-700 tabular-nums">
                 {surplusAmount.toLocaleString("vi-VN")} ₫
               </strong>{" "}
               giữ nguyên trong Ví để mua lần sau).
@@ -604,7 +604,7 @@ export function DirectQrCheckoutBox({
           ) : (
             <>
               Nạp đúng{" "}
-              <strong className="font-mono text-emerald-200 tabular-nums">
+              <strong className="font-mono text-emerald-700 tabular-nums">
                 {recommendedAmount.toLocaleString("vi-VN")} ₫
               </strong>{" "}
               — tự động mở khóa đơn hàng ngay khi tiền vào Ví.
@@ -614,13 +614,13 @@ export function DirectQrCheckoutBox({
       </div>
 
       {loadedConfig && !bankReady ? (
-        <div className="rounded-lg border border-amber-500/30 bg-amber-500/10 p-3 text-[11px] text-amber-200">
+        <div className="rounded-lg border border-amber-200 bg-amber-500/10 p-3 text-[11px] text-amber-800">
           Kênh VietQR chuyển khoản hiện chưa được bật. Vui lòng mở trang Ví &amp; Nạp tiền hoặc liên hệ Admin.
         </div>
       ) : !deposit ? (
         <div className="space-y-2">
           {intentSyncPaused && (
-            <p className="rounded-lg border border-amber-500/30 bg-amber-500/10 px-2.5 py-2 text-[11px] text-amber-200">
+            <p className="rounded-lg border border-amber-200 bg-amber-500/10 px-2.5 py-2 text-[11px] text-amber-800">
               {intentPausedReason ||
                 "Hãy điền đủ thông tin bắt buộc (*) ở trên trước khi tạo mã VietQR tự chốt đơn."}
             </p>
@@ -647,8 +647,8 @@ export function DirectQrCheckoutBox({
           </button>
         </div>
       ) : isDepositPaid ? (
-        <div className="space-y-2.5 rounded-lg border border-emerald-500/40 bg-emerald-500/10 p-3 text-[11px] text-emerald-100">
-          <p className="flex items-center gap-1.5 font-semibold text-emerald-200">
+        <div className="space-y-2.5 rounded-lg border border-emerald-200 bg-emerald-500/10 p-3 text-[11px] text-emerald-700">
+          <p className="flex items-center gap-1.5 font-semibold text-emerald-700">
             <CheckCircle2
               className="h-4 w-4 shrink-0 text-emerald-400"
               aria-hidden="true"
@@ -659,9 +659,9 @@ export function DirectQrCheckoutBox({
               vào Ví an toàn!
             </span>
           </p>
-          <p className="leading-relaxed text-zinc-200">
+          <p className="leading-relaxed text-slate-800">
             Mã chuyển khoản trước đó đã hoàn tất đối soát (đã ẩn QR để tránh quét trùng). Nếu đơn hàng cần nạp bù thêm{" "}
-            <strong className="font-mono text-emerald-200 tabular-nums">
+            <strong className="font-mono text-emerald-700 tabular-nums">
               {recommendedAmount.toLocaleString("vi-VN")} ₫
             </strong>
             , bạn có thể tạo mã VietQR mới bên dưới.
@@ -685,7 +685,7 @@ export function DirectQrCheckoutBox({
           )}
         </div>
       ) : isDepositClosed ? (
-        <div className="space-y-2 rounded-lg border border-amber-500/35 bg-amber-500/10 p-3 text-[11px] text-amber-200">
+        <div className="space-y-2 rounded-lg border border-amber-200 bg-amber-500/10 p-3 text-[11px] text-amber-800">
           <p>
             Đơn nạp trước đó đã kết thúc ({liveDepositStatus}). Vui lòng lấy mã VietQR mới nếu bạn chưa chuyển khoản.
           </p>
@@ -706,10 +706,10 @@ export function DirectQrCheckoutBox({
           </button>
         </div>
       ) : (
-        <div className="space-y-2.5 rounded-lg border border-white/10 bg-[var(--bg-primary)] p-3">
+        <div className="space-y-2.5 rounded-lg border border-slate-200 bg-[var(--bg-primary)] p-3">
           {qrUrl && (
             <div className="flex flex-col items-center gap-2">
-              <div className="relative aspect-square w-48 overflow-hidden rounded-xl border border-white/15 bg-white p-2">
+              <div className="relative aspect-square w-48 overflow-hidden rounded-xl border border-slate-200 bg-white p-2">
                 {/* eslint-disable-next-line @next/next/no-img-element */}
                 <img
                   src={qrUrl}
@@ -719,8 +719,8 @@ export function DirectQrCheckoutBox({
                   }`}
                 />
                 {qrDimmed && (
-                  <div className="absolute inset-0 flex items-center justify-center bg-zinc-950/55 p-2 text-center">
-                    <span className="inline-flex items-center gap-1.5 rounded-lg border border-white/15 bg-zinc-900/95 px-2.5 py-1.5 text-[11px] font-semibold text-zinc-100 shadow-lg">
+                  <div className="absolute inset-0 flex items-center justify-center bg-slate-50 p-2 text-center">
+                    <span className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white/95 px-2.5 py-1.5 text-[11px] font-semibold text-slate-900 shadow-lg">
                       {creating || intentSyncState === "syncing" ? (
                         <Loader2
                           className="h-3.5 w-3.5 shrink-0 animate-spin text-emerald-400"
@@ -750,14 +750,14 @@ export function DirectQrCheckoutBox({
                 type="button"
                 disabled={downloadingCard || qrDimmed || depositShortfallStale}
                 onClick={() => void handleDownloadQrCard()}
-                className="inline-flex min-h-9 w-full items-center justify-center gap-1.5 rounded-lg border border-emerald-500/35 bg-emerald-500/10 px-3 py-1.5 text-[11px] font-semibold text-emerald-200 transition hover:bg-emerald-500/20 disabled:cursor-not-allowed disabled:opacity-50"
+                className="inline-flex min-h-9 w-full items-center justify-center gap-1.5 rounded-lg border border-emerald-200 bg-emerald-500/10 px-3 py-1.5 text-[11px] font-semibold text-emerald-700 transition hover:bg-emerald-500/20 disabled:cursor-not-allowed disabled:opacity-50"
               >
                 {downloadingCard ? (
                   <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden="true" />
                 ) : downloadedCardDone ? (
-                  <Check className="h-3.5 w-3.5 text-emerald-300" aria-hidden="true" />
+                  <Check className="h-3.5 w-3.5 text-emerald-700" aria-hidden="true" />
                 ) : (
-                  <Download className="h-3.5 w-3.5 text-emerald-300" aria-hidden="true" />
+                  <Download className="h-3.5 w-3.5 text-emerald-700" aria-hidden="true" />
                 )}
                 <span>
                   {downloadedCardDone
@@ -771,14 +771,14 @@ export function DirectQrCheckoutBox({
           {bankInfo && (
             <div className="space-y-1.5 text-[11px]">
               <div className="flex items-center justify-between gap-2">
-                <span className="text-zinc-400">Ngân hàng</span>
-                <span className="font-semibold text-white">
+                <span className="text-slate-500">Ngân hàng</span>
+                <span className="font-semibold text-slate-900">
                   {bankInfo.bank_name || bankInfo.bank_code}
                 </span>
               </div>
               {bankInfo.account_number && (
                 <div className="flex items-center justify-between gap-2">
-                  <span className="text-zinc-400">Số tài khoản</span>
+                  <span className="text-slate-500">Số tài khoản</span>
                   <button
                     type="button"
                     onClick={() =>
@@ -788,13 +788,13 @@ export function DirectQrCheckoutBox({
                         "số tài khoản"
                       )
                     }
-                    className="inline-flex min-h-11 items-center gap-1.5 rounded-lg border border-white/10 bg-[var(--bg-secondary)] px-2.5 py-1 font-mono font-semibold text-white transition hover:border-emerald-400/50 hover:text-emerald-300 active:scale-[0.97] sm:min-h-10"
+                    className="inline-flex min-h-11 items-center gap-1.5 rounded-lg border border-slate-200 bg-[var(--bg-secondary)] px-2.5 py-1 font-mono font-semibold text-slate-900 transition hover:border-emerald-200 hover:text-emerald-700 active:scale-[0.97] sm:min-h-10"
                   >
                     <span>{bankInfo.account_number}</span>
                     <TactileCopyIcon
                       copied={copiedKey === "acc"}
                       idleIcon={
-                        <Copy className="h-3 w-3 text-zinc-400" aria-hidden="true" />
+                        <Copy className="h-3 w-3 text-slate-500" aria-hidden="true" />
                       }
                       copiedIcon={
                         <Check className="h-3 w-3 text-emerald-400" aria-hidden="true" />
@@ -804,7 +804,7 @@ export function DirectQrCheckoutBox({
                 </div>
               )}
               <div className="flex items-center justify-between gap-2">
-                <span className="text-zinc-400">Số tiền cần chuyển</span>
+                <span className="text-slate-500">Số tiền cần chuyển</span>
                 <button
                   type="button"
                   onClick={() =>
@@ -815,13 +815,13 @@ export function DirectQrCheckoutBox({
                     )
                   }
                   aria-label={`Sao chép số tiền ${deposit.amount}`}
-                  className="inline-flex min-h-11 items-center gap-1.5 rounded-lg border border-white/10 bg-[var(--bg-secondary)] px-2.5 py-1 font-mono font-bold text-emerald-300 tabular-nums transition hover:border-emerald-400/50 hover:text-emerald-200 active:scale-[0.97] sm:min-h-10"
+                  className="inline-flex min-h-11 items-center gap-1.5 rounded-lg border border-slate-200 bg-[var(--bg-secondary)] px-2.5 py-1 font-mono font-bold text-emerald-700 tabular-nums transition hover:border-emerald-200 hover:text-emerald-700 active:scale-[0.97] sm:min-h-10"
                 >
                   <span>{deposit.amount.toLocaleString("vi-VN")} ₫</span>
                   <TactileCopyIcon
                     copied={copiedKey === "amount"}
                     idleIcon={
-                      <Copy className="h-3 w-3 text-zinc-400" aria-hidden="true" />
+                      <Copy className="h-3 w-3 text-slate-500" aria-hidden="true" />
                     }
                     copiedIcon={
                       <Check className="h-3 w-3 text-emerald-400" aria-hidden="true" />
@@ -830,20 +830,20 @@ export function DirectQrCheckoutBox({
                 </button>
               </div>
               <div className="flex items-center justify-between gap-2">
-                <span className="text-zinc-400">Nội dung CK (bắt buộc)</span>
+                <span className="text-slate-500">Nội dung CK (bắt buộc)</span>
                 <button
                   type="button"
                   onClick={() =>
                     void copyValue("note", transferCode, "nội dung chuyển khoản")
                   }
-                  className="inline-flex min-h-11 items-center gap-1.5 rounded-lg border border-emerald-500/35 bg-emerald-500/15 px-2.5 py-1 font-mono font-bold text-emerald-200 transition hover:bg-emerald-500/25 active:scale-[0.97] sm:min-h-10"
+                  className="inline-flex min-h-11 items-center gap-1.5 rounded-lg border border-emerald-200 bg-emerald-500/15 px-2.5 py-1 font-mono font-bold text-emerald-700 transition hover:bg-emerald-500/25 active:scale-[0.97] sm:min-h-10"
                 >
                   <span>{transferCode}</span>
                   <TactileCopyIcon
                     copied={copiedKey === "note"}
                     idleIcon={<Copy className="h-3 w-3" aria-hidden="true" />}
                     copiedIcon={
-                      <Check className="h-3 w-3 text-emerald-300" aria-hidden="true" />
+                      <Check className="h-3 w-3 text-emerald-700" aria-hidden="true" />
                     }
                   />
                 </button>
@@ -852,7 +852,7 @@ export function DirectQrCheckoutBox({
           )}
 
           {intentSyncPaused && (
-            <p className="flex items-start gap-1.5 rounded-md border border-amber-500/35 bg-amber-500/10 px-2.5 py-2 text-[11px] text-amber-200">
+            <p className="flex items-start gap-1.5 rounded-md border border-amber-200 bg-amber-500/10 px-2.5 py-2 text-[11px] text-amber-800">
               <AlertCircle
                 className="mt-0.5 h-3.5 w-3.5 shrink-0 text-amber-400"
                 aria-hidden="true"
@@ -865,13 +865,13 @@ export function DirectQrCheckoutBox({
           )}
 
           {!intentSyncPaused && intentSyncState === "syncing" && (
-            <p className="flex items-center gap-1.5 rounded-md border border-white/10 bg-[var(--bg-secondary)] px-2.5 py-1.5 text-[11px] text-zinc-300">
+            <p className="flex items-center gap-1.5 rounded-md border border-slate-200 bg-[var(--bg-secondary)] px-2.5 py-1.5 text-[11px] text-slate-600">
               <Loader2 className="h-3 w-3 shrink-0 animate-spin text-emerald-400" aria-hidden="true" />
               <span>Đang đồng bộ thông tin đơn hàng mới vào mã QR...</span>
             </p>
           )}
           {!intentSyncPaused && intentSyncState === "synced" && !isIntentDirty && (
-            <p className="flex items-center gap-1.5 rounded-md border border-emerald-500/30 bg-emerald-500/10 px-2.5 py-1.5 text-[11px] text-emerald-200">
+            <p className="flex items-center gap-1.5 rounded-md border border-emerald-200 bg-emerald-500/10 px-2.5 py-1.5 text-[11px] text-emerald-700">
               <CheckCircle2 className="h-3.5 w-3.5 shrink-0 text-emerald-400" aria-hidden="true" />
               <span>Đã khóa đúng ưu đãi / thông tin đơn hàng vào mã QR hiện tại.</span>
             </p>
@@ -879,7 +879,7 @@ export function DirectQrCheckoutBox({
           {!intentSyncPaused && intentSyncState === "error" && (
             <div
               role="alert"
-              className="flex flex-wrap items-center justify-between gap-2 rounded-md border border-rose-500/35 bg-rose-500/10 px-2.5 py-2 text-[11px] text-rose-200"
+              className="flex flex-wrap items-center justify-between gap-2 rounded-md border border-rose-200 bg-rose-500/10 px-2.5 py-2 text-[11px] text-rose-700"
             >
               <span className="inline-flex items-center gap-1.5">
                 <AlertCircle
@@ -896,7 +896,7 @@ export function DirectQrCheckoutBox({
                 onClick={() =>
                   void flushIntentSyncNow(deposit.id, serializedCheckoutIntent)
                 }
-                className="inline-flex min-h-7 shrink-0 items-center gap-1 rounded bg-rose-500/25 px-2.5 py-1 font-semibold text-white transition hover:bg-rose-500/40"
+                className="inline-flex min-h-7 shrink-0 items-center gap-1 rounded bg-rose-500/25 px-2.5 py-1 font-semibold text-slate-900 transition hover:bg-rose-500/40"
               >
                 <RefreshCw className="h-3 w-3" aria-hidden="true" />
                 <span>Thử đồng bộ lại</span>
@@ -937,7 +937,7 @@ export function DirectQrCheckoutBox({
                 type="button"
                 disabled={checking || creating}
                 onClick={() => void handleCheckNow()}
-                className="inline-flex min-h-9 flex-1 items-center justify-center gap-1.5 rounded-lg border border-white/12 bg-[var(--bg-secondary)] px-3 py-1.5 text-[11px] font-medium text-zinc-200 transition hover:border-emerald-400/40 hover:text-white disabled:opacity-50"
+                className="inline-flex min-h-9 flex-1 items-center justify-center gap-1.5 rounded-lg border border-slate-200 bg-[var(--bg-secondary)] px-3 py-1.5 text-[11px] font-medium text-slate-800 transition hover:border-emerald-200 hover:text-slate-900 disabled:opacity-50"
               >
                 {checking ? (
                   <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden="true" />
@@ -952,7 +952,7 @@ export function DirectQrCheckoutBox({
                   type="button"
                   disabled={cancelling || creating}
                   onClick={() => void handleCancelCurrentQr()}
-                  className="inline-flex min-h-9 shrink-0 items-center justify-center gap-1 rounded-lg border border-white/10 bg-[var(--bg-secondary)] px-2.5 py-1.5 text-[11px] font-medium text-zinc-400 transition hover:border-rose-400/40 hover:text-rose-200 disabled:opacity-50"
+                  className="inline-flex min-h-9 shrink-0 items-center justify-center gap-1 rounded-lg border border-slate-200 bg-[var(--bg-secondary)] px-2.5 py-1.5 text-[11px] font-medium text-slate-500 transition hover:border-rose-200 hover:text-rose-700 disabled:opacity-50"
                 >
                   {cancelling ? (
                     <Loader2 className="h-3 w-3 animate-spin" aria-hidden="true" />
@@ -966,10 +966,10 @@ export function DirectQrCheckoutBox({
           </div>
 
           {depositAmountExcess && (
-            <div className="space-y-2 rounded-lg border border-emerald-500/30 bg-emerald-500/10 p-2.5 text-[11px] text-emerald-100">
+            <div className="space-y-2 rounded-lg border border-emerald-200 bg-emerald-500/10 p-2.5 text-[11px] text-emerald-700">
               <p>
                 Đơn sau ưu đãi chỉ cần nạp{" "}
-                <strong className="font-mono text-emerald-200 tabular-nums">
+                <strong className="font-mono text-emerald-700 tabular-nums">
                   {recommendedAmount.toLocaleString("vi-VN")} ₫
                 </strong>{" "}
                 (mã hiện tại {deposit.amount.toLocaleString("vi-VN")} ₫, phần dư giữ trong Ví).
@@ -978,12 +978,12 @@ export function DirectQrCheckoutBox({
                 type="button"
                 disabled={creating || intentSyncPaused}
                 onClick={() => void handleCreateQr(deposit.id)}
-                className="inline-flex min-h-8 w-full items-center justify-center gap-1.5 rounded-md border border-emerald-400/40 bg-emerald-500/20 px-2.5 py-1 text-[11px] font-semibold text-emerald-100 transition hover:bg-emerald-500/30 disabled:opacity-50"
+                className="inline-flex min-h-8 w-full items-center justify-center gap-1.5 rounded-md border border-emerald-200 bg-emerald-500/20 px-2.5 py-1 text-[11px] font-semibold text-emerald-700 transition hover:bg-emerald-500/30 disabled:opacity-50"
               >
                 {creating ? (
                   <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden="true" />
                 ) : (
-                  <QrCode className="h-3.5 w-3.5 text-emerald-300" aria-hidden="true" />
+                  <QrCode className="h-3.5 w-3.5 text-emerald-700" aria-hidden="true" />
                 )}
                 <span>
                   Đổi mã QR đúng {recommendedAmount.toLocaleString("vi-VN")} ₫
@@ -993,7 +993,7 @@ export function DirectQrCheckoutBox({
           )}
 
           {depositShortfallStale && (
-            <div className="space-y-2 rounded-lg border border-amber-500/35 bg-amber-500/10 p-2.5 text-[11px] text-amber-200">
+            <div className="space-y-2 rounded-lg border border-amber-200 bg-amber-500/10 p-2.5 text-[11px] text-amber-800">
               <p>
                 Số tiền cần nạp đã thay đổi thành{" "}
                 <strong className="font-mono tabular-nums">
@@ -1024,13 +1024,13 @@ export function DirectQrCheckoutBox({
       )}
 
       {statusHint && (
-        <p className="flex items-center gap-1.5 text-[11px] text-emerald-300">
+        <p className="flex items-center gap-1.5 text-[11px] text-emerald-700">
           <CheckCircle2 className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
           <span>{statusHint}</span>
         </p>
       )}
       {errorMsg && (
-        <p role="alert" className="text-[11px] text-rose-300">
+        <p role="alert" className="text-[11px] text-rose-700">
           {errorMsg}
         </p>
       )}

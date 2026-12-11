@@ -41,7 +41,7 @@ export default async function PrivacyPage() {
         includeJsonLd
       />
 
-      <div className="flex items-center gap-3 border-b border-white/10 pb-6">
+      <div className="flex items-center gap-3 border-b border-slate-200 pb-6">
         <div className="flex h-11 w-11 items-center justify-center rounded-2xl border border-[var(--accent-primary)]/40 bg-[var(--accent-primary)]/15">
           <LockKeyhole className="h-5 w-5 text-[var(--accent-text)]" aria-hidden="true" />
         </div>
@@ -49,20 +49,20 @@ export default async function PrivacyPage() {
           <h1 className="text-2xl font-bold tracking-tight text-[var(--text-primary)]">
             Chính sách bảo mật
           </h1>
-          <p className="text-xs text-slate-400">
+          <p className="text-xs text-slate-500">
             Tuân thủ Nghị định 13/2023/NĐ-CP về bảo vệ dữ liệu cá nhân.
           </p>
         </div>
       </div>
 
-      <article className="rounded-2xl border border-white/10 bg-[var(--bg-secondary)] p-6 sm:p-8">
+      <article className="rounded-2xl border border-slate-200 bg-[var(--bg-secondary)] p-6 sm:p-8">
         <MarkdownContent content={settings.policies.privacy_md} />
 
-        <div className="mt-6 rounded-xl border border-white/10 bg-[var(--bg-primary)]/80 p-4 text-xs leading-relaxed text-slate-300">
+        <div className="mt-6 rounded-xl border border-slate-200 bg-[var(--bg-primary)]/80 p-4 text-xs leading-relaxed text-slate-600">
           <p className="font-semibold text-[var(--text-primary)]">
             Quyền của chủ thể dữ liệu (Nghị định 13/2023/NĐ-CP)
           </p>
-          <p className="mt-1 text-slate-400">
+          <p className="mt-1 text-slate-500">
             Bạn có quyền truy cập, chỉnh sửa thông tin hồ sơ cá nhân tại trang Tài khoản,
             cũng như yêu cầu giải đáp hoặc xử lý dữ liệu qua kênh Hỗ trợ chính thức.
           </p>
@@ -72,13 +72,13 @@ export default async function PrivacyPage() {
       <div className="flex flex-wrap gap-3 text-xs">
         <Link
           href="/terms"
-          className="rounded-xl border border-white/10 bg-[var(--bg-secondary)] px-4 py-2 font-medium text-slate-200 transition-colors hover:border-[var(--accent-primary)]/50"
+          className="rounded-xl border border-slate-200 bg-[var(--bg-secondary)] px-4 py-2 font-medium text-slate-800 transition-colors hover:border-[var(--accent-primary)]/50"
         >
           Điều khoản sử dụng
         </Link>
         <Link
           href="/support"
-          className="rounded-xl border border-white/10 bg-[var(--bg-secondary)] px-4 py-2 font-medium text-slate-200 transition-colors hover:border-[var(--accent-primary)]/50"
+          className="rounded-xl border border-slate-200 bg-[var(--bg-secondary)] px-4 py-2 font-medium text-slate-800 transition-colors hover:border-[var(--accent-primary)]/50"
         >
           Liên hệ hỗ trợ
         </Link>

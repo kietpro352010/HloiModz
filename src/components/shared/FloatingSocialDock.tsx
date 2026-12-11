@@ -219,7 +219,7 @@ export function FloatingSocialDock({
             label: "Discord",
             href: discordUrl.trim(),
             accentClass:
-              "hover:border-[#5865F2]/70 hover:bg-[#5865F2]/20 hover:text-white",
+              "hover:border-[#5865F2]/70 hover:bg-[#5865F2]/20 hover:text-slate-900",
             badgeBgClass: "bg-[#5865F2]/20 text-[#9EA8FF]",
             ariaLabel: "Tham gia Discord cộng đồng",
             title: "Tham gia Discord ngay",
@@ -233,8 +233,8 @@ export function FloatingSocialDock({
             label: "Zalo",
             href: zaloUrl.trim(),
             accentClass:
-              "hover:border-cyan-400/70 hover:bg-cyan-500/20 hover:text-white",
-            badgeBgClass: "bg-cyan-500/20 text-cyan-300",
+              "hover:border-cyan-400/70 hover:bg-cyan-500/20 hover:text-slate-900",
+            badgeBgClass: "bg-cyan-500/20 text-sky-700",
             ariaLabel: "Tham gia nhóm Zalo",
             title: "Tham gia Zalo ngay",
           },
@@ -247,8 +247,8 @@ export function FloatingSocialDock({
             label: "TikTok",
             href: tiktokUrl.trim(),
             accentClass:
-              "hover:border-rose-400/70 hover:bg-rose-500/20 hover:text-white",
-            badgeBgClass: "bg-rose-500/20 text-rose-300",
+              "hover:border-rose-400/70 hover:bg-rose-500/20 hover:text-slate-900",
+            badgeBgClass: "bg-rose-500/20 text-rose-700",
             ariaLabel: "Theo dõi kênh TikTok",
             title: "Xem kênh TikTok chính thức",
           },
@@ -293,7 +293,7 @@ export function FloatingSocialDock({
           >
             <div className="flex items-start justify-between gap-2 border-b border-[var(--border-subtle)] pb-2.5">
               <div>
-                <p className="font-bold text-white">Hỗ trợ nhanh HLoi Mods</p>
+                <p className="font-bold text-slate-900">Hỗ trợ nhanh KetStore</p>
                 <p className="mt-0.5 inline-flex items-center gap-1.5 text-[11px] font-medium">
                   <span
                     aria-hidden="true"
@@ -305,7 +305,7 @@ export function FloatingSocialDock({
                   />
                   <span
                     className={
-                      isOnline === false ? "text-amber-300" : "text-emerald-300"
+                      isOnline === false ? "text-amber-800" : "text-emerald-700"
                     }
                   >
                     {isOnline === false
@@ -323,7 +323,7 @@ export function FloatingSocialDock({
                   });
                 }}
                 aria-label="Đóng bảng hỗ trợ nhanh"
-                className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-lg text-zinc-400 transition-colors hover:bg-white/10 hover:text-white sm:h-9 sm:w-9"
+                className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-lg text-slate-500 transition-colors hover:bg-slate-100/80 hover:text-slate-900 sm:h-9 sm:w-9"
               >
                 <X className="h-4 w-4" aria-hidden="true" />
               </button>
@@ -333,7 +333,7 @@ export function FloatingSocialDock({
               <Link
                 href="/tickets"
                 onClick={() => setLauncherOpen(false)}
-                className="flex min-h-10 items-center justify-between rounded-xl border border-[var(--accent-primary)]/40 bg-[var(--accent-primary)]/15 px-3 py-2 font-semibold text-zinc-100 shadow-[inset_0_1px_0_0_rgba(255,255,255,0.08)] transition hover:bg-[var(--accent-primary)]/25"
+                className="flex min-h-10 items-center justify-between rounded-xl border border-[var(--accent-primary)]/40 bg-[var(--accent-primary)]/15 px-3 py-2 font-semibold text-slate-900 shadow-[inset_0_1px_0_0_rgba(255,255,255,0.08)] transition hover:bg-[var(--accent-primary)]/25"
               >
                 <span className="inline-flex items-center gap-2">
                   <LifeBuoy className="h-3.5 w-3.5 text-[var(--accent-text)]" aria-hidden="true" />
@@ -345,7 +345,7 @@ export function FloatingSocialDock({
               <Link
                 href="/support"
                 onClick={() => setLauncherOpen(false)}
-                className="vault-surface flex min-h-10 items-center justify-between rounded-xl border border-[var(--border-subtle)] px-3 py-2 text-zinc-200 transition hover:border-white/25 hover:text-white"
+                className="vault-surface flex min-h-10 items-center justify-between rounded-xl border border-[var(--border-subtle)] px-3 py-2 text-slate-800 transition hover:border-slate-200 hover:text-slate-900"
               >
                 <span className="inline-flex items-center gap-2">
                   <Headphones className="h-3.5 w-3.5 text-[var(--accent-text)]" aria-hidden="true" />
@@ -357,7 +357,7 @@ export function FloatingSocialDock({
               <Link
                 href="/store"
                 onClick={() => setLauncherOpen(false)}
-                className="vault-surface flex min-h-10 items-center justify-between rounded-xl border border-[var(--border-subtle)] px-3 py-2 text-zinc-200 transition hover:border-white/25 hover:text-white"
+                className="vault-surface flex min-h-10 items-center justify-between rounded-xl border border-[var(--border-subtle)] px-3 py-2 text-slate-800 transition hover:border-slate-200 hover:text-slate-900"
               >
                 <span className="inline-flex items-center gap-2">
                   <Store className="h-3.5 w-3.5 text-emerald-400" aria-hidden="true" />
@@ -371,7 +371,7 @@ export function FloatingSocialDock({
                   href={telegramUrl.trim()}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="flex min-h-10 items-center justify-between rounded-xl border border-sky-500/30 bg-sky-500/10 px-3 py-2 text-sky-200 transition hover:bg-sky-500/20"
+                  className="flex min-h-10 items-center justify-between rounded-xl border border-sky-200 bg-sky-500/10 px-3 py-2 text-sky-700 transition hover:bg-sky-500/20"
                 >
                   <span className="inline-flex items-center gap-2">
                     <Send className="h-3.5 w-3.5 text-sky-400" aria-hidden="true" />
@@ -391,7 +391,7 @@ export function FloatingSocialDock({
                       rel="noopener noreferrer"
                       aria-label={ch.ariaLabel}
                       title={ch.title}
-                      className={`vault-surface inline-flex min-h-9 flex-1 items-center justify-center gap-1.5 rounded-xl border border-[var(--border-subtle)] px-2.5 py-1.5 font-medium text-zinc-200 transition ${ch.accentClass}`}
+                      className={`vault-surface inline-flex min-h-9 flex-1 items-center justify-center gap-1.5 rounded-xl border border-[var(--border-subtle)] px-2.5 py-1.5 font-medium text-slate-800 transition ${ch.accentClass}`}
                     >
                       <span
                         className={`flex h-5 w-5 shrink-0 items-center justify-center rounded-full ${ch.badgeBgClass}`}
@@ -406,13 +406,13 @@ export function FloatingSocialDock({
             </div>
 
             {antiPhishingNote.trim() && (
-              <div className="mt-3 flex items-start gap-2 rounded-xl border border-amber-500/30 bg-amber-500/10 p-2.5 text-[11px] leading-relaxed text-amber-200">
+              <div className="mt-3 flex items-start gap-2 rounded-xl border border-amber-200 bg-amber-500/10 p-2.5 text-[11px] leading-relaxed text-amber-800">
                 <ShieldAlert className="mt-0.5 h-3.5 w-3.5 shrink-0 text-amber-400" aria-hidden="true" />
                 <span>{antiPhishingNote}</span>
               </div>
             )}
 
-            <p className="mt-2.5 flex items-center gap-1 text-[10px] text-zinc-400">
+            <p className="mt-2.5 flex items-center gap-1 text-[10px] text-slate-500">
               <Clock className="h-3 w-3" aria-hidden="true" />
               <span>Múi giờ hỗ trợ: Việt Nam (GMT+7)</span>
             </p>
@@ -428,7 +428,7 @@ export function FloatingSocialDock({
         aria-expanded={launcherOpen}
         aria-label="Mở bảng hỗ trợ trực tuyến & chống giả mạo"
         title="Trung tâm hỗ trợ nhanh"
-        className="relative inline-flex h-11 w-11 items-center justify-center gap-2 rounded-full border border-[var(--accent-primary)]/45 bg-[var(--bg-secondary)]/95 text-xs font-semibold text-zinc-100 shadow-[inset_0_1px_0_0_rgba(255,255,255,0.12),0_12px_28px_rgba(0,0,0,0.72)] backdrop-blur-xl transition hover:border-[var(--accent-primary)] hover:bg-[var(--bg-secondary)] sm:h-10 sm:w-auto sm:px-3.5"
+        className="relative inline-flex h-11 w-11 items-center justify-center gap-2 rounded-full border border-[var(--accent-primary)]/45 bg-[var(--bg-secondary)]/95 text-xs font-semibold text-slate-900 shadow-[inset_0_1px_0_0_rgba(255,255,255,0.12),0_12px_28px_rgba(0,0,0,0.72)] backdrop-blur-xl transition hover:border-[var(--accent-primary)] hover:bg-[var(--bg-secondary)] sm:h-10 sm:w-auto sm:px-3.5"
       >
         <span
           aria-hidden="true"

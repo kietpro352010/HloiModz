@@ -112,7 +112,7 @@ export function LoginForm() {
         <h1 className="text-2xl font-bold tracking-tight text-[var(--text-primary)]">
           Đăng nhập tài khoản
         </h1>
-        <p className="text-sm text-zinc-400">
+        <p className="text-sm text-slate-500">
           Đăng nhập bằng tên đăng nhập để quản lý ví &amp; đơn hàng
         </p>
       </div>
@@ -120,7 +120,7 @@ export function LoginForm() {
       {serverError && (
         <div
           role="alert"
-          className="flex items-start gap-2.5 rounded-xl border border-red-500/30 bg-red-500/10 p-3 text-sm text-red-200"
+          className="flex items-start gap-2.5 rounded-xl border border-rose-200 bg-red-500/10 p-3 text-sm text-rose-700"
         >
           <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-red-400" aria-hidden="true" />
           <span>{serverError}</span>
@@ -131,12 +131,12 @@ export function LoginForm() {
         <div className="space-y-1.5">
           <label
             htmlFor="login-username"
-            className="block text-sm font-medium text-zinc-200"
+            className="block text-sm font-medium text-slate-800"
           >
             Tên đăng nhập
           </label>
           <div className="group relative">
-            <User className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-zinc-400 transition-colors group-focus-within:text-[var(--accent-text)]" aria-hidden="true" />
+            <User className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-500 transition-colors group-focus-within:text-[var(--accent-text)]" aria-hidden="true" />
             <input
               id="login-username"
               type="text"
@@ -144,12 +144,12 @@ export function LoginForm() {
               autoCorrect="off"
               autoCapitalize="none"
               spellCheck={false}
-              placeholder="Nhập tên đăng nhập (VD: hloi_user01)"
+              placeholder="Nhập tên đăng nhập (VD: ket_user01)"
               aria-invalid={Boolean(errors.username)}
               aria-describedby={
                 errors.username ? "login-username-error" : undefined
               }
-              className="vault-surface w-full rounded-xl border border-[var(--border-subtle)] bg-[var(--surface-inset)] py-2.5 pl-10 pr-3.5 text-sm text-[var(--text-primary)] placeholder:text-zinc-500 transition-[border-color,box-shadow,background-color] duration-150 focus:border-[var(--accent-primary)] focus:bg-[var(--bg-primary)] focus:outline-none focus:ring-2 focus:ring-[var(--accent-primary)]/25"
+              className="vault-surface w-full rounded-xl border border-[var(--border-subtle)] bg-[var(--surface-inset)] py-2.5 pl-10 pr-3.5 text-sm text-[var(--text-primary)] placeholder:text-slate-500 transition-[border-color,box-shadow,background-color] duration-150 focus:border-[var(--accent-primary)] focus:bg-[var(--bg-primary)] focus:outline-none focus:ring-2 focus:ring-[var(--accent-primary)]/25"
               {...register("username")}
             />
           </div>
@@ -164,19 +164,19 @@ export function LoginForm() {
           <div className="flex items-center justify-between">
             <label
               htmlFor="login-password"
-              className="block text-sm font-medium text-zinc-200"
+              className="block text-sm font-medium text-slate-800"
             >
               Mật khẩu
             </label>
             <Link
               href="/forgot-password"
-              className="text-xs text-[var(--accent-text)] transition-colors hover:text-white"
+              className="text-xs text-[var(--accent-text)] transition-colors hover:text-slate-900"
             >
               Quên mật khẩu?
             </Link>
           </div>
           <div className="group relative">
-            <Lock className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-zinc-400 transition-colors group-focus-within:text-[var(--accent-text)]" aria-hidden="true" />
+            <Lock className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-500 transition-colors group-focus-within:text-[var(--accent-text)]" aria-hidden="true" />
             <input
               id="login-password"
               type="password"
@@ -189,7 +189,7 @@ export function LoginForm() {
               aria-describedby={
                 errors.password ? "login-password-error" : undefined
               }
-              className="vault-surface w-full rounded-xl border border-[var(--border-subtle)] bg-[var(--surface-inset)] py-2.5 pl-10 pr-3.5 text-sm text-[var(--text-primary)] placeholder:text-zinc-500 transition-[border-color,box-shadow,background-color] duration-150 focus:border-[var(--accent-primary)] focus:bg-[var(--bg-primary)] focus:outline-none focus:ring-2 focus:ring-[var(--accent-primary)]/25"
+              className="vault-surface w-full rounded-xl border border-[var(--border-subtle)] bg-[var(--surface-inset)] py-2.5 pl-10 pr-3.5 text-sm text-[var(--text-primary)] placeholder:text-slate-500 transition-[border-color,box-shadow,background-color] duration-150 focus:border-[var(--accent-primary)] focus:bg-[var(--bg-primary)] focus:outline-none focus:ring-2 focus:ring-[var(--accent-primary)]/25"
               {...register("password")}
             />
           </div>
@@ -208,7 +208,7 @@ export function LoginForm() {
         <button
           type="submit"
           disabled={isPending}
-          className="group inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-xl border border-white/10 bg-[var(--accent-solid)] px-4 py-2.5 text-sm font-semibold text-white shadow-[inset_0_1px_0_0_rgba(255,255,255,0.18),0_8px_20px_-8px_rgba(0,0,0,0.65)] transition hover:brightness-110 disabled:cursor-not-allowed disabled:opacity-60"
+          className="group inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-xl border border-slate-200 bg-[var(--accent-solid)] px-4 py-2.5 text-sm font-semibold text-white shadow-[inset_0_1px_0_0_rgba(255,255,255,0.18),0_8px_20px_-8px_rgba(0,0,0,0.65)] transition hover:brightness-110 disabled:cursor-not-allowed disabled:opacity-60"
         >
           <span>{isPending ? "Đang đăng nhập..." : "Đăng nhập"}</span>
           <ArrowRight className="h-4 w-4 transition-transform group-hover:translate-x-0.5" aria-hidden="true" />
@@ -216,7 +216,7 @@ export function LoginForm() {
       </form>
 
       <div className="space-y-3 border-t border-[var(--border-subtle)] pt-4">
-        <div className="vault-surface flex items-center justify-center gap-2 rounded-xl border border-[var(--border-subtle)] px-3 py-2 text-xs text-zinc-400">
+        <div className="vault-surface flex items-center justify-center gap-2 rounded-xl border border-[var(--border-subtle)] px-3 py-2 text-xs text-slate-500">
           <ShieldCheck className="h-3.5 w-3.5 shrink-0 text-[var(--accent-text)]" aria-hidden="true" />
           <span>
             {process.env.NEXT_PUBLIC_TURNSTILE_SITE_KEY?.trim()
@@ -225,11 +225,11 @@ export function LoginForm() {
           </span>
         </div>
 
-        <p className="text-center text-sm text-zinc-400">
+        <p className="text-center text-sm text-slate-500">
           Chưa có tài khoản?{" "}
           <Link
             href={registerHref}
-            className="font-medium text-[var(--accent-text)] transition-colors hover:text-white"
+            className="font-medium text-[var(--accent-text)] transition-colors hover:text-slate-900"
           >
             Đăng ký ngay
           </Link>

@@ -3,15 +3,15 @@ import { getSiteSettings } from "@/lib/settings/site-settings";
 
 export async function GET(): Promise<Response> {
   const settings = await getSiteSettings();
-  const bgPrimary = settings.theme.bg_primary || "#09090B";
-  const bgSecondary = settings.theme.bg_secondary || "#121217";
-  const accent = settings.theme.accent_primary || "#8B5CF6";
-  const textPrimary = settings.theme.text_primary || "#FAFAFA";
+  const bgPrimary = settings.theme.bg_primary || "#EAEFF5";
+  const bgSecondary = settings.theme.bg_secondary || "#FFFFFF";
+  const accent = settings.theme.accent_primary || "#1447E6";
+  const textPrimary = settings.theme.text_primary || "#09090B";
   const hoursStart = settings.support.working_hours_start || "08:00";
   const hoursEnd = settings.support.working_hours_end || "23:00";
   const badge =
     settings.hero.badge || `Giao Sản Phẩm Tự Động 24/7 · Hỗ Trợ ${hoursStart}–${hoursEnd}`;
-  const title = settings.store_name || "HLoi Mods";
+  const title = settings.store_name || "KetStore";
   const subtitle =
     settings.store_tagline ||
     "Nền tảng Sản Phẩm Số Tự Động 24/7 & Xử Lý Thủ Công Chuyên Nghiệp";
@@ -70,8 +70,8 @@ export async function GET(): Promise<Response> {
               padding: "10px 18px",
               borderRadius: "12px",
               backgroundColor: bgSecondary,
-              border: "1px solid rgba(16, 185, 129, 0.4)",
-              color: "#6EE7B7",
+              border: "1px solid rgba(16, 185, 129, 0.35)",
+              color: "#047857",
               fontSize: "18px",
               fontWeight: 600,
             }}
@@ -88,7 +88,7 @@ export async function GET(): Promise<Response> {
             padding: "40px 44px",
             borderRadius: "24px",
             backgroundColor: bgSecondary,
-            border: "1px solid rgba(255, 255, 255, 0.12)",
+            border: "1px solid rgba(15, 23, 42, 0.1)",
           }}
         >
           <div
@@ -107,7 +107,7 @@ export async function GET(): Promise<Response> {
               display: "flex",
               fontSize: "28px",
               lineHeight: 1.4,
-              color: "#A1A1AA",
+              color: "#475569",
             }}
           >
             {subtitle}
@@ -128,12 +128,12 @@ export async function GET(): Promise<Response> {
                 padding: "10px 18px",
                 borderRadius: "12px",
                 backgroundColor: bgSecondary,
-                border: "1px solid rgba(255, 255, 255, 0.1)",
-                color: "#E4E4E7",
+                border: "1px solid rgba(15, 23, 42, 0.1)",
+                color: "#0F172A",
                 fontSize: "18px",
               }}
             >
-              Giao Key tự động 24/7
+              Giao hàng tự động 24/7
             </div>
             <div
               style={{
@@ -141,8 +141,8 @@ export async function GET(): Promise<Response> {
                 padding: "10px 18px",
                 borderRadius: "12px",
                 backgroundColor: bgSecondary,
-                border: "1px solid rgba(255, 255, 255, 0.1)",
-                color: "#E4E4E7",
+                border: "1px solid rgba(15, 23, 42, 0.1)",
+                color: "#0F172A",
                 fontSize: "18px",
               }}
             >
@@ -154,12 +154,12 @@ export async function GET(): Promise<Response> {
                 padding: "10px 18px",
                 borderRadius: "12px",
                 backgroundColor: bgSecondary,
-                border: "1px solid rgba(255, 255, 255, 0.1)",
-                color: "#E4E4E7",
+                border: "1px solid rgba(15, 23, 42, 0.1)",
+                color: "#0F172A",
                 fontSize: "18px",
               }}
             >
-              Bảo hành SLA hoàn ví 100%
+              Bảo hành hoàn ví 100%
             </div>
           </div>
 

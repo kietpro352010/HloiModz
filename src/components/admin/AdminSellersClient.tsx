@@ -101,19 +101,19 @@ export function AdminSellersClient({
 
   return (
     <section className="vault-card space-y-4 rounded-2xl p-5">
-      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-white/10 pb-3">
+      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-200 pb-3">
         <div>
-          <h2 className="text-sm font-bold text-[#FAFAFA]">
+          <h2 className="text-sm font-bold text-slate-900">
             Danh sách &amp; Hiệu suất từng Đối tác Seller ({sellers.length})
           </h2>
-          <p className="text-[11px] text-zinc-400">
+          <p className="text-[11px] text-slate-500">
             Theo dõi toàn bộ sản phẩm, đơn hàng, mã giảm giá, doanh thu và truy cập thẳng kênh vận hành của từng Seller.
           </p>
         </div>
 
         <div className="relative w-full max-w-xs text-xs">
           <Search
-            className="pointer-events-none absolute top-1/2 left-3 h-3.5 w-3.5 -translate-y-1/2 text-zinc-400"
+            className="pointer-events-none absolute top-1/2 left-3 h-3.5 w-3.5 -translate-y-1/2 text-slate-500"
             aria-hidden="true"
           />
           <input
@@ -122,7 +122,7 @@ export function AdminSellersClient({
             value={search}
             onChange={(e) => setSearch(e.target.value)}
             placeholder="Tìm @username hoặc tên Seller..."
-            className="w-full rounded-xl border border-white/10 bg-[#09090B] py-2 pr-3 pl-8 text-[#FAFAFA] placeholder:text-zinc-500"
+            className="w-full rounded-xl border border-slate-200 bg-slate-50 py-2 pr-3 pl-8 text-slate-900 placeholder:text-slate-500"
           />
         </div>
       </div>
@@ -139,12 +139,12 @@ export function AdminSellersClient({
               onClick={() => setFilterMode(pill.id)}
               className={`inline-flex min-h-8 items-center gap-1.5 rounded-lg border px-2.5 py-1 font-medium transition ${
                 active
-                  ? "border-[#8B5CF6] bg-[#8B5CF6]/20 text-white"
-                  : "border-white/10 bg-[#09090B] text-zinc-300 hover:border-white/25"
+                  ? "border-[#1447E6] bg-blue-50 text-[#1447E6]"
+                  : "border-slate-200 bg-slate-50 text-slate-600 hover:border-slate-200"
               }`}
             >
               <span>{pill.label}</span>
-              <span className="rounded bg-white/10 px-1.5 py-0.5 font-mono text-[10px] tabular-nums text-zinc-300">
+              <span className="rounded bg-slate-100/80 px-1.5 py-0.5 font-mono text-[10px] tabular-nums text-slate-600">
                 {pill.count}
               </span>
             </button>
@@ -153,7 +153,7 @@ export function AdminSellersClient({
       </div>
 
       {filtered.length === 0 ? (
-        <p className="rounded-xl border border-white/10 bg-[#09090B] py-8 text-center text-xs text-zinc-400">
+        <p className="rounded-xl border border-slate-200 bg-slate-50 py-8 text-center text-xs text-slate-500">
           Không tìm thấy Seller nào khớp điều kiện lọc.
         </p>
       ) : (
@@ -163,16 +163,16 @@ export function AdminSellersClient({
             {filtered.map((s) => (
               <div
                 key={`mob-${s.id}`}
-                className="space-y-2.5 rounded-xl border border-white/10 bg-[#09090B] p-3.5 text-xs"
+                className="space-y-2.5 rounded-xl border border-slate-200 bg-slate-50 p-3.5 text-xs"
               >
                 <div className="flex items-start justify-between gap-2">
                   <div className="min-w-0">
-                    <p className="font-mono font-bold text-white">@{s.handle}</p>
+                    <p className="font-mono font-bold text-slate-900">@{s.handle}</p>
                     {s.fullName && (
-                      <p className="truncate text-[11px] text-zinc-400">{s.fullName}</p>
+                      <p className="truncate text-[11px] text-slate-500">{s.fullName}</p>
                     )}
                     {isOwnerAdmin && (
-                      <p className="mt-0.5 font-mono text-[11px] text-zinc-400 tabular-nums">
+                      <p className="mt-0.5 font-mono text-[11px] text-slate-500 tabular-nums">
                         Ví: {s.walletBalance.toLocaleString("vi-VN")} ₫
                       </p>
                     )}
@@ -188,10 +188,10 @@ export function AdminSellersClient({
                   </span>
                 </div>
 
-                <div className="grid grid-cols-2 gap-2 rounded-lg border border-white/5 bg-[#121217] p-2.5 text-[11px]">
+                <div className="grid grid-cols-2 gap-2 rounded-lg border border-slate-200 bg-white p-2.5 text-[11px]">
                   <div>
-                    <p className="text-zinc-400">Sản phẩm</p>
-                    <p className="font-mono font-semibold text-white tabular-nums">
+                    <p className="text-slate-500">Sản phẩm</p>
+                    <p className="font-mono font-semibold text-slate-900 tabular-nums">
                       {s.approvedProducts}/{s.totalProducts} duyệt
                       {s.pendingApprovalProducts > 0
                         ? ` · ${s.pendingApprovalProducts} chờ`
@@ -199,8 +199,8 @@ export function AdminSellersClient({
                     </p>
                   </div>
                   <div>
-                    <p className="text-zinc-400">Đơn hàng</p>
-                    <p className="font-mono font-semibold text-white tabular-nums">
+                    <p className="text-slate-500">Đơn hàng</p>
+                    <p className="font-mono font-semibold text-slate-900 tabular-nums">
                       {s.completedOrders}/{s.totalOrders} xong
                       {s.pendingManualOrders > 0
                         ? ` · ${s.pendingManualOrders} chờ`
@@ -210,14 +210,14 @@ export function AdminSellersClient({
                   {isOwnerAdmin && (
                     <>
                       <div>
-                        <p className="text-zinc-400">Doanh thu</p>
-                        <p className="font-mono font-semibold text-[#c084fc] tabular-nums">
+                        <p className="text-slate-500">Doanh thu</p>
+                        <p className="font-mono font-semibold text-[#1447E6] tabular-nums">
                           {s.totalRevenue.toLocaleString("vi-VN")} ₫
                         </p>
                       </div>
                       <div>
-                        <p className="text-zinc-400">Chờ cộng Admin</p>
-                        <p className="font-mono font-semibold text-amber-300 tabular-nums">
+                        <p className="text-slate-500">Chờ cộng Admin</p>
+                        <p className="font-mono font-semibold text-amber-800 tabular-nums">
                           {s.pendingSettlementAmount.toLocaleString("vi-VN")} ₫
                         </p>
                       </div>
@@ -225,11 +225,11 @@ export function AdminSellersClient({
                   )}
                 </div>
 
-                <div className="flex flex-wrap gap-1.5 border-t border-white/10 pt-2">
+                <div className="flex flex-wrap gap-1.5 border-t border-slate-200 pt-2">
                   {isOwnerAdmin && (
                     <Link
                       href={`/seller?sellerId=${encodeURIComponent(s.id)}`}
-                      className="inline-flex min-h-8 items-center gap-1 rounded-lg bg-[#7C3AED] px-2.5 py-1 font-semibold text-white"
+                      className="inline-flex min-h-8 items-center gap-1 rounded-lg bg-[#193CB8] px-2.5 py-1 font-semibold text-white"
                     >
                       <Store className="h-3 w-3" aria-hidden="true" />
                       <span>Kênh Seller</span>
@@ -238,7 +238,7 @@ export function AdminSellersClient({
                   {canProducts && (
                     <Link
                       href={`/admin/products?sellerId=${encodeURIComponent(s.id)}`}
-                      className="inline-flex min-h-8 items-center gap-1 rounded-lg border border-white/10 bg-[#121217] px-2.5 py-1 text-zinc-200"
+                      className="inline-flex min-h-8 items-center gap-1 rounded-lg border border-slate-200 bg-white px-2.5 py-1 text-slate-800"
                     >
                       <Package className="h-3 w-3 text-amber-400" aria-hidden="true" />
                       <span>SP ({s.totalProducts})</span>
@@ -247,7 +247,7 @@ export function AdminSellersClient({
                   {canOrders && (
                     <Link
                       href={`/admin/orders?sellerId=${encodeURIComponent(s.id)}`}
-                      className="inline-flex min-h-8 items-center gap-1 rounded-lg border border-white/10 bg-[#121217] px-2.5 py-1 text-zinc-200"
+                      className="inline-flex min-h-8 items-center gap-1 rounded-lg border border-slate-200 bg-white px-2.5 py-1 text-slate-800"
                     >
                       <ShoppingBag className="h-3 w-3 text-emerald-400" aria-hidden="true" />
                       <span>Đơn ({s.totalOrders})</span>
@@ -256,18 +256,18 @@ export function AdminSellersClient({
                   {canProducts && (
                     <Link
                       href={`/admin/coupons?sellerId=${encodeURIComponent(s.id)}`}
-                      className="inline-flex min-h-8 items-center gap-1 rounded-lg border border-white/10 bg-[#121217] px-2.5 py-1 text-zinc-200"
+                      className="inline-flex min-h-8 items-center gap-1 rounded-lg border border-slate-200 bg-white px-2.5 py-1 text-slate-800"
                     >
-                      <TicketPercent className="h-3 w-3 text-violet-300" aria-hidden="true" />
+                      <TicketPercent className="h-3 w-3 text-[#1447E6]" aria-hidden="true" />
                       <span>Mã GG ({s.couponCount})</span>
                     </Link>
                   )}
                   {canUsers && (
                     <Link
                       href={`/admin/users?q=${encodeURIComponent(s.handle)}`}
-                      className="inline-flex min-h-8 items-center gap-1 rounded-lg border border-white/10 bg-[#121217] px-2.5 py-1 text-zinc-200"
+                      className="inline-flex min-h-8 items-center gap-1 rounded-lg border border-slate-200 bg-white px-2.5 py-1 text-slate-800"
                     >
-                      <Users className="h-3 w-3 text-cyan-300" aria-hidden="true" />
+                      <Users className="h-3 w-3 text-sky-700" aria-hidden="true" />
                       <span>Tài khoản</span>
                     </Link>
                   )}
@@ -280,7 +280,7 @@ export function AdminSellersClient({
           <div className="hidden overflow-x-auto md:block">
             <table className="w-full border-collapse text-left text-xs">
               <thead>
-                <tr className="border-b border-white/10 uppercase text-zinc-400">
+                <tr className="border-b border-slate-200 uppercase text-slate-500">
                   <th scope="col" className="py-2.5 pr-4 font-medium">
                     Đối tác Seller
                   </th>
@@ -305,22 +305,22 @@ export function AdminSellersClient({
                   </th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-white/5">
+              <tbody className="divide-y divide-slate-200">
                 {filtered.map((s) => (
-                  <tr key={s.id} className="text-zinc-200">
+                  <tr key={s.id} className="text-slate-800">
                     <td className="py-3 pr-4 align-top">
                       <div className="flex items-center gap-2">
-                        <span className="font-mono font-semibold text-white">
+                        <span className="font-mono font-semibold text-slate-900">
                           @{s.handle}
                         </span>
                         {s.isBanned && (
-                          <span className="rounded-full border border-rose-500/35 bg-rose-500/15 px-1.5 py-0.5 text-[10px] text-rose-200">
+                          <span className="rounded-full border border-rose-200 bg-rose-500/15 px-1.5 py-0.5 text-[10px] text-rose-700">
                             Đã khóa
                           </span>
                         )}
                       </div>
                       {s.fullName && (
-                        <p className="mt-0.5 text-[11px] text-zinc-400">{s.fullName}</p>
+                        <p className="mt-0.5 text-[11px] text-slate-500">{s.fullName}</p>
                       )}
                       <p className="mt-0.5 text-[10px] text-zinc-500">
                         {s.couponCount} mã giảm giá
@@ -328,27 +328,27 @@ export function AdminSellersClient({
                     </td>
 
                     <td className="py-3 pr-4 align-top font-mono tabular-nums">
-                      <p className="text-white">
+                      <p className="text-slate-900">
                         {s.approvedProducts}/{s.totalProducts} đã duyệt
                       </p>
                       {s.pendingApprovalProducts > 0 && (
-                        <p className="mt-0.5 text-[11px] text-amber-300">
+                        <p className="mt-0.5 text-[11px] text-amber-800">
                           {s.pendingApprovalProducts} chờ Admin duyệt
                         </p>
                       )}
                       {s.rejectedProducts > 0 && (
-                        <p className="mt-0.5 text-[11px] text-rose-300">
+                        <p className="mt-0.5 text-[11px] text-rose-700">
                           {s.rejectedProducts} bị từ chối
                         </p>
                       )}
                     </td>
 
                     <td className="py-3 pr-4 align-top font-mono tabular-nums">
-                      <p className="text-white">
+                      <p className="text-slate-900">
                         {s.completedOrders}/{s.totalOrders} hoàn tất
                       </p>
                       {s.pendingManualOrders > 0 && (
-                        <p className="mt-0.5 text-[11px] text-cyan-300">
+                        <p className="mt-0.5 text-[11px] text-sky-700">
                           {s.pendingManualOrders} đơn thủ công chờ giao
                         </p>
                       )}
@@ -357,20 +357,20 @@ export function AdminSellersClient({
                     {isOwnerAdmin && (
                       <>
                         <td className="py-3 pr-4 align-top font-mono tabular-nums">
-                          <p className="font-semibold text-[#c084fc]">
+                          <p className="font-semibold text-[#1447E6]">
                             {s.totalRevenue.toLocaleString("vi-VN")} ₫
                           </p>
-                          <p className="mt-0.5 text-[11px] text-emerald-300">
+                          <p className="mt-0.5 text-[11px] text-emerald-700">
                             Đã cộng: {s.settledPayoutAmount.toLocaleString("vi-VN")} ₫
                           </p>
                           {s.pendingSettlementAmount > 0 && (
-                            <p className="mt-0.5 text-[11px] text-amber-300">
+                            <p className="mt-0.5 text-[11px] text-amber-800">
                               Chờ cộng: {s.pendingSettlementAmount.toLocaleString("vi-VN")} ₫
                             </p>
                           )}
                         </td>
 
-                        <td className="py-3 pr-4 align-top font-mono font-semibold text-white tabular-nums">
+                        <td className="py-3 pr-4 align-top font-mono font-semibold text-slate-900 tabular-nums">
                           {s.walletBalance.toLocaleString("vi-VN")} ₫
                         </td>
                       </>
@@ -381,7 +381,7 @@ export function AdminSellersClient({
                         {isOwnerAdmin && (
                           <Link
                             href={`/seller?sellerId=${encodeURIComponent(s.id)}`}
-                            className="inline-flex items-center gap-1 rounded-lg bg-[#7C3AED] px-2.5 py-1.5 font-semibold text-white hover:brightness-110"
+                            className="inline-flex items-center gap-1 rounded-lg bg-[#193CB8] px-2.5 py-1.5 font-semibold text-white hover:brightness-110"
                           >
                             <Store className="h-3.5 w-3.5" aria-hidden="true" />
                             <span>Kênh Seller</span>
@@ -391,7 +391,7 @@ export function AdminSellersClient({
                         {canProducts && (
                           <Link
                             href={`/admin/products?sellerId=${encodeURIComponent(s.id)}`}
-                            className="inline-flex items-center gap-1 rounded-lg border border-white/10 bg-[#09090B] px-2.5 py-1.5 text-zinc-200 hover:border-white/25"
+                            className="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-1.5 text-slate-800 hover:border-slate-200"
                           >
                             <Package className="h-3.5 w-3.5 text-amber-400" aria-hidden="true" />
                             <span>SP</span>
@@ -400,7 +400,7 @@ export function AdminSellersClient({
                         {canOrders && (
                           <Link
                             href={`/admin/orders?sellerId=${encodeURIComponent(s.id)}`}
-                            className="inline-flex items-center gap-1 rounded-lg border border-white/10 bg-[#09090B] px-2.5 py-1.5 text-zinc-200 hover:border-white/25"
+                            className="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-1.5 text-slate-800 hover:border-slate-200"
                           >
                             <ShoppingBag className="h-3.5 w-3.5 text-emerald-400" aria-hidden="true" />
                             <span>Đơn</span>
@@ -409,18 +409,18 @@ export function AdminSellersClient({
                         {canProducts && (
                           <Link
                             href={`/admin/coupons?sellerId=${encodeURIComponent(s.id)}`}
-                            className="inline-flex items-center gap-1 rounded-lg border border-white/10 bg-[#09090B] px-2.5 py-1.5 text-zinc-200 hover:border-white/25"
+                            className="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-1.5 text-slate-800 hover:border-slate-200"
                           >
-                            <TicketPercent className="h-3.5 w-3.5 text-violet-300" aria-hidden="true" />
+                            <TicketPercent className="h-3.5 w-3.5 text-[#1447E6]" aria-hidden="true" />
                             <span>Mã GG</span>
                           </Link>
                         )}
                         {canUsers && (
                           <Link
                             href={`/admin/users?q=${encodeURIComponent(s.handle)}`}
-                            className="inline-flex items-center gap-1 rounded-lg border border-white/10 bg-[#09090B] px-2.5 py-1.5 text-zinc-200 hover:border-white/25"
+                            className="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-1.5 text-slate-800 hover:border-slate-200"
                           >
-                            <Users className="h-3.5 w-3.5 text-cyan-300" aria-hidden="true" />
+                            <Users className="h-3.5 w-3.5 text-sky-700" aria-hidden="true" />
                             <span>Tài khoản</span>
                           </Link>
                         )}

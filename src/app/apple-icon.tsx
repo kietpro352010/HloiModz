@@ -17,9 +17,9 @@ export default function AppleIcon() {
           display: "flex",
           alignItems: "center",
           justifyContent: "center",
-          backgroundColor: "#09090B",
+          backgroundColor: "#EAEFF5",
           backgroundImage:
-            "radial-gradient(circle at 28% 22%, rgba(139, 92, 246, 0.45), transparent 62%), radial-gradient(circle at 78% 82%, rgba(16, 185, 129, 0.2), transparent 55%)",
+            "radial-gradient(circle at 28% 22%, rgba(20, 71, 230, 0.18), transparent 62%), radial-gradient(circle at 78% 82%, rgba(2, 132, 199, 0.16), transparent 55%)",
           borderRadius: "40px",
         }}
       >
@@ -31,8 +31,8 @@ export default function AppleIcon() {
             alignItems: "center",
             justifyContent: "center",
             borderRadius: "32px",
-            backgroundColor: "#121217",
-            border: "2px solid rgba(139, 92, 246, 0.55)",
+            backgroundColor: "#FFFFFF",
+            border: "2px solid rgba(20, 71, 230, 0.35)",
           }}
         >
           <svg
@@ -44,14 +44,14 @@ export default function AppleIcon() {
           >
             <path
               d="M12 2.5L4.5 5.8V11.4C4.5 16.35 7.7 20.92 12 22.2C16.3 20.92 19.5 16.35 19.5 11.4V5.8L12 2.5Z"
-              fill="rgba(139, 92, 246, 0.28)"
-              stroke="#A78BFA"
+              fill="rgba(20, 71, 230, 0.14)"
+              stroke="#1447E6"
               strokeWidth="1.8"
               strokeLinejoin="round"
             />
             <path
               d="M9 12.2L11.1 14.3L15.4 10"
-              stroke="#FAFAFA"
+              stroke="#1447E6"
               strokeWidth="2.2"
               strokeLinecap="round"
               strokeLinejoin="round"

@@ -46,7 +46,7 @@ export function SaveProductButton({
         className={`inline-flex min-h-11 shrink-0 whitespace-nowrap items-center gap-1.5 rounded-lg border px-3 text-xs font-medium transition active:scale-[0.97] sm:min-h-9 ${
           isSaved
             ? "border-rose-500/45 bg-rose-500/15 text-rose-200 hover:bg-rose-500/25"
-            : "border-white/10 bg-[var(--bg-secondary)] text-slate-200 hover:border-white/25 hover:text-white"
+            : "border-slate-200 bg-[var(--bg-secondary)] text-slate-800 hover:border-slate-200 hover:text-slate-900"
         }`}
       >
         <Heart
@@ -70,7 +70,7 @@ export function SaveProductButton({
       className={`inline-flex h-11 w-11 items-center justify-center rounded-lg border backdrop-blur-sm transition active:scale-[0.97] sm:h-9 sm:w-9 ${
         isSaved
           ? "border-rose-400/50 bg-rose-500/20 text-rose-300 hover:bg-rose-500/30"
-          : "border-white/15 bg-[var(--bg-primary)]/85 text-zinc-300 hover:border-white/30 hover:text-white"
+          : "border-slate-200 bg-[var(--bg-primary)]/85 text-slate-600 hover:border-slate-200 hover:text-slate-900"
       }`}
     >
       <Heart
@@ -116,7 +116,7 @@ export function CopyProductLinkButton({
       type="button"
       onClick={handleCopy}
       aria-label={`Sao chép liên kết chia sẻ ${productName}`}
-      className="inline-flex min-h-11 shrink-0 whitespace-nowrap items-center gap-1.5 rounded-lg border border-white/10 bg-[var(--bg-secondary)] px-3 text-xs font-medium text-slate-200 transition hover:border-white/25 hover:text-white active:scale-[0.97] sm:min-h-9"
+      className="inline-flex min-h-11 shrink-0 whitespace-nowrap items-center gap-1.5 rounded-lg border border-slate-200 bg-[var(--bg-secondary)] px-3 text-xs font-medium text-slate-800 transition hover:border-slate-200 hover:text-slate-900 active:scale-[0.97] sm:min-h-9"
     >
       <TactileCopyIcon
         copied={copied}
@@ -125,7 +125,7 @@ export function CopyProductLinkButton({
           <Check className="h-3.5 w-3.5 text-emerald-400" aria-hidden="true" />
         }
       />
-      <span className={copied ? "text-emerald-300" : undefined}>
+      <span className={copied ? "text-emerald-700" : undefined}>
         {copied ? "Đã chép link" : "Chia sẻ"}
       </span>
     </button>

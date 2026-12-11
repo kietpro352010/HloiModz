@@ -161,13 +161,13 @@ async function DepositContent({
           <h1 className="text-2xl font-bold text-[var(--text-primary)]">
             Ví &amp; Nạp tiền
           </h1>
-          <p className="mt-1 text-sm text-zinc-400">
-            Nạp tiền mệnh giá chẵn 10k qua VietQR kèm mã đối soát HLM + 9 chữ số khóa trực tiếp trên hệ thống, rút số dư tiền nạp và tra cứu sổ cái minh bạch.
+          <p className="mt-1 text-sm text-slate-500">
+            Nạp tiền nhanh qua VietQR (bội số 10.000 ₫), rút số dư và xem lịch sử giao dịch.
           </p>
         </div>
         <a
           href="#lich-su-vi"
-          className="inline-flex min-h-10 items-center rounded-xl border border-white/10 bg-[var(--bg-secondary)] px-3.5 py-2 text-xs font-medium text-slate-200 transition hover:border-[var(--accent-primary)]/40 hover:text-white"
+          className="inline-flex min-h-10 items-center rounded-xl border border-slate-200 bg-[var(--bg-secondary)] px-3.5 py-2 text-xs font-medium text-slate-800 transition hover:border-[var(--accent-primary)]/40 hover:text-slate-900"
         >
           Lịch sử số dư ↓
         </a>

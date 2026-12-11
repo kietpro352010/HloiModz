@@ -127,7 +127,7 @@ export function ProductGallery({
                     aria-label={`${productName} — video xem trước`}
                     className="h-full w-full object-contain"
                   />
-                  <span className="pointer-events-none absolute top-3 left-3 z-10 inline-flex items-center gap-1 rounded-full border border-white/15 bg-zinc-950/80 px-2.5 py-0.5 text-[11px] font-semibold text-[var(--accent-text)] backdrop-blur-md">
+                  <span className="pointer-events-none absolute top-3 left-3 z-10 inline-flex items-center gap-1 rounded-full border border-slate-200 bg-slate-50 px-2.5 py-0.5 text-[11px] font-semibold text-[var(--accent-text)] backdrop-blur-md">
                     <Video className="h-3 w-3 text-[var(--accent-primary)]" aria-hidden="true" />
                     <span>Video xem trước</span>
                   </span>
@@ -193,7 +193,7 @@ export function ProductGallery({
                   : "Mở chế độ xem ảnh lớn"
               }
               title="Phóng to"
-              className="absolute top-3 right-3 z-10 inline-flex h-10 w-10 items-center justify-center rounded-lg border border-white/15 bg-zinc-950/75 text-zinc-200 backdrop-blur-md transition hover:border-[var(--accent-primary)]/60 hover:text-white sm:h-8 sm:w-8"
+              className="absolute top-3 right-3 z-10 inline-flex h-10 w-10 items-center justify-center rounded-lg border border-slate-200 bg-slate-50 text-slate-800 backdrop-blur-md transition hover:border-[var(--accent-primary)]/60 hover:text-slate-900 sm:h-8 sm:w-8"
             >
               <ZoomIn className="h-4 w-4" aria-hidden="true" />
             </button>
@@ -204,7 +204,7 @@ export function ProductGallery({
                   type="button"
                   onClick={goPrev}
                   aria-label={hasVideo ? "Media trước" : "Ảnh trước"}
-                  className="absolute top-1/2 left-3 z-10 inline-flex h-10 w-10 -translate-y-1/2 items-center justify-center rounded-full border border-white/15 bg-zinc-950/75 text-zinc-100 opacity-90 backdrop-blur-md transition hover:border-[var(--accent-primary)]/60 hover:bg-zinc-900 sm:h-9 sm:w-9 sm:opacity-0 sm:group-hover:opacity-100 sm:focus-visible:opacity-100"
+                  className="absolute top-1/2 left-3 z-10 inline-flex h-10 w-10 -translate-y-1/2 items-center justify-center rounded-full border border-slate-200 bg-slate-50 text-slate-900 opacity-90 backdrop-blur-md transition hover:border-[var(--accent-primary)]/60 hover:bg-white sm:h-9 sm:w-9 sm:opacity-0 sm:group-hover:opacity-100 sm:focus-visible:opacity-100"
                 >
                   <ChevronLeft className="h-4 w-4" aria-hidden="true" />
                 </button>
@@ -212,11 +212,11 @@ export function ProductGallery({
                   type="button"
                   onClick={goNext}
                   aria-label={hasVideo ? "Media tiếp theo" : "Ảnh tiếp theo"}
-                  className="absolute top-1/2 right-3 z-10 inline-flex h-10 w-10 -translate-y-1/2 items-center justify-center rounded-full border border-white/15 bg-zinc-950/75 text-zinc-100 opacity-90 backdrop-blur-md transition hover:border-[var(--accent-primary)]/60 hover:bg-zinc-900 sm:h-9 sm:w-9 sm:opacity-0 sm:group-hover:opacity-100 sm:focus-visible:opacity-100"
+                  className="absolute top-1/2 right-3 z-10 inline-flex h-10 w-10 -translate-y-1/2 items-center justify-center rounded-full border border-slate-200 bg-slate-50 text-slate-900 opacity-90 backdrop-blur-md transition hover:border-[var(--accent-primary)]/60 hover:bg-white sm:h-9 sm:w-9 sm:opacity-0 sm:group-hover:opacity-100 sm:focus-visible:opacity-100"
                 >
                   <ChevronRight className="h-4 w-4" aria-hidden="true" />
                 </button>
-                <span className="pointer-events-none absolute bottom-3 left-3 z-10 rounded-full border border-white/15 bg-zinc-950/80 px-2.5 py-0.5 font-mono text-[11px] font-medium text-zinc-200 backdrop-blur-md tabular-nums">
+                <span className="pointer-events-none absolute bottom-3 left-3 z-10 rounded-full border border-slate-200 bg-slate-50 px-2.5 py-0.5 font-mono text-[11px] font-medium text-slate-800 backdrop-blur-md tabular-nums">
                   {safeIndex + 1} / {totalItems}
                 </span>
               </>
@@ -228,7 +228,7 @@ export function ProductGallery({
               className="h-14 w-14 text-[var(--accent-primary)]/80"
               aria-hidden="true"
             />
-            <span className="text-xs text-zinc-400">
+            <span className="text-xs text-slate-500">
               Chưa có ảnh hoặc video xem trước
             </span>
           </div>
@@ -238,7 +238,7 @@ export function ProductGallery({
       {totalItems > 1 && (
         <div className="space-y-2.5">
           <div className="flex items-center justify-between gap-2">
-            <p className="font-mono text-[11px] text-zinc-400 tabular-nums">
+            <p className="font-mono text-[11px] text-slate-500 tabular-nums">
               {hasVideo ? "Media" : "Ảnh"} {safeIndex + 1} / {totalItems}
             </p>
             <button
@@ -271,7 +271,7 @@ export function ProductGallery({
                   className={`vault-surface relative aspect-[16/10] overflow-hidden rounded-xl border bg-[var(--bg-secondary)] transition-all ${
                     isActive
                       ? "border-[var(--accent-primary)] shadow-[0_0_16px_-6px_var(--accent-primary)]"
-                      : "border-white/10 opacity-75 hover:border-white/30 hover:opacity-100"
+                      : "border-slate-200 opacity-75 hover:border-slate-200 hover:opacity-100"
                   }`}
                 >
                   {isActive && (
@@ -281,7 +281,7 @@ export function ProductGallery({
                     />
                   )}
                   {item.kind === "video" ? (
-                    <span className="flex h-full w-full flex-col items-center justify-center gap-1 bg-zinc-900/95 text-[var(--accent-text)]">
+                    <span className="flex h-full w-full flex-col items-center justify-center gap-1 bg-white/95 text-[var(--accent-text)]">
                       <Play className="h-4 w-4 fill-current text-[var(--accent-primary)]" aria-hidden="true" />
                       <span className="font-mono text-[10px] font-semibold uppercase">Video</span>
                     </span>
@@ -311,16 +311,16 @@ export function ProductGallery({
             closeLightbox();
           }
         }}
-        className="vault-card m-auto w-[min(96vw,1080px)] max-w-none overflow-hidden rounded-2xl border border-white/15 bg-zinc-950 p-0 text-zinc-100 shadow-2xl backdrop:bg-black/85 backdrop:backdrop-blur-sm"
+        className="vault-card m-auto w-[min(96vw,1080px)] max-w-none overflow-hidden rounded-2xl border border-slate-200 bg-slate-50 p-0 text-slate-900 shadow-2xl backdrop:bg-black/85 backdrop:backdrop-blur-sm"
       >
         {lightboxOpen && activeItem && (
           <div className="flex flex-col">
-            <div className="flex items-center justify-between gap-3 border-b border-white/10 px-4 py-3 sm:px-5">
+            <div className="flex items-center justify-between gap-3 border-b border-slate-200 px-4 py-3 sm:px-5">
               <div className="min-w-0">
-                <p className="truncate text-sm font-semibold text-white">
+                <p className="truncate text-sm font-semibold text-slate-900">
                   {productName}
                 </p>
-                <p className="font-mono text-[11px] text-zinc-400 tabular-nums">
+                <p className="font-mono text-[11px] text-slate-500 tabular-nums">
                   Media {safeIndex + 1} / {totalItems} · Dùng phím mũi tên hoặc Esc để đóng
                 </p>
               </div>
@@ -328,7 +328,7 @@ export function ProductGallery({
                 type="button"
                 onClick={closeLightbox}
                 aria-label="Đóng trình xem media"
-                className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border border-white/10 bg-white/5 text-zinc-300 transition hover:border-white/25 hover:text-white sm:h-9 sm:w-9"
+                className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border border-slate-200 bg-slate-100/80 text-slate-600 transition hover:border-slate-200 hover:text-slate-900 sm:h-9 sm:w-9"
               >
                 <X className="h-4 w-4" aria-hidden="true" />
               </button>
@@ -360,7 +360,7 @@ export function ProductGallery({
                     type="button"
                     onClick={goPrev}
                     aria-label="Media trước trong trình phóng to"
-                    className="absolute top-1/2 left-4 inline-flex h-10 w-10 -translate-y-1/2 items-center justify-center rounded-full border border-white/20 bg-zinc-950/80 text-white backdrop-blur transition hover:border-[var(--accent-primary)] hover:bg-zinc-900"
+                    className="absolute top-1/2 left-4 inline-flex h-10 w-10 -translate-y-1/2 items-center justify-center rounded-full border border-slate-200 bg-slate-50 text-slate-900 backdrop-blur transition hover:border-[var(--accent-primary)] hover:bg-white"
                   >
                     <ChevronLeft className="h-5 w-5" aria-hidden="true" />
                   </button>
@@ -368,7 +368,7 @@ export function ProductGallery({
                     type="button"
                     onClick={goNext}
                     aria-label="Media tiếp theo trong trình phóng to"
-                    className="absolute top-1/2 right-4 inline-flex h-10 w-10 -translate-y-1/2 items-center justify-center rounded-full border border-white/20 bg-zinc-950/80 text-white backdrop-blur transition hover:border-[var(--accent-primary)] hover:bg-zinc-900"
+                    className="absolute top-1/2 right-4 inline-flex h-10 w-10 -translate-y-1/2 items-center justify-center rounded-full border border-slate-200 bg-slate-50 text-slate-900 backdrop-blur transition hover:border-[var(--accent-primary)] hover:bg-white"
                   >
                     <ChevronRight className="h-5 w-5" aria-hidden="true" />
                   </button>
@@ -377,7 +377,7 @@ export function ProductGallery({
             </div>
 
             {totalItems > 1 && (
-              <div className="flex items-center gap-2 overflow-x-auto border-t border-white/10 bg-[var(--bg-secondary)] px-4 py-3">
+              <div className="flex items-center gap-2 overflow-x-auto border-t border-slate-200 bg-[var(--bg-secondary)] px-4 py-3">
                 {mediaItems.map((item, index) => {
                   const isActive = index === safeIndex;
                   return (
@@ -389,11 +389,11 @@ export function ProductGallery({
                       className={`relative h-12 w-20 shrink-0 overflow-hidden rounded-lg border transition ${
                         isActive
                           ? "border-[var(--accent-primary)] ring-2 ring-[var(--accent-primary)]/40"
-                          : "border-white/10 opacity-65 hover:opacity-100"
+                          : "border-slate-200 opacity-65 hover:opacity-100"
                       }`}
                     >
                       {item.kind === "video" ? (
-                        <span className="flex h-full w-full items-center justify-center gap-1 bg-zinc-900 text-[var(--accent-text)]">
+                        <span className="flex h-full w-full items-center justify-center gap-1 bg-white text-[var(--accent-text)]">
                           <Play className="h-3.5 w-3.5 fill-current text-[var(--accent-primary)]" aria-hidden="true" />
                           <span className="font-mono text-[10px]">Video</span>
                         </span>

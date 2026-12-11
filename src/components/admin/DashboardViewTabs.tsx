@@ -67,17 +67,17 @@ export function DashboardViewTabs({
       <div
         role="tablist"
         aria-label={ariaLabel}
-        className="flex flex-wrap items-center gap-2 border-b border-white/[0.08] pb-3"
+        className="flex flex-wrap items-center gap-2 border-b border-slate-200 pb-3"
       >
         {tabs.map((tab) => {
           const isActive = tab.id === effectiveId;
           const badge = tab.badge ?? 0;
           const badgeClass =
             tab.badgeTone === "rose"
-              ? "border-rose-500/40 bg-rose-500/20 text-rose-200"
+              ? "border-rose-200 bg-rose-500/20 text-rose-700"
               : tab.badgeTone === "amber"
-                ? "border-amber-500/40 bg-amber-500/20 text-amber-200"
-                : "border-white/20 bg-white/10 text-zinc-200";
+                ? "border-amber-200 bg-amber-500/20 text-amber-800"
+                : "border-slate-200 bg-slate-100/80 text-slate-800";
 
           return (
             <button
@@ -91,8 +91,8 @@ export function DashboardViewTabs({
               className={cn(
                 "inline-flex min-h-10 items-center gap-2 rounded-xl border px-4 py-2 text-xs font-semibold transition-colors",
                 isActive
-                  ? "border-[#8B5CF6]/60 bg-[#8B5CF6]/20 text-white"
-                  : "border-white/[0.08] bg-[#121217] text-zinc-300 hover:border-white/20 hover:text-white"
+                  ? "border-[#1447E6]/60 bg-[#1447E6]/20 text-slate-900"
+                  : "border-slate-200 bg-white text-slate-600 hover:border-slate-200 hover:text-slate-900"
               )}
             >
               <span>{tab.label}</span>

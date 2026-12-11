@@ -167,18 +167,18 @@ export function CommandPalette({
   return (
     <dialog
       aria-labelledby={titleId}
-      className="m-auto w-[calc(100vw-2rem)] max-w-xl rounded-2xl border border-white/15 bg-[var(--bg-secondary)] p-0 text-[var(--text-primary)]"
+      className="m-auto w-[calc(100vw-2rem)] max-w-xl rounded-2xl border border-slate-200 bg-[var(--bg-secondary)] p-0 text-[var(--text-primary)]"
     >
       <div className="flex flex-col">
-        <div className="border-b border-white/10 px-4 py-3">
+        <div className="border-b border-slate-200 px-4 py-3">
           <h2
             id={titleId}
-            className="text-xs font-semibold uppercase tracking-wider text-slate-400"
+            className="text-xs font-semibold uppercase tracking-wider text-slate-500"
           >
             Tìm kiếm nhanh · {storeName}
           </h2>
         </div>
-        <div className="border-b border-white/10 p-3">
+        <div className="border-b border-slate-200 p-3">
           <label htmlFor={inputId} className="visually-hidden">
             Nhập từ khóa tìm sản phẩm hoặc lối tắt
           </label>
@@ -192,7 +192,7 @@ export function CommandPalette({
             readOnly
             defaultValue=""
             placeholder="Tìm sản phẩm, nhập mã đơn #HLOI-... hoặc chọn lối tắt..."
-            className="w-full rounded-xl border border-white/10 bg-[var(--bg-primary)] px-3 py-2 text-sm text-[var(--text-primary)]"
+            className="w-full rounded-xl border border-slate-200 bg-[var(--bg-primary)] px-3 py-2 text-sm text-[var(--text-primary)]"
           />
         </div>
         <div

@@ -102,19 +102,19 @@ const ORDER_STATUS_META: Record<
 > = {
   pending_approval: {
     label: "Chờ giao tay",
-    badgeClass: "border-amber-500/35 bg-amber-500/15 text-amber-200",
+    badgeClass: "border-amber-200 bg-amber-500/15 text-amber-800",
   },
   in_progress: {
     label: "Đang xử lý",
-    badgeClass: "border-cyan-500/35 bg-cyan-500/15 text-cyan-200",
+    badgeClass: "border-sky-200 bg-cyan-500/15 text-sky-700",
   },
   completed: {
     label: "Hoàn tất",
-    badgeClass: "border-emerald-500/30 bg-emerald-500/10 text-emerald-300",
+    badgeClass: "border-emerald-200 bg-emerald-500/10 text-emerald-700",
   },
   refunded: {
     label: "Đã hoàn tiền",
-    badgeClass: "border-purple-500/30 bg-purple-500/10 text-purple-300",
+    badgeClass: "border-blue-200 bg-blue-50 text-[#1447E6]",
   },
 };
 
@@ -629,13 +629,13 @@ export function OrdersAdminClient({
     <div className="space-y-4">
       {!embedded && (
         <div>
-          <h1 className="text-2xl font-bold text-[#FAFAFA]">
+          <h1 className="text-2xl font-bold text-slate-900">
             {isSeller ? "Đơn hàng Sản phẩm Seller" : "Lịch sử Đơn hàng"}
           </h1>
-          <p className="text-xs text-slate-400">
+          <p className="text-xs text-slate-500">
             {isSeller
               ? "Xử lý đơn thủ công, đổi bảo hành key cho sản phẩm của bạn và theo dõi trạng thái Admin xác nhận cộng tiền."
-              : "Đơn tự động tự trừ tiền & giao key ngay; Admin nhận xử lý khóa SLA, giao đơn cần tay hoặc đổi bảo hành / hoàn ví."}
+              : "Đơn tự động giao ngay khi mua; Admin tiếp nhận đơn thủ công, đổi bảo hành hoặc hoàn ví."}
           </p>
         </div>
       )}
@@ -651,7 +651,7 @@ export function OrdersAdminClient({
           {[
             { value: "", label: "Tất cả" },
             { value: "actionable", label: "Hàng thủ công chờ giao" },
-            { value: "pending_approval", label: "Chờ nhận SLA" },
+            { value: "pending_approval", label: "Chờ tiếp nhận" },
             { value: "in_progress", label: "Đang xử lý" },
             { value: "completed", label: "Hoàn tất" },
             { value: "refunded", label: "Đã hoàn tiền" },
@@ -665,8 +665,8 @@ export function OrdersAdminClient({
                 onClick={() => pushFilters({ status: pill.value })}
                 className={`rounded-lg border px-3 py-1.5 font-medium transition ${
                   active
-                    ? "border-[#8B5CF6] bg-[#8B5CF6]/20 text-white"
-                    : "border-white/10 bg-[#09090B] text-slate-300 hover:border-white/25"
+                    ? "border-[#1447E6] bg-blue-50 text-[#1447E6]"
+                    : "border-slate-200 bg-slate-50 text-slate-600 hover:border-slate-200"
                 }`}
               >
                 {pill.label}
@@ -683,7 +683,7 @@ export function OrdersAdminClient({
           className="flex w-full flex-wrap items-center gap-2 text-xs sm:w-auto"
         >
           <div className="relative min-w-0 flex-1 sm:w-56 sm:flex-none">
-            <Search className="pointer-events-none absolute top-1/2 left-2.5 h-3.5 w-3.5 -translate-y-1/2 text-zinc-400" />
+            <Search className="pointer-events-none absolute top-1/2 left-2.5 h-3.5 w-3.5 -translate-y-1/2 text-slate-500" />
             <input
               type="text"
               autoCorrect="off"
@@ -692,13 +692,13 @@ export function OrdersAdminClient({
               value={searchInput}
               onChange={(e) => setSearchInput(e.target.value)}
               placeholder="Mã đơn HLOI-, CART-, @username..."
-              className="w-full rounded-lg border border-white/10 bg-[#09090B] py-1.5 pr-3 pl-8 text-[#FAFAFA] placeholder:text-zinc-500"
+              className="w-full rounded-lg border border-slate-200 bg-slate-50 py-1.5 pr-3 pl-8 text-slate-900 placeholder:text-slate-500"
             />
           </div>
           <button
             type="submit"
             disabled={isPending}
-            className="shrink-0 rounded-lg border border-white/10 bg-[#09090B] px-3 py-1.5 font-medium text-zinc-200 hover:border-white/25"
+            className="shrink-0 rounded-lg border border-slate-200 bg-slate-50 px-3 py-1.5 font-medium text-slate-800 hover:border-slate-200"
           >
             Lọc
           </button>
@@ -708,7 +708,7 @@ export function OrdersAdminClient({
               disabled={isPending || totalItems === 0}
               onClick={handleExportServerOrdersCsv}
               title="Xuất toàn bộ đơn hàng khớp bộ lọc hiện tại (tối đa 2.000 dòng)"
-              className="inline-flex items-center gap-1 rounded-lg border border-white/10 bg-[#09090B] px-2.5 py-1.5 text-slate-300 hover:border-white/25 disabled:opacity-40"
+              className="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-1.5 text-slate-600 hover:border-slate-200 disabled:opacity-40"
             >
               <Download className="h-3.5 w-3.5 text-emerald-400" />
               <span>Xuất CSV ({totalItems > 2000 ? "2.000" : totalItems})</span>
@@ -719,7 +719,7 @@ export function OrdersAdminClient({
 
       {/* Orders List */}
       {orders.length === 0 ? (
-        <div className="rounded-xl border border-white/10 bg-[#09090B] py-10 text-center text-xs text-slate-400">
+        <div className="rounded-xl border border-slate-200 bg-slate-50 py-10 text-center text-xs text-slate-500">
           Không có đơn hàng nào khớp bộ lọc.
         </div>
       ) : (
@@ -751,7 +751,7 @@ export function OrdersAdminClient({
               return (
                 <div
                   key={`mob-order-${order.id}`}
-                  className="space-y-2.5 rounded-xl border border-white/10 bg-[#09090B] p-3.5 text-xs text-slate-200"
+                  className="space-y-2.5 rounded-xl border border-slate-200 bg-slate-50 p-3.5 text-xs text-slate-800"
                 >
                   <div className="flex flex-wrap items-start justify-between gap-2">
                     <div className="min-w-0">
@@ -760,16 +760,16 @@ export function OrdersAdminClient({
                         onClick={() =>
                           handleCopy(`code-${order.id}`, order.order_code)
                         }
-                        className="inline-flex items-center gap-1 font-mono font-semibold text-[#FAFAFA] hover:text-[#c084fc]"
+                        className="inline-flex items-center gap-1 font-mono font-semibold text-slate-900 hover:text-[#1447E6]"
                       >
                         <span className="break-all">{order.order_code}</span>
                         {copiedToken === `code-${order.id}` ? (
                           <Check className="h-3 w-3 shrink-0 text-emerald-400" />
                         ) : (
-                          <Copy className="h-3 w-3 shrink-0 text-zinc-400" />
+                          <Copy className="h-3 w-3 shrink-0 text-slate-500" />
                         )}
                       </button>
-                      <p className="mt-0.5 font-mono text-[11px] text-slate-300">
+                      <p className="mt-0.5 font-mono text-[11px] text-slate-600">
                         {order.buyerEmail} · {formatShortVnTime(order.created_at)}
                       </p>
                       {order.batch_code && (
@@ -778,7 +778,7 @@ export function OrdersAdminClient({
                           onClick={() =>
                             pushFilters({ q: order.batch_code ?? "" })
                           }
-                          className="mt-1 inline-flex items-center rounded border border-cyan-500/30 bg-cyan-500/10 px-1.5 py-0.5 font-mono text-[10px] text-cyan-200 hover:border-cyan-400/50"
+                          className="mt-1 inline-flex items-center rounded border border-sky-200 bg-cyan-500/10 px-1.5 py-0.5 font-mono text-[10px] text-sky-700 hover:border-sky-200"
                         >
                           Lô: {order.batch_code}
                         </button>
@@ -791,12 +791,12 @@ export function OrdersAdminClient({
                     </span>
                   </div>
 
-                  <div className="flex flex-wrap items-center justify-between gap-2 border-t border-white/5 pt-2">
+                  <div className="flex flex-wrap items-center justify-between gap-2 border-t border-slate-200 pt-2">
                     <div className="min-w-0 flex-1">
-                      <span className="font-medium text-white">
+                      <span className="font-medium text-slate-900">
                         {order.productName}
                       </span>{" "}
-                      <span className="font-mono text-slate-400">
+                      <span className="font-mono text-slate-500">
                         ×{order.quantity}
                       </span>{" "}
                       <span
@@ -814,10 +814,10 @@ export function OrdersAdminClient({
                         <span>{isAuto ? "Tự động" : "Thủ công"}</span>
                       </span>
                     </div>
-                    <div className="shrink-0 text-right font-mono font-semibold text-[#c084fc] tabular-nums">
+                    <div className="shrink-0 text-right font-mono font-semibold text-[#1447E6] tabular-nums">
                       <div>{order.total_amount.toLocaleString("vi-VN")} ₫</div>
                       {(order.bonus_paid ?? 0) > 0 && (
-                        <div className="text-[10px] font-normal text-amber-300">
+                        <div className="text-[10px] font-normal text-amber-800">
                           Thưởng:{" "}
                           {(order.bonus_paid ?? 0).toLocaleString("vi-VN")} ₫
                         </div>
@@ -828,12 +828,12 @@ export function OrdersAdminClient({
                   {hasSellerOwner && (
                     <div className="flex flex-wrap items-center gap-1.5 text-[11px]">
                       {sellerHandle && (
-                        <span className="inline-flex items-center rounded-md border border-indigo-500/30 bg-indigo-500/10 px-2 py-0.5 font-mono text-indigo-200">
+                        <span className="inline-flex items-center rounded-md border border-blue-200 bg-blue-50 px-2 py-0.5 font-mono text-[#1447E6]">
                           Seller: @{sellerHandle}
                         </span>
                       )}
                       {order.sellerSettlement?.status === "settled" ? (
-                        <span className="inline-flex items-center gap-1 rounded-md border border-emerald-500/30 bg-emerald-500/10 px-2 py-0.5 font-medium text-emerald-300">
+                        <span className="inline-flex items-center gap-1 rounded-md border border-emerald-200 bg-emerald-500/10 px-2 py-0.5 font-medium text-emerald-700">
                           <BadgeCheck className="h-3 w-3" />
                           <span>
                             {isSeller ? "Admin đã cộng" : "Đã cộng Seller"} +
@@ -841,7 +841,7 @@ export function OrdersAdminClient({
                           </span>
                         </span>
                       ) : order.status === "completed" ? (
-                        <span className="inline-flex items-center gap-1 rounded-md border border-amber-500/35 bg-amber-500/10 px-2 py-0.5 font-medium text-amber-200">
+                        <span className="inline-flex items-center gap-1 rounded-md border border-amber-200 bg-amber-500/10 px-2 py-0.5 font-medium text-amber-800">
                           <Coins className="h-3 w-3" />
                           <span>
                             {isSeller
@@ -862,14 +862,14 @@ export function OrdersAdminClient({
                         return (
                           <span
                             key={k}
-                            className="inline-flex max-w-full items-center gap-1 rounded border border-white/10 bg-[#121217] px-1.5 py-0.5 font-mono text-[10px] text-cyan-200"
+                            className="inline-flex max-w-full items-center gap-1 rounded border border-slate-200 bg-white px-1.5 py-0.5 font-mono text-[10px] text-sky-700"
                           >
                             <button
                               type="button"
                               onClick={() => handleCopy(secretToken, v)}
-                              className="inline-flex min-w-0 items-center gap-1 text-left hover:text-white"
+                              className="inline-flex min-w-0 items-center gap-1 text-left hover:text-slate-900"
                             >
-                              <span className="shrink-0 text-slate-400">{k}:</span>
+                              <span className="shrink-0 text-slate-500">{k}:</span>
                               <span className="truncate">
                                 {isSensitive && !isRevealed ? "••••••••" : v}
                               </span>
@@ -889,7 +889,7 @@ export function OrdersAdminClient({
                                     [secretToken]: !prev[secretToken],
                                   }))
                                 }
-                                className="inline-flex h-5 w-5 shrink-0 items-center justify-center rounded text-slate-400 hover:bg-white/10 hover:text-white"
+                                className="inline-flex h-5 w-5 shrink-0 items-center justify-center rounded text-slate-500 hover:bg-slate-100/80 hover:text-slate-900"
                               >
                                 {isRevealed ? (
                                   <EyeOff className="h-3 w-3" aria-hidden="true" />
@@ -905,14 +905,14 @@ export function OrdersAdminClient({
                   )}
 
                   {order.customer_note && (
-                    <p className="flex items-start gap-1 text-[11px] text-blue-200">
+                    <p className="flex items-start gap-1 text-[11px] text-[#1447E6]">
                       <MessageSquare className="mt-0.5 h-3 w-3 shrink-0" />
                       <span className="break-words">{order.customer_note}</span>
                     </p>
                   )}
 
                   {order.status === "refunded" && order.refund_reason && (
-                    <p className="text-[11px] text-purple-300">
+                    <p className="text-[11px] text-[#1447E6]">
                       Lý do hoàn: {order.refund_reason}
                     </p>
                   )}
@@ -923,8 +923,8 @@ export function OrdersAdminClient({
                         type="button"
                         disabled={isPending}
                         onClick={() => handleStartProcessing(order)}
-                        title="Khóa quyền tự hủy SLA của khách"
-                        className="inline-flex min-h-9 items-center gap-1 rounded-lg border border-cyan-500/35 bg-cyan-500/15 px-2.5 py-1.5 font-medium text-cyan-200 hover:bg-cyan-500/25 disabled:opacity-50"
+                        title="Xác nhận đang xử lý (tạm khóa nút tự hủy của khách)"
+                        className="inline-flex min-h-9 items-center gap-1 rounded-lg border border-sky-200 bg-cyan-500/15 px-2.5 py-1.5 font-medium text-sky-700 hover:bg-cyan-500/25 disabled:opacity-50"
                       >
                         <Play className="h-3.5 w-3.5" />
                         <span>Nhận xử lý</span>
@@ -947,7 +947,7 @@ export function OrdersAdminClient({
                     <button
                       type="button"
                       onClick={() => handleInspectOrder(order)}
-                      className="inline-flex min-h-9 items-center gap-1 rounded-lg border border-white/10 bg-[#121217] px-2.5 py-1.5 text-slate-200 hover:border-white/25"
+                      className="inline-flex min-h-9 items-center gap-1 rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-slate-800 hover:border-slate-200"
                     >
                       <KeyRound className="h-3.5 w-3.5 text-emerald-400" />
                       <span>Chi tiết / Key</span>
@@ -957,7 +957,7 @@ export function OrdersAdminClient({
                         type="button"
                         disabled={isPending}
                         onClick={() => openSellerPayoutModal(order)}
-                        className="inline-flex min-h-9 items-center gap-1 rounded-lg border border-emerald-500/35 bg-emerald-500/15 px-2.5 py-1.5 font-medium text-emerald-200 hover:bg-emerald-500/25 disabled:opacity-50"
+                        className="inline-flex min-h-9 items-center gap-1 rounded-lg border border-emerald-200 bg-emerald-500/15 px-2.5 py-1.5 font-medium text-emerald-700 hover:bg-emerald-500/25 disabled:opacity-50"
                       >
                         <Coins className="h-3.5 w-3.5" />
                         <span>Cộng tiền Seller</span>
@@ -972,7 +972,7 @@ export function OrdersAdminClient({
                           setRefundReason("");
                           setRevokeKeys(true);
                         }}
-                        className="inline-flex min-h-9 items-center gap-1 rounded-lg border border-red-500/35 bg-red-500/10 px-2.5 py-1.5 text-red-200 hover:bg-red-500/20"
+                        className="inline-flex min-h-9 items-center gap-1 rounded-lg border border-rose-200 bg-red-500/10 px-2.5 py-1.5 text-rose-700 hover:bg-red-500/20"
                       >
                         <RotateCcw className="h-3.5 w-3.5" />
                         <span>Hoàn tiền</span>
@@ -988,7 +988,7 @@ export function OrdersAdminClient({
           <div className="hidden overflow-x-auto md:block">
             <table className="w-full border-collapse text-left text-xs">
               <thead>
-                <tr className="border-b border-white/10 uppercase text-zinc-400">
+                <tr className="border-b border-slate-200 uppercase text-slate-500">
                   <th scope="col" className="py-2.5 pr-4 font-medium">Mã đơn / Thời gian</th>
                   <th scope="col" className="py-2.5 pr-4 font-medium">Khách</th>
                   <th scope="col" className="py-2.5 pr-4 font-medium">Sản phẩm &amp; Ghi chú</th>
@@ -997,7 +997,7 @@ export function OrdersAdminClient({
                   <th scope="col" className="py-2.5 text-right font-medium">Thao tác</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-white/5">
+              <tbody className="divide-y divide-slate-200">
                 {orders.map((order) => {
                   const statusMeta = ORDER_STATUS_META[order.status];
                   const isAuto = order.fulfillment_mode === "auto";
@@ -1021,44 +1021,44 @@ export function OrdersAdminClient({
                   const serviceEntries = extractServiceInputEntries(order);
 
                   return (
-                    <tr key={order.id} className="text-slate-200">
+                    <tr key={order.id} className="text-slate-800">
                       <td className="py-3 pr-4 align-top">
                         <button
                           type="button"
                           onClick={() => handleCopy(`code-${order.id}`, order.order_code)}
-                          className="inline-flex items-center gap-1 font-mono font-semibold text-[#FAFAFA] hover:text-[#c084fc]"
+                          className="inline-flex items-center gap-1 font-mono font-semibold text-slate-900 hover:text-[#1447E6]"
                         >
                           <span>{order.order_code}</span>
                           {copiedToken === `code-${order.id}` ? (
                             <Check className="h-3 w-3 text-emerald-400" />
                           ) : (
-                            <Copy className="h-3 w-3 text-zinc-400" />
+                            <Copy className="h-3 w-3 text-slate-500" />
                           )}
                         </button>
-                        <p className="mt-0.5 text-[11px] text-slate-400">
+                        <p className="mt-0.5 text-[11px] text-slate-500">
                           {formatShortVnTime(order.created_at)}
                         </p>
                         {order.batch_code && (
                           <button
                             type="button"
                             onClick={() => pushFilters({ q: order.batch_code ?? "" })}
-                            className="mt-1 inline-flex items-center rounded border border-cyan-500/30 bg-cyan-500/10 px-1.5 py-0.5 font-mono text-[10px] text-cyan-200 hover:border-cyan-400/50"
+                            className="mt-1 inline-flex items-center rounded border border-sky-200 bg-cyan-500/10 px-1.5 py-0.5 font-mono text-[10px] text-sky-700 hover:border-sky-200"
                           >
                             Lô: {order.batch_code}
                           </button>
                         )}
                       </td>
 
-                      <td className="py-3 pr-4 align-top font-mono text-[11px] text-slate-300">
+                      <td className="py-3 pr-4 align-top font-mono text-[11px] text-slate-600">
                         {order.buyerEmail}
                       </td>
 
                       <td className="max-w-sm py-3 pr-4 align-top">
                         <div className="flex flex-wrap items-center gap-1.5">
-                          <span className="font-medium text-white">
+                          <span className="font-medium text-slate-900">
                             {order.productName}
                           </span>
-                          <span className="font-mono text-slate-400">
+                          <span className="font-mono text-slate-500">
                             ×{order.quantity}
                           </span>
                           <span
@@ -1088,14 +1088,14 @@ export function OrdersAdminClient({
                               return (
                                 <span
                                   key={k}
-                                  className="inline-flex items-center gap-1 rounded border border-white/10 bg-[#09090B] px-1.5 py-0.5 font-mono text-[10px] text-cyan-200 hover:border-cyan-400/50"
+                                  className="inline-flex items-center gap-1 rounded border border-slate-200 bg-slate-50 px-1.5 py-0.5 font-mono text-[10px] text-sky-700 hover:border-sky-200"
                                 >
                                   <button
                                     type="button"
                                     onClick={() => handleCopy(secretToken, v)}
                                     className="inline-flex items-center gap-1 text-left"
                                   >
-                                    <span className="text-slate-400">{k}:</span>
+                                    <span className="text-slate-500">{k}:</span>
                                     <span>
                                       {isSensitive && !isRevealed
                                         ? "••••••••"
@@ -1117,7 +1117,7 @@ export function OrdersAdminClient({
                                           [secretToken]: !prev[secretToken],
                                         }))
                                       }
-                                      className="inline-flex h-4 w-4 items-center justify-center rounded text-slate-400 hover:bg-white/10 hover:text-white"
+                                      className="inline-flex h-4 w-4 items-center justify-center rounded text-slate-500 hover:bg-slate-100/80 hover:text-slate-900"
                                     >
                                       {isRevealed ? (
                                         <EyeOff
@@ -1139,23 +1139,23 @@ export function OrdersAdminClient({
                         )}
 
                         {order.customer_note && (
-                          <p className="mt-1 flex items-start gap-1 text-[11px] text-blue-200">
+                          <p className="mt-1 flex items-start gap-1 text-[11px] text-[#1447E6]">
                             <MessageSquare className="mt-0.5 h-3 w-3 shrink-0" />
                             <span>{order.customer_note}</span>
                           </p>
                         )}
 
                         {order.status === "refunded" && order.refund_reason && (
-                          <p className="mt-1 text-[11px] text-purple-300">
+                          <p className="mt-1 text-[11px] text-[#1447E6]">
                             Lý do hoàn: {order.refund_reason}
                           </p>
                         )}
                       </td>
 
-                      <td className="py-3 pr-4 align-top font-mono font-semibold text-[#c084fc] tabular-nums">
+                      <td className="py-3 pr-4 align-top font-mono font-semibold text-[#1447E6] tabular-nums">
                         <div>{order.total_amount.toLocaleString("vi-VN")} ₫</div>
                         {(order.bonus_paid ?? 0) > 0 && (
-                          <div className="mt-0.5 text-[10px] font-normal text-amber-300">
+                          <div className="mt-0.5 text-[10px] font-normal text-amber-800">
                             Thưởng: {(order.bonus_paid ?? 0).toLocaleString("vi-VN")} ₫
                           </div>
                         )}
@@ -1170,17 +1170,17 @@ export function OrdersAdminClient({
                         {hasSellerOwner && (
                           <div className="mt-1.5 space-y-1">
                             {sellerHandle && (
-                              <span className="inline-flex items-center rounded border border-indigo-500/30 bg-indigo-500/10 px-1.5 py-0.5 font-mono text-[10px] text-indigo-200">
+                              <span className="inline-flex items-center rounded border border-blue-200 bg-blue-50 px-1.5 py-0.5 font-mono text-[10px] text-[#1447E6]">
                                 @{sellerHandle}
                               </span>
                             )}
                             {order.sellerSettlement?.status === "settled" ? (
-                              <p className="text-[10px] font-medium text-emerald-300">
+                              <p className="text-[10px] font-medium text-emerald-700">
                                 {isSeller ? "Admin đã cộng" : "Đã cộng"} +
                                 {(order.sellerSettlement.settled_amount ?? order.total_amount).toLocaleString("vi-VN")} ₫
                               </p>
                             ) : order.status === "completed" ? (
-                              <p className="text-[10px] font-medium text-amber-300">
+                              <p className="text-[10px] font-medium text-amber-800">
                                 {isSeller
                                   ? "Chờ Admin cộng tiền"
                                   : "Chờ cộng tiền Seller"}
@@ -1197,8 +1197,8 @@ export function OrdersAdminClient({
                               type="button"
                               disabled={isPending}
                               onClick={() => handleStartProcessing(order)}
-                              title="Khóa quyền tự hủy SLA của khách"
-                              className="inline-flex items-center gap-1 rounded-lg border border-cyan-500/35 bg-cyan-500/15 px-2.5 py-1.5 font-medium text-cyan-200 hover:bg-cyan-500/25 disabled:opacity-50"
+                              title="Xác nhận đang xử lý (tạm khóa nút tự hủy của khách)"
+                              className="inline-flex items-center gap-1 rounded-lg border border-sky-200 bg-cyan-500/15 px-2.5 py-1.5 font-medium text-sky-700 hover:bg-cyan-500/25 disabled:opacity-50"
                             >
                               <Play className="h-3.5 w-3.5" />
                               <span>Nhận xử lý</span>
@@ -1221,7 +1221,7 @@ export function OrdersAdminClient({
                           <button
                             type="button"
                             onClick={() => handleInspectOrder(order)}
-                            className="inline-flex items-center gap-1 rounded-lg border border-white/10 bg-[#09090B] px-2.5 py-1.5 text-slate-200 hover:border-white/25"
+                            className="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-1.5 text-slate-800 hover:border-slate-200"
                           >
                             <KeyRound className="h-3.5 w-3.5 text-emerald-400" />
                             <span>Chi tiết / Key</span>
@@ -1231,7 +1231,7 @@ export function OrdersAdminClient({
                               type="button"
                               disabled={isPending}
                               onClick={() => openSellerPayoutModal(order)}
-                              className="inline-flex items-center gap-1 rounded-lg border border-emerald-500/35 bg-emerald-500/15 px-2.5 py-1.5 font-medium text-emerald-200 hover:bg-emerald-500/25 disabled:opacity-50"
+                              className="inline-flex items-center gap-1 rounded-lg border border-emerald-200 bg-emerald-500/15 px-2.5 py-1.5 font-medium text-emerald-700 hover:bg-emerald-500/25 disabled:opacity-50"
                             >
                               <Coins className="h-3.5 w-3.5" />
                               <span>Cộng tiền Seller</span>
@@ -1246,7 +1246,7 @@ export function OrdersAdminClient({
                                 setRefundReason("");
                                 setRevokeKeys(true);
                               }}
-                              className="inline-flex items-center gap-1 rounded-lg border border-red-500/35 bg-red-500/10 px-2.5 py-1.5 text-red-200 hover:bg-red-500/20"
+                              className="inline-flex items-center gap-1 rounded-lg border border-rose-200 bg-red-500/10 px-2.5 py-1.5 text-rose-700 hover:bg-red-500/20"
                             >
                               <RotateCcw className="h-3.5 w-3.5" />
                               <span>Hoàn tiền</span>
@@ -1299,35 +1299,35 @@ export function OrdersAdminClient({
         {inspectOrder && (
           <div className="space-y-4 text-xs">
             {/* Financial & Buyer Summary */}
-            <div className="grid gap-3 rounded-xl border border-white/10 bg-[#09090B] p-3.5 sm:grid-cols-2">
+            <div className="grid gap-3 rounded-xl border border-slate-200 bg-slate-50 p-3.5 sm:grid-cols-2">
               <div className="space-y-1">
-                <p className="text-slate-400">Thanh toán:</p>
-                <p className="font-mono text-sm font-bold text-[#c084fc] tabular-nums">
+                <p className="text-slate-500">Thanh toán:</p>
+                <p className="font-mono text-sm font-bold text-[#1447E6] tabular-nums">
                   {inspectOrder.total_amount.toLocaleString("vi-VN")} ₫
                 </p>
-                <p className="font-mono text-[11px] text-slate-400 tabular-nums">
+                <p className="font-mono text-[11px] text-slate-500 tabular-nums">
                   Tiền nạp: {(orderDetail?.order.cash_paid ?? inspectOrder.total_amount).toLocaleString("vi-VN")} ₫ · Thưởng:{" "}
                   {(orderDetail?.order.bonus_paid ?? 0).toLocaleString("vi-VN")} ₫
                 </p>
                 {inspectOrder.coupon_code && (
-                  <p className="font-mono text-[11px] text-emerald-300">
+                  <p className="font-mono text-[11px] text-emerald-700">
                     Mã giảm giá: {inspectOrder.coupon_code} (-{inspectOrder.discount_amount.toLocaleString("vi-VN")} ₫)
                   </p>
                 )}
               </div>
 
               <div className="space-y-1">
-                <p className="text-slate-400">Tài khoản mua:</p>
+                <p className="text-slate-500">Tài khoản mua:</p>
                 {orderDetail?.buyer ? (
                   <>
                     <div className="flex items-center gap-2">
-                      <span className="font-mono font-semibold text-white">
+                      <span className="font-mono font-semibold text-slate-900">
                         @{orderDetail.buyer.username}
                       </span>
                       {canUsers && (
                         <Link
                           href={`/admin/users?q=${encodeURIComponent(orderDetail.buyer.username)}`}
-                          className="inline-flex items-center gap-1 text-[11px] text-cyan-300 hover:underline"
+                          className="inline-flex items-center gap-1 text-[11px] text-sky-700 hover:underline"
                         >
                           <span>Hồ sơ 360°</span>
                           <ExternalLink className="h-3 w-3" />
@@ -1335,13 +1335,13 @@ export function OrdersAdminClient({
                       )}
                     </div>
                     {canUsers && (
-                      <p className="font-mono text-[11px] text-slate-400 tabular-nums">
+                      <p className="font-mono text-[11px] text-slate-500 tabular-nums">
                         Số dư hiện tại: {orderDetail.buyer.balance.toLocaleString("vi-VN")} ₫
                       </p>
                     )}
                   </>
                 ) : (
-                  <p className="font-mono text-slate-300">{inspectOrder.buyerEmail}</p>
+                  <p className="font-mono text-slate-600">{inspectOrder.buyerEmail}</p>
                 )}
               </div>
             </div>
@@ -1353,7 +1353,7 @@ export function OrdersAdminClient({
                   orderDetail?.signedDeliveryNote ?? inspectOrder.admin_delivery_note
                 );
                 return (
-                  <div className="space-y-2 rounded-xl border border-emerald-500/25 bg-emerald-500/10 p-3 text-emerald-100">
+                  <div className="space-y-2 rounded-xl border border-emerald-200 bg-emerald-500/10 p-3 text-emerald-700">
                     <p className="font-semibold">Nội dung bàn giao (private-vault):</p>
                     {parsedInspectNote.text && (
                       <p className="whitespace-pre-wrap">{parsedInspectNote.text}</p>
@@ -1366,7 +1366,7 @@ export function OrdersAdminClient({
                             href={imgUrl}
                             target="_blank"
                             rel="noopener noreferrer"
-                            className="group relative aspect-video overflow-hidden rounded-lg border border-white/15 bg-black/40"
+                            className="group relative aspect-video overflow-hidden rounded-lg border border-slate-200 bg-slate-900/45"
                           >
                             {/* eslint-disable-next-line @next/next/no-img-element */}
                             <img
@@ -1387,7 +1387,7 @@ export function OrdersAdminClient({
                             target="_blank"
                             rel="noopener noreferrer"
                             download={fileItem.name}
-                            className="inline-flex items-center gap-1 rounded-lg border border-emerald-400/35 bg-[#09090B] px-2.5 py-1 text-[11px] font-medium text-emerald-200 hover:bg-emerald-500/15"
+                            className="inline-flex items-center gap-1 rounded-lg border border-emerald-200 bg-slate-50 px-2.5 py-1 text-[11px] font-medium text-emerald-700 hover:bg-emerald-500/15"
                           >
                             <FileDown className="h-3 w-3" />
                             <span>{fileItem.name}</span>
@@ -1400,22 +1400,22 @@ export function OrdersAdminClient({
               })()}
 
             {inspectError && (
-              <p role="alert" className="rounded-lg border border-rose-500/35 bg-rose-500/10 px-3 py-2 text-rose-200">
+              <p role="alert" className="rounded-lg border border-rose-200 bg-rose-500/10 px-3 py-2 text-rose-700">
                 {inspectError}
               </p>
             )}
 
             {/* Delivered Keys List + 2-Step FIFO Warranty Replacement */}
             {!orderDetail && !inspectError ? (
-              <p className="py-6 text-center text-slate-400">
+              <p className="py-6 text-center text-slate-500">
                 Đang tải chi tiết đơn hàng &amp; kho key...
               </p>
             ) : (orderDetail?.deliveredKeys.length ?? 0) === 0 ? (
-              <p className="rounded-xl border border-white/10 bg-[#09090B] p-4 text-center text-slate-400">
+              <p className="rounded-xl border border-slate-200 bg-slate-50 p-4 text-center text-slate-500">
                 Đơn hàng này không kèm dòng Key riêng (đã giao qua nội dung bàn giao bên trên).
               </p>
             ) : (
-              <div className="space-y-2 rounded-xl border border-white/10 bg-[#09090B] p-3 font-mono">
+              <div className="space-y-2 rounded-xl border border-slate-200 bg-slate-50 p-3 font-mono">
                 {orderDetail!.deliveredKeys.map((k, idx) => {
                   const singleItem = classifySingleDeliveredItem(k.key_value);
                   const isRevoked = k.status === "revoked";
@@ -1427,7 +1427,7 @@ export function OrdersAdminClient({
                       className={`space-y-2 rounded-lg border px-3 py-2 ${
                         isRevoked
                           ? "border-red-500/20 bg-red-500/5 opacity-70"
-                          : "border-white/5 bg-[#121217]"
+                          : "border-slate-200 bg-white"
                       }`}
                     >
                       <div className="flex flex-wrap items-center justify-between gap-2">
@@ -1438,13 +1438,13 @@ export function OrdersAdminClient({
                               : "text-emerald-300"
                           }`}
                         >
-                          <span className="mr-1.5 text-zinc-400">{idx + 1}.</span>
+                          <span className="mr-1.5 text-slate-500">{idx + 1}.</span>
                           {singleItem.kind === "file" ? (
                             <a
                               href={singleItem.value}
                               target="_blank"
                               rel="noopener noreferrer"
-                              className="underline decoration-emerald-400/60 hover:text-white"
+                              className="underline decoration-emerald-400/60 hover:text-slate-900"
                             >
                               [Tệp] {singleItem.fileName}
                             </a>
@@ -1456,7 +1456,7 @@ export function OrdersAdminClient({
                             </span>
                           )}
                           {isRevoked && (
-                            <span className="ml-2 inline-block rounded border border-red-500/30 bg-red-500/15 px-1.5 py-0.5 font-sans text-[10px] font-semibold text-red-200 no-underline">
+                            <span className="ml-2 inline-block rounded border border-rose-200 bg-red-500/15 px-1.5 py-0.5 font-sans text-[10px] font-semibold text-rose-700 no-underline">
                               Đã thu hồi
                             </span>
                           )}
@@ -1473,7 +1473,7 @@ export function OrdersAdminClient({
                                   [k.key_id]: !prev[k.key_id],
                                 }))
                               }
-                              className="inline-flex h-6 w-6 items-center justify-center rounded border border-white/10 bg-[#09090B] text-slate-300 hover:text-white"
+                              className="inline-flex h-6 w-6 items-center justify-center rounded border border-slate-200 bg-slate-50 text-slate-600 hover:text-slate-900"
                             >
                               {isKeyRevealed ? (
                                 <EyeOff className="h-3 w-3" aria-hidden="true" />
@@ -1492,15 +1492,15 @@ export function OrdersAdminClient({
                                 );
                                 setInspectError(null);
                               }}
-                              className="rounded border border-amber-400/40 bg-amber-500/15 px-2 py-0.5 text-[10px] font-semibold text-amber-200 hover:bg-amber-500/25 disabled:opacity-50"
+                              className="rounded border border-amber-200 bg-amber-500/15 px-2 py-0.5 text-[10px] font-semibold text-amber-800 hover:bg-amber-500/25 disabled:opacity-50"
                             >
-                              Đổi key mới (FIFO)
+                              Đổi mã mới từ kho
                             </button>
                           )}
                           <button
                             type="button"
                             onClick={() => handleCopy(`k-${k.key_id}`, singleItem.value)}
-                            className="rounded border border-white/10 px-2 py-0.5 text-[10px] text-slate-300"
+                            className="rounded border border-slate-200 px-2 py-0.5 text-[10px] text-slate-600"
                           >
                             {copiedToken === `k-${k.key_id}` ? "Đã chép" : "Copy"}
                           </button>
@@ -1508,9 +1508,9 @@ export function OrdersAdminClient({
                       </div>
 
                       {isConfirmingThisKey && (
-                        <div className="space-y-2 rounded-lg border border-amber-500/35 bg-amber-500/10 p-2.5 font-sans text-[11px] text-amber-100">
+                        <div className="space-y-2 rounded-lg border border-amber-200 bg-amber-500/10 p-2.5 font-sans text-[11px] text-amber-800">
                           <p className="font-semibold">
-                            Xác nhận thu hồi key lỗi này và rút 1 key mới từ kho FIFO?
+                            Xác nhận thu hồi mã lỗi này và cấp 1 mã mới từ kho?
                           </p>
                           <input
                             type="text"
@@ -1518,13 +1518,13 @@ export function OrdersAdminClient({
                             value={replaceReason}
                             onChange={(e) => setReplaceReason(e.target.value)}
                             placeholder="Nhập lý do đổi bảo hành (gửi thông báo tới khách)..."
-                            className="w-full rounded-lg border border-white/15 bg-[#09090B] px-2.5 py-1.5 text-white"
+                            className="w-full rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-1.5 text-slate-900"
                           />
                           <div className="flex justify-end gap-1.5">
                             <button
                               type="button"
                               onClick={() => setConfirmReplaceKeyId(null)}
-                              className="rounded-lg border border-white/15 px-2.5 py-1 text-slate-300"
+                              className="rounded-lg border border-slate-200 px-2.5 py-1 text-slate-600"
                             >
                               Hủy
                             </button>
@@ -1537,7 +1537,7 @@ export function OrdersAdminClient({
                               className="rounded-lg bg-amber-500 px-3 py-1 font-bold text-zinc-950 hover:bg-amber-400 disabled:opacity-50"
                             >
                               {replacingKeyId === k.key_id
-                                ? "Đang rút kho FIFO..."
+                                ? "Đang cấp mã mới..."
                                 : "Xác nhận đổi key"}
                             </button>
                           </div>
@@ -1551,8 +1551,8 @@ export function OrdersAdminClient({
 
             {/* Linked Support Tickets */}
             {(orderDetail?.supportTickets.length ?? 0) > 0 && (
-              <div className="space-y-1.5 rounded-xl border border-white/10 bg-[#09090B] p-3">
-                <p className="font-semibold text-slate-200">
+              <div className="space-y-1.5 rounded-xl border border-slate-200 bg-slate-50 p-3">
+                <p className="font-semibold text-slate-800">
                   Ticket hỗ trợ liên quan ({orderDetail!.supportTickets.length}):
                 </p>
                 {orderDetail!.supportTickets.map((t) =>
@@ -1560,26 +1560,26 @@ export function OrdersAdminClient({
                     <Link
                       key={t.id}
                       href={`/admin/tickets?ticketId=${encodeURIComponent(t.id)}`}
-                      className="flex items-center justify-between gap-2 rounded-lg border border-white/10 bg-[#121217] px-2.5 py-1.5 text-[11px] hover:border-cyan-400/50"
+                      className="flex items-center justify-between gap-2 rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-[11px] hover:border-sky-200"
                     >
-                      <span className="truncate text-slate-200">
-                        <strong className="font-mono text-cyan-300">{t.ticket_code}</strong> ·{" "}
+                      <span className="truncate text-slate-800">
+                        <strong className="font-mono text-sky-700">{t.ticket_code}</strong> ·{" "}
                         {t.subject}
                       </span>
-                      <span className="shrink-0 font-mono text-[10px] text-slate-400">
+                      <span className="shrink-0 font-mono text-[10px] text-slate-500">
                         {t.status}
                       </span>
                     </Link>
                   ) : (
                     <div
                       key={t.id}
-                      className="flex items-center justify-between gap-2 rounded-lg border border-white/10 bg-[#121217] px-2.5 py-1.5 text-[11px]"
+                      className="flex items-center justify-between gap-2 rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-[11px]"
                     >
-                      <span className="truncate text-slate-200">
-                        <strong className="font-mono text-cyan-300">{t.ticket_code}</strong> ·{" "}
+                      <span className="truncate text-slate-800">
+                        <strong className="font-mono text-sky-700">{t.ticket_code}</strong> ·{" "}
                         {t.subject}
                       </span>
-                      <span className="shrink-0 font-mono text-[10px] text-slate-400">
+                      <span className="shrink-0 font-mono text-[10px] text-slate-500">
                         {t.status}
                       </span>
                     </div>
@@ -1604,20 +1604,20 @@ export function OrdersAdminClient({
       >
         {approveOrder && (
           <form onSubmit={handleApproveSubmit} className="space-y-3.5 text-xs">
-            <div className="space-y-2 rounded-xl border border-white/10 bg-[#09090B] p-3">
+            <div className="space-y-2 rounded-xl border border-slate-200 bg-slate-50 p-3">
               <p>
-                <span className="text-slate-400">Khách:</span>{" "}
-                <span className="font-mono text-white">{approveOrder.buyerEmail}</span>
+                <span className="text-slate-500">Khách:</span>{" "}
+                <span className="font-mono text-slate-900">{approveOrder.buyerEmail}</span>
               </p>
               <p>
-                <span className="text-slate-400">Sản phẩm:</span>{" "}
-                <strong className="text-white">
+                <span className="text-slate-500">Sản phẩm:</span>{" "}
+                <strong className="text-slate-900">
                   {approveOrder.productName} (×{approveOrder.quantity})
                 </strong>
               </p>
               {extractServiceInputEntries(approveOrder).length > 0 && (
-                <div className="space-y-1.5 border-t border-white/10 pt-2">
-                  <p className="text-[11px] font-semibold text-cyan-300">
+                <div className="space-y-1.5 border-t border-slate-200 pt-2">
+                  <p className="text-[11px] font-semibold text-sky-700">
                     Thông tin khách gửi để xử lý:
                   </p>
                   {extractServiceInputEntries(approveOrder).map(([k, v]) => {
@@ -1626,10 +1626,10 @@ export function OrdersAdminClient({
                     return (
                       <div
                         key={k}
-                        className="flex items-center justify-between gap-2 rounded-lg border border-cyan-500/20 bg-[#121217] px-2.5 py-1.5"
+                        className="flex items-center justify-between gap-2 rounded-lg border border-sky-200 bg-white px-2.5 py-1.5"
                       >
-                        <p className="min-w-0 flex-1 break-all font-mono text-cyan-200">
-                          <span className="text-slate-400">{k}:</span>{" "}
+                        <p className="min-w-0 flex-1 break-all font-mono text-sky-700">
+                          <span className="text-slate-500">{k}:</span>{" "}
                           {isSensitive && !isRevealed ? "••••••••" : v}
                         </p>
                         <div className="flex shrink-0 items-center gap-1">
@@ -1648,7 +1648,7 @@ export function OrdersAdminClient({
                                   [k]: !prev[k],
                                 }))
                               }
-                              className="inline-flex h-6 w-6 items-center justify-center rounded border border-white/10 bg-[#09090B] text-slate-300 hover:text-white"
+                              className="inline-flex h-6 w-6 items-center justify-center rounded border border-slate-200 bg-slate-50 text-slate-600 hover:text-slate-900"
                             >
                               {isRevealed ? (
                                 <EyeOff className="h-3 w-3" aria-hidden="true" />
@@ -1660,7 +1660,7 @@ export function OrdersAdminClient({
                           <button
                             type="button"
                             onClick={() => handleCopy(`modal-svc-${k}`, v)}
-                            className="inline-flex shrink-0 items-center gap-1 rounded border border-white/10 bg-[#09090B] px-2 py-0.5 text-[10px] text-slate-200 hover:border-cyan-400/40"
+                            className="inline-flex shrink-0 items-center gap-1 rounded border border-slate-200 bg-slate-50 px-2 py-0.5 text-[10px] text-slate-800 hover:border-sky-200"
                           >
                             {copiedToken === `modal-svc-${k}` ? "Đã chép" : "Copy"}
                           </button>
@@ -1671,9 +1671,9 @@ export function OrdersAdminClient({
                 </div>
               )}
               {approveOrder.customer_note && (
-                <div className="flex items-center justify-between gap-2 rounded-lg border border-blue-500/20 bg-[#121217] px-2.5 py-1.5">
-                  <p className="min-w-0 flex-1 break-words text-blue-200">
-                    <span className="text-slate-400">Ghi chú khách:</span>{" "}
+                <div className="flex items-center justify-between gap-2 rounded-lg border border-blue-200 bg-white px-2.5 py-1.5">
+                  <p className="min-w-0 flex-1 break-words text-[#1447E6]">
+                    <span className="text-slate-500">Ghi chú khách:</span>{" "}
                     {approveOrder.customer_note}
                   </p>
                   <button
@@ -1681,7 +1681,7 @@ export function OrdersAdminClient({
                     onClick={() =>
                       handleCopy("modal-cust-note", approveOrder.customer_note ?? "")
                     }
-                    className="inline-flex shrink-0 items-center gap-1 rounded border border-white/10 bg-[#09090B] px-2 py-0.5 text-[10px] text-slate-200"
+                    className="inline-flex shrink-0 items-center gap-1 rounded border border-slate-200 bg-slate-50 px-2 py-0.5 text-[10px] text-slate-800"
                   >
                     {copiedToken === "modal-cust-note" ? "Đã chép" : "Copy"}
                   </button>
@@ -1692,12 +1692,12 @@ export function OrdersAdminClient({
             {canManageKeys ? (
               <div className="space-y-1.5">
                 <div className="flex flex-wrap items-center justify-between gap-2">
-                  <label className="font-medium text-slate-200">
+                  <label className="font-medium text-slate-800">
                     Key / Chữ / Link / Dữ liệu riêng (mỗi dòng 1 mục — tùy chọn)
                   </label>
                   <div className="flex items-center gap-1.5">
-                    <label className="inline-flex cursor-pointer items-center gap-1 rounded-lg border border-white/10 bg-[#09090B] px-2 py-1 text-[11px] text-slate-300 hover:border-[#8B5CF6]/50">
-                      <ImagePlus className="h-3 w-3 text-cyan-300" />
+                    <label className="inline-flex cursor-pointer items-center gap-1 rounded-lg border border-slate-200 bg-slate-50 px-2 py-1 text-[11px] text-slate-600 hover:border-[#1447E6]/50">
+                      <ImagePlus className="h-3 w-3 text-sky-700" />
                       <span>+ Ảnh</span>
                       <input
                         type="file"
@@ -1710,8 +1710,8 @@ export function OrdersAdminClient({
                         className="sr-only"
                       />
                     </label>
-                    <label className="inline-flex cursor-pointer items-center gap-1 rounded-lg border border-white/10 bg-[#09090B] px-2 py-1 text-[11px] text-slate-300 hover:border-[#8B5CF6]/50">
-                      <Paperclip className="h-3 w-3 text-emerald-300" />
+                    <label className="inline-flex cursor-pointer items-center gap-1 rounded-lg border border-slate-200 bg-slate-50 px-2 py-1 text-[11px] text-slate-600 hover:border-[#1447E6]/50">
+                      <Paperclip className="h-3 w-3 text-emerald-700" />
                       <span>+ Tệp</span>
                       <input
                         type="file"
@@ -1730,18 +1730,18 @@ export function OrdersAdminClient({
                   value={approveRawKeys}
                   onChange={(e) => setApproveRawKeys(e.target.value)}
                   placeholder="Dán Key, chữ, số, link hoặc nhấn + Ảnh / + Tệp..."
-                  className="w-full rounded-xl border border-white/10 bg-[#09090B] px-3 py-2 font-mono text-[#FAFAFA]"
+                  className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 font-mono text-slate-900"
                 />
               </div>
             ) : (
-              <p className="rounded-xl border border-cyan-500/25 bg-cyan-500/10 px-3 py-2 text-[11px] text-cyan-100">
+              <p className="rounded-xl border border-sky-200 bg-cyan-500/10 px-3 py-2 text-[11px] text-sky-700">
                 Tài khoản xử lý đơn không kiêm quyền Kho Key: vui lòng nhập trực tiếp thông tin bàn giao hoặc đính kèm ảnh &amp; tệp vào ô Kết quả / Ghi chú bàn giao bên dưới.
               </p>
             )}
 
             <div className="space-y-1.5">
               <div className="flex flex-wrap items-center justify-between gap-2">
-                <label className="block font-medium text-slate-200">
+                <label className="block font-medium text-slate-800">
                   Kết quả / Lời nhắn trả khách
                 </label>
                 <div className="flex items-center gap-2">
@@ -1749,7 +1749,7 @@ export function OrdersAdminClient({
                     type="button"
                     disabled={!approveDeliveryNote.trim()}
                     onClick={handleSaveCurrentSnippet}
-                    className="inline-flex items-center gap-1 rounded border border-white/10 bg-[#09090B] px-2 py-0.5 text-[10px] text-violet-300 hover:border-violet-400/50 disabled:opacity-40"
+                    className="inline-flex items-center gap-1 rounded border border-slate-200 bg-slate-50 px-2 py-0.5 text-[10px] text-[#1447E6] hover:border-blue-200 disabled:opacity-40"
                   >
                     <BookmarkPlus className="h-3 w-3" />
                     <span>Lưu mẫu này</span>
@@ -1769,7 +1769,7 @@ export function OrdersAdminClient({
                     key={tpl}
                     type="button"
                     onClick={() => setApproveDeliveryNote(tpl)}
-                    className="rounded-lg border border-white/10 bg-[#09090B] px-2.5 py-1 text-[11px] text-slate-300 hover:border-[#8B5CF6]/50"
+                    className="rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-1 text-[11px] text-slate-600 hover:border-[#1447E6]/50"
                   >
                     + {tpl.slice(0, 36)}
                     {tpl.length > 36 ? "..." : ""}
@@ -1781,29 +1781,29 @@ export function OrdersAdminClient({
                 value={approveDeliveryNote}
                 onChange={(e) => setApproveDeliveryNote(e.target.value)}
                 placeholder="Nhập chữ, số, tài khoản hoặc hướng dẫn bàn giao..."
-                className="w-full rounded-xl border border-white/10 bg-[#09090B] px-3 py-2 text-[#FAFAFA]"
+                className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-slate-900"
               />
             </div>
 
             {/* Attach Images & Files to delivery output */}
-            <div className="space-y-2.5 rounded-xl border border-white/10 bg-[#09090B] p-3">
+            <div className="space-y-2.5 rounded-xl border border-slate-200 bg-slate-50 p-3">
               <div className="flex flex-wrap items-center justify-between gap-2">
-                <span className="font-medium text-slate-200">
+                <span className="font-medium text-slate-800">
                   Đính kèm Ảnh &amp; Tệp bàn giao (lưu kho riêng tư private-vault)
                 </span>
-                <span className="text-[11px] text-slate-400">
+                <span className="text-[11px] text-slate-500">
                   Ảnh tự nén WebP · Tệp ≤ 4MB
                 </span>
               </div>
 
               {deliveryUploadError && (
-                <p role="alert" className="text-[11px] text-rose-300">
+                <p role="alert" className="text-[11px] text-rose-700">
                   {deliveryUploadError}
                 </p>
               )}
 
               <div className="flex flex-wrap gap-2">
-                <label className="inline-flex cursor-pointer items-center gap-1.5 rounded-lg border border-cyan-500/35 bg-cyan-500/10 px-3 py-1.5 text-[11px] font-medium text-cyan-200 hover:bg-cyan-500/20">
+                <label className="inline-flex cursor-pointer items-center gap-1.5 rounded-lg border border-sky-200 bg-cyan-500/10 px-3 py-1.5 text-[11px] font-medium text-sky-700 hover:bg-cyan-500/20">
                   <ImagePlus className="h-3.5 w-3.5" />
                   <span>
                     {uploadingDeliveryAsset
@@ -1823,7 +1823,7 @@ export function OrdersAdminClient({
                   />
                 </label>
 
-                <label className="inline-flex cursor-pointer items-center gap-1.5 rounded-lg border border-emerald-500/35 bg-emerald-500/10 px-3 py-1.5 text-[11px] font-medium text-emerald-200 hover:bg-emerald-500/20">
+                <label className="inline-flex cursor-pointer items-center gap-1.5 rounded-lg border border-emerald-200 bg-emerald-500/10 px-3 py-1.5 text-[11px] font-medium text-emerald-700 hover:bg-emerald-500/20">
                   <Paperclip className="h-3.5 w-3.5" />
                   <span>Tải tệp ≤ 4MB ({approveFiles.length}/4)</span>
                   <input
@@ -1844,7 +1844,7 @@ export function OrdersAdminClient({
                   {approveImages.map((imgUrl, idx) => (
                     <div
                       key={`${imgUrl}-${idx}`}
-                      className="group relative aspect-video overflow-hidden rounded-lg border border-white/15 bg-black/40"
+                      className="group relative aspect-video overflow-hidden rounded-lg border border-slate-200 bg-slate-900/45"
                     >
                       {/* eslint-disable-next-line @next/next/no-img-element */}
                       <img
@@ -1866,7 +1866,7 @@ export function OrdersAdminClient({
                             prev.filter((_, i) => i !== idx)
                           );
                         }}
-                        className="absolute top-1 right-1 rounded bg-black/75 p-1 text-red-300 hover:bg-red-500 hover:text-white"
+                        className="absolute top-1 right-1 rounded bg-slate-900/45 p-1 text-rose-700 hover:bg-red-500 hover:text-white"
                       >
                         <Trash2 className="h-3 w-3" />
                       </button>
@@ -1880,9 +1880,9 @@ export function OrdersAdminClient({
                   {approveFiles.map((fileItem, idx) => (
                     <div
                       key={`${fileItem.url}-${idx}`}
-                      className="flex items-center justify-between gap-2 rounded-lg border border-white/10 bg-[#121217] px-2.5 py-1.5"
+                      className="flex items-center justify-between gap-2 rounded-lg border border-slate-200 bg-white px-2.5 py-1.5"
                     >
-                      <span className="truncate font-mono text-[11px] text-emerald-200">
+                      <span className="truncate font-mono text-[11px] text-emerald-700">
                         {fileItem.name}
                       </span>
                       <button
@@ -1898,7 +1898,7 @@ export function OrdersAdminClient({
                             prev.filter((_, i) => i !== idx)
                           );
                         }}
-                        className="shrink-0 text-red-300 hover:text-red-200"
+                        className="shrink-0 text-rose-700 hover:text-rose-700"
                       >
                         <Trash2 className="h-3.5 w-3.5" />
                       </button>
@@ -1913,20 +1913,20 @@ export function OrdersAdminClient({
                   value={approveExternalFileUrl}
                   onChange={(e) => setApproveExternalFileUrl(e.target.value)}
                   placeholder="Hoặc dán link Drive / Mega cho tệp lớn (>4MB)..."
-                  className="rounded-lg border border-white/10 bg-[#121217] px-2.5 py-1.5 text-[11px] text-white"
+                  className="rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-[11px] text-slate-900"
                 />
                 <input
                   type="text"
                   value={approveExternalFileName}
                   onChange={(e) => setApproveExternalFileName(e.target.value)}
                   placeholder="Tên tệp (tuỳ chọn)"
-                  className="rounded-lg border border-white/10 bg-[#121217] px-2.5 py-1.5 text-[11px] text-white"
+                  className="rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-[11px] text-slate-900"
                 />
                 <button
                   type="button"
                   onClick={handleAddExternalDeliveryFile}
                   disabled={approveFiles.length >= 4}
-                  className="rounded-lg border border-white/15 bg-white/5 px-2.5 py-1.5 text-[11px] font-medium text-slate-200 hover:bg-white/10 disabled:opacity-50"
+                  className="rounded-lg border border-slate-200 bg-slate-100/80 px-2.5 py-1.5 text-[11px] font-medium text-slate-800 hover:bg-slate-100/80 disabled:opacity-50"
                 >
                   + Link
                 </button>
@@ -1937,7 +1937,7 @@ export function OrdersAdminClient({
               <button
                 type="button"
                 onClick={() => resetApproveModal(null, true)}
-                className="rounded-xl border border-white/10 px-4 py-2 text-slate-300"
+                className="rounded-xl border border-slate-200 px-4 py-2 text-slate-600"
               >
                 Hủy
               </button>
@@ -1969,9 +1969,9 @@ export function OrdersAdminClient({
       >
         {refundOrder && (
           <form onSubmit={handleRefundSubmit} className="space-y-3 text-xs">
-            <p className="rounded-xl border border-white/10 bg-[#09090B] p-3 text-slate-300">
+            <p className="rounded-xl border border-slate-200 bg-slate-50 p-3 text-slate-600">
               Hoàn lại{" "}
-              <strong className="font-mono text-emerald-300">
+              <strong className="font-mono text-emerald-700">
                 +{refundOrder.total_amount.toLocaleString("vi-VN")} ₫
               </strong>{" "}
               vào ví của <span className="font-mono">{refundOrder.buyerEmail}</span>
@@ -1985,7 +1985,7 @@ export function OrdersAdminClient({
                   key={tpl}
                   type="button"
                   onClick={() => setRefundReason(tpl)}
-                  className="rounded-lg border border-white/10 bg-[#09090B] px-2.5 py-1 text-[11px] text-slate-300 hover:border-amber-400/50"
+                  className="rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-1 text-[11px] text-slate-600 hover:border-amber-200"
                 >
                   + {tpl.slice(0, 36)}...
                 </button>
@@ -1999,9 +1999,9 @@ export function OrdersAdminClient({
               value={refundReason}
               onChange={(e) => setRefundReason(e.target.value)}
               placeholder="Nhập lý do hoàn tiền (tối thiểu 5 ký tự)..."
-              className="w-full rounded-xl border border-white/10 bg-[#09090B] px-3 py-2 text-[#FAFAFA]"
+              className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-slate-900"
             />
-            <label className="flex items-center gap-2 text-slate-200">
+            <label className="flex items-center gap-2 text-slate-800">
               <input
                 type="checkbox"
                 checked={isOwnerAdmin ? revokeKeys : true}
@@ -2020,7 +2020,7 @@ export function OrdersAdminClient({
                   setRefundOrder(null);
                   setFeedback((prev) => (prev?.type === "error" ? null : prev));
                 }}
-                className="rounded-xl border border-white/10 px-4 py-2 text-slate-300"
+                className="rounded-xl border border-slate-200 px-4 py-2 text-slate-600"
               >
                 Hủy
               </button>
@@ -2055,29 +2055,29 @@ export function OrdersAdminClient({
             onSubmit={handleConfirmSellerPayoutSubmit}
             className="space-y-3 text-xs"
           >
-            <div className="rounded-xl border border-white/10 bg-[#09090B] p-3 text-slate-300">
+            <div className="rounded-xl border border-slate-200 bg-slate-50 p-3 text-slate-600">
               <p>
                 Sản phẩm:{" "}
-                <strong className="text-white">{payoutOrder.productName}</strong>{" "}
+                <strong className="text-slate-900">{payoutOrder.productName}</strong>{" "}
                 ×{payoutOrder.quantity}
               </p>
               <p className="mt-1">
                 Seller phụ trách:{" "}
-                <strong className="font-mono text-indigo-300">
+                <strong className="font-mono text-[#1447E6]">
                   @
                   {payoutOrder.sellerHandle ??
                     payoutOrder.sellerSettlement?.seller_handle ??
                     "seller"}
                 </strong>{" "}
                 · Giá trị đơn:{" "}
-                <strong className="font-mono text-[#c084fc]">
+                <strong className="font-mono text-[#1447E6]">
                   {payoutOrder.total_amount.toLocaleString("vi-VN")} ₫
                 </strong>
               </p>
             </div>
 
             <div>
-              <label className="mb-1 block text-slate-300">
+              <label className="mb-1 block text-slate-600">
                 Số tiền cộng vào ví Seller (VND)
               </label>
               <input
@@ -2088,14 +2088,14 @@ export function OrdersAdminClient({
                 required
                 value={payoutAmountInput}
                 onChange={(e) => setPayoutAmountInput(e.target.value)}
-                className="w-full rounded-xl border border-white/10 bg-[#09090B] px-3 py-2 font-mono text-[#FAFAFA]"
+                className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 font-mono text-slate-900"
               />
-              <p className="mt-1 text-[11px] text-zinc-400">
+              <p className="mt-1 text-[11px] text-slate-500">
                 Gợi ý mặc định bằng 100% giá trị đơn. Bạn có thể tự trừ % hoa hồng sàn trước khi xác nhận.
               </p>
             </div>
 
-            <label className="flex items-center gap-2 text-slate-200">
+            <label className="flex items-center gap-2 text-slate-800">
               <input
                 type="checkbox"
                 checked={payoutIsBonus}
@@ -2107,7 +2107,7 @@ export function OrdersAdminClient({
             </label>
 
             <div>
-              <label className="mb-1 block text-slate-300">
+              <label className="mb-1 block text-slate-600">
                 Ghi chú đối soát (tối thiểu 5 ký tự)
               </label>
               <input
@@ -2117,7 +2117,7 @@ export function OrdersAdminClient({
                 maxLength={400}
                 value={payoutNote}
                 onChange={(e) => setPayoutNote(e.target.value)}
-                className="w-full rounded-xl border border-white/10 bg-[#09090B] px-3 py-2 text-[#FAFAFA]"
+                className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-slate-900"
               />
             </div>
 
@@ -2125,7 +2125,7 @@ export function OrdersAdminClient({
               <button
                 type="button"
                 onClick={() => setPayoutOrder(null)}
-                className="rounded-xl border border-white/10 px-4 py-2 text-slate-300"
+                className="rounded-xl border border-slate-200 px-4 py-2 text-slate-600"
               >
                 Hủy
               </button>

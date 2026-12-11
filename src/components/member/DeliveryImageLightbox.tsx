@@ -122,10 +122,10 @@ export function DeliveryImageLightbox({
         }
         onClose();
       }}
-      className="vault-card m-auto w-[min(94vw,56rem)] rounded-2xl border border-[var(--border-specular,rgba(255,255,255,0.16))] bg-[var(--bg-secondary)] p-0 text-[var(--text-primary)] shadow-2xl overscroll-contain backdrop:bg-black/80 backdrop:backdrop-blur-xs"
+      className="vault-card m-auto w-[min(94vw,56rem)] rounded-2xl border border-[var(--border-specular,rgba(255,255,255,0.16))] bg-[var(--bg-secondary)] p-0 text-[var(--text-primary)] shadow-2xl overscroll-contain backdrop:bg-slate-900/45 backdrop:backdrop-blur-xs"
     >
-      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-white/10 px-4 py-3">
-        <h2 id={titleId} className="text-xs font-bold text-white">
+      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-200 px-4 py-3">
+        <h2 id={titleId} className="text-xs font-bold text-slate-900">
           Ảnh bàn giao ({activeIndex + 1}/{total})
         </h2>
         <div className="flex items-center gap-2">
@@ -134,7 +134,7 @@ export function DeliveryImageLightbox({
             target="_blank"
             rel="noopener noreferrer"
             referrerPolicy="no-referrer"
-            className="vault-surface inline-flex min-h-11 items-center gap-1.5 rounded-lg border border-white/10 bg-[var(--bg-primary)] px-3 py-1.5 text-xs font-medium text-cyan-200 hover:border-cyan-400/50 sm:min-h-9"
+            className="vault-surface inline-flex min-h-11 items-center gap-1.5 rounded-lg border border-slate-200 bg-[var(--bg-primary)] px-3 py-1.5 text-xs font-medium text-sky-700 hover:border-sky-200 sm:min-h-9"
           >
             <ExternalLink className="h-3.5 w-3.5" aria-hidden="true" />
             <span>Mở ảnh gốc</span>
@@ -144,7 +144,7 @@ export function DeliveryImageLightbox({
               type="submit"
               autoFocus
               aria-label="Đóng khung xem ảnh"
-              className="inline-flex h-11 w-11 items-center justify-center rounded-xl border border-white/10 bg-[var(--bg-primary)] text-slate-200 transition hover:border-white/30 hover:text-white"
+              className="inline-flex h-11 w-11 items-center justify-center rounded-xl border border-slate-200 bg-[var(--bg-primary)] text-slate-800 transition hover:border-slate-200 hover:text-slate-900"
             >
               <X className="h-4 w-4" aria-hidden="true" />
             </button>
@@ -152,7 +152,7 @@ export function DeliveryImageLightbox({
         </div>
       </div>
 
-      <div className="relative flex max-h-[78vh] min-h-[240px] items-center justify-center bg-black/60 p-3 sm:p-5">
+      <div className="relative flex max-h-[78vh] min-h-[240px] items-center justify-center bg-slate-900/45 p-3 sm:p-5">
         {/* eslint-disable-next-line @next/next/no-img-element */}
         <img
           src={currentUrl}
@@ -170,7 +170,7 @@ export function DeliveryImageLightbox({
               onClick={() =>
                 onSelectIndex((activeIndex - 1 + total) % total)
               }
-              className="absolute top-1/2 left-3 inline-flex h-11 w-11 -translate-y-1/2 items-center justify-center rounded-full border border-white/20 bg-black/70 text-white transition hover:bg-black/90"
+              className="absolute top-1/2 left-3 inline-flex h-11 w-11 -translate-y-1/2 items-center justify-center rounded-full border border-slate-200 bg-slate-900/45 text-slate-900 transition hover:bg-black/90"
             >
               <ChevronLeft className="h-5 w-5" aria-hidden="true" />
             </button>
@@ -178,7 +178,7 @@ export function DeliveryImageLightbox({
               type="button"
               aria-label="Ảnh tiếp theo"
               onClick={() => onSelectIndex((activeIndex + 1) % total)}
-              className="absolute top-1/2 right-3 inline-flex h-11 w-11 -translate-y-1/2 items-center justify-center rounded-full border border-white/20 bg-black/70 text-white transition hover:bg-black/90"
+              className="absolute top-1/2 right-3 inline-flex h-11 w-11 -translate-y-1/2 items-center justify-center rounded-full border border-slate-200 bg-slate-900/45 text-slate-900 transition hover:bg-black/90"
             >
               <ChevronRight className="h-5 w-5" aria-hidden="true" />
             </button>

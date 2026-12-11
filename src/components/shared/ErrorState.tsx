@@ -21,18 +21,18 @@ export function ErrorState({
   hardReloadHome = false,
 }: ErrorStateProps) {
   return (
-    <div className="flex flex-col items-center justify-center rounded-2xl border border-red-500/25 bg-[var(--bg-secondary,#121217)] px-6 py-12 text-center">
-      <div className="mb-4 flex h-12 w-12 items-center justify-center rounded-2xl border border-red-500/30 bg-red-500/10">
+    <div className="flex flex-col items-center justify-center rounded-2xl border border-rose-200 bg-[var(--bg-secondary,#121217)] px-6 py-12 text-center">
+      <div className="mb-4 flex h-12 w-12 items-center justify-center rounded-2xl border border-rose-200 bg-red-500/10">
         <AlertTriangle className="h-6 w-6 text-red-400" />
       </div>
       <h2 className="text-xl font-bold text-[var(--text-primary,#FAFAFA)]">{title}</h2>
-      <p className="mt-2 max-w-md text-sm text-zinc-300">{message}</p>
+      <p className="mt-2 max-w-md text-sm text-slate-600">{message}</p>
       <div className="mt-6 flex flex-wrap items-center justify-center gap-3">
         {onRetry && (
           <button
             type="button"
             onClick={onRetry}
-            className="inline-flex items-center gap-2 rounded-xl bg-[var(--accent-primary,#8B5CF6)] px-4 py-2 text-sm font-semibold text-white transition hover:brightness-110 active:scale-[0.98]"
+            className="inline-flex items-center gap-2 rounded-xl bg-[var(--accent-primary,#1447E6)] px-4 py-2 text-sm font-semibold text-white transition hover:brightness-110 active:scale-[0.98]"
           >
             <RotateCcw className="h-4 w-4" />
             <span>{retryLabel}</span>
@@ -45,7 +45,7 @@ export function ErrorState({
               onClick={() =>
                 window.location.assign(new URL("/", window.location.origin).href)
               }
-              className="inline-flex items-center gap-2 rounded-xl border border-white/10 bg-[var(--bg-primary,#09090B)] px-4 py-2 text-sm font-medium text-zinc-200 transition hover:border-white/25"
+              className="inline-flex items-center gap-2 rounded-xl border border-slate-200 bg-[var(--bg-primary,#09090B)] px-4 py-2 text-sm font-medium text-slate-800 transition hover:border-slate-200"
             >
               <Home className="h-4 w-4" />
               <span>Về trang chủ</span>
@@ -53,7 +53,7 @@ export function ErrorState({
           ) : (
             <Link
               href="/"
-              className="inline-flex items-center gap-2 rounded-xl border border-white/10 bg-[var(--bg-primary,#09090B)] px-4 py-2 text-sm font-medium text-zinc-200 transition hover:border-white/25"
+              className="inline-flex items-center gap-2 rounded-xl border border-slate-200 bg-[var(--bg-primary,#09090B)] px-4 py-2 text-sm font-medium text-slate-800 transition hover:border-slate-200"
             >
               <Home className="h-4 w-4" />
               <span>Về trang chủ</span>

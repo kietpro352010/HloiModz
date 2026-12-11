@@ -5,7 +5,6 @@ import type { Database } from "@/lib/supabase/types";
 import { getPublicSupabaseEnv } from "@/lib/supabase/url";
 import {
   DEFAULT_SITE_SETTINGS,
-  HexColorSchema,
   parseSiteSettingsWithFallback,
   type SiteSettings,
 } from "@/lib/validation/settings";
@@ -99,7 +98,11 @@ function contrastRatio(lumA: number, lumB: number): number {
 }
 
 function computeAccentSolidHex(accentHex: string): string {
-  if (accentHex.toUpperCase() === "#8B5CF6") {
+  const upper = accentHex.toUpperCase();
+  if (upper === "#1447E6") {
+    return "#1447E6";
+  }
+  if (upper === "#8B5CF6") {
     return "#7C3AED";
   }
   let [r, g, b] = parseHexRgb(accentHex);
@@ -119,16 +122,32 @@ function computeAccentTextHex(
   bgPrimaryHex: string,
   bgSecondaryHex: string
 ): string {
-  if (
-    accentHex.toUpperCase() === "#8B5CF6" &&
-    relativeLuminance(parseHexRgb(bgSecondaryHex)) < 0.05
-  ) {
+  const upper = accentHex.toUpperCase();
+  const primaryLum = relativeLuminance(parseHexRgb(bgPrimaryHex));
+  const secondaryLum = relativeLuminance(parseHexRgb(bgSecondaryHex));
+  const isLightTheme = Math.max(primaryLum, secondaryLum) > 0.5;
+
+  if (isLightTheme) {
+    if (upper === "#1447E6") {
+      return "#1447E6";
+    }
+    const surfaceLum = Math.min(primaryLum, secondaryLum);
+    let [r, g, b] = parseHexRgb(accentHex);
+    for (let step = 0; step < 24; step += 1) {
+      if (contrastRatio(relativeLuminance([r, g, b]), surfaceLum) >= 4.6) {
+        return toHexRgb(r, g, b);
+      }
+      r *= 0.88;
+      g *= 0.88;
+      b *= 0.88;
+    }
+    return toHexRgb(r, g, b);
+  }
+
+  if (upper === "#8B5CF6" && secondaryLum < 0.05) {
     return "#A78BFA";
   }
-  const surfaceLum = Math.max(
-    relativeLuminance(parseHexRgb(bgPrimaryHex)),
-    relativeLuminance(parseHexRgb(bgSecondaryHex))
-  );
+  const surfaceLum = Math.max(primaryLum, secondaryLum);
   let [r, g, b] = parseHexRgb(accentHex);
   for (let step = 0; step < 24; step += 1) {
     if (contrastRatio(relativeLuminance([r, g, b]), surfaceLum) >= 4.6) {
@@ -144,41 +163,20 @@ function computeAccentTextHex(
 export function getSafeThemeCssVars(
   settings: SiteSettings
 ): Record<string, string> {
+  void settings;
+  // Theme locked to KetStore White & Ocean Blue design system
   const defaults = DEFAULT_SITE_SETTINGS.theme;
-  const pickHex = (candidate: string, fallback: string): string => {
-    const res = HexColorSchema.safeParse(candidate);
-    return res.success ? res.data : fallback;
-  };
-
-  const bgPrimary = pickHex(settings.theme.bg_primary, defaults.bg_primary);
-  const bgSecondary = pickHex(
-    settings.theme.bg_secondary,
-    defaults.bg_secondary
-  );
-  const accentPrimary = pickHex(
-    settings.theme.accent_primary,
-    defaults.accent_primary
-  );
-  const accentSecondary = pickHex(
-    settings.theme.accent_secondary,
-    defaults.accent_secondary
-  );
-  const textPrimary = pickHex(
-    settings.theme.text_primary,
-    defaults.text_primary
-  );
-
   return {
-    "--bg-primary": bgPrimary,
-    "--bg-secondary": bgSecondary,
-    "--accent-primary": accentPrimary,
-    "--accent-solid": computeAccentSolidHex(accentPrimary),
+    "--bg-primary": defaults.bg_primary,
+    "--bg-secondary": defaults.bg_secondary,
+    "--accent-primary": defaults.accent_primary,
+    "--accent-solid": computeAccentSolidHex(defaults.accent_primary),
     "--accent-text": computeAccentTextHex(
-      accentPrimary,
-      bgPrimary,
-      bgSecondary
+      defaults.accent_primary,
+      defaults.bg_primary,
+      defaults.bg_secondary
     ),
-    "--accent-secondary": accentSecondary,
-    "--text-primary": textPrimary,
+    "--accent-secondary": defaults.accent_secondary,
+    "--text-primary": defaults.text_primary,
   };
 }

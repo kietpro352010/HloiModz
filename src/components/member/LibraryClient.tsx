@@ -43,13 +43,13 @@ type LibraryFilterTab = "all" | "keys" | "downloads" | "services";
 function getStatusClass(status: OrderStatus): string {
   switch (status) {
     case "pending_approval":
-      return "border-amber-500/35 bg-amber-500/15 text-amber-200";
+      return "border-amber-200 bg-amber-500/15 text-amber-800";
     case "in_progress":
-      return "border-cyan-500/35 bg-cyan-500/15 text-cyan-200";
+      return "border-sky-200 bg-cyan-500/15 text-sky-700";
     case "completed":
-      return "border-emerald-500/35 bg-emerald-500/15 text-emerald-300";
+      return "border-emerald-200 bg-emerald-500/15 text-emerald-700";
     case "refunded":
-      return "border-purple-500/35 bg-purple-500/15 text-purple-200";
+      return "border-blue-200 bg-blue-50 text-[#1447E6]";
   }
 }
 
@@ -169,7 +169,7 @@ export function LibraryClient({ entries }: LibraryClientProps) {
           <h1 className="text-2xl font-bold text-[var(--text-primary)]">
             Kho sản phẩm đã mua
           </h1>
-          <p className="mt-1 text-sm text-zinc-400">
+          <p className="mt-1 text-sm text-slate-500">
             Quản lý tập trung toàn bộ sản phẩm, tài khoản, tệp tải và đơn thủ công của bạn.
           </p>
         </div>
@@ -178,7 +178,7 @@ export function LibraryClient({ entries }: LibraryClientProps) {
           <button
             type="button"
             onClick={handleBulkExportTxt}
-            className="inline-flex min-h-10 items-center gap-2 rounded-xl border border-white/15 bg-[var(--bg-secondary)] px-3.5 py-2 text-xs font-semibold text-white transition hover:border-[var(--accent-primary)]/50"
+            className="inline-flex min-h-10 items-center gap-2 rounded-xl border border-slate-200 bg-[var(--bg-secondary)] px-3.5 py-2 text-xs font-semibold text-slate-900 transition hover:border-[var(--accent-primary)]/50"
           >
             <FileDown className="h-4 w-4 text-[var(--accent-primary)]" aria-hidden="true" />
             <span>Tải tất cả key (.TXT)</span>
@@ -186,7 +186,7 @@ export function LibraryClient({ entries }: LibraryClientProps) {
         )}
       </div>
 
-      <section className="space-y-4 rounded-2xl border border-white/[0.08] bg-[var(--bg-secondary)] p-4 sm:p-5">
+      <section className="space-y-4 rounded-2xl border border-slate-200 bg-[var(--bg-secondary)] p-4 sm:p-5">
         <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
           <div className="flex flex-wrap gap-1.5">
             {(
@@ -206,13 +206,13 @@ export function LibraryClient({ entries }: LibraryClientProps) {
                   className={`relative rounded-xl px-3 py-1.5 text-xs font-semibold transition ${
                     isSelected
                       ? "text-white"
-                      : "border border-white/10 bg-[var(--bg-primary)] text-zinc-300 hover:border-white/25"
+                      : "border border-slate-200 bg-[var(--bg-primary)] text-slate-600 hover:border-slate-200"
                   }`}
                 >
                   {isSelected && (
                     <GlidingPillIndicator
                       layoutId="library-filter-tab"
-                      className="absolute inset-0 rounded-xl border border-[var(--accent-primary)] bg-[var(--accent-primary)]/20"
+                      className="absolute inset-0 rounded-xl border border-[var(--accent-primary)] bg-[var(--accent-solid)]"
                     />
                   )}
                   <span className="relative z-10">{tab.label}</span>
@@ -226,7 +226,7 @@ export function LibraryClient({ entries }: LibraryClientProps) {
 
           <div className="relative w-full sm:w-72">
             <Search
-              className="pointer-events-none absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 text-zinc-400"
+              className="pointer-events-none absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 text-slate-500"
               aria-hidden="true"
             />
             <input
@@ -234,19 +234,19 @@ export function LibraryClient({ entries }: LibraryClientProps) {
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
               placeholder="Tìm tên sản phẩm, mã đơn hoặc key..."
-              className="min-h-9 w-full rounded-xl border border-white/10 bg-[var(--bg-primary)] pr-3 pl-9 text-xs text-white placeholder:text-slate-500"
+              className="min-h-9 w-full rounded-xl border border-slate-200 bg-[var(--bg-primary)] pr-3 pl-9 text-xs text-slate-900 placeholder:text-slate-500"
             />
           </div>
         </div>
       </section>
 
       {filteredEntries.length === 0 ? (
-        <div className="rounded-2xl border border-white/10 bg-[var(--bg-secondary)] p-10 text-center">
+        <div className="rounded-2xl border border-slate-200 bg-[var(--bg-secondary)] p-10 text-center">
           <ShoppingBag className="mx-auto h-9 w-9 text-[var(--accent-primary)]/70" aria-hidden="true" />
-          <p className="mt-3 text-sm font-semibold text-white">
+          <p className="mt-3 text-sm font-semibold text-slate-900">
             Chưa có mục nào khớp bộ lọc trong Kho đã mua
           </p>
-          <p className="mt-1 text-xs text-slate-400">
+          <p className="mt-1 text-xs text-slate-500">
             Các đơn hàng đã thanh toán sẽ tự động xuất hiện tại đây ngay sau khi hoàn tất.
           </p>
           <Link
@@ -271,32 +271,32 @@ export function LibraryClient({ entries }: LibraryClientProps) {
             return (
               <article
                 key={order.id}
-                className="space-y-4 rounded-2xl border border-white/10 bg-[var(--bg-secondary)] p-4 sm:p-5"
+                className="space-y-4 rounded-2xl border border-slate-200 bg-[var(--bg-secondary)] p-4 sm:p-5"
               >
-                <div className="flex flex-wrap items-start justify-between gap-3 border-b border-white/[0.08] pb-3.5">
+                <div className="flex flex-wrap items-start justify-between gap-3 border-b border-slate-200 pb-3.5">
                   <div className="space-y-1">
                     <div className="flex flex-wrap items-center gap-2">
-                      <h2 className="text-base font-bold text-white">
+                      <h2 className="text-base font-bold text-slate-900">
                         {snap.name}
                       </h2>
                       {snap.variant_label && (
-                        <span className="rounded border border-white/10 bg-[var(--bg-primary)] px-2 py-0.5 text-[11px] text-slate-300">
+                        <span className="rounded border border-slate-200 bg-[var(--bg-primary)] px-2 py-0.5 text-[11px] text-slate-600">
                           {snap.variant_label}
                         </span>
                       )}
                       {order.is_preorder && (
-                        <span className="inline-flex items-center gap-1 rounded border border-amber-400/35 bg-amber-500/15 px-2 py-0.5 text-[11px] text-amber-200">
+                        <span className="inline-flex items-center gap-1 rounded border border-amber-200 bg-amber-500/15 px-2 py-0.5 text-[11px] text-amber-800">
                           <Clock className="h-3 w-3" aria-hidden="true" />
                           Đặt trước
                         </span>
                       )}
                     </div>
-                    <div className="flex flex-wrap items-center gap-2 text-xs text-slate-400">
-                      <span className="font-mono text-violet-300">
+                    <div className="flex flex-wrap items-center gap-2 text-xs text-slate-500">
+                      <span className="font-mono text-[#1447E6]">
                         {order.order_code}
                       </span>
                       {order.batch_code && (
-                        <span className="font-mono text-[11px] text-slate-400">
+                        <span className="font-mono text-[11px] text-slate-500">
                           · Lô {order.batch_code}
                         </span>
                       )}
@@ -315,7 +315,7 @@ export function LibraryClient({ entries }: LibraryClientProps) {
                         href={downloadUrl}
                         target="_blank"
                         rel="noopener noreferrer"
-                        className="inline-flex items-center gap-1.5 rounded-xl border border-cyan-500/40 bg-cyan-500/15 px-3 py-1.5 text-xs font-semibold text-cyan-200 hover:bg-cyan-500/25"
+                        className="inline-flex items-center gap-1.5 rounded-xl border border-sky-200 bg-cyan-500/15 px-3 py-1.5 text-xs font-semibold text-sky-700 hover:bg-cyan-500/25"
                       >
                         <Download className="h-3.5 w-3.5" aria-hidden="true" />
                         <span>Tải Loader</span>
@@ -324,7 +324,7 @@ export function LibraryClient({ entries }: LibraryClientProps) {
                     )}
                     <Link
                       href={`/orders/${encodeURIComponent(order.order_code)}`}
-                      className="rounded-xl border border-white/15 bg-[var(--bg-primary)] px-3 py-1.5 text-xs font-semibold text-slate-200 hover:border-white/30 hover:text-white"
+                      className="rounded-xl border border-slate-200 bg-[var(--bg-primary)] px-3 py-1.5 text-xs font-semibold text-slate-800 hover:border-slate-200 hover:text-slate-900"
                     >
                       Chi tiết hóa đơn
                     </Link>
@@ -332,8 +332,8 @@ export function LibraryClient({ entries }: LibraryClientProps) {
                 </div>
 
                 {serviceInputEntries.length > 0 && (
-                  <div className="rounded-xl border border-cyan-500/25 bg-cyan-500/5 p-3 text-xs">
-                    <p className="mb-2 inline-flex items-center gap-1.5 font-semibold text-cyan-200">
+                  <div className="rounded-xl border border-sky-200 bg-cyan-500/5 p-3 text-xs">
+                    <p className="mb-2 inline-flex items-center gap-1.5 font-semibold text-sky-700">
                       <Wrench className="h-3.5 w-3.5" aria-hidden="true" />
                       <span>Thông tin dịch vụ đã gửi</span>
                     </p>
@@ -348,13 +348,13 @@ export function LibraryClient({ entries }: LibraryClientProps) {
                         return (
                           <div
                             key={`${label}-${sIdx}`}
-                            className="flex items-center justify-between gap-2 rounded-lg border border-white/10 bg-[var(--bg-primary)] px-2.5 py-1.5"
+                            className="flex items-center justify-between gap-2 rounded-lg border border-slate-200 bg-[var(--bg-primary)] px-2.5 py-1.5"
                           >
                             <div className="min-w-0 flex-1">
-                              <dt className="text-[10px] text-zinc-400">
+                              <dt className="text-[10px] text-slate-500">
                                 {label}
                               </dt>
-                              <dd className="mt-0.5 break-all font-mono text-white">
+                              <dd className="mt-0.5 break-all font-mono text-slate-900">
                                 {isSensitive && !isSvcRevealed
                                   ? "••••••••"
                                   : value}
@@ -370,7 +370,7 @@ export function LibraryClient({ entries }: LibraryClientProps) {
                                     : `Hiện ${label}`
                                 }
                                 aria-pressed={isSvcRevealed}
-                                className="inline-flex min-h-8 min-w-8 shrink-0 items-center justify-center rounded-md text-zinc-400 transition hover:bg-white/10 hover:text-white"
+                                className="inline-flex min-h-8 min-w-8 shrink-0 items-center justify-center rounded-md text-slate-500 transition hover:bg-slate-100/80 hover:text-slate-900"
                               >
                                 {isSvcRevealed ? (
                                   <EyeOff
@@ -400,20 +400,20 @@ export function LibraryClient({ entries }: LibraryClientProps) {
                         return (
                           <div
                             key={k.id}
-                            className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-white/10 bg-[var(--bg-primary)] px-3.5 py-2.5 text-xs"
+                            className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-slate-200 bg-[var(--bg-primary)] px-3.5 py-2.5 text-xs"
                           >
                             <div className="min-w-0 flex-1">
-                              <span className="mr-2 font-mono text-[11px] text-zinc-400">
+                              <span className="mr-2 font-mono text-[11px] text-slate-500">
                                 #{idx + 1}
                               </span>
-                              <span className="select-all break-all font-mono font-semibold text-emerald-300">
+                              <span className="select-all break-all font-mono font-semibold text-emerald-700">
                                 {k.key_value}
                               </span>
                             </div>
                             <button
                               type="button"
                               onClick={() => void handleCopy(k.key_value, k.id)}
-                              className="inline-flex items-center gap-1 rounded-lg border border-white/10 bg-[var(--bg-secondary)] px-2.5 py-1 text-[11px] font-medium text-zinc-200 hover:border-[var(--accent-primary)]/50 active:scale-[0.98]"
+                              className="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-[var(--bg-secondary)] px-2.5 py-1 text-[11px] font-medium text-slate-800 hover:border-[var(--accent-primary)]/50 active:scale-[0.98]"
                             >
                               <TactileCopyIcon
                                 copied={copiedId === k.id}
@@ -431,17 +431,17 @@ export function LibraryClient({ entries }: LibraryClientProps) {
                       return (
                         <div
                           key={k.id}
-                          className="space-y-2 rounded-xl border border-emerald-500/25 bg-[var(--bg-primary)] p-3.5 text-xs"
+                          className="space-y-2 rounded-xl border border-emerald-200 bg-[var(--bg-primary)] p-3.5 text-xs"
                         >
                           <div className="flex items-center justify-between gap-2">
-                            <span className="inline-flex items-center gap-1.5 font-mono text-[11px] font-semibold text-emerald-300">
+                            <span className="inline-flex items-center gap-1.5 font-mono text-[11px] font-semibold text-emerald-700">
                               <KeyRound className="h-3.5 w-3.5" aria-hidden="true" />
                               <span>Tài khoản / Gói #{idx + 1}</span>
                             </span>
                             <button
                               type="button"
                               onClick={() => void handleCopy(k.key_value, `${k.id}-all`)}
-                              className="inline-flex items-center gap-1 rounded-lg border border-white/10 bg-[var(--bg-secondary)] px-2.5 py-1 text-[11px] text-slate-200 hover:border-white/25"
+                              className="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-[var(--bg-secondary)] px-2.5 py-1 text-[11px] text-slate-800 hover:border-slate-200"
                             >
                               {copiedId === `${k.id}-all` ? (
                                 <>
@@ -464,13 +464,13 @@ export function LibraryClient({ entries }: LibraryClientProps) {
                               return (
                                 <div
                                   key={secretKey}
-                                  className="flex items-center justify-between gap-2 rounded-lg border border-white/10 bg-[var(--bg-secondary)] px-3 py-2"
+                                  className="flex items-center justify-between gap-2 rounded-lg border border-slate-200 bg-[var(--bg-secondary)] px-3 py-2"
                                 >
                                   <div className="min-w-0 flex-1">
-                                    <p className="text-[10px] text-slate-400">
+                                    <p className="text-[10px] text-slate-500">
                                       {field.label}
                                     </p>
-                                    <p className="truncate font-mono text-xs font-semibold text-white">
+                                    <p className="truncate font-mono text-xs font-semibold text-slate-900">
                                       {field.isSecret && !isRevealed
                                         ? "•".repeat(Math.min(12, field.value.length))
                                         : field.value}
@@ -482,7 +482,7 @@ export function LibraryClient({ entries }: LibraryClientProps) {
                                         type="button"
                                         onClick={() => toggleSecret(secretKey)}
                                         aria-label={isRevealed ? "Ẩn" : "Hiện"}
-                                        className="inline-flex min-h-8 min-w-8 items-center justify-center rounded-md text-zinc-400 hover:bg-white/10 hover:text-white"
+                                        className="inline-flex min-h-8 min-w-8 items-center justify-center rounded-md text-slate-500 hover:bg-slate-100/80 hover:text-slate-900"
                                       >
                                         {isRevealed ? (
                                           <EyeOff className="h-3.5 w-3.5" aria-hidden="true" />
@@ -497,7 +497,7 @@ export function LibraryClient({ entries }: LibraryClientProps) {
                                         void handleCopy(field.value, secretKey)
                                       }
                                       aria-label={`Copy ${field.label}`}
-                                      className="inline-flex min-h-8 min-w-8 items-center justify-center rounded-md text-zinc-300 hover:bg-white/10 hover:text-white"
+                                      className="inline-flex min-h-8 min-w-8 items-center justify-center rounded-md text-slate-600 hover:bg-slate-100/80 hover:text-slate-900"
                                     >
                                       {copiedId === secretKey ? (
                                         <Check className="h-3.5 w-3.5 text-emerald-400" aria-hidden="true" />
@@ -515,8 +515,8 @@ export function LibraryClient({ entries }: LibraryClientProps) {
                     })}
                   </div>
                 ) : order.status === "completed" && order.admin_delivery_note ? (
-                  <div className="rounded-xl border border-emerald-500/25 bg-emerald-500/10 p-3 text-xs text-emerald-100">
-                    <p className="font-semibold text-emerald-300">
+                  <div className="rounded-xl border border-emerald-200 bg-emerald-500/10 p-3 text-xs text-emerald-700">
+                    <p className="font-semibold text-emerald-700">
                       Kết quả bàn giao từ Admin:
                     </p>
                     <p className="mt-1 whitespace-pre-wrap">
@@ -525,7 +525,7 @@ export function LibraryClient({ entries }: LibraryClientProps) {
                     </p>
                   </div>
                 ) : (
-                  <p className="text-xs text-slate-400">
+                  <p className="text-xs text-slate-500">
                     {order.status === "completed"
                       ? "Đơn đã hoàn tất (bàn giao qua dịch vụ / tài khoản)."
                       : "Đơn hàng đang chờ Admin kiểm duyệt / xử lý."}

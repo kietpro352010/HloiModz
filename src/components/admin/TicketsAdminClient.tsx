@@ -288,16 +288,16 @@ export function TicketsAdminClient({
 
   return (
     <div className="space-y-6">
-      <div className="flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-white/10 bg-[#121217] p-5">
+      <div className="flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-slate-200 bg-white p-5">
         <div className="flex items-center gap-3">
-          <div className="flex h-10 w-10 items-center justify-center rounded-xl border border-cyan-500/30 bg-cyan-500/15">
-            <MessageSquare className="h-5 w-5 text-cyan-300" aria-hidden="true" />
+          <div className="flex h-10 w-10 items-center justify-center rounded-xl border border-sky-200 bg-cyan-500/15">
+            <MessageSquare className="h-5 w-5 text-sky-700" aria-hidden="true" />
           </div>
           <div>
-            <h1 className="text-xl font-bold text-[#FAFAFA]">
+            <h1 className="text-xl font-bold text-slate-900">
               Hỗ trợ khách hàng
             </h1>
-            <p className="text-xs text-zinc-400">
+            <p className="text-xs text-slate-500">
               Đoạn chat trực tiếp với từng khách hàng (chữ, số mã đơn và hình ảnh). Hoàn tiền đơn thực hiện ở mục Đơn &amp; Dòng tiền → Đơn hàng.
             </p>
           </div>
@@ -319,12 +319,12 @@ export function TicketsAdminClient({
               value={searchInput}
               onChange={(e) => setSearchInput(e.target.value)}
               placeholder="Tìm mã TCK-, tiêu đề..."
-              className="w-full rounded-xl border border-white/10 bg-[#09090B] px-3 py-2 text-xs text-[#FAFAFA] placeholder:text-zinc-500"
+              className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-xs text-slate-900 placeholder:text-slate-500"
             />
           </div>
           <button
             type="submit"
-            className="shrink-0 rounded-xl border border-white/15 bg-[#09090B] px-3 py-2 text-xs font-medium text-zinc-200 hover:border-white/30"
+            className="shrink-0 rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-xs font-medium text-slate-800 hover:border-slate-200"
           >
             Tìm
           </button>
@@ -351,8 +351,8 @@ export function TicketsAdminClient({
               }
               className={`rounded-xl border px-3 py-1.5 text-xs font-semibold transition ${
                 active
-                  ? "border-[var(--accent-primary)] bg-[var(--accent-primary)]/20 text-white"
-                  : "border-white/10 bg-[#121217] text-slate-300 hover:border-white/25"
+                  ? "border-[var(--accent-primary)] bg-[var(--accent-primary)]/20 text-[var(--accent-primary)] font-semibold"
+                  : "border-slate-200 bg-white text-slate-600 hover:border-slate-200"
               }`}
             >
               {tab.label}
@@ -365,7 +365,7 @@ export function TicketsAdminClient({
         {/* Left List */}
         <section className="space-y-2.5 lg:col-span-5">
           {tickets.length === 0 ? (
-            <div className="rounded-2xl border border-white/10 bg-[#121217] p-8 text-center text-xs text-slate-400">
+            <div className="rounded-2xl border border-slate-200 bg-white p-8 text-center text-xs text-slate-500">
               Không có ticket nào trong bộ lọc này.
             </div>
           ) : (
@@ -381,19 +381,19 @@ export function TicketsAdminClient({
                   className={`block w-full rounded-2xl border p-4 text-left transition ${
                     selected
                       ? "border-[var(--accent-primary)] bg-[var(--accent-primary)]/15"
-                      : "border-white/10 bg-[#121217] hover:border-white/25"
+                      : "border-slate-200 bg-white hover:border-slate-200"
                   }`}
                 >
                   <div className="flex flex-wrap items-center justify-between gap-2">
-                    <span className="font-mono text-xs font-bold text-cyan-300">
+                    <span className="font-mono text-xs font-bold text-sky-700">
                       {t.ticket_code}
                     </span>
                     <TicketStatusBadge status={t.status} />
                   </div>
-                  <p className="mt-1.5 line-clamp-1 text-xs font-semibold text-[#FAFAFA]">
+                  <p className="mt-1.5 line-clamp-1 text-xs font-semibold text-slate-900">
                     {t.subject}
                   </p>
-                  <div className="mt-2 flex flex-wrap items-center justify-between gap-2 text-[11px] text-slate-400">
+                  <div className="mt-2 flex flex-wrap items-center justify-between gap-2 text-[11px] text-slate-500">
                     <span>{t.memberLabel}</span>
                     <span>{formatTicketDateTime(t.last_message_at)}</span>
                   </div>
@@ -418,27 +418,27 @@ export function TicketsAdminClient({
         {/* Right Detail & Thread */}
         <section ref={threadSectionRef} className="scroll-mt-20 lg:col-span-7">
           {!selectedTicket ? (
-            <div className="rounded-2xl border border-white/10 bg-[#121217] p-8 text-center text-xs text-slate-400">
+            <div className="rounded-2xl border border-slate-200 bg-white p-8 text-center text-xs text-slate-500">
               Chọn một ticket ở danh sách bên trái để xem chi tiết và trả lời.
             </div>
           ) : (
-            <div className="space-y-4 rounded-2xl border border-white/10 bg-[#121217] p-5">
-              <div className="flex flex-wrap items-start justify-between gap-3 border-b border-white/10 pb-4">
+            <div className="space-y-4 rounded-2xl border border-slate-200 bg-white p-5">
+              <div className="flex flex-wrap items-start justify-between gap-3 border-b border-slate-200 pb-4">
                 <div className="space-y-1.5">
                   <div className="flex flex-wrap items-center gap-2">
-                    <span className="font-mono text-xs font-bold text-cyan-300">
+                    <span className="font-mono text-xs font-bold text-sky-700">
                       {selectedTicket.ticket_code}
                     </span>
                     <TicketStatusBadge status={selectedTicket.status} />
                     <TicketCategoryBadge category={selectedTicket.category} />
                     <TicketPriorityBadge priority={selectedTicket.priority} />
                   </div>
-                  <h2 className="text-base font-bold text-[#FAFAFA]">
+                  <h2 className="text-base font-bold text-slate-900">
                     {selectedTicket.subject}
                   </h2>
-                  <p className="text-xs text-slate-400">
+                  <p className="text-xs text-slate-500">
                     Khách hàng:{" "}
-                    <span className="font-medium text-slate-200">
+                    <span className="font-medium text-slate-800">
                       {selectedTicket.memberLabel}
                     </span>
                   </p>
@@ -452,7 +452,7 @@ export function TicketsAdminClient({
                     onChange={(e) =>
                       handleChangeStatus(e.target.value as TicketStatus)
                     }
-                    className="rounded-xl border border-white/15 bg-[#09090B] px-3 py-1.5 text-xs font-semibold text-[#FAFAFA]"
+                    className="rounded-xl border border-slate-200 bg-slate-50 px-3 py-1.5 text-xs font-semibold text-slate-900"
                   >
                     {TICKET_STATUS_VALUES.map((st) => (
                       <option key={st} value={st}>
@@ -466,7 +466,7 @@ export function TicketsAdminClient({
                       href={`/admin/transactions?tab=orders&q=${encodeURIComponent(
                         selectedTicket.orderCode
                       )}`}
-                      className="inline-flex items-center gap-1.5 rounded-xl border border-emerald-500/35 bg-emerald-500/15 px-3 py-1.5 text-[11px] font-semibold text-emerald-200 transition hover:bg-emerald-500/25"
+                      className="inline-flex items-center gap-1.5 rounded-xl border border-emerald-200 bg-emerald-500/15 px-3 py-1.5 text-[11px] font-semibold text-emerald-700 transition hover:bg-emerald-500/25"
                     >
                       <ShoppingBag className="h-3.5 w-3.5" aria-hidden="true" />
                       <span>
@@ -479,21 +479,21 @@ export function TicketsAdminClient({
 
               {/* Embedded Linked Order & 3-Second Warranty Key Replacement Card */}
               {linkedOrder && (
-                <div className="space-y-2.5 rounded-xl border border-emerald-500/25 bg-emerald-500/5 p-3.5 text-xs">
+                <div className="space-y-2.5 rounded-xl border border-emerald-200 bg-emerald-500/5 p-3.5 text-xs">
                   <div className="flex flex-wrap items-center justify-between gap-2">
                     <div className="flex flex-wrap items-center gap-2">
-                      <KeyRound className="h-4 w-4 text-emerald-300" />
-                      <span className="font-semibold text-white">
+                      <KeyRound className="h-4 w-4 text-emerald-700" />
+                      <span className="font-semibold text-slate-900">
                         Đơn liên kết:{" "}
-                        <span className="font-mono text-emerald-300">
+                        <span className="font-mono text-emerald-700">
                           {linkedOrder.order_code}
                         </span>
                       </span>
-                      <span className="text-slate-300">
+                      <span className="text-slate-600">
                         · {linkedOrder.productName} (x{linkedOrder.quantity})
                       </span>
                     </div>
-                    <span className="font-mono font-semibold text-[#c084fc] tabular-nums">
+                    <span className="font-mono font-semibold text-[#1447E6] tabular-nums">
                       {linkedOrder.total_amount.toLocaleString("vi-VN")} ₫
                     </span>
                   </div>
@@ -511,34 +511,34 @@ export function TicketsAdminClient({
                             className={`flex flex-wrap items-center justify-between gap-2 rounded-lg border px-3 py-2 transition ${
                               isReportedKey
                                 ? "border-amber-400/55 bg-amber-500/10 ring-1 ring-amber-400/30"
-                                : "border-white/10 bg-[#09090B]"
+                                : "border-slate-200 bg-slate-50"
                             }`}
                           >
                             <div className="flex min-w-0 flex-wrap items-center gap-2 font-mono text-[11px]">
                               <span
                                 className={
                                   isReportedKey
-                                    ? "font-bold text-amber-300"
-                                    : "text-slate-400"
+                                    ? "font-bold text-amber-800"
+                                    : "text-slate-500"
                                 }
                               >
                                 Key #{keyNumber}
                               </span>
                               {isReportedKey && (
-                                <span className="rounded-full border border-amber-400/45 bg-amber-500/20 px-2 py-0.5 font-sans text-[10px] font-semibold text-amber-200">
+                                <span className="rounded-full border border-amber-400/45 bg-amber-500/20 px-2 py-0.5 font-sans text-[10px] font-semibold text-amber-800">
                                   Khách báo lỗi Key #{keyNumber}
                                 </span>
                               )}
                               {k.hwid_bound && (
-                                <span className="rounded border border-cyan-500/30 bg-cyan-500/10 px-1.5 py-0.5 font-sans text-[10px] text-cyan-200">
+                                <span className="rounded border border-sky-200 bg-cyan-500/10 px-1.5 py-0.5 font-sans text-[10px] text-sky-700">
                                   HWID đã khóa
                                 </span>
                               )}
                               <span
                                 className={
                                   k.status === "revoked"
-                                    ? "text-rose-300 line-through"
-                                    : "break-all text-emerald-200"
+                                    ? "text-rose-700 line-through"
+                                    : "break-all text-emerald-700"
                                 }
                               >
                                 {revealed
@@ -546,7 +546,7 @@ export function TicketsAdminClient({
                                   : maskWarrantyKey(k.key_value)}
                               </span>
                               {k.status === "revoked" && (
-                                <span className="rounded border border-rose-500/30 bg-rose-500/10 px-1.5 py-0.5 font-sans text-[10px] text-rose-300">
+                                <span className="rounded border border-rose-200 bg-rose-500/10 px-1.5 py-0.5 font-sans text-[10px] text-rose-700">
                                   Đã thu hồi
                                 </span>
                               )}
@@ -562,7 +562,7 @@ export function TicketsAdminClient({
                                     [k.key_id]: !prev[k.key_id],
                                   }))
                                 }
-                                className="inline-flex min-h-8 min-w-8 items-center justify-center rounded-lg border border-white/10 bg-[#121217] p-1.5 text-zinc-300 hover:text-white"
+                                className="inline-flex min-h-8 min-w-8 items-center justify-center rounded-lg border border-slate-200 bg-white p-1.5 text-slate-600 hover:text-slate-900"
                               >
                                 {revealed ? (
                                   <EyeOff className="h-3.5 w-3.5 shrink-0" />
@@ -582,7 +582,7 @@ export function TicketsAdminClient({
                                     });
                                   }
                                 }}
-                                className="inline-flex min-h-8 min-w-8 items-center justify-center rounded-lg border border-white/10 bg-[#121217] p-1.5 text-zinc-300 hover:text-white"
+                                className="inline-flex min-h-8 min-w-8 items-center justify-center rounded-lg border border-slate-200 bg-white p-1.5 text-slate-600 hover:text-slate-900"
                               >
                                 <Copy className="h-3.5 w-3.5 shrink-0" />
                               </button>
@@ -594,11 +594,11 @@ export function TicketsAdminClient({
                                     onClick={() =>
                                       handleOneClickWarrantyKeyReplace(k, keyNumber)
                                     }
-                                    className="inline-flex items-center gap-1 rounded-lg bg-[var(--accent-solid,#7C3AED)] px-2.5 py-1 text-[11px] font-semibold text-white hover:brightness-110 disabled:opacity-50"
+                                    className="inline-flex items-center gap-1 rounded-lg bg-[var(--accent-solid,#193CB8)] px-2.5 py-1 text-[11px] font-semibold text-white hover:brightness-110 disabled:opacity-50"
                                   >
                                     <RefreshCw className="h-3 w-3 shrink-0" />
                                     <span>
-                                      Đổi Key mới (FIFO) &amp; Điền tin nhắn báo khách
+                                      Đổi mã bảo hành mới &amp; Nhắn khách
                                     </span>
                                   </button>
                                   <button
@@ -611,10 +611,10 @@ export function TicketsAdminClient({
                                         `Bảo hành đổi key tại Ticket ${selectedTicket.ticket_code}`
                                       );
                                     }}
-                                    className="inline-flex items-center gap-1 rounded-lg border border-amber-400/40 bg-amber-500/15 px-2.5 py-1 text-[11px] font-semibold text-amber-200 hover:bg-amber-500/25 disabled:opacity-50"
+                                    className="inline-flex items-center gap-1 rounded-lg border border-amber-200 bg-amber-500/15 px-2.5 py-1 text-[11px] font-semibold text-amber-800 hover:bg-amber-500/25 disabled:opacity-50"
                                   >
                                     <RefreshCw className="h-3 w-3 shrink-0" />
-                                    <span>Đổi key mới (FIFO)</span>
+                                    <span>Đổi mã bảo hành</span>
                                   </button>
                                 </>
                               )}
@@ -637,15 +637,15 @@ export function TicketsAdminClient({
                       className={`rounded-2xl border p-3.5 text-xs ${
                         isStaffMsg
                           ? "border-cyan-500/30 bg-cyan-500/10"
-                          : "border-white/10 bg-[#09090B]"
+                          : "border-slate-200 bg-slate-50"
                       }`}
                     >
                       <div className="mb-1.5 flex items-center justify-between gap-2">
                         <span className="inline-flex items-center gap-1.5 font-semibold">
                           {isStaffMsg ? (
                             <>
-                              <ShieldCheck className="h-3.5 w-3.5 text-cyan-300" />
-                              <span className="text-cyan-200">
+                              <ShieldCheck className="h-3.5 w-3.5 text-sky-700" />
+                              <span className="text-sky-700">
                                 {msg.sender_role === "admin"
                                   ? "Admin"
                                   : "Staff"}
@@ -653,19 +653,19 @@ export function TicketsAdminClient({
                             </>
                           ) : (
                             <>
-                              <User className="h-3.5 w-3.5 text-violet-300" />
-                              <span className="text-slate-200">
+                              <User className="h-3.5 w-3.5 text-[#1447E6]" />
+                              <span className="text-slate-800">
                                 {selectedTicket.memberLabel}
                               </span>
                             </>
                           )}
                         </span>
-                        <span className="text-[11px] text-slate-400">
+                        <span className="text-[11px] text-slate-500">
                           {formatTicketDateTime(msg.created_at)}
                         </span>
                       </div>
 
-                      <p className="whitespace-pre-wrap leading-relaxed text-slate-200">
+                      <p className="whitespace-pre-wrap leading-relaxed text-slate-800">
                         {msg.body}
                       </p>
 
@@ -681,13 +681,13 @@ export function TicketsAdminClient({
               </div>
 
               {selectedTicket.status === "closed" ? (
-                <p className="rounded-xl border border-slate-500/30 bg-slate-500/10 p-3 text-xs text-slate-300">
+                <p className="rounded-xl border border-slate-500/30 bg-slate-500/10 p-3 text-xs text-slate-600">
                   Phiên hỗ trợ đang ở trạng thái Đã đóng. Đổi trạng thái ở góc trên để mở lại nếu cần phản hồi tiếp.
                 </p>
               ) : (
                 <form
                   onSubmit={handleReply}
-                  className="space-y-3 border-t border-white/10 pt-4 text-xs"
+                  className="space-y-3 border-t border-slate-200 pt-4 text-xs"
                 >
                   <div className="flex flex-wrap gap-1.5">
                     {[
@@ -702,7 +702,7 @@ export function TicketsAdminClient({
                         type="button"
                         disabled={isPending}
                         onClick={() => setReplyText(tpl)}
-                        className="rounded-lg border border-white/10 bg-[#09090B] px-2.5 py-1 text-left text-[11px] text-slate-300 transition hover:border-cyan-400/50 hover:text-white"
+                        className="rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-1 text-left text-[11px] text-slate-600 transition hover:border-sky-200 hover:text-slate-900"
                       >
                         + {tpl.slice(0, 40)}...
                       </button>
@@ -763,7 +763,7 @@ export function TicketsAdminClient({
                       }
                     }}
                     placeholder="Nhập tin nhắn trả lời khách (chữ, số hoặc Ctrl+V dán ảnh trực tiếp)..."
-                    className="w-full rounded-xl border border-white/10 bg-[#09090B] px-3 py-2 text-[#FAFAFA] placeholder:text-slate-500"
+                    className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-slate-900 placeholder:text-slate-500"
                   />
                   <TicketImageAttachmentControl
                     url={attachmentUrl}
@@ -782,7 +782,7 @@ export function TicketsAdminClient({
                   {errorMsg && (
                     <div
                       role="alert"
-                      className="flex items-start gap-2 rounded-xl border border-rose-500/35 bg-rose-500/10 p-3 text-xs text-rose-200"
+                      className="flex items-start gap-2 rounded-xl border border-rose-200 bg-rose-500/10 p-3 text-xs text-rose-700"
                     >
                       <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-rose-400" />
                       <span>{errorMsg}</span>
@@ -795,7 +795,7 @@ export function TicketsAdminClient({
                         type="button"
                         disabled={isPending}
                         onClick={() => handleChangeStatus("resolved")}
-                        className="inline-flex items-center gap-1.5 rounded-xl border border-emerald-500/35 bg-emerald-500/15 px-3.5 py-2 font-semibold text-emerald-200 transition hover:bg-emerald-500/25 disabled:opacity-50"
+                        className="inline-flex items-center gap-1.5 rounded-xl border border-emerald-200 bg-emerald-500/15 px-3.5 py-2 font-semibold text-emerald-700 transition hover:bg-emerald-500/25 disabled:opacity-50"
                       >
                         <span>Đánh dấu Đã giải quyết</span>
                       </button>
@@ -803,7 +803,7 @@ export function TicketsAdminClient({
                     <button
                       type="submit"
                       disabled={isPending || uploadingAttachment || !replyText.trim()}
-                      className="inline-flex items-center gap-2 rounded-xl bg-[var(--accent-solid,#7C3AED)] px-4 py-2 font-semibold text-white transition hover:brightness-110 active:scale-[0.98] disabled:opacity-50"
+                      className="inline-flex items-center gap-2 rounded-xl bg-[var(--accent-solid,#193CB8)] px-4 py-2 font-semibold text-white transition hover:brightness-110 active:scale-[0.98] disabled:opacity-50"
                     >
                       {isPending ? (
                         <>
@@ -839,15 +839,15 @@ export function TicketsAdminClient({
           }
         }}
         onConfirm={handleConfirmWarrantyKeyReplace}
-        title="Đổi key bảo hành tự động (FIFO)"
+        title="Đổi mã bảo hành tự động"
         feedback={feedback?.type === "error" ? feedback : null}
         onDismissFeedback={() => setFeedback(null)}
         description={
           linkedOrder ? (
             <p>
-              Hệ thống sẽ thu hồi key lỗi và rút ngay <strong>1 key mới chưa bán</strong> từ kho FIFO của sản phẩm{" "}
-              <strong className="text-white">{linkedOrder.productName}</strong> cho đơn{" "}
-              <strong className="font-mono text-emerald-300">{linkedOrder.order_code}</strong>.
+              Hệ thống sẽ thu hồi mã lỗi và cấp ngay <strong>1 mã mới chưa bán</strong> từ kho của sản phẩm{" "}
+              <strong className="text-slate-900">{linkedOrder.productName}</strong> cho đơn{" "}
+              <strong className="font-mono text-emerald-700">{linkedOrder.order_code}</strong>.
             </p>
           ) : null
         }
@@ -856,7 +856,7 @@ export function TicketsAdminClient({
         isPending={isPending}
       >
         <div className="space-y-1 text-xs">
-          <label className="block font-medium text-zinc-200">
+          <label className="block font-medium text-slate-800">
             Lý do bảo hành (ghi vào kiểm toán)
           </label>
           <input
@@ -867,7 +867,7 @@ export function TicketsAdminClient({
             value={replaceKeyReason}
             onChange={(e) => setReplaceKeyReason(e.target.value)}
             placeholder="VD: Key báo sai mật khẩu / khóa HWID lỗi..."
-            className="w-full rounded-xl border border-white/10 bg-zinc-900 px-3 py-2 text-zinc-100"
+            className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-slate-900"
           />
         </div>
       </AdminConfirmDialog>

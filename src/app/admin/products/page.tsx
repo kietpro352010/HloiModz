@@ -417,21 +417,21 @@ async function ProductsAdminContent({
   return (
     <div className="space-y-4">
       {filterSellerHandle && (
-        <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-indigo-500/35 bg-indigo-500/10 px-4 py-2.5 text-xs text-indigo-100">
+        <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-blue-200 bg-blue-50 px-4 py-2.5 text-xs text-[#1447E6]">
           <span>
             Đang lọc sản phẩm thuộc Đối tác{" "}
-            <strong className="font-mono text-white">@{filterSellerHandle}</strong>
+            <strong className="font-mono text-slate-900">@{filterSellerHandle}</strong>
           </span>
           <div className="flex items-center gap-3">
             <Link
               href="/admin/sellers"
-              className="text-indigo-200 hover:text-white hover:underline"
+              className="text-[#1447E6] hover:text-slate-900 hover:underline"
             >
               Về Quản lý Seller
             </Link>
             <Link
               href="/admin/products"
-              className="rounded-lg border border-white/15 bg-[#09090B] px-2.5 py-1 font-medium text-white hover:border-white/30"
+              className="rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-1 font-medium text-slate-900 hover:border-slate-200"
             >
               Xem tất cả SP
             </Link>

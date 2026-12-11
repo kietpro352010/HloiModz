@@ -110,13 +110,13 @@ function buildOrdersHref(
 function getOrderStatusBadgeClass(status: OrderStatus): string {
   switch (status) {
     case "pending_approval":
-      return "border-amber-500/30 bg-amber-500/15 text-amber-200";
+      return "border-amber-200 bg-amber-500/15 text-amber-800";
     case "in_progress":
-      return "border-cyan-500/35 bg-cyan-500/15 text-cyan-200";
+      return "border-sky-200 bg-cyan-500/15 text-sky-700";
     case "completed":
-      return "border-emerald-500/30 bg-emerald-500/15 text-emerald-300";
+      return "border-emerald-200 bg-emerald-500/15 text-emerald-700";
     case "refunded":
-      return "border-purple-500/30 bg-purple-500/15 text-purple-300";
+      return "border-blue-200 bg-blue-50 text-[#1447E6]";
   }
 }
 
@@ -639,14 +639,14 @@ async function OrdersContent({ searchParams }: OrdersPageProps) {
           <h1 className="text-2xl font-bold text-[var(--text-primary)]">
             Đơn hàng &amp; Key đã mua
           </h1>
-          <p className="mt-1 text-sm text-zinc-400">
+          <p className="mt-1 text-sm text-slate-500">
             Theo dõi trạng thái, sao chép Key / mã 2FA 6 số trực tiếp, tải tài nguyên, đặt lại HWID hoặc mở Bảo hành 1-chạm.
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-3">
           <BulkOrderKeysDownloadButton entries={allVaultEntries} />
-          <div className="hidden rounded-xl border border-white/[0.08] bg-[var(--bg-secondary)] px-4 py-2.5 text-right sm:block">
-            <p className="text-[11px] uppercase tracking-wider text-zinc-400">
+          <div className="hidden rounded-xl border border-slate-200 bg-[var(--bg-secondary)] px-4 py-2.5 text-right sm:block">
+            <p className="text-[11px] uppercase tracking-wider text-slate-500">
               Số dư hiện tại
             </p>
             <p className="font-mono text-base font-bold text-[var(--accent-text,var(--accent-primary))] tabular-nums">
@@ -656,7 +656,7 @@ async function OrdersContent({ searchParams }: OrdersPageProps) {
         </div>
       </div>
 
-      <section className="space-y-4 rounded-2xl border border-white/[0.08] bg-[var(--bg-secondary)] p-4 sm:p-5">
+      <section className="space-y-4 rounded-2xl border border-slate-200 bg-[var(--bg-secondary)] p-4 sm:p-5">
         <form
           method="GET"
           action="/orders"
@@ -670,7 +670,7 @@ async function OrdersContent({ searchParams }: OrdersPageProps) {
               Tìm kiếm theo tên sản phẩm, mã đơn hàng hoặc mã lô
             </label>
             <Search
-              className="pointer-events-none absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 text-zinc-400"
+              className="pointer-events-none absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 text-slate-500"
               aria-hidden="true"
             />
             <input
@@ -680,7 +680,7 @@ async function OrdersContent({ searchParams }: OrdersPageProps) {
               defaultValue={searchQuery}
               maxLength={64}
               placeholder="Tìm tên sản phẩm, mã đơn (HLOI-...) hoặc mã lô giỏ hàng..."
-              className="min-h-10 w-full rounded-xl border border-white/[0.08] bg-[var(--bg-primary)] pr-3 pl-9 text-xs text-[var(--text-primary)] placeholder:text-zinc-400"
+              className="min-h-10 w-full rounded-xl border border-slate-200 bg-[var(--bg-primary)] pr-3 pl-9 text-xs text-[var(--text-primary)] placeholder:text-slate-500"
             />
           </div>
           <div className="flex items-center gap-2">
@@ -693,7 +693,7 @@ async function OrdersContent({ searchParams }: OrdersPageProps) {
             {hasActiveFilters && (
               <Link
                 href="/orders"
-                className="inline-flex min-h-10 items-center justify-center rounded-xl border border-white/10 bg-[var(--bg-primary)] px-3.5 py-2 text-xs font-medium text-slate-300 transition hover:border-white/25 hover:text-white"
+                className="inline-flex min-h-10 items-center justify-center rounded-xl border border-slate-200 bg-[var(--bg-primary)] px-3.5 py-2 text-xs font-medium text-slate-600 transition hover:border-slate-200 hover:text-slate-900"
               >
                 Đặt lại
               </Link>
@@ -717,13 +717,13 @@ async function OrdersContent({ searchParams }: OrdersPageProps) {
                 href={buildOrdersHref(chip.key, searchQuery, 1)}
                 className={`inline-flex min-h-9 items-center gap-1.5 rounded-xl border px-3 py-1.5 text-xs font-medium transition ${
                   isActive
-                    ? "border-[var(--accent-primary)] bg-[var(--accent-primary)]/20 text-white"
-                    : "border-white/10 bg-[var(--bg-primary)] text-slate-300 hover:border-white/25"
+                    ? "border-[var(--accent-primary)] bg-[var(--accent-primary)]/20 text-[var(--accent-primary)] font-semibold"
+                    : "border-slate-200 bg-[var(--bg-primary)] text-slate-600 hover:border-slate-200"
                 }`}
               >
                 <span>{chip.label}</span>
                 {typeof chip.badgeCount === "number" && chip.badgeCount > 0 && (
-                  <span className="rounded-full bg-amber-500/25 px-1.5 py-0.5 font-mono text-[10px] font-bold text-amber-200 tabular-nums">
+                  <span className="rounded-full bg-amber-500/25 px-1.5 py-0.5 font-mono text-[10px] font-bold text-amber-800 tabular-nums">
                     {chip.badgeCount}
                   </span>
                 )}
@@ -736,21 +736,21 @@ async function OrdersContent({ searchParams }: OrdersPageProps) {
       {showPendingDepositsBlock && (
         <section
           aria-labelledby="awaiting-payment-heading"
-          className="space-y-3 rounded-2xl border border-amber-500/30 bg-amber-500/[0.06] p-4 sm:p-5"
+          className="space-y-3 rounded-2xl border border-amber-200 bg-amber-500/[0.06] p-4 sm:p-5"
         >
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div className="flex items-center gap-2">
-              <Clock className="h-4 w-4 text-amber-300" aria-hidden="true" />
+              <Clock className="h-4 w-4 text-amber-800" aria-hidden="true" />
               <h2
                 id="awaiting-payment-heading"
-                className="text-sm font-bold text-amber-100"
+                className="text-sm font-bold text-amber-800"
               >
                 Đang chờ thanh toán VietQR ({pendingDeposits.length})
               </h2>
             </div>
             <Link
               href="/deposit"
-              className="inline-flex min-h-10 items-center gap-1.5 rounded-xl bg-amber-500/20 px-3.5 py-1.5 text-xs font-semibold text-amber-100 transition hover:bg-amber-500/30"
+              className="inline-flex min-h-10 items-center gap-1.5 rounded-xl bg-amber-500/20 px-3.5 py-1.5 text-xs font-semibold text-amber-800 transition hover:bg-amber-500/30"
             >
               <QrCode className="h-3.5 w-3.5" aria-hidden="true" />
               <span>Mở trang Ví &amp; Quét QR</span>
@@ -758,7 +758,7 @@ async function OrdersContent({ searchParams }: OrdersPageProps) {
           </div>
 
           {pendingDeposits.length === 0 ? (
-            <div className="rounded-xl border border-white/10 bg-[var(--bg-primary)] p-4 text-xs text-slate-300">
+            <div className="rounded-xl border border-slate-200 bg-[var(--bg-primary)] p-4 text-xs text-slate-600">
               Hiện không có giao dịch nạp ví nào đang chờ chuyển khoản. Vào mục{" "}
               <Link
                 href="/deposit"
@@ -773,25 +773,25 @@ async function OrdersContent({ searchParams }: OrdersPageProps) {
               {pendingDeposits.map((dep) => (
                 <li
                   key={dep.id}
-                  className="flex items-center justify-between gap-3 rounded-xl border border-white/10 bg-[var(--bg-primary)] p-3.5 text-xs"
+                  className="flex items-center justify-between gap-3 rounded-xl border border-slate-200 bg-[var(--bg-primary)] p-3.5 text-xs"
                 >
                   <div className="min-w-0 space-y-1">
                     <div className="flex flex-wrap items-center gap-2">
-                      <span className="rounded-full border border-amber-500/35 bg-amber-500/15 px-2 py-0.5 text-[10px] font-semibold text-amber-200">
+                      <span className="rounded-full border border-amber-200 bg-amber-500/15 px-2 py-0.5 text-[10px] font-semibold text-amber-800">
                         Đang chờ thanh toán
                       </span>
                       {dep.transfer_note && (
-                        <span className="font-mono font-semibold text-amber-300">
+                        <span className="font-mono font-semibold text-amber-800">
                           {dep.transfer_note}
                         </span>
                       )}
                     </div>
-                    <p className="font-mono text-[11px] text-slate-400">
+                    <p className="font-mono text-[11px] text-slate-500">
                       Mã yêu cầu: {dep.app_trans_id}
                     </p>
                   </div>
                   <div className="shrink-0 text-right">
-                    <p className="font-mono text-sm font-bold text-amber-200 tabular-nums">
+                    <p className="font-mono text-sm font-bold text-amber-800 tabular-nums">
                       +{dep.amount.toLocaleString("vi-VN")} ₫
                     </p>
                     <Link
@@ -828,7 +828,7 @@ async function OrdersContent({ searchParams }: OrdersPageProps) {
             actionHref={hasActiveFilters ? "/orders" : "/store"}
           />
         ) : (
-          <section className="rounded-2xl border border-white/10 bg-[var(--bg-secondary)] p-4 sm:p-6">
+          <section className="rounded-2xl border border-slate-200 bg-[var(--bg-secondary)] p-4 sm:p-6">
             {/* Mobile cards */}
             <div className="space-y-3 md:hidden">
               {orders.map((order) => {
@@ -840,7 +840,7 @@ async function OrdersContent({ searchParams }: OrdersPageProps) {
                 return (
                   <article
                     key={order.id}
-                    className="space-y-2.5 rounded-xl border border-white/10 bg-[var(--bg-primary)] p-4 text-xs"
+                    className="space-y-2.5 rounded-xl border border-slate-200 bg-[var(--bg-primary)] p-4 text-xs"
                   >
                     <div className="flex flex-wrap items-center justify-between gap-2">
                       <Link
@@ -861,7 +861,7 @@ async function OrdersContent({ searchParams }: OrdersPageProps) {
                         {snapshot.name}
                       </p>
                       {order.batch_code && (
-                        <p className="font-mono text-[11px] text-slate-400">
+                        <p className="font-mono text-[11px] text-slate-500">
                           Lô giỏ hàng: {order.batch_code}
                         </p>
                       )}
@@ -877,7 +877,7 @@ async function OrdersContent({ searchParams }: OrdersPageProps) {
                         )}
                     </div>
 
-                    <div className="flex items-center justify-between text-slate-400">
+                    <div className="flex items-center justify-between text-slate-500">
                       <span className="tabular-nums">
                         SL: {order.quantity} ×{" "}
                         {order.unit_price.toLocaleString("vi-VN")} ₫
@@ -889,7 +889,7 @@ async function OrdersContent({ searchParams }: OrdersPageProps) {
 
                     {vaultEntry && <OrderInlineDeliveryPanel entry={vaultEntry} />}
 
-                    <div className="flex flex-wrap items-center justify-between gap-2 border-t border-white/10 pt-2.5 text-[11px] text-slate-400">
+                    <div className="flex flex-wrap items-center justify-between gap-2 border-t border-slate-200 pt-2.5 text-[11px] text-slate-500">
                       <time dateTime={order.created_at}>
                         {VN_SHORT_DTF.format(new Date(order.created_at))}
                       </time>
@@ -897,7 +897,7 @@ async function OrdersContent({ searchParams }: OrdersPageProps) {
                         {snapshot.slug && (
                           <Link
                             href={`/store/${encodeURIComponent(snapshot.slug)}`}
-                            className="inline-flex min-h-9 items-center gap-1 rounded-lg border border-white/10 px-2.5 py-1.5 text-slate-200 hover:border-white/25 hover:text-white"
+                            className="inline-flex min-h-9 items-center gap-1 rounded-lg border border-slate-200 px-2.5 py-1.5 text-slate-800 hover:border-slate-200 hover:text-slate-900"
                           >
                             <ShoppingBag className="h-3 w-3" aria-hidden="true" />
                             <span>Mua lại</span>
@@ -905,21 +905,21 @@ async function OrdersContent({ searchParams }: OrdersPageProps) {
                         )}
                         <Link
                           href={reportHref}
-                          className="inline-flex min-h-9 items-center gap-1 rounded-lg border border-white/10 px-2.5 py-1.5 text-amber-200 hover:border-amber-400/40"
+                          className="inline-flex min-h-9 items-center gap-1 rounded-lg border border-slate-200 px-2.5 py-1.5 text-amber-800 hover:border-amber-200"
                         >
                           <AlertTriangle className="h-3 w-3" aria-hidden="true" />
                           <span>Báo lỗi</span>
                         </Link>
                         <Link
                           href={supportHref}
-                          className="inline-flex min-h-9 items-center gap-1 rounded-lg border border-white/10 px-2.5 py-1.5 text-cyan-200 hover:border-cyan-400/40"
+                          className="inline-flex min-h-9 items-center gap-1 rounded-lg border border-slate-200 px-2.5 py-1.5 text-sky-700 hover:border-sky-200"
                         >
                           <LifeBuoy className="h-3 w-3" aria-hidden="true" />
                           <span>Chat hỗ trợ</span>
                         </Link>
                         <Link
                           href={detailHref}
-                          className="inline-flex min-h-9 items-center gap-1 rounded-lg border border-[var(--accent-primary)]/40 bg-[var(--accent-primary)]/15 px-3 py-1.5 font-semibold text-white"
+                          className="inline-flex min-h-9 items-center gap-1 rounded-lg border border-[var(--accent-primary)]/40 bg-[var(--accent-primary)]/15 px-3 py-1.5 font-semibold text-slate-900"
                         >
                           <Eye className="h-3.5 w-3.5" aria-hidden="true" />
                           <span>
@@ -939,7 +939,7 @@ async function OrdersContent({ searchParams }: OrdersPageProps) {
             <div className="hidden overflow-x-auto md:block">
               <table className="w-full border-collapse text-left text-sm">
                 <thead>
-                  <tr className="border-b border-white/10 text-xs uppercase text-zinc-400">
+                  <tr className="border-b border-slate-200 text-xs uppercase text-slate-500">
                     <th scope="col" className="py-2.5 pr-4 font-medium">
                       Mã đơn
                     </th>
@@ -963,7 +963,7 @@ async function OrdersContent({ searchParams }: OrdersPageProps) {
                     </th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-white/5">
+                <tbody className="divide-y divide-slate-200">
                   {orders.map((order) => {
                     const snapshot = parseProductSnapshot(order.product_snapshot);
                     const detailHref = `/orders/${encodeURIComponent(order.order_code)}`;
@@ -980,7 +980,7 @@ async function OrdersContent({ searchParams }: OrdersPageProps) {
                     );
                     return (
                       <Fragment key={order.id}>
-                        <tr className="text-slate-200">
+                        <tr className="text-slate-800">
                           <td className="py-3 pr-4 font-mono text-xs font-semibold">
                             <Link
                               href={detailHref}
@@ -989,7 +989,7 @@ async function OrdersContent({ searchParams }: OrdersPageProps) {
                               {order.order_code}
                             </Link>
                             {order.batch_code && (
-                              <span className="block text-[10px] font-normal text-slate-400">
+                              <span className="block text-[10px] font-normal text-slate-500">
                                 Lô: {order.batch_code}
                               </span>
                             )}
@@ -997,7 +997,7 @@ async function OrdersContent({ searchParams }: OrdersPageProps) {
                           <td className="max-w-xs py-3 pr-4">
                             <div className="flex items-center gap-2">
                               <ShoppingBag
-                                className="h-3.5 w-3.5 shrink-0 text-slate-400"
+                                className="h-3.5 w-3.5 shrink-0 text-slate-500"
                                 aria-hidden="true"
                               />
                               <span className="truncate font-medium text-[var(--text-primary)]">
@@ -1030,7 +1030,7 @@ async function OrdersContent({ searchParams }: OrdersPageProps) {
                                 )}
                             </div>
                           </td>
-                          <td className="py-3 pr-4 text-xs text-slate-400">
+                          <td className="py-3 pr-4 text-xs text-slate-500">
                             <time dateTime={order.created_at}>
                               {VN_SHORT_DTF.format(new Date(order.created_at))}
                             </time>
@@ -1040,7 +1040,7 @@ async function OrdersContent({ searchParams }: OrdersPageProps) {
                               {snapshot.slug && (
                                 <Link
                                   href={`/store/${encodeURIComponent(snapshot.slug)}`}
-                                  className="inline-flex min-h-9 items-center gap-1 rounded-xl border border-white/10 bg-[var(--bg-primary)] px-2.5 py-1.5 text-xs font-medium text-slate-200 transition hover:border-white/25 hover:text-white"
+                                  className="inline-flex min-h-9 items-center gap-1 rounded-xl border border-slate-200 bg-[var(--bg-primary)] px-2.5 py-1.5 text-xs font-medium text-slate-800 transition hover:border-slate-200 hover:text-slate-900"
                                 >
                                   <ShoppingBag className="h-3 w-3" aria-hidden="true" />
                                   <span>Mua lại</span>
@@ -1048,21 +1048,21 @@ async function OrdersContent({ searchParams }: OrdersPageProps) {
                               )}
                               <Link
                                 href={reportHref}
-                                className="inline-flex min-h-9 items-center gap-1 rounded-xl border border-white/10 bg-[var(--bg-primary)] px-2.5 py-1.5 text-xs font-medium text-amber-200 transition hover:border-amber-400/45"
+                                className="inline-flex min-h-9 items-center gap-1 rounded-xl border border-slate-200 bg-[var(--bg-primary)] px-2.5 py-1.5 text-xs font-medium text-amber-800 transition hover:border-amber-400/45"
                               >
                                 <AlertTriangle className="h-3 w-3" aria-hidden="true" />
                                 <span>Báo lỗi</span>
                               </Link>
                               <Link
                                 href={supportHref}
-                                className="inline-flex min-h-9 items-center gap-1 rounded-xl border border-white/10 bg-[var(--bg-primary)] px-2.5 py-1.5 text-xs font-medium text-cyan-200 transition hover:border-cyan-400/45"
+                                className="inline-flex min-h-9 items-center gap-1 rounded-xl border border-slate-200 bg-[var(--bg-primary)] px-2.5 py-1.5 text-xs font-medium text-sky-700 transition hover:border-cyan-400/45"
                               >
                                 <LifeBuoy className="h-3 w-3" aria-hidden="true" />
                                 <span>Chat hỗ trợ</span>
                               </Link>
                               <Link
                                 href={detailHref}
-                                className="inline-flex min-h-9 items-center gap-1.5 rounded-xl border border-[var(--accent-primary)]/40 bg-[var(--accent-primary)]/15 px-3 py-1.5 text-xs font-semibold text-white transition hover:bg-[var(--accent-primary)]/25"
+                                className="inline-flex min-h-9 items-center gap-1.5 rounded-xl border border-[var(--accent-primary)]/40 bg-[var(--accent-primary)]/15 px-3 py-1.5 text-xs font-semibold text-slate-900 transition hover:bg-[var(--accent-primary)]/25"
                               >
                                 <Eye className="h-3.5 w-3.5" aria-hidden="true" />
                                 <span>

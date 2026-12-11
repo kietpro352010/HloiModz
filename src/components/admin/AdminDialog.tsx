@@ -102,16 +102,16 @@ export function AdminDialog({
           onClose();
         }
       }}
-      className={`m-auto w-[calc(100%-1.5rem)] ${maxWidthClassName} max-h-[90vh] overflow-hidden rounded-2xl border border-white/15 bg-zinc-950 p-0 text-zinc-100 shadow-2xl backdrop:bg-black/75 backdrop:backdrop-blur-sm`}
+      className={`m-auto w-[calc(100%-1.5rem)] ${maxWidthClassName} max-h-[90vh] overflow-hidden rounded-2xl border border-slate-200 bg-slate-50 p-0 text-slate-900 shadow-2xl backdrop:bg-slate-900/45 backdrop:backdrop-blur-sm`}
     >
       <div className="flex max-h-[90vh] flex-col">
-        <div className="flex items-start justify-between gap-3 border-b border-white/10 px-5 py-4">
+        <div className="flex items-start justify-between gap-3 border-b border-slate-200 px-5 py-4">
           <div className="min-w-0">
-            <h3 id={titleId} className="text-base font-bold text-zinc-100">
+            <h3 id={titleId} className="text-base font-bold text-slate-900">
               {title}
             </h3>
             {subtitle && (
-              <div className="mt-0.5 text-xs text-zinc-400">{subtitle}</div>
+              <div className="mt-0.5 text-xs text-slate-500">{subtitle}</div>
             )}
           </div>
           <button
@@ -119,7 +119,7 @@ export function AdminDialog({
             onClick={onClose}
             disabled={disableBackdropClose}
             aria-label="Đóng hộp thoại"
-            className="inline-flex min-h-10 min-w-10 shrink-0 items-center justify-center rounded-lg border border-white/10 bg-zinc-900 text-zinc-400 hover:bg-zinc-800 hover:text-zinc-100 disabled:opacity-40"
+            className="inline-flex min-h-10 min-w-10 shrink-0 items-center justify-center rounded-lg border border-slate-200 bg-white text-slate-500 hover:bg-slate-100 hover:text-slate-900 disabled:opacity-40"
           >
             <X className="h-4 w-4" />
           </button>
@@ -130,7 +130,7 @@ export function AdminDialog({
         </div>
 
         {feedback && (
-          <div className="border-t border-white/10 bg-zinc-950/95 px-5 py-2.5">
+          <div className="border-t border-slate-200 bg-slate-50 px-5 py-2.5">
             <AdminFeedbackBanner
               feedback={feedback}
               onDismiss={onDismissFeedback}
@@ -140,7 +140,7 @@ export function AdminDialog({
         )}
 
         {footer && (
-          <div className="flex flex-wrap items-center justify-end gap-2 border-t border-white/10 bg-zinc-950/95 px-5 py-3.5">
+          <div className="flex flex-wrap items-center justify-end gap-2 border-t border-slate-200 bg-slate-50 px-5 py-3.5">
             {footer}
           </div>
         )}
@@ -213,7 +213,7 @@ export function AdminConfirmDialog({
             type="button"
             onClick={onClose}
             disabled={isPending}
-            className="rounded-xl border border-white/10 px-4 py-2 text-xs font-medium text-zinc-300 hover:bg-white/[0.05] disabled:opacity-50"
+            className="rounded-xl border border-slate-200 px-4 py-2 text-xs font-medium text-slate-600 hover:bg-slate-50 disabled:opacity-50"
           >
             {cancelLabel}
           </button>
@@ -228,7 +228,7 @@ export function AdminConfirmDialog({
         </>
       }
     >
-      <div className="space-y-3 text-sm text-zinc-300">
+      <div className="space-y-3 text-sm text-slate-600">
         <div>{description}</div>
         {children}
       </div>

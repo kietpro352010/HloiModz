@@ -33,12 +33,12 @@ interface AdminAuditLogListProps {
 }
 
 const TONE_CLASSES: Record<AuditTone, string> = {
-  emerald: "border-emerald-500/35 bg-emerald-500/15 text-emerald-200",
-  amber: "border-amber-500/35 bg-amber-500/15 text-amber-200",
-  rose: "border-rose-500/35 bg-rose-500/15 text-rose-200",
-  violet: "border-[#8B5CF6]/40 bg-[#8B5CF6]/15 text-purple-200",
-  cyan: "border-cyan-500/35 bg-cyan-500/15 text-cyan-200",
-  zinc: "border-white/15 bg-white/5 text-slate-200",
+  emerald: "border-emerald-200 bg-emerald-500/15 text-emerald-700",
+  amber: "border-amber-200 bg-amber-500/15 text-amber-800",
+  rose: "border-rose-200 bg-rose-500/15 text-rose-700",
+  violet: "border-[#1447E6]/40 bg-[#1447E6]/15 text-[#1447E6]",
+  cyan: "border-sky-200 bg-cyan-500/15 text-sky-700",
+  zinc: "border-slate-200 bg-slate-100/80 text-slate-800",
 };
 
 type FilterBucket = "all" | "product" | "seller" | "order" | "finance" | "user" | "system";
@@ -161,7 +161,7 @@ export function AdminAuditLogList({ auditLogs }: AdminAuditLogListProps) {
 
   if (auditLogs.length === 0) {
     return (
-      <p className="py-8 text-center text-sm text-slate-400">
+      <p className="py-8 text-center text-sm text-slate-500">
         Chưa có bản ghi Nhật ký hệ thống (Audit Log) nào phù hợp.
       </p>
     );
@@ -183,12 +183,12 @@ export function AdminAuditLogList({ auditLogs }: AdminAuditLogListProps) {
               onClick={() => setBucket(b.id)}
               className={`inline-flex min-h-8 items-center gap-1.5 rounded-lg border px-2.5 py-1 font-medium transition ${
                 active
-                  ? "border-[#8B5CF6] bg-[#8B5CF6]/20 text-white"
-                  : "border-white/10 bg-[#09090B] text-slate-300 hover:border-white/25"
+                  ? "border-[#1447E6] bg-blue-50 text-[#1447E6]"
+                  : "border-slate-200 bg-slate-50 text-slate-600 hover:border-slate-200"
               }`}
             >
               <span>{b.label}</span>
-              <span className="rounded bg-white/10 px-1.5 py-0.5 font-mono text-[10px] tabular-nums text-slate-300">
+              <span className="rounded bg-slate-100/80 px-1.5 py-0.5 font-mono text-[10px] tabular-nums text-slate-600">
                 {count}
               </span>
             </button>
@@ -197,7 +197,7 @@ export function AdminAuditLogList({ auditLogs }: AdminAuditLogListProps) {
       </div>
 
       {filteredLogs.length === 0 ? (
-        <p className="rounded-xl border border-white/10 bg-[#09090B] py-8 text-center text-xs text-slate-400">
+        <p className="rounded-xl border border-slate-200 bg-slate-50 py-8 text-center text-xs text-slate-500">
           Không có nhật ký nào thuộc nhóm lọc này trên trang hiện tại.
         </p>
       ) : (
@@ -214,7 +214,7 @@ export function AdminAuditLogList({ auditLogs }: AdminAuditLogListProps) {
             }) => (
               <article
                 key={log.id}
-                className="space-y-2.5 rounded-xl border border-white/10 bg-[#09090B] p-4 text-xs transition hover:border-white/20"
+                className="space-y-2.5 rounded-xl border border-slate-200 bg-slate-50 p-4 text-xs transition hover:border-slate-200"
               >
                 {/* Header: Human title + Target pill + Timestamp */}
                 <div className="flex flex-wrap items-start justify-between gap-2">
@@ -224,7 +224,7 @@ export function AdminAuditLogList({ auditLogs }: AdminAuditLogListProps) {
                     >
                       {meta.title}
                     </span>
-                    <span className="rounded-md border border-white/10 bg-[#121217] px-2 py-0.5 text-[11px] font-medium text-slate-300">
+                    <span className="rounded-md border border-slate-200 bg-white px-2 py-0.5 text-[11px] font-medium text-slate-600">
                       {targetLabel}
                       {shortTargetId ? ` ${shortTargetId}` : ""}
                     </span>
@@ -235,12 +235,12 @@ export function AdminAuditLogList({ auditLogs }: AdminAuditLogListProps) {
                           void handleCopyTargetId(log.id, log.target_id!)
                         }
                         title={`Sao chép ID đầy đủ: ${log.target_id}`}
-                        className="inline-flex min-h-7 items-center gap-1 rounded-md border border-white/10 bg-[#121217] px-2 py-0.5 font-mono text-[10px] text-slate-400 hover:border-white/25 hover:text-white"
+                        className="inline-flex min-h-7 items-center gap-1 rounded-md border border-slate-200 bg-white px-2 py-0.5 font-mono text-[10px] text-slate-500 hover:border-slate-200 hover:text-slate-900"
                       >
                         {copiedId === log.id ? (
                           <>
                             <Check className="h-3 w-3 text-emerald-400" />
-                            <span className="text-emerald-300">Đã chép ID</span>
+                            <span className="text-emerald-700">Đã chép ID</span>
                           </>
                         ) : (
                           <>
@@ -252,15 +252,15 @@ export function AdminAuditLogList({ auditLogs }: AdminAuditLogListProps) {
                     )}
                   </div>
 
-                  <div className="flex min-w-0 max-w-full flex-wrap items-center gap-2 text-[11px] text-slate-400">
+                  <div className="flex min-w-0 max-w-full flex-wrap items-center gap-2 text-[11px] text-slate-500">
                     {log.actorEmail && (
-                      <span className="inline-flex min-w-0 max-w-full items-center gap-1 rounded-md border border-white/10 bg-[#121217] px-2 py-0.5 text-slate-200">
-                        <User className="h-3 w-3 shrink-0 text-violet-300" aria-hidden="true" />
+                      <span className="inline-flex min-w-0 max-w-full items-center gap-1 rounded-md border border-slate-200 bg-white px-2 py-0.5 text-slate-800">
+                        <User className="h-3 w-3 shrink-0 text-[#1447E6]" aria-hidden="true" />
                         <span className="truncate font-mono">{log.actorEmail}</span>
                       </span>
                     )}
                     {ip && (
-                      <span className="inline-flex items-center gap-1 rounded-md border border-white/10 bg-[#121217] px-2 py-0.5 font-mono text-[10px] text-cyan-200">
+                      <span className="inline-flex items-center gap-1 rounded-md border border-slate-200 bg-white px-2 py-0.5 font-mono text-[10px] text-sky-700">
                         <Globe className="h-3 w-3 text-cyan-400" aria-hidden="true" />
                         <span>{ip}</span>
                       </span>
@@ -274,13 +274,13 @@ export function AdminAuditLogList({ auditLogs }: AdminAuditLogListProps) {
 
                 {/* Readable Reason Banner */}
                 {log.reason && (
-                  <div className="flex items-start gap-2 rounded-lg border border-amber-500/25 bg-amber-500/10 px-3 py-2 text-amber-100">
+                  <div className="flex items-start gap-2 rounded-lg border border-amber-200 bg-amber-500/10 px-3 py-2 text-amber-800">
                     <FileText
                       className="mt-0.5 h-3.5 w-3.5 shrink-0 text-amber-400"
                       aria-hidden="true"
                     />
                     <p className="leading-relaxed">
-                      <span className="font-semibold text-amber-200">Lý do: </span>
+                      <span className="font-semibold text-amber-800">Lý do: </span>
                       {log.reason}
                     </p>
                   </div>
@@ -288,31 +288,31 @@ export function AdminAuditLogList({ auditLogs }: AdminAuditLogListProps) {
 
                 {/* Concise 1-line Summary */}
                 {summary && (
-                  <p className="rounded-lg border border-white/[0.06] bg-[#121217]/80 px-3 py-2 leading-relaxed text-slate-200">
+                  <p className="rounded-lg border border-slate-200 bg-white px-3 py-2 leading-relaxed text-slate-800">
                     {summary}
                   </p>
                 )}
 
                 {/* Structured Human-Readable Diff Details */}
                 {(changes.length > 0 || log.old_data || log.new_data) && (
-                  <details className="group rounded-lg border border-white/10 bg-[#121217] p-2.5">
-                    <summary className="flex cursor-pointer list-none items-center justify-between gap-2 text-[11px] font-medium text-slate-300 hover:text-white">
+                  <details className="group rounded-lg border border-slate-200 bg-white p-2.5">
+                    <summary className="flex cursor-pointer list-none items-center justify-between gap-2 text-[11px] font-medium text-slate-600 hover:text-slate-900">
                       <span>
                         Xem chi tiết thay đổi{" "}
                         {changes.length > 0 ? `(${changes.length} mục)` : ""}
                       </span>
                       <ChevronDown
-                        className="h-3.5 w-3.5 text-slate-400 transition-transform group-open:rotate-180"
+                        className="h-3.5 w-3.5 text-slate-500 transition-transform group-open:rotate-180"
                         aria-hidden="true"
                       />
                     </summary>
 
-                    <div className="mt-3 space-y-3 border-t border-white/10 pt-3">
+                    <div className="mt-3 space-y-3 border-t border-slate-200 pt-3">
                       {changes.length > 0 ? (
                         <div className="overflow-x-auto">
                           <table className="w-full border-collapse text-left text-[11px]">
                             <thead>
-                              <tr className="border-b border-white/10 uppercase text-slate-400">
+                              <tr className="border-b border-slate-200 uppercase text-slate-500">
                                 <th scope="col" className="py-1.5 pr-3 font-medium">
                                   Trường thông tin
                                 </th>
@@ -324,27 +324,27 @@ export function AdminAuditLogList({ auditLogs }: AdminAuditLogListProps) {
                                 </th>
                               </tr>
                             </thead>
-                            <tbody className="divide-y divide-white/[0.06]">
+                            <tbody className="divide-y divide-slate-200">
                               {changes.map((c) => (
                                 <tr key={c.key}>
-                                  <td className="py-2 pr-3 font-medium text-slate-200">
+                                  <td className="py-2 pr-3 font-medium text-slate-800">
                                     {c.label}
                                   </td>
-                                  <td className="py-2 pr-3 text-slate-400">
+                                  <td className="py-2 pr-3 text-slate-500">
                                     {c.before !== null ? (
-                                      <span className="inline-block rounded bg-rose-500/10 px-1.5 py-0.5 text-rose-200/90">
+                                      <span className="inline-block rounded bg-rose-500/10 px-1.5 py-0.5 text-rose-700/90">
                                         {c.before}
                                       </span>
                                     ) : (
                                       <span className="text-slate-600">—</span>
                                     )}
                                   </td>
-                                  <td className="py-2 text-slate-100">
+                                  <td className="py-2 text-slate-900">
                                     {c.after !== null ? (
                                       <span
                                         className={`inline-block rounded px-1.5 py-0.5 ${
                                           c.kind === "info"
-                                            ? "bg-white/5 text-slate-200"
+                                            ? "bg-slate-100/80 text-slate-800"
                                             : "bg-emerald-500/15 font-medium text-emerald-200"
                                         }`}
                                       >
@@ -360,15 +360,15 @@ export function AdminAuditLogList({ auditLogs }: AdminAuditLogListProps) {
                           </table>
                         </div>
                       ) : (
-                        <p className="text-[11px] text-slate-400">
+                        <p className="text-[11px] text-slate-500">
                           Không có thay đổi trường dữ liệu cụ thể nào khác.
                         </p>
                       )}
 
                       {/* Raw JSON tucked inside for developer debugging */}
                       {(log.old_data || log.new_data) && (
-                        <details className="rounded-lg border border-white/5 bg-[#09090B] p-2">
-                          <summary className="flex cursor-pointer items-center gap-1.5 text-[10px] text-slate-500 hover:text-slate-300">
+                        <details className="rounded-lg border border-slate-200 bg-slate-50 p-2">
+                          <summary className="flex cursor-pointer items-center gap-1.5 text-[10px] text-slate-500 hover:text-slate-600">
                             <Code2 className="h-3 w-3" aria-hidden="true" />
                             <span>
                               Dữ liệu kỹ thuật gốc (JSON · mã hành động: {log.action})
@@ -379,7 +379,7 @@ export function AdminAuditLogList({ auditLogs }: AdminAuditLogListProps) {
                               <p className="font-mono text-[10px] text-slate-500">
                                 Trước (old_data)
                               </p>
-                              <pre className="max-h-72 overflow-auto rounded bg-[#121217] p-2 font-mono text-[10px] text-slate-400">
+                              <pre className="max-h-72 overflow-auto rounded bg-white p-2 font-mono text-[10px] text-slate-500">
                                 {safeStringifyAudit(redactAuditJson(log.old_data))}
                               </pre>
                             </div>
@@ -387,7 +387,7 @@ export function AdminAuditLogList({ auditLogs }: AdminAuditLogListProps) {
                               <p className="font-mono text-[10px] text-slate-500">
                                 Sau (new_data)
                               </p>
-                              <pre className="max-h-72 overflow-auto rounded bg-[#121217] p-2 font-mono text-[10px] text-slate-400">
+                              <pre className="max-h-72 overflow-auto rounded bg-white p-2 font-mono text-[10px] text-slate-500">
                                 {safeStringifyAudit(redactAuditJson(log.new_data))}
                               </pre>
                             </div>

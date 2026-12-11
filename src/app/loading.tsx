@@ -6,13 +6,13 @@ export default function Loading() {
       <div
         role="status"
         aria-live="polite"
-        className="flex flex-col items-center gap-3 rounded-2xl border border-white/10 bg-[var(--bg-secondary)] px-8 py-6"
+        className="flex flex-col items-center gap-3 rounded-2xl border border-slate-200 bg-[var(--bg-secondary)] px-8 py-6"
       >
         <Loader2
           className="h-7 w-7 animate-spin text-[var(--accent-primary)]"
           aria-hidden="true"
         />
-        <p className="text-sm text-zinc-300">Đang tải dữ liệu...</p>
+        <p className="text-sm text-slate-600">Đang tải dữ liệu...</p>
       </div>
     </div>
   );

@@ -580,7 +580,7 @@ export type FooterSettings = z.infer<typeof FooterSettingsSchema>;
 export type TopupBonusTier = z.infer<typeof TopupBonusTierSchema>;
 
 export const DEFAULT_TERMS_MD = `## 1. Phạm vi áp dụng & Phân loại sản phẩm
-Trang web **HLoi Mods** cung cấp nền tảng phân phối sản phẩm kỹ thuật số, tài khoản, công cụ tối ưu máy tính và các gói xử lý theo yêu cầu. Khi đăng ký tài khoản hoặc tạo đơn hàng, khách hàng xác nhận đã đọc, hiểu và đồng ý tuân thủ toàn bộ điều khoản dưới đây.
+Trang web **KetStore** cung cấp nền tảng phân phối sản phẩm kỹ thuật số, tài khoản, công cụ tối ưu máy tính và các gói xử lý theo yêu cầu. Khi đăng ký tài khoản hoặc tạo đơn hàng, khách hàng xác nhận đã đọc, hiểu và đồng ý tuân thủ toàn bộ điều khoản dưới đây.
 
 Các sản phẩm trên cửa hàng được chia thành **2 hình thức minh bạch**:
 - **Sản phẩm Tự động:** Thanh toán bằng số dư ví để hệ thống tự động bàn giao nội dung/tài nguyên ngay lập tức (< 1 giây, 24/7) vào Hóa đơn & Kho sản phẩm đã mua.
@@ -588,7 +588,7 @@ Các sản phẩm trên cửa hàng được chia thành **2 hình thức minh b
 
 ## 2. Tài khoản & Ví điện tử thành viên
 - Khách hàng tự chịu trách nhiệm bảo mật tên đăng nhập, mật khẩu và phiên đăng nhập cá nhân để tránh tranh chấp quyền sở hữu đơn hàng.
-- Số dư ví trên hệ thống chỉ được dùng để thanh toán sản phẩm niêm yết tại HLoi Mods và không hỗ trợ quy đổi ngược thành tiền mặt, trừ trường hợp hoàn tiền theo chính sách bảo hành hợp lệ.
+- Số dư ví trên hệ thống chỉ được dùng để thanh toán sản phẩm niêm yết tại KetStore và không hỗ trợ quy đổi ngược thành tiền mặt, trừ trường hợp hoàn tiền theo chính sách bảo hành hợp lệ.
 - Khi nạp tiền vào Ví trên web qua mã QR ngân hàng (VietQR), khách hàng cần quét đúng mã QR của đơn nạp hoặc nhập **chính xác số tiền và mã đơn chuyển khoản** hệ thống cấp. Giao dịch chuyển khoản được đối soát và cộng số dư nhanh chóng hoặc trong khung giờ trực **08:00–23:00 (GMT+7)**.
 
 ## 3. Quy tắc sử dụng sản phẩm & Giới hạn thiết bị
@@ -602,11 +602,11 @@ Các sản phẩm trên cửa hàng được chia thành **2 hình thức minh b
 - Tài khoản vi phạm có thể bị tạm khóa quyền truy cập hoặc từ chối bảo hành để bảo vệ an toàn chung cho cộng đồng.
 
 ## 5. Giới hạn trách nhiệm & Hỗ trợ khiếu nại
-- HLoi Mods không chịu trách nhiệm đối với rủi ro phát sinh do khách hàng tải tệp từ nguồn không chính thống ngoài hệ thống hoặc sử dụng trái với điều khoản của bên thứ ba.
+- KetStore không chịu trách nhiệm đối với rủi ro phát sinh do khách hàng tải tệp từ nguồn không chính thống ngoài hệ thống hoặc sử dụng trái với điều khoản của bên thứ ba.
 - Mọi thắc mắc, khiếu nại về đơn hàng hoặc giao dịch ví vui lòng gửi **Ticket bảo hành** tại [/tickets](/tickets) kèm mã đơn hàng để đội ngũ trực xử lý trong khung **08:00–23:00 (GMT+7)** hàng ngày.`;
 
 export const DEFAULT_PRIVACY_MD = `## 1. Cam kết tuân thủ Nghị định 13/2023/NĐ-CP
-**HLoi Mods** tôn trọng và cam kết bảo vệ dữ liệu cá nhân của khách hàng theo đúng tinh thần **Nghị định 13/2023/NĐ-CP** của Chính phủ về bảo vệ dữ liệu cá nhân. Chính sách này giải thích rõ dữ liệu nào được thu thập, mục đích sử dụng và quyền kiểm soát của bạn.
+**KetStore** tôn trọng và cam kết bảo vệ dữ liệu cá nhân của khách hàng theo đúng tinh thần **Nghị định 13/2023/NĐ-CP** của Chính phủ về bảo vệ dữ liệu cá nhân. Chính sách này giải thích rõ dữ liệu nào được thu thập, mục đích sử dụng và quyền kiểm soát của bạn.
 
 ## 2. Dữ liệu chúng tôi thu thập
 Chúng tôi áp dụng nguyên tắc **thu thập tối thiểu** — chỉ lưu trữ những thông tin thực sự cần thiết để vận hành mua bán và bảo hành đơn hàng:
@@ -621,7 +621,7 @@ Dữ liệu của bạn chỉ phục vụ 3 mục đích cốt lõi:
 2. Đối soát nạp tiền ngân hàng VietQR theo mã đơn, xử lý Ticket bảo hành và phòng chống gian lận tài khoản.
 3. Nâng cao độ ổn định kỹ thuật và gửi thông báo quan trọng liên quan trực tiếp đến đơn hàng của bạn.
 
-HLoi Mods **không bán, cho thuê hoặc chia sẻ** thông tin tài khoản, lịch sử mua hàng hay dữ liệu cá nhân của khách hàng cho bên thứ ba phục vụ mục đích quảng cáo.
+KetStore **không bán, cho thuê hoặc chia sẻ** thông tin tài khoản, lịch sử mua hàng hay dữ liệu cá nhân của khách hàng cho bên thứ ba phục vụ mục đích quảng cáo.
 
 ## 4. Lưu trữ & Bảo vệ an toàn thông tin
 - Toàn bộ kết nối giữa trình duyệt và máy chủ được mã hóa qua HTTPS kèm các lớp phòng vệ tiêu chuẩn (CSP, HSTS, X-Frame-Options).
@@ -635,10 +635,10 @@ Bạn có toàn quyền:
 - Mọi yêu cầu hợp lệ về dữ liệu cá nhân được tiếp nhận và phản hồi chậm nhất trong vòng **72 giờ làm việc** kể từ khi gửi yêu cầu xác thực.`;
 
 export const DEFAULT_REFUND_MD = `## 1. Nguyên tắc chung đối với sản phẩm số & dịch vụ
-Vì **sản phẩm kỹ thuật số** mang tính định danh duy nhất ngay tại thời điểm bàn giao nội dung, đơn hàng đã bàn giao thành công mặc định **không hoàn tiền vì lý do thay đổi ý định cá nhân**. Tuy nhiên, HLoi Mods cam kết **bảo hành 1-đổi-1 hoặc hoàn 100% giá trị vào số dư ví** nếu lỗi xuất phát từ sản phẩm hoặc hệ thống.
+Vì **sản phẩm kỹ thuật số** mang tính định danh duy nhất ngay tại thời điểm bàn giao nội dung, đơn hàng đã bàn giao thành công mặc định **không hoàn tiền vì lý do thay đổi ý định cá nhân**. Tuy nhiên, KetStore cam kết **bảo hành 1-đổi-1 hoặc hoàn 100% giá trị vào số dư ví** nếu lỗi xuất phát từ sản phẩm hoặc hệ thống.
 
 ## 2. Các trường hợp được bảo hành đổi mới hoặc hoàn ví 100%
-Khách hàng được quyền yêu cầu cấp lại sản phẩm mới miễn phí hoặc hoàn đủ số tiền đã thanh toán vào **Số dư ví HLoi Mods** trong các trường hợp sau:
+Khách hàng được quyền yêu cầu cấp lại sản phẩm mới miễn phí hoặc hoàn đủ số tiền đã thanh toán vào **Số dư ví KetStore** trong các trường hợp sau:
 - **Sản phẩm lỗi kỹ thuật:** Mã/tài nguyên bàn giao không hợp lệ, đã bị vô hiệu hóa trước thời điểm giao hoặc không hoạt động trên đúng điều kiện mà trang sản phẩm đã cam kết.
 - **Hết tồn kho đối với đơn thủ công / đặt trước:** Nếu đơn hàng chờ duyệt chưa thể bàn giao trong thời hạn cam kết và khách hàng không muốn chờ bổ sung kho.
 - **Quá hạn cam kết SLA:** Đơn hàng thủ công có cam kết thời gian xử lý không được bàn giao đúng hạn do nguyên nhân từ phía cửa hàng.
@@ -661,8 +661,8 @@ Khách hàng được quyền yêu cầu cấp lại sản phẩm mới miễn p
 - Trường hợp chuyển khoản ngân hàng sai nội dung đối soát hoặc dư tiền, vui lòng giữ lại biên lai chuyển khoản và gửi qua [Ticket hỗ trợ](/tickets); giao dịch đối soát bù được xử lý trong **15 – 60 phút** khung giờ trực **08:00–23:00 (GMT+7)**.`;
 
 export const DEFAULT_SITE_SETTINGS: SiteSettings = {
-  store_name: "HLoi Mods",
-  store_tagline: "Sản Phẩm Số Tự Động 24/7 & Xử Lý Thủ Công",
+  store_name: "KetStore",
+  store_tagline: "Sản Phẩm Số Chính Hãng · Giao Tự Động 24/7",
   logo_url: null,
   favicon_url: null,
   og_image_url: null,
@@ -674,19 +674,19 @@ export const DEFAULT_SITE_SETTINGS: SiteSettings = {
   topup_bonus_tiers: [],
   vip_tiers_enabled: false,
   theme: {
-    bg_primary: "#09090B",
-    bg_secondary: "#121217",
-    accent_primary: "#8B5CF6",
-    accent_secondary: "#6366F1",
-    text_primary: "#FAFAFA",
+    bg_primary: "#EAEFF5",
+    bg_secondary: "#FFFFFF",
+    accent_primary: "#1447E6",
+    accent_secondary: "#0284C7",
+    text_primary: "#09090B",
   },
   announcement: DEFAULT_ANNOUNCEMENT_SETTINGS,
   global_announcement: DEFAULT_GLOBAL_ANNOUNCEMENT_SETTINGS,
   hero: {
-    badge: "Giao Sản Phẩm Tự Động 24/7 (< 1 Giây) · Hỗ Trợ 08:00–23:00",
-    title: "Nền Tảng Sản Phẩm Số & Giải Pháp Cao Cấp",
+    badge: "Giao Tự Động 24/7 · Hỗ Trợ 08:00–23:00",
+    title: "Sản Phẩm Số Chính Hãng, Giao Nhanh Tự Động",
     subtitle:
-      "Thanh toán bằng số dư ví hoặc quét VietQR nhận sản phẩm tự động tức thì 24/7; đơn hàng thủ công & bảo hành trực tiếp 08:00–23:00 (GMT+7).",
+      "Thanh toán nhanh bằng số dư ví hoặc VietQR, nhận sản phẩm tức thì 24/7 và bảo hành rõ ràng ngay tại hóa đơn.",
     primary_cta_label: "Khám phá cửa hàng",
     primary_cta_href: "/store",
     secondary_cta_label: "Nạp số dư ví",
@@ -736,7 +736,7 @@ export const DEFAULT_SITE_SETTINGS: SiteSettings = {
   },
   homepage_sections: {
     show_hero: true,
-    show_character_showcase: true,
+    show_character_showcase: false,
     show_featured_products: true,
     show_free_products: false,
     show_how_it_works: true,
@@ -761,7 +761,7 @@ export const DEFAULT_SITE_SETTINGS: SiteSettings = {
     tiktok_url: "",
     email: "",
     content_md:
-      "## Hỗ trợ khách hàng HLoi Mods\n\nNếu gặp sự cố khi nạp ví hoặc sử dụng sản phẩm đã mua, vui lòng cung cấp mã đơn hàng (`HLOI-YYYYMMDD-XXXXXX`) qua kênh hỗ trợ.",
+      "## Hỗ trợ khách hàng KetStore\n\nNếu gặp sự cố khi nạp ví hoặc sử dụng sản phẩm đã mua, vui lòng cung cấp mã đơn hàng qua kênh hỗ trợ.",
     working_hours_start: "08:00",
     working_hours_end: "23:00",
     anti_phishing_note:
@@ -884,6 +884,8 @@ export function upgradeLegacyDefaultSettings(
 ): SiteSettings {
   const next: SiteSettings = {
     ...settings,
+    theme: { ...DEFAULT_SITE_SETTINGS.theme },
+    homepage_sections: { ...settings.homepage_sections },
     announcement: { ...settings.announcement },
     global_announcement: { ...settings.global_announcement },
     hero: { ...settings.hero },
@@ -898,7 +900,29 @@ export function upgradeLegacyDefaultSettings(
     },
     footer: { ...settings.footer },
     policies: { ...settings.policies },
+    support: { ...settings.support },
   };
+
+  if (/^hloi\s*mod[sz]?$/i.test(next.store_name.trim())) {
+    next.store_name = DEFAULT_SITE_SETTINGS.store_name;
+  }
+
+  // Hide legacy dark fallback showcase cards unless admin uploaded custom media
+  const allSlotsDefaultFallback = (["gojo", "sukuna", "leon"] as const).every(
+    (key) =>
+      next.character_slots[key].media_type === "fallback" &&
+      !next.character_slots[key].media_url
+  );
+  if (allSlotsDefaultFallback) {
+    next.homepage_sections.show_character_showcase = false;
+  }
+
+  if (next.support.content_md.includes("HLoi Mods")) {
+    next.support.content_md = next.support.content_md.replaceAll(
+      "HLoi Mods",
+      "KetStore"
+    );
+  }
 
   if (LEGACY_SEED_VALUES.storeTagline.has(next.store_tagline.trim())) {
     next.store_tagline = DEFAULT_SITE_SETTINGS.store_tagline;

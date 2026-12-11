@@ -66,18 +66,18 @@ export function AdminDailyAnnouncementCard({
     <section
       aria-labelledby="admin-daily-announcement-heading"
       data-testid="admin-daily-announcement-card"
-      className="rounded-2xl border border-white/[0.08] bg-[#121217] p-4 sm:p-5"
+      className="rounded-2xl border border-slate-200 bg-white p-4 sm:p-5"
     >
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="flex min-w-0 items-center gap-3">
-          <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-[#8B5CF6]/35 bg-[#8B5CF6]/15">
-            <Bell className="h-5 w-5 text-[#c084fc]" aria-hidden="true" />
+          <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-[#1447E6]/35 bg-[#1447E6]/15">
+            <Bell className="h-5 w-5 text-[#1447E6]" aria-hidden="true" />
           </div>
           <div className="min-w-0">
             <div className="flex flex-wrap items-center gap-2">
               <h2
                 id="admin-daily-announcement-heading"
-                className="text-sm font-bold text-[#FAFAFA] sm:text-base"
+                className="text-sm font-bold text-slate-900 sm:text-base"
               >
                 Thông báo hằng ngày (Popup toàn trang)
               </h2>
@@ -85,7 +85,7 @@ export function AdminDailyAnnouncementCard({
                 className={`rounded-full border px-2 py-0.5 text-[11px] font-semibold ${
                   form.enabled
                     ? "border-emerald-500/35 bg-emerald-500/15 text-emerald-300"
-                    : "border-zinc-500/35 bg-zinc-500/15 text-zinc-300"
+                    : "border-zinc-500/35 bg-zinc-500/15 text-slate-600"
                 }`}
               >
                 {form.enabled
@@ -93,7 +93,7 @@ export function AdminDailyAnnouncementCard({
                   : "Đang tắt"}
               </span>
             </div>
-            <p className="mt-0.5 truncate text-xs text-zinc-400">
+            <p className="mt-0.5 truncate text-xs text-slate-500">
               {form.title || "Thông báo hằng ngày"}
             </p>
           </div>
@@ -118,9 +118,9 @@ export function AdminDailyAnnouncementCard({
             type="button"
             onClick={() => setExpanded((v) => !v)}
             aria-expanded={expanded}
-            className="inline-flex min-h-9 items-center gap-1.5 rounded-xl border border-white/10 bg-[#09090B] px-3 py-1.5 text-xs font-semibold text-zinc-200 transition hover:border-white/25 hover:text-white"
+            className="inline-flex min-h-9 items-center gap-1.5 rounded-xl border border-slate-200 bg-slate-50 px-3 py-1.5 text-xs font-semibold text-slate-800 transition hover:border-slate-200 hover:text-slate-900"
           >
-            <Edit3 className="h-3.5 w-3.5 text-[#8B5CF6]" aria-hidden="true" />
+            <Edit3 className="h-3.5 w-3.5 text-[#1447E6]" aria-hidden="true" />
             <span>{expanded ? "Thu gọn" : "Chỉnh sửa nội dung"}</span>
             {expanded ? (
               <ChevronUp className="h-3.5 w-3.5" aria-hidden="true" />
@@ -147,13 +147,13 @@ export function AdminDailyAnnouncementCard({
       {expanded && (
         <form
           onSubmit={handleSubmit}
-          className="mt-4 space-y-4 border-t border-white/[0.08] pt-4 text-xs"
+          className="mt-4 space-y-4 border-t border-slate-200 pt-4 text-xs"
         >
           <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
             <div className="space-y-1">
               <label
                 htmlFor="daily-ann-frequency"
-                className="block font-medium text-slate-200"
+                className="block font-medium text-slate-800"
               >
                 Tần suất hiển thị
               </label>
@@ -168,7 +168,7 @@ export function AdminDailyAnnouncementCard({
                       .value as GlobalAnnouncementSettings["frequency"],
                   }))
                 }
-                className="w-full rounded-xl border border-white/10 bg-[#09090B] px-3 py-2 text-[#FAFAFA]"
+                className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-slate-900"
               >
                 <option value="daily">Mỗi ngày 1 lần (Hằng ngày)</option>
                 <option value="once">1 lần khi đổi nội dung</option>
@@ -179,7 +179,7 @@ export function AdminDailyAnnouncementCard({
             <div className="space-y-1">
               <label
                 htmlFor="daily-ann-level"
-                className="block font-medium text-slate-200"
+                className="block font-medium text-slate-800"
               >
                 Mức độ
               </label>
@@ -194,7 +194,7 @@ export function AdminDailyAnnouncementCard({
                       .value as GlobalAnnouncementSettings["level"],
                   }))
                 }
-                className="w-full rounded-xl border border-white/10 bg-[#09090B] px-3 py-2 text-[#FAFAFA]"
+                className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-slate-900"
               >
                 <option value="info">Thông tin hệ thống</option>
                 <option value="promo">Ưu đãi &amp; Sự kiện</option>
@@ -203,7 +203,7 @@ export function AdminDailyAnnouncementCard({
             </div>
 
             <div className="flex items-end sm:col-span-2">
-              <label className="flex min-h-9 w-full items-center gap-2 rounded-xl border border-white/10 bg-[#09090B] px-3 py-2 text-slate-200">
+              <label className="flex min-h-9 w-full items-center gap-2 rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-slate-800">
                 <input
                   type="checkbox"
                   disabled={isPending}
@@ -223,7 +223,7 @@ export function AdminDailyAnnouncementCard({
           <div className="space-y-1">
             <label
               htmlFor="daily-ann-title"
-              className="block font-medium text-slate-200"
+              className="block font-medium text-slate-800"
             >
               Tiêu đề Thông báo hằng ngày
             </label>
@@ -237,14 +237,14 @@ export function AdminDailyAnnouncementCard({
                 setForm((prev) => ({ ...prev, title: e.target.value }))
               }
               placeholder="VD: Thông báo hằng ngày"
-              className="w-full rounded-xl border border-white/10 bg-[#09090B] px-3 py-2 text-[#FAFAFA]"
+              className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-slate-900"
             />
           </div>
 
           <div className="space-y-1">
             <label
               htmlFor="daily-ann-content"
-              className="block font-medium text-slate-200"
+              className="block font-medium text-slate-800"
             >
               Nội dung chi tiết (hỗ trợ Markdown)
             </label>
@@ -258,7 +258,7 @@ export function AdminDailyAnnouncementCard({
                 setForm((prev) => ({ ...prev, content_md: e.target.value }))
               }
               placeholder="- Giờ trực 08:00–23:00...&#10;- Khuyến mãi hôm nay..."
-              className="w-full rounded-xl border border-white/10 bg-[#09090B] px-3 py-2 font-mono text-[#FAFAFA]"
+              className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 font-mono text-slate-900"
             />
           </div>
 
@@ -266,7 +266,7 @@ export function AdminDailyAnnouncementCard({
             <div className="space-y-1">
               <label
                 htmlFor="daily-ann-cta-label"
-                className="block font-medium text-slate-200"
+                className="block font-medium text-slate-800"
               >
                 Nhãn nút bấm (tùy chọn)
               </label>
@@ -280,14 +280,14 @@ export function AdminDailyAnnouncementCard({
                   setForm((prev) => ({ ...prev, cta_label: e.target.value }))
                 }
                 placeholder="VD: Khám phá Cửa hàng"
-                className="w-full rounded-xl border border-white/10 bg-[#09090B] px-3 py-2 text-[#FAFAFA]"
+                className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-slate-900"
               />
             </div>
 
             <div className="space-y-1">
               <label
                 htmlFor="daily-ann-cta-href"
-                className="block font-medium text-slate-200"
+                className="block font-medium text-slate-800"
               >
                 Đường dẫn nút bấm (tùy chọn)
               </label>
@@ -301,7 +301,7 @@ export function AdminDailyAnnouncementCard({
                   setForm((prev) => ({ ...prev, cta_href: e.target.value }))
                 }
                 placeholder="VD: /store hoặc https://..."
-                className="w-full rounded-xl border border-white/10 bg-[#09090B] px-3 py-2 font-mono text-[#FAFAFA]"
+                className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 font-mono text-slate-900"
               />
             </div>
           </div>
@@ -310,7 +310,7 @@ export function AdminDailyAnnouncementCard({
             <button
               type="submit"
               disabled={isPending}
-              className="inline-flex min-h-10 items-center gap-2 rounded-xl bg-[#8B5CF6] px-4 py-2 font-semibold text-white transition hover:brightness-110 disabled:opacity-50"
+              className="inline-flex min-h-10 items-center gap-2 rounded-xl bg-[#1447E6] px-4 py-2 font-semibold text-white transition hover:brightness-110 disabled:opacity-50"
             >
               <Save className="h-4 w-4" aria-hidden="true" />
               <span>

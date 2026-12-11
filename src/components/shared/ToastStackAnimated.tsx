@@ -39,10 +39,10 @@ export default function ToastStackAnimated({
           {items.map((item) => {
             const toneStyles =
               item.tone === "error"
-                ? "border-red-500/35 bg-zinc-950/95 text-red-100"
+                ? "border-rose-200 bg-slate-50 text-rose-700"
                 : item.tone === "info"
-                  ? "border-sky-500/35 bg-zinc-950/95 text-zinc-100"
-                  : "border-emerald-500/35 bg-zinc-950/95 text-zinc-100";
+                  ? "border-sky-200 bg-slate-50 text-slate-900"
+                  : "border-emerald-200 bg-slate-50 text-slate-900";
 
             return (
               <motion.li
@@ -98,11 +98,11 @@ export default function ToastStackAnimated({
                   )}
                 </span>
                 <div className="min-w-0 flex-1 space-y-1 text-xs">
-                  <p className="font-medium leading-snug text-white">
+                  <p className="font-medium leading-snug text-slate-900">
                     {item.title}
                   </p>
                   {item.description ? (
-                    <p className="leading-relaxed text-zinc-300">
+                    <p className="leading-relaxed text-slate-600">
                       {item.description}
                     </p>
                   ) : null}
@@ -120,7 +120,7 @@ export default function ToastStackAnimated({
                   type="button"
                   onClick={() => onDismiss(item.id)}
                   aria-label="Đóng thông báo"
-                  className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-lg text-zinc-400 transition-colors hover:bg-white/[0.08] hover:text-white sm:h-7 sm:w-7"
+                  className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-lg text-slate-500 transition-colors hover:bg-slate-50 hover:text-slate-900 sm:h-7 sm:w-7"
                 >
                   <X className="h-3.5 w-3.5" aria-hidden="true" />
                 </button>

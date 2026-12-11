@@ -119,7 +119,7 @@ export function TurnstileWidget({
   }
 
   return (
-    <div className="min-h-[66px] rounded-xl border border-white/[0.08] bg-[var(--bg-primary)]/70 p-2">
+    <div className="min-h-[66px] rounded-xl border border-slate-200 bg-[var(--bg-primary)]/70 p-2">
       <div ref={containerRef} />
     </div>
   );

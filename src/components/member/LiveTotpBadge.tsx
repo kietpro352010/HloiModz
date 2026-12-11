@@ -93,11 +93,11 @@ export const LiveTotpBadge = memo(function LiveTotpBadge({
   }
 
   return (
-    <div className="mt-1.5 flex flex-wrap items-center justify-between gap-2 rounded-lg border border-cyan-500/30 bg-cyan-500/10 px-2.5 py-1.5 text-xs">
+    <div className="mt-1.5 flex flex-wrap items-center justify-between gap-2 rounded-lg border border-sky-200 bg-cyan-500/10 px-2.5 py-1.5 text-xs">
       <div className="flex items-center gap-2">
-        <ShieldCheck className="h-3.5 w-3.5 shrink-0 text-cyan-300" aria-hidden="true" />
-        <span className="text-[11px] text-cyan-100">Mã 2FA hiện tại:</span>
-        <span className="font-mono text-sm font-bold tracking-wider text-white tabular-nums">
+        <ShieldCheck className="h-3.5 w-3.5 shrink-0 text-sky-700" aria-hidden="true" />
+        <span className="text-[11px] text-sky-700">Mã 2FA hiện tại:</span>
+        <span className="font-mono text-sm font-bold tracking-wider text-slate-900 tabular-nums">
           {formattedCode}
         </span>
         <span
@@ -114,7 +114,7 @@ export const LiveTotpBadge = memo(function LiveTotpBadge({
       <button
         type="button"
         onClick={() => void handleCopyOtp()}
-        className="inline-flex min-h-8 items-center gap-1 rounded-md border border-cyan-400/40 bg-[var(--bg-primary)] px-2.5 py-1 text-[11px] font-semibold text-cyan-100 transition hover:bg-cyan-500/20"
+        className="inline-flex min-h-8 items-center gap-1 rounded-md border border-sky-200 bg-[var(--bg-primary)] px-2.5 py-1 text-[11px] font-semibold text-sky-700 transition hover:bg-cyan-500/20"
       >
         {copied ? (
           <>

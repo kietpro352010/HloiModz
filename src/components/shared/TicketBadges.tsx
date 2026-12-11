@@ -9,11 +9,11 @@ import {
 } from "@/lib/validation/ticket";
 
 const STATUS_BADGE_CLASSES: Record<TicketStatus, string> = {
-  open: "border-amber-500/40 bg-amber-500/15 text-amber-200",
-  staff_replied: "border-cyan-500/40 bg-cyan-500/15 text-cyan-200",
-  member_replied: "border-violet-500/40 bg-violet-500/15 text-violet-200",
-  resolved: "border-emerald-500/40 bg-emerald-500/15 text-emerald-300",
-  closed: "border-slate-500/40 bg-slate-500/15 text-slate-300",
+  open: "border-amber-200 bg-amber-500/15 text-amber-800",
+  staff_replied: "border-sky-200 bg-cyan-500/15 text-sky-700",
+  member_replied: "border-blue-200 bg-blue-50 text-[#1447E6]",
+  resolved: "border-emerald-200 bg-emerald-500/15 text-emerald-700",
+  closed: "border-slate-500/40 bg-slate-500/15 text-slate-600",
 };
 
 export function TicketStatusBadge({ status }: { status: TicketStatus }) {
@@ -28,7 +28,7 @@ export function TicketStatusBadge({ status }: { status: TicketStatus }) {
 
 export function TicketCategoryBadge({ category }: { category: TicketCategory }) {
   return (
-    <span className="inline-flex items-center rounded-full border border-white/10 bg-[var(--bg-primary)] px-2.5 py-0.5 text-[11px] font-medium text-slate-300">
+    <span className="inline-flex items-center rounded-full border border-slate-200 bg-[var(--bg-primary)] px-2.5 py-0.5 text-[11px] font-medium text-slate-600">
       {TICKET_CATEGORY_LABELS[category]}
     </span>
   );
@@ -37,7 +37,7 @@ export function TicketCategoryBadge({ category }: { category: TicketCategory }) 
 export function TicketPriorityBadge({ priority }: { priority: TicketPriority }) {
   if (priority !== "high") return null;
   return (
-    <span className="inline-flex items-center rounded-full border border-rose-500/40 bg-rose-500/15 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-rose-200">
+    <span className="inline-flex items-center rounded-full border border-rose-200 bg-rose-500/15 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-rose-700">
       Ưu tiên cao
     </span>
   );

@@ -45,12 +45,12 @@ import {
 
 function getRoleBadgeClassName(profile: Pick<Profile, "role" | "staff_permissions">): string {
   if (profile.role === "admin") {
-    return "border-[#8B5CF6]/35 bg-[#8B5CF6]/15 text-purple-200";
+    return "border-[#1447E6]/35 bg-[#1447E6]/15 text-[#1447E6]";
   }
   if (isSellerProfile(profile) || profile.role === "staff") {
-    return "border-cyan-500/35 bg-cyan-500/15 text-cyan-200";
+    return "border-sky-200 bg-cyan-500/15 text-sky-700";
   }
-  return "border-white/10 bg-white/[0.04] text-zinc-300";
+  return "border-slate-200 bg-slate-50 text-slate-600";
 }
 
 const CUSTOMER_ORDER_STATUS_LABELS: Record<OrderStatus, string> = {
@@ -311,10 +311,10 @@ export function UsersAdminClient({
   return (
     <div className="space-y-6">
       <div>
-        <h1 className="text-2xl font-bold text-[#FAFAFA]">
+        <h1 className="text-2xl font-bold text-slate-900">
           Quản lý Người dùng &amp; Phân quyền
         </h1>
-        <p className="text-xs text-slate-400">
+        <p className="text-xs text-slate-500">
           Quản lý tài khoản khách hàng, Seller (Đối tác bán hàng) &amp; Quản trị viên: khóa/mở khóa, đổi mật khẩu, điều chỉnh ví, phân quyền và xóa tài khoản.
         </p>
       </div>
@@ -327,16 +327,16 @@ export function UsersAdminClient({
           e.preventDefault();
           pushFilters();
         }}
-        className="flex flex-wrap items-center gap-3 rounded-2xl border border-white/10 bg-[#121217] p-4"
+        className="flex flex-wrap items-center gap-3 rounded-2xl border border-slate-200 bg-white p-4"
       >
         <div className="relative min-w-[200px] flex-1">
-          <Search className="pointer-events-none absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 text-slate-400" />
+          <Search className="pointer-events-none absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 text-slate-500" />
           <input
             type="search"
             value={searchInput}
             onChange={(e) => setSearchInput(e.target.value)}
             placeholder="Tìm theo tên đăng nhập hoặc tên hiển thị..."
-            className="w-full rounded-xl border border-white/10 bg-[#09090B] py-2 pr-3 pl-9 text-xs text-[#FAFAFA] placeholder:text-slate-500"
+            className="w-full rounded-xl border border-slate-200 bg-slate-50 py-2 pr-3 pl-9 text-xs text-slate-900 placeholder:text-slate-500"
           />
         </div>
 
@@ -347,7 +347,7 @@ export function UsersAdminClient({
             setRoleSelect(e.target.value);
             pushFilters({ role: e.target.value });
           }}
-          className="rounded-xl border border-white/10 bg-[#09090B] px-3 py-2 text-xs text-[#FAFAFA]"
+          className="rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-xs text-slate-900"
         >
           <option value="">Tất cả vai trò</option>
           <option value="member">Khách hàng</option>
@@ -362,7 +362,7 @@ export function UsersAdminClient({
             setBannedSelect(e.target.value);
             pushFilters({ banned: e.target.value });
           }}
-          className="rounded-xl border border-white/10 bg-[#09090B] px-3 py-2 text-xs text-[#FAFAFA]"
+          className="rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-xs text-slate-900"
         >
           <option value="">Tất cả trạng thái</option>
           <option value="false">Đang hoạt động</option>
@@ -371,7 +371,7 @@ export function UsersAdminClient({
 
         <button
           type="submit"
-          className="rounded-xl border border-[#8B5CF6]/40 bg-[#8B5CF6]/20 px-4 py-2 text-xs font-semibold text-white"
+          className="rounded-xl border border-[#1447E6]/40 bg-[#1447E6]/20 px-4 py-2 text-xs font-semibold text-slate-900"
         >
           Lọc
         </button>
@@ -384,16 +384,16 @@ export function UsersAdminClient({
               setRoleSelect("");
               setBannedSelect("");
             }}
-            className="rounded-xl border border-white/10 bg-[#09090B] px-3 py-2 text-xs text-slate-300"
+            className="rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-xs text-slate-600"
           >
             Đặt lại
           </Link>
         )}
       </form>
 
-      <section className="rounded-2xl border border-white/10 bg-[#121217] p-4 sm:p-6">
+      <section className="rounded-2xl border border-slate-200 bg-white p-4 sm:p-6">
         {users.length === 0 ? (
-          <p className="py-8 text-center text-sm text-slate-400">
+          <p className="py-8 text-center text-sm text-slate-500">
             Không tìm thấy người dùng nào phù hợp.
           </p>
         ) : (
@@ -407,44 +407,44 @@ export function UsersAdminClient({
                 return (
                   <div
                     key={u.id}
-                    className="space-y-2.5 rounded-xl border border-white/10 bg-[#09090B] p-3.5 text-xs"
+                    className="space-y-2.5 rounded-xl border border-slate-200 bg-slate-50 p-3.5 text-xs"
                   >
                     <div className="flex items-start justify-between gap-2">
                       <div className="min-w-0">
-                        <p className="truncate font-mono font-semibold text-[#FAFAFA]">
+                        <p className="truncate font-mono font-semibold text-slate-900">
                           @{handle}
                         </p>
-                        <p className="mt-0.5 text-[11px] text-slate-400">
+                        <p className="mt-0.5 text-[11px] text-slate-500">
                           Tham gia: {formatShortVnDate(u.created_at)}
                         </p>
                       </div>
                       <div className="shrink-0 text-right">
-                        <span className="block font-mono font-bold text-[#c084fc] tabular-nums">
+                        <span className="block font-mono font-bold text-[#1447E6] tabular-nums">
                           {u.balance.toLocaleString("vi-VN")} ₫
                         </span>
                         {(u.bonus_balance ?? 0) > 0 && (
-                          <span className="block font-mono text-[10px] text-amber-300 tabular-nums">
+                          <span className="block font-mono text-[10px] text-amber-800 tabular-nums">
                             KM: {(u.bonus_balance ?? 0).toLocaleString("vi-VN")} ₫
                           </span>
                         )}
                       </div>
                     </div>
-                    <div className="grid grid-cols-3 gap-1.5 rounded-lg border border-white/5 bg-[#121217] p-2 text-[11px]">
+                    <div className="grid grid-cols-3 gap-1.5 rounded-lg border border-slate-200 bg-white p-2 text-[11px]">
                       <div>
-                        <span className="block text-zinc-400">Đã nạp</span>
-                        <span className="font-mono text-emerald-300 tabular-nums">
+                        <span className="block text-slate-500">Đã nạp</span>
+                        <span className="font-mono text-emerald-700 tabular-nums">
                           {st.totalDepositedVnd.toLocaleString("vi-VN")} ₫
                         </span>
                       </div>
                       <div>
-                        <span className="block text-zinc-400">Đã tiêu</span>
-                        <span className="font-mono text-cyan-300 tabular-nums">
+                        <span className="block text-slate-500">Đã tiêu</span>
+                        <span className="font-mono text-sky-700 tabular-nums">
                           {st.totalSpentVnd.toLocaleString("vi-VN")} ₫
                         </span>
                       </div>
                       <div>
-                        <span className="block text-zinc-400">Đơn xong</span>
-                        <span className="font-mono text-white tabular-nums">
+                        <span className="block text-slate-500">Đơn xong</span>
+                        <span className="font-mono text-slate-900 tabular-nums">
                           {st.completedOrdersCount} đơn
                         </span>
                       </div>
@@ -469,7 +469,7 @@ export function UsersAdminClient({
                       <button
                         type="button"
                         onClick={() => void openCustomerProfileModal(u)}
-                        className="inline-flex items-center gap-1 rounded-lg border border-[#8B5CF6]/35 bg-[#8B5CF6]/15 px-2.5 py-1 font-medium text-purple-200 hover:bg-[#8B5CF6]/25"
+                        className="inline-flex items-center gap-1 rounded-lg border border-[#1447E6]/35 bg-[#1447E6]/15 px-2.5 py-1 font-medium text-[#1447E6] hover:bg-slate-100"
                       >
                         <Eye className="h-3 w-3" />
                         <span>Hồ sơ 360°</span>
@@ -477,7 +477,7 @@ export function UsersAdminClient({
                       {canOrders && (
                         <Link
                           href={`/admin/transactions?tab=orders&q=${encodeURIComponent(handle)}`}
-                          className="rounded-lg border border-white/10 bg-[#121217] px-2.5 py-1 text-slate-200 hover:border-white/25"
+                          className="rounded-lg border border-slate-200 bg-white px-2.5 py-1 text-slate-800 hover:border-slate-200"
                         >
                           Đơn hàng
                         </Link>
@@ -485,7 +485,7 @@ export function UsersAdminClient({
                       {canLedger && (
                         <Link
                           href={`/admin/transactions?tab=ledger&q=${encodeURIComponent(handle)}`}
-                          className="rounded-lg border border-white/10 bg-[#121217] px-2.5 py-1 text-slate-200 hover:border-white/25"
+                          className="rounded-lg border border-slate-200 bg-white px-2.5 py-1 text-slate-800 hover:border-slate-200"
                         >
                           Giao dịch
                         </Link>
@@ -498,7 +498,7 @@ export function UsersAdminClient({
                           setBanTarget(u);
                           setBanReason("");
                         }}
-                        className="rounded-lg border border-white/10 px-2.5 py-1 text-slate-200 disabled:opacity-40"
+                        className="rounded-lg border border-slate-200 px-2.5 py-1 text-slate-800 disabled:opacity-40"
                       >
                         {u.is_banned ? "Mở khóa" : "Khóa"}
                       </button>
@@ -513,7 +513,7 @@ export function UsersAdminClient({
                               setBalanceIsBonus(true);
                               setBalanceReason("");
                             }}
-                            className="rounded-lg border border-blue-500/30 bg-blue-500/10 px-2.5 py-1 text-blue-200"
+                            className="rounded-lg border border-blue-200 bg-blue-500/10 px-2.5 py-1 text-[#1447E6]"
                           >
                             Điều chỉnh ví
                           </button>
@@ -525,7 +525,7 @@ export function UsersAdminClient({
                               setPwNewValue("");
                               setPwReason("");
                             }}
-                            className="rounded-lg border border-amber-500/30 bg-amber-500/10 px-2.5 py-1 text-amber-200"
+                            className="rounded-lg border border-amber-200 bg-amber-500/10 px-2.5 py-1 text-amber-800"
                           >
                             Đổi MK
                           </button>
@@ -538,7 +538,7 @@ export function UsersAdminClient({
                               setNextRole(resolveAdminUiRole(u));
                               setRoleReason("");
                             }}
-                            className="rounded-lg border border-[#8B5CF6]/30 bg-[#8B5CF6]/15 px-2.5 py-1 text-purple-200 disabled:opacity-40"
+                            className="rounded-lg border border-[#1447E6]/30 bg-[#1447E6]/15 px-2.5 py-1 text-[#1447E6] disabled:opacity-40"
                           >
                             Phân quyền
                           </button>
@@ -551,7 +551,7 @@ export function UsersAdminClient({
                               setDeleteConfirmHandle("");
                               setDeleteReason("");
                             }}
-                            className="inline-flex items-center gap-1 rounded-lg border border-red-500/30 bg-red-500/10 px-2.5 py-1 text-red-200 disabled:opacity-40"
+                            className="inline-flex items-center gap-1 rounded-lg border border-rose-200 bg-red-500/10 px-2.5 py-1 text-rose-700 disabled:opacity-40"
                           >
                             <Trash2 className="h-3 w-3" />
                             <span>Xóa</span>
@@ -568,7 +568,7 @@ export function UsersAdminClient({
             <div className="hidden overflow-x-auto md:block">
               <table className="w-full border-collapse text-left text-xs">
                 <thead>
-                  <tr className="border-b border-white/10 uppercase text-zinc-400">
+                  <tr className="border-b border-slate-200 uppercase text-slate-500">
                     <th scope="col" className="py-2.5 pr-4 font-medium">Tài khoản</th>
                     <th scope="col" className="py-2.5 pr-4 font-medium">Số dư ví</th>
                     <th scope="col" className="py-2.5 pr-4 font-medium">Tổng nạp / Chi tiêu</th>
@@ -576,18 +576,18 @@ export function UsersAdminClient({
                     <th scope="col" className="py-2.5 text-right font-medium">Thao tác</th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-white/5">
+                <tbody className="divide-y divide-slate-200">
                   {users.map((u) => {
                     const isSelf = u.id === currentUserId;
                     const handle = formatAccountHandle(u);
                     const st = userStats[u.id] ?? EMPTY_USER_STATS;
                     return (
-                      <tr key={u.id} className="text-slate-200">
+                      <tr key={u.id} className="text-slate-800">
                         <td className="py-3 pr-4 align-top">
-                          <div className="flex flex-wrap items-center gap-1.5 font-mono font-semibold text-[#FAFAFA]">
+                          <div className="flex flex-wrap items-center gap-1.5 font-mono font-semibold text-slate-900">
                             <span>@{handle}</span>
                             {isSelf && (
-                              <span className="rounded bg-white/10 px-1.5 py-0.5 text-[10px] font-sans text-slate-300">
+                              <span className="rounded bg-slate-100/80 px-1.5 py-0.5 text-[10px] font-sans text-slate-600">
                                 Bạn
                               </span>
                             )}
@@ -597,23 +597,23 @@ export function UsersAdminClient({
                               {getUserRoleBadgeLabel(u)}
                             </span>
                           </div>
-                          <div className="mt-0.5 text-[11px] text-slate-400">
+                          <div className="mt-0.5 text-[11px] text-slate-500">
                             Tham gia: {formatShortVnDate(u.created_at)}
                           </div>
                         </td>
-                        <td className="py-3 pr-4 align-top font-mono font-semibold text-[#c084fc] tabular-nums">
+                        <td className="py-3 pr-4 align-top font-mono font-semibold text-[#1447E6] tabular-nums">
                           <div>{u.balance.toLocaleString("vi-VN")} ₫</div>
                           {(u.bonus_balance ?? 0) > 0 && (
-                            <div className="mt-0.5 text-[10px] font-normal text-amber-300">
+                            <div className="mt-0.5 text-[10px] font-normal text-amber-800">
                               Ví KM: {(u.bonus_balance ?? 0).toLocaleString("vi-VN")} ₫
                             </div>
                           )}
                         </td>
                         <td className="py-3 pr-4 align-top font-mono text-[11px] tabular-nums">
-                          <div className="text-emerald-300">
+                          <div className="text-emerald-700">
                             Nạp: {st.totalDepositedVnd.toLocaleString("vi-VN")} ₫
                           </div>
-                          <div className="mt-0.5 text-cyan-300">
+                          <div className="mt-0.5 text-sky-700">
                             Tiêu: {st.totalSpentVnd.toLocaleString("vi-VN")} ₫
                           </div>
                         </td>
@@ -628,11 +628,11 @@ export function UsersAdminClient({
                             >
                               {u.is_banned ? "Bị khóa" : "Hoạt động"}
                             </span>
-                            <span className="font-mono text-[11px] text-slate-300 tabular-nums">
+                            <span className="font-mono text-[11px] text-slate-600 tabular-nums">
                               {st.completedOrdersCount} đơn xong
                             </span>
                             {st.pendingOrdersCount > 0 && (
-                              <span className="rounded-full border border-amber-500/35 bg-amber-500/15 px-2 py-0.5 text-[10px] text-amber-200">
+                              <span className="rounded-full border border-amber-200 bg-amber-500/15 px-2 py-0.5 text-[10px] text-amber-800">
                                 {st.pendingOrdersCount} chờ
                               </span>
                             )}
@@ -643,7 +643,7 @@ export function UsersAdminClient({
                             <button
                               type="button"
                               onClick={() => void openCustomerProfileModal(u)}
-                              className="inline-flex items-center gap-1 rounded-lg border border-[#8B5CF6]/35 bg-[#8B5CF6]/15 px-2.5 py-1.5 font-medium text-purple-200 hover:bg-[#8B5CF6]/25"
+                              className="inline-flex items-center gap-1 rounded-lg border border-[#1447E6]/35 bg-[#1447E6]/15 px-2.5 py-1.5 font-medium text-[#1447E6] hover:bg-slate-100"
                             >
                               <Eye className="h-3.5 w-3.5" />
                               <span>Chi tiết</span>
@@ -656,7 +656,7 @@ export function UsersAdminClient({
                                 setBanTarget(u);
                                 setBanReason("");
                               }}
-                              className="inline-flex items-center gap-1 rounded-lg border border-white/10 bg-[#09090B] px-2.5 py-1.5 text-slate-200 hover:border-white/25 disabled:cursor-not-allowed disabled:opacity-40"
+                              className="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-1.5 text-slate-800 hover:border-slate-200 disabled:cursor-not-allowed disabled:opacity-40"
                             >
                               {u.is_banned ? (
                                 <Unlock className="h-3.5 w-3.5 text-emerald-400" />
@@ -677,7 +677,7 @@ export function UsersAdminClient({
                                     setBalanceIsBonus(true);
                                     setBalanceReason("");
                                   }}
-                                  className="inline-flex items-center gap-1 rounded-lg border border-blue-500/30 bg-blue-500/10 px-2.5 py-1.5 text-blue-200 hover:bg-blue-500/20"
+                                  className="inline-flex items-center gap-1 rounded-lg border border-blue-200 bg-blue-500/10 px-2.5 py-1.5 text-[#1447E6] hover:bg-blue-500/20"
                                 >
                                   <Coins className="h-3.5 w-3.5" />
                                   <span>Số dư</span>
@@ -690,7 +690,7 @@ export function UsersAdminClient({
                                     setPwNewValue("");
                                     setPwReason("");
                                   }}
-                                  className="inline-flex items-center gap-1 rounded-lg border border-amber-500/30 bg-amber-500/10 px-2.5 py-1.5 text-amber-200 hover:bg-amber-500/20"
+                                  className="inline-flex items-center gap-1 rounded-lg border border-amber-200 bg-amber-500/10 px-2.5 py-1.5 text-amber-800 hover:bg-amber-500/20"
                                 >
                                   <KeyRound className="h-3.5 w-3.5" />
                                   <span>Đổi MK</span>
@@ -704,7 +704,7 @@ export function UsersAdminClient({
                                     setNextRole(resolveAdminUiRole(u));
                                     setRoleReason("");
                                   }}
-                                  className="inline-flex items-center gap-1 rounded-lg border border-[#8B5CF6]/30 bg-[#8B5CF6]/15 px-2.5 py-1.5 text-purple-200 hover:bg-[#8B5CF6]/25 disabled:cursor-not-allowed disabled:opacity-40"
+                                  className="inline-flex items-center gap-1 rounded-lg border border-[#1447E6]/30 bg-[#1447E6]/15 px-2.5 py-1.5 text-[#1447E6] hover:bg-slate-100 disabled:cursor-not-allowed disabled:opacity-40"
                                 >
                                   <Shield className="h-3.5 w-3.5" />
                                   <span>Phân quyền</span>
@@ -723,7 +723,7 @@ export function UsersAdminClient({
                                     setDeleteConfirmHandle("");
                                     setDeleteReason("");
                                   }}
-                                  className="inline-flex items-center gap-1 rounded-lg border border-red-500/30 bg-red-500/10 px-2.5 py-1.5 text-red-200 hover:bg-red-500/20 disabled:cursor-not-allowed disabled:opacity-40"
+                                  className="inline-flex items-center gap-1 rounded-lg border border-rose-200 bg-red-500/10 px-2.5 py-1.5 text-rose-700 hover:bg-red-500/20 disabled:cursor-not-allowed disabled:opacity-40"
                                 >
                                   <Trash2 className="h-3.5 w-3.5" />
                                   <span>Xóa</span>
@@ -775,14 +775,14 @@ export function UsersAdminClient({
                 inlineOnly
               />
             )}
-            <p className="text-slate-300">
+            <p className="text-slate-600">
               Tài khoản:{" "}
-              <span className="font-mono text-[#FAFAFA]">
+              <span className="font-mono text-slate-900">
                 @{formatAccountHandle(banTarget)}
               </span>
             </p>
             <div className="space-y-1">
-              <label className="block font-medium text-slate-200">
+              <label className="block font-medium text-slate-800">
                 Lý do (tối thiểu 5 ký tự)
               </label>
               <textarea
@@ -793,7 +793,7 @@ export function UsersAdminClient({
                 value={banReason}
                 onChange={(e) => setBanReason(e.target.value)}
                 placeholder="Nhập lý do chi tiết..."
-                className="w-full rounded-xl border border-white/10 bg-[#09090B] px-3 py-2 text-[#FAFAFA]"
+                className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-slate-900"
               />
             </div>
             <div className="flex justify-end gap-2 pt-2">
@@ -803,14 +803,14 @@ export function UsersAdminClient({
                   setBanTarget(null);
                   setFeedback((prev) => (prev?.type === "error" ? null : prev));
                 }}
-                className="rounded-xl border border-white/10 px-4 py-2 text-slate-300"
+                className="rounded-xl border border-slate-200 px-4 py-2 text-slate-600"
               >
                 Hủy
               </button>
               <button
                 type="submit"
                 disabled={isPending}
-                className="rounded-xl bg-[#8B5CF6] hover:brightness-110 active:scale-[0.98] px-4 py-2 font-semibold text-white"
+                className="rounded-xl bg-[#1447E6] hover:brightness-110 active:scale-[0.98] px-4 py-2 font-semibold text-white"
               >
                 {isPending ? "Đang xử lý..." : "Xác nhận"}
               </button>
@@ -839,16 +839,16 @@ export function UsersAdminClient({
                 inlineOnly
               />
             )}
-            <div className="rounded-xl border border-white/10 bg-[#09090B] p-3">
-              <p className="font-mono text-slate-300">
+            <div className="rounded-xl border border-slate-200 bg-slate-50 p-3">
+              <p className="font-mono text-slate-600">
                 @{formatAccountHandle(balanceTarget)}
               </p>
-              <p className="mt-1 text-slate-400">
+              <p className="mt-1 text-slate-500">
                 Tổng số dư:{" "}
-                <span className="font-mono font-bold text-[#c084fc]">
+                <span className="font-mono font-bold text-[#1447E6]">
                   {balanceTarget.balance.toLocaleString("vi-VN")} ₫
                 </span>{" "}
-                <span className="text-[11px] text-amber-300">
+                <span className="text-[11px] text-amber-800">
                   (Ví KM: {(balanceTarget.bonus_balance ?? 0).toLocaleString("vi-VN")} ₫ · Rút được:{" "}
                   {Math.max(
                     0,
@@ -859,7 +859,7 @@ export function UsersAdminClient({
               </p>
             </div>
             <div className="space-y-1.5">
-              <label className="block font-medium text-slate-200">
+              <label className="block font-medium text-slate-800">
                 Số tiền điều chỉnh (+ cộng / - trừ VND)
               </label>
               <div className="flex flex-wrap gap-1.5">
@@ -877,10 +877,10 @@ export function UsersAdminClient({
                     onClick={() => setBalanceDelta(String(preset.value))}
                     className={`rounded-lg border px-2 py-1 font-mono text-[11px] font-medium transition ${
                       balanceDelta === String(preset.value)
-                        ? "border-[#8B5CF6] bg-[#8B5CF6]/20 text-white"
+                        ? "border-[#1447E6] bg-blue-50 text-[#1447E6]"
                         : preset.value < 0
                           ? "border-red-500/25 bg-red-500/10 text-red-200 hover:border-red-400/50"
-                          : "border-white/10 bg-[#09090B] text-slate-200 hover:border-[#8B5CF6]/50"
+                          : "border-slate-200 bg-slate-50 text-slate-800 hover:border-blue-300"
                     }`}
                   >
                     {preset.label}
@@ -893,7 +893,7 @@ export function UsersAdminClient({
                 value={balanceDelta}
                 onChange={(e) => setBalanceDelta(e.target.value)}
                 placeholder="Ví dụ: 50000 hoặc -20000"
-                className="w-full rounded-xl border border-white/10 bg-[#09090B] px-3 py-2 font-mono text-[#FAFAFA]"
+                className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 font-mono text-slate-900"
               />
             </div>
 
@@ -930,7 +930,7 @@ export function UsersAdminClient({
               return (
                 <div className="space-y-2.5">
                   <div className="space-y-1.5">
-                    <span className="block font-medium text-slate-200">
+                    <span className="block font-medium text-slate-800">
                       Ngăn ví áp dụng ({isSubtracting ? "Trừ số dư" : "Cộng số dư"})
                     </span>
                     <div className="grid gap-2 sm:grid-cols-2">
@@ -941,13 +941,13 @@ export function UsersAdminClient({
                         className={`rounded-xl border p-2.5 text-left transition ${
                           balanceIsBonus
                             ? "border-amber-400/60 bg-amber-500/15 text-amber-100"
-                            : "border-white/10 bg-[#09090B] text-slate-300 hover:border-white/25"
+                            : "border-slate-200 bg-slate-50 text-slate-600 hover:border-slate-200"
                         }`}
                       >
-                        <span className="block font-semibold text-amber-200">
+                        <span className="block font-semibold text-amber-800">
                           Ví thưởng khuyến mãi
                         </span>
-                        <span className="mt-0.5 block text-[11px] text-slate-300">
+                        <span className="mt-0.5 block text-[11px] text-slate-600">
                           {isSubtracting
                             ? "Ưu tiên trừ Ví KM trước, giữ nguyên tiền mặt rút được của khách."
                             : "Dùng mua hàng bình thường, không cho rút về ngân hàng."}
@@ -961,13 +961,13 @@ export function UsersAdminClient({
                         className={`rounded-xl border p-2.5 text-left transition ${
                           !balanceIsBonus
                             ? "border-emerald-400/60 bg-emerald-500/15 text-emerald-100"
-                            : "border-white/10 bg-[#09090B] text-slate-300 hover:border-white/25"
+                            : "border-slate-200 bg-slate-50 text-slate-600 hover:border-slate-200"
                         }`}
                       >
-                        <span className="block font-semibold text-emerald-200">
+                        <span className="block font-semibold text-emerald-700">
                           Ví tiền nạp thực
                         </span>
-                        <span className="mt-0.5 block text-[11px] text-slate-300">
+                        <span className="mt-0.5 block text-[11px] text-slate-600">
                           {isSubtracting
                             ? "Ưu tiên trừ tiền nạp thực trước (thu hồi nạp nhầm / hoàn NH)."
                             : "Bù tiền nạp thật — khách mua hàng hoặc rút ngân hàng 100%."}
@@ -981,7 +981,7 @@ export function UsersAdminClient({
                       className={`rounded-xl border p-2.5 text-[11px] ${
                         nextTotal < 0 || exceedsTargetBucket
                           ? "border-rose-500/40 bg-rose-500/10 text-rose-200"
-                          : "border-white/10 bg-[#09090B] text-slate-300"
+                          : "border-slate-200 bg-slate-50 text-slate-600"
                       }`}
                     >
                       {nextTotal < 0 ? (
@@ -997,26 +997,26 @@ export function UsersAdminClient({
                       ) : (
                         <div className="grid grid-cols-3 gap-2 font-mono tabular-nums">
                           <div>
-                            <span className="block font-sans text-[10px] text-slate-400">
+                            <span className="block font-sans text-[10px] text-slate-500">
                               Tổng sau ĐC
                             </span>
-                            <span className="font-bold text-white">
+                            <span className="font-bold text-slate-900">
                               {nextTotal.toLocaleString("vi-VN")} ₫
                             </span>
                           </div>
                           <div>
-                            <span className="block font-sans text-[10px] text-slate-400">
+                            <span className="block font-sans text-[10px] text-slate-500">
                               Rút được
                             </span>
-                            <span className="font-bold text-emerald-300">
+                            <span className="font-bold text-emerald-700">
                               {nextCash.toLocaleString("vi-VN")} ₫
                             </span>
                           </div>
                           <div>
-                            <span className="block font-sans text-[10px] text-slate-400">
+                            <span className="block font-sans text-[10px] text-slate-500">
                               Ví thưởng KM
                             </span>
-                            <span className="font-bold text-amber-300">
+                            <span className="font-bold text-amber-800">
                               {nextBonus.toLocaleString("vi-VN")} ₫
                             </span>
                           </div>
@@ -1028,7 +1028,7 @@ export function UsersAdminClient({
               );
             })()}
             <div className="space-y-1">
-              <label className="block font-medium text-slate-200">
+              <label className="block font-medium text-slate-800">
                 Lý do điều chỉnh (tối thiểu 5 ký tự)
               </label>
               <textarea
@@ -1039,7 +1039,7 @@ export function UsersAdminClient({
                 value={balanceReason}
                 onChange={(e) => setBalanceReason(e.target.value)}
                 placeholder="Ví dụ: Bù tiền sự kiện hoặc thu hồi giao dịch sai..."
-                className="w-full rounded-xl border border-white/10 bg-[#09090B] px-3 py-2 text-[#FAFAFA]"
+                className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-slate-900"
               />
             </div>
             <div className="flex justify-end gap-2 pt-2">
@@ -1049,14 +1049,14 @@ export function UsersAdminClient({
                   setBalanceTarget(null);
                   setFeedback((prev) => (prev?.type === "error" ? null : prev));
                 }}
-                className="rounded-xl border border-white/10 px-4 py-2 text-slate-300"
+                className="rounded-xl border border-slate-200 px-4 py-2 text-slate-600"
               >
                 Hủy
               </button>
               <button
                 type="submit"
                 disabled={isPending}
-                className="rounded-xl bg-[#8B5CF6] hover:brightness-110 active:scale-[0.98] px-4 py-2 font-semibold text-white"
+                className="rounded-xl bg-[#1447E6] hover:brightness-110 active:scale-[0.98] px-4 py-2 font-semibold text-white"
               >
                 {isPending ? "Đang xử lý..." : "Xác nhận điều chỉnh"}
               </button>
@@ -1085,12 +1085,12 @@ export function UsersAdminClient({
                 inlineOnly
               />
             )}
-            <p className="font-mono text-slate-300">
+            <p className="font-mono text-slate-600">
               @{formatAccountHandle(roleTarget)}
             </p>
 
             <div className="space-y-2">
-              <label className="block font-medium text-slate-200">
+              <label className="block font-medium text-slate-800">
                 Chọn vai trò (3 cấp quyền)
               </label>
               <div className="space-y-2">
@@ -1100,19 +1100,19 @@ export function UsersAdminClient({
                       id: "member",
                       title: "Khách hàng",
                       desc: "Mua hàng trên Storefront, nạp tiền ví, quản lý đơn hàng và gửi ticket hỗ trợ.",
-                      ring: "border-white/20 bg-white/[0.04]",
+                      ring: "border-slate-200 bg-slate-50",
                     },
                     {
                       id: "seller",
                       title: "Seller (Đối tác bán hàng)",
                       desc: "Đăng bán & quản lý sản phẩm của riêng mình, nạp kho tự động, tạo mã giảm giá riêng cho sản phẩm và giao đơn thủ công của sản phẩm đó. Mọi dòng tiền, nạp/rút ví, ngân hàng & cài đặt đi qua Admin.",
-                      ring: "border-cyan-500/50 bg-cyan-500/10",
+                      ring: "border-sky-200 bg-cyan-500/10",
                     },
                     {
                       id: "admin",
                       title: "Quản trị viên (Admin)",
                       desc: "Toàn quyền hệ thống, dòng tiền, đối soát VietQR, quản lý tất cả sản phẩm, khách hàng & cấu hình cửa hàng.",
-                      ring: "border-[#8B5CF6]/60 bg-[#8B5CF6]/15",
+                      ring: "border-[#1447E6]/60 bg-[#1447E6]/15",
                     },
                   ] as const
                 ).map((option) => {
@@ -1123,7 +1123,7 @@ export function UsersAdminClient({
                       className={`flex cursor-pointer items-start gap-2.5 rounded-xl border p-3 transition ${
                         selected
                           ? option.ring
-                          : "border-white/10 bg-[#09090B] hover:border-white/20"
+                          : "border-slate-200 bg-slate-50 hover:border-slate-200"
                       }`}
                     >
                       <input
@@ -1132,13 +1132,13 @@ export function UsersAdminClient({
                         value={option.id}
                         checked={selected}
                         onChange={() => setNextRole(option.id)}
-                        className="mt-0.5 accent-[#8B5CF6]"
+                        className="mt-0.5 accent-[#1447E6]"
                       />
                       <span className="min-w-0 flex-1">
-                        <span className="block font-semibold text-[#FAFAFA]">
+                        <span className="block font-semibold text-slate-900">
                           {option.title}
                         </span>
-                        <span className="mt-0.5 block text-[11px] leading-relaxed text-slate-300">
+                        <span className="mt-0.5 block text-[11px] leading-relaxed text-slate-600">
                           {option.desc}
                         </span>
                       </span>
@@ -1149,7 +1149,7 @@ export function UsersAdminClient({
             </div>
 
             <div className="space-y-1">
-              <label className="block font-medium text-slate-200">
+              <label className="block font-medium text-slate-800">
                 Lý do thay đổi phân quyền (tối thiểu 5 ký tự)
               </label>
               <textarea
@@ -1160,7 +1160,7 @@ export function UsersAdminClient({
                 value={roleReason}
                 onChange={(e) => setRoleReason(e.target.value)}
                 placeholder="Ví dụ: Cấp quyền xử lý đơn hàng và kho key..."
-                className="w-full rounded-xl border border-white/10 bg-[#09090B] px-3 py-2 text-[#FAFAFA]"
+                className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-slate-900"
               />
             </div>
 
@@ -1171,14 +1171,14 @@ export function UsersAdminClient({
                   setRoleTarget(null);
                   setFeedback((prev) => (prev?.type === "error" ? null : prev));
                 }}
-                className="rounded-xl border border-white/10 px-4 py-2 text-slate-300"
+                className="rounded-xl border border-slate-200 px-4 py-2 text-slate-600"
               >
                 Hủy
               </button>
               <button
                 type="submit"
                 disabled={isPending}
-                className="rounded-xl bg-[#8B5CF6] hover:brightness-110 active:scale-[0.98] px-4 py-2 font-semibold text-white"
+                className="rounded-xl bg-[#1447E6] hover:brightness-110 active:scale-[0.98] px-4 py-2 font-semibold text-white"
               >
                 {isPending ? "Đang lưu..." : "Lưu phân quyền"}
               </button>
@@ -1207,13 +1207,13 @@ export function UsersAdminClient({
                 inlineOnly
               />
             )}
-            <div className="rounded-xl border border-white/10 bg-[#09090B] p-3">
-              <p className="font-mono font-semibold text-[#FAFAFA]">
+            <div className="rounded-xl border border-slate-200 bg-slate-50 p-3">
+              <p className="font-mono font-semibold text-slate-900">
                 @{formatAccountHandle(pwTarget)}
               </p>
             </div>
             <div className="space-y-1">
-              <label className="block font-medium text-slate-200">
+              <label className="block font-medium text-slate-800">
                 Mật khẩu mới (trên 6 ký tự, gồm chữ và số)
               </label>
               <input
@@ -1224,11 +1224,11 @@ export function UsersAdminClient({
                 value={pwNewValue}
                 onChange={(e) => setPwNewValue(e.target.value)}
                 placeholder="Trên 6 ký tự, gồm ít nhất 1 chữ và 1 số"
-                className="w-full rounded-xl border border-white/10 bg-[#09090B] px-3 py-2 text-[#FAFAFA]"
+                className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-slate-900"
               />
             </div>
             <div className="space-y-1">
-              <label className="block font-medium text-slate-200">
+              <label className="block font-medium text-slate-800">
                 Lý do đặt lại (tối thiểu 5 ký tự)
               </label>
               <textarea
@@ -1239,7 +1239,7 @@ export function UsersAdminClient({
                 value={pwReason}
                 onChange={(e) => setPwReason(e.target.value)}
                 placeholder="Ví dụ: Khách quên mật khẩu, cấp lại theo yêu cầu..."
-                className="w-full rounded-xl border border-white/10 bg-[#09090B] px-3 py-2 text-[#FAFAFA]"
+                className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-slate-900"
               />
             </div>
             <div className="flex justify-end gap-2 pt-2">
@@ -1249,14 +1249,14 @@ export function UsersAdminClient({
                   setPwTarget(null);
                   setFeedback((prev) => (prev?.type === "error" ? null : prev));
                 }}
-                className="rounded-xl border border-white/10 px-4 py-2 text-slate-300"
+                className="rounded-xl border border-slate-200 px-4 py-2 text-slate-600"
               >
                 Hủy
               </button>
               <button
                 type="submit"
                 disabled={isPending}
-                className="rounded-xl bg-[#8B5CF6] hover:brightness-110 active:scale-[0.98] px-4 py-2 font-semibold text-white"
+                className="rounded-xl bg-[#1447E6] hover:brightness-110 active:scale-[0.98] px-4 py-2 font-semibold text-white"
               >
                 {isPending ? "Đang cập nhật..." : "Lưu mật khẩu mới"}
               </button>
@@ -1285,9 +1285,9 @@ export function UsersAdminClient({
                 inlineOnly
               />
             )}
-            <div className="space-y-2 rounded-xl border border-red-500/35 bg-red-500/10 p-3 text-red-100">
+            <div className="space-y-2 rounded-xl border border-rose-200 bg-red-500/10 p-3 text-rose-700">
               <div className="flex flex-wrap items-center justify-between gap-2">
-                <span className="font-mono font-semibold text-white">
+                <span className="font-mono font-semibold text-slate-900">
                   @{formatAccountHandle(deleteTarget)}
                 </span>
                 <span
@@ -1296,13 +1296,13 @@ export function UsersAdminClient({
                   {getUserRoleBadgeLabel(deleteTarget)}
                 </span>
               </div>
-              <p className="text-[11px] text-red-200/90">
+              <p className="text-[11px] text-rose-700/90">
                 Số dư ví hiện tại:{" "}
-                <strong className="font-mono tabular-nums text-white">
+                <strong className="font-mono tabular-nums text-slate-900">
                   {deleteTarget.balance.toLocaleString("vi-VN")} ₫
                 </strong>
               </p>
-              <ul className="list-disc space-y-1 pl-4 text-[11px] leading-relaxed text-red-200/90">
+              <ul className="list-disc space-y-1 pl-4 text-[11px] leading-relaxed text-rose-700/90">
                 <li>
                   Nếu tài khoản có đơn thủ công đang xử lý hoặc lệnh rút tiền chờ duyệt, hệ thống sẽ chặn để tránh thất thoát.
                 </li>
@@ -1310,15 +1310,15 @@ export function UsersAdminClient({
                   Nếu là Seller, các sản phẩm đối tác đang đăng bán sẽ tự động ẩn và ngừng bán.
                 </li>
                 <li>
-                  Nếu tài khoản đã có giao dịch ví trên sổ cái bất biến, số dư còn lại được thu hồi về 0 ₫, khóa vĩnh viễn và giải phóng tên đăng nhập.
+                  Nếu tài khoản đã có giao dịch ví, số dư còn lại sẽ về 0 ₫, tài khoản bị khóa vĩnh viễn và tên đăng nhập được giải phóng.
                 </li>
               </ul>
             </div>
 
             <div className="space-y-1">
-              <label className="block font-medium text-slate-200">
+              <label className="block font-medium text-slate-800">
                 Nhập chính xác tên tài khoản (
-                <span className="font-mono text-red-300">
+                <span className="font-mono text-rose-700">
                   @{formatAccountHandle(deleteTarget)}
                 </span>
                 ) để xác nhận *
@@ -1329,12 +1329,12 @@ export function UsersAdminClient({
                 value={deleteConfirmHandle}
                 onChange={(e) => setDeleteConfirmHandle(e.target.value)}
                 placeholder={formatAccountHandle(deleteTarget)}
-                className="w-full rounded-xl border border-white/10 bg-[#09090B] px-3 py-2 font-mono text-[#FAFAFA]"
+                className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 font-mono text-slate-900"
               />
             </div>
 
             <div className="space-y-1">
-              <label className="block font-medium text-slate-200">
+              <label className="block font-medium text-slate-800">
                 Lý do xóa tài khoản (tối thiểu 5 ký tự) *
               </label>
               <textarea
@@ -1345,7 +1345,7 @@ export function UsersAdminClient({
                 value={deleteReason}
                 onChange={(e) => setDeleteReason(e.target.value)}
                 placeholder="Ví dụ: Khách yêu cầu xóa tài khoản hoặc tài khoản spam..."
-                className="w-full rounded-xl border border-white/10 bg-[#09090B] px-3 py-2 text-[#FAFAFA]"
+                className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-slate-900"
               />
             </div>
 
@@ -1356,7 +1356,7 @@ export function UsersAdminClient({
                   setDeleteTarget(null);
                   setFeedback((prev) => (prev?.type === "error" ? null : prev));
                 }}
-                className="rounded-xl border border-white/10 px-4 py-2 text-slate-300"
+                className="rounded-xl border border-slate-200 px-4 py-2 text-slate-600"
               >
                 Hủy
               </button>
@@ -1415,13 +1415,13 @@ export function UsersAdminClient({
         {profileTarget && (
           <>
             {profileLoading ? (
-              <div className="py-10 text-center text-xs text-slate-400">
+              <div className="py-10 text-center text-xs text-slate-500">
                 Đang tải dữ liệu khách hàng 360°...
               </div>
             ) : profileError ? (
               <div
                 role="alert"
-                className="rounded-xl border border-red-500/30 bg-red-500/10 p-4 text-xs text-red-200"
+                className="rounded-xl border border-rose-200 bg-red-500/10 p-4 text-xs text-rose-700"
               >
                 {profileError}
               </div>
@@ -1429,32 +1429,32 @@ export function UsersAdminClient({
               <div className="space-y-4 text-xs">
                 {/* 4 KPI cards */}
                 <div className="grid gap-3 sm:grid-cols-4">
-                  <div className="rounded-xl border border-white/10 bg-[#09090B] p-3">
-                    <p className="text-[11px] text-slate-400">Số dư hiện tại</p>
-                    <p className="mt-1 font-mono text-base font-bold text-[#c084fc] tabular-nums">
+                  <div className="rounded-xl border border-slate-200 bg-slate-50 p-3">
+                    <p className="text-[11px] text-slate-500">Số dư hiện tại</p>
+                    <p className="mt-1 font-mono text-base font-bold text-[#1447E6] tabular-nums">
                       {profileOverview.profile.balance.toLocaleString("vi-VN")} ₫
                     </p>
                     {(profileOverview.profile.bonus_balance ?? 0) > 0 && (
-                      <p className="mt-0.5 font-mono text-[10px] text-amber-300 tabular-nums">
+                      <p className="mt-0.5 font-mono text-[10px] text-amber-800 tabular-nums">
                         Ví KM: {(profileOverview.profile.bonus_balance ?? 0).toLocaleString("vi-VN")} ₫
                       </p>
                     )}
                   </div>
-                  <div className="rounded-xl border border-white/10 bg-[#09090B] p-3">
-                    <p className="text-[11px] text-slate-400">Tổng đã nạp</p>
-                    <p className="mt-1 font-mono text-base font-bold text-emerald-300 tabular-nums">
+                  <div className="rounded-xl border border-slate-200 bg-slate-50 p-3">
+                    <p className="text-[11px] text-slate-500">Tổng đã nạp</p>
+                    <p className="mt-1 font-mono text-base font-bold text-emerald-700 tabular-nums">
                       {profileOverview.metrics.totalDepositedVnd.toLocaleString("vi-VN")} ₫
                     </p>
                   </div>
-                  <div className="rounded-xl border border-white/10 bg-[#09090B] p-3">
-                    <p className="text-[11px] text-slate-400">Tổng chi tiêu</p>
-                    <p className="mt-1 font-mono text-base font-bold text-cyan-300 tabular-nums">
+                  <div className="rounded-xl border border-slate-200 bg-slate-50 p-3">
+                    <p className="text-[11px] text-slate-500">Tổng chi tiêu</p>
+                    <p className="mt-1 font-mono text-base font-bold text-sky-700 tabular-nums">
                       {profileOverview.metrics.totalSpentVnd.toLocaleString("vi-VN")} ₫
                     </p>
                   </div>
-                  <div className="rounded-xl border border-white/10 bg-[#09090B] p-3">
-                    <p className="text-[11px] text-slate-400">Đơn hoàn tất</p>
-                    <p className="mt-1 font-mono text-base font-bold text-white tabular-nums">
+                  <div className="rounded-xl border border-slate-200 bg-slate-50 p-3">
+                    <p className="text-[11px] text-slate-500">Đơn hoàn tất</p>
+                    <p className="mt-1 font-mono text-base font-bold text-slate-900 tabular-nums">
                       {profileOverview.metrics.completedOrdersCount} /{" "}
                       {profileOverview.metrics.totalOrdersCount}
                     </p>
@@ -1465,7 +1465,7 @@ export function UsersAdminClient({
                 <div
                   role="tablist"
                   aria-label="Lịch sử chi tiết của khách hàng"
-                  className="grid grid-cols-2 gap-1.5 rounded-xl border border-white/10 bg-[#09090B] p-1 sm:grid-cols-4"
+                  className="grid grid-cols-2 gap-1.5 rounded-xl border border-slate-200 bg-slate-50 p-1 sm:grid-cols-4"
                 >
                   {(
                     [
@@ -1537,8 +1537,8 @@ export function UsersAdminClient({
                         }}
                         className={`inline-flex items-center justify-center gap-1.5 rounded-lg px-2 py-1.5 text-[11px] font-semibold transition ${
                           active
-                            ? "bg-[#8B5CF6] text-white"
-                            : "text-zinc-300 hover:text-white"
+                            ? "bg-[#1447E6] text-white"
+                            : "text-slate-600 hover:text-slate-900"
                         }`}
                       >
                         <TabIcon className="h-3.5 w-3.5 shrink-0" />
@@ -1549,30 +1549,30 @@ export function UsersAdminClient({
                 </div>
 
                 {profileTab === "orders" && (
-                  <div className="space-y-2 rounded-xl border border-white/10 bg-[#09090B] p-4">
+                  <div className="space-y-2 rounded-xl border border-slate-200 bg-slate-50 p-4">
                     {profileOverview.recentOrders.length === 0 ? (
-                      <p className="text-center text-slate-400">
+                      <p className="text-center text-slate-500">
                         Khách hàng chưa có đơn mua hàng nào.
                       </p>
                     ) : (
                       profileOverview.recentOrders.map((o) => (
                         <div
                           key={o.id}
-                          className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-white/5 bg-[#121217] px-3 py-2"
+                          className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-slate-200 bg-white px-3 py-2"
                         >
                           <div>
-                            <p className="font-mono font-semibold text-white">
+                            <p className="font-mono font-semibold text-slate-900">
                               {o.order_code}
                             </p>
-                            <p className="text-[11px] text-slate-300">
+                            <p className="text-[11px] text-slate-600">
                               {o.productName} (x{o.quantity})
                             </p>
                           </div>
                           <div className="text-right">
-                            <p className="font-mono font-semibold text-[#c084fc] tabular-nums">
+                            <p className="font-mono font-semibold text-[#1447E6] tabular-nums">
                               {o.total_amount.toLocaleString("vi-VN")} ₫
                             </p>
-                            <p className="text-[11px] text-slate-400">
+                            <p className="text-[11px] text-slate-500">
                               {CUSTOMER_ORDER_STATUS_LABELS[o.status]}
                             </p>
                           </div>
@@ -1583,32 +1583,32 @@ export function UsersAdminClient({
                 )}
 
                 {profileTab === "deposits" && (
-                  <div className="space-y-2 rounded-xl border border-white/10 bg-[#09090B] p-4">
+                  <div className="space-y-2 rounded-xl border border-slate-200 bg-slate-50 p-4">
                     {profileOverview.recentDeposits.length === 0 ? (
-                      <p className="text-center text-slate-400">
+                      <p className="text-center text-slate-500">
                         Khách hàng chưa có giao dịch nạp tiền nào.
                       </p>
                     ) : (
                       profileOverview.recentDeposits.map((d) => (
                         <div
                           key={d.id}
-                          className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-white/5 bg-[#121217] px-3 py-2"
+                          className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-slate-200 bg-white px-3 py-2"
                         >
                           <div>
-                            <p className="font-mono font-semibold text-white">
+                            <p className="font-mono font-semibold text-slate-900">
                               {d.transfer_note || d.app_trans_id}
                             </p>
-                            <p className="text-[11px] text-slate-400">
+                            <p className="text-[11px] text-slate-500">
                               {d.provider === "manual_bank"
                                 ? "VietQR Ngân hàng"
                                 : "Cổng QR cũ"}
                             </p>
                           </div>
                           <div className="text-right">
-                            <p className="font-mono font-semibold text-emerald-300 tabular-nums">
+                            <p className="font-mono font-semibold text-emerald-700 tabular-nums">
                               +{d.amount.toLocaleString("vi-VN")} ₫
                             </p>
-                            <p className="text-[11px] text-slate-400">
+                            <p className="text-[11px] text-slate-500">
                               {DEPOSIT_STATUS_LABELS[d.status]}
                             </p>
                           </div>
@@ -1619,23 +1619,23 @@ export function UsersAdminClient({
                 )}
 
                 {profileTab === "transactions" && (
-                  <div className="space-y-2 rounded-xl border border-white/10 bg-[#09090B] p-4">
+                  <div className="space-y-2 rounded-xl border border-slate-200 bg-slate-50 p-4">
                     {profileOverview.recentTransactions.length === 0 ? (
-                      <p className="text-center text-slate-400">
+                      <p className="text-center text-slate-500">
                         Chưa có biến động số dư ví.
                       </p>
                     ) : (
                       profileOverview.recentTransactions.map((tx) => (
                         <div
                           key={tx.id}
-                          className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-white/5 bg-[#121217] px-3 py-2"
+                          className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-slate-200 bg-white px-3 py-2"
                         >
                           <div className="min-w-0">
-                            <p className="font-medium text-white">
+                            <p className="font-medium text-slate-900">
                               {WALLET_TRANSACTION_TYPE_LABELS[tx.type]}
                             </p>
                             {tx.note && (
-                              <p className="truncate text-[11px] text-slate-400">
+                              <p className="truncate text-[11px] text-slate-500">
                                 {tx.note}
                               </p>
                             )}
@@ -1657,29 +1657,29 @@ export function UsersAdminClient({
                 )}
 
                 {profileTab === "tickets" && (
-                  <div className="space-y-2 rounded-xl border border-white/10 bg-[#09090B] p-4">
+                  <div className="space-y-2 rounded-xl border border-slate-200 bg-slate-50 p-4">
                     {profileOverview.recentTickets.length === 0 ? (
-                      <p className="text-center text-slate-400">
+                      <p className="text-center text-slate-500">
                         Khách hàng chưa mở ticket hỗ trợ nào.
                       </p>
                     ) : (
                       profileOverview.recentTickets.map((t) => (
                         <div
                           key={t.id}
-                          className="flex items-center justify-between gap-2 rounded-lg border border-white/5 bg-[#121217] px-3 py-2"
+                          className="flex items-center justify-between gap-2 rounded-lg border border-slate-200 bg-white px-3 py-2"
                         >
                           <div className="min-w-0">
-                            <p className="font-mono font-semibold text-white">
+                            <p className="font-mono font-semibold text-slate-900">
                               {t.ticket_code}
                             </p>
-                            <p className="truncate text-[11px] text-slate-300">
+                            <p className="truncate text-[11px] text-slate-600">
                               {t.subject}
                             </p>
                           </div>
                           {canOrders && (
                             <Link
                               href={`/admin/tickets?ticketId=${encodeURIComponent(t.id)}`}
-                              className="shrink-0 text-[11px] text-cyan-300 hover:underline"
+                              className="shrink-0 text-[11px] text-sky-700 hover:underline"
                             >
                               Xử lý →
                             </Link>
@@ -1690,14 +1690,14 @@ export function UsersAdminClient({
                   </div>
                 )}
 
-                <div className="flex flex-wrap items-center justify-between gap-2 border-t border-white/10 pt-3">
+                <div className="flex flex-wrap items-center justify-between gap-2 border-t border-slate-200 pt-3">
                   <div className="flex flex-wrap gap-2">
                     {canOrders && (
                       <Link
                         href={`/admin/transactions?tab=orders&q=${encodeURIComponent(
                           formatAccountHandle(profileTarget)
                         )}`}
-                        className="rounded-xl border border-white/10 bg-[#09090B] px-3 py-2 text-slate-200 hover:border-white/25"
+                        className="rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-slate-800 hover:border-slate-200"
                       >
                         Mở lịch sử đơn hàng
                       </Link>
@@ -1707,7 +1707,7 @@ export function UsersAdminClient({
                         href={`/admin/transactions?tab=deposits&q=${encodeURIComponent(
                           formatAccountHandle(profileTarget)
                         )}`}
-                        className="rounded-xl border border-white/10 bg-[#09090B] px-3 py-2 text-slate-200 hover:border-white/25"
+                        className="rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-slate-800 hover:border-slate-200"
                       >
                         Mở lịch sử nạp &amp; ví
                       </Link>
@@ -1717,9 +1717,9 @@ export function UsersAdminClient({
                           href={`/admin/transactions?tab=ledger&q=${encodeURIComponent(
                             formatAccountHandle(profileTarget)
                           )}`}
-                          className="rounded-xl border border-white/10 bg-[#09090B] px-3 py-2 text-slate-200 hover:border-white/25"
+                          className="rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-slate-800 hover:border-slate-200"
                         >
-                          Mở sổ cái ví
+                          Xem lịch sử ví
                         </Link>
                       )
                     )}
@@ -1736,7 +1736,7 @@ export function UsersAdminClient({
                             setBalanceIsBonus(true);
                             setBalanceReason("");
                           }}
-                          className="rounded-xl border border-blue-500/35 bg-blue-500/15 px-3 py-2 font-medium text-blue-200 hover:bg-blue-500/25"
+                          className="rounded-xl border border-blue-200 bg-blue-500/15 px-3 py-2 font-medium text-[#1447E6] hover:bg-blue-500/25"
                         >
                           +/- Số dư ví
                         </button>
@@ -1752,7 +1752,7 @@ export function UsersAdminClient({
                                 setDeleteConfirmHandle("");
                                 setDeleteReason("");
                               }}
-                              className="inline-flex items-center gap-1 rounded-xl border border-red-500/35 bg-red-500/15 px-3 py-2 font-medium text-red-200 hover:bg-red-500/25"
+                              className="inline-flex items-center gap-1 rounded-xl border border-rose-200 bg-red-500/15 px-3 py-2 font-medium text-rose-700 hover:bg-red-500/25"
                             >
                               <Trash2 className="h-3.5 w-3.5" />
                               <span>Xóa tài khoản</span>
@@ -1764,7 +1764,7 @@ export function UsersAdminClient({
                   <button
                     type="button"
                     onClick={() => setProfileTarget(null)}
-                    className="rounded-xl border border-white/10 px-4 py-2 text-slate-300 hover:border-white/25"
+                    className="rounded-xl border border-slate-200 px-4 py-2 text-slate-600 hover:border-slate-200"
                   >
                     Đóng
                   </button>

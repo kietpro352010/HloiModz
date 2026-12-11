@@ -73,37 +73,37 @@ export const SlaCountdownBadge = memo(function SlaCountdownBadge({
   if (isOverdue) {
     const overdueLabel =
       status === "pending_approval"
-        ? "Quá hạn SLA — Có thể tự hủy hoàn ví →"
-        : "Đã quá thời hạn cam kết SLA →";
+        ? "Quá hạn xử lý — Có thể tự hủy hoàn ví →"
+        : "Đã quá thời gian dự kiến →";
 
     if (overdueHref) {
       return (
         <Link
           href={overdueHref}
-          className="inline-flex items-center gap-1 rounded-full border border-rose-500/45 bg-rose-500/15 px-2.5 py-0.5 text-[11px] font-semibold text-rose-200 underline-offset-2 transition hover:border-rose-400 hover:bg-rose-500/25 hover:text-white hover:underline"
+          className="inline-flex items-center gap-1 rounded-full border border-rose-500/45 bg-rose-500/15 px-2.5 py-0.5 text-[11px] font-semibold text-rose-700 underline-offset-2 transition hover:border-rose-400 hover:bg-rose-500/25 hover:text-slate-900 hover:underline"
         >
-          <AlertTriangle className="h-3 w-3 text-rose-300" aria-hidden="true" />
+          <AlertTriangle className="h-3 w-3 text-rose-700" aria-hidden="true" />
           <span>{overdueLabel}</span>
         </Link>
       );
     }
 
     return (
-      <span className="inline-flex items-center gap-1 rounded-full border border-rose-500/40 bg-rose-500/15 px-2.5 py-0.5 text-[11px] font-semibold text-rose-200">
-        <AlertTriangle className="h-3 w-3 text-rose-300" aria-hidden="true" />
+      <span className="inline-flex items-center gap-1 rounded-full border border-rose-200 bg-rose-500/15 px-2.5 py-0.5 text-[11px] font-semibold text-rose-700">
+        <AlertTriangle className="h-3 w-3 text-rose-700" aria-hidden="true" />
         <span>
           {status === "pending_approval"
-            ? "Quá hạn SLA — Có thể tự hủy hoàn ví"
-            : "Đã quá thời hạn cam kết SLA"}
+            ? "Quá hạn xử lý — Có thể tự hủy hoàn ví"
+            : "Đã quá thời gian dự kiến"}
         </span>
       </span>
     );
   }
 
   return (
-    <span className="inline-flex items-center gap-1 rounded-full border border-cyan-500/35 bg-cyan-500/10 px-2.5 py-0.5 font-mono text-[11px] font-semibold text-cyan-200 tabular-nums">
-      <Clock className="h-3 w-3 text-cyan-300" aria-hidden="true" />
-      <span>Còn {formatRemainingDuration(diffMs)} SLA</span>
+    <span className="inline-flex items-center gap-1 rounded-full border border-sky-200 bg-cyan-500/10 px-2.5 py-0.5 font-mono text-[11px] font-semibold text-sky-700 tabular-nums">
+      <Clock className="h-3 w-3 text-sky-700" aria-hidden="true" />
+      <span>Còn {formatRemainingDuration(diffMs)} xử lý</span>
     </span>
   );
 });

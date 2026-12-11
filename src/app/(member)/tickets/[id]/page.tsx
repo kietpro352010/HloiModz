@@ -14,7 +14,7 @@ import {
 
 export const metadata: Metadata = {
   title: "Chi tiết Ticket hỗ trợ",
-  description: "Theo dõi và trao đổi trực tiếp trên ticket hỗ trợ HLoi Mods.",
+  description: "Theo dõi và trao đổi trực tiếp trên ticket hỗ trợ KetStore.",
 };
 
 const UUID_REGEX =

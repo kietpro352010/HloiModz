@@ -218,7 +218,7 @@ export async function downloadVietQrReceiptPng(
     ctx.font = "700 18px system-ui, -apple-system, Segoe UI, sans-serif";
     ctx.textAlign = "center";
     ctx.fillText(
-      (options.storeName?.trim() || "HLoi Mods").toUpperCase(),
+      (options.storeName?.trim() || "KetStore").toUpperCase(),
       width / 2,
       82
     );

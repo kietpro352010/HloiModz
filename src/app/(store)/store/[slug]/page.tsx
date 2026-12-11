@@ -1,7 +1,6 @@
 import {
   AlertTriangle,
   BellPlus,
-  CheckCircle2,
   ClipboardCheck,
   Clock,
   Cpu,
@@ -644,7 +643,7 @@ async function ProductDetailContent({
         }}
       />
 
-      <div className="flex flex-wrap items-center justify-between gap-3 text-xs text-slate-400">
+      <div className="flex flex-wrap items-center justify-between gap-3 text-xs text-slate-500">
         <BreadcrumbNav
           baseUrl={baseUrl}
           items={[
@@ -679,8 +678,9 @@ async function ProductDetailContent({
         </div>
       </div>
 
+      <div className="vault-card rounded-2xl border border-slate-200/90 bg-white p-5 sm:p-7">
       <div className="grid gap-8 lg:grid-cols-12">
-        <div className="lg:col-span-6 lg:sticky lg:top-24 lg:self-start">
+        <div className="lg:col-span-5 lg:sticky lg:top-24 lg:self-start">
           <ProductGallery
             productName={product.name}
             gallery={gallery}
@@ -689,16 +689,16 @@ async function ProductDetailContent({
           />
         </div>
 
-        <div className="space-y-6 lg:col-span-6">
+        <div className="space-y-5 lg:col-span-7">
           <div className="space-y-3">
             <div className="flex flex-wrap items-center gap-2">
               {product.badge_text && (
-                <span className="rounded-lg border border-[var(--accent-primary)]/40 bg-[var(--accent-primary)]/15 px-2.5 py-0.5 font-mono text-xs font-semibold uppercase text-[var(--accent-text)]">
+                <span className="rounded-full border border-blue-200 bg-blue-50 px-2.5 py-0.5 font-mono text-xs font-semibold uppercase text-[var(--accent-primary)]">
                   {product.badge_text}
                 </span>
               )}
               {product.is_demo && (
-                <span className="rounded-lg border border-amber-400/30 bg-amber-500/15 px-2.5 py-0.5 font-mono text-xs font-semibold uppercase text-amber-200">
+                <span className="rounded-full border border-amber-200 bg-amber-50 px-2.5 py-0.5 font-mono text-xs font-semibold uppercase text-amber-800">
                   SAMPLE / DEMO
                 </span>
               )}
@@ -706,8 +706,8 @@ async function ProductDetailContent({
                 <span
                   className={
                     product.is_on_sale
-                      ? "inline-flex items-center gap-1 rounded-full border border-emerald-500/35 bg-emerald-500/10 px-2.5 py-0.5 text-xs font-medium text-emerald-300"
-                      : "inline-flex items-center gap-1 rounded-full border border-rose-500/30 bg-rose-500/10 px-2.5 py-0.5 text-xs font-medium text-rose-300"
+                      ? "inline-flex items-center gap-1 rounded-full border border-emerald-200 bg-emerald-50 px-2.5 py-0.5 text-xs font-semibold text-emerald-700"
+                      : "inline-flex items-center gap-1 rounded-full border border-rose-200 bg-rose-50 px-2.5 py-0.5 text-xs font-semibold text-rose-700"
                   }
                 >
                   {isFreeLink ? (
@@ -725,8 +725,8 @@ async function ProductDetailContent({
                 <span
                   className={
                     isAvailable
-                      ? "inline-flex items-center gap-1 rounded-full border border-cyan-500/35 bg-cyan-500/10 px-2.5 py-0.5 text-xs font-medium text-cyan-200 tabular-nums"
-                      : "inline-flex items-center gap-1 rounded-full border border-rose-500/30 bg-rose-500/10 px-2.5 py-0.5 text-xs font-medium text-rose-300"
+                      ? "inline-flex items-center gap-1 rounded-full border border-sky-200 bg-sky-50 px-2.5 py-0.5 text-xs font-semibold text-sky-700 tabular-nums"
+                      : "inline-flex items-center gap-1 rounded-full border border-rose-200 bg-rose-50 px-2.5 py-0.5 text-xs font-semibold text-rose-700"
                   }
                 >
                   <Wrench className="h-3.5 w-3.5" aria-hidden="true" />
@@ -742,8 +742,8 @@ async function ProductDetailContent({
                 <span
                   className={
                     isAvailable
-                      ? "inline-flex items-center gap-1 rounded-full border border-sky-500/35 bg-sky-500/10 px-2.5 py-0.5 text-xs font-medium text-sky-300 tabular-nums"
-                      : "inline-flex items-center gap-1 rounded-full border border-rose-500/30 bg-rose-500/10 px-2.5 py-0.5 text-xs font-medium text-rose-300"
+                      ? "inline-flex items-center gap-1 rounded-full border border-blue-200 bg-blue-50 px-2.5 py-0.5 text-xs font-semibold text-[var(--accent-primary)] tabular-nums"
+                      : "inline-flex items-center gap-1 rounded-full border border-rose-200 bg-rose-50 px-2.5 py-0.5 text-xs font-semibold text-rose-700"
                   }
                 >
                   <ClipboardCheck className="h-3.5 w-3.5" aria-hidden="true" />
@@ -756,7 +756,7 @@ async function ProductDetailContent({
                         : "Mở nhận đơn (Giao thủ công)"}
                 </span>
               ) : isPreorderReady ? (
-                <span className="inline-flex items-center gap-1 rounded-full border border-amber-400/35 bg-amber-500/10 px-2.5 py-0.5 text-xs font-medium text-amber-200">
+                <span className="inline-flex items-center gap-1 rounded-full border border-amber-200 bg-amber-50 px-2.5 py-0.5 text-xs font-semibold text-amber-800">
                   <Clock className="h-3.5 w-3.5" aria-hidden="true" />
                   Cho phép Đặt trước (Pre-order)
                 </span>
@@ -764,8 +764,8 @@ async function ProductDetailContent({
                 <span
                   className={
                     isAvailable
-                      ? "inline-flex items-center gap-1 rounded-full border border-emerald-500/30 bg-emerald-500/10 px-2.5 py-0.5 text-xs font-medium text-emerald-300 tabular-nums"
-                      : "inline-flex items-center gap-1 rounded-full border border-rose-500/30 bg-rose-500/10 px-2.5 py-0.5 text-xs font-medium text-rose-300"
+                      ? "inline-flex items-center gap-1 rounded-full border border-emerald-200 bg-emerald-50 px-2.5 py-0.5 text-xs font-semibold text-emerald-700 tabular-nums"
+                      : "inline-flex items-center gap-1 rounded-full border border-rose-200 bg-rose-50 px-2.5 py-0.5 text-xs font-semibold text-rose-700"
                   }
                 >
                   <KeyRound className="h-3.5 w-3.5" aria-hidden="true" />
@@ -781,58 +781,58 @@ async function ProductDetailContent({
                 </span>
               )}
               {isMaintenance ? (
-                <span className="inline-flex items-center gap-1 rounded-full border border-rose-500/40 bg-rose-500/15 px-2.5 py-0.5 text-xs font-semibold text-rose-300">
+                <span className="inline-flex items-center gap-1 rounded-full border border-rose-200 bg-rose-50 px-2.5 py-0.5 text-xs font-semibold text-rose-700">
                   <Wrench className="h-3.5 w-3.5" aria-hidden="true" />
                   Đang bảo trì
                 </span>
               ) : (
                 isUpdating && (
-                  <span className="inline-flex items-center gap-1 rounded-full border border-amber-400/40 bg-amber-500/15 px-2.5 py-0.5 text-xs font-semibold text-amber-200">
+                  <span className="inline-flex items-center gap-1 rounded-full border border-amber-200 bg-amber-50 px-2.5 py-0.5 text-xs font-semibold text-amber-800">
                     <AlertTriangle className="h-3.5 w-3.5" aria-hidden="true" />
                     Đang cập nhật
                   </span>
                 )
               )}
               {product.review_count > 0 && (
-                <span className="inline-flex items-center gap-1 rounded-full border border-amber-400/30 bg-amber-500/10 px-2.5 py-0.5 text-xs font-medium text-amber-200 tabular-nums">
+                <span className="inline-flex items-center gap-1 rounded-full border border-amber-200 bg-amber-50 px-2.5 py-0.5 text-xs font-semibold text-amber-800 tabular-nums">
                   <Star className="h-3.5 w-3.5 fill-amber-400 text-amber-400" aria-hidden="true" />
                   <span>{Number(product.avg_rating).toFixed(1)}</span>
-                  <span className="text-slate-400">({product.review_count})</span>
+                  <span className="text-amber-700/80">({product.review_count})</span>
                 </span>
               )}
             </div>
 
-            <h1 className="text-2xl font-bold tracking-tight text-[var(--text-primary)] sm:text-3xl">
+            <h1 className="text-2xl font-bold tracking-tight text-slate-900 sm:text-3xl">
               {product.name}
             </h1>
 
-            <p className="text-sm leading-relaxed text-slate-300">
+            <p className="text-sm leading-relaxed text-slate-600">
               {product.short_description ||
                 (isFreeMode
                   ? "Gói miễn phí công khai, không yêu cầu đăng nhập tài khoản."
                   : isServiceMode
                     ? product.sla_hours
-                      ? "Dịch vụ theo yêu cầu (SLA). Điền thông tin thực hiện khi đặt đơn để Admin xử lý đúng tiến độ."
-                      : "Điền thông tin yêu cầu khi đặt đơn, Admin kiểm tra và bàn giao trực tiếp vào hóa đơn."
+                      ? "Sản phẩm xử lý thủ công theo yêu cầu, cam kết hoàn thành đúng hẹn."
+                      : "Điền thông tin yêu cầu khi đặt, shop sẽ kiểm tra và giao trực tiếp trong hóa đơn."
                     : isManualMode
-                      ? "Sản phẩm duyệt thủ công, Admin kiểm tra và bàn giao vào hóa đơn sau khi thanh toán bằng số dư ví."
+                      ? "Sản phẩm xử lý thủ công, giao trực tiếp vào hóa đơn sau khi thanh toán."
                       : isPreorderReady
-                        ? "Đơn đặt trước (Pre-order): thanh toán giữ suất và hệ thống ưu tiên giao sản phẩm ngay khi kho nạp thêm."
-                        : "Sản phẩm kỹ thuật số, bàn giao tự động ngay sau khi thanh toán bằng số dư ví.")}
+                        ? "Đặt trước giữ suất — hệ thống ưu tiên giao ngay khi có hàng."
+                        : "Sản phẩm số, giao tự động ngay sau khi thanh toán.")}
             </p>
           </div>
 
           {variantSiblings.length > 1 && (
-            <div className="vault-card space-y-2.5 rounded-2xl border border-[var(--border-subtle,rgba(255,255,255,0.1))] bg-[var(--bg-secondary)] p-4">
+            <div className="space-y-2.5 rounded-2xl border border-slate-200 bg-slate-50/70 p-4">
               <div className="flex items-center justify-between gap-2">
-                <p className="text-xs font-semibold uppercase tracking-wider text-slate-300">
+                <p className="text-xs font-bold uppercase tracking-wider text-slate-600">
                   Chọn gói / Thời hạn
                 </p>
-                <span className="font-mono text-[11px] text-slate-400 tabular-nums">
+                <span className="font-mono text-[11px] text-slate-500 tabular-nums">
                   {variantSiblings.length} tùy chọn
                 </span>
               </div>
-              <div className="grid gap-2 sm:grid-cols-2">
+              <div className="grid gap-2.5 sm:grid-cols-2">
                 {variantSiblings.map((sibling) => {
                   const isActive = sibling.id === product.id;
                   const siblingFree =
@@ -873,29 +873,37 @@ async function ProductDetailContent({
                       key={sibling.id}
                       href={`/store/${sibling.slug}`}
                       aria-current={isActive ? "page" : undefined}
-                      className={`flex items-center justify-between gap-2 rounded-xl border px-3 py-2.5 text-xs transition ${
+                      className={`relative flex items-center justify-between gap-2 overflow-hidden rounded-xl border px-3.5 py-3 text-xs transition ${
                         isActive
-                          ? "border-[var(--accent-primary)] bg-[var(--accent-primary)]/15 text-white shadow-[inset_0_1px_0_0_rgba(255,255,255,0.1)]"
-                          : "vault-surface border-white/10 bg-[var(--bg-primary)] text-zinc-300 hover:border-white/25 hover:text-white"
+                          ? "border-2 border-[var(--accent-primary)] bg-blue-50/70 text-slate-900 shadow-xs"
+                          : "border-slate-200 bg-white text-slate-700 hover:border-[#1447E6]/45 hover:text-slate-900"
                       }`}
                     >
-                      <span className="flex min-w-0 items-center gap-1.5">
+                      {isActive && (
+                        <span
+                          aria-hidden="true"
+                          className="absolute top-0 right-0 flex h-5 w-5 items-center justify-center rounded-bl-lg bg-[var(--accent-primary)] text-[10px] font-bold text-white"
+                        >
+                          ✓
+                        </span>
+                      )}
+                      <span className="flex min-w-0 items-center gap-1.5 pr-4">
                         <span className="truncate font-semibold">{label}</span>
                         {siblingSavePercent > 0 && (
-                          <span className="shrink-0 rounded bg-emerald-500/20 px-1.5 py-0.5 font-mono text-[10px] font-bold text-emerald-300 tabular-nums">
+                          <span className="shrink-0 rounded bg-emerald-100 px-1.5 py-0.5 font-mono text-[10px] font-bold text-emerald-700 tabular-nums">
                             -{siblingSavePercent}%
                           </span>
                         )}
                       </span>
-                      <span className="shrink-0 font-mono text-[11px] font-bold tabular-nums">
+                      <span className="shrink-0 font-mono text-[12px] font-bold text-[var(--accent-primary)] tabular-nums">
                         {siblingMaintenance ? (
-                          <span className="text-rose-300">Bảo trì</span>
+                          <span className="text-rose-600">Bảo trì</span>
                         ) : !siblingOnSale ? (
-                          <span className="text-slate-400">Tạm ngưng</span>
+                          <span className="text-slate-500">Tạm ngưng</span>
                         ) : !siblingInStock ? (
-                          <span className="text-amber-300">Hết hàng</span>
+                          <span className="text-amber-700">Hết hàng</span>
                         ) : siblingFree ? (
-                          <span className="text-emerald-300">MIỄN PHÍ</span>
+                          <span className="text-emerald-700">MIỄN PHÍ</span>
                         ) : (
                           `${siblingEffectivePrice.toLocaleString("vi-VN")} ₫`
                         )}
@@ -908,15 +916,15 @@ async function ProductDetailContent({
           )}
 
           {(product.pre_purchase_note || publicDownloadUrl) && (
-            <div className="vault-card space-y-2.5 rounded-2xl border border-[var(--border-subtle,rgba(255,255,255,0.1))] bg-[var(--bg-secondary)] p-4 text-xs">
+            <div className="space-y-2.5 text-xs">
               {product.pre_purchase_note && (
-                <div className="flex items-start gap-2 rounded-xl border border-amber-500/30 bg-amber-500/10 p-3 text-amber-200">
-                  <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-amber-400" aria-hidden="true" />
+                <div className="flex items-start gap-2.5 rounded-xl border border-amber-200 bg-amber-50 p-3.5 text-amber-900">
+                  <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-amber-600" aria-hidden="true" />
                   <div>
-                    <p className="font-semibold text-amber-100">
+                    <p className="font-bold text-amber-900">
                       Lưu ý trước khi mua
                     </p>
-                    <p className="mt-0.5 leading-relaxed">
+                    <p className="mt-0.5 leading-relaxed text-amber-800">
                       {product.pre_purchase_note}
                     </p>
                   </div>
@@ -924,13 +932,13 @@ async function ProductDetailContent({
               )}
 
               {publicDownloadUrl && (
-                <div className="flex flex-wrap items-center justify-between gap-2">
+                <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-slate-200 bg-slate-50/70 p-3">
                   {isExternalPublicDownload ? (
                     <a
                       href={publicDownloadUrl}
                       target="_blank"
                       rel="noopener noreferrer"
-                      className="inline-flex items-center gap-1.5 rounded-xl border border-cyan-500/35 bg-cyan-500/10 px-3 py-2 font-semibold text-cyan-200 transition hover:bg-cyan-500/20"
+                      className="inline-flex items-center gap-1.5 rounded-xl border border-sky-200 bg-sky-50 px-3 py-2 font-semibold text-sky-700 transition hover:bg-sky-100"
                     >
                       <Download className="h-3.5 w-3.5" aria-hidden="true" />
                       <span>Tải Loader / Tài nguyên công khai</span>
@@ -938,7 +946,7 @@ async function ProductDetailContent({
                   ) : (
                     <Link
                       href={publicDownloadUrl}
-                      className="inline-flex items-center gap-1.5 rounded-xl border border-cyan-500/35 bg-cyan-500/10 px-3 py-2 font-semibold text-cyan-200 transition hover:bg-cyan-500/20"
+                      className="inline-flex items-center gap-1.5 rounded-xl border border-sky-200 bg-sky-50 px-3 py-2 font-semibold text-sky-700 transition hover:bg-sky-100"
                     >
                       <Download className="h-3.5 w-3.5" aria-hidden="true" />
                       <span>Tải Loader / Tài nguyên công khai</span>
@@ -947,7 +955,7 @@ async function ProductDetailContent({
 
                   <Link
                     href="/support"
-                    className="inline-flex min-h-9 items-center gap-1 text-[11px] font-medium text-[var(--accent-text)] hover:underline"
+                    className="inline-flex min-h-9 items-center gap-1 text-[11px] font-semibold text-[var(--accent-primary)] hover:underline"
                   >
                     <ShieldCheck className="h-3.5 w-3.5" aria-hidden="true" />
                     <span>Cần hỗ trợ?</span>
@@ -958,15 +966,15 @@ async function ProductDetailContent({
           )}
 
           {isFreeMode ? (
-            <div className="vault-card space-y-4 rounded-2xl border border-emerald-500/25 bg-[var(--bg-secondary)] p-5">
+            <div className="space-y-4 rounded-2xl border border-emerald-200 bg-emerald-50/40 p-5">
               <div className="flex flex-wrap items-baseline justify-between gap-3">
                 <div>
-                  <p className="text-xs text-slate-400">Chi phí truy cập</p>
+                  <p className="text-xs text-slate-500">Chi phí truy cập</p>
                   <div className="mt-1 flex items-baseline gap-2.5">
-                    <span className="font-mono text-2xl font-bold tracking-wide text-emerald-300">
+                    <span className="font-mono text-2xl font-bold tracking-wide text-emerald-700">
                       MIỄN PHÍ
                     </span>
-                    <span className="text-xs text-slate-400">
+                    <span className="text-xs text-slate-500">
                       Không cần đăng nhập
                     </span>
                   </div>
@@ -984,7 +992,7 @@ async function ProductDetailContent({
               />
             </div>
           ) : (
-            <div className="vault-card commercial-card-glow space-y-4 rounded-2xl border border-[var(--border-subtle,rgba(255,255,255,0.1))] bg-[var(--bg-secondary)] p-5">
+            <div className="space-y-4 rounded-2xl border border-slate-200 bg-slate-50/60 p-5">
               <ProductDetailPriceHeader
                 productId={product.id}
                 basePrice={product.price}
@@ -1010,8 +1018,8 @@ async function ProductDetailContent({
               )}
 
               {(isServiceMode && (product.sla_label || product.sla_hours)) && (
-                <div className="flex items-start gap-2 rounded-xl border border-cyan-500/30 bg-cyan-500/10 p-3 text-xs text-cyan-200">
-                  <Clock className="mt-0.5 h-4 w-4 shrink-0 text-cyan-400" aria-hidden="true" />
+                <div className="flex items-start gap-2 rounded-xl border border-sky-200 bg-sky-50 p-3 text-xs text-sky-800">
+                  <Clock className="mt-0.5 h-4 w-4 shrink-0 text-sky-600" aria-hidden="true" />
                   <span>
                     {product.sla_label ||
                       `Cam kết hoàn thành trong ${product.sla_hours} giờ — quá hạn bạn có thể bấm Tự hủy & Hoàn ví 100%.`}
@@ -1020,36 +1028,36 @@ async function ProductDetailContent({
               )}
 
               {ctx && (
-                <div className="vault-surface flex flex-wrap items-center justify-between gap-2 rounded-xl border border-white/10 bg-[var(--bg-primary)] px-3.5 py-2.5 text-xs">
-                  <span className="inline-flex items-center gap-1.5 text-slate-300">
+                <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-slate-200 bg-white px-3.5 py-2.5 text-xs">
+                  <span className="inline-flex items-center gap-1.5 text-slate-600">
                     <Wallet className="h-3.5 w-3.5 text-[var(--accent-primary)]" aria-hidden="true" />
                     Số dư ví hiện tại:
                   </span>
-                  <span className="font-mono font-semibold text-[var(--text-primary)] tabular-nums">
+                  <span className="font-mono font-bold text-slate-900 tabular-nums">
                     {ctx.profile.balance.toLocaleString("vi-VN")} ₫
                   </span>
                 </div>
               )}
 
               {publicCoupons.length > 0 && (
-                <div className="flex flex-wrap items-center gap-1.5 rounded-xl border border-[var(--accent-primary)]/30 bg-[var(--accent-primary)]/10 px-3 py-2 text-[11px] text-[var(--accent-text)]">
+                <div className="flex flex-wrap items-center gap-1.5 rounded-xl border border-blue-200 bg-blue-50 px-3 py-2 text-[11px] text-[var(--accent-primary)]">
                   <TicketPercent className="h-3.5 w-3.5 shrink-0 text-[var(--accent-primary)]" aria-hidden="true" />
-                  <span>Mã giảm giá khả dụng:</span>
+                  <span className="font-medium">Mã giảm giá khả dụng:</span>
                   {publicCoupons.slice(0, 3).map((coupon) => (
                     <span
                       key={coupon.id}
-                      className="vault-surface rounded border border-[var(--accent-primary)]/40 bg-[var(--bg-primary)] px-1.5 py-0.5 font-mono font-semibold text-white"
+                      className="rounded border border-blue-200 bg-white px-1.5 py-0.5 font-mono font-bold text-[var(--accent-primary)]"
                     >
                       {coupon.code}
                     </span>
                   ))}
-                  <span className="text-slate-400">(Áp dụng 1 chạm khi bấm Mua ngay)</span>
+                  <span className="text-slate-500">(Áp dụng 1 chạm khi bấm Mua ngay)</span>
                 </div>
               )}
 
               {isUpdating && (
-                <div className="flex items-start gap-2 rounded-xl border border-amber-500/35 bg-amber-500/10 p-3 text-xs text-amber-200">
-                  <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-amber-400" aria-hidden="true" />
+                <div className="flex items-start gap-2 rounded-xl border border-amber-200 bg-amber-50 p-3 text-xs text-amber-800">
+                  <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-amber-600" aria-hidden="true" />
                   <span>
                     Sản phẩm đang trong đợt cập nhật phiên bản mới. Thời gian bàn giao có thể chậm hơn bình thường.
                   </span>
@@ -1057,11 +1065,11 @@ async function ProductDetailContent({
               )}
 
               {isMaintenance && (
-                <div className="flex items-start gap-2 rounded-xl border border-rose-500/35 bg-rose-500/10 p-3 text-xs text-rose-200">
-                  <Wrench className="mt-0.5 h-4 w-4 shrink-0 text-rose-400" aria-hidden="true" />
+                <div className="flex items-start gap-2 rounded-xl border border-rose-200 bg-rose-50 p-3 text-xs text-rose-700">
+                  <Wrench className="mt-0.5 h-4 w-4 shrink-0 text-rose-600" aria-hidden="true" />
                   <span>
                     Sản phẩm đang tạm khóa thanh toán để bảo trì kỹ thuật. Nếu cần hỗ trợ khẩn, vui lòng liên hệ{" "}
-                    <Link href="/support" className="font-semibold underline hover:text-white">
+                    <Link href="/support" className="font-semibold underline hover:text-rose-900">
                       Trung tâm hỗ trợ
                     </Link>
                     .
@@ -1079,7 +1087,7 @@ async function ProductDetailContent({
                     <button
                       type="button"
                       disabled
-                      className="flex min-h-11 w-full cursor-not-allowed items-center justify-center gap-2 rounded-xl border border-white/10 bg-white/5 px-4 py-2.5 text-sm font-semibold text-zinc-400"
+                      className="flex min-h-11 w-full cursor-not-allowed items-center justify-center gap-2 rounded-xl border border-slate-200 bg-slate-100 px-4 py-2.5 text-sm font-semibold text-slate-500"
                     >
                       <ShoppingBag className="h-4 w-4" aria-hidden="true" />
                       <span>
@@ -1094,10 +1102,10 @@ async function ProductDetailContent({
                     </button>
 
                     {!isMaintenance && product.is_on_sale && (
-                      <div className="vault-surface flex flex-wrap items-center justify-between gap-2 rounded-xl border border-white/10 bg-[var(--bg-primary)] p-3 text-xs text-zinc-300">
+                      <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-slate-200 bg-white p-3 text-xs text-slate-600">
                         <span className="inline-flex items-center gap-1.5">
                           <BellPlus
-                            className="h-4 w-4 shrink-0 text-[var(--accent-text)]"
+                            className="h-4 w-4 shrink-0 text-[var(--accent-primary)]"
                             aria-hidden="true"
                           />
                           <span>Lưu sản phẩm để kiểm tra nhanh ngay khi nạp thêm kho:</span>
@@ -1178,74 +1186,50 @@ async function ProductDetailContent({
 
               <div
                 data-testid="pdp-cta-trust-strip"
-                className="vault-surface flex flex-wrap items-center justify-between gap-2 rounded-xl border border-white/[0.08] bg-[var(--bg-primary)]/85 px-3.5 py-2.5 text-[11px] text-zinc-300"
+                className="grid gap-2 rounded-xl border border-slate-200 bg-white p-3 text-[11px] sm:grid-cols-3"
               >
-                <span className="inline-flex items-center gap-1.5 font-medium text-emerald-300">
-                  <KeyRound className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                <span className="inline-flex items-center gap-1.5 font-semibold text-emerald-700">
+                  <KeyRound className="h-3.5 w-3.5 shrink-0 text-emerald-600" aria-hidden="true" />
                   <span>
                     {isServiceMode
-                      ? "Cam kết tiến độ SLA"
+                      ? "Cam kết đúng hẹn"
                       : isManualMode
-                        ? "Đối soát & bàn giao hóa đơn"
+                        ? "Kiểm tra & giao qua hóa đơn"
                         : "Giao tự động 24/7 (<1s)"}
                   </span>
                 </span>
-                <span className="inline-flex items-center gap-1.5 font-medium text-zinc-200">
+                <span className="inline-flex items-center gap-1.5 font-semibold text-slate-800">
                   <ShieldCheck
                     className="h-3.5 w-3.5 shrink-0 text-[var(--accent-primary)]"
                     aria-hidden="true"
                   />
                   <span>Bảo hành 1-đổi-1 / Hoàn ví</span>
                 </span>
-                <span className="inline-flex items-center gap-1.5 font-medium text-cyan-200">
-                  <Wallet className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                <span className="inline-flex items-center gap-1.5 font-semibold text-sky-700">
+                  <Wallet className="h-3.5 w-3.5 shrink-0 text-sky-600" aria-hidden="true" />
                   <span>VietQR / Ví 0% phụ phí</span>
                 </span>
               </div>
-
-              <ul className="space-y-1.5 border-t border-white/10 pt-3 text-xs text-slate-400">
-                <li className="flex items-center gap-2">
-                  <CheckCircle2 className="h-3.5 w-3.5 shrink-0 text-emerald-400" aria-hidden="true" />
-                  <span>
-                    {isServiceMode
-                      ? product.sla_hours
-                        ? "Đơn dịch vụ cam kết SLA: nếu quá thời hạn cam kết, bạn có thể bấm Tự hủy & Hoàn ví 100%."
-                        : "Đơn hàng chờ Admin xử lý thủ công sau khi trừ ví, bàn giao trực tiếp vào hóa đơn."
-                      : isManualMode
-                        ? "Đơn hàng ở trạng thái Chờ Admin duyệt sau khi trừ ví, cấp mã trực tiếp vào hóa đơn."
-                        : isPreorderReady
-                          ? "Đơn đặt trước (Pre-order) đang giữ suất: Admin sẽ nạp kho và bàn giao trực tiếp vào hóa đơn."
-                          : "Giao tự động ngay vào hóa đơn sau khi thanh toán."}
-                  </span>
-                </li>
-                <li className="flex items-center gap-2">
-                  <ShieldCheck className="h-3.5 w-3.5 shrink-0 text-[var(--accent-primary)]" aria-hidden="true" />
-                  <span>
-                    {isServiceMode || isManualMode || isPreorderReady
-                      ? "Hoàn tiền 100% về ví nếu hết suất hoặc không thể xử lý đơn."
-                      : "Hỗ trợ hoàn tiền vào ví nếu sản phẩm lỗi kỹ thuật theo chính sách."}
-                  </span>
-                </li>
-              </ul>
             </div>
           )}
         </div>
+      </div>
       </div>
 
       {configuredSpecs.length > 0 && (
         <section
           aria-labelledby="product-specs-heading"
           data-testid="product-specs-matrix"
-          className="vault-card rounded-2xl border border-[var(--border-subtle,rgba(255,255,255,0.1))] bg-[var(--bg-secondary)] p-5 sm:p-6"
+          className="vault-card rounded-2xl border border-slate-200/90 bg-white p-5 sm:p-6"
         >
-          <div className="mb-4 flex items-center gap-2.5 border-b border-white/10 pb-3">
+          <div className="mb-4 flex items-center gap-2.5 border-b border-slate-200 pb-3">
             <Cpu
-              className="h-5 w-5 shrink-0 text-[var(--accent-text)]"
+              className="h-5 w-5 shrink-0 text-[var(--accent-primary)]"
               aria-hidden="true"
             />
             <h2
               id="product-specs-heading"
-              className="text-lg font-bold text-[var(--text-primary)]"
+              className="text-lg font-bold text-slate-900"
             >
               Thông số kỹ thuật
             </h2>
@@ -1255,10 +1239,10 @@ async function ProductDetailContent({
             {configuredSpecs.map((spec, idx) => (
               <div
                 key={`${spec.label}-${idx}`}
-                className="vault-surface rounded-xl border border-white/[0.08] bg-[var(--bg-primary)] p-3.5 text-xs"
+                className="rounded-xl border border-slate-200/80 bg-slate-50/70 p-3.5 text-xs"
               >
-                <dt className="text-zinc-400">{spec.label}</dt>
-                <dd className="mt-1 break-words font-semibold text-zinc-100">
+                <dt className="text-slate-500">{spec.label}</dt>
+                <dd className="mt-1 break-words font-semibold text-slate-900">
                   {spec.value}
                 </dd>
               </div>
@@ -1269,11 +1253,11 @@ async function ProductDetailContent({
 
       <section
         aria-labelledby="product-description-heading"
-        className="vault-card rounded-2xl border border-[var(--border-subtle,rgba(255,255,255,0.1))] bg-[var(--bg-secondary)] p-5 sm:p-6"
+        className="vault-card rounded-2xl border border-slate-200/90 bg-white p-5 sm:p-6"
       >
         <h2
           id="product-description-heading"
-          className="mb-4 border-b border-white/10 pb-3 text-lg font-bold text-[var(--text-primary)]"
+          className="mb-4 border-b border-slate-200 pb-3 text-lg font-bold text-slate-900"
         >
           Nội dung chi tiết
         </h2>
@@ -1289,30 +1273,30 @@ async function ProductDetailContent({
         publicReviews.length > 0 ? (
           <section
             aria-labelledby="reviews-heading"
-            className="vault-card space-y-4 rounded-2xl border border-[var(--border-subtle,rgba(255,255,255,0.1))] bg-[var(--bg-secondary)] p-5 sm:p-6"
+            className="vault-card space-y-4 rounded-2xl border border-slate-200/90 bg-white p-5 sm:p-6"
           >
-            <div className="flex flex-wrap items-center justify-between gap-3 border-b border-white/10 pb-4">
+            <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-200 pb-4">
               <div>
                 <h2
                   id="reviews-heading"
-                  className="text-lg font-bold text-[var(--text-primary)]"
+                  className="text-lg font-bold text-slate-900"
                 >
                   Đánh giá công khai
                 </h2>
-                <p className="text-xs text-slate-400">
+                <p className="text-xs text-slate-500">
                   Chức năng gửi đánh giá chỉ dành cho các đơn hàng có thanh toán.
                 </p>
               </div>
 
-              <div className="flex items-center gap-2 rounded-xl border border-white/10 bg-[var(--bg-primary)] px-3.5 py-2">
+              <div className="flex items-center gap-2 rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2">
                 <Star className="h-4 w-4 fill-amber-400 text-amber-400" aria-hidden="true" />
-                <span className="font-mono text-sm font-bold text-[var(--text-primary)] tabular-nums">
+                <span className="font-mono text-sm font-bold text-slate-900 tabular-nums">
                   {(
                     publicReviews.reduce((sum, r) => sum + r.rating, 0) /
                     publicReviews.length
                   ).toFixed(1)}
                 </span>
-                <span className="text-xs text-slate-400 tabular-nums">
+                <span className="text-xs text-slate-500 tabular-nums">
                   ({publicReviews.length} đánh giá)
                 </span>
               </div>
@@ -1322,11 +1306,11 @@ async function ProductDetailContent({
               {publicReviews.map((review) => (
                 <li
                   key={review.id}
-                  className="vault-surface rounded-xl border border-white/10 bg-[var(--bg-primary)]/80 p-4"
+                  className="rounded-xl border border-slate-200/80 bg-slate-50/70 p-4"
                 >
                   <div className="flex flex-wrap items-center justify-between gap-2">
                     <div className="flex flex-wrap items-center gap-2">
-                      <span className="text-xs font-semibold text-[var(--text-primary)]">
+                      <span className="text-xs font-semibold text-slate-900">
                         {review.reviewerLabel}
                       </span>
                       <VerifiedBuyerBadge />
@@ -1337,7 +1321,7 @@ async function ProductDetailContent({
                             className={`h-3.5 w-3.5 ${
                               idx < review.rating
                                 ? "fill-amber-400 text-amber-400"
-                                : "text-slate-700"
+                                : "text-slate-200"
                             }`}
                             aria-hidden="true"
                           />
@@ -1347,7 +1331,7 @@ async function ProductDetailContent({
 
                     <time
                       dateTime={review.created_at}
-                      className="font-mono text-[11px] text-zinc-400"
+                      className="font-mono text-[11px] text-slate-500"
                     >
                       {new Intl.DateTimeFormat("vi-VN", {
                         dateStyle: "medium",
@@ -1355,7 +1339,7 @@ async function ProductDetailContent({
                       }).format(new Date(review.created_at))}
                     </time>
                   </div>
-                  <p className="mt-2 text-sm leading-relaxed text-zinc-300">
+                  <p className="mt-2 text-sm leading-relaxed text-slate-700">
                     {review.comment}
                   </p>
                 </li>
@@ -1378,17 +1362,17 @@ async function ProductDetailContent({
       {snapshot.relatedProducts.length > 0 && (
         <section
           aria-labelledby="related-products-heading"
-          className="space-y-4 border-t border-white/10 pt-8"
+          className="space-y-4 border-t border-slate-200 pt-8"
         >
           <div className="flex items-center justify-between gap-3">
             <div>
               <h2
                 id="related-products-heading"
-                className="text-lg font-bold text-[var(--text-primary)]"
+                className="text-lg font-bold text-slate-900"
               >
                 Sản phẩm gợi ý khác
               </h2>
-              <p className="text-xs text-zinc-400">
+              <p className="text-xs text-slate-500">
                 Các gói liên quan cùng danh mục hoặc được quan tâm nhiều.
               </p>
             </div>
@@ -1398,7 +1382,7 @@ async function ProductDetailContent({
                   ? `/store?category=${encodeURIComponent(category.slug)}`
                   : "/store"
               }
-              className="text-xs font-medium text-[var(--accent-primary)] hover:underline"
+              className="text-xs font-semibold text-[var(--accent-primary)] hover:underline"
             >
               Xem thêm
             </Link>

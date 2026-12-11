@@ -51,7 +51,7 @@ export function SupportBankCopyButton({
       type="button"
       onClick={() => void handleCopy()}
       aria-label={`Sao chép số tài khoản ${cleanNumber}`}
-      className="mt-1.5 inline-flex min-h-11 items-center gap-1.5 rounded-lg border border-white/10 bg-[var(--bg-secondary)] px-2.5 py-1 font-mono text-[11px] font-semibold text-[var(--accent-text)] transition hover:border-[var(--accent-primary)]/50 hover:text-white active:scale-[0.97] sm:min-h-8"
+      className="mt-1.5 inline-flex min-h-11 items-center gap-1.5 rounded-lg border border-slate-200 bg-[var(--bg-secondary)] px-2.5 py-1 font-mono text-[11px] font-semibold text-[var(--accent-text)] transition hover:border-[var(--accent-primary)]/50 hover:text-slate-900 active:scale-[0.97] sm:min-h-8"
     >
       <TactileCopyIcon
         copied={copied}

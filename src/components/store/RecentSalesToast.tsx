@@ -109,17 +109,17 @@ export function RecentSalesToast({
               ? motionTokens.transition.fade
               : motionTokens.spring.toast
           }
-          className={`fixed left-4 z-30 hidden max-w-xs items-center gap-3 rounded-2xl border border-white/15 bg-[var(--bg-secondary)]/95 px-3.5 py-2.5 text-xs shadow-2xl backdrop-blur-md sm:flex print:hidden ${
+          className={`fixed left-4 z-30 hidden max-w-xs items-center gap-3 rounded-2xl border border-slate-200 bg-[var(--bg-secondary)]/95 px-3.5 py-2.5 text-xs shadow-2xl backdrop-blur-md sm:flex print:hidden ${
             offsetForAdminBar ? "bottom-16" : "bottom-4"
           }`}
         >
-          <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl border border-emerald-500/35 bg-emerald-500/15 text-emerald-300">
+          <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl border border-emerald-200 bg-emerald-500/15 text-emerald-700">
             <ShoppingBag className="h-4 w-4" aria-hidden="true" />
           </span>
 
           <div className="min-w-0 flex-1">
-            <p className="truncate font-semibold text-white">
-              <span className="font-mono text-emerald-300">
+            <p className="truncate font-semibold text-slate-900">
+              <span className="font-mono text-emerald-700">
                 {current.masked_buyer}
               </span>{" "}
               vừa mua x{current.quantity}
@@ -132,7 +132,7 @@ export function RecentSalesToast({
                 {current.product_name}
               </Link>
             ) : (
-              <p className="truncate text-[11px] text-slate-300">
+              <p className="truncate text-[11px] text-slate-600">
                 {current.product_name}
               </p>
             )}
@@ -142,7 +142,7 @@ export function RecentSalesToast({
             type="button"
             onClick={handleDismiss}
             aria-label="Ẩn thông báo mua hàng"
-            className="-my-1 -mr-1.5 inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-lg text-slate-400 hover:bg-white/10 hover:text-white active:scale-[0.97] sm:h-9 sm:w-9"
+            className="-my-1 -mr-1.5 inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-lg text-slate-500 hover:bg-slate-100/80 hover:text-slate-900 active:scale-[0.97] sm:h-9 sm:w-9"
           >
             <X className="h-3.5 w-3.5" aria-hidden="true" />
           </button>

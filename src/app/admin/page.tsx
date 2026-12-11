@@ -1207,18 +1207,18 @@ async function AdminDashboardContent({
             aria-label="Cảnh báo tồn kho sản phẩm"
             className="vault-card space-y-3 rounded-2xl p-5"
           >
-            <div className="flex flex-wrap items-center justify-between gap-2 border-b border-white/[0.08] pb-3">
+            <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-200 pb-3">
               <div>
-                <h2 className="text-sm font-bold text-[#FAFAFA]">
+                <h2 className="text-sm font-bold text-slate-900">
                   Cảnh báo kho hàng cần nhập ({analytics30d.lowStockAlerts.length})
                 </h2>
-                <p className="text-[11px] text-zinc-400">
+                <p className="text-[11px] text-slate-500">
                   Sản phẩm đang hết hàng hoặc chạm ngưỡng sắp hết — thao tác nạp kho trực tiếp.
                 </p>
               </div>
               <Link
                 href="/admin/products?mode=stock_alert"
-                className="text-xs font-medium text-[#c084fc] hover:underline"
+                className="text-xs font-medium text-[#1447E6] hover:underline"
               >
                 Lọc toàn bộ kho yếu →
               </Link>
@@ -1229,12 +1229,12 @@ async function AdminDashboardContent({
               {analytics30d.lowStockAlerts.map((item) => (
                 <div
                   key={`mob-low-${item.id}`}
-                  className="space-y-2 rounded-xl border border-white/[0.08] bg-[#09090B] p-3.5 text-xs"
+                  className="space-y-2 rounded-xl border border-slate-200 bg-slate-50 p-3.5 text-xs"
                 >
                   <div className="flex items-start justify-between gap-2">
                     <div className="min-w-0">
-                      <p className="font-semibold text-white">{item.name}</p>
-                      <p className="mt-0.5 font-mono text-[10px] text-zinc-400">
+                      <p className="font-semibold text-slate-900">{item.name}</p>
+                      <p className="mt-0.5 font-mono text-[10px] text-slate-500">
                         /{item.slug}
                         {!item.isActive ? " · Đang ẩn" : ""}
                       </p>
@@ -1249,26 +1249,26 @@ async function AdminDashboardContent({
                       {item.health === "out_of_stock" ? "Hết hàng" : "Sắp hết"}
                     </span>
                   </div>
-                  <div className="flex flex-wrap items-center justify-between gap-2 border-t border-white/[0.06] pt-2">
+                  <div className="flex flex-wrap items-center justify-between gap-2 border-t border-slate-200 pt-2">
                     <div className="flex items-center gap-2 text-[11px]">
-                      <span className="font-mono text-zinc-200 tabular-nums">
+                      <span className="font-mono text-slate-800 tabular-nums">
                         Còn {item.remaining} {item.isKeyPool ? "mục" : "suất"}
                       </span>
                       <span className="text-zinc-500">
                         (≤{item.threshold})
                       </span>
                       {item.sellerHandle ? (
-                        <span className="font-mono text-[10px] text-zinc-400">
+                        <span className="font-mono text-[10px] text-slate-500">
                           @{item.sellerHandle}
                         </span>
                       ) : (
-                        <span className="text-[10px] text-zinc-400">Shop</span>
+                        <span className="text-[10px] text-slate-500">Shop</span>
                       )}
                     </div>
                     {item.isKeyPool && canKeys ? (
                       <Link
                         href={`/admin/products?tab=keys&productId=${encodeURIComponent(item.id)}`}
-                        className="inline-flex min-h-8 items-center gap-1 rounded-lg border border-emerald-500/35 bg-emerald-500/15 px-2.5 py-1 font-medium text-emerald-200"
+                        className="inline-flex min-h-8 items-center gap-1 rounded-lg border border-emerald-200 bg-emerald-500/15 px-2.5 py-1 font-medium text-emerald-700"
                       >
                         <KeyRound className="h-3 w-3" />
                         <span>Nạp kho</span>
@@ -1276,7 +1276,7 @@ async function AdminDashboardContent({
                     ) : (
                       <Link
                         href={`/admin/products?q=${encodeURIComponent(item.slug)}`}
-                        className="inline-flex min-h-8 items-center gap-1 rounded-lg border border-white/10 bg-[#121217] px-2.5 py-1 font-medium text-zinc-200"
+                        className="inline-flex min-h-8 items-center gap-1 rounded-lg border border-slate-200 bg-white px-2.5 py-1 font-medium text-slate-800"
                       >
                         <span>Cập nhật</span>
                       </Link>
@@ -1290,7 +1290,7 @@ async function AdminDashboardContent({
             <div className="hidden overflow-x-auto md:block">
               <table className="w-full border-collapse text-left text-xs">
                 <thead>
-                  <tr className="border-b border-white/10 uppercase text-zinc-400">
+                  <tr className="border-b border-slate-200 uppercase text-slate-500">
                     <th scope="col" className="py-2 pr-4 font-medium">
                       Sản phẩm
                     </th>
@@ -1308,23 +1308,23 @@ async function AdminDashboardContent({
                     </th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-white/5">
+                <tbody className="divide-y divide-slate-200">
                   {analytics30d.lowStockAlerts.map((item) => (
-                    <tr key={item.id} className="text-zinc-200">
+                    <tr key={item.id} className="text-slate-800">
                       <td className="py-2.5 pr-4">
-                        <p className="font-medium text-white">{item.name}</p>
-                        <p className="font-mono text-[10px] text-zinc-400">
+                        <p className="font-medium text-slate-900">{item.name}</p>
+                        <p className="font-mono text-[10px] text-slate-500">
                           /{item.slug}
                           {!item.isActive ? " · Đang tạm ẩn" : ""}
                         </p>
                       </td>
                       <td className="py-2.5 pr-4">
                         {item.sellerHandle ? (
-                          <span className="inline-flex rounded-full border border-white/15 bg-white/[0.04] px-2 py-0.5 font-mono text-[10px] text-zinc-200">
+                          <span className="inline-flex rounded-full border border-slate-200 bg-slate-50 px-2 py-0.5 font-mono text-[10px] text-slate-800">
                             @{item.sellerHandle}
                           </span>
                         ) : (
-                          <span className="inline-flex rounded-full border border-[#8B5CF6]/35 bg-[#8B5CF6]/15 px-2 py-0.5 text-[10px] text-violet-200">
+                          <span className="inline-flex rounded-full border border-[#1447E6]/35 bg-[#1447E6]/15 px-2 py-0.5 text-[10px] text-[#1447E6]">
                             Shop
                           </span>
                         )}
@@ -1342,15 +1342,15 @@ async function AdminDashboardContent({
                       </td>
                       <td className="py-2.5 pr-4 font-mono tabular-nums">
                         {item.remaining} {item.isKeyPool ? "mục" : "suất"}
-                        <span className="ml-1 text-[10px] text-zinc-400">
-                          (ngưỡng ≤{item.threshold})
+                        <span className="ml-1 text-[10px] text-slate-500">
+                          (mức báo ≤{item.threshold})
                         </span>
                       </td>
                       <td className="py-2.5 text-right">
                         {item.isKeyPool && canKeys ? (
                           <Link
                             href={`/admin/products?tab=keys&productId=${encodeURIComponent(item.id)}`}
-                            className="inline-flex items-center gap-1 rounded-lg border border-emerald-500/35 bg-emerald-500/15 px-2.5 py-1 font-medium text-emerald-200 hover:bg-emerald-500/25"
+                            className="inline-flex items-center gap-1 rounded-lg border border-emerald-200 bg-emerald-500/15 px-2.5 py-1 font-medium text-emerald-700 hover:bg-emerald-500/25"
                           >
                             <KeyRound className="h-3 w-3" />
                             <span>Nạp kho</span>
@@ -1358,7 +1358,7 @@ async function AdminDashboardContent({
                         ) : (
                           <Link
                             href={`/admin/products?q=${encodeURIComponent(item.slug)}`}
-                            className="inline-flex items-center gap-1 rounded-lg border border-white/10 bg-[#09090B] px-2.5 py-1 font-medium text-zinc-200 hover:border-white/25"
+                            className="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-1 font-medium text-slate-800 hover:border-slate-200"
                           >
                             <span>Cập nhật</span>
                           </Link>
@@ -1396,11 +1396,11 @@ async function AdminDashboardContent({
               <h2 className="text-base font-bold text-[var(--text-primary)]">
                 Biểu đồ Doanh thu &amp; Nạp ví (7 / 14 / 30 ngày)
               </h2>
-              <p className="text-xs text-zinc-400">
+              <p className="text-xs text-slate-500">
                 Thống kê theo múi giờ Việt Nam (UTC+7), đơn vị VND.
               </p>
             </div>
-            <div className="flex items-center gap-4 text-xs text-zinc-300">
+            <div className="flex items-center gap-4 text-xs text-slate-600">
               <span className="inline-flex items-center gap-1.5">
                 <span className="h-2.5 w-2.5 rounded-full bg-[var(--accent-primary)]" />
                 Doanh thu đơn hàng
@@ -1430,18 +1430,18 @@ async function AdminDashboardContent({
           aria-label="Hiệu suất và biên lợi nhuận sản phẩm 30 ngày"
           className="vault-card space-y-3 rounded-2xl p-5"
         >
-          <div className="flex flex-wrap items-center justify-between gap-2 border-b border-white/[0.08] pb-3">
+          <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-200 pb-3">
             <div>
-              <h2 className="text-sm font-bold text-[#FAFAFA]">
+              <h2 className="text-sm font-bold text-slate-900">
                 Hiệu suất &amp; Biên lợi nhuận Sản phẩm (30 ngày)
               </h2>
-              <p className="text-[11px] text-zinc-400">
-                Doanh thu, giá vốn ghi nhận (COGS), lợi nhuận và tình trạng tồn kho theo từng sản phẩm.
+              <p className="text-[11px] text-slate-500">
+                Doanh thu, giá vốn, lợi nhuận và tồn kho của từng sản phẩm.
               </p>
             </div>
             <Link
               href="/admin/products"
-              className="text-xs font-medium text-[#c084fc] hover:underline"
+              className="text-xs font-medium text-[#1447E6] hover:underline"
             >
               Quản lý toàn bộ SP →
             </Link>
@@ -1452,24 +1452,24 @@ async function AdminDashboardContent({
             {analytics30d.topProductProfitRows.map((row) => (
               <div
                 key={`mob-profit-${row.id}`}
-                className="space-y-2 rounded-xl border border-white/[0.08] bg-[#09090B] p-3.5 text-xs"
+                className="space-y-2 rounded-xl border border-slate-200 bg-slate-50 p-3.5 text-xs"
               >
                 <div className="flex flex-wrap items-center justify-between gap-2">
-                  <span className="font-semibold text-white">{row.name}</span>
+                  <span className="font-semibold text-slate-900">{row.name}</span>
                   {row.sellerHandle ? (
-                    <span className="rounded-full border border-white/15 bg-white/[0.04] px-2 py-0.5 font-mono text-[10px] text-zinc-200">
+                    <span className="rounded-full border border-slate-200 bg-slate-50 px-2 py-0.5 font-mono text-[10px] text-slate-800">
                       @{row.sellerHandle}
                     </span>
                   ) : (
-                    <span className="rounded-full border border-[#8B5CF6]/35 bg-[#8B5CF6]/15 px-2 py-0.5 text-[10px] text-violet-200">
+                    <span className="rounded-full border border-[#1447E6]/35 bg-[#1447E6]/15 px-2 py-0.5 text-[10px] text-[#1447E6]">
                       Shop
                     </span>
                   )}
                 </div>
-                <div className="grid grid-cols-2 gap-2 border-t border-white/[0.06] pt-2 text-[11px]">
+                <div className="grid grid-cols-2 gap-2 border-t border-slate-200 pt-2 text-[11px]">
                   <div>
                     <p className="text-zinc-500">Doanh thu ({row.units} lượt)</p>
-                    <p className="font-mono font-semibold text-white tabular-nums">
+                    <p className="font-mono font-semibold text-slate-900 tabular-nums">
                       {row.revenue.toLocaleString("vi-VN")} ₫
                     </p>
                   </div>
@@ -1486,7 +1486,7 @@ async function AdminDashboardContent({
                     </p>
                   </div>
                 </div>
-                <div className="flex items-center justify-between border-t border-white/[0.06] pt-1.5 text-[11px] text-zinc-400">
+                <div className="flex items-center justify-between border-t border-slate-200 pt-1.5 text-[11px] text-slate-500">
                   <span>Vốn: {row.cost.toLocaleString("vi-VN")} ₫</span>
                   <span
                     className={`font-mono tabular-nums ${
@@ -1494,7 +1494,7 @@ async function AdminDashboardContent({
                         ? "text-rose-300"
                         : row.stockHealth === "low_stock"
                           ? "text-amber-300"
-                          : "text-zinc-300"
+                          : "text-slate-600"
                     }`}
                   >
                     Kho:{" "}
@@ -1511,7 +1511,7 @@ async function AdminDashboardContent({
           <div className="hidden overflow-x-auto md:block">
             <table className="w-full border-collapse text-left text-xs">
               <thead>
-                <tr className="border-b border-white/10 uppercase text-zinc-400">
+                <tr className="border-b border-slate-200 uppercase text-slate-500">
                   <th scope="col" className="py-2 pr-4 font-medium">
                     Sản phẩm
                   </th>
@@ -1535,18 +1535,18 @@ async function AdminDashboardContent({
                   </th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-white/5">
+              <tbody className="divide-y divide-slate-200">
                 {analytics30d.topProductProfitRows.map((row) => (
-                  <tr key={row.id} className="text-zinc-200">
+                  <tr key={row.id} className="text-slate-800">
                     <td className="py-2.5 pr-4">
                       <div className="flex flex-wrap items-center gap-1.5">
-                        <span className="font-medium text-white">{row.name}</span>
+                        <span className="font-medium text-slate-900">{row.name}</span>
                         {row.sellerHandle ? (
-                          <span className="inline-flex rounded-full border border-white/15 bg-white/[0.04] px-2 py-0.5 font-mono text-[10px] text-zinc-200">
+                          <span className="inline-flex rounded-full border border-slate-200 bg-slate-50 px-2 py-0.5 font-mono text-[10px] text-slate-800">
                             @{row.sellerHandle}
                           </span>
                         ) : (
-                          <span className="inline-flex rounded-full border border-[#8B5CF6]/35 bg-[#8B5CF6]/15 px-2 py-0.5 text-[10px] text-violet-200">
+                          <span className="inline-flex rounded-full border border-[#1447E6]/35 bg-[#1447E6]/15 px-2 py-0.5 text-[10px] text-[#1447E6]">
                             Shop
                           </span>
                         )}
@@ -1556,10 +1556,10 @@ async function AdminDashboardContent({
                       <span
                         className={
                           row.stockHealth === "out_of_stock"
-                            ? "text-rose-300"
+                            ? "text-rose-700"
                             : row.stockHealth === "low_stock"
-                              ? "text-amber-300"
-                              : "text-zinc-200"
+                              ? "text-amber-800"
+                              : "text-slate-800"
                         }
                       >
                         {row.remainingStock === null
@@ -1570,10 +1570,10 @@ async function AdminDashboardContent({
                     <td className="py-2.5 pr-4 font-mono tabular-nums">
                       {row.units.toLocaleString("vi-VN")}
                     </td>
-                    <td className="py-2.5 pr-4 font-mono text-white tabular-nums">
+                    <td className="py-2.5 pr-4 font-mono text-slate-900 tabular-nums">
                       {row.revenue.toLocaleString("vi-VN")} ₫
                     </td>
-                    <td className="py-2.5 pr-4 font-mono text-zinc-400 tabular-nums">
+                    <td className="py-2.5 pr-4 font-mono text-slate-500 tabular-nums">
                       {row.cost.toLocaleString("vi-VN")} ₫
                     </td>
                     <td
@@ -1640,7 +1640,7 @@ async function AdminDashboardContent({
             <h1 className="text-2xl font-bold tracking-tight text-[var(--text-primary)]">
               Tổng quan Quản trị
             </h1>
-            <p className="text-xs text-zinc-400">
+            <p className="text-xs text-slate-500">
               {isOwnerAdmin
                 ? "Theo dõi vận hành hằng ngày, thống kê doanh thu sản phẩm và sức khỏe hạ tầng."
                 : "Trung tâm xử lý hàng đợi đơn hàng, nạp ví và hỗ trợ khách hàng."}
@@ -1652,7 +1652,7 @@ async function AdminDashboardContent({
           {isOwnerAdmin && discrepancies.length === 0 && (
             <span
               data-testid="wallet-integrity-ok"
-              className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-emerald-500/30 bg-emerald-500/10 px-3 text-xs font-medium text-emerald-300"
+              className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-emerald-200 bg-emerald-500/10 px-3 text-xs font-medium text-emerald-700"
             >
               <CheckCircle2 className="h-4 w-4 text-emerald-400" />
               <span>Sổ cái ví khớp 100%</span>
@@ -1661,16 +1661,16 @@ async function AdminDashboardContent({
           {canTheme && (
             <Link
               href="/admin/appearance"
-              className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-white/[0.08] bg-[var(--bg-secondary)] px-3 text-xs font-medium text-zinc-200 transition hover:border-white/25 hover:text-white"
+              className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-slate-200 bg-[var(--bg-secondary)] px-3 text-xs font-medium text-slate-800 transition hover:border-slate-200 hover:text-slate-900"
             >
-              <Bell className="h-3.5 w-3.5 text-[#c084fc]" />
+              <Bell className="h-3.5 w-3.5 text-[#1447E6]" />
               <span>Thông báo Popup</span>
             </Link>
           )}
           {isOwnerAdmin && (
             <Link
               href="/admin/transactions?tab=audit"
-              className="inline-flex h-9 items-center rounded-lg border border-white/[0.08] bg-[var(--bg-secondary)] px-3.5 text-xs font-medium text-zinc-200 transition hover:border-white/25 hover:text-white"
+              className="inline-flex h-9 items-center rounded-lg border border-slate-200 bg-[var(--bg-secondary)] px-3.5 text-xs font-medium text-slate-800 transition hover:border-slate-200 hover:text-slate-900"
             >
               Nhật ký hệ thống
             </Link>
@@ -1682,27 +1682,26 @@ async function AdminDashboardContent({
       {isOwnerAdmin && discrepancies.length > 0 && (
         <section
           role="alert"
-          className="space-y-3 rounded-2xl border border-red-500/40 bg-red-500/10 p-5 text-red-100"
+          className="space-y-3 rounded-2xl border border-rose-200 bg-red-500/10 p-5 text-rose-700"
         >
           <div className="flex items-center gap-2.5">
             <AlertTriangle className="h-5 w-5 shrink-0 text-red-400" />
-            <h2 className="text-base font-bold text-red-200">
+            <h2 className="text-base font-bold text-rose-700">
               Cảnh báo sai lệch sổ cái ví ({discrepancies.length} tài khoản)
             </h2>
           </div>
-          <p className="text-xs text-red-200/90">
-            Phát hiện sự chênh lệch giữa số dư hồ sơ (`profiles.balance`) và tổng
-            biến động (`wallet_transactions`) hoặc đứt chuỗi số dư:
+          <p className="text-xs text-rose-700/90">
+            Phát hiện chênh lệch giữa số dư ví hiện tại và lịch sử giao dịch của các tài khoản sau:
           </p>
-          <div className="overflow-x-auto rounded-xl border border-red-500/25 bg-[var(--bg-primary)]/85">
+          <div className="overflow-x-auto rounded-xl border border-rose-200 bg-[var(--bg-primary)]/85">
             <table className="w-full border-collapse text-left text-xs">
               <thead>
-                <tr className="border-b border-red-500/20 text-red-300">
+                <tr className="border-b border-rose-200 text-rose-700">
                   <th scope="col" className="px-3 py-2 font-medium">Người dùng</th>
-                  <th scope="col" className="px-3 py-2 font-medium">Số dư hồ sơ</th>
-                  <th scope="col" className="px-3 py-2 font-medium">Số dư sổ cái</th>
-                  <th scope="col" className="px-3 py-2 font-medium">Sai lệch</th>
-                  <th scope="col" className="px-3 py-2 font-medium">Chuỗi seq</th>
+                  <th scope="col" className="px-3 py-2 font-medium">Số dư hiện tại</th>
+                  <th scope="col" className="px-3 py-2 font-medium">Tổng lịch sử ví</th>
+                  <th scope="col" className="px-3 py-2 font-medium">Chênh lệch</th>
+                  <th scope="col" className="px-3 py-2 font-medium">Trạng thái</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-red-500/10">
@@ -1710,7 +1709,7 @@ async function AdminDashboardContent({
                   <tr key={row.user_id}>
                     <td className="px-3 py-2 font-mono">
                       <div>@{formatAccountHandle({ email: row.email })}</div>
-                      <div className="text-[11px] text-red-300/70">{row.user_id}</div>
+                      <div className="text-[11px] text-rose-700/70">{row.user_id}</div>
                     </td>
                     <td className="px-3 py-2 font-mono tabular-nums">
                       {row.profile_balance.toLocaleString("vi-VN")} ₫
@@ -1718,7 +1717,7 @@ async function AdminDashboardContent({
                     <td className="px-3 py-2 font-mono tabular-nums">
                       {row.ledger_balance.toLocaleString("vi-VN")} ₫
                     </td>
-                    <td className="px-3 py-2 font-mono font-bold text-red-300 tabular-nums">
+                    <td className="px-3 py-2 font-mono font-bold text-rose-700 tabular-nums">
                       {row.discrepancy > 0 ? "+" : ""}
                       {row.discrepancy.toLocaleString("vi-VN")} ₫
                     </td>
@@ -1734,8 +1733,8 @@ async function AdminDashboardContent({
       )}
 
       {metricsError && (
-        <div className="rounded-xl border border-red-500/30 bg-red-500/10 p-4 text-xs text-red-200">
-          Không thể tải đầy đủ thống kê tổng hợp (get_admin_dashboard_metrics). Đang hiển thị số liệu dự phòng.
+        <div className="rounded-xl border border-rose-200 bg-red-500/10 p-4 text-xs text-rose-700">
+          Kết nối thống kê tạm chậm, đang hiển thị số liệu dự phòng.
         </div>
       )}
 
@@ -1744,16 +1743,16 @@ async function AdminDashboardContent({
         {isOwnerAdmin ? (
           <>
             <div className="vault-card rounded-2xl p-4">
-              <div className="flex items-center justify-between text-xs text-zinc-400">
+              <div className="flex items-center justify-between text-xs text-slate-500">
                 <span>Tổng doanh thu</span>
                 <TrendingUp className="h-4 w-4 text-[var(--accent-text)]" />
               </div>
               <p className="mt-2 font-mono text-xl font-bold text-[var(--text-primary)] tabular-nums">
                 <AnimatedMetricValue value={totalRevenue} suffix={"\u00A0₫"} />
               </p>
-              <p className="mt-1 text-[11px] text-zinc-400 tabular-nums">
+              <p className="mt-1 text-[11px] text-slate-500 tabular-nums">
                 Lãi ròng:{" "}
-                <span className="text-emerald-300">
+                <span className="text-emerald-700">
                   {netProfit.toLocaleString("vi-VN")} ₫
                 </span>
                 {grossMarginDisplay !== null ? ` · Biên ${grossMarginDisplay}%` : ""}
@@ -1761,9 +1760,9 @@ async function AdminDashboardContent({
             </div>
 
             <div className="vault-card rounded-2xl p-4">
-              <div className="flex items-center justify-between text-xs text-zinc-400">
+              <div className="flex items-center justify-between text-xs text-slate-500">
                 <span>Tổng tiền đã nạp ví</span>
-                <Wallet className="h-4 w-4 text-zinc-400" />
+                <Wallet className="h-4 w-4 text-slate-500" />
               </div>
               <p className="mt-2 font-mono text-xl font-bold text-[var(--text-primary)] tabular-nums">
                 <AnimatedMetricValue value={totalDepositsPaid} suffix={"\u00A0₫"} />
@@ -1782,22 +1781,22 @@ async function AdminDashboardContent({
         ) : (
           <>
             <div className="vault-card rounded-2xl p-4">
-              <div className="flex items-center justify-between text-xs text-zinc-400">
+              <div className="flex items-center justify-between text-xs text-slate-500">
                 <span>Hàng đợi đơn &amp; Ticket</span>
                 <ShoppingBag className="h-4 w-4 text-[var(--accent-text)]" />
               </div>
               <p className="mt-2 font-mono text-xl font-bold text-[var(--text-primary)] tabular-nums">
                 <AnimatedMetricValue value={pendingManualOrdersCount + openTicketsCount} />
               </p>
-              <p className="mt-1 text-[11px] text-zinc-400 tabular-nums">
+              <p className="mt-1 text-[11px] text-slate-500 tabular-nums">
                 Đơn chờ: {pendingManualOrdersCount} · Ticket mở: {openTicketsCount}
               </p>
             </div>
 
             <div className="vault-card rounded-2xl p-4">
-              <div className="flex items-center justify-between text-xs text-zinc-400">
+              <div className="flex items-center justify-between text-xs text-slate-500">
                 <span>Hàng đợi nạp / rút ví</span>
-                <Wallet className="h-4 w-4 text-zinc-400" />
+                <Wallet className="h-4 w-4 text-slate-500" />
               </div>
               <p className="mt-2 font-mono text-xl font-bold text-[var(--text-primary)] tabular-nums">
                 <AnimatedMetricValue value={pendingWalletQueue} />
@@ -1815,36 +1814,36 @@ async function AdminDashboardContent({
         )}
 
         <div className="vault-card rounded-2xl p-4">
-          <div className="flex items-center justify-between text-xs text-zinc-400">
+          <div className="flex items-center justify-between text-xs text-slate-500">
             <span>Đơn hàng hoàn tất</span>
-            <ShoppingBag className="h-4 w-4 text-zinc-400" />
+            <ShoppingBag className="h-4 w-4 text-slate-500" />
           </div>
           <p className="mt-2 font-mono text-xl font-bold text-[var(--text-primary)] tabular-nums">
             <AnimatedMetricValue value={completedOrdersCount} />
           </p>
-          <p className="mt-1 text-[11px] text-zinc-400 tabular-nums">
-            <span className={pendingManualOrdersCount > 0 ? "text-amber-300" : ""}>
-              Chờ giao tay: {pendingManualOrdersCount}
+          <p className="mt-1 text-[11px] text-slate-500 tabular-nums">
+            <span className={pendingManualOrdersCount > 0 ? "text-amber-800" : ""}>
+              Chờ xử lý: {pendingManualOrdersCount}
             </span>{" "}
             · Hoàn tiền: {refundedOrdersCount}
           </p>
         </div>
 
         <div className="vault-card rounded-2xl p-4">
-          <div className="flex items-center justify-between text-xs text-zinc-400">
+          <div className="flex items-center justify-between text-xs text-slate-500">
             <span>Khách hàng &amp; Kho hàng</span>
-            <Users className="h-4 w-4 text-zinc-400" />
+            <Users className="h-4 w-4 text-slate-500" />
           </div>
           <p className="mt-2 font-mono text-xl font-bold text-[var(--text-primary)] tabular-nums">
             <AnimatedMetricValue value={registeredUsersCount} />{" "}
-            <span className="text-xs font-normal text-zinc-400">khách</span>
+            <span className="text-xs font-normal text-slate-500">khách</span>
           </p>
-          <p className="mt-1 text-[11px] text-zinc-400 tabular-nums">
+          <p className="mt-1 text-[11px] text-slate-500 tabular-nums">
             {activeProductsCount} SP mở bán
             {hasStockAlert ? (
               <span
                 className={
-                  outOfStockProductsCount > 0 ? " text-rose-300" : " text-amber-300"
+                  outOfStockProductsCount > 0 ? " text-rose-700" : " text-amber-800"
                 }
               >
                 {outOfStockProductsCount > 0

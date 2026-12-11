@@ -701,26 +701,26 @@ export function CartPageClient({
     return (
       <>
         <LazyConfettiBurst trigger={celebrateTrigger} />
-        <div className="vault-card mx-auto max-w-3xl space-y-6 rounded-2xl border border-emerald-500/30 bg-[var(--bg-secondary)] p-6 sm:p-8">
+        <div className="vault-card mx-auto max-w-3xl space-y-6 rounded-2xl border border-emerald-200 bg-[var(--bg-secondary)] p-6 sm:p-8">
           <div className="flex items-start gap-3">
-            <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border border-emerald-400/40 bg-emerald-500/15 text-emerald-300">
+            <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border border-emerald-200 bg-emerald-500/15 text-emerald-700">
               <CheckCircle2 className="h-6 w-6" aria-hidden="true" />
             </div>
             <div>
-              <p className="text-xs font-semibold uppercase tracking-wider text-emerald-300">
+              <p className="text-xs font-semibold uppercase tracking-wider text-emerald-700">
                 Thanh toán giỏ hàng thành công
               </p>
-              <h1 className="mt-1 text-2xl font-bold text-white">
+              <h1 className="mt-1 text-2xl font-bold text-slate-900">
                 Mã lô đơn:{" "}
                 <span className="font-mono">{checkoutSuccess.batchCode}</span>
               </h1>
-              <p className="mt-1 text-sm text-zinc-300">
+              <p className="mt-1 text-sm text-slate-600">
                 Đã tạo {checkoutSuccess.orders.length} đơn hàng độc lập. Tổng thanh toán{" "}
-                <span className="font-mono font-bold text-white tabular-nums">
+                <span className="font-mono font-bold text-slate-900 tabular-nums">
                   {checkoutSuccess.totalAmount.toLocaleString("vi-VN")} ₫
                 </span>{" "}
                 · Số dư ví còn{" "}
-                <span className="font-mono font-bold text-emerald-300 tabular-nums">
+                <span className="font-mono font-bold text-emerald-700 tabular-nums">
                   {checkoutSuccess.balanceAfter.toLocaleString("vi-VN")} ₫
                 </span>
                 .
@@ -738,13 +738,13 @@ export function CartPageClient({
               return (
                 <li
                   key={ord.orderId}
-                  className="vault-surface space-y-3 rounded-xl border border-white/10 bg-[var(--bg-primary)] p-4 text-xs"
+                  className="vault-surface space-y-3 rounded-xl border border-slate-200 bg-[var(--bg-primary)] p-4 text-xs"
                 >
                   <div className="flex flex-wrap items-center justify-between gap-3">
                     <div className="space-y-0.5">
-                      <p className="font-semibold text-white">
+                      <p className="font-semibold text-slate-900">
                         {ord.productName}{" "}
-                        <span className="font-mono text-zinc-400">
+                        <span className="font-mono text-slate-500">
                           x{ord.quantity}
                         </span>
                       </p>
@@ -754,7 +754,7 @@ export function CartPageClient({
                       </p>
                     </div>
                     <div className="flex items-center gap-2.5">
-                      <span className="font-mono font-bold text-white tabular-nums">
+                      <span className="font-mono font-bold text-slate-900 tabular-nums">
                         {ord.totalAmount.toLocaleString("vi-VN")} ₫
                       </span>
                       <Link
@@ -767,9 +767,9 @@ export function CartPageClient({
                   </div>
 
                   {(keys.length > 0 || deliveryNote || downloadUrl) && (
-                    <div className="space-y-2 rounded-lg border border-emerald-500/25 bg-emerald-500/5 p-3">
+                    <div className="space-y-2 rounded-lg border border-emerald-200 bg-emerald-500/5 p-3">
                       <div className="flex items-center justify-between gap-2">
-                        <span className="inline-flex items-center gap-1.5 font-semibold text-emerald-200">
+                        <span className="inline-flex items-center gap-1.5 font-semibold text-emerald-700">
                           <KeyRound className="h-3.5 w-3.5" aria-hidden="true" />
                           <span>
                             {keys.length > 0
@@ -786,7 +786,7 @@ export function CartPageClient({
                                 [ord.orderId]: !prev[ord.orderId],
                               }))
                             }
-                            className="inline-flex min-h-8 items-center gap-1 rounded-md border border-white/10 bg-[var(--bg-secondary)] px-2.5 py-1 text-[11px] font-medium text-zinc-200 hover:text-white"
+                            className="inline-flex min-h-8 items-center gap-1 rounded-md border border-slate-200 bg-[var(--bg-secondary)] px-2.5 py-1 text-[11px] font-medium text-slate-800 hover:text-slate-900"
                           >
                             {isRevealed ? (
                               <>
@@ -808,9 +808,9 @@ export function CartPageClient({
                         return (
                           <div
                             key={tokenId}
-                            className="flex items-center justify-between gap-2 rounded-md border border-white/10 bg-[var(--bg-secondary)] px-2.5 py-1.5"
+                            className="flex items-center justify-between gap-2 rounded-md border border-slate-200 bg-[var(--bg-secondary)] px-2.5 py-1.5"
                           >
-                            <code className="min-w-0 flex-1 truncate font-mono text-[11px] text-emerald-100">
+                            <code className="min-w-0 flex-1 truncate font-mono text-[11px] text-emerald-700">
                               {isRevealed
                                 ? keyVal
                                 : `${keyVal.slice(0, 4)}••••••••••••`}
@@ -818,7 +818,7 @@ export function CartPageClient({
                             <button
                               type="button"
                               onClick={() => void copyText(tokenId, keyVal)}
-                              className="inline-flex min-h-9 shrink-0 items-center gap-1.5 rounded bg-emerald-500/20 px-2.5 py-1 text-[11px] font-semibold text-emerald-200 transition hover:bg-emerald-500/30 active:scale-[0.97]"
+                              className="inline-flex min-h-9 shrink-0 items-center gap-1.5 rounded bg-emerald-500/20 px-2.5 py-1 text-[11px] font-semibold text-emerald-700 transition hover:bg-emerald-500/30 active:scale-[0.97]"
                             >
                               <TactileCopyIcon
                                 copied={copiedToken === tokenId}
@@ -838,8 +838,8 @@ export function CartPageClient({
                       })}
 
                       {deliveryNote && (
-                        <div className="flex items-center justify-between gap-2 rounded-md border border-white/10 bg-[var(--bg-secondary)] px-2.5 py-2">
-                          <p className="min-w-0 flex-1 break-all font-mono text-[11px] text-zinc-200">
+                        <div className="flex items-center justify-between gap-2 rounded-md border border-slate-200 bg-[var(--bg-secondary)] px-2.5 py-2">
+                          <p className="min-w-0 flex-1 break-all font-mono text-[11px] text-slate-800">
                             {isRevealed
                               ? deliveryNote
                               : "Nội dung bàn giao đang được che bảo vệ — bấm Hiện mã hoặc Sao chép."}
@@ -849,7 +849,7 @@ export function CartPageClient({
                             onClick={() =>
                               void copyText(`${ord.orderId}-note`, deliveryNote)
                             }
-                            className="inline-flex min-h-9 shrink-0 items-center gap-1.5 rounded bg-emerald-500/20 px-2.5 py-1 text-[11px] font-semibold text-emerald-200 transition hover:bg-emerald-500/30 active:scale-[0.97]"
+                            className="inline-flex min-h-9 shrink-0 items-center gap-1.5 rounded bg-emerald-500/20 px-2.5 py-1 text-[11px] font-semibold text-emerald-700 transition hover:bg-emerald-500/30 active:scale-[0.97]"
                           >
                             <TactileCopyIcon
                               copied={copiedToken === `${ord.orderId}-note`}
@@ -870,8 +870,8 @@ export function CartPageClient({
                       )}
 
                       {downloadUrl && (
-                        <div className="flex flex-wrap items-center justify-between gap-2 rounded-md border border-cyan-500/30 bg-cyan-500/10 px-2.5 py-2">
-                          <span className="text-[11px] font-medium text-cyan-100">
+                        <div className="flex flex-wrap items-center justify-between gap-2 rounded-md border border-sky-200 bg-cyan-500/10 px-2.5 py-2">
+                          <span className="text-[11px] font-medium text-sky-700">
                             Tài nguyên / Bộ cài đi kèm đơn hàng:
                           </span>
                           <a
@@ -902,7 +902,7 @@ export function CartPageClient({
             </Link>
             <Link
               href="/store"
-              className="inline-flex min-h-10 items-center gap-2 rounded-xl border border-white/15 bg-[var(--bg-primary)] px-4 py-2 text-xs font-semibold text-zinc-200 hover:border-white/30"
+              className="inline-flex min-h-10 items-center gap-2 rounded-xl border border-slate-200 bg-[var(--bg-primary)] px-4 py-2 text-xs font-semibold text-slate-800 hover:border-slate-200"
             >
               <span>Tiếp tục mua sắm</span>
             </Link>
@@ -918,12 +918,12 @@ export function CartPageClient({
         <div>
           <Link
             href="/store"
-            className="inline-flex items-center gap-1.5 text-xs font-medium text-zinc-400 hover:text-white"
+            className="inline-flex items-center gap-1.5 text-xs font-medium text-slate-500 hover:text-slate-900"
           >
             <ArrowLeft className="h-3.5 w-3.5" aria-hidden="true" />
             <span>Tiếp tục mua sắm</span>
           </Link>
-          <h1 className="mt-2 flex items-center gap-2.5 text-2xl font-bold text-white sm:text-3xl">
+          <h1 className="mt-2 flex items-center gap-2.5 text-2xl font-bold text-slate-900 sm:text-3xl">
             <ShoppingCart
               className="h-6 w-6 text-[var(--accent-primary)]"
               aria-hidden="true"
@@ -936,7 +936,7 @@ export function CartPageClient({
       {priceExpiredNotice && (
         <div
           role="status"
-          className="flex items-start gap-2 rounded-xl border border-amber-500/35 bg-amber-500/10 p-3.5 text-xs text-amber-200"
+          className="flex items-start gap-2 rounded-xl border border-amber-200 bg-amber-500/10 p-3.5 text-xs text-amber-800"
         >
           <AlertCircle
             className="mt-0.5 h-4 w-4 shrink-0 text-amber-400"
@@ -956,10 +956,10 @@ export function CartPageClient({
           <span className="visually-hidden">
             Đang tải giỏ hàng (Giỏ hàng đang trống nếu chưa chọn sản phẩm)...
           </span>
-          <div className="h-6 w-48 animate-pulse rounded-lg bg-white/10" />
-          <div className="h-28 animate-pulse rounded-xl bg-white/[0.05]" />
-          <div className="h-28 animate-pulse rounded-xl bg-white/[0.05]" />
-          <div className="h-24 animate-pulse rounded-xl bg-white/[0.05]" />
+          <div className="h-6 w-48 animate-pulse rounded-lg bg-slate-100/80" />
+          <div className="h-28 animate-pulse rounded-xl bg-slate-50" />
+          <div className="h-28 animate-pulse rounded-xl bg-slate-50" />
+          <div className="h-24 animate-pulse rounded-xl bg-slate-50" />
         </div>
       ) : items.length === 0 ? (
         <div
@@ -970,10 +970,10 @@ export function CartPageClient({
             className="mx-auto h-10 w-10 text-[var(--accent-primary)]/75"
             aria-hidden="true"
           />
-          <h2 className="mt-3 text-lg font-bold text-white">
+          <h2 className="mt-3 text-lg font-bold text-slate-900">
             Giỏ hàng đang trống
           </h2>
-          <p className="mx-auto mt-1 max-w-md text-xs text-zinc-400">
+          <p className="mx-auto mt-1 max-w-md text-xs text-slate-500">
             Hãy thêm các sản phẩm tự động hoặc thủ công từ cửa hàng để gộp thanh toán 1 lần và áp dụng mã giảm giá chung.
           </p>
           <Link
@@ -988,7 +988,7 @@ export function CartPageClient({
         <div key="cart-populated" className="grid gap-6 lg:grid-cols-12">
           <div className="space-y-4 lg:col-span-7">
             <div className="flex flex-wrap items-center justify-between gap-2">
-              <p className="text-xs font-medium text-zinc-400 tabular-nums">
+              <p className="text-xs font-medium text-slate-500 tabular-nums">
                 Sản phẩm đã chọn ({items.length})
               </p>
               <button
@@ -1003,14 +1003,14 @@ export function CartPageClient({
                   setCouponMsg(null);
                   setIdempotencyKey(safeRandomUUID());
                 }}
-                className="inline-flex min-h-9 shrink-0 whitespace-nowrap items-center gap-1.5 rounded-xl border border-rose-500/30 bg-rose-500/10 px-3 text-xs font-semibold text-rose-200 hover:bg-rose-500/20 disabled:opacity-50"
+                className="inline-flex min-h-9 shrink-0 whitespace-nowrap items-center gap-1.5 rounded-xl border border-rose-200 bg-rose-500/10 px-3 text-xs font-semibold text-rose-700 hover:bg-rose-500/20 disabled:opacity-50"
               >
                 <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
                 <span>Xóa toàn bộ giỏ</span>
               </button>
             </div>
             {smartCouponUpsell && (
-              <div className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-[var(--accent-primary)]/35 bg-[var(--accent-primary)]/10 px-4 py-3 text-xs text-zinc-100">
+              <div className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-[var(--accent-primary)]/35 bg-[var(--accent-primary)]/10 px-4 py-3 text-xs text-slate-900">
                 <span className="inline-flex items-center gap-2">
                   <Sparkles
                     className="h-4 w-4 shrink-0 text-[var(--accent-text)]"
@@ -1018,7 +1018,7 @@ export function CartPageClient({
                   />
                   <span>
                     Mua thêm{" "}
-                    <strong className="font-mono text-white tabular-nums">
+                    <strong className="font-mono text-slate-900 tabular-nums">
                       {(
                         smartCouponUpsell.min_order_amount - subtotalAmount
                       ).toLocaleString("vi-VN")}{" "}
@@ -1122,17 +1122,17 @@ export function CartPageClient({
                       <div className="flex flex-wrap items-center gap-1.5">
                         <Link
                           href={`/store/${item.slug}`}
-                          className="text-sm font-bold text-white hover:text-[var(--accent-primary)]"
+                          className="text-sm font-bold text-slate-900 hover:text-[var(--accent-primary)]"
                         >
                           {item.name}
                         </Link>
                         {isItemUnavailable && (
-                          <span className="inline-flex items-center gap-1 rounded bg-rose-500/20 px-1.5 py-0.5 text-[10px] font-bold text-rose-200">
+                          <span className="inline-flex items-center gap-1 rounded bg-rose-500/20 px-1.5 py-0.5 text-[10px] font-bold text-rose-700">
                             Ngừng bán / Hết hàng
                           </span>
                         )}
                         {resolved.isFlashSaleActive && (
-                          <span className="inline-flex items-center gap-0.5 rounded bg-orange-500/20 px-1.5 py-0.5 text-[10px] font-bold text-orange-200">
+                          <span className="inline-flex items-center gap-0.5 rounded bg-orange-500/20 px-1.5 py-0.5 text-[10px] font-bold text-orange-700">
                             <Flame className="h-3 w-3" aria-hidden="true" />
                             Flash Sale
                           </span>
@@ -1143,15 +1143,15 @@ export function CartPageClient({
                           </span>
                         )}
                         {item.productMode === "service" && (
-                          <span className="inline-flex items-center gap-1 rounded bg-cyan-500/15 px-1.5 py-0.5 text-[10px] font-semibold text-cyan-200">
+                          <span className="inline-flex items-center gap-1 rounded bg-cyan-500/15 px-1.5 py-0.5 text-[10px] font-semibold text-sky-700">
                             <Wrench className="h-3 w-3" aria-hidden="true" />
                             {item.slaHours || item.slaLabel
-                              ? "Dịch vụ SLA"
+                              ? "Xử lý thủ công"
                               : "Dịch vụ theo yêu cầu"}
                           </span>
                         )}
                         {isPreorderLine && (
-                          <span className="inline-flex items-center gap-1 rounded bg-amber-500/15 px-1.5 py-0.5 text-[10px] font-semibold text-amber-200">
+                          <span className="inline-flex items-center gap-1 rounded bg-amber-500/15 px-1.5 py-0.5 text-[10px] font-semibold text-amber-800">
                             <Clock className="h-3 w-3" aria-hidden="true" />
                             Đặt trước
                           </span>
@@ -1159,26 +1159,26 @@ export function CartPageClient({
                       </div>
 
                       {isItemUnavailable && item.unavailableReason && (
-                        <p className="text-[11px] font-medium text-rose-300">
+                        <p className="text-[11px] font-medium text-rose-700">
                           {item.unavailableReason} Vui lòng bấm Xóa để tiếp tục thanh toán.
                         </p>
                       )}
 
-                      <p className="font-mono text-xs text-zinc-400 tabular-nums">
+                      <p className="font-mono text-xs text-slate-500 tabular-nums">
                         Đơn giá hiện tại:{" "}
-                        <span className="font-semibold text-zinc-200">
+                        <span className="font-semibold text-slate-800">
                           {resolved.unitPrice.toLocaleString("vi-VN")} ₫
                         </span>
                         {((item.productMode === "paid_auto" &&
                           !isFixedAutoLine &&
                           !item.allowPreorder) ||
                           item.hasFiniteStock) && (
-                          <span className="ml-2 text-[11px] text-zinc-400">
+                          <span className="ml-2 text-[11px] text-slate-500">
                             (Còn {item.availableKeys})
                           </span>
                         )}
                         {isFixedAutoLine && !item.hasFiniteStock && (
-                          <span className="ml-2 text-[11px] text-emerald-300">
+                          <span className="ml-2 text-[11px] text-emerald-700">
                             (Giao tự động tức thì)
                           </span>
                         )}
@@ -1189,7 +1189,7 @@ export function CartPageClient({
                           type="button"
                           disabled={isPending}
                           onClick={() => handleQtyStep(nextLineTier.min_qty)}
-                          className="mt-1 inline-flex items-center gap-1 rounded-md border border-emerald-500/30 bg-emerald-500/10 px-2 py-0.5 text-[11px] font-medium text-emerald-200 hover:bg-emerald-500/20"
+                          className="mt-1 inline-flex items-center gap-1 rounded-md border border-emerald-200 bg-emerald-500/10 px-2 py-0.5 text-[11px] font-medium text-emerald-700 hover:bg-emerald-500/20"
                         >
                           <Sparkles className="h-3 w-3 text-emerald-400" aria-hidden="true" />
                           <span>
@@ -1200,18 +1200,18 @@ export function CartPageClient({
                       )}
                     </div>
 
-                    <div className="flex w-full items-center justify-between gap-2 border-t border-white/[0.06] pt-2.5 sm:w-auto sm:shrink-0 sm:justify-end sm:border-t-0 sm:pt-0">
-                      <div className="vault-surface flex items-center gap-1.5 rounded-xl border border-white/10 bg-[var(--bg-primary)] p-1">
+                    <div className="flex w-full items-center justify-between gap-2 border-t border-slate-200 pt-2.5 sm:w-auto sm:shrink-0 sm:justify-end sm:border-t-0 sm:pt-0">
+                      <div className="vault-surface flex items-center gap-1.5 rounded-xl border border-slate-200 bg-[var(--bg-primary)] p-1">
                         <button
                           type="button"
                           disabled={isPending || item.quantity <= 1}
                           onClick={() => handleQtyStep(item.quantity - 1)}
                           aria-label={`Giảm số lượng ${item.name}`}
-                          className="inline-flex h-11 w-11 items-center justify-center rounded-lg text-zinc-300 transition hover:bg-white/10 active:scale-[0.97] disabled:opacity-40 sm:h-9 sm:w-9"
+                          className="inline-flex h-11 w-11 items-center justify-center rounded-lg text-slate-600 transition hover:bg-slate-100/80 active:scale-[0.97] disabled:opacity-40 sm:h-9 sm:w-9"
                         >
                           <Minus className="h-3.5 w-3.5" aria-hidden="true" />
                         </button>
-                        <span className="min-w-6 text-center font-mono text-xs font-bold text-white tabular-nums">
+                        <span className="min-w-6 text-center font-mono text-xs font-bold text-slate-900 tabular-nums">
                           {item.quantity}
                         </span>
                         <button
@@ -1221,14 +1221,14 @@ export function CartPageClient({
                           }
                           onClick={() => handleQtyStep(item.quantity + 1)}
                           aria-label={`Tăng số lượng ${item.name}`}
-                          className="inline-flex h-11 w-11 items-center justify-center rounded-lg text-zinc-300 transition hover:bg-white/10 active:scale-[0.97] disabled:opacity-40 sm:h-9 sm:w-9"
+                          className="inline-flex h-11 w-11 items-center justify-center rounded-lg text-slate-600 transition hover:bg-slate-100/80 active:scale-[0.97] disabled:opacity-40 sm:h-9 sm:w-9"
                         >
                           <Plus className="h-3.5 w-3.5" aria-hidden="true" />
                         </button>
                       </div>
 
                       <div className="flex items-center gap-2">
-                        <span className="min-w-20 text-right font-mono text-sm font-bold text-white tabular-nums">
+                        <span className="min-w-20 text-right font-mono text-sm font-bold text-slate-900 tabular-nums">
                           {lineSubtotal.toLocaleString("vi-VN")} ₫
                         </span>
 
@@ -1237,7 +1237,7 @@ export function CartPageClient({
                           disabled={isPending}
                           onClick={handleRemove}
                           aria-label={`Xóa ${item.name} khỏi giỏ`}
-                          className="inline-flex h-11 w-11 items-center justify-center rounded-lg border border-white/10 text-zinc-400 transition hover:border-rose-400/50 hover:text-rose-300 active:scale-[0.97] sm:h-9 sm:w-9"
+                          className="inline-flex h-11 w-11 items-center justify-center rounded-lg border border-slate-200 text-slate-500 transition hover:border-rose-200 hover:text-rose-700 active:scale-[0.97] sm:h-9 sm:w-9"
                         >
                           <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
                         </button>
@@ -1247,8 +1247,8 @@ export function CartPageClient({
 
                   {item.productMode === "service" &&
                     item.serviceFields.length > 0 && (
-                      <div className="space-y-2 rounded-xl border border-cyan-500/25 bg-cyan-500/5 p-3">
-                        <p className="text-[11px] font-semibold text-cyan-200">
+                      <div className="space-y-2 rounded-xl border border-sky-200 bg-cyan-500/5 p-3">
+                        <p className="text-[11px] font-semibold text-sky-700">
                           Thông tin thực hiện dịch vụ
                           {item.slaLabel ? ` · ${item.slaLabel}` : ""}
                         </p>
@@ -1287,7 +1287,7 @@ export function CartPageClient({
                               <div key={field.id}>
                                 <label
                                   htmlFor={fieldInputId}
-                                  className="mb-1 block text-[11px] text-zinc-300"
+                                  className="mb-1 block text-[11px] text-slate-600"
                                 >
                                   {field.label}{" "}
                                   {field.required !== false && (
@@ -1342,10 +1342,10 @@ export function CartPageClient({
                                         ? "tenban@gmail.com"
                                         : field.label)
                                     }
-                                    className={`w-full rounded-lg border bg-[var(--bg-primary)] py-2.5 pl-2.5 text-xs text-white placeholder:text-zinc-500 ${
+                                    className={`w-full rounded-lg border bg-[var(--bg-primary)] py-2.5 pl-2.5 text-xs text-slate-900 placeholder:text-slate-500 ${
                                       isFieldInvalid
                                         ? "border-rose-500/70 focus:border-rose-400 focus:outline-none focus:ring-1 focus:ring-rose-500/30"
-                                        : "border-white/10"
+                                        : "border-slate-200"
                                     } ${isSensitive ? "pr-11" : "pr-2.5"}`}
                                   />
                                   {isSensitive && (
@@ -1363,7 +1363,7 @@ export function CartPageClient({
                                           [revealKey]: !prev[revealKey],
                                         }))
                                       }
-                                      className="absolute right-0.5 inline-flex h-10 w-10 items-center justify-center rounded-md text-zinc-400 transition-colors hover:bg-white/10 hover:text-white sm:h-7 sm:w-7"
+                                      className="absolute right-0.5 inline-flex h-10 w-10 items-center justify-center rounded-md text-slate-500 transition-colors hover:bg-slate-100/80 hover:text-slate-900 sm:h-7 sm:w-7"
                                     >
                                       {isRevealed ? (
                                         <EyeOff
@@ -1381,7 +1381,7 @@ export function CartPageClient({
                                 </div>
                                 {isFieldInvalid && validationErr && (
                                   <div id={fieldErrorId} className="mt-1 space-y-1">
-                                    <p role="alert" className="text-[11px] text-rose-300">
+                                    <p role="alert" className="text-[11px] text-rose-700">
                                       {validationErr}
                                     </p>
                                     {suggestedValue && (
@@ -1396,7 +1396,7 @@ export function CartPageClient({
                                             },
                                           });
                                         }}
-                                        className="inline-flex min-h-8 items-center rounded-md border border-emerald-500/40 bg-emerald-500/15 px-2.5 py-1 text-[11px] font-semibold text-emerald-200 hover:bg-emerald-500/25"
+                                        className="inline-flex min-h-8 items-center rounded-md border border-emerald-200 bg-emerald-500/15 px-2.5 py-1 text-[11px] font-semibold text-emerald-700 hover:bg-emerald-500/25"
                                       >
                                         Sửa nhanh thành {suggestedValue}
                                       </button>
@@ -1404,7 +1404,7 @@ export function CartPageClient({
                                   </div>
                                 )}
                                 {!isFieldInvalid && validationWarn && (
-                                  <p className="mt-1 text-[11px] text-amber-300">
+                                  <p className="mt-1 text-[11px] text-amber-800">
                                     {validationWarn}
                                   </p>
                                 )}
@@ -1434,7 +1434,7 @@ export function CartPageClient({
                           })
                         }
                         placeholder="Ghi chú riêng cho món này (không bắt buộc)..."
-                        className="vault-surface w-full rounded-lg border border-white/10 bg-[var(--bg-primary)] px-3 py-1.5 text-xs text-white placeholder:text-zinc-500"
+                        className="vault-surface w-full rounded-lg border border-slate-200 bg-[var(--bg-primary)] px-3 py-1.5 text-xs text-slate-900 placeholder:text-slate-500"
                       />
                     </div>
                   )}
@@ -1446,15 +1446,15 @@ export function CartPageClient({
 
           <div className="space-y-4 lg:col-span-5 lg:sticky lg:top-24 lg:self-start">
             <div className="vault-card commercial-card-glow space-y-4 rounded-2xl border border-[var(--border-subtle,rgba(255,255,255,0.1))] bg-[var(--bg-secondary)] p-5">
-              <h2 className="text-base font-bold text-white">
+              <h2 className="text-base font-bold text-slate-900">
                 Tổng kết thanh toán
               </h2>
 
-              <div className="vault-surface space-y-2.5 rounded-xl border border-white/10 bg-[var(--bg-primary)] p-3.5">
+              <div className="vault-surface space-y-2.5 rounded-xl border border-slate-200 bg-[var(--bg-primary)] p-3.5">
                 <div className="flex items-center justify-between">
                   <label
                     htmlFor={couponInputId}
-                    className="inline-flex items-center gap-1.5 text-xs font-medium text-zinc-200"
+                    className="inline-flex items-center gap-1.5 text-xs font-medium text-slate-800"
                   >
                     <TicketPercent
                       className="h-3.5 w-3.5 text-[var(--accent-primary)]"
@@ -1473,7 +1473,7 @@ export function CartPageClient({
                         setCouponMsg(null);
                         setIdempotencyKey(safeRandomUUID());
                       }}
-                      className="text-[11px] font-medium text-rose-300 hover:underline"
+                      className="text-[11px] font-medium text-rose-700 hover:underline"
                     >
                       Gỡ mã
                     </button>
@@ -1525,17 +1525,17 @@ export function CartPageClient({
                       }
                     }}
                     placeholder="Nhập mã giảm giá..."
-                    className={`min-w-0 flex-1 rounded-xl border bg-[var(--bg-secondary)] px-3 py-2 font-mono text-xs uppercase text-white placeholder:normal-case placeholder:text-zinc-500 ${
+                    className={`min-w-0 flex-1 rounded-xl border bg-[var(--bg-secondary)] px-3 py-2 font-mono text-xs uppercase text-slate-900 placeholder:normal-case placeholder:text-slate-500 ${
                       couponMsg?.type === "error"
                         ? "border-rose-500/60"
-                        : "border-white/10"
+                        : "border-slate-200"
                     }`}
                   />
                   <button
                     type="button"
                     disabled={couponLoading || !couponInput.trim()}
                     onClick={() => void applyCoupon(couponInput)}
-                    className="inline-flex min-h-11 shrink-0 whitespace-nowrap items-center justify-center rounded-xl border border-white/15 bg-[var(--bg-secondary)] px-3.5 text-xs font-semibold text-zinc-200 transition hover:border-[var(--accent-primary)]/50 hover:text-white active:scale-[0.97] disabled:opacity-50 sm:min-h-9"
+                    className="inline-flex min-h-11 shrink-0 whitespace-nowrap items-center justify-center rounded-xl border border-slate-200 bg-[var(--bg-secondary)] px-3.5 text-xs font-semibold text-slate-800 transition hover:border-[var(--accent-primary)]/50 hover:text-slate-900 active:scale-[0.97] disabled:opacity-50 sm:min-h-9"
                   >
                     {couponLoading ? (
                       <Loader2
@@ -1567,28 +1567,28 @@ export function CartPageClient({
                 </AutoHeight>
               </div>
 
-              <div className="vault-surface space-y-2 rounded-xl border border-white/10 bg-[var(--bg-primary)] p-3.5 text-xs">
-                <div className="flex justify-between text-zinc-400">
+              <div className="vault-surface space-y-2 rounded-xl border border-slate-200 bg-[var(--bg-primary)] p-3.5 text-xs">
+                <div className="flex justify-between text-slate-500">
                   <span>
                     Tạm tính ({items.filter((i) => i.isAvailable !== false).length} dòng khả dụng)
                   </span>
-                  <span className="font-mono text-zinc-200 tabular-nums">
+                  <span className="font-mono text-slate-800 tabular-nums">
                     {subtotalAmount.toLocaleString("vi-VN")} ₫
                   </span>
                 </div>
                 {discountAmount > 0 && (
-                  <div className="flex justify-between text-emerald-300">
+                  <div className="flex justify-between text-emerald-700">
                     <span>Giảm giá ({appliedCoupon?.code})</span>
                     <span className="font-mono font-semibold tabular-nums">
                       -{discountAmount.toLocaleString("vi-VN")} ₫
                     </span>
                   </div>
                 )}
-                <div className="flex justify-between border-t border-white/10 pt-2">
-                  <span className="font-semibold text-zinc-200">
+                <div className="flex justify-between border-t border-slate-200 pt-2">
+                  <span className="font-semibold text-slate-800">
                     Tổng thanh toán
                   </span>
-                  <span className="inline-flex items-baseline font-mono text-lg font-bold text-white tabular-nums">
+                  <span className="inline-flex items-baseline font-mono text-lg font-bold text-slate-900 tabular-nums">
                     {shouldReduceMotion ? (
                       totalAmount.toLocaleString("vi-VN")
                     ) : (
@@ -1602,7 +1602,7 @@ export function CartPageClient({
                   </span>
                 </div>
                 {liveAuth && (
-                  <div className="flex justify-between text-zinc-400">
+                  <div className="flex justify-between text-slate-500">
                     <span className="inline-flex items-center gap-1">
                       <Wallet
                         className="h-3.5 w-3.5 text-[var(--accent-primary)]"
@@ -1626,7 +1626,7 @@ export function CartPageClient({
               {walletCreditedNotice && (
                 <div
                   role="status"
-                  className="flex items-start gap-2 rounded-xl border border-emerald-500/35 bg-emerald-500/10 p-3 text-xs text-emerald-200"
+                  className="flex items-start gap-2 rounded-xl border border-emerald-200 bg-emerald-500/10 p-3 text-xs text-emerald-700"
                 >
                   <CheckCircle2
                     className="mt-0.5 h-4 w-4 shrink-0 text-emerald-400"
@@ -1645,14 +1645,14 @@ export function CartPageClient({
                 ) : (
                   insufficientBalance && (
                     <div className="space-y-3">
-                      <div className="rounded-xl border border-amber-500/30 bg-amber-500/10 p-3.5 text-xs">
-                        <p className="font-semibold text-amber-200">
+                      <div className="rounded-xl border border-amber-200 bg-amber-500/10 p-3.5 text-xs">
+                        <p className="font-semibold text-amber-800">
                           Số dư ví chưa đủ — còn thiếu{" "}
                           <span className="font-mono tabular-nums">
                             {shortfallAbs.toLocaleString("vi-VN")} ₫
                           </span>
                         </p>
-                        <p className="mt-0.5 text-[11px] leading-relaxed text-amber-100/85">
+                        <p className="mt-0.5 text-[11px] leading-relaxed text-amber-800/85">
                           Quét mã VietQR nạp bù ngay bên dưới để hệ thống tự chốt giỏ hàng &amp; hiển thị Key tại chỗ.
                         </p>
                       </div>
@@ -1724,7 +1724,7 @@ export function CartPageClient({
 
                     <Link
                       href={`/deposit?amount=${roundedDepositAmount}`}
-                      className="vault-surface inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-xl border border-white/12 bg-[var(--bg-primary)] px-4 py-2 text-xs font-semibold text-zinc-200 transition hover:border-[var(--accent-primary)]/50 hover:text-white tabular-nums"
+                      className="vault-surface inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-xl border border-slate-200 bg-[var(--bg-primary)] px-4 py-2 text-xs font-semibold text-slate-800 transition hover:border-[var(--accent-primary)]/50 hover:text-slate-900 tabular-nums"
                     >
                       <Wallet
                         className="h-4 w-4 text-[var(--accent-text)]"
@@ -1746,7 +1746,7 @@ export function CartPageClient({
                       ? "border-rose-500/70 bg-rose-500/10 text-rose-100"
                       : serviceConfirmChecked
                         ? "border-emerald-500/40 bg-emerald-500/10 text-emerald-100"
-                        : "border-white/15 bg-[var(--bg-primary)] text-zinc-200"
+                        : "border-slate-200 bg-[var(--bg-primary)] text-slate-800"
                   }`}
                 >
                   <input
@@ -1757,11 +1757,11 @@ export function CartPageClient({
                       setServiceConfirmChecked(e.target.checked);
                       if (e.target.checked) setErrorMsg(null);
                     }}
-                    className="mt-0.5 h-4 w-4 shrink-0 rounded border-white/25 accent-[var(--accent-primary)]"
+                    className="mt-0.5 h-4 w-4 shrink-0 rounded border-slate-200 accent-[var(--accent-primary)]"
                   />
                   <span>
                     Tôi đã kiểm tra kỹ{" "}
-                    <strong className="text-white">Email / thông tin dịch vụ</strong>{" "}
+                    <strong className="text-slate-900">Email / thông tin dịch vụ</strong>{" "}
                     đã nhập ở giỏ hàng và xác nhận chính xác để nhận hàng.
                   </span>
                 </label>
@@ -1770,7 +1770,7 @@ export function CartPageClient({
               {errorMsg && (
                 <div
                   role="alert"
-                  className="flex items-start gap-2 rounded-xl border border-rose-500/30 bg-rose-500/10 p-3 text-xs text-rose-200"
+                  className="flex items-start gap-2 rounded-xl border border-rose-200 bg-rose-500/10 p-3 text-xs text-rose-700"
                 >
                   <AlertCircle
                     className="mt-0.5 h-4 w-4 shrink-0 text-rose-400"

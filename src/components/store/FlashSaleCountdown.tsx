@@ -113,7 +113,7 @@ export function FlashSaleCountdown({
 
   if (compact) {
     return (
-      <span className="inline-flex items-center gap-1 rounded-md border border-orange-400/40 bg-orange-500/15 px-2 py-0.5 font-mono text-[10px] font-bold text-orange-200 tabular-nums">
+      <span className="inline-flex items-center gap-1 rounded-md border border-orange-400/40 bg-orange-500/15 px-2 py-0.5 font-mono text-[10px] font-bold text-orange-700 tabular-nums">
         <Flame className="h-3 w-3 text-orange-400" aria-hidden="true" />
         <span>-{savePercent}%</span>
       </span>
@@ -122,11 +122,11 @@ export function FlashSaleCountdown({
 
   return (
     <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-orange-500/40 bg-gradient-to-r from-orange-500/15 via-rose-500/10 to-transparent px-3.5 py-2.5 text-xs">
-      <div className="flex items-center gap-2 font-semibold text-orange-200">
+      <div className="flex items-center gap-2 font-semibold text-orange-700">
         <Flame className="h-4 w-4 shrink-0 text-orange-400" aria-hidden="true" />
         <span>FLASH SALE · Giảm ngay {savePercent}%</span>
       </div>
-      <span className="rounded-lg border border-orange-400/35 bg-[var(--bg-primary)]/85 px-2.5 py-1 font-mono text-[11px] font-bold text-orange-200 tabular-nums">
+      <span className="rounded-lg border border-orange-400/35 bg-[var(--bg-primary)]/85 px-2.5 py-1 font-mono text-[11px] font-bold text-orange-700 tabular-nums">
         {endMs !== null ? `Còn ${remainingLabel}` : remainingLabel}
       </span>
     </div>
@@ -206,7 +206,7 @@ export function ProductDetailPriceHeader({
 
       <div className="flex flex-wrap items-baseline justify-between gap-3">
         <div>
-          <p className="text-xs text-zinc-400">
+          <p className="text-xs text-slate-500">
             {isFlashSaleActive ? "Giá Flash Sale" : "Giá bán"}
           </p>
           <div className="mt-1 flex items-baseline gap-2.5">
@@ -214,7 +214,7 @@ export function ProductDetailPriceHeader({
               {displayPrice.toLocaleString("vi-VN")} ₫
             </span>
             {strikePrice !== null && strikePrice > displayPrice && (
-              <span className="font-mono text-sm text-zinc-400 line-through tabular-nums">
+              <span className="font-mono text-sm text-slate-500 line-through tabular-nums">
                 {strikePrice.toLocaleString("vi-VN")} ₫
               </span>
             )}
@@ -222,8 +222,8 @@ export function ProductDetailPriceHeader({
         </div>
 
         <div className="text-right">
-          <p className="text-xs text-zinc-400">Đã giao</p>
-          <p className="mt-1 font-mono text-sm font-semibold text-zinc-200 tabular-nums">
+          <p className="text-xs text-slate-500">Đã giao</p>
+          <p className="mt-1 font-mono text-sm font-semibold text-slate-800 tabular-nums">
             {soldCount} lượt
           </p>
         </div>

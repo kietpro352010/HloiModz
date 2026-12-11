@@ -5,7 +5,7 @@ import { ForgotPasswordForm } from "../_components/ForgotPasswordForm";
 export const metadata: Metadata = {
   title: "Quên mật khẩu",
   description:
-    "Tự động đặt lại mật khẩu tài khoản HLoi Mods bằng Mã PIN khôi phục 6 chữ số hoặc liên hệ kênh hỗ trợ chính thức.",
+    "Tự động đặt lại mật khẩu tài khoản KetStore bằng Mã PIN khôi phục 6 chữ số hoặc liên hệ kênh hỗ trợ chính thức.",
 };
 
 export default async function ForgotPasswordPage() {

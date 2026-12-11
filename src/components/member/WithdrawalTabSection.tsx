@@ -64,12 +64,12 @@ export interface WithdrawalTabSectionProps {
 function getWithdrawalBadgeClass(status: WithdrawalStatus): string {
   switch (status) {
     case "pending":
-      return "border-amber-500/35 bg-amber-500/15 text-amber-200";
+      return "border-amber-200 bg-amber-500/15 text-amber-800";
     case "completed":
-      return "border-emerald-500/35 bg-emerald-500/15 text-emerald-300";
+      return "border-emerald-200 bg-emerald-500/15 text-emerald-700";
     case "rejected":
     case "cancelled":
-      return "border-rose-500/35 bg-rose-500/15 text-rose-200";
+      return "border-rose-200 bg-rose-500/15 text-rose-700";
   }
 }
 
@@ -246,31 +246,31 @@ export function WithdrawalTabSection({
 
   return (
     <div className="grid gap-6 lg:grid-cols-12">
-      <section className="space-y-4 rounded-2xl border border-white/10 bg-[var(--bg-secondary)] p-5 sm:p-6 lg:col-span-6">
-        <div className="flex items-start justify-between gap-4 border-b border-white/10 pb-4">
+      <section className="space-y-4 rounded-2xl border border-slate-200 bg-[var(--bg-secondary)] p-5 sm:p-6 lg:col-span-6">
+        <div className="flex items-start justify-between gap-4 border-b border-slate-200 pb-4">
           <div>
-            <p className="text-xs font-medium uppercase tracking-wider text-slate-400">
+            <p className="text-xs font-medium uppercase tracking-wider text-slate-500">
               Số dư tiền nạp có thể rút
             </p>
             <p className="mt-1 font-mono text-2xl font-bold text-[var(--accent-text,var(--accent-primary))] tabular-nums">
               {withdrawableCash.toLocaleString("vi-VN")} ₫
             </p>
             {bonusBalance > 0 && (
-              <p className="mt-1 text-[11px] text-slate-400 tabular-nums">
+              <p className="mt-1 text-[11px] text-slate-500 tabular-nums">
                 Tổng ví: {balance.toLocaleString("vi-VN")} ₫ (riêng{" "}
-                <span className="text-emerald-300">
+                <span className="text-emerald-700">
                   {bonusBalance.toLocaleString("vi-VN")} ₫ thưởng
                 </span>{" "}
                 chỉ dùng để mua sản phẩm)
               </p>
             )}
           </div>
-          <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border border-cyan-500/35 bg-cyan-500/10 text-cyan-300">
+          <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border border-sky-200 bg-cyan-500/10 text-sky-700">
             <ArrowDownToLine className="h-5 w-5" aria-hidden="true" />
           </span>
         </div>
 
-        <div className="flex items-start gap-2 rounded-xl border border-emerald-500/25 bg-emerald-500/5 p-3 text-xs text-emerald-200">
+        <div className="flex items-start gap-2 rounded-xl border border-emerald-200 bg-emerald-500/5 p-3 text-xs text-emerald-700">
           <ShieldCheck className="mt-0.5 h-4 w-4 shrink-0 text-emerald-400" aria-hidden="true" />
           <span>
             Khi gửi yêu cầu, số tiền chẵn 10k sẽ được <strong>tạm giữ ngay</strong> để đối soát. Nếu bạn tự hủy hoặc Admin từ chối, 100% số tiền hoàn lại vào Ví ngay lập tức.
@@ -281,7 +281,7 @@ export function WithdrawalTabSection({
           <div>
             <label
               htmlFor="withdraw-amount-input"
-              className="mb-1 block font-medium text-slate-200"
+              className="mb-1 block font-medium text-slate-800"
             >
               Số tiền muốn rút (bội số chẵn 10.000 ₫)
             </label>
@@ -298,14 +298,14 @@ export function WithdrawalTabSection({
               onChange={(e) =>
                 setAmountInput(sanitizeWithdrawalAmountDigits(e.target.value))
               }
-              className="w-full rounded-xl border border-white/10 bg-[var(--bg-primary)] px-3.5 py-2.5 font-mono text-sm font-semibold text-white tabular-nums"
+              className="w-full rounded-xl border border-slate-200 bg-[var(--bg-primary)] px-3.5 py-2.5 font-mono text-sm font-semibold text-slate-900 tabular-nums"
             />
           </div>
 
           <div>
             <label
               htmlFor="withdraw-bank-select"
-              className="mb-1 block font-medium text-slate-200"
+              className="mb-1 block font-medium text-slate-800"
             >
               Ngân hàng nhận tiền
             </label>
@@ -314,7 +314,7 @@ export function WithdrawalTabSection({
               value={bankName}
               disabled={isPending}
               onChange={(e) => setBankName(e.target.value)}
-              className="w-full rounded-xl border border-white/10 bg-[var(--bg-primary)] px-3 py-2.5 text-xs text-white"
+              className="w-full rounded-xl border border-slate-200 bg-[var(--bg-primary)] px-3 py-2.5 text-xs text-slate-900"
             >
               {VIETQR_SUPPORTED_BANKS.map((b) => (
                 <option key={b.code} value={b.label}>
@@ -328,7 +328,7 @@ export function WithdrawalTabSection({
             <div>
               <label
                 htmlFor="withdraw-account-number"
-                className="mb-1 block font-medium text-slate-200"
+                className="mb-1 block font-medium text-slate-800"
               >
                 Số tài khoản
               </label>
@@ -342,13 +342,13 @@ export function WithdrawalTabSection({
                 value={accountNumber}
                 onChange={(e) => setAccountNumber(e.target.value)}
                 placeholder="VD: 1012345678"
-                className="w-full rounded-xl border border-white/10 bg-[var(--bg-primary)] px-3 py-2.5 font-mono text-xs text-white placeholder:text-slate-500"
+                className="w-full rounded-xl border border-slate-200 bg-[var(--bg-primary)] px-3 py-2.5 font-mono text-xs text-slate-900 placeholder:text-slate-500"
               />
             </div>
             <div>
               <label
                 htmlFor="withdraw-account-holder"
-                className="mb-1 block font-medium text-slate-200"
+                className="mb-1 block font-medium text-slate-800"
               >
                 Chủ tài khoản (IN HOA)
               </label>
@@ -362,7 +362,7 @@ export function WithdrawalTabSection({
                 value={accountHolder}
                 onChange={(e) => setAccountHolder(e.target.value.toUpperCase())}
                 placeholder="NGUYEN VAN A"
-                className="w-full rounded-xl border border-white/10 bg-[var(--bg-primary)] px-3 py-2.5 text-xs uppercase text-white placeholder:normal-case placeholder:text-slate-500"
+                className="w-full rounded-xl border border-slate-200 bg-[var(--bg-primary)] px-3 py-2.5 text-xs uppercase text-slate-900 placeholder:normal-case placeholder:text-slate-500"
               />
             </div>
           </div>
@@ -370,7 +370,7 @@ export function WithdrawalTabSection({
           <div>
             <label
               htmlFor="withdraw-user-note"
-              className="mb-1 block font-medium text-slate-200"
+              className="mb-1 block font-medium text-slate-800"
             >
               Ghi chú (không bắt buộc)
             </label>
@@ -382,7 +382,7 @@ export function WithdrawalTabSection({
               value={userNote}
               onChange={(e) => setUserNote(e.target.value)}
               placeholder="Ghi chú thêm cho Admin nếu có..."
-              className="w-full rounded-xl border border-white/10 bg-[var(--bg-primary)] px-3 py-2.5 text-xs text-white placeholder:text-slate-500"
+              className="w-full rounded-xl border border-slate-200 bg-[var(--bg-primary)] px-3 py-2.5 text-xs text-slate-900 placeholder:text-slate-500"
             />
           </div>
 
@@ -390,7 +390,7 @@ export function WithdrawalTabSection({
             <div>
               <label
                 htmlFor="withdraw-pin-input"
-                className="mb-1 block font-medium text-slate-200"
+                className="mb-1 block font-medium text-slate-800"
               >
                 Mã PIN bảo mật 6 số (Xác nhận rút tiền){" "}
                 <span className="text-rose-400">*</span>
@@ -409,11 +409,11 @@ export function WithdrawalTabSection({
                   setWithdrawalPin(e.target.value.replace(/\D/g, "").slice(0, 6))
                 }
                 placeholder="Nhập 6 chữ số PIN của tài khoản"
-                className="w-full rounded-xl border border-white/15 bg-[var(--bg-primary)] px-3 py-2.5 font-mono text-sm tracking-widest text-white placeholder:font-sans placeholder:tracking-normal placeholder:text-slate-500"
+                className="w-full rounded-xl border border-slate-200 bg-[var(--bg-primary)] px-3 py-2.5 font-mono text-sm tracking-widest text-slate-900 placeholder:font-sans placeholder:tracking-normal placeholder:text-slate-500"
               />
             </div>
           ) : (
-            <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-white/10 bg-[var(--bg-primary)]/70 px-3 py-2 text-xs text-zinc-400">
+            <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-slate-200 bg-[var(--bg-primary)]/70 px-3 py-2 text-xs text-slate-500">
               <span>
                 Mẹo bảo mật: Cài đặt Mã PIN 6 số để yêu cầu xác nhận khi rút tiền.
               </span>
@@ -429,7 +429,7 @@ export function WithdrawalTabSection({
           {errorMsg && (
             <div
               role="alert"
-              className="flex items-start gap-2 rounded-xl border border-rose-500/30 bg-rose-500/10 p-3 text-rose-200"
+              className="flex items-start gap-2 rounded-xl border border-rose-200 bg-rose-500/10 p-3 text-rose-700"
             >
               <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-rose-400" aria-hidden="true" />
               <span>{errorMsg}</span>
@@ -439,7 +439,7 @@ export function WithdrawalTabSection({
           {successMsg && (
             <div
               role="status"
-              className="flex items-start gap-2 rounded-xl border border-emerald-500/30 bg-emerald-500/10 p-3 text-emerald-200"
+              className="flex items-start gap-2 rounded-xl border border-emerald-200 bg-emerald-500/10 p-3 text-emerald-700"
             >
               <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-emerald-400" aria-hidden="true" />
               <span>{successMsg}</span>
@@ -466,13 +466,13 @@ export function WithdrawalTabSection({
         </form>
       </section>
 
-      <section className="space-y-4 rounded-2xl border border-white/10 bg-[var(--bg-secondary)] p-5 sm:p-6 lg:col-span-6">
-        <h2 className="text-base font-bold text-white">
+      <section className="space-y-4 rounded-2xl border border-slate-200 bg-[var(--bg-secondary)] p-5 sm:p-6 lg:col-span-6">
+        <h2 className="text-base font-bold text-slate-900">
           Lịch sử yêu cầu rút tiền ({withdrawals.length})
         </h2>
 
         {withdrawals.length === 0 ? (
-          <p className="py-8 text-center text-xs text-slate-400">
+          <p className="py-8 text-center text-xs text-slate-500">
             Bạn chưa gửi yêu cầu rút tiền nào.
           </p>
         ) : (
@@ -480,7 +480,7 @@ export function WithdrawalTabSection({
             {withdrawals.map((req) => (
               <li
                 key={req.id}
-                className="space-y-2 rounded-xl border border-white/10 bg-[var(--bg-primary)] p-3.5 text-xs"
+                className="space-y-2 rounded-xl border border-slate-200 bg-[var(--bg-primary)] p-3.5 text-xs"
               >
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <span className="font-mono font-bold text-[var(--accent-text,var(--accent-primary))]">
@@ -494,20 +494,20 @@ export function WithdrawalTabSection({
                 </div>
 
                 <div className="flex flex-wrap items-center justify-between gap-2">
-                  <span className="text-slate-300">
+                  <span className="text-slate-600">
                     {req.bank_name} ·{" "}
-                    <span className="font-mono text-white">
+                    <span className="font-mono text-slate-900">
                       {req.account_number}
                     </span>{" "}
                     ({req.account_holder})
                   </span>
-                  <span className="font-mono text-sm font-bold text-white tabular-nums">
+                  <span className="font-mono text-sm font-bold text-slate-900 tabular-nums">
                     {req.amount.toLocaleString("vi-VN")} ₫
                   </span>
                 </div>
 
                 {req.admin_note && (
-                  <p className="rounded-lg border border-white/10 bg-[var(--bg-secondary)] px-2.5 py-1.5 text-[11px] text-slate-300">
+                  <p className="rounded-lg border border-slate-200 bg-[var(--bg-secondary)] px-2.5 py-1.5 text-[11px] text-slate-600">
                     Phản hồi: {req.admin_note}
                   </p>
                 )}
@@ -518,7 +518,7 @@ export function WithdrawalTabSection({
                       type="button"
                       disabled={isPending && cancellingId === req.id}
                       onClick={() => handleCancel(req.id)}
-                      className="inline-flex min-h-10 items-center gap-1.5 rounded-xl border border-rose-500/35 bg-rose-500/10 px-3.5 py-2 text-xs font-semibold text-rose-200 hover:bg-rose-500/20 disabled:opacity-50"
+                      className="inline-flex min-h-10 items-center gap-1.5 rounded-xl border border-rose-200 bg-rose-500/10 px-3.5 py-2 text-xs font-semibold text-rose-700 hover:bg-rose-500/20 disabled:opacity-50"
                     >
                       {isPending && cancellingId === req.id ? (
                         <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden="true" />

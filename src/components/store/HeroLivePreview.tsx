@@ -1,6 +1,16 @@
 "use client";
 
-import { ChevronLeft, ChevronRight, Sparkles } from "lucide-react";
+import {
+  CheckCircle2,
+  ChevronLeft,
+  ChevronRight,
+  PackageCheck,
+  QrCode,
+  ShieldCheck,
+  ShoppingBag,
+  Sparkles,
+  Zap,
+} from "lucide-react";
 import Image from "next/image";
 import {
   useEffect,
@@ -25,45 +35,45 @@ const AUTO_SCROLL_MS = 4500;
 
 const DEFAULT_HERO_CAROUSEL_SLIDES: readonly HeroCarouselSlide[] = [
   {
-    src: DEFAULT_SLIDE_1_SRC,
+    src: "",
     alt: "Bước 1: Chọn sản phẩm tự động hoặc thủ công và nạp ví VietQR",
-    stepBadge: "01 · Chọn sản phẩm",
-    title: "Chọn sản phẩm & Nạp số dư ví",
+    stepBadge: "01 · Chọn gói",
+    title: "Chọn sản phẩm & Gói phù hợp",
     description:
-      "Lọc nhanh sản phẩm tự động hoặc thủ công, nạp ví VietQR minh bạch.",
+      "Danh mục gọn rõ theo sản phẩm tự động 24/7 và xử lý thủ công.",
   },
   {
-    src: "/videos/slot-gojo-poster.png",
-    alt: "Bước 2: Thanh toán bằng số dư ví và xử lý giao hàng nhanh chóng",
-    stepBadge: "02 · Thanh toán & Giao hàng",
-    title: "Thanh toán & Giao hàng nhanh chóng",
+    src: "",
+    alt: "Bước 2: Thanh toán bằng số dư ví hoặc quét mã VietQR",
+    stepBadge: "02 · Thanh toán",
+    title: "Thanh toán Ví hoặc VietQR tức thì",
     description:
-      "Sản phẩm tự động giao tức thì 24/7; sản phẩm thủ công xử lý chuẩn xác.",
+      "Quét mã QR ngân hàng kèm mã đơn tự động, 0₫ phụ phí giao dịch.",
   },
   {
-    src: "/videos/slot-leon-poster.png",
-    alt: "Bước 3: Nhận sản phẩm, xem hướng dẫn và lưu hóa đơn trọn đời",
-    stepBadge: "03 · Nhận sản phẩm",
-    title: "Nhận sản phẩm & Lưu hóa đơn trọn đời",
+    src: "",
+    alt: "Bước 3: Nhận sản phẩm ngay tại hóa đơn và bảo hành minh bạch",
+    stepBadge: "03 · Nhận hàng",
+    title: "Nhận ngay tại hóa đơn & Bảo hành 1-1",
     description:
-      "Mọi đơn hàng và tài nguyên bàn giao lưu an toàn trong tài khoản của bạn.",
+      "Sản phẩm lưu sẵn trong tài khoản để xem lại và hỗ trợ bất cứ lúc nào.",
   },
 ] as const;
 
-function sanitizeSlideImageUrl(
-  candidate: string | null | undefined,
-  fallback: string
+function sanitizeCustomSlideImageUrl(
+  candidate: string | null | undefined
 ): string {
-  if (!candidate) return fallback;
+  if (!candidate) return "";
   const trimmed = candidate.trim();
   if (
     !trimmed ||
+    trimmed === DEFAULT_SLIDE_1_SRC ||
     trimmed.toLowerCase().endsWith(".mp4") ||
     trimmed.toLowerCase().endsWith(".webm")
   ) {
-    return fallback;
+    return "";
   }
-  return isSafePublicMediaUrl(trimmed) ? trimmed : fallback;
+  return isSafePublicMediaUrl(trimmed) ? trimmed : "";
 }
 
 function subscribeReducedMotion(onStoreChange: () => void): () => void {
@@ -108,6 +118,128 @@ export interface HeroWorkflowVideoPanelProps {
   onSwitchInteractive?: () => void;
 }
 
+function CleanOceanSlideGraphic({
+  slideIndex,
+}: {
+  slideIndex: number;
+}) {
+  if (slideIndex === 0) {
+    return (
+      <div className="flex h-full w-full flex-col justify-between bg-gradient-to-br from-[#F4F8FF] via-white to-[#EAF2FF] py-4 px-11 sm:py-5 sm:px-12">
+        <div className="flex items-center justify-between gap-2">
+          <span className="inline-flex items-center gap-1.5 rounded-full border border-blue-200 bg-white px-2.5 py-1 text-[11px] font-semibold text-[#1447E6] shadow-2xs">
+            <ShoppingBag className="h-3.5 w-3.5" aria-hidden="true" />
+            <span>KetStore</span>
+          </span>
+          <span className="inline-flex items-center gap-1 rounded-full border border-emerald-200 bg-emerald-50 px-2.5 py-0.5 text-[10px] font-semibold text-emerald-700">
+            <Zap className="h-3 w-3" aria-hidden="true" />
+            <span>Tự động 24/7</span>
+          </span>
+        </div>
+
+        <div className="grid grid-cols-2 gap-2.5">
+          <div className="rounded-xl border-2 border-[#1447E6] bg-blue-50/60 p-3 shadow-xs">
+            <div className="flex items-center justify-between">
+              <span className="text-[11px] font-bold text-slate-900">Gói Tự Động</span>
+              <span className="flex h-4 w-4 items-center justify-center rounded-full bg-[#1447E6] text-[9px] font-bold text-white">
+                ✓
+              </span>
+            </div>
+            <p className="mt-1 font-mono text-sm font-bold text-[#1447E6]">49.000 ₫</p>
+            <p className="mt-0.5 text-[10px] text-slate-500">Giao tức thì &lt; 1 giây</p>
+          </div>
+
+          <div className="rounded-xl border border-slate-200 bg-white p-3">
+            <span className="text-[11px] font-semibold text-slate-800">Gói Thủ Công</span>
+            <p className="mt-1 font-mono text-sm font-bold text-slate-900">99.000 ₫</p>
+            <p className="mt-0.5 text-[10px] text-slate-500">Hỗ trợ trực tiếp 1-1</p>
+          </div>
+        </div>
+
+        <div className="flex items-center justify-between rounded-xl border border-slate-200 bg-white px-3 py-2 text-[11px]">
+          <span className="font-medium text-slate-600">Kiểm tra tồn kho &amp; giá rõ ràng</span>
+          <span className="rounded-lg bg-[#1447E6] px-2.5 py-1 font-semibold text-white">
+            Mua ngay
+          </span>
+        </div>
+      </div>
+    );
+  }
+
+  if (slideIndex === 1) {
+    return (
+      <div className="flex h-full w-full flex-col justify-between bg-gradient-to-br from-[#F0F7FF] via-white to-[#E6F4FE] py-4 px-11 sm:py-5 sm:px-12">
+        <div className="flex items-center justify-between gap-2">
+          <span className="inline-flex items-center gap-1.5 rounded-full border border-sky-200 bg-white px-2.5 py-1 text-[11px] font-semibold text-sky-700 shadow-2xs">
+            <QrCode className="h-3.5 w-3.5" aria-hidden="true" />
+            <span>Thanh toán VietQR</span>
+          </span>
+          <span className="rounded-full border border-blue-200 bg-blue-50 px-2.5 py-0.5 font-mono text-[10px] font-semibold text-[#1447E6]">
+            0₫ phụ phí
+          </span>
+        </div>
+
+        <div className="flex items-center gap-3.5 rounded-xl border border-slate-200 bg-white p-3.5 shadow-xs">
+          <div className="flex h-16 w-16 shrink-0 items-center justify-center rounded-xl border border-blue-200 bg-blue-50 text-[#1447E6]">
+            <QrCode className="h-9 w-9" aria-hidden="true" />
+          </div>
+          <div className="min-w-0 flex-1 space-y-1">
+            <p className="text-xs font-bold text-slate-900">Quét mã ngân hàng tự động</p>
+            <p className="text-[11px] text-slate-500">
+              Hệ thống tự điền số tiền và mã đối soát đơn hàng.
+            </p>
+            <div className="inline-flex items-center gap-1 rounded-md bg-emerald-50 px-2 py-0.5 text-[10px] font-semibold text-emerald-700">
+              <CheckCircle2 className="h-3 w-3" aria-hidden="true" />
+              <span>Cộng số dư nhanh chóng</span>
+            </div>
+          </div>
+        </div>
+
+        <div className="grid grid-cols-2 gap-2 text-[11px]">
+          <div className="rounded-lg border border-slate-200 bg-white px-3 py-1.5 font-medium text-slate-700">
+            Ví thành viên
+          </div>
+          <div className="rounded-lg border border-blue-200 bg-blue-50 px-3 py-1.5 font-semibold text-[#1447E6]">
+            Chuyển khoản QR 24/7
+          </div>
+        </div>
+      </div>
+    );
+  }
+
+  return (
+    <div className="flex h-full w-full flex-col justify-between bg-gradient-to-br from-[#F2FBF7] via-white to-[#EEF5FF] py-4 px-11 sm:py-5 sm:px-12">
+      <div className="flex items-center justify-between gap-2">
+        <span className="inline-flex items-center gap-1.5 rounded-full border border-emerald-200 bg-white px-2.5 py-1 text-[11px] font-semibold text-emerald-700 shadow-2xs">
+          <PackageCheck className="h-3.5 w-3.5" aria-hidden="true" />
+          <span>Đã bàn giao hóa đơn</span>
+        </span>
+        <span className="font-mono text-[10px] font-semibold text-slate-500">
+          HOÀN TẤT
+        </span>
+      </div>
+
+      <div className="space-y-2 rounded-xl border border-emerald-200/80 bg-white p-3.5 shadow-xs">
+        <div className="flex items-center justify-between text-xs">
+          <span className="font-bold text-slate-900">Đơn hàng đã sẵn sàng</span>
+          <span className="inline-flex items-center gap-1 rounded-full bg-emerald-50 px-2 py-0.5 text-[10px] font-semibold text-emerald-700">
+            <CheckCircle2 className="h-3 w-3" aria-hidden="true" />
+            <span>Thành công</span>
+          </span>
+        </div>
+        <div className="rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 font-mono text-[11px] text-slate-700">
+          Lưu an toàn trong mục Đơn hàng &amp; Hóa đơn
+        </div>
+      </div>
+
+      <div className="flex items-center gap-2 rounded-xl border border-blue-200 bg-blue-50/70 px-3 py-2 text-[11px] font-semibold text-[#1447E6]">
+        <ShieldCheck className="h-4 w-4 shrink-0" aria-hidden="true" />
+        <span>Bảo hành 1-đổi-1 hoặc hoàn ví 100% nếu có lỗi</span>
+      </div>
+    </div>
+  );
+}
+
 function HeroUnifiedCarousel({
   posterUrl,
   caption,
@@ -120,13 +252,13 @@ function HeroUnifiedCarousel({
   const resolvedSlides = useMemo<HeroCarouselSlide[]>(() => {
     const source =
       slides && slides.length === 3 ? slides : DEFAULT_HERO_CAROUSEL_SLIDES;
-    const customSlide1 = sanitizeSlideImageUrl(posterUrl, source[0]!.src);
+    const customSlide1 = sanitizeCustomSlideImageUrl(posterUrl);
     return source.map((slide, idx) => ({
       ...slide,
       src:
-        idx === 0 && customSlide1 !== DEFAULT_SLIDE_1_SRC
+        idx === 0 && customSlide1
           ? customSlide1
-          : sanitizeSlideImageUrl(slide.src, DEFAULT_HERO_CAROUSEL_SLIDES[idx]!.src),
+          : sanitizeCustomSlideImageUrl(slide.src),
     }));
   }, [posterUrl, slides]);
 
@@ -213,32 +345,32 @@ function HeroUnifiedCarousel({
           goToSlide(safeIndex + 1);
         }
       }}
-      className="vault-card relative overflow-hidden rounded-2xl border border-white/[0.1] bg-[var(--bg-secondary)] shadow-2xl shadow-black/60 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent-primary)]"
+      className="vault-card relative overflow-hidden rounded-2xl border border-slate-200/90 bg-white shadow-[0_12px_32px_-12px_rgba(20,71,230,0.14)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent-primary)]"
     >
       {/* Compact Header */}
-      <div className="flex items-center justify-between gap-2 border-b border-white/[0.08] bg-[var(--bg-primary)]/90 px-3.5 py-2.5 sm:px-4 sm:py-3">
+      <div className="flex items-center justify-between gap-2 border-b border-slate-200/80 bg-slate-50/80 px-4 py-2.5">
         <div className="flex min-w-0 flex-1 items-center gap-2">
           <span
             aria-hidden="true"
-            className="h-2 w-2 shrink-0 rounded-full bg-emerald-400 shadow-[0_0_8px_rgba(52,211,153,0.75)]"
+            className="h-2 w-2 shrink-0 rounded-full bg-emerald-500"
           />
           <Sparkles
-            className="h-3.5 w-3.5 shrink-0 text-[var(--accent-text)]"
+            className="h-3.5 w-3.5 shrink-0 text-[var(--accent-primary)]"
             aria-hidden="true"
           />
-          <p className="truncate text-xs font-semibold tracking-tight text-zinc-100">
-            {caption?.trim() || "Trải nghiệm mua & nhận sản phẩm"}
+          <p className="truncate text-xs font-semibold tracking-tight text-slate-900">
+            {caption?.trim() || "Quy trình mua & nhận hàng"}
           </p>
         </div>
 
-        <span className="shrink-0 rounded-md border border-white/10 bg-white/[0.04] px-2 py-0.5 font-mono text-[11px] font-semibold text-zinc-300 tabular-nums">
+        <span className="shrink-0 rounded-full border border-slate-200 bg-white px-2.5 py-0.5 font-mono text-[11px] font-semibold text-slate-600 tabular-nums">
           0{safeIndex + 1} / 0{resolvedSlides.length}
         </span>
       </div>
 
-      {/* 3-Image Auto-Scrolling Track with Swipe + Prev/Next */}
+      {/* 3-Slide Auto-Scrolling Track with Swipe + Prev/Next */}
       <div
-        className="relative aspect-[16/10] w-full overflow-hidden bg-[var(--bg-primary)] touch-pan-y select-none"
+        className="relative aspect-[16/10] w-full overflow-hidden bg-white touch-pan-y select-none"
         onPointerDown={(e) => {
           pointerStartXRef.current = e.clientX;
         }}
@@ -267,16 +399,20 @@ function HeroUnifiedCarousel({
               aria-hidden={idx !== safeIndex}
               className="relative h-full w-full shrink-0"
             >
-              <Image
-                src={slide.src}
-                alt={slide.alt}
-                fill
-                preload={idx === 0}
-                fetchPriority={idx === 0 ? "high" : "auto"}
-                unoptimized={!canOptimizeNextImageSrc(slide.src)}
-                sizes="(max-width: 1024px) 100vw, 42vw"
-                className="object-cover"
-              />
+              {slide.src ? (
+                <Image
+                  src={slide.src}
+                  alt={slide.alt}
+                  fill
+                  preload={idx === 0}
+                  fetchPriority={idx === 0 ? "high" : "auto"}
+                  unoptimized={!canOptimizeNextImageSrc(slide.src)}
+                  sizes="(max-width: 1024px) 100vw, 42vw"
+                  className="object-cover"
+                />
+              ) : (
+                <CleanOceanSlideGraphic slideIndex={idx} />
+              )}
             </div>
           ))}
         </div>
@@ -287,7 +423,7 @@ function HeroUnifiedCarousel({
           onClick={() => goToSlide(safeIndex - 1)}
           aria-label="Ảnh trước"
           data-testid="hero-carousel-prev"
-          className="absolute top-1/2 left-2.5 z-10 inline-flex h-10 w-10 -translate-y-1/2 items-center justify-center rounded-full border border-white/15 bg-[var(--bg-primary)]/80 text-zinc-100 backdrop-blur-md transition hover:border-[var(--accent-primary)]/60 hover:bg-[var(--bg-primary)] hover:text-white active:scale-95 sm:h-9 sm:w-9"
+          className="absolute top-1/2 left-2 z-10 inline-flex h-8 w-8 -translate-y-1/2 items-center justify-center rounded-full border border-slate-200 bg-white/95 text-slate-700 shadow-xs transition hover:border-[var(--accent-primary)] hover:text-[var(--accent-primary)] active:scale-95"
         >
           <ChevronLeft className="h-4 w-4" aria-hidden="true" />
         </button>
@@ -297,22 +433,22 @@ function HeroUnifiedCarousel({
           onClick={() => goToSlide(safeIndex + 1)}
           aria-label="Ảnh tiếp theo"
           data-testid="hero-carousel-next"
-          className="absolute top-1/2 right-2.5 z-10 inline-flex h-10 w-10 -translate-y-1/2 items-center justify-center rounded-full border border-white/15 bg-[var(--bg-primary)]/80 text-zinc-100 backdrop-blur-md transition hover:border-[var(--accent-primary)]/60 hover:bg-[var(--bg-primary)] hover:text-white active:scale-95 sm:h-9 sm:w-9"
+          className="absolute top-1/2 right-2 z-10 inline-flex h-8 w-8 -translate-y-1/2 items-center justify-center rounded-full border border-slate-200 bg-white/95 text-slate-700 shadow-xs transition hover:border-[var(--accent-primary)] hover:text-[var(--accent-primary)] active:scale-95"
         >
           <ChevronRight className="h-4 w-4" aria-hidden="true" />
         </button>
       </div>
 
       {/* Caption & 3 Slide Indicator Controls */}
-      <div className="flex flex-col gap-3 border-t border-white/[0.08] bg-[var(--bg-primary)]/90 px-4 py-3 sm:flex-row sm:items-center sm:justify-between">
+      <div className="flex flex-col gap-3 border-t border-slate-200/80 bg-white px-4 py-3 sm:flex-row sm:items-center sm:justify-between">
         <div className="min-w-0 flex-1 space-y-0.5">
-          <span className="inline-flex items-center rounded border border-[var(--accent-primary)]/35 bg-[var(--accent-primary)]/15 px-1.5 py-0.5 font-mono text-[10px] font-semibold text-[var(--accent-text)]">
+          <span className="inline-flex items-center rounded-full border border-blue-200 bg-blue-50 px-2 py-0.5 font-mono text-[10px] font-semibold text-[var(--accent-primary)]">
             {activeSlide.stepBadge}
           </span>
-          <p className="truncate text-xs font-semibold text-zinc-100">
+          <p className="truncate text-xs font-bold text-slate-900">
             {activeSlide.title}
           </p>
-          <p className="truncate text-[11px] text-zinc-400">
+          <p className="truncate text-[11px] text-slate-500">
             {activeSlide.description}
           </p>
         </div>
@@ -332,14 +468,14 @@ function HeroUnifiedCarousel({
                 aria-label={`Xem ảnh ${idx + 1}: ${slide.title}`}
                 aria-current={isActive ? "true" : undefined}
                 data-testid={`hero-carousel-dot-${idx + 1}`}
-                className={`inline-flex h-7 items-center justify-center rounded-full px-1 transition focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent-primary)]`}
+                className="inline-flex h-7 items-center justify-center rounded-full px-1 transition focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent-primary)]"
               >
                 <span
                   aria-hidden="true"
                   className={`block h-2 rounded-full transition-all duration-300 ${
                     isActive
                       ? "w-7 bg-[var(--accent-primary)]"
-                      : "w-2 bg-zinc-600 hover:bg-zinc-400"
+                      : "w-2 bg-slate-300 hover:bg-slate-400"
                   }`}
                 />
               </button>

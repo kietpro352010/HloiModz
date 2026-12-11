@@ -1,28 +1,28 @@
 @import "tailwindcss";
 
 :root {
-  --bg-primary: #09090B;
-  --bg-secondary: #121217;
-  --surface-elevated: #1A1A22;
-  --surface-inset: #0B0B0F;
-  --border-subtle: rgba(255, 255, 255, 0.08);
-  --border-specular: rgba(139, 92, 246, 0.36);
-  --accent-primary: #8B5CF6;
-  --accent-solid: #7C3AED;
-  --accent-text: #A78BFA;
-  --accent-secondary: #6366F1;
-  --text-primary: #FAFAFA;
-  color-scheme: dark;
+  --bg-primary: #EAEFF5;
+  --bg-secondary: #FFFFFF;
+  --surface-elevated: #FFFFFF;
+  --surface-inset: #F4F7FA;
+  --border-subtle: rgba(15, 23, 42, 0.1);
+  --border-specular: rgba(20, 71, 230, 0.34);
+  --accent-primary: #1447E6;
+  --accent-solid: #1447E6;
+  --accent-text: #1447E6;
+  --accent-secondary: #0284C7;
+  --text-primary: #09090B;
+  color-scheme: light;
 }
 
-@supports (color: color-mix(in oklch, #8B5CF6 80%, black)) {
+@supports (color: color-mix(in oklch, #1447E6 80%, black)) {
   html {
-    --accent-solid: color-mix(in oklch, var(--accent-primary) 86%, black);
-    --accent-text: color-mix(in oklch, var(--accent-primary) 78%, white);
-    --surface-elevated: color-mix(in oklch, var(--bg-secondary) 92%, white);
-    --surface-inset: color-mix(in oklch, var(--bg-primary) 84%, var(--bg-secondary));
-    --border-subtle: rgba(255, 255, 255, 0.08);
-    --border-specular: color-mix(in oklch, var(--accent-primary) 42%, rgba(255, 255, 255, 0.18));
+    --accent-solid: color-mix(in oklch, var(--accent-primary) 92%, black);
+    --accent-text: var(--accent-primary);
+    --surface-elevated: color-mix(in oklch, var(--bg-secondary) 96%, white);
+    --surface-inset: color-mix(in oklch, var(--bg-primary) 55%, white);
+    --border-subtle: rgba(15, 23, 42, 0.1);
+    --border-specular: color-mix(in oklch, var(--accent-primary) 36%, rgba(15, 23, 42, 0.14));
   }
 }
 
@@ -48,7 +48,15 @@ body {
   color: var(--text-primary);
   overflow-x: clip;
   scrollbar-width: thin;
-  scrollbar-color: color-mix(in srgb, var(--accent-primary) 35%, transparent) transparent;
+  scrollbar-color: rgba(20, 71, 230, 0.28) transparent;
+}
+
+body {
+  background-image:
+    linear-gradient(to right, rgba(148, 163, 184, 0.22) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(148, 163, 184, 0.22) 1px, transparent 1px);
+  background-size: 72px 72px;
+  background-attachment: fixed;
 }
 
 ::-webkit-scrollbar {
@@ -133,19 +141,19 @@ blockquote,
   inset: 0;
   pointer-events: none;
   background-image:
-    linear-gradient(to right, rgba(255, 255, 255, 0.026) 1px, transparent 1px),
-    linear-gradient(to bottom, rgba(255, 255, 255, 0.026) 1px, transparent 1px);
-  background-size: 32px 32px;
-  -webkit-mask-image: radial-gradient(ellipse 85% 75% at 50% 32%, #000 38%, transparent 100%);
-  mask-image: radial-gradient(ellipse 85% 75% at 50% 32%, #000 38%, transparent 100%);
+    linear-gradient(to right, rgba(20, 71, 230, 0.05) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(20, 71, 230, 0.05) 1px, transparent 1px);
+  background-size: 48px 48px;
+  -webkit-mask-image: radial-gradient(ellipse 90% 80% at 50% 28%, #000 35%, transparent 100%);
+  mask-image: radial-gradient(ellipse 90% 80% at 50% 28%, #000 35%, transparent 100%);
 }
 
-/* Precision Obsidian Digital Vault specular elevation & cursor spotlight */
+/* Crisp Ocean-White elevated card surfaces */
 .vault-card,
 .commercial-card-glow {
   box-shadow:
-    inset 0 1px 0 0 rgba(255, 255, 255, 0.08),
-    0 12px 28px -16px rgba(0, 0, 0, 0.72);
+    0 1px 2px 0 rgba(9, 9, 11, 0.05),
+    0 6px 20px -6px rgba(15, 23, 42, 0.06);
   transition:
     border-color 180ms ease,
     box-shadow 200ms ease,
@@ -157,8 +165,8 @@ blockquote,
 .commercial-card-glow:hover {
   border-color: var(--border-specular);
   box-shadow:
-    inset 0 1px 0 0 rgba(255, 255, 255, 0.13),
-    0 18px 36px -16px rgba(0, 0, 0, 0.84);
+    0 2px 6px 0 rgba(9, 9, 11, 0.06),
+    0 12px 28px -8px rgba(20, 71, 230, 0.14);
 }
 
 details.vault-card[open] {
@@ -166,14 +174,14 @@ details.vault-card[open] {
 }
 
 .vault-surface {
-  box-shadow: inset 0 1px 0 0 rgba(255, 255, 255, 0.045);
+  box-shadow: inset 0 1px 0 0 rgba(255, 255, 255, 0.7);
 }
 
 @media (hover: hover) and (pointer: fine) {
   [data-spotlight="true"]:hover {
     background-image: radial-gradient(
       380px circle at var(--spot-x, 50%) var(--spot-y, 0%),
-      color-mix(in srgb, var(--accent-primary) 11%, transparent),
+      color-mix(in srgb, var(--accent-primary) 5%, transparent),
       transparent 70%
     );
   }
@@ -238,7 +246,7 @@ dialog:modal::backdrop {
 
 dialog[open]::backdrop,
 dialog:modal[open]::backdrop {
-  background-color: rgba(3, 4, 8, 0.74);
+  background-color: rgba(15, 23, 42, 0.45);
 }
 
 @starting-style {

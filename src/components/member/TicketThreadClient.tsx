@@ -158,7 +158,7 @@ export function TicketThreadClient({
       <div className="flex flex-wrap items-center justify-between gap-3">
         <Link
           href="/tickets"
-          className="inline-flex min-h-10 items-center gap-2 rounded-xl border border-white/10 bg-[var(--bg-secondary)] px-3.5 py-2 text-xs font-medium text-slate-200 transition hover:border-white/25 hover:text-white"
+          className="inline-flex min-h-10 items-center gap-2 rounded-xl border border-slate-200 bg-[var(--bg-secondary)] px-3.5 py-2 text-xs font-medium text-slate-800 transition hover:border-slate-200 hover:text-slate-900"
         >
           <ArrowLeft className="h-4 w-4" aria-hidden="true" />
           <span>Danh sách Ticket</span>
@@ -173,7 +173,7 @@ export function TicketThreadClient({
                 router.refresh();
               })
             }
-            className="inline-flex min-h-10 items-center gap-1.5 rounded-xl border border-white/10 bg-[var(--bg-secondary)] px-3 py-2 text-xs font-medium text-slate-200 transition hover:border-white/25 hover:text-white disabled:opacity-50"
+            className="inline-flex min-h-10 items-center gap-1.5 rounded-xl border border-slate-200 bg-[var(--bg-secondary)] px-3 py-2 text-xs font-medium text-slate-800 transition hover:border-slate-200 hover:text-slate-900 disabled:opacity-50"
           >
             <RefreshCw
               className={`h-3.5 w-3.5 ${isRefreshing ? "animate-spin" : ""}`}
@@ -185,7 +185,7 @@ export function TicketThreadClient({
           {orderCode && (
             <Link
               href={`/orders/${encodeURIComponent(orderCode)}`}
-              className="inline-flex min-h-10 items-center gap-1.5 rounded-xl border border-white/10 bg-[var(--bg-secondary)] px-3.5 py-2 font-mono text-xs text-cyan-300 transition hover:border-cyan-400/50"
+              className="inline-flex min-h-10 items-center gap-1.5 rounded-xl border border-slate-200 bg-[var(--bg-secondary)] px-3.5 py-2 font-mono text-xs text-sky-700 transition hover:border-sky-200"
             >
               <span>Đơn {orderCode}</span>
             </Link>
@@ -197,7 +197,7 @@ export function TicketThreadClient({
                 type="button"
                 disabled={isPending}
                 onClick={() => handleStatusToggle("open")}
-                className="inline-flex min-h-10 items-center gap-1.5 rounded-xl border border-amber-500/35 bg-amber-500/15 px-3.5 py-2 text-xs font-semibold text-amber-200 transition hover:bg-amber-500/25 disabled:opacity-50"
+                className="inline-flex min-h-10 items-center gap-1.5 rounded-xl border border-amber-200 bg-amber-500/15 px-3.5 py-2 text-xs font-semibold text-amber-800 transition hover:bg-amber-500/25 disabled:opacity-50"
               >
                 <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />
                 <span>Mở lại Ticket</span>
@@ -207,7 +207,7 @@ export function TicketThreadClient({
                 type="button"
                 disabled={isPending}
                 onClick={() => handleStatusToggle("resolved")}
-                className="inline-flex min-h-10 items-center gap-1.5 rounded-xl border border-emerald-500/35 bg-emerald-500/15 px-3.5 py-2 text-xs font-semibold text-emerald-200 transition hover:bg-emerald-500/25 disabled:opacity-50"
+                className="inline-flex min-h-10 items-center gap-1.5 rounded-xl border border-emerald-200 bg-emerald-500/15 px-3.5 py-2 text-xs font-semibold text-emerald-700 transition hover:bg-emerald-500/25 disabled:opacity-50"
               >
                 <CheckCircle2 className="h-3.5 w-3.5" aria-hidden="true" />
                 <span>Đánh dấu đã giải quyết</span>
@@ -219,16 +219,16 @@ export function TicketThreadClient({
       {statusFeedback && (
         <div
           role="status"
-          className="flex items-center gap-2 rounded-xl border border-emerald-500/30 bg-emerald-500/10 p-3 text-xs text-emerald-200"
+          className="flex items-center gap-2 rounded-xl border border-emerald-200 bg-emerald-500/10 p-3 text-xs text-emerald-700"
         >
           <CheckCircle2 className="h-4 w-4 shrink-0 text-emerald-400" aria-hidden="true" />
           <span>{statusFeedback}</span>
         </div>
       )}
 
-      <section className="space-y-3 rounded-2xl border border-white/10 bg-[var(--bg-secondary)] p-5">
+      <section className="space-y-3 rounded-2xl border border-slate-200 bg-[var(--bg-secondary)] p-5">
         <div className="flex flex-wrap items-center gap-2">
-          <span className="font-mono text-xs font-bold text-cyan-300">
+          <span className="font-mono text-xs font-bold text-sky-700">
             {ticket.ticket_code}
           </span>
           <TicketStatusBadge status={ticket.status} />
@@ -238,21 +238,21 @@ export function TicketThreadClient({
         <h1 className="text-lg font-bold text-[var(--text-primary)]">
           {ticket.subject}
         </h1>
-        <p className="text-xs text-slate-400">
+        <p className="text-xs text-slate-500">
           Tạo lúc {formatTicketDateTime(ticket.created_at)} · Cập nhật cuối{" "}
           {formatTicketDateTime(ticket.last_message_at)}
         </p>
       </section>
 
-      <section className="space-y-3 rounded-2xl border border-white/10 bg-[var(--bg-secondary)] p-5">
-        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-white/10 pb-2">
-          <h2 className="text-xs font-semibold uppercase tracking-wider text-slate-300">
+      <section className="space-y-3 rounded-2xl border border-slate-200 bg-[var(--bg-secondary)] p-5">
+        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-200 pb-2">
+          <h2 className="text-xs font-semibold uppercase tracking-wider text-slate-600">
             Lịch sử trao đổi ({messages.length} tin gần nhất)
           </h2>
           {hasOlderMessages && (
             <Link
               href={`/tickets/${encodeURIComponent(ticket.id)}?all=1`}
-              className="text-[11px] font-semibold text-cyan-300 hover:underline"
+              className="text-[11px] font-semibold text-sky-700 hover:underline"
             >
               Xem toàn bộ tin nhắn cũ hơn →
             </Link>
@@ -269,15 +269,15 @@ export function TicketThreadClient({
                 className={`rounded-2xl border p-4 text-xs ${
                   isStaffMsg
                     ? "border-cyan-500/30 bg-cyan-500/10"
-                    : "border-white/10 bg-[var(--bg-primary)]"
+                    : "border-slate-200 bg-[var(--bg-primary)]"
                 }`}
               >
                 <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
                   <span className="inline-flex items-center gap-1.5 font-semibold">
                     {isStaffMsg ? (
                       <>
-                        <ShieldCheck className="h-3.5 w-3.5 text-cyan-300" aria-hidden="true" />
-                        <span className="text-cyan-200">
+                        <ShieldCheck className="h-3.5 w-3.5 text-sky-700" aria-hidden="true" />
+                        <span className="text-sky-700">
                           {msg.sender_role === "admin"
                             ? "Quản trị viên (Admin)"
                             : "Nhân viên hỗ trợ (Staff)"}
@@ -286,16 +286,16 @@ export function TicketThreadClient({
                     ) : (
                       <>
                         <User className="h-3.5 w-3.5 text-[var(--accent-text,var(--accent-primary))]" aria-hidden="true" />
-                        <span className="text-slate-200">Bạn</span>
+                        <span className="text-slate-800">Bạn</span>
                       </>
                     )}
                   </span>
-                  <span className="text-[11px] text-slate-400">
+                  <span className="text-[11px] text-slate-500">
                     {formatTicketDateTime(msg.created_at)}
                   </span>
                 </div>
 
-                <p className="whitespace-pre-wrap leading-relaxed text-slate-200">
+                <p className="whitespace-pre-wrap leading-relaxed text-slate-800">
                   {msg.body}
                 </p>
 
@@ -309,11 +309,11 @@ export function TicketThreadClient({
       </section>
 
       {isClosed ? (
-        <div className="flex items-center gap-2.5 rounded-2xl border border-slate-500/30 bg-slate-500/10 p-4 text-xs text-slate-300">
-          <Lock className="h-4 w-4 shrink-0 text-slate-400" aria-hidden="true" />
+        <div className="flex items-center gap-2.5 rounded-2xl border border-slate-500/30 bg-slate-500/10 p-4 text-xs text-slate-600">
+          <Lock className="h-4 w-4 shrink-0 text-slate-500" aria-hidden="true" />
           <span>
             Ticket này đã được Admin đóng vĩnh viễn. Nếu phát sinh vấn đề mới, vui lòng{" "}
-            <Link href="/tickets" className="font-semibold text-white underline">
+            <Link href="/tickets" className="font-semibold text-slate-900 underline">
               tạo ticket mới
             </Link>
             .
@@ -322,11 +322,11 @@ export function TicketThreadClient({
       ) : (
         <form
           onSubmit={handleReply}
-          className="space-y-3 rounded-2xl border border-white/10 bg-[var(--bg-secondary)] p-5"
+          className="space-y-3 rounded-2xl border border-slate-200 bg-[var(--bg-secondary)] p-5"
         >
           <label
             htmlFor="member-ticket-reply"
-            className="block text-xs font-semibold text-slate-200"
+            className="block text-xs font-semibold text-slate-800"
           >
             Nhắn tin trực tiếp (hỗ trợ chữ, số mã đơn &amp; hình ảnh)
           </label>
@@ -340,7 +340,7 @@ export function TicketThreadClient({
             onChange={(e) => setReplyText(e.target.value)}
             onPaste={(e) => void handlePasteImage(e)}
             placeholder="Nhập tin nhắn chữ, số (mã đơn, số tiền) hoặc Ctrl+V dán ảnh trực tiếp..."
-            className="w-full rounded-xl border border-white/10 bg-[var(--bg-primary)] px-3.5 py-2.5 text-xs text-[var(--text-primary)] placeholder:text-slate-500"
+            className="w-full rounded-xl border border-slate-200 bg-[var(--bg-primary)] px-3.5 py-2.5 text-xs text-[var(--text-primary)] placeholder:text-slate-500"
           />
           <TicketImageAttachmentControl
             url={attachmentUrl}
@@ -359,7 +359,7 @@ export function TicketThreadClient({
           {errorMsg && (
             <div
               role="alert"
-              className="flex items-start gap-2 rounded-xl border border-rose-500/35 bg-rose-500/10 p-3 text-xs text-rose-200"
+              className="flex items-start gap-2 rounded-xl border border-rose-200 bg-rose-500/10 p-3 text-xs text-rose-700"
             >
               <AlertCircle
                 className="mt-0.5 h-4 w-4 shrink-0 text-rose-400"

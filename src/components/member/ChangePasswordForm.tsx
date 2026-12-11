@@ -165,13 +165,13 @@ export function ChangePasswordForm() {
       <div className="space-y-1.5">
         <label
           htmlFor="account-current-password"
-          className="block text-sm font-medium text-slate-200"
+          className="block text-sm font-medium text-slate-800"
         >
           Mật khẩu hiện tại
         </label>
         <div className="relative">
           <Lock
-            className="pointer-events-none absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 text-slate-400"
+            className="pointer-events-none absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 text-slate-500"
             aria-hidden="true"
           />
           <input
@@ -189,10 +189,10 @@ export function ChangePasswordForm() {
                 : undefined
             }
             placeholder="Nhập mật khẩu đang sử dụng"
-            className={`w-full rounded-xl border bg-[var(--bg-primary)] py-2.5 pr-11 pl-10 text-sm text-[var(--text-primary)] placeholder:text-zinc-500 focus:outline-none focus:ring-1 ${
+            className={`w-full rounded-xl border bg-[var(--bg-primary)] py-2.5 pr-11 pl-10 text-sm text-[var(--text-primary)] placeholder:text-slate-500 focus:outline-none focus:ring-1 ${
               errors.currentPassword
                 ? "border-red-500/70 focus:border-red-400 focus:ring-red-500/30"
-                : "border-white/10 focus:border-[var(--accent-primary)] focus:ring-[var(--accent-primary)]"
+                : "border-slate-200 focus:border-[var(--accent-primary)] focus:ring-[var(--accent-primary)]"
             }`}
             {...register("currentPassword")}
           />
@@ -203,7 +203,7 @@ export function ChangePasswordForm() {
               showCurrent ? "Ẩn mật khẩu hiện tại" : "Hiện mật khẩu hiện tại"
             }
             aria-pressed={showCurrent}
-            className="absolute top-1/2 right-1 flex h-10 w-10 -translate-y-1/2 items-center justify-center rounded-lg text-zinc-400 transition hover:bg-white/5 hover:text-zinc-200 sm:right-1.5 sm:h-9 sm:w-9"
+            className="absolute top-1/2 right-1 flex h-10 w-10 -translate-y-1/2 items-center justify-center rounded-lg text-slate-500 transition hover:bg-slate-100/80 hover:text-slate-800 sm:right-1.5 sm:h-9 sm:w-9"
           >
             {showCurrent ? (
               <EyeOff className="h-4 w-4" aria-hidden="true" />
@@ -227,13 +227,13 @@ export function ChangePasswordForm() {
         <div className="space-y-1.5">
           <label
             htmlFor="account-new-password"
-            className="block text-sm font-medium text-zinc-200"
+            className="block text-sm font-medium text-slate-800"
           >
             Mật khẩu mới
           </label>
           <div className="relative">
             <KeyRound
-              className="pointer-events-none absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 text-zinc-400"
+              className="pointer-events-none absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 text-slate-500"
               aria-hidden="true"
             />
             <input
@@ -249,10 +249,10 @@ export function ChangePasswordForm() {
                 errors.newPassword ? "account-new-password-error" : undefined
               }
               placeholder="Trên 6 ký tự, có ít nhất 1 chữ và 1 số"
-              className={`w-full rounded-xl border bg-[var(--bg-primary)] py-2.5 pr-11 pl-10 text-sm text-[var(--text-primary)] placeholder:text-zinc-500 focus:outline-none focus:ring-1 ${
+              className={`w-full rounded-xl border bg-[var(--bg-primary)] py-2.5 pr-11 pl-10 text-sm text-[var(--text-primary)] placeholder:text-slate-500 focus:outline-none focus:ring-1 ${
                 errors.newPassword
                   ? "border-red-500/70 focus:border-red-400 focus:ring-red-500/30"
-                  : "border-white/10 focus:border-[var(--accent-primary)] focus:ring-[var(--accent-primary)]"
+                  : "border-slate-200 focus:border-[var(--accent-primary)] focus:ring-[var(--accent-primary)]"
               }`}
               {...register("newPassword")}
             />
@@ -261,7 +261,7 @@ export function ChangePasswordForm() {
               onClick={() => setShowNew((prev) => !prev)}
               aria-label={showNew ? "Ẩn mật khẩu mới" : "Hiện mật khẩu mới"}
               aria-pressed={showNew}
-              className="absolute top-1/2 right-1 flex h-10 w-10 -translate-y-1/2 items-center justify-center rounded-lg text-zinc-400 transition hover:bg-white/5 hover:text-zinc-200 sm:right-1.5 sm:h-9 sm:w-9"
+              className="absolute top-1/2 right-1 flex h-10 w-10 -translate-y-1/2 items-center justify-center rounded-lg text-slate-500 transition hover:bg-slate-100/80 hover:text-slate-800 sm:right-1.5 sm:h-9 sm:w-9"
             >
               {showNew ? (
                 <EyeOff className="h-4 w-4" aria-hidden="true" />
@@ -284,13 +284,13 @@ export function ChangePasswordForm() {
         <div className="space-y-1.5">
           <label
             htmlFor="account-confirm-password"
-            className="block text-sm font-medium text-zinc-200"
+            className="block text-sm font-medium text-slate-800"
           >
             Nhập lại mật khẩu mới
           </label>
           <div className="relative">
             <KeyRound
-              className="pointer-events-none absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 text-zinc-400"
+              className="pointer-events-none absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 text-slate-500"
               aria-hidden="true"
             />
             <input
@@ -308,10 +308,10 @@ export function ChangePasswordForm() {
                   : undefined
               }
               placeholder="Nhập lại mật khẩu mới"
-              className={`w-full rounded-xl border bg-[var(--bg-primary)] py-2.5 pr-11 pl-10 text-sm text-[var(--text-primary)] placeholder:text-zinc-500 focus:outline-none focus:ring-1 ${
+              className={`w-full rounded-xl border bg-[var(--bg-primary)] py-2.5 pr-11 pl-10 text-sm text-[var(--text-primary)] placeholder:text-slate-500 focus:outline-none focus:ring-1 ${
                 errors.confirmPassword
                   ? "border-red-500/70 focus:border-red-400 focus:ring-red-500/30"
-                  : "border-white/10 focus:border-[var(--accent-primary)] focus:ring-[var(--accent-primary)]"
+                  : "border-slate-200 focus:border-[var(--accent-primary)] focus:ring-[var(--accent-primary)]"
               }`}
               {...register("confirmPassword")}
             />
@@ -324,7 +324,7 @@ export function ChangePasswordForm() {
                   : "Hiện mật khẩu xác nhận"
               }
               aria-pressed={showConfirm}
-              className="absolute top-1/2 right-1 flex h-10 w-10 -translate-y-1/2 items-center justify-center rounded-lg text-zinc-400 transition hover:bg-white/5 hover:text-zinc-200 sm:right-1.5 sm:h-9 sm:w-9"
+              className="absolute top-1/2 right-1 flex h-10 w-10 -translate-y-1/2 items-center justify-center rounded-lg text-slate-500 transition hover:bg-slate-100/80 hover:text-slate-800 sm:right-1.5 sm:h-9 sm:w-9"
             >
               {showConfirm ? (
                 <EyeOff className="h-4 w-4" aria-hidden="true" />

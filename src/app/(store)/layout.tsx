@@ -70,20 +70,20 @@ async function StoreHeaderDesktopAuth() {
         <>
           <Link
             href="/login"
-            className="inline-flex h-10 w-[85px] shrink-0 whitespace-nowrap items-center justify-center rounded-lg bg-[var(--accent-solid)] px-2.5 text-xs font-semibold text-white transition hover:opacity-90 sm:hidden"
+            className="inline-flex h-10 w-[88px] shrink-0 whitespace-nowrap items-center justify-center rounded-full bg-slate-900 px-3 text-xs font-semibold text-white transition hover:bg-slate-800 sm:hidden"
           >
             Đăng nhập
           </Link>
           <div className="hidden shrink-0 items-center justify-end gap-2 sm:flex">
             <Link
               href="/login"
-              className="inline-flex h-10 shrink-0 whitespace-nowrap items-center rounded-lg border border-white/[0.08] bg-[var(--bg-secondary)] px-3.5 text-xs font-medium text-zinc-200 transition-colors hover:border-white/20 hover:text-white"
+              className="inline-flex h-10 shrink-0 whitespace-nowrap items-center rounded-full bg-slate-900 px-4 text-xs font-semibold text-white transition-colors hover:bg-slate-800"
             >
               Đăng nhập
             </Link>
             <Link
               href="/register"
-              className="inline-flex h-10 shrink-0 whitespace-nowrap items-center rounded-lg bg-[var(--accent-solid)] px-3.5 text-xs font-semibold text-white transition hover:opacity-90"
+              className="inline-flex h-10 shrink-0 whitespace-nowrap items-center rounded-full bg-[var(--accent-solid)] px-4 text-xs font-semibold text-white shadow-sm transition hover:opacity-90"
             >
               Đăng ký
             </Link>
@@ -101,16 +101,16 @@ async function StoreHeaderMobileAuth() {
 
   if (!ctx) {
     return (
-      <div className="mt-3 grid grid-cols-2 gap-2 border-t border-white/[0.08] pt-3">
+      <div className="mt-3 grid grid-cols-2 gap-2 border-t border-slate-200 pt-3">
         <Link
           href="/login"
-          className="flex min-h-11 items-center justify-center rounded-lg border border-white/[0.08] bg-[var(--bg-primary)] px-3 py-2 text-xs font-medium text-zinc-200"
+          className="flex min-h-11 items-center justify-center rounded-full bg-slate-900 px-3 py-2 text-xs font-semibold text-white"
         >
           Đăng nhập
         </Link>
         <Link
           href="/register"
-          className="flex min-h-11 items-center justify-center rounded-lg bg-[var(--accent-solid)] px-3 py-2 text-xs font-semibold text-white transition hover:opacity-90"
+          className="flex min-h-11 items-center justify-center rounded-full bg-[var(--accent-solid)] px-3 py-2 text-xs font-semibold text-white transition hover:opacity-90"
         >
           Đăng ký
         </Link>
@@ -119,10 +119,10 @@ async function StoreHeaderMobileAuth() {
   }
 
   return (
-    <div className="mt-2 space-y-1 border-t border-white/[0.08] pt-2">
+    <div className="mt-2 space-y-1 border-t border-slate-200 pt-2">
       <Link
         href="/account"
-        className="flex min-h-10 items-center justify-between gap-2.5 rounded-lg px-3 py-2 text-sm font-medium text-zinc-200 transition-colors hover:bg-white/[0.05]"
+        className="flex min-h-10 items-center justify-between gap-2.5 rounded-xl px-3 py-2 text-sm font-medium text-slate-800 transition-colors hover:bg-slate-100"
       >
         <span className="inline-flex min-w-0 items-center gap-2.5">
           <User className="h-4 w-4 shrink-0 text-[var(--accent-primary)]" aria-hidden="true" />
@@ -130,14 +130,14 @@ async function StoreHeaderMobileAuth() {
             {ctx.username ? `@${ctx.username}` : "Tài khoản"}
           </span>
         </span>
-        <span className="shrink-0 font-mono text-xs font-semibold text-[var(--accent-text)] tabular-nums">
+        <span className="shrink-0 font-mono text-xs font-semibold text-[var(--accent-primary)] tabular-nums">
           {ctx.profile.balance.toLocaleString("vi-VN")} ₫
         </span>
       </Link>
 
       <Link
         href="/deposit"
-        className="flex min-h-10 items-center gap-2.5 rounded-lg px-3 py-2 text-sm font-medium text-zinc-200 transition-colors hover:bg-white/[0.05]"
+        className="flex min-h-10 items-center gap-2.5 rounded-xl px-3 py-2 text-sm font-medium text-slate-700 transition-colors hover:bg-slate-100"
       >
         <Wallet className="h-4 w-4 shrink-0 text-[var(--accent-primary)]" aria-hidden="true" />
         <span>Ví &amp; Nạp tiền</span>
@@ -145,15 +145,15 @@ async function StoreHeaderMobileAuth() {
 
       <Link
         href="/orders"
-        className="flex min-h-10 items-center gap-2.5 rounded-lg px-3 py-2 text-sm font-medium text-zinc-200 transition-colors hover:bg-white/[0.05]"
+        className="flex min-h-10 items-center gap-2.5 rounded-xl px-3 py-2 text-sm font-medium text-slate-700 transition-colors hover:bg-slate-100"
       >
         <PackageCheck className="h-4 w-4 shrink-0 text-[var(--accent-primary)]" aria-hidden="true" />
-        <span>Đơn hàng &amp; Key đã mua</span>
+        <span>Đơn hàng &amp; Sản phẩm đã mua</span>
       </Link>
 
       <Link
         href="/tickets"
-        className="flex min-h-10 items-center gap-2.5 rounded-lg px-3 py-2 text-sm font-medium text-zinc-200 transition-colors hover:bg-white/[0.05]"
+        className="flex min-h-10 items-center gap-2.5 rounded-xl px-3 py-2 text-sm font-medium text-slate-700 transition-colors hover:bg-slate-100"
       >
         <LifeBuoy className="h-4 w-4 shrink-0 text-[var(--accent-primary)]" aria-hidden="true" />
         <span>Chat hỗ trợ</span>
@@ -162,7 +162,7 @@ async function StoreHeaderMobileAuth() {
       {isStaff && (
         <Link
           href={isSeller ? "/seller" : "/admin"}
-          className="flex min-h-10 items-center gap-2.5 rounded-lg px-3 py-2 text-sm font-semibold text-[var(--accent-text)] transition-colors hover:bg-white/[0.05]"
+          className="flex min-h-10 items-center gap-2.5 rounded-xl px-3 py-2 text-sm font-semibold text-[var(--accent-primary)] transition-colors hover:bg-blue-50"
         >
           <LayoutDashboard className="h-4 w-4 shrink-0 text-[var(--accent-primary)]" aria-hidden="true" />
           <span>{isSeller ? "Kênh Seller" : "Trang quản trị"}</span>
@@ -172,7 +172,7 @@ async function StoreHeaderMobileAuth() {
       <form action={logoutAction}>
         <button
           type="submit"
-          className="flex min-h-10 w-full items-center gap-2.5 rounded-lg px-3 py-2 text-sm font-medium text-rose-300 transition-colors hover:bg-rose-500/10"
+          className="flex min-h-10 w-full items-center gap-2.5 rounded-xl px-3 py-2 text-sm font-medium text-rose-600 transition-colors hover:bg-rose-50"
         >
           <LogOut className="h-4 w-4 shrink-0" aria-hidden="true" />
           <span>Đăng xuất</span>
@@ -264,10 +264,10 @@ function StoreChromeShell({
           <Suspense
             fallback={
               <div className="flex shrink-0 items-center" aria-hidden="true">
-                <div className="h-10 w-[85px] shrink-0 animate-pulse rounded-lg bg-[var(--bg-secondary)] sm:hidden" />
+                <div className="h-10 w-[88px] shrink-0 animate-pulse rounded-full bg-slate-200 sm:hidden" />
                 <div className="hidden shrink-0 items-center justify-end gap-2 sm:flex">
-                  <span className="h-10 w-[90px] animate-pulse rounded-lg border border-white/[0.08] bg-[var(--bg-secondary)]" />
-                  <span className="h-10 w-[82px] animate-pulse rounded-lg bg-[var(--accent-solid)]/35" />
+                  <span className="h-10 w-[92px] animate-pulse rounded-full bg-slate-200" />
+                  <span className="h-10 w-[84px] animate-pulse rounded-full bg-blue-100" />
                 </div>
               </div>
             }

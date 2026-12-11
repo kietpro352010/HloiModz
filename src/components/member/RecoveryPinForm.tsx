@@ -127,7 +127,7 @@ export function RecoveryPinForm({
           )}
         </div>
         {configured && formattedUpdated && (
-          <span className="text-[11px] text-emerald-300/80">
+          <span className="text-[11px] text-emerald-700/80">
             Cập nhật: {formattedUpdated}
           </span>
         )}
@@ -136,7 +136,7 @@ export function RecoveryPinForm({
       {serverError && (
         <div
           role="alert"
-          className="flex items-start gap-2.5 rounded-xl border border-red-500/30 bg-red-500/10 p-3 text-sm text-red-200"
+          className="flex items-start gap-2.5 rounded-xl border border-rose-200 bg-red-500/10 p-3 text-sm text-rose-700"
         >
           <AlertCircle
             className="mt-0.5 h-4 w-4 shrink-0 text-red-400"
@@ -149,7 +149,7 @@ export function RecoveryPinForm({
       {successMessage && (
         <div
           role="status"
-          className="flex items-start gap-2.5 rounded-xl border border-emerald-500/30 bg-emerald-500/10 p-3 text-sm text-emerald-200"
+          className="flex items-start gap-2.5 rounded-xl border border-emerald-200 bg-emerald-500/10 p-3 text-sm text-emerald-700"
         >
           <CheckCircle2
             className="mt-0.5 h-4 w-4 shrink-0 text-emerald-400"
@@ -163,13 +163,13 @@ export function RecoveryPinForm({
         <div className="space-y-1.5">
           <label
             htmlFor="recovery-pin-current-password"
-            className="block text-sm font-medium text-slate-200"
+            className="block text-sm font-medium text-slate-800"
           >
             Mật khẩu hiện tại (xác minh chủ tài khoản)
           </label>
           <div className="relative">
             <Lock
-              className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400"
+              className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-500"
               aria-hidden="true"
             />
             <input
@@ -186,7 +186,7 @@ export function RecoveryPinForm({
                   : undefined
               }
               placeholder="Nhập mật khẩu đang đăng nhập"
-              className="w-full rounded-xl border border-white/10 bg-[var(--bg-primary)] py-2.5 pl-10 pr-3.5 text-sm text-[var(--text-primary)] placeholder:text-zinc-500 focus:border-[var(--accent-primary)] focus:outline-none focus:ring-2 focus:ring-[var(--accent-primary)]/25"
+              className="w-full rounded-xl border border-slate-200 bg-[var(--bg-primary)] py-2.5 pl-10 pr-3.5 text-sm text-[var(--text-primary)] placeholder:text-slate-500 focus:border-[var(--accent-primary)] focus:outline-none focus:ring-2 focus:ring-[var(--accent-primary)]/25"
               {...register("currentPassword")}
             />
           </div>
@@ -205,7 +205,7 @@ export function RecoveryPinForm({
           <div className="space-y-1.5">
             <label
               htmlFor="recovery-pin-new"
-              className="block text-sm font-medium text-zinc-200"
+              className="block text-sm font-medium text-slate-800"
             >
               {configured
                 ? "Mã PIN khôi phục 6 số mới"
@@ -213,7 +213,7 @@ export function RecoveryPinForm({
             </label>
             <div className="relative">
               <KeyRound
-                className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-zinc-400"
+                className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-500"
                 aria-hidden="true"
               />
               <input
@@ -231,7 +231,7 @@ export function RecoveryPinForm({
                   errors.recoveryPin ? "recovery-pin-new-error" : undefined
                 }
                 placeholder="Gồm đúng 6 chữ số (0–9)"
-                className="w-full rounded-xl border border-white/10 bg-[var(--bg-primary)] py-2.5 pl-10 pr-3.5 font-mono text-sm tracking-widest text-[var(--text-primary)] placeholder:font-sans placeholder:tracking-normal placeholder:text-zinc-500 focus:border-[var(--accent-primary)] focus:outline-none focus:ring-2 focus:ring-[var(--accent-primary)]/25"
+                className="w-full rounded-xl border border-slate-200 bg-[var(--bg-primary)] py-2.5 pl-10 pr-3.5 font-mono text-sm tracking-widest text-[var(--text-primary)] placeholder:font-sans placeholder:tracking-normal placeholder:text-slate-500 focus:border-[var(--accent-primary)] focus:outline-none focus:ring-2 focus:ring-[var(--accent-primary)]/25"
                 {...register("recoveryPin")}
               />
             </div>
@@ -249,13 +249,13 @@ export function RecoveryPinForm({
           <div className="space-y-1.5">
             <label
               htmlFor="recovery-pin-confirm"
-              className="block text-sm font-medium text-zinc-200"
+              className="block text-sm font-medium text-slate-800"
             >
               Nhập lại Mã PIN 6 số
             </label>
             <div className="relative">
               <KeyRound
-                className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-zinc-400"
+                className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-500"
                 aria-hidden="true"
               />
               <input
@@ -275,7 +275,7 @@ export function RecoveryPinForm({
                     : undefined
                 }
                 placeholder="Nhập lại 6 chữ số"
-                className="w-full rounded-xl border border-white/10 bg-[var(--bg-primary)] py-2.5 pl-10 pr-3.5 font-mono text-sm tracking-widest text-[var(--text-primary)] placeholder:font-sans placeholder:tracking-normal placeholder:text-zinc-500 focus:border-[var(--accent-primary)] focus:outline-none focus:ring-2 focus:ring-[var(--accent-primary)]/25"
+                className="w-full rounded-xl border border-slate-200 bg-[var(--bg-primary)] py-2.5 pl-10 pr-3.5 font-mono text-sm tracking-widest text-[var(--text-primary)] placeholder:font-sans placeholder:tracking-normal placeholder:text-slate-500 focus:border-[var(--accent-primary)] focus:outline-none focus:ring-2 focus:ring-[var(--accent-primary)]/25"
                 {...register("confirmRecoveryPin")}
               />
             </div>

@@ -132,7 +132,7 @@ export function HomeProductShowcaseTabs({
 
         <Link
           href="/store"
-          className="group/link vault-card inline-flex h-9 shrink-0 whitespace-nowrap items-center gap-1.5 rounded-lg border border-white/[0.08] bg-[var(--bg-secondary)] px-3.5 text-xs font-medium text-zinc-200 tabular-nums transition-colors hover:border-white/25 hover:text-white"
+          className="group/link vault-card inline-flex h-9 shrink-0 whitespace-nowrap items-center gap-1.5 rounded-full border border-slate-200 bg-white px-4 text-xs font-semibold text-slate-700 tabular-nums transition-colors hover:border-[var(--accent-primary)]/40 hover:text-[var(--accent-primary)]"
         >
           <span>Xem tất cả ({totalProductsCount})</span>
           <ArrowRight
@@ -193,22 +193,22 @@ export function HomeProductShowcaseTabs({
                     }
                   }
                 }}
-                className={`relative inline-flex min-h-11 items-center gap-1.5 rounded-full border px-3.5 py-1.5 text-xs font-medium transition-colors sm:min-h-9 ${
+                className={`relative inline-flex min-h-11 items-center gap-1.5 rounded-full border px-4 py-1.5 text-xs font-semibold transition-colors sm:min-h-9 ${
                   isSelected
-                    ? "border-[var(--accent-primary)]/50 text-white"
-                    : "vault-surface border-white/[0.08] bg-[var(--bg-secondary)] text-zinc-300 hover:border-white/25 hover:text-white"
+                    ? "border-[var(--accent-primary)] text-white"
+                    : "border-slate-200 bg-white text-slate-700 shadow-xs hover:border-[#1447E6]/40 hover:text-[var(--accent-primary)]"
                 }`}
               >
                 {isSelected && (
                   <GlidingPillIndicator
                     layoutId={tabPillId}
-                    className="absolute inset-0 rounded-full border border-[var(--accent-primary)]/60 bg-[var(--accent-primary)]/20 shadow-[inset_0_1px_0_rgba(255,255,255,0.1)]"
+                    className="absolute inset-0 rounded-full bg-[var(--accent-solid)] shadow-sm"
                   />
                 )}
                 <TabIcon
                   className={`relative z-10 h-3 w-3 ${
                     isSelected
-                      ? "text-[var(--accent-text)]"
+                      ? "text-white"
                       : "text-[var(--accent-primary)]"
                   }`}
                   aria-hidden="true"

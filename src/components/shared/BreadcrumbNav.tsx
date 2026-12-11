@@ -57,7 +57,7 @@ export function BreadcrumbNav({
       )}
       <nav
         aria-label="Đường dẫn trang"
-        className={`flex min-w-0 flex-wrap items-center gap-1 text-xs text-zinc-400 ${className}`.trim()}
+        className={`flex min-w-0 flex-wrap items-center gap-1 text-xs text-slate-500 ${className}`.trim()}
       >
         <ol className="flex min-w-0 flex-wrap items-center gap-1">
           {items.map((item, index) => {
@@ -74,7 +74,7 @@ export function BreadcrumbNav({
                   {item.href && !isLast ? (
                     <Link
                       href={item.href}
-                      className="inline-flex min-h-9 items-center gap-1.5 rounded-lg px-2 py-1 font-medium text-zinc-300 transition-colors hover:bg-white/[0.04] hover:text-white"
+                      className="inline-flex min-h-9 items-center gap-1.5 rounded-lg px-2 py-1 font-medium text-slate-600 transition-colors hover:bg-slate-50 hover:text-slate-900"
                     >
                       {isFirst && (
                         <Home className="h-3.5 w-3.5 shrink-0 text-[var(--accent-text)]" aria-hidden="true" />
@@ -84,7 +84,7 @@ export function BreadcrumbNav({
                   ) : (
                     <span
                       aria-current={isLast ? "page" : undefined}
-                      className="inline-flex min-h-9 items-center px-2 py-1 font-medium text-zinc-100"
+                      className="inline-flex min-h-9 items-center px-2 py-1 font-medium text-slate-900"
                     >
                       <span className="truncate max-w-[200px] sm:max-w-sm">{item.label}</span>
                     </span>

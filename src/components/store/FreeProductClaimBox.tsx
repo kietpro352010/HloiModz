@@ -116,7 +116,7 @@ export function FreeCodeCopyBox({
 
   if (!trimmedCode) {
     return (
-      <div className="flex items-start gap-2.5 rounded-xl border border-amber-500/30 bg-amber-500/10 p-3.5 text-xs text-amber-200">
+      <div className="flex items-start gap-2.5 rounded-xl border border-amber-200 bg-amber-500/10 p-3.5 text-xs text-amber-800">
         <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-amber-400" aria-hidden="true" />
         <span>{emptyMessage}</span>
       </div>
@@ -126,14 +126,14 @@ export function FreeCodeCopyBox({
   return (
     <div className="space-y-2.5">
       <ConfettiBurst trigger={celebrateTrigger} />
-      <div className="rounded-xl border border-emerald-500/35 bg-[var(--bg-primary)] p-4">
-        <p className="mb-1.5 font-mono text-[11px] font-semibold uppercase tracking-wider text-emerald-300">
+      <div className="rounded-xl border border-emerald-200 bg-[var(--bg-primary)] p-4">
+        <p className="mb-1.5 font-mono text-[11px] font-semibold uppercase tracking-wider text-emerald-700">
           Mã kích hoạt miễn phí
         </p>
         <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
           <code
             id={codeId}
-            className="select-all break-all font-mono text-base font-bold text-emerald-200"
+            className="select-all break-all font-mono text-base font-bold text-emerald-700"
           >
             {trimmedCode}
           </code>
@@ -192,21 +192,21 @@ export function FreeProductClaimBox({
   return (
     <div
       data-testid="free-product-claim-box"
-      className="space-y-4 rounded-2xl border border-emerald-500/30 bg-emerald-500/[0.06] p-4 sm:p-5"
+      className="space-y-4 rounded-2xl border border-emerald-200 bg-emerald-500/[0.06] p-4 sm:p-5"
     >
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <span className="inline-flex items-center gap-1.5 rounded-full border border-emerald-500/35 bg-emerald-500/15 px-3 py-1 text-xs font-semibold text-emerald-200">
+        <span className="inline-flex items-center gap-1.5 rounded-full border border-emerald-200 bg-emerald-500/15 px-3 py-1 text-xs font-semibold text-emerald-700">
           {productMode === "free_link" ? (
-            <Link2 className="h-3.5 w-3.5 text-emerald-300" aria-hidden="true" />
+            <Link2 className="h-3.5 w-3.5 text-emerald-700" aria-hidden="true" />
           ) : (
-            <Gift className="h-3.5 w-3.5 text-emerald-300" aria-hidden="true" />
+            <Gift className="h-3.5 w-3.5 text-emerald-700" aria-hidden="true" />
           )}
           <span>Miễn phí · Không cần đăng nhập · Không lưu lịch sử</span>
         </span>
       </div>
 
       {!isOnSale || isMaintenance ? (
-        <div className="flex items-start gap-2.5 rounded-xl border border-rose-500/30 bg-rose-500/10 p-3.5 text-xs text-rose-200">
+        <div className="flex items-start gap-2.5 rounded-xl border border-rose-200 bg-rose-500/10 p-3.5 text-xs text-rose-700">
           <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-rose-400" aria-hidden="true" />
           <span>
             Gói miễn phí <strong>{productName}</strong>{" "}
@@ -218,8 +218,8 @@ export function FreeProductClaimBox({
       ) : (
         <>
           {trimmedInstruction && (
-            <div className="rounded-xl border border-white/10 bg-[var(--bg-primary)]/90 p-3.5">
-              <p className="mb-1.5 font-mono text-[11px] font-semibold uppercase tracking-wider text-slate-400">
+            <div className="rounded-xl border border-slate-200 bg-[var(--bg-primary)]/90 p-3.5">
+              <p className="mb-1.5 font-mono text-[11px] font-semibold uppercase tracking-wider text-slate-500">
                 Hướng dẫn nhận mã
               </p>
               <MarkdownContent content={trimmedInstruction} />
@@ -250,7 +250,7 @@ export function FreeProductClaimBox({
                 </a>
               )
             ) : (
-              <div className="flex items-start gap-2.5 rounded-xl border border-amber-500/30 bg-amber-500/10 p-3.5 text-xs text-amber-200">
+              <div className="flex items-start gap-2.5 rounded-xl border border-amber-200 bg-amber-500/10 p-3.5 text-xs text-amber-800">
                 <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-amber-400" aria-hidden="true" />
                 <span>
                   Liên kết vượt link đang được quản trị viên cập nhật. Vui lòng quay lại sau.
@@ -261,7 +261,7 @@ export function FreeProductClaimBox({
             <FreeCodeCopyBox code={freeDirectCode} />
           )}
 
-          <p className="flex items-center gap-1.5 text-[11px] text-slate-400">
+          <p className="flex items-center gap-1.5 text-[11px] text-slate-500">
             <ShieldCheck className="h-3.5 w-3.5 shrink-0 text-emerald-400" aria-hidden="true" />
             <span>Hoàn toàn ẩn danh, không yêu cầu tài khoản và không ghi nhật ký đơn hàng.</span>
           </p>

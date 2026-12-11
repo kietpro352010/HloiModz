@@ -83,18 +83,18 @@ export function AccountProfileForm({
       <div className="space-y-1.5">
         <label
           htmlFor="account-full-name"
-          className="block text-sm font-medium text-slate-200"
+          className="block text-sm font-medium text-slate-800"
         >
           Họ và tên
         </label>
         <div className="relative">
-          <User className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
+          <User className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-500" />
           <input
             id="account-full-name"
             type="text"
             maxLength={100}
             placeholder="Nguyễn Văn A"
-            className="w-full rounded-xl border border-white/10 bg-[var(--bg-primary)] py-2.5 pl-10 pr-3.5 text-sm text-[var(--text-primary)] placeholder:text-slate-500 focus:border-[var(--accent-primary)] focus:outline-none focus:ring-1 focus:ring-[var(--accent-primary)]"
+            className="w-full rounded-xl border border-slate-200 bg-[var(--bg-primary)] py-2.5 pl-10 pr-3.5 text-sm text-[var(--text-primary)] placeholder:text-slate-500 focus:border-[var(--accent-primary)] focus:outline-none focus:ring-1 focus:ring-[var(--accent-primary)]"
             {...register("full_name")}
           />
         </div>
@@ -106,25 +106,25 @@ export function AccountProfileForm({
       <div className="space-y-1.5">
         <label
           htmlFor="account-avatar-url"
-          className="block text-sm font-medium text-slate-200"
+          className="block text-sm font-medium text-slate-800"
         >
           URL ảnh đại diện (tùy chọn, HTTPS)
         </label>
         <div className="relative">
-          <ImageIcon className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
+          <ImageIcon className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-500" />
           <input
             id="account-avatar-url"
             type="url"
             maxLength={500}
             placeholder="https://example.com/avatar.png"
-            className="w-full rounded-xl border border-white/10 bg-[var(--bg-primary)] py-2.5 pl-10 pr-3.5 text-sm text-[var(--text-primary)] placeholder:text-slate-500 focus:border-[var(--accent-primary)] focus:outline-none focus:ring-1 focus:ring-[var(--accent-primary)]"
+            className="w-full rounded-xl border border-slate-200 bg-[var(--bg-primary)] py-2.5 pl-10 pr-3.5 text-sm text-[var(--text-primary)] placeholder:text-slate-500 focus:border-[var(--accent-primary)] focus:outline-none focus:ring-1 focus:ring-[var(--accent-primary)]"
             {...register("avatar_url")}
           />
         </div>
         {errors.avatar_url && (
           <p className="text-xs text-red-400">{errors.avatar_url.message}</p>
         )}
-        <p className="text-xs text-slate-400">
+        <p className="text-xs text-slate-500">
           Để trống nếu muốn dùng ảnh đại diện mặc định.
         </p>
       </div>

@@ -360,8 +360,8 @@ export function StoreFilterBar({
 
     return (
       <div className="space-y-5">
-        <div className="flex items-center justify-between border-b border-white/[0.08] pb-3">
-          <div className="flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-zinc-200">
+        <div className="flex items-center justify-between border-b border-slate-200 pb-3">
+          <div className="flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-slate-800">
             <SlidersHorizontal
               className="h-3.5 w-3.5 text-[var(--accent-text)]"
               aria-hidden="true"
@@ -374,7 +374,7 @@ export function StoreFilterBar({
               handleReset();
               if (isMobileDrawer) setMobileFiltersOpen(false);
             }}
-            className="inline-flex min-h-9 items-center gap-1 rounded-lg px-2 text-[11px] font-medium text-zinc-400 transition-colors hover:text-white"
+            className="inline-flex min-h-9 items-center gap-1 rounded-lg px-2 text-[11px] font-medium text-slate-500 transition-colors hover:text-slate-900"
           >
             <RotateCcw className="h-3 w-3" aria-hidden="true" />
             <span>Đặt lại</span>
@@ -383,7 +383,7 @@ export function StoreFilterBar({
 
         {/* Categories vertical list */}
         <div className="space-y-2">
-          <p className="flex items-center gap-1.5 text-xs font-semibold text-zinc-200">
+          <p className="flex items-center gap-1.5 text-xs font-semibold text-slate-800">
             <Layers
               className="h-3.5 w-3.5 text-[var(--accent-text)]"
               aria-hidden="true"
@@ -409,13 +409,13 @@ export function StoreFilterBar({
               className={`relative flex min-h-10 w-full items-center justify-between overflow-hidden rounded-lg px-2.5 py-2 text-left text-xs font-medium transition-colors ${
                 category === ""
                   ? "text-white"
-                  : "text-zinc-400 hover:bg-white/[0.04] hover:text-zinc-100"
+                  : "text-slate-500 hover:bg-slate-50 hover:text-slate-800"
               }`}
             >
               {category === "" && (
                 <GlidingPillIndicator
                   layoutId={`${pillPrefix}category-pill`}
-                  className="pointer-events-none absolute inset-0 rounded-lg border border-[var(--accent-primary)]/45 bg-[var(--accent-primary)]/16 shadow-[inset_0_1px_0_0_rgba(255,255,255,0.08)]"
+                  className="pointer-events-none absolute inset-0 rounded-lg bg-[var(--accent-solid)] shadow-xs"
                 />
               )}
               <span className="relative z-10">Tất cả danh mục</span>
@@ -442,13 +442,13 @@ export function StoreFilterBar({
                   className={`relative flex min-h-10 w-full items-center justify-between overflow-hidden rounded-lg px-2.5 py-2 text-left text-xs font-medium transition-colors ${
                     isSelected
                       ? "text-white"
-                      : "text-zinc-400 hover:bg-white/[0.04] hover:text-zinc-100"
+                      : "text-slate-500 hover:bg-slate-50 hover:text-slate-800"
                   }`}
                 >
                   {isSelected && (
                     <GlidingPillIndicator
                       layoutId={`${pillPrefix}category-pill`}
-                      className="pointer-events-none absolute inset-0 rounded-lg border border-[var(--accent-primary)]/45 bg-[var(--accent-primary)]/16 shadow-[inset_0_1px_0_0_rgba(255,255,255,0.08)]"
+                      className="pointer-events-none absolute inset-0 rounded-lg bg-[var(--accent-solid)] shadow-xs"
                     />
                   )}
                   <span className="relative z-10 line-clamp-2 leading-snug">
@@ -461,8 +461,8 @@ export function StoreFilterBar({
         </div>
 
         {/* Pricing Mode */}
-        <div className="space-y-2 border-t border-white/[0.08] pt-4">
-          <p className="text-xs font-semibold text-zinc-200">
+        <div className="space-y-2 border-t border-slate-200 pt-4">
+          <p className="text-xs font-semibold text-slate-800">
             Phân loại sản phẩm
           </p>
           <div
@@ -500,13 +500,13 @@ export function StoreFilterBar({
                   className={`relative flex min-h-10 w-full items-center justify-between overflow-hidden rounded-lg border px-3 py-2 text-left text-xs font-medium transition-colors ${
                     isSelected
                       ? "border-transparent text-white"
-                      : "vault-surface border-white/[0.06] bg-[var(--bg-primary)] text-zinc-300 hover:border-white/20 hover:text-white"
+                      : "vault-surface border-slate-200 bg-[var(--bg-primary)] text-slate-600 hover:border-slate-200 hover:text-slate-900"
                   }`}
                 >
                   {isSelected && (
                     <GlidingPillIndicator
                       layoutId={`${pillPrefix}mode-pill`}
-                      className="pointer-events-none absolute inset-0 rounded-lg border border-[var(--accent-primary)]/50 bg-[var(--accent-primary)]/16 shadow-[inset_0_1px_0_0_rgba(255,255,255,0.08)]"
+                      className="pointer-events-none absolute inset-0 rounded-lg bg-[var(--accent-solid)] shadow-xs"
                     />
                   )}
                   <span className="relative z-10">{option.label}</span>
@@ -517,8 +517,8 @@ export function StoreFilterBar({
         </div>
 
         {/* Price range & quick presets */}
-        <div className="space-y-3 border-t border-white/[0.08] pt-4">
-          <p className="text-xs font-semibold text-zinc-200">
+        <div className="space-y-3 border-t border-slate-200 pt-4">
+          <p className="text-xs font-semibold text-slate-800">
             Khoảng giá (VND)
           </p>
           <div className="flex flex-wrap gap-1.5">
@@ -552,8 +552,8 @@ export function StoreFilterBar({
                   }}
                   className={`min-h-9 rounded-md border px-2.5 py-1 text-[11px] font-medium transition-colors ${
                     isSelected
-                      ? "border-[var(--accent-primary)] bg-[var(--accent-primary)]/20 text-white"
-                      : "border-white/[0.08] bg-[var(--bg-primary)] text-zinc-300 hover:border-white/25 hover:text-white"
+                      ? "border-[var(--accent-solid)] bg-[var(--accent-solid)] text-white shadow-xs"
+                      : "border-slate-200 bg-[var(--bg-primary)] text-slate-600 hover:border-[#1447E6]/40 hover:text-slate-900"
                   }`}
                 >
                   {preset.label}
@@ -566,7 +566,7 @@ export function StoreFilterBar({
             <div>
               <label
                 htmlFor={`${idPrefix}min-price`}
-                className="mb-1 block text-[11px] font-medium text-zinc-400"
+                className="mb-1 block text-[11px] font-medium text-slate-500"
               >
                 Giá từ (₫)
               </label>
@@ -587,14 +587,14 @@ export function StoreFilterBar({
                   }
                 }}
                 placeholder="0"
-                className="vault-surface w-full rounded-lg border border-white/[0.08] bg-[var(--bg-primary)] px-2.5 py-2 font-mono text-xs text-[var(--text-primary)] tabular-nums placeholder:text-zinc-500"
+                className="vault-surface w-full rounded-lg border border-slate-200 bg-[var(--bg-primary)] px-2.5 py-2 font-mono text-xs text-[var(--text-primary)] tabular-nums placeholder:text-slate-500"
               />
             </div>
 
             <div>
               <label
                 htmlFor={`${idPrefix}max-price`}
-                className="mb-1 block text-[11px] font-medium text-zinc-400"
+                className="mb-1 block text-[11px] font-medium text-slate-500"
               >
                 Đến (₫)
               </label>
@@ -615,15 +615,15 @@ export function StoreFilterBar({
                   }
                 }}
                 placeholder="Tối đa"
-                className="vault-surface w-full rounded-lg border border-white/[0.08] bg-[var(--bg-primary)] px-2.5 py-2 font-mono text-xs text-[var(--text-primary)] tabular-nums placeholder:text-zinc-500"
+                className="vault-surface w-full rounded-lg border border-slate-200 bg-[var(--bg-primary)] px-2.5 py-2 font-mono text-xs text-[var(--text-primary)] tabular-nums placeholder:text-slate-500"
               />
             </div>
           </div>
         </div>
 
         {/* Stock & Submit */}
-        <div className="space-y-3 border-t border-white/[0.08] pt-4">
-          <label className="flex min-h-10 cursor-pointer items-center gap-2 text-xs text-zinc-300">
+        <div className="space-y-3 border-t border-slate-200 pt-4">
+          <label className="flex min-h-10 cursor-pointer items-center gap-2 text-xs text-slate-600">
             <input
               type="checkbox"
               checked={inStock}
@@ -640,7 +640,7 @@ export function StoreFilterBar({
                   maxPrice,
                 });
               }}
-              className="h-4 w-4 rounded border-white/20 bg-[var(--bg-primary)] accent-[var(--accent-primary)]"
+              className="h-4 w-4 rounded border-slate-200 bg-[var(--bg-primary)] accent-[var(--accent-primary)]"
             />
             <span>Chỉ hiển thị sản phẩm còn hàng</span>
           </label>
@@ -703,18 +703,18 @@ export function StoreFilterBar({
             }
             mobileBackdropDownRef.current = false;
           }}
-          className="fixed inset-x-0 bottom-0 top-auto m-0 w-full max-w-none rounded-t-3xl border-t border-white/15 bg-[var(--bg-secondary)] p-0 text-[var(--text-primary)] shadow-2xl lg:hidden"
+          className="fixed inset-x-0 bottom-0 top-auto m-0 w-full max-w-none rounded-t-3xl border-t border-slate-200 bg-[var(--bg-secondary)] p-0 text-[var(--text-primary)] shadow-2xl lg:hidden"
         >
           <div className="flex max-h-[85dvh] flex-col">
-            <div className="flex items-center justify-between border-b border-white/10 px-5 py-3.5">
-              <span className="text-sm font-bold text-white">
+            <div className="flex items-center justify-between border-b border-slate-200 px-5 py-3.5">
+              <span className="text-sm font-bold text-slate-900">
                 Bộ lọc cửa hàng
               </span>
               <button
                 type="button"
                 onClick={() => setMobileFiltersOpen(false)}
                 aria-label="Đóng bộ lọc"
-                className="inline-flex h-11 w-11 items-center justify-center rounded-xl text-zinc-400 transition hover:bg-white/10 hover:text-white"
+                className="inline-flex h-11 w-11 items-center justify-center rounded-xl text-slate-500 transition hover:bg-slate-100/80 hover:text-slate-900"
               >
                 <X className="h-5 w-5" aria-hidden="true" />
               </button>
@@ -724,14 +724,14 @@ export function StoreFilterBar({
               {renderFilterPanelContent(true)}
             </div>
 
-            <div className="grid grid-cols-2 gap-3 border-t border-white/10 bg-[var(--bg-primary)]/90 px-5 py-3.5 pb-[calc(0.875rem+env(safe-area-inset-bottom))]">
+            <div className="grid grid-cols-2 gap-3 border-t border-slate-200 bg-[var(--bg-primary)]/90 px-5 py-3.5 pb-[calc(0.875rem+env(safe-area-inset-bottom))]">
               <button
                 type="button"
                 onClick={() => {
                   handleReset();
                   setMobileFiltersOpen(false);
                 }}
-                className="inline-flex min-h-11 items-center justify-center rounded-xl border border-white/15 bg-[var(--bg-secondary)] px-4 text-xs font-semibold text-zinc-200"
+                className="inline-flex min-h-11 items-center justify-center rounded-xl border border-slate-200 bg-[var(--bg-secondary)] px-4 text-xs font-semibold text-slate-800"
               >
                 Đặt lại
               </button>
@@ -769,7 +769,7 @@ export function StoreFilterBar({
                 Tìm kiếm sản phẩm
               </label>
               <Search
-                className="pointer-events-none absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 text-zinc-400"
+                className="pointer-events-none absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 text-slate-500"
                 aria-hidden="true"
               />
               <input
@@ -780,9 +780,9 @@ export function StoreFilterBar({
                 value={query}
                 onChange={(e) => setQuery(e.target.value)}
                 placeholder="Tìm sản phẩm, gói dịch vụ..."
-                className={`vault-surface h-10 w-full rounded-lg border border-white/[0.08] bg-[var(--bg-primary)] ${
+                className={`vault-surface h-10 w-full rounded-lg border border-slate-200 bg-[var(--bg-primary)] ${
                   query.length > 0 ? "pr-9" : "pr-3 sm:pr-9"
-                } pl-9 text-sm text-[var(--text-primary)] placeholder:text-zinc-400 [&::-webkit-search-cancel-button]:hidden`}
+                } pl-9 text-sm text-[var(--text-primary)] placeholder:text-slate-500 [&::-webkit-search-cancel-button]:hidden`}
               />
               {query.length > 0 ? (
                 <button
@@ -801,14 +801,14 @@ export function StoreFilterBar({
                       maxPrice,
                     });
                   }}
-                  className="absolute top-1/2 right-1.5 inline-flex h-8 w-8 -translate-y-1/2 items-center justify-center rounded-md text-zinc-400 transition-colors hover:bg-white/10 hover:text-white"
+                  className="absolute top-1/2 right-1.5 inline-flex h-8 w-8 -translate-y-1/2 items-center justify-center rounded-md text-slate-500 transition-colors hover:bg-slate-100/80 hover:text-slate-900"
                 >
                   <X className="h-3.5 w-3.5" aria-hidden="true" />
                 </button>
               ) : (
                 <kbd
                   aria-hidden="true"
-                  className="pointer-events-none absolute top-1/2 right-2.5 hidden -translate-y-1/2 rounded border border-white/12 bg-[var(--surface-inset,var(--bg-secondary))] px-1.5 py-0.5 font-mono text-[10px] font-medium text-zinc-400 sm:inline-block"
+                  className="pointer-events-none absolute top-1/2 right-2.5 hidden -translate-y-1/2 rounded border border-slate-200 bg-[var(--surface-inset,var(--bg-secondary))] px-1.5 py-0.5 font-mono text-[10px] font-medium text-slate-500 sm:inline-block"
                 >
                   /
                 </kbd>
@@ -817,8 +817,8 @@ export function StoreFilterBar({
 
             <div className="flex flex-wrap items-center justify-between gap-2 sm:flex-nowrap sm:justify-end">
               {typeof totalCount === "number" && (
-                <span className="shrink-0 whitespace-nowrap px-1 text-xs text-zinc-400 tabular-nums">
-                  <strong className="font-semibold text-zinc-200">
+                <span className="shrink-0 whitespace-nowrap px-1 text-xs text-slate-500 tabular-nums">
+                  <strong className="font-semibold text-slate-800">
                     {totalCount}
                   </strong>{" "}
                   sản phẩm
@@ -846,7 +846,7 @@ export function StoreFilterBar({
                       maxPrice,
                     });
                   }}
-                  className="vault-surface h-10 min-w-0 flex-1 rounded-lg border border-white/[0.08] bg-[var(--bg-primary)] px-3 text-xs font-medium text-[var(--text-primary)] sm:flex-none"
+                  className="vault-surface h-10 min-w-0 flex-1 rounded-lg border border-slate-200 bg-[var(--bg-primary)] px-3 text-xs font-medium text-[var(--text-primary)] sm:flex-none"
                 >
                   <option value="featured">Sắp xếp: Nổi bật</option>
                   <option value="newest">Sắp xếp: Mới nhất</option>
@@ -859,7 +859,7 @@ export function StoreFilterBar({
                   type="button"
                   onClick={() => setMobileFiltersOpen((prev) => !prev)}
                   aria-expanded={mobileFiltersOpen}
-                  className="vault-surface inline-flex h-11 shrink-0 whitespace-nowrap items-center gap-1.5 rounded-lg border border-white/[0.08] bg-[var(--bg-primary)] px-3 text-xs font-medium text-zinc-200 transition-colors hover:border-white/25 sm:h-10 lg:hidden"
+                  className="vault-surface inline-flex h-11 shrink-0 whitespace-nowrap items-center gap-1.5 rounded-lg border border-slate-200 bg-[var(--bg-primary)] px-3 text-xs font-medium text-slate-800 transition-colors hover:border-slate-200 sm:h-10 lg:hidden"
                 >
                   <SlidersHorizontal
                     className="h-3.5 w-3.5 text-[var(--accent-text)]"
@@ -873,12 +873,12 @@ export function StoreFilterBar({
                   )}
                   {mobileFiltersOpen ? (
                     <ChevronUp
-                      className="h-3.5 w-3.5 text-zinc-400"
+                      className="h-3.5 w-3.5 text-slate-500"
                       aria-hidden="true"
                     />
                   ) : (
                     <ChevronDown
-                      className="h-3.5 w-3.5 text-zinc-400"
+                      className="h-3.5 w-3.5 text-slate-500"
                       aria-hidden="true"
                     />
                   )}
@@ -888,8 +888,8 @@ export function StoreFilterBar({
           </div>
 
           {hasActiveFilters && (
-            <div className="mt-3 flex flex-wrap items-center gap-2 border-t border-white/[0.06] pt-3">
-              <span className="text-[11px] text-zinc-400">Đang lọc:</span>
+            <div className="mt-3 flex flex-wrap items-center gap-2 border-t border-slate-200 pt-3">
+              <span className="text-[11px] text-slate-500">Đang lọc:</span>
 
               {mode !== "all" && (
                 <button
@@ -907,7 +907,7 @@ export function StoreFilterBar({
                     });
                   }}
                   aria-label="Xóa phân loại"
-                  className="inline-flex items-center gap-1.5 rounded-full border border-emerald-500/35 bg-emerald-500/15 px-2.5 py-1 text-[11px] text-emerald-200 transition-colors hover:bg-emerald-500/25"
+                  className="inline-flex items-center gap-1.5 rounded-full border border-emerald-200 bg-emerald-500/15 px-2.5 py-1 text-[11px] text-emerald-700 transition-colors hover:bg-emerald-500/25"
                 >
                   <span>
                     Phân loại:{" "}
@@ -988,7 +988,7 @@ export function StoreFilterBar({
                     });
                   }}
                   aria-label="Xóa tùy chọn sắp xếp"
-                  className="inline-flex items-center gap-1.5 rounded-full border border-white/15 bg-[var(--bg-primary)] px-2.5 py-1 text-[11px] text-zinc-200 transition-colors hover:border-white/30"
+                  className="inline-flex items-center gap-1.5 rounded-full border border-slate-200 bg-[var(--bg-primary)] px-2.5 py-1 text-[11px] text-slate-800 transition-colors hover:border-slate-200"
                 >
                   <span>Sắp xếp: {SORT_LABELS[sort] ?? sort}</span>
                   <X className="h-3 w-3" aria-hidden="true" />
@@ -1011,7 +1011,7 @@ export function StoreFilterBar({
                     });
                   }}
                   aria-label="Xóa điều kiện còn hàng"
-                  className="inline-flex items-center gap-1.5 rounded-full border border-emerald-500/35 bg-emerald-500/15 px-2.5 py-1 text-[11px] text-emerald-200 transition-colors hover:bg-emerald-500/25"
+                  className="inline-flex items-center gap-1.5 rounded-full border border-emerald-200 bg-emerald-500/15 px-2.5 py-1 text-[11px] text-emerald-700 transition-colors hover:bg-emerald-500/25"
                 >
                   <span>Còn hàng</span>
                   <X className="h-3 w-3" aria-hidden="true" />
@@ -1035,7 +1035,7 @@ export function StoreFilterBar({
                     });
                   }}
                   aria-label="Xóa khoảng giá"
-                  className="inline-flex items-center gap-1.5 rounded-full border border-indigo-400/40 bg-indigo-500/15 px-2.5 py-1 text-[11px] text-indigo-100 transition-colors hover:bg-indigo-500/25 tabular-nums"
+                  className="inline-flex items-center gap-1.5 rounded-full border border-blue-200 bg-blue-50 px-2.5 py-1 text-[11px] text-[#1447E6] transition-colors hover:bg-blue-50 tabular-nums"
                 >
                   <span>
                     Giá:{" "}

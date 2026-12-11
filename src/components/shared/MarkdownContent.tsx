@@ -72,17 +72,17 @@ const markdownComponents: Components = {
     </h3>
   ),
   p: ({ children }) => (
-    <p className="mb-3 text-sm leading-relaxed text-zinc-300 last:mb-0">
+    <p className="mb-3 text-sm leading-relaxed text-slate-600 last:mb-0">
       {children}
     </p>
   ),
   ul: ({ children }) => (
-    <ul className="mb-4 list-disc space-y-1.5 pl-5 text-sm text-zinc-300">
+    <ul className="mb-4 list-disc space-y-1.5 pl-5 text-sm text-slate-600">
       {children}
     </ul>
   ),
   ol: ({ children }) => (
-    <ol className="mb-4 list-decimal space-y-1.5 pl-5 text-sm text-zinc-300">
+    <ol className="mb-4 list-decimal space-y-1.5 pl-5 text-sm text-slate-600">
       {children}
     </ol>
   ),
@@ -90,24 +90,24 @@ const markdownComponents: Components = {
   strong: ({ children }) => (
     <strong className="font-semibold text-[var(--text-primary)]">{children}</strong>
   ),
-  em: ({ children }) => <em className="italic text-zinc-200">{children}</em>,
+  em: ({ children }) => <em className="italic text-slate-800">{children}</em>,
   blockquote: ({ children }) => (
-    <blockquote className="my-4 border-l-2 border-[var(--accent-primary)] bg-white/[0.03] py-2 pr-3 pl-4 text-sm text-zinc-300">
+    <blockquote className="my-4 border-l-2 border-[var(--accent-primary)] bg-slate-50 py-2 pr-3 pl-4 text-sm text-slate-600">
       {children}
     </blockquote>
   ),
-  hr: () => <hr className="my-6 border-white/10" />,
+  hr: () => <hr className="my-6 border-slate-200" />,
   code: ({ className: codeClassName, children }) => {
     const isBlock = Boolean(codeClassName?.includes("language-"));
     if (isBlock) {
       return (
-        <code className="block overflow-x-auto rounded-xl border border-white/10 bg-[var(--bg-primary)] p-3.5 font-mono text-xs text-zinc-200">
+        <code className="block overflow-x-auto rounded-xl border border-slate-200 bg-[var(--bg-primary)] p-3.5 font-mono text-xs text-slate-800">
           {children}
         </code>
       );
     }
     return (
-      <code className="rounded bg-white/10 px-1.5 py-0.5 font-mono text-xs text-[var(--accent-text)]">
+      <code className="rounded bg-slate-100/80 px-1.5 py-0.5 font-mono text-xs text-[var(--accent-text)]">
         {children}
       </code>
     );
@@ -116,7 +116,7 @@ const markdownComponents: Components = {
   a: ({ href, children }) => {
     const safeHref = sanitizeMarkdownHref(href);
     if (!safeHref) {
-      return <span className="text-zinc-400 underline">{children}</span>;
+      return <span className="text-slate-500 underline">{children}</span>;
     }
     const isExternal =
       safeHref.startsWith("https://") || safeHref.startsWith("http://");
@@ -125,7 +125,7 @@ const markdownComponents: Components = {
         href={safeHref}
         target={isExternal ? "_blank" : undefined}
         rel={isExternal ? "noopener noreferrer" : undefined}
-        className="font-medium text-[var(--accent-text)] underline underline-offset-4 transition-colors hover:text-white"
+        className="font-medium text-[var(--accent-text)] underline underline-offset-4 transition-colors hover:text-slate-900"
       >
         {children}
       </a>
@@ -135,7 +135,7 @@ const markdownComponents: Components = {
     const safeSrc = sanitizeMarkdownImageSrc(src);
     if (!safeSrc) {
       return alt ? (
-        <span className="text-xs text-zinc-400">[{alt}]</span>
+        <span className="text-xs text-slate-500">[{alt}]</span>
       ) : null;
     }
     return (
@@ -146,7 +146,7 @@ const markdownComponents: Components = {
         loading="lazy"
         decoding="async"
         referrerPolicy="no-referrer"
-        className="my-3 max-w-full rounded-xl border border-white/10"
+        className="my-3 max-w-full rounded-xl border border-slate-200"
       />
     );
   },

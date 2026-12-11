@@ -144,19 +144,19 @@ const WITHDRAWAL_STATUS_LABELS: Record<
 > = {
   pending: {
     label: "Chờ giải ngân",
-    className: "border-amber-500/35 bg-amber-500/15 text-amber-200",
+    className: "border-amber-200 bg-amber-500/15 text-amber-800",
   },
   completed: {
     label: "Đã chuyển khoản",
-    className: "border-emerald-500/35 bg-emerald-500/15 text-emerald-300",
+    className: "border-emerald-200 bg-emerald-500/15 text-emerald-700",
   },
   rejected: {
     label: "Từ chối (đã hoàn ví)",
-    className: "border-rose-500/35 bg-rose-500/15 text-rose-200",
+    className: "border-rose-200 bg-rose-500/15 text-rose-700",
   },
   cancelled: {
     label: "Khách tự hủy",
-    className: "border-slate-500/30 bg-slate-500/10 text-slate-400",
+    className: "border-slate-500/30 bg-slate-500/10 text-slate-500",
   },
 };
 
@@ -166,15 +166,15 @@ const UNMATCHED_STATUS_LABELS: Record<
 > = {
   unmatched: {
     label: "Chờ đối soát",
-    className: "border-rose-500/40 bg-rose-500/15 text-rose-200",
+    className: "border-rose-200 bg-rose-500/15 text-rose-700",
   },
   resolved: {
     label: "Đã khớp cộng ví",
-    className: "border-emerald-500/35 bg-emerald-500/15 text-emerald-300",
+    className: "border-emerald-200 bg-emerald-500/15 text-emerald-700",
   },
   ignored: {
     label: "Đã bỏ qua",
-    className: "border-slate-500/30 bg-slate-500/10 text-slate-400",
+    className: "border-slate-500/30 bg-slate-500/10 text-slate-500",
   },
 };
 
@@ -437,7 +437,7 @@ export function TransactionsAdminClient({
       icon: ShoppingBag,
       allowed: permissions.canOrders ?? true,
       badgeCount: pendingCounts?.orders ?? 0,
-      badgeClassName: "border-amber-400/40 bg-amber-500/20 text-amber-200",
+      badgeClassName: "border-amber-200 bg-amber-500/20 text-amber-800",
     },
     {
       id: "deposits",
@@ -445,7 +445,7 @@ export function TransactionsAdminClient({
       icon: Wallet,
       allowed: permissions.canDeposits,
       badgeCount: pendingCounts?.deposits ?? 0,
-      badgeClassName: "border-emerald-400/40 bg-emerald-500/20 text-emerald-200",
+      badgeClassName: "border-emerald-200 bg-emerald-500/20 text-emerald-700",
     },
     {
       id: "withdrawals",
@@ -453,7 +453,7 @@ export function TransactionsAdminClient({
       icon: ArrowDownToLine,
       allowed: permissions.canDeposits,
       badgeCount: pendingCounts?.withdrawals ?? 0,
-      badgeClassName: "border-amber-400/40 bg-amber-500/20 text-amber-200",
+      badgeClassName: "border-amber-200 bg-amber-500/20 text-amber-800",
     },
     {
       id: "unmatched",
@@ -461,7 +461,7 @@ export function TransactionsAdminClient({
       icon: AlertTriangle,
       allowed: permissions.canDeposits,
       badgeCount: pendingCounts?.unmatchedTransfers ?? 0,
-      badgeClassName: "border-rose-400/40 bg-rose-500/20 text-rose-200",
+      badgeClassName: "border-rose-200 bg-rose-500/20 text-rose-700",
     },
     {
       id: "ledger",
@@ -493,19 +493,19 @@ export function TransactionsAdminClient({
   return (
     <div className="space-y-6">
       <div>
-        <h1 className="text-2xl font-bold text-[#FAFAFA]">
+        <h1 className="text-2xl font-bold text-slate-900">
           {isSeller
             ? "Đơn hàng sản phẩm của tôi"
             : "Đơn hàng, Nạp / Rút ví & Đối soát"}
         </h1>
-        <p className="text-xs text-slate-400">
+        <p className="text-xs text-slate-500">
           {isSeller
             ? "Xem đơn hàng và bàn giao đơn thủ công cho các sản phẩm do bạn đăng bán. Mọi dòng tiền & hoàn tiền ví do Admin quản lý."
-            : "Theo dõi đơn hàng, duyệt nạp ví VietQR, giải ngân rút ví, đối soát giao dịch lệch mã và sổ cái biến động."}
+            : "Quản lý đơn hàng, duyệt nạp/rút ví, xử lý chuyển khoản lệch mã và lịch sử biến động."}
         </p>
       </div>
 
-      <div className="flex flex-wrap items-center gap-2 border-b border-white/10 pb-3">
+      <div className="flex flex-wrap items-center gap-2 border-b border-slate-200 pb-3">
         {tabs
           .filter((t) => t.allowed)
           .map((t) => {
@@ -517,8 +517,8 @@ export function TransactionsAdminClient({
                 href={`/admin/transactions?tab=${t.id}`}
                 className={`inline-flex items-center gap-1.5 rounded-xl border px-3.5 py-2 text-xs font-medium transition ${
                   isActive
-                    ? "border-[#8B5CF6] bg-[#8B5CF6]/20 text-white"
-                    : "border-white/10 bg-[#121217] text-slate-300 hover:border-white/25"
+                    ? "border-[#1447E6] bg-blue-50 text-[#1447E6]"
+                    : "border-slate-200 bg-white text-slate-600 hover:border-slate-200"
                 }`}
               >
                 <Icon className="h-3.5 w-3.5" />
@@ -527,7 +527,7 @@ export function TransactionsAdminClient({
                   <span
                     className={`rounded-full border px-1.5 py-0.5 font-mono text-[10px] leading-none font-bold tabular-nums ${
                       t.badgeClassName ??
-                      "border-white/20 bg-white/10 text-white"
+                      "border-slate-200 bg-slate-100/80 text-[#1447E6]"
                     }`}
                   >
                     {t.badgeCount}
@@ -564,8 +564,8 @@ export function TransactionsAdminClient({
                 }}
                 className={`rounded-xl border px-3 py-1.5 text-xs font-medium transition ${
                   active
-                    ? "border-[#8B5CF6] bg-[#8B5CF6]/20 text-white"
-                    : "border-white/10 bg-[#121217] text-slate-300 hover:border-white/25"
+                    ? "border-[#1447E6] bg-blue-50 text-[#1447E6]"
+                    : "border-slate-200 bg-white text-slate-600 hover:border-slate-200"
                 }`}
               >
                 {pill.label}
@@ -595,8 +595,8 @@ export function TransactionsAdminClient({
                 }}
                 className={`rounded-xl border px-3 py-1.5 text-xs font-medium transition ${
                   active
-                    ? "border-[#8B5CF6] bg-[#8B5CF6]/20 text-white"
-                    : "border-white/10 bg-[#121217] text-slate-300 hover:border-white/25"
+                    ? "border-[#1447E6] bg-blue-50 text-[#1447E6]"
+                    : "border-slate-200 bg-white text-slate-600 hover:border-slate-200"
                 }`}
               >
                 {pill.label}
@@ -625,8 +625,8 @@ export function TransactionsAdminClient({
                 }}
                 className={`rounded-xl border px-3 py-1.5 text-xs font-medium transition ${
                   active
-                    ? "border-[#8B5CF6] bg-[#8B5CF6]/20 text-white"
-                    : "border-white/10 bg-[#121217] text-slate-300 hover:border-white/25"
+                    ? "border-[#1447E6] bg-blue-50 text-[#1447E6]"
+                    : "border-slate-200 bg-white text-slate-600 hover:border-slate-200"
                 }`}
               >
                 {pill.label}
@@ -637,7 +637,7 @@ export function TransactionsAdminClient({
       )}
 
       {activeTab === "orders" ? (
-        <section className="rounded-2xl border border-white/10 bg-[#121217] p-4 sm:p-6">
+        <section className="rounded-2xl border border-slate-200 bg-white p-4 sm:p-6">
           <OrdersAdminClient
             embedded
             isOwnerAdmin={isOwnerAdmin}
@@ -663,10 +663,10 @@ export function TransactionsAdminClient({
               e.preventDefault();
               pushFilters();
             }}
-            className="flex flex-wrap items-center gap-3 rounded-2xl border border-white/10 bg-[#121217] p-4"
+            className="flex flex-wrap items-center gap-3 rounded-2xl border border-slate-200 bg-white p-4"
           >
             <div className="relative min-w-[200px] flex-1">
-              <Search className="pointer-events-none absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 text-slate-400" />
+              <Search className="pointer-events-none absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 text-slate-500" />
               <input
                 type="search"
                 value={searchInput}
@@ -682,7 +682,7 @@ export function TransactionsAdminClient({
                           ? "Tìm theo nội dung biến động số dư hoặc @username..."
                           : "Tìm theo thao tác quản trị hoặc lý do..."
                 }
-                className="w-full rounded-xl border border-white/10 bg-[#09090B] py-2 pr-3 pl-9 text-xs text-[#FAFAFA] placeholder:text-slate-500"
+                className="w-full rounded-xl border border-slate-200 bg-slate-50 py-2 pr-3 pl-9 text-xs text-slate-900 placeholder:text-slate-500"
               />
             </div>
 
@@ -694,7 +694,7 @@ export function TransactionsAdminClient({
                   setStatusSelect(e.target.value);
                   pushFilters({ status: e.target.value });
                 }}
-                className="rounded-xl border border-white/10 bg-[#09090B] px-3 py-2 text-xs text-[#FAFAFA]"
+                className="rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-xs text-slate-900"
               >
                 <option value="">Tất cả trạng thái</option>
                 {DEPOSIT_STATUSES.map((st) => (
@@ -713,7 +713,7 @@ export function TransactionsAdminClient({
                   setTypeSelect(e.target.value);
                   pushFilters({ type: e.target.value });
                 }}
-                className="rounded-xl border border-white/10 bg-[#09090B] px-3 py-2 text-xs text-[#FAFAFA]"
+                className="rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-xs text-slate-900"
               >
                 <option value="">Tất cả loại giao dịch</option>
                 {WALLET_TRANSACTION_TYPES.map((t: WalletTransactionType) => (
@@ -726,7 +726,7 @@ export function TransactionsAdminClient({
 
             <button
               type="submit"
-              className="rounded-xl border border-[#8B5CF6]/40 bg-[#8B5CF6]/20 px-4 py-2 text-xs font-semibold text-white"
+              className="rounded-xl border border-[#1447E6]/40 bg-[#1447E6]/20 px-4 py-2 text-xs font-semibold text-slate-900"
             >
               Lọc
             </button>
@@ -739,7 +739,7 @@ export function TransactionsAdminClient({
                   setStatusSelect("");
                   setTypeSelect("");
                 }}
-                className="rounded-xl border border-white/10 bg-[#09090B] px-3 py-2 text-xs text-slate-300"
+                className="rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-xs text-slate-600"
               >
                 Đặt lại
               </Link>
@@ -753,7 +753,7 @@ export function TransactionsAdminClient({
                 type="button"
                 disabled={isPending || totalItems === 0}
                 onClick={() => handleServerExportCsv(activeTab)}
-                className="inline-flex items-center gap-1.5 rounded-xl border border-white/10 bg-[#09090B] px-3 py-2 text-xs font-medium text-slate-200 transition hover:border-white/25 disabled:cursor-not-allowed disabled:opacity-45"
+                className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-xs font-medium text-slate-800 transition hover:border-slate-200 disabled:cursor-not-allowed disabled:opacity-45"
               >
                 <Download className="h-3.5 w-3.5 text-emerald-400" aria-hidden="true" />
                 <span>Xuất CSV ({totalItems > 2000 ? "2.000" : totalItems})</span>
@@ -761,11 +761,11 @@ export function TransactionsAdminClient({
             )}
           </form>
 
-          <section className="rounded-2xl border border-white/10 bg-[#121217] p-4 sm:p-6">
+          <section className="rounded-2xl border border-slate-200 bg-white p-4 sm:p-6">
             {activeTab === "deposits" && (
               <>
                 {deposits.length === 0 ? (
-                  <p className="py-8 text-center text-sm text-slate-400">
+                  <p className="py-8 text-center text-sm text-slate-500">
                     Chưa có giao dịch nạp ví nào phù hợp.
                   </p>
                 ) : (
@@ -779,19 +779,19 @@ export function TransactionsAdminClient({
                         return (
                           <div
                             key={`mob-dep-${dep.id}`}
-                            className="space-y-2.5 rounded-xl border border-white/10 bg-[#09090B] p-3.5 text-xs"
+                            className="space-y-2.5 rounded-xl border border-slate-200 bg-slate-50 p-3.5 text-xs"
                           >
                             <div className="flex items-start justify-between gap-2">
                               <div className="min-w-0">
-                                <p className="break-all font-mono font-semibold text-[#FAFAFA]">
+                                <p className="break-all font-mono font-semibold text-slate-900">
                                   {dep.app_trans_id}
                                 </p>
-                                <p className="mt-0.5 truncate font-mono text-[11px] text-slate-300">
+                                <p className="mt-0.5 truncate font-mono text-[11px] text-slate-600">
                                   {dep.userEmail}
                                 </p>
                               </div>
                               <div className="shrink-0 text-right">
-                                <span className="block font-mono text-sm font-bold text-[#c084fc] tabular-nums">
+                                <span className="block font-mono text-sm font-bold text-[#1447E6] tabular-nums">
                                   {dep.amount.toLocaleString("vi-VN")} ₫
                                 </span>
                                 <span
@@ -800,7 +800,7 @@ export function TransactionsAdminClient({
                                       ? "border-emerald-500/30 bg-emerald-500/10 text-emerald-300"
                                       : dep.status === "pending"
                                         ? "border-amber-500/30 bg-amber-500/10 text-amber-200"
-                                        : "border-slate-500/30 bg-slate-500/10 text-slate-300"
+                                        : "border-slate-500/30 bg-slate-500/10 text-slate-600"
                                   }`}
                                 >
                                   {DEPOSIT_STATUS_LABELS[dep.status]}
@@ -808,7 +808,7 @@ export function TransactionsAdminClient({
                               </div>
                             </div>
 
-                            <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] text-slate-400">
+                            <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] text-slate-500">
                               <span
                                 className={`inline-flex items-center gap-1 rounded-full border px-2 py-0.5 font-medium ${
                                   isManual
@@ -824,7 +824,7 @@ export function TransactionsAdminClient({
                                 <span>
                                   {isManual
                                     ? bankWebhookConfigured
-                                      ? "VietQR (Auto Webhook)"
+                                      ? "VietQR (Tự động)"
                                       : "VietQR (Duyệt tay)"
                                     : "Chuyển khoản QR"}
                                 </span>
@@ -844,7 +844,7 @@ export function TransactionsAdminClient({
                                 onClick={() =>
                                   handleCopyTransferCode(dep.transfer_note!)
                                 }
-                                className="inline-flex items-center gap-1 rounded-md border border-amber-500/30 bg-amber-500/10 px-2 py-1 font-mono text-[11px] font-semibold text-amber-200 hover:border-amber-400/50"
+                                className="inline-flex items-center gap-1 rounded-md border border-amber-200 bg-amber-500/10 px-2 py-1 font-mono text-[11px] font-semibold text-amber-800 hover:border-amber-200"
                               >
                                 <span>Mã CK: {dep.transfer_note}</span>
                                 {copiedTransferCode === dep.transfer_note ? (
@@ -855,13 +855,13 @@ export function TransactionsAdminClient({
                               </button>
                             )}
                             {dep.user_note && (
-                              <p className="text-[11px] text-slate-300">
-                                <span className="text-slate-400">Ghi chú khách:</span>{" "}
+                              <p className="text-[11px] text-slate-600">
+                                <span className="text-slate-500">Ghi chú khách:</span>{" "}
                                 {dep.user_note}
                               </p>
                             )}
                             {dep.error_note && (
-                              <p className="text-[11px] text-red-300">
+                              <p className="text-[11px] text-rose-700">
                                 {dep.error_note}
                               </p>
                             )}
@@ -876,7 +876,7 @@ export function TransactionsAdminClient({
                                     setApproveDeposit(dep);
                                     setApproveNote("");
                                   }}
-                                  className="inline-flex min-h-9 flex-1 items-center justify-center gap-1 rounded-lg border border-emerald-500/40 bg-emerald-500/20 px-2.5 py-1.5 font-medium text-emerald-200 hover:bg-emerald-500/30 disabled:opacity-50"
+                                  className="inline-flex min-h-9 flex-1 items-center justify-center gap-1 rounded-lg border border-emerald-200 bg-emerald-500/20 px-2.5 py-1.5 font-medium text-emerald-700 hover:bg-emerald-500/30 disabled:opacity-50"
                                 >
                                   <Check className="h-3.5 w-3.5" />
                                   <span>Duyệt cộng tiền</span>
@@ -888,7 +888,7 @@ export function TransactionsAdminClient({
                                     setRejectDeposit(dep);
                                     setRejectReason("");
                                   }}
-                                  className="inline-flex min-h-9 items-center justify-center gap-1 rounded-lg border border-red-500/35 bg-red-500/10 px-3 py-1.5 font-medium text-red-200 hover:bg-red-500/20"
+                                  className="inline-flex min-h-9 items-center justify-center gap-1 rounded-lg border border-rose-200 bg-red-500/10 px-3 py-1.5 font-medium text-rose-700 hover:bg-red-500/20"
                                 >
                                   <Ban className="h-3.5 w-3.5" />
                                   <span>Từ chối</span>
@@ -905,7 +905,7 @@ export function TransactionsAdminClient({
                                     "Duyệt cứu đơn chuyển khoản muộn sau khi hết hạn 24h"
                                   );
                                 }}
-                                className="inline-flex min-h-9 w-full items-center justify-center gap-1 rounded-lg border border-amber-500/40 bg-amber-500/15 px-2.5 py-1.5 font-medium text-amber-200 hover:bg-amber-500/25"
+                                className="inline-flex min-h-9 w-full items-center justify-center gap-1 rounded-lg border border-amber-200 bg-amber-500/15 px-2.5 py-1.5 font-medium text-amber-800 hover:bg-amber-500/25"
                               >
                                 <Check className="h-3.5 w-3.5" />
                                 <span>Duyệt cứu đơn muộn</span>
@@ -920,7 +920,7 @@ export function TransactionsAdminClient({
                     <div className="hidden overflow-x-auto md:block">
                     <table className="w-full border-collapse text-left text-xs">
                       <thead>
-                        <tr className="border-b border-white/10 uppercase text-zinc-400">
+                        <tr className="border-b border-slate-200 uppercase text-slate-500">
                           <th scope="col" className="py-2.5 pr-4 font-medium">
                             Mã giao dịch &amp; Nội dung CK
                           </th>
@@ -932,19 +932,19 @@ export function TransactionsAdminClient({
                           <th scope="col" className="py-2.5 text-right font-medium">Thao tác</th>
                         </tr>
                       </thead>
-                      <tbody className="divide-y divide-white/5">
+                      <tbody className="divide-y divide-slate-200">
                         {deposits.map((dep) => {
                           const isManual = dep.provider === "manual_bank";
                           const canRescueExpired =
                             dep.status === "expired" && isManual && isOwnerAdmin;
                           return (
-                            <tr key={dep.id} className="text-slate-200">
+                            <tr key={dep.id} className="text-slate-800">
                               <td className="max-w-xs py-3 pr-4 align-top">
-                                <div className="font-mono font-semibold text-[#FAFAFA]">
+                                <div className="font-mono font-semibold text-slate-900">
                                   {dep.app_trans_id}
                                 </div>
                                 {dep.zp_trans_id && (
-                                  <div className="font-mono text-[11px] text-slate-400">
+                                  <div className="font-mono text-[11px] text-slate-500">
                                     Ref: {dep.zp_trans_id}
                                   </div>
                                 )}
@@ -954,7 +954,7 @@ export function TransactionsAdminClient({
                                     onClick={() =>
                                       handleCopyTransferCode(dep.transfer_note!)
                                     }
-                                    className="mt-1 inline-flex items-center gap-1 rounded-md border border-amber-500/30 bg-amber-500/10 px-2 py-0.5 font-mono text-[11px] font-semibold text-amber-200 hover:border-amber-400/50"
+                                    className="mt-1 inline-flex items-center gap-1 rounded-md border border-amber-200 bg-amber-500/10 px-2 py-0.5 font-mono text-[11px] font-semibold text-amber-800 hover:border-amber-200"
                                   >
                                     <span>Mã CK: {dep.transfer_note}</span>
                                     {copiedTransferCode === dep.transfer_note ? (
@@ -965,13 +965,13 @@ export function TransactionsAdminClient({
                                   </button>
                                 )}
                                 {dep.user_note && (
-                                  <p className="mt-1 text-[11px] text-slate-300">
-                                    <span className="text-slate-400">Ghi chú khách:</span>{" "}
+                                  <p className="mt-1 text-[11px] text-slate-600">
+                                    <span className="text-slate-500">Ghi chú khách:</span>{" "}
                                     {dep.user_note}
                                   </p>
                                 )}
                                 {dep.error_note && (
-                                  <p className="mt-1 text-[11px] text-red-300">
+                                  <p className="mt-1 text-[11px] text-rose-700">
                                     {dep.error_note}
                                   </p>
                                 )}
@@ -992,20 +992,20 @@ export function TransactionsAdminClient({
                                   <span>
                                     {isManual
                                       ? bankWebhookConfigured
-                                        ? "VietQR (Auto Webhook)"
+                                        ? "VietQR (Tự động)"
                                         : "VietQR (Duyệt tay)"
                                       : "Chuyển khoản QR"}
                                   </span>
                                 </span>
                               </td>
-                              <td className="py-3 pr-4 align-top font-mono text-[11px] text-slate-300">
+                              <td className="py-3 pr-4 align-top font-mono text-[11px] text-slate-600">
                                 {dep.userEmail}
                               </td>
-                              <td className="py-3 pr-4 align-top font-mono font-semibold text-[#c084fc] tabular-nums">
+                              <td className="py-3 pr-4 align-top font-mono font-semibold text-[#1447E6] tabular-nums">
                                 <div>{dep.amount.toLocaleString("vi-VN")} ₫</div>
                                 {dep.requested_amount !== null &&
                                   dep.requested_amount !== dep.amount && (
-                                    <div className="mt-0.5 text-[10px] font-normal text-amber-300">
+                                    <div className="mt-0.5 text-[10px] font-normal text-amber-800">
                                       Lệnh gốc: {dep.requested_amount.toLocaleString("vi-VN")} ₫
                                     </div>
                                   )}
@@ -1017,13 +1017,13 @@ export function TransactionsAdminClient({
                                       ? "border-emerald-500/30 bg-emerald-500/10 text-emerald-300"
                                       : dep.status === "pending"
                                         ? "border-amber-500/30 bg-amber-500/10 text-amber-200"
-                                        : "border-slate-500/30 bg-slate-500/10 text-slate-300"
+                                        : "border-slate-500/30 bg-slate-500/10 text-slate-600"
                                   }`}
                                 >
                                   {DEPOSIT_STATUS_LABELS[dep.status]}
                                 </span>
                               </td>
-                              <td className="py-3 pr-4 align-top text-slate-400">
+                              <td className="py-3 pr-4 align-top text-slate-500">
                                 {new Intl.DateTimeFormat("vi-VN", {
                                   dateStyle: "short",
                                   timeStyle: "short",
@@ -1041,7 +1041,7 @@ export function TransactionsAdminClient({
                                         setApproveDeposit(dep);
                                         setApproveNote("");
                                       }}
-                                      className="inline-flex items-center gap-1 rounded-lg border border-emerald-500/40 bg-emerald-500/20 px-2.5 py-1.5 font-medium text-emerald-200 hover:bg-emerald-500/30 disabled:opacity-50"
+                                      className="inline-flex items-center gap-1 rounded-lg border border-emerald-200 bg-emerald-500/20 px-2.5 py-1.5 font-medium text-emerald-700 hover:bg-emerald-500/30 disabled:opacity-50"
                                     >
                                       <Check className="h-3.5 w-3.5" />
                                       <span>Duyệt cộng tiền</span>
@@ -1053,7 +1053,7 @@ export function TransactionsAdminClient({
                                         setRejectDeposit(dep);
                                         setRejectReason("");
                                       }}
-                                      className="inline-flex items-center gap-1 rounded-lg border border-red-500/35 bg-red-500/10 px-2.5 py-1.5 font-medium text-red-200 hover:bg-red-500/20"
+                                      className="inline-flex items-center gap-1 rounded-lg border border-rose-200 bg-red-500/10 px-2.5 py-1.5 font-medium text-rose-700 hover:bg-red-500/20"
                                     >
                                       <Ban className="h-3.5 w-3.5" />
                                       <span>Từ chối</span>
@@ -1070,13 +1070,13 @@ export function TransactionsAdminClient({
                                         "Duyệt cứu đơn chuyển khoản muộn sau khi hết hạn 24h"
                                       );
                                     }}
-                                    className="inline-flex items-center gap-1 rounded-lg border border-amber-500/40 bg-amber-500/15 px-2.5 py-1.5 font-medium text-amber-200 hover:bg-amber-500/25"
+                                    className="inline-flex items-center gap-1 rounded-lg border border-amber-200 bg-amber-500/15 px-2.5 py-1.5 font-medium text-amber-800 hover:bg-amber-500/25"
                                   >
                                     <Check className="h-3.5 w-3.5" />
                                     <span>Duyệt cứu đơn muộn</span>
                                   </button>
                                 ) : (
-                                  <span className="text-[11px] text-zinc-400">
+                                  <span className="text-[11px] text-slate-500">
                                     Đã chốt
                                   </span>
                                 )}
@@ -1095,7 +1095,7 @@ export function TransactionsAdminClient({
             {activeTab === "withdrawals" && (
               <>
                 {withdrawals.length === 0 ? (
-                  <p className="py-8 text-center text-sm text-slate-400">
+                  <p className="py-8 text-center text-sm text-slate-500">
                     Chưa có yêu cầu rút ví nào phù hợp.
                   </p>
                 ) : (
@@ -1107,14 +1107,14 @@ export function TransactionsAdminClient({
                         return (
                           <div
                             key={w.id}
-                            className="space-y-2.5 rounded-xl border border-white/10 bg-[#09090B] p-3.5 text-xs"
+                            className="space-y-2.5 rounded-xl border border-slate-200 bg-slate-50 p-3.5 text-xs"
                           >
                             <div className="flex items-start justify-between gap-2">
                               <div className="min-w-0">
-                                <p className="truncate font-mono font-semibold text-white">
+                                <p className="truncate font-mono font-semibold text-slate-900">
                                   {w.userEmail}
                                 </p>
-                                <p className="mt-0.5 text-[11px] text-slate-400">
+                                <p className="mt-0.5 text-[11px] text-slate-500">
                                   {new Intl.DateTimeFormat("vi-VN", {
                                     dateStyle: "short",
                                     timeStyle: "short",
@@ -1123,7 +1123,7 @@ export function TransactionsAdminClient({
                                 </p>
                               </div>
                               <div className="shrink-0 text-right">
-                                <span className="block font-mono text-sm font-bold text-amber-300 tabular-nums">
+                                <span className="block font-mono text-sm font-bold text-amber-800 tabular-nums">
                                   {w.amount.toLocaleString("vi-VN")} ₫
                                 </span>
                                 <span
@@ -1134,13 +1134,13 @@ export function TransactionsAdminClient({
                               </div>
                             </div>
 
-                            <div className="rounded-lg border border-white/5 bg-[#121217] p-2.5">
-                              <div className="font-semibold text-white">
+                            <div className="rounded-lg border border-slate-200 bg-white p-2.5">
+                              <div className="font-semibold text-slate-900">
                                 {w.bank_name} ·{" "}
                                 <button
                                   type="button"
                                   onClick={() => handleCopyTransferCode(w.account_number)}
-                                  className="inline-flex items-center gap-1 font-mono text-cyan-300 hover:underline"
+                                  className="inline-flex items-center gap-1 font-mono text-sky-700 hover:underline"
                                 >
                                   <span>{w.account_number}</span>
                                   {copiedTransferCode === w.account_number ? (
@@ -1150,16 +1150,16 @@ export function TransactionsAdminClient({
                                   )}
                                 </button>
                               </div>
-                              <p className="mt-0.5 text-[11px] uppercase text-slate-300">
+                              <p className="mt-0.5 text-[11px] uppercase text-slate-600">
                                 Chủ TK: {w.account_holder}
                               </p>
                               {w.user_note && (
-                                <p className="mt-1 text-[11px] text-slate-400">
+                                <p className="mt-1 text-[11px] text-slate-500">
                                   Khách nhắn: {w.user_note}
                                 </p>
                               )}
                               {w.admin_note && (
-                                <p className="mt-1 text-[11px] text-violet-300">
+                                <p className="mt-1 text-[11px] text-[#1447E6]">
                                   Ghi chú Admin: {w.admin_note}
                                 </p>
                               )}
@@ -1190,7 +1190,7 @@ export function TransactionsAdminClient({
                                     setReviewWithdrawal({ item: w, action: "reject" });
                                     setWithdrawalAdminNote("");
                                   }}
-                                  className="inline-flex flex-1 items-center justify-center gap-1 rounded-lg border border-red-500/35 bg-red-500/10 px-2.5 py-2 font-medium text-red-200 hover:bg-red-500/20"
+                                  className="inline-flex flex-1 items-center justify-center gap-1 rounded-lg border border-rose-200 bg-red-500/10 px-2.5 py-2 font-medium text-rose-700 hover:bg-red-500/20"
                                 >
                                   <Ban className="h-3.5 w-3.5" />
                                   <span>Từ chối &amp; Hoàn ví</span>
@@ -1206,7 +1206,7 @@ export function TransactionsAdminClient({
                     <div className="hidden overflow-x-auto md:block">
                     <table className="w-full border-collapse text-left text-xs">
                       <thead>
-                        <tr className="border-b border-white/10 uppercase text-zinc-400">
+                        <tr className="border-b border-slate-200 uppercase text-slate-500">
                           <th scope="col" className="py-2.5 pr-4 font-medium">Thành viên</th>
                           <th scope="col" className="py-2.5 pr-4 font-medium">Số tiền rút</th>
                           <th scope="col" className="py-2.5 pr-4 font-medium">Tài khoản nhận tiền</th>
@@ -1215,24 +1215,24 @@ export function TransactionsAdminClient({
                           <th scope="col" className="py-2.5 text-right font-medium">Thao tác</th>
                         </tr>
                       </thead>
-                      <tbody className="divide-y divide-white/5">
+                      <tbody className="divide-y divide-slate-200">
                         {withdrawals.map((w) => {
                           const statusBadge = WITHDRAWAL_STATUS_LABELS[w.status];
                           return (
-                            <tr key={w.id} className="text-slate-200">
+                            <tr key={w.id} className="text-slate-800">
                               <td className="py-3 pr-4 align-top font-mono text-[11px]">
                                 {w.userEmail}
                               </td>
-                              <td className="py-3 pr-4 align-top font-mono font-bold text-amber-300 tabular-nums">
+                              <td className="py-3 pr-4 align-top font-mono font-bold text-amber-800 tabular-nums">
                                 {w.amount.toLocaleString("vi-VN")} ₫
                               </td>
                               <td className="max-w-sm py-3 pr-4 align-top">
-                                <div className="font-semibold text-white">
+                                <div className="font-semibold text-slate-900">
                                   {w.bank_name} ·{" "}
                                   <button
                                     type="button"
                                     onClick={() => handleCopyTransferCode(w.account_number)}
-                                    className="inline-flex items-center gap-1 font-mono text-cyan-300 hover:underline"
+                                    className="inline-flex items-center gap-1 font-mono text-sky-700 hover:underline"
                                   >
                                     <span>{w.account_number}</span>
                                     {copiedTransferCode === w.account_number ? (
@@ -1242,16 +1242,16 @@ export function TransactionsAdminClient({
                                     )}
                                   </button>
                                 </div>
-                                <div className="mt-0.5 text-[11px] uppercase text-slate-300">
+                                <div className="mt-0.5 text-[11px] uppercase text-slate-600">
                                   Chủ TK: {w.account_holder}
                                 </div>
                                 {w.user_note && (
-                                  <p className="mt-1 text-[11px] text-slate-400">
+                                  <p className="mt-1 text-[11px] text-slate-500">
                                     Khách nhắn: {w.user_note}
                                   </p>
                                 )}
                                 {w.admin_note && (
-                                  <p className="mt-1 text-[11px] text-violet-300">
+                                  <p className="mt-1 text-[11px] text-[#1447E6]">
                                     Ghi chú Admin: {w.admin_note}
                                   </p>
                                 )}
@@ -1263,7 +1263,7 @@ export function TransactionsAdminClient({
                                   {statusBadge.label}
                                 </span>
                               </td>
-                              <td className="py-3 pr-4 align-top text-slate-400">
+                              <td className="py-3 pr-4 align-top text-slate-500">
                                 {new Intl.DateTimeFormat("vi-VN", {
                                   dateStyle: "short",
                                   timeStyle: "short",
@@ -1296,14 +1296,14 @@ export function TransactionsAdminClient({
                                         setReviewWithdrawal({ item: w, action: "reject" });
                                         setWithdrawalAdminNote("");
                                       }}
-                                      className="inline-flex items-center gap-1 rounded-lg border border-red-500/35 bg-red-500/10 px-2.5 py-1.5 text-red-200 hover:bg-red-500/20"
+                                      className="inline-flex items-center gap-1 rounded-lg border border-rose-200 bg-red-500/10 px-2.5 py-1.5 text-rose-700 hover:bg-red-500/20"
                                     >
                                       <Ban className="h-3.5 w-3.5" />
                                       <span>Từ chối &amp; Hoàn ví</span>
                                     </button>
                                   </div>
                                 ) : (
-                                  <span className="text-[11px] text-zinc-400">Đã chốt</span>
+                                  <span className="text-[11px] text-slate-500">Đã chốt</span>
                                 )}
                               </td>
                             </tr>
@@ -1320,7 +1320,7 @@ export function TransactionsAdminClient({
             {activeTab === "unmatched" && (
               <>
                 {unmatchedTransfers.length === 0 ? (
-                  <p className="py-8 text-center text-sm text-slate-400">
+                  <p className="py-8 text-center text-sm text-slate-500">
                     Tuyệt vời! Không có giao dịch ngân hàng lệch mã / lệch tiền nào.
                   </p>
                 ) : (
@@ -1332,14 +1332,14 @@ export function TransactionsAdminClient({
                         return (
                           <div
                             key={u.id}
-                            className="space-y-2.5 rounded-xl border border-white/10 bg-[#09090B] p-3.5 text-xs"
+                            className="space-y-2.5 rounded-xl border border-slate-200 bg-slate-50 p-3.5 text-xs"
                           >
                             <div className="flex items-start justify-between gap-2">
                               <div className="min-w-0">
-                                <p className="truncate font-mono font-semibold text-white">
+                                <p className="truncate font-mono font-semibold text-slate-900">
                                   {u.bank_ref}
                                 </p>
-                                <p className="mt-0.5 text-[11px] uppercase text-slate-400">
+                                <p className="mt-0.5 text-[11px] uppercase text-slate-500">
                                   Kênh: {u.provider} ·{" "}
                                   {new Intl.DateTimeFormat("vi-VN", {
                                     dateStyle: "short",
@@ -1349,7 +1349,7 @@ export function TransactionsAdminClient({
                                 </p>
                               </div>
                               <div className="shrink-0 text-right">
-                                <span className="block font-mono text-sm font-bold text-emerald-300 tabular-nums">
+                                <span className="block font-mono text-sm font-bold text-emerald-700 tabular-nums">
                                   +{u.amount.toLocaleString("vi-VN")} ₫
                                 </span>
                                 <span
@@ -1360,20 +1360,20 @@ export function TransactionsAdminClient({
                               </div>
                             </div>
 
-                            <div className="space-y-1 rounded-lg border border-white/5 bg-[#121217] p-2.5">
-                              <p className="break-words font-mono text-amber-200">
+                            <div className="space-y-1 rounded-lg border border-slate-200 bg-white p-2.5">
+                              <p className="break-words font-mono text-amber-800">
                                 {u.transfer_content || "(Không có nội dung CK)"}
                               </p>
-                              <p className="text-[11px] text-rose-300">
+                              <p className="text-[11px] text-rose-700">
                                 Lý do: {u.reason}
                               </p>
                               {u.matchedUserEmail && (
-                                <p className="font-mono text-[11px] text-cyan-300">
+                                <p className="font-mono text-[11px] text-sky-700">
                                   Gợi ý khách: {u.matchedUserEmail}
                                 </p>
                               )}
                               {u.admin_note && (
-                                <p className="text-[11px] text-slate-400">
+                                <p className="text-[11px] text-slate-500">
                                   Ghi chú: {u.admin_note}
                                 </p>
                               )}
@@ -1412,7 +1412,7 @@ export function TransactionsAdminClient({
                                     setResolveUnmatched({ item: u, action: "ignore" });
                                     setUnmatchedNote("");
                                   }}
-                                  className="rounded-lg border border-white/15 bg-[#121217] px-3 py-2 text-slate-300 hover:border-white/30"
+                                  className="rounded-lg border border-slate-200 bg-white px-3 py-2 text-slate-600 hover:border-slate-200"
                                 >
                                   Bỏ qua
                                 </button>
@@ -1427,7 +1427,7 @@ export function TransactionsAdminClient({
                     <div className="hidden overflow-x-auto md:block">
                     <table className="w-full border-collapse text-left text-xs">
                       <thead>
-                        <tr className="border-b border-white/10 uppercase text-zinc-400">
+                        <tr className="border-b border-slate-200 uppercase text-slate-500">
                           <th scope="col" className="py-2.5 pr-4 font-medium">Mã tham chiếu NH</th>
                           <th scope="col" className="py-2.5 pr-4 font-medium">Số tiền thực nhận</th>
                           <th scope="col" className="py-2.5 pr-4 font-medium">Nội dung CK &amp; Lý do treo</th>
@@ -1436,36 +1436,36 @@ export function TransactionsAdminClient({
                           <th scope="col" className="py-2.5 text-right font-medium">Thao tác</th>
                         </tr>
                       </thead>
-                      <tbody className="divide-y divide-white/5">
+                      <tbody className="divide-y divide-slate-200">
                         {unmatchedTransfers.map((u) => {
                           const badge = UNMATCHED_STATUS_LABELS[u.status];
                           return (
-                            <tr key={u.id} className="text-slate-200">
+                            <tr key={u.id} className="text-slate-800">
                               <td className="py-3 pr-4 align-top">
-                                <div className="font-mono font-semibold text-white">
+                                <div className="font-mono font-semibold text-slate-900">
                                   {u.bank_ref}
                                 </div>
-                                <div className="text-[11px] uppercase text-slate-400">
+                                <div className="text-[11px] uppercase text-slate-500">
                                   Kênh: {u.provider}
                                 </div>
                               </td>
-                              <td className="py-3 pr-4 align-top font-mono font-bold text-emerald-300 tabular-nums">
+                              <td className="py-3 pr-4 align-top font-mono font-bold text-emerald-700 tabular-nums">
                                 +{u.amount.toLocaleString("vi-VN")} ₫
                               </td>
                               <td className="max-w-sm py-3 pr-4 align-top">
-                                <p className="font-mono text-amber-200">
+                                <p className="font-mono text-amber-800">
                                   {u.transfer_content || "(Không có nội dung CK)"}
                                 </p>
-                                <p className="mt-0.5 text-[11px] text-rose-300">
+                                <p className="mt-0.5 text-[11px] text-rose-700">
                                   Lý do: {u.reason}
                                 </p>
                                 {u.matchedUserEmail && (
-                                  <p className="mt-0.5 font-mono text-[11px] text-cyan-300">
+                                  <p className="mt-0.5 font-mono text-[11px] text-sky-700">
                                     Gợi ý khách: {u.matchedUserEmail}
                                   </p>
                                 )}
                                 {u.admin_note && (
-                                  <p className="mt-0.5 text-[11px] text-slate-400">
+                                  <p className="mt-0.5 text-[11px] text-slate-500">
                                     Ghi chú: {u.admin_note}
                                   </p>
                                 )}
@@ -1477,7 +1477,7 @@ export function TransactionsAdminClient({
                                   {badge.label}
                                 </span>
                               </td>
-                              <td className="py-3 pr-4 align-top text-slate-400">
+                              <td className="py-3 pr-4 align-top text-slate-500">
                                 {new Intl.DateTimeFormat("vi-VN", {
                                   dateStyle: "short",
                                   timeStyle: "short",
@@ -1518,13 +1518,13 @@ export function TransactionsAdminClient({
                                         setResolveUnmatched({ item: u, action: "ignore" });
                                         setUnmatchedNote("");
                                       }}
-                                      className="rounded-lg border border-white/15 bg-[#09090B] px-2.5 py-1.5 text-slate-300 hover:border-white/30"
+                                      className="rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-1.5 text-slate-600 hover:border-slate-200"
                                     >
                                       Bỏ qua
                                     </button>
                                   </div>
                                 ) : (
-                                  <span className="text-[11px] text-zinc-400">Đã chốt</span>
+                                  <span className="text-[11px] text-slate-500">Đã chốt</span>
                                 )}
                               </td>
                             </tr>
@@ -1541,8 +1541,8 @@ export function TransactionsAdminClient({
             {activeTab === "ledger" && (
               <>
                 {ledger.length === 0 ? (
-                  <p className="py-8 text-center text-sm text-slate-400">
-                    Chưa có biến động sổ cái ví nào phù hợp.
+                  <p className="py-8 text-center text-sm text-slate-500">
+                    Chưa có biến động ví nào phù hợp.
                   </p>
                 ) : (
                   <>
@@ -1553,14 +1553,14 @@ export function TransactionsAdminClient({
                         return (
                           <div
                             key={`mob-tx-${tx.id}`}
-                            className="space-y-2 rounded-xl border border-white/10 bg-[#09090B] p-3.5 text-xs"
+                            className="space-y-2 rounded-xl border border-slate-200 bg-slate-50 p-3.5 text-xs"
                           >
                             <div className="flex items-start justify-between gap-2">
                               <div className="min-w-0">
-                                <span className="font-mono text-[11px] text-slate-400">
+                                <span className="font-mono text-[11px] text-slate-500">
                                   #{tx.seq}
                                 </span>
-                                <p className="truncate font-mono text-white">
+                                <p className="truncate font-mono text-slate-900">
                                   {tx.userEmail}
                                 </p>
                               </div>
@@ -1573,12 +1573,12 @@ export function TransactionsAdminClient({
                                   {pos ? "+" : ""}
                                   {tx.amount.toLocaleString("vi-VN")} ₫
                                 </span>
-                                <span className="mt-0.5 inline-block rounded-full border border-white/15 bg-white/5 px-2 py-0.5 text-[10px] text-slate-300">
+                                <span className="mt-0.5 inline-block rounded-full border border-slate-200 bg-slate-100/80 px-2 py-0.5 text-[10px] text-slate-600">
                                   {WALLET_TRANSACTION_TYPE_LABELS[tx.type]}
                                 </span>
                               </div>
                             </div>
-                            <div className="flex flex-wrap items-center justify-between gap-2 font-mono text-[11px] text-slate-400 tabular-nums">
+                            <div className="flex flex-wrap items-center justify-between gap-2 font-mono text-[11px] text-slate-500 tabular-nums">
                               <span>
                                 {tx.balance_before.toLocaleString("vi-VN")} →{" "}
                                 {tx.balance_after.toLocaleString("vi-VN")} ₫
@@ -1592,7 +1592,7 @@ export function TransactionsAdminClient({
                               </span>
                             </div>
                             {tx.note && (
-                              <p className="break-words text-[11px] text-slate-300">
+                              <p className="break-words text-[11px] text-slate-600">
                                 {tx.note}
                               </p>
                             )}
@@ -1605,7 +1605,7 @@ export function TransactionsAdminClient({
                     <div className="hidden overflow-x-auto md:block">
                     <table className="w-full border-collapse text-left text-xs">
                       <thead>
-                        <tr className="border-b border-white/10 uppercase text-zinc-400">
+                        <tr className="border-b border-slate-200 uppercase text-slate-500">
                           <th scope="col" className="py-2.5 pr-4 font-medium">#Seq</th>
                           <th scope="col" className="py-2.5 pr-4 font-medium">Người dùng</th>
                           <th scope="col" className="py-2.5 pr-4 font-medium">Loại</th>
@@ -1615,19 +1615,19 @@ export function TransactionsAdminClient({
                           <th scope="col" className="py-2.5 text-right font-medium">Thời gian</th>
                         </tr>
                       </thead>
-                      <tbody className="divide-y divide-white/5">
+                      <tbody className="divide-y divide-slate-200">
                         {ledger.map((tx) => {
                           const pos = tx.amount >= 0;
                           return (
-                            <tr key={tx.id} className="text-slate-200">
-                              <td className="py-3 pr-4 font-mono text-slate-400">
+                            <tr key={tx.id} className="text-slate-800">
+                              <td className="py-3 pr-4 font-mono text-slate-500">
                                 {tx.seq}
                               </td>
                               <td className="py-3 pr-4 font-mono text-[11px]">
                                 {tx.userEmail}
                               </td>
                               <td className="py-3 pr-4">
-                                <span className="rounded-full border border-white/15 bg-white/5 px-2 py-0.5 text-[11px]">
+                                <span className="rounded-full border border-slate-200 bg-slate-100/80 px-2 py-0.5 text-[11px]">
                                   {WALLET_TRANSACTION_TYPE_LABELS[tx.type]}
                                 </span>
                               </td>
@@ -1639,14 +1639,14 @@ export function TransactionsAdminClient({
                                 {pos ? "+" : ""}
                                 {tx.amount.toLocaleString("vi-VN")} ₫
                               </td>
-                              <td className="py-3 pr-4 font-mono text-[11px] text-slate-300 tabular-nums">
+                              <td className="py-3 pr-4 font-mono text-[11px] text-slate-600 tabular-nums">
                                 {tx.balance_before.toLocaleString("vi-VN")} →{" "}
                                 {tx.balance_after.toLocaleString("vi-VN")} ₫
                               </td>
-                              <td className="max-w-xs py-3 pr-4 text-slate-300">
+                              <td className="max-w-xs py-3 pr-4 text-slate-600">
                                 {tx.note || "—"}
                               </td>
-                              <td className="py-3 text-right text-slate-400">
+                              <td className="py-3 text-right text-slate-500">
                                 {new Intl.DateTimeFormat("vi-VN", {
                                   dateStyle: "short",
                                   timeStyle: "short",
@@ -1705,28 +1705,28 @@ export function TransactionsAdminClient({
             {approveDeposit.status === "expired" && (
               <div
                 role="alert"
-                className="rounded-xl border border-amber-500/40 bg-amber-500/10 p-3 text-amber-100"
+                className="rounded-xl border border-amber-200 bg-amber-500/10 p-3 text-amber-800"
               >
                 <strong>Cảnh báo đơn hết hạn:</strong> Lệnh nạp này đã quá 24h (`expired`). Hãy đối chiếu kỹ sao kê ngân hàng và hộp thư Đối soát lệch trước khi xác nhận cộng ví.
               </div>
             )}
-            <div className="space-y-1.5 rounded-xl border border-white/10 bg-[#09090B] p-3">
-              <p className="text-slate-300">
+            <div className="space-y-1.5 rounded-xl border border-slate-200 bg-slate-50 p-3">
+              <p className="text-slate-600">
                 Thành viên:{" "}
-                <span className="font-mono text-[#FAFAFA]">
+                <span className="font-mono text-slate-900">
                   {approveDeposit.userEmail}
                 </span>
               </p>
-              <p className="text-slate-300">
+              <p className="text-slate-600">
                 Số tiền cộng:{" "}
-                <span className="font-mono font-bold text-emerald-300">
+                <span className="font-mono font-bold text-emerald-700">
                   +{approveDeposit.amount.toLocaleString("vi-VN")} ₫
                 </span>
               </p>
               {approveDeposit.transfer_note && (
-                <p className="text-slate-300">
+                <p className="text-slate-600">
                   Nội dung chuyển khoản:{" "}
-                  <span className="font-mono font-semibold text-amber-200">
+                  <span className="font-mono font-semibold text-amber-800">
                     {approveDeposit.transfer_note}
                   </span>
                 </p>
@@ -1734,7 +1734,7 @@ export function TransactionsAdminClient({
             </div>
 
             <div className="space-y-1.5">
-              <label className="block font-medium text-slate-200">
+              <label className="block font-medium text-slate-800">
                 Ghi chú xác nhận (tùy chọn)
               </label>
               <input
@@ -1743,18 +1743,18 @@ export function TransactionsAdminClient({
                 value={approveNote}
                 onChange={(e) => setApproveNote(e.target.value)}
                 placeholder="VD: Đã kiểm tra sao kê ngân hàng..."
-                className="w-full rounded-xl border border-white/10 bg-[#09090B] px-3 py-2 text-[#FAFAFA]"
+                className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-slate-900"
               />
             </div>
 
-            <div className="flex justify-end gap-2 border-t border-white/10 pt-3">
+            <div className="flex justify-end gap-2 border-t border-slate-200 pt-3">
               <button
                 type="button"
                 onClick={() => {
                   setApproveDeposit(null);
                   setFeedback((prev) => (prev?.type === "error" ? null : prev));
                 }}
-                className="rounded-xl border border-white/10 px-4 py-2 text-slate-300"
+                className="rounded-xl border border-slate-200 px-4 py-2 text-slate-600"
               >
                 Hủy
               </button>
@@ -1791,23 +1791,23 @@ export function TransactionsAdminClient({
             onSubmit={handleRejectManualDepositSubmit}
             className="space-y-4 text-xs"
           >
-            <div className="space-y-1.5 rounded-xl border border-white/10 bg-[#09090B] p-3">
-              <p className="text-slate-300">
+            <div className="space-y-1.5 rounded-xl border border-slate-200 bg-slate-50 p-3">
+              <p className="text-slate-600">
                 Thành viên:{" "}
-                <span className="font-mono text-[#FAFAFA]">
+                <span className="font-mono text-slate-900">
                   {rejectDeposit.userEmail}
                 </span>
               </p>
-              <p className="text-slate-300">
+              <p className="text-slate-600">
                 Số tiền yêu cầu:{" "}
-                <span className="font-mono font-bold text-[#c084fc]">
+                <span className="font-mono font-bold text-[#1447E6]">
                   {rejectDeposit.amount.toLocaleString("vi-VN")} ₫
                 </span>
               </p>
             </div>
 
             <div className="space-y-1.5">
-              <label className="block font-medium text-slate-200">
+              <label className="block font-medium text-slate-800">
                 Lý do từ chối (tối thiểu 5 ký tự)
               </label>
               <textarea
@@ -1818,18 +1818,18 @@ export function TransactionsAdminClient({
                 value={rejectReason}
                 onChange={(e) => setRejectReason(e.target.value)}
                 placeholder="VD: Chưa nhận được giao dịch chuyển khoản trên sao kê..."
-                className="w-full rounded-xl border border-white/10 bg-[#09090B] px-3 py-2 text-[#FAFAFA]"
+                className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-slate-900"
               />
             </div>
 
-            <div className="flex justify-end gap-2 border-t border-white/10 pt-3">
+            <div className="flex justify-end gap-2 border-t border-slate-200 pt-3">
               <button
                 type="button"
                 onClick={() => {
                   setRejectDeposit(null);
                   setFeedback((prev) => (prev?.type === "error" ? null : prev));
                 }}
-                className="rounded-xl border border-white/10 px-4 py-2 text-slate-300"
+                className="rounded-xl border border-slate-200 px-4 py-2 text-slate-600"
               >
                 Hủy
               </button>
@@ -1865,29 +1865,29 @@ export function TransactionsAdminClient({
       >
         {reviewWithdrawal && (
           <form onSubmit={handleReviewWithdrawalSubmit} className="space-y-3.5 text-xs">
-            <div className="space-y-1.5 rounded-xl border border-white/10 bg-[#09090B] p-3">
-              <p className="text-slate-300">
+            <div className="space-y-1.5 rounded-xl border border-slate-200 bg-slate-50 p-3">
+              <p className="text-slate-600">
                 Thành viên:{" "}
-                <strong className="font-mono text-white">
+                <strong className="font-mono text-slate-900">
                   {reviewWithdrawal.item.userEmail}
                 </strong>
               </p>
-              <p className="text-slate-300">
+              <p className="text-slate-600">
                 Số tiền rút:{" "}
-                <strong className="font-mono text-amber-300">
+                <strong className="font-mono text-amber-800">
                   {reviewWithdrawal.item.amount.toLocaleString("vi-VN")} ₫
                 </strong>
               </p>
-              <p className="text-slate-300">
+              <p className="text-slate-600">
                 Nhận tại:{" "}
-                <strong className="text-white">
+                <strong className="text-slate-900">
                   {reviewWithdrawal.item.bank_name} · {reviewWithdrawal.item.account_number} ({reviewWithdrawal.item.account_holder})
                 </strong>
               </p>
             </div>
 
             <div className="space-y-1">
-              <label className="block font-medium text-slate-200">
+              <label className="block font-medium text-slate-800">
                 {reviewWithdrawal.action === "approve"
                   ? "Mã giao dịch ngân hàng / Ghi chú giải ngân"
                   : "Lý do từ chối (bắt buộc tối thiểu 5 ký tự)"}
@@ -1904,7 +1904,7 @@ export function TransactionsAdminClient({
                     ? "VD: Đã chuyển khoản thành công mã FT26..."
                     : "VD: Sai số tài khoản hoặc tên chủ tài khoản ngân hàng..."
                 }
-                className="w-full rounded-xl border border-white/10 bg-[#09090B] px-3 py-2 text-[#FAFAFA]"
+                className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-slate-900"
               />
             </div>
 
@@ -1915,7 +1915,7 @@ export function TransactionsAdminClient({
                   setReviewWithdrawal(null);
                   setFeedback((prev) => (prev?.type === "error" ? null : prev));
                 }}
-                className="rounded-xl border border-white/10 px-4 py-2 text-slate-300"
+                className="rounded-xl border border-slate-200 px-4 py-2 text-slate-600"
               >
                 Hủy
               </button>
@@ -1958,23 +1958,23 @@ export function TransactionsAdminClient({
       >
         {resolveUnmatched && (
           <form onSubmit={handleResolveUnmatchedSubmit} className="space-y-3.5 text-xs">
-            <div className="space-y-1.5 rounded-xl border border-white/10 bg-[#09090B] p-3">
-              <p className="text-slate-300">
+            <div className="space-y-1.5 rounded-xl border border-slate-200 bg-slate-50 p-3">
+              <p className="text-slate-600">
                 Mã NH:{" "}
-                <strong className="font-mono text-white">
+                <strong className="font-mono text-slate-900">
                   {resolveUnmatched.item.bank_ref}
                 </strong>{" "}
                 ({resolveUnmatched.item.provider})
               </p>
-              <p className="text-slate-300">
+              <p className="text-slate-600">
                 Số tiền thực nhận:{" "}
-                <strong className="font-mono text-emerald-300">
+                <strong className="font-mono text-emerald-700">
                   +{resolveUnmatched.item.amount.toLocaleString("vi-VN")} ₫
                 </strong>
               </p>
-              <p className="text-slate-300">
+              <p className="text-slate-600">
                 Nội dung CK:{" "}
-                <span className="font-mono text-amber-200">
+                <span className="font-mono text-amber-800">
                   {resolveUnmatched.item.transfer_content || "—"}
                 </span>
               </p>
@@ -1983,7 +1983,7 @@ export function TransactionsAdminClient({
             {resolveUnmatched.action === "credit" && (
               <>
                 <div className="space-y-1">
-                  <label className="block font-medium text-slate-200">
+                  <label className="block font-medium text-slate-800">
                     Tài khoản nhận ví (@username, email hoặc UUID)
                   </label>
                   <input
@@ -1992,11 +1992,11 @@ export function TransactionsAdminClient({
                     value={unmatchedTargetIdentifier}
                     onChange={(e) => setUnmatchedTargetIdentifier(e.target.value)}
                     placeholder="VD: @nguyenvana"
-                    className="w-full rounded-xl border border-white/10 bg-[#09090B] px-3 py-2 font-mono text-[#FAFAFA]"
+                    className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 font-mono text-slate-900"
                   />
                 </div>
                 <div className="space-y-1">
-                  <label className="block font-medium text-slate-200">
+                  <label className="block font-medium text-slate-800">
                     Mã UUID đơn nạp liên kết (tùy chọn — để trống sẽ tạo phiếu đối soát mới)
                   </label>
                   <input
@@ -2004,14 +2004,14 @@ export function TransactionsAdminClient({
                     value={unmatchedDepositId}
                     onChange={(e) => setUnmatchedDepositId(e.target.value)}
                     placeholder="Để trống nếu khách chuyển khoản không tạo lệnh trước"
-                    className="w-full rounded-xl border border-white/10 bg-[#09090B] px-3 py-2 font-mono text-[#FAFAFA]"
+                    className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 font-mono text-slate-900"
                   />
                 </div>
               </>
             )}
 
             <div className="space-y-1">
-              <label className="block font-medium text-slate-200">
+              <label className="block font-medium text-slate-800">
                 {resolveUnmatched.action === "credit"
                   ? "Ghi chú đối soát (tùy chọn)"
                   : "Lý do bỏ qua (bắt buộc tối thiểu 5 ký tự)"}
@@ -2028,7 +2028,7 @@ export function TransactionsAdminClient({
                     ? "VD: Khách chuyển nhầm nội dung, đã xác minh biên lai..."
                     : "VD: Giao dịch nội bộ không phải khách nạp ví..."
                 }
-                className="w-full rounded-xl border border-white/10 bg-[#09090B] px-3 py-2 text-[#FAFAFA]"
+                className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-slate-900"
               />
             </div>
 
@@ -2039,7 +2039,7 @@ export function TransactionsAdminClient({
                   setResolveUnmatched(null);
                   setFeedback((prev) => (prev?.type === "error" ? null : prev));
                 }}
-                className="rounded-xl border border-white/10 px-4 py-2 text-slate-300"
+                className="rounded-xl border border-slate-200 px-4 py-2 text-slate-600"
               >
                 Hủy
               </button>

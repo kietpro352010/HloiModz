@@ -262,7 +262,7 @@ async function StoreCatalogContent({
               {storeTitle}
             </h1>
             {storeSubtitle && (
-              <p className="text-xs leading-relaxed text-zinc-400">{storeSubtitle}</p>
+              <p className="text-xs leading-relaxed text-slate-500">{storeSubtitle}</p>
             )}
           </div>
         </div>
@@ -543,7 +543,7 @@ export default async function StoreCatalogPage({
                       {store_title}
                     </h1>
                     {store_subtitle && (
-                      <p className="text-xs leading-relaxed text-zinc-400">{store_subtitle}</p>
+                      <p className="text-xs leading-relaxed text-slate-500">{store_subtitle}</p>
                     )}
                   </div>
                 </div>

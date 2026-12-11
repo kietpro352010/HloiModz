@@ -84,7 +84,7 @@ export function TicketAttachmentBubble({ url }: { url: string }) {
           target="_blank"
           rel="noopener noreferrer"
           referrerPolicy="no-referrer"
-          className="block w-fit max-w-full overflow-hidden rounded-xl border border-white/15 bg-black/40 transition hover:border-cyan-400/50"
+          className="block w-fit max-w-full overflow-hidden rounded-xl border border-slate-200 bg-slate-900/45 transition hover:border-sky-200"
         >
           {/* eslint-disable-next-line @next/next/no-img-element */}
           <img
@@ -103,7 +103,7 @@ export function TicketAttachmentBubble({ url }: { url: string }) {
         target="_blank"
         rel="noopener noreferrer nofollow"
         referrerPolicy="no-referrer"
-        className="inline-flex min-h-8 items-center gap-1.5 rounded-lg border border-white/10 bg-black/30 px-2.5 py-1 text-[11px] text-cyan-300 hover:border-cyan-400/50"
+        className="inline-flex min-h-8 items-center gap-1.5 rounded-lg border border-slate-200 bg-slate-100/80 px-2.5 py-1 text-[11px] text-sky-700 hover:border-sky-200"
       >
         <ExternalLink className="h-3 w-3" aria-hidden="true" />
         <span>
@@ -202,11 +202,11 @@ export function TicketImageAttachmentControl({
   }
 
   return (
-    <div className="space-y-2 rounded-xl border border-white/10 bg-[var(--bg-primary)]/70 p-3">
+    <div className="space-y-2 rounded-xl border border-slate-200 bg-[var(--bg-primary)]/70 p-3">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <label
           htmlFor={inputId}
-          className="text-xs font-medium text-slate-200"
+          className="text-xs font-medium text-slate-800"
         >
           Hình ảnh đính kèm (tải lên két bảo mật hoặc dán link HTTPS)
         </label>
@@ -225,7 +225,7 @@ export function TicketImageAttachmentControl({
             type="button"
             disabled={disabled || isUploading}
             onClick={() => fileInputRef.current?.click()}
-            className="inline-flex min-h-9 items-center gap-1.5 rounded-lg border border-cyan-500/35 bg-cyan-500/15 px-3 py-1.5 text-[11px] font-semibold text-cyan-100 transition hover:bg-cyan-500/25 disabled:opacity-50"
+            className="inline-flex min-h-9 items-center gap-1.5 rounded-lg border border-sky-200 bg-cyan-500/15 px-3 py-1.5 text-[11px] font-semibold text-sky-700 transition hover:bg-cyan-500/25 disabled:opacity-50"
           >
             {isUploading ? (
               <>
@@ -250,11 +250,11 @@ export function TicketImageAttachmentControl({
         value={url}
         onChange={(e) => emitAttachmentChange(e.target.value, null)}
         placeholder="Hoặc dán link ảnh HTTPS (hoặc bấm Ctrl+V dán ảnh màn hình trực tiếp)"
-        className="w-full rounded-lg border border-white/10 bg-[var(--bg-primary)] px-3 py-2 font-mono text-xs text-[var(--text-primary)] placeholder:font-sans placeholder:text-slate-500"
+        className="w-full rounded-lg border border-slate-200 bg-[var(--bg-primary)] px-3 py-2 font-mono text-xs text-[var(--text-primary)] placeholder:font-sans placeholder:text-slate-500"
       />
 
       {trimmedUrl && (
-        <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-white/10 bg-[var(--bg-secondary)] p-2">
+        <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-slate-200 bg-[var(--bg-secondary)] p-2">
           {canRenderPreview ? (
             <div className="flex items-center gap-2.5">
               {/* eslint-disable-next-line @next/next/no-img-element */}
@@ -262,14 +262,14 @@ export function TicketImageAttachmentControl({
                 src={displayImgSrc}
                 alt="Xem trước ảnh sắp gửi"
                 referrerPolicy="no-referrer"
-                className="h-14 w-14 rounded-lg border border-white/10 object-cover"
+                className="h-14 w-14 rounded-lg border border-slate-200 object-cover"
               />
-              <span className="max-w-xs truncate font-mono text-[11px] text-emerald-300">
+              <span className="max-w-xs truncate font-mono text-[11px] text-emerald-700">
                 Ảnh đã lưu vào két bảo mật, sẵn sàng gửi
               </span>
             </div>
           ) : (
-            <span className="max-w-xs truncate font-mono text-[11px] text-slate-300">
+            <span className="max-w-xs truncate font-mono text-[11px] text-slate-600">
               {trimmedUrl}
             </span>
           )}
@@ -277,7 +277,7 @@ export function TicketImageAttachmentControl({
             type="button"
             disabled={disabled || isUploading}
             onClick={handleRemoveAttachment}
-            className="inline-flex min-h-9 items-center gap-1 rounded-lg border border-white/10 px-2.5 py-1 text-[11px] text-rose-200 hover:bg-rose-500/15"
+            className="inline-flex min-h-9 items-center gap-1 rounded-lg border border-slate-200 px-2.5 py-1 text-[11px] text-rose-700 hover:bg-rose-500/15"
           >
             <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
             <span>Gỡ ảnh</span>

@@ -103,27 +103,27 @@ const SLOT_CONFIGS: readonly SlotThemeConfig[] = [
     key: "gojo",
     subtitle: "Từ 29.000 ₫ · Cấp mã tức thì qua ví thành viên",
     emptySubtitle: "Sắp mở bán · Đang đồng bộ kho sản phẩm",
-    accentFrom: "from-violet-500/20",
-    accentTo: "to-indigo-500/10",
-    ringColor: "#8B5CF6",
-    secondaryColor: "#6366F1",
+    accentFrom: "from-blue-500/15",
+    accentTo: "to-sky-500/10",
+    ringColor: "#1447E6",
+    secondaryColor: "#0284C7",
   },
   {
     key: "sukuna",
     subtitle: "Từ 49.000 ₫ · Công cụ bản quyền sạch",
     emptySubtitle: "Sắp mở bán · Đang cập nhật bảng giá công cụ",
     accentFrom: "from-rose-500/20",
-    accentTo: "to-violet-600/10",
+    accentTo: "to-sky-500/10",
     ringColor: "#F43F5E",
-    secondaryColor: "#8B5CF6",
+    secondaryColor: "#1447E6",
   },
   {
     key: "leon",
     subtitle: "Từ 99.000 ₫ · Hỗ trợ 1-1 khung 08:00–23:00",
     emptySubtitle: "Nhận tư vấn & đặt gói riêng khung 08:00–23:00",
-    accentFrom: "from-indigo-500/20",
+    accentFrom: "from-blue-500/15",
     accentTo: "to-cyan-500/10",
-    ringColor: "#6366F1",
+    ringColor: "#0284C7",
     secondaryColor: "#22D3EE",
   },
 ] as const;
@@ -353,7 +353,7 @@ function ShowcaseAudioControl({
         onClick={() => setPlaying((prev) => !prev)}
         title={playing ? "Tạm dừng nhạc" : "Phát nhạc"}
         aria-label={playing ? `Tạm dừng nhạc ${label}` : `Phát nhạc ${label}`}
-        className="inline-flex h-11 items-center gap-1.5 rounded-xl border border-white/15 bg-[var(--bg-primary)]/90 px-3 text-xs font-medium text-zinc-100 backdrop-blur-md transition hover:border-[var(--accent-primary)]/60 hover:text-white focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent-primary)] sm:h-9"
+        className="inline-flex h-11 items-center gap-1.5 rounded-xl border border-slate-200 bg-[var(--bg-primary)]/90 px-3 text-xs font-medium text-slate-900 backdrop-blur-md transition hover:border-[var(--accent-primary)]/60 hover:text-slate-900 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent-primary)] sm:h-9"
       >
         {playing ? (
           <Pause className="h-3.5 w-3.5 text-[var(--accent-primary)]" aria-hidden="true" />
@@ -665,7 +665,7 @@ export function HeroShowcase({
               )}
             </div>
             {description?.trim() && (
-              <p className="text-xs text-zinc-400">{description}</p>
+              <p className="text-xs text-slate-500">{description}</p>
             )}
           </div>
         )}
@@ -726,7 +726,7 @@ export function HeroShowcase({
             const cardBody: ReactNode = (
               <>
                 <div
-                  className={`${mediaAspectClass} ${showFooter ? "border-b border-white/10" : ""}`}
+                  className={`${mediaAspectClass} ${showFooter ? "border-b border-slate-200" : ""}`}
                 >
                   <SlotMedia
                     slotKey={cfg.key}
@@ -741,7 +741,7 @@ export function HeroShowcase({
                     allowRemoteVideoPlayback={isRemoteVideoStarted}
                   />
                   {slotBadge && (
-                    <span className="pointer-events-none absolute top-3 left-3 z-20 rounded-full border border-white/20 bg-[var(--bg-primary)]/85 px-2.5 py-1 text-[11px] font-semibold text-white backdrop-blur-md">
+                    <span className="pointer-events-none absolute top-3 left-3 z-20 rounded-full border border-slate-200 bg-[var(--bg-primary)]/85 px-2.5 py-1 text-[11px] font-semibold text-slate-900 backdrop-blur-md">
                       {slotBadge}
                     </span>
                   )}
@@ -755,21 +755,21 @@ export function HeroShowcase({
                   <div className="mt-auto flex items-center justify-between gap-3 px-4 py-3.5">
                     <div className="min-w-0">
                       {slotTitle && (
-                        <h3 className="line-clamp-2 text-sm font-semibold leading-snug text-[var(--text-primary)] transition-colors group-hover:text-white">
+                        <h3 className="line-clamp-2 text-sm font-semibold leading-snug text-[var(--text-primary)] transition-colors group-hover:text-slate-900">
                           {slotTitle}
                         </h3>
                       )}
                       {subtitle && (
-                        <p className="mt-1 line-clamp-2 text-xs leading-snug text-zinc-400 tabular-nums">
+                        <p className="mt-1 line-clamp-2 text-xs leading-snug text-slate-500 tabular-nums">
                           {subtitle}
                         </p>
                       )}
                     </div>
                     {(linkTarget || slot.cta_label?.trim() || isCatalogEmpty) && (
-                      <span className="vault-surface inline-flex shrink-0 items-center gap-1 rounded-lg border border-white/[0.08] bg-[var(--bg-primary)] px-2.5 py-1 text-[11px] font-medium text-zinc-200 transition-colors group-hover:border-[var(--accent-primary)]/45 group-hover:text-white">
+                      <span className="vault-surface inline-flex shrink-0 items-center gap-1 rounded-lg border border-slate-200 bg-[var(--bg-primary)] px-2.5 py-1 text-[11px] font-medium text-slate-800 transition-colors group-hover:border-[var(--accent-primary)]/45 group-hover:text-slate-900">
                         <span>{ctaLabel}</span>
                         <ArrowUpRight
-                          className="h-3 w-3 text-zinc-400 transition-transform duration-200 group-hover:translate-x-0.5 group-hover:-translate-y-0.5 group-hover:text-[var(--accent-text)]"
+                          className="h-3 w-3 text-slate-500 transition-transform duration-200 group-hover:translate-x-0.5 group-hover:-translate-y-0.5 group-hover:text-[var(--accent-text)]"
                           aria-hidden="true"
                         />
                       </span>
@@ -797,7 +797,7 @@ export function HeroShowcase({
                 }}
                 whileHover={{ y: -2 }}
                 transition={{ duration: 0.18, ease: [0.23, 1, 0.32, 1] }}
-                className={`group vault-card commercial-card-glow relative flex flex-col overflow-hidden rounded-2xl border border-white/10 bg-[var(--bg-secondary)] ${colSpanClass}`}
+                className={`group vault-card commercial-card-glow relative flex flex-col overflow-hidden rounded-2xl border border-slate-200 bg-[var(--bg-secondary)] ${colSpanClass}`}
               >
                 {(hasAudioTrack || showClickToPlayVideoButton || hasVideoLoop) && (
                   <div
@@ -821,7 +821,7 @@ export function HeroShowcase({
                             }))
                           }
                           aria-label={`Phát video ${slotTitle || `#${idx + 1}`}`}
-                          className="inline-flex h-11 items-center gap-1.5 rounded-xl border border-white/15 bg-[var(--bg-primary)]/90 px-3 text-xs font-medium text-zinc-100 backdrop-blur-md transition hover:border-[var(--accent-primary)]/60 hover:text-white sm:h-9"
+                          className="inline-flex h-11 items-center gap-1.5 rounded-xl border border-slate-200 bg-[var(--bg-primary)]/90 px-3 text-xs font-medium text-slate-900 backdrop-blur-md transition hover:border-[var(--accent-primary)]/60 hover:text-slate-900 sm:h-9"
                         >
                           <Play className="h-3.5 w-3.5 text-[var(--accent-primary)]" aria-hidden="true" />
                           <span>Phát video</span>
@@ -854,7 +854,7 @@ export function HeroShowcase({
                                 ? `Tắt tiếng video ${slotTitle || `#${idx + 1}`}`
                                 : `Bật tiếng video ${slotTitle || `#${idx + 1}`}`
                             }
-                            className="inline-flex h-11 w-11 items-center justify-center rounded-xl border border-white/15 bg-[var(--bg-primary)]/90 text-zinc-200 backdrop-blur-md transition hover:border-[var(--accent-primary)]/60 hover:text-white focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent-primary)] sm:h-9 sm:w-9"
+                            className="inline-flex h-11 w-11 items-center justify-center rounded-xl border border-slate-200 bg-[var(--bg-primary)]/90 text-slate-800 backdrop-blur-md transition hover:border-[var(--accent-primary)]/60 hover:text-slate-900 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent-primary)] sm:h-9 sm:w-9"
                           >
                             {isUnmuted ? (
                               <Volume2 className="h-3.5 w-3.5 text-[var(--accent-primary)]" aria-hidden="true" />
@@ -877,7 +877,7 @@ export function HeroShowcase({
                               ? `Phát video ${slotTitle || `#${idx + 1}`}`
                               : `Tạm dừng video ${slotTitle || `#${idx + 1}`}`
                           }
-                          className="inline-flex h-11 w-11 items-center justify-center rounded-xl border border-white/15 bg-[var(--bg-primary)]/90 text-zinc-200 backdrop-blur-md transition hover:border-[var(--accent-primary)]/60 hover:text-white focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent-primary)] sm:h-9 sm:w-9"
+                          className="inline-flex h-11 w-11 items-center justify-center rounded-xl border border-slate-200 bg-[var(--bg-primary)]/90 text-slate-800 backdrop-blur-md transition hover:border-[var(--accent-primary)]/60 hover:text-slate-900 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent-primary)] sm:h-9 sm:w-9"
                         >
                           {isPaused ? (
                             <Play className="h-3.5 w-3.5" aria-hidden="true" />

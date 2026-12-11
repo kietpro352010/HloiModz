@@ -185,9 +185,9 @@ export function ForgotPasswordForm({
         <h1 className="text-2xl font-bold tracking-tight text-[var(--text-primary)]">
           Quên mật khẩu
         </h1>
-        <p className="text-sm text-zinc-400">
+        <p className="text-sm text-slate-500">
           Tự động đặt lại mật khẩu bằng{" "}
-          <strong className="text-zinc-200">Mã PIN khôi phục 6 số</strong> đã
+          <strong className="text-slate-800">Mã PIN khôi phục 6 số</strong> đã
           thiết lập
         </p>
       </div>
@@ -195,7 +195,7 @@ export function ForgotPasswordForm({
       {serverError && (
         <div
           role="alert"
-          className="flex items-start gap-2.5 rounded-xl border border-red-500/30 bg-red-500/10 p-3 text-sm text-red-200"
+          className="flex items-start gap-2.5 rounded-xl border border-rose-200 bg-red-500/10 p-3 text-sm text-rose-700"
         >
           <AlertCircle
             className="mt-0.5 h-4 w-4 shrink-0 text-red-400"
@@ -208,7 +208,7 @@ export function ForgotPasswordForm({
       {successMessage && (
         <div
           role="status"
-          className="space-y-3 rounded-xl border border-emerald-500/30 bg-emerald-500/10 p-3.5 text-sm text-emerald-200"
+          className="space-y-3 rounded-xl border border-emerald-200 bg-emerald-500/10 p-3.5 text-sm text-emerald-700"
         >
           <div className="flex items-start gap-2.5">
             <CheckCircle2
@@ -231,13 +231,13 @@ export function ForgotPasswordForm({
         <div className="space-y-1.5">
           <label
             htmlFor="forgot-username"
-            className="block text-sm font-medium text-zinc-200"
+            className="block text-sm font-medium text-slate-800"
           >
             Tên đăng nhập
           </label>
           <div className="group relative">
             <User
-              className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-zinc-400 transition-colors group-focus-within:text-[var(--accent-text)]"
+              className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-500 transition-colors group-focus-within:text-[var(--accent-text)]"
               aria-hidden="true"
             />
             <input
@@ -252,7 +252,7 @@ export function ForgotPasswordForm({
                 errors.username ? "forgot-username-error" : undefined
               }
               placeholder="Nhập tên đăng nhập cần khôi phục"
-              className="vault-surface w-full rounded-xl border border-[var(--border-subtle)] bg-[var(--surface-inset)] py-2.5 pl-10 pr-3.5 text-sm text-[var(--text-primary)] placeholder:text-zinc-500 transition-[border-color,box-shadow,background-color] duration-150 focus:border-[var(--accent-primary)] focus:bg-[var(--bg-primary)] focus:outline-none focus:ring-2 focus:ring-[var(--accent-primary)]/25"
+              className="vault-surface w-full rounded-xl border border-[var(--border-subtle)] bg-[var(--surface-inset)] py-2.5 pl-10 pr-3.5 text-sm text-[var(--text-primary)] placeholder:text-slate-500 transition-[border-color,box-shadow,background-color] duration-150 focus:border-[var(--accent-primary)] focus:bg-[var(--bg-primary)] focus:outline-none focus:ring-2 focus:ring-[var(--accent-primary)]/25"
               {...register("username")}
             />
           </div>
@@ -266,13 +266,13 @@ export function ForgotPasswordForm({
         <div className="space-y-1.5">
           <label
             htmlFor="forgot-recovery-pin"
-            className="block text-sm font-medium text-zinc-200"
+            className="block text-sm font-medium text-slate-800"
           >
             Mã PIN khôi phục 6 số
           </label>
           <div className="group relative">
             <KeyRound
-              className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-zinc-400 transition-colors group-focus-within:text-[var(--accent-text)]"
+              className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-500 transition-colors group-focus-within:text-[var(--accent-text)]"
               aria-hidden="true"
             />
             <input
@@ -290,7 +290,7 @@ export function ForgotPasswordForm({
                 errors.recoveryPin ? "forgot-recovery-pin-error" : undefined
               }
               placeholder="Nhập đúng 6 chữ số (0–9)"
-              className="vault-surface w-full rounded-xl border border-[var(--border-subtle)] bg-[var(--surface-inset)] py-2.5 pl-10 pr-3.5 font-mono text-sm tracking-widest text-[var(--text-primary)] placeholder:font-sans placeholder:tracking-normal placeholder:text-zinc-500 transition-[border-color,box-shadow,background-color] duration-150 focus:border-[var(--accent-primary)] focus:bg-[var(--bg-primary)] focus:outline-none focus:ring-2 focus:ring-[var(--accent-primary)]/25"
+              className="vault-surface w-full rounded-xl border border-[var(--border-subtle)] bg-[var(--surface-inset)] py-2.5 pl-10 pr-3.5 font-mono text-sm tracking-widest text-[var(--text-primary)] placeholder:font-sans placeholder:tracking-normal placeholder:text-slate-500 transition-[border-color,box-shadow,background-color] duration-150 focus:border-[var(--accent-primary)] focus:bg-[var(--bg-primary)] focus:outline-none focus:ring-2 focus:ring-[var(--accent-primary)]/25"
               {...register("recoveryPin")}
             />
           </div>
@@ -304,13 +304,13 @@ export function ForgotPasswordForm({
         <div className="space-y-1.5">
           <label
             htmlFor="forgot-new-password"
-            className="block text-sm font-medium text-zinc-200"
+            className="block text-sm font-medium text-slate-800"
           >
             Mật khẩu mới
           </label>
           <div className="group relative">
             <Lock
-              className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-zinc-400 transition-colors group-focus-within:text-[var(--accent-text)]"
+              className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-500 transition-colors group-focus-within:text-[var(--accent-text)]"
               aria-hidden="true"
             />
             <input
@@ -325,7 +325,7 @@ export function ForgotPasswordForm({
                 errors.newPassword ? "forgot-new-password-error" : undefined
               }
               placeholder="Trên 6 ký tự, gồm ít nhất 1 chữ và 1 số"
-              className="vault-surface w-full rounded-xl border border-[var(--border-subtle)] bg-[var(--surface-inset)] py-2.5 pl-10 pr-3.5 text-sm text-[var(--text-primary)] placeholder:text-zinc-500 transition-[border-color,box-shadow,background-color] duration-150 focus:border-[var(--accent-primary)] focus:bg-[var(--bg-primary)] focus:outline-none focus:ring-2 focus:ring-[var(--accent-primary)]/25"
+              className="vault-surface w-full rounded-xl border border-[var(--border-subtle)] bg-[var(--surface-inset)] py-2.5 pl-10 pr-3.5 text-sm text-[var(--text-primary)] placeholder:text-slate-500 transition-[border-color,box-shadow,background-color] duration-150 focus:border-[var(--accent-primary)] focus:bg-[var(--bg-primary)] focus:outline-none focus:ring-2 focus:ring-[var(--accent-primary)]/25"
               {...register("newPassword")}
             />
           </div>
@@ -339,13 +339,13 @@ export function ForgotPasswordForm({
         <div className="space-y-1.5">
           <label
             htmlFor="forgot-confirm-password"
-            className="block text-sm font-medium text-zinc-200"
+            className="block text-sm font-medium text-slate-800"
           >
             Nhập lại mật khẩu mới
           </label>
           <div className="group relative">
             <Lock
-              className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-zinc-400 transition-colors group-focus-within:text-[var(--accent-text)]"
+              className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-500 transition-colors group-focus-within:text-[var(--accent-text)]"
               aria-hidden="true"
             />
             <input
@@ -362,7 +362,7 @@ export function ForgotPasswordForm({
                   : undefined
               }
               placeholder="Nhập lại mật khẩu mới"
-              className="vault-surface w-full rounded-xl border border-[var(--border-subtle)] bg-[var(--surface-inset)] py-2.5 pl-10 pr-3.5 text-sm text-[var(--text-primary)] placeholder:text-zinc-500 transition-[border-color,box-shadow,background-color] duration-150 focus:border-[var(--accent-primary)] focus:bg-[var(--bg-primary)] focus:outline-none focus:ring-2 focus:ring-[var(--accent-primary)]/25"
+              className="vault-surface w-full rounded-xl border border-[var(--border-subtle)] bg-[var(--surface-inset)] py-2.5 pl-10 pr-3.5 text-sm text-[var(--text-primary)] placeholder:text-slate-500 transition-[border-color,box-shadow,background-color] duration-150 focus:border-[var(--accent-primary)] focus:bg-[var(--bg-primary)] focus:outline-none focus:ring-2 focus:ring-[var(--accent-primary)]/25"
               {...register("confirmPassword")}
             />
           </div>
@@ -384,7 +384,7 @@ export function ForgotPasswordForm({
         <button
           type="submit"
           disabled={isPending}
-          className="group inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-xl border border-white/10 bg-[var(--accent-solid)] px-4 py-2.5 text-sm font-semibold text-white shadow-[inset_0_1px_0_0_rgba(255,255,255,0.18),0_8px_20px_-8px_rgba(0,0,0,0.65)] transition hover:brightness-110 disabled:cursor-not-allowed disabled:opacity-60"
+          className="group inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-xl border border-slate-200 bg-[var(--accent-solid)] px-4 py-2.5 text-sm font-semibold text-white shadow-[inset_0_1px_0_0_rgba(255,255,255,0.18),0_8px_20px_-8px_rgba(0,0,0,0.65)] transition hover:brightness-110 disabled:cursor-not-allowed disabled:opacity-60"
         >
           <span>
             {isPending
@@ -398,11 +398,11 @@ export function ForgotPasswordForm({
         </button>
       </form>
 
-      <details className="group vault-surface rounded-2xl border border-[var(--border-subtle)] bg-[var(--surface-inset)] p-4 text-xs leading-relaxed text-zinc-300">
-        <summary className="flex cursor-pointer list-none items-center justify-between gap-2 font-semibold text-zinc-200 select-none">
+      <details className="group vault-surface rounded-2xl border border-[var(--border-subtle)] bg-[var(--surface-inset)] p-4 text-xs leading-relaxed text-slate-600">
+        <summary className="flex cursor-pointer list-none items-center justify-between gap-2 font-semibold text-slate-800 select-none">
           <span>Chưa cài đặt Mã PIN 6 số? Nhờ Admin cấp lại mật khẩu</span>
           <ChevronDown
-            className="h-4 w-4 shrink-0 text-zinc-400 transition-transform group-open:rotate-180"
+            className="h-4 w-4 shrink-0 text-slate-500 transition-transform group-open:rotate-180"
             aria-hidden="true"
           />
         </summary>
@@ -412,7 +412,7 @@ export function ForgotPasswordForm({
             • Nếu bạn vẫn đang đăng nhập trên một thiết bị khác, hãy vào mục{" "}
             <Link
               href="/account#recovery-pin"
-              className="font-semibold text-[var(--accent-text)] underline hover:text-white"
+              className="font-semibold text-[var(--accent-text)] underline hover:text-slate-900"
             >
               Tài khoản → Mã PIN &amp; Đổi mật khẩu
             </Link>{" "}
@@ -423,7 +423,7 @@ export function ForgotPasswordForm({
             <p>
               • Đối với tài khoản cũ chưa thiết lập Mã PIN, hãy liên hệ Admin
               qua kênh hỗ trợ đã xác minh bên dưới kèm{" "}
-              <strong className="text-zinc-100">Tên đăng nhập</strong> và mã
+              <strong className="text-slate-900">Tên đăng nhập</strong> và mã
               giao dịch gần nhất để đối soát cấp lại mật khẩu.
             </p>
           ) : (
@@ -432,23 +432,23 @@ export function ForgotPasswordForm({
               tài khoản phụ để gửi{" "}
               <Link
                 href="/tickets"
-                className="font-semibold text-[var(--accent-text)] underline hover:text-white"
+                className="font-semibold text-[var(--accent-text)] underline hover:text-slate-900"
               >
                 Ticket cấp lại mật khẩu
               </Link>{" "}
               hoặc xem kênh hỗ trợ mới nhất tại{" "}
               <Link
                 href="/support"
-                className="font-semibold text-[var(--accent-text)] underline hover:text-white"
+                className="font-semibold text-[var(--accent-text)] underline hover:text-slate-900"
               >
                 Trung tâm Hỗ trợ
               </Link>
-              , kèm <strong className="text-zinc-100">Tên đăng nhập cũ</strong>{" "}
+              , kèm <strong className="text-slate-900">Tên đăng nhập cũ</strong>{" "}
               và ảnh/mã giao dịch đối soát.
             </p>
           )}
 
-          <p className="flex items-center gap-1.5 text-[11px] text-zinc-400">
+          <p className="flex items-center gap-1.5 text-[11px] text-slate-500">
             <Clock
               className="h-3.5 w-3.5 shrink-0 text-[var(--accent-text)]"
               aria-hidden="true"
@@ -479,10 +479,10 @@ export function ForgotPasswordForm({
 
             {safeEmail && (
               <a
-                href={`mailto:${safeEmail}?subject=${encodeURIComponent("Yêu cầu cấp lại mật khẩu HLoi Mods")}`}
+                href={`mailto:${safeEmail}?subject=${encodeURIComponent("Yêu cầu cấp lại mật khẩu KetStore")}`}
                 className={`inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-xl px-4 py-2.5 text-sm font-semibold transition ${
                   verifiedExternalChannels.length > 0
-                    ? "border border-[var(--border-subtle)] bg-[var(--bg-primary)] text-zinc-100 hover:border-white/25 hover:text-white"
+                    ? "border border-[var(--border-subtle)] bg-[var(--bg-primary)] text-slate-800 hover:border-slate-200 hover:text-slate-900"
                     : "bg-[var(--accent-solid)] text-white hover:brightness-110"
                 }`}
               >
@@ -503,7 +503,7 @@ export function ForgotPasswordForm({
 
             <Link
               href="/support"
-              className="inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-primary)] px-4 py-2.5 text-sm font-medium text-zinc-200 transition hover:border-white/25 hover:text-white"
+              className="inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-primary)] px-4 py-2.5 text-sm font-medium text-slate-800 transition hover:border-slate-200 hover:text-slate-900"
             >
               <LifeBuoy
                 className="h-4 w-4 text-[var(--accent-text)]"
@@ -517,7 +517,7 @@ export function ForgotPasswordForm({
 
       <Link
         href="/login"
-        className="inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-xl border border-[var(--border-subtle)] bg-[var(--surface-inset)] px-4 py-2.5 text-sm font-medium text-zinc-200 transition hover:border-white/25 hover:text-white"
+        className="inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-xl border border-[var(--border-subtle)] bg-[var(--surface-inset)] px-4 py-2.5 text-sm font-medium text-slate-800 transition hover:border-slate-200 hover:text-slate-900"
       >
         <ArrowLeft className="h-4 w-4" aria-hidden="true" />
         <span>Quay lại Đăng nhập</span>

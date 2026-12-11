@@ -751,7 +751,7 @@ export default function CommandPaletteDialog({
         syncedSlugsRef.current = new Set();
         onRequestClose();
       }}
-      className="vault-card m-auto w-[calc(100vw-2rem)] max-w-xl rounded-2xl border border-white/15 bg-[var(--bg-secondary)] p-0 text-[var(--text-primary)] shadow-2xl shadow-black/80 backdrop:bg-black/75 backdrop:backdrop-blur-sm"
+      className="vault-card m-auto w-[calc(100vw-2rem)] max-w-xl rounded-2xl border border-slate-200 bg-[var(--bg-secondary)] p-0 text-[var(--text-primary)] shadow-2xl shadow-slate-900/10 backdrop:bg-slate-900/45 backdrop:backdrop-blur-sm"
     >
       {open && (
         <CommandPaletteLocalStoresSync
@@ -760,10 +760,10 @@ export default function CommandPaletteDialog({
         />
       )}
       <div className="flex flex-col">
-        <div className="flex items-center justify-between border-b border-white/10 px-4 py-3">
+        <div className="flex items-center justify-between border-b border-slate-200 px-4 py-3">
           <h2
             id={titleId}
-            className="text-xs font-semibold uppercase tracking-wider text-zinc-400"
+            className="text-xs font-semibold uppercase tracking-wider text-slate-500"
           >
             Tìm kiếm nhanh · {storeName}
           </h2>
@@ -771,13 +771,13 @@ export default function CommandPaletteDialog({
             type="button"
             onClick={closeDialog}
             aria-label="Đóng hộp thoại tìm kiếm nhanh"
-            className="inline-flex h-11 w-11 items-center justify-center rounded-lg border border-white/10 bg-[var(--bg-primary)] text-zinc-300 transition-colors hover:border-white/25 hover:text-white sm:h-9 sm:w-9"
+            className="inline-flex h-11 w-11 items-center justify-center rounded-lg border border-slate-200 bg-[var(--bg-primary)] text-slate-600 transition-colors hover:border-slate-200 hover:text-slate-900 sm:h-9 sm:w-9"
           >
             <X className="h-4 w-4" aria-hidden="true" />
           </button>
         </div>
 
-        <form onSubmit={handleSubmit} className="border-b border-white/10 p-3">
+        <form onSubmit={handleSubmit} className="border-b border-slate-200 p-3">
           <label htmlFor={inputId} className="visually-hidden">
             Nhập từ khóa tìm sản phẩm hoặc lối tắt
           </label>
@@ -814,7 +814,7 @@ export default function CommandPaletteDialog({
               aria-controls={listboxId}
               aria-activedescendant={activeOption?.id}
               placeholder="Tìm sản phẩm, nhập mã đơn #HLOI-... hoặc chọn lối tắt..."
-              className="w-full rounded-xl border border-white/10 bg-[var(--bg-primary)] py-2.5 pr-28 pl-10 text-sm text-[var(--text-primary)] placeholder:text-zinc-400"
+              className="w-full rounded-xl border border-slate-200 bg-[var(--bg-primary)] py-2.5 pr-28 pl-10 text-sm text-[var(--text-primary)] placeholder:text-slate-500"
             />
             {query.length > 0 && (
               <button
@@ -825,7 +825,7 @@ export default function CommandPaletteDialog({
                   setActiveIndex(-1);
                   inputRef.current?.focus();
                 }}
-                className="absolute right-[4.5rem] inline-flex h-9 w-9 items-center justify-center rounded-md text-zinc-400 transition-colors hover:bg-white/10 hover:text-white"
+                className="absolute right-[4.5rem] inline-flex h-9 w-9 items-center justify-center rounded-md text-slate-500 transition-colors hover:bg-slate-100/80 hover:text-slate-900"
               >
                 <X className="h-3.5 w-3.5" aria-hidden="true" />
               </button>
@@ -860,24 +860,24 @@ export default function CommandPaletteDialog({
                 className={`flex w-full items-center justify-between gap-3 rounded-xl border px-3.5 py-2.5 text-left transition-colors ${
                   activeOption?.id === `${titleId}-opt-order-code`
                     ? "border-emerald-400 bg-emerald-500/20"
-                    : "border-emerald-500/35 bg-emerald-500/10 hover:bg-emerald-500/20"
+                    : "border-emerald-200 bg-emerald-500/10 hover:bg-emerald-500/20"
                 }`}
               >
                 <div className="flex min-w-0 items-center gap-3">
-                  <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-emerald-500/20 text-emerald-200">
+                  <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-emerald-500/20 text-emerald-700">
                     <PackageCheck className="h-4 w-4" aria-hidden="true" />
                   </span>
                   <div className="min-w-0">
-                    <p className="truncate font-mono text-sm font-semibold text-white">
+                    <p className="truncate font-mono text-sm font-semibold text-slate-900">
                       Mở hóa đơn {detectedOrderCode}
                     </p>
-                    <p className="text-[11px] text-emerald-200/90">
+                    <p className="text-[11px] text-emerald-700/90">
                       Nhảy thẳng đến trang chi tiết đơn hàng &amp; nội dung bàn giao
                     </p>
                   </div>
                 </div>
                 <ArrowRight
-                  className="h-4 w-4 shrink-0 text-emerald-300"
+                  className="h-4 w-4 shrink-0 text-emerald-700"
                   aria-hidden="true"
                 />
               </button>
@@ -898,14 +898,14 @@ export default function CommandPaletteDialog({
                   className={`flex w-full items-center justify-between gap-3 rounded-xl border px-3.5 py-2 text-left transition-colors ${
                     activeOption?.id === `${titleId}-opt-admin-order-code`
                       ? "border-cyan-400 bg-cyan-500/20"
-                      : "border-cyan-500/30 bg-cyan-500/10 hover:bg-cyan-500/20"
+                      : "border-sky-200 bg-cyan-500/10 hover:bg-cyan-500/20"
                   }`}
                 >
-                  <span className="truncate font-mono text-xs font-semibold text-cyan-100">
+                  <span className="truncate font-mono text-xs font-semibold text-sky-700">
                     Tra cứu {detectedOrderCode} trong Quản trị Đơn hàng
                   </span>
                   <ArrowRight
-                    className="h-3.5 w-3.5 shrink-0 text-cyan-300"
+                    className="h-3.5 w-3.5 shrink-0 text-sky-700"
                     aria-hidden="true"
                   />
                 </button>
@@ -926,24 +926,24 @@ export default function CommandPaletteDialog({
                 className={`flex w-full items-center justify-between gap-3 rounded-xl border px-3.5 py-2.5 text-left transition-colors ${
                   activeOption?.id === `${titleId}-opt-batch-code`
                     ? "border-emerald-400 bg-emerald-500/20"
-                    : "border-emerald-500/35 bg-emerald-500/10 hover:bg-emerald-500/20"
+                    : "border-emerald-200 bg-emerald-500/10 hover:bg-emerald-500/20"
                 }`}
               >
                 <div className="flex min-w-0 items-center gap-3">
-                  <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-emerald-500/20 text-emerald-200">
+                  <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-emerald-500/20 text-emerald-700">
                     <PackageCheck className="h-4 w-4" aria-hidden="true" />
                   </span>
                   <div className="min-w-0">
-                    <p className="truncate font-mono text-sm font-semibold text-white">
+                    <p className="truncate font-mono text-sm font-semibold text-slate-900">
                       Mở lô đơn giỏ hàng {detectedBatchCode}
                     </p>
-                    <p className="text-[11px] text-emerald-200/90">
+                    <p className="text-[11px] text-emerald-700/90">
                       Xem toàn bộ các đơn hàng thuộc lô thanh toán giỏ hàng này
                     </p>
                   </div>
                 </div>
                 <ArrowRight
-                  className="h-4 w-4 shrink-0 text-emerald-300"
+                  className="h-4 w-4 shrink-0 text-emerald-700"
                   aria-hidden="true"
                 />
               </button>
@@ -964,14 +964,14 @@ export default function CommandPaletteDialog({
                   className={`flex w-full items-center justify-between gap-3 rounded-xl border px-3.5 py-2 text-left transition-colors ${
                     activeOption?.id === `${titleId}-opt-admin-batch-code`
                       ? "border-cyan-400 bg-cyan-500/20"
-                      : "border-cyan-500/30 bg-cyan-500/10 hover:bg-cyan-500/20"
+                      : "border-sky-200 bg-cyan-500/10 hover:bg-cyan-500/20"
                   }`}
                 >
-                  <span className="truncate font-mono text-xs font-semibold text-cyan-100">
+                  <span className="truncate font-mono text-xs font-semibold text-sky-700">
                     Tra cứu lô {detectedBatchCode} trong Quản trị Đơn hàng
                   </span>
                   <ArrowRight
-                    className="h-3.5 w-3.5 shrink-0 text-cyan-300"
+                    className="h-3.5 w-3.5 shrink-0 text-sky-700"
                     aria-hidden="true"
                   />
                 </button>
@@ -1000,10 +1000,10 @@ export default function CommandPaletteDialog({
                     <Wallet className="h-4 w-4" aria-hidden="true" />
                   </span>
                   <div className="min-w-0">
-                    <p className="truncate font-mono text-sm font-semibold text-white">
+                    <p className="truncate font-mono text-sm font-semibold text-slate-900">
                       Kiểm tra giao dịch nạp {detectedDepositCode}
                     </p>
-                    <p className="text-[11px] text-zinc-300">
+                    <p className="text-[11px] text-slate-600">
                       Mở trang Ví &amp; Lịch sử nạp tiền
                     </p>
                   </div>
@@ -1030,14 +1030,14 @@ export default function CommandPaletteDialog({
                   className={`flex w-full items-center justify-between gap-3 rounded-xl border px-3.5 py-2 text-left transition-colors ${
                     activeOption?.id === `${titleId}-opt-admin-deposit-code`
                       ? "border-cyan-400 bg-cyan-500/20"
-                      : "border-cyan-500/30 bg-cyan-500/10 hover:bg-cyan-500/20"
+                      : "border-sky-200 bg-cyan-500/10 hover:bg-cyan-500/20"
                   }`}
                 >
-                  <span className="truncate font-mono text-xs font-semibold text-cyan-100">
+                  <span className="truncate font-mono text-xs font-semibold text-sky-700">
                     Tra cứu mã nạp {detectedDepositCode} trong Quản trị Nạp tiền
                   </span>
                   <ArrowRight
-                    className="h-3.5 w-3.5 shrink-0 text-cyan-300"
+                    className="h-3.5 w-3.5 shrink-0 text-sky-700"
                     aria-hidden="true"
                   />
                 </button>
@@ -1065,10 +1065,10 @@ export default function CommandPaletteDialog({
                   <Search className="h-4 w-4" aria-hidden="true" />
                 </span>
                 <div className="min-w-0">
-                  <p className="truncate text-sm font-semibold text-white">
+                  <p className="truncate text-sm font-semibold text-slate-900">
                     Tìm &ldquo;{query.trim()}&rdquo; trong Cửa hàng
                   </p>
-                  <p className="text-[11px] text-zinc-300">
+                  <p className="text-[11px] text-slate-600">
                     Nhấn Enter để lọc danh mục sản phẩm
                   </p>
                 </div>
@@ -1086,7 +1086,7 @@ export default function CommandPaletteDialog({
               visibleLiveProducts.length > 0) && (
               <div role="presentation">
                 <div className="flex items-center justify-between px-2 pb-1.5">
-                  <p className="text-[11px] font-semibold uppercase tracking-wider text-zinc-400">
+                  <p className="text-[11px] font-semibold uppercase tracking-wider text-slate-500">
                     Sản phẩm gợi ý nhanh
                   </p>
                   {isSearchingLive && (
@@ -1099,7 +1099,7 @@ export default function CommandPaletteDialog({
                 {!isSearchingLive &&
                   isLiveQueryReady &&
                   visibleLiveProducts.length === 0 && (
-                    <p className="rounded-xl border border-white/[0.06] bg-[var(--bg-primary)]/70 px-3 py-2.5 text-xs text-zinc-400">
+                    <p className="rounded-xl border border-slate-200 bg-[var(--bg-primary)]/70 px-3 py-2.5 text-xs text-slate-500">
                       Không tìm thấy sản phẩm nào khớp với &ldquo;{query.trim()}&rdquo;.
                     </p>
                   )}
@@ -1129,7 +1129,7 @@ export default function CommandPaletteDialog({
                         matchIdx >= 0 ? (
                           <>
                             {item.name.slice(0, matchIdx)}
-                            <mark className="rounded bg-[var(--accent-primary)]/25 px-0.5 text-white">
+                            <mark className="rounded bg-[var(--accent-primary)]/25 px-0.5 text-slate-900">
                               {item.name.slice(
                                 matchIdx,
                                 matchIdx + normalizedQuery.length
@@ -1155,11 +1155,11 @@ export default function CommandPaletteDialog({
                             className={`flex w-full items-center justify-between gap-3 rounded-xl border px-3 py-2 text-left transition-colors ${
                               isActive
                                 ? "border-[var(--accent-primary)]/60 bg-[var(--accent-primary)]/18"
-                                : "border-white/[0.06] bg-[var(--bg-primary)]/70 hover:border-[var(--accent-primary)]/40 hover:bg-[var(--bg-primary)]"
+                                : "border-slate-200 bg-[var(--bg-primary)]/70 hover:border-[var(--accent-primary)]/40 hover:bg-[var(--bg-primary)]"
                             }`}
                           >
                             <div className="flex min-w-0 items-center gap-2.5">
-                              <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg border border-white/10 bg-[var(--bg-secondary)] text-[var(--accent-primary)]">
+                              <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg border border-slate-200 bg-[var(--bg-secondary)] text-[var(--accent-primary)]">
                                 <KeyRound
                                   className="h-3.5 w-3.5"
                                   aria-hidden="true"
@@ -1169,7 +1169,7 @@ export default function CommandPaletteDialog({
                                 <p className="truncate text-xs font-semibold text-[var(--text-primary)]">
                                   {highlightedName}
                                 </p>
-                                <p className="truncate text-[11px] text-zinc-400">
+                                <p className="truncate text-[11px] text-slate-500">
                                   {item.operational_status === "maintenance"
                                     ? "Đang bảo trì"
                                     : !item.is_on_sale
@@ -1219,11 +1219,11 @@ export default function CommandPaletteDialog({
           {(visibleSavedProducts.length > 0 ||
             (focusSavedSection && normalizedQuery.length === 0)) && (
             <div role="presentation">
-              <p className="px-2 pb-1.5 text-[11px] font-semibold uppercase tracking-wider text-zinc-400">
+              <p className="px-2 pb-1.5 text-[11px] font-semibold uppercase tracking-wider text-slate-500">
                 Sản phẩm đã lưu ({savedProducts.length})
               </p>
               {visibleSavedProducts.length === 0 ? (
-                <p className="rounded-xl border border-white/[0.06] bg-[var(--bg-primary)]/70 px-3 py-3 text-xs text-zinc-400">
+                <p className="rounded-xl border border-slate-200 bg-[var(--bg-primary)]/70 px-3 py-3 text-xs text-slate-500">
                   Chưa có sản phẩm nào được lưu. Nhấn biểu tượng trái tim trên thẻ sản phẩm để lưu và theo dõi nhanh.
                 </p>
               ) : (
@@ -1241,7 +1241,7 @@ export default function CommandPaletteDialog({
                         className={`flex items-center gap-1.5 rounded-xl border pr-1.5 transition-colors ${
                           isActive
                             ? "border-[var(--accent-primary)]/60 bg-[var(--accent-primary)]/18"
-                            : "border-white/[0.06] bg-[var(--bg-primary)]/70"
+                            : "border-slate-200 bg-[var(--bg-primary)]/70"
                         }`}
                       >
                         <button
@@ -1254,7 +1254,7 @@ export default function CommandPaletteDialog({
                               `/store/${encodeURIComponent(item.slug)}`
                             )
                           }
-                          className="flex min-w-0 flex-1 items-center justify-between gap-2 px-3 py-2 text-left transition-colors hover:text-white"
+                          className="flex min-w-0 flex-1 items-center justify-between gap-2 px-3 py-2 text-left transition-colors hover:text-slate-900"
                         >
                           <div className="flex min-w-0 items-center gap-2.5">
                             <Heart
@@ -1281,7 +1281,7 @@ export default function CommandPaletteDialog({
                           type="button"
                           aria-label={`Bỏ lưu ${item.name}`}
                           onClick={() => removeSavedProduct(item.slug)}
-                          className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-lg text-zinc-400 transition-colors hover:bg-white/10 hover:text-rose-300 sm:h-8 sm:w-8"
+                          className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-lg text-slate-500 transition-colors hover:bg-slate-100/80 hover:text-rose-700 sm:h-8 sm:w-8"
                         >
                           <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
                         </button>
@@ -1295,7 +1295,7 @@ export default function CommandPaletteDialog({
 
           {visibleRecentlyViewed.length > 0 && (
             <div role="presentation">
-              <p className="px-2 pb-1.5 text-[11px] font-semibold uppercase tracking-wider text-zinc-400">
+              <p className="px-2 pb-1.5 text-[11px] font-semibold uppercase tracking-wider text-slate-500">
                 Vừa xem gần đây
               </p>
               <ul role="presentation" className="space-y-1">
@@ -1318,7 +1318,7 @@ export default function CommandPaletteDialog({
                         className={`flex w-full items-center justify-between gap-2 rounded-xl border px-3 py-2 text-left transition-colors ${
                           isActive
                             ? "border-[var(--accent-primary)]/60 bg-[var(--accent-primary)]/18"
-                            : "border-white/[0.06] bg-[var(--bg-primary)]/70 hover:border-[var(--accent-primary)]/40 hover:bg-[var(--bg-primary)]"
+                            : "border-slate-200 bg-[var(--bg-primary)]/70 hover:border-[var(--accent-primary)]/40 hover:bg-[var(--bg-primary)]"
                         }`}
                       >
                         <div className="flex min-w-0 items-center gap-2.5">
@@ -1332,7 +1332,7 @@ export default function CommandPaletteDialog({
                         </div>
                         <span
                           className={`shrink-0 font-mono text-xs font-bold tabular-nums ${
-                            isFree ? "text-emerald-300" : "text-zinc-200"
+                            isFree ? "text-emerald-300" : "text-slate-800"
                           }`}
                         >
                           {isFree
@@ -1348,11 +1348,11 @@ export default function CommandPaletteDialog({
           )}
 
           <div role="presentation">
-            <p className="px-2 pb-1.5 text-[11px] font-semibold uppercase tracking-wider text-zinc-400">
+            <p className="px-2 pb-1.5 text-[11px] font-semibold uppercase tracking-wider text-slate-500">
               Lối tắt điều hướng
             </p>
             {filteredShortcuts.length === 0 ? (
-              <p className="px-3 py-4 text-center text-xs text-zinc-400">
+              <p className="px-3 py-4 text-center text-xs text-slate-500">
                 Không có lối tắt trùng khớp — nhấn Enter để tìm trực tiếp trong Cửa hàng.
               </p>
             ) : (
@@ -1371,24 +1371,24 @@ export default function CommandPaletteDialog({
                         className={`flex w-full items-center justify-between gap-3 rounded-xl border px-3 py-2.5 text-left transition-colors ${
                           isActive
                             ? "border-[var(--accent-primary)]/60 bg-[var(--accent-primary)]/18"
-                            : "border-transparent hover:border-white/10 hover:bg-[var(--bg-primary)]"
+                            : "border-transparent hover:border-slate-200 hover:bg-[var(--bg-primary)]"
                         }`}
                       >
                         <div className="flex min-w-0 items-center gap-3">
-                          <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-white/10 bg-[var(--bg-primary)] text-[var(--accent-primary)]">
+                          <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-slate-200 bg-[var(--bg-primary)] text-[var(--accent-primary)]">
                             <item.icon className="h-4 w-4" aria-hidden="true" />
                           </span>
                           <div className="min-w-0">
                             <p className="truncate text-sm font-medium text-[var(--text-primary)]">
                               {item.label}
                             </p>
-                            <p className="truncate text-[11px] text-zinc-400">
+                            <p className="truncate text-[11px] text-slate-500">
                               {item.description}
                             </p>
                           </div>
                         </div>
                         <ArrowRight
-                          className="h-3.5 w-3.5 shrink-0 text-zinc-400"
+                          className="h-3.5 w-3.5 shrink-0 text-slate-500"
                           aria-hidden="true"
                         />
                       </button>
@@ -1400,7 +1400,7 @@ export default function CommandPaletteDialog({
           </div>
         </div>
 
-        <div className="flex items-center justify-between border-t border-white/10 bg-[var(--bg-primary)]/70 px-4 py-2 text-[11px] text-zinc-400">
+        <div className="flex items-center justify-between border-t border-slate-200 bg-[var(--bg-primary)]/70 px-4 py-2 text-[11px] text-slate-500">
           <span>↑↓ di chuyển · Enter chọn · Esc đóng</span>
           <span className="font-mono">Ctrl + K</span>
         </div>

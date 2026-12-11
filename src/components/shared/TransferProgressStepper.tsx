@@ -27,7 +27,7 @@ export function TransferProgressStepper({
   return (
     <ol
       aria-label="Tiến trình chuyển khoản tự động"
-      className="grid grid-cols-1 gap-1.5 rounded-xl border border-white/[0.08] bg-[var(--surface-inset,rgba(9,9,11,0.72))] p-2 text-[11px] min-[420px]:grid-cols-3"
+      className="grid grid-cols-1 gap-1.5 rounded-xl border border-slate-200 bg-[var(--surface-inset,rgba(9,9,11,0.72))] p-2 text-[11px] min-[420px]:grid-cols-3"
     >
       {steps.map(({ step, label }) => {
         const isDone = step < currentStep;
@@ -38,7 +38,7 @@ export function TransferProgressStepper({
             aria-current={isActive ? "step" : undefined}
             className={`flex items-center gap-1.5 rounded-lg px-2 py-1.5 font-medium transition-colors ${
               isActive
-                ? "border border-[var(--accent-primary)]/40 bg-[var(--accent-primary)]/14 text-white"
+                ? "border border-[var(--accent-primary)]/40 bg-[var(--accent-primary)]/14 text-[var(--accent-primary)] font-semibold"
                 : isDone
                   ? "text-emerald-300"
                   : "text-zinc-400"
@@ -49,8 +49,8 @@ export function TransferProgressStepper({
                 isDone
                   ? "bg-emerald-500/20 text-emerald-300"
                   : isActive
-                    ? "bg-[var(--accent-solid,#7C3AED)] text-white"
-                    : "bg-white/[0.06] text-zinc-400"
+                    ? "bg-[var(--accent-solid,#193CB8)] text-white"
+                    : "bg-slate-50 text-slate-500"
               }`}
             >
               {isDone ? (

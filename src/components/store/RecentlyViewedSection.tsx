@@ -99,7 +99,7 @@ export function RecentlyViewedSection({
   return (
     <section
       aria-labelledby="recently-viewed-heading"
-      className={cn("space-y-4 border-t border-white/10 pt-8", className)}
+      className={cn("space-y-4 border-t border-slate-200 pt-8", className)}
     >
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="flex items-center gap-2">
@@ -114,7 +114,7 @@ export function RecentlyViewedSection({
             >
               Sản phẩm vừa xem gần đây
             </h2>
-            <p className="text-xs text-zinc-400">
+            <p className="text-xs text-slate-500">
               Lưu cục bộ trên trình duyệt để bạn quay lại chọn nhanh.
             </p>
           </div>
@@ -123,9 +123,9 @@ export function RecentlyViewedSection({
         <button
           type="button"
           onClick={() => clearRecentlyViewed()}
-          className="inline-flex min-h-10 shrink-0 whitespace-nowrap items-center gap-1.5 rounded-lg border border-white/10 bg-[var(--bg-secondary)] px-3 text-[11px] font-medium text-zinc-300 transition-colors hover:border-white/25 hover:text-white sm:min-h-8"
+          className="inline-flex min-h-10 shrink-0 whitespace-nowrap items-center gap-1.5 rounded-lg border border-slate-200 bg-[var(--bg-secondary)] px-3 text-[11px] font-medium text-slate-600 transition-colors hover:border-slate-200 hover:text-slate-900 sm:min-h-8"
         >
-          <Trash2 className="h-3.5 w-3.5 text-zinc-400" aria-hidden="true" />
+          <Trash2 className="h-3.5 w-3.5 text-slate-500" aria-hidden="true" />
           <span>Xóa lịch sử xem</span>
         </button>
       </div>
@@ -141,11 +141,11 @@ export function RecentlyViewedSection({
             <Link
               key={item.slug}
               href={`/store/${encodeURIComponent(item.slug)}`}
-              className="group commercial-card-glow flex w-[74%] shrink-0 snap-start flex-col justify-between gap-3 rounded-xl border border-white/[0.08] bg-[var(--bg-secondary)] p-4 sm:w-auto"
+              className="group commercial-card-glow flex w-[74%] shrink-0 snap-start flex-col justify-between gap-3 rounded-xl border border-slate-200 bg-[var(--bg-secondary)] p-4 sm:w-auto"
             >
               <div className="space-y-2">
                 <div className="flex items-center justify-between gap-2">
-                  <span className="inline-flex items-center gap-1 text-[11px] font-medium text-zinc-400">
+                  <span className="inline-flex items-center gap-1 text-[11px] font-medium text-slate-500">
                     {isFree ? (
                       <Gift
                         className="h-3.5 w-3.5 text-emerald-400"
@@ -153,7 +153,7 @@ export function RecentlyViewedSection({
                       />
                     ) : isService ? (
                       <Wrench
-                        className="h-3.5 w-3.5 text-cyan-300"
+                        className="h-3.5 w-3.5 text-sky-700"
                         aria-hidden="true"
                       />
                     ) : (
@@ -168,7 +168,7 @@ export function RecentlyViewedSection({
                   </span>
 
                   <ArrowUpRight
-                    className="h-3.5 w-3.5 text-zinc-500 transition-transform group-hover:translate-x-0.5 group-hover:-translate-y-0.5 group-hover:text-white"
+                    className="h-3.5 w-3.5 text-zinc-500 transition-transform group-hover:translate-x-0.5 group-hover:-translate-y-0.5 group-hover:text-slate-900"
                     aria-hidden="true"
                   />
                 </div>
@@ -178,7 +178,7 @@ export function RecentlyViewedSection({
                 </p>
               </div>
 
-              <div className="flex items-center justify-between gap-2 border-t border-white/[0.06] pt-2.5">
+              <div className="flex items-center justify-between gap-2 border-t border-slate-200 pt-2.5">
                 <span
                   className={`font-mono text-xs font-bold tabular-nums ${
                     isFree ? "text-emerald-400" : "text-[var(--text-primary)]"

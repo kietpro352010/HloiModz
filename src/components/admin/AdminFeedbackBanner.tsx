@@ -43,7 +43,7 @@ export function AdminFeedbackBanner({
             type="button"
             onClick={onDismiss}
             aria-label="Đóng thông báo"
-            className="rounded-md p-1 text-current opacity-70 hover:bg-white/10 hover:opacity-100"
+            className="rounded-md p-1 text-current opacity-70 hover:bg-slate-100/80 hover:opacity-100"
           >
             <X className="h-3.5 w-3.5" />
           </button>
@@ -69,7 +69,7 @@ export function AdminFeedbackBanner({
             <button
               type="button"
               onClick={onDismiss}
-              className="ml-1 rounded p-0.5 text-zinc-400 hover:text-zinc-100"
+              className="ml-1 rounded p-0.5 text-slate-500 hover:text-slate-900"
             >
               <X className="h-3.5 w-3.5" />
             </button>

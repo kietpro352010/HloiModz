@@ -140,9 +140,9 @@ export function NeonParticles() {
     const readThemeColors = () => {
       const styles = getComputedStyle(container);
       const primary =
-        styles.getPropertyValue("--accent-primary").trim() || "#8B5CF6";
+        styles.getPropertyValue("--accent-primary").trim() || "#1447E6";
       const secondary =
-        styles.getPropertyValue("--accent-secondary").trim() || "#6366F1";
+        styles.getPropertyValue("--accent-secondary").trim() || "#0284C7";
       return { primary, secondary };
     };
 
@@ -233,7 +233,7 @@ export function NeonParticles() {
         } else {
           ctx.beginPath();
           ctx.arc(p.x, p.y, Math.max(1.2, p.size * 0.2), 0, Math.PI * 2);
-          ctx.fillStyle = "#8B5CF6";
+          ctx.fillStyle = "#1447E6";
           ctx.fill();
         }
       }

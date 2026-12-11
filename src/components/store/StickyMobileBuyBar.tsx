@@ -176,10 +176,10 @@ export function StickyMobileBuyBar({
     >
       <div className="mx-auto flex max-w-lg items-center justify-between gap-3">
         <div className="min-w-0 flex-1">
-          <p className="truncate text-xs font-semibold text-zinc-200">
+          <p className="truncate text-xs font-semibold text-slate-800">
             {productName}
           </p>
-          <p className="font-mono text-sm font-bold text-white tabular-nums">
+          <p className="font-mono text-sm font-bold text-slate-900 tabular-nums">
             {selectedQty > 1
               ? `${totalPrice.toLocaleString("vi-VN")} ₫ (x${selectedQty})`
               : `${effectiveUnitPrice.toLocaleString("vi-VN")} ₫`}

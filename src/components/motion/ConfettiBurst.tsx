@@ -16,7 +16,7 @@ interface ConfettiPiece {
   alpha: number;
 }
 
-const PALETTE = ["#8B5CF6", "#10B981", "#F59E0B", "#EC4899", "#FAFAFA"] as const;
+const PALETTE = ["#1447E6", "#10B981", "#F59E0B", "#EC4899", "#FAFAFA"] as const;
 
 export interface ConfettiBurstProps {
   trigger: number;

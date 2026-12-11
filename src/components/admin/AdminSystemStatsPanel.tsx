@@ -102,19 +102,19 @@ export function AdminSystemStatsPanel({
   return (
     <section
       aria-label="Thống kê Hệ thống & Tài chính Quản trị"
-      className="space-y-4 rounded-2xl border border-white/[0.08] bg-[#121217] p-4 sm:p-6"
+      className="space-y-4 rounded-2xl border border-slate-200 bg-white p-4 sm:p-6"
     >
-      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-white/[0.08] pb-3.5">
+      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-200 pb-3.5">
         <div className="flex items-center gap-2.5">
-          <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-[#8B5CF6]/35 bg-[#8B5CF6]/15">
-            <Server className="h-4 w-4 text-[#c084fc]" />
+          <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-[#1447E6]/35 bg-[#1447E6]/15">
+            <Server className="h-4 w-4 text-[#1447E6]" />
           </div>
           <div>
-            <h2 className="text-sm font-bold text-[#FAFAFA] sm:text-base">
-              Thống kê Hệ thống, Tài chính &amp; Hạ tầng (Chỉ Admin)
+            <h2 className="text-sm font-bold text-slate-900 sm:text-base">
+              Tài chính &amp; Tình trạng Hệ thống
             </h2>
-            <p className="text-[11px] text-zinc-400">
-              Toàn cảnh biên lợi nhuận, nghĩa vụ ví lưu ký, tỷ trọng Shop vs Đối tác và sức khỏe runtime Render.
+            <p className="text-[11px] text-slate-500">
+              Tóm tắt lợi nhuận, số dư ví khách hàng, doanh thu theo kênh và tình trạng máy chủ.
             </p>
           </div>
         </div>
@@ -122,7 +122,7 @@ export function AdminSystemStatsPanel({
         <div className="flex flex-wrap items-center gap-2 text-xs">
           <Link
             href="/admin/settings"
-            className="inline-flex min-h-8 items-center gap-1 rounded-lg border border-white/10 bg-[#09090B] px-3 py-1.5 font-medium text-zinc-200 transition hover:border-white/25 hover:text-white"
+            className="inline-flex min-h-8 items-center gap-1 rounded-lg border border-slate-200 bg-slate-50 px-3 py-1.5 font-medium text-slate-800 transition hover:border-slate-200 hover:text-slate-900"
           >
             <span>Cấu hình tích hợp</span>
             <ArrowRight className="h-3.5 w-3.5" />
@@ -132,34 +132,34 @@ export function AdminSystemStatsPanel({
 
       {/* 1. 4 Financial & Custody Telemetry Cards */}
       <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
-        <div className="rounded-xl border border-white/[0.07] bg-[#09090B] p-4">
-          <div className="flex items-center justify-between text-xs text-zinc-400">
+        <div className="rounded-xl border border-slate-200 bg-slate-50 p-4">
+          <div className="flex items-center justify-between text-xs text-slate-500">
             <span>Biên lợi nhuận &amp; Giá vốn</span>
             <TrendingUp className="h-4 w-4 text-emerald-400" />
           </div>
-          <p className="mt-2 font-mono text-lg font-bold text-emerald-300 tabular-nums">
+          <p className="mt-2 font-mono text-lg font-bold text-emerald-700 tabular-nums">
             {data.grossMarginPercent !== null ? `${data.grossMarginPercent}%` : "—"}
           </p>
-          <p className="mt-1 text-[11px] text-zinc-400 tabular-nums">
+          <p className="mt-1 text-[11px] text-slate-500 tabular-nums">
             Lãi ròng:{" "}
-            <span className="text-zinc-200">
+            <span className="text-slate-800">
               {data.netProfit.toLocaleString("vi-VN")} ₫
             </span>{" "}
             · Vốn: {data.totalCost.toLocaleString("vi-VN")} ₫
           </p>
         </div>
 
-        <div className="rounded-xl border border-white/[0.07] bg-[#09090B] p-4">
-          <div className="flex items-center justify-between text-xs text-zinc-400">
-            <span>Giá trị đơn TB (AOV)</span>
-            <Activity className="h-4 w-4 text-zinc-400" />
+        <div className="rounded-xl border border-slate-200 bg-slate-50 p-4">
+          <div className="flex items-center justify-between text-xs text-slate-500">
+            <span>Giá trị đơn trung bình</span>
+            <Activity className="h-4 w-4 text-slate-500" />
           </div>
-          <p className="mt-2 font-mono text-lg font-bold text-[#FAFAFA] tabular-nums">
+          <p className="mt-2 font-mono text-lg font-bold text-slate-900 tabular-nums">
             {data.averageOrderValue.toLocaleString("vi-VN")} ₫
           </p>
-          <p className="mt-1 text-[11px] text-zinc-400 tabular-nums">
+          <p className="mt-1 text-[11px] text-slate-500 tabular-nums">
             Tỷ lệ hoàn tất:{" "}
-            <span className="text-emerald-300">
+            <span className="text-emerald-700">
               {data.orderCompletionRate !== null
                 ? `${data.orderCompletionRate}%`
                 : "—"}
@@ -168,34 +168,34 @@ export function AdminSystemStatsPanel({
           </p>
         </div>
 
-        <div className="rounded-xl border border-white/[0.07] bg-[#09090B] p-4">
-          <div className="flex items-center justify-between text-xs text-zinc-400">
-            <span>Tổng ví khách đang lưu ký</span>
-            <Wallet className="h-4 w-4 text-[#c084fc]" />
+        <div className="rounded-xl border border-slate-200 bg-slate-50 p-4">
+          <div className="flex items-center justify-between text-xs text-slate-500">
+            <span>Tổng số dư ví khách hàng</span>
+            <Wallet className="h-4 w-4 text-[#1447E6]" />
           </div>
-          <p className="mt-2 font-mono text-lg font-bold text-[#FAFAFA] tabular-nums">
+          <p className="mt-2 font-mono text-lg font-bold text-slate-900 tabular-nums">
             {totalCustodiedWallet.toLocaleString("vi-VN")} ₫
           </p>
-          <p className="mt-1 text-[11px] text-zinc-400 tabular-nums">
+          <p className="mt-1 text-[11px] text-slate-500 tabular-nums">
             Ví thực: {data.totalMemberRealBalance.toLocaleString("vi-VN")} ₫ · Thưởng:{" "}
             {data.totalMemberBonusBalance.toLocaleString("vi-VN")} ₫
           </p>
         </div>
 
-        <div className="rounded-xl border border-white/[0.07] bg-[#09090B] p-4">
-          <div className="flex items-center justify-between text-xs text-zinc-400">
-            <span>Lưu chuyển Nạp / Rút ròng</span>
-            <Landmark className="h-4 w-4 text-zinc-400" />
+        <div className="rounded-xl border border-slate-200 bg-slate-50 p-4">
+          <div className="flex items-center justify-between text-xs text-slate-500">
+            <span>Chênh lệch Nạp / Rút</span>
+            <Landmark className="h-4 w-4 text-slate-500" />
           </div>
           <p
             className={`mt-2 font-mono text-lg font-bold tabular-nums ${
-              data.netCashFlow >= 0 ? "text-[#FAFAFA]" : "text-rose-300"
+              data.netCashFlow >= 0 ? "text-slate-900" : "text-rose-300"
             }`}
           >
             {data.netCashFlow >= 0 ? "+" : ""}
             {data.netCashFlow.toLocaleString("vi-VN")} ₫
           </p>
-          <p className="mt-1 text-[11px] text-zinc-400 tabular-nums">
+          <p className="mt-1 text-[11px] text-slate-500 tabular-nums">
             Đã rút: {data.totalWithdrawnCompleted.toLocaleString("vi-VN")} ₫
             {data.pendingWithdrawalAmount > 0
               ? ` · Chờ duyệt: ${data.pendingWithdrawalAmount.toLocaleString("vi-VN")} ₫`
@@ -206,15 +206,15 @@ export function AdminSystemStatsPanel({
 
       {/* 2. Channel Revenue Share + Account Ecosystem */}
       <div className="grid gap-4 lg:grid-cols-12">
-        <div className="rounded-xl border border-white/[0.07] bg-[#09090B] p-4 lg:col-span-7">
+        <div className="rounded-xl border border-slate-200 bg-slate-50 p-4 lg:col-span-7">
           <div className="flex flex-wrap items-center justify-between gap-2">
-            <div className="flex items-center gap-2 text-xs font-semibold text-[#FAFAFA]">
-              <Store className="h-4 w-4 text-indigo-300" />
-              <span>Tỷ trọng doanh thu Shop vs Đối tác Seller (30 ngày)</span>
+            <div className="flex items-center gap-2 text-xs font-semibold text-slate-900">
+              <Store className="h-4 w-4 text-[#1447E6]" />
+              <span>Doanh thu Shop vs Đối tác (30 ngày)</span>
             </div>
             <Link
               href="/admin/sellers"
-              className="text-[11px] font-medium text-[#c084fc] hover:underline"
+              className="text-[11px] font-medium text-[#1447E6] hover:underline"
             >
               Mở Trung tâm Seller →
             </Link>
@@ -227,13 +227,13 @@ export function AdminSystemStatsPanel({
                 ? `Tỷ trọng doanh thu: Shop ${shopPercent}%, Đối tác Seller ${sellerPercent}%`
                 : "Chưa có doanh thu 30 ngày"
             }
-            className="mt-3 h-2.5 w-full overflow-hidden rounded-full bg-white/[0.08]"
+            className="mt-3 h-2.5 w-full overflow-hidden rounded-full bg-slate-50"
           >
             <div className="flex h-full w-full">
               {shopPercent > 0 && (
                 <div
                   style={{ width: `${shopPercent}%` }}
-                  className="h-full bg-[#8B5CF6] transition-all"
+                  className="h-full bg-[#1447E6] transition-all"
                 />
               )}
               {sellerPercent > 0 && (
@@ -246,68 +246,68 @@ export function AdminSystemStatsPanel({
           </div>
 
           <div className="mt-3 grid gap-2 text-xs sm:grid-cols-2">
-            <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-white/[0.06] bg-[#121217] px-3 py-2">
-              <span className="flex items-center gap-2 text-zinc-300">
-                <span className="h-2.5 w-2.5 rounded-full bg-[#8B5CF6]" />
+            <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-slate-200 bg-white px-3 py-2">
+              <span className="flex items-center gap-2 text-slate-600">
+                <span className="h-2.5 w-2.5 rounded-full bg-[#1447E6]" />
                 <span>Shop chính chủ ({shopPercent}%)</span>
               </span>
-              <span className="font-mono font-semibold text-white tabular-nums">
+              <span className="font-mono font-semibold text-slate-900 tabular-nums">
                 {data.shopRevenue.toLocaleString("vi-VN")} ₫ ({data.shopOrdersCount} đơn)
               </span>
             </div>
-            <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-white/[0.06] bg-[#121217] px-3 py-2">
-              <span className="flex items-center gap-2 text-zinc-300">
+            <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-slate-200 bg-white px-3 py-2">
+              <span className="flex items-center gap-2 text-slate-600">
                 <span className="h-2.5 w-2.5 rounded-full bg-cyan-400" />
                 <span>Đối tác Seller ({sellerPercent}%)</span>
               </span>
-              <span className="font-mono font-semibold text-cyan-200 tabular-nums">
+              <span className="font-mono font-semibold text-sky-700 tabular-nums">
                 {data.sellerRevenue.toLocaleString("vi-VN")} ₫ ({data.sellerOrdersCount} đơn)
               </span>
             </div>
           </div>
         </div>
 
-        <div className="rounded-xl border border-white/[0.07] bg-[#09090B] p-4 lg:col-span-5">
-          <div className="flex items-center justify-between text-xs font-semibold text-[#FAFAFA]">
+        <div className="rounded-xl border border-slate-200 bg-slate-50 p-4 lg:col-span-5">
+          <div className="flex items-center justify-between text-xs font-semibold text-slate-900">
             <span className="flex items-center gap-2">
               <Users className="h-4 w-4 text-sky-400" />
-              <span>Hệ sinh thái tài khoản &amp; Hỗ trợ</span>
+              <span>Tài khoản &amp; Hỗ trợ</span>
             </span>
             <Link
               href="/admin/users"
-              className="text-[11px] font-medium text-[#c084fc] hover:underline"
+              className="text-[11px] font-medium text-[#1447E6] hover:underline"
             >
               Quản lý User →
             </Link>
           </div>
           <div className="mt-3 grid grid-cols-2 gap-2 text-xs sm:grid-cols-4 lg:grid-cols-2">
-            <div className="rounded-lg border border-white/[0.06] bg-[#121217] px-3 py-2">
-              <p className="text-[11px] text-zinc-400">Tổng tài khoản</p>
-              <p className="font-mono text-sm font-bold text-white tabular-nums">
+            <div className="rounded-lg border border-slate-200 bg-white px-3 py-2">
+              <p className="text-[11px] text-slate-500">Tổng tài khoản</p>
+              <p className="font-mono text-sm font-bold text-slate-900 tabular-nums">
                 {data.totalUsers.toLocaleString("vi-VN")}
               </p>
             </div>
-            <div className="rounded-lg border border-white/[0.06] bg-[#121217] px-3 py-2">
-              <p className="text-[11px] text-zinc-400">Seller hoạt động</p>
-              <p className="font-mono text-sm font-bold text-white tabular-nums">
+            <div className="rounded-lg border border-slate-200 bg-white px-3 py-2">
+              <p className="text-[11px] text-slate-500">Seller hoạt động</p>
+              <p className="font-mono text-sm font-bold text-slate-900 tabular-nums">
                 {data.activeSellersCount}
-                <span className="ml-1 text-[10px] font-normal text-zinc-400">
+                <span className="ml-1 text-[10px] font-normal text-slate-500">
                   · {data.staffCount} staff
                 </span>
               </p>
             </div>
-            <div className="rounded-lg border border-white/[0.06] bg-[#121217] px-3 py-2">
-              <p className="text-[11px] text-zinc-400">Tài khoản bị khóa</p>
+            <div className="rounded-lg border border-slate-200 bg-white px-3 py-2">
+              <p className="text-[11px] text-slate-500">Tài khoản bị khóa</p>
               <p
                 className={`font-mono text-sm font-bold tabular-nums ${
-                  data.bannedUsersCount > 0 ? "text-rose-300" : "text-zinc-200"
+                  data.bannedUsersCount > 0 ? "text-rose-300" : "text-slate-800"
                 }`}
               >
                 {data.bannedUsersCount}
               </p>
             </div>
-            <div className="rounded-lg border border-white/[0.06] bg-[#121217] px-3 py-2">
-              <p className="text-[11px] text-zinc-400">Ticket đang mở</p>
+            <div className="rounded-lg border border-slate-200 bg-white px-3 py-2">
+              <p className="text-[11px] text-slate-500">Ticket đang mở</p>
               <p
                 className={`font-mono text-sm font-bold tabular-nums ${
                   data.openTicketsCount > 0 ? "text-amber-300" : "text-emerald-300"
@@ -321,27 +321,27 @@ export function AdminSystemStatsPanel({
       </div>
 
       {/* 3. Runtime Memory, Ledger Integrity & Integration Health */}
-      <div className="rounded-xl border border-white/[0.07] bg-[#09090B] p-4">
+      <div className="rounded-xl border border-slate-200 bg-slate-50 p-4">
         <div className="grid gap-4 lg:grid-cols-12 lg:items-center">
           <div className="space-y-2 lg:col-span-5">
             <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
-              <span className="flex items-center gap-2 font-semibold text-[#FAFAFA]">
-                <Cpu className="h-4 w-4 text-violet-300" />
-                <span>Tài nguyên Node.js (Render Limit {data.memoryBudgetMb} MB)</span>
+              <span className="flex items-center gap-2 font-semibold text-slate-900">
+                <Cpu className="h-4 w-4 text-[#1447E6]" />
+                <span>Bộ nhớ máy chủ (Giới hạn {data.memoryBudgetMb} MB)</span>
               </span>
-              <span className="font-mono text-[11px] text-zinc-300 tabular-nums">
-                Uptime: {formatUptimeVi(data.uptimeSeconds)}
+              <span className="font-mono text-[11px] text-slate-600 tabular-nums">
+                Hoạt động: {formatUptimeVi(data.uptimeSeconds)}
               </span>
             </div>
-            <div className="h-2 w-full overflow-hidden rounded-full bg-white/[0.08]">
+            <div className="h-2 w-full overflow-hidden rounded-full bg-slate-50">
               <div
                 style={{ width: `${rssPercent}%` }}
                 className={`h-full transition-all ${memBarTone}`}
               />
             </div>
-            <p className="font-mono text-[11px] text-zinc-400 tabular-nums">
-              RSS: <strong className="text-white">{data.rssMb} MB</strong> ({rssPercent}%) ·
-              Heap: <strong className="text-zinc-200">{data.heapUsedMb} MB</strong>
+            <p className="font-mono text-[11px] text-slate-500 tabular-nums">
+              Đang dùng: <strong className="text-slate-900">{data.rssMb} MB</strong> ({rssPercent}%) ·
+              Ứng dụng: <strong className="text-slate-800">{data.heapUsedMb} MB</strong>
             </p>
           </div>
 
@@ -377,11 +377,15 @@ export function AdminSystemStatsPanel({
             >
               <Landmark className="h-3.5 w-3.5 shrink-0" />
               <div className="min-w-0">
-                <p className="font-semibold">Bank Webhook</p>
+                <p className="font-semibold">Nạp ngân hàng tự động</p>
                 <p className="truncate text-[10px] opacity-85">
                   {data.bankWebhookConfigured
-                    ? data.bankWebhookProvider ?? "Đã kích hoạt"
-                    : "Duyệt nạp thủ công"}
+                    ? data.bankWebhookProvider?.startsWith("SEPAY")
+                      ? "Đang bật (SePay)"
+                      : data.bankWebhookProvider?.startsWith("CASSO")
+                        ? "Đang bật (Casso)"
+                        : "Đang bật"
+                    : "Duyệt thủ công"}
                 </p>
               </div>
             </div>
@@ -395,9 +399,9 @@ export function AdminSystemStatsPanel({
             >
               <ShieldCheck className="h-3.5 w-3.5 shrink-0" />
               <div className="min-w-0">
-                <p className="font-semibold">Turnstile Anti-Bot</p>
+                <p className="font-semibold">Chống Bot đăng nhập</p>
                 <p className="truncate text-[10px] opacity-85">
-                  {data.turnstileConfigured ? "Đang bật" : "Fallback Rate-limit"}
+                  {data.turnstileConfigured ? "Đang bật" : "Mặc định"}
                 </p>
               </div>
             </div>
@@ -406,12 +410,12 @@ export function AdminSystemStatsPanel({
               className={`flex items-center gap-2 rounded-lg border px-3 py-2 ${
                 alertConfigured
                   ? "border-emerald-500/25 bg-emerald-500/10 text-emerald-200"
-                  : "border-white/10 bg-[#121217] text-zinc-300"
+                  : "border-slate-200 bg-white text-slate-600"
               }`}
             >
               <Bell className="h-3.5 w-3.5 shrink-0" />
               <div className="min-w-0">
-                <p className="font-semibold">Bot cảnh báo</p>
+                <p className="font-semibold">Thông báo tự động</p>
                 <p className="truncate text-[10px] opacity-85">
                   {alertChannelsLabel}
                 </p>
@@ -422,14 +426,14 @@ export function AdminSystemStatsPanel({
               className={`flex items-center gap-2 rounded-lg border px-3 py-2 ${
                 data.redisConfigured
                   ? "border-emerald-500/25 bg-emerald-500/10 text-emerald-200"
-                  : "border-white/10 bg-[#121217] text-zinc-300"
+                  : "border-slate-200 bg-white text-slate-600"
               }`}
             >
               <Database className="h-3.5 w-3.5 shrink-0" />
               <div className="min-w-0">
-                <p className="font-semibold">Upstash Redis</p>
+                <p className="font-semibold">Bộ nhớ đệm &amp; Chống spam</p>
                 <p className="truncate text-[10px] opacity-85">
-                  {data.redisConfigured ? "Distributed Limit" : "In-Memory Fallback"}
+                  {data.redisConfigured ? "Đã kết nối Redis" : "Chạy mặc định"}
                 </p>
               </div>
             </div>

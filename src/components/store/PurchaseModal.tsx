@@ -236,7 +236,7 @@ export function VolumeTierQuickSelect({
           <span>Máy tính giá sỉ 1-chạm</span>
         </p>
         {isAvailable && (
-          <span className="inline-flex items-center gap-1 text-[11px] text-zinc-400">
+          <span className="inline-flex items-center gap-1 text-[11px] text-slate-500">
             <Tag className="h-3 w-3 text-emerald-400" aria-hidden="true" />
             <span>Chạm gói để tính tiết kiệm &amp; đồng bộ số lượng</span>
           </span>
@@ -252,12 +252,12 @@ export function VolumeTierQuickSelect({
             onClick={() => dispatchQuantityChange(1)}
             className={`flex min-h-11 items-center justify-between gap-2 rounded-lg border px-3 py-2 text-left transition active:scale-[0.98] ${
               selectedQty === 1
-                ? "border-[var(--accent-primary)] bg-[var(--accent-primary)]/15 text-white"
-                : "border-white/10 bg-[var(--bg-secondary)] text-zinc-300 hover:border-white/25 hover:text-white"
+                ? "border-[var(--accent-primary)] bg-[var(--accent-primary)]/15 text-[var(--accent-primary)] font-semibold"
+                : "border-slate-200 bg-[var(--bg-secondary)] text-slate-600 hover:border-slate-200 hover:text-slate-900"
             }`}
           >
             <span className="font-medium">Mua lẻ x1 gói</span>
-            <span className="font-mono font-bold text-zinc-200 tabular-nums">
+            <span className="font-mono font-bold text-slate-800 tabular-nums">
               {effectiveRetailUnit.toLocaleString("vi-VN")} ₫/gói
             </span>
           </button>
@@ -285,19 +285,19 @@ export function VolumeTierQuickSelect({
                 type="button"
                 disabled
                 aria-disabled="true"
-                className="flex min-h-11 cursor-not-allowed items-center justify-between gap-2 rounded-lg border border-white/[0.06] bg-[var(--bg-secondary)]/60 px-3 py-2 text-left opacity-55"
+                className="flex min-h-11 cursor-not-allowed items-center justify-between gap-2 rounded-lg border border-slate-200 bg-[var(--bg-secondary)]/60 px-3 py-2 text-left opacity-55"
               >
                 <span className="min-w-0">
-                  <span className="block text-zinc-400">
+                  <span className="block text-slate-500">
                     Từ x{tier.min_qty} gói
                   </span>
                   {exceedsStock && maxPurchasableQty !== null && (
-                    <span className="block text-[10px] text-amber-300/90 tabular-nums">
+                    <span className="block text-[10px] text-amber-800/90 tabular-nums">
                       (Còn {maxPurchasableQty} sản phẩm)
                     </span>
                   )}
                 </span>
-                <span className="shrink-0 font-mono font-bold text-zinc-400 tabular-nums">
+                <span className="shrink-0 font-mono font-bold text-slate-500 tabular-nums">
                   {tier.unit_price.toLocaleString("vi-VN")} ₫/gói
                 </span>
               </button>
@@ -313,26 +313,26 @@ export function VolumeTierQuickSelect({
               onClick={() => dispatchQuantityChange(tier.min_qty)}
               className={`flex min-h-11 items-center justify-between gap-2 rounded-lg border px-3 py-2 text-left transition active:scale-[0.98] ${
                 isSelected
-                  ? "border-emerald-400/70 bg-emerald-500/15 text-white shadow-[inset_0_1px_0_rgba(255,255,255,0.08)]"
-                  : "border-white/10 bg-[var(--bg-secondary)] hover:border-[var(--accent-primary)]/50 hover:bg-white/[0.04]"
+                  ? "border-emerald-400/70 bg-emerald-500/15 text-emerald-800 shadow-[inset_0_1px_0_rgba(255,255,255,0.08)]"
+                  : "border-slate-200 bg-[var(--bg-secondary)] hover:border-[var(--accent-primary)]/50 hover:bg-slate-50"
               }`}
             >
               <span className="min-w-0">
-                <span className="flex flex-wrap items-center gap-1.5 font-semibold text-zinc-100">
+                <span className="flex flex-wrap items-center gap-1.5 font-semibold text-slate-900">
                   <span>Từ x{tier.min_qty} gói</span>
                   {savePercent > 0 && (
-                    <span className="rounded bg-emerald-500/20 px-1.5 py-0.5 font-mono text-[10px] font-bold text-emerald-300 tabular-nums">
+                    <span className="rounded bg-emerald-500/20 px-1.5 py-0.5 font-mono text-[10px] font-bold text-emerald-700 tabular-nums">
                       -{savePercent}%
                     </span>
                   )}
                 </span>
                 {totalTierSaved > 0 && (
-                  <span className="mt-0.5 block font-mono text-[10px] text-emerald-300/90 tabular-nums">
+                  <span className="mt-0.5 block font-mono text-[10px] text-emerald-700/90 tabular-nums">
                     Tiết kiệm {totalTierSaved.toLocaleString("vi-VN")} ₫
                   </span>
                 )}
               </span>
-              <span className="shrink-0 font-mono font-bold text-emerald-300 tabular-nums">
+              <span className="shrink-0 font-mono font-bold text-emerald-700 tabular-nums">
                 {tier.unit_price.toLocaleString("vi-VN")} ₫/gói
               </span>
             </button>
@@ -341,16 +341,16 @@ export function VolumeTierQuickSelect({
       </div>
 
       {isAvailable && selectedQty > 1 && selectedTotal !== null && (
-        <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-emerald-500/30 bg-emerald-500/10 px-3 py-2 text-[11px]">
+        <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-emerald-200 bg-emerald-500/10 px-3 py-2 text-[11px]">
           <div className="min-w-0 space-y-0.5">
-            <p className="font-semibold text-emerald-100 tabular-nums">
+            <p className="font-semibold text-emerald-700 tabular-nums">
               Đang chọn x{selectedQty} · Tổng tạm tính:{" "}
-              <span className="font-mono text-white">
+              <span className="font-mono text-slate-900">
                 {selectedTotal.toLocaleString("vi-VN")} ₫
               </span>
             </p>
             {selectedTotalSaved > 0 && (
-              <p className="inline-flex items-center gap-1 font-mono text-emerald-300 tabular-nums">
+              <p className="inline-flex items-center gap-1 font-mono text-emerald-700 tabular-nums">
                 <Sparkles className="h-3 w-3 shrink-0" aria-hidden="true" />
                 <span>
                   Tiết kiệm ngay {selectedTotalSaved.toLocaleString("vi-VN")} ₫ so với mua lẻ

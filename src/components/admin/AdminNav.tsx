@@ -211,7 +211,7 @@ export function AdminNav({
     Boolean(isSeller) ||
     isSellerProfile({ role, staff_permissions: safePerms });
   const roleBadgeLabel = effectiveIsSeller ? "SELLER" : role;
-  const brandLabel = effectiveIsSeller ? "HLoi Partner" : "HLoi Admin";
+  const brandLabel = effectiveIsSeller ? "KetStore Partner" : "KetStore Admin";
 
   const visibleNavItems =
     role === "admin"
@@ -265,21 +265,21 @@ export function AdminNav({
             className={cn(
               "flex items-center justify-between gap-2 rounded-lg px-3 py-2.5 text-xs font-medium transition-colors",
               isActive
-                ? "bg-[#8B5CF6]/15 text-white ring-1 ring-inset ring-[#8B5CF6]/35"
-                : "text-zinc-400 hover:bg-white/[0.04] hover:text-zinc-100"
+                ? "bg-[#1447E6]/15 text-slate-900 ring-1 ring-inset ring-[#1447E6]/35"
+                : "text-slate-500 hover:bg-slate-50 hover:text-slate-900"
             )}
           >
             <span className="flex min-w-0 items-center gap-2.5">
               {isLoadingTab ? (
                 <Loader2
-                  className="h-4 w-4 shrink-0 animate-spin text-[#8B5CF6]"
+                  className="h-4 w-4 shrink-0 animate-spin text-[#1447E6]"
                   aria-hidden="true"
                 />
               ) : (
                 <Icon
                   className={cn(
                     "h-4 w-4 shrink-0",
-                    isActive ? "text-[#8B5CF6]" : "text-zinc-400"
+                    isActive ? "text-[#1447E6]" : "text-slate-500"
                   )}
                   aria-hidden="true"
                 />
@@ -291,8 +291,8 @@ export function AdminNav({
                 className={cn(
                   "inline-flex min-w-5 shrink-0 items-center justify-center rounded-full border px-1.5 py-0.5 font-mono text-[10px] font-bold tabular-nums",
                   item.badgeKey === "tickets"
-                    ? "border-cyan-500/40 bg-cyan-500/20 text-cyan-200"
-                    : "border-amber-500/40 bg-amber-500/20 text-amber-200"
+                    ? "border-sky-200 bg-cyan-500/20 text-sky-700"
+                    : "border-amber-200 bg-amber-500/20 text-amber-800"
                 )}
               >
                 {badgeCount > 99 ? "99+" : badgeCount}
@@ -305,10 +305,10 @@ export function AdminNav({
   );
 
   const renderFooter = () => (
-    <div className="space-y-3 border-t border-white/[0.08] p-3 text-xs">
-      <div className="flex items-center justify-between gap-2 rounded-lg border border-white/[0.06] bg-[#09090B] px-3 py-2">
-        <span className="truncate font-mono text-zinc-200">{email}</span>
-        <span className="shrink-0 rounded-full border border-[#8B5CF6]/35 bg-[#8B5CF6]/15 px-2 py-0.5 font-mono text-[10px] uppercase text-violet-200">
+    <div className="space-y-3 border-t border-slate-200 p-3 text-xs">
+      <div className="flex items-center justify-between gap-2 rounded-lg border border-slate-200 bg-slate-50 px-3 py-2">
+        <span className="truncate font-mono text-slate-800">{email}</span>
+        <span className="shrink-0 rounded-full border border-[#1447E6]/35 bg-[#1447E6]/15 px-2 py-0.5 font-mono text-[10px] uppercase text-[#1447E6]">
           {roleBadgeLabel}
         </span>
       </div>
@@ -317,18 +317,18 @@ export function AdminNav({
         <Link
           href="/account#change-password"
           onClick={() => setMobileOpen(false)}
-          className="inline-flex items-center justify-center gap-1 rounded-lg border border-white/[0.08] bg-[#09090B] px-2.5 py-2 text-[11px] font-medium text-zinc-300 transition-colors hover:border-white/25 hover:text-white"
+          className="inline-flex items-center justify-center gap-1 rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-2 text-[11px] font-medium text-slate-600 transition-colors hover:border-slate-200 hover:text-slate-900"
         >
-          <KeyRound className="h-3.5 w-3.5 text-[#8B5CF6]" aria-hidden="true" />
+          <KeyRound className="h-3.5 w-3.5 text-[#1447E6]" aria-hidden="true" />
           <span>Đổi MK</span>
         </Link>
 
         <Link
           href="/store"
           onClick={() => setMobileOpen(false)}
-          className="inline-flex items-center justify-center gap-1 rounded-lg border border-white/[0.08] bg-[#09090B] px-2.5 py-2 text-[11px] font-medium text-zinc-300 transition-colors hover:border-white/25 hover:text-white"
+          className="inline-flex items-center justify-center gap-1 rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-2 text-[11px] font-medium text-slate-600 transition-colors hover:border-slate-200 hover:text-slate-900"
         >
-          <ArrowLeft className="h-3.5 w-3.5 text-zinc-400" aria-hidden="true" />
+          <ArrowLeft className="h-3.5 w-3.5 text-slate-500" aria-hidden="true" />
           <span>Cửa hàng</span>
         </Link>
       </div>
@@ -336,7 +336,7 @@ export function AdminNav({
       <form action={logoutAction}>
         <button
           type="submit"
-          className="flex w-full items-center justify-center gap-1.5 rounded-lg border border-white/[0.08] bg-[#09090B] px-3 py-2 text-xs font-medium text-zinc-300 transition-colors hover:border-red-500/40 hover:text-red-300"
+          className="flex w-full items-center justify-center gap-1.5 rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 text-xs font-medium text-slate-600 transition-colors hover:border-rose-200 hover:text-rose-700"
         >
           <LogOut className="h-3.5 w-3.5" aria-hidden="true" />
           <span>Đăng xuất</span>
@@ -348,17 +348,17 @@ export function AdminNav({
   return (
     <>
       {/* Desktop Fixed Left Sidebar */}
-      <aside className="hidden lg:fixed lg:inset-y-0 lg:left-0 lg:z-30 lg:flex lg:w-64 lg:flex-col border-r border-white/[0.08] bg-[#0C0C10]">
-        <div className="flex h-14 items-center justify-between border-b border-white/[0.08] px-4">
+      <aside className="hidden lg:fixed lg:inset-y-0 lg:left-0 lg:z-30 lg:flex lg:w-64 lg:flex-col border-r border-slate-200 bg-slate-50">
+        <div className="flex h-14 items-center justify-between border-b border-slate-200 px-4">
           <Link href="/admin" className="flex items-center gap-2.5">
-            <span className="flex h-8 w-8 items-center justify-center rounded-lg border border-[#8B5CF6]/35 bg-[#8B5CF6]/15">
-              <ShieldCheck className="h-4 w-4 text-[#8B5CF6]" aria-hidden="true" />
+            <span className="flex h-8 w-8 items-center justify-center rounded-lg border border-[#1447E6]/35 bg-[#1447E6]/15">
+              <ShieldCheck className="h-4 w-4 text-[#1447E6]" aria-hidden="true" />
             </span>
-            <span className="text-sm font-bold tracking-tight text-[#FAFAFA]">
+            <span className="text-sm font-bold tracking-tight text-slate-900">
               {brandLabel}
             </span>
           </Link>
-          <span className="rounded-full border border-[#8B5CF6]/30 bg-[#8B5CF6]/15 px-2 py-0.5 font-mono text-[10px] uppercase text-violet-200">
+          <span className="rounded-full border border-[#1447E6]/30 bg-[#1447E6]/15 px-2 py-0.5 font-mono text-[10px] uppercase text-[#1447E6]">
             {roleBadgeLabel}
           </span>
         </div>
@@ -370,7 +370,7 @@ export function AdminNav({
       {/* Mobile Top Header & Collapsible Drawer */}
       <header
         ref={mobileHeaderRef}
-        className="sticky top-0 z-30 border-b border-white/[0.08] bg-[#0C0C10]/95 backdrop-blur-md lg:hidden"
+        className="sticky top-0 z-30 border-b border-slate-200 bg-slate-50 backdrop-blur-md lg:hidden"
       >
         <div className="flex h-14 items-center justify-between gap-3 px-4">
           <div className="flex items-center gap-2.5">
@@ -380,7 +380,7 @@ export function AdminNav({
               aria-expanded={mobileOpen}
               aria-controls="admin-mobile-drawer"
               aria-label={mobileOpen ? "Đóng menu quản trị" : "Mở menu quản trị"}
-              className="relative inline-flex min-h-10 min-w-10 items-center justify-center rounded-lg border border-white/[0.08] bg-[#121217] text-zinc-200"
+              className="relative inline-flex min-h-10 min-w-10 items-center justify-center rounded-lg border border-slate-200 bg-white text-slate-800"
             >
               {mobileOpen ? (
                 <X className="h-4 w-4" aria-hidden="true" />
@@ -394,8 +394,8 @@ export function AdminNav({
               )}
             </button>
             <Link href="/admin" className="flex items-center gap-2">
-              <ShieldCheck className="h-4 w-4 text-[#8B5CF6]" aria-hidden="true" />
-              <span className="text-sm font-bold text-[#FAFAFA]">
+              <ShieldCheck className="h-4 w-4 text-[#1447E6]" aria-hidden="true" />
+              <span className="text-sm font-bold text-slate-900">
                 {brandLabel}
               </span>
             </Link>
@@ -403,9 +403,9 @@ export function AdminNav({
 
           <Link
             href="/store"
-            className="inline-flex min-h-10 min-w-10 items-center justify-center gap-1 rounded-lg border border-white/[0.08] bg-[#121217] px-3 text-xs font-medium text-zinc-200"
+            className="inline-flex min-h-10 min-w-10 items-center justify-center gap-1 rounded-lg border border-slate-200 bg-white px-3 text-xs font-medium text-slate-800"
           >
-            <ArrowLeft className="h-3.5 w-3.5 text-[#8B5CF6]" aria-hidden="true" />
+            <ArrowLeft className="h-3.5 w-3.5 text-[#1447E6]" aria-hidden="true" />
             <span>Cửa hàng</span>
           </Link>
         </div>
@@ -413,7 +413,7 @@ export function AdminNav({
         {mobileOpen && (
           <div
             id="admin-mobile-drawer"
-            className="max-h-[calc(100dvh-3.5rem)] overflow-y-auto overscroll-contain border-t border-white/[0.08] bg-[#0C0C10]"
+            className="max-h-[calc(100dvh-3.5rem)] overflow-y-auto overscroll-contain border-t border-slate-200 bg-slate-50"
           >
             {renderNavItems()}
             {renderFooter()}
