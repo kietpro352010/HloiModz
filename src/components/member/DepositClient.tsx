@@ -1600,12 +1600,12 @@ export function DepositClient({
                   <p className="text-sm font-semibold text-slate-800">
                     {!hasConfiguredBankFields
                       ? "Kênh chuyển khoản VietQR đang được cập nhật"
-                      : "Bấm “Lấy mã VietQR thanh toán” ở cột trái để hiện QR"}
+                      : "Bấm “Lấy mã VietQR thanh toán” ở khung tạo đơn để hiện QR"}
                   </p>
                   <p className="mt-1.5 max-w-sm text-xs leading-relaxed text-slate-500">
                     {!hasConfiguredBankFields
                       ? "Thông tin tài khoản ngân hàng nhận tiền sẽ hiển thị tại đây ngay khi Admin bật lại kênh nạp VietQR. Vui lòng mở Chat hỗ trợ nếu bạn cần nạp số dư gấp."
-                      : "Bấm nút bên trái để tạo mã QR và nội dung chuyển khoản riêng cho đơn nạp của bạn."}
+                      : "Bấm nút tạo mã ở khung nhập số tiền để tạo mã QR và nội dung chuyển khoản riêng cho đơn nạp của bạn."}
                   </p>
                   {!hasConfiguredBankFields && (
                     <div className="mt-4 flex flex-wrap items-center justify-center gap-2">
@@ -1690,7 +1690,7 @@ export function DepositClient({
 
                       {activeManualQrSrc && (
                         <div className="flex flex-col items-center justify-center gap-2.5 rounded-2xl border border-slate-200 bg-[var(--bg-primary)] p-4">
-                          <div className="rounded-xl bg-white p-2.5 shadow-md">
+                          <div className="qr-quiet-zone rounded-xl p-2.5 shadow-md">
                             <Image
                               src={activeManualQrSrc}
                               alt={`Mã VietQR đơn ${activeDeposit.app_trans_id}`}

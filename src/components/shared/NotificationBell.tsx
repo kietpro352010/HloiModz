@@ -339,7 +339,7 @@ export function NotificationBell({
         aria-haspopup="dialog"
         aria-label="Thông báo tài khoản"
         title="Hộp thư thông báo của bạn"
-        className="vault-surface relative inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-lg border border-slate-200 bg-[var(--bg-secondary)] text-slate-800 transition-colors hover:border-slate-200 hover:text-slate-900 sm:h-10 sm:w-10"
+        className="vault-surface relative inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-lg border border-slate-200 bg-[var(--bg-secondary)] text-slate-800 transition-colors hover:border-slate-200 hover:text-slate-900"
       >
         <Bell className="h-4 w-4 text-[var(--accent-text,var(--accent-primary))]" aria-hidden="true" />
         {unreadCount > 0 && (

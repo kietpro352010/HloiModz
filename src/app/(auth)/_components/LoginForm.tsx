@@ -154,7 +154,7 @@ export function LoginForm() {
             />
           </div>
           {errors.username && (
-            <p id="login-username-error" className="text-xs text-red-400">
+            <p id="login-username-error" className="text-xs text-red-700 dark:text-red-400">
               {errors.username.message}
             </p>
           )}
@@ -194,7 +194,7 @@ export function LoginForm() {
             />
           </div>
           {errors.password && (
-            <p id="login-password-error" className="text-xs text-red-400">
+            <p id="login-password-error" className="text-xs text-red-700 dark:text-red-400">
               {errors.password.message}
             </p>
           )}

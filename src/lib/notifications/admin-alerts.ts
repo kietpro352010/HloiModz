@@ -62,7 +62,7 @@ async function postTelegramMessage(
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           chat_id: cleanChatId,
-          text,
+          text: text.slice(0, 4000),
           disable_web_page_preview: true,
         }),
         redirect: "error",
@@ -85,6 +85,10 @@ async function postTelegramMessage(
   }
 }
 
+function escapeDiscordMarkdownLinks(text: string): string {
+  return text.replace(/[\[\]()]/g, "\\$&");
+}
+
 async function postDiscordWebhook(
   webhookUrl: string,
   title: string,
@@ -99,6 +103,10 @@ async function postDiscordWebhook(
   }
 
   try {
+    const safeDescription = lines
+      .map((line) => escapeDiscordMarkdownLinks(line))
+      .join("\n")
+      .slice(0, 3800);
     const res = await fetch(cleanUrl, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
@@ -107,7 +115,7 @@ async function postDiscordWebhook(
         embeds: [
           {
             title: title.slice(0, 240),
-            description: lines.join("\n").slice(0, 3800),
+            description: safeDescription,
             color: 0x1447e6,
             timestamp: new Date().toISOString(),
           },

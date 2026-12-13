@@ -1,16 +1,14 @@
-import { createClient } from "@supabase/supabase-js";
 import { cacheLife, cacheTag, revalidateTag, updateTag } from "next/cache";
 import { cache } from "react";
+import { tryCreatePublicAnonClient } from "@/lib/supabase/public";
 import type {
   Category,
-  Database,
   OperationalStatus,
   ProductPublic,
   PublicHintCoupon,
   PublicTopUserRow,
   RecentAnonymizedSale,
 } from "@/lib/supabase/types";
-import { getPublicSupabaseEnv } from "@/lib/supabase/url";
 import { resolveEffectiveUnitPriceClient } from "@/lib/utils/credential-format";
 import {
   getRemainingStockLimit,
@@ -296,21 +294,24 @@ export interface QuickSearchProductItem {
 }
 
 function getAnonSupabase() {
-  const env = getPublicSupabaseEnv();
-  if (!env) return null;
-
-  try {
-    return createClient<Database>(env.url, env.anonKey, {
-      auth: { autoRefreshToken: false, persistSession: false },
-    });
-  } catch {
-    return null;
-  }
+  return tryCreatePublicAnonClient();
 }
+
+const LIVE_COMMERCIAL_CACHE_TTL_MS = 60_000;
+let liveCommercialMemo: { value: boolean; expiresAtMs: number } | null = null;
 
 async function hasLiveCommercialCatalog(
   supabase: NonNullable<ReturnType<typeof getAnonSupabase>>
 ): Promise<boolean> {
+  const nowMs = Date.now();
+  if (
+    process.env.NODE_ENV !== "test" &&
+    liveCommercialMemo &&
+    nowMs < liveCommercialMemo.expiresAtMs
+  ) {
+    return liveCommercialMemo.value;
+  }
+
   try {
     const probe = await supabase
       .from("products_public")
@@ -322,10 +323,14 @@ async function hasLiveCommercialCatalog(
     if (probe.error) {
       return false;
     }
-    return (
+    const result =
       Array.isArray(probe.data) &&
-      probe.data.some((row) => !Boolean(row?.is_demo))
-    );
+      probe.data.some((row) => !Boolean(row?.is_demo));
+    liveCommercialMemo = {
+      value: result,
+      expiresAtMs: nowMs + LIVE_COMMERCIAL_CACHE_TTL_MS,
+    };
+    return result;
   } catch {
     return false;
   }
@@ -344,6 +349,7 @@ export function expireCatalogTag(tag: string): void {
 }
 
 export function invalidateCatalogCache(): void {
+  liveCommercialMemo = null;
   expireCatalogTag(CATALOG_CACHE_TAG);
   expireCatalogTag(CATALOG_LIST_TAG);
   expireCatalogTag(CATALOG_SITEMAP_TAG);
@@ -517,7 +523,6 @@ export async function getHomeCatalogSnapshot(): Promise<HomeCatalogSnapshot> {
       initialProductSets,
       reviewsRes,
       topUsersRes,
-      liveCommercialExists,
     ] = await Promise.all([
       supabase
         .from("categories")
@@ -541,11 +546,11 @@ export async function getHomeCatalogSnapshot(): Promise<HomeCatalogSnapshot> {
           return { data: [] as PublicTopUserRow[], error: null };
         }
       })(),
-      hasLiveCommercialCatalog(supabase),
     ]);
 
     let [featuredRes, newestRes, countRes, trendingRes, nonDemoCountRes] =
       initialProductSets;
+    const liveCommercialExists = (nonDemoCountRes.count ?? 0) > 0;
 
     if (
       (featuredRes.error && isMissingColumnError(featuredRes.error)) ||
@@ -1109,7 +1114,7 @@ export async function getProductDetailBySlug(
   const normalizedSlug = (slug ?? "").trim().toLowerCase().slice(0, 160);
   if (!normalizedSlug) {
     return {
-      configured: Boolean(getPublicSupabaseEnv()),
+      configured: Boolean(tryCreatePublicAnonClient()),
       error: null,
       product: null,
       category: null,

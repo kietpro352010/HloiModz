@@ -1037,7 +1037,7 @@ export function OrderInvoiceClient({
                               }));
                               setServiceEditFeedback(null);
                             }}
-                            className="w-full rounded-lg border border-slate-200 bg-[var(--bg-secondary)] px-3 py-2 text-xs text-slate-900 focus:border-cyan-400 focus:outline-none"
+                            className="w-full rounded-lg border border-slate-200 bg-[var(--bg-secondary)] px-3 py-2 text-xs text-slate-900 focus:border-[var(--accent-primary)] focus-visible:ring-2 focus-visible:ring-[var(--accent-primary)]/35"
                           />
                         ) : (
                           <textarea
@@ -1055,7 +1055,7 @@ export function OrderInvoiceClient({
                               }));
                               setServiceEditFeedback(null);
                             }}
-                            className="w-full resize-y rounded-lg border border-slate-200 bg-[var(--bg-secondary)] px-3 py-2 text-xs leading-relaxed text-slate-900 focus:border-cyan-400 focus:outline-none"
+                            className="w-full resize-y rounded-lg border border-slate-200 bg-[var(--bg-secondary)] px-3 py-2 text-xs leading-relaxed text-slate-900 focus:border-[var(--accent-primary)] focus-visible:ring-2 focus-visible:ring-[var(--accent-primary)]/35"
                           />
                         )}
                       </div>

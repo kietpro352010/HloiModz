@@ -920,7 +920,7 @@ export function upgradeLegacyDefaultSettings(
   if (next.support.content_md.includes("HLoi Mods")) {
     next.support.content_md = next.support.content_md.replaceAll(
       "HLoi Mods",
-      "KetStore"
+      next.store_name
     );
   }
 
@@ -1098,6 +1098,24 @@ export function upgradeLegacyDefaultSettings(
   }
   if (LEGACY_SEED_VALUES.refundMd.has(next.policies.refund_md.trim())) {
     next.policies.refund_md = DEFAULT_REFUND_MD;
+  }
+  if (next.policies.privacy_md.includes("HLoi Mods")) {
+    next.policies.privacy_md = next.policies.privacy_md.replaceAll(
+      "HLoi Mods",
+      next.store_name
+    );
+  }
+  if (next.policies.terms_md.includes("HLoi Mods")) {
+    next.policies.terms_md = next.policies.terms_md.replaceAll(
+      "HLoi Mods",
+      next.store_name
+    );
+  }
+  if (next.policies.refund_md.includes("HLoi Mods")) {
+    next.policies.refund_md = next.policies.refund_md.replaceAll(
+      "HLoi Mods",
+      next.store_name
+    );
   }
   if (
     next.storefront_content.trust_items[0] &&

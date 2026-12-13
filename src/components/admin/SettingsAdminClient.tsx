@@ -1076,12 +1076,12 @@ export function SettingsAdminClient({
               accountNumber: bankInfo.account_number,
               accountHolder: bankInfo.account_holder,
               amount: 50_000,
-              transferNote: "HLOI DEMO01",
+              transferNote: "HLM123456789",
             });
             if (!sampleVietQr) return null;
             return (
               <div className="flex flex-wrap items-center gap-4 rounded-xl border border-emerald-200 bg-emerald-500/5 p-4">
-                <div className="rounded-xl bg-white p-2">
+                <div className="qr-quiet-zone rounded-xl p-2">
                   <Image
                     src={sampleVietQr}
                     alt="Xem trước mã VietQR tự động kèm mã đơn"
@@ -1093,7 +1093,7 @@ export function SettingsAdminClient({
                 </div>
                 <div className="min-w-0 w-full flex-1 space-y-1 sm:w-auto sm:min-w-[200px]">
                   <p className="text-xs font-semibold text-emerald-700">
-                    Xem trước mã VietQR tự sinh cho khách khi nạp Ví (Mẫu 50.000 ₫ · Mã đơn HLOI DEMO01)
+                    Xem trước mã VietQR tự sinh cho khách khi nạp Ví (Mẫu 50.000 ₫ · Mã đơn HLM123456789)
                   </p>
                   <p className="text-[11px] leading-relaxed text-slate-600">
                     Khi khách tạo đơn nạp tiền trong Ví, hệ thống sẽ tự sinh mã QR ngân hàng của bạn kèm đúng số tiền và mã nội dung đơn nạp của từng giao dịch.

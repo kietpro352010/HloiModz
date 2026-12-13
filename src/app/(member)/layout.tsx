@@ -8,6 +8,7 @@ import { CommandPalette } from "@/components/shared/CommandPalette";
 import { FloatingSocialDock } from "@/components/shared/FloatingSocialDock";
 import { GlobalBroadcastModal } from "@/components/shared/GlobalBroadcastModal";
 import { MaintenanceView } from "@/components/shared/MaintenanceView";
+import { MarkdownContent } from "@/components/shared/MarkdownContent";
 import { NotificationBell } from "@/components/shared/NotificationBell";
 import { StoreFooter } from "@/components/shared/StoreFooter";
 import { StoreHeader } from "@/components/shared/StoreHeader";
@@ -112,6 +113,8 @@ async function MemberGate({ children }: { children: ReactNode }) {
         zaloUrl={settings.support.zalo_url}
         tiktokUrl={settings.support.tiktok_url}
         footerSettings={settings.footer}
+        workingHoursStart={settings.support.working_hours_start}
+        workingHoursEnd={settings.support.working_hours_end}
         hasActiveMusicTracks={activeTracks.length > 0}
         musicWidgetEnabled={settings.music_widget_enabled}
         isAuthenticated
@@ -123,7 +126,16 @@ async function MemberGate({ children }: { children: ReactNode }) {
         isStaff={isStaff}
       />
 
-      <GlobalBroadcastModal announcement={settings.global_announcement} />
+      <GlobalBroadcastModal
+        announcement={settings.global_announcement}
+        renderedContent={
+          hasGlobalBroadcast && settings.global_announcement.content_md.trim() ? (
+            <MarkdownContent
+              content={settings.global_announcement.content_md.trim()}
+            />
+          ) : null
+        }
+      />
 
       {settings.homepage_sections.show_floating_social_dock && (
         <FloatingSocialDock

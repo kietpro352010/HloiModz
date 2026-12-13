@@ -10,6 +10,7 @@ import type { Database } from "@/lib/supabase/types";
 export type RateLimitPresetName =
   | "auth"
   | "auth_ip"
+  | "withdraw_pin"
   | "deposit"
   | "purchase"
   | "status"
@@ -24,6 +25,7 @@ export interface RateLimitPreset {
 export const RATE_LIMIT_PRESETS: Record<RateLimitPresetName, RateLimitPreset> = {
   auth: { limit: 5, windowSeconds: 60 },
   auth_ip: { limit: 12, windowSeconds: 60 },
+  withdraw_pin: { limit: 5, windowSeconds: 1800 },
   deposit: { limit: 5, windowSeconds: 60 },
   purchase: { limit: 10, windowSeconds: 60 },
   status: { limit: 30, windowSeconds: 60 },

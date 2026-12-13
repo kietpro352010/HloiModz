@@ -141,29 +141,12 @@ export function StickyMobileBuyBar({
   const totalPrice = effectiveUnitPrice * selectedQty;
 
   const handleQuickTrigger = () => {
-    if (selectedQty > 1 && typeof window !== "undefined") {
-      window.dispatchEvent(
-        new CustomEvent(PURCHASE_MODAL_OPEN_EVENT, {
-          detail: { productId, quantity: selectedQty },
-        })
-      );
-      return;
-    }
-    const container = document.getElementById(targetElementId);
-    const primaryBtn = container?.querySelector<HTMLButtonElement>(
-      "button:not([disabled])"
+    if (typeof window === "undefined") return;
+    window.dispatchEvent(
+      new CustomEvent(PURCHASE_MODAL_OPEN_EVENT, {
+        detail: { productId, quantity: selectedQty },
+      })
     );
-    if (primaryBtn) {
-      primaryBtn.click();
-      return;
-    }
-    const prefersReduced =
-      typeof window !== "undefined" &&
-      window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
-    container?.scrollIntoView({
-      behavior: prefersReduced ? "auto" : "smooth",
-      block: "center",
-    });
   };
 
   const buttonLabel =

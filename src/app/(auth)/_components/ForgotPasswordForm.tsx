@@ -257,7 +257,7 @@ export function ForgotPasswordForm({
             />
           </div>
           {errors.username && (
-            <p id="forgot-username-error" className="text-xs text-red-400">
+            <p id="forgot-username-error" className="text-xs text-red-700 dark:text-red-400">
               {errors.username.message}
             </p>
           )}
@@ -295,7 +295,7 @@ export function ForgotPasswordForm({
             />
           </div>
           {errors.recoveryPin && (
-            <p id="forgot-recovery-pin-error" className="text-xs text-red-400">
+            <p id="forgot-recovery-pin-error" className="text-xs text-red-700 dark:text-red-400">
               {errors.recoveryPin.message}
             </p>
           )}
@@ -330,7 +330,7 @@ export function ForgotPasswordForm({
             />
           </div>
           {errors.newPassword && (
-            <p id="forgot-new-password-error" className="text-xs text-red-400">
+            <p id="forgot-new-password-error" className="text-xs text-red-700 dark:text-red-400">
               {errors.newPassword.message}
             </p>
           )}
@@ -369,7 +369,7 @@ export function ForgotPasswordForm({
           {errors.confirmPassword && (
             <p
               id="forgot-confirm-password-error"
-              className="text-xs text-red-400"
+              className="text-xs text-red-700 dark:text-red-400"
             >
               {errors.confirmPassword.message}
             </p>

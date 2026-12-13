@@ -97,6 +97,12 @@ interface AdminDashboardMetrics {
   lowStockProductsCount: number;
   registeredUsersCount: number;
   bannedUsersCount: number;
+  totalMemberRealBalance: number | null;
+  totalMemberBonusBalance: number | null;
+  totalWithdrawnCompleted: number | null;
+  pendingWithdrawalAmount: number | null;
+  activeSellersCount: number | null;
+  staffCount: number | null;
   series: DailyRevenuePoint[];
 }
 
@@ -188,11 +194,20 @@ function parseDashboardMetrics(
       lowStockProductsCount: 0,
       registeredUsersCount: 0,
       bannedUsersCount: 0,
+      totalMemberRealBalance: null,
+      totalMemberBonusBalance: null,
+      totalWithdrawnCompleted: null,
+      pendingWithdrawalAmount: null,
+      activeSellersCount: null,
+      staffCount: null,
       series: buildEmptyLast14DaysSeries(nowMs),
     };
   }
 
   const rec = raw as Record<string, unknown>;
+  const hasSqlTelemetry =
+    rec.total_member_real_balance !== undefined &&
+    rec.total_member_real_balance !== null;
   const totalRevenue = toSafeInt(rec.total_revenue);
   const totalCost = toSafeInt(rec.total_cost);
   const netProfit =
@@ -218,6 +233,22 @@ function parseDashboardMetrics(
     lowStockProductsCount: toSafeInt(rec.low_stock_products_count),
     registeredUsersCount: toSafeInt(rec.registered_users_count),
     bannedUsersCount: toSafeInt(rec.banned_users_count),
+    totalMemberRealBalance: hasSqlTelemetry
+      ? toSafeInt(rec.total_member_real_balance)
+      : null,
+    totalMemberBonusBalance: hasSqlTelemetry
+      ? toSafeInt(rec.total_member_bonus_balance)
+      : null,
+    totalWithdrawnCompleted: hasSqlTelemetry
+      ? toSafeInt(rec.total_withdrawn_completed)
+      : null,
+    pendingWithdrawalAmount: hasSqlTelemetry
+      ? toSafeInt(rec.pending_withdrawal_amount)
+      : null,
+    activeSellersCount: hasSqlTelemetry
+      ? toSafeInt(rec.active_sellers_count)
+      : null,
+    staffCount: hasSqlTelemetry ? toSafeInt(rec.staff_count) : null,
     series: parseDailySeries(rec.daily_series, nowMs),
   };
 }
@@ -248,6 +279,7 @@ async function fetchDashboardSnapshot(
     isOwnerAdmin: boolean;
     canOrders: boolean;
     canDeposits: boolean;
+    canProducts: boolean;
   },
   deepLinks?: {
     approveDepositId?: string;
@@ -269,7 +301,12 @@ async function fetchDashboardSnapshot(
       ? supabase.from("wallet_integrity").select("*")
       : Promise.resolve({ data: [], error: null }),
     supabase.rpc("get_admin_dashboard_metrics"),
-    getCachedAdminPendingCounts(perms.canOrders, perms.canDeposits),
+    getCachedAdminPendingCounts(
+      perms.canOrders,
+      perms.canDeposits,
+      null,
+      perms.canProducts
+    ),
     perms.canOrders
       ? supabase
           .from("orders")
@@ -466,6 +503,7 @@ async function fetchAdminAnalytics30d(
   topProductProfitRows: ProductProfitBreakdownRow[];
   lowStockAlerts: LowStockAlertRow[];
   sellerProductIds: string[];
+  catalogMap: Map<string, { id: string; name: string; product_specs: unknown }>;
 }> {
   const nowMs = Date.now();
   const firstDayKey = getVnDateKey(new Date(nowMs - 29 * 24 * 60 * 60 * 1000));
@@ -496,11 +534,15 @@ async function fetchAdminAnalytics30d(
             "id, name, slug, price, product_mode, available_keys, stock_limit, low_stock_threshold, sold_count, is_visible, is_on_sale, product_specs"
           )
           .order("sold_count", { ascending: false })
+          .limit(500)
       : Promise.resolve({ data: [] }),
   ]);
 
   const completedOrders = orders30Res.data ?? [];
   const orderIds = completedOrders.map((o) => o.id);
+  const completedOrderProductIds = Array.from(
+    new Set(completedOrders.map((o) => o.product_id).filter(Boolean))
+  );
 
   const [orderCostsRes, privateCostsRes] = isOwnerAdmin
     ? await Promise.all([
@@ -510,7 +552,12 @@ async function fetchAdminAnalytics30d(
               .select("order_id, total_cost")
               .in("order_id", orderIds)
           : Promise.resolve({ data: [] }),
-        analyticsDb.from("products").select("id, cost_price"),
+        completedOrderProductIds.length > 0
+          ? analyticsDb
+              .from("products")
+              .select("id, cost_price")
+              .in("id", completedOrderProductIds)
+          : Promise.resolve({ data: [] }),
       ])
     : [{ data: [] }, { data: [] }];
 
@@ -695,6 +742,7 @@ async function fetchAdminAnalytics30d(
     topProductProfitRows,
     lowStockAlerts: lowStockAlerts.slice(0, 12),
     sellerProductIds,
+    catalogMap,
   };
 }
 
@@ -720,73 +768,102 @@ async function fetchAdminSystemTelemetry(
     shopOrdersCount: number;
     sellerRevenue: number;
     sellerOrdersCount: number;
+    sqlTelemetry: {
+      totalMemberRealBalance: number | null;
+      totalMemberBonusBalance: number | null;
+      totalWithdrawnCompleted: number | null;
+      pendingWithdrawalAmount: number | null;
+      activeSellersCount: number | null;
+      staffCount: number | null;
+    };
   }
 ): Promise<AdminSystemStatsData> {
-  const aggregatePositiveBalances = async () => {
-    let realTotal = 0;
-    let bonusTotal = 0;
-    for (let page = 0; page < TELEMETRY_MAX_PAGES; page += 1) {
-      const from = page * TELEMETRY_PAGE_SIZE;
-      const to = from + TELEMETRY_PAGE_SIZE - 1;
-      const { data } = await adminDb
-        .from("profiles")
-        .select("balance, bonus_balance")
-        .or("balance.gt.0,bonus_balance.gt.0")
-        .range(from, to);
-      const rows = data ?? [];
-      for (const row of rows) {
-        realTotal += toSafeInt(row.balance);
-        bonusTotal += toSafeInt(row.bonus_balance);
-      }
-      if (rows.length < TELEMETRY_PAGE_SIZE) break;
-    }
-    return { realTotal, bonusTotal };
-  };
+  const hasSqlAggregates = input.sqlTelemetry.totalMemberRealBalance !== null;
 
-  const aggregateWithdrawals = async () => {
-    let completedTotal = 0;
-    let pendingTotal = 0;
-    for (let page = 0; page < TELEMETRY_MAX_PAGES; page += 1) {
-      const from = page * TELEMETRY_PAGE_SIZE;
-      const to = from + TELEMETRY_PAGE_SIZE - 1;
-      const { data } = await adminDb
-        .from("withdrawal_requests")
-        .select("amount, status")
-        .in("status", ["completed", "pending"])
-        .range(from, to);
-      const rows = data ?? [];
-      for (const req of rows) {
-        if (req.status === "completed") {
-          completedTotal += toSafeInt(req.amount);
-        } else if (req.status === "pending") {
-          pendingTotal += toSafeInt(req.amount);
+  let walletRealTotal = input.sqlTelemetry.totalMemberRealBalance ?? 0;
+  let walletBonusTotal = input.sqlTelemetry.totalMemberBonusBalance ?? 0;
+  let withdrawnCompleted = input.sqlTelemetry.totalWithdrawnCompleted ?? 0;
+  let withdrawalPending = input.sqlTelemetry.pendingWithdrawalAmount ?? 0;
+  let activeSellersCount = input.sqlTelemetry.activeSellersCount ?? 0;
+  let staffCount = input.sqlTelemetry.staffCount ?? 0;
+
+  let alertSettings: Awaited<ReturnType<typeof getCachedPrivateAlertSettings>>;
+
+  if (hasSqlAggregates) {
+    alertSettings = await getCachedPrivateAlertSettings();
+  } else {
+    const aggregatePositiveBalances = async () => {
+      let realTotal = 0;
+      let bonusTotal = 0;
+      for (let page = 0; page < TELEMETRY_MAX_PAGES; page += 1) {
+        const from = page * TELEMETRY_PAGE_SIZE;
+        const to = from + TELEMETRY_PAGE_SIZE - 1;
+        const { data } = await adminDb
+          .from("profiles")
+          .select("balance, bonus_balance")
+          .or("balance.gt.0,bonus_balance.gt.0")
+          .range(from, to);
+        const rows = data ?? [];
+        for (const row of rows) {
+          const totalBal = toSafeInt(row.balance);
+          const bonusBal = toSafeInt(row.bonus_balance);
+          realTotal += Math.max(0, totalBal - bonusBal);
+          bonusTotal += bonusBal;
         }
+        if (rows.length < TELEMETRY_PAGE_SIZE) break;
       }
-      if (rows.length < TELEMETRY_PAGE_SIZE) break;
-    }
-    return { completedTotal, pendingTotal };
-  };
+      return { realTotal, bonusTotal };
+    };
 
-  const [staffRes, walletBalances, withdrawalTotals, alertSettings] =
-    await Promise.all([
-      adminDb
-        .from("profiles")
-        .select("role, staff_permissions, is_banned, username, email")
-        .eq("role", "staff")
-        .limit(TELEMETRY_PAGE_SIZE),
-      aggregatePositiveBalances(),
-      aggregateWithdrawals(),
-      getCachedPrivateAlertSettings(),
-    ]);
+    const aggregateWithdrawals = async () => {
+      let completedTotal = 0;
+      let pendingTotal = 0;
+      for (let page = 0; page < TELEMETRY_MAX_PAGES; page += 1) {
+        const from = page * TELEMETRY_PAGE_SIZE;
+        const to = from + TELEMETRY_PAGE_SIZE - 1;
+        const { data } = await adminDb
+          .from("withdrawal_requests")
+          .select("amount, status")
+          .in("status", ["completed", "pending"])
+          .range(from, to);
+        const rows = data ?? [];
+        for (const req of rows) {
+          if (req.status === "completed") {
+            completedTotal += toSafeInt(req.amount);
+          } else if (req.status === "pending") {
+            pendingTotal += toSafeInt(req.amount);
+          }
+        }
+        if (rows.length < TELEMETRY_PAGE_SIZE) break;
+      }
+      return { completedTotal, pendingTotal };
+    };
 
-  let activeSellersCount = 0;
-  let staffCount = 0;
-  for (const prof of staffRes.data ?? []) {
-    if (isDeletedTombstoneProfile(prof) || prof.is_banned) continue;
-    if (isSellerProfile(prof)) {
-      activeSellersCount += 1;
-    } else {
-      staffCount += 1;
+    const [staffRes, walletBalances, withdrawalTotals, fetchedAlertSettings] =
+      await Promise.all([
+        adminDb
+          .from("profiles")
+          .select("role, staff_permissions, is_banned, username, email")
+          .eq("role", "staff")
+          .limit(TELEMETRY_PAGE_SIZE),
+        aggregatePositiveBalances(),
+        aggregateWithdrawals(),
+        getCachedPrivateAlertSettings(),
+      ]);
+
+    walletRealTotal = walletBalances.realTotal;
+    walletBonusTotal = walletBalances.bonusTotal;
+    withdrawnCompleted = withdrawalTotals.completedTotal;
+    withdrawalPending = withdrawalTotals.pendingTotal;
+    alertSettings = fetchedAlertSettings;
+
+    for (const prof of staffRes.data ?? []) {
+      if (isDeletedTombstoneProfile(prof) || prof.is_banned) continue;
+      if (isSellerProfile(prof)) {
+        activeSellersCount += 1;
+      } else {
+        staffCount += 1;
+      }
     }
   }
 
@@ -820,12 +897,12 @@ async function fetchAdminSystemTelemetry(
     orderCompletionRate,
     completedOrdersCount: input.completedOrdersCount,
     refundedOrdersCount: input.refundedOrdersCount,
-    totalMemberRealBalance: walletBalances.realTotal,
-    totalMemberBonusBalance: walletBalances.bonusTotal,
+    totalMemberRealBalance: walletRealTotal,
+    totalMemberBonusBalance: walletBonusTotal,
     totalDepositsPaid: input.totalDepositsPaid,
-    totalWithdrawnCompleted: withdrawalTotals.completedTotal,
-    pendingWithdrawalAmount: withdrawalTotals.pendingTotal,
-    netCashFlow: input.totalDepositsPaid - withdrawalTotals.completedTotal,
+    totalWithdrawnCompleted: withdrawnCompleted,
+    pendingWithdrawalAmount: withdrawalPending,
+    netCashFlow: input.totalDepositsPaid - withdrawnCompleted,
     shopRevenue: input.shopRevenue,
     shopOrdersCount: input.shopOrdersCount,
     sellerRevenue: input.sellerRevenue,
@@ -917,6 +994,7 @@ async function AdminDashboardContent({
         isOwnerAdmin,
         canOrders,
         canDeposits,
+        canProducts,
       },
       {
         approveDepositId: approveDepositParam || undefined,
@@ -1005,6 +1083,10 @@ async function AdminDashboardContent({
           topProductProfitRows: [],
           lowStockAlerts: [],
           sellerProductIds: [],
+          catalogMap: new Map<
+            string,
+            { id: string; name: string; product_specs: unknown }
+          >(),
         }),
   ]);
 
@@ -1030,15 +1112,21 @@ async function AdminDashboardContent({
             return { pendingRows: [], settledRows: [] };
           }
 
-          const prodIds = Array.from(new Set(ordersList.map((o) => o.product_id)));
           const buyerIds = Array.from(new Set(ordersList.map((o) => o.user_id)));
+          const missingProdIds = Array.from(
+            new Set(
+              ordersList
+                .map((o) => o.product_id)
+                .filter((id) => !analytics30d.catalogMap.has(id))
+            )
+          );
 
           const [prodsRes, buyersRes] = await Promise.all([
-            prodIds.length > 0
+            missingProdIds.length > 0
               ? payoutDb
                   .from("products")
                   .select("id, name, product_specs")
-                  .in("id", prodIds)
+                  .in("id", missingProdIds)
               : Promise.resolve({ data: [] }),
             buyerIds.length > 0
               ? payoutDb
@@ -1048,7 +1136,16 @@ async function AdminDashboardContent({
               : Promise.resolve({ data: [] }),
           ]);
 
-          const prodMap = new Map((prodsRes.data ?? []).map((p) => [p.id, p]));
+          const prodMap = new Map<
+            string,
+            { id: string; name: string; product_specs: unknown }
+          >();
+          for (const [id, p] of analytics30d.catalogMap.entries()) {
+            prodMap.set(id, p);
+          }
+          for (const p of prodsRes.data ?? []) {
+            prodMap.set(p.id, p);
+          }
           const buyerMap = new Map(
             (buyersRes.data ?? []).map((u) => [u.id, formatAccountHandle(u)])
           );
@@ -1144,6 +1241,14 @@ async function AdminDashboardContent({
         shopOrdersCount: analytics30d.shopOrdersCount,
         sellerRevenue: analytics30d.sellerRevenue,
         sellerOrdersCount: analytics30d.sellerOrdersCount,
+        sqlTelemetry: {
+          totalMemberRealBalance: snapshot.totalMemberRealBalance,
+          totalMemberBonusBalance: snapshot.totalMemberBonusBalance,
+          totalWithdrawnCompleted: snapshot.totalWithdrawnCompleted,
+          pendingWithdrawalAmount: snapshot.pendingWithdrawalAmount,
+          activeSellersCount: snapshot.activeSellersCount,
+          staffCount: snapshot.staffCount,
+        },
       })
     : null;
 

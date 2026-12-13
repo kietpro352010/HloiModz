@@ -5,12 +5,12 @@ import { isProductOwnedBySeller } from "@/lib/auth/roles";
 import { tryCreateAdminClient } from "@/lib/supabase/admin";
 import { tryCreateClient } from "@/lib/supabase/server";
 
-export const getCachedAdminPendingCounts = cache(
+const getCachedAdminPendingCountsInner = cache(
   async (
     canOrders: boolean,
     canDeposits: boolean,
-    sellerUserId: string | null = null,
-    canProducts = false
+    sellerUserId: string | null,
+    canProducts: boolean
   ): Promise<Required<AdminNavPendingCounts>> => {
     const counts: Required<AdminNavPendingCounts> = {
       orders: 0,
@@ -127,3 +127,17 @@ export const getCachedAdminPendingCounts = cache(
     return counts;
   }
 );
+
+export function getCachedAdminPendingCounts(
+  canOrders: boolean,
+  canDeposits: boolean,
+  sellerUserId: string | null = null,
+  canProducts = false
+): Promise<Required<AdminNavPendingCounts>> {
+  return getCachedAdminPendingCountsInner(
+    Boolean(canOrders),
+    Boolean(canDeposits),
+    sellerUserId ?? null,
+    Boolean(canProducts)
+  );
+}

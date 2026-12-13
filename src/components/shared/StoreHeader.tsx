@@ -281,7 +281,7 @@ export function StoreHeader({
             type="button"
             onClick={() => handleOpenCommandPalette()}
             aria-label="Tìm kiếm nhanh (Ctrl+K)"
-            className="inline-flex h-10 w-10 shrink-0 whitespace-nowrap items-center justify-center gap-2 rounded-full border border-slate-900/25 bg-slate-100/80 text-xs font-medium text-slate-600 transition-colors hover:border-[#1447E6] hover:bg-white hover:text-slate-900 dark:border-[#272D3D] dark:bg-white/5 dark:text-[#9F9FA9] dark:hover:border-[#3B82F6] dark:hover:text-white sm:w-auto sm:px-3"
+            className="inline-flex h-10 w-10 shrink-0 whitespace-nowrap items-center justify-center gap-2 rounded-full border border-slate-900/25 bg-slate-100/80 text-xs font-medium text-slate-600 transition-colors hover:border-[#1447E6] hover:bg-white hover:text-slate-900 dark:border-[#272D3D] dark:bg-white/5 dark:text-[#9F9FA9] dark:hover:border-[#3B82F6] dark:hover:bg-[#1E2636] dark:hover:text-white sm:w-auto sm:px-3"
           >
             <Search className="h-4 w-4 shrink-0 text-slate-600 dark:text-[#9F9FA9] sm:h-3.5 sm:w-3.5" aria-hidden="true" />
             <span className="hidden sm:inline lg:hidden xl:inline">Tìm nhanh...</span>
@@ -290,7 +290,7 @@ export function StoreHeader({
             </kbd>
           </button>
 
-          <ThemeToggleButton className="h-9 w-9 sm:h-10 sm:w-10" />
+          <ThemeToggleButton className="h-10 w-10" />
 
           <button
             type="button"

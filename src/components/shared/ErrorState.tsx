@@ -9,6 +9,8 @@ interface ErrorStateProps {
   onRetry?: () => void;
   retryLabel?: string;
   showHomeLink?: boolean;
+  homeHref?: string;
+  homeLabel?: string;
   hardReloadHome?: boolean;
 }
 
@@ -18,6 +20,8 @@ export function ErrorState({
   onRetry,
   retryLabel = "Thử lại",
   showHomeLink = true,
+  homeHref = "/",
+  homeLabel = "Về trang chủ",
   hardReloadHome = false,
 }: ErrorStateProps) {
   return (
@@ -43,20 +47,22 @@ export function ErrorState({
             <button
               type="button"
               onClick={() =>
-                window.location.assign(new URL("/", window.location.origin).href)
+                window.location.assign(
+                  new URL(homeHref, window.location.origin).href
+                )
               }
               className="inline-flex items-center gap-2 rounded-xl border border-slate-200 bg-[var(--bg-primary,#09090B)] px-4 py-2 text-sm font-medium text-slate-800 transition hover:border-slate-200"
             >
               <Home className="h-4 w-4" />
-              <span>Về trang chủ</span>
+              <span>{homeLabel}</span>
             </button>
           ) : (
             <Link
-              href="/"
+              href={homeHref}
               className="inline-flex items-center gap-2 rounded-xl border border-slate-200 bg-[var(--bg-primary,#09090B)] px-4 py-2 text-sm font-medium text-slate-800 transition hover:border-slate-200"
             >
               <Home className="h-4 w-4" />
-              <span>Về trang chủ</span>
+              <span>{homeLabel}</span>
             </Link>
           ))}
       </div>

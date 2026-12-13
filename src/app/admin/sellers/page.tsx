@@ -137,9 +137,7 @@ async function AdminSellersContent() {
       fullName: prof?.full_name ?? null,
       isBanned: Boolean(prof?.is_banned),
       walletBalance:
-        isOwnerAdmin && prof
-          ? Number(prof.balance ?? 0) + Number(prof.bonus_balance ?? 0)
-          : 0,
+        isOwnerAdmin && prof ? Number(prof.balance ?? 0) : 0,
       totalProducts: 0,
       approvedProducts: 0,
       pendingApprovalProducts: 0,

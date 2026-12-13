@@ -5,7 +5,11 @@ import { randomUUID } from "node:crypto";
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { writeAdminAuditLog } from "@/lib/admin/audit";
-import { AuthorizationError, requirePermission } from "@/lib/auth/guards";
+import {
+  AuthorizationError,
+  evaluateStaffAccess,
+  requirePermission,
+} from "@/lib/auth/guards";
 import { isDeletedTombstoneProfile } from "@/lib/auth/roles";
 import {
   formatAccountHandle,
@@ -598,7 +602,7 @@ export async function adminDeleteUserAction(
       await Promise.all([
         adminClient
           .from("deposits")
-          .update({ status: "cancelled" })
+          .update({ status: "cancelled", checkout_intent: null })
           .eq("user_id", parsed.data.targetUserId)
           .eq("status", "pending"),
         adminClient
@@ -894,7 +898,17 @@ export async function getAdminCustomerOverviewAction(
   targetUserId: string
 ): Promise<{ ok: boolean; message?: string; overview?: AdminCustomerOverview }> {
   try {
-    await requirePermission("manage_users");
+    const ctx = await requirePermission("manage_users");
+    const rl = await checkRateLimit(
+      "status",
+      `admin-user-overview:${ctx.userId}`
+    );
+    if (!rl.allowed) {
+      return {
+        ok: false,
+        message: "Thao tác tải hồ sơ quá nhanh. Vui lòng đợi ít giây rồi thử lại.",
+      };
+    }
     const validId = z
       .string()
       .uuid("Mã khách hàng không hợp lệ.")
@@ -908,8 +922,8 @@ export async function getAdminCustomerOverviewAction(
       return { ok: false, message: "Chưa cấu hình kết nối Supabase." };
     }
 
-    const adminClient = tryCreateAdminClient();
-    const historyDb = adminClient ?? supabase;
+    const canOrders = evaluateStaffAccess(ctx.profile, "manage_orders").ok;
+    const canDeposits = evaluateStaffAccess(ctx.profile, "manage_deposits").ok;
 
     const [profileRes, rpcStatsRes, ordersRes, depositsRes, txRes, ticketsRes] =
       await Promise.all([
@@ -921,34 +935,40 @@ export async function getAdminCustomerOverviewAction(
         supabase.rpc("admin_get_users_summary_stats", {
           p_user_ids: [validId.data],
         }),
-        historyDb
-          .from("orders")
-          .select(
-            "id, order_code, product_snapshot, quantity, total_amount, status, fulfillment_mode, created_at"
-          )
-          .eq("user_id", validId.data)
-          .order("created_at", { ascending: false })
-          .limit(10),
-        historyDb
-          .from("deposits")
-          .select(
-            "id, user_id, amount, provider, app_trans_id, zp_trans_id, status, transfer_note, paid_at, created_at, updated_at"
-          )
-          .eq("user_id", validId.data)
-          .order("created_at", { ascending: false })
-          .limit(10),
-        historyDb
+        canOrders
+          ? supabase
+              .from("orders")
+              .select(
+                "id, order_code, product_snapshot, quantity, total_amount, status, fulfillment_mode, created_at"
+              )
+              .eq("user_id", validId.data)
+              .order("created_at", { ascending: false })
+              .limit(10)
+          : Promise.resolve({ data: [] }),
+        canDeposits
+          ? supabase
+              .from("deposits")
+              .select(
+                "id, user_id, amount, provider, app_trans_id, zp_trans_id, status, transfer_note, paid_at, created_at, updated_at"
+              )
+              .eq("user_id", validId.data)
+              .order("created_at", { ascending: false })
+              .limit(10)
+          : Promise.resolve({ data: [] }),
+        supabase
           .from("wallet_transactions")
           .select("*")
           .eq("user_id", validId.data)
           .order("seq", { ascending: false })
           .limit(15),
-        historyDb
-          .from("support_tickets")
-          .select("id, ticket_code, subject, status, priority, created_at")
-          .eq("user_id", validId.data)
-          .order("created_at", { ascending: false })
-          .limit(10),
+        canOrders
+          ? supabase
+              .from("support_tickets")
+              .select("id, ticket_code, subject, status, priority, created_at")
+              .eq("user_id", validId.data)
+              .order("created_at", { ascending: false })
+              .limit(10)
+          : Promise.resolve({ data: [] }),
       ]);
 
     if (profileRes.error || !profileRes.data) {

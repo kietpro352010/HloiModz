@@ -436,6 +436,9 @@ export function buildPublicSubpageMetadata(
     description: opts.description,
     alternates: {
       canonical: canonicalUrl,
+      types: {
+        "text/plain": "/llms.txt",
+      },
     },
     openGraph: {
       type: "website",

@@ -366,6 +366,49 @@ export async function updatePendingOrderServiceInputsAction(input: {
         };
       }
     } else {
+      const existingInputs =
+        order.service_inputs &&
+        typeof order.service_inputs === "object" &&
+        !Array.isArray(order.service_inputs)
+          ? (order.service_inputs as Record<string, unknown>)
+          : {};
+      const allowedExistingKeys = new Set(
+        Object.keys(existingInputs)
+          .map((k) => k.trim())
+          .filter(Boolean)
+      );
+      if (allowedExistingKeys.size === 0) {
+        return {
+          ok: false,
+          message:
+            "Đơn hàng này không có trường thông tin dịch vụ nào được cấu hình để chỉnh sửa.",
+        };
+      }
+      const submittedEntries = Object.entries(parsed.data.serviceInputs);
+      if (submittedEntries.length > 6) {
+        return {
+          ok: false,
+          message: "Tối đa 6 trường thông tin có thể cập nhật cho đơn hàng này.",
+        };
+      }
+      let totalChars = 0;
+      for (const [rawKey, rawVal] of submittedEntries) {
+        const cleanKey = rawKey.trim();
+        if (!allowedExistingKeys.has(cleanKey)) {
+          return {
+            ok: false,
+            message:
+              "Chỉ được phép chỉnh sửa các trường thông tin đã có trên đơn hàng.",
+          };
+        }
+        totalChars += cleanKey.length + rawVal.trim().length;
+      }
+      if (totalChars > 3_000) {
+        return {
+          ok: false,
+          message: "Tổng độ dài thông tin dịch vụ không được vượt quá 3.000 ký tự.",
+        };
+      }
       const fallbackValidation = validateRawServiceInputsEntries(
         parsed.data.serviceInputs
       );
@@ -446,10 +489,16 @@ export async function updatePendingOrderServiceInputsAction(input: {
     const maskedEntries = Object.entries(normalizedRecord).map(([k, v]) =>
       sensitiveDisplayKeys.has(k) || isSensitiveServiceField(k, k)
         ? { k, v: "•••••••• (đã ẩn)" }
-        : { k, v }
+        : { k, v: v.slice(0, 120) }
     );
-    const maskedLines = maskedEntries.map(({ k, v }) => `- ${k}: ${v}`);
+    const maskedLines = maskedEntries
+      .slice(0, 8)
+      .map(({ k, v }) => `- ${k}: ${v}`);
     const sellerOwnerId = getProductSellerInfo(prodMeta).sellerId;
+    const sellerNotifPreview = maskedEntries
+      .map(({ k, v }) => `${k}: ${v}`)
+      .join(" · ")
+      .slice(0, 420);
 
     runAfterResponse(async () => {
       await dispatchAdminAlert({
@@ -463,9 +512,7 @@ export async function updatePendingOrderServiceInputsAction(input: {
             user_id: sellerOwnerId,
             kind: "order",
             title: `Khách cập nhật thông tin đơn ${order.order_code}`,
-            body: `@${ctx.username || "member"} vừa sửa thông tin nhận dịch vụ: ${maskedEntries
-              .map(({ k, v }) => `${k}: ${v}`)
-              .join(" · ")}`,
+            body: `@${ctx.username || "member"} vừa sửa thông tin nhận dịch vụ: ${sellerNotifPreview}`,
             href: `/seller/orders?q=${encodeURIComponent(order.order_code)}`,
           });
         } catch {

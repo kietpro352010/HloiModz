@@ -251,7 +251,7 @@ function CartQuantityInput({
         setDraft(String(bounded));
         onCommit(bounded);
       }}
-      className="h-11 w-14 rounded-lg border border-slate-200 bg-[var(--bg-secondary)] px-1 text-center font-mono text-xs font-bold text-slate-900 tabular-nums focus:border-[var(--accent-primary)] focus:outline-none disabled:opacity-45 sm:h-9 [appearance:textfield] [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none"
+      className="h-11 w-14 rounded-lg border border-slate-200 bg-[var(--bg-secondary)] px-1 text-center font-mono text-xs font-bold text-slate-900 tabular-nums focus:border-[var(--accent-primary)] focus-visible:ring-2 focus-visible:ring-[var(--accent-primary)]/35 disabled:opacity-45 sm:h-9 [appearance:textfield] [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none"
     />
   );
 }

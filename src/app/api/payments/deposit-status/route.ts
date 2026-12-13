@@ -4,6 +4,9 @@ import { tryCreateAdminClient } from "@/lib/supabase/admin";
 import { checkRateLimit } from "@/lib/utils/rate-limit";
 import { depositStatusQuerySchema } from "@/lib/validation/payment";
 
+const DEPOSIT_STATUS_SELECT_COLUMNS =
+  "id, user_id, amount, provider, app_trans_id, zp_trans_id, status, transfer_note, user_note, error_note, paid_at, expires_at, user_confirmed_at, fulfilled_order_id, fulfilled_batch_code, created_at, updated_at";
+
 const NO_STORE_HEADERS = {
   "Cache-Control": "private, no-store, max-age=0",
 } as const;
@@ -56,7 +59,7 @@ export async function GET(request: NextRequest) {
 
     const { data: deposit, error: fetchError } = await admin
       .from("deposits")
-      .select("*")
+      .select(DEPOSIT_STATUS_SELECT_COLUMNS)
       .eq("id", parsed.data.depositId)
       .eq("user_id", ctx.userId)
       .maybeSingle();
@@ -87,18 +90,26 @@ export async function GET(request: NextRequest) {
         .update({ status: "expired" })
         .eq("id", currentDeposit.id)
         .eq("status", "pending")
-        .select("*")
+        .select(DEPOSIT_STATUS_SELECT_COLUMNS)
         .maybeSingle();
       if (expiredRow) {
         currentDeposit = expiredRow;
       }
     }
 
-    const { data: latestProfile } = await admin
-      .from("profiles")
-      .select("balance, bonus_balance")
-      .eq("id", ctx.userId)
-      .maybeSingle();
+    let latestBalance = ctx.profile.balance;
+    let latestBonusBalance = ctx.profile.bonus_balance ?? 0;
+    if (currentDeposit.status === "paid") {
+      const { data: latestProfile } = await admin
+        .from("profiles")
+        .select("balance, bonus_balance")
+        .eq("id", ctx.userId)
+        .maybeSingle();
+      if (latestProfile) {
+        latestBalance = latestProfile.balance;
+        latestBonusBalance = latestProfile.bonus_balance ?? 0;
+      }
+    }
 
     return jsonNoStore({
       deposit: {
@@ -106,9 +117,8 @@ export async function GET(request: NextRequest) {
         raw_callback: null,
         checkout_intent: null,
       },
-      balance: latestProfile?.balance ?? ctx.profile.balance,
-      bonusBalance:
-        latestProfile?.bonus_balance ?? ctx.profile.bonus_balance ?? 0,
+      balance: latestBalance,
+      bonusBalance: latestBonusBalance,
     });
   } catch (err) {
     if (err instanceof AuthorizationError) {

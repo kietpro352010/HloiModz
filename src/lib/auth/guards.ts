@@ -38,6 +38,8 @@ export interface AuthContext {
   username: string;
   email: string;
   profile: Profile;
+  hasRecoveryPin?: boolean;
+  recoveryPinUpdatedAt?: string | null;
 }
 
 export function evaluateStaffAccess(
@@ -173,6 +175,13 @@ const getAuthResolution = cache(
     }
 
     const effectiveEmail = user.email ?? profile.email;
+    const rawPin = user.user_metadata?.recovery_pin_v1 as
+      | { hash?: unknown; updated_at?: unknown }
+      | undefined;
+    const hasRecoveryPin =
+      typeof rawPin?.hash === "string" && rawPin.hash.length >= 32;
+    const recoveryPinUpdatedAt =
+      typeof rawPin?.updated_at === "string" ? rawPin.updated_at : null;
 
     return {
       ctx: {
@@ -183,6 +192,8 @@ const getAuthResolution = cache(
         }),
         email: effectiveEmail,
         profile,
+        hasRecoveryPin,
+        recoveryPinUpdatedAt,
       },
       isBannedSession: false,
     };

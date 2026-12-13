@@ -1,8 +1,6 @@
-import { createClient } from "@supabase/supabase-js";
 import { cacheLife, cacheTag, revalidateTag, updateTag } from "next/cache";
 import { cache } from "react";
-import type { Database } from "@/lib/supabase/types";
-import { getPublicSupabaseEnv } from "@/lib/supabase/url";
+import { tryCreatePublicAnonClient } from "@/lib/supabase/public";
 import {
   DEFAULT_SITE_SETTINGS,
   parseSiteSettingsWithFallback,
@@ -16,21 +14,12 @@ async function getSiteSettingsCached(): Promise<SiteSettings> {
   cacheTag(SITE_SETTINGS_CACHE_TAG);
   cacheLife("days");
 
-  const env = getPublicSupabaseEnv();
-
-  if (!env) {
+  const supabase = tryCreatePublicAnonClient();
+  if (!supabase) {
     return DEFAULT_SITE_SETTINGS;
   }
 
   try {
-    // Cookie-free public client: safe inside 'use cache' without touching cookies().
-    const supabase = createClient<Database>(env.url, env.anonKey, {
-      auth: {
-        autoRefreshToken: false,
-        persistSession: false,
-      },
-    });
-
     const { data, error } = await supabase
       .from("site_settings")
       .select("data")

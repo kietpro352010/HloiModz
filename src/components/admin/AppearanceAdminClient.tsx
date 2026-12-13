@@ -3320,7 +3320,7 @@ export function AppearanceAdminClient({
                         </span>
                       </div>
                       <p className="mt-0.5 text-[11px] text-slate-500">
-                        {track.artist || "HLoi Studio"} · Thứ tự: {track.sort_order}
+                        {track.artist || "KetStore Audio"} · Thứ tự: {track.sort_order}
                       </p>
                     </div>
                   </div>
@@ -3425,7 +3425,7 @@ export function AppearanceAdminClient({
                 onChange={(e) =>
                   setTrackForm((p) => ({ ...p, artist: e.target.value }))
                 }
-                placeholder="VD: HLoi Studio"
+                placeholder="VD: KetStore Studio"
                 className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-slate-900"
               />
             </div>

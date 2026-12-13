@@ -69,7 +69,8 @@ async function SellerCouponsContent({
   let productsQuery = db
     .from("products")
     .select("id, name, product_mode, product_specs")
-    .order("name", { ascending: true });
+    .order("name", { ascending: true })
+    .limit(500);
   if (scopedSellerId) {
     productsQuery = productsQuery.contains("product_specs", {
       seller_id: scopedSellerId,
@@ -79,9 +80,13 @@ async function SellerCouponsContent({
   let couponsQuery = db
     .from("coupons")
     .select("*")
-    .order("created_at", { ascending: false });
+    .order("created_at", { ascending: false })
+    .limit(500);
   if (scopedSellerId) {
     couponsQuery = couponsQuery.eq("created_by", scopedSellerId);
+  }
+  if (searchQuery) {
+    couponsQuery = couponsQuery.ilike("code", `%${searchQuery.replace(/[%_\\]/g, "\\$&")}%`);
   }
 
   const [productsRes, couponsRes] = await Promise.all([

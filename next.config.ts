@@ -84,6 +84,7 @@ const nextConfig: NextConfig = {
   experimental: {
     authInterrupts: true,
     cpus: 1,
+    optimizePackageImports: ["lucide-react", "recharts", "motion", "@animate-ui/react"],
     serverActions: {
       bodySizeLimit: "6mb",
     },

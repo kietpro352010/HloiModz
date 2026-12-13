@@ -163,7 +163,7 @@ export function ProductBuyOptions({
             const parsed = Number.parseInt(qtyDraft, 10);
             commitQuantity(Number.isFinite(parsed) && parsed >= 1 ? parsed : 1);
           }}
-          className="h-10 w-14 rounded-lg border border-slate-900/20 bg-white px-1.5 text-center font-mono text-sm font-bold text-slate-900 tabular-nums focus:border-[#1447E6] focus:outline-none dark:border-[#272D3D] dark:bg-[#161B26] dark:text-[#FAFAFA] sm:h-9 [appearance:textfield] [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none"
+          className="h-10 w-14 rounded-lg border border-slate-900/20 bg-white px-1.5 text-center font-mono text-sm font-bold text-slate-900 tabular-nums focus:border-[#1447E6] focus-visible:ring-2 focus-visible:ring-[#1447E6]/35 dark:border-[#272D3D] dark:bg-[#161B26] dark:text-[#FAFAFA] sm:h-9 [appearance:textfield] [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none"
         />
 
         <button

@@ -5,6 +5,7 @@ import {
   evaluateStaffAccess,
   requireStaff,
 } from "@/lib/auth/guards";
+import { isSellerProfile } from "@/lib/auth/roles";
 import { tryCreateAdminClient } from "@/lib/supabase/admin";
 import { buildSafeStoragePath } from "@/lib/validation/admin";
 import { checkRateLimit } from "@/lib/utils/rate-limit";
@@ -299,8 +300,14 @@ export async function createAdminPublicMediaSignedUploadAction(
     }
 
     const safeFileName = (input.fileName ?? "").trim() || `asset.${canonicalExt}`;
+    const effectivePrefix =
+      bucket === "public-media" &&
+      (prefix === "products" || prefix.startsWith("products/")) &&
+      isSellerProfile(ctx.profile)
+        ? `products/seller-${ctx.userId}`
+        : prefix;
     const storagePath = buildSafeStoragePath(
-      prefix,
+      effectivePrefix,
       safeFileName,
       canonicalExt
     );

@@ -412,23 +412,32 @@ export async function signOrderKeysAssets(
       ? await signPrivateVaultBatchUrls(imageCandidates)
       : new Map<string, string>();
 
-  return Promise.all(
-    classified.map(async ({ key: k, single }) => {
-      if (single.kind === "image") {
-        const signed =
-          batchImageMap.get(single.value.trim()) ??
-          (await signPrivateVaultAssetUrl(single.value));
-        return signed === single.value ? k : { ...k, key_value: signed };
-      }
-      if (single.kind === "file") {
-        const signed = await signPrivateVaultAssetUrl(single.value, {
-          downloadFileName: single.fileName,
-        });
-        return signed === single.value
-          ? k
-          : { ...k, key_value: formatFileLineToken(signed, single.fileName) };
-      }
-      return k;
-    })
-  );
+  const SIGN_CONCURRENCY_CHUNK = 10;
+  const results: OrderKeyRow[] = new Array(classified.length);
+  for (let i = 0; i < classified.length; i += SIGN_CONCURRENCY_CHUNK) {
+    const chunk = classified.slice(i, i + SIGN_CONCURRENCY_CHUNK);
+    const chunkSigned = await Promise.all(
+      chunk.map(async ({ key: k, single }) => {
+        if (single.kind === "image") {
+          const signed =
+            batchImageMap.get(single.value.trim()) ??
+            (await signPrivateVaultAssetUrl(single.value));
+          return signed === single.value ? k : { ...k, key_value: signed };
+        }
+        if (single.kind === "file") {
+          const signed = await signPrivateVaultAssetUrl(single.value, {
+            downloadFileName: single.fileName,
+          });
+          return signed === single.value
+            ? k
+            : { ...k, key_value: formatFileLineToken(signed, single.fileName) };
+        }
+        return k;
+      })
+    );
+    for (let j = 0; j < chunkSigned.length; j += 1) {
+      results[i + j] = chunkSigned[j]!;
+    }
+  }
+  return results;
 }

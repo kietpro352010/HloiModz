@@ -167,10 +167,15 @@ async function TransactionsAdminContent({
 
   const db = isSeller || filterSellerId ? (tryCreateAdminClient() ?? supabase) : supabase;
 
+  const canProducts = evaluateStaffAccess(
+    access.ctx.profile,
+    "manage_products"
+  ).ok;
   const pendingCountsPromise = getCachedAdminPendingCounts(
     canOrders,
     canDeposits,
-    isSeller ? access.ctx.userId : null
+    isSeller ? access.ctx.userId : null,
+    canProducts
   );
 
   let sellerProductIds: string[] | null = null;

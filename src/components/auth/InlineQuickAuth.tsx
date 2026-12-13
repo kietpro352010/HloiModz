@@ -181,7 +181,7 @@ export function InlineQuickAuth({
             spellCheck={false}
             value={username}
             onChange={(e) => setUsername(e.target.value)}
-            placeholder="vd: gamer_hloi"
+            placeholder="vd: ket_user01"
             disabled={isPending}
             className="w-full rounded-lg border border-slate-200 bg-[var(--bg-secondary)] px-3 py-2 text-xs text-slate-900 placeholder:text-slate-500"
           />

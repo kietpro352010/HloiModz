@@ -551,51 +551,60 @@ export async function createWithdrawalRequestAction(
       };
     }
 
-    // Require 6-digit recovery PIN confirmation if the user has configured one
+    // Require 6-digit recovery PIN confirmation if the user has configured one (fail-closed)
     const adminClient = tryCreateAdminClient();
     if (
-      adminClient &&
-      typeof adminClient.auth?.admin?.getUserById === "function"
+      !adminClient ||
+      typeof adminClient.auth?.admin?.getUserById !== "function"
     ) {
-      try {
-        const { data: userRes, error: userErr } =
-          await adminClient.auth.admin.getUserById(ctx.userId);
-        if (userErr) {
-          return {
-            ok: false,
-            message:
-              "Không thể xác minh Mã PIN bảo mật lúc này. Vui lòng thử lại sau.",
-          };
-        }
-        const pinRecord = userRes?.user?.user_metadata?.recovery_pin_v1;
-        if (pinRecord && typeof pinRecord === "object") {
-          const pinRl = await checkRateLimit("auth", `withdraw-pin:${ctx.userId}`);
-          if (!pinRl.allowed) {
-            return {
-              ok: false,
-              message:
-                "Bạn nhập sai Mã PIN rút tiền quá nhiều lần. Vui lòng thử lại sau ít phút.",
-            };
-          }
-          const candidatePin = (parsed.data.withdrawalPin ?? "").trim();
-          if (
-            !RECOVERY_PIN_REGEX.test(candidatePin) ||
-            !verifyRecoveryPinConstantTime(candidatePin, pinRecord)
-          ) {
-            return {
-              ok: false,
-              message:
-                "Vui lòng nhập đúng Mã PIN bảo mật 6 số để xác nhận rút tiền.",
-            };
-          }
-        }
-      } catch {
+      return {
+        ok: false,
+        message:
+          "Hệ thống xác minh Mã PIN bảo mật tạm thời không khả dụng. Vui lòng thử lại sau.",
+      };
+    }
+
+    try {
+      const { data: userRes, error: userErr } =
+        await adminClient.auth.admin.getUserById(ctx.userId);
+      if (userErr || !userRes?.user) {
         return {
           ok: false,
           message:
             "Không thể xác minh Mã PIN bảo mật lúc này. Vui lòng thử lại sau.",
         };
       }
+      const pinRecord = userRes.user.user_metadata?.recovery_pin_v1;
+      if (pinRecord && typeof pinRecord === "object") {
+        const pinRl = await checkRateLimit(
+          "withdraw_pin",
+          `withdraw-pin:${ctx.userId}`
+        );
+        if (!pinRl.allowed) {
+          return {
+            ok: false,
+            message:
+              "Bạn nhập sai Mã PIN rút tiền quá nhiều lần. Vui lòng thử lại sau 30 phút.",
+          };
+        }
+        const candidatePin = (parsed.data.withdrawalPin ?? "").trim();
+        if (
+          !RECOVERY_PIN_REGEX.test(candidatePin) ||
+          !verifyRecoveryPinConstantTime(candidatePin, pinRecord)
+        ) {
+          return {
+            ok: false,
+            message:
+              "Vui lòng nhập đúng Mã PIN bảo mật 6 số để xác nhận rút tiền.",
+          };
+        }
+      }
+    } catch {
+      return {
+        ok: false,
+        message:
+          "Không thể xác minh Mã PIN bảo mật lúc này. Vui lòng thử lại sau.",
+      };
     }
 
     const { data, error } = await supabase.rpc("create_withdrawal_request", {

@@ -519,6 +519,45 @@ export async function exportAdminRecordsCsvAction(input: {
     }
 
     const db = isSeller ? (tryCreateAdminClient() ?? supabase) : supabase;
+    const UUID_IN_CHUNK_SIZE = 100;
+
+    async function fetchProfileHandlesByIds(
+      client: NonNullable<typeof supabase>,
+      ids: string[]
+    ): Promise<Map<string, string>> {
+      const map = new Map<string, string>();
+      if (ids.length === 0) return map;
+      for (let i = 0; i < ids.length; i += UUID_IN_CHUNK_SIZE) {
+        const chunk = ids.slice(i, i + UUID_IN_CHUNK_SIZE);
+        const { data: uRows } = await client
+          .from("profiles")
+          .select("id, username, email")
+          .in("id", chunk);
+        for (const u of uRows ?? []) {
+          map.set(u.id, `@${formatAccountHandle(u)}`);
+        }
+      }
+      return map;
+    }
+
+    async function fetchProductNamesByIds(
+      client: NonNullable<typeof supabase>,
+      ids: string[]
+    ): Promise<Map<string, string>> {
+      const map = new Map<string, string>();
+      if (ids.length === 0) return map;
+      for (let i = 0; i < ids.length; i += UUID_IN_CHUNK_SIZE) {
+        const chunk = ids.slice(i, i + UUID_IN_CHUNK_SIZE);
+        const { data: pRows } = await client
+          .from("products")
+          .select("id, name")
+          .in("id", chunk);
+        for (const p of pRows ?? []) {
+          map.set(p.id, p.name);
+        }
+      }
+      return map;
+    }
 
     const q = (input.q ?? "").trim().slice(0, 100);
     const status = (input.status ?? "").trim();
@@ -609,18 +648,10 @@ export async function exportAdminRecordsCsvAction(input: {
       const list = rows ?? [];
       const uIds = Array.from(new Set(list.map((r) => r.user_id)));
       const pIds = Array.from(new Set(list.map((r) => r.product_id)));
-      const [uRes, pRes] = await Promise.all([
-        uIds.length > 0
-          ? db.from("profiles").select("id, username, email").in("id", uIds)
-          : Promise.resolve({ data: [] }),
-        pIds.length > 0
-          ? db.from("products").select("id, name").in("id", pIds)
-          : Promise.resolve({ data: [] }),
+      const [uMap, pMap] = await Promise.all([
+        fetchProfileHandlesByIds(db, uIds),
+        fetchProductNamesByIds(db, pIds),
       ]);
-      const uMap = new Map(
-        (uRes.data ?? []).map((u) => [u.id, `@${formatAccountHandle(u)}`])
-      );
-      const pMap = new Map((pRes.data ?? []).map((p) => [p.id, p.name]));
 
       return {
         ok: true,
@@ -683,13 +714,7 @@ export async function exportAdminRecordsCsvAction(input: {
       if (error) return { ok: false, message: "Không thể truy vấn lịch sử nạp ví." };
       const list = rows ?? [];
       const uIds = Array.from(new Set(list.map((r) => r.user_id)));
-      const { data: uRows } =
-        uIds.length > 0
-          ? await supabase.from("profiles").select("id, username, email").in("id", uIds)
-          : { data: [] };
-      const uMap = new Map(
-        (uRows ?? []).map((u) => [u.id, `@${formatAccountHandle(u)}`])
-      );
+      const uMap = await fetchProfileHandlesByIds(supabase, uIds);
 
       return {
         ok: true,
@@ -752,13 +777,7 @@ export async function exportAdminRecordsCsvAction(input: {
       if (error) return { ok: false, message: "Không thể truy vấn yêu cầu rút tiền." };
       const list = rows ?? [];
       const uIds = Array.from(new Set(list.map((r) => r.user_id)));
-      const { data: uRows } =
-        uIds.length > 0
-          ? await supabase.from("profiles").select("id, username, email").in("id", uIds)
-          : { data: [] };
-      const uMap = new Map(
-        (uRows ?? []).map((u) => [u.id, `@${formatAccountHandle(u)}`])
-      );
+      const uMap = await fetchProfileHandlesByIds(supabase, uIds);
 
       return {
         ok: true,
@@ -830,16 +849,7 @@ export async function exportAdminRecordsCsvAction(input: {
             .filter((id): id is string => Boolean(id))
         )
       );
-      const { data: uRows } =
-        uIds.length > 0
-          ? await supabase
-              .from("profiles")
-              .select("id, username, email")
-              .in("id", uIds)
-          : { data: [] };
-      const uMap = new Map(
-        (uRows ?? []).map((u) => [u.id, `@${formatAccountHandle(u)}`])
-      );
+      const uMap = await fetchProfileHandlesByIds(supabase, uIds);
 
       return {
         ok: true,
@@ -898,13 +908,7 @@ export async function exportAdminRecordsCsvAction(input: {
     if (lErr) return { ok: false, message: "Không thể truy vấn sổ cái ví." };
     const lList = lRows ?? [];
     const uIds = Array.from(new Set(lList.map((r) => r.user_id)));
-    const { data: uRows } =
-      uIds.length > 0
-        ? await supabase.from("profiles").select("id, username, email").in("id", uIds)
-        : { data: [] };
-    const uMap = new Map(
-      (uRows ?? []).map((u) => [u.id, `@${formatAccountHandle(u)}`])
-    );
+    const uMap = await fetchProfileHandlesByIds(supabase, uIds);
 
     return {
       ok: true,

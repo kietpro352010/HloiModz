@@ -709,11 +709,14 @@ export function DirectQrCheckoutBox({
         <div className="space-y-2.5 rounded-lg border border-slate-200 bg-[var(--bg-primary)] p-3">
           {qrUrl && (
             <div className="flex flex-col items-center gap-2">
-              <div className="relative aspect-square w-48 overflow-hidden rounded-xl border border-slate-200 bg-white p-2">
+              <div className="qr-quiet-zone relative aspect-square w-48 overflow-hidden rounded-xl border border-slate-200 p-2">
                 {/* eslint-disable-next-line @next/next/no-img-element */}
                 <img
                   src={qrUrl}
                   alt="Mã VietQR nạp nhanh"
+                  width={176}
+                  height={176}
+                  decoding="async"
                   className={`h-full w-full object-contain transition duration-150 ${
                     qrDimmed ? "opacity-35 blur-[1.5px]" : "opacity-100"
                   }`}

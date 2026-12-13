@@ -15,7 +15,7 @@ import {
 import { AnimatePresence, motion } from "motion/react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import { MOTION_SPRINGS } from "@/components/motion/MotionPrimitives";
 
 export interface FloatingSocialDockProps {
@@ -158,7 +158,9 @@ export function FloatingSocialDock({
   const reduceMotion = useShouldReduceMotion();
   const [launcherOpen, setLauncherOpen] = useState(false);
   const [isOnline, setIsOnline] = useState<boolean | null>(null);
+  const dialogId = useId();
   const containerRef = useRef<HTMLElement | null>(null);
+  const dialogRef = useRef<HTMLDivElement | null>(null);
   const fabButtonRef = useRef<HTMLButtonElement | null>(null);
 
   useEffect(() => {
@@ -176,6 +178,13 @@ export function FloatingSocialDock({
 
   useEffect(() => {
     if (!launcherOpen) return;
+
+    const focusTimer = requestAnimationFrame(() => {
+      const firstFocusable = dialogRef.current?.querySelector<HTMLElement>(
+        'button, a[href], [tabindex]:not([tabindex="-1"])'
+      );
+      firstFocusable?.focus();
+    });
 
     const handleKeyDown = (event: KeyboardEvent) => {
       if (event.key === "Escape") {
@@ -197,6 +206,7 @@ export function FloatingSocialDock({
     document.addEventListener("keydown", handleKeyDown);
     document.addEventListener("mousedown", handleOutsideClick);
     return () => {
+      cancelAnimationFrame(focusTimer);
       document.removeEventListener("keydown", handleKeyDown);
       document.removeEventListener("mousedown", handleOutsideClick);
     };
@@ -273,6 +283,8 @@ export function FloatingSocialDock({
       <AnimatePresence>
         {launcherOpen && (
           <motion.div
+            ref={dialogRef}
+            id={dialogId}
             key="support-dock-dialog"
             role="dialog"
             aria-label="Hỗ trợ khách hàng & Giờ trực"
@@ -426,6 +438,7 @@ export function FloatingSocialDock({
         type="button"
         onClick={() => setLauncherOpen((v) => !v)}
         aria-expanded={launcherOpen}
+        aria-controls={dialogId}
         aria-label="Mở bảng hỗ trợ trực tuyến & chống giả mạo"
         title="Trung tâm hỗ trợ nhanh"
         className="relative inline-flex h-11 w-11 items-center justify-center gap-2 rounded-full border border-[var(--accent-primary)]/45 bg-[var(--bg-secondary)]/95 text-xs font-semibold text-slate-900 shadow-[inset_0_1px_0_0_rgba(255,255,255,0.12),0_12px_28px_rgba(0,0,0,0.72)] backdrop-blur-xl transition hover:border-[var(--accent-primary)] hover:bg-[var(--bg-secondary)] sm:h-10 sm:w-auto sm:px-3.5"

@@ -100,7 +100,7 @@ async function DepositContent({
   const rawLedgerPage = sp.page ?? sp.txPage;
   const initialTxRange = getPaginationRange(rawLedgerPage, LEDGER_PAGE_SIZE);
 
-  const [depositsRes, ledgerRes, withdrawalsRes, authUserRes] = await Promise.all([
+  const [depositsRes, ledgerRes, withdrawalsRes] = await Promise.all([
     supabase
       .from("deposits")
       .select(SAFE_DEPOSIT_SELECT_COLUMNS)
@@ -121,14 +121,9 @@ async function DepositContent({
           .order("created_at", { ascending: false })
           .limit(20)
       : Promise.resolve({ data: [], error: null }),
-    typeof supabase.auth?.getUser === "function"
-      ? supabase.auth.getUser().catch(() => ({ data: { user: null } }))
-      : Promise.resolve({ data: { user: null } }),
   ]);
 
-  const hasRecoveryPin = Boolean(
-    authUserRes?.data?.user?.user_metadata?.recovery_pin_v1
-  );
+  const hasRecoveryPin = Boolean(ctx.hasRecoveryPin);
 
   if (depositsRes.error) {
     return (

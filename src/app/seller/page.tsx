@@ -450,8 +450,7 @@ async function SellerDashboardContent({
         : null;
   const walletSource =
     isOwnerAdmin && scopedProfileRes.data ? scopedProfileRes.data : profile;
-  const walletBalance =
-    Number(walletSource.balance ?? 0) + Number(walletSource.bonus_balance ?? 0);
+  const walletBalance = Number(walletSource.balance ?? 0);
 
   const tabParam = readParam(rawParams, "tab");
   const opsBadgeCount =

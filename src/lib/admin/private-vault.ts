@@ -197,6 +197,17 @@ function extractBucketObjectPath(
   }
 }
 
+function matchesAllowedPublicMediaPrefix(
+  objectPath: string,
+  normalizedPrefixes: readonly string[]
+): boolean {
+  const lowerPath = objectPath.toLowerCase();
+  return normalizedPrefixes.some((prefix) => {
+    if (!prefix) return false;
+    return lowerPath.startsWith(`${prefix}/`);
+  });
+}
+
 export async function removeReplacedPublicMediaUrls(
   oldUrls: Array<string | null | undefined>,
   newUrls: Array<string | null | undefined>,
@@ -206,24 +217,59 @@ export async function removeReplacedPublicMediaUrls(
     const admin = tryCreateAdminClient();
     if (!admin) return;
 
-    const allowedSet = new Set(allowedPrefixes.map((p) => p.toLowerCase()));
+    const normalizedPrefixes = allowedPrefixes
+      .map((p) => p.trim().replace(/^\/+|\/+$/g, "").toLowerCase())
+      .filter(Boolean);
+    if (normalizedPrefixes.length === 0) return;
+
     const nextPaths = new Set(
       newUrls
         .map((u) => extractBucketObjectPath(u, PUBLIC_MEDIA_MARKER))
         .filter((p): p is string => Boolean(p))
     );
 
-    const toDelete = Array.from(
+    let toDelete = Array.from(
       new Set(
         oldUrls
           .map((u) => extractBucketObjectPath(u, PUBLIC_MEDIA_MARKER))
           .filter((p): p is string => {
             if (!p || nextPaths.has(p)) return false;
-            const firstSeg = p.split("/")[0]?.toLowerCase() ?? "";
-            return allowedSet.has(firstSeg);
+            return matchesAllowedPublicMediaPrefix(p, normalizedPrefixes);
           })
       )
     );
+
+    if (toDelete.length === 0) return;
+
+    // Cross-tenant reference guard: never delete a `products/*` object still referenced by any product
+    const hasProductMediaCandidate = toDelete.some((p) =>
+      p.toLowerCase().startsWith("products/")
+    );
+    if (hasProductMediaCandidate && typeof admin.from === "function") {
+      const { data: prodMediaRows, error: refErr } = await admin
+        .from("products")
+        .select("thumbnail_url, gallery_urls");
+      if (refErr) {
+        // Fail-closed: if we cannot verify product references, skip deletion
+        return;
+      }
+      const referencedPaths = new Set<string>();
+      for (const row of prodMediaRows ?? []) {
+        const thumbPath = extractBucketObjectPath(
+          row.thumbnail_url,
+          PUBLIC_MEDIA_MARKER
+        );
+        if (thumbPath) referencedPaths.add(thumbPath);
+        if (Array.isArray(row.gallery_urls)) {
+          for (const g of row.gallery_urls) {
+            if (typeof g !== "string") continue;
+            const gp = extractBucketObjectPath(g, PUBLIC_MEDIA_MARKER);
+            if (gp) referencedPaths.add(gp);
+          }
+        }
+      }
+      toDelete = toDelete.filter((p) => !referencedPaths.has(p));
+    }
 
     if (toDelete.length > 0) {
       await admin.storage.from("public-media").remove(toDelete);

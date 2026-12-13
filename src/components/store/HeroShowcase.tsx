@@ -432,7 +432,7 @@ function ShowcaseVideoPlayer({
       muted
       playsInline
       loop
-      preload="metadata"
+      preload="none"
       aria-label={label || "Video trưng bày nổi bật"}
       className="block h-full w-full object-cover"
     />

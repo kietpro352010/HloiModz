@@ -580,7 +580,7 @@ export function CouponsAdminClient({
                         code: e.target.value.toUpperCase(),
                       }))
                     }
-                    placeholder="VD: HLOI10, SALE50K"
+                    placeholder="VD: KET10, SALE50K"
                     className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 font-mono uppercase text-slate-900"
                   />
                 </div>

@@ -586,7 +586,7 @@ export async function upsertProductAction(
       await removeReplacedPublicMediaUrls(
         [oldRow.thumbnail_url, ...oldGallery],
         [updated.thumbnail_url, ...newGallery],
-        ["products"]
+        isSeller ? [`products/seller-${ctx.userId}`] : ["products"]
       );
 
       if (isSeller && (oldApproval.status === "rejected" || requiresReapprovalFromApproved)) {
@@ -813,7 +813,7 @@ export async function deleteProductAction(
     await removeReplacedPublicMediaUrls(
       [oldRow.thumbnail_url, ...oldGallery],
       [],
-      ["products"]
+      isSeller ? [`products/seller-${ctx.userId}`] : ["products"]
     );
 
     invalidateCatalogCache();

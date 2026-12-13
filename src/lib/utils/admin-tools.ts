@@ -50,7 +50,11 @@ export function escapeCsvCell(value: unknown): string {
   if (value === null || value === undefined) {
     return '""';
   }
-  let text = String(value);
+  // Strip ASCII control bytes (preserving tab/CR/LF first), flatten embedded newlines,
+  // then guard against spreadsheet formula triggers even after leading whitespace.
+  let text = String(value)
+    .replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F]/g, "")
+    .replace(/\r?\n/g, " / ");
   if (/^[\s]*[=+\-@|\t\r]/.test(text)) {
     text = `'${text}`;
   }

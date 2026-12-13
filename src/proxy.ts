@@ -363,7 +363,7 @@ function hasScopedStaffAdminSubrouteAccess(
       return canOrders || canDeposits || canLedger;
     }
     default:
-      return true;
+      return false;
   }
 }
 

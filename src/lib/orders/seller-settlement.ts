@@ -143,7 +143,7 @@ export async function processPostCheckoutSellerOrders(
     const { data: orders } = await adminClient
       .from("orders")
       .select(
-        "id, order_code, user_id, product_id, quantity, total_amount, status, fulfillment_mode, service_inputs, customer_note, product_snapshot"
+        "id, order_code, user_id, product_id, quantity, total_amount, status, fulfillment_mode, service_inputs, customer_note, product_snapshot, updated_at"
       )
       .in("id", uniqueOrderIds);
 
@@ -210,15 +210,24 @@ export async function processPostCheckoutSellerOrders(
             settled_amount: null,
             settlement_note: null,
           };
-          await adminClient
+          let snapQuery = adminClient
             .from("orders")
             .update({
               product_snapshot: {
                 ...baseSnap,
                 seller_settlement: settlement,
               } as unknown as Json,
+              updated_at: nowIso,
             })
-            .eq("id", order.id);
+            .eq("id", order.id)
+            .eq("status", "completed");
+          if (typeof order.updated_at === "string" && order.updated_at.length > 0) {
+            snapQuery = snapQuery.eq("updated_at", order.updated_at);
+          }
+          const { data: stampedRows } = await snapQuery.select("id");
+          if (!stampedRows || stampedRows.length !== 1) {
+            continue;
+          }
 
           await Promise.all([
             adminClient.from("user_notifications").insert({

@@ -542,19 +542,20 @@ export function syncCartCatalogProducts(
       ? Math.min(entry.quantity, maxAllowed)
       : entry.quantity;
 
+    const isRedactedHidden = !snap.isAvailable && !snap.name;
     const updatedEntry: CartItem = {
       ...entry,
-      slug: snap.slug,
-      name: snap.name,
-      thumbnailUrl: snap.thumbnailUrl,
-      productMode: snap.productMode,
-      unitPrice: snap.unitPrice,
-      flashSalePrice: snap.flashSalePrice,
-      flashSaleEndsAt: snap.flashSaleEndsAt,
-      volumeTiers: snap.volumeTiers,
-      serviceFields: snap.serviceFields,
-      slaHours: snap.slaHours,
-      slaLabel: snap.slaLabel,
+      slug: isRedactedHidden ? entry.slug : snap.slug,
+      name: isRedactedHidden ? entry.name : snap.name,
+      thumbnailUrl: isRedactedHidden ? entry.thumbnailUrl : snap.thumbnailUrl,
+      productMode: isRedactedHidden ? entry.productMode : snap.productMode,
+      unitPrice: isRedactedHidden ? entry.unitPrice : snap.unitPrice,
+      flashSalePrice: isRedactedHidden ? entry.flashSalePrice : snap.flashSalePrice,
+      flashSaleEndsAt: isRedactedHidden ? entry.flashSaleEndsAt : snap.flashSaleEndsAt,
+      volumeTiers: isRedactedHidden ? entry.volumeTiers : snap.volumeTiers,
+      serviceFields: isRedactedHidden ? entry.serviceFields : snap.serviceFields,
+      slaHours: isRedactedHidden ? entry.slaHours : snap.slaHours,
+      slaLabel: isRedactedHidden ? entry.slaLabel : snap.slaLabel,
       allowPreorder: snap.allowPreorder,
       availableKeys: snap.availableKeys,
       autoDeliveryKind,

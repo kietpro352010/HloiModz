@@ -88,7 +88,8 @@ async function SellerProductsContent({
   let publicProductsQuery = db
     .from("products_public")
     .select("*")
-    .order("created_at", { ascending: false });
+    .order("created_at", { ascending: false })
+    .limit(500);
   if (scopedSellerId) {
     publicProductsQuery = publicProductsQuery.contains("product_specs", {
       seller_id: scopedSellerId,

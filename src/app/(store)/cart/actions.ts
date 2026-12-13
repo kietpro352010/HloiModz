@@ -275,7 +275,7 @@ const checkoutCartWithPriceLockSchema = checkoutCartSchema.extend({
     .number()
     .int()
     .min(0)
-    .max(1_000_000_000)
+    .max(10_000_000_000_000)
     .nullable()
     .optional(),
 });
@@ -575,31 +575,37 @@ export async function getCompletedOrdersKeysBatchAction(
 
   const keysByOrderId: Record<string, string[]> = {};
   if (classifiedKeyItems.length > 0) {
-    const signedEntries = await Promise.all(
-      classifiedKeyItems.map(async ({ item, single }) => {
-        if (single.kind === "image") {
-          return {
-            orderId: item.order_id,
-            value:
-              batchSignedMap.get(single.value.trim()) ??
-              (await signPrivateVaultAssetUrl(single.value)),
-          };
-        }
-        if (single.kind === "file") {
-          const signedFileUrl = await signPrivateVaultAssetUrl(single.value, {
-            downloadFileName: single.fileName,
-          });
-          return {
-            orderId: item.order_id,
-            value:
-              signedFileUrl === single.value
-                ? item.key_value
-                : formatFileLineToken(signedFileUrl, single.fileName),
-          };
-        }
-        return { orderId: item.order_id, value: item.key_value };
-      })
-    );
+    const SIGN_CHUNK_SIZE = 10;
+    const signedEntries: Array<{ orderId: string; value: string }> = [];
+    for (let i = 0; i < classifiedKeyItems.length; i += SIGN_CHUNK_SIZE) {
+      const chunk = classifiedKeyItems.slice(i, i + SIGN_CHUNK_SIZE);
+      const chunkSigned = await Promise.all(
+        chunk.map(async ({ item, single }) => {
+          if (single.kind === "image") {
+            return {
+              orderId: item.order_id,
+              value:
+                batchSignedMap.get(single.value.trim()) ??
+                (await signPrivateVaultAssetUrl(single.value)),
+            };
+          }
+          if (single.kind === "file") {
+            const signedFileUrl = await signPrivateVaultAssetUrl(single.value, {
+              downloadFileName: single.fileName,
+            });
+            return {
+              orderId: item.order_id,
+              value:
+                signedFileUrl === single.value
+                  ? item.key_value
+                  : formatFileLineToken(signedFileUrl, single.fileName),
+            };
+          }
+          return { orderId: item.order_id, value: item.key_value };
+        })
+      );
+      signedEntries.push(...chunkSigned);
+    }
     for (const entry of signedEntries) {
       const list = keysByOrderId[entry.orderId] ?? [];
       list.push(entry.value);
@@ -820,6 +826,30 @@ export async function syncCartProductsAction(
 
   for (const row of data) {
     foundIds.add(row.id);
+
+    // Do not leak hidden/draft product metadata (title, slug, pricing, service fields) to probing callers
+    if (row.is_visible === false) {
+      items.push({
+        productId: row.id,
+        slug: "",
+        name: "",
+        thumbnailUrl: null,
+        productMode: "paid_auto",
+        unitPrice: 0,
+        flashSalePrice: null,
+        flashSaleEndsAt: null,
+        volumeTiers: [],
+        serviceFields: [],
+        slaHours: null,
+        slaLabel: "",
+        allowPreorder: false,
+        availableKeys: 0,
+        isAvailable: false,
+        unavailableReason: "Sản phẩm đã ngừng hiển thị trên cửa hàng.",
+      });
+      continue;
+    }
+
     const mode = row.product_mode ?? "paid_auto";
     if (mode === "free_link" || mode === "free_direct") {
       items.push({
@@ -856,10 +886,7 @@ export async function syncCartProductsAction(
     let isAvailable = true;
     let unavailableReason: string | null = null;
 
-    if (row.is_visible === false) {
-      isAvailable = false;
-      unavailableReason = "Sản phẩm đã ngừng hiển thị trên cửa hàng.";
-    } else if (opStatus === "maintenance") {
+    if (opStatus === "maintenance") {
       isAvailable = false;
       unavailableReason = "Sản phẩm đang bảo trì kỹ thuật.";
     } else if (!row.is_on_sale) {

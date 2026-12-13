@@ -16,7 +16,6 @@ import { ChangePasswordForm } from "@/components/member/ChangePasswordForm";
 import { RecoveryPinForm } from "@/components/member/RecoveryPinForm";
 import { PageSectionSkeleton } from "@/components/shared/PageSectionSkeleton";
 import { requireUserOrRedirect } from "@/lib/auth/guards";
-import { tryCreateClient } from "@/lib/supabase/server";
 
 export const metadata: Metadata = {
   title: "Tài khoản & Bảo mật",
@@ -39,24 +38,8 @@ async function AccountContent() {
   const ctx = await requireUserOrRedirect("/account");
   const bonusBalance = ctx.profile.bonus_balance ?? 0;
   const withdrawableCash = Math.max(0, ctx.profile.balance - bonusBalance);
-
-  const supabase = await tryCreateClient();
-  let hasRecoveryPin = false;
-  let recoveryPinUpdatedAt: string | null = null;
-  if (supabase) {
-    try {
-      const { data: userRes } = await supabase.auth.getUser();
-      const rawPin = userRes?.user?.user_metadata?.recovery_pin_v1 as
-        | { hash?: unknown; updated_at?: unknown }
-        | undefined;
-      hasRecoveryPin =
-        typeof rawPin?.hash === "string" && rawPin.hash.length >= 32;
-      recoveryPinUpdatedAt =
-        typeof rawPin?.updated_at === "string" ? rawPin.updated_at : null;
-    } catch {
-      // Fallback gracefully if auth metadata lookup fails transiently
-    }
-  }
+  const hasRecoveryPin = Boolean(ctx.hasRecoveryPin);
+  const recoveryPinUpdatedAt = ctx.recoveryPinUpdatedAt ?? null;
 
   return (
     <div className="space-y-6">

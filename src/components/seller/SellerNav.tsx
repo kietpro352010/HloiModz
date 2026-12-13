@@ -370,7 +370,7 @@ export function SellerNav({
                 </span>
               </Link>
               {!isOwnerAdmin && (
-                <p className="truncate font-mono text-[10px] text-emerald-400 tabular-nums">
+                <p className="truncate font-mono text-[10px] text-emerald-700 dark:text-emerald-400 tabular-nums">
                   Ví: {walletBalance.toLocaleString("vi-VN")} ₫
                 </p>
               )}

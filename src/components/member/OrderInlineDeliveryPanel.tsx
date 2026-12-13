@@ -157,7 +157,7 @@ export function BulkOrderKeysDownloadButton({
       onClick={() => {
         const dateTag = new Date().toISOString().slice(0, 10);
         triggerTextDownload(
-          `hloi-mods-keys-${dateTag}.txt`,
+          `ketstore-keys-${dateTag}.txt`,
           buildOrderTxtContent(withDeliverables)
         );
       }}

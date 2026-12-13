@@ -11,10 +11,9 @@ import {
   ShieldCheck,
 } from "lucide-react";
 import Link from "next/link";
-import { useEffect, useId, useRef, useState } from "react";
+import { useEffect, useId, useRef, useState, type ReactNode } from "react";
 import { ConfettiBurst } from "@/components/motion/ConfettiBurst";
 import { TactileCopyIcon } from "@/components/motion/MotionPrimitives";
-import { MarkdownContent } from "@/components/shared/MarkdownContent";
 
 export interface FreeCodeCopyBoxProps {
   code: string | null | undefined;
@@ -29,6 +28,7 @@ export interface FreeProductClaimBoxProps {
   bypassUrl?: string | null;
   freeDirectCode?: string | null;
   freeInstruction?: string;
+  renderedInstruction?: ReactNode;
 }
 
 export function sanitizeBypassUrl(url: string | null | undefined): string | null {
@@ -183,6 +183,7 @@ export function FreeProductClaimBox({
   bypassUrl,
   freeDirectCode,
   freeInstruction = "",
+  renderedInstruction,
 }: FreeProductClaimBoxProps) {
   const safeBypassUrl = sanitizeBypassUrl(bypassUrl);
   const trimmedInstruction = freeInstruction.trim();
@@ -217,12 +218,16 @@ export function FreeProductClaimBox({
         </div>
       ) : (
         <>
-          {trimmedInstruction && (
+          {(renderedInstruction || trimmedInstruction) && (
             <div className="rounded-xl border border-slate-200 bg-[var(--bg-primary)]/90 p-3.5">
               <p className="mb-1.5 font-mono text-[11px] font-semibold uppercase tracking-wider text-slate-500">
                 Hướng dẫn nhận mã
               </p>
-              <MarkdownContent content={trimmedInstruction} />
+              {renderedInstruction ?? (
+                <p className="whitespace-pre-line text-sm leading-relaxed text-[var(--text-secondary)]">
+                  {trimmedInstruction}
+                </p>
+              )}
             </div>
           )}
 

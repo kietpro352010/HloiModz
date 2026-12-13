@@ -119,6 +119,9 @@ export async function generateMetadata({
     description,
     alternates: {
       canonical: canonicalUrl,
+      types: {
+        "text/plain": "/llms.txt",
+      },
     },
     openGraph: {
       type: "website",
@@ -211,10 +214,11 @@ async function ProductDetailContent({
   await connection();
   const { slug } = await paramsPromise;
 
-  const [snapshot, ctx, baseUrl] = await Promise.all([
+  const [snapshot, ctx, baseUrl, settings] = await Promise.all([
     getProductDetailBySlug(slug),
     getOptionalAuthContextFast(),
     resolveRuntimeSiteBaseUrl(),
+    getSiteSettings(),
   ]);
 
   if (!snapshot.configured) {
@@ -344,6 +348,10 @@ async function ProductDetailContent({
     `/store/${encodeURIComponent(product.slug)}`
   );
   const baseShippingAndReturn = {
+    seller: {
+      "@type": "Organization",
+      name: settings.store_name,
+    },
     shippingDetails: {
       "@type": "OfferShippingDetails",
       shippingRate: {
@@ -355,10 +363,30 @@ async function ProductDetailContent({
         "@type": "DefinedRegion",
         addressCountry: "VN",
       },
+      deliveryTime: {
+        "@type": "ShippingDeliveryTime",
+        handlingTime: {
+          "@type": "QuantitativeValue",
+          minValue: 0,
+          maxValue: 0,
+          unitCode: "DAY",
+        },
+        transitTime: {
+          "@type": "QuantitativeValue",
+          minValue: 0,
+          maxValue: 0,
+          unitCode: "DAY",
+        },
+      },
     },
     hasMerchantReturnPolicy: {
       "@type": "MerchantReturnPolicy",
       applicableCountry: "VN",
+      returnPolicyCategory:
+        "https://schema.org/MerchantReturnFiniteReturnWindow",
+      merchantReturnDays: 7,
+      returnMethod: "https://schema.org/ReturnByMail",
+      returnFees: "https://schema.org/FreeReturn",
       merchantReturnLink: buildAbsoluteUrlForBase(baseUrl, "/refund-policy"),
     },
   };
@@ -517,6 +545,10 @@ async function ProductDetailContent({
     name: product.name,
     description: product.short_description || product.name,
     sku: product.slug,
+    brand: {
+      "@type": "Brand",
+      name: settings.store_name,
+    },
     url: canonicalProductUrl,
     image: productSchemaImages,
     ...(category ? { category: category.name } : {}),
@@ -990,7 +1022,11 @@ async function ProductDetailContent({
                 isMaintenance={isMaintenance}
                 bypassUrl={product.bypass_url}
                 freeDirectCode={product.free_direct_code}
-                freeInstruction={product.free_instruction}
+                renderedInstruction={
+                  product.free_instruction?.trim() ? (
+                    <MarkdownContent content={product.free_instruction.trim()} />
+                  ) : null
+                }
               />
             </div>
           ) : (

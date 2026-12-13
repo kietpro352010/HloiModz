@@ -161,8 +161,13 @@ export function ProductQuickViewButton({
     mediaItems.length > 0 ? Math.min(imageIndex, mediaItems.length - 1) : 0;
   const activeMedia = mediaItems[safeImageIdx] ?? null;
 
+  const triggerRef = useRef<HTMLButtonElement | null>(null);
+
   const closeModal = useCallback(() => {
     setIsOpen(false);
+    requestAnimationFrame(() => {
+      triggerRef.current?.focus();
+    });
   }, []);
 
   const openModal = useCallback(() => {
@@ -187,6 +192,7 @@ export function ProductQuickViewButton({
   return (
     <>
       <button
+        ref={triggerRef}
         type="button"
         onClick={openModal}
         aria-label={`Xem nhanh ${product.name}`}

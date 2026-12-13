@@ -197,7 +197,7 @@ export function RegisterForm() {
             />
           </div>
           {errors.username && (
-            <p id="register-username-error" className="text-xs text-red-400">
+            <p id="register-username-error" className="text-xs text-red-700 dark:text-red-400">
               {errors.username.message}
             </p>
           )}
@@ -229,7 +229,7 @@ export function RegisterForm() {
             />
           </div>
           {errors.password && (
-            <p id="register-password-error" className="text-xs text-red-400">
+            <p id="register-password-error" className="text-xs text-red-700 dark:text-red-400">
               {errors.password.message}
             </p>
           )}
@@ -265,7 +265,7 @@ export function RegisterForm() {
           {errors.confirmPassword && (
             <p
               id="register-confirm-password-error"
-              className="text-xs text-red-400"
+              className="text-xs text-red-700 dark:text-red-400"
             >
               {errors.confirmPassword.message}
             </p>
@@ -309,7 +309,7 @@ export function RegisterForm() {
           {errors.recoveryPin && (
             <p
               id="register-recovery-pin-error"
-              className="text-xs text-red-400"
+              className="text-xs text-red-700 dark:text-red-400"
             >
               {errors.recoveryPin.message}
             </p>

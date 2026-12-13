@@ -1779,6 +1779,15 @@ export type Database = {
         };
         Returns: Json;
       };
+      admin_confirm_seller_order_payout: {
+        Args: {
+          p_order_id: string;
+          p_payout_amount: number;
+          p_is_bonus?: boolean;
+          p_note?: string;
+        };
+        Returns: Json;
+      };
       create_manual_deposit_request: {
         Args: {
           p_amount: number;

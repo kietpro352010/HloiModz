@@ -28,10 +28,16 @@ export const PRODUCT_MODE_LABELS: Record<
 
 export const MAX_PURCHASE_QUANTITY = 10_000;
 
+export const MAX_SERVICE_INPUT_KEYS = 12;
+
 export const serviceInputsRecordSchema = z
   .record(
     z.string().trim().min(1).max(80),
     z.string().trim().max(500, "Giá trị thông tin tối đa 500 ký tự.")
+  )
+  .refine(
+    (obj) => Object.keys(obj).length <= MAX_SERVICE_INPUT_KEYS,
+    `Tối đa ${MAX_SERVICE_INPUT_KEYS} trường thông tin dịch vụ.`
   )
   .optional()
   .default({});

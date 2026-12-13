@@ -97,6 +97,9 @@ const RPC_ERROR_MESSAGES: Record<string, string> = {
   FORBIDDEN_PROFILE_COLUMN_UPDATE: "Bạn không được phép thay đổi thông tin nhạy cảm của hồ sơ.",
   APPEND_ONLY_TABLE: "Sổ cái đối soát là bất biến, không cho phép chỉnh sửa hoặc xóa lịch sử.",
   INVALID_RATE_LIMIT_KEY: "Khóa kiểm soát tần suất không hợp lệ.",
+  SELLER_ORDER_ALREADY_SETTLED: "Đơn hàng này đã được Admin xác nhận quyết toán trước đó.",
+  ORDER_NOT_SELLER_PRODUCT: "Đơn hàng này không thuộc sản phẩm của đối tác Seller.",
+  PAYOUT_EXCEEDS_ORDER_TOTAL: "Số tiền quyết toán không được vượt quá tổng giá trị đơn hàng.",
 };
 
 const SORTED_RPC_ERROR_ENTRIES = Object.entries(RPC_ERROR_MESSAGES).sort(

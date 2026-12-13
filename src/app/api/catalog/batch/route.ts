@@ -1,11 +1,9 @@
-import { createClient } from "@supabase/supabase-js";
 import { NextResponse, type NextRequest } from "next/server";
 import {
   extractClientIpFromHeaders,
   readBoundedJsonBody,
 } from "@/lib/http/request-guard";
-import type { Database } from "@/lib/supabase/types";
-import { getPublicSupabaseEnv } from "@/lib/supabase/url";
+import { tryCreatePublicAnonClient } from "@/lib/supabase/public";
 import { resolveEffectiveUnitPriceClient } from "@/lib/utils/credential-format";
 import { checkRateLimit } from "@/lib/utils/rate-limit";
 
@@ -98,16 +96,12 @@ async function handleCatalogBatch(
     if (rlResponse) return rlResponse;
   }
 
-  const env = getPublicSupabaseEnv();
-  if (!env) {
+  const supabase = tryCreatePublicAnonClient();
+  if (!supabase) {
     return buildDegradedResponse();
   }
 
   try {
-    const supabase = createClient<Database>(env.url, env.anonKey, {
-      auth: { autoRefreshToken: false, persistSession: false },
-    });
-
     const { data, error } = await supabase
       .from("products_public")
       .select(

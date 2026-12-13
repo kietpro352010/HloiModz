@@ -1,9 +1,7 @@
-import { createClient } from "@supabase/supabase-js";
 import { cacheLife, cacheTag } from "next/cache";
 import { cache } from "react";
 import type { PublicMusicTrack } from "@/components/store/MusicWidget";
-import type { Database } from "@/lib/supabase/types";
-import { getPublicSupabaseEnv } from "@/lib/supabase/url";
+import { tryCreatePublicAnonClient } from "@/lib/supabase/public";
 
 /**
  * Fetches active storefront music tracks using Next.js cached read path,
@@ -14,15 +12,12 @@ async function getActiveMusicTracksCached(): Promise<PublicMusicTrack[]> {
   cacheTag("music-tracks");
   cacheLife("days");
 
-  const env = getPublicSupabaseEnv();
-  if (!env) {
+  const supabase = tryCreatePublicAnonClient();
+  if (!supabase) {
     return [];
   }
 
   try {
-    const supabase = createClient<Database>(env.url, env.anonKey, {
-      auth: { autoRefreshToken: false, persistSession: false },
-    });
     const { data, error } = await supabase
       .from("music_tracks")
       .select("id, title, artist, audio_url, cover_url")
