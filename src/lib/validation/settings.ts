@@ -416,8 +416,18 @@ export const BankInfoSettingsSchema = z.object({
     .trim()
     .max(300)
     .default(
-      "Chuyển khoản đúng nội dung để Admin xác nhận cộng tiền vào ví nhanh chóng."
+      "Chuyển khoản đúng nội dung để hệ thống xác nhận cộng tiền vào ví nhanh chóng."
     ),
+  qr_provider: z.enum(["sepay", "vietqr"]).optional().default("sepay"),
+  va_account_number: z.string().trim().max(50).optional().default(""),
+  content_va_code: z
+    .string()
+    .trim()
+    .max(24)
+    .regex(/^[A-Za-z0-9]*$/, "Mã VA theo nội dung chỉ gồm chữ và số.")
+    .optional()
+    .default(""),
+  require_sevqr_prefix: z.boolean().optional().default(false),
 });
 
 export const GlobalAnnouncementSchema = z.object({

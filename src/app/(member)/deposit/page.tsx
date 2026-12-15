@@ -11,6 +11,7 @@ import { getSiteSettings } from "@/lib/settings/site-settings";
 import { tryCreateClient } from "@/lib/supabase/server";
 import type { Deposit } from "@/lib/supabase/types";
 import { getPaginationRange } from "@/lib/utils/pagination";
+import { sanitizeNextPath } from "@/lib/utils/redirect";
 import { DEPOSIT_STEP_VND } from "@/lib/validation/payment";
 
 export const metadata: Metadata = {
@@ -57,11 +58,28 @@ async function fetchServerSnapshotNowMs(): Promise<number> {
   return Date.now();
 }
 
+const ALLOWED_DEPOSIT_RETURN_PATH_REGEX =
+  /^\/(?:cart|store(?:\/|$)|orders(?:\/|$))/;
+
+export function sanitizeInternalReturnPath(
+  raw: string | undefined
+): string | undefined {
+  if (!raw) return undefined;
+  const sanitized = sanitizeNextPath(raw, "");
+  if (!sanitized || sanitized.length > 200) return undefined;
+  if (!ALLOWED_DEPOSIT_RETURN_PATH_REGEX.test(sanitized)) {
+    return undefined;
+  }
+  return sanitized;
+}
+
 async function DepositContent({
   searchParamsPromise,
 }: {
   searchParamsPromise: Promise<{
     amount?: string;
+    shortfall?: string;
+    returnTo?: string;
     tab?: string;
     page?: string;
     txPage?: string;
@@ -80,11 +98,23 @@ async function DepositContent({
     settings.deposit_min_vnd,
     settings.deposit_max_vnd
   );
+  const parsedShortfall = sp.shortfall
+    ? Number.parseInt(sp.shortfall.trim(), 10)
+    : Number.NaN;
+  const shortfallVnd =
+    Number.isFinite(parsedShortfall) && parsedShortfall > 0
+      ? parsedShortfall
+      : undefined;
+  const returnToHref = sanitizeInternalReturnPath(sp.returnTo);
   const bankWebhookOn = isBankWebhookConfigured();
   const withdrawalsEnabled =
     (settings as Record<string, unknown>).withdrawals_enabled !== false;
-  const initialWalletSection =
-    sp.tab === "withdraw" && withdrawalsEnabled ? "withdraw" : "deposit";
+  const initialWalletSection: "deposit" | "card" | "withdraw" =
+    sp.tab === "withdraw" && withdrawalsEnabled
+      ? "withdraw"
+      : sp.tab === "card"
+        ? "card"
+        : "deposit";
 
   if (!supabase) {
     return (
@@ -157,7 +187,7 @@ async function DepositContent({
             Ví &amp; Nạp tiền
           </h1>
           <p className="mt-1 text-sm text-slate-500">
-            Nạp tiền nhanh qua VietQR (bội số 10.000 ₫), rút số dư và xem lịch sử giao dịch.
+            Nạp tiền vào ví qua VietQR tự động (bội số 10.000 ₫) hoặc Thẻ cào (duyệt tay nhận 75%), rút số dư và xem lịch sử giao dịch.
           </p>
         </div>
         <a
@@ -183,6 +213,8 @@ async function DepositContent({
         initialWalletSection={initialWalletSection}
         initialRequestedAmount={roundedAmount}
         requestedAmountRoundedFrom={roundedFromRaw}
+        shortfallAmount={shortfallVnd}
+        returnToHref={returnToHref}
         hasRecoveryPin={hasRecoveryPin}
       />
 
@@ -200,8 +232,10 @@ async function DepositContent({
           pageSize={LEDGER_PAGE_SIZE}
           basePath="/deposit"
           queryParams={{
-            tab: initialWalletSection === "withdraw" ? "withdraw" : undefined,
+            tab: initialWalletSection !== "deposit" ? initialWalletSection : undefined,
             amount: sp.amount,
+            shortfall: sp.shortfall,
+            returnTo: returnToHref,
           }}
         />
       )}
@@ -214,6 +248,8 @@ export default function DepositPage({
 }: {
   searchParams: Promise<{
     amount?: string;
+    shortfall?: string;
+    returnTo?: string;
     tab?: string;
     page?: string;
     txPage?: string;

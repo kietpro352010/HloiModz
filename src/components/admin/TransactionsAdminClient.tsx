@@ -7,7 +7,10 @@ import {
   Building2,
   Check,
   Copy,
+  CreditCard,
   Download,
+  Eye,
+  EyeOff,
   FileText,
   History,
   QrCode,
@@ -75,6 +78,14 @@ export type AdminDepositItem = Omit<
 > &
   Partial<Deposit> & {
     userEmail: string;
+    scratchCard?: {
+      deposit_id: string;
+      telco: string;
+      card_value: number;
+      credit_amount: number;
+      serial_number: string;
+      card_pin: string | null;
+    } | null;
   };
 
 export interface AdminWithdrawalItem extends WithdrawalRequest {
@@ -183,6 +194,29 @@ const DETACHED_RECONCILIATION_REASONS = new Set([
   "deposit_cancelled_or_stale",
 ]);
 
+const QUICK_BANK_DEPOSIT_REJECT_REASONS = [
+  "Chưa nhận được giao dịch chuyển khoản đúng số tiền & mã đối soát.",
+  "Thông tin chuyển khoản không khớp với lệnh nạp trên hệ thống.",
+] as const;
+
+const QUICK_CARD_DEPOSIT_REJECT_REASONS = [
+  "Thẻ cào sai mã / sai số seri hoặc đã qua sử dụng.",
+  "Thẻ cào không đúng mệnh giá hoặc sai nhà mạng đã chọn.",
+] as const;
+
+function buildDefaultDepositApproveNote(dep: AdminDepositItem): string {
+  if (dep.provider === "scratch_card") {
+    const telco = dep.scratchCard?.telco ? `${dep.scratchCard.telco} ` : "";
+    const face = dep.requested_amount
+      ? `(${dep.requested_amount.toLocaleString("vi-VN")} ₫) `
+      : "";
+    return `Đã kiểm tra thẻ cào ${telco}${face}— cộng 75% vào ví`;
+  }
+  return dep.transfer_note
+    ? `Đã đối soát CK ${dep.transfer_note}`
+    : "Đã đối soát giao dịch VietQR";
+}
+
 export function TransactionsAdminClient({
   activeTab,
   searchQuery,
@@ -213,6 +247,7 @@ export function TransactionsAdminClient({
   const [copiedTransferCode, setCopiedTransferCode] = useState<string | null>(
     null
   );
+  const [revealedCardPins, setRevealedCardPins] = useState<Record<string, boolean>>({});
   const [feedback, setFeedback] = useState<AdminFeedbackState | null>(null);
 
   const handleCopyTransferCode = (code: string) => {
@@ -231,7 +266,7 @@ export function TransactionsAdminClient({
         deposits.find(
           (d) =>
             d.id === initialApproveDepositId &&
-            d.provider === "manual_bank" &&
+            (d.provider === "manual_bank" || d.provider === "scratch_card") &&
             (d.status === "pending" || (d.status === "expired" && isOwnerAdmin))
         ) ?? null
       );
@@ -241,13 +276,10 @@ export function TransactionsAdminClient({
     const target = deposits.find(
       (d) =>
         d.id === initialApproveDepositId &&
-        d.provider === "manual_bank" &&
+        (d.provider === "manual_bank" || d.provider === "scratch_card") &&
         (d.status === "pending" || (d.status === "expired" && isOwnerAdmin))
     );
-    if (!target) return "";
-    return target.transfer_note
-      ? `Đã đối soát CK ${target.transfer_note}`
-      : "Đã đối soát giao dịch VietQR";
+    return target ? buildDefaultDepositApproveNote(target) : "";
   });
   const [rejectDeposit, setRejectDeposit] = useState<AdminDepositItem | null>(
     null
@@ -773,9 +805,12 @@ export function TransactionsAdminClient({
                     {/* Mobile cards (375px) */}
                     <div className="space-y-3 md:hidden">
                       {deposits.map((dep) => {
-                        const isManual = dep.provider === "manual_bank";
+                        const isScratchCard = dep.provider === "scratch_card";
+                        const isManual =
+                          dep.provider === "manual_bank" || isScratchCard;
                         const canRescueExpired =
                           dep.status === "expired" && isManual && isOwnerAdmin;
+                        const pinRevealed = Boolean(revealedCardPins[dep.id]);
                         return (
                           <div
                             key={`mob-dep-${dep.id}`}
@@ -811,22 +846,28 @@ export function TransactionsAdminClient({
                             <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] text-slate-500">
                               <span
                                 className={`inline-flex items-center gap-1 rounded-full border px-2 py-0.5 font-medium ${
-                                  isManual
-                                    ? "border-cyan-500/30 bg-cyan-500/10 text-sky-700 dark:text-sky-300"
-                                    : "border-purple-500/30 bg-purple-500/10 text-blue-700 dark:text-blue-300"
+                                  isScratchCard
+                                    ? "border-amber-500/35 bg-amber-500/10 text-amber-800 dark:text-amber-300"
+                                    : isManual
+                                      ? "border-cyan-500/30 bg-cyan-500/10 text-sky-700 dark:text-sky-300"
+                                      : "border-purple-500/30 bg-purple-500/10 text-blue-700 dark:text-blue-300"
                                 }`}
                               >
-                                {isManual ? (
+                                {isScratchCard ? (
+                                  <CreditCard className="h-3 w-3" />
+                                ) : isManual ? (
                                   <Building2 className="h-3 w-3" />
                                 ) : (
                                   <QrCode className="h-3 w-3" />
                                 )}
                                 <span>
-                                  {isManual
-                                    ? bankWebhookConfigured
-                                      ? "VietQR (Tự động)"
-                                      : "VietQR (Duyệt tay)"
-                                    : "Chuyển khoản QR"}
+                                  {isScratchCard
+                                    ? "Thẻ cào (75%)"
+                                    : isManual
+                                      ? bankWebhookConfigured
+                                        ? "VietQR (Tự động)"
+                                        : "VietQR (Duyệt tay)"
+                                      : "Chuyển khoản QR"}
                                 </span>
                               </span>
                               <span>
@@ -838,7 +879,80 @@ export function TransactionsAdminClient({
                               </span>
                             </div>
 
-                            {dep.transfer_note && (
+                            {isScratchCard && dep.scratchCard ? (
+                              <div className="space-y-1.5 rounded-lg border border-amber-200 bg-amber-500/10 p-2.5 text-[11px]">
+                                <div className="flex flex-wrap items-center justify-between gap-1">
+                                  <span className="font-semibold text-amber-900">
+                                    {dep.scratchCard.telco} · Mệnh giá{" "}
+                                    {dep.scratchCard.card_value.toLocaleString("vi-VN")} ₫
+                                  </span>
+                                  <span className="font-mono font-bold text-emerald-700">
+                                    Cộng 75%: +{dep.scratchCard.credit_amount.toLocaleString("vi-VN")} ₫
+                                  </span>
+                                </div>
+                                <div className="flex flex-wrap items-center gap-1.5 font-mono">
+                                  <span className="text-slate-600">Seri:</span>
+                                  <span className="font-semibold text-slate-900">
+                                    {dep.scratchCard.serial_number}
+                                  </span>
+                                  <button
+                                    type="button"
+                                    onClick={() =>
+                                      handleCopyTransferCode(dep.scratchCard!.serial_number)
+                                    }
+                                    className="inline-flex items-center gap-1 rounded border border-slate-200 bg-white px-1.5 py-0.5 text-[10px] text-slate-700"
+                                  >
+                                    {copiedTransferCode === dep.scratchCard.serial_number
+                                      ? "Đã chép"
+                                      : "Copy"}
+                                  </button>
+                                </div>
+                                <div className="flex flex-wrap items-center gap-1.5 font-mono">
+                                  <span className="text-slate-600">Mã thẻ:</span>
+                                  {dep.scratchCard.card_pin ? (
+                                    <>
+                                      <span className="font-semibold text-slate-900">
+                                        {pinRevealed
+                                          ? dep.scratchCard.card_pin
+                                          : "••••••••••••"}
+                                      </span>
+                                      <button
+                                        type="button"
+                                        onClick={() =>
+                                          setRevealedCardPins((prev) => ({
+                                            ...prev,
+                                            [dep.id]: !prev[dep.id],
+                                          }))
+                                        }
+                                        className="inline-flex items-center gap-1 rounded border border-slate-200 bg-white px-1.5 py-0.5 text-[10px] text-slate-700"
+                                      >
+                                        {pinRevealed ? (
+                                          <EyeOff className="h-3 w-3" />
+                                        ) : (
+                                          <Eye className="h-3 w-3" />
+                                        )}
+                                        <span>{pinRevealed ? "Ẩn" : "Hiện"}</span>
+                                      </button>
+                                      <button
+                                        type="button"
+                                        onClick={() =>
+                                          handleCopyTransferCode(dep.scratchCard!.card_pin!)
+                                        }
+                                        className="inline-flex items-center gap-1 rounded border border-slate-200 bg-white px-1.5 py-0.5 text-[10px] text-slate-700"
+                                      >
+                                        {copiedTransferCode === dep.scratchCard.card_pin
+                                          ? "Đã chép"
+                                          : "Copy"}
+                                      </button>
+                                    </>
+                                  ) : (
+                                    <span className="text-slate-500">
+                                      Đã ẩn sau khi duyệt
+                                    </span>
+                                  )}
+                                </div>
+                              </div>
+                            ) : dep.transfer_note ? (
                               <button
                                 type="button"
                                 onClick={() =>
@@ -853,7 +967,7 @@ export function TransactionsAdminClient({
                                   <Copy className="h-3 w-3" />
                                 )}
                               </button>
-                            )}
+                            ) : null}
                             {dep.user_note && (
                               <p className="text-[11px] text-slate-600">
                                 <span className="text-slate-500">Ghi chú khách:</span>{" "}
@@ -874,7 +988,7 @@ export function TransactionsAdminClient({
                                   onClick={() => {
                                     setFeedback(null);
                                     setApproveDeposit(dep);
-                                    setApproveNote("");
+                                    setApproveNote(buildDefaultDepositApproveNote(dep));
                                   }}
                                   className="inline-flex min-h-9 flex-1 items-center justify-center gap-1 rounded-lg border border-emerald-200 bg-emerald-500/20 px-2.5 py-1.5 font-medium text-emerald-700 hover:bg-emerald-500/30 disabled:opacity-50"
                                 >
@@ -934,9 +1048,12 @@ export function TransactionsAdminClient({
                       </thead>
                       <tbody className="divide-y divide-slate-200">
                         {deposits.map((dep) => {
-                          const isManual = dep.provider === "manual_bank";
+                          const isScratchCard = dep.provider === "scratch_card";
+                          const isManual =
+                            dep.provider === "manual_bank" || isScratchCard;
                           const canRescueExpired =
                             dep.status === "expired" && isManual && isOwnerAdmin;
+                          const pinRevealed = Boolean(revealedCardPins[dep.id]);
                           return (
                             <tr key={dep.id} className="text-slate-800">
                               <td className="max-w-xs py-3 pr-4 align-top">
@@ -948,7 +1065,75 @@ export function TransactionsAdminClient({
                                     Ref: {dep.zp_trans_id}
                                   </div>
                                 )}
-                                {dep.transfer_note && (
+                                {isScratchCard && dep.scratchCard ? (
+                                  <div className="mt-1.5 space-y-1 rounded-lg border border-amber-200 bg-amber-500/10 p-2 text-[11px]">
+                                    <div className="font-semibold text-amber-900">
+                                      {dep.scratchCard.telco} · Mệnh giá{" "}
+                                      {dep.scratchCard.card_value.toLocaleString("vi-VN")} ₫
+                                    </div>
+                                    <div className="flex flex-wrap items-center gap-1 font-mono">
+                                      <span className="text-slate-500">Seri:</span>
+                                      <span className="font-semibold text-slate-900">
+                                        {dep.scratchCard.serial_number}
+                                      </span>
+                                      <button
+                                        type="button"
+                                        onClick={() =>
+                                          handleCopyTransferCode(dep.scratchCard!.serial_number)
+                                        }
+                                        className="rounded border border-slate-200 bg-white px-1.5 py-0.5 text-[10px] text-slate-700"
+                                      >
+                                        {copiedTransferCode === dep.scratchCard.serial_number
+                                          ? "Đã chép"
+                                          : "Copy"}
+                                      </button>
+                                    </div>
+                                    <div className="flex flex-wrap items-center gap-1 font-mono">
+                                      <span className="text-slate-500">PIN:</span>
+                                      {dep.scratchCard.card_pin ? (
+                                        <>
+                                          <span className="font-semibold text-slate-900">
+                                            {pinRevealed
+                                              ? dep.scratchCard.card_pin
+                                              : "••••••••••••"}
+                                          </span>
+                                          <button
+                                            type="button"
+                                            onClick={() =>
+                                              setRevealedCardPins((prev) => ({
+                                                ...prev,
+                                                [dep.id]: !prev[dep.id],
+                                              }))
+                                            }
+                                            className="inline-flex items-center gap-0.5 rounded border border-slate-200 bg-white px-1.5 py-0.5 text-[10px] text-slate-700"
+                                          >
+                                            {pinRevealed ? (
+                                              <EyeOff className="h-3 w-3" />
+                                            ) : (
+                                              <Eye className="h-3 w-3" />
+                                            )}
+                                            <span>{pinRevealed ? "Ẩn" : "Hiện"}</span>
+                                          </button>
+                                          <button
+                                            type="button"
+                                            onClick={() =>
+                                              handleCopyTransferCode(dep.scratchCard!.card_pin!)
+                                            }
+                                            className="rounded border border-slate-200 bg-white px-1.5 py-0.5 text-[10px] text-slate-700"
+                                          >
+                                            {copiedTransferCode === dep.scratchCard.card_pin
+                                              ? "Đã chép"
+                                              : "Copy"}
+                                          </button>
+                                        </>
+                                      ) : (
+                                        <span className="text-slate-500">
+                                          Đã ẩn sau khi duyệt
+                                        </span>
+                                      )}
+                                    </div>
+                                  </div>
+                                ) : dep.transfer_note ? (
                                   <button
                                     type="button"
                                     onClick={() =>
@@ -963,7 +1148,7 @@ export function TransactionsAdminClient({
                                       <Copy className="h-3 w-3" />
                                     )}
                                   </button>
-                                )}
+                                ) : null}
                                 {dep.user_note && (
                                   <p className="mt-1 text-[11px] text-slate-600">
                                     <span className="text-slate-500">Ghi chú khách:</span>{" "}
@@ -979,22 +1164,28 @@ export function TransactionsAdminClient({
                               <td className="py-3 pr-4 align-top">
                                 <span
                                   className={`inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-[11px] font-medium ${
-                                    isManual
-                                      ? "border-cyan-500/30 bg-cyan-500/10 text-sky-700 dark:text-sky-300"
-                                      : "border-purple-500/30 bg-purple-500/10 text-blue-700 dark:text-blue-300"
+                                    isScratchCard
+                                      ? "border-amber-500/35 bg-amber-500/10 text-amber-800 dark:text-amber-300"
+                                      : isManual
+                                        ? "border-cyan-500/30 bg-cyan-500/10 text-sky-700 dark:text-sky-300"
+                                        : "border-purple-500/30 bg-purple-500/10 text-blue-700 dark:text-blue-300"
                                   }`}
                                 >
-                                  {isManual ? (
+                                  {isScratchCard ? (
+                                    <CreditCard className="h-3 w-3" />
+                                  ) : isManual ? (
                                     <Building2 className="h-3 w-3" />
                                   ) : (
                                     <QrCode className="h-3 w-3" />
                                   )}
                                   <span>
-                                    {isManual
-                                      ? bankWebhookConfigured
-                                        ? "VietQR (Tự động)"
-                                        : "VietQR (Duyệt tay)"
-                                      : "Chuyển khoản QR"}
+                                    {isScratchCard
+                                      ? "Thẻ cào (75%)"
+                                      : isManual
+                                        ? bankWebhookConfigured
+                                          ? "VietQR (Tự động)"
+                                          : "VietQR (Duyệt tay)"
+                                        : "Chuyển khoản QR"}
                                   </span>
                                 </span>
                               </td>
@@ -1006,7 +1197,9 @@ export function TransactionsAdminClient({
                                 {dep.requested_amount !== null &&
                                   dep.requested_amount !== dep.amount && (
                                     <div className="mt-0.5 text-[10px] font-normal text-amber-800">
-                                      Lệnh gốc: {dep.requested_amount.toLocaleString("vi-VN")} ₫
+                                      {isScratchCard
+                                        ? `Mệnh giá thẻ: ${dep.requested_amount.toLocaleString("vi-VN")} ₫ (nhận 75%)`
+                                        : `Lệnh gốc: ${dep.requested_amount.toLocaleString("vi-VN")} ₫`}
                                     </div>
                                   )}
                               </td>
@@ -1039,7 +1232,7 @@ export function TransactionsAdminClient({
                                       onClick={() => {
                                         setFeedback(null);
                                         setApproveDeposit(dep);
-                                        setApproveNote("");
+                                        setApproveNote(buildDefaultDepositApproveNote(dep));
                                       }}
                                       className="inline-flex items-center gap-1 rounded-lg border border-emerald-200 bg-emerald-500/20 px-2.5 py-1.5 font-medium text-emerald-700 hover:bg-emerald-500/30 disabled:opacity-50"
                                     >
@@ -1567,7 +1760,7 @@ export function TransactionsAdminClient({
                               <div className="shrink-0 text-right">
                                 <span
                                   className={`block font-mono text-sm font-bold tabular-nums ${
-                                    pos ? "text-emerald-400" : "text-red-400"
+                                    pos ? "text-emerald-700" : "text-rose-700"
                                   }`}
                                 >
                                   {pos ? "+" : ""}
@@ -1633,7 +1826,7 @@ export function TransactionsAdminClient({
                               </td>
                               <td
                                 className={`py-3 pr-4 font-mono font-bold tabular-nums ${
-                                  pos ? "text-emerald-400" : "text-red-400"
+                                  pos ? "text-emerald-700" : "text-rose-700"
                                 }`}
                               >
                                 {pos ? "+" : ""}
@@ -1692,9 +1885,11 @@ export function TransactionsAdminClient({
         feedback={feedback?.type === "error" ? feedback : null}
         onDismissFeedback={() => setFeedback(null)}
         title={
-          approveDeposit?.status === "expired"
-            ? "Duyệt cứu đơn chuyển khoản muộn"
-            : "Duyệt cộng tiền chuyển khoản"
+          approveDeposit?.provider === "scratch_card"
+            ? "Duyệt nạp thẻ cào (cộng 75%)"
+            : approveDeposit?.status === "expired"
+              ? "Duyệt cứu đơn chuyển khoản muộn"
+              : "Duyệt cộng tiền chuyển khoản"
         }
       >
         {approveDeposit && (
@@ -1707,7 +1902,7 @@ export function TransactionsAdminClient({
                 role="alert"
                 className="rounded-xl border border-amber-200 bg-amber-500/10 p-3 text-amber-800"
               >
-                <strong>Cảnh báo đơn hết hạn:</strong> Lệnh nạp này đã quá 24h (`expired`). Hãy đối chiếu kỹ sao kê ngân hàng và hộp thư Đối soát lệch trước khi xác nhận cộng ví.
+                <strong>Cảnh báo đơn hết hạn:</strong> Lệnh nạp này đã quá 24h (quá hạn). Hãy đối chiếu kỹ trước khi xác nhận cộng ví.
               </div>
             )}
             <div className="space-y-1.5 rounded-xl border border-slate-200 bg-slate-50 p-3">
@@ -1723,7 +1918,76 @@ export function TransactionsAdminClient({
                   +{approveDeposit.amount.toLocaleString("vi-VN")} ₫
                 </span>
               </p>
-              {approveDeposit.transfer_note && (
+              {approveDeposit.provider === "scratch_card" &&
+                approveDeposit.scratchCard && (
+                  <div className="space-y-1 border-t border-slate-200 pt-2 font-mono text-[11px]">
+                    <p className="text-slate-600">
+                      Loại thẻ:{" "}
+                      <span className="font-semibold text-slate-900">
+                        {approveDeposit.scratchCard.telco} —{" "}
+                        {approveDeposit.scratchCard.card_value.toLocaleString("vi-VN")} ₫
+                      </span>
+                    </p>
+                    <p className="text-slate-600">
+                      Seri:{" "}
+                      <span className="font-semibold text-slate-900">
+                        {approveDeposit.scratchCard.serial_number}
+                      </span>
+                    </p>
+                    <div className="flex flex-wrap items-center gap-1.5 text-slate-600">
+                      <span>Mã thẻ:</span>
+                      {approveDeposit.scratchCard.card_pin ? (
+                        <>
+                          <span className="font-semibold text-slate-900">
+                            {revealedCardPins[`modal-${approveDeposit.id}`]
+                              ? approveDeposit.scratchCard.card_pin
+                              : "••••••••••••"}
+                          </span>
+                          <button
+                            type="button"
+                            onClick={() =>
+                              setRevealedCardPins((prev) => ({
+                                ...prev,
+                                [`modal-${approveDeposit.id}`]:
+                                  !prev[`modal-${approveDeposit.id}`],
+                              }))
+                            }
+                            className="inline-flex items-center gap-0.5 rounded border border-slate-200 bg-white px-1.5 py-0.5 text-[10px] text-slate-700"
+                          >
+                            {revealedCardPins[`modal-${approveDeposit.id}`] ? (
+                              <EyeOff className="h-3 w-3" />
+                            ) : (
+                              <Eye className="h-3 w-3" />
+                            )}
+                            <span>
+                              {revealedCardPins[`modal-${approveDeposit.id}`]
+                                ? "Ẩn"
+                                : "Hiện"}
+                            </span>
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() =>
+                              handleCopyTransferCode(
+                                approveDeposit.scratchCard!.card_pin!
+                              )
+                            }
+                            className="rounded border border-slate-200 bg-white px-1.5 py-0.5 text-[10px] text-slate-700"
+                          >
+                            {copiedTransferCode ===
+                            approveDeposit.scratchCard.card_pin
+                              ? "Đã chép"
+                              : "Copy"}
+                          </button>
+                        </>
+                      ) : (
+                        <span className="text-slate-500">Đã ẩn sau khi duyệt</span>
+                      )}
+                    </div>
+                  </div>
+                )}
+              {approveDeposit.transfer_note &&
+                approveDeposit.provider !== "scratch_card" && (
                 <p className="text-slate-600">
                   Nội dung chuyển khoản:{" "}
                   <span className="font-mono font-semibold text-amber-800">
@@ -1742,7 +2006,11 @@ export function TransactionsAdminClient({
                 maxLength={500}
                 value={approveNote}
                 onChange={(e) => setApproveNote(e.target.value)}
-                placeholder="VD: Đã kiểm tra sao kê ngân hàng..."
+                placeholder={
+                  approveDeposit.provider === "scratch_card"
+                    ? "VD: Đã kiểm tra thẻ cào hợp lệ — cộng 75%..."
+                    : "VD: Đã kiểm tra sao kê ngân hàng..."
+                }
                 className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-slate-900"
               />
             </div>
@@ -1810,6 +2078,21 @@ export function TransactionsAdminClient({
               <label className="block font-medium text-slate-800">
                 Lý do từ chối (tối thiểu 5 ký tự)
               </label>
+              <div className="flex flex-wrap gap-1.5">
+                {(rejectDeposit.provider === "scratch_card"
+                  ? QUICK_CARD_DEPOSIT_REJECT_REASONS
+                  : QUICK_BANK_DEPOSIT_REJECT_REASONS
+                ).map((reason) => (
+                  <button
+                    key={reason}
+                    type="button"
+                    onClick={() => setRejectReason(reason)}
+                    className="rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-1 text-left text-[11px] text-slate-600 hover:border-rose-200"
+                  >
+                    + {reason}
+                  </button>
+                ))}
+              </div>
               <textarea
                 rows={3}
                 required
@@ -1817,7 +2100,11 @@ export function TransactionsAdminClient({
                 maxLength={500}
                 value={rejectReason}
                 onChange={(e) => setRejectReason(e.target.value)}
-                placeholder="VD: Chưa nhận được giao dịch chuyển khoản trên sao kê..."
+                placeholder={
+                  rejectDeposit.provider === "scratch_card"
+                    ? "VD: Thẻ cào sai mã, sai mệnh giá hoặc đã qua sử dụng..."
+                    : "VD: Chưa nhận được giao dịch chuyển khoản trên sao kê..."
+                }
                 className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-slate-900"
               />
             </div>

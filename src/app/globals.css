@@ -98,7 +98,6 @@ body {
     linear-gradient(to right, var(--grid-line) 1px, transparent 1px),
     linear-gradient(to bottom, var(--grid-line) 1px, transparent 1px);
   background-size: 72px 72px;
-  background-attachment: fixed;
 }
 
 @supports not (scrollbar-color: auto) {
@@ -326,7 +325,9 @@ html.dark .bg-slate-200 {
 }
 
 html.dark .hover\:bg-slate-100:hover,
-html.dark .hover\:bg-slate-50:hover {
+html.dark .hover\:bg-slate-100\/80:hover,
+html.dark .hover\:bg-slate-50:hover,
+html.dark .hover\:bg-slate-50\/60:hover {
   background-color: rgba(255, 255, 255, 0.09);
 }
 
@@ -379,13 +380,18 @@ html.dark .text-slate-400 {
   color: #9F9FA9;
 }
 
-html.dark .hover\:text-slate-900:hover {
+html.dark .hover\:text-slate-900:hover,
+html.dark .hover\:text-slate-800:hover {
   color: #FFFFFF;
 }
 
 html.dark .text-\[\#1447E6\],
 html.dark .text-\[var\(--accent-primary\)\] {
   color: #60A5FA;
+}
+
+html.dark .hover\:text-\[\#1447E6\]:hover {
+  color: #93C5FD;
 }
 
 html.dark .bg-blue-50,
@@ -402,9 +408,12 @@ html.dark .border-blue-300 {
 }
 
 html.dark .bg-emerald-50,
-html.dark .bg-emerald-50\/95,
 html.dark .bg-emerald-50\/40 {
   background-color: rgba(16, 185, 129, 0.12);
+}
+
+html.dark .bg-emerald-50\/95 {
+  background-color: rgba(11, 17, 30, 0.88);
 }
 
 html.dark .bg-emerald-100 {
@@ -423,9 +432,17 @@ html.dark .text-emerald-600 {
 }
 
 html.dark .bg-amber-50,
-html.dark .bg-amber-50\/95,
+html.dark .bg-amber-50\/70,
 html.dark .bg-amber-50\/40 {
   background-color: rgba(245, 158, 11, 0.12);
+}
+
+html.dark .bg-amber-50\/95 {
+  background-color: rgba(11, 17, 30, 0.88);
+}
+
+html.dark .bg-amber-100 {
+  background-color: rgba(245, 158, 11, 0.18);
 }
 
 html.dark .border-amber-200,
@@ -440,9 +457,12 @@ html.dark .text-amber-600 {
   color: #FCD34D;
 }
 
-html.dark .bg-rose-50,
-html.dark .bg-rose-50\/95 {
+html.dark .bg-rose-50 {
   background-color: rgba(244, 63, 94, 0.14);
+}
+
+html.dark .bg-rose-50\/95 {
+  background-color: rgba(11, 17, 30, 0.88);
 }
 
 html.dark .border-rose-200 {
@@ -470,9 +490,12 @@ html.dark .text-sky-600 {
 }
 
 html.dark .bg-orange-50,
-html.dark .bg-orange-50\/95,
 html.dark .bg-orange-50\/40 {
   background-color: rgba(249, 115, 22, 0.14);
+}
+
+html.dark .bg-orange-50\/95 {
+  background-color: rgba(11, 17, 30, 0.88);
 }
 
 html.dark .border-orange-200,

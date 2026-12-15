@@ -8,7 +8,6 @@ import { tryCreateAdminClient } from "@/lib/supabase/admin";
 import { tryCreateClient } from "@/lib/supabase/server";
 import type {
   Json,
-  OrderStatus,
   ProductMode,
   PublicHintCoupon,
   ServiceFieldConfig,
@@ -41,7 +40,6 @@ import {
   MAX_PURCHASE_QUANTITY,
   parseProductSnapshot,
   type CheckoutCartActionResult,
-  type CheckoutCartActionSuccessData,
   type CouponPreviewActionResult,
 } from "@/lib/validation/order";
 import { validateServiceInputsForProduct } from "@/lib/validation/service-inputs";
@@ -618,106 +616,6 @@ export async function getCompletedOrdersKeysBatchAction(
     keysByOrderId,
     notesByOrderId,
     downloadUrlsByOrderId,
-  };
-}
-
-export async function getFulfilledCartBatchSummaryAction(
-  batchCode: string
-): Promise<{
-  ok: boolean;
-  data?: CheckoutCartActionSuccessData;
-}> {
-  const cleanBatch = batchCode.trim();
-  if (!cleanBatch || cleanBatch.length > 80) {
-    return { ok: false };
-  }
-
-  let userId: string;
-  let balance = 0;
-  try {
-    const ctx = await requireUser();
-    userId = ctx.userId;
-    balance = ctx.profile.balance;
-  } catch {
-    return { ok: false };
-  }
-
-  const rl = await checkRateLimit("status", `cart-batch:uid:${userId}`);
-  if (!rl.allowed) {
-    return { ok: false };
-  }
-
-  const supabase = await tryCreateClient();
-  if (!supabase) {
-    return { ok: false };
-  }
-
-  const { data: rows, error } = await supabase
-    .from("orders")
-    .select(
-      "id, order_code, product_id, quantity, unit_price, subtotal_amount, discount_amount, total_amount, coupon_code, status, is_preorder, sla_deadline_at, product_snapshot"
-    )
-    .eq("user_id", userId)
-    .eq("batch_code", cleanBatch)
-    .order("created_at", { ascending: true });
-
-  if (error || !rows || rows.length === 0) {
-    return { ok: false };
-  }
-
-  let subtotalAmount = 0;
-  let discountAmount = 0;
-  let totalAmount = 0;
-  let couponCode: string | null = null;
-
-  const orders = rows.map((row) => {
-    const snap =
-      row.product_snapshot &&
-      typeof row.product_snapshot === "object" &&
-      !Array.isArray(row.product_snapshot)
-        ? (row.product_snapshot as Record<string, unknown>)
-        : {};
-    const productName =
-      typeof snap.name === "string" && snap.name.trim()
-        ? snap.name.trim()
-        : row.order_code;
-    const sub = row.subtotal_amount ?? row.total_amount;
-    const disc = row.discount_amount ?? 0;
-    subtotalAmount += sub;
-    discountAmount += disc;
-    totalAmount += row.total_amount;
-    if (!couponCode && row.coupon_code) {
-      couponCode = row.coupon_code;
-    }
-
-    return {
-      orderId: row.id,
-      orderCode: row.order_code,
-      productId: row.product_id,
-      productName,
-      status: (row.status ?? "pending_approval") as OrderStatus,
-      quantity: row.quantity,
-      unitPrice: row.unit_price,
-      subtotalAmount: sub,
-      discountAmount: disc,
-      totalAmount: row.total_amount,
-      isPreorder: Boolean(row.is_preorder),
-      slaDeadlineAt: row.sla_deadline_at ?? null,
-    };
-  });
-
-  return {
-    ok: true,
-    data: {
-      batchCode: cleanBatch,
-      couponCode,
-      orders,
-      subtotalAmount,
-      discountAmount,
-      totalAmount,
-      balanceAfter: balance,
-      idempotent: true,
-    },
   };
 }
 

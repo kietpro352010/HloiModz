@@ -22,7 +22,12 @@ import { mapRpcErrorToVietnamese } from "@/lib/utils/errors";
 import { checkRateLimit } from "@/lib/utils/rate-limit";
 import { RECOVERY_PIN_REGEX } from "@/lib/validation/auth";
 import { withdrawalRequestSchema } from "@/lib/validation/order";
-import { createDepositAmountSchema } from "@/lib/validation/payment";
+import {
+  calculateScratchCardCreditVnd,
+  createDepositAmountSchema,
+  scratchCardDepositSchema,
+  type ScratchCardDepositInput,
+} from "@/lib/validation/payment";
 import { validateCheckoutIntentServiceInputs } from "@/lib/validation/checkout-intent-server";
 
 export interface CancelDepositActionResult {
@@ -280,6 +285,7 @@ export async function createManualDepositAction(
 
     try {
       revalidatePath("/deposit");
+      revalidatePath("/orders");
       revalidatePath("/admin");
       revalidatePath("/admin/transactions");
     } catch {
@@ -317,6 +323,105 @@ export async function createManualDepositAction(
     return {
       ok: false,
       message: "Đã xảy ra lỗi hệ thống khi tạo yêu cầu nạp tiền.",
+    };
+  }
+}
+
+export async function createScratchCardDepositAction(
+  input: ScratchCardDepositInput
+): Promise<CreateManualDepositActionResult> {
+  try {
+    const ctx = await requireUser();
+
+    const rl = await checkRateLimit("deposit", `card:${ctx.userId}`);
+    if (!rl.allowed) {
+      return {
+        ok: false,
+        message: "Bạn gửi thẻ cào quá nhanh. Vui lòng thử lại sau 1 phút.",
+      };
+    }
+
+    const parsed = scratchCardDepositSchema.safeParse(input);
+    if (!parsed.success) {
+      return {
+        ok: false,
+        message:
+          parsed.error.issues[0]?.message ??
+          "Thông tin thẻ cào không hợp lệ.",
+      };
+    }
+
+    const supabase = await tryCreateClient();
+    if (!supabase) {
+      return {
+        ok: false,
+        message: "Chưa cấu hình kết nối Supabase.",
+      };
+    }
+
+    const { data, error } = await supabase.rpc(
+      "create_scratch_card_deposit_request",
+      {
+        p_telco: parsed.data.telco,
+        p_card_value: parsed.data.cardValue,
+        p_serial_number: parsed.data.serialNumber,
+        p_card_pin: parsed.data.cardPin,
+        p_user_note: parsed.data.userNote,
+      }
+    );
+
+    if (error) {
+      return {
+        ok: false,
+        message: mapRpcErrorToVietnamese(error),
+      };
+    }
+
+    const deposit = parseDepositFromRpc(data);
+    if (!deposit) {
+      return {
+        ok: false,
+        message: "Không nhận được dữ liệu thẻ cào hợp lệ từ máy chủ.",
+      };
+    }
+
+    try {
+      revalidatePath("/deposit");
+      revalidatePath("/orders");
+      revalidatePath("/admin");
+      revalidatePath("/admin/transactions");
+    } catch {
+      // Ignore outside Next.js request context
+    }
+
+    const expectedCredit = calculateScratchCardCreditVnd(parsed.data.cardValue);
+    runAfterResponse(() =>
+      dispatchAdminAlert({
+        kind: "deposit",
+        title: `Yêu cầu nạp thẻ cào mới (${parsed.data.telco} ${parsed.data.cardValue.toLocaleString("vi-VN")} ₫ → +${expectedCredit.toLocaleString("vi-VN")} ₫)`,
+        lines: [
+          `Thành viên: @${ctx.username || "member"}`,
+          `Thẻ: ${deposit.transfer_note ?? deposit.app_trans_id}`,
+          `Duyệt tay tại: /admin/transactions?tab=deposits&approveDeposit=${deposit.id}`,
+        ],
+      })
+    );
+
+    return {
+      ok: true,
+      message: `Đã gửi thẻ ${parsed.data.telco} ${parsed.data.cardValue.toLocaleString("vi-VN")} ₫! Admin sẽ kiểm tra duyệt tay và cộng +${deposit.amount.toLocaleString("vi-VN")} ₫ (75%) vào Ví của bạn.`,
+      deposit,
+    };
+  } catch (err) {
+    if (err instanceof AuthorizationError) {
+      return {
+        ok: false,
+        message: err.message,
+      };
+    }
+    return {
+      ok: false,
+      message: "Đã xảy ra lỗi hệ thống khi gửi thẻ cào.",
     };
   }
 }
@@ -396,6 +501,7 @@ export async function confirmManualDepositTransferredAction(
 
     try {
       revalidatePath("/deposit");
+      revalidatePath("/orders");
       revalidatePath("/admin");
       revalidatePath("/admin/transactions");
     } catch {

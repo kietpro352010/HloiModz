@@ -27,7 +27,6 @@ import {
   HomeScrollReveal,
 } from "@/components/store/HomeMotionEffects";
 import { HomeProductShowcaseTabs } from "@/components/store/HomeProductShowcaseTabs";
-import { NeonParticles } from "@/components/store/NeonParticles";
 import { ProductCard } from "@/components/store/ProductCard";
 import { getHomeCatalogSnapshot } from "@/lib/catalog/store-catalog";
 import {
@@ -543,28 +542,15 @@ export default async function HomePage() {
       {/* 1. Ocean-White (Bold Dark Border) & DonAI Navy Dark Hero Stage */}
       {sections.show_hero && (
         <section className="commercial-grid-bg relative overflow-hidden border-b-[1.5px] border-slate-900/75 bg-white/60 dark:border-b dark:border-[#272D3D] dark:bg-[#111622]/55">
-          {sections.show_neon_particles && <NeonParticles />}
-
-          {/* Soft ocean-blue wash */}
+          {/* Lightweight static gradient wash (zero blur-3xl GPU layer / zero 45fps canvas RAF) */}
           <div
             aria-hidden="true"
-            className="pointer-events-none absolute inset-0 overflow-hidden"
-          >
-            <div
-              className="absolute -top-24 right-[-6%] h-[420px] w-[520px] rounded-full opacity-55 blur-3xl"
-              style={{
-                background:
-                  "radial-gradient(circle, rgba(20, 71, 230, 0.14) 0%, transparent 72%)",
-              }}
-            />
-            <div
-              className="absolute bottom-[-18%] left-[4%] h-[320px] w-[420px] rounded-full opacity-45 blur-3xl"
-              style={{
-                background:
-                  "radial-gradient(circle, rgba(2, 132, 199, 0.12) 0%, transparent 70%)",
-              }}
-            />
-          </div>
+            className="pointer-events-none absolute inset-0"
+            style={{
+              backgroundImage:
+                "radial-gradient(640px 360px at 92% 0%, rgba(20, 71, 230, 0.08), transparent 70%), radial-gradient(520px 300px at 8% 100%, rgba(2, 132, 199, 0.06), transparent 70%)",
+            }}
+          />
 
           <div className="relative z-10 mx-auto grid max-w-7xl items-center gap-8 px-4 py-9 sm:gap-10 sm:px-6 sm:py-13 lg:grid-cols-12 lg:py-16">
             <div

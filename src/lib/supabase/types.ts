@@ -1426,6 +1426,208 @@ export type Database = {
           },
         ];
       };
+      sepay_webhook_events: {
+        Row: {
+          id: string;
+          provider: "sepay" | "casso";
+          external_event_id: string;
+          reference_code: string | null;
+          gateway: string | null;
+          account_number: string | null;
+          sub_account: string | null;
+          transfer_type: string;
+          transfer_amount: number;
+          payment_code: string | null;
+          transaction_date_vn: string | null;
+          status: "received" | "processed" | "unmatched" | "failed";
+          verdict: boolean | null;
+          outcome: string;
+          deposit_id: string | null;
+          raw_payload: Json | null;
+          created_at: string;
+          updated_at: string;
+        };
+        Insert: {
+          id?: string;
+          provider: "sepay" | "casso";
+          external_event_id: string;
+          reference_code?: string | null;
+          gateway?: string | null;
+          account_number?: string | null;
+          sub_account?: string | null;
+          transfer_type?: string;
+          transfer_amount: number;
+          payment_code?: string | null;
+          transaction_date_vn?: string | null;
+          status?: "received" | "processed" | "unmatched" | "failed";
+          verdict?: boolean | null;
+          outcome?: string;
+          deposit_id?: string | null;
+          raw_payload?: Json | null;
+          created_at?: string;
+          updated_at?: string;
+        };
+        Update: {
+          id?: string;
+          provider?: "sepay" | "casso";
+          external_event_id?: string;
+          reference_code?: string | null;
+          gateway?: string | null;
+          account_number?: string | null;
+          sub_account?: string | null;
+          transfer_type?: string;
+          transfer_amount?: number;
+          payment_code?: string | null;
+          transaction_date_vn?: string | null;
+          status?: "received" | "processed" | "unmatched" | "failed";
+          verdict?: boolean | null;
+          outcome?: string;
+          deposit_id?: string | null;
+          raw_payload?: Json | null;
+          created_at?: string;
+          updated_at?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "sepay_webhook_events_deposit_id_fkey";
+            columns: ["deposit_id"];
+            isOneToOne: false;
+            referencedRelation: "deposits";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
+      scratch_card_secrets: {
+        Row: {
+          deposit_id: string;
+          user_id: string;
+          telco: string;
+          card_value: number;
+          credit_amount: number;
+          serial_number: string;
+          card_pin: string | null;
+          pin_hash: string | null;
+          created_at: string;
+        };
+        Insert: {
+          deposit_id: string;
+          user_id: string;
+          telco: string;
+          card_value: number;
+          credit_amount: number;
+          serial_number: string;
+          card_pin?: string | null;
+          pin_hash?: string | null;
+          created_at?: string;
+        };
+        Update: {
+          deposit_id?: string;
+          user_id?: string;
+          telco?: string;
+          card_value?: number;
+          credit_amount?: number;
+          serial_number?: string;
+          card_pin?: string | null;
+          pin_hash?: string | null;
+          created_at?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "scratch_card_secrets_deposit_id_fkey";
+            columns: ["deposit_id"];
+            isOneToOne: true;
+            referencedRelation: "deposits";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "scratch_card_secrets_user_id_fkey";
+            columns: ["user_id"];
+            isOneToOne: false;
+            referencedRelation: "profiles";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
+      sepay_reconcile_state: {
+        Row: {
+          id: number;
+          last_since_id: string | null;
+          last_synced_at: string | null;
+          last_processed_count: number;
+          last_credited_count: number;
+          last_error: string | null;
+          updated_at: string;
+        };
+        Insert: {
+          id?: number;
+          last_since_id?: string | null;
+          last_synced_at?: string | null;
+          last_processed_count?: number;
+          last_credited_count?: number;
+          last_error?: string | null;
+          updated_at?: string;
+        };
+        Update: {
+          id?: number;
+          last_since_id?: string | null;
+          last_synced_at?: string | null;
+          last_processed_count?: number;
+          last_credited_count?: number;
+          last_error?: string | null;
+          updated_at?: string;
+        };
+        Relationships: [];
+      };
+      sepay_api_transactions: {
+        Row: {
+          id: string;
+          api_transaction_id: string;
+          reference_number: string | null;
+          account_number: string | null;
+          va_number: string | null;
+          payment_code: string | null;
+          amount: number;
+          transaction_date_vn: string | null;
+          outcome: string;
+          deposit_id: string | null;
+          created_at: string;
+        };
+        Insert: {
+          id?: string;
+          api_transaction_id: string;
+          reference_number?: string | null;
+          account_number?: string | null;
+          va_number?: string | null;
+          payment_code?: string | null;
+          amount: number;
+          transaction_date_vn?: string | null;
+          outcome?: string;
+          deposit_id?: string | null;
+          created_at?: string;
+        };
+        Update: {
+          id?: string;
+          api_transaction_id?: string;
+          reference_number?: string | null;
+          account_number?: string | null;
+          va_number?: string | null;
+          payment_code?: string | null;
+          amount?: number;
+          transaction_date_vn?: string | null;
+          outcome?: string;
+          deposit_id?: string | null;
+          created_at?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "sepay_api_transactions_deposit_id_fkey";
+            columns: ["deposit_id"];
+            isOneToOne: false;
+            referencedRelation: "deposits";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
     };
     Views: {
       products_public: {
@@ -1628,6 +1830,36 @@ export type Database = {
           p_raw_webhook: Json;
         };
         Returns: Json;
+      };
+      claim_bank_webhook_event: {
+        Args: {
+          p_provider: string;
+          p_external_event_id: string;
+          p_reference_code?: string | null;
+          p_gateway?: string | null;
+          p_account_number?: string | null;
+          p_sub_account?: string | null;
+          p_transfer_type?: string;
+          p_transfer_amount?: number;
+          p_payment_code?: string | null;
+          p_transaction_date_vn?: string | null;
+          p_raw_payload?: Json | null;
+        };
+        Returns: Json;
+      };
+      finalize_bank_webhook_event: {
+        Args: {
+          p_event_row_id: string;
+          p_status: string;
+          p_verdict: boolean;
+          p_outcome: string;
+          p_deposit_id?: string | null;
+        };
+        Returns: undefined;
+      };
+      prune_sepay_webhook_retention: {
+        Args: Record<string, never>;
+        Returns: number;
       };
       admin_adjust_balance: {
         Args: {
@@ -1966,6 +2198,16 @@ export type Database = {
         };
         Returns: Json;
       };
+      create_scratch_card_deposit_request: {
+        Args: {
+          p_telco: string;
+          p_card_value: number;
+          p_serial_number: string;
+          p_card_pin: string;
+          p_user_note?: string;
+        };
+        Returns: Json;
+      };
       member_reset_order_key_hwid: {
         Args: {
           p_order_id: string;
@@ -2015,3 +2257,5 @@ export type WithdrawalRequest =
   Database["public"]["Tables"]["withdrawal_requests"]["Row"];
 export type UnmatchedBankTransfer =
   Database["public"]["Tables"]["unmatched_bank_transfers"]["Row"];
+export type ScratchCardSecret =
+  Database["public"]["Tables"]["scratch_card_secrets"]["Row"];

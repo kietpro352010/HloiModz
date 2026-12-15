@@ -23,6 +23,7 @@ import {
   Star,
   Wrench,
 } from "lucide-react";
+import Image from "next/image";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useRef, useState, useTransition } from "react";
@@ -38,9 +39,9 @@ import { LiveTotpBadge } from "@/components/member/LiveTotpBadge";
 import { SlaCountdownBadge } from "@/components/member/SlaCountdownBadge";
 import { TactileCopyIcon } from "@/components/motion/MotionPrimitives";
 import { dispatchToast } from "@/components/shared/ToastProvider";
+import { VerifiedBuyerBadge } from "@/components/shared/VerifiedBuyerBadge";
 import {
   ACTIVATION_REVIEW_CHIPS,
-  VerifiedBuyerBadge,
   type OwnReviewSummary,
 } from "@/components/store/ReviewSection";
 import { isSensitiveServiceField } from "@/lib/store/cart";
@@ -716,7 +717,11 @@ export function OrderInvoiceClient({
             : "Đang chờ Admin tiếp nhận",
     },
     {
-      label: isRefunded ? "3. Đã hoàn tiền" : "3. Đã giao key",
+      label: isRefunded
+        ? "3. Đã hoàn tiền"
+        : activeSoldKeys.length > 0
+          ? "3. Đã giao key"
+          : "3. Đã bàn giao",
       state: isCompleted
         ? ("done" as const)
         : isRefunded
@@ -724,7 +729,7 @@ export function OrderInvoiceClient({
           : ("pending" as const),
       hint: isCompleted
         ? activeSoldKeys.length > 0
-          ? `Đã bàn giao ${activeSoldKeys.length} key`
+          ? `Đã bàn giao ${activeSoldKeys.length} mục`
           : "Đã hoàn tất bàn giao"
         : isRefunded
           ? "Số dư đã hoàn lại về ví"
@@ -744,20 +749,12 @@ export function OrderInvoiceClient({
         </Link>
 
         <div className="flex flex-wrap items-center gap-2">
-          {resolvedProductSlug && (
-            <Link
-              href={`/store/${encodeURIComponent(resolvedProductSlug)}`}
-              className="inline-flex min-h-10 items-center rounded-xl border border-slate-200 bg-[var(--bg-secondary)] px-3.5 py-2 text-xs font-medium text-slate-800 transition hover:border-slate-200 hover:text-slate-900"
-            >
-              Xem trang sản phẩm
-            </Link>
-          )}
           <button
             type="button"
             onClick={handleDownloadInvoiceFile}
-            className="inline-flex min-h-10 items-center gap-2 rounded-xl border border-slate-200 bg-[var(--bg-secondary)] px-3.5 py-2 text-xs font-medium text-slate-800 transition hover:border-[var(--accent-primary)]/50 hover:text-slate-900"
+            className="inline-flex min-h-9 items-center gap-1.5 rounded-xl border border-slate-200 bg-[var(--bg-secondary)] px-3 py-1.5 text-xs font-medium text-slate-800 transition hover:border-[var(--accent-primary)]/50 hover:text-slate-900"
           >
-            <FileText className="h-4 w-4 text-[var(--accent-text,var(--accent-primary))]" aria-hidden="true" />
+            <FileText className="h-3.5 w-3.5 text-[var(--accent-text,var(--accent-primary))]" aria-hidden="true" />
             <span>Tải hóa đơn (.HTML)</span>
           </button>
           {isCompleted &&
@@ -768,9 +765,9 @@ export function OrderInvoiceClient({
               <button
                 type="button"
                 onClick={handleDownloadKeysTxt}
-                className="inline-flex min-h-10 items-center gap-2 rounded-xl border border-slate-200 bg-[var(--bg-secondary)] px-3.5 py-2 text-xs font-medium text-slate-800 transition hover:border-[var(--accent-primary)]/50 hover:text-slate-900"
+                className="inline-flex min-h-9 items-center gap-1.5 rounded-xl border border-slate-200 bg-[var(--bg-secondary)] px-3 py-1.5 text-xs font-medium text-slate-800 transition hover:border-[var(--accent-primary)]/50 hover:text-slate-900"
               >
-                <Download className="h-4 w-4 text-[var(--accent-text,var(--accent-primary))]" aria-hidden="true" />
+                <Download className="h-3.5 w-3.5 text-[var(--accent-text,var(--accent-primary))]" aria-hidden="true" />
                 <span>Tải file .TXT</span>
               </button>
             )}
@@ -781,41 +778,27 @@ export function OrderInvoiceClient({
                 target="_blank"
                 rel="noopener noreferrer"
                 referrerPolicy="no-referrer"
-                className="inline-flex min-h-10 items-center gap-2 rounded-xl border border-sky-200 bg-cyan-500/15 px-3.5 py-2 text-xs font-semibold text-sky-700 transition hover:bg-cyan-500/25"
+                className="inline-flex min-h-9 items-center gap-1.5 rounded-xl border border-sky-200 bg-cyan-500/15 px-3 py-1.5 text-xs font-semibold text-sky-700 transition hover:bg-cyan-500/25"
               >
-                <Download className="h-4 w-4 text-sky-700" aria-hidden="true" />
-                <span>Tải Loader</span>
+                <Download className="h-3.5 w-3.5 text-sky-700" aria-hidden="true" />
+                <span>Tải tệp</span>
               </a>
             ) : (
               <Link
                 href={completedDownloadUrl}
-                className="inline-flex min-h-10 items-center gap-2 rounded-xl border border-sky-200 bg-cyan-500/15 px-3.5 py-2 text-xs font-semibold text-sky-700 transition hover:bg-cyan-500/25"
+                className="inline-flex min-h-9 items-center gap-1.5 rounded-xl border border-sky-200 bg-cyan-500/15 px-3 py-1.5 text-xs font-semibold text-sky-700 transition hover:bg-cyan-500/25"
               >
-                <Download className="h-4 w-4 text-sky-700" aria-hidden="true" />
-                <span>Tải Loader</span>
+                <Download className="h-3.5 w-3.5 text-sky-700" aria-hidden="true" />
+                <span>Tải tệp</span>
               </Link>
             )
           )}
-          <Link
-            href={`${ticketHref}&intent=report_issue`}
-            className="inline-flex min-h-10 items-center gap-2 rounded-xl border border-rose-200 bg-rose-500/10 px-3.5 py-2 text-xs font-semibold text-rose-700 transition hover:bg-rose-500/20"
-          >
-            <AlertCircle className="h-4 w-4 text-rose-700" aria-hidden="true" />
-            <span>Báo lỗi</span>
-          </Link>
-          <Link
-            href={`${ticketHref}&intent=support`}
-            className="inline-flex min-h-10 items-center gap-2 rounded-xl border border-slate-200 bg-[var(--bg-secondary)] px-3.5 py-2 text-xs font-medium text-slate-800 transition hover:border-[var(--accent-primary)]/50 hover:text-slate-900"
-          >
-            <LifeBuoy className="h-4 w-4 text-[var(--accent-text,var(--accent-primary))]" aria-hidden="true" />
-            <span>Chat hỗ trợ</span>
-          </Link>
           <button
             type="button"
             onClick={() => window.print()}
-            className="inline-flex min-h-10 items-center gap-2 rounded-xl bg-[var(--accent-solid,var(--accent-primary))] px-4 py-2 text-xs font-semibold text-white transition hover:brightness-110"
+            className="inline-flex min-h-9 items-center gap-1.5 rounded-xl bg-[var(--accent-solid,var(--accent-primary))] px-3.5 py-1.5 text-xs font-semibold text-white transition hover:brightness-110"
           >
-            <Printer className="h-4 w-4" aria-hidden="true" />
+            <Printer className="h-3.5 w-3.5" aria-hidden="true" />
             <span>In hóa đơn</span>
           </button>
         </div>
@@ -858,7 +841,7 @@ export function OrderInvoiceClient({
               {renderOrderStatusIcon(order.status)}
               <span>{ORDER_STATUS_LABELS[order.status]}</span>
             </span>
-            <p className="text-xs text-slate-500 print:text-slate-600">
+            <p className="max-w-full break-all text-xs text-slate-500 print:text-slate-600">
               Khách hàng:{" "}
               <span className="font-medium text-slate-800 print:text-slate-950">
                 {buyerEmail}
@@ -897,19 +880,28 @@ export function OrderInvoiceClient({
         </section>
 
         {/* Product & Payment Summary */}
-        <section aria-labelledby="invoice-summary-heading" className="space-y-3">
+        <section aria-labelledby="invoice-summary-heading" className="space-y-2.5">
           <h2
             id="invoice-summary-heading"
             className="text-xs font-semibold uppercase tracking-wider text-slate-500 print:text-slate-700"
           >
-            Thông tin thanh toán
+            Thông tin đơn hàng
           </h2>
           <div className="grid gap-3 rounded-xl border border-slate-200 bg-[var(--bg-primary)] p-4 print:border-slate-300 print:bg-white sm:grid-cols-4">
             <div className="sm:col-span-2">
               <p className="text-[11px] text-slate-500 print:text-slate-600">
                 Sản phẩm
               </p>
-              <p className="mt-1 text-sm font-semibold">{snapshot.name}</p>
+              {resolvedProductSlug ? (
+                <Link
+                  href={`/store/${encodeURIComponent(resolvedProductSlug)}`}
+                  className="mt-1 inline-block text-sm font-semibold text-[var(--text-primary)] hover:text-[var(--accent-primary)] hover:underline"
+                >
+                  {snapshot.name}
+                </Link>
+              ) : (
+                <p className="mt-1 text-sm font-semibold">{snapshot.name}</p>
+              )}
               {(snapshot.variant_label ||
                 snapshot.version_label ||
                 snapshot.warranty_label ||
@@ -1209,28 +1201,10 @@ export function OrderInvoiceClient({
                     {isRefreshing ? "Đang cập nhật..." : "Làm mới trạng thái đơn"}
                   </span>
                 </button>
-                <span className="text-[11px] text-slate-600/80">
+                <span className="text-[11px] text-slate-500">
                   Tự động cập nhật trạng thái mỗi 20 giây
                 </span>
               </div>
-            </div>
-
-            <div className="grid grid-cols-1 gap-2 rounded-lg border border-slate-200 bg-[var(--bg-primary)]/60 p-2 text-center text-[11px] min-[400px]:grid-cols-3 print:hidden">
-              <span className="rounded bg-slate-100/80 px-2 py-1 font-semibold text-slate-900">
-                1. Chờ tiếp nhận
-              </span>
-              <span
-                className={`rounded px-2 py-1 font-semibold ${
-                  isInProgress
-                    ? "bg-cyan-500/25 text-sky-700 dark:text-sky-300"
-                    : "text-zinc-400"
-                }`}
-              >
-                2. Đang thực hiện
-              </span>
-              <span className="rounded px-2 py-1 font-semibold text-slate-500">
-                3. Hoàn tất
-              </span>
             </div>
 
             <p className="text-xs leading-relaxed text-slate-800 print:text-slate-800">
@@ -1330,7 +1304,7 @@ export function OrderInvoiceClient({
               </div>
             </dl>
 
-            <p className="text-xs text-[#1447E6]/90 print:text-slate-700">
+            <p className="text-xs text-[#1447E6] opacity-90 print:text-slate-700">
               Vì đơn hàng đã hoàn tiền, danh sách sản phẩm / mã bàn giao và tài nguyên đi kèm không còn hiệu lực và đã được thu hồi.
             </p>
           </section>
@@ -1401,14 +1375,14 @@ export function OrderInvoiceClient({
                             aria-label={`Phóng to ảnh bàn giao ${idx + 1}`}
                             className="group relative aspect-video overflow-hidden rounded-lg border border-slate-200 bg-slate-900/45 text-left"
                           >
-                            {/* eslint-disable-next-line @next/next/no-img-element */}
-                            <img
+                            <Image
                               src={imgUrl}
                               alt={`Ảnh bàn giao ${idx + 1}`}
-                              loading="lazy"
-                              decoding="async"
+                              fill
+                              unoptimized
+                              sizes="(max-width: 640px) 50vw, 240px"
                               referrerPolicy="no-referrer"
-                              className="h-full w-full object-cover transition group-hover:scale-105"
+                              className="object-cover transition group-hover:scale-105"
                             />
                           </button>
                         ))}
@@ -1430,10 +1404,10 @@ export function OrderInvoiceClient({
                             rel="noopener noreferrer"
                             referrerPolicy="no-referrer"
                             download={fileItem.name}
-                            className="inline-flex min-h-10 items-center gap-1.5 rounded-xl border border-emerald-200 bg-[var(--bg-primary)] px-3 py-1.5 text-xs font-semibold text-emerald-700 transition hover:bg-emerald-500/20"
+                            className="inline-flex min-h-10 max-w-full items-center gap-1.5 rounded-xl border border-emerald-200 bg-[var(--bg-primary)] px-3 py-1.5 text-xs font-semibold text-emerald-700 transition hover:bg-emerald-500/20"
                           >
-                            <Download className="h-3.5 w-3.5" aria-hidden="true" />
-                            <span>{fileItem.name}</span>
+                            <Download className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                            <span className="break-all">{fileItem.name}</span>
                           </a>
                         ))}
                       </div>
@@ -1585,7 +1559,7 @@ export function OrderInvoiceClient({
                     {adminDeliveryNote
                       ? "Đơn hàng này đã được bàn giao qua nội dung phía trên."
                       : completedDownloadUrl
-                        ? "Sản phẩm bàn giao qua link cố định — dùng nút Tải sản phẩm hoặc Copy link ở trên."
+                        ? "Sản phẩm bàn giao qua link cố định — dùng nút Tải tệp hoặc Copy link ở trên."
                         : "Không có mã / nội dung bàn giao khả dụng cho đơn hàng này."}
                   </div>
                 </div>
@@ -1644,14 +1618,14 @@ export function OrderInvoiceClient({
                                 index: 0,
                               })
                             }
-                            className="block max-w-md overflow-hidden rounded-lg border border-slate-200 bg-slate-900/45 text-left"
+                            className="block w-full max-w-md overflow-hidden rounded-lg border border-slate-200 bg-slate-900/45 text-left"
                           >
-                            {/* eslint-disable-next-line @next/next/no-img-element */}
-                            <img
+                            <Image
                               src={single.value}
                               alt={`Ảnh bàn giao ${idx + 1}`}
-                              loading="lazy"
-                              decoding="async"
+                              width={640}
+                              height={360}
+                              unoptimized
                               referrerPolicy="no-referrer"
                               className="max-h-64 w-full object-contain"
                             />
@@ -2049,51 +2023,58 @@ export function OrderInvoiceClient({
             <section
               data-testid="order-warranty-action-hub"
               aria-labelledby="order-warranty-hub-heading"
-              className="vault-surface flex flex-col justify-between gap-3 rounded-xl border border-amber-200 bg-[var(--bg-primary)]/85 p-4 print:hidden sm:flex-row sm:items-center"
+              className="vault-surface flex flex-col justify-between gap-3 rounded-xl border border-amber-200 bg-[var(--bg-primary)]/85 p-3.5 print:hidden sm:flex-row sm:items-center"
             >
-              <div className="space-y-1">
+              <div className="space-y-0.5">
                 <h2
                   id="order-warranty-hub-heading"
                   className="inline-flex items-center gap-1.5 text-xs font-bold text-amber-800"
                 >
                   <ShieldCheck
-                    className="h-4 w-4 shrink-0 text-amber-400"
+                    className="h-4 w-4 shrink-0 text-amber-500"
                     aria-hidden="true"
                   />
-                  <span>Trung tâm Bảo hành 1-đổi-1 &amp; Hỗ trợ sau mua</span>
+                  <span>Bảo hành &amp; Hỗ trợ đơn hàng</span>
                 </h2>
-                <p className="text-[11px] leading-relaxed text-slate-600">
-                  Gặp lỗi kích hoạt, sai thông tin hoặc cần đổi Key bảo hành mới? Bấm bên cạnh để tự động gắn mã đơn{" "}
+                <p className="text-[11px] text-slate-600">
+                  Cần đổi bảo hành hoặc hỗ trợ đơn{" "}
                   <span className="font-mono font-semibold text-slate-900">
                     {order.order_code}
-                  </span>{" "}
-                  sang phiếu ưu tiên.
+                  </span>
+                  ? Chọn nhanh thao tác bên cạnh.
                 </p>
               </div>
               <div className="flex flex-wrap shrink-0 items-center gap-2">
+                <Link
+                  href={`${ticketHref}&intent=report_issue`}
+                  className="inline-flex min-h-9 items-center gap-1.5 rounded-xl border border-rose-200 bg-rose-500/10 px-3 py-1.5 text-xs font-semibold text-rose-700 transition hover:bg-rose-500/20"
+                >
+                  <AlertCircle className="h-3.5 w-3.5 text-rose-700" aria-hidden="true" />
+                  <span>Báo lỗi</span>
+                </Link>
                 <Link
                   href={
                     activeSoldKeys.length === 1 && activeSoldKeys[0]
                       ? `${ticketHref}&keyId=${encodeURIComponent(activeSoldKeys[0].key_id)}&keyIndex=1&intent=warranty`
                       : `${ticketHref}&intent=warranty`
                   }
-                  className="inline-flex min-h-11 items-center gap-1.5 rounded-xl border border-amber-400/45 bg-amber-500/15 px-3.5 py-2 text-xs font-semibold text-amber-800 transition hover:bg-amber-500/25 sm:min-h-10"
+                  className="inline-flex min-h-9 items-center gap-1.5 rounded-xl border border-amber-400/45 bg-amber-500/15 px-3 py-1.5 text-xs font-semibold text-amber-800 transition hover:bg-amber-500/25"
                 >
                   <AlertTriangle
                     className="h-3.5 w-3.5 text-amber-800"
                     aria-hidden="true"
                   />
-                  <span>Báo lỗi / Yêu cầu đổi Key bảo hành</span>
+                  <span>Đổi bảo hành</span>
                 </Link>
                 <Link
                   href={`${ticketHref}&intent=support`}
-                  className="inline-flex min-h-11 items-center gap-1.5 rounded-xl border border-slate-200 bg-[var(--bg-secondary)] px-3.5 py-2 text-xs font-medium text-slate-800 transition hover:border-slate-200 hover:text-slate-900 sm:min-h-10"
+                  className="inline-flex min-h-9 items-center gap-1.5 rounded-xl border border-slate-200 bg-[var(--bg-secondary)] px-3 py-1.5 text-xs font-medium text-slate-800 transition hover:text-slate-900"
                 >
                   <LifeBuoy
                     className="h-3.5 w-3.5 text-[var(--accent-text,var(--accent-primary))]"
                     aria-hidden="true"
                   />
-                  <span>Hỗ trợ cài đặt</span>
+                  <span>Chat hỗ trợ</span>
                 </Link>
               </div>
             </section>
@@ -2131,7 +2112,7 @@ export function OrderInvoiceClient({
                         className={`h-3.5 w-3.5 ${
                           idx < submittedReview.rating
                             ? "fill-amber-400 text-amber-400"
-                            : "text-slate-700"
+                            : "text-slate-300 dark:text-slate-600"
                         }`}
                         aria-hidden="true"
                       />
@@ -2236,7 +2217,7 @@ export function OrderInvoiceClient({
                 </div>
 
                 {reviewError && (
-                  <p role="alert" className="text-xs font-medium text-rose-400">
+                  <p role="alert" className="text-xs font-medium text-rose-700">
                     {reviewError}
                   </p>
                 )}
@@ -2253,22 +2234,14 @@ export function OrderInvoiceClient({
           </section>
         )}
 
-        <footer className="flex flex-wrap items-center justify-between gap-3 border-t border-slate-200 pt-4 text-[11px] text-slate-500 print:border-slate-300 print:text-slate-600">
+        <footer className="border-t border-slate-200 pt-3 text-[11px] text-slate-500 print:border-slate-300 print:text-slate-600">
           <p>
-            Lưu ý bảo mật: Vui lòng không chia sẻ sản phẩm / mã bàn giao cho bên thứ ba.
-            Nếu gặp lỗi sử dụng, liên hệ bộ phận hỗ trợ kèm mã đơn hàng{" "}
+            Không chia sẻ sản phẩm / mã bàn giao cho bên thứ ba. Khi cần hỗ trợ, vui lòng cung cấp mã đơn{" "}
             <span className="font-mono font-semibold text-slate-800 print:text-slate-950">
               {order.order_code}
             </span>
             .
           </p>
-          <Link
-            href={ticketHref}
-            className="inline-flex min-h-10 shrink-0 items-center gap-1.5 rounded-xl border border-[var(--accent-primary)]/35 bg-[var(--accent-primary)]/12 px-3.5 py-2 font-semibold text-slate-900 transition hover:bg-[var(--accent-primary)]/25 print:hidden"
-          >
-            <LifeBuoy className="h-3.5 w-3.5 text-[var(--accent-text,var(--accent-primary))]" aria-hidden="true" />
-            <span>Cần hỗ trợ đơn hàng này?</span>
-          </Link>
         </footer>
       </article>
 

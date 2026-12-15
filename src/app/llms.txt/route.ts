@@ -100,7 +100,7 @@ export async function GET(request?: Request): Promise<Response> {
     "## Store Overview",
     `- Canonical URL: ${baseUrl}/`,
     `- Currency: VND (Vietnamese Dong)`,
-    `- Payment Methods: Ví thành viên — Nạp qua mã VietQR gắn mã đối soát HLM+9 số (tự động cộng ví & tự chốt đơn khi bật Webhook, hoặc Admin duyệt nhanh ${settings.support.working_hours_start}–${settings.support.working_hours_end} GMT+7)`,
+    `- Payment Methods: Thanh toán 100% bằng số dư Ví thành viên — Nạp Ví qua VietQR gắn mã đối soát HLM+9 số (tự động cộng ví 24/7 qua SePay hoặc Admin duyệt nhanh ${settings.support.working_hours_start}–${settings.support.working_hours_end} GMT+7) hoặc Nạp Thẻ Cào duyệt tay (nhận 75% mệnh giá)`,
     `- Fulfillment Model: Đa mô hình — Giao sản phẩm tự động tức thì 24/7 (<1 giây qua kho tự động hoặc gói cố định) + Sản phẩm xử lý thủ công uy tín hoàn ví 100%`,
     `- Working Hours: ${settings.support.working_hours_start}–${settings.support.working_hours_end} (Asia/Ho_Chi_Minh, GMT+7)`,
     ...(settings.support.email

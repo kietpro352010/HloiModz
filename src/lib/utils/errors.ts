@@ -100,6 +100,13 @@ const RPC_ERROR_MESSAGES: Record<string, string> = {
   SELLER_ORDER_ALREADY_SETTLED: "Đơn hàng này đã được Admin xác nhận quyết toán trước đó.",
   ORDER_NOT_SELLER_PRODUCT: "Đơn hàng này không thuộc sản phẩm của đối tác Seller.",
   PAYOUT_EXCEEDS_ORDER_TOTAL: "Số tiền quyết toán không được vượt quá tổng giá trị đơn hàng.",
+  CANNOT_BUY_OWN_PRODUCT: "Đối tác bán hàng không thể tự mua sản phẩm của chính mình.",
+  INVALID_CARD_TELCO: "Loại thẻ cào không được hỗ trợ.",
+  INVALID_CARD_VALUE: "Mệnh giá thẻ cào không hợp lệ.",
+  INVALID_CARD_SERIAL: "Số Seri thẻ cào không hợp lệ (8–24 ký tự).",
+  INVALID_CARD_PIN: "Mã thẻ cào không hợp lệ (8–24 ký tự).",
+  CARD_ALREADY_SUBMITTED: "Thẻ cào này đã được gửi trước đó. Vui lòng không gửi trùng thẻ.",
+  SCRATCH_CARD_NOT_CANCELLABLE: "Thẻ cào đã gửi đang chờ Admin kiểm tra nên không thể tự hủy.",
 };
 
 const SORTED_RPC_ERROR_ENTRIES = Object.entries(RPC_ERROR_MESSAGES).sort(

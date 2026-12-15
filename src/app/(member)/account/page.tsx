@@ -135,7 +135,7 @@ async function AccountContent() {
                 className="inline-flex items-center gap-1 text-slate-600 hover:text-slate-900"
               >
                 <ShoppingBag className="h-3.5 w-3.5" aria-hidden="true" />
-                <span>Đơn hàng &amp; Key</span>
+                <span>Đơn hàng</span>
               </Link>
               <Link
                 href="/tickets"

@@ -178,32 +178,6 @@ async function TransactionsAdminContent({
     canProducts
   );
 
-  let sellerProductIds: string[] | null = null;
-  let filterSellerHandle: string | null = null;
-  if (scopedOrderSellerId) {
-    const [sellerProductsRes, sellerProfRes] = await Promise.all([
-      db
-        .from("products")
-        .select("id, product_specs")
-        .contains("product_specs", { seller_id: scopedOrderSellerId }),
-      filterSellerId
-        ? db
-            .from("profiles")
-            .select("id, username, email")
-            .eq("id", filterSellerId)
-            .maybeSingle()
-        : Promise.resolve({ data: null }),
-    ]);
-    sellerProductIds = (sellerProductsRes.data ?? [])
-      .filter((p) => isProductOwnedBySeller(p, scopedOrderSellerId))
-      .map((p) => p.id);
-    if (filterSellerId) {
-      filterSellerHandle = sellerProfRes.data
-        ? formatAccountHandle(sellerProfRes.data)
-        : "seller";
-    }
-  }
-
   const q = (readParam(params, "q") || readParam(params, "search")).slice(0, 100);
   const rawStatus = readParam(params, "status");
   const statusFilter: string =
@@ -234,21 +208,54 @@ async function TransactionsAdminContent({
   const pageParam = readParam(params, "page");
   const initialPage = getPaginationRange(pageParam, DEFAULT_PAGE_SIZE);
 
-  let matchedUserIds: string[] = [];
-  if (q && !isSeller) {
-    const userNeedle = q.startsWith("@") ? q.slice(1).trim() : q;
-    if (userNeedle.length > 0) {
-      const userEscaped = `"%${escapeIlikePattern(userNeedle)}%"`;
-      const { data: matchedUsers } = await db
-        .from("profiles")
-        .select("id")
-        .or(
-          `username.ilike.${userEscaped},email.ilike.${userEscaped},full_name.ilike.${userEscaped}`
-        )
-        .limit(50);
-      matchedUserIds = (matchedUsers ?? []).map((u) => u.id);
+  const userNeedle =
+    q && !isSeller ? (q.startsWith("@") ? q.slice(1).trim() : q) : "";
+
+  const [sellerLookup, matchedUsersRes] = await Promise.all([
+    scopedOrderSellerId
+      ? Promise.all([
+          db
+            .from("products")
+            .select("id, product_specs")
+            .contains("product_specs", { seller_id: scopedOrderSellerId }),
+          filterSellerId
+            ? db
+                .from("profiles")
+                .select("id, username, email")
+                .eq("id", filterSellerId)
+                .maybeSingle()
+            : Promise.resolve({ data: null }),
+        ])
+      : Promise.resolve(null),
+    userNeedle.length > 0
+      ? (() => {
+          const userEscaped = `"%${escapeIlikePattern(userNeedle)}%"`;
+          return db
+            .from("profiles")
+            .select("id")
+            .or(
+              `username.ilike.${userEscaped},email.ilike.${userEscaped},full_name.ilike.${userEscaped}`
+            )
+            .limit(50);
+        })()
+      : Promise.resolve({ data: [] }),
+  ]);
+
+  let sellerProductIds: string[] | null = null;
+  let filterSellerHandle: string | null = null;
+  if (scopedOrderSellerId && sellerLookup) {
+    const [sellerProductsRes, sellerProfRes] = sellerLookup;
+    sellerProductIds = (sellerProductsRes.data ?? [])
+      .filter((p) => isProductOwnedBySeller(p, scopedOrderSellerId))
+      .map((p) => p.id);
+    if (filterSellerId) {
+      filterSellerHandle = sellerProfRes.data
+        ? formatAccountHandle(sellerProfRes.data)
+        : "seller";
     }
   }
+
+  const matchedUserIds = (matchedUsersRes.data ?? []).map((u) => u.id);
 
   let orders: AdminOrderListItem[] = [];
   let deposits: AdminDepositItem[] = [];
@@ -411,16 +418,37 @@ async function TransactionsAdminContent({
     }
 
     const userIds = Array.from(new Set(rows.map((r) => r.user_id)));
-    const { data: profs } =
+    // Only fetch scratch card secrets for pending cards so expired/paid/failed rows never expose raw PINs in RSC payloads
+    const activeScratchDepositIds = rows
+      .filter((r) => r.provider === "scratch_card" && r.status === "pending")
+      .map((r) => r.id);
+
+    const [profsRes, cardSecretsRes] = await Promise.all([
       userIds.length > 0
-        ? await supabase.from("profiles").select("id, username, email").in("id", userIds)
-        : { data: [] };
+        ? supabase
+            .from("profiles")
+            .select("id, username, email")
+            .in("id", userIds)
+        : Promise.resolve({ data: [] }),
+      activeScratchDepositIds.length > 0
+        ? supabase
+            .from("scratch_card_secrets")
+            .select("deposit_id, telco, card_value, credit_amount, serial_number, card_pin")
+            .in("deposit_id", activeScratchDepositIds)
+        : Promise.resolve({ data: [] }),
+    ]);
+
     const emailMap = new Map(
-      (profs ?? []).map((p) => [p.id, `@${formatAccountHandle(p)}`])
+      (profsRes.data ?? []).map((p) => [p.id, `@${formatAccountHandle(p)}`])
     );
+    const cardSecretMap = new Map(
+      (cardSecretsRes.data ?? []).map((c) => [c.deposit_id, c])
+    );
+
     deposits = rows.map((row) => ({
       ...row,
       userEmail: emailMap.get(row.user_id) ?? row.user_id,
+      scratchCard: cardSecretMap.get(row.id) ?? null,
     }));
   } else if (activeTab === "withdrawals") {
     const buildWithdrawalsQuery = (withCount: boolean) => {

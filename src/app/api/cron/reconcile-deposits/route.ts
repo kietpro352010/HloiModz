@@ -7,6 +7,7 @@ import {
   recordL1AuthFailure,
 } from "@/lib/http/request-guard";
 import { dispatchAdminAlert } from "@/lib/notifications/admin-alerts";
+import { reconcileSePayApiTransactions } from "@/lib/payments/process-bank-transfer";
 import { tryCreateAdminClient } from "@/lib/supabase/admin";
 
 const NO_STORE_HEADERS = {
@@ -201,6 +202,11 @@ async function handleReconcile(request: NextRequest) {
     request.nextUrl.searchParams.get("dailySummary") === "1";
   let dailySummarySent = false;
   let expired = 0;
+  let sepayReconciled: {
+    configured: boolean;
+    fetched: number;
+    credited: number;
+  } | null = null;
   const admin = tryCreateAdminClient();
   if (admin && typeof admin.rpc === "function") {
     if (typeof (admin as { from?: unknown }).from === "function") {
@@ -210,10 +216,37 @@ async function handleReconcile(request: NextRequest) {
           .update({ status: "expired" })
           .eq("status", "pending")
           .lt("expires_at", new Date().toISOString())
-          .select("id");
+          .select("id, provider");
         expired = Array.isArray(expiredRows) ? expiredRows.length : 0;
+        if (Array.isArray(expiredRows)) {
+          const expiredCardIds = expiredRows
+            .filter((row) => row.provider === "scratch_card")
+            .map((row) => row.id);
+          if (expiredCardIds.length > 0) {
+            await admin
+              .from("scratch_card_secrets")
+              .delete()
+              .in("deposit_id", expiredCardIds);
+          }
+        }
       } catch {
         // Non-fatal stale deposit expiry sweep
+      }
+
+      try {
+        const sync = await reconcileSePayApiTransactions(admin, {
+          maxPages: 3,
+          lookbackHours: 24,
+        });
+        if (sync.configured) {
+          sepayReconciled = {
+            configured: true,
+            fetched: sync.fetched,
+            credited: sync.credited,
+          };
+        }
+      } catch {
+        // Non-fatal SePay API v2 safety-net reconciliation
       }
     }
 
@@ -224,6 +257,12 @@ async function handleReconcile(request: NextRequest) {
       });
     } catch {
       // Non-fatal maintenance pruning during scheduled cron
+    }
+
+    try {
+      await admin.rpc("prune_sepay_webhook_retention");
+    } catch {
+      // Non-fatal 90-day webhook retention sweep (optional before migration 0029)
     }
 
     try {
@@ -276,6 +315,7 @@ async function handleReconcile(request: NextRequest) {
   return jsonNoStore({
     ok: true,
     expired,
+    ...(sepayReconciled ? { sepayReconciled } : {}),
     ...(isDailySummary ? { dailySummarySent } : {}),
   });
 }

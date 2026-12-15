@@ -10,6 +10,12 @@ import { removeReplacedPublicMediaUrls } from "@/lib/admin/private-vault";
 import {
   getBankWebhookSecretConfig,
   getBankWebhookUrl,
+  getSePayAllowedIps,
+  getSePayApiVerifyThresholdVnd,
+  isSePayApiReconcileConfigured,
+  isSePayHmacRequired,
+  isSePaySandboxMode,
+  type BankWebhookSecretSource,
 } from "@/lib/payments/bank-webhook";
 import { invalidateSiteSettings } from "@/lib/settings/site-settings";
 import { tryCreateClient } from "@/lib/supabase/server";
@@ -120,12 +126,13 @@ export async function writeAdminAuditLog(
 
 export interface MaskedBankWebhookStatus {
   configured: boolean;
-  providerSource:
-    | "BANK_WEBHOOK_SECRET"
-    | "SEPAY_WEBHOOK_SECRET"
-    | "CASSO_WEBHOOK_SECRET"
-    | null;
+  providerSource: BankWebhookSecretSource | null;
   webhookUrl: string;
+  apiReconcileConfigured?: boolean;
+  sandboxMode?: boolean;
+  hmacRequired?: boolean;
+  ipAllowlistEnabled?: boolean;
+  highValueVerifyThresholdVnd?: number;
 }
 
 export function getMaskedBankWebhookStatus(
@@ -136,6 +143,11 @@ export function getMaskedBankWebhookStatus(
     configured: cfg !== null,
     providerSource: cfg?.source ?? null,
     webhookUrl: getBankWebhookUrl(baseUrl),
+    apiReconcileConfigured: isSePayApiReconcileConfigured(),
+    sandboxMode: isSePaySandboxMode(),
+    hmacRequired: isSePayHmacRequired(),
+    ipAllowlistEnabled: getSePayAllowedIps().size > 0,
+    highValueVerifyThresholdVnd: getSePayApiVerifyThresholdVnd(),
   };
 }
 

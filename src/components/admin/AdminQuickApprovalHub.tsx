@@ -9,6 +9,7 @@ import {
   CheckCircle2,
   Clock,
   Copy,
+  CreditCard,
   Eye,
   EyeOff,
   ImagePlus,
@@ -24,6 +25,7 @@ import {
   Trash2,
   Wallet,
 } from "lucide-react";
+import Image from "next/image";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useMemo, useState, useTransition } from "react";
@@ -70,11 +72,20 @@ export interface HubPendingOrder {
 export interface HubPendingDeposit {
   id: string;
   buyerHandle: string;
+  provider?: string;
   amount: number;
+  requested_amount?: number | null;
   transfer_note: string | null;
   user_note: string | null;
   app_trans_id: string;
   created_at: string;
+  scratchCard?: {
+    telco: string;
+    card_value: number;
+    credit_amount: number;
+    serial_number: string;
+    card_pin: string | null;
+  } | null;
 }
 
 export interface HubOpenTicket {
@@ -123,10 +134,28 @@ const QUICK_REFUND_REASONS = [
   "Khách hàng yêu cầu hủy đơn trước khi xử lý.",
 ];
 
-const QUICK_DEPOSIT_REJECT_REASONS = [
+const QUICK_BANK_DEPOSIT_REJECT_REASONS = [
   "Chưa nhận được giao dịch chuyển khoản đúng số tiền & mã đối soát.",
   "Thông tin chuyển khoản không khớp với lệnh nạp trên hệ thống.",
 ];
+
+const QUICK_CARD_DEPOSIT_REJECT_REASONS = [
+  "Thẻ cào sai mã / sai số seri hoặc đã qua sử dụng.",
+  "Thẻ cào không đúng mệnh giá đã chọn.",
+];
+
+function buildDefaultHubApproveDepositNote(dep: HubPendingDeposit): string {
+  if (dep.provider === "scratch_card") {
+    const telco = dep.scratchCard?.telco ? `${dep.scratchCard.telco} ` : "";
+    const face = dep.requested_amount
+      ? `(${dep.requested_amount.toLocaleString("vi-VN")} ₫) `
+      : "";
+    return `Đã kiểm tra thẻ cào ${telco}${face}— cộng 75% vào ví`;
+  }
+  return dep.transfer_note
+    ? `Đã đối soát CK ${dep.transfer_note}`
+    : "Đã đối soát giao dịch VietQR";
+}
 
 function formatVnCompactTime(iso: string): string {
   const date = new Date(iso);
@@ -198,10 +227,7 @@ export function AdminQuickApprovalHub({
   const [approveDepositNote, setApproveDepositNote] = useState(() => {
     if (!initialApproveDepositId || !permissions.canDeposits) return "";
     const target = pendingDeposits.find((d) => d.id === initialApproveDepositId);
-    if (!target) return "";
-    return target.transfer_note
-      ? `Đã đối soát CK ${target.transfer_note}`
-      : "Đã đối soát giao dịch VietQR";
+    return target ? buildDefaultHubApproveDepositNote(target) : "";
   });
   const [rejectDepositTarget, setRejectDepositTarget] =
     useState<HubPendingDeposit | null>(null);
@@ -251,11 +277,7 @@ export function AdminQuickApprovalHub({
   const handleQuickApproveDeposit = (dep: HubPendingDeposit) => {
     setFeedback(null);
     setApproveDepositTarget(dep);
-    setApproveDepositNote(
-      dep.transfer_note
-        ? `Đã đối soát CK ${dep.transfer_note}`
-        : "Đã đối soát giao dịch VietQR"
-    );
+    setApproveDepositNote(buildDefaultHubApproveDepositNote(dep));
   };
 
   const handleStartOrderProcessing = (order: HubPendingOrder) => {
@@ -547,7 +569,7 @@ export function AdminQuickApprovalHub({
             },
             {
               key: "deposits" as const,
-              label: `Nạp ví VietQR (${totalPendingDepositsCount})`,
+              label: `Nạp ví (${totalPendingDepositsCount})`,
               show: permissions.canDeposits,
             },
             {
@@ -589,7 +611,7 @@ export function AdminQuickApprovalHub({
             Tuyệt vời! Hiện không có yêu cầu nào đang chờ duyệt trong bộ lọc này.
           </p>
           <p className="text-slate-500">
-            Khi khách tạo lệnh nạp VietQR, đặt hàng hoặc gửi Ticket mới, mục cần duyệt sẽ hiện ngay tại đây.
+            Khi khách tạo lệnh nạp ví (VietQR / Thẻ cào), đặt hàng hoặc gửi Ticket mới, mục cần duyệt sẽ hiện ngay tại đây.
           </p>
         </div>
       ) : (
@@ -600,7 +622,7 @@ export function AdminQuickApprovalHub({
               <div className="flex items-center justify-between text-xs">
                 <span className="inline-flex items-center gap-1.5 font-semibold text-amber-800">
                   <Wallet className="h-3.5 w-3.5" aria-hidden="true" />
-                  <span>Yêu cầu nạp ví VietQR chờ duyệt ({totalPendingDepositsCount})</span>
+                  <span>Yêu cầu nạp ví (VietQR &amp; Thẻ cào) chờ duyệt ({totalPendingDepositsCount})</span>
                 </span>
                 <Link
                   href="/admin/transactions?tab=deposits&status=pending"
@@ -612,8 +634,10 @@ export function AdminQuickApprovalHub({
 
               <div className="grid gap-2.5 md:grid-cols-2">
                 {pendingDeposits.map((dep) => {
+                  const isScratchCard = dep.provider === "scratch_card";
                   const ckCode = dep.transfer_note || dep.app_trans_id;
                   const copyKey = `dep-${dep.id}`;
+                  const pinRevealed = Boolean(revealedSecrets[`card-pin-${dep.id}`]);
                   return (
                     <div
                       key={dep.id}
@@ -622,8 +646,17 @@ export function AdminQuickApprovalHub({
                       <div className="space-y-1.5">
                         <div className="flex items-center justify-between gap-2">
                           <span className="inline-flex items-center gap-1.5 font-mono font-bold text-emerald-700 tabular-nums">
-                            <Building2 className="h-3.5 w-3.5 text-amber-800" aria-hidden="true" />
+                            {isScratchCard ? (
+                              <CreditCard className="h-3.5 w-3.5 text-amber-800" aria-hidden="true" />
+                            ) : (
+                              <Building2 className="h-3.5 w-3.5 text-amber-800" aria-hidden="true" />
+                            )}
                             +{dep.amount.toLocaleString("vi-VN")} ₫
+                            {isScratchCard && dep.requested_amount ? (
+                              <span className="rounded border border-amber-500/30 bg-amber-500/15 px-1.5 py-0.5 text-[10px] font-semibold text-amber-900">
+                                Thẻ {dep.requested_amount.toLocaleString("vi-VN")}₫ (75%)
+                              </span>
+                            ) : null}
                           </span>
                           <span className="text-[11px] text-slate-500">
                             {formatVnCompactTime(dep.created_at)}
@@ -637,25 +670,86 @@ export function AdminQuickApprovalHub({
                           <span className="rounded border border-amber-200 bg-amber-500/10 px-2 py-0.5 font-mono text-[11px] font-semibold text-amber-800">
                             {ckCode}
                           </span>
-                          <button
-                            type="button"
-                            onClick={() => handleCopy(copyKey, ckCode)}
-                            aria-label={`Sao chép mã chuyển khoản ${ckCode}`}
-                            className="inline-flex h-6 items-center gap-1 rounded border border-slate-200 bg-white px-1.5 text-[10px] text-slate-600 hover:border-amber-200"
-                          >
-                            {copiedToken === copyKey ? (
-                              <>
-                                <Check className="h-3 w-3 text-emerald-400" />
-                                <span>Đã chép</span>
-                              </>
-                            ) : (
-                              <>
-                                <Copy className="h-3 w-3" />
-                                <span>Copy mã CK</span>
-                              </>
-                            )}
-                          </button>
+                          {!isScratchCard && (
+                            <button
+                              type="button"
+                              onClick={() => handleCopy(copyKey, ckCode)}
+                              aria-label={`Sao chép mã chuyển khoản ${ckCode}`}
+                              className="inline-flex h-6 items-center gap-1 rounded border border-slate-200 bg-white px-1.5 text-[10px] text-slate-600 hover:border-amber-200"
+                            >
+                              {copiedToken === copyKey ? (
+                                <>
+                                  <Check className="h-3 w-3 text-emerald-400" />
+                                  <span>Đã chép</span>
+                                </>
+                              ) : (
+                                <>
+                                  <Copy className="h-3 w-3" />
+                                  <span>Copy mã CK</span>
+                                </>
+                              )}
+                            </button>
+                          )}
                         </div>
+                        {isScratchCard && dep.scratchCard && (
+                          <div className="space-y-1 rounded-lg border border-amber-200 bg-white p-2 font-mono text-[11px]">
+                            <div className="flex flex-wrap items-center gap-1.5">
+                              <span className="text-slate-500">Seri:</span>
+                              <span className="font-semibold text-slate-900">
+                                {dep.scratchCard.serial_number}
+                              </span>
+                              <button
+                                type="button"
+                                onClick={() =>
+                                  handleCopy(`seri-${dep.id}`, dep.scratchCard!.serial_number)
+                                }
+                                className="rounded border border-slate-200 px-1.5 py-0.5 text-[10px] text-slate-700"
+                              >
+                                {copiedToken === `seri-${dep.id}` ? "Đã chép" : "Copy"}
+                              </button>
+                            </div>
+                            <div className="flex flex-wrap items-center gap-1.5">
+                              <span className="text-slate-500">PIN:</span>
+                              {dep.scratchCard.card_pin ? (
+                                <>
+                                  <span className="font-semibold text-slate-900">
+                                    {pinRevealed ? dep.scratchCard.card_pin : "••••••••••••"}
+                                  </span>
+                                  <button
+                                    type="button"
+                                    onClick={() =>
+                                      setRevealedSecrets((prev) => ({
+                                        ...prev,
+                                        [`card-pin-${dep.id}`]: !prev[`card-pin-${dep.id}`],
+                                      }))
+                                    }
+                                    className="inline-flex items-center gap-0.5 rounded border border-slate-200 px-1.5 py-0.5 text-[10px] text-slate-700"
+                                  >
+                                    {pinRevealed ? (
+                                      <EyeOff className="h-3 w-3" />
+                                    ) : (
+                                      <Eye className="h-3 w-3" />
+                                    )}
+                                    <span>{pinRevealed ? "Ẩn" : "Hiện"}</span>
+                                  </button>
+                                  <button
+                                    type="button"
+                                    onClick={() =>
+                                      handleCopy(`pin-${dep.id}`, dep.scratchCard!.card_pin!)
+                                    }
+                                    className="rounded border border-slate-200 px-1.5 py-0.5 text-[10px] text-slate-700"
+                                  >
+                                    {copiedToken === `pin-${dep.id}` ? "Đã chép" : "Copy"}
+                                  </button>
+                                </>
+                              ) : (
+                                <span className="text-slate-500">
+                                  Đã ẩn sau khi duyệt
+                                </span>
+                              )}
+                            </div>
+                          </div>
+                        )}
                         {dep.user_note && (
                           <p className="rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-[11px] text-slate-600">
                             Ghi chú khách: {dep.user_note}
@@ -1155,11 +1249,13 @@ export function AdminQuickApprovalHub({
                       key={`${imgUrl}-${idx}`}
                       className="relative aspect-video overflow-hidden rounded-lg border border-slate-200 bg-slate-900/45"
                     >
-                      {/* eslint-disable-next-line @next/next/no-img-element */}
-                      <img
+                      <Image
                         src={previewUrls[imgUrl] ?? imgUrl}
                         alt={`Ảnh bàn giao ${idx + 1}`}
-                        className="h-full w-full object-cover"
+                        fill
+                        unoptimized
+                        sizes="(max-width: 640px) 33vw, 180px"
+                        className="object-cover"
                       />
                       <button
                         type="button"
@@ -1321,25 +1417,82 @@ export function AdminQuickApprovalHub({
         onDismissFeedback={() => setFeedback(null)}
         title={
           approveDepositTarget
-            ? `Xác nhận cộng +${approveDepositTarget.amount.toLocaleString("vi-VN")} ₫`
+            ? approveDepositTarget.provider === "scratch_card"
+              ? `Duyệt thẻ cào +${approveDepositTarget.amount.toLocaleString("vi-VN")} ₫ (75%)`
+              : `Xác nhận cộng +${approveDepositTarget.amount.toLocaleString("vi-VN")} ₫`
             : "Xác nhận cộng tiền"
         }
       >
         {approveDepositTarget && (
           <form onSubmit={handleConfirmApproveDepositSubmit} className="space-y-3 text-xs">
-            <div className="space-y-1 rounded-xl border border-slate-200 bg-slate-50 p-3">
+            <div className="space-y-1.5 rounded-xl border border-slate-200 bg-slate-50 p-3">
               <p className="text-slate-600">
                 Khách hàng:{" "}
                 <strong className="font-mono text-slate-900">
                   @{approveDepositTarget.buyerHandle}
                 </strong>
               </p>
-              <p className="text-slate-600">
-                Mã chuyển khoản:{" "}
-                <strong className="font-mono text-amber-800">
-                  {approveDepositTarget.transfer_note || approveDepositTarget.app_trans_id}
-                </strong>
-              </p>
+              {approveDepositTarget.provider === "scratch_card" &&
+              approveDepositTarget.scratchCard ? (
+                <div className="space-y-1 border-t border-slate-200 pt-1.5 font-mono text-[11px]">
+                  <p className="text-slate-600">
+                    Thẻ cào:{" "}
+                    <strong className="text-slate-900">
+                      {approveDepositTarget.scratchCard.telco} —{" "}
+                      {approveDepositTarget.scratchCard.card_value.toLocaleString("vi-VN")} ₫
+                    </strong>
+                  </p>
+                  <p className="text-slate-600">
+                    Seri:{" "}
+                    <strong className="text-slate-900">
+                      {approveDepositTarget.scratchCard.serial_number}
+                    </strong>
+                  </p>
+                  <div className="flex flex-wrap items-center gap-1.5 text-slate-600">
+                    <span>PIN:</span>
+                    {approveDepositTarget.scratchCard.card_pin ? (
+                      <>
+                        <strong className="text-slate-900">
+                          {revealedSecrets[`modal-pin-${approveDepositTarget.id}`]
+                            ? approveDepositTarget.scratchCard.card_pin
+                            : "••••••••••••"}
+                        </strong>
+                        <button
+                          type="button"
+                          onClick={() =>
+                            setRevealedSecrets((prev) => ({
+                              ...prev,
+                              [`modal-pin-${approveDepositTarget.id}`]:
+                                !prev[`modal-pin-${approveDepositTarget.id}`],
+                            }))
+                          }
+                          className="inline-flex items-center gap-0.5 rounded border border-slate-200 bg-white px-1.5 py-0.5 text-[10px] text-slate-700"
+                        >
+                          {revealedSecrets[`modal-pin-${approveDepositTarget.id}`] ? (
+                            <EyeOff className="h-3 w-3" />
+                          ) : (
+                            <Eye className="h-3 w-3" />
+                          )}
+                          <span>
+                            {revealedSecrets[`modal-pin-${approveDepositTarget.id}`]
+                              ? "Ẩn"
+                              : "Hiện"}
+                          </span>
+                        </button>
+                      </>
+                    ) : (
+                      <span className="text-slate-500">Đã ẩn sau khi duyệt</span>
+                    )}
+                  </div>
+                </div>
+              ) : (
+                <p className="text-slate-600">
+                  Mã chuyển khoản:{" "}
+                  <strong className="font-mono text-amber-800">
+                    {approveDepositTarget.transfer_note || approveDepositTarget.app_trans_id}
+                  </strong>
+                </p>
+              )}
             </div>
             <div className="space-y-1">
               <label className="block font-medium text-slate-800">
@@ -1350,7 +1503,11 @@ export function AdminQuickApprovalHub({
                 maxLength={500}
                 value={approveDepositNote}
                 onChange={(e) => setApproveDepositNote(e.target.value)}
-                placeholder="Đã nhận chuyển khoản trên sao kê ngân hàng..."
+                placeholder={
+                  approveDepositTarget.provider === "scratch_card"
+                    ? "VD: Đã kiểm tra thẻ cào hợp lệ — cộng 75%..."
+                    : "Đã nhận chuyển khoản trên sao kê ngân hàng..."
+                }
                 className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-slate-900"
               />
             </div>
@@ -1398,14 +1555,17 @@ export function AdminQuickApprovalHub({
         {rejectDepositTarget && (
           <form onSubmit={handleRejectDepositSubmit} className="space-y-3 text-xs">
             <div className="flex flex-wrap gap-1.5">
-              {QUICK_DEPOSIT_REJECT_REASONS.map((reason) => (
+              {(rejectDepositTarget.provider === "scratch_card"
+                ? QUICK_CARD_DEPOSIT_REJECT_REASONS
+                : QUICK_BANK_DEPOSIT_REJECT_REASONS
+              ).map((reason) => (
                 <button
                   key={reason}
                   type="button"
                   onClick={() => setRejectDepositReason(reason)}
                   className="rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-1 text-left text-[11px] text-slate-600 hover:border-rose-200"
                 >
-                  + {reason.slice(0, 38)}...
+                  + {reason}
                 </button>
               ))}
             </div>
@@ -1416,7 +1576,11 @@ export function AdminQuickApprovalHub({
               maxLength={500}
               value={rejectDepositReason}
               onChange={(e) => setRejectDepositReason(e.target.value)}
-              placeholder="Nhập lý do từ chối lệnh nạp (tối thiểu 5 ký tự)..."
+              placeholder={
+                rejectDepositTarget.provider === "scratch_card"
+                  ? "VD: Thẻ cào sai mã, sai mệnh giá hoặc đã qua sử dụng..."
+                  : "Nhập lý do từ chối lệnh nạp (tối thiểu 5 ký tự)..."
+              }
               className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-slate-900"
             />
             <div className="flex justify-end gap-2 pt-2">

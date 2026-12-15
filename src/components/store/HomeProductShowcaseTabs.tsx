@@ -1,6 +1,5 @@
 "use client";
 
-import { useShouldReduceMotion } from "@animate-ui/react/utils/motion";
 import {
   ArrowRight,
   ClipboardCheck,
@@ -8,13 +7,8 @@ import {
   Sparkles,
   Zap,
 } from "lucide-react";
-import { AnimatePresence, motion } from "motion/react";
 import Link from "next/link";
 import { useId, useMemo, useRef, useState } from "react";
-import {
-  GlidingPillIndicator,
-  MOTION_SPRINGS,
-} from "@/components/motion/MotionPrimitives";
 import { ProductCard } from "@/components/store/ProductCard";
 import type { Category, ProductPublic } from "@/lib/supabase/types";
 
@@ -45,7 +39,6 @@ export function HomeProductShowcaseTabs({
   const [activeTabId, setActiveTabId] = useState<string>("all");
   const tabPillId = useId();
   const tabRefs = useRef<Array<HTMLButtonElement | null>>([]);
-  const shouldReduceMotion = useShouldReduceMotion();
 
   const categoryMap = useMemo(
     () => new Map(categories.map((c) => [c.id, c.name])),
@@ -195,16 +188,10 @@ export function HomeProductShowcaseTabs({
                 }}
                 className={`relative inline-flex min-h-11 items-center gap-1.5 rounded-full border px-4 py-1.5 text-xs font-semibold transition-colors sm:min-h-9 ${
                   isSelected
-                    ? "border-[var(--accent-primary)] text-white"
+                    ? "border-[var(--accent-primary)] bg-[var(--accent-solid)] text-white shadow-sm"
                     : "border-slate-200 bg-white text-slate-700 shadow-xs hover:border-[#1447E6]/40 hover:text-[var(--accent-primary)]"
                 }`}
               >
-                {isSelected && (
-                  <GlidingPillIndicator
-                    layoutId={tabPillId}
-                    className="absolute inset-0 rounded-full bg-[var(--accent-solid)] shadow-sm"
-                  />
-                )}
                 <TabIcon
                   className={`relative z-10 h-3 w-3 ${
                     isSelected
@@ -227,29 +214,23 @@ export function HomeProductShowcaseTabs({
           tabs.length > 1 ? `${tabPillId}-tab-${activeTab.id}` : undefined
         }
       >
-        <AnimatePresence mode="popLayout" initial={false}>
-          <motion.div
-            key={activeTab.id}
-            initial={shouldReduceMotion ? { opacity: 0 } : { opacity: 0, y: 8 }}
-            animate={{ opacity: 1, y: 0 }}
-            exit={shouldReduceMotion ? { opacity: 0 } : { opacity: 0, y: -6 }}
-            transition={MOTION_SPRINGS.pop}
-            className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3"
-          >
-            {visibleProducts.map((product) => (
-              <ProductCard
-                key={product.id}
-                product={product}
-                categoryName={
-                  product.category_id
-                    ? categoryMap.get(product.category_id) ?? null
-                    : null
-                }
-                referenceNowMs={referenceNowMs}
-              />
-            ))}
-          </motion.div>
-        </AnimatePresence>
+        <div
+          key={activeTab.id}
+          className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3"
+        >
+          {visibleProducts.map((product) => (
+            <ProductCard
+              key={product.id}
+              product={product}
+              categoryName={
+                product.category_id
+                  ? categoryMap.get(product.category_id) ?? null
+                  : null
+              }
+              referenceNowMs={referenceNowMs}
+            />
+          ))}
+        </div>
       </div>
     </section>
   );

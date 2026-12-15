@@ -107,6 +107,8 @@ async function SettingsAdminContent() {
           account_number: "",
           account_holder: "",
           qr_image_url: null,
+          va_account_number: "",
+          content_va_code: "",
         },
       };
 

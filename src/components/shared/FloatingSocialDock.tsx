@@ -1,6 +1,5 @@
 "use client";
 
-import { useShouldReduceMotion } from "@animate-ui/react/utils/motion";
 import {
   ChevronRight,
   Clock,
@@ -12,11 +11,9 @@ import {
   Store,
   X,
 } from "lucide-react";
-import { AnimatePresence, motion } from "motion/react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useId, useRef, useState } from "react";
-import { MOTION_SPRINGS } from "@/components/motion/MotionPrimitives";
 
 export interface FloatingSocialDockProps {
   discordUrl: string;
@@ -155,7 +152,6 @@ export function FloatingSocialDock({
   antiPhishingNote = "Shop không bao giờ chủ động nhắn tin đòi mật khẩu hoặc mã OTP.",
 }: FloatingSocialDockProps) {
   const pathname = usePathname();
-  const reduceMotion = useShouldReduceMotion();
   const [launcherOpen, setLauncherOpen] = useState(false);
   const [isOnline, setIsOnline] = useState<boolean | null>(null);
   const dialogId = useId();
@@ -169,7 +165,7 @@ export function FloatingSocialDock({
     }, 0);
     const interval = window.setInterval(() => {
       setIsOnline(computeVnWorkingHoursOnline(workingHoursStart, workingHoursEnd));
-    }, 60_000);
+    }, 300_000);
     return () => {
       window.clearTimeout(updateTimer);
       window.clearInterval(interval);
@@ -280,29 +276,14 @@ export function FloatingSocialDock({
         isProductDetailRoute ? "bottom-[4.75rem]" : "bottom-3"
       } z-40 flex max-h-[calc(100dvh-1.5rem)] flex-col items-end gap-2 pb-[env(safe-area-inset-bottom)] sm:right-5 sm:bottom-5 print:hidden`}
     >
-      <AnimatePresence>
-        {launcherOpen && (
-          <motion.div
-            ref={dialogRef}
-            id={dialogId}
-            key="support-dock-dialog"
-            role="dialog"
-            aria-label="Hỗ trợ khách hàng & Giờ trực"
-            initial={
-              reduceMotion
-                ? { opacity: 0 }
-                : { opacity: 0, scale: 0.96, y: 6 }
-            }
-            animate={{ opacity: 1, scale: 1, y: 0 }}
-            exit={
-              reduceMotion
-                ? { opacity: 0 }
-                : { opacity: 0, scale: 0.97, y: 4 }
-            }
-            transition={MOTION_SPRINGS.pop}
-            style={{ transformOrigin: "bottom right" }}
-            className="vault-card scroll-panel max-h-[calc(100dvh-6.5rem)] w-[min(18rem,calc(100vw-1.5rem))] overflow-y-auto overscroll-contain rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-secondary)]/95 p-4 text-xs backdrop-blur-xl"
-          >
+      {launcherOpen && (
+        <div
+          ref={dialogRef}
+          id={dialogId}
+          role="dialog"
+          aria-label="Hỗ trợ khách hàng & Giờ trực"
+          className="vault-card scroll-panel max-h-[calc(100dvh-6.5rem)] w-[min(18rem,calc(100vw-1.5rem))] overflow-y-auto overscroll-contain rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-secondary)] p-4 text-xs shadow-xl"
+        >
             <div className="flex items-start justify-between gap-2 border-b border-[var(--border-subtle)] pb-2.5">
               <div>
                 <p className="font-bold text-slate-900">Hỗ trợ nhanh KetStore</p>
@@ -428,9 +409,8 @@ export function FloatingSocialDock({
               <Clock className="h-3 w-3" aria-hidden="true" />
               <span>Múi giờ hỗ trợ: Việt Nam (GMT+7)</span>
             </p>
-          </motion.div>
-        )}
-      </AnimatePresence>
+          </div>
+      )}
 
       {/* Compact Floating Action Button (FAB) */}
       <button
@@ -441,7 +421,7 @@ export function FloatingSocialDock({
         aria-controls={dialogId}
         aria-label="Mở bảng hỗ trợ trực tuyến & chống giả mạo"
         title="Trung tâm hỗ trợ nhanh"
-        className="relative inline-flex h-11 w-11 items-center justify-center gap-2 rounded-full border border-[var(--accent-primary)]/45 bg-[var(--bg-secondary)]/95 text-xs font-semibold text-slate-900 shadow-[inset_0_1px_0_0_rgba(255,255,255,0.12),0_12px_28px_rgba(0,0,0,0.72)] backdrop-blur-xl transition hover:border-[var(--accent-primary)] hover:bg-[var(--bg-secondary)] sm:h-10 sm:w-auto sm:px-3.5"
+        className="relative inline-flex h-11 w-11 items-center justify-center gap-2 rounded-full border border-[var(--accent-primary)]/45 bg-[var(--bg-secondary)] text-xs font-semibold text-slate-900 shadow-lg transition hover:border-[var(--accent-primary)] sm:h-10 sm:w-auto sm:px-3.5"
       >
         <span
           aria-hidden="true"

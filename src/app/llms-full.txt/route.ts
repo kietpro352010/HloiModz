@@ -195,7 +195,7 @@ export async function GET(request?: Request): Promise<Response> {
     `- Canonical Base URL: ${baseUrl}/`,
     `- Compact Summary: ${abs("/llms.txt")}`,
     `- Currency: VND`,
-    `- Settlement Methods: Ví thành viên — Nạp qua mã VietQR gắn mã đối soát HLM+9 số (tự động cộng ví & tự chốt đơn khi bật Webhook, hoặc Admin duyệt ${settings.support.working_hours_start}–${settings.support.working_hours_end} GMT+7)`,
+    `- Settlement Methods: Thanh toán 100% bằng số dư Ví thành viên — Nạp Ví qua VietQR gắn mã đối soát HLM+9 số (tự động cộng ví 24/7 qua SePay hoặc Admin duyệt ${settings.support.working_hours_start}–${settings.support.working_hours_end} GMT+7) hoặc Nạp Thẻ Cào duyệt tay (nhận 75% mệnh giá)`,
     `- Fulfillment Policy: Đa mô hình — Giao sản phẩm tự động tức thì 24/7 (<1 giây qua kho tự động hoặc gói cố định) + Sản phẩm xử lý thủ công hoàn ví 100%`,
     `- Support Window: ${settings.support.working_hours_start}–${settings.support.working_hours_end} (Asia/Ho_Chi_Minh, GMT+7)`,
     `- Anti-Phishing Notice: ${settings.support.anti_phishing_note}`,

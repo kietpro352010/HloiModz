@@ -682,8 +682,9 @@ export const setUserBanSchema = z.object({
   reason: z
     .string()
     .trim()
-    .min(5, "Lý do khóa/mở khóa tài khoản tối thiểu 5 ký tự.")
-    .max(500, "Lý do tối đa 500 ký tự."),
+    .max(500, "Lý do tối đa 500 ký tự.")
+    .optional()
+    .default(""),
 });
 
 const staffPermissionsShape = Object.fromEntries(
@@ -719,13 +720,15 @@ export const deleteUserAccountSchema = z.object({
   confirmHandle: z
     .string()
     .trim()
-    .min(1, "Vui lòng nhập tên tài khoản để xác nhận xóa.")
-    .max(80, "Tên tài khoản xác nhận không hợp lệ."),
+    .max(80, "Tên tài khoản xác nhận không hợp lệ.")
+    .optional()
+    .default(""),
   reason: z
     .string()
     .trim()
-    .min(5, "Lý do xóa tài khoản tối thiểu 5 ký tự.")
-    .max(500, "Lý do tối đa 500 ký tự."),
+    .max(500, "Lý do tối đa 500 ký tự.")
+    .optional()
+    .default(""),
 });
 
 export const resetUserPasswordSchema = z.object({

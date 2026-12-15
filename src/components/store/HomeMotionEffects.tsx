@@ -1,15 +1,48 @@
 "use client";
 
-import { useShouldReduceMotion } from "@animate-ui/react/utils/motion";
 import { Flame, Sparkles } from "lucide-react";
 import Link from "next/link";
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import {
+  useEffect,
+  useRef,
+  useState,
+  useSyncExternalStore,
+  type ReactNode,
+} from "react";
 import type { ProductPublic } from "@/lib/supabase/types";
 import { resolveEffectiveUnitPriceClient } from "@/lib/utils/credential-format";
 
+function subscribeReducedMotion(onChange: () => void): () => void {
+  if (typeof window === "undefined" || typeof window.matchMedia !== "function") {
+    return () => {};
+  }
+  const mq = window.matchMedia("(prefers-reduced-motion: reduce)");
+  mq.addEventListener("change", onChange);
+  return () => mq.removeEventListener("change", onChange);
+}
+
+function getReducedMotionSnapshot(): boolean {
+  if (typeof window === "undefined" || typeof window.matchMedia !== "function") {
+    return false;
+  }
+  return window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+}
+
+function getReducedMotionServerSnapshot(): boolean {
+  return false;
+}
+
+function useNativeReduceMotion(): boolean {
+  return useSyncExternalStore(
+    subscribeReducedMotion,
+    getReducedMotionSnapshot,
+    getReducedMotionServerSnapshot
+  );
+}
+
 export function HomeScrollProgressBar() {
   const barRef = useRef<HTMLDivElement | null>(null);
-  const shouldReduceMotion = useShouldReduceMotion();
+  const shouldReduceMotion = useNativeReduceMotion();
 
   useEffect(() => {
     if (shouldReduceMotion) return;
@@ -73,7 +106,7 @@ export function HomeLoopMarquee({
   workingHoursEnd?: string;
 }) {
   const containerRef = useRef<HTMLDivElement | null>(null);
-  const shouldReduceMotion = useShouldReduceMotion();
+  const shouldReduceMotion = useNativeReduceMotion();
   const [isInViewport, setIsInViewport] = useState(true);
 
   useEffect(() => {
@@ -228,7 +261,7 @@ export function HomeScrollReveal({
   delay?: number;
 }) {
   void delay;
-  const shouldReduceMotion = useShouldReduceMotion();
+  const shouldReduceMotion = useNativeReduceMotion();
 
   if (shouldReduceMotion) {
     return <div className={className}>{children}</div>;

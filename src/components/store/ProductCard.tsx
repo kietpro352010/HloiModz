@@ -18,7 +18,6 @@ import Image from "next/image";
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { AddToCartButton } from "@/components/store/AddToCartButton";
-import { ProductQuickViewButton } from "@/components/store/ProductQuickViewModal";
 import { SaveProductButton } from "@/components/store/SaveProductButton";
 import type { ProductPublic } from "@/lib/supabase/types";
 import {
@@ -184,7 +183,7 @@ export function ProductCard({
     thumbnailBadges.push({
       key: "maintenance",
       node: (
-        <span className="rounded-md border border-rose-200 bg-rose-50/95 px-2 py-0.5 text-[10px] font-semibold uppercase text-rose-700 shadow-xs backdrop-blur-xs">
+        <span className="rounded-md border border-rose-200 bg-rose-50/95 px-2 py-0.5 text-[10px] font-semibold uppercase text-rose-700 shadow-xs">
           Bảo trì
         </span>
       ),
@@ -193,7 +192,7 @@ export function ProductCard({
     thumbnailBadges.push({
       key: "updating",
       node: (
-        <span className="rounded-md border border-amber-200 bg-amber-50/95 px-2 py-0.5 text-[10px] font-semibold uppercase text-amber-800 shadow-xs backdrop-blur-xs">
+        <span className="rounded-md border border-amber-200 bg-amber-50/95 px-2 py-0.5 text-[10px] font-semibold uppercase text-amber-800 shadow-xs">
           Đang cập nhật
         </span>
       ),
@@ -203,8 +202,8 @@ export function ProductCard({
     thumbnailBadges.push({
       key: "flash",
       node: (
-        <span className="inline-flex items-center gap-1 rounded-md border border-orange-200 bg-orange-50/95 px-2 py-0.5 text-[10px] font-bold uppercase text-orange-700 shadow-xs backdrop-blur-xs">
-          <Flame className="h-3 w-3 text-orange-600" aria-hidden="true" />
+        <span className="inline-flex items-center gap-1 rounded-md border border-orange-200 bg-orange-50/95 px-2 py-0.5 text-[10px] font-bold uppercase text-orange-700 shadow-xs">
+          <Flame className="h-3 w-3 text-orange-700" aria-hidden="true" />
           Flash Sale
         </span>
       ),
@@ -214,7 +213,7 @@ export function ProductCard({
     thumbnailBadges.push({
       key: "badge",
       node: (
-        <span className="rounded-md border border-blue-200 bg-white/95 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-[var(--accent-primary)] shadow-xs backdrop-blur-xs">
+        <span className="rounded-md border border-blue-200 bg-white/95 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-[var(--accent-primary)] shadow-xs">
           {product.badge_text}
         </span>
       ),
@@ -224,7 +223,7 @@ export function ProductCard({
     thumbnailBadges.push({
       key: "demo",
       node: (
-        <span className="rounded-md border border-amber-200 bg-amber-50/95 px-2 py-0.5 text-[10px] font-semibold uppercase text-amber-800 shadow-xs backdrop-blur-xs">
+        <span className="rounded-md border border-amber-200 bg-amber-50/95 px-2 py-0.5 text-[10px] font-semibold uppercase text-amber-800 shadow-xs">
           MẪU
         </span>
       ),
@@ -274,7 +273,7 @@ export function ProductCard({
           </div>
 
           {galleryUrls.length > 1 && (
-            <span className="pointer-events-none absolute bottom-2.5 left-3 z-[2] inline-flex items-center gap-1 rounded-full border border-slate-200 bg-white/90 px-2 py-0.5 font-mono text-[10px] font-medium text-slate-700 shadow-xs backdrop-blur-sm tabular-nums">
+            <span className="pointer-events-none absolute bottom-2.5 left-3 z-[2] inline-flex items-center gap-1 rounded-full border border-slate-200 bg-white/95 px-2 py-0.5 font-mono text-[10px] font-medium text-slate-700 shadow-xs tabular-nums">
               <Images className="h-3 w-3 text-[var(--accent-primary)]" aria-hidden="true" />
               <span>{galleryUrls.length} ảnh</span>
             </span>
@@ -449,14 +448,6 @@ export function ProductCard({
           </div>
 
           <div className="relative z-10 flex shrink-0 items-center gap-1.5">
-            {!isFreeMode && (
-              <ProductQuickViewButton
-                product={product}
-                categoryName={categoryName}
-                referenceNowMs={referenceNowMs}
-              />
-            )}
-
             {canQuickAddToCart && (
               <AddToCartButton
                 variant="icon"

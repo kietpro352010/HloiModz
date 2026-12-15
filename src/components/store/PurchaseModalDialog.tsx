@@ -25,7 +25,6 @@ import {
 } from "lucide-react";
 import { AnimatePresence, motion } from "motion/react";
 import dynamic from "next/dynamic";
-import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
   useCallback,
@@ -49,7 +48,6 @@ import {
   type PurchaseModalProps,
 } from "@/components/store/PurchaseModal";
 import { isSensitiveServiceField } from "@/lib/store/cart";
-import type { Json } from "@/lib/supabase/types";
 import { resolveEffectiveUnitPriceClient } from "@/lib/utils/credential-format";
 import {
   roundUpToDepositStep,
@@ -67,14 +65,6 @@ import {
 const LazyInlineQuickAuth = dynamic(
   () =>
     import("@/components/auth/InlineQuickAuth").then((m) => m.InlineQuickAuth),
-  { ssr: false }
-);
-
-const LazyDirectQrCheckoutBox = dynamic(
-  () =>
-    import("@/components/store/DirectQrCheckoutBox").then(
-      (m) => m.DirectQrCheckoutBox
-    ),
   { ssr: false }
 );
 
@@ -151,9 +141,6 @@ export default function PurchaseModalDialog({
     createIdempotencyKey()
   );
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
-  const [walletCreditedNotice, setWalletCreditedNotice] = useState<
-    string | null
-  >(null);
   const [priceExpiredNotice, setPriceExpiredNotice] = useState<string | null>(
     null
   );
@@ -161,7 +148,6 @@ export default function PurchaseModalDialog({
   const [isPending, startTransition] = useTransition();
 
   const dialogRef = useRef<HTMLDivElement | null>(null);
-  const shortfallSectionRef = useRef<HTMLDivElement | null>(null);
   const pointerDownOnBackdropRef = useRef(false);
   const submitLockRef = useRef(false);
   const couponReqSeqRef = useRef(0);
@@ -230,7 +216,6 @@ export default function PurchaseModalDialog({
       setCouponMsg(null);
       setCouponLoading(false);
       setErrorMsg(null);
-      setWalletCreditedNotice(null);
       setPriceExpiredNotice(null);
       setPriceClockTick((n) => n + 1);
       setIdempotencyKey(createIdempotencyKey());
@@ -284,6 +269,7 @@ export default function PurchaseModalDialog({
   const insufficientBalance = liveAuth && remainingBalance < 0;
   const shortfallAbs = Math.max(0, Math.abs(remainingBalance));
   const roundedDepositAmount = roundUpToDepositStep(shortfallAbs, 10_000, 10_000);
+  const depositRedirectHref = `/deposit?amount=${roundedDepositAmount}&shortfall=${shortfallAbs}&returnTo=${encodeURIComponent(`/store/${productSlug}`)}`;
 
   const serviceValidation = useMemo(
     () =>
@@ -565,6 +551,20 @@ export default function PurchaseModalDialog({
         if (!result.ok) {
           setPriceClockTick((n) => n + 1);
           setIdempotencyKey(createIdempotencyKey());
+          if (result.error.includes("Số dư ví không đủ")) {
+            const status = await pollCheckoutWalletStatusAction().catch(() => null);
+            const actualBalance =
+              status?.authenticated && typeof status.balance === "number"
+                ? status.balance
+                : liveBalance;
+            const actualShortfall = Math.max(1, totalAmount - actualBalance);
+            const nextRounded = roundUpToDepositStep(actualShortfall, 10_000, 10_000);
+            onRequestClose();
+            router.push(
+              `/deposit?amount=${nextRounded}&shortfall=${actualShortfall}&returnTo=${encodeURIComponent(`/store/${productSlug}`)}`
+            );
+            return;
+          }
           setErrorMsg(result.error);
           router.refresh();
           return;
@@ -600,6 +600,7 @@ export default function PurchaseModalDialog({
     productSlug,
     clampedQuantity,
     totalAmount,
+    liveBalance,
     isDeferredFulfillment,
     appliedCoupon,
     isServiceMode,
@@ -611,13 +612,8 @@ export default function PurchaseModalDialog({
   const handleConfirmPurchase = () => {
     if (!liveAuth) return;
     if (insufficientBalance) {
-      setErrorMsg(
-        `Số dư ví không đủ — cần nạp thêm ${shortfallAbs.toLocaleString("vi-VN")} ₫. Hãy quét mã VietQR ở trên hoặc bấm Nạp thêm.`
-      );
-      shortfallSectionRef.current?.scrollIntoView({
-        behavior: "smooth",
-        block: "nearest",
-      });
+      onRequestClose();
+      router.push(depositRedirectHref);
       return;
     }
     if (missingRequiredServiceField) {
@@ -646,28 +642,6 @@ export default function PurchaseModalDialog({
       router.refresh();
     }
   };
-
-  const singleCheckoutIntent = useMemo<Json>(
-    () => ({
-      kind: "single",
-      product_id: productId,
-      quantity: clampedQuantity,
-      customer_note: isDeferredFulfillment ? customerNote.trim() : "",
-      coupon_code: appliedCoupon?.code ?? null,
-      service_inputs: isServiceMode ? serviceInputs : {},
-      expected_total_amount: totalAmount,
-    }),
-    [
-      productId,
-      clampedQuantity,
-      isDeferredFulfillment,
-      customerNote,
-      appliedCoupon,
-      isServiceMode,
-      serviceInputs,
-      totalAmount,
-    ]
-  );
 
   if (typeof document === "undefined") {
     return null;
@@ -1005,7 +979,7 @@ export default function PurchaseModalDialog({
                         </p>
                       )}
                       {clampedQuantity > 1 && serviceFields.length > 0 && (
-                        <p className="mt-1 text-[11px] text-sky-700/90">
+                        <p className="mt-1 text-[11px] text-sky-700 opacity-90">
                           Bạn đang đặt x{clampedQuantity} suất: nếu mỗi suất áp dụng cho tài khoản khác nhau, hãy ghi rõ danh sách từng suất ở ô Ghi chú bên dưới.
                         </p>
                       )}
@@ -1043,7 +1017,7 @@ export default function PurchaseModalDialog({
                         >
                           {field.label}{" "}
                           {field.required !== false && (
-                            <span className="text-rose-400">*</span>
+                            <span className="text-rose-600">*</span>
                           )}
                         </label>
                         <div className="relative flex items-center">
@@ -1469,8 +1443,8 @@ export default function PurchaseModalDialog({
                       <span
                         className={`font-mono font-semibold tabular-nums ${
                           insufficientBalance
-                            ? "text-rose-400"
-                            : "text-emerald-400"
+                            ? "text-rose-700"
+                            : "text-emerald-700"
                         }`}
                       >
                         {remainingBalance.toLocaleString("vi-VN")} ₫
@@ -1479,19 +1453,6 @@ export default function PurchaseModalDialog({
                   </>
                 )}
               </div>
-
-              {walletCreditedNotice && (
-                <div
-                  role="status"
-                  className="flex items-start gap-2 rounded-xl border border-emerald-200 bg-emerald-500/10 p-3 text-xs text-emerald-700"
-                >
-                  <CheckCircle2
-                    className="mt-0.5 h-4 w-4 shrink-0 text-emerald-400"
-                    aria-hidden="true"
-                  />
-                  <span>{walletCreditedNotice}</span>
-                </div>
-              )}
 
               <AutoHeight
                 deps={[liveAuth, insufficientBalance, shortfallAbs]}
@@ -1503,72 +1464,22 @@ export default function PurchaseModalDialog({
                   />
                 ) : (
                   insufficientBalance && (
-                    <div ref={shortfallSectionRef} className="space-y-3">
-                      <div className="rounded-xl border border-amber-200 bg-amber-500/10 p-3 text-xs">
+                    <div className="space-y-3">
+                      <div className="rounded-xl border border-amber-200 bg-amber-500/10 p-3.5 text-xs">
                         <p className="font-semibold text-amber-800">
                           Số dư ví chưa đủ — còn thiếu{" "}
                           <span className="font-mono tabular-nums">
                             {shortfallAbs.toLocaleString("vi-VN")} ₫
                           </span>
                         </p>
-                        <p className="mt-0.5 text-[11px] leading-relaxed text-amber-800/85">
-                          Bạn có thể quét VietQR ngay bên dưới để hệ thống tự cộng ví &amp; mở khóa đơn hàng, hoặc mở trang Ví để nạp qua các kênh khác.
+                        <p className="mt-1 text-[11px] leading-relaxed text-amber-800 opacity-90">
+                          Đơn hàng thanh toán bằng số dư Ví. Bấm nút bên dưới để tự động chuyển sang trang nạp{" "}
+                          <strong className="font-mono">
+                            {roundedDepositAmount.toLocaleString("vi-VN")} ₫
+                          </strong>{" "}
+                          (bội số 10.000 ₫ gần nhất — hỗ trợ VietQR tự động hoặc Thẻ cào 75%).
                         </p>
                       </div>
-
-                      <LazyDirectQrCheckoutBox
-                        shortfallAmount={shortfallAbs}
-                        requiredTotal={totalAmount}
-                        checkoutIntent={singleCheckoutIntent}
-                        intentSyncPaused={Boolean(
-                          missingRequiredServiceField ||
-                            (needsServiceStep2Confirm && !serviceConfirmChecked)
-                        )}
-                        intentPausedReason={
-                          missingRequiredServiceField
-                            ? serviceValidation.firstError ||
-                              "Vui lòng điền đủ thông tin dịch vụ bắt buộc (*) ở trên để khóa vào mã QR."
-                            : "Vui lòng tích xác nhận lại Email / thông tin dịch vụ ở trên trước khi tạo mã QR tự động chốt đơn."
-                        }
-                        onWalletBalanceSync={(newBalance, paidAmount) => {
-                          setLiveBalance(newBalance);
-                          setWalletCreditedNotice(
-                            paidAmount
-                              ? `Đã cộng +${paidAmount.toLocaleString("vi-VN")} ₫ vào Ví thành công (Số dư hiện tại: ${newBalance.toLocaleString("vi-VN")} ₫). Tiền của bạn đã nằm an toàn trong Ví!`
-                              : `Số dư Ví đã cập nhật: ${newBalance.toLocaleString("vi-VN")} ₫.`
-                          );
-                          router.refresh();
-                        }}
-                        onIntentFulfilled={({ fulfilledOrderCode, balance }) => {
-                          setLiveBalance(balance);
-                          router.refresh();
-                          if (fulfilledOrderCode) {
-                            onRequestClose();
-                            router.push(`/orders/${fulfilledOrderCode}`);
-                          }
-                        }}
-                        onSufficientBalance={(newBalance) => {
-                          setLiveBalance(newBalance);
-                          router.refresh();
-                          if (!missingRequiredServiceField) {
-                            executePurchase();
-                          }
-                        }}
-                      />
-
-                      <Link
-                        href={`/deposit?amount=${roundedDepositAmount}`}
-                        className="vault-surface inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-xl border border-slate-200 bg-[var(--bg-primary)] px-4 py-2 text-xs font-semibold text-slate-800 transition hover:border-[var(--accent-primary)]/50 hover:text-slate-900 tabular-nums"
-                      >
-                        <Wallet
-                          className="h-4 w-4 text-[var(--accent-text)]"
-                          aria-hidden="true"
-                        />
-                        <span>
-                          Mở trang Ví nạp{" "}
-                          {roundedDepositAmount.toLocaleString("vi-VN")} ₫
-                        </span>
-                      </Link>
                     </div>
                   )
                 )}
@@ -1581,33 +1492,13 @@ export default function PurchaseModalDialog({
                   className="flex items-start gap-2 rounded-xl border border-rose-200 bg-rose-500/10 p-3 text-xs text-rose-700"
                 >
                   <AlertCircle
-                    className="mt-0.5 h-4 w-4 shrink-0 text-rose-400"
+                    className="mt-0.5 h-4 w-4 shrink-0 text-rose-600"
                     aria-hidden="true"
                   />
                   <span>{errorMsg}</span>
                 </div>
               )}
             </div>
-
-            {liveAuth && insufficientBalance && (
-              <div
-                role="status"
-                className="flex flex-wrap items-center justify-between gap-2 border-t border-amber-200 bg-amber-500/12 px-5 py-2 text-xs text-amber-800 sm:px-6"
-              >
-                <span className="font-medium tabular-nums">
-                  Số dư không đủ, cần nạp thêm{" "}
-                  <strong className="font-mono text-slate-900">
-                    {shortfallAbs.toLocaleString("vi-VN")} ₫
-                  </strong>
-                </span>
-                <Link
-                  href={`/deposit?amount=${roundedDepositAmount}`}
-                  className="inline-flex min-h-8 items-center gap-1 rounded-lg bg-amber-400 px-2.5 py-1 text-[11px] font-bold text-zinc-950 hover:bg-amber-300"
-                >
-                  Nạp thêm ngay
-                </Link>
-              </div>
-            )}
 
             <div className="flex shrink-0 items-center gap-2.5 border-t border-slate-200 bg-[var(--bg-secondary)] px-5 py-3.5 sm:px-6">
               <button
@@ -1625,7 +1516,7 @@ export default function PurchaseModalDialog({
                 disabled={!liveAuth || isPending || effectiveMax < 1}
                 className={`inline-flex min-h-11 flex-1 items-center justify-center gap-2 rounded-xl px-4 py-2 text-sm font-semibold transition hover:opacity-95 active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-50 ${
                   insufficientBalance
-                    ? "border border-amber-700/30 bg-amber-600 text-white hover:bg-amber-500 dark:border-amber-400/50 dark:bg-amber-500/25 dark:text-amber-200 dark:hover:bg-amber-500/35"
+                    ? "border border-amber-700/30 bg-amber-700 text-white hover:bg-amber-600 dark:border-amber-400/50 dark:bg-amber-500/25 dark:text-amber-200 dark:hover:bg-amber-500/35"
                     : "bg-[var(--accent-solid)] text-white"
                 }`}
               >
@@ -1641,7 +1532,7 @@ export default function PurchaseModalDialog({
                   <>
                     <Wallet className="h-4 w-4" aria-hidden="true" />
                     <span>
-                      Thiếu {shortfallAbs.toLocaleString("vi-VN")} ₫ — Xem QR nạp ngay
+                      Nạp {roundedDepositAmount.toLocaleString("vi-VN")} ₫ vào Ví ngay
                     </span>
                   </>
                 ) : (

@@ -120,7 +120,7 @@ export async function adminApproveManualDepositAction(
     revalidatePath("/admin");
     revalidatePath("/admin/users");
     revalidatePath("/deposit");
-    revalidatePath("/transactions");
+    revalidatePath("/orders");
     revalidatePath("/account");
 
     const bonusSuffix =
@@ -186,12 +186,12 @@ export async function adminRejectManualDepositAction(
     revalidatePath("/admin");
     revalidatePath("/admin/users");
     revalidatePath("/deposit");
-    revalidatePath("/transactions");
+    revalidatePath("/orders");
     revalidatePath("/account");
 
     return {
       ok: true,
-      message: "Đã từ chối yêu cầu nạp tiền chuyển khoản.",
+      message: "Đã từ chối yêu cầu nạp tiền.",
     };
   } catch (err) {
     if (err instanceof AuthorizationError) {
@@ -245,7 +245,7 @@ export async function reviewWithdrawalRequestAction(
     revalidatePath("/admin");
     revalidatePath("/admin/users");
     revalidatePath("/deposit");
-    revalidatePath("/transactions");
+    revalidatePath("/orders");
     revalidatePath("/account");
 
     return {
@@ -432,7 +432,7 @@ export async function resolveUnmatchedBankTransferAction(
     revalidatePath("/admin");
     revalidatePath("/admin/users");
     revalidatePath("/deposit");
-    revalidatePath("/transactions");
+    revalidatePath("/orders");
     revalidatePath("/account");
 
     const bonusSuffix =
@@ -689,7 +689,7 @@ export async function exportAdminRecordsCsvAction(input: {
       let query = supabase
         .from("deposits")
         .select(
-          "id, app_trans_id, zp_trans_id, provider, transfer_note, user_id, amount, status, error_note, user_note, created_at"
+          "id, app_trans_id, zp_trans_id, provider, transfer_note, user_id, amount, requested_amount, status, error_note, user_note, created_at"
         )
         .order("created_at", { ascending: false })
         .limit(2000);
@@ -722,20 +722,26 @@ export async function exportAdminRecordsCsvAction(input: {
         headers: [
           "Mã GD",
           "Kênh nạp",
-          "Mã CK",
+          "Mã CK / Thẻ",
           "Mã tham chiếu NH",
           "Người dùng",
-          "Số tiền (VND)",
+          "Mệnh giá gốc (VND)",
+          "Thực nhận vào ví (VND)",
           "Trạng thái",
           "Ghi chú",
           "Thời gian tạo",
         ],
         rows: list.map((d) => [
           d.app_trans_id,
-          d.provider,
+          d.provider === "scratch_card"
+            ? "Thẻ cào (75%)"
+            : d.provider === "manual_bank"
+              ? "VietQR Ngân hàng"
+              : d.provider,
           d.transfer_note ?? "",
           d.zp_trans_id ?? "",
           uMap.get(d.user_id) ?? d.user_id,
+          d.requested_amount ?? d.amount,
           d.amount,
           DEPOSIT_STATUS_LABELS[d.status],
           d.error_note ?? d.user_note ?? "",

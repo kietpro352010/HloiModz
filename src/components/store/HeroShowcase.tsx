@@ -9,7 +9,6 @@ import {
   Volume2,
   VolumeX,
 } from "lucide-react";
-import { MotionConfig, motion } from "motion/react";
 import Image from "next/image";
 import Link from "next/link";
 import {
@@ -353,7 +352,7 @@ function ShowcaseAudioControl({
         onClick={() => setPlaying((prev) => !prev)}
         title={playing ? "Tạm dừng nhạc" : "Phát nhạc"}
         aria-label={playing ? `Tạm dừng nhạc ${label}` : `Phát nhạc ${label}`}
-        className="inline-flex h-11 items-center gap-1.5 rounded-xl border border-slate-200 bg-[var(--bg-primary)]/90 px-3 text-xs font-medium text-slate-900 backdrop-blur-md transition hover:border-[var(--accent-primary)]/60 hover:text-slate-900 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent-primary)] sm:h-9"
+        className="inline-flex h-11 items-center gap-1.5 rounded-xl border border-slate-200 bg-[var(--bg-primary)]/95 px-3 text-xs font-medium text-slate-900 transition hover:border-[var(--accent-primary)]/60 hover:text-slate-900 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent-primary)] sm:h-9"
       >
         {playing ? (
           <Pause className="h-3.5 w-3.5 text-[var(--accent-primary)]" aria-hidden="true" />
@@ -569,7 +568,7 @@ function SlotMedia({
         slotLabel={displayAlt}
         ringColor={ringColor}
         secondaryColor={secondaryColor}
-        overlayVideo={isDesktop && !reducedMotion}
+        overlayVideo={false}
         isPaused={isPaused}
         isMuted={isMuted}
       />
@@ -641,12 +640,11 @@ export function HeroShowcase({
   );
 
   return (
-    <MotionConfig reducedMotion="user">
-      <section
-        aria-labelledby={title?.trim() ? "showcase-heading" : undefined}
-        aria-label={!title?.trim() ? "Trưng bày nổi bật" : undefined}
-        className="mx-auto max-w-7xl px-4 py-8 sm:px-6 sm:py-10"
-      >
+    <section
+      aria-labelledby={title?.trim() ? "showcase-heading" : undefined}
+      aria-label={!title?.trim() ? "Trưng bày nổi bật" : undefined}
+      className="mx-auto max-w-7xl px-4 py-8 sm:px-6 sm:py-10"
+    >
         {hasSectionHeader && (
           <div className="mb-5 flex flex-col gap-2 sm:mb-6 sm:flex-row sm:items-end sm:justify-between">
             <div>
@@ -702,10 +700,9 @@ export function HeroShowcase({
             const hasVideoLoop =
               isDesktop &&
               !reducedMotion &&
-              ((slot.media_type === "video" &&
-                Boolean(safeUrl) &&
-                (!isRemoteStorageVideo || isRemoteVideoStarted)) ||
-                (slot.media_type === "fallback" && !safeUrl));
+              slot.media_type === "video" &&
+              Boolean(safeUrl) &&
+              (!isRemoteStorageVideo || isRemoteVideoStarted);
             const showClickToPlayVideoButton =
               isDesktop &&
               !reducedMotion &&
@@ -741,7 +738,7 @@ export function HeroShowcase({
                     allowRemoteVideoPlayback={isRemoteVideoStarted}
                   />
                   {slotBadge && (
-                    <span className="pointer-events-none absolute top-3 left-3 z-20 rounded-full border border-slate-200 bg-[var(--bg-primary)]/85 px-2.5 py-1 text-[11px] font-semibold text-slate-900 backdrop-blur-md">
+                    <span className="pointer-events-none absolute top-3 left-3 z-20 rounded-full border border-slate-200 bg-[var(--bg-primary)]/95 px-2.5 py-1 text-[11px] font-semibold text-slate-900">
                       {slotBadge}
                     </span>
                   )}
@@ -780,7 +777,7 @@ export function HeroShowcase({
             );
 
             return (
-              <motion.article
+              <article
                 key={cfg.key}
                 data-spotlight="true"
                 onPointerMove={(e) => {
@@ -795,9 +792,7 @@ export function HeroShowcase({
                     `${Math.round(e.clientY - rect.top)}px`
                   );
                 }}
-                whileHover={{ y: -2 }}
-                transition={{ duration: 0.18, ease: [0.23, 1, 0.32, 1] }}
-                className={`group vault-card commercial-card-glow relative flex flex-col overflow-hidden rounded-2xl border border-slate-200 bg-[var(--bg-secondary)] ${colSpanClass}`}
+                className={`group vault-card commercial-card-glow relative flex flex-col overflow-hidden rounded-2xl border border-slate-200 bg-[var(--bg-secondary)] transition-transform duration-200 hover:-translate-y-0.5 ${colSpanClass}`}
               >
                 {(hasAudioTrack || showClickToPlayVideoButton || hasVideoLoop) && (
                   <div
@@ -821,7 +816,7 @@ export function HeroShowcase({
                             }))
                           }
                           aria-label={`Phát video ${slotTitle || `#${idx + 1}`}`}
-                          className="inline-flex h-11 items-center gap-1.5 rounded-xl border border-slate-200 bg-[var(--bg-primary)]/90 px-3 text-xs font-medium text-slate-900 backdrop-blur-md transition hover:border-[var(--accent-primary)]/60 hover:text-slate-900 sm:h-9"
+                          className="inline-flex h-11 items-center gap-1.5 rounded-xl border border-slate-200 bg-[var(--bg-primary)]/95 px-3 text-xs font-medium text-slate-900 transition hover:border-[var(--accent-primary)]/60 hover:text-slate-900 sm:h-9"
                         >
                           <Play className="h-3.5 w-3.5 text-[var(--accent-primary)]" aria-hidden="true" />
                           <span>Phát video</span>
@@ -854,7 +849,7 @@ export function HeroShowcase({
                                 ? `Tắt tiếng video ${slotTitle || `#${idx + 1}`}`
                                 : `Bật tiếng video ${slotTitle || `#${idx + 1}`}`
                             }
-                            className="inline-flex h-11 w-11 items-center justify-center rounded-xl border border-slate-200 bg-[var(--bg-primary)]/90 text-slate-800 backdrop-blur-md transition hover:border-[var(--accent-primary)]/60 hover:text-slate-900 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent-primary)] sm:h-9 sm:w-9"
+                            className="inline-flex h-11 w-11 items-center justify-center rounded-xl border border-slate-200 bg-[var(--bg-primary)]/95 text-slate-800 transition hover:border-[var(--accent-primary)]/60 hover:text-slate-900 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent-primary)] sm:h-9 sm:w-9"
                           >
                             {isUnmuted ? (
                               <Volume2 className="h-3.5 w-3.5 text-[var(--accent-primary)]" aria-hidden="true" />
@@ -877,7 +872,7 @@ export function HeroShowcase({
                               ? `Phát video ${slotTitle || `#${idx + 1}`}`
                               : `Tạm dừng video ${slotTitle || `#${idx + 1}`}`
                           }
-                          className="inline-flex h-11 w-11 items-center justify-center rounded-xl border border-slate-200 bg-[var(--bg-primary)]/90 text-slate-800 backdrop-blur-md transition hover:border-[var(--accent-primary)]/60 hover:text-slate-900 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent-primary)] sm:h-9 sm:w-9"
+                          className="inline-flex h-11 w-11 items-center justify-center rounded-xl border border-slate-200 bg-[var(--bg-primary)]/95 text-slate-800 transition hover:border-[var(--accent-primary)]/60 hover:text-slate-900 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent-primary)] sm:h-9 sm:w-9"
                         >
                           {isPaused ? (
                             <Play className="h-3.5 w-3.5" aria-hidden="true" />
@@ -911,11 +906,10 @@ export function HeroShowcase({
                 ) : (
                   <div className="flex flex-1 flex-col">{cardBody}</div>
                 )}
-              </motion.article>
+              </article>
             );
           })}
         </div>
       </section>
-    </MotionConfig>
   );
 }

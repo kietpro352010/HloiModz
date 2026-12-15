@@ -47,7 +47,11 @@ export const DEFAULT_BANK_INFO_SETTINGS = {
   account_number: "",
   account_holder: "",
   qr_image_url: null as string | null,
-  note: "Chuyển khoản đúng nội dung để Admin xác nhận cộng tiền vào ví nhanh chóng.",
+  note: "Chuyển khoản đúng nội dung để hệ thống xác nhận cộng tiền vào ví nhanh chóng.",
+  qr_provider: "sepay" as "sepay" | "vietqr",
+  va_account_number: "",
+  content_va_code: "",
+  require_sevqr_prefix: false,
 };
 
 export const DEFAULT_GLOBAL_ANNOUNCEMENT_SETTINGS = {

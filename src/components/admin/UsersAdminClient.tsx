@@ -149,7 +149,6 @@ export function UsersAdminClient({
 
   // Delete Account Modal
   const [deleteTarget, setDeleteTarget] = useState<Profile | null>(null);
-  const [deleteConfirmHandle, setDeleteConfirmHandle] = useState("");
   const [deleteReason, setDeleteReason] = useState("");
 
   // Customer 360 Profile Modal (v9.0)
@@ -274,13 +273,11 @@ export function UsersAdminClient({
     startTransition(async () => {
       const res = await adminDeleteUserAction({
         targetUserId: deleteTarget.id,
-        confirmHandle: deleteConfirmHandle,
         reason: deleteReason,
       });
       setFeedback({ type: res.ok ? "success" : "error", text: res.message });
       if (res.ok) {
         setDeleteTarget(null);
-        setDeleteConfirmHandle("");
         setDeleteReason("");
         router.refresh();
       }
@@ -548,7 +545,6 @@ export function UsersAdminClient({
                             onClick={() => {
                               setFeedback(null);
                               setDeleteTarget(u);
-                              setDeleteConfirmHandle("");
                               setDeleteReason("");
                             }}
                             className="inline-flex items-center gap-1 rounded-lg border border-rose-200 bg-red-500/10 px-2.5 py-1 text-rose-700 disabled:opacity-40"
@@ -720,7 +716,6 @@ export function UsersAdminClient({
                                   onClick={() => {
                                     setFeedback(null);
                                     setDeleteTarget(u);
-                                    setDeleteConfirmHandle("");
                                     setDeleteReason("");
                                   }}
                                   className="inline-flex items-center gap-1 rounded-lg border border-rose-200 bg-red-500/10 px-2.5 py-1.5 text-rose-700 hover:bg-red-500/20 disabled:cursor-not-allowed disabled:opacity-40"
@@ -783,16 +778,14 @@ export function UsersAdminClient({
             </p>
             <div className="space-y-1">
               <label className="block font-medium text-slate-800">
-                Lý do (tối thiểu 5 ký tự)
+                Lý do (không bắt buộc)
               </label>
               <textarea
-                rows={3}
-                required
-                minLength={5}
+                rows={2}
                 maxLength={500}
                 value={banReason}
                 onChange={(e) => setBanReason(e.target.value)}
-                placeholder="Nhập lý do chi tiết..."
+                placeholder="Để trống nếu không cần ghi lý do..."
                 className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-slate-900"
               />
             </div>
@@ -812,7 +805,11 @@ export function UsersAdminClient({
                 disabled={isPending}
                 className="rounded-xl bg-[#1447E6] hover:brightness-110 active:scale-[0.98] px-4 py-2 font-semibold text-white"
               >
-                {isPending ? "Đang xử lý..." : "Xác nhận"}
+                {isPending
+                  ? "Đang xử lý..."
+                  : banTarget.is_banned
+                    ? "Xác nhận mở khóa"
+                    : "Xác nhận khóa"}
               </button>
             </div>
           </form>
@@ -1285,7 +1282,7 @@ export function UsersAdminClient({
                 inlineOnly
               />
             )}
-            <div className="space-y-2 rounded-xl border border-rose-200 bg-red-500/10 p-3 text-rose-700">
+            <div className="space-y-1.5 rounded-xl border border-rose-200 bg-red-500/10 p-3 text-rose-700">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <span className="font-mono font-semibold text-slate-900">
                   @{formatAccountHandle(deleteTarget)}
@@ -1296,55 +1293,25 @@ export function UsersAdminClient({
                   {getUserRoleBadgeLabel(deleteTarget)}
                 </span>
               </div>
-              <p className="text-[11px] text-rose-700/90">
+              <p className="text-[11px] text-rose-700 opacity-90">
                 Số dư ví hiện tại:{" "}
                 <strong className="font-mono tabular-nums text-slate-900">
                   {deleteTarget.balance.toLocaleString("vi-VN")} ₫
                 </strong>
+                . Xác nhận xóa tài khoản này? Thao tác không thể hoàn tác.
               </p>
-              <ul className="list-disc space-y-1 pl-4 text-[11px] leading-relaxed text-rose-700/90">
-                <li>
-                  Nếu tài khoản có đơn thủ công đang xử lý hoặc lệnh rút tiền chờ duyệt, hệ thống sẽ chặn để tránh thất thoát.
-                </li>
-                <li>
-                  Nếu là Seller, các sản phẩm đối tác đang đăng bán sẽ tự động ẩn và ngừng bán.
-                </li>
-                <li>
-                  Nếu tài khoản đã có giao dịch ví, số dư còn lại sẽ về 0 ₫, tài khoản bị khóa vĩnh viễn và tên đăng nhập được giải phóng.
-                </li>
-              </ul>
             </div>
 
             <div className="space-y-1">
               <label className="block font-medium text-slate-800">
-                Nhập chính xác tên tài khoản (
-                <span className="font-mono text-rose-700">
-                  @{formatAccountHandle(deleteTarget)}
-                </span>
-                ) để xác nhận *
-              </label>
-              <input
-                type="text"
-                required
-                value={deleteConfirmHandle}
-                onChange={(e) => setDeleteConfirmHandle(e.target.value)}
-                placeholder={formatAccountHandle(deleteTarget)}
-                className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 font-mono text-slate-900"
-              />
-            </div>
-
-            <div className="space-y-1">
-              <label className="block font-medium text-slate-800">
-                Lý do xóa tài khoản (tối thiểu 5 ký tự) *
+                Lý do xóa (không bắt buộc)
               </label>
               <textarea
                 rows={2}
-                required
-                minLength={5}
                 maxLength={500}
                 value={deleteReason}
                 onChange={(e) => setDeleteReason(e.target.value)}
-                placeholder="Ví dụ: Khách yêu cầu xóa tài khoản hoặc tài khoản spam..."
+                placeholder="Để trống nếu không cần ghi lý do..."
                 className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-slate-900"
               />
             </div>
@@ -1365,7 +1332,7 @@ export function UsersAdminClient({
                 disabled={isPending}
                 className="rounded-xl bg-red-600 px-4 py-2 font-semibold text-white hover:bg-red-500 active:scale-[0.98] disabled:opacity-50"
               >
-                {isPending ? "Đang xóa..." : "Xác nhận xóa tài khoản"}
+                {isPending ? "Đang xóa..." : "Xác nhận xóa"}
               </button>
             </div>
           </form>
@@ -1749,7 +1716,6 @@ export function UsersAdminClient({
                                 setFeedback(null);
                                 setProfileTarget(null);
                                 setDeleteTarget(target);
-                                setDeleteConfirmHandle("");
                                 setDeleteReason("");
                               }}
                               className="inline-flex items-center gap-1 rounded-xl border border-rose-200 bg-red-500/15 px-3 py-2 font-medium text-rose-700 hover:bg-red-500/25"

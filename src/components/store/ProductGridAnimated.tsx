@@ -1,8 +1,5 @@
 "use client";
 
-import { useShouldReduceMotion } from "@animate-ui/react/utils/motion";
-import { motion } from "motion/react";
-import { MOTION_SPRINGS } from "@/components/motion/MotionPrimitives";
 import { ProductCard } from "@/components/store/ProductCard";
 import type { ProductPublic } from "@/lib/supabase/types";
 
@@ -15,22 +12,12 @@ export function ProductGridAnimated({
   products,
   categoryEntries,
 }: ProductGridAnimatedProps) {
-  const shouldReduceMotion = useShouldReduceMotion();
   const categoryMap = new Map<string, string>(categoryEntries);
 
   return (
-    <motion.div
-      layout={!shouldReduceMotion}
-      transition={MOTION_SPRINGS.pop}
-      className="grid gap-5 sm:grid-cols-2 xl:grid-cols-3"
-    >
+    <div className="grid gap-5 sm:grid-cols-2 xl:grid-cols-3">
       {products.map((product, index) => (
-        <motion.div
-          key={product.id}
-          layout={!shouldReduceMotion ? "position" : false}
-          initial={false}
-          transition={MOTION_SPRINGS.pop}
-        >
+        <div key={product.id}>
           <ProductCard
             product={product}
             priority={index < 3}
@@ -40,8 +27,8 @@ export function ProductGridAnimated({
                 : null
             }
           />
-        </motion.div>
+        </div>
       ))}
-    </motion.div>
+    </div>
   );
 }

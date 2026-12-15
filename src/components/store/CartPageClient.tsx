@@ -48,7 +48,6 @@ import {
   checkoutCartAction,
   getCartViewerContextAction,
   getCompletedOrdersKeysBatchAction,
-  getFulfilledCartBatchSummaryAction,
   previewCartCouponAction,
   syncCartProductsAction,
 } from "@/app/(store)/cart/actions";
@@ -68,7 +67,7 @@ import {
   useCartItems,
   type CartItem,
 } from "@/lib/store/cart";
-import type { Json, PublicHintCoupon } from "@/lib/supabase/types";
+import type { PublicHintCoupon } from "@/lib/supabase/types";
 import { resolveEffectiveUnitPriceClient } from "@/lib/utils/credential-format";
 import {
   roundUpToDepositStep,
@@ -92,14 +91,6 @@ export interface CartPageClientProps {
 const LazyInlineQuickAuth = dynamic(
   () =>
     import("@/components/auth/InlineQuickAuth").then((m) => m.InlineQuickAuth),
-  { ssr: false }
-);
-
-const LazyDirectQrCheckoutBox = dynamic(
-  () =>
-    import("@/components/store/DirectQrCheckoutBox").then(
-      (m) => m.DirectQrCheckoutBox
-    ),
   { ssr: false }
 );
 
@@ -285,9 +276,6 @@ export function CartPageClient({
   const [couponLoading, setCouponLoading] = useState(false);
   const [idempotencyKey, setIdempotencyKey] = useState(() => safeRandomUUID());
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
-  const [walletCreditedNotice, setWalletCreditedNotice] = useState<
-    string | null
-  >(null);
   const [priceExpiredNotice, setPriceExpiredNotice] = useState<string | null>(
     null
   );
@@ -685,6 +673,19 @@ export function CartPageClient({
       if (!res.ok) {
         setPriceClockTick((n) => n + 1);
         setIdempotencyKey(safeRandomUUID());
+        if (res.error.includes("Số dư ví không đủ")) {
+          const viewer = await getCartViewerContextAction().catch(() => null);
+          const actualBalance =
+            viewer?.authenticated && typeof viewer.balance === "number"
+              ? viewer.balance
+              : liveBalance;
+          const actualShortfall = Math.max(1, totalAmount - actualBalance);
+          const nextRounded = roundUpToDepositStep(actualShortfall, 10_000, 10_000);
+          router.push(
+            `/deposit?amount=${nextRounded}&shortfall=${actualShortfall}&returnTo=${encodeURIComponent("/cart")}`
+          );
+          return;
+        }
         setErrorMsg(res.error);
         void refreshCartCatalog();
         router.refresh();
@@ -716,6 +717,7 @@ export function CartPageClient({
     idempotencyKey,
     appliedCoupon,
     totalAmount,
+    liveBalance,
     refreshCartCatalog,
     router,
   ]);
@@ -728,23 +730,7 @@ export function CartPageClient({
     router.refresh();
   };
 
-  const cartCheckoutIntent = useMemo<Json | null>(() => {
-    const availableCartItems = items.filter((i) => i.isAvailable !== false);
-    if (availableCartItems.length === 0) {
-      return null;
-    }
-    return {
-      kind: "cart",
-      items: availableCartItems.map((i) => ({
-        product_id: i.productId,
-        quantity: i.quantity,
-        customer_note: i.customerNote,
-        service_inputs: i.serviceInputs,
-      })),
-      coupon_code: appliedCoupon?.code ?? null,
-      expected_total_amount: totalAmount,
-    };
-  }, [items, appliedCoupon, totalAmount]);
+  const cartDepositRedirectHref = `/deposit?amount=${roundedDepositAmount}&shortfall=${shortfallAbs}&returnTo=${encodeURIComponent("/cart")}`;
 
   const copyText = async (tokenKey: string, text: string) => {
     try {
@@ -961,7 +947,7 @@ export function CartPageClient({
               className="inline-flex min-h-10 items-center gap-2 rounded-xl bg-emerald-500 px-4 py-2 text-xs font-bold text-zinc-950 transition hover:bg-emerald-400 active:scale-[0.98]"
             >
               <ShoppingBag className="h-4 w-4" aria-hidden="true" />
-              <span>Mở Đơn hàng &amp; Kho Key đã mua</span>
+              <span>Mở Đơn hàng</span>
             </Link>
             <Link
               href="/store"
@@ -1709,7 +1695,7 @@ export function CartPageClient({
                     <span
                       className={`font-mono font-semibold tabular-nums ${
                         insufficientBalance
-                          ? "text-rose-400"
+                          ? "text-rose-700"
                           : "text-emerald-700 dark:text-emerald-300"
                       }`}
                     >
@@ -1718,19 +1704,6 @@ export function CartPageClient({
                   </div>
                 )}
               </div>
-
-              {walletCreditedNotice && (
-                <div
-                  role="status"
-                  className="flex items-start gap-2 rounded-xl border border-emerald-200 bg-emerald-500/10 p-3 text-xs text-emerald-700"
-                >
-                  <CheckCircle2
-                    className="mt-0.5 h-4 w-4 shrink-0 text-emerald-400"
-                    aria-hidden="true"
-                  />
-                  <span>{walletCreditedNotice}</span>
-                </div>
-              )}
 
               <AutoHeight
                 deps={[liveAuth, insufficientBalance, shortfallAbs]}
@@ -1748,88 +1721,14 @@ export function CartPageClient({
                             {shortfallAbs.toLocaleString("vi-VN")} ₫
                           </span>
                         </p>
-                        <p className="mt-0.5 text-[11px] leading-relaxed text-amber-800/85">
-                          Quét mã VietQR nạp bù ngay bên dưới để hệ thống tự chốt giỏ hàng &amp; hiển thị Key tại chỗ.
+                        <p className="mt-1 text-[11px] leading-relaxed text-amber-800 opacity-90">
+                          Giỏ hàng chỉ thanh toán bằng số dư Ví. Nạp thêm tối thiểu{" "}
+                          <strong className="font-mono">
+                            {roundedDepositAmount.toLocaleString("vi-VN")} ₫
+                          </strong>{" "}
+                          (bội số 10.000 ₫ gần nhất — hỗ trợ VietQR tự động hoặc Thẻ cào 75%).
                         </p>
                       </div>
-
-                      <LazyDirectQrCheckoutBox
-                      shortfallAmount={shortfallAbs}
-                      requiredTotal={totalAmount}
-                      checkoutIntent={cartCheckoutIntent}
-                      intentSyncPaused={
-                        hasUnavailableItems ||
-                        missingRequiredService ||
-                        (hasActiveServiceFields && !serviceConfirmChecked)
-                      }
-                      intentPausedReason={
-                        hasUnavailableItems
-                          ? "Vui lòng xóa sản phẩm hết hàng / ngừng bán khỏi giỏ trước khi quét QR."
-                          : missingRequiredService
-                            ? firstServiceValidationError ||
-                              "Vui lòng điền đủ thông tin dịch vụ bắt buộc (*) trong giỏ để khóa vào mã QR."
-                            : "Vui lòng tích xác nhận lại Email / thông tin dịch vụ ở bên dưới trước khi tạo mã QR tự động chốt đơn."
-                      }
-                      onWalletBalanceSync={(newBalance, paidAmount) => {
-                        setLiveBalance(newBalance);
-                        setWalletCreditedNotice(
-                          paidAmount
-                            ? `Đã cộng +${paidAmount.toLocaleString("vi-VN")} ₫ vào Ví thành công (Số dư hiện tại: ${newBalance.toLocaleString("vi-VN")} ₫). Tiền của bạn đã nằm an toàn trong Ví!`
-                            : `Số dư Ví đã cập nhật: ${newBalance.toLocaleString("vi-VN")} ₫.`
-                        );
-                        router.refresh();
-                      }}
-                      onIntentFulfilled={async ({
-                        fulfilledBatchCode,
-                        balance,
-                      }) => {
-                        setLiveBalance(balance);
-                        if (fulfilledBatchCode) {
-                          clearCart();
-                          clearCartServiceDraft();
-                          try {
-                            const summary =
-                              await getFulfilledCartBatchSummaryAction(
-                                fulfilledBatchCode
-                              );
-                            if (summary.ok && summary.data) {
-                              setCheckoutSuccess(summary.data);
-                              setCelebrateTrigger((n) => n + 1);
-                              router.refresh();
-                              return;
-                            }
-                          } catch {
-                            // Fall back to orders list filtered by batchCode below
-                          }
-                          router.refresh();
-                          router.push(
-                            `/orders?q=${encodeURIComponent(fulfilledBatchCode)}`
-                          );
-                          return;
-                        }
-                        router.refresh();
-                      }}
-                      onSufficientBalance={(newBalance) => {
-                        setLiveBalance(newBalance);
-                        router.refresh();
-                        if (!hasUnavailableItems && !missingRequiredService) {
-                          executeCheckout();
-                        }
-                      }}
-                    />
-
-                    <Link
-                      href={`/deposit?amount=${roundedDepositAmount}`}
-                      className="vault-surface inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-xl border border-slate-200 bg-[var(--bg-primary)] px-4 py-2 text-xs font-semibold text-slate-800 transition hover:border-[var(--accent-primary)]/50 hover:text-slate-900 tabular-nums"
-                    >
-                      <Wallet
-                        className="h-4 w-4 text-[var(--accent-text)]"
-                        aria-hidden="true"
-                      />
-                      <span>
-                        Mở trang Ví nạp {roundedDepositAmount.toLocaleString("vi-VN")} ₫
-                      </span>
-                      </Link>
                     </div>
                   )
                 )}
@@ -1881,13 +1780,22 @@ export function CartPageClient({
                 disabled={
                   !liveAuth ||
                   isPending ||
-                  insufficientBalance ||
                   items.length === 0 ||
-                  hasUnavailableItems ||
-                  missingRequiredService
+                  (!insufficientBalance &&
+                    (hasUnavailableItems || missingRequiredService))
                 }
-                onClick={executeCheckout}
-                className="inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-xl bg-[var(--accent-solid)] px-4 py-2.5 text-sm font-semibold text-white transition hover:opacity-95 disabled:cursor-not-allowed disabled:opacity-50"
+                onClick={() => {
+                  if (insufficientBalance) {
+                    router.push(cartDepositRedirectHref);
+                    return;
+                  }
+                  executeCheckout();
+                }}
+                className={`inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-xl px-4 py-2.5 text-sm font-semibold transition hover:opacity-95 disabled:cursor-not-allowed disabled:opacity-50 ${
+                  insufficientBalance
+                    ? "border border-amber-700/30 bg-amber-700 text-white hover:bg-amber-600"
+                    : "bg-[var(--accent-solid)] text-white"
+                }`}
               >
                 {isPending ? (
                   <>
@@ -1897,11 +1805,19 @@ export function CartPageClient({
                     />
                     <span>Đang thanh toán giỏ hàng...</span>
                   </>
+                ) : insufficientBalance ? (
+                  <>
+                    <Wallet className="h-4 w-4" aria-hidden="true" />
+                    <span>
+                      Thiếu {shortfallAbs.toLocaleString("vi-VN")} ₫ — Nạp{" "}
+                      {roundedDepositAmount.toLocaleString("vi-VN")} ₫ vào Ví
+                    </span>
+                  </>
                 ) : (
                   <>
                     <ShieldCheck className="h-4 w-4" aria-hidden="true" />
                     <span>
-                      Thanh toán {totalAmount.toLocaleString("vi-VN")} ₫ ngay
+                      Thanh toán {totalAmount.toLocaleString("vi-VN")} ₫ bằng Ví
                     </span>
                   </>
                 )}

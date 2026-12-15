@@ -1,11 +1,6 @@
 "use client";
 
-import {
-  motionTokens,
-  useShouldReduceMotion,
-} from "@animate-ui/react/utils/motion";
 import { ShoppingBag, X } from "lucide-react";
-import { AnimatePresence, motion } from "motion/react";
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import type { RecentAnonymizedSale } from "@/lib/supabase/types";
@@ -23,12 +18,19 @@ export function RecentSalesToast({
   enabled,
   offsetForAdminBar = false,
 }: RecentSalesToastProps) {
-  const shouldReduceMotion = useShouldReduceMotion();
   const [dismissed, setDismissed] = useState(false);
   const [visibleIndex, setVisibleIndex] = useState<number | null>(null);
 
   useEffect(() => {
-    if (!enabled || sales.length === 0) return;
+    if (!enabled || dismissed || sales.length === 0) return;
+
+    // Skip background interval on <640px mobile viewports where toast is hidden via `hidden sm:flex`
+    if (
+      typeof window.matchMedia === "function" &&
+      !window.matchMedia("(min-width: 640px)").matches
+    ) {
+      return;
+    }
 
     try {
       if (window.sessionStorage.getItem(DISMISS_KEY) === "1") {
@@ -43,17 +45,18 @@ export function RecentSalesToast({
     }, 1800);
 
     const cycleTimer = window.setInterval(() => {
+      if (typeof document !== "undefined" && document.hidden) return;
       setVisibleIndex((prev) => {
         if (prev === null) return 0;
         return (prev + 1) % sales.length;
       });
-    }, 9000);
+    }, 12_000);
 
     return () => {
       window.clearTimeout(startTimer);
       window.clearInterval(cycleTimer);
     };
-  }, [enabled, sales.length]);
+  }, [enabled, dismissed, sales.length]);
 
   const current =
     enabled && !dismissed && visibleIndex !== null && sales.length > 0
@@ -69,50 +72,19 @@ export function RecentSalesToast({
     }
   };
 
+  if (!current || visibleIndex === null) {
+    return null;
+  }
+
   return (
-    <AnimatePresence mode="wait">
-      {current && visibleIndex !== null && (
-        <motion.aside
-          key={`recent-sale-${visibleIndex}-${current.product_slug ?? current.product_name}`}
-          aria-live="polite"
-          aria-label="Đơn hàng gần đây"
-          initial={
-            shouldReduceMotion
-              ? { opacity: 0 }
-              : {
-                  opacity: 0,
-                  y: 20,
-                  scale: motionTokens.scale.toast,
-                  filter: motionTokens.blur.surface,
-                }
-          }
-          animate={{
-            opacity: 1,
-            y: 0,
-            scale: 1,
-            filter: "blur(0px)",
-            transitionEnd: { filter: "none" },
-          }}
-          exit={
-            shouldReduceMotion
-              ? { opacity: 0, transition: motionTokens.transition.instant }
-              : {
-                  opacity: 0,
-                  y: 12,
-                  scale: motionTokens.scale.toast,
-                  filter: motionTokens.blur.surface,
-                  transition: motionTokens.transition.dismiss,
-                }
-          }
-          transition={
-            shouldReduceMotion
-              ? motionTokens.transition.fade
-              : motionTokens.spring.toast
-          }
-          className={`fixed left-4 z-30 hidden max-w-xs items-center gap-3 rounded-2xl border border-slate-200 bg-[var(--bg-secondary)]/95 px-3.5 py-2.5 text-xs shadow-2xl backdrop-blur-md sm:flex print:hidden ${
-            offsetForAdminBar ? "bottom-16" : "bottom-4"
-          }`}
-        >
+    <aside
+      key={`recent-sale-${visibleIndex}-${current.product_slug ?? current.product_name}`}
+      aria-live="polite"
+      aria-label="Đơn hàng gần đây"
+      className={`fixed left-4 z-30 hidden max-w-xs items-center gap-3 rounded-2xl border border-slate-200 bg-[var(--bg-secondary)] px-3.5 py-2.5 text-xs shadow-lg transition-opacity duration-200 sm:flex print:hidden ${
+        offsetForAdminBar ? "bottom-16" : "bottom-4"
+      }`}
+    >
           <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl border border-emerald-200 bg-emerald-500/15 text-emerald-700">
             <ShoppingBag className="h-4 w-4" aria-hidden="true" />
           </span>
@@ -146,8 +118,6 @@ export function RecentSalesToast({
           >
             <X className="h-3.5 w-3.5" aria-hidden="true" />
           </button>
-        </motion.aside>
-      )}
-    </AnimatePresence>
+        </aside>
   );
 }

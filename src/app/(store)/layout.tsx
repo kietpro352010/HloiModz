@@ -49,7 +49,7 @@ async function StoreHeaderDesktopAuth() {
         .from("user_notifications")
         .select("id, user_id, kind, title, body, href, is_read, created_at")
         .order("created_at", { ascending: false })
-        .limit(15);
+        .limit(10);
       notifications = data ?? [];
     }
   }

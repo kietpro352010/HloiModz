@@ -831,7 +831,7 @@ async function ProductDetailContent({
                 <span className="inline-flex items-center gap-1 rounded-full border border-amber-200 bg-amber-50 px-2.5 py-0.5 text-xs font-semibold text-amber-800 tabular-nums">
                   <Star className="h-3.5 w-3.5 fill-amber-400 text-amber-400" aria-hidden="true" />
                   <span>{Number(product.avg_rating).toFixed(1)}</span>
-                  <span className="text-amber-700/80">({product.review_count})</span>
+                  <span className="text-amber-800 opacity-85">({product.review_count})</span>
                 </span>
               )}
             </div>

@@ -1,8 +1,7 @@
 import {
-  AlertTriangle,
+  ChevronRight,
   Clock,
-  Eye,
-  LifeBuoy,
+  CreditCard,
   PackageCheck,
   QrCode,
   Search,
@@ -10,37 +9,16 @@ import {
 } from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
-import { Fragment, Suspense } from "react";
-import {
-  BulkOrderKeysDownloadButton,
-  OrderInlineDeliveryPanel,
-  type OrderDeliveryVaultEntry,
-} from "@/components/member/OrderInlineDeliveryPanel";
+import { Suspense } from "react";
 import { SlaCountdownBadge } from "@/components/member/SlaCountdownBadge";
 import { EmptyState } from "@/components/shared/EmptyState";
 import { ErrorState } from "@/components/shared/ErrorState";
 import { PageSectionSkeleton } from "@/components/shared/PageSectionSkeleton";
 import { PaginationBar } from "@/components/shared/PaginationBar";
 import { requireUserOrRedirect } from "@/lib/auth/guards";
-import { isProductHwidLockEnabled } from "@/lib/auth/license";
-import { tryCreateAdminClient } from "@/lib/supabase/admin";
 import { tryCreateClient } from "@/lib/supabase/server";
-import type { Json, OrderKeyRow, OrderStatus } from "@/lib/supabase/types";
-import { normalizeSupabaseUrl } from "@/lib/supabase/url";
-import {
-  classifySingleDeliveredItem,
-  encodeStructuredDeliveryPayload,
-  formatFileLineToken,
-  parseStructuredDeliveryPayload,
-} from "@/lib/utils/delivery-payload";
+import type { OrderStatus } from "@/lib/supabase/types";
 import { DEFAULT_PAGE_SIZE, getPaginationRange } from "@/lib/utils/pagination";
-import {
-  DEFAULT_SIGNED_URL_TTL_SECONDS,
-  PRIVATE_VAULT_BUCKET,
-  PUBLIC_MEDIA_BUCKET,
-  extractPrivateVaultObjectPath,
-  signPrivateVaultAssetUrl,
-} from "@/lib/utils/private-vault";
 import {
   ORDER_STATUS_LABELS,
   ORDER_STATUS_VALUES,
@@ -48,9 +26,9 @@ import {
 } from "@/lib/validation/order";
 
 export const metadata: Metadata = {
-  title: "Đơn hàng & Sản phẩm đã mua",
+  title: "Đơn hàng",
   description:
-    "Theo dõi đơn hàng, xem và tải lại toàn bộ sản phẩm / tài khoản đã mua, đặt lại thiết bị, tải hóa đơn và mở Chat hỗ trợ.",
+    "Danh sách đơn hàng của bạn. Bấm vào từng đơn để xem chi tiết, mã bàn giao và hỗ trợ.",
 };
 
 interface OrdersPageProps {
@@ -120,166 +98,8 @@ function getOrderStatusBadgeClass(status: OrderStatus): string {
   }
 }
 
-function extractServiceInputPairs(
-  rawOrderInputs: Json | null | undefined,
-  snapshotInputs: Record<string, string>
-): Array<[string, string]> {
-  const merged: Record<string, string> = { ...snapshotInputs };
-  if (
-    rawOrderInputs &&
-    typeof rawOrderInputs === "object" &&
-    !Array.isArray(rawOrderInputs)
-  ) {
-    for (const [k, v] of Object.entries(rawOrderInputs)) {
-      if (typeof v === "string" && v.trim().length > 0 && !merged[k]) {
-        merged[k] = v.trim();
-      }
-    }
-  }
-  return Object.entries(merged);
-}
-
 const ORDER_LIST_SELECT_COLUMNS =
-  "id, order_code, user_id, product_id, quantity, unit_price, subtotal_amount, discount_amount, coupon_id, coupon_code, total_amount, status, fulfillment_mode, customer_note, admin_delivery_note, approved_at, batch_code, service_inputs, sla_deadline_at, is_preorder, product_snapshot, refund_reason, refunded_at, created_at";
-
-function resolveOrderHwidLockEnabled(
-  rawSnapshot: Json | null | undefined,
-  liveSpecs?: Json | null | undefined
-): boolean {
-  if (liveSpecs !== undefined && liveSpecs !== null) {
-    return isProductHwidLockEnabled(liveSpecs);
-  }
-  if (
-    !rawSnapshot ||
-    typeof rawSnapshot !== "object" ||
-    Array.isArray(rawSnapshot)
-  ) {
-    return false;
-  }
-  const snapRec = rawSnapshot as Record<string, Json | undefined>;
-  if (typeof snapRec.hwid_lock === "boolean") {
-    if (snapRec.hwid_lock) return true;
-    if (snapRec.product_specs !== undefined) {
-      return isProductHwidLockEnabled(snapRec.product_specs);
-    }
-    return false;
-  }
-  if (snapRec.hwid_lock_enabled === true) {
-    return true;
-  }
-  if (isProductHwidLockEnabled(snapRec.product_specs)) {
-    return true;
-  }
-  return isProductHwidLockEnabled(snapRec);
-}
-
-function appendDownloadQueryParam(
-  rawUrl: string,
-  downloadFileName?: string
-): string {
-  if (!downloadFileName) return rawUrl;
-  try {
-    const parsed = new URL(rawUrl);
-    const ownOrigin = normalizeSupabaseUrl(process.env.NEXT_PUBLIC_SUPABASE_URL);
-    const isOwnOrigin =
-      Boolean(ownOrigin) &&
-      parsed.origin.toLowerCase() === ownOrigin!.toLowerCase();
-    const isLocalDev =
-      process.env.NODE_ENV !== "production" &&
-      (parsed.hostname === "127.0.0.1" || parsed.hostname === "localhost") &&
-      parsed.port === "54321";
-
-    if (
-      (isOwnOrigin || isLocalDev) &&
-      (parsed.pathname.includes(`/${PRIVATE_VAULT_BUCKET}/`) ||
-        parsed.pathname.startsWith(
-          `/storage/v1/object/public/${PUBLIC_MEDIA_BUCKET}/`
-        )) &&
-      !parsed.searchParams.has("download")
-    ) {
-      parsed.searchParams.set("download", downloadFileName);
-      return parsed.toString();
-    }
-  } catch {
-    // Keep original URL if parse fails
-  }
-  return rawUrl;
-}
-
-async function buildOrdersSignedVaultMap(
-  rawUrls: string[]
-): Promise<Map<string, string>> {
-  const pathByRawUrl = new Map<string, string>();
-  const uniquePaths = new Set<string>();
-
-  for (const url of rawUrls) {
-    const trimmed = url.trim();
-    if (!trimmed || pathByRawUrl.has(trimmed)) continue;
-    const objPath = extractPrivateVaultObjectPath(trimmed);
-    if (objPath) {
-      pathByRawUrl.set(trimmed, objPath);
-      uniquePaths.add(objPath);
-    }
-  }
-
-  const signedByRawUrl = new Map<string, string>();
-  if (uniquePaths.size === 0) {
-    return signedByRawUrl;
-  }
-
-  const admin = tryCreateAdminClient();
-  if (!admin) {
-    return signedByRawUrl;
-  }
-
-  const pathsArray = Array.from(uniquePaths);
-  const bucketApi = admin.storage.from(PRIVATE_VAULT_BUCKET) as {
-    createSignedUrls?: (
-      paths: string[],
-      expiresIn: number
-    ) => Promise<{
-      data: Array<{ path?: string | null; signedUrl?: string | null }> | null;
-      error: unknown;
-    }>;
-  };
-
-  if (typeof bucketApi.createSignedUrls === "function") {
-    try {
-      const { data, error } = await bucketApi.createSignedUrls(
-        pathsArray,
-        DEFAULT_SIGNED_URL_TTL_SECONDS
-      );
-      if (!error && Array.isArray(data)) {
-        const signedByPath = new Map<string, string>();
-        data.forEach((entry, idx) => {
-          const p = entry.path ?? pathsArray[idx];
-          if (p && entry.signedUrl) {
-            signedByPath.set(p, entry.signedUrl);
-          }
-        });
-        for (const [rawUrl, objPath] of pathByRawUrl.entries()) {
-          const signed = signedByPath.get(objPath);
-          if (signed) {
-            signedByRawUrl.set(rawUrl, signed);
-          }
-        }
-        return signedByRawUrl;
-      }
-    } catch {
-      // Fall back to individual signing if batch signing fails in mock environments
-    }
-  }
-
-  await Promise.all(
-    Array.from(pathByRawUrl.keys()).map(async (rawUrl) => {
-      const signed = await signPrivateVaultAssetUrl(rawUrl);
-      if (signed !== rawUrl) {
-        signedByRawUrl.set(rawUrl, signed);
-      }
-    })
-  );
-  return signedByRawUrl;
-}
+  "id, order_code, user_id, product_id, quantity, unit_price, total_amount, status, batch_code, sla_deadline_at, product_snapshot, created_at";
 
 async function fetchServerSnapshotNowMs(): Promise<number> {
   return Date.now();
@@ -345,7 +165,7 @@ async function OrdersContent({ searchParams }: OrdersPageProps) {
     supabase
       .from("deposits")
       .select(
-        "id, app_trans_id, amount, transfer_note, created_at, expires_at, status"
+        "id, provider, app_trans_id, amount, transfer_note, created_at, expires_at, status"
       )
       .eq("user_id", ctx.userId)
       .eq("status", "pending")
@@ -370,6 +190,7 @@ async function OrdersContent({ searchParams }: OrdersPageProps) {
     const expMs = Date.parse(dep.expires_at);
     return !Number.isFinite(expMs) || expMs > serverNowMs;
   });
+
   const totalCount = ordersRes.count ?? 0;
   const pagination = getPaginationRange(
     resolvedParams.page,
@@ -391,225 +212,6 @@ async function OrdersContent({ searchParams }: OrdersPageProps) {
     orders = clampedRows ?? [];
   }
 
-  const completedOrders = orders
-    .filter((order) => order.status === "completed")
-    .slice(0, 50);
-  const completedOrderIds = completedOrders.map((order) => order.id);
-  const completedProductIds = Array.from(
-    new Set(completedOrders.map((order) => order.product_id))
-  );
-
-  const keysByOrderId = new Map<string, OrderKeyRow[]>();
-  const liveSpecsByProductId = new Map<string, Json | null>();
-  if (completedOrderIds.length > 0) {
-    const [batchKeysRes, liveSpecsRes] = await Promise.all([
-      supabase.rpc("get_my_orders_keys_batch", {
-        p_order_ids: completedOrderIds,
-      }),
-      completedProductIds.length > 0
-        ? Promise.resolve(
-            supabase
-              .from("products_public")
-              .select("id, product_specs")
-              .in("id", completedProductIds)
-          ).catch(() => ({ data: null, error: null }))
-        : Promise.resolve({ data: null, error: null }),
-    ]);
-
-    if (Array.isArray(liveSpecsRes?.data)) {
-      for (const prod of liveSpecsRes.data) {
-        if (prod && typeof prod.id === "string") {
-          liveSpecsByProductId.set(prod.id, prod.product_specs ?? null);
-        }
-      }
-    }
-
-    const hiddenProductIds = completedProductIds.filter(
-      (pid) => !liveSpecsByProductId.has(pid)
-    );
-    if (hiddenProductIds.length > 0) {
-      const admin = tryCreateAdminClient();
-      if (admin) {
-        try {
-          const { data: hiddenRows } = await admin
-            .from("products")
-            .select("id, product_specs")
-            .in("id", hiddenProductIds);
-          for (const row of hiddenRows ?? []) {
-            if (row && typeof row.id === "string") {
-              liveSpecsByProductId.set(row.id, row.product_specs ?? null);
-            }
-          }
-        } catch {
-          // Ignore fallback errors in isolated test mocks
-        }
-      }
-    }
-
-    const { data: batchRows, error: batchError } = batchKeysRes;
-    if (!batchError && Array.isArray(batchRows)) {
-      for (const row of batchRows) {
-        if (row.status !== "sold") continue;
-        const list = keysByOrderId.get(row.order_id) ?? [];
-        list.push({
-          key_id: row.key_id,
-          key_value: row.key_value,
-          status: row.status,
-          sold_at: row.sold_at,
-          revoked_at: row.revoked_at,
-          hwid_bound: row.hwid_bound,
-          hwid_reset_count: row.hwid_reset_count,
-          hwid_last_reset_at: row.hwid_last_reset_at,
-          hwid_next_reset_at: row.hwid_next_reset_at,
-        });
-        keysByOrderId.set(row.order_id, list);
-      }
-    } else {
-      const fallbackEntries = await Promise.all(
-        completedOrderIds.map(async (orderId) => {
-          const { data } = await supabase.rpc("get_my_order_keys", {
-            p_order_id: orderId,
-          });
-          const soldOnly = ((data ?? []) as OrderKeyRow[]).filter(
-            (r) => r.status === "sold"
-          );
-          return [orderId, soldOnly] as const;
-        })
-      );
-      for (const [oid, kRows] of fallbackEntries) {
-        keysByOrderId.set(oid, kRows);
-      }
-    }
-  }
-
-  // Collect all private-vault asset URLs across completed orders and sign in 1 single batch RTT
-  const allCandidateAssetUrls: string[] = [];
-  for (const order of orders) {
-    if (order.status !== "completed") continue;
-    const snap = parseProductSnapshot(order.product_snapshot);
-    if (snap.download_url) {
-      allCandidateAssetUrls.push(snap.download_url);
-    }
-    if (order.admin_delivery_note) {
-      const parsedNote = parseStructuredDeliveryPayload(
-        order.admin_delivery_note
-      );
-      allCandidateAssetUrls.push(...parsedNote.images);
-      for (const f of parsedNote.files) {
-        allCandidateAssetUrls.push(f.url);
-      }
-    }
-    for (const k of keysByOrderId.get(order.id) ?? []) {
-      const single = classifySingleDeliveredItem(k.key_value);
-      if (single.kind === "image" || single.kind === "file") {
-        allCandidateAssetUrls.push(single.value);
-      }
-    }
-  }
-
-  const batchSignedUrlMap = await buildOrdersSignedVaultMap(
-    allCandidateAssetUrls
-  );
-  const resolveSignedAssetUrl = (
-    rawUrl: string,
-    downloadFileName?: string
-  ): string => {
-    const trimmed = rawUrl.trim();
-    const baseSigned = batchSignedUrlMap.get(trimmed) ?? trimmed;
-    return appendDownloadQueryParam(baseSigned, downloadFileName);
-  };
-
-  const vaultPairs = orders.map((order) => {
-    const snapshot = parseProductSnapshot(order.product_snapshot);
-    const isCompleted = order.status === "completed";
-    const rawKeys = isCompleted ? (keysByOrderId.get(order.id) ?? []) : [];
-    const rawNote = isCompleted ? (order.admin_delivery_note ?? null) : null;
-    const liveSpecs = isCompleted
-      ? liveSpecsByProductId.get(order.product_id)
-      : undefined;
-    const hwidLockEnabled = isCompleted
-      ? resolveOrderHwidLockEnabled(order.product_snapshot, liveSpecs)
-      : false;
-
-    const signedKeys: OrderKeyRow[] = isCompleted
-      ? rawKeys.map((k) => {
-          const single = classifySingleDeliveredItem(k.key_value);
-          if (single.kind === "image") {
-            const signed = resolveSignedAssetUrl(single.value);
-            return signed === single.value ? k : { ...k, key_value: signed };
-          }
-          if (single.kind === "file") {
-            const signed = resolveSignedAssetUrl(
-              single.value,
-              single.fileName
-            );
-            return signed === single.value
-              ? k
-              : {
-                  ...k,
-                  key_value: formatFileLineToken(signed, single.fileName),
-                };
-          }
-          return k;
-        })
-      : rawKeys;
-
-    let signedNote: string | null = null;
-    if (isCompleted && rawNote && rawNote.trim()) {
-      const parsedNote = parseStructuredDeliveryPayload(rawNote);
-      if (parsedNote.images.length === 0 && parsedNote.files.length === 0) {
-        signedNote = rawNote;
-      } else {
-        try {
-          signedNote = encodeStructuredDeliveryPayload({
-            text: parsedNote.text,
-            images: parsedNote.images.map((u) => resolveSignedAssetUrl(u)),
-            files: parsedNote.files.map((f) => ({
-              name: f.name,
-              url: resolveSignedAssetUrl(f.url, f.name),
-            })),
-            allowSignedUrlOverflow: true,
-          });
-        } catch {
-          signedNote = rawNote;
-        }
-      }
-    }
-
-    const signedDownloadUrl =
-      isCompleted && snapshot.download_url
-        ? resolveSignedAssetUrl(snapshot.download_url)
-        : null;
-
-    const entry: OrderDeliveryVaultEntry = {
-      orderId: order.id,
-      orderCode: order.order_code,
-      productName: snapshot.name,
-      variantLabel: snapshot.variant_label,
-      quantity: order.quantity,
-      downloadUrl: signedDownloadUrl,
-      adminDeliveryNote: signedNote,
-      serviceInputs: extractServiceInputPairs(
-        order.service_inputs,
-        snapshot.service_inputs
-      ),
-      keys: signedKeys,
-      customerNote: order.customer_note ?? null,
-      couponCode: order.coupon_code ?? snapshot.coupon_code ?? null,
-      discountAmount: order.discount_amount ?? snapshot.discount_amount ?? 0,
-      batchCode: order.batch_code ?? snapshot.batch_code ?? null,
-      refundReason: order.refund_reason ?? null,
-      status: order.status,
-      hwidLockEnabled,
-      serverNowMs,
-    };
-
-    return [order.id, entry] as const;
-  });
-
-  const vaultByOrderId = new Map<string, OrderDeliveryVaultEntry>(vaultPairs);
-  const allVaultEntries = Array.from(vaultByOrderId.values());
-
   const totalPages = pagination.totalPages ?? 1;
   const hasActiveFilters = Boolean(activeFilter !== "all" || searchQuery);
   const showPendingDepositsBlock =
@@ -622,52 +224,52 @@ async function OrdersContent({ searchParams }: OrdersPageProps) {
     badgeCount?: number;
   }> = [
     { key: "all", label: "Tất cả" },
-    {
-      key: "awaiting_payment",
-      label: "Đang chờ thanh toán",
-      badgeCount: pendingDeposits.length,
-    },
     { key: "processing", label: "Đang xử lý" },
-    { key: "completed", label: "Đã giao key" },
+    { key: "completed", label: "Hoàn thành" },
     { key: "refunded", label: "Đã hoàn tiền" },
+    ...(pendingDeposits.length > 0 || activeFilter === "awaiting_payment"
+      ? [
+          {
+            key: "awaiting_payment" as const,
+            label: "Chờ nạp ví",
+            badgeCount: pendingDeposits.length,
+          },
+        ]
+      : []),
   ];
 
   return (
-    <div className="space-y-6">
-      <div className="flex flex-wrap items-end justify-between gap-4">
+    <div className="space-y-5">
+      <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
           <h1 className="text-2xl font-bold text-[var(--text-primary)]">
-            Đơn hàng &amp; Key đã mua
+            Đơn hàng
           </h1>
           <p className="mt-1 text-sm text-slate-500">
-            Theo dõi trạng thái, sao chép Key / mã 2FA 6 số trực tiếp, tải tài nguyên, đặt lại HWID hoặc mở Bảo hành 1-chạm.
+            Bấm vào đơn hàng để xem chi tiết, mã bàn giao và yêu cầu hỗ trợ.
           </p>
         </div>
-        <div className="flex flex-wrap items-center gap-3">
-          <BulkOrderKeysDownloadButton entries={allVaultEntries} />
-          <div className="hidden rounded-xl border border-slate-200 bg-[var(--bg-secondary)] px-4 py-2.5 text-right sm:block">
-            <p className="text-[11px] uppercase tracking-wider text-slate-500">
-              Số dư hiện tại
-            </p>
-            <p className="font-mono text-base font-bold text-[var(--accent-text,var(--accent-primary))] tabular-nums">
-              {ctx.profile.balance.toLocaleString("vi-VN")} ₫
-            </p>
-          </div>
-        </div>
+        <Link
+          href="/store"
+          className="inline-flex min-h-10 items-center gap-1.5 rounded-xl border border-slate-200 bg-[var(--bg-secondary)] px-3.5 py-2 text-xs font-semibold text-slate-800 transition hover:border-[var(--accent-primary)]/40"
+        >
+          <ShoppingBag className="h-3.5 w-3.5 text-[var(--accent-primary)]" aria-hidden="true" />
+          <span>Mua thêm</span>
+        </Link>
       </div>
 
-      <section className="space-y-4 rounded-2xl border border-slate-200 bg-[var(--bg-secondary)] p-4 sm:p-5">
+      <section className="space-y-3 rounded-2xl border border-slate-200 bg-[var(--bg-secondary)] p-4">
         <form
           method="GET"
           action="/orders"
-          className="flex flex-col gap-3 sm:flex-row sm:items-center"
+          className="flex flex-col gap-2.5 sm:flex-row sm:items-center"
         >
           {activeFilter !== "all" && (
             <input type="hidden" name="status" value={activeFilter} />
           )}
           <div className="relative flex-1">
             <label htmlFor="orders-search-input" className="sr-only">
-              Tìm kiếm theo tên sản phẩm, mã đơn hàng hoặc mã lô
+              Tìm kiếm theo tên sản phẩm hoặc mã đơn hàng
             </label>
             <Search
               className="pointer-events-none absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 text-slate-500"
@@ -679,7 +281,7 @@ async function OrdersContent({ searchParams }: OrdersPageProps) {
               name="q"
               defaultValue={searchQuery}
               maxLength={64}
-              placeholder="Tìm tên sản phẩm, mã đơn (HLOI-...) hoặc mã lô giỏ hàng..."
+              placeholder="Tìm tên sản phẩm hoặc mã đơn (HLOI-...)..."
               className="min-h-10 w-full rounded-xl border border-slate-200 bg-[var(--bg-primary)] pr-3 pl-9 text-xs text-[var(--text-primary)] placeholder:text-slate-500"
             />
           </div>
@@ -693,7 +295,7 @@ async function OrdersContent({ searchParams }: OrdersPageProps) {
             {hasActiveFilters && (
               <Link
                 href="/orders"
-                className="inline-flex min-h-10 items-center justify-center rounded-xl border border-slate-200 bg-[var(--bg-primary)] px-3.5 py-2 text-xs font-medium text-slate-600 transition hover:border-slate-200 hover:text-slate-900"
+                className="inline-flex min-h-10 items-center justify-center rounded-xl border border-slate-200 bg-[var(--bg-primary)] px-3.5 py-2 text-xs font-medium text-slate-600 transition hover:text-slate-900"
               >
                 Đặt lại
               </Link>
@@ -717,8 +319,8 @@ async function OrdersContent({ searchParams }: OrdersPageProps) {
                 href={buildOrdersHref(chip.key, searchQuery, 1)}
                 className={`inline-flex min-h-9 items-center gap-1.5 rounded-xl border px-3 py-1.5 text-xs font-medium transition ${
                   isActive
-                    ? "border-[var(--accent-primary)] bg-[var(--accent-primary)]/20 text-[var(--accent-primary)] font-semibold"
-                    : "border-slate-200 bg-[var(--bg-primary)] text-slate-600 hover:border-slate-200"
+                    ? "border-[var(--accent-primary)] bg-[var(--accent-primary)]/15 font-semibold text-[var(--accent-primary)]"
+                    : "border-slate-200 bg-[var(--bg-primary)] text-slate-600 hover:border-slate-300"
                 }`}
               >
                 <span>{chip.label}</span>
@@ -736,73 +338,69 @@ async function OrdersContent({ searchParams }: OrdersPageProps) {
       {showPendingDepositsBlock && (
         <section
           aria-labelledby="awaiting-payment-heading"
-          className="space-y-3 rounded-2xl border border-amber-200 bg-amber-500/[0.06] p-4 sm:p-5"
+          className="space-y-2.5 rounded-2xl border border-amber-200 bg-amber-500/[0.06] p-4"
         >
-          <div className="flex flex-wrap items-center justify-between gap-3">
+          <div className="flex flex-wrap items-center justify-between gap-2">
             <div className="flex items-center gap-2">
               <Clock className="h-4 w-4 text-amber-800" aria-hidden="true" />
               <h2
                 id="awaiting-payment-heading"
                 className="text-sm font-bold text-amber-800"
               >
-                Đang chờ thanh toán VietQR ({pendingDeposits.length})
+                Yêu cầu nạp ví đang chờ ({pendingDeposits.length})
               </h2>
             </div>
             <Link
               href="/deposit"
-              className="inline-flex min-h-10 items-center gap-1.5 rounded-xl bg-amber-500/20 px-3.5 py-1.5 text-xs font-semibold text-amber-800 transition hover:bg-amber-500/30"
+              className="inline-flex min-h-9 items-center gap-1.5 rounded-xl bg-amber-500/20 px-3 py-1.5 text-xs font-semibold text-amber-800 transition hover:bg-amber-500/30"
             >
               <QrCode className="h-3.5 w-3.5" aria-hidden="true" />
-              <span>Mở trang Ví &amp; Quét QR</span>
+              <span>Mở trang Ví</span>
             </Link>
           </div>
 
           {pendingDeposits.length === 0 ? (
-            <div className="rounded-xl border border-slate-200 bg-[var(--bg-primary)] p-4 text-xs text-slate-600">
-              Hiện không có giao dịch nạp ví nào đang chờ chuyển khoản. Vào mục{" "}
-              <Link
-                href="/deposit"
-                className="font-semibold text-[var(--accent-text,var(--accent-primary))] hover:underline"
-              >
-                Nạp tiền VietQR
-              </Link>{" "}
-              để tạo mã thanh toán mới.
-            </div>
+            <p className="text-xs text-slate-600">
+              Không có yêu cầu nạp ví nào đang chờ xử lý.
+            </p>
           ) : (
-            <ul className="grid gap-2.5 sm:grid-cols-2">
-              {pendingDeposits.map((dep) => (
-                <li
-                  key={dep.id}
-                  className="flex items-center justify-between gap-3 rounded-xl border border-slate-200 bg-[var(--bg-primary)] p-3.5 text-xs"
-                >
-                  <div className="min-w-0 space-y-1">
-                    <div className="flex flex-wrap items-center gap-2">
-                      <span className="rounded-full border border-amber-200 bg-amber-500/15 px-2 py-0.5 text-[10px] font-semibold text-amber-800">
-                        Đang chờ thanh toán
-                      </span>
-                      {dep.transfer_note && (
-                        <span className="font-mono font-semibold text-amber-800">
-                          {dep.transfer_note}
+            <ul className="grid gap-2 sm:grid-cols-2">
+              {pendingDeposits.map((dep) => {
+                const isCard = dep.provider === "scratch_card";
+                return (
+                  <li
+                    key={dep.id}
+                    className="flex items-center justify-between gap-3 rounded-xl border border-slate-200 bg-[var(--bg-primary)] px-3.5 py-2.5 text-xs"
+                  >
+                    <div className="min-w-0 flex-1">
+                      <p className="flex max-w-full items-center gap-1.5 font-mono font-semibold text-amber-800">
+                        {isCard ? (
+                          <CreditCard className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                        ) : (
+                          <QrCode className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                        )}
+                        <span className="truncate">
+                          {dep.transfer_note || dep.app_trans_id}
                         </span>
-                      )}
+                      </p>
+                      <p className="text-[11px] text-slate-500">
+                        {isCard ? "Thẻ cào · Chờ Admin duyệt" : "VietQR · Chờ chuyển khoản"}
+                      </p>
                     </div>
-                    <p className="font-mono text-[11px] text-slate-500">
-                      Mã yêu cầu: {dep.app_trans_id}
-                    </p>
-                  </div>
-                  <div className="shrink-0 text-right">
-                    <p className="font-mono text-sm font-bold text-amber-800 tabular-nums">
-                      +{dep.amount.toLocaleString("vi-VN")} ₫
-                    </p>
-                    <Link
-                      href="/deposit"
-                      className="mt-1 inline-block text-[11px] font-semibold text-[var(--accent-text,var(--accent-primary))] hover:underline"
-                    >
-                      Thanh toán ngay →
-                    </Link>
-                  </div>
-                </li>
-              ))}
+                    <div className="shrink-0 text-right">
+                      <p className="font-mono font-bold text-amber-800 tabular-nums">
+                        +{dep.amount.toLocaleString("vi-VN")} ₫
+                      </p>
+                      <Link
+                        href={isCard ? "/deposit?tab=card" : "/deposit"}
+                        className="text-[11px] font-semibold text-[var(--accent-text,var(--accent-primary))] hover:underline"
+                      >
+                        Xem →
+                      </Link>
+                    </div>
+                  </li>
+                );
+              })}
             </ul>
           )}
         </section>
@@ -820,7 +418,7 @@ async function OrdersContent({ searchParams }: OrdersPageProps) {
             description={
               hasActiveFilters
                 ? "Thử xóa bộ lọc hoặc nhập tên sản phẩm / mã đơn hàng để tra cứu."
-                : "Khi bạn mua sản phẩm tại cửa hàng, đơn hàng và nội dung bàn giao sẽ hiển thị tập trung ngay tại đây."
+                : "Khi bạn mua sản phẩm bằng số dư Ví, đơn hàng sẽ hiển thị gọn gàng tại đây."
             }
             actionLabel={
               hasActiveFilters ? "Xem tất cả đơn hàng" : "Khám phá cửa hàng"
@@ -828,27 +426,22 @@ async function OrdersContent({ searchParams }: OrdersPageProps) {
             actionHref={hasActiveFilters ? "/orders" : "/store"}
           />
         ) : (
-          <section className="rounded-2xl border border-slate-200 bg-[var(--bg-secondary)] p-4 sm:p-6">
+          <section className="rounded-2xl border border-slate-200 bg-[var(--bg-secondary)] p-4 sm:p-5">
             {/* Mobile cards */}
-            <div className="space-y-3 md:hidden">
+            <div className="space-y-2.5 md:hidden">
               {orders.map((order) => {
                 const snapshot = parseProductSnapshot(order.product_snapshot);
                 const detailHref = `/orders/${encodeURIComponent(order.order_code)}`;
-                const reportHref = `/tickets?orderId=${encodeURIComponent(order.id)}&orderCode=${encodeURIComponent(order.order_code)}&intent=report_issue`;
-                const supportHref = `/tickets?orderId=${encodeURIComponent(order.id)}&orderCode=${encodeURIComponent(order.order_code)}&intent=support`;
-                const vaultEntry = vaultByOrderId.get(order.id);
                 return (
-                  <article
+                  <Link
                     key={order.id}
-                    className="space-y-2.5 rounded-xl border border-slate-200 bg-[var(--bg-primary)] p-4 text-xs"
+                    href={detailHref}
+                    className="block space-y-2 rounded-xl border border-slate-200 bg-[var(--bg-primary)] p-3.5 text-xs transition hover:border-[var(--accent-primary)]/45"
                   >
-                    <div className="flex flex-wrap items-center justify-between gap-2">
-                      <Link
-                        href={detailHref}
-                        className="font-mono font-semibold text-[var(--accent-text,var(--accent-primary))] hover:underline"
-                      >
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="font-mono font-semibold text-[var(--accent-text,var(--accent-primary))]">
                         {order.order_code}
-                      </Link>
+                      </span>
                       <span
                         className={`rounded-full border px-2 py-0.5 text-[11px] font-medium ${getOrderStatusBadgeClass(order.status)}`}
                       >
@@ -856,81 +449,33 @@ async function OrdersContent({ searchParams }: OrdersPageProps) {
                       </span>
                     </div>
 
-                    <div className="space-y-1">
-                      <p className="text-sm font-medium text-[var(--text-primary)]">
-                        {snapshot.name}
-                      </p>
-                      {order.batch_code && (
-                        <p className="font-mono text-[11px] text-slate-500">
-                          Lô giỏ hàng: {order.batch_code}
-                        </p>
+                    <p className="text-sm font-semibold text-[var(--text-primary)]">
+                      {snapshot.name}
+                    </p>
+
+                    {order.sla_deadline_at &&
+                      (order.status === "pending_approval" ||
+                        order.status === "in_progress") && (
+                        <SlaCountdownBadge
+                          slaDeadlineAt={order.sla_deadline_at}
+                          status={order.status}
+                          serverNowMs={serverNowMs}
+                        />
                       )}
-                      {order.sla_deadline_at &&
-                        (order.status === "pending_approval" ||
-                          order.status === "in_progress") && (
-                          <SlaCountdownBadge
-                            slaDeadlineAt={order.sla_deadline_at}
-                            status={order.status}
-                            overdueHref={detailHref}
-                            serverNowMs={serverNowMs}
-                          />
-                        )}
-                    </div>
 
-                    <div className="flex items-center justify-between text-slate-500">
+                    <div className="flex items-center justify-between border-t border-slate-100 pt-2 text-slate-500">
                       <span className="tabular-nums">
-                        SL: {order.quantity} ×{" "}
-                        {order.unit_price.toLocaleString("vi-VN")} ₫
+                        SL {order.quantity} ·{" "}
+                        <time dateTime={order.created_at}>
+                          {VN_SHORT_DTF.format(new Date(order.created_at))}
+                        </time>
                       </span>
-                      <span className="font-mono text-sm font-bold text-[var(--text-primary)] tabular-nums">
+                      <span className="inline-flex items-center gap-1 font-mono text-sm font-bold text-[var(--text-primary)] tabular-nums">
                         {order.total_amount.toLocaleString("vi-VN")} ₫
+                        <ChevronRight className="h-3.5 w-3.5 text-slate-400" aria-hidden="true" />
                       </span>
                     </div>
-
-                    {vaultEntry && <OrderInlineDeliveryPanel entry={vaultEntry} />}
-
-                    <div className="flex flex-wrap items-center justify-between gap-2 border-t border-slate-200 pt-2.5 text-[11px] text-slate-500">
-                      <time dateTime={order.created_at}>
-                        {VN_SHORT_DTF.format(new Date(order.created_at))}
-                      </time>
-                      <div className="flex flex-wrap items-center gap-2">
-                        {snapshot.slug && (
-                          <Link
-                            href={`/store/${encodeURIComponent(snapshot.slug)}`}
-                            className="inline-flex min-h-9 items-center gap-1 rounded-lg border border-slate-200 px-2.5 py-1.5 text-slate-800 hover:border-slate-200 hover:text-slate-900"
-                          >
-                            <ShoppingBag className="h-3 w-3" aria-hidden="true" />
-                            <span>Mua lại</span>
-                          </Link>
-                        )}
-                        <Link
-                          href={reportHref}
-                          className="inline-flex min-h-9 items-center gap-1 rounded-lg border border-slate-200 px-2.5 py-1.5 text-amber-800 hover:border-amber-200"
-                        >
-                          <AlertTriangle className="h-3 w-3" aria-hidden="true" />
-                          <span>Báo lỗi</span>
-                        </Link>
-                        <Link
-                          href={supportHref}
-                          className="inline-flex min-h-9 items-center gap-1 rounded-lg border border-slate-200 px-2.5 py-1.5 text-sky-700 hover:border-sky-200"
-                        >
-                          <LifeBuoy className="h-3 w-3" aria-hidden="true" />
-                          <span>Chat hỗ trợ</span>
-                        </Link>
-                        <Link
-                          href={detailHref}
-                          className="inline-flex min-h-9 items-center gap-1 rounded-lg border border-[var(--accent-primary)]/40 bg-[var(--accent-primary)]/15 px-3 py-1.5 font-semibold text-slate-900"
-                        >
-                          <Eye className="h-3.5 w-3.5" aria-hidden="true" />
-                          <span>
-                            {order.status === "completed"
-                              ? "Xem key"
-                              : "Hóa đơn"}
-                          </span>
-                        </Link>
-                      </div>
-                    </div>
-                  </article>
+                  </Link>
                 );
               })}
             </div>
@@ -947,7 +492,7 @@ async function OrdersContent({ searchParams }: OrdersPageProps) {
                       Sản phẩm
                     </th>
                     <th scope="col" className="py-2.5 pr-4 font-medium">
-                      Số lượng
+                      SL
                     </th>
                     <th scope="col" className="py-2.5 pr-4 font-medium">
                       Tổng tiền
@@ -956,10 +501,10 @@ async function OrdersContent({ searchParams }: OrdersPageProps) {
                       Trạng thái
                     </th>
                     <th scope="col" className="py-2.5 pr-4 font-medium">
-                      Thời gian
+                      Ngày mua
                     </th>
                     <th scope="col" className="py-2.5 text-right font-medium">
-                      Thao tác
+                      Chi tiết
                     </th>
                   </tr>
                 </thead>
@@ -967,121 +512,67 @@ async function OrdersContent({ searchParams }: OrdersPageProps) {
                   {orders.map((order) => {
                     const snapshot = parseProductSnapshot(order.product_snapshot);
                     const detailHref = `/orders/${encodeURIComponent(order.order_code)}`;
-                    const reportHref = `/tickets?orderId=${encodeURIComponent(order.id)}&orderCode=${encodeURIComponent(order.order_code)}&intent=report_issue`;
-                    const supportHref = `/tickets?orderId=${encodeURIComponent(order.id)}&orderCode=${encodeURIComponent(order.order_code)}&intent=support`;
-                    const vaultEntry = vaultByOrderId.get(order.id);
-                    const hasInlineDelivery = Boolean(
-                      vaultEntry &&
-                        ((order.status === "completed" &&
-                          (vaultEntry.keys.length > 0 ||
-                            vaultEntry.downloadUrl ||
-                            vaultEntry.adminDeliveryNote)) ||
-                          vaultEntry.serviceInputs.length > 0)
-                    );
                     return (
-                      <Fragment key={order.id}>
-                        <tr className="text-slate-800">
-                          <td className="py-3 pr-4 font-mono text-xs font-semibold">
-                            <Link
-                              href={detailHref}
-                              className="text-[var(--accent-text,var(--accent-primary))] hover:underline"
+                      <tr
+                        key={order.id}
+                        className="text-slate-800 transition-colors hover:bg-slate-50/60"
+                      >
+                        <td className="py-3 pr-4 font-mono text-xs font-semibold">
+                          <Link
+                            href={detailHref}
+                            className="text-[var(--accent-text,var(--accent-primary))] hover:underline"
+                          >
+                            {order.order_code}
+                          </Link>
+                        </td>
+                        <td className="max-w-xs py-3 pr-4">
+                          <Link
+                            href={detailHref}
+                            className="block truncate font-medium text-[var(--text-primary)] hover:text-[var(--accent-primary)]"
+                          >
+                            {snapshot.name}
+                          </Link>
+                        </td>
+                        <td className="py-3 pr-4 font-mono text-xs tabular-nums">
+                          {order.quantity}
+                        </td>
+                        <td className="py-3 pr-4 font-mono text-xs font-bold text-[var(--text-primary)] tabular-nums">
+                          {order.total_amount.toLocaleString("vi-VN")} ₫
+                        </td>
+                        <td className="py-3 pr-4">
+                          <div className="flex flex-col items-start gap-1">
+                            <span
+                              className={`inline-flex rounded-full border px-2.5 py-0.5 text-xs font-medium ${getOrderStatusBadgeClass(order.status)}`}
                             >
-                              {order.order_code}
-                            </Link>
-                            {order.batch_code && (
-                              <span className="block text-[10px] font-normal text-slate-500">
-                                Lô: {order.batch_code}
-                              </span>
-                            )}
-                          </td>
-                          <td className="max-w-xs py-3 pr-4">
-                            <div className="flex items-center gap-2">
-                              <ShoppingBag
-                                className="h-3.5 w-3.5 shrink-0 text-slate-500"
-                                aria-hidden="true"
-                              />
-                              <span className="truncate font-medium text-[var(--text-primary)]">
-                                {snapshot.name}
-                              </span>
-                            </div>
-                          </td>
-                          <td className="py-3 pr-4 font-mono text-xs tabular-nums">
-                            {order.quantity}
-                          </td>
-                          <td className="py-3 pr-4 font-mono text-xs font-bold text-[var(--text-primary)] tabular-nums">
-                            {order.total_amount.toLocaleString("vi-VN")} ₫
-                          </td>
-                          <td className="py-3 pr-4">
-                            <div className="flex flex-col items-start gap-1">
-                              <span
-                                className={`inline-flex rounded-full border px-2.5 py-0.5 text-xs font-medium ${getOrderStatusBadgeClass(order.status)}`}
-                              >
-                                {ORDER_STATUS_LABELS[order.status]}
-                              </span>
-                              {order.sla_deadline_at &&
-                                (order.status === "pending_approval" ||
-                                  order.status === "in_progress") && (
-                                  <SlaCountdownBadge
-                                    slaDeadlineAt={order.sla_deadline_at}
-                                    status={order.status}
-                                    overdueHref={detailHref}
-                                    serverNowMs={serverNowMs}
-                                  />
-                                )}
-                            </div>
-                          </td>
-                          <td className="py-3 pr-4 text-xs text-slate-500">
-                            <time dateTime={order.created_at}>
-                              {VN_SHORT_DTF.format(new Date(order.created_at))}
-                            </time>
-                          </td>
-                          <td className="py-3 text-right">
-                            <div className="inline-flex flex-wrap items-center justify-end gap-1.5">
-                              {snapshot.slug && (
-                                <Link
-                                  href={`/store/${encodeURIComponent(snapshot.slug)}`}
-                                  className="inline-flex min-h-9 items-center gap-1 rounded-xl border border-slate-200 bg-[var(--bg-primary)] px-2.5 py-1.5 text-xs font-medium text-slate-800 transition hover:border-slate-200 hover:text-slate-900"
-                                >
-                                  <ShoppingBag className="h-3 w-3" aria-hidden="true" />
-                                  <span>Mua lại</span>
-                                </Link>
+                              {ORDER_STATUS_LABELS[order.status]}
+                            </span>
+                            {order.sla_deadline_at &&
+                              (order.status === "pending_approval" ||
+                                order.status === "in_progress") && (
+                                <SlaCountdownBadge
+                                  slaDeadlineAt={order.sla_deadline_at}
+                                  status={order.status}
+                                  overdueHref={detailHref}
+                                  serverNowMs={serverNowMs}
+                                />
                               )}
-                              <Link
-                                href={reportHref}
-                                className="inline-flex min-h-9 items-center gap-1 rounded-xl border border-slate-200 bg-[var(--bg-primary)] px-2.5 py-1.5 text-xs font-medium text-amber-800 transition hover:border-amber-400/45"
-                              >
-                                <AlertTriangle className="h-3 w-3" aria-hidden="true" />
-                                <span>Báo lỗi</span>
-                              </Link>
-                              <Link
-                                href={supportHref}
-                                className="inline-flex min-h-9 items-center gap-1 rounded-xl border border-slate-200 bg-[var(--bg-primary)] px-2.5 py-1.5 text-xs font-medium text-sky-700 transition hover:border-cyan-400/45"
-                              >
-                                <LifeBuoy className="h-3 w-3" aria-hidden="true" />
-                                <span>Chat hỗ trợ</span>
-                              </Link>
-                              <Link
-                                href={detailHref}
-                                className="inline-flex min-h-9 items-center gap-1.5 rounded-xl border border-[var(--accent-primary)]/40 bg-[var(--accent-primary)]/15 px-3 py-1.5 text-xs font-semibold text-slate-900 transition hover:bg-[var(--accent-primary)]/25"
-                              >
-                                <Eye className="h-3.5 w-3.5" aria-hidden="true" />
-                                <span>
-                                  {order.status === "completed"
-                                    ? "Xem key & Hóa đơn"
-                                    : "Xem hóa đơn"}
-                                </span>
-                              </Link>
-                            </div>
-                          </td>
-                        </tr>
-                        {hasInlineDelivery && vaultEntry && (
-                          <tr className="border-t-0">
-                            <td colSpan={7} className="pb-4 pt-1">
-                              <OrderInlineDeliveryPanel entry={vaultEntry} />
-                            </td>
-                          </tr>
-                        )}
-                      </Fragment>
+                          </div>
+                        </td>
+                        <td className="py-3 pr-4 text-xs text-slate-500">
+                          <time dateTime={order.created_at}>
+                            {VN_SHORT_DTF.format(new Date(order.created_at))}
+                          </time>
+                        </td>
+                        <td className="py-3 text-right">
+                          <Link
+                            href={detailHref}
+                            className="inline-flex min-h-9 items-center gap-1 rounded-xl border border-[var(--accent-primary)]/35 bg-[var(--accent-primary)]/10 px-3 py-1.5 text-xs font-semibold text-[var(--accent-primary)] transition hover:bg-[var(--accent-primary)]/20"
+                          >
+                            <span>Chi tiết</span>
+                            <ChevronRight className="h-3.5 w-3.5" aria-hidden="true" />
+                          </Link>
+                        </td>
+                      </tr>
                     );
                   })}
                 </tbody>

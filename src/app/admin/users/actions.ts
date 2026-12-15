@@ -86,10 +86,21 @@ export async function adminSetUserBanAction(
       return { ok: false, message: "Chưa cấu hình kết nối Supabase." };
     }
 
+    const rawReason = parsed.data.reason.trim();
+    const rawCodepoints = Array.from(rawReason).length;
+    const effectiveReason =
+      rawCodepoints >= 5
+        ? rawReason
+        : rawCodepoints > 0
+          ? `${rawReason} (Admin)`
+          : parsed.data.isBanned
+            ? "Quản trị viên khóa tài khoản"
+            : "Quản trị viên mở khóa tài khoản";
+
     const { error } = await supabase.rpc("admin_set_user_ban", {
       p_target_user_id: parsed.data.targetUserId,
       p_is_banned: parsed.data.isBanned,
-      p_reason: parsed.data.reason,
+      p_reason: effectiveReason,
     });
 
     if (error) {
@@ -434,16 +445,8 @@ export async function adminDeleteUserAction(
     }
 
     const originalHandle = formatAccountHandle(targetProfile);
-    const normalizedConfirm = parsed.data.confirmHandle
-      .replace(/^@+/, "")
-      .trim()
-      .toLowerCase();
-    if (normalizedConfirm !== originalHandle.toLowerCase()) {
-      return {
-        ok: false,
-        message: `Tên tài khoản xác nhận không khớp (@${originalHandle}).`,
-      };
-    }
+    const effectiveDeleteReason =
+      parsed.data.reason.trim() || "Quản trị viên xóa tài khoản";
 
     const [activeOrdersRes, pendingWithdrawalsRes, ledgerTxRes, sellerProductsRes] =
       await Promise.all([
@@ -536,7 +539,7 @@ export async function adminDeleteUserAction(
           paused_seller_products: ownedSellerProducts.length,
         },
         newData: { deleted: true, mode: "hard_delete" },
-        reason: parsed.data.reason,
+        reason: effectiveDeleteReason,
       });
 
       try {
@@ -566,7 +569,7 @@ export async function adminDeleteUserAction(
         Math.max(0, Number(targetProfile.bonus_balance ?? 0))
       );
       let cashRemaining = Math.max(0, totalBal - bonusRemaining);
-      const debitReason = `Thu hồi số dư khi xóa tài khoản: ${parsed.data.reason}`.slice(
+      const debitReason = `Thu hồi số dư khi xóa tài khoản: ${effectiveDeleteReason}`.slice(
         0,
         400
       );
@@ -649,7 +652,7 @@ export async function adminDeleteUserAction(
             previous_username: targetProfile.username,
           },
           is_banned: true,
-          banned_reason: `[ĐÃ XÓA TÀI KHOẢN] ${parsed.data.reason}`,
+          banned_reason: `[ĐÃ XÓA TÀI KHOẢN] ${effectiveDeleteReason}`,
         })
         .eq("id", parsed.data.targetUserId);
 
@@ -677,7 +680,7 @@ export async function adminDeleteUserAction(
           mode: "ledger_tombstone",
           tombstone_username: tombstoneUsername,
         },
-        reason: parsed.data.reason,
+        reason: effectiveDeleteReason,
       });
     }
 

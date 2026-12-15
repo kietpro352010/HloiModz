@@ -249,7 +249,7 @@ export function WalletLedgerSection({
                     </div>
                     <span
                       className={`font-mono text-sm font-bold tabular-nums ${
-                        isPositive ? "text-emerald-400" : "text-red-400"
+                        isPositive ? "text-emerald-700" : "text-rose-700"
                       }`}
                     >
                       {isPositive ? "+" : ""}
@@ -314,7 +314,7 @@ export function WalletLedgerSection({
                       </td>
                       <td
                         className={`py-3 pr-4 font-mono font-bold tabular-nums ${
-                          isPositive ? "text-emerald-400" : "text-red-400"
+                          isPositive ? "text-emerald-700" : "text-rose-700"
                         }`}
                       >
                         {isPositive ? "+" : ""}

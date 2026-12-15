@@ -5,7 +5,7 @@ import { checkRateLimit } from "@/lib/utils/rate-limit";
 import { depositStatusQuerySchema } from "@/lib/validation/payment";
 
 const DEPOSIT_STATUS_SELECT_COLUMNS =
-  "id, user_id, amount, provider, app_trans_id, zp_trans_id, status, transfer_note, user_note, error_note, paid_at, expires_at, user_confirmed_at, fulfilled_order_id, fulfilled_batch_code, created_at, updated_at";
+  "id, user_id, amount, requested_amount, provider, app_trans_id, zp_trans_id, status, transfer_note, user_note, error_note, paid_at, expires_at, user_confirmed_at, fulfilled_order_id, fulfilled_batch_code, created_at, updated_at";
 
 const NO_STORE_HEADERS = {
   "Cache-Control": "private, no-store, max-age=0",
@@ -94,6 +94,16 @@ export async function GET(request: NextRequest) {
         .maybeSingle();
       if (expiredRow) {
         currentDeposit = expiredRow;
+        if (expiredRow.provider === "scratch_card") {
+          try {
+            await admin
+              .from("scratch_card_secrets")
+              .delete()
+              .eq("deposit_id", expiredRow.id);
+          } catch {
+            // Best-effort cleanup; next submission also purges expired secrets atomically
+          }
+        }
       }
     }
 

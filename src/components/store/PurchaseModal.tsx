@@ -292,7 +292,7 @@ export function VolumeTierQuickSelect({
                     Từ x{tier.min_qty} gói
                   </span>
                   {exceedsStock && maxPurchasableQty !== null && (
-                    <span className="block text-[10px] text-amber-800/90 tabular-nums">
+                    <span className="block text-[10px] text-amber-800 opacity-90 tabular-nums">
                       (Còn {maxPurchasableQty} sản phẩm)
                     </span>
                   )}
@@ -327,7 +327,7 @@ export function VolumeTierQuickSelect({
                   )}
                 </span>
                 {totalTierSaved > 0 && (
-                  <span className="mt-0.5 block font-mono text-[10px] text-emerald-700/90 tabular-nums">
+                  <span className="mt-0.5 block font-mono text-[10px] text-emerald-700 opacity-90 tabular-nums">
                     Tiết kiệm {totalTierSaved.toLocaleString("vi-VN")} ₫
                   </span>
                 )}

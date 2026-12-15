@@ -1,6 +1,5 @@
 "use client";
 
-import { useShouldReduceMotion } from "@animate-ui/react/utils/motion";
 import {
   Heart,
   HelpCircle,
@@ -19,15 +18,10 @@ import {
   Wallet,
   X,
 } from "lucide-react";
-import { motion } from "motion/react";
 import Image from "next/image";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useRef, useState, type ReactNode } from "react";
-import {
-  GlidingPillIndicator,
-  MOTION_SPRINGS,
-} from "@/components/motion/MotionPrimitives";
 import { AccountDropdownMenu } from "@/components/shared/AccountDropdownMenu";
 import { usePaletteAuth } from "@/components/shared/CommandPalette";
 import { ThemeToggleButton } from "@/components/shared/ThemeToggleButton";
@@ -63,7 +57,7 @@ const PRIMARY_NAV_LINKS = [
 const ACCOUNT_MOBILE_LINKS = [
   { href: "/account", label: "Tài khoản", icon: User },
   { href: "/deposit", label: "Ví & Nạp tiền", icon: Wallet },
-  { href: "/orders", label: "Đơn hàng & Sản phẩm đã mua", icon: PackageCheck },
+  { href: "/orders", label: "Đơn hàng", icon: PackageCheck },
   { href: "/tickets", label: "Chat hỗ trợ", icon: LifeBuoy },
 ] as const;
 
@@ -110,7 +104,6 @@ export function StoreHeader({
   const headerRef = useRef<HTMLElement | null>(null);
   const mobileMenuButtonRef = useRef<HTMLButtonElement | null>(null);
   const [scrolled, setScrolled] = useState(false);
-  const reduceMotion = useShouldReduceMotion();
   const syncedAuth = usePaletteAuth();
 
   useEffect(() => {
@@ -187,10 +180,10 @@ export function StoreHeader({
     <header
       ref={headerRef}
       data-scrolled={scrolled ? "true" : undefined}
-      className={`sticky top-0 z-50 border-b-[1.5px] transition-[background-color,border-color,box-shadow,backdrop-filter] duration-200 dark:border-b print:hidden ${
+      className={`sticky top-0 z-50 border-b-[1.5px] transition-[background-color,border-color,box-shadow] duration-200 dark:border-b print:hidden ${
         scrolled
-          ? "border-slate-900/80 bg-white/95 shadow-[0_8px_24px_-12px_rgba(15,23,42,0.18)] backdrop-blur-xl dark:border-[#272D3D] dark:bg-[#111622]/95 dark:shadow-[0_10px_28px_-12px_rgba(0,0,0,0.65)]"
-          : "border-slate-900/75 bg-white/95 backdrop-blur-md dark:border-[#272D3D] dark:bg-[#111622]/95"
+          ? "border-slate-900/80 bg-white/95 shadow-[0_8px_24px_-12px_rgba(15,23,42,0.18)] dark:border-[#272D3D] dark:bg-[#111622]/95 dark:shadow-[0_10px_28px_-12px_rgba(0,0,0,0.65)]"
+          : "border-slate-900/75 bg-white dark:border-[#272D3D] dark:bg-[#111622]"
       }`}
     >
       <a
@@ -238,16 +231,10 @@ export function StoreHeader({
                     item.desktopTier === "lg" ? "inline-flex" : "hidden xl:inline-flex"
                   } relative shrink-0 whitespace-nowrap items-center gap-1.5 rounded-full px-2.5 py-1.5 text-xs font-semibold transition-colors xl:px-3.5 ${
                     isActive
-                      ? "text-[var(--accent-primary)]"
+                      ? "border border-[#1447E6]/20 bg-[#1447E6]/[0.08] text-[var(--accent-primary)]"
                       : "text-slate-600 hover:bg-slate-100 hover:text-slate-900"
                   }`}
                 >
-                  {isActive && (
-                    <GlidingPillIndicator
-                      layoutId="store-desktop-nav"
-                      className="absolute inset-0 rounded-full border border-[#1447E6]/20 bg-[#1447E6]/[0.08]"
-                    />
-                  )}
                   <span className="relative z-10">{item.label}</span>
                 </Link>
               );
@@ -304,15 +291,9 @@ export function StoreHeader({
               aria-hidden="true"
             />
             {savedCount > 0 && (
-              <motion.span
-                key={savedCount}
-                initial={reduceMotion ? false : { scale: 0.78 }}
-                animate={{ scale: 1 }}
-                transition={MOTION_SPRINGS.pop}
-                className="absolute -top-1 -right-1 flex h-4 min-w-4 items-center justify-center rounded-full bg-rose-500 px-1 font-mono text-[10px] font-bold text-white shadow-sm ring-2 ring-white tabular-nums"
-              >
+              <span className="absolute -top-1 -right-1 flex h-4 min-w-4 items-center justify-center rounded-full bg-rose-500 px-1 font-mono text-[10px] font-bold text-white shadow-sm ring-2 ring-white tabular-nums">
                 {savedCount > 99 ? "99+" : savedCount}
-              </motion.span>
+              </span>
             )}
           </button>
 
@@ -324,16 +305,12 @@ export function StoreHeader({
           >
             <ShoppingCart className="h-4 w-4 text-[var(--accent-primary)]" aria-hidden="true" />
             {cartCount > 0 && (
-              <motion.span
-                key={cartCount}
+              <span
                 data-testid="header-cart-count"
-                initial={reduceMotion ? false : { scale: 0.78 }}
-                animate={{ scale: 1 }}
-                transition={MOTION_SPRINGS.pop}
                 className="absolute -top-1 -right-1 flex h-4 min-w-4 items-center justify-center rounded-full bg-[var(--accent-solid)] px-1 font-mono text-[10px] font-bold text-white shadow-sm ring-2 ring-white tabular-nums"
               >
                 {cartCount > 99 ? "99+" : cartCount}
-              </motion.span>
+              </span>
             )}
           </Link>
 

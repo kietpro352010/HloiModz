@@ -126,7 +126,7 @@ function resolveTrustedProxyHops(override?: number): number {
   if (
     typeof override === "number" &&
     Number.isInteger(override) &&
-    override >= 1
+    override >= 0
   ) {
     return Math.min(override, 16);
   }
@@ -134,7 +134,7 @@ function resolveTrustedProxyHops(override?: number): number {
   const rawEnv = process.env.TRUSTED_PROXY_HOPS?.trim() ?? "";
   if (/^\d+$/.test(rawEnv)) {
     const parsed = Number.parseInt(rawEnv, 10);
-    if (parsed >= 1 && parsed <= 16) {
+    if (parsed >= 0 && parsed <= 16) {
       return parsed;
     }
   }
@@ -196,6 +196,9 @@ export function extractClientIpFromHeaders(
     }
 
     const trustedHops = resolveTrustedProxyHops(options?.trustedProxyHops);
+    if (trustedHops === 0) {
+      return "unknown";
+    }
     const startIdx = Math.max(0, publicTailEnd - trustedHops);
 
     for (let idx = startIdx; idx < publicTailEnd; idx += 1) {

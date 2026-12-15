@@ -38,13 +38,6 @@ import {
 } from "@/lib/validation/admin";
 import { parseProductSnapshot } from "@/lib/validation/order";
 
-export interface InspectOrderKeysResult {
-  ok: boolean;
-  message?: string;
-  keys: OrderKeyRow[];
-  signedDeliveryNote?: string | null;
-}
-
 async function verifySellerOwnsOrder(
   adminClient: NonNullable<ReturnType<typeof tryCreateAdminClient>>,
   orderId: string,
@@ -93,124 +86,6 @@ async function verifySellerOwnsOrder(
   }
 
   return { ok: true, order, product };
-}
-
-export async function inspectOrderKeysAction(
-  orderId: string
-): Promise<InspectOrderKeysResult> {
-  try {
-    const ctx = await requirePermission("manage_orders");
-    const rl = await checkRateLimit(
-      "status",
-      `admin-order-inspect:${ctx.userId}`
-    );
-    if (!rl.allowed) {
-      return {
-        ok: false,
-        message: "Thao tác xem key quá nhanh. Vui lòng đợi ít giây rồi thử lại.",
-        keys: [],
-      };
-    }
-    const validId = z.string().uuid("Mã đơn hàng không hợp lệ.").safeParse(orderId);
-    if (!validId.success) {
-      return { ok: false, message: "Mã đơn hàng không hợp lệ.", keys: [] };
-    }
-
-    const supabase = await tryCreateClient();
-    if (!supabase) {
-      return { ok: false, message: "Chưa cấu hình kết nối Supabase.", keys: [] };
-    }
-
-    if (isSellerProfile(ctx.profile)) {
-      const adminClient = tryCreateAdminClient();
-      if (!adminClient) {
-        return {
-          ok: false,
-          message: "Chưa cấu hình đầy đủ quyền dịch vụ máy chủ.",
-          keys: [],
-        };
-      }
-      const owned = await verifySellerOwnsOrder(
-        adminClient,
-        validId.data,
-        ctx.userId
-      );
-      if (!owned.ok) {
-        return { ok: false, message: owned.message, keys: [] };
-      }
-
-      const { data: keyRows, error: keysErr } = await adminClient
-        .from("product_keys")
-        .select(
-          "id, key_value, status, sold_at, revoked_at, hwid_bound_at, hwid_reset_count, hwid_last_reset_at"
-        )
-        .eq("order_id", owned.order.id)
-        .order("created_at", { ascending: true })
-        .limit(500);
-
-      if (keysErr) {
-        return { ok: false, message: mapRpcErrorToVietnamese(keysErr), keys: [] };
-      }
-
-      const rawKeyRows: OrderKeyRow[] = (keyRows ?? []).map((row) => ({
-        key_id: row.id,
-        key_value: row.key_value,
-        status: row.status,
-        sold_at: row.sold_at,
-        revoked_at: row.revoked_at,
-        hwid_bound: Boolean(row.hwid_bound_at),
-        hwid_reset_count: row.hwid_reset_count ?? 0,
-        hwid_last_reset_at: row.hwid_last_reset_at ?? null,
-        hwid_next_reset_at: null,
-      }));
-
-      const [signedKeys, signedDeliveryNote] = await Promise.all([
-        signOrderKeysAssets(rawKeyRows),
-        signAdminDeliveryNoteForView(owned.order.admin_delivery_note),
-      ]);
-
-      return {
-        ok: true,
-        keys: signedKeys,
-        signedDeliveryNote,
-      };
-    }
-
-    const [{ data, error }, orderRes] = await Promise.all([
-      supabase.rpc("get_my_order_keys", {
-        p_order_id: validId.data,
-      }),
-      supabase
-        .from("orders")
-        .select("admin_delivery_note")
-        .eq("id", validId.data)
-        .maybeSingle(),
-    ]);
-
-    if (error) {
-      return { ok: false, message: mapRpcErrorToVietnamese(error), keys: [] };
-    }
-
-    const [signedKeys, signedDeliveryNote] = await Promise.all([
-      signOrderKeysAssets(data ?? []),
-      signAdminDeliveryNoteForView(orderRes.data?.admin_delivery_note),
-    ]);
-
-    return {
-      ok: true,
-      keys: signedKeys,
-      signedDeliveryNote,
-    };
-  } catch (err) {
-    if (err instanceof AuthorizationError) {
-      return { ok: false, message: err.message, keys: [] };
-    }
-    return {
-      ok: false,
-      message: "Lỗi hệ thống khi đọc danh sách key của đơn hàng.",
-      keys: [],
-    };
-  }
 }
 
 export async function adminApproveManualOrderAction(
@@ -845,7 +720,7 @@ export async function getAdminOrderDetailAction(
       const [buyerRes, keysRes] = await Promise.all([
         adminClient
           .from("profiles")
-          .select("id, username, email, full_name, role, is_banned")
+          .select("id, username, full_name")
           .eq("id", order.user_id)
           .maybeSingle(),
         adminClient
@@ -888,15 +763,28 @@ export async function getAdminOrderDetailAction(
         product.product_mode === "paid_auto" &&
         prodSpecs.auto_delivery_kind !== "fixed";
 
+      const sellerScopedOrder = {
+        ...order,
+        idempotency_key: "",
+        cash_paid: 0,
+        bonus_paid: 0,
+        coupon_id: null,
+      };
+
       return {
         ok: true,
         detail: {
-          order,
+          order: sellerScopedOrder,
           signedDeliveryNote,
           canReplaceFifoKey,
           buyer: buyerRes.data
             ? {
-                ...buyerRes.data,
+                id: buyerRes.data.id,
+                username: buyerRes.data.username,
+                email: "",
+                full_name: buyerRes.data.full_name,
+                role: "member" as const,
+                is_banned: false,
                 balance: 0,
                 bonus_balance: 0,
               }

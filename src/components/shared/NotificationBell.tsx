@@ -1,12 +1,5 @@
 "use client";
 
-import { AutoHeight } from "@animate-ui/react/primitives/effects/auto-height";
-import {
-  scale,
-  spring,
-  transition as motionTransition,
-  useShouldReduceMotion,
-} from "@animate-ui/react/utils/motion";
 import {
   Bell,
   CheckCheck,
@@ -17,7 +10,6 @@ import {
   Wallet,
   X,
 } from "lucide-react";
-import { AnimatePresence, motion } from "motion/react";
 import Link from "next/link";
 import {
   useCallback,
@@ -31,7 +23,6 @@ import {
   fetchLatestNotificationsAction,
   markNotificationsReadAction,
 } from "@/app/(member)/notifications-actions";
-import { GlidingPillIndicator } from "@/components/motion/MotionPrimitives";
 import type { UserNotification } from "@/lib/supabase/types";
 
 export interface NotificationBellProps {
@@ -143,7 +134,6 @@ export function NotificationBell({
   initialNotifications,
 }: NotificationBellProps) {
   const baseId = useId();
-  const reduceMotion = useShouldReduceMotion();
   const initialSig = buildNotificationsSignature(initialNotifications);
   const [open, setOpen] = useState(false);
   const [category, setCategory] = useState<NotificationCategory>("all");
@@ -324,11 +314,6 @@ export function NotificationBell({
     }
   };
 
-  const popoverHidden = {
-    opacity: 0,
-    scale: reduceMotion ? 1 : scale.popover,
-  };
-
   return (
     <div ref={containerRef} className="relative">
       <button
@@ -349,29 +334,15 @@ export function NotificationBell({
         )}
       </button>
 
-      <AnimatePresence>
-        {open && (
-          <motion.div
-            ref={popoverRef}
-            role="dialog"
-            aria-modal="true"
-            aria-label="Danh sách thông báo"
-            tabIndex={-1}
-            style={{ transformOrigin: "top right" }}
-            initial={popoverHidden}
-            animate={{
-              opacity: 1,
-              scale: 1,
-              transition: reduceMotion ? motionTransition.instant : spring.pop,
-            }}
-            exit={{
-              ...popoverHidden,
-              transition: reduceMotion
-                ? motionTransition.instant
-                : motionTransition.dismiss,
-            }}
-            className="vault-card fixed inset-x-3 top-[4.25rem] z-50 flex max-h-[calc(100dvh-5rem)] flex-col overflow-hidden rounded-2xl border border-[var(--border-specular,rgba(255,255,255,0.16))] bg-[var(--bg-secondary)] shadow-2xl shadow-slate-900/10 outline-none overscroll-contain sm:absolute sm:inset-x-auto sm:top-auto sm:right-0 sm:mt-2 sm:w-96"
-          >
+      {open && (
+        <div
+          ref={popoverRef}
+          role="dialog"
+          aria-modal="true"
+          aria-label="Danh sách thông báo"
+          tabIndex={-1}
+          className="vault-card fixed inset-x-3 top-[4.25rem] z-50 flex max-h-[calc(100dvh-5rem)] flex-col overflow-hidden rounded-2xl border border-[var(--border-specular,rgba(255,255,255,0.16))] bg-[var(--bg-secondary)] shadow-2xl shadow-slate-900/10 outline-none overscroll-contain sm:absolute sm:inset-x-auto sm:top-auto sm:right-0 sm:mt-2 sm:w-96"
+        >
             <div className="flex shrink-0 items-center justify-between border-b border-slate-200 px-4 py-2.5">
               <span className="inline-flex items-center gap-1.5 text-xs font-bold text-slate-900 tabular-nums">
                 <Sparkles
@@ -441,17 +412,11 @@ export function NotificationBell({
                     onKeyDown={(e) => handleTabKeyDown(e, idx)}
                     className={`relative inline-flex min-h-11 items-center justify-center overflow-hidden rounded-lg px-2.5 py-1 text-[11px] font-medium transition sm:min-h-8 ${
                       active
-                        ? "text-white"
+                        ? "border border-[var(--accent-primary)]/50 bg-[var(--accent-solid,var(--accent-primary))] text-white shadow-[inset_0_1px_0_0_rgba(255,255,255,0.14)]"
                         : "text-slate-600 hover:bg-slate-50 hover:text-slate-900"
                     }`}
                   >
-                    {active && (
-                      <GlidingPillIndicator
-                        layoutId={`${baseId}-notif-tab-pill`}
-                        className="pointer-events-none absolute inset-0 rounded-lg border border-[var(--accent-primary)]/50 bg-[var(--accent-solid,var(--accent-primary))] shadow-[inset_0_1px_0_0_rgba(255,255,255,0.14)]"
-                      />
-                    )}
-                    <span className="relative z-10">{tab.label}</span>
+                    <span>{tab.label}</span>
                   </button>
                 );
               })}
@@ -463,110 +428,84 @@ export function NotificationBell({
               aria-labelledby={`${baseId}-tab-${category}`}
               className="min-h-0 flex-1 overflow-y-auto"
             >
-              <AutoHeight
-                deps={[category, filteredItems.length]}
-                transition={
-                  reduceMotion ? motionTransition.instant : spring.height
-                }
-              >
-                {filteredItems.length === 0 ? (
-                  <div className="px-4 py-8 text-center text-xs text-slate-500">
-                    {items.length === 0
-                      ? "Chưa có thông báo nào. Mọi cập nhật đơn hàng, duyệt/từ chối nạp ví và hỗ trợ sẽ hiển thị riêng tại đây."
-                      : "Không có thông báo nào trong mục này."}
-                  </div>
-                ) : (
-                  <ul className="scroll-panel max-h-[min(20rem,calc(100dvh-12.5rem))] divide-y divide-slate-200">
-                    <AnimatePresence initial={false}>
-                      {filteredItems.map((notif) => {
-                        const cat = getNotificationCategory(notif.kind);
-                        const tone = getNotificationTone(
-                          notif.kind,
-                          notif.title
-                        );
-                        const safeHref = sanitizeNotificationHref(notif.href);
-                        return (
-                          <motion.li
-                            key={notif.id}
-                            layout={reduceMotion ? false : "position"}
-                            initial={
-                              reduceMotion ? false : { opacity: 0, y: -4 }
-                            }
-                            animate={{ opacity: 1, y: 0 }}
-                            exit={
-                              reduceMotion
-                                ? { opacity: 0 }
-                                : {
-                                    opacity: 0,
-                                    transition: motionTransition.fade,
-                                  }
-                            }
-                            transition={spring.reflow}
+              {filteredItems.length === 0 ? (
+                <div className="px-4 py-8 text-center text-xs text-slate-500">
+                  {items.length === 0
+                    ? "Chưa có thông báo nào. Mọi cập nhật đơn hàng, duyệt/từ chối nạp ví và hỗ trợ sẽ hiển thị riêng tại đây."
+                    : "Không có thông báo nào trong mục này."}
+                </div>
+              ) : (
+                <ul className="scroll-panel max-h-[min(20rem,calc(100dvh-12.5rem))] divide-y divide-slate-200">
+                  {filteredItems.map((notif) => {
+                    const cat = getNotificationCategory(notif.kind);
+                    const tone = getNotificationTone(
+                      notif.kind,
+                      notif.title
+                    );
+                    const safeHref = sanitizeNotificationHref(notif.href);
+                    return (
+                      <li key={notif.id}>
+                        <Link
+                          href={safeHref}
+                          onClick={() => markSingleRead(notif)}
+                          className={`flex items-start gap-2.5 px-4 py-3 transition-colors hover:bg-slate-50 ${
+                            notif.is_read
+                              ? "opacity-75"
+                              : "bg-[var(--accent-primary)]/10"
+                          }`}
+                        >
+                          <span
+                            className={`mt-0.5 inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-lg border ${tone.iconBg}`}
+                            aria-hidden="true"
                           >
-                            <Link
-                              href={safeHref}
-                              onClick={() => markSingleRead(notif)}
-                              className={`flex items-start gap-2.5 px-4 py-3 transition-colors hover:bg-slate-50 ${
-                                notif.is_read
-                                  ? "opacity-75"
-                                  : "bg-[var(--accent-primary)]/10"
-                              }`}
-                            >
-                              <span
-                                className={`mt-0.5 inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-lg border ${tone.iconBg}`}
-                                aria-hidden="true"
-                              >
-                                {cat === "wallet" ? (
-                                  <Wallet className="h-3.5 w-3.5" />
-                                ) : cat === "support" ? (
-                                  <LifeBuoy className="h-3.5 w-3.5" />
-                                ) : (
-                                  <PackageCheck className="h-3.5 w-3.5" />
-                                )}
+                            {cat === "wallet" ? (
+                              <Wallet className="h-3.5 w-3.5" />
+                            ) : cat === "support" ? (
+                              <LifeBuoy className="h-3.5 w-3.5" />
+                            ) : (
+                              <PackageCheck className="h-3.5 w-3.5" />
+                            )}
+                          </span>
+                          <div className="min-w-0 flex-1">
+                            <div className="flex items-start justify-between gap-2">
+                              <p className="text-xs font-semibold text-slate-900">
+                                {notif.title}
+                              </p>
+                              {!notif.is_read && (
+                                <span
+                                  aria-hidden="true"
+                                  className="mt-1 h-2 w-2 shrink-0 rounded-full bg-[var(--accent-primary)]"
+                                />
+                              )}
+                            </div>
+                            {notif.body && (
+                              <p className="mt-1 line-clamp-3 text-[11px] leading-relaxed text-slate-600">
+                                {notif.body}
+                              </p>
+                            )}
+                            <div className="mt-1 flex items-center justify-between gap-2">
+                              <span className="text-[10px] font-medium text-slate-500">
+                                {tone.label}
                               </span>
-                              <div className="min-w-0 flex-1">
-                                <div className="flex items-start justify-between gap-2">
-                                  <p className="text-xs font-semibold text-slate-900">
-                                    {notif.title}
-                                  </p>
-                                  {!notif.is_read && (
-                                    <span
-                                      aria-hidden="true"
-                                      className="mt-1 h-2 w-2 shrink-0 rounded-full bg-[var(--accent-primary)]"
-                                    />
-                                  )}
-                                </div>
-                                {notif.body && (
-                                  <p className="mt-1 line-clamp-3 text-[11px] leading-relaxed text-slate-600">
-                                    {notif.body}
-                                  </p>
+                              <time
+                                dateTime={notif.created_at}
+                                className="font-mono text-[10px] text-slate-500 tabular-nums"
+                              >
+                                {VN_SHORT_DTF.format(
+                                  new Date(notif.created_at)
                                 )}
-                                <div className="mt-1 flex items-center justify-between gap-2">
-                                  <span className="text-[10px] font-medium text-slate-500">
-                                    {tone.label}
-                                  </span>
-                                  <time
-                                    dateTime={notif.created_at}
-                                    className="font-mono text-[10px] text-slate-500 tabular-nums"
-                                  >
-                                    {VN_SHORT_DTF.format(
-                                      new Date(notif.created_at)
-                                    )}
-                                  </time>
-                                </div>
-                              </div>
-                            </Link>
-                          </motion.li>
-                        );
-                      })}
-                    </AnimatePresence>
-                  </ul>
-                )}
-              </AutoHeight>
+                              </time>
+                            </div>
+                          </div>
+                        </Link>
+                      </li>
+                    );
+                  })}
+                </ul>
+              )}
             </div>
-          </motion.div>
-        )}
-      </AnimatePresence>
+        </div>
+      )}
     </div>
   );
 }

@@ -322,7 +322,7 @@ async function fetchDashboardSnapshot(
       ? supabase
           .from("deposits")
           .select(
-            "id, user_id, amount, transfer_note, user_note, app_trans_id, created_at"
+            "id, user_id, provider, amount, requested_amount, transfer_note, user_note, app_trans_id, created_at"
           )
           .eq("status", "pending")
           .order("created_at", { ascending: false })
@@ -350,7 +350,7 @@ async function fetchDashboardSnapshot(
       ? supabase
           .from("deposits")
           .select(
-            "id, user_id, amount, transfer_note, user_note, app_trans_id, created_at"
+            "id, user_id, provider, amount, requested_amount, transfer_note, user_note, app_trans_id, created_at"
           )
           .eq("id", deepLinks.approveDepositId)
           .eq("status", "pending")
@@ -382,7 +382,11 @@ async function fetchDashboardSnapshot(
   );
   const productIds = Array.from(new Set(rawOrders.map((o) => o.product_id)));
 
-  const [profilesRes, productsRes] = await Promise.all([
+  const scratchHubIds = rawDeposits
+    .filter((d) => d.provider === "scratch_card")
+    .map((d) => d.id);
+
+  const [profilesRes, productsRes, hubCardSecretsRes] = await Promise.all([
     userIds.length > 0
       ? supabase
           .from("profiles")
@@ -392,7 +396,17 @@ async function fetchDashboardSnapshot(
     productIds.length > 0
       ? supabase.from("products").select("id, name").in("id", productIds)
       : Promise.resolve({ data: [], error: null }),
+    scratchHubIds.length > 0
+      ? supabase
+          .from("scratch_card_secrets")
+          .select("deposit_id, telco, card_value, credit_amount, serial_number, card_pin")
+          .in("deposit_id", scratchHubIds)
+      : Promise.resolve({ data: [], error: null }),
   ]);
+
+  const hubCardSecretMap = new Map(
+    (hubCardSecretsRes.data ?? []).map((c) => [c.deposit_id, c])
+  );
 
   const handleMap = new Map(
     (profilesRes.data ?? []).map((p) => [p.id, formatAccountHandle(p)])
@@ -425,11 +439,14 @@ async function fetchDashboardSnapshot(
   const pendingDeposits: HubPendingDeposit[] = rawDeposits.map((d) => ({
     id: d.id,
     buyerHandle: handleMap.get(d.user_id) ?? "member",
+    provider: d.provider,
     amount: d.amount,
+    requested_amount: d.requested_amount ?? null,
     transfer_note: d.transfer_note ?? null,
     user_note: d.user_note ?? null,
     app_trans_id: d.app_trans_id,
     created_at: d.created_at,
+    scratchCard: hubCardSecretMap.get(d.id) ?? null,
   }));
 
   const openTickets: HubOpenTicket[] = rawTickets.map((t) => ({
@@ -544,28 +561,51 @@ async function fetchAdminAnalytics30d(
     new Set(completedOrders.map((o) => o.product_id).filter(Boolean))
   );
 
-  const [orderCostsRes, privateCostsRes] = isOwnerAdmin
-    ? await Promise.all([
-        orderIds.length > 0
-          ? analyticsDb
-              .from("order_costs")
-              .select("order_id, total_cost")
-              .in("order_id", orderIds)
-          : Promise.resolve({ data: [] }),
-        completedOrderProductIds.length > 0
-          ? analyticsDb
-              .from("products")
-              .select("id, cost_price")
-              .in("id", completedOrderProductIds)
-          : Promise.resolve({ data: [] }),
-      ])
-    : [{ data: [] }, { data: [] }];
+  const IN_CHUNK_SIZE = 100;
+  const fetchChunkedOrderCosts = async () => {
+    if (orderIds.length === 0) return [] as Array<{ order_id: string; total_cost: number }>;
+    const chunks: string[][] = [];
+    for (let i = 0; i < orderIds.length; i += IN_CHUNK_SIZE) {
+      chunks.push(orderIds.slice(i, i + IN_CHUNK_SIZE));
+    }
+    const results = await Promise.all(
+      chunks.map((chunk) =>
+        analyticsDb
+          .from("order_costs")
+          .select("order_id, total_cost")
+          .in("order_id", chunk)
+      )
+    );
+    return results.flatMap((r) => r.data ?? []);
+  };
+  const fetchChunkedProductCosts = async () => {
+    if (completedOrderProductIds.length === 0) {
+      return [] as Array<{ id: string; cost_price: number | null }>;
+    }
+    const chunks: string[][] = [];
+    for (let i = 0; i < completedOrderProductIds.length; i += IN_CHUNK_SIZE) {
+      chunks.push(completedOrderProductIds.slice(i, i + IN_CHUNK_SIZE));
+    }
+    const results = await Promise.all(
+      chunks.map((chunk) =>
+        analyticsDb
+          .from("products")
+          .select("id, cost_price")
+          .in("id", chunk)
+      )
+    );
+    return results.flatMap((r) => r.data ?? []);
+  };
+
+  const [orderCostRows, privateCostRows] = isOwnerAdmin
+    ? await Promise.all([fetchChunkedOrderCosts(), fetchChunkedProductCosts()])
+    : [[], []];
 
   const orderCostMap = new Map(
-    (orderCostsRes.data ?? []).map((c) => [c.order_id, toSafeInt(c.total_cost)])
+    orderCostRows.map((c) => [c.order_id, toSafeInt(c.total_cost)])
   );
   const productUnitCostMap = new Map(
-    (privateCostsRes.data ?? []).map((p) => [p.id, toSafeInt(p.cost_price)])
+    privateCostRows.map((p) => [p.id, toSafeInt(p.cost_price)])
   );
   const catalogRows = catalogRes.data ?? [];
   const catalogMap = new Map(catalogRows.map((p) => [p.id, p]));
@@ -1007,7 +1047,9 @@ async function AdminDashboardContent({
           const [prodsRes, catsRes] = await Promise.all([
             prodDb
               .from("products_public")
-              .select("*")
+              .select(
+                "id, name, slug, category_id, short_description, description, product_mode, price, original_price, flash_sale_price, flash_sale_ends_at, badge_text, thumbnail_url, gallery_urls, available_keys, stock_limit, operational_status, sla_label, product_specs, volume_tiers, service_fields, created_at"
+              )
               .contains("product_specs", { seller_approval_status: "pending" })
               .order("created_at", { ascending: false })
               .limit(40),
@@ -1090,9 +1132,36 @@ async function AdminDashboardContent({
         }),
   ]);
 
-  const sellerPayoutQueues =
+  const {
+    discrepancies,
+    metricsError,
+    openTicketsCount,
+    pendingManualOrdersCount,
+    pendingOrders,
+    pendingDeposits,
+    openTickets,
+    totalRevenue,
+    totalCost,
+    netProfit,
+    completedOrdersCount,
+    pendingApprovalOrdersCount,
+    inProgressOrdersCount,
+    refundedOrdersCount,
+    totalDepositsPaid,
+    pendingDepositsCount,
+    pendingWithdrawalsCount,
+    unmatchedTransfersCount,
+    activeProductsCount,
+    outOfStockProductsCount,
+    lowStockProductsCount,
+    registeredUsersCount,
+    bannedUsersCount,
+    series,
+  } = snapshot;
+
+  const [sellerPayoutQueues, systemStats] = await Promise.all([
     isOwnerAdmin && analytics30d.sellerProductIds.length > 0
-      ? await (async (): Promise<{
+      ? (async (): Promise<{
           pendingRows: AdminSellerPayoutRow[];
           settledRows: AdminSellerPayoutRow[];
         }> => {
@@ -1194,63 +1263,36 @@ async function AdminDashboardContent({
             settledRows: settledRows.slice(0, 10),
           };
         })()
-      : { pendingRows: [], settledRows: [] };
-
-  const {
-    discrepancies,
-    metricsError,
-    openTicketsCount,
-    pendingManualOrdersCount,
-    pendingOrders,
-    pendingDeposits,
-    openTickets,
-    totalRevenue,
-    totalCost,
-    netProfit,
-    completedOrdersCount,
-    pendingApprovalOrdersCount,
-    inProgressOrdersCount,
-    refundedOrdersCount,
-    totalDepositsPaid,
-    pendingDepositsCount,
-    pendingWithdrawalsCount,
-    unmatchedTransfersCount,
-    activeProductsCount,
-    outOfStockProductsCount,
-    lowStockProductsCount,
-    registeredUsersCount,
-    bannedUsersCount,
-    series,
-  } = snapshot;
-
-  const systemStats = isOwnerAdmin
-    ? await fetchAdminSystemTelemetry(tryCreateAdminClient() ?? supabase, {
-        totalRevenue,
-        totalCost,
-        netProfit,
-        completedOrdersCount,
-        pendingApprovalOrdersCount,
-        inProgressOrdersCount,
-        refundedOrdersCount,
-        totalDepositsPaid,
-        registeredUsersCount,
-        bannedUsersCount,
-        openTicketsCount,
-        walletDiscrepancyCount: discrepancies.length,
-        shopRevenue: analytics30d.shopRevenue,
-        shopOrdersCount: analytics30d.shopOrdersCount,
-        sellerRevenue: analytics30d.sellerRevenue,
-        sellerOrdersCount: analytics30d.sellerOrdersCount,
-        sqlTelemetry: {
-          totalMemberRealBalance: snapshot.totalMemberRealBalance,
-          totalMemberBonusBalance: snapshot.totalMemberBonusBalance,
-          totalWithdrawnCompleted: snapshot.totalWithdrawnCompleted,
-          pendingWithdrawalAmount: snapshot.pendingWithdrawalAmount,
-          activeSellersCount: snapshot.activeSellersCount,
-          staffCount: snapshot.staffCount,
-        },
-      })
-    : null;
+      : Promise.resolve({ pendingRows: [], settledRows: [] }),
+    isOwnerAdmin
+      ? fetchAdminSystemTelemetry(tryCreateAdminClient() ?? supabase, {
+          totalRevenue,
+          totalCost,
+          netProfit,
+          completedOrdersCount,
+          pendingApprovalOrdersCount,
+          inProgressOrdersCount,
+          refundedOrdersCount,
+          totalDepositsPaid,
+          registeredUsersCount,
+          bannedUsersCount,
+          openTicketsCount,
+          walletDiscrepancyCount: discrepancies.length,
+          shopRevenue: analytics30d.shopRevenue,
+          shopOrdersCount: analytics30d.shopOrdersCount,
+          sellerRevenue: analytics30d.sellerRevenue,
+          sellerOrdersCount: analytics30d.sellerOrdersCount,
+          sqlTelemetry: {
+            totalMemberRealBalance: snapshot.totalMemberRealBalance,
+            totalMemberBonusBalance: snapshot.totalMemberBonusBalance,
+            totalWithdrawnCompleted: snapshot.totalWithdrawnCompleted,
+            pendingWithdrawalAmount: snapshot.pendingWithdrawalAmount,
+            activeSellersCount: snapshot.activeSellersCount,
+            staffCount: snapshot.staffCount,
+          },
+        })
+      : Promise.resolve(null),
+  ]);
 
   const chartSeries = analytics30d.series30d ?? series;
   const orderStatusBreakdown: OrderStatusChartPoint[] = [

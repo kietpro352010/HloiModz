@@ -12,6 +12,7 @@ import {
   RefreshCw,
   XCircle,
 } from "lucide-react";
+import Image from "next/image";
 import { useCallback, useEffect, useRef, useState } from "react";
 import {
   cancelPendingDepositAction,
@@ -27,7 +28,10 @@ import { TactileCopyIcon } from "@/components/motion/MotionPrimitives";
 import { dispatchToast } from "@/components/shared/ToastProvider";
 import { TransferProgressStepper } from "@/components/shared/TransferProgressStepper";
 import { downloadVietQrReceiptPng } from "@/components/store/vietqr-receipt-card";
-import { buildVietQrImageUrl } from "@/lib/payments/vietqr";
+import {
+  buildShopQrImageUrls,
+  resolveEffectiveBankAccount,
+} from "@/lib/payments/vietqr";
 import type { Deposit, Json } from "@/lib/supabase/types";
 import { roundUpToDepositStep } from "@/lib/utils/product-media";
 import type { BankInfoSettings } from "@/lib/validation/settings";
@@ -98,6 +102,7 @@ export function DirectQrCheckoutBox({
   const [downloadedCardDone, setDownloadedCardDone] = useState(false);
   const [statusHint, setStatusHint] = useState<string | null>(null);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
+  const [failedQrUrl, setFailedQrUrl] = useState<string | null>(null);
   const [copiedKey, setCopiedKey] = useState<string | null>(null);
   const [intentSyncState, setIntentSyncState] = useState<
     "idle" | "syncing" | "synced" | "error"
@@ -269,8 +274,10 @@ export function DirectQrCheckoutBox({
   useEffect(() => {
     if (!depositId || liveDepositStatus !== "pending") return;
 
-    const intervalMs = Date.now() < fastPollUntilMs ? 4000 : 6000;
+    const intervalMs =
+      Date.now() < fastPollUntilMs ? 3000 : bankWebhookOn ? 3500 : 6000;
     const timer = window.setInterval(() => {
+      if (typeof document !== "undefined" && document.hidden) return;
       void pollCheckoutWalletStatusAction(depositId).then((res) => {
         void handlePollOutcome(res);
       });
@@ -279,7 +286,7 @@ export function DirectQrCheckoutBox({
     return () => {
       window.clearInterval(timer);
     };
-  }, [depositId, liveDepositStatus, fastPollUntilMs, handlePollOutcome]);
+  }, [depositId, liveDepositStatus, fastPollUntilMs, bankWebhookOn, handlePollOutcome]);
 
   const serializedCheckoutIntent = JSON.stringify(checkoutIntent ?? null);
   const depositCoversShortfall = Boolean(
@@ -526,19 +533,31 @@ export function DirectQrCheckoutBox({
   const isDepositClosed =
     liveDepositStatus !== "pending" && liveDepositStatus !== "paid";
 
-  const qrUrl =
-    deposit && !isDepositPaid && !isDepositClosed && bankInfo?.account_number
-      ? (buildVietQrImageUrl({
-          bankCode: bankInfo.bank_code,
-          bankName: bankInfo.bank_name,
-          accountNumber: bankInfo.account_number,
-          accountHolder: bankInfo.account_holder,
+  const effectiveAccount = bankInfo
+    ? resolveEffectiveBankAccount(bankInfo)
+    : "";
+
+  const qrResolution =
+    deposit && !isDepositPaid && !isDepositClosed && bankInfo && effectiveAccount
+      ? buildShopQrImageUrls({
+          bankInfo,
           amount: deposit.amount,
-          transferNote: transferCode,
-        }) ?? safeStaticQrUrl)
-      : deposit && !isDepositPaid && !isDepositClosed
-        ? safeStaticQrUrl
-        : null;
+          transferCode,
+          storeName,
+          preferSePay: bankWebhookOn,
+        })
+      : null;
+
+  const effectiveTransferMemo = qrResolution?.effectiveMemo || transferCode;
+
+  const qrUrl =
+    deposit && !isDepositPaid && !isDepositClosed
+      ? qrResolution?.primaryUrl && failedQrUrl !== qrResolution.primaryUrl
+        ? qrResolution.primaryUrl
+        : qrResolution?.fallbackUrl && failedQrUrl !== qrResolution.fallbackUrl
+          ? qrResolution.fallbackUrl
+          : safeStaticQrUrl
+      : null;
 
   const handleDownloadQrCard = async () => {
     if (!deposit || downloadingCard) return;
@@ -549,10 +568,10 @@ export function DirectQrCheckoutBox({
         storeName,
         bankCode: bankInfo?.bank_code,
         bankName: bankInfo?.bank_name,
-        accountNumber: bankInfo?.account_number ?? "",
+        accountNumber: effectiveAccount || bankInfo?.account_number || "",
         accountHolder: bankInfo?.account_holder,
         amount: deposit.amount,
-        transferCode,
+        transferCode: effectiveTransferMemo,
         expiresAt: deposit.expires_at,
         qrImageUrl: qrUrl,
       });
@@ -710,13 +729,18 @@ export function DirectQrCheckoutBox({
           {qrUrl && (
             <div className="flex flex-col items-center gap-2">
               <div className="qr-quiet-zone relative aspect-square w-48 overflow-hidden rounded-xl border border-slate-200 p-2">
-                {/* eslint-disable-next-line @next/next/no-img-element */}
-                <img
+                <Image
                   src={qrUrl}
                   alt="Mã VietQR nạp nhanh"
                   width={176}
                   height={176}
+                  unoptimized
                   decoding="async"
+                  onError={() => {
+                    if (qrUrl) {
+                      setFailedQrUrl(qrUrl);
+                    }
+                  }}
                   className={`h-full w-full object-contain transition duration-150 ${
                     qrDimmed ? "opacity-35 blur-[1.5px]" : "opacity-100"
                   }`}
@@ -779,21 +803,17 @@ export function DirectQrCheckoutBox({
                   {bankInfo.bank_name || bankInfo.bank_code}
                 </span>
               </div>
-              {bankInfo.account_number && (
+              {effectiveAccount && (
                 <div className="flex items-center justify-between gap-2">
                   <span className="text-slate-500">Số tài khoản</span>
                   <button
                     type="button"
                     onClick={() =>
-                      void copyValue(
-                        "acc",
-                        bankInfo.account_number.replace(/\s+/g, ""),
-                        "số tài khoản"
-                      )
+                      void copyValue("acc", effectiveAccount, "số tài khoản")
                     }
-                    className="inline-flex min-h-11 items-center gap-1.5 rounded-lg border border-slate-200 bg-[var(--bg-secondary)] px-2.5 py-1 font-mono font-semibold text-slate-900 transition hover:border-emerald-200 hover:text-emerald-700 active:scale-[0.97] sm:min-h-10"
+                    className="inline-flex min-h-11 items-center gap-1.5 rounded-lg border border-slate-200 bg-[var(--bg-secondary)] px-2.5 py-1 font-mono font-semibold text-[var(--text-primary)] transition hover:border-emerald-200 hover:text-emerald-700 active:scale-[0.97] dark:border-slate-700 dark:hover:text-emerald-300 sm:min-h-10"
                   >
-                    <span>{bankInfo.account_number}</span>
+                    <span>{effectiveAccount}</span>
                     <TactileCopyIcon
                       copied={copiedKey === "acc"}
                       idleIcon={
@@ -837,11 +857,15 @@ export function DirectQrCheckoutBox({
                 <button
                   type="button"
                   onClick={() =>
-                    void copyValue("note", transferCode, "nội dung chuyển khoản")
+                    void copyValue(
+                      "note",
+                      effectiveTransferMemo,
+                      "nội dung chuyển khoản"
+                    )
                   }
-                  className="inline-flex min-h-11 items-center gap-1.5 rounded-lg border border-emerald-200 bg-emerald-500/15 px-2.5 py-1 font-mono font-bold text-emerald-700 transition hover:bg-emerald-500/25 active:scale-[0.97] sm:min-h-10"
+                  className="inline-flex min-h-11 items-center gap-1.5 rounded-lg border border-emerald-200 bg-emerald-500/15 px-2.5 py-1 font-mono font-bold text-emerald-700 transition hover:bg-emerald-500/25 active:scale-[0.97] dark:border-emerald-500/30 dark:text-emerald-300 sm:min-h-10"
                 >
-                  <span>{transferCode}</span>
+                  <span>{effectiveTransferMemo}</span>
                   <TactileCopyIcon
                     copied={copiedKey === "note"}
                     idleIcon={<Copy className="h-3 w-3" aria-hidden="true" />}
@@ -907,65 +931,140 @@ export function DirectQrCheckoutBox({
             </div>
           )}
 
-          <div className="grid gap-2 pt-1">
-            <button
-              type="button"
-              disabled={
-                confirmingTransferred ||
-                Boolean(confirmedAt) ||
-                intentSyncPaused ||
-                creating
-              }
-              onClick={() => void handleConfirmTransferred()}
-              className="inline-flex min-h-10 w-full items-center justify-center gap-1.5 rounded-lg bg-emerald-500 px-3 py-2 text-[11px] font-bold text-zinc-950 transition hover:bg-emerald-400 disabled:opacity-65"
-            >
-              {confirmingTransferred ? (
-                <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden="true" />
-              ) : confirmedAt ? (
-                <CheckCircle2 className="h-3.5 w-3.5" aria-hidden="true" />
-              ) : (
-                <BellRing className="h-3.5 w-3.5" aria-hidden="true" />
-              )}
+          {bankWebhookOn && (
+            <p className="flex items-center gap-1.5 rounded-md border border-emerald-200 bg-emerald-500/10 px-2.5 py-1.5 text-[11px] text-emerald-800 dark:border-emerald-500/30 dark:text-emerald-300">
+              <span
+                className="h-2 w-2 shrink-0 rounded-full bg-emerald-500 motion-safe:animate-pulse"
+                aria-hidden="true"
+              />
               <span>
-                {confirmedAt
-                  ? bankWebhookOn
-                    ? "Đã ghi nhận — hệ thống đang tự đối soát nhanh"
-                    : "Đã báo Admin kiểm tra — hệ thống đang tự check"
-                  : "Tôi đã chuyển khoản — Báo hệ thống kiểm tra ngay"}
+                Tự động SePay: đang tự kiểm tra mỗi 3 giây &amp; chốt đơn ngay khi nhận tiền.
               </span>
-            </button>
+            </p>
+          )}
 
-            <div className="flex items-center gap-2">
-              <button
-                type="button"
-                disabled={checking || creating}
-                onClick={() => void handleCheckNow()}
-                className="inline-flex min-h-9 flex-1 items-center justify-center gap-1.5 rounded-lg border border-slate-200 bg-[var(--bg-secondary)] px-3 py-1.5 text-[11px] font-medium text-slate-800 transition hover:border-emerald-200 hover:text-slate-900 disabled:opacity-50"
-              >
-                {checking ? (
-                  <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden="true" />
-                ) : (
-                  <RefreshCw className="h-3.5 w-3.5" aria-hidden="true" />
+          <div className="grid gap-2 pt-1">
+            {bankWebhookOn ? (
+              <>
+                <div className="flex items-center gap-2">
+                  <button
+                    type="button"
+                    disabled={checking || creating}
+                    onClick={() => {
+                      setFastPollUntilMs(Date.now() + 45_000);
+                      void handleCheckNow();
+                    }}
+                    className="inline-flex min-h-10 flex-1 items-center justify-center gap-1.5 rounded-lg bg-emerald-600 px-3 py-2 text-[11px] font-bold text-white transition hover:bg-emerald-500 disabled:opacity-50"
+                  >
+                    {checking ? (
+                      <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden="true" />
+                    ) : (
+                      <RefreshCw className="h-3.5 w-3.5" aria-hidden="true" />
+                    )}
+                    <span>
+                      {checking
+                        ? "Đang kiểm tra sao kê..."
+                        : "Đã chuyển khoản — Kiểm tra ngay"}
+                    </span>
+                  </button>
+
+                  {!confirmedAt && (
+                    <button
+                      type="button"
+                      disabled={cancelling || creating}
+                      onClick={() => void handleCancelCurrentQr()}
+                      className="inline-flex min-h-10 shrink-0 items-center justify-center gap-1 rounded-lg border border-slate-200 bg-[var(--bg-secondary)] px-2.5 py-1.5 text-[11px] font-medium text-slate-500 transition hover:border-rose-200 hover:text-rose-700 dark:border-slate-700 dark:text-slate-300 disabled:opacity-50"
+                    >
+                      {cancelling ? (
+                        <Loader2 className="h-3 w-3 animate-spin" aria-hidden="true" />
+                      ) : (
+                        <XCircle className="h-3.5 w-3.5" aria-hidden="true" />
+                      )}
+                      <span>Hủy mã QR</span>
+                    </button>
+                  )}
+                </div>
+
+                {!confirmedAt && (
+                  <button
+                    type="button"
+                    disabled={
+                      confirmingTransferred || intentSyncPaused || creating
+                    }
+                    onClick={() => void handleConfirmTransferred()}
+                    className="inline-flex min-h-9 w-full items-center justify-center gap-1.5 rounded-lg border border-slate-200 bg-[var(--bg-secondary)] px-3 py-1.5 text-[11px] font-medium text-slate-600 transition hover:border-blue-300 hover:text-[#1447E6] dark:border-slate-700 dark:text-slate-300 disabled:opacity-50"
+                  >
+                    {confirmingTransferred ? (
+                      <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden="true" />
+                    ) : (
+                      <BellRing className="h-3.5 w-3.5" aria-hidden="true" />
+                    )}
+                    <span>
+                      Chưa thấy tự cộng sau 2 phút? Báo Admin hỗ trợ
+                    </span>
+                  </button>
                 )}
-                <span>Kiểm tra số dư</span>
-              </button>
-
-              {!confirmedAt && (
+              </>
+            ) : (
+              <>
                 <button
                   type="button"
-                  disabled={cancelling || creating}
-                  onClick={() => void handleCancelCurrentQr()}
-                  className="inline-flex min-h-9 shrink-0 items-center justify-center gap-1 rounded-lg border border-slate-200 bg-[var(--bg-secondary)] px-2.5 py-1.5 text-[11px] font-medium text-slate-500 transition hover:border-rose-200 hover:text-rose-700 disabled:opacity-50"
+                  disabled={
+                    confirmingTransferred ||
+                    Boolean(confirmedAt) ||
+                    intentSyncPaused ||
+                    creating
+                  }
+                  onClick={() => void handleConfirmTransferred()}
+                  className="inline-flex min-h-10 w-full items-center justify-center gap-1.5 rounded-lg bg-emerald-500 px-3 py-2 text-[11px] font-bold text-zinc-950 transition hover:bg-emerald-400 disabled:opacity-65"
                 >
-                  {cancelling ? (
-                    <Loader2 className="h-3 w-3 animate-spin" aria-hidden="true" />
+                  {confirmingTransferred ? (
+                    <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden="true" />
+                  ) : confirmedAt ? (
+                    <CheckCircle2 className="h-3.5 w-3.5" aria-hidden="true" />
                   ) : (
-                    <XCircle className="h-3.5 w-3.5" aria-hidden="true" />
+                    <BellRing className="h-3.5 w-3.5" aria-hidden="true" />
                   )}
-                  <span>Hủy mã QR này</span>
+                  <span>
+                    {confirmedAt
+                      ? "Đã báo Admin kiểm tra — hệ thống đang tự check"
+                      : "Tôi đã chuyển khoản — Báo hệ thống kiểm tra ngay"}
+                  </span>
                 </button>
-              )}
-            </div>
+
+                <div className="flex items-center gap-2">
+                  <button
+                    type="button"
+                    disabled={checking || creating}
+                    onClick={() => void handleCheckNow()}
+                    className="inline-flex min-h-9 flex-1 items-center justify-center gap-1.5 rounded-lg border border-slate-200 bg-[var(--bg-secondary)] px-3 py-1.5 text-[11px] font-medium text-slate-800 transition hover:border-emerald-200 hover:text-slate-900 dark:border-slate-700 dark:text-slate-200 disabled:opacity-50"
+                  >
+                    {checking ? (
+                      <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden="true" />
+                    ) : (
+                      <RefreshCw className="h-3.5 w-3.5" aria-hidden="true" />
+                    )}
+                    <span>Kiểm tra số dư</span>
+                  </button>
+
+                  {!confirmedAt && (
+                    <button
+                      type="button"
+                      disabled={cancelling || creating}
+                      onClick={() => void handleCancelCurrentQr()}
+                      className="inline-flex min-h-9 shrink-0 items-center justify-center gap-1 rounded-lg border border-slate-200 bg-[var(--bg-secondary)] px-2.5 py-1.5 text-[11px] font-medium text-slate-500 transition hover:border-rose-200 hover:text-rose-700 dark:border-slate-700 dark:text-slate-300 disabled:opacity-50"
+                    >
+                      {cancelling ? (
+                        <Loader2 className="h-3 w-3 animate-spin" aria-hidden="true" />
+                      ) : (
+                        <XCircle className="h-3.5 w-3.5" aria-hidden="true" />
+                      )}
+                      <span>Hủy mã QR này</span>
+                    </button>
+                  )}
+                </div>
+              </>
+            )}
           </div>
 
           {depositAmountExcess && (
