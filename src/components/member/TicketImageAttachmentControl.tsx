@@ -1,6 +1,7 @@
 "use client";
 
 import { ExternalLink, ImagePlus, Loader2, Trash2 } from "lucide-react";
+import Image from "next/image";
 import { useRef, useState } from "react";
 import {
   deleteDraftTicketImageAction,
@@ -66,7 +67,13 @@ export async function prepareAndUploadTicketImageFile(
   };
 }
 
-export function TicketAttachmentBubble({ url }: { url: string }) {
+export function TicketAttachmentBubble({
+  url,
+  tone = "default",
+}: {
+  url: string;
+  tone?: "default" | "outgoing";
+}) {
   const [imgFailed, setImgFailed] = useState(false);
   const trimmed = url.trim();
   if (!trimmed) return null;
@@ -75,26 +82,33 @@ export function TicketAttachmentBubble({ url }: { url: string }) {
   const trustedStorage = isTrustedTicketStorageUrl(trimmed);
   const showImage =
     trustedStorage && isTicketAttachmentImageUrl(trimmed) && !imgFailed;
+  const isOutgoing = tone === "outgoing";
 
   return (
-    <div className="mt-2.5 space-y-1.5">
+    <div className="mt-2 space-y-1.5">
       {showImage && (
         <a
           href={trimmed}
           target="_blank"
           rel="noopener noreferrer"
           referrerPolicy="no-referrer"
-          className="block w-fit max-w-full overflow-hidden rounded-xl border border-slate-200 bg-slate-900/45 transition hover:border-sky-200"
+          className={`block w-fit max-w-full overflow-hidden rounded-xl border transition ${
+            isOutgoing
+              ? "border-white/30 bg-black/20 hover:border-white/60"
+              : "border-slate-200 bg-slate-900/45 hover:border-sky-200"
+          }`}
         >
-          {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img
+          <Image
+            unoptimized
             src={trimmed}
             alt="Ảnh minh họa trong chat hỗ trợ"
+            width={640}
+            height={480}
             loading="lazy"
             decoding="async"
             referrerPolicy="no-referrer"
             onError={() => setImgFailed(true)}
-            className="max-h-64 max-w-full rounded-xl object-contain"
+            className="h-auto max-h-60 w-auto max-w-full rounded-xl object-contain"
           />
         </a>
       )}
@@ -103,9 +117,13 @@ export function TicketAttachmentBubble({ url }: { url: string }) {
         target="_blank"
         rel="noopener noreferrer nofollow"
         referrerPolicy="no-referrer"
-        className="inline-flex min-h-8 items-center gap-1.5 rounded-lg border border-slate-200 bg-slate-100/80 px-2.5 py-1 text-[11px] text-sky-700 hover:border-sky-200"
+        className={`inline-flex min-h-8 items-center gap-1.5 rounded-lg border px-2.5 py-1 text-[11px] font-medium transition ${
+          isOutgoing
+            ? "border-white/30 bg-white/15 text-white hover:bg-white/25"
+            : "border-slate-200 bg-slate-100/80 text-sky-700 hover:border-sky-200"
+        }`}
       >
-        <ExternalLink className="h-3 w-3" aria-hidden="true" />
+        <ExternalLink className="h-3 w-3 shrink-0" aria-hidden="true" />
         <span>
           {showImage
             ? "Mở ảnh kích thước đầy đủ"
@@ -202,13 +220,13 @@ export function TicketImageAttachmentControl({
   }
 
   return (
-    <div className="space-y-2 rounded-xl border border-slate-200 bg-[var(--bg-primary)]/70 p-3">
+    <div className="space-y-2 rounded-xl border border-slate-200 bg-[var(--surface-inset)] p-2.5 sm:p-3">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <label
           htmlFor={inputId}
-          className="text-xs font-medium text-slate-800"
+          className="text-[11px] font-medium text-slate-700 sm:text-xs"
         >
-          Hình ảnh đính kèm (tải lên két bảo mật hoặc dán link HTTPS)
+          Ảnh đính kèm (tải lên hoặc dán Ctrl+V)
         </label>
 
         <div className="flex items-center gap-2">
@@ -225,12 +243,12 @@ export function TicketImageAttachmentControl({
             type="button"
             disabled={disabled || isUploading}
             onClick={() => fileInputRef.current?.click()}
-            className="inline-flex min-h-9 items-center gap-1.5 rounded-lg border border-sky-200 bg-cyan-500/15 px-3 py-1.5 text-[11px] font-semibold text-sky-700 transition hover:bg-cyan-500/25 disabled:opacity-50"
+            className="inline-flex min-h-8 items-center gap-1.5 rounded-lg border border-blue-200 bg-blue-50 px-2.5 py-1 text-[11px] font-semibold text-[var(--accent-primary)] transition hover:bg-blue-100/70 disabled:opacity-50"
           >
             {isUploading ? (
               <>
                 <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden="true" />
-                <span>Đang nén &amp; tải ảnh...</span>
+                <span>Đang tải ảnh...</span>
               </>
             ) : (
               <>
@@ -249,18 +267,20 @@ export function TicketImageAttachmentControl({
         disabled={disabled || isUploading}
         value={url}
         onChange={(e) => emitAttachmentChange(e.target.value, null)}
-        placeholder="Hoặc dán link ảnh HTTPS (hoặc bấm Ctrl+V dán ảnh màn hình trực tiếp)"
-        className="w-full rounded-lg border border-slate-200 bg-[var(--bg-primary)] px-3 py-2 font-mono text-xs text-[var(--text-primary)] placeholder:font-sans placeholder:text-slate-500"
+        placeholder="Hoặc dán link ảnh HTTPS..."
+        className="w-full rounded-lg border border-slate-200 bg-[var(--bg-secondary)] px-3 py-1.5 font-mono text-[11px] text-[var(--text-primary)] placeholder:font-sans placeholder:text-slate-500 sm:text-xs"
       />
 
       {trimmedUrl && (
         <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-slate-200 bg-[var(--bg-secondary)] p-2">
           {canRenderPreview ? (
             <div className="flex items-center gap-2.5">
-              {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img
+              <Image
+                unoptimized
                 src={displayImgSrc}
                 alt="Xem trước ảnh sắp gửi"
+                width={56}
+                height={56}
                 referrerPolicy="no-referrer"
                 className="h-14 w-14 rounded-lg border border-slate-200 object-cover"
               />

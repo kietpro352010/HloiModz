@@ -56,7 +56,7 @@ import {
   DEPOSIT_STATUS_LABELS,
   WALLET_TRANSACTION_TYPES,
   WALLET_TRANSACTION_TYPE_LABELS,
-} from "@/lib/validation/payment";
+} from "@/lib/constants/payment";
 
 export type TransactionsAdminTab =
   | "orders"
@@ -809,7 +809,9 @@ export function TransactionsAdminClient({
                         const isManual =
                           dep.provider === "manual_bank" || isScratchCard;
                         const canRescueExpired =
-                          dep.status === "expired" && isManual && isOwnerAdmin;
+                            dep.status === "expired" &&
+                            dep.provider === "manual_bank" &&
+                            isOwnerAdmin;
                         const pinRevealed = Boolean(revealedCardPins[dep.id]);
                         return (
                           <div
@@ -1052,7 +1054,9 @@ export function TransactionsAdminClient({
                           const isManual =
                             dep.provider === "manual_bank" || isScratchCard;
                           const canRescueExpired =
-                            dep.status === "expired" && isManual && isOwnerAdmin;
+                            dep.status === "expired" &&
+                            dep.provider === "manual_bank" &&
+                            isOwnerAdmin;
                           const pinRevealed = Boolean(revealedCardPins[dep.id]);
                           return (
                             <tr key={dep.id} className="text-slate-800">

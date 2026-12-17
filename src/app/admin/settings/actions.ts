@@ -1,14 +1,16 @@
 "use server";
 
-import { revalidatePath } from "next/cache";
+import { revalidatePath, revalidateTag, updateTag } from "next/cache";
 import { requireAdmin, updateSiteSettingsSection } from "@/lib/admin/audit";
 import { AuthorizationError, requirePermission } from "@/lib/auth/guards";
+import { invalidateCatalogCache } from "@/lib/catalog/store-catalog";
 import {
   invalidatePrivateAlertSettings,
   sendTestAdminAlert,
 } from "@/lib/notifications/admin-alerts";
 import { isSePayApiReconcileConfigured } from "@/lib/payments/bank-webhook";
 import { reconcileSePayApiTransactions } from "@/lib/payments/process-bank-transfer";
+import { invalidateSiteSettings } from "@/lib/settings/site-settings";
 import { tryCreateAdminClient } from "@/lib/supabase/admin";
 import { tryCreateClient } from "@/lib/supabase/server";
 import type { Json } from "@/lib/supabase/types";
@@ -242,6 +244,71 @@ export async function reconcileSePayNowAction(): Promise<{
     return {
       ok: false,
       message: "Lỗi hệ thống khi chạy đối soát SePay API v2.",
+    };
+  }
+}
+
+export async function clearStorefrontCacheAction(): Promise<{
+  ok: boolean;
+  message: string;
+}> {
+  try {
+    const ctx = await requirePermission("manage_settings");
+    const rl = await checkRateLimit("purchase", `admin-clear-cache:${ctx.userId}`);
+    if (!rl.allowed) {
+      return {
+        ok: false,
+        message: "Bạn vừa làm mới bộ nhớ đệm. Vui lòng đợi ít giây rồi thử lại.",
+      };
+    }
+
+    invalidateSiteSettings();
+    invalidateCatalogCache();
+    invalidatePrivateAlertSettings();
+    try {
+      updateTag("music-tracks");
+    } catch {
+      try {
+        revalidateTag("music-tracks", { expire: 0 });
+      } catch {
+        // Ignore outside request context
+      }
+    }
+
+    for (const targetPath of [
+      "/",
+      "/store",
+      "/support",
+      "/deposit",
+      "/terms",
+      "/privacy",
+      "/refund-policy",
+      "/admin",
+      "/admin/products",
+      "/admin/sellers",
+      "/admin/settings",
+      "/admin/appearance",
+      "/seller",
+    ]) {
+      try {
+        revalidatePath(targetPath);
+      } catch {
+        // Ignore outside request context
+      }
+    }
+
+    return {
+      ok: true,
+      message:
+        "Đã xóa toàn bộ bộ nhớ đệm trên máy chủ — website đã đồng bộ dữ liệu mới nhất từ Supabase.",
+    };
+  } catch (err) {
+    if (err instanceof AuthorizationError) {
+      return { ok: false, message: err.message };
+    }
+    return {
+      ok: false,
+      message: "Lỗi hệ thống khi làm mới bộ nhớ đệm.",
     };
   }
 }

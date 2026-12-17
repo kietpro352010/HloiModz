@@ -121,16 +121,62 @@ export function resolveCookieSecureFlag(
 
 export const MAX_SUPABASE_COOKIE_AGE_SECONDS = 30 * 24 * 60 * 60;
 
+export type AuthSessionMode = "persistent" | "session";
+
+export const SESSION_MODE_COOKIE_NAME = "ket_session_mode";
+
+export function resolveAuthSessionMode(
+  cookiesList: readonly { name: string; value?: string }[]
+): AuthSessionMode {
+  const marker = cookiesList.find(
+    (cookie) => cookie.name === SESSION_MODE_COOKIE_NAME
+  );
+  return marker?.value?.trim().toLowerCase() === "session"
+    ? "session"
+    : "persistent";
+}
+
+export function buildSessionModeCookieOptions(
+  isSecure: boolean,
+  sessionMode: AuthSessionMode
+): {
+  httpOnly: true;
+  sameSite: "lax";
+  path: "/";
+  secure: boolean;
+  maxAge?: number;
+  expires?: Date;
+} {
+  if (sessionMode === "session") {
+    return {
+      httpOnly: true,
+      sameSite: "lax",
+      path: "/",
+      secure: isSecure,
+    };
+  }
+  return {
+    httpOnly: true,
+    sameSite: "lax",
+    path: "/",
+    secure: isSecure,
+    maxAge: 0,
+    expires: new Date(0),
+  };
+}
+
 /**
  * Enforces `HttpOnly: true`, `SameSite=Lax` (unless explicitly overridden), `Path=/`,
- * bounded positive `maxAge <= 30 days` (OWASP ASVS V3.3), and context-aware `Secure`
- * while preserving `maxAge: 0` / `expires` during logout.
+ * bounded persistent `maxAge <= 30 days` (defaulting to 30 days when omitted in persistent
+ * mode, or browser-session only when `sessionMode === "session"`), and context-aware
+ * `Secure` while preserving `maxAge: 0` / epoch `expires` during logout.
  */
 export function hardenSupabaseCookieOptions<
   T extends SupabaseCookieOptionShape,
 >(
   options: T | undefined,
-  isSecure: boolean
+  isSecure: boolean,
+  sessionMode: AuthSessionMode = "persistent"
 ): T & {
   httpOnly: true;
   sameSite: boolean | "lax" | "strict" | "none";
@@ -138,15 +184,52 @@ export function hardenSupabaseCookieOptions<
   secure: boolean;
 } {
   const rawMaxAge = options?.maxAge;
+  const rawExpires = options?.expires;
+  const isExpiring =
+    (typeof rawMaxAge === "number" && rawMaxAge <= 0) ||
+    (rawExpires instanceof Date && rawExpires.getTime() <= 0) ||
+    (typeof rawExpires === "number" && rawExpires <= 0);
+
+  const base: Record<string, unknown> = { ...(options ?? {}) };
+
+  if (isExpiring) {
+    return {
+      ...(base as T),
+      httpOnly: true,
+      sameSite: options?.sameSite ?? "lax",
+      path: options?.path ?? "/",
+      secure: isSecure,
+    };
+  }
+
+  if (sessionMode === "session") {
+    delete base.maxAge;
+    delete base.expires;
+    return {
+      ...(base as T),
+      httpOnly: true,
+      sameSite: options?.sameSite ?? "lax",
+      path: options?.path ?? "/",
+      secure: isSecure,
+    };
+  }
+
+  const maxExpiryMs = Date.now() + MAX_SUPABASE_COOKIE_AGE_SECONDS * 1000;
+  if (rawExpires instanceof Date && rawExpires.getTime() > maxExpiryMs) {
+    base.expires = new Date(maxExpiryMs);
+  } else if (typeof rawExpires === "number" && rawExpires > maxExpiryMs) {
+    base.expires = maxExpiryMs;
+  }
+
   const boundedMaxAge =
-    typeof rawMaxAge === "number" &&
-    Number.isFinite(rawMaxAge) &&
-    rawMaxAge > MAX_SUPABASE_COOKIE_AGE_SECONDS
-      ? MAX_SUPABASE_COOKIE_AGE_SECONDS
-      : rawMaxAge;
+    typeof rawMaxAge === "number" && Number.isFinite(rawMaxAge)
+      ? Math.min(rawMaxAge, MAX_SUPABASE_COOKIE_AGE_SECONDS)
+      : rawExpires === undefined
+        ? MAX_SUPABASE_COOKIE_AGE_SECONDS
+        : undefined;
 
   return {
-    ...(options ?? ({} as T)),
+    ...(base as T),
     ...(boundedMaxAge !== undefined ? { maxAge: boundedMaxAge } : {}),
     httpOnly: true,
     sameSite: options?.sameSite ?? "lax",

@@ -54,7 +54,7 @@ import {
 import {
   ORDER_STATUS_LABELS,
   parseProductSnapshot,
-} from "@/lib/validation/order";
+} from "@/lib/constants/order";
 import {
   validateServiceFieldValue,
 } from "@/lib/validation/service-inputs";
@@ -2178,7 +2178,7 @@ export function OrderInvoiceClient({
                         className={`h-4 w-4 ${
                           star <= reviewRating
                             ? "fill-amber-400 text-amber-400"
-                            : "text-slate-600"
+                            : "text-slate-300 dark:text-slate-600"
                         }`}
                         aria-hidden="true"
                       />

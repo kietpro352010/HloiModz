@@ -5,7 +5,9 @@ import { connection } from "next/server";
 import {
   areForwardedHeadersTrusted,
   hardenSupabaseCookieOptions,
+  resolveAuthSessionMode,
   resolveCookieSecureFlag,
+  type AuthSessionMode,
 } from "./cookie-options";
 import type { Database } from "./types";
 import { getPublicSupabaseEnv } from "./url";
@@ -14,7 +16,9 @@ export function isSupabaseServerConfigured(): boolean {
   return getPublicSupabaseEnv() !== null;
 }
 
-export async function createClient(): Promise<SupabaseClient<Database>> {
+export async function createClient(opts?: {
+  sessionMode?: AuthSessionMode;
+}): Promise<SupabaseClient<Database>> {
   const env = getPublicSupabaseEnv();
 
   if (!env) {
@@ -25,6 +29,8 @@ export async function createClient(): Promise<SupabaseClient<Database>> {
 
   await connection();
   const cookieStore = await cookies();
+  const sessionMode =
+    opts?.sessionMode ?? resolveAuthSessionMode(cookieStore.getAll());
 
   let isSecureCookie = resolveCookieSecureFlag();
   try {
@@ -53,7 +59,7 @@ export async function createClient(): Promise<SupabaseClient<Database>> {
             cookieStore.set(
               name,
               value,
-              hardenSupabaseCookieOptions(options, isSecureCookie)
+              hardenSupabaseCookieOptions(options, isSecureCookie, sessionMode)
             );
           }
         } catch {
@@ -65,9 +71,11 @@ export async function createClient(): Promise<SupabaseClient<Database>> {
   });
 }
 
-export async function tryCreateClient(): Promise<SupabaseClient<Database> | null> {
+export async function tryCreateClient(opts?: {
+  sessionMode?: AuthSessionMode;
+}): Promise<SupabaseClient<Database> | null> {
   if (!isSupabaseServerConfigured()) {
     return null;
   }
-  return createClient();
+  return createClient(opts);
 }

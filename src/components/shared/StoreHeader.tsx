@@ -1,7 +1,6 @@
 "use client";
 
 import {
-  Heart,
   HelpCircle,
   Home,
   LayoutDashboard,
@@ -10,7 +9,6 @@ import {
   Megaphone,
   Menu,
   PackageCheck,
-  Search,
   ShieldCheck,
   ShoppingCart,
   Store,
@@ -26,7 +24,6 @@ import { AccountDropdownMenu } from "@/components/shared/AccountDropdownMenu";
 import { usePaletteAuth } from "@/components/shared/CommandPalette";
 import { ThemeToggleButton } from "@/components/shared/ThemeToggleButton";
 import { useCartItemCount } from "@/lib/store/cart";
-import { useSavedProducts } from "@/lib/store/wishlist";
 import { isSafePublicMediaUrl } from "@/lib/utils/public-media-url";
 
 export interface StoreHeaderProps {
@@ -56,12 +53,14 @@ const PRIMARY_NAV_LINKS = [
 
 const ACCOUNT_MOBILE_LINKS = [
   { href: "/account", label: "Tài khoản", icon: User },
-  { href: "/deposit", label: "Ví & Nạp tiền", icon: Wallet },
+  { href: "/cart", label: "Giỏ hàng", icon: ShoppingCart },
   { href: "/orders", label: "Đơn hàng", icon: PackageCheck },
+  { href: "/deposit", label: "Ví & Nạp tiền", icon: Wallet },
   { href: "/tickets", label: "Chat hỗ trợ", icon: LifeBuoy },
+  { href: "/support", label: "Trung tâm hỗ trợ", icon: HelpCircle },
 ] as const;
 
-const AUTH_DEDUPED_HREFS = new Set(["/orders", "/deposit", "/account"]);
+const AUTH_DEDUPED_HREFS = new Set(["/orders", "/deposit", "/account", "/support"]);
 
 function isExternalNavHref(href: string): boolean {
   try {
@@ -151,8 +150,6 @@ export function StoreHeader({
     ? PRIMARY_NAV_LINKS.filter((item) => !AUTH_DEDUPED_HREFS.has(item.href))
     : PRIMARY_NAV_LINKS;
   const cartCount = useCartItemCount();
-  const savedProducts = useSavedProducts();
-  const savedCount = savedProducts.length;
   const safeLogoUrl = isSafeLogoUrl(logoUrl) ? logoUrl : null;
 
   const isNavItemActive = (href: string) => {
@@ -161,15 +158,6 @@ export function StoreHeader({
     if (href.includes("?")) return false;
     return pathname === href || pathname.startsWith(`${href}/`);
   };
-
-  function handleOpenCommandPalette(section?: "saved") {
-    if (typeof window === "undefined") return;
-    window.dispatchEvent(
-      new CustomEvent("hloi:open-command-palette", {
-        detail: section ? { section } : undefined,
-      })
-    );
-  }
 
   function handleOpenGlobalBroadcast() {
     if (typeof window === "undefined") return;
@@ -263,39 +251,8 @@ export function StoreHeader({
           </nav>
         </div>
 
-        <div className="flex shrink-0 items-center gap-1 sm:gap-2">
-          <button
-            type="button"
-            onClick={() => handleOpenCommandPalette()}
-            aria-label="Tìm kiếm nhanh (Ctrl+K)"
-            className="inline-flex h-10 w-10 shrink-0 whitespace-nowrap items-center justify-center gap-2 rounded-full border border-slate-900/25 bg-slate-100/80 text-xs font-medium text-slate-600 transition-colors hover:border-[#1447E6] hover:bg-white hover:text-slate-900 dark:border-[#272D3D] dark:bg-white/5 dark:text-[#9F9FA9] dark:hover:border-[#3B82F6] dark:hover:bg-[#1E2636] dark:hover:text-white sm:w-auto sm:px-3"
-          >
-            <Search className="h-4 w-4 shrink-0 text-slate-600 dark:text-[#9F9FA9] sm:h-3.5 sm:w-3.5" aria-hidden="true" />
-            <span className="hidden sm:inline lg:hidden xl:inline">Tìm nhanh...</span>
-            <kbd className="hidden rounded-full border border-slate-900/20 bg-white px-1.5 py-0.5 font-mono text-[10px] text-slate-600 dark:border-[#272D3D] dark:bg-[#0B111E] dark:text-[#9F9FA9] xl:inline">
-              Ctrl K
-            </kbd>
-          </button>
-
+        <div className="flex shrink-0 items-center gap-1.5 sm:gap-2">
           <ThemeToggleButton className="h-10 w-10" />
-
-          <button
-            type="button"
-            onClick={() => handleOpenCommandPalette("saved")}
-            aria-label={savedCount > 0 ? `Sản phẩm đã lưu (${savedCount})` : "Sản phẩm đã lưu"}
-            title="Sản phẩm đã lưu"
-            className="relative hidden h-10 w-10 shrink-0 items-center justify-center rounded-full border border-slate-200 bg-white text-slate-600 transition-colors hover:border-[#1447E6]/35 hover:bg-blue-50/50 hover:text-[#1447E6] sm:inline-flex"
-          >
-            <Heart
-              className={`h-4 w-4 ${savedCount > 0 ? "fill-rose-500 text-rose-500" : "text-slate-600"}`}
-              aria-hidden="true"
-            />
-            {savedCount > 0 && (
-              <span className="absolute -top-1 -right-1 flex h-4 min-w-4 items-center justify-center rounded-full bg-rose-500 px-1 font-mono text-[10px] font-bold text-white shadow-sm ring-2 ring-white tabular-nums">
-                {savedCount > 99 ? "99+" : savedCount}
-              </span>
-            )}
-          </button>
 
           <Link
             href="/cart"
@@ -389,7 +346,7 @@ export function StoreHeader({
         <nav
           id="store-mobile-nav"
           aria-label="Menu di động"
-          className="scroll-panel relative z-50 max-h-[calc(100dvh-7.25rem)] overflow-y-auto overscroll-contain border-t border-slate-200 bg-white px-4 py-3 shadow-lg lg:hidden"
+          className="ket-drawer-in scroll-panel relative z-50 max-h-[calc(100dvh-7.25rem)] overflow-y-auto overscroll-contain border-t border-slate-200 bg-white px-4 py-3 shadow-lg lg:hidden"
         >
           <ul className="space-y-1">
             {hasGlobalBroadcast && (
@@ -410,31 +367,6 @@ export function StoreHeader({
                 </button>
               </li>
             )}
-            <li>
-              <button
-                type="button"
-                onClick={() => {
-                  setMobileMenuOpen(false);
-                  handleOpenCommandPalette("saved");
-                }}
-                className="flex min-h-11 w-full items-center justify-between gap-2.5 rounded-xl px-3 py-2 text-left text-sm font-medium text-slate-700 transition-colors hover:bg-slate-100 hover:text-slate-900"
-              >
-                <span className="inline-flex items-center gap-2.5">
-                  <Heart
-                    className={`h-4 w-4 shrink-0 ${
-                      savedCount > 0 ? "fill-rose-500 text-rose-500" : "text-[var(--accent-primary)]"
-                    }`}
-                    aria-hidden="true"
-                  />
-                  <span>Sản phẩm đã lưu</span>
-                </span>
-                {savedCount > 0 && (
-                  <span className="rounded-full bg-rose-50 px-2 py-0.5 font-mono text-xs font-semibold text-rose-700 dark:bg-rose-500/15 dark:text-rose-300 tabular-nums">
-                    {savedCount}
-                  </span>
-                )}
-              </button>
-            </li>
             {mobilePrimaryNavLinks.map((item) => (
               <li key={item.href}>
                 <Link
@@ -499,10 +431,17 @@ export function StoreHeader({
                   key={`mobile-acc-${item.href}`}
                   href={item.href}
                   onClick={() => setMobileMenuOpen(false)}
-                  className="flex min-h-10 items-center gap-2.5 rounded-xl px-3 py-2 text-sm font-medium text-slate-700 transition-colors hover:bg-slate-100"
+                  className="flex min-h-10 items-center justify-between gap-2.5 rounded-xl px-3 py-2 text-sm font-medium text-slate-700 transition-colors hover:bg-slate-100"
                 >
-                  <item.icon className="h-4 w-4 shrink-0 text-[var(--accent-primary)]" aria-hidden="true" />
-                  <span>{item.label}</span>
+                  <span className="inline-flex items-center gap-2.5">
+                    <item.icon className="h-4 w-4 shrink-0 text-[var(--accent-primary)]" aria-hidden="true" />
+                    <span>{item.label}</span>
+                  </span>
+                  {item.href === "/cart" && cartCount > 0 && (
+                    <span className="rounded-full bg-[var(--accent-solid)] px-2 py-0.5 font-mono text-[11px] font-bold text-white tabular-nums">
+                      {cartCount > 99 ? "99+" : cartCount}
+                    </span>
+                  )}
                 </Link>
               ))}
               {isStaff && (

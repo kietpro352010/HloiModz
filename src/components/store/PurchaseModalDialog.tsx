@@ -55,8 +55,12 @@ import {
 } from "@/lib/utils/product-media";
 import {
   MAX_PURCHASE_QUANTITY,
-  type CouponPreviewSuccessData,
-} from "@/lib/validation/order";
+} from "@/lib/constants/order";
+import {
+  broadcastWalletBalanceSync,
+  subscribeWalletBalanceSync,
+} from "@/lib/events/store-sync";
+import type { CouponPreviewSuccessData } from "@/lib/validation/order";
 import {
   isEmailServiceField,
   validateServiceInputsForProduct,
@@ -190,6 +194,16 @@ export default function PurchaseModalDialog({
     authPropRef.current = isAuthenticated;
     balancePropRef.current = currentBalance;
   }, [initialQuantity, effectiveMax, isAuthenticated, currentBalance]);
+
+  // Synchronize wallet balance in real time when the user tops up in another tab
+  useEffect(() => {
+    return subscribeWalletBalanceSync((detail) => {
+      if (typeof detail.balance === "number") {
+        balancePropRef.current = detail.balance;
+        setLiveBalance(detail.balance);
+      }
+    });
+  }, []);
 
   // Reset form state ONLY when opening a fresh modal session — never wipe user inputs or notices on auth/balance refresh
   useEffect(() => {
@@ -571,13 +585,7 @@ export default function PurchaseModalDialog({
         }
 
         onRequestClose();
-        if (typeof window !== "undefined") {
-          window.dispatchEvent(
-            new CustomEvent("hloi:wallet-balance-sync", {
-              detail: { balance: result.data.balanceAfter },
-            })
-          );
-        }
+        broadcastWalletBalanceSync({ balance: result.data.balanceAfter });
         router.push(`/orders/${result.data.orderCode}`);
       } catch {
         setErrorMsg(

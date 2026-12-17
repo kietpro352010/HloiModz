@@ -359,6 +359,7 @@ export function invalidateCatalogCache(): void {
 export function invalidateProductCatalogCache(
   slugs?: readonly string[]
 ): void {
+  liveCommercialMemo = null;
   const cleanedSlugs = (slugs ?? [])
     .map((rawSlug) => rawSlug.trim().toLowerCase())
     .filter((s) => s.length > 0);

@@ -227,7 +227,7 @@ export function AdminSystemStatsPanel({
                 ? `Tỷ trọng doanh thu: Shop ${shopPercent}%, Đối tác Seller ${sellerPercent}%`
                 : "Chưa có doanh thu 30 ngày"
             }
-            className="mt-3 h-2.5 w-full overflow-hidden rounded-full bg-slate-50"
+            className="mt-3 h-2.5 w-full overflow-hidden rounded-full bg-slate-200 dark:bg-[#272D3D]"
           >
             <div className="flex h-full w-full">
               {shopPercent > 0 && (
@@ -333,7 +333,7 @@ export function AdminSystemStatsPanel({
                 Hoạt động: {formatUptimeVi(data.uptimeSeconds)}
               </span>
             </div>
-            <div className="h-2 w-full overflow-hidden rounded-full bg-slate-50">
+            <div className="h-2 w-full overflow-hidden rounded-full bg-slate-200 dark:bg-[#272D3D]">
               <div
                 style={{ width: `${rssPercent}%` }}
                 className={`h-full transition-all ${memBarTone}`}

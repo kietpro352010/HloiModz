@@ -20,7 +20,7 @@ import {
   SCRATCH_CARD_VALUES,
   calculateScratchCardCreditVnd,
   type ScratchCardTelco,
-} from "@/lib/validation/payment";
+} from "@/lib/constants/payment";
 
 export interface ScratchCardDepositSectionProps {
   balance: number;

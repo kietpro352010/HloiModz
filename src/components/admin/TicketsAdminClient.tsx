@@ -361,45 +361,66 @@ export function TicketsAdminClient({
         })}
       </div>
 
-      <div className="grid gap-5 lg:grid-cols-12">
-        {/* Left List */}
+      <div className="grid gap-4 lg:grid-cols-12">
+        {/* Left Inbox List */}
         <section className="space-y-2.5 lg:col-span-5">
           {tickets.length === 0 ? (
-            <div className="rounded-2xl border border-slate-200 bg-white p-8 text-center text-xs text-slate-500">
+            <div className="vault-card rounded-2xl bg-white p-8 text-center text-xs text-slate-500">
               Không có ticket nào trong bộ lọc này.
             </div>
           ) : (
-            tickets.map((t) => {
-              const selected = selectedTicket?.id === t.id;
-              return (
-                <button
-                  key={t.id}
-                  type="button"
-                  onClick={() => {
-                    navigateWith({ ticketId: t.id });
-                  }}
-                  className={`block w-full rounded-2xl border p-4 text-left transition ${
-                    selected
-                      ? "border-[var(--accent-primary)] bg-[var(--accent-primary)]/15"
-                      : "border-slate-200 bg-white hover:border-slate-200"
-                  }`}
-                >
-                  <div className="flex flex-wrap items-center justify-between gap-2">
-                    <span className="font-mono text-xs font-bold text-sky-700">
-                      {t.ticket_code}
-                    </span>
-                    <TicketStatusBadge status={t.status} />
-                  </div>
-                  <p className="mt-1.5 line-clamp-1 text-xs font-semibold text-slate-900">
-                    {t.subject}
-                  </p>
-                  <div className="mt-2 flex flex-wrap items-center justify-between gap-2 text-[11px] text-slate-500">
-                    <span>{t.memberLabel}</span>
-                    <span>{formatTicketDateTime(t.last_message_at)}</span>
-                  </div>
-                </button>
-              );
-            })
+            <div className="vault-card divide-y divide-slate-200 overflow-hidden rounded-2xl bg-white">
+              {tickets.map((t) => {
+                const selected = selectedTicket?.id === t.id;
+                const needsAttention =
+                  t.status === "open" || t.status === "member_replied";
+                const isDone = t.status === "resolved" || t.status === "closed";
+                return (
+                  <button
+                    key={t.id}
+                    type="button"
+                    onClick={() => {
+                      navigateWith({ ticketId: t.id });
+                    }}
+                    className={`block w-full border-l-[3px] px-3.5 py-3 text-left transition-colors ${
+                      selected
+                        ? "border-l-[var(--accent-solid)] bg-blue-50/70"
+                        : "border-l-transparent bg-white hover:bg-slate-50"
+                    }`}
+                  >
+                    <div className="flex items-center justify-between gap-2">
+                      <div className="flex min-w-0 items-center gap-1.5">
+                        <span
+                          aria-hidden="true"
+                          className={`h-2 w-2 shrink-0 rounded-full ${
+                            needsAttention
+                              ? "bg-amber-500"
+                              : isDone
+                                ? "bg-emerald-500"
+                                : "bg-[var(--accent-primary)]"
+                          }`}
+                        />
+                        <span className="truncate font-mono text-[11px] font-bold text-[var(--accent-primary)] sm:text-xs">
+                          {t.ticket_code}
+                        </span>
+                      </div>
+                      <TicketStatusBadge status={t.status} />
+                    </div>
+                    <p className="mt-1 line-clamp-1 text-xs font-semibold text-slate-900">
+                      {t.subject}
+                    </p>
+                    <div className="mt-1.5 flex items-center justify-between gap-2 text-[11px] text-slate-500">
+                      <span className="truncate font-medium text-slate-700">
+                        {t.memberLabel}
+                      </span>
+                      <span className="shrink-0">
+                        {formatTicketDateTime(t.last_message_at)}
+                      </span>
+                    </div>
+                  </button>
+                );
+              })}
+            </div>
           )}
 
           <PaginationBar
@@ -627,95 +648,153 @@ export function TicketsAdminClient({
                 </div>
               )}
 
-              <div className="max-h-[420px] space-y-3 overflow-y-auto pr-1">
+              {/* 2-Sided Split Messenger Thread: Customer LEFT · Admin/Staff RIGHT (Ocean Blue) */}
+              <div
+                data-testid="admin-chat-thread"
+                className="scroll-panel max-h-[440px] space-y-3 rounded-xl border border-slate-200 bg-[var(--surface-inset)] p-3 sm:p-4"
+              >
                 {messages.map((msg) => {
                   const isStaffMsg =
                     msg.sender_role === "admin" || msg.sender_role === "staff";
+                  const safeAttachment =
+                    msg.attachment_url &&
+                    isSafePublicMediaUrl(msg.attachment_url, {
+                      allowRootRelative: false,
+                    })
+                      ? msg.attachment_url
+                      : null;
+
+                  if (isStaffMsg) {
+                    return (
+                      <div
+                        key={msg.id}
+                        data-sender="self"
+                        className="ket-msg-in flex justify-end pl-6 sm:pl-12"
+                      >
+                        <div className="min-w-0 max-w-[88%] space-y-1 sm:max-w-[78%]">
+                          <div className="flex items-center justify-end gap-1.5 px-1 text-[10.5px] text-slate-500">
+                            <span>{formatTicketDateTime(msg.created_at)}</span>
+                            <span aria-hidden="true">·</span>
+                            <span className="inline-flex items-center gap-1 font-semibold text-[var(--accent-primary)]">
+                              <ShieldCheck className="h-3 w-3" aria-hidden="true" />
+                              <span>
+                                {msg.sender_role === "admin" ? "Admin" : "Staff"}
+                              </span>
+                            </span>
+                          </div>
+                          <div className="rounded-2xl rounded-br-sm bg-[#1447E6] px-3.5 py-2.5 text-xs leading-relaxed text-white shadow-xs dark:bg-[#2563EB]">
+                            <p className="whitespace-pre-wrap break-words text-white">
+                              {msg.body}
+                            </p>
+                            {safeAttachment && (
+                              <TicketAttachmentBubble
+                                url={safeAttachment}
+                                tone="outgoing"
+                              />
+                            )}
+                          </div>
+                        </div>
+                      </div>
+                    );
+                  }
+
                   return (
                     <div
                       key={msg.id}
-                      className={`rounded-2xl border p-3.5 text-xs ${
-                        isStaffMsg
-                          ? "border-cyan-500/30 bg-cyan-500/10"
-                          : "border-slate-200 bg-slate-50"
-                      }`}
+                      data-sender="customer"
+                      className="ket-msg-in flex items-end gap-2 pr-6 sm:pr-12"
                     >
-                      <div className="mb-1.5 flex items-center justify-between gap-2">
-                        <span className="inline-flex items-center gap-1.5 font-semibold">
-                          {isStaffMsg ? (
-                            <>
-                              <ShieldCheck className="h-3.5 w-3.5 text-sky-700" />
-                              <span className="text-sky-700">
-                                {msg.sender_role === "admin"
-                                  ? "Admin"
-                                  : "Staff"}
-                              </span>
-                            </>
-                          ) : (
-                            <>
-                              <User className="h-3.5 w-3.5 text-[#1447E6]" />
-                              <span className="text-slate-800">
-                                {selectedTicket.memberLabel}
-                              </span>
-                            </>
+                      <span
+                        aria-hidden="true"
+                        className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full border border-slate-200 bg-white text-slate-700"
+                      >
+                        <User className="h-3.5 w-3.5" />
+                      </span>
+                      <div className="min-w-0 max-w-[88%] space-y-1 sm:max-w-[78%]">
+                        <div className="flex flex-wrap items-center gap-1.5 px-1 text-[10.5px] text-slate-500">
+                          <span className="font-semibold text-slate-800">
+                            {selectedTicket.memberLabel}
+                          </span>
+                          <span aria-hidden="true">·</span>
+                          <span>{formatTicketDateTime(msg.created_at)}</span>
+                        </div>
+                        <div className="rounded-2xl rounded-bl-sm border border-slate-200 bg-white px-3.5 py-2.5 text-xs leading-relaxed text-slate-800 shadow-2xs">
+                          <p className="whitespace-pre-wrap break-words">
+                            {msg.body}
+                          </p>
+                          {safeAttachment && (
+                            <TicketAttachmentBubble url={safeAttachment} />
                           )}
-                        </span>
-                        <span className="text-[11px] text-slate-500">
-                          {formatTicketDateTime(msg.created_at)}
-                        </span>
+                        </div>
                       </div>
-
-                      <p className="whitespace-pre-wrap leading-relaxed text-slate-800">
-                        {msg.body}
-                      </p>
-
-                      {msg.attachment_url &&
-                        isSafePublicMediaUrl(msg.attachment_url, {
-                          allowRootRelative: false,
-                        }) && (
-                          <TicketAttachmentBubble url={msg.attachment_url} />
-                        )}
                     </div>
                   );
                 })}
               </div>
 
               {selectedTicket.status === "closed" ? (
-                <p className="rounded-xl border border-slate-500/30 bg-slate-500/10 p-3 text-xs text-slate-600">
+                <p className="rounded-xl border border-slate-200 bg-[var(--surface-inset)] p-3 text-xs text-slate-600">
                   Phiên hỗ trợ đang ở trạng thái Đã đóng. Đổi trạng thái ở góc trên để mở lại nếu cần phản hồi tiếp.
                 </p>
               ) : (
                 <form
                   onSubmit={handleReply}
-                  className="space-y-3 border-t border-slate-200 pt-4 text-xs"
+                  className="space-y-2.5 border-t border-slate-200 pt-3.5 text-xs"
                 >
                   <div className="flex flex-wrap gap-1.5">
                     {[
-                      "Đã tiếp nhận yêu cầu của bạn và đang kiểm tra chi tiết.",
-                      "Đã đổi mới 1 key bảo hành trong chi tiết đơn hàng của bạn, vui lòng kiểm tra lại nhé!",
-                      "Đã kiểm tra sao kê và hỗ trợ cập nhật giao dịch nạp ví của bạn.",
-                      "Đã kiểm tra và xử lý xong đơn hàng, bạn vui lòng kiểm tra lại nhé.",
-                      "Vấn đề đã được hỗ trợ hoàn tất, cần thêm gì bạn cứ nhắn tại đây.",
+                      {
+                        short: "Đang kiểm tra",
+                        body: "Đã tiếp nhận yêu cầu của bạn và đang kiểm tra chi tiết.",
+                      },
+                      {
+                        short: "Đã đổi key bảo hành",
+                        body: "Đã đổi mới 1 key bảo hành trong chi tiết đơn hàng của bạn, vui lòng kiểm tra lại nhé!",
+                      },
+                      {
+                        short: "Đã cập nhật nạp ví",
+                        body: "Đã kiểm tra sao kê và hỗ trợ cập nhật giao dịch nạp ví của bạn.",
+                      },
+                      {
+                        short: "Đã xử lý xong đơn",
+                        body: "Đã kiểm tra và xử lý xong đơn hàng, bạn vui lòng kiểm tra lại nhé.",
+                      },
+                      {
+                        short: "Hoàn tất hỗ trợ",
+                        body: "Vấn đề đã được hỗ trợ hoàn tất, cần thêm gì bạn cứ nhắn tại đây.",
+                      },
                     ].map((tpl) => (
                       <button
-                        key={tpl}
+                        key={tpl.short}
                         type="button"
                         disabled={isPending}
-                        onClick={() => setReplyText(tpl)}
-                        className="rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-1 text-left text-[11px] text-slate-600 transition hover:border-sky-200 hover:text-slate-900"
+                        onClick={() => setReplyText(tpl.body)}
+                        className="rounded-full border border-slate-200 bg-[var(--surface-inset)] px-2.5 py-1 text-[11px] font-medium text-slate-700 transition hover:border-[var(--accent-primary)] hover:text-[var(--accent-primary)]"
                       >
-                        + {tpl.slice(0, 40)}...
+                        + {tpl.short}
                       </button>
                     ))}
                   </div>
                   <textarea
                     ref={replyTextareaRef}
-                    rows={3}
+                    rows={2}
                     required
                     maxLength={4000}
                     disabled={isPending}
                     value={replyText}
                     onChange={(e) => setReplyText(e.target.value)}
+                    onKeyDown={(e) => {
+                      if (
+                        (e.ctrlKey || e.metaKey) &&
+                        e.key === "Enter" &&
+                        !e.nativeEvent.isComposing
+                      ) {
+                        e.preventDefault();
+                        if (replyText.trim() && !isPending && !uploadingAttachment) {
+                          e.currentTarget.form?.requestSubmit();
+                        }
+                      }
+                    }}
                     onPaste={async (e) => {
                       const items = e.clipboardData?.items;
                       if (!items) return;
@@ -762,8 +841,8 @@ export function TicketsAdminClient({
                         }
                       }
                     }}
-                    placeholder="Nhập tin nhắn trả lời khách (chữ, số hoặc Ctrl+V dán ảnh trực tiếp)..."
-                    className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-slate-900 placeholder:text-slate-500"
+                    placeholder="Nhập tin nhắn trả lời khách... (Ctrl+Enter gửi nhanh · Ctrl+V dán ảnh)"
+                    className="w-full rounded-xl border border-slate-200 bg-[var(--surface-inset)] px-3.5 py-2.5 text-xs text-slate-900 placeholder:text-slate-500 focus:border-[var(--accent-primary)] focus:bg-[var(--bg-secondary)] focus:outline-none focus:ring-2 focus:ring-[var(--accent-primary)]/20"
                   />
                   <TicketImageAttachmentControl
                     url={attachmentUrl}

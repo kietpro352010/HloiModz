@@ -27,7 +27,7 @@ import { parseStructuredDeliveryPayload } from "@/lib/utils/delivery-payload";
 import {
   ORDER_STATUS_LABELS,
   parseProductSnapshot,
-} from "@/lib/validation/order";
+} from "@/lib/constants/order";
 
 export interface LibraryOrderWithKeys {
   order: Order;

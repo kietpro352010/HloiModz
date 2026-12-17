@@ -1,8 +1,10 @@
 import {
+  HelpCircle,
   LayoutDashboard,
   LifeBuoy,
   LogOut,
   PackageCheck,
+  ShoppingCart,
   User,
   Wallet,
 } from "lucide-react";
@@ -19,6 +21,10 @@ import {
 } from "@/components/shared/CommandPalette";
 import { FloatingSocialDock } from "@/components/shared/FloatingSocialDock";
 import { GlobalBroadcastModal } from "@/components/shared/GlobalBroadcastModal";
+import {
+  LiveCartCountBadge,
+  LiveWalletBalance,
+} from "@/components/shared/LiveWalletBalance";
 import { MaintenanceView } from "@/components/shared/MaintenanceView";
 import { MarkdownContent } from "@/components/shared/MarkdownContent";
 import { NotificationBell } from "@/components/shared/NotificationBell";
@@ -120,6 +126,7 @@ async function StoreHeaderMobileAuth() {
 
   return (
     <div className="mt-2 space-y-1 border-t border-slate-200 pt-2">
+      <CommandPaletteAuthSync isAuthenticated isStaff={isStaff} />
       <Link
         href="/account"
         className="flex min-h-10 items-center justify-between gap-2.5 rounded-xl px-3 py-2 text-sm font-medium text-slate-800 transition-colors hover:bg-slate-100"
@@ -130,9 +137,29 @@ async function StoreHeaderMobileAuth() {
             {ctx.username ? `@${ctx.username}` : "Tài khoản"}
           </span>
         </span>
-        <span className="shrink-0 font-mono text-xs font-semibold text-[var(--accent-primary)] tabular-nums">
-          {ctx.profile.balance.toLocaleString("vi-VN")} ₫
+        <LiveWalletBalance
+          initialBalance={ctx.profile.balance}
+          className="shrink-0 text-xs font-semibold text-[var(--accent-primary)]"
+        />
+      </Link>
+
+      <Link
+        href="/cart"
+        className="flex min-h-10 items-center justify-between gap-2.5 rounded-xl px-3 py-2 text-sm font-medium text-slate-700 transition-colors hover:bg-slate-100"
+      >
+        <span className="inline-flex items-center gap-2.5">
+          <ShoppingCart className="h-4 w-4 shrink-0 text-[var(--accent-primary)]" aria-hidden="true" />
+          <span>Giỏ hàng</span>
         </span>
+        <LiveCartCountBadge />
+      </Link>
+
+      <Link
+        href="/orders"
+        className="flex min-h-10 items-center gap-2.5 rounded-xl px-3 py-2 text-sm font-medium text-slate-700 transition-colors hover:bg-slate-100"
+      >
+        <PackageCheck className="h-4 w-4 shrink-0 text-[var(--accent-primary)]" aria-hidden="true" />
+        <span>Đơn hàng</span>
       </Link>
 
       <Link
@@ -144,19 +171,19 @@ async function StoreHeaderMobileAuth() {
       </Link>
 
       <Link
-        href="/orders"
-        className="flex min-h-10 items-center gap-2.5 rounded-xl px-3 py-2 text-sm font-medium text-slate-700 transition-colors hover:bg-slate-100"
-      >
-        <PackageCheck className="h-4 w-4 shrink-0 text-[var(--accent-primary)]" aria-hidden="true" />
-        <span>Đơn hàng &amp; Sản phẩm đã mua</span>
-      </Link>
-
-      <Link
         href="/tickets"
         className="flex min-h-10 items-center gap-2.5 rounded-xl px-3 py-2 text-sm font-medium text-slate-700 transition-colors hover:bg-slate-100"
       >
         <LifeBuoy className="h-4 w-4 shrink-0 text-[var(--accent-primary)]" aria-hidden="true" />
         <span>Chat hỗ trợ</span>
+      </Link>
+
+      <Link
+        href="/support"
+        className="flex min-h-10 items-center gap-2.5 rounded-xl px-3 py-2 text-sm font-medium text-slate-700 transition-colors hover:bg-slate-100"
+      >
+        <HelpCircle className="h-4 w-4 shrink-0 text-[var(--accent-primary)]" aria-hidden="true" />
+        <span>Trung tâm hỗ trợ</span>
       </Link>
 
       {isStaff && (
@@ -247,7 +274,7 @@ function StoreChromeShell({
     ) : null;
 
   return (
-    <div className="flex min-h-dvh flex-col bg-[var(--bg-primary)] text-[var(--text-primary)]">
+    <div className="flex min-h-dvh flex-col bg-transparent text-[var(--text-primary)]">
       <AnnouncementBar
         enabled={settings.announcement.enabled}
         badge={settings.announcement.badge}
@@ -325,6 +352,7 @@ function StoreChromeShell({
           zaloUrl={settings.support.zalo_url}
           tiktokUrl={settings.support.tiktok_url}
           telegramUrl={settings.support.telegram_url}
+          communityButtons={settings.support.floating_dock_buttons}
           workingHoursStart={settings.support.working_hours_start}
           workingHoursEnd={settings.support.working_hours_end}
           antiPhishingNote={settings.support.anti_phishing_note}

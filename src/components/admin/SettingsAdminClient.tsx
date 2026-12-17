@@ -1,15 +1,18 @@
 "use client";
 
 import {
+  ArrowRight,
   Bell,
   Building2,
   Check,
+  CheckCircle2,
   Copy,
   Gift,
   Globe,
   Image as ImageIcon,
   Link2,
   Loader2,
+  Palette,
   Plus,
   QrCode,
   RefreshCw,
@@ -17,6 +20,7 @@ import {
   Send,
   Settings,
   ShieldCheck,
+  Sparkles,
   Trash2,
   Upload,
 } from "lucide-react";
@@ -25,6 +29,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useState, useTransition } from "react";
 import {
+  clearStorefrontCacheAction,
   reconcileSePayNowAction,
   saveGeneralSettingsAction,
   savePrivateAlertSettingsAction,
@@ -46,7 +51,7 @@ import { uploadFileViaSignedToken } from "@/lib/supabase/browser-signed-upload";
 import { getPublicSupabaseEnv } from "@/lib/supabase/url";
 import { optimizeImageForUpload } from "@/lib/utils/client-image";
 import { isSafePublicMediaUrl } from "@/lib/utils/public-media-url";
-import { validateProductImageFile } from "@/lib/validation/admin";
+import { validateProductImageFile } from "@/lib/constants/admin-upload";
 import type { SiteSettings, TopupBonusTier } from "@/lib/validation/settings";
 
 export interface MaskedBankWebhookStatusView {
@@ -97,6 +102,17 @@ const DEFAULT_ALERT_SETTINGS: PrivateAlertSettings = {
   notify_on_ticket: true,
   notify_on_low_stock: true,
 };
+
+const QUICK_BANK_PRESETS = [
+  { code: "MB", name: "MB Bank" },
+  { code: "VCB", name: "Vietcombank" },
+  { code: "ACB", name: "ACB" },
+  { code: "TCB", name: "Techcombank" },
+  { code: "BIDV", name: "BIDV" },
+  { code: "ICB", name: "VietinBank" },
+  { code: "TPB", name: "TPBank" },
+  { code: "VPB", name: "VPBank" },
+] as const;
 
 function isSafePreviewUrl(value: string): boolean {
   return isSafePublicMediaUrl(value);
@@ -332,6 +348,24 @@ export function SettingsAdminClient({
     }
   };
 
+  const [clearingCache, setClearingCache] = useState(false);
+
+  const handleClearStorefrontCache = () => {
+    setFeedback(null);
+    setClearingCache(true);
+    startTransition(async () => {
+      try {
+        const res = await clearStorefrontCacheAction();
+        setFeedback({ type: res.ok ? "success" : "error", text: res.message });
+        if (res.ok) {
+          router.refresh();
+        }
+      } finally {
+        setClearingCache(false);
+      }
+    });
+  };
+
   const handleSubmit = (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();
     setFeedback(null);
@@ -431,16 +465,150 @@ export function SettingsAdminClient({
       : []),
   ];
 
+  const isBrandReady = Boolean(storeName.trim() && storeTagline.trim());
+  const isBankReady = Boolean(
+    bankInfo.enabled &&
+      (bankInfo.va_account_number?.trim() || bankInfo.account_number.trim()) &&
+      bankInfo.account_holder.trim()
+  );
+  const isSupportReady = Boolean(
+    initialSettings.support.zalo_url.trim() ||
+      initialSettings.support.discord_url.trim() ||
+      initialSettings.support.telegram_url.trim() ||
+      initialSettings.support.email.trim() ||
+      (initialSettings.support.floating_dock_buttons ?? []).some(
+        (btn) => btn.enabled && btn.url.trim().length > 0
+      )
+  );
+  const completedSetupSteps = [
+    isBrandReady,
+    isBankReady,
+    isSupportReady,
+  ].filter(Boolean).length;
+
   return (
     <div className="space-y-6">
-      <div>
-        <h1 className="text-2xl font-bold tracking-tight text-slate-900">
-          Cài đặt Hệ thống &amp; Ngân hàng VietQR
-        </h1>
-        <p className="text-xs text-slate-500">
-          Quản lý thương hiệu, tài khoản nhận chuyển khoản VietQR (tự động SePay hoặc duyệt tay), hạn mức nạp ví, Bot cảnh báo, chân trang và chính sách.
-        </p>
+      <div className="flex flex-wrap items-start justify-between gap-3">
+        <div>
+          <h1 className="text-2xl font-bold tracking-tight text-slate-900">
+            Cài đặt Cửa hàng &amp; Ngân hàng VietQR
+          </h1>
+          <p className="mt-0.5 text-xs text-slate-500">
+            Chỉ cần hoàn thành 3 bước cơ bản bên dưới là shop sẵn sàng nhận nạp ví và bán hàng. Các tùy chọn ít dùng đã được gập gọn.
+          </p>
+        </div>
+        <Link
+          href="/admin/appearance"
+          className="inline-flex h-9 shrink-0 items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3.5 text-xs font-semibold text-slate-700 transition hover:border-[#1447E6] hover:text-[#1447E6]"
+        >
+          <Palette className="h-3.5 w-3.5 text-[#1447E6]" aria-hidden="true" />
+          <span>Tùy biến Trang chủ</span>
+          <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
+        </Link>
       </div>
+
+      {isOwnerAdmin && (
+        <section
+          aria-label="Thiết lập nhanh cửa hàng 3 bước"
+          data-testid="admin-quick-setup-checklist"
+          className="rounded-2xl border border-blue-200 bg-blue-50/50 p-4 text-xs"
+        >
+          <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <p className="font-bold text-slate-900">
+                Thiết lập nhanh cửa hàng (3 bước cốt lõi)
+              </p>
+              <p className="text-[11px] text-slate-600">
+                Bấm từng bước để điền ngay các mục bắt buộc, sau đó bấm &ldquo;Lưu cài đặt hệ thống&rdquo;.
+              </p>
+            </div>
+            <span className="rounded-full border border-blue-200 bg-white px-2.5 py-0.5 font-mono text-[11px] font-bold text-[#1447E6] tabular-nums">
+              {completedSetupSteps}/3 bước sẵn sàng
+            </span>
+          </div>
+
+          <div className="grid gap-2.5 sm:grid-cols-3">
+            <button
+              type="button"
+              onClick={() => handleSelectTab("general")}
+              className={`flex items-start gap-2.5 rounded-xl border p-3 text-left transition ${
+                activeTab === "general"
+                  ? "border-[#1447E6] bg-white shadow-xs"
+                  : "border-slate-200 bg-white hover:border-blue-300"
+              }`}
+            >
+              <span
+                className={`mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-full text-[11px] font-bold ${
+                  isBrandReady
+                    ? "bg-emerald-100 text-emerald-700"
+                    : "bg-blue-100 text-[#1447E6]"
+                }`}
+              >
+                {isBrandReady ? <CheckCircle2 className="h-3.5 w-3.5" aria-hidden="true" /> : "1"}
+              </span>
+              <div className="min-w-0">
+                <p className="font-semibold text-slate-900">1. Tên &amp; Logo shop</p>
+                <p className="mt-0.5 text-[11px] text-slate-500">
+                  {isBrandReady ? `Đang dùng: ${storeName}` : "Đặt tên thương hiệu & logo"}
+                </p>
+              </div>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => handleSelectTab("payment")}
+              className={`flex items-start gap-2.5 rounded-xl border p-3 text-left transition ${
+                activeTab === "payment"
+                  ? "border-[#1447E6] bg-white shadow-xs"
+                  : "border-slate-200 bg-white hover:border-blue-300"
+              }`}
+            >
+              <span
+                className={`mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-full text-[11px] font-bold ${
+                  isBankReady
+                    ? "bg-emerald-100 text-emerald-700"
+                    : "bg-amber-100 text-amber-800"
+                }`}
+              >
+                {isBankReady ? <CheckCircle2 className="h-3.5 w-3.5" aria-hidden="true" /> : "2"}
+              </span>
+              <div className="min-w-0">
+                <p className="font-semibold text-slate-900">2. Ngân hàng VietQR / VA</p>
+                <p className="mt-0.5 text-[11px] text-slate-500">
+                  {isBankReady
+                    ? bankInfo.va_account_number?.trim()
+                      ? `Đã gắn VA: ${bankInfo.va_account_number.trim()}`
+                      : `Đã bật ${bankInfo.bank_name || "VietQR"}`
+                    : "Điền STK hoặc VA SePay để nhận nạp"}
+                </p>
+              </div>
+            </button>
+
+            <Link
+              href="/admin/appearance"
+              className="flex items-start gap-2.5 rounded-xl border border-slate-200 bg-white p-3 text-left transition hover:border-[#1447E6]"
+            >
+              <span
+                className={`mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-full text-[11px] font-bold ${
+                  isSupportReady
+                    ? "bg-emerald-100 text-emerald-700"
+                    : "bg-slate-200 text-slate-700"
+                }`}
+              >
+                {isSupportReady ? <CheckCircle2 className="h-3.5 w-3.5" aria-hidden="true" /> : "3"}
+              </span>
+              <div className="min-w-0">
+                <p className="font-semibold text-slate-900">3. Trang chủ &amp; Hỗ trợ →</p>
+                <p className="mt-0.5 text-[11px] text-slate-500">
+                  {isSupportReady
+                    ? "Đã có kênh liên hệ · Chỉnh banner"
+                    : "Thêm Zalo / Discord & chỉnh banner"}
+                </p>
+              </div>
+            </Link>
+          </div>
+        </section>
+      )}
 
       <AdminFeedbackBanner feedback={feedback} onDismiss={() => setFeedback(null)} />
 
@@ -504,12 +672,22 @@ export function SettingsAdminClient({
           })}
         </div>
 
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
           {(activeTab === "alerts" ? alertsDirty : generalDirty) && (
             <span className="rounded-full border border-amber-200 bg-amber-500/15 px-2.5 py-0.5 text-[10px] font-medium text-amber-800">
               Chưa lưu thay đổi
             </span>
           )}
+          <button
+            type="button"
+            disabled={isPending || clearingCache}
+            onClick={handleClearStorefrontCache}
+            title="Xóa cache máy chủ để đồng bộ ngay sau khi reset/sửa trực tiếp trên Supabase"
+            className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-slate-200 bg-slate-50 px-3 font-medium text-slate-700 transition hover:border-blue-300 hover:text-[#1447E6] disabled:opacity-50"
+          >
+            <RefreshCw className={`h-3.5 w-3.5 ${clearingCache ? "animate-spin" : ""}`} />
+            <span>{clearingCache ? "Đang đồng bộ..." : "Đồng bộ DB"}</span>
+          </button>
           {activeTab === "alerts" && isOwnerAdmin ? (
             <button
               type="button"
@@ -695,7 +873,7 @@ export function SettingsAdminClient({
                   <div className="flex items-center gap-2">
                     <Globe className="h-4 w-4 text-[#1447E6]" />
                     <span className="font-semibold text-slate-800">
-                      Favicon trình duyệt (favicon_url)
+                      Biểu tượng tab trình duyệt (Favicon)
                     </span>
                   </div>
                   {faviconUrl.trim() !== "" && (
@@ -769,7 +947,7 @@ export function SettingsAdminClient({
                   <div className="flex items-center gap-2">
                     <ImageIcon className="h-4 w-4 text-[#3B82F6]" />
                     <span className="font-semibold text-slate-800">
-                      Ảnh chia sẻ MXH / OpenGraph (og_image_url)
+                      Ảnh xem trước khi gửi link (Facebook / Zalo)
                     </span>
                   </div>
                   {ogImageUrl.trim() !== "" && (
@@ -845,215 +1023,17 @@ export function SettingsAdminClient({
 
         {activeTab === "payment" && isOwnerAdmin && (
           <div className="space-y-6">
-            <div className="space-y-3 rounded-2xl border border-emerald-200 bg-emerald-500/10 p-4 text-xs text-emerald-800 dark:border-emerald-500/30 dark:text-emerald-300">
-              <div className="flex flex-wrap items-start justify-between gap-3">
-                <div className="flex items-start gap-3">
-                  <ShieldCheck className="mt-0.5 h-5 w-5 shrink-0 text-emerald-600 dark:text-emerald-400" />
-                  <div>
-                    <p className="font-bold text-emerald-800 dark:text-emerald-200">
-                      Thanh toán Tự động SePay &amp; VietQR (Chỉ Chủ shop cấu hình)
-                    </p>
-                    <p className="mt-0.5 leading-relaxed text-emerald-800 opacity-90 dark:text-emerald-300">
-                      Khách quét mã VietQR gắn sẵn số tiền &amp; mã đối soát → SePay đẩy Webhook (HMAC-SHA256 hoặc API Key) → hệ thống tự cộng số dư vào Ví 24/7, kèm lớp chống giả mạo nội dung, sai số tiền và sai tài khoản nhận.
-                    </p>
-                  </div>
-                </div>
-                {bankWebhookStatus?.apiReconcileConfigured && (
-                  <button
-                    type="button"
-                    disabled={reconcilingSePay}
-                    onClick={() => void handleRunSePayReconcile()}
-                    className="inline-flex min-h-9 shrink-0 items-center gap-1.5 rounded-xl border border-emerald-300 bg-white px-3 py-1.5 text-xs font-semibold text-emerald-800 transition hover:bg-emerald-50 dark:border-emerald-500/40 dark:bg-slate-900 dark:text-emerald-300 dark:hover:bg-emerald-500/15 disabled:opacity-50"
-                  >
-                    <RefreshCw
-                      className={`h-3.5 w-3.5 ${reconcilingSePay ? "animate-spin" : ""}`}
-                    />
-                    <span>
-                      {reconcilingSePay
-                        ? "Đang đối soát..."
-                        : "Đối soát SePay API ngay"}
-                    </span>
-                  </button>
-                )}
-              </div>
-
-              {bankWebhookStatus && (
-                <div className="space-y-2 rounded-xl border border-emerald-200/80 bg-white/85 p-3 text-[11px] text-slate-700 dark:border-emerald-500/25 dark:bg-slate-950/60 dark:text-slate-200">
-                  <div className="flex flex-wrap items-center gap-2">
-                    <span
-                      className={`inline-flex items-center rounded-full px-2.5 py-0.5 font-semibold ${
-                        bankWebhookStatus.configured
-                          ? "bg-emerald-500/15 text-emerald-800 dark:text-emerald-300"
-                          : "bg-amber-500/15 text-amber-800 dark:text-amber-300"
-                      }`}
-                    >
-                      Webhook:{" "}
-                      {bankWebhookStatus.configured
-                        ? bankWebhookStatus.providerSource?.startsWith("SEPAY")
-                          ? "Đang bật (SePay)"
-                          : bankWebhookStatus.providerSource?.startsWith("CASSO")
-                            ? "Đang bật (Casso)"
-                            : "Đang bật"
-                        : "Chưa bật (đang duyệt tay)"}
-                    </span>
-                    <span
-                      className={`inline-flex items-center rounded-full px-2.5 py-0.5 font-semibold ${
-                        bankWebhookStatus.apiReconcileConfigured
-                          ? "bg-blue-500/15 text-[#1447E6] dark:text-blue-300"
-                          : "bg-slate-200/80 text-slate-600 dark:bg-slate-800 dark:text-slate-300"
-                      }`}
-                    >
-                      SePay API v2 Đối soát:{" "}
-                      {bankWebhookStatus.apiReconcileConfigured
-                        ? "Đang bật"
-                        : "Tùy chọn (chưa gắn token)"}
-                    </span>
-                    {bankWebhookStatus.sandboxMode && (
-                      <span className="inline-flex items-center rounded-full bg-amber-500/20 px-2.5 py-0.5 font-semibold text-amber-800 dark:text-amber-300">
-                        Chế độ Test mode / Sandbox
-                      </span>
-                    )}
-                    {bankWebhookStatus.hmacRequired && (
-                      <span className="inline-flex items-center rounded-full bg-emerald-500/15 px-2.5 py-0.5 font-semibold text-emerald-800 dark:text-emerald-300">
-                        Bắt buộc HMAC-SHA256
-                      </span>
-                    )}
-                    {bankWebhookStatus.ipAllowlistEnabled && (
-                      <span className="inline-flex items-center rounded-full bg-emerald-500/15 px-2.5 py-0.5 font-semibold text-emerald-800 dark:text-emerald-300">
-                        Đã khóa IP SePay
-                      </span>
-                    )}
-                    {bankWebhookStatus.apiReconcileConfigured &&
-                      (bankWebhookStatus.highValueVerifyThresholdVnd ?? 0) > 0 && (
-                        <span className="inline-flex items-center rounded-full bg-blue-500/15 px-2.5 py-0.5 font-semibold text-[#1447E6] dark:text-blue-300">
-                          Kiểm chứng chéo API đơn &ge;{" "}
-                          {(
-                            bankWebhookStatus.highValueVerifyThresholdVnd ?? 500_000
-                          ).toLocaleString("vi-VN")}{" "}
-                          ₫
-                        </span>
-                      )}
-                  </div>
-
-                  <div className="grid gap-2 pt-1 sm:grid-cols-2">
-                    <div className="flex items-center justify-between gap-2 rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-1.5 dark:border-slate-700 dark:bg-slate-900">
-                      <div className="min-w-0">
-                        <p className="text-[10px] font-medium text-slate-500">
-                          Webhook URL (dán vào my.sepay.vn → Webhooks)
-                        </p>
-                        <p className="truncate font-mono text-[11px] font-semibold text-slate-900 dark:text-slate-100">
-                          {bankWebhookStatus.webhookUrl}
-                        </p>
-                      </div>
-                      <button
-                        type="button"
-                        onClick={() =>
-                          void copyWebhookHelper(
-                            "webhook-url",
-                            bankWebhookStatus.webhookUrl
-                          )
-                        }
-                        className="inline-flex shrink-0 items-center gap-1 rounded-md border border-slate-200 bg-white px-2 py-1 text-[10px] font-semibold text-slate-700 hover:border-blue-300 hover:text-[#1447E6] dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200"
-                      >
-                        {copiedWebhookField === "webhook-url" ? (
-                          <Check className="h-3 w-3 text-emerald-500" />
-                        ) : (
-                          <Copy className="h-3 w-3" />
-                        )}
-                        <span>
-                          {copiedWebhookField === "webhook-url" ? "Đã chép" : "Chép"}
-                        </span>
-                      </button>
-                    </div>
-
-                    <div className="flex items-center justify-between gap-2 rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-1.5 dark:border-slate-700 dark:bg-slate-900">
-                      <div className="min-w-0">
-                        <p className="text-[10px] font-medium text-slate-500">
-                          Cấu trúc mã thanh toán (my.sepay.vn → Cấu hình chung)
-                        </p>
-                        <p className="font-mono text-[11px] font-semibold text-slate-900 dark:text-slate-100">
-                          Tiền tố: HLM · Số nguyên · Độ dài 9–9
-                        </p>
-                      </div>
-                      <button
-                        type="button"
-                        onClick={() => void copyWebhookHelper("paycode", "HLM")}
-                        className="inline-flex shrink-0 items-center gap-1 rounded-md border border-slate-200 bg-white px-2 py-1 text-[10px] font-semibold text-slate-700 hover:border-blue-300 hover:text-[#1447E6] dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200"
-                      >
-                        {copiedWebhookField === "paycode" ? (
-                          <Check className="h-3 w-3 text-emerald-500" />
-                        ) : (
-                          <Copy className="h-3 w-3" />
-                        )}
-                        <span>
-                          {copiedWebhookField === "paycode" ? "Đã chép" : "Chép HLM"}
-                        </span>
-                      </button>
-                    </div>
-                  </div>
-
-                  <details className="pt-1 text-[11px] text-slate-600 dark:text-slate-400">
-                    <summary className="cursor-pointer font-medium text-slate-700 hover:text-[#1447E6] dark:text-slate-300">
-                      Xem hướng dẫn cấu hình nhanh trên my.sepay.vn
-                    </summary>
-                    <p className="mt-1.5 leading-relaxed">
-                      Dán Webhook URL ở trên vào <span className="font-semibold">my.sepay.vn → Webhooks</span>, chọn xác thực{" "}
-                      <span className="font-semibold">HMAC-SHA256</span>, bật <span className="font-semibold">Tiền vào</span> +{" "}
-                      <span className="font-semibold">Dùng để xác thực thanh toán</span> +{" "}
-                      <span className="font-semibold">Tự động gửi lại khi server trả lỗi</span>; để trống bộ lọc mã thanh toán để giao dịch sai nội dung vẫn được ghi nhận vào mục Đối soát lệch.
-                    </p>
-                  </details>
-                </div>
-              )}
-            </div>
-
             <section className="space-y-4 rounded-2xl border border-slate-200 bg-white p-5 sm:p-6">
               <div className="flex items-center gap-2 border-b border-slate-200 pb-3">
                 <Building2 className="h-5 w-5 text-[#1447E6]" />
                 <div>
                   <h2 className="text-base font-bold text-slate-900">
-                    Hạn mức nạp ví, Ngân hàng &amp; Mã QR
+                    Tài khoản Ngân hàng nhận tiền &amp; VietQR
                   </h2>
                   <p className="text-[11px] text-slate-500">
-                    Thiết lập hạn mức nạp ví tối thiểu/tối đa, tài khoản ngân hàng và mã QR cho kênh chuyển khoản tại /deposit.
+                    Chọn ngân hàng, điền số tài khoản (hoặc số tài khoản ảo VA SePay) và tên chủ tài khoản — hệ thống tự tạo mã QR động cho từng đơn nạp.
                   </p>
                 </div>
-              </div>
-
-              <div className="space-y-2">
-                <div className="grid gap-4 sm:grid-cols-2">
-                  <div className="space-y-1">
-                    <label className="block font-medium text-slate-800">
-                      Hạn mức nạp tối thiểu (VND)
-                    </label>
-                    <input
-                      type="number"
-                      min={1000}
-                      required
-                      disabled={!isOwnerAdmin}
-                      value={depositMin}
-                      onChange={(e) => setDepositMin(e.target.value)}
-                      className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 font-mono text-slate-900 disabled:cursor-not-allowed disabled:opacity-60"
-                    />
-                  </div>
-                  <div className="space-y-1">
-                    <label className="block font-medium text-slate-800">
-                      Hạn mức nạp tối đa (VND)
-                    </label>
-                    <input
-                      type="number"
-                      min={1000}
-                      required
-                      disabled={!isOwnerAdmin}
-                      value={depositMax}
-                      onChange={(e) => setDepositMax(e.target.value)}
-                      className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 font-mono text-slate-900 disabled:cursor-not-allowed disabled:opacity-60"
-                    />
-                  </div>
-                </div>
-                <p className="text-[11px] text-slate-500">
-                  Chỉ Chủ shop (Owner Admin) mới có quyền thay đổi hạn mức nạp tối thiểu và tối đa.
-                </p>
               </div>
 
           <label className="flex items-center gap-2 rounded-xl border border-slate-200 bg-slate-50 p-3 font-medium text-slate-800">
@@ -1069,6 +1049,41 @@ export function SettingsAdminClient({
               /support
             </span>
           </label>
+
+          {/* 1-click popular bank picker */}
+          <div className="space-y-1.5" data-testid="admin-quick-bank-picker">
+            <p className="text-[11px] font-semibold text-slate-600">
+              Chọn nhanh ngân hàng phổ biến (1 chạm):
+            </p>
+            <div className="flex flex-wrap gap-1.5">
+              {QUICK_BANK_PRESETS.map((preset) => {
+                const isActive =
+                  (bankInfo.bank_code ?? "").toUpperCase() === preset.code;
+                return (
+                  <button
+                    key={preset.code}
+                    type="button"
+                    onClick={() => {
+                      setGeneralDirty(true);
+                      setBankInfo((prev) => ({
+                        ...prev,
+                        enabled: true,
+                        bank_code: preset.code,
+                        bank_name: preset.name,
+                      }));
+                    }}
+                    className={`rounded-lg border px-2.5 py-1.5 text-[11px] font-semibold transition ${
+                      isActive
+                        ? "border-[#1447E6] bg-blue-50 text-[#1447E6]"
+                        : "border-slate-200 bg-slate-50 text-slate-700 hover:border-blue-300 hover:text-[#1447E6]"
+                    }`}
+                  >
+                    {preset.name}
+                  </button>
+                );
+              })}
+            </div>
+          </div>
 
           <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
             <div className="space-y-1">
@@ -1116,7 +1131,7 @@ export function SettingsAdminClient({
             </div>
             <div className="space-y-1">
               <label className="block font-medium text-slate-800">
-                Số tài khoản
+                Số tài khoản ngân hàng gốc
               </label>
               <input
                 type="text"
@@ -1155,22 +1170,122 @@ export function SettingsAdminClient({
             </div>
           </div>
 
+          {/* Direct SePay Official VA field — visible upfront so shop owners linking a VA never miss it */}
+          {(() => {
+            const resolvedId = resolveVietQrBankId(
+              bankInfo.bank_code,
+              bankInfo.bank_name
+            );
+            const hasVa = Boolean((bankInfo.va_account_number ?? "").trim());
+            const needsVaHint = Boolean(
+              resolvedId && SEPAY_VA_REQUIRED_BANKS.has(resolvedId) && !hasVa
+            );
+            const needsSevqrHint = Boolean(
+              resolvedId &&
+                SEPAY_SEVQR_BANKS.has(resolvedId) &&
+                !bankInfo.require_sevqr_prefix
+            );
+            return (
+              <div className="space-y-2.5 rounded-xl border border-blue-200/80 bg-blue-50/50 p-4 dark:border-blue-500/25 dark:bg-blue-950/20">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <label
+                    htmlFor="sepay-va-account-input"
+                    className="font-semibold text-slate-900 dark:text-slate-100"
+                  >
+                    Số tài khoản ảo (VA) SePay{" "}
+                    <span className="font-normal text-slate-500 dark:text-slate-400">
+                      (Khuyên dùng nếu đã tạo VA trên my.sepay.vn)
+                    </span>
+                  </label>
+                  <span className="rounded-md bg-blue-500/15 px-2 py-0.5 font-mono text-[10px] font-semibold text-[#1447E6] dark:text-blue-300">
+                    {hasVa ? "Đang ưu tiên VA" : "Tùy chọn"}
+                  </span>
+                </div>
+                <input
+                  id="sepay-va-account-input"
+                  type="text"
+                  maxLength={50}
+                  autoCorrect="off"
+                  autoCapitalize="characters"
+                  spellCheck={false}
+                  value={bankInfo.va_account_number ?? ""}
+                  onChange={(e) =>
+                    setBankInfo((prev) => ({
+                      ...prev,
+                      va_account_number: e.target.value,
+                    }))
+                  }
+                  placeholder="VD: VQRQ12345678 hoặc số VA riêng của bạn (để trống nếu dùng STK gốc)"
+                  className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 font-mono text-slate-900 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100"
+                />
+                <p className="text-[11px] leading-relaxed text-slate-600 dark:text-slate-400">
+                  Khi điền số VA ở đây, web tự sinh mã QR động (gắn sẵn số tiền + mã <code className="font-mono font-semibold">HLM...</code>), hiển thị &amp; sao chép đúng số VA cho khách tại <code className="font-mono">/deposit</code> &amp; <code className="font-mono">/support</code>, đồng thời khóa đối soát Webhook theo đúng số VA này.
+                </p>
+                {needsVaHint && (
+                  <p className="text-[11px] font-medium text-amber-800 dark:text-amber-300">
+                    Lưu ý SePay: Ngân hàng {resolvedId} yêu cầu dùng Số tài khoản ảo (VA) chính thức để nhận biến động tự động.
+                  </p>
+                )}
+                {needsSevqrHint && (
+                  <p className="text-[11px] font-medium text-amber-800 dark:text-amber-300">
+                    Lưu ý SePay: Tài khoản VietinBank cá nhân/hộ kinh doanh cần bật tiền tố SEVQR trong phần Tùy chọn nâng cao bên dưới để ngân hàng đẩy giao dịch về SePay.
+                  </p>
+                )}
+              </div>
+            );
+          })()}
+
           <details className="rounded-xl border border-slate-200 bg-slate-50 p-4 dark:border-slate-700 dark:bg-slate-900/40">
             <summary className="cursor-pointer font-semibold text-slate-800 hover:text-[#1447E6] dark:text-slate-200">
-              Tùy chọn nâng cao: Tài khoản ảo (VA), tiền tố SEVQR, Ảnh QR tĩnh &amp; Ghi chú
+              Tùy chọn nâng cao: Hạn mức nạp ({Number(depositMin || 0).toLocaleString("vi-VN")}–{Number(depositMax || 0).toLocaleString("vi-VN")} ₫), Nguồn QR, Mã TKP, SEVQR &amp; Ảnh QR tĩnh
             </summary>
             <div className="mt-4 space-y-4">
+              <div className="space-y-2 rounded-xl border border-slate-200 bg-white p-4">
+                <div className="grid gap-4 sm:grid-cols-2">
+                  <div className="space-y-1">
+                    <label className="block font-medium text-slate-800">
+                      Hạn mức nạp tối thiểu (VND)
+                    </label>
+                    <input
+                      type="number"
+                      min={1000}
+                      required
+                      disabled={!isOwnerAdmin}
+                      value={depositMin}
+                      onChange={(e) => setDepositMin(e.target.value)}
+                      className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 font-mono text-slate-900 disabled:cursor-not-allowed disabled:opacity-60"
+                    />
+                  </div>
+                  <div className="space-y-1">
+                    <label className="block font-medium text-slate-800">
+                      Hạn mức nạp tối đa (VND)
+                    </label>
+                    <input
+                      type="number"
+                      min={1000}
+                      required
+                      disabled={!isOwnerAdmin}
+                      value={depositMax}
+                      onChange={(e) => setDepositMax(e.target.value)}
+                      className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 font-mono text-slate-900 disabled:cursor-not-allowed disabled:opacity-60"
+                    />
+                  </div>
+                </div>
+                <p className="text-[11px] text-slate-500">
+                  Mặc định 10.000 ₫ – 50.000.000 ₫. Chỉ Chủ shop mới thay đổi được hạn mức này.
+                </p>
+              </div>
           <div className="space-y-3 rounded-xl border border-blue-200/80 bg-blue-50/50 p-4 dark:border-blue-500/25 dark:bg-blue-950/20">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <span className="font-semibold text-slate-900 dark:text-slate-100">
-                Cấu hình SePay VietQR nâng cao (VA / TKP / SEVQR)
+                Cấu hình SePay VietQR bổ sung (Nguồn QR / TKP / SEVQR)
               </span>
               <span className="rounded-md bg-blue-500/15 px-2 py-0.5 font-mono text-[10px] font-semibold text-[#1447E6] dark:text-blue-300">
                 vietqr.app
               </span>
             </div>
 
-            <div className="grid gap-4 sm:grid-cols-3">
+            <div className="grid gap-4 sm:grid-cols-2">
               <div className="space-y-1">
                 <label className="block font-medium text-slate-800 dark:text-slate-200">
                   Nguồn tạo ảnh QR động
@@ -1196,29 +1311,7 @@ export function SettingsAdminClient({
 
               <div className="space-y-1">
                 <label className="block font-medium text-slate-800 dark:text-slate-200">
-                  Số tài khoản ảo VA chính thức (Tùy chọn)
-                </label>
-                <input
-                  type="text"
-                  maxLength={50}
-                  autoCorrect="off"
-                  autoCapitalize="none"
-                  spellCheck={false}
-                  value={bankInfo.va_account_number ?? ""}
-                  onChange={(e) =>
-                    setBankInfo((prev) => ({
-                      ...prev,
-                      va_account_number: e.target.value,
-                    }))
-                  }
-                  placeholder="VD: VQRQ12345678 (bắt buộc với OCB/MSB/KLB)"
-                  className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 font-mono text-slate-900 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100"
-                />
-              </div>
-
-              <div className="space-y-1">
-                <label className="block font-medium text-slate-800 dark:text-slate-200">
-                  Mã VA theo nội dung TKP (Tùy chọn)
+                  Mã VA theo nội dung TKP (Chỉ dùng khi không có VA riêng)
                 </label>
                 <input
                   type="text"
@@ -1239,51 +1332,21 @@ export function SettingsAdminClient({
               </div>
             </div>
 
-            {(() => {
-              const resolvedId = resolveVietQrBankId(
-                bankInfo.bank_code,
-                bankInfo.bank_name
-              );
-              const needsVaHint = Boolean(
-                resolvedId &&
-                  SEPAY_VA_REQUIRED_BANKS.has(resolvedId) &&
-                  !(bankInfo.va_account_number ?? "").trim()
-              );
-              const needsSevqrHint = Boolean(
-                resolvedId &&
-                  SEPAY_SEVQR_BANKS.has(resolvedId) &&
-                  !bankInfo.require_sevqr_prefix
-              );
-              return (
-                <div className="space-y-2">
-                  <label className="flex items-center gap-2 rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs font-medium text-slate-800 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200">
-                    <input
-                      type="checkbox"
-                      checked={Boolean(bankInfo.require_sevqr_prefix)}
-                      onChange={(e) =>
-                        setBankInfo((prev) => ({
-                          ...prev,
-                          require_sevqr_prefix: e.target.checked,
-                        }))
-                      }
-                    />
-                    <span>
-                      Tự động thêm tiền tố <code className="font-mono font-bold">SEVQR</code> vào nội dung chuyển khoản (bắt buộc với tài khoản VietinBank cá nhân/HKD trên SePay)
-                    </span>
-                  </label>
-                  {needsVaHint && (
-                    <p className="text-[11px] font-medium text-amber-800 dark:text-amber-300">
-                      Lưu ý SePay: Ngân hàng {resolvedId} thường yêu cầu dùng Số tài khoản ảo (VA) chính thức để nhận biến động tự động.
-                    </p>
-                  )}
-                  {needsSevqrHint && (
-                    <p className="text-[11px] font-medium text-amber-800 dark:text-amber-300">
-                      Lưu ý SePay: Tài khoản VietinBank cá nhân/hộ kinh doanh bắt buộc bật tiền tố SEVQR để ngân hàng đẩy giao dịch về SePay.
-                    </p>
-                  )}
-                </div>
-              );
-            })()}
+            <label className="flex items-center gap-2 rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs font-medium text-slate-800 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200">
+              <input
+                type="checkbox"
+                checked={Boolean(bankInfo.require_sevqr_prefix)}
+                onChange={(e) =>
+                  setBankInfo((prev) => ({
+                    ...prev,
+                    require_sevqr_prefix: e.target.checked,
+                  }))
+                }
+              />
+              <span>
+                Tự động thêm tiền tố <code className="font-mono font-bold">SEVQR</code> vào nội dung chuyển khoản (bắt buộc với tài khoản VietinBank cá nhân/HKD trên SePay)
+              </span>
+            </label>
           </div>
 
           <div className="space-y-3 rounded-xl border border-slate-200 bg-slate-50 p-4">
@@ -1291,7 +1354,7 @@ export function SettingsAdminClient({
               <div className="flex items-center gap-2">
                 <QrCode className="h-4 w-4 text-[#3B82F6]" />
                 <span className="font-semibold text-slate-800">
-                  Ảnh mã QR Chuyển khoản Ngân hàng (qr_image_url)
+                  Ảnh mã QR tĩnh dự phòng (tùy chọn)
                 </span>
               </div>
               {Boolean(bankInfo.qr_image_url?.trim()) && (
@@ -1406,32 +1469,210 @@ export function SettingsAdminClient({
             });
             if (!sampleQr.primaryUrl) return null;
             return (
-              <div className="flex flex-wrap items-center gap-4 rounded-xl border border-emerald-200 bg-emerald-500/5 p-4 dark:border-emerald-500/30">
-                <div className="qr-quiet-zone rounded-xl p-2">
+              <div
+                data-testid="admin-deposit-live-preview"
+                className="flex flex-wrap items-center gap-4 rounded-xl border border-emerald-200 bg-emerald-50/40 p-4 dark:border-emerald-500/30"
+              >
+                <div className="qr-quiet-zone rounded-xl border border-slate-200 p-2 shadow-2xs">
                   <Image
                     src={sampleQr.primaryUrl}
                     alt="Xem trước mã VietQR tự động kèm mã đơn"
-                    width={112}
-                    height={112}
+                    width={116}
+                    height={116}
                     unoptimized
                     className="h-28 w-28 object-contain"
                   />
                 </div>
-                <div className="min-w-0 w-full flex-1 space-y-1 sm:w-auto sm:min-w-[200px]">
-                  <p className="text-xs font-semibold text-emerald-700 dark:text-emerald-300">
-                    Xem trước mã QR tự sinh ({sampleQr.provider === "sepay" ? "SePay vietqr.app" : "VietQR.io"}) · 50.000 ₫
-                  </p>
-                  <p className="font-mono text-[11px] text-slate-800 dark:text-slate-200">
-                    TK nhận: {sampleQr.effectiveAccount} · Nội dung: {sampleQr.effectiveMemo}
-                  </p>
+                <div className="min-w-0 w-full flex-1 space-y-2 sm:w-auto sm:min-w-[220px]">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <p className="text-xs font-bold text-emerald-700 dark:text-emerald-300">
+                      Khách sẽ thấy trên trang Nạp ví (Mẫu 50.000 ₫)
+                    </p>
+                    <span className="rounded-full border border-emerald-200 bg-white px-2 py-0.5 font-mono text-[10px] font-semibold text-emerald-700">
+                      {sampleQr.provider === "sepay" ? "SePay QR" : "VietQR.io"}
+                    </span>
+                  </div>
+                  <div className="grid gap-1.5 rounded-lg border border-slate-200 bg-white p-2.5 text-[11px] sm:grid-cols-2">
+                    <p className="text-slate-600">
+                      Ngân hàng:{" "}
+                      <strong className="text-slate-900">
+                        {bankInfo.bank_name || bankInfo.bank_code || "Chưa đặt"}
+                      </strong>
+                    </p>
+                    <p className="text-slate-600">
+                      Chủ TK:{" "}
+                      <strong className="text-slate-900">
+                        {bankInfo.account_holder || "Chưa điền"}
+                      </strong>
+                    </p>
+                    <p className="font-mono text-slate-600">
+                      {bankInfo.va_account_number?.trim() ? "Số VA:" : "STK:"}{" "}
+                      <strong className="text-slate-900">{sampleQr.effectiveAccount}</strong>
+                    </p>
+                    <p className="font-mono text-slate-600">
+                      Nội dung:{" "}
+                      <strong className="text-[#1447E6]">{sampleQr.effectiveMemo}</strong>
+                    </p>
+                  </div>
                   <p className="text-[11px] leading-relaxed text-slate-600 dark:text-slate-400">
-                    Khi khách tạo đơn nạp tiền trong Ví, hệ thống tự sinh mã QR kèm đúng số tiền và nội dung đối soát của từng giao dịch.
+                    Mở App Ngân hàng quét thử mã này để kiểm tra đúng tên chủ tài khoản và số tiền 50.000 ₫ trước khi bấm Lưu.
                   </p>
                 </div>
               </div>
             );
           })()}
             </section>
+
+            {/* SePay Webhook Status & Technical Setup (Collapsed cleanly below Bank & QR setup) */}
+            <details className="rounded-2xl border border-emerald-200 bg-emerald-50/40 p-4 text-xs dark:border-emerald-500/30 sm:p-5">
+              <summary className="cursor-pointer list-item font-bold text-slate-900">
+                <span className="inline-flex flex-wrap items-center gap-2 align-middle">
+                  <ShieldCheck className="h-4 w-4 text-emerald-600" aria-hidden="true" />
+                  <span>Kết nối Webhook tự động SePay</span>
+                  {bankWebhookStatus && (
+                    <span
+                      className={`rounded-full px-2 py-0.5 text-[10px] font-semibold ${
+                        bankWebhookStatus.configured
+                          ? "bg-emerald-100 text-emerald-800"
+                          : "bg-amber-100 text-amber-800"
+                      }`}
+                    >
+                      {bankWebhookStatus.configured ? "Đang bật tự động" : "Đang duyệt tay"}
+                    </span>
+                  )}
+                </span>
+              </summary>
+              <div className="mt-4 space-y-3 border-t border-emerald-200/80 pt-3">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <p className="text-[11px] leading-relaxed text-slate-600">
+                    Khi gắn Webhook SePay, khách chuyển đúng mã sẽ được cộng tiền vào Ví tự động 24/7 (kèm chống giả mạo nội dung, sai số tiền và sai tài khoản nhận).
+                  </p>
+                  {bankWebhookStatus?.apiReconcileConfigured && (
+                    <button
+                      type="button"
+                      disabled={reconcilingSePay}
+                      onClick={() => void handleRunSePayReconcile()}
+                      className="inline-flex min-h-9 shrink-0 items-center gap-1.5 rounded-xl border border-emerald-300 bg-white px-3 py-1.5 text-xs font-semibold text-emerald-800 transition hover:bg-emerald-50 disabled:opacity-50"
+                    >
+                      <RefreshCw
+                        className={`h-3.5 w-3.5 ${reconcilingSePay ? "animate-spin" : ""}`}
+                      />
+                      <span>
+                        {reconcilingSePay
+                          ? "Đang đối soát..."
+                          : "Đối soát SePay API ngay"}
+                      </span>
+                    </button>
+                  )}
+                </div>
+
+                {bankWebhookStatus && (
+                  <div className="space-y-2.5 rounded-xl border border-emerald-200 bg-white p-3 text-[11px] text-slate-700">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <span
+                        className={`inline-flex items-center rounded-full px-2.5 py-0.5 font-semibold ${
+                          bankWebhookStatus.configured
+                            ? "bg-emerald-100 text-emerald-800"
+                            : "bg-amber-100 text-amber-800"
+                        }`}
+                      >
+                        Webhook:{" "}
+                        {bankWebhookStatus.configured
+                          ? bankWebhookStatus.providerSource?.startsWith("SEPAY")
+                            ? "Đang bật (SePay)"
+                            : bankWebhookStatus.providerSource?.startsWith("CASSO")
+                              ? "Đang bật (Casso)"
+                              : "Đang bật"
+                          : "Chưa bật (đang duyệt tay)"}
+                      </span>
+                      <span
+                        className={`inline-flex items-center rounded-full px-2.5 py-0.5 font-semibold ${
+                          bankWebhookStatus.apiReconcileConfigured
+                            ? "bg-blue-50 text-[#1447E6]"
+                            : "bg-slate-100 text-slate-600"
+                        }`}
+                      >
+                        SePay API v2 Đối soát:{" "}
+                        {bankWebhookStatus.apiReconcileConfigured
+                          ? "Đang bật"
+                          : "Tùy chọn"}
+                      </span>
+                      {bankWebhookStatus.hmacRequired && (
+                        <span className="inline-flex items-center rounded-full bg-emerald-100 px-2.5 py-0.5 font-semibold text-emerald-800">
+                          Bắt buộc HMAC-SHA256
+                        </span>
+                      )}
+                      {bankWebhookStatus.ipAllowlistEnabled && (
+                        <span className="inline-flex items-center rounded-full bg-emerald-100 px-2.5 py-0.5 font-semibold text-emerald-800">
+                          Đã khóa IP SePay
+                        </span>
+                      )}
+                    </div>
+
+                    <div className="grid gap-2 pt-1 sm:grid-cols-2">
+                      <div className="flex items-center justify-between gap-2 rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-1.5">
+                        <div className="min-w-0">
+                          <p className="text-[10px] font-medium text-slate-500">
+                            Webhook URL (dán vào my.sepay.vn → Webhooks)
+                          </p>
+                          <p className="truncate font-mono text-[11px] font-semibold text-slate-900">
+                            {bankWebhookStatus.webhookUrl}
+                          </p>
+                        </div>
+                        <button
+                          type="button"
+                          onClick={() =>
+                            void copyWebhookHelper(
+                              "webhook-url",
+                              bankWebhookStatus.webhookUrl
+                            )
+                          }
+                          className="inline-flex shrink-0 items-center gap-1 rounded-md border border-slate-200 bg-white px-2 py-1 text-[10px] font-semibold text-slate-700 hover:border-blue-300 hover:text-[#1447E6]"
+                        >
+                          {copiedWebhookField === "webhook-url" ? (
+                            <Check className="h-3 w-3 text-emerald-500" />
+                          ) : (
+                            <Copy className="h-3 w-3" />
+                          )}
+                          <span>
+                            {copiedWebhookField === "webhook-url" ? "Đã chép" : "Chép"}
+                          </span>
+                        </button>
+                      </div>
+
+                      <div className="flex items-center justify-between gap-2 rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-1.5">
+                        <div className="min-w-0">
+                          <p className="text-[10px] font-medium text-slate-500">
+                            Cấu trúc mã thanh toán (my.sepay.vn → Cấu hình chung)
+                          </p>
+                          <p className="font-mono text-[11px] font-semibold text-slate-900">
+                            Tiền tố: HLM · Số nguyên · Độ dài 9–9
+                          </p>
+                        </div>
+                        <button
+                          type="button"
+                          onClick={() => void copyWebhookHelper("paycode", "HLM")}
+                          className="inline-flex shrink-0 items-center gap-1 rounded-md border border-slate-200 bg-white px-2 py-1 text-[10px] font-semibold text-slate-700 hover:border-blue-300 hover:text-[#1447E6]"
+                        >
+                          {copiedWebhookField === "paycode" ? (
+                            <Check className="h-3 w-3 text-emerald-500" />
+                          ) : (
+                            <Copy className="h-3 w-3" />
+                          )}
+                          <span>
+                            {copiedWebhookField === "paycode" ? "Đã chép" : "Chép HLM"}
+                          </span>
+                        </button>
+                      </div>
+                    </div>
+
+                    <p className="text-[11px] leading-relaxed text-slate-500">
+                      Hướng dẫn nhanh: Dán Webhook URL vào <strong>my.sepay.vn → Webhooks</strong>, chọn xác thực <strong>HMAC-SHA256</strong>, bật <strong>Tiền vào</strong> + <strong>Tự động gửi lại khi server trả lỗi</strong>.
+                    </p>
+                  </div>
+                )}
+              </div>
+            </details>
 
             {/* Topup Bonus Tiers & VIP Loyalty Toggle (Owner Only — Collapsed by Default) */}
             <details className="rounded-2xl border border-slate-200 bg-white p-5 sm:p-6">
@@ -1559,16 +1800,35 @@ export function SettingsAdminClient({
 
         {activeTab === "footer" && (
           <section className="space-y-4 rounded-2xl border border-slate-200 bg-white p-5 sm:p-6">
-            <div className="flex items-center gap-2 border-b border-slate-200 pb-3">
-              <Link2 className="h-5 w-5 text-[#1447E6]" />
-              <div>
-                <h2 className="text-base font-bold text-slate-900">
-                  Chân trang &amp; Liên kết nhanh
-                </h2>
-                <p className="text-[11px] text-slate-500">
-                  Chỉnh dòng bản quyền cuối trang và tối đa 6 liên kết tùy chọn.
-                </p>
+            <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-200 pb-3">
+              <div className="flex items-center gap-2">
+                <Link2 className="h-5 w-5 text-[#1447E6]" />
+                <div>
+                  <h2 className="text-base font-bold text-slate-900">
+                    Chân trang &amp; Liên kết nhanh
+                  </h2>
+                  <p className="text-[11px] text-slate-500">
+                    Chỉnh dòng bản quyền cuối trang và tối đa 6 liên kết tùy chọn.
+                  </p>
+                </div>
               </div>
+              <button
+                type="button"
+                onClick={() => {
+                  setGeneralDirty(true);
+                  setFooter((prev) => ({
+                    ...prev,
+                    copyright_text:
+                      "Giao tự động 24/7 & hỗ trợ đơn thủ công 08:00–23:00 (GMT+7).",
+                    compliance_note:
+                      "Bảo mật giao dịch & bảo vệ dữ liệu khách hàng theo Nghị định 13/2023/NĐ-CP.",
+                  }));
+                }}
+                className="inline-flex items-center gap-1.5 rounded-xl border border-blue-200 bg-blue-50 px-3 py-1.5 text-[11px] font-semibold text-[#1447E6] transition hover:bg-blue-100"
+              >
+                <Sparkles className="h-3.5 w-3.5" aria-hidden="true" />
+                <span>Điền nhanh mẫu chuẩn</span>
+              </button>
             </div>
 
           <div className="grid gap-4 sm:grid-cols-2">
@@ -1592,7 +1852,7 @@ export function SettingsAdminClient({
             </div>
             <div className="space-y-1">
               <label className="block font-medium text-slate-800">
-                Ghi chú tuân thủ / phụ đề góc phải (compliance_note)
+                Dòng ghi chú góc phải chân trang
               </label>
               <input
                 type="text"
@@ -1706,9 +1966,32 @@ export function SettingsAdminClient({
 
         {activeTab === "policies" && (
           <section className="space-y-4 rounded-2xl border border-slate-200 bg-white p-5 sm:p-6">
-            <h2 className="border-b border-slate-200 pb-3 text-base font-bold text-slate-900">
-              Chính sách (Markdown)
-            </h2>
+            <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-200 pb-3">
+              <div>
+                <h2 className="text-base font-bold text-slate-900">
+                  Chính sách cửa hàng
+                </h2>
+                <p className="text-[11px] text-slate-500">
+                  Nội dung hiển thị công khai ở 3 trang Điều khoản, Bảo mật và Hoàn tiền.
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => {
+                  const brand = storeName.trim() || "KetStore";
+                  setGeneralDirty(true);
+                  setPolicies({
+                    terms_md: `## Điều khoản sử dụng ${brand}\n\n- Khách hàng nạp số dư vào ví và thanh toán trực tiếp trên hệ thống.\n- Sản phẩm tự động được bàn giao ngay trong mục **Đơn hàng & Hóa đơn** sau khi thanh toán thành công.\n- Sản phẩm thủ công được xử lý theo thông tin khách cung cấp trong khung giờ hỗ trợ.`,
+                    privacy_md: `## Chính sách bảo mật ${brand}\n\n- Hệ thống chỉ lưu trữ thông tin cần thiết để xử lý đơn hàng, nạp ví và hỗ trợ bảo hành.\n- Mật khẩu tài khoản và thông tin nhạy cảm khi đặt đơn thủ công không được công khai cho bên thứ ba.\n- Lịch sử giao dịch được bảo vệ theo phiên đăng nhập riêng của từng khách hàng.`,
+                    refund_md: `## Chính sách bảo hành & hoàn tiền ${brand}\n\n- Sản phẩm tự động lỗi kỹ thuật do kho hàng được **bảo hành 1-đổi-1** hoặc **hoàn 100% về số dư ví**.\n- Đơn thủ công quá thời hạn cam kết mà chưa bàn giao sẽ được hoàn 100% giá trị đơn về ví.\n- Vui lòng mở phiếu hỗ trợ tại mục **Hỗ trợ** kèm mã đơn hàng để được xử lý nhanh nhất.`,
+                  });
+                }}
+                className="inline-flex items-center gap-1.5 rounded-xl border border-blue-200 bg-blue-50 px-3 py-1.5 text-[11px] font-semibold text-[#1447E6] transition hover:bg-blue-100"
+              >
+                <Sparkles className="h-3.5 w-3.5" aria-hidden="true" />
+                <span>Điền nhanh bộ chính sách chuẩn</span>
+              </button>
+            </div>
 
           <div className="space-y-1">
             <label className="block font-medium text-slate-800">

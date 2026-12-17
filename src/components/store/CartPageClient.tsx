@@ -1,11 +1,5 @@
 "use client";
 
-import { AutoHeight } from "@animate-ui/react/primitives/effects/auto-height";
-import { SlidingNumber } from "@animate-ui/react/primitives/texts/sliding-number";
-import {
-  motionTokens,
-  useShouldReduceMotion,
-} from "@animate-ui/react/utils/motion";
 import {
   AlertCircle,
   ArrowLeft,
@@ -31,7 +25,6 @@ import {
   Wallet,
   Wrench,
 } from "lucide-react";
-import { AnimatePresence, motion } from "motion/react";
 import dynamic from "next/dynamic";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -51,11 +44,12 @@ import {
   previewCartCouponAction,
   syncCartProductsAction,
 } from "@/app/(store)/cart/actions";
-import {
-  MOTION_SPRINGS,
-  TactileCopyIcon,
-} from "@/components/motion/MotionPrimitives";
+import { TactileCopyIcon } from "@/components/motion/MotionPrimitives";
 import { dispatchToast } from "@/components/shared/ToastProvider";
+import {
+  broadcastWalletBalanceSync,
+  subscribeWalletBalanceSync,
+} from "@/lib/events/store-sync";
 import {
   clearCart,
   getCartItemMaxQuantity,
@@ -253,7 +247,6 @@ export function CartPageClient({
   initialPublicCoupons,
 }: CartPageClientProps) {
   const router = useRouter();
-  const shouldReduceMotion = useShouldReduceMotion();
   const formIdPrefix = useId();
   const couponInputId = `${formIdPrefix}-cart-coupon`;
   const couponMsgId = `${formIdPrefix}-cart-coupon-msg`;
@@ -311,6 +304,15 @@ export function CartPageClient({
   useEffect(() => {
     itemsRef.current = items;
   }, [items]);
+
+  // Synchronize wallet balance instantaneously across open tabs (e.g. topping up in /deposit unlocks /cart)
+  useEffect(() => {
+    return subscribeWalletBalanceSync((detail) => {
+      if (typeof detail.balance === "number") {
+        setLiveBalance(detail.balance);
+      }
+    });
+  }, []);
 
   // Restore non-sensitive 30-minute serviceInputs/customerNote draft BEFORE persisting
   useEffect(() => {
@@ -695,13 +697,7 @@ export function CartPageClient({
       clearCart();
       clearCartServiceDraft();
       setLiveBalance(res.data.balanceAfter);
-      if (typeof window !== "undefined") {
-        window.dispatchEvent(
-          new CustomEvent("hloi:wallet-balance-sync", {
-            detail: { balance: res.data.balanceAfter },
-          })
-        );
-      }
+      broadcastWalletBalanceSync({ balance: res.data.balanceAfter });
       setCheckoutSuccess(res.data);
       setCelebrateTrigger((n) => n + 1);
       router.refresh();
@@ -1088,7 +1084,6 @@ export function CartPageClient({
               </div>
             )}
 
-            <AnimatePresence initial={false}>
               {itemCalculations.map(({ item, resolved, lineSubtotal }) => {
                 const effectiveMaxQty = Math.max(1, getCartItemMaxQuantity(item));
                 const isItemUnavailable = item.isAvailable === false;
@@ -1142,25 +1137,9 @@ export function CartPageClient({
                 };
                 const noteFieldId = `${formIdPrefix}-note-${item.productId}`;
                 return (
-                  <motion.div
+                  <div
                     key={item.productId}
-                    layout={!shouldReduceMotion}
-                    initial={
-                      shouldReduceMotion ? false : { opacity: 0, y: 10 }
-                    }
-                    animate={{ opacity: 1, y: 0 }}
-                    exit={
-                      shouldReduceMotion
-                        ? { opacity: 0 }
-                        : {
-                            opacity: 0,
-                            scale: 0.98,
-                            y: -6,
-                            transition: motionTokens.transition.dismiss,
-                          }
-                    }
-                    transition={MOTION_SPRINGS.reflow}
-                    className={`vault-card space-y-3 rounded-2xl border p-4 sm:p-5 ${
+                    className={`ket-fade-up vault-card space-y-3 rounded-2xl border p-4 sm:p-5 ${
                       isItemUnavailable
                         ? "border-rose-500/35 bg-rose-500/5"
                         : "border-[var(--border-subtle,rgba(255,255,255,0.1))] bg-[var(--bg-secondary)]"
@@ -1520,10 +1499,9 @@ export function CartPageClient({
                       />
                     </div>
                   )}
-                </motion.div>
+                </div>
               );
             })}
-            </AnimatePresence>
           </div>
 
           <div className="space-y-4 lg:col-span-5 lg:sticky lg:top-24 lg:self-start">
@@ -1630,23 +1608,18 @@ export function CartPageClient({
                   </button>
                 </div>
 
-                <AutoHeight
-                  deps={[couponMsg?.text ?? ""]}
-                  transition={motionTokens.spring.height}
-                >
-                  {couponMsg && (
-                    <p
-                      id={couponMsgId}
-                      className={`pt-1 text-[11px] ${
-                        couponMsg.type === "success"
-                          ? "text-emerald-700 dark:text-emerald-300"
-                          : "text-rose-700 dark:text-rose-300"
-                      }`}
-                    >
-                      {couponMsg.text}
-                    </p>
-                  )}
-                </AutoHeight>
+                {couponMsg && (
+                  <p
+                    id={couponMsgId}
+                    className={`ket-fade-up pt-1 text-[11px] ${
+                      couponMsg.type === "success"
+                        ? "text-emerald-700 dark:text-emerald-300"
+                        : "text-rose-700 dark:text-rose-300"
+                    }`}
+                  >
+                    {couponMsg.text}
+                  </p>
+                )}
               </div>
 
               <div className="vault-surface space-y-2 rounded-xl border border-slate-200 bg-[var(--bg-primary)] p-3.5 text-xs">
@@ -1671,15 +1644,7 @@ export function CartPageClient({
                     Tổng thanh toán
                   </span>
                   <span className="inline-flex items-baseline font-mono text-lg font-bold text-slate-900 tabular-nums">
-                    {shouldReduceMotion ? (
-                      totalAmount.toLocaleString("vi-VN")
-                    ) : (
-                      <SlidingNumber
-                        number={totalAmount}
-                        thousandSeparator="."
-                        initiallyStable
-                      />
-                    )}
+                    {totalAmount.toLocaleString("vi-VN")}
                     <span>&nbsp;₫</span>
                   </span>
                 </div>
@@ -1705,34 +1670,29 @@ export function CartPageClient({
                 )}
               </div>
 
-              <AutoHeight
-                deps={[liveAuth, insufficientBalance, shortfallAbs]}
-                transition={motionTokens.spring.height}
-              >
-                {!liveAuth ? (
-                  <LazyInlineQuickAuth onAuthenticated={handleAuthenticated} />
-                ) : (
-                  insufficientBalance && (
-                    <div className="space-y-3">
-                      <div className="rounded-xl border border-amber-200 bg-amber-500/10 p-3.5 text-xs">
-                        <p className="font-semibold text-amber-800">
-                          Số dư ví chưa đủ — còn thiếu{" "}
-                          <span className="font-mono tabular-nums">
-                            {shortfallAbs.toLocaleString("vi-VN")} ₫
-                          </span>
-                        </p>
-                        <p className="mt-1 text-[11px] leading-relaxed text-amber-800 opacity-90">
-                          Giỏ hàng chỉ thanh toán bằng số dư Ví. Nạp thêm tối thiểu{" "}
-                          <strong className="font-mono">
-                            {roundedDepositAmount.toLocaleString("vi-VN")} ₫
-                          </strong>{" "}
-                          (bội số 10.000 ₫ gần nhất — hỗ trợ VietQR tự động hoặc Thẻ cào 75%).
-                        </p>
-                      </div>
+              {!liveAuth ? (
+                <LazyInlineQuickAuth onAuthenticated={handleAuthenticated} />
+              ) : (
+                insufficientBalance && (
+                  <div className="ket-fade-up space-y-3">
+                    <div className="rounded-xl border border-amber-200 bg-amber-500/10 p-3.5 text-xs">
+                      <p className="font-semibold text-amber-800">
+                        Số dư ví chưa đủ — còn thiếu{" "}
+                        <span className="font-mono tabular-nums">
+                          {shortfallAbs.toLocaleString("vi-VN")} ₫
+                        </span>
+                      </p>
+                      <p className="mt-1 text-[11px] leading-relaxed text-amber-800 opacity-90">
+                        Giỏ hàng chỉ thanh toán bằng số dư Ví. Nạp thêm tối thiểu{" "}
+                        <strong className="font-mono">
+                          {roundedDepositAmount.toLocaleString("vi-VN")} ₫
+                        </strong>{" "}
+                        (bội số 10.000 ₫ gần nhất — hỗ trợ VietQR tự động hoặc Thẻ cào 75%).
+                      </p>
                     </div>
-                  )
-                )}
-              </AutoHeight>
+                  </div>
+                )
+              )}
 
               {hasActiveServiceFields && !missingRequiredService && liveAuth && (
                 <label

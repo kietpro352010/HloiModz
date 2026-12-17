@@ -134,9 +134,9 @@ export function ThemeToggleButton({
       )}
     >
       {isDark ? (
-        <Sun className="h-4 w-4 shrink-0" aria-hidden="true" />
+        <Sun key="sun" className="ket-icon-pop h-4 w-4 shrink-0" aria-hidden="true" />
       ) : (
-        <Moon className="h-4 w-4 shrink-0" aria-hidden="true" />
+        <Moon key="moon" className="ket-icon-pop h-4 w-4 shrink-0" aria-hidden="true" />
       )}
       {showLabel ? (
         <span>{isDark ? "Giao diện sáng" : "Giao diện tối"}</span>

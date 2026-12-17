@@ -509,7 +509,8 @@ interface ProductProfitBreakdownRow {
 async function fetchAdminAnalytics30d(
   analyticsDb: SupabaseClient<Database>,
   isOwnerAdmin: boolean,
-  includeCatalogHealth: boolean
+  includeCatalogHealth: boolean,
+  includeOrders = true
 ): Promise<{
   series30d: DailyRevenuePoint[] | null;
   topProducts: TopProductChartPoint[];
@@ -527,15 +528,17 @@ async function fetchAdminAnalytics30d(
   const thirtyDaysAgoIso = new Date(`${firstDayKey}T00:00:00+07:00`).toISOString();
 
   const [orders30Res, deposits30Res, catalogRes] = await Promise.all([
-    analyticsDb
-      .from("orders")
-      .select(
-        "id, product_id, quantity, total_amount, status, created_at, approved_at, product_snapshot"
-      )
-      .eq("status", "completed")
-      .gte("created_at", thirtyDaysAgoIso)
-      .order("created_at", { ascending: false })
-      .limit(500),
+    includeOrders
+      ? analyticsDb
+          .from("orders")
+          .select(
+            "id, product_id, quantity, total_amount, status, created_at, approved_at, product_snapshot"
+          )
+          .eq("status", "completed")
+          .gte("created_at", thirtyDaysAgoIso)
+          .order("created_at", { ascending: false })
+          .limit(500)
+      : Promise.resolve({ data: [] }),
     isOwnerAdmin
       ? analyticsDb
           .from("deposits")
@@ -1113,7 +1116,8 @@ async function AdminDashboardContent({
       ? fetchAdminAnalytics30d(
           tryCreateAdminClient() ?? supabase,
           isOwnerAdmin,
-          canProducts || canKeys
+          canProducts || canKeys,
+          isOwnerAdmin || canOrders
         )
       : Promise.resolve({
           series30d: null,

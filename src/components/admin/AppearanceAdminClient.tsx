@@ -2,6 +2,7 @@
 
 import {
   AlertTriangle,
+  ArrowRight,
   Bell,
   ExternalLink,
   Eye,
@@ -17,12 +18,14 @@ import {
   Plus,
   RotateCcw,
   Save,
+  Settings,
   Sparkles,
   Trash2,
   Type,
   Upload,
 } from "lucide-react";
 import Image from "next/image";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useMemo, useState, useTransition } from "react";
 import {
@@ -50,9 +53,75 @@ import {
   DEFAULT_STOREFRONT_CONTENT,
   HEX_COLOR_REGEX,
   countActiveCharacterSlots,
+  type FloatingDockButton,
+  type FloatingDockButtonIcon,
   type SiteSettings,
   type ThemeSettings,
 } from "@/lib/validation/settings";
+
+const DOCK_BUTTON_PRESETS: ReadonlyArray<{
+  icon: FloatingDockButtonIcon;
+  label: string;
+  description: string;
+  placeholder: string;
+  chip: string;
+}> = [
+  {
+    icon: "telegram",
+    label: "Cộng đồng Telegram",
+    description: "Thông báo hàng mới & hỗ trợ nhanh 24/7",
+    placeholder: "https://t.me/...",
+    chip: "+ Telegram",
+  },
+  {
+    icon: "zalo",
+    label: "Nhóm Zalo Hỗ trợ",
+    description: "Cập nhật ưu đãi & giải đáp đơn hàng",
+    placeholder: "https://zalo.me/...",
+    chip: "+ Zalo",
+  },
+  {
+    icon: "tiktok",
+    label: "Kênh TikTok chính thức",
+    description: "Video hướng dẫn & tin tức mới nhất",
+    placeholder: "https://tiktok.com/@...",
+    chip: "+ TikTok",
+  },
+  {
+    icon: "discord",
+    label: "Discord Cộng đồng",
+    description: "Giao lưu thành viên & nhận thông báo",
+    placeholder: "https://discord.gg/...",
+    chip: "+ Discord",
+  },
+  {
+    icon: "facebook",
+    label: "Fanpage Facebook",
+    description: "Theo dõi khuyến mãi & sự kiện mới",
+    placeholder: "https://facebook.com/...",
+    chip: "+ Facebook",
+  },
+  {
+    icon: "community",
+    label: "Cộng đồng KetStore",
+    description: "Nhấn để mở liên kết cộng đồng mới",
+    placeholder: "https://...",
+    chip: "+ Link khác",
+  },
+];
+
+const DOCK_ICON_OPTIONS: ReadonlyArray<{
+  value: FloatingDockButtonIcon;
+  label: string;
+}> = [
+  { value: "telegram", label: "Telegram" },
+  { value: "zalo", label: "Zalo" },
+  { value: "tiktok", label: "TikTok" },
+  { value: "discord", label: "Discord" },
+  { value: "facebook", label: "Facebook" },
+  { value: "youtube", label: "YouTube" },
+  { value: "community", label: "Cộng đồng / Link ngoài" },
+];
 
 interface AppearanceAdminClientProps {
   initialSettings: SiteSettings;
@@ -60,6 +129,76 @@ interface AppearanceAdminClientProps {
   canTheme: boolean;
   canMusic?: boolean;
 }
+
+const HOME_STYLE_PRESETS = [
+  {
+    id: "digital-247",
+    label: "Shop Sản Phẩm Số 24/7",
+    hint: "Chuẩn KetStore",
+    badge: "Giao Tự Động 24/7 · Hỗ Trợ 08:00–23:00",
+    title: "Sản Phẩm Số Chính Hãng, Giao Nhanh Tự Động",
+    subtitle:
+      "Thanh toán nhanh bằng số dư ví, nạp VietQR tự động 24/7, nhận hàng trong 1 giây và bảo hành rõ ràng ngay tại hóa đơn.",
+    primaryLabel: "Khám phá cửa hàng",
+    primaryHref: "/store",
+    secondaryLabel: "Nạp ví VietQR",
+    secondaryHref: "/deposit",
+  },
+  {
+    id: "tools-hub",
+    label: "Kho Công Cụ & Tiện Ích",
+    hint: "Nhấn mạnh tốc độ",
+    badge: "Kho Sẵn Hàng · Giao Tự Động < 1 Giây",
+    title: "Kho Công Cụ & Tiện Ích Số — Nhận Ngay Sau 1 Chạm",
+    subtitle:
+      "Phân loại rõ hàng tự động giao tức thì và gói cài đặt thủ công hỗ trợ 1-1. Có giá sỉ theo số lượng và đổi bảo hành minh bạch.",
+    primaryLabel: "Xem danh mục công cụ",
+    primaryHref: "/store",
+    secondaryLabel: "Nạp ví nhanh",
+    secondaryHref: "/deposit",
+  },
+  {
+    id: "service-account",
+    label: "Tài Khoản & Dịch Vụ 1-1",
+    hint: "Nhấn mạnh uy tín",
+    badge: "Hỗ Trợ 1-1 · Cam Kết Hoàn Ví 100%",
+    title: "Tài Khoản Số & Dịch Vụ Theo Yêu Cầu Uy Tín",
+    subtitle:
+      "Đặt đơn đơn giản, theo dõi tiến độ trực tiếp ngay trên hóa đơn. Sản phẩm tự động giao ngay, đơn thủ công hoàn thành đúng hẹn.",
+    primaryLabel: "Chọn gói sản phẩm",
+    primaryHref: "/store",
+    secondaryLabel: "Hướng dẫn & Hỗ trợ",
+    secondaryHref: "/support",
+  },
+] as const;
+
+const STANDARD_FAQ_PACK = [
+  {
+    question: "Sau khi thanh toán bằng ví, bao lâu tôi nhận được sản phẩm?",
+    answer:
+      "Với sản phẩm gắn nhãn Tự động, hệ thống bàn giao ngay trong < 1 giây tại mục Đơn hàng & Hóa đơn. Với sản phẩm Thủ công, Shop hoặc Đối tác sẽ xử lý trực tiếp theo thông tin bạn cung cấp.",
+  },
+  {
+    question: "Nạp tiền vào ví qua VietQR mất bao lâu để cộng số dư?",
+    answer:
+      "Khi bạn chuyển đúng số tiền và nội dung mã đơn hiển thị trên mã QR, hệ thống tự động đối soát và cộng số dư vào ví chỉ sau vài giây (hoạt động 24/7).",
+  },
+  {
+    question: "Nếu sản phẩm gặp lỗi thì chính sách bảo hành thế nào?",
+    answer:
+      "Bạn chỉ cần vào chi tiết Hóa đơn và bấm gửi yêu cầu hỗ trợ. Shop hỗ trợ bảo hành 1-đổi-1 hoặc hoàn 100% giá trị đơn về ví theo đúng cam kết của từng sản phẩm.",
+  },
+  {
+    question: "Tôi có thể xem lại các sản phẩm đã mua trước đó ở đâu?",
+    answer:
+      "Toàn bộ sản phẩm đã mua được lưu trữ an toàn trong mục Đơn hàng của tài khoản, bạn có thể đăng nhập để xem lại và sao chép bất kỳ lúc nào.",
+  },
+  {
+    question: "Có hỗ trợ nạp bằng thẻ cào điện thoại không?",
+    answer:
+      "Có. Trong mục Nạp ví, bạn có thể chọn nạp bằng thẻ cào (nhập đủ nhà mạng, mệnh giá, seri, mã thẻ). Sau khi Admin xác nhận thẻ hợp lệ, hệ thống cộng 75% mệnh giá vào ví của bạn.",
+  },
+] as const;
 
 type SlotKey = "gojo" | "sukuna" | "leon";
 
@@ -286,9 +425,9 @@ export function AppearanceAdminClient({
     return () => window.removeEventListener("beforeunload", handleBeforeUnload);
   }, [isAppearanceDirty]);
 
-  type AppearanceTabKey = "theme" | "hero" | "alerts" | "content" | "music";
+  type AppearanceTabKey = "home" | "alerts" | "contact" | "music";
   const [activeTab, setActiveTab] = useState<AppearanceTabKey>(
-    canTheme ? "theme" : "music"
+    canTheme ? "home" : "music"
   );
 
   useEffect(() => {
@@ -301,8 +440,8 @@ export function AppearanceAdminClient({
         return;
       }
       if (!canTheme) return;
-      if (hash === "#hero-content" || hash === "#character-media") {
-        setActiveTab("hero");
+      if (hash === "#hero-content" || hash === "#character-media" || hash === "#theme-colors") {
+        setActiveTab("home");
       } else if (hash === "#announcement-bars" || hash === "#global-broadcast") {
         setActiveTab("alerts");
       } else if (
@@ -310,7 +449,7 @@ export function AppearanceAdminClient({
         hash === "#faq-manager" ||
         hash === "#storefront-copy"
       ) {
-        setActiveTab("content");
+        setActiveTab("contact");
       }
     };
 
@@ -822,6 +961,63 @@ export function AppearanceAdminClient({
               </label>
             </div>
 
+            <div className="space-y-1.5">
+              <p className="text-[11px] font-semibold text-slate-600">
+                Mẫu thông báo nhanh (bấm để điền sẵn):
+              </p>
+              <div className="flex flex-wrap gap-1.5">
+                {[
+                  {
+                    label: "Khuyến mãi nạp ví",
+                    level: "promo" as const,
+                    title: "Ưu đãi nạp ví VietQR tự động 24/7",
+                    content_md:
+                      "Hệ thống đã bật nạp ví tự động qua **VietQR / SePay** 24/7 (0₫ phụ phí). Nạp xong mua hàng nhận sản phẩm ngay trong **< 1 giây**!",
+                    cta_label: "Nạp ví ngay",
+                    cta_href: "/deposit",
+                  },
+                  {
+                    label: "Lịch hỗ trợ đơn thủ công",
+                    level: "info" as const,
+                    title: "Khung giờ trực hỗ trợ đơn thủ công",
+                    content_md:
+                      "Sản phẩm **Tự động** vẫn giao 24/7 không nghỉ. Đơn **Thủ công** và phiếu bảo hành được trực xử lý từ **08:00 – 23:00** mỗi ngày.",
+                    cta_label: "Xem cửa hàng",
+                    cta_href: "/store",
+                  },
+                  {
+                    label: "Thông báo cập nhật kho",
+                    level: "warning" as const,
+                    title: "Vừa bổ sung thêm hàng mới vào kho",
+                    content_md:
+                      "Shop vừa nạp bổ sung nhiều gói sản phẩm hot với giá ưu đãi khi mua số lượng. Kiểm tra ngay trước khi hết kho!",
+                    cta_label: "Mua ngay",
+                    cta_href: "/store",
+                  },
+                ].map((tpl) => (
+                  <button
+                    key={tpl.label}
+                    type="button"
+                    onClick={() =>
+                      setGlobalAnnouncement((prev) => ({
+                        ...prev,
+                        enabled: true,
+                        level: tpl.level,
+                        title: tpl.title,
+                        content_md: tpl.content_md,
+                        cta_label: tpl.cta_label,
+                        cta_href: tpl.cta_href,
+                      }))
+                    }
+                    className="inline-flex items-center gap-1 rounded-lg border border-blue-200 bg-blue-50 px-2.5 py-1 text-[11px] font-semibold text-[#1447E6] transition hover:bg-blue-100"
+                  >
+                    <Sparkles className="h-3 w-3" aria-hidden="true" />
+                    <span>{tpl.label}</span>
+                  </button>
+                ))}
+              </div>
+            </div>
+
             <div className="grid gap-4 sm:grid-cols-3">
               <div className="space-y-1">
                 <label className="block font-medium text-slate-800">
@@ -844,7 +1040,7 @@ export function AppearanceAdminClient({
               </div>
               <div className="space-y-1">
                 <label className="block font-medium text-slate-800">
-                  Mức độ hiển thị
+                  Kiểu thông báo
                 </label>
                 <select
                   value={globalAnnouncement.level}
@@ -856,9 +1052,9 @@ export function AppearanceAdminClient({
                   }
                   className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-slate-900"
                 >
-                  <option value="info">info (Thông tin chung)</option>
-                  <option value="promo">promo (Khuyến mãi / Sự kiện)</option>
-                  <option value="warning">warning (Lưu ý / Cảnh báo)</option>
+                  <option value="info">Thông tin chung (Xanh dương)</option>
+                  <option value="promo">Khuyến mãi / Sự kiện (Nổi bật)</option>
+                  <option value="warning">Lưu ý quan trọng (Vàng cam)</option>
                 </select>
               </div>
               <div className="space-y-1">
@@ -989,24 +1185,56 @@ export function AppearanceAdminClient({
             id="hero-content"
             className="scroll-mt-24 space-y-4 rounded-2xl border border-slate-200 bg-white p-5 sm:p-6 text-xs"
           >
-            <h2 className="border-b border-slate-200 pb-3 text-base font-bold text-slate-900">
-              Tiêu đề, Nội dung Hero &amp; Nút hành động (CTA)
-            </h2>
-            <div className="grid gap-4 sm:grid-cols-2">
-              <div className="space-y-1">
-                <label className="block font-medium text-slate-800">Badge</label>
-                <input
-                  type="text"
-                  required
-                  value={hero.badge}
-                  onChange={(e) =>
-                    setHero((prev) => ({ ...prev, badge: e.target.value }))
-                  }
-                  className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-slate-900"
-                />
+            <div className="border-b border-slate-200 pb-3">
+              <h2 className="text-base font-bold text-slate-900">
+                Nội dung đầu Trang chủ (Hero)
+              </h2>
+              <p className="mt-0.5 text-[11px] text-slate-500">
+                Chọn nhanh 1 bộ mẫu bên dưới hoặc tự sửa Tiêu đề &amp; Mô tả ngắn — khung xem trước cập nhật ngay lập tức.
+              </p>
+            </div>
+
+            {/* 1-click Homepage Copy Presets */}
+            <div className="space-y-1.5" data-testid="appearance-hero-presets">
+              <p className="text-[11px] font-semibold text-slate-600">
+                Chọn nhanh mẫu nội dung Trang chủ (1 chạm):
+              </p>
+              <div className="grid gap-2 sm:grid-cols-3">
+                {HOME_STYLE_PRESETS.map((preset) => {
+                  const isCurrent = hero.title.trim() === preset.title;
+                  return (
+                    <button
+                      key={preset.id}
+                      type="button"
+                      onClick={() =>
+                        setHero((prev) => ({
+                          ...prev,
+                          badge: preset.badge,
+                          title: preset.title,
+                          subtitle: preset.subtitle,
+                          primary_cta_label: preset.primaryLabel,
+                          primary_cta_href: preset.primaryHref,
+                          secondary_cta_label: preset.secondaryLabel,
+                          secondary_cta_href: preset.secondaryHref,
+                        }))
+                      }
+                      className={`rounded-xl border p-2.5 text-left transition ${
+                        isCurrent
+                          ? "border-[#1447E6] bg-blue-50 text-[#1447E6]"
+                          : "border-slate-200 bg-slate-50 text-slate-800 hover:border-blue-300"
+                      }`}
+                    >
+                      <p className="font-semibold">{preset.label}</p>
+                      <p className="mt-0.5 text-[10px] text-slate-500">{preset.hint}</p>
+                    </button>
+                  );
+                })}
               </div>
+            </div>
+
+            <div className="space-y-3">
               <div className="space-y-1">
-                <label className="block font-medium text-slate-800">Tiêu đề chính</label>
+                <label className="block font-medium text-slate-800">Tiêu đề lớn đầu trang</label>
                 <input
                   type="text"
                   required
@@ -1014,338 +1242,412 @@ export function AppearanceAdminClient({
                   onChange={(e) =>
                     setHero((prev) => ({ ...prev, title: e.target.value }))
                   }
+                  placeholder="VD: Mua sản phẩm số & dịch vụ tự động 24/7"
+                  className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-slate-900"
+                />
+              </div>
+              <div className="space-y-1">
+                <label className="block font-medium text-slate-800">Mô tả ngắn dưới tiêu đề</label>
+                <textarea
+                  rows={2}
+                  required
+                  value={hero.subtitle}
+                  onChange={(e) =>
+                    setHero((prev) => ({ ...prev, subtitle: e.target.value }))
+                  }
+                  placeholder="Giải thích ngắn gọn khách mua gì và nhận hàng như thế nào..."
                   className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-slate-900"
                 />
               </div>
             </div>
-            <div className="space-y-1">
-              <label className="block font-medium text-slate-800">Mô tả phụ</label>
-              <textarea
-                rows={2}
-                required
-                value={hero.subtitle}
-                onChange={(e) =>
-                  setHero((prev) => ({ ...prev, subtitle: e.target.value }))
-                }
-                className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-slate-900"
-              />
-            </div>
-            <div className="grid gap-4 sm:grid-cols-2">
-              <div className="space-y-2 rounded-xl border border-slate-200 bg-slate-50 p-3">
-                <p className="font-semibold text-slate-800">CTA Chính</p>
-                <input
-                  type="text"
-                  required
-                  value={hero.primary_cta_label}
-                  onChange={(e) =>
-                    setHero((prev) => ({
-                      ...prev,
-                      primary_cta_label: e.target.value,
-                    }))
-                  }
-                  placeholder="Nhãn nút"
-                  className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-slate-900"
-                />
-                <input
-                  type="text"
-                  value={hero.primary_cta_href}
-                  onChange={(e) =>
-                    setHero((prev) => ({
-                      ...prev,
-                      primary_cta_href: e.target.value,
-                    }))
-                  }
-                  placeholder="/store"
-                  className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 font-mono text-slate-900"
-                />
+
+            {/* Realistic mini-storefront live preview */}
+            <div
+              data-testid="appearance-hero-live-preview"
+              className="overflow-hidden rounded-xl border border-slate-300 bg-white shadow-2xs dark:border-[#272D3D]"
+            >
+              <div className="flex items-center justify-between gap-2 border-b border-slate-200 bg-slate-50 px-3 py-1.5 text-[10px] text-slate-500">
+                <div className="flex items-center gap-1.5">
+                  <span className="h-2 w-2 rounded-full bg-emerald-500" aria-hidden="true" />
+                  <span className="font-semibold text-slate-700">
+                    Xem nhanh phần đầu Trang chủ
+                  </span>
+                </div>
+                <span className="font-mono text-[10px]">ketstore / trang-chu</span>
               </div>
-              <div className="space-y-2 rounded-xl border border-slate-200 bg-slate-50 p-3">
-                <p className="font-semibold text-slate-800">CTA Phụ</p>
-                <input
-                  type="text"
-                  required
-                  value={hero.secondary_cta_label}
-                  onChange={(e) =>
-                    setHero((prev) => ({
-                      ...prev,
-                      secondary_cta_label: e.target.value,
-                    }))
-                  }
-                  placeholder="Nhãn nút"
-                  className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-slate-900"
-                />
-                <input
-                  type="text"
-                  value={hero.secondary_cta_href}
-                  onChange={(e) =>
-                    setHero((prev) => ({
-                      ...prev,
-                      secondary_cta_href: e.target.value,
-                    }))
-                  }
-                  placeholder="/deposit"
-                  className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 font-mono text-slate-900"
-                />
+              <div className="space-y-3 p-4">
+                <span className="inline-flex items-center gap-1.5 rounded-full border border-blue-200 bg-blue-50 px-2.5 py-0.5 text-[10px] font-semibold text-[#1447E6]">
+                  <span className="h-1.5 w-1.5 rounded-full bg-emerald-500" aria-hidden="true" />
+                  <span>{hero.badge || "Giao Tự Động 24/7"}</span>
+                </span>
+                <div>
+                  <p className="text-base font-bold tracking-tight text-slate-900">
+                    {hero.title || "Chưa nhập tiêu đề"}
+                  </p>
+                  <p className="mt-1 line-clamp-2 text-[11px] leading-relaxed text-slate-600">
+                    {hero.subtitle || "Chưa nhập mô tả ngắn"}
+                  </p>
+                </div>
+                <div className="flex flex-wrap items-center gap-2">
+                  <span className="rounded-lg bg-[var(--accent-solid,#1447E6)] px-3 py-1.5 text-[11px] font-semibold text-white">
+                    {hero.primary_cta_label || "Khám phá cửa hàng"}
+                  </span>
+                  <span className="rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-[11px] font-semibold text-slate-700">
+                    {hero.secondary_cta_label || "Nạp tiền vào ví"}
+                  </span>
+                </div>
+                <div className="grid gap-2 border-t border-slate-100 pt-2.5 sm:grid-cols-2">
+                  <div className="rounded-lg border border-emerald-200 bg-emerald-50 px-2.5 py-1.5 text-[10px] font-semibold text-emerald-700">
+                    Sản phẩm Tự động · Nhận &lt; 1 giây 24/7
+                  </div>
+                  <div className="rounded-lg border border-blue-200 bg-blue-50 px-2.5 py-1.5 text-[10px] font-semibold text-[#1447E6]">
+                    Sản phẩm Thủ công · Xử lý &amp; Hỗ trợ 1-1
+                  </div>
+                </div>
               </div>
             </div>
 
-            {/* Hero Right Panel Mode & Custom Banner */}
-            <div className="space-y-3 rounded-xl border border-slate-200 bg-slate-50 p-4">
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <p className="font-semibold text-slate-800">
-                  Khung trưng bày bên phải Hero
-                </p>
-                {Boolean(hero.banner_image_url) && (
-                  <button
-                    type="button"
-                    onClick={() =>
-                      setHero((prev) => ({ ...prev, banner_image_url: null }))
-                    }
-                    className="inline-flex items-center gap-1 rounded-lg border border-red-500/30 bg-red-500/10 px-2.5 py-1 text-[11px] text-red-700 dark:text-red-300 hover:bg-red-500/20"
-                  >
-                    <Trash2 className="h-3 w-3" />
-                    <span>Xóa ảnh banner</span>
-                  </button>
-                )}
-              </div>
-
-              <div className="grid gap-3 sm:grid-cols-2">
+            {/* Secondary Hero controls tucked behind native <details> disclosure */}
+            <details className="rounded-xl border border-slate-200 bg-slate-50 p-3.5">
+              <summary className="cursor-pointer font-semibold text-slate-800 hover:text-[#1447E6]">
+                Tùy chỉnh thêm Hero: Nhãn phụ, 2 nút bấm, Khung ảnh/Banner bên phải &amp; Chip nổi bật
+              </summary>
+              <div className="mt-4 space-y-4">
                 <div className="space-y-1">
-                  <label className="block text-slate-600">Chế độ hiển thị</label>
-                  <select
-                    value={hero.right_panel_mode}
+                  <label className="block font-medium text-slate-800">Dòng nhãn nhỏ phía trên tiêu đề</label>
+                  <input
+                    type="text"
+                    required
+                    value={hero.badge}
                     onChange={(e) =>
-                      setHero((prev) => ({
-                        ...prev,
-                        right_panel_mode: e.target.value as
-                          | "live_preview"
-                          | "video_loop"
-                          | "custom_banner"
-                          | "hidden",
-                      }))
+                      setHero((prev) => ({ ...prev, badge: e.target.value }))
                     }
                     className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-slate-900"
-                  >
-                    <option value="live_preview">
-                      Bảng minh họa quy trình mua hàng 3 bước (Mặc định)
-                    </option>
-                    <option value="video_loop">
-                      Video chuyển động tự động (MP4 / WebM)
-                    </option>
-                    <option value="custom_banner">
-                      Ảnh Banner quảng bá tùy chỉnh
-                    </option>
-                    <option value="hidden">
-                      Ẩn khung bên phải (Mở rộng tiêu đề Hero)
-                    </option>
-                  </select>
-                </div>
-                <div className="space-y-1">
-                  <label className="block text-slate-600">
-                    Đường dẫn khi bấm Banner (tùy chọn)
-                  </label>
-                  <input
-                    type="text"
-                    maxLength={500}
-                    value={hero.banner_href}
-                    onChange={(e) =>
-                      setHero((prev) => ({
-                        ...prev,
-                        banner_href: e.target.value,
-                      }))
-                    }
-                    placeholder="/store hoặc https://..."
-                    className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 font-mono text-slate-900"
                   />
                 </div>
-              </div>
 
-              <div className="grid gap-3 sm:grid-cols-[120px_1fr] sm:items-center">
-                <div className="relative flex h-20 w-full items-center justify-center overflow-hidden rounded-xl border border-slate-200 bg-white">
-                  {isSafeMediaPreviewUrl(hero.banner_image_url) ? (
-                    <Image
-                      src={hero.banner_image_url.trim()}
-                      alt="Xem trước Banner Hero"
-                      fill
-                      unoptimized
-                      className="object-cover"
-                    />
-                  ) : (
-                    <ImageIcon className="h-6 w-6 text-slate-500" />
-                  )}
-                </div>
-                <div className="space-y-2">
-                  <div className="flex flex-wrap items-center gap-2">
+                <div className="grid gap-4 sm:grid-cols-2">
+                  <div className="space-y-2 rounded-xl border border-slate-200 bg-white p-3">
+                    <p className="font-semibold text-slate-800">Nút bấm chính</p>
                     <input
                       type="text"
-                      value={hero.banner_image_url ?? ""}
+                      required
+                      value={hero.primary_cta_label}
                       onChange={(e) =>
                         setHero((prev) => ({
                           ...prev,
-                          banner_image_url: e.target.value || null,
+                          primary_cta_label: e.target.value,
                         }))
                       }
-                      placeholder="https://... (Ảnh Banner Hero tỷ lệ 16:10)"
-                      className="min-w-0 w-full flex-1 rounded-xl border border-slate-200 bg-white px-3 py-2 font-mono text-slate-900 sm:w-auto sm:min-w-[180px]"
+                      placeholder="Chữ trên nút (VD: Xem cửa hàng)"
+                      className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-slate-900"
                     />
-                    <label className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl border border-blue-300 bg-blue-50 px-3 py-2 font-medium text-[#1447E6] hover:bg-blue-50">
-                      {uploadingHeroBanner ? (
-                        <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                      ) : (
-                        <Upload className="h-3.5 w-3.5" />
-                      )}
-                      <span>Tải ảnh Banner</span>
-                      <input
-                        type="file"
-                        accept="image/jpeg,image/png,image/webp,image/gif"
-                        className="hidden"
-                        disabled={uploadingHeroBanner}
-                        onChange={(e) => {
-                          const f = e.target.files?.[0];
-                          void handleUploadHeroBanner(f);
-                          e.target.value = "";
-                        }}
-                      />
-                    </label>
-                  </div>
-                  <input
-                    type="text"
-                    maxLength={120}
-                    value={hero.banner_caption}
-                    onChange={(e) =>
-                      setHero((prev) => ({
-                        ...prev,
-                        banner_caption: e.target.value,
-                      }))
-                    }
-                    placeholder="Chú thích dưới Banner / Video Loop Hero (tùy chọn)"
-                    className="w-full rounded-xl border border-slate-200 bg-white px-3 py-1.5 text-slate-900"
-                  />
-                </div>
-              </div>
-
-              <div className="space-y-2.5 border-t border-slate-200 pt-3">
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                  <p className="text-[11px] font-semibold text-slate-600">
-                    Cấu hình Video chuyển động bên phải Hero
-                  </p>
-                  <button
-                    type="button"
-                    onClick={() =>
-                      setHero((prev) => ({
-                        ...prev,
-                        right_panel_mode: "video_loop",
-                        video_url: "/videos/hero-workflow-loop.mp4",
-                        video_poster_url: "/videos/hero-workflow-poster.png",
-                      }))
-                    }
-                    className="inline-flex items-center gap-1.5 rounded-lg border border-[var(--accent-primary)]/40 bg-[var(--accent-primary)]/15 px-2.5 py-1 text-[11px] font-medium text-[#1447E6] hover:bg-[var(--accent-primary)]/25"
-                  >
-                    <Film className="h-3.5 w-3.5" />
-                    <span>Dùng Video Loop HyperFrames mặc định</span>
-                  </button>
-                </div>
-
-                <div className="grid gap-2 sm:grid-cols-2">
-                  <div className="space-y-1">
-                    <label className="block text-slate-600">URL Video Loop (MP4/WebM)</label>
                     <input
                       type="text"
-                      value={hero.video_url ?? ""}
+                      value={hero.primary_cta_href}
                       onChange={(e) =>
                         setHero((prev) => ({
                           ...prev,
-                          video_url: e.target.value || null,
+                          primary_cta_href: e.target.value,
                         }))
                       }
-                      placeholder="/videos/hero-workflow-loop.mp4"
-                      className="w-full rounded-xl border border-slate-200 bg-white px-3 py-1.5 font-mono text-slate-900"
+                      placeholder="/store"
+                      className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 font-mono text-slate-900"
                     />
                   </div>
-                  <div className="space-y-1">
-                    <label className="block text-slate-600">URL Poster Video Hero</label>
+                  <div className="space-y-2 rounded-xl border border-slate-200 bg-white p-3">
+                    <p className="font-semibold text-slate-800">Nút bấm phụ</p>
                     <input
                       type="text"
-                      value={hero.video_poster_url ?? ""}
+                      required
+                      value={hero.secondary_cta_label}
                       onChange={(e) =>
                         setHero((prev) => ({
                           ...prev,
-                          video_poster_url: e.target.value || null,
+                          secondary_cta_label: e.target.value,
                         }))
                       }
-                      placeholder="/videos/hero-workflow-poster.png"
-                      className="w-full rounded-xl border border-slate-200 bg-white px-3 py-1.5 font-mono text-slate-900"
+                      placeholder="Chữ trên nút (VD: Nạp ví ngay)"
+                      className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-slate-900"
+                    />
+                    <input
+                      type="text"
+                      value={hero.secondary_cta_href}
+                      onChange={(e) =>
+                        setHero((prev) => ({
+                          ...prev,
+                          secondary_cta_href: e.target.value,
+                        }))
+                      }
+                      placeholder="/deposit"
+                      className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 font-mono text-slate-900"
                     />
                   </div>
                 </div>
-              </div>
-            </div>
 
-            {/* Hero Highlights Chips */}
-            <div className="space-y-2.5 rounded-xl border border-slate-200 bg-slate-50 p-4">
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <p className="font-semibold text-slate-800">
-                  Chip nổi bật dưới Hero ({hero.highlights.length}/4)
-                </p>
-                <button
-                  type="button"
-                  disabled={hero.highlights.length >= 4}
-                  onClick={() =>
-                    setHero((prev) => ({
-                      ...prev,
-                      highlights: [...prev.highlights, "Tính năng mới"],
-                    }))
-                  }
-                  className="inline-flex items-center gap-1 rounded-xl border border-blue-300 bg-blue-50 px-3 py-1.5 font-medium text-[#1447E6] hover:bg-blue-50 disabled:opacity-50"
-                >
-                  <Plus className="h-3.5 w-3.5" />
-                  <span>Thêm chip</span>
-                </button>
-              </div>
-              {hero.highlights.length === 0 ? (
-                <p className="text-[11px] text-slate-500">
-                  Đã ẩn toàn bộ chip nổi bật. Bấm &ldquo;Thêm chip&rdquo; để hiển thị lại.
-                </p>
-              ) : (
-                <div className="grid gap-2 sm:grid-cols-2">
-                  {hero.highlights.map((chip, idx) => (
-                    <div key={idx} className="flex items-center gap-2">
-                      <input
-                        type="text"
-                        required
-                        maxLength={60}
-                        value={chip}
-                        onChange={(e) => {
-                          const val = e.target.value;
-                          setHero((prev) => ({
-                            ...prev,
-                            highlights: prev.highlights.map((row, i) =>
-                              i === idx ? val : row
-                            ),
-                          }));
-                        }}
-                        className="flex-1 rounded-xl border border-slate-200 bg-white px-3 py-1.5 text-slate-900"
-                      />
+                {/* Hero Right Panel Mode & Custom Banner */}
+                <div className="space-y-3 rounded-xl border border-slate-200 bg-white p-4">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <p className="font-semibold text-slate-800">
+                      Khung minh họa bên phải Hero
+                    </p>
+                    {Boolean(hero.banner_image_url) && (
                       <button
                         type="button"
                         onClick={() =>
+                          setHero((prev) => ({ ...prev, banner_image_url: null }))
+                        }
+                        className="inline-flex items-center gap-1 rounded-lg border border-red-500/30 bg-red-500/10 px-2.5 py-1 text-[11px] text-red-700 dark:text-red-300 hover:bg-red-500/20"
+                      >
+                        <Trash2 className="h-3 w-3" />
+                        <span>Xóa ảnh banner</span>
+                      </button>
+                    )}
+                  </div>
+
+                  <div className="grid gap-3 sm:grid-cols-2">
+                    <div className="space-y-1">
+                      <label className="block text-slate-600">Kiểu hiển thị</label>
+                      <select
+                        value={hero.right_panel_mode}
+                        onChange={(e) =>
                           setHero((prev) => ({
                             ...prev,
-                            highlights: prev.highlights.filter(
-                              (_, i) => i !== idx
-                            ),
+                            right_panel_mode: e.target.value as
+                              | "live_preview"
+                              | "video_loop"
+                              | "custom_banner"
+                              | "hidden",
                           }))
                         }
-                        className="rounded-xl border border-red-500/30 bg-red-500/10 p-1.5 text-red-700 dark:text-red-300 hover:bg-red-500/20"
-                        aria-label={`Xóa chip nổi bật ${idx + 1}`}
+                        className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-slate-900"
                       >
-                        <Trash2 className="h-3.5 w-3.5" />
-                      </button>
+                        <option value="live_preview">
+                          Ảnh cuộn minh họa quy trình mua 3 bước (Khuyên dùng)
+                        </option>
+                        <option value="custom_banner">
+                          Ảnh Banner quảng bá riêng của shop
+                        </option>
+                        <option value="video_loop">
+                          Video chuyển động tự động (MP4 / WebM)
+                        </option>
+                        <option value="hidden">
+                          Ẩn khung bên phải (Mở rộng tiêu đề)
+                        </option>
+                      </select>
                     </div>
-                  ))}
+                    <div className="space-y-1">
+                      <label className="block text-slate-600">
+                        Link mở khi bấm vào Banner (tùy chọn)
+                      </label>
+                      <input
+                        type="text"
+                        maxLength={500}
+                        value={hero.banner_href}
+                        onChange={(e) =>
+                          setHero((prev) => ({
+                            ...prev,
+                            banner_href: e.target.value,
+                          }))
+                        }
+                        placeholder="/store hoặc https://..."
+                        className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 font-mono text-slate-900"
+                      />
+                    </div>
+                  </div>
+
+                  {hero.right_panel_mode === "custom_banner" && (
+                    <div className="grid gap-3 sm:grid-cols-[120px_1fr] sm:items-center">
+                      <div className="relative flex h-20 w-full items-center justify-center overflow-hidden rounded-xl border border-slate-200 bg-slate-50">
+                        {isSafeMediaPreviewUrl(hero.banner_image_url) ? (
+                          <Image
+                            src={hero.banner_image_url.trim()}
+                            alt="Xem trước Banner Hero"
+                            fill
+                            unoptimized
+                            className="object-cover"
+                          />
+                        ) : (
+                          <ImageIcon className="h-6 w-6 text-slate-500" />
+                        )}
+                      </div>
+                      <div className="space-y-2">
+                        <div className="flex flex-wrap items-center gap-2">
+                          <input
+                            type="text"
+                            value={hero.banner_image_url ?? ""}
+                            onChange={(e) =>
+                              setHero((prev) => ({
+                                ...prev,
+                                banner_image_url: e.target.value || null,
+                              }))
+                            }
+                            placeholder="https://... (Ảnh Banner tỷ lệ 16:10)"
+                            className="min-w-0 w-full flex-1 rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 font-mono text-slate-900 sm:w-auto sm:min-w-[180px]"
+                          />
+                          <label className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl border border-blue-300 bg-blue-50 px-3 py-2 font-medium text-[#1447E6] hover:bg-blue-100">
+                            {uploadingHeroBanner ? (
+                              <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                            ) : (
+                              <Upload className="h-3.5 w-3.5" />
+                            )}
+                            <span>Tải ảnh Banner</span>
+                            <input
+                              type="file"
+                              accept="image/jpeg,image/png,image/webp,image/gif"
+                              className="hidden"
+                              disabled={uploadingHeroBanner}
+                              onChange={(e) => {
+                                const f = e.target.files?.[0];
+                                void handleUploadHeroBanner(f);
+                                e.target.value = "";
+                              }}
+                            />
+                          </label>
+                        </div>
+                        <input
+                          type="text"
+                          maxLength={120}
+                          value={hero.banner_caption}
+                          onChange={(e) =>
+                            setHero((prev) => ({
+                              ...prev,
+                              banner_caption: e.target.value,
+                            }))
+                          }
+                          placeholder="Chú thích ngắn dưới ảnh Banner (tùy chọn)"
+                          className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-1.5 text-slate-900"
+                        />
+                      </div>
+                    </div>
+                  )}
+
+                  {hero.right_panel_mode === "video_loop" && (
+                    <div className="space-y-2.5 border-t border-slate-200 pt-3">
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <p className="text-[11px] font-semibold text-slate-600">
+                          Cấu hình Video chuyển động bên phải Hero
+                        </p>
+                        <button
+                          type="button"
+                          onClick={() =>
+                            setHero((prev) => ({
+                              ...prev,
+                              right_panel_mode: "video_loop",
+                              video_url: "/videos/hero-workflow-loop.mp4",
+                              video_poster_url: "/videos/hero-workflow-poster.png",
+                            }))
+                          }
+                          className="inline-flex items-center gap-1.5 rounded-lg border border-[var(--accent-primary)]/40 bg-[var(--accent-primary)]/15 px-2.5 py-1 text-[11px] font-medium text-[#1447E6] hover:bg-[var(--accent-primary)]/25"
+                        >
+                          <Film className="h-3.5 w-3.5" />
+                          <span>Dùng Video Loop mặc định</span>
+                        </button>
+                      </div>
+
+                      <div className="grid gap-2 sm:grid-cols-2">
+                        <div className="space-y-1">
+                          <label className="block text-slate-600">Link Video (MP4/WebM)</label>
+                          <input
+                            type="text"
+                            value={hero.video_url ?? ""}
+                            onChange={(e) =>
+                              setHero((prev) => ({
+                                ...prev,
+                                video_url: e.target.value || null,
+                              }))
+                            }
+                            placeholder="/videos/hero-workflow-loop.mp4"
+                            className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-1.5 font-mono text-slate-900"
+                          />
+                        </div>
+                        <div className="space-y-1">
+                          <label className="block text-slate-600">Link ảnh đại diện Video</label>
+                          <input
+                            type="text"
+                            value={hero.video_poster_url ?? ""}
+                            onChange={(e) =>
+                              setHero((prev) => ({
+                                ...prev,
+                                video_poster_url: e.target.value || null,
+                              }))
+                            }
+                            placeholder="/videos/hero-workflow-poster.png"
+                            className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-1.5 font-mono text-slate-900"
+                          />
+                        </div>
+                      </div>
+                    </div>
+                  )}
                 </div>
-              )}
-            </div>
+
+                {/* Hero Highlights Chips */}
+                <div className="space-y-2.5 rounded-xl border border-slate-200 bg-white p-3.5">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <p className="font-semibold text-slate-800">
+                      Nhãn nổi bật ngắn ({hero.highlights.length}/4)
+                    </p>
+                    <button
+                      type="button"
+                      disabled={hero.highlights.length >= 4}
+                      onClick={() =>
+                        setHero((prev) => ({
+                          ...prev,
+                          highlights: [...prev.highlights, "Tính năng mới"],
+                        }))
+                      }
+                      className="inline-flex items-center gap-1 rounded-xl border border-blue-300 bg-blue-50 px-3 py-1.5 font-medium text-[#1447E6] hover:bg-blue-100 disabled:opacity-50"
+                    >
+                      <Plus className="h-3.5 w-3.5" />
+                      <span>Thêm nhãn</span>
+                    </button>
+                  </div>
+                  {hero.highlights.length === 0 ? (
+                    <p className="text-[11px] text-slate-500">
+                      Chưa đặt nhãn nổi bật nào.
+                    </p>
+                  ) : (
+                    <div className="grid gap-2 sm:grid-cols-2">
+                      {hero.highlights.map((chip, idx) => (
+                        <div key={idx} className="flex items-center gap-2">
+                          <input
+                            type="text"
+                            required
+                            maxLength={60}
+                            value={chip}
+                            onChange={(e) => {
+                              const val = e.target.value;
+                              setHero((prev) => ({
+                                ...prev,
+                                highlights: prev.highlights.map((row, i) =>
+                                  i === idx ? val : row
+                                ),
+                              }));
+                            }}
+                            className="flex-1 rounded-xl border border-slate-200 bg-slate-50 px-3 py-1.5 text-slate-900"
+                          />
+                          <button
+                            type="button"
+                            onClick={() =>
+                              setHero((prev) => ({
+                                ...prev,
+                                highlights: prev.highlights.filter(
+                                  (_, i) => i !== idx
+                                ),
+                              }))
+                            }
+                            className="rounded-xl border border-red-500/30 bg-red-500/10 p-1.5 text-red-700 dark:text-red-300 hover:bg-red-500/20"
+                            aria-label={`Xóa chip nổi bật ${idx + 1}`}
+                          >
+                            <Trash2 className="h-3.5 w-3.5" />
+                          </button>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                </div>
+              </div>
+            </details>
           </section>
     ),
     [hero, uploadingHeroBanner, handleUploadHeroBanner]
@@ -1373,7 +1675,7 @@ export function AppearanceAdminClient({
                   Ảnh, Nhạc &amp; Video Trưng bày Khối Nổi Bật (0–3 khối tùy chọn)
                 </h2>
                 <p className="mt-0.5 text-[11px] text-slate-500">
-                  Tự do đặt tên, bật/tắt 1, 2, 3 hoặc 0 khối (trang chủ tự động căn chỉnh lưới cho cân đối). Hỗ trợ Ảnh (&le; 5MB), Video MP4/WebM (&le; 15MB), Nhạc MP3/WAV/OGG (&le; 20MB).
+                  Tự do đặt tên, bật/tắt 1, 2, 3 hoặc 0 khối (trang chủ tự động căn chỉnh lưới cho cân đối). Hỗ trợ Ảnh (&le; 5MB), Video MP4/WebM (&le; 15MB), Nhạc MP3/WAV/OGG/WebM (&le; 15MB).
                 </p>
               </div>
               <div className="flex flex-wrap items-center gap-2">
@@ -1831,132 +2133,374 @@ export function AppearanceAdminClient({
     handleUploadSlotPoster,
   ]);
 
+  const homepageTogglesSection = useMemo(
+    () => (
+      <section className="space-y-4 rounded-2xl border border-slate-200 bg-white p-5 sm:p-6 text-xs">
+        <div className="border-b border-slate-200 pb-3">
+          <h2 className="text-base font-bold text-slate-900">
+            Bật / Tắt các khối trên Trang chủ
+          </h2>
+          <p className="mt-0.5 text-[11px] text-slate-500">
+            Chọn nhanh những phần muốn hiển thị cho khách truy cập.
+          </p>
+        </div>
+
+        <div className="grid gap-2.5 sm:grid-cols-2 lg:grid-cols-3">
+          {[
+            { key: "show_hero" as const, label: "Banner Hero đầu trang" },
+            { key: "show_featured_products" as const, label: "Danh mục sản phẩm trên Trang chủ" },
+            { key: "show_how_it_works" as const, label: "Quy trình mua hàng 3 bước" },
+            { key: "show_recent_reviews" as const, label: "Đánh giá khách hàng đã mua" },
+            { key: "show_faq" as const, label: "Câu hỏi thường gặp (FAQ)" },
+          ].map((item) => (
+            <label
+              key={item.key}
+              className="flex cursor-pointer items-center gap-2 rounded-xl border border-slate-200 bg-slate-50 px-3 py-2.5 text-slate-800 hover:border-blue-200"
+            >
+              <input
+                type="checkbox"
+                checked={
+                  item.key === "show_featured_products"
+                    ? sections.show_featured_products || sections.show_newest_products
+                    : sections[item.key]
+                }
+                onChange={(e) => {
+                  const checked = e.target.checked;
+                  setSections((prev) =>
+                    item.key === "show_featured_products"
+                      ? {
+                          ...prev,
+                          show_featured_products: checked,
+                          show_newest_products: checked,
+                        }
+                      : {
+                          ...prev,
+                          [item.key]: checked,
+                        }
+                  );
+                }}
+              />
+              <span className="font-medium">{item.label}</span>
+            </label>
+          ))}
+        </div>
+
+        <details className="rounded-xl border border-slate-200 bg-slate-50 p-3.5">
+          <summary className="cursor-pointer font-semibold text-slate-700 hover:text-[#1447E6]">
+            Tùy chọn hiển thị mở rộng (Nút MXH nổi, Thông báo mua hàng, Khối trưng bày, Nhạc nền)
+          </summary>
+          <div className="mt-3 grid gap-2.5 sm:grid-cols-2">
+            {[
+              {
+                key: "show_floating_social_dock" as const,
+                label: "Hiện nút nổi Zalo · Discord · TikTok góc phải",
+              },
+              {
+                key: "show_recent_sales_toast" as const,
+                label: "Hiện thông báo khách vừa mua",
+              },
+              {
+                key: "show_character_showcase" as const,
+                label: "Hiện khu vực Trưng bày khối nổi bật (0–3 khối)",
+              },
+              {
+                key: "show_neon_particles" as const,
+                label: "Hiện hiệu ứng nền bổ trợ",
+              },
+            ].map((item) => (
+              <label
+                key={item.key}
+                className="flex cursor-pointer items-center gap-2 rounded-xl border border-slate-200 bg-white px-3 py-2 text-slate-800"
+              >
+                <input
+                  type="checkbox"
+                  checked={sections[item.key]}
+                  onChange={(e) =>
+                    setSections((prev) => ({
+                      ...prev,
+                      [item.key]: e.target.checked,
+                    }))
+                  }
+                />
+                <span>{item.label}</span>
+              </label>
+            ))}
+            <label className="flex cursor-pointer items-center gap-2 rounded-xl border border-slate-200 bg-white px-3 py-2 text-slate-800 sm:col-span-2">
+              <input
+                type="checkbox"
+                checked={musicWidgetEnabled}
+                onChange={(e) => setMusicWidgetEnabled(e.target.checked)}
+              />
+              <span>Hiện trình phát nhạc nền nổi góc trang (Music Widget)</span>
+            </label>
+          </div>
+        </details>
+      </section>
+    ),
+    [sections, musicWidgetEnabled]
+  );
+
   const socialSupportSection = useMemo(
     () => (
           <section
             id="social-support"
-            className="scroll-mt-24 space-y-4 rounded-2xl border border-slate-200 bg-white p-5 sm:p-6 text-xs"
+            className="scroll-mt-24 space-y-5 rounded-2xl border border-slate-200 bg-white p-5 sm:p-6 text-xs"
           >
-            <h2 className="border-b border-slate-200 pb-3 text-base font-bold text-slate-900">
-              Hiển thị các mục Trang chủ &amp; Kênh liên hệ
-            </h2>
-
-            <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-              {[
-                { key: "show_hero" as const, label: "Hiện khối Hero" },
-                {
-                  key: "show_character_showcase" as const,
-                  label: "Hiện khu vực Trưng bày khối nổi bật (0–3 khối)",
-                },
-                {
-                  key: "show_featured_products" as const,
-                  label: "Hiện Sản phẩm nổi bật",
-                },
-                {
-                  key: "show_newest_products" as const,
-                  label: "Hiện Sản phẩm mới nhất",
-                },
-                {
-                  key: "show_how_it_works" as const,
-                  label: "Hiện Quy trình 3 bước",
-                },
-                {
-                  key: "show_recent_reviews" as const,
-                  label: "Hiện Đánh giá gần đây",
-                },
-                {
-                  key: "show_faq" as const,
-                  label: "Hiện Câu hỏi thường gặp (FAQ)",
-                },
-                { key: "show_trust_bar" as const, label: "Hiện Thanh ưu điểm" },
-                {
-                  key: "show_bottom_cta" as const,
-                  label: "Hiện Băng rôn CTA cuối trang",
-                },
-                {
-                  key: "show_neon_particles" as const,
-                  label: "Hiện hiệu ứng hạt Neon Hero",
-                },
-                {
-                  key: "show_floating_social_dock" as const,
-                  label: "Hiện nút nổi Discord · Zalo · TikTok",
-                },
-                {
-                  key: "show_recent_sales_toast" as const,
-                  label: "Hiện thông báo khách vừa mua",
-                },
-              ].map((item) => (
-                <label
-                  key={item.key}
-                  className="flex items-center gap-2 rounded-xl border border-slate-200 bg-slate-50 p-3 text-slate-800"
-                >
-                  <input
-                    type="checkbox"
-                    checked={sections[item.key]}
-                    onChange={(e) =>
-                      setSections((prev) => ({
-                        ...prev,
-                        [item.key]: e.target.checked,
-                      }))
-                    }
-                  />
-                  <span>{item.label}</span>
-                </label>
-              ))}
-              <label className="flex items-center gap-2 rounded-xl border border-slate-200 bg-slate-50 p-3 text-slate-800">
-                <input
-                  type="checkbox"
-                  checked={musicWidgetEnabled}
-                  onChange={(e) => setMusicWidgetEnabled(e.target.checked)}
-                />
-                <span>Hiện trình phát nhạc nền nổi góc trang (Music Widget)</span>
-              </label>
+            <div className="border-b border-slate-200 pb-3">
+              <h2 className="text-base font-bold text-slate-900">
+                Popup Hỗ trợ góc phải, Kênh cộng đồng &amp; FAQ
+              </h2>
+              <p className="mt-0.5 text-[11px] text-slate-500">
+                Nút nổi góc phải luôn có sẵn nút gộp <strong>Hỗ trợ &amp; Gửi Ticket</strong> dẫn tới trang <code>/support</code>. Bên dưới là nơi bật/tắt và thêm các nút cộng đồng mở tab mới.
+              </p>
             </div>
 
-            <div className="grid gap-4 pt-2 sm:grid-cols-2 lg:grid-cols-3">
-              <div className="space-y-1">
-                <div className="flex items-center justify-between gap-2">
-                  <div className="flex items-center gap-1.5">
-                    <label className="font-medium text-slate-800">
-                      Discord URL
-                    </label>
-                    <span className="rounded-full border border-[#5865F2]/40 bg-[#5865F2]/15 px-2 py-0.5 text-[10px] text-[#9EA8FF]">
-                      Nút nổi góc phải
-                    </span>
-                  </div>
-                  {isSafeHttpUrl(support.discord_url) && (
-                    <a
-                      href={support.discord_url.trim()}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="inline-flex items-center gap-1 text-[11px] font-medium text-[#9EA8FF] hover:underline"
-                    >
-                      <ExternalLink className="h-3 w-3" />
-                      <span>Mở thử</span>
-                    </a>
-                  )}
+            {/* Configurable Floating Popup Community Buttons */}
+            <div
+              data-testid="admin-floating-dock-editor"
+              className="space-y-3 rounded-2xl border border-blue-200 bg-blue-50/40 p-4"
+            >
+              <div className="flex flex-wrap items-start justify-between gap-2 border-b border-blue-200/70 pb-3">
+                <div>
+                  <h3 className="text-sm font-bold text-slate-900">
+                    Nút cộng đồng trong Popup Hỗ trợ góc phải (
+                    {(support.floating_dock_buttons ?? []).length}/8)
+                  </h3>
+                  <p className="mt-0.5 text-[11px] text-slate-600">
+                    Bấm thêm nhanh Telegram, Zalo, TikTok... rồi điền tên nút, dòng nội dung mô tả và link — khách bấm sẽ mở tab mới. Bật hoặc tắt từng nút bất cứ lúc nào.
+                  </p>
                 </div>
-                <input
-                  type="text"
-                  value={support.discord_url}
-                  onChange={(e) =>
-                    setSupport((prev) => ({
-                      ...prev,
-                      discord_url: e.target.value,
-                    }))
-                  }
-                  placeholder="https://discord.gg/..."
-                  className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-slate-900"
-                />
               </div>
+
+              <div className="flex flex-wrap gap-1.5">
+                {DOCK_BUTTON_PRESETS.map((preset) => (
+                  <button
+                    key={preset.icon}
+                    type="button"
+                    disabled={(support.floating_dock_buttons ?? []).length >= 8}
+                    onClick={() => {
+                      const existingList = support.floating_dock_buttons ?? [];
+                      const nextBtn: FloatingDockButton = {
+                        id: `${preset.icon}-${Date.now().toString(36)}-${existingList.length + 1}`,
+                        enabled: true,
+                        icon: preset.icon,
+                        label: preset.label,
+                        description: preset.description,
+                        url:
+                          preset.icon === "telegram"
+                            ? support.telegram_url || ""
+                            : preset.icon === "zalo"
+                              ? support.zalo_url || ""
+                              : preset.icon === "tiktok"
+                                ? support.tiktok_url || ""
+                                : preset.icon === "discord"
+                                  ? support.discord_url || ""
+                                  : preset.icon === "facebook"
+                                    ? support.facebook_url || ""
+                                    : "",
+                      };
+                      setSupport((prev) => ({
+                        ...prev,
+                        floating_dock_buttons: [
+                          ...(prev.floating_dock_buttons ?? []),
+                          nextBtn,
+                        ],
+                      }));
+                    }}
+                    className="inline-flex h-8 items-center gap-1 rounded-full border border-blue-300 bg-white px-3 text-[11px] font-semibold text-[#1447E6] transition hover:bg-blue-50 disabled:opacity-45"
+                  >
+                    <span>{preset.chip}</span>
+                  </button>
+                ))}
+              </div>
+
+              {(support.floating_dock_buttons ?? []).length === 0 ? (
+                <div className="rounded-xl border border-dashed border-blue-300 bg-white/80 p-4 text-center text-[11px] text-slate-600">
+                  Chưa có nút cộng đồng tùy chỉnh nào. Bấm các nút <strong>+ Telegram</strong>, <strong>+ Zalo</strong>, <strong>+ TikTok</strong> ở trên để thêm nhanh — hoặc để trống để tự dùng các link hỗ trợ bên dưới.
+                </div>
+              ) : (
+                <div className="space-y-2.5">
+                  {(support.floating_dock_buttons ?? []).map((btn, idx) => (
+                    <div
+                      key={btn.id || idx}
+                      className={`space-y-2.5 rounded-xl border p-3 transition ${
+                        btn.enabled
+                          ? "border-slate-200 bg-white"
+                          : "border-slate-200 bg-slate-100/70 opacity-75"
+                      }`}
+                    >
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <label className="inline-flex cursor-pointer items-center gap-2 font-semibold text-slate-900">
+                          <input
+                            type="checkbox"
+                            checked={btn.enabled}
+                            onChange={(e) => {
+                              const enabled = e.target.checked;
+                              setSupport((prev) => ({
+                                ...prev,
+                                floating_dock_buttons: (
+                                  prev.floating_dock_buttons ?? []
+                                ).map((row, i) =>
+                                  i === idx ? { ...row, enabled } : row
+                                ),
+                              }));
+                            }}
+                            className="h-4 w-4 rounded accent-[#1447E6]"
+                          />
+                          <span>
+                            Nút #{idx + 1} · {btn.enabled ? "Đang bật" : "Đang ẩn"}
+                          </span>
+                        </label>
+
+                        <div className="flex items-center gap-2">
+                          {isSafeHttpUrl(btn.url) && (
+                            <a
+                              href={btn.url.trim()}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              className="inline-flex items-center gap-1 rounded-lg border border-blue-200 bg-blue-50 px-2 py-1 text-[11px] font-medium text-[#1447E6] hover:underline"
+                            >
+                              <ExternalLink className="h-3 w-3" />
+                              <span>Mở thử</span>
+                            </a>
+                          )}
+                          <button
+                            type="button"
+                            onClick={() =>
+                              setSupport((prev) => ({
+                                ...prev,
+                                floating_dock_buttons: (
+                                  prev.floating_dock_buttons ?? []
+                                ).filter((_, i) => i !== idx),
+                              }))
+                            }
+                            aria-label={`Xóa nút cộng đồng ${idx + 1}`}
+                            className="inline-flex items-center gap-1 rounded-lg border border-rose-200 bg-rose-50 px-2 py-1 text-[11px] font-medium text-rose-700 hover:bg-rose-100"
+                          >
+                            <Trash2 className="h-3 w-3" />
+                            <span>Xóa</span>
+                          </button>
+                        </div>
+                      </div>
+
+                      <div className="grid gap-2.5 sm:grid-cols-3">
+                        <div className="space-y-1">
+                          <label className="block text-[11px] font-medium text-slate-600">
+                            Kênh / Biểu tượng
+                          </label>
+                          <select
+                            value={btn.icon}
+                            onChange={(e) => {
+                              const icon = e.target.value as FloatingDockButtonIcon;
+                              setSupport((prev) => ({
+                                ...prev,
+                                floating_dock_buttons: (
+                                  prev.floating_dock_buttons ?? []
+                                ).map((row, i) =>
+                                  i === idx ? { ...row, icon } : row
+                                ),
+                              }));
+                            }}
+                            className="w-full rounded-xl border border-slate-200 bg-slate-50 px-2.5 py-2 text-slate-900"
+                          >
+                            {DOCK_ICON_OPTIONS.map((opt) => (
+                              <option key={opt.value} value={opt.value}>
+                                {opt.label}
+                              </option>
+                            ))}
+                          </select>
+                        </div>
+
+                        <div className="space-y-1 sm:col-span-2">
+                          <label className="block text-[11px] font-medium text-slate-600">
+                            Tên nút hiển thị
+                          </label>
+                          <input
+                            type="text"
+                            maxLength={60}
+                            value={btn.label}
+                            onChange={(e) => {
+                              const label = e.target.value;
+                              setSupport((prev) => ({
+                                ...prev,
+                                floating_dock_buttons: (
+                                  prev.floating_dock_buttons ?? []
+                                ).map((row, i) =>
+                                  i === idx ? { ...row, label } : row
+                                ),
+                              }));
+                            }}
+                            placeholder="VD: Cộng đồng Telegram / Nhóm Zalo..."
+                            className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-slate-900"
+                          />
+                        </div>
+                      </div>
+
+                      <div className="grid gap-2.5 sm:grid-cols-2">
+                        <div className="space-y-1">
+                          <label className="block text-[11px] font-medium text-slate-600">
+                            Dòng nội dung / mô tả nút
+                          </label>
+                          <input
+                            type="text"
+                            maxLength={120}
+                            value={btn.description}
+                            onChange={(e) => {
+                              const description = e.target.value;
+                              setSupport((prev) => ({
+                                ...prev,
+                                floating_dock_buttons: (
+                                  prev.floating_dock_buttons ?? []
+                                ).map((row, i) =>
+                                  i === idx ? { ...row, description } : row
+                                ),
+                              }));
+                            }}
+                            placeholder="VD: Cập nhật hàng mới & mã giảm giá mỗi ngày"
+                            className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-slate-900"
+                          />
+                        </div>
+
+                        <div className="space-y-1">
+                          <label className="block text-[11px] font-medium text-slate-600">
+                            Liên kết mở tab mới (HTTPS)
+                          </label>
+                          <input
+                            type="url"
+                            maxLength={500}
+                            value={btn.url}
+                            onChange={(e) => {
+                              const url = e.target.value;
+                              setSupport((prev) => ({
+                                ...prev,
+                                floating_dock_buttons: (
+                                  prev.floating_dock_buttons ?? []
+                                ).map((row, i) =>
+                                  i === idx ? { ...row, url } : row
+                                ),
+                              }));
+                            }}
+                            placeholder="https://t.me/... hoặc https://zalo.me/..."
+                            className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 font-mono text-slate-900"
+                          />
+                        </div>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
+
+            {/* Primary Support Channels (Zalo · Discord · Email · Hours) */}
+            <div className="grid gap-4 sm:grid-cols-2">
               <div className="space-y-1">
                 <div className="flex items-center justify-between gap-2">
                   <div className="flex items-center gap-1.5">
                     <label className="font-medium text-slate-800">
-                      Zalo URL
+                      Link Zalo hỗ trợ
                     </label>
                     <span className="rounded-full border border-cyan-500/40 bg-cyan-500/15 px-2 py-0.5 text-[10px] text-sky-700">
-                      Nút nổi góc phải
+                      Nút nổi
                     </span>
                   </div>
                   {isSafeHttpUrl(support.zalo_url) && (
@@ -1984,22 +2528,23 @@ export function AppearanceAdminClient({
                   className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-slate-900"
                 />
               </div>
+
               <div className="space-y-1">
                 <div className="flex items-center justify-between gap-2">
                   <div className="flex items-center gap-1.5">
                     <label className="font-medium text-slate-800">
-                      TikTok URL
+                      Link Discord cộng đồng
                     </label>
-                    <span className="rounded-full border border-rose-500/40 bg-rose-500/15 px-2 py-0.5 text-[10px] text-rose-700">
-                      Nút nổi góc phải
+                    <span className="rounded-full border border-[#5865F2]/40 bg-[#5865F2]/15 px-2 py-0.5 text-[10px] text-[#5865F2]">
+                      Nút nổi
                     </span>
                   </div>
-                  {isSafeHttpUrl(support.tiktok_url) && (
+                  {isSafeHttpUrl(support.discord_url) && (
                     <a
-                      href={support.tiktok_url.trim()}
+                      href={support.discord_url.trim()}
                       target="_blank"
                       rel="noopener noreferrer"
-                      className="inline-flex items-center gap-1 text-[11px] font-medium text-rose-700 hover:underline"
+                      className="inline-flex items-center gap-1 text-[11px] font-medium text-[#1447E6] hover:underline"
                     >
                       <ExternalLink className="h-3 w-3" />
                       <span>Mở thử</span>
@@ -2008,110 +2553,21 @@ export function AppearanceAdminClient({
                 </div>
                 <input
                   type="text"
-                  value={support.tiktok_url}
+                  value={support.discord_url}
                   onChange={(e) =>
                     setSupport((prev) => ({
                       ...prev,
-                      tiktok_url: e.target.value,
+                      discord_url: e.target.value,
                     }))
                   }
-                  placeholder="https://tiktok.com/@..."
+                  placeholder="https://discord.gg/..."
                   className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-slate-900"
                 />
               </div>
+
               <div className="space-y-1">
-                <div className="flex items-center justify-between gap-2">
-                  <label className="block font-medium text-slate-800">
-                    Telegram URL
-                  </label>
-                  {isSafeHttpUrl(support.telegram_url) && (
-                    <a
-                      href={support.telegram_url.trim()}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="inline-flex items-center gap-1 text-[11px] font-medium text-slate-600 hover:underline"
-                    >
-                      <ExternalLink className="h-3 w-3" />
-                      <span>Mở thử</span>
-                    </a>
-                  )}
-                </div>
-                <input
-                  type="text"
-                  value={support.telegram_url}
-                  onChange={(e) =>
-                    setSupport((prev) => ({
-                      ...prev,
-                      telegram_url: e.target.value,
-                    }))
-                  }
-                  placeholder="https://t.me/..."
-                  className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-slate-900"
-                />
-              </div>
-              <div className="space-y-1">
-                <div className="flex items-center justify-between gap-2">
-                  <label className="block font-medium text-slate-800">
-                    Facebook URL
-                  </label>
-                  {isSafeHttpUrl(support.facebook_url) && (
-                    <a
-                      href={support.facebook_url.trim()}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="inline-flex items-center gap-1 text-[11px] font-medium text-slate-600 hover:underline"
-                    >
-                      <ExternalLink className="h-3 w-3" />
-                      <span>Mở thử</span>
-                    </a>
-                  )}
-                </div>
-                <input
-                  type="text"
-                  value={support.facebook_url}
-                  onChange={(e) =>
-                    setSupport((prev) => ({
-                      ...prev,
-                      facebook_url: e.target.value,
-                    }))
-                  }
-                  placeholder="https://facebook.com/..."
-                  className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-slate-900"
-                />
-              </div>
-              <div className="space-y-1">
-                <div className="flex items-center justify-between gap-2">
-                  <label className="block font-medium text-slate-800">
-                    YouTube URL
-                  </label>
-                  {isSafeHttpUrl(support.youtube_url) && (
-                    <a
-                      href={support.youtube_url.trim()}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="inline-flex items-center gap-1 text-[11px] font-medium text-slate-600 hover:underline"
-                    >
-                      <ExternalLink className="h-3 w-3" />
-                      <span>Mở thử</span>
-                    </a>
-                  )}
-                </div>
-                <input
-                  type="text"
-                  value={support.youtube_url}
-                  onChange={(e) =>
-                    setSupport((prev) => ({
-                      ...prev,
-                      youtube_url: e.target.value,
-                    }))
-                  }
-                  placeholder="https://youtube.com/@..."
-                  className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-slate-900"
-                />
-              </div>
-              <div className="space-y-1 sm:col-span-2 lg:col-span-3">
                 <label className="block font-medium text-slate-800">
-                  Email hỗ trợ
+                  Email hỗ trợ khách hàng
                 </label>
                 <input
                   type="email"
@@ -2119,77 +2575,152 @@ export function AppearanceAdminClient({
                   onChange={(e) =>
                     setSupport((prev) => ({ ...prev, email: e.target.value }))
                   }
+                  placeholder="support@ketstore.vn"
                   className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-slate-900"
                 />
               </div>
-              <div className="space-y-1">
-                <label className="block font-medium text-slate-800">
-                  Giờ mở cửa hỗ trợ (UTC+7)
-                </label>
-                <input
-                  type="text"
-                  pattern="^([01]\d|2[0-3]):[0-5]\d$"
-                  placeholder="08:00"
-                  value={support.working_hours_start}
-                  onChange={(e) =>
-                    setSupport((prev) => ({
-                      ...prev,
-                      working_hours_start: e.target.value,
-                    }))
-                  }
-                  className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 font-mono text-slate-900"
-                />
-              </div>
-              <div className="space-y-1">
-                <label className="block font-medium text-slate-800">
-                  Giờ nghỉ hỗ trợ (UTC+7)
-                </label>
-                <input
-                  type="text"
-                  pattern="^([01]\d|2[0-3]):[0-5]\d$"
-                  placeholder="23:00"
-                  value={support.working_hours_end}
-                  onChange={(e) =>
-                    setSupport((prev) => ({
-                      ...prev,
-                      working_hours_end: e.target.value,
-                    }))
-                  }
-                  className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 font-mono text-slate-900"
-                />
-              </div>
-              <div className="space-y-1">
-                <label className="block font-medium text-slate-800">
-                  Cảnh báo chống giả mạo Admin
-                </label>
-                <input
-                  type="text"
-                  maxLength={240}
-                  value={support.anti_phishing_note}
-                  onChange={(e) =>
-                    setSupport((prev) => ({
-                      ...prev,
-                      anti_phishing_note: e.target.value,
-                    }))
-                  }
-                  className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-slate-900"
-                />
+
+              <div className="grid grid-cols-2 gap-3">
+                <div className="space-y-1">
+                  <label className="block font-medium text-slate-800">
+                    Giờ mở trực
+                  </label>
+                  <input
+                    type="text"
+                    pattern="^([01]\d|2[0-3]):[0-5]\d$"
+                    placeholder="08:00"
+                    value={support.working_hours_start}
+                    onChange={(e) =>
+                      setSupport((prev) => ({
+                        ...prev,
+                        working_hours_start: e.target.value,
+                      }))
+                    }
+                    className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 font-mono text-slate-900"
+                  />
+                </div>
+                <div className="space-y-1">
+                  <label className="block font-medium text-slate-800">
+                    Giờ nghỉ trực
+                  </label>
+                  <input
+                    type="text"
+                    pattern="^([01]\d|2[0-3]):[0-5]\d$"
+                    placeholder="23:00"
+                    value={support.working_hours_end}
+                    onChange={(e) =>
+                      setSupport((prev) => ({
+                        ...prev,
+                        working_hours_end: e.target.value,
+                      }))
+                    }
+                    className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 font-mono text-slate-900"
+                  />
+                </div>
               </div>
             </div>
 
-            <div className="space-y-1">
-              <label className="block font-medium text-slate-800">
-                Nội dung trang Hỗ trợ (Markdown)
-              </label>
-              <textarea
-                rows={4}
-                value={support.content_md}
-                onChange={(e) =>
-                  setSupport((prev) => ({ ...prev, content_md: e.target.value }))
-                }
-                className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 font-mono text-slate-900"
-              />
-            </div>
+            <details className="rounded-xl border border-slate-200 bg-slate-50 p-3.5">
+              <summary className="cursor-pointer font-semibold text-slate-800 hover:text-[#1447E6]">
+                Thêm kênh khác (TikTok, Telegram, Facebook, YouTube), Cảnh báo giả mạo &amp; Bài hướng dẫn /support
+              </summary>
+              <div className="mt-4 space-y-4">
+                <div className="grid gap-3 sm:grid-cols-2">
+                  <div className="space-y-1">
+                    <label className="block font-medium text-slate-800">TikTok URL</label>
+                    <input
+                      type="text"
+                      value={support.tiktok_url}
+                      onChange={(e) =>
+                        setSupport((prev) => ({
+                          ...prev,
+                          tiktok_url: e.target.value,
+                        }))
+                      }
+                      placeholder="https://tiktok.com/@..."
+                      className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-slate-900"
+                    />
+                  </div>
+                  <div className="space-y-1">
+                    <label className="block font-medium text-slate-800">Telegram URL</label>
+                    <input
+                      type="text"
+                      value={support.telegram_url}
+                      onChange={(e) =>
+                        setSupport((prev) => ({
+                          ...prev,
+                          telegram_url: e.target.value,
+                        }))
+                      }
+                      placeholder="https://t.me/..."
+                      className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-slate-900"
+                    />
+                  </div>
+                  <div className="space-y-1">
+                    <label className="block font-medium text-slate-800">Facebook URL</label>
+                    <input
+                      type="text"
+                      value={support.facebook_url}
+                      onChange={(e) =>
+                        setSupport((prev) => ({
+                          ...prev,
+                          facebook_url: e.target.value,
+                        }))
+                      }
+                      placeholder="https://facebook.com/..."
+                      className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-slate-900"
+                    />
+                  </div>
+                  <div className="space-y-1">
+                    <label className="block font-medium text-slate-800">YouTube URL</label>
+                    <input
+                      type="text"
+                      value={support.youtube_url}
+                      onChange={(e) =>
+                        setSupport((prev) => ({
+                          ...prev,
+                          youtube_url: e.target.value,
+                        }))
+                      }
+                      placeholder="https://youtube.com/@..."
+                      className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-slate-900"
+                    />
+                  </div>
+                </div>
+
+                <div className="space-y-1">
+                  <label className="block font-medium text-slate-800">
+                    Cảnh báo chống giả mạo Admin
+                  </label>
+                  <input
+                    type="text"
+                    maxLength={240}
+                    value={support.anti_phishing_note}
+                    onChange={(e) =>
+                      setSupport((prev) => ({
+                        ...prev,
+                        anti_phishing_note: e.target.value,
+                      }))
+                    }
+                    className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-slate-900"
+                  />
+                </div>
+
+                <div className="space-y-1">
+                  <label className="block font-medium text-slate-800">
+                    Nội dung bài hướng dẫn trang /support (Markdown)
+                  </label>
+                  <textarea
+                    rows={4}
+                    value={support.content_md}
+                    onChange={(e) =>
+                      setSupport((prev) => ({ ...prev, content_md: e.target.value }))
+                    }
+                    className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 font-mono text-slate-900"
+                  />
+                </div>
+              </div>
+            </details>
 
             {/* FAQ Manager */}
             <div
@@ -2201,27 +2732,44 @@ export function AppearanceAdminClient({
                   <HelpCircle className="h-4 w-4 text-[#1447E6]" />
                   <div>
                     <h3 className="text-sm font-bold text-slate-900">
-                      Câu hỏi thường gặp (faq_items)
+                      Câu hỏi thường gặp trên Trang chủ ({faqItems.length}/20)
                     </h3>
                     <p className="text-[11px] text-slate-500">
                       Tối đa 20 câu hỏi hiển thị trên trang chủ.
                     </p>
                   </div>
                 </div>
-                <button
-                  type="button"
-                  disabled={faqItems.length >= 20}
-                  onClick={() =>
-                    setFaqItems((prev) => [
-                      ...prev,
-                      { question: "", answer: "" },
-                    ])
-                  }
-                  className="inline-flex items-center gap-1.5 rounded-xl border border-blue-300 bg-blue-50 px-3 py-1.5 font-semibold text-[#1447E6] hover:bg-blue-50 disabled:opacity-50"
-                >
-                  <Plus className="h-3.5 w-3.5" />
-                  <span>Thêm câu hỏi</span>
-                </button>
+                <div className="flex flex-wrap items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={() =>
+                      setFaqItems(
+                        STANDARD_FAQ_PACK.map((item) => ({
+                          question: item.question,
+                          answer: item.answer,
+                        }))
+                      )
+                    }
+                    className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3 py-1.5 font-semibold text-slate-700 transition hover:border-[#1447E6] hover:text-[#1447E6]"
+                  >
+                    <Sparkles className="h-3.5 w-3.5 text-[#1447E6]" aria-hidden="true" />
+                    <span>Nạp bộ 5 FAQ chuẩn</span>
+                  </button>
+                  <button
+                    type="button"
+                    disabled={faqItems.length >= 20}
+                    onClick={() =>
+                      setFaqItems((prev) => [
+                        ...prev,
+                        { question: "", answer: "" },
+                      ])
+                    }
+                    className="inline-flex items-center gap-1.5 rounded-xl border border-blue-300 bg-blue-50 px-3 py-1.5 font-semibold text-[#1447E6] hover:bg-blue-100 disabled:opacity-50"
+                  >
+                    <Plus className="h-3.5 w-3.5" />
+                    <span>Thêm câu hỏi</span>
+                  </button>
+                </div>
               </div>
 
               {faqItems.length === 0 ? (
@@ -2302,7 +2850,7 @@ export function AppearanceAdminClient({
             </div>
           </section>
     ),
-    [sections, support, faqItems, musicWidgetEnabled, isPending]
+    [support, faqItems, isPending]
   );
 
   const storefrontCopySection = useMemo(
@@ -2338,7 +2886,7 @@ export function AppearanceAdminClient({
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <div>
                   <h3 className="text-sm font-bold text-slate-900">
-                    Menu điều hướng Header tùy chỉnh (custom_nav_links)
+                    Liên kết thêm trên thanh Menu đầu trang
                   </h3>
                   <p className="text-[11px] text-slate-500">
                     Thêm tối đa 4 nút liên kết riêng trên thanh Header &amp; Menu di động.
@@ -2433,7 +2981,7 @@ export function AppearanceAdminClient({
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <div>
                   <h3 className="text-sm font-bold text-slate-900">
-                    Thanh Ưu điểm Nền tảng (trust_items · {storefrontContent.trust_items.length}/4)
+                    Các thẻ Cam kết &amp; Ưu điểm Shop ({storefrontContent.trust_items.length}/4)
                   </h3>
                   <p className="text-[11px] text-slate-500">
                     Hiển thị tối đa 4 thẻ ưu điểm ngay dưới khối Hero.
@@ -2766,11 +3314,11 @@ export function AppearanceAdminClient({
             {/* Bottom CTA Banner */}
             <div className="space-y-3 rounded-xl border border-slate-200 bg-slate-50 p-4">
               <h3 className="text-sm font-bold text-slate-900">
-                Băng rôn CTA cuối Trang chủ (bottom_cta)
+                Khung kêu gọi hành động cuối Trang chủ
               </h3>
               <div className="grid gap-3 sm:grid-cols-2">
                 <div className="space-y-1">
-                  <label className="block text-slate-600">Nhãn nhỏ trên (eyebrow)</label>
+                  <label className="block text-slate-600">Dòng nhãn nhỏ phía trên</label>
                   <input
                     type="text"
                     maxLength={60}
@@ -3053,10 +3601,9 @@ export function AppearanceAdminClient({
   const appearanceTabs: { key: AppearanceTabKey; label: string }[] = [
     ...(canTheme
       ? ([
-          { key: "theme", label: "1. Bảng màu & Preset" },
-          { key: "hero", label: "2. Hero & Trưng bày" },
-          { key: "alerts", label: "3. Thông báo & Chuông" },
-          { key: "content", label: "4. Văn bản, MXH & FAQ" },
+          { key: "home", label: "1. Trang chủ & Banner" },
+          { key: "alerts", label: "2. Thông báo" },
+          { key: "contact", label: "3. Liên hệ, MXH & FAQ" },
         ] as const)
       : []),
     ...(canMusic
@@ -3073,19 +3620,29 @@ export function AppearanceAdminClient({
 
   return (
     <div className="space-y-6">
-      <div>
-        <h1 className="text-2xl font-bold tracking-tight text-slate-900">
-          Tùy biến Giao diện &amp; Nội dung Cửa hàng
-        </h1>
-        <p className="text-xs text-slate-500">
-          Tinh chỉnh bảng màu thương hiệu, khối Hero, thông báo nổi bật, nội dung trang chủ, kênh hỗ trợ và danh sách nhạc phát.
-        </p>
+      <div className="flex flex-wrap items-start justify-between gap-3">
+        <div>
+          <h1 className="text-2xl font-bold tracking-tight text-slate-900">
+            Tùy biến Giao diện &amp; Nội dung Cửa hàng
+          </h1>
+          <p className="mt-0.5 text-xs text-slate-500">
+            Chỉ cần chỉnh Tiêu đề, Mô tả và bật/tắt khối hiển thị rồi bấm Lưu. Các phần nâng cao đã gập gọn để không rối mắt.
+          </p>
+        </div>
+        <Link
+          href="/admin/settings"
+          className="inline-flex h-9 shrink-0 items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3.5 text-xs font-semibold text-slate-700 transition hover:border-[#1447E6] hover:text-[#1447E6]"
+        >
+          <Settings className="h-3.5 w-3.5 text-[#1447E6]" aria-hidden="true" />
+          <span>Tên, Logo &amp; Ngân hàng</span>
+          <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
+        </Link>
       </div>
 
       <AdminFeedbackBanner feedback={feedback} onDismiss={() => setFeedback(null)} />
 
       {(canTheme || canMusic) && (
-        <div className="static z-20 flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-slate-200 bg-white px-3.5 py-2.5 text-xs shadow-lg shadow-black/40 backdrop-blur-md sm:sticky sm:top-14">
+        <div className="static z-20 flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-slate-200 bg-white px-3.5 py-2.5 text-xs shadow-sm sm:sticky sm:top-14">
           <div
             role="tablist"
             aria-label="Khu vực tùy biến giao diện"
@@ -3135,7 +3692,7 @@ export function AppearanceAdminClient({
                   }}
                   className={`rounded-lg px-3 py-1.5 text-[11px] font-semibold transition ${
                     isSelected
-                      ? "bg-blue-50 text-slate-900 ring-1 ring-inset ring-[#8B5CF6]/45"
+                      ? "bg-blue-50 text-[#1447E6] ring-1 ring-inset ring-[#1447E6]/35"
                       : "text-slate-500 hover:bg-slate-50 hover:text-slate-800"
                   }`}
                 >
@@ -3145,12 +3702,17 @@ export function AppearanceAdminClient({
             })}
           </div>
 
-          <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2">
+            {isAppearanceDirty && canTheme && activeTab !== "music" && (
+              <span className="rounded-full border border-amber-200 bg-amber-500/15 px-2.5 py-0.5 text-[10px] font-medium text-amber-800">
+                Chưa lưu thay đổi
+              </span>
+            )}
             <a
               href="/"
               target="_blank"
               rel="noopener noreferrer"
-              className="inline-flex h-8 items-center gap-1 rounded-lg border border-slate-200 bg-slate-50 px-3 font-medium text-slate-800 hover:border-slate-200"
+              className="inline-flex h-8 items-center gap-1 rounded-lg border border-slate-200 bg-slate-50 px-3 font-medium text-slate-800 hover:border-blue-300"
             >
               <ExternalLink className="h-3.5 w-3.5" />
               <span>Xem trang chủ</span>
@@ -3171,24 +3733,42 @@ export function AppearanceAdminClient({
       )}
 
       {canTheme && activeTab !== "music" && (
-        <form id="appearance-settings-form" onSubmit={handleSaveAppearance} className="space-y-6">
-          {activeTab === "theme" && themeColorsSection}
-          {activeTab === "hero" && (
-            <div className="space-y-6">
+        <form
+          id="appearance-settings-form"
+          noValidate
+          onSubmit={handleSaveAppearance}
+          className="space-y-6"
+        >
+          {activeTab === "home" && (
+            <div className="space-y-5">
               {heroContentSection}
-              {characterMediaSection}
+              {homepageTogglesSection}
+              <details className="rounded-2xl border border-slate-200 bg-white p-4 sm:p-5 text-xs">
+                <summary className="cursor-pointer font-bold text-slate-800 hover:text-[#1447E6]">
+                  Tùy chọn nâng cao: Khối Trưng bày nổi bật (0–3 khối) &amp; Bảng màu cố định
+                </summary>
+                <div className="mt-4 space-y-5">
+                  {characterMediaSection}
+                  {themeColorsSection}
+                </div>
+              </details>
             </div>
           )}
           {activeTab === "alerts" && (
-            <div className="space-y-6">
+            <div className="space-y-5">
               {announcementBarsSection}
               {globalBroadcastSection}
             </div>
           )}
-          {activeTab === "content" && (
-            <div className="space-y-6">
-              {storefrontCopySection}
+          {activeTab === "contact" && (
+            <div className="space-y-5">
               {socialSupportSection}
+              <details className="rounded-2xl border border-slate-200 bg-white p-4 sm:p-5 text-xs">
+                <summary className="cursor-pointer font-bold text-slate-800 hover:text-[#1447E6]">
+                  Tùy chỉnh nâng cao: Tiêu đề từng mục, Menu Header riêng &amp; Băng rôn CTA cuối trang
+                </summary>
+                <div className="mt-4">{storefrontCopySection}</div>
+              </details>
             </div>
           )}
         </form>
@@ -3207,7 +3787,7 @@ export function AppearanceAdminClient({
                   Danh sách Nhạc phát Cửa hàng (Music Widget)
                 </h2>
                 <p className="text-[11px] text-slate-500">
-                  Tải tệp âm thanh MP3/OGG/WAV (&le; 20MB) lên bucket <span className="font-mono">music</span> hoặc dán link HTTPS để phát trên trình nghe nhạc góc màn hình.
+                  Tải tệp âm thanh MP3/OGG/WAV/WebM (&le; 15MB) lên bucket <span className="font-mono">music</span> hoặc dán link HTTPS để phát trên trình nghe nhạc góc màn hình.
                 </p>
               </div>
             </div>
@@ -3434,7 +4014,7 @@ export function AppearanceAdminClient({
           <div className="space-y-1.5">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <label className="block font-medium text-slate-800">
-                Đường dẫn âm thanh (audio_url) *
+                File nhạc hoặc đường dẫn âm thanh *
               </label>
               <label className="inline-flex cursor-pointer items-center gap-1.5 rounded-lg border border-violet-500/40 bg-violet-500/15 px-2.5 py-1 text-[11px] font-medium text-[#1447E6] hover:bg-violet-500/25">
                 {uploadingTrackAudio ? (
@@ -3442,7 +4022,7 @@ export function AppearanceAdminClient({
                 ) : (
                   <Upload className="h-3.5 w-3.5" />
                 )}
-                <span>Tải tệp MP3/OGG/WAV (&le;20MB)</span>
+                <span>Tải tệp MP3/OGG/WAV (&le;15MB)</span>
                 <input
                   type="file"
                   accept="audio/mpeg,audio/mp3,audio/ogg,audio/wav,audio/aac,audio/mp4,audio/webm"
@@ -3470,7 +4050,7 @@ export function AppearanceAdminClient({
           <div className="space-y-1.5">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <label className="block font-medium text-slate-800">
-                Ảnh bìa đĩa nhạc (cover_url · tùy chọn)
+                Ảnh bìa bài hát (tùy chọn)
               </label>
               <label className="inline-flex cursor-pointer items-center gap-1.5 rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-1 text-[11px] font-medium text-slate-800 hover:border-slate-200">
                 {uploadingTrackCover ? (

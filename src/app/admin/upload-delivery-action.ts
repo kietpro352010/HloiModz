@@ -10,6 +10,7 @@ import {
   evaluateStaffAccess,
   requireUser,
 } from "@/lib/auth/guards";
+import { isSellerProfile } from "@/lib/auth/roles";
 import { tryCreateAdminClient } from "@/lib/supabase/admin";
 import { checkRateLimit } from "@/lib/utils/rate-limit";
 import { detectTicketImageMagic } from "@/lib/utils/ticket-image";
@@ -133,7 +134,8 @@ function hasValidPdfMagic(bytes: Uint8Array): boolean {
 }
 
 async function requireDeliveryUploadStaff(): Promise<
-  { ok: true; userId: string } | { ok: false; error: string }
+  | { ok: true; userId: string; isSeller: boolean; isOwnerAdmin: boolean }
+  | { ok: false; error: string }
 > {
   try {
     const ctx = await requireUser();
@@ -147,7 +149,12 @@ async function requireDeliveryUploadStaff(): Promise<
         error: "Bạn không có quyền tải tệp bàn giao.",
       };
     }
-    return { ok: true, userId: ctx.userId };
+    return {
+      ok: true,
+      userId: ctx.userId,
+      isSeller: isSellerProfile(ctx.profile),
+      isOwnerAdmin: ctx.profile.role === "admin",
+    };
   } catch (err) {
     if (err instanceof AuthorizationError) {
       return { ok: false, error: err.message };
@@ -244,7 +251,9 @@ export async function uploadAdminDeliveryAssetAction(
   }
 
   const safeDisplayName = sanitizeFileName(file.name);
-  const storagePath = `deliveries/${Date.now()}-${randomUUID()}.${finalExt}`;
+  const storagePath = auth.isSeller
+    ? `deliveries/seller-${auth.userId}/${Date.now()}-${randomUUID()}.${finalExt}`
+    : `deliveries/${Date.now()}-${randomUUID()}.${finalExt}`;
   const canonicalUrl = buildCanonicalPrivateVaultUrl(storagePath);
 
   if (!canonicalUrl) {
@@ -306,12 +315,15 @@ export async function deleteAdminDraftDeliveryAssetsAction(
   const admin = tryCreateAdminClient();
   if (!admin) return { ok: false };
 
+  const requiredPrefix = auth.isSeller
+    ? `deliveries/seller-${auth.userId}/`
+    : "deliveries/";
   const candidatePaths = Array.from(
     new Set(
       rawUrls
         .slice(0, 12)
         .map((u) => extractPrivateVaultObjectPath(u))
-        .filter((p): p is string => Boolean(p && p.startsWith("deliveries/")))
+        .filter((p): p is string => Boolean(p && p.startsWith(requiredPrefix)))
     )
   );
 

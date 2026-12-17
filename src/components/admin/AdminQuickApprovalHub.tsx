@@ -54,7 +54,7 @@ import {
   type DeliveredFileItem,
 } from "@/lib/utils/delivery-payload";
 import { compressImageForUpload } from "@/lib/utils/image-compression";
-import { measureStructuredDeliveryBudget } from "@/lib/validation/admin";
+import { measureStructuredDeliveryBudget } from "@/lib/constants/admin-upload";
 
 export interface HubPendingOrder {
   id: string;

@@ -174,6 +174,10 @@ async function SellerOrdersContent({
 
       return {
         ...row,
+        idempotency_key: isOwnerAdmin ? row.idempotency_key : "",
+        cash_paid: isOwnerAdmin ? row.cash_paid : 0,
+        bonus_paid: isOwnerAdmin ? row.bonus_paid : 0,
+        coupon_id: isOwnerAdmin ? row.coupon_id : null,
         buyerEmail: buyerMap.get(row.user_id) ?? row.user_id,
         productName: prod?.name ?? snapName ?? row.product_id,
         sellerId: sellerSettlement?.seller_id ?? sellerInfo.sellerId,

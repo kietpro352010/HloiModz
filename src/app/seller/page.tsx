@@ -1,10 +1,11 @@
 import {
   AlertTriangle,
+  ArrowDownToLine,
   ArrowRight,
   BadgeCheck,
   Clock,
   Coins,
-  Package,
+  Plus,
   ShoppingBag,
   Store,
   TrendingUp,
@@ -25,6 +26,10 @@ import {
 import type { DailyRevenuePoint } from "@/components/admin/RevenueChart";
 import { RevenueChartLoader } from "@/components/admin/RevenueChartLoader";
 import { SellerNotificationsCard } from "@/components/seller/SellerNotificationsCard";
+import {
+  SellerSettlementsPanel,
+  type SellerSettlementOrderItem,
+} from "@/components/seller/SellerSettlementsPanel";
 import { AnimatedMetricValue } from "@/components/motion/MotionPrimitives";
 import { ErrorState } from "@/components/shared/ErrorState";
 import { PageSectionSkeleton } from "@/components/shared/PageSectionSkeleton";
@@ -451,6 +456,44 @@ async function SellerDashboardContent({
   const walletSource =
     isOwnerAdmin && scopedProfileRes.data ? scopedProfileRes.data : profile;
   const walletBalance = Number(walletSource.balance ?? 0);
+  const walletBonusBalance = Number(walletSource.bonus_balance ?? 0);
+  const withdrawableCash = Math.max(0, walletBalance - walletBonusBalance);
+
+  const rejectedProducts = ownedProducts
+    .map((prod) => ({
+      prod,
+      approval: getProductSellerApproval(prod),
+    }))
+    .filter((entry) => entry.approval.status === "rejected");
+
+  const settlementOrderItems: SellerSettlementOrderItem[] = orders.map((ord) => {
+    const prodName =
+      ownedProductMap.get(ord.product_id)?.name ??
+      parseProductSnapshot(ord.product_snapshot).name ??
+      "Sản phẩm";
+    const settlement = parseOrderSellerSettlement(ord.product_snapshot);
+    const settlementStatus: SellerSettlementOrderItem["settlementStatus"] =
+      ord.status === "completed"
+        ? settlement?.status === "settled"
+          ? "settled"
+          : "pending_admin_review"
+        : "not_applicable";
+    return {
+      id: ord.id,
+      orderCode: ord.order_code,
+      productName: prodName,
+      quantity: ord.quantity,
+      totalAmount: ord.total_amount,
+      fulfillmentMode: ord.fulfillment_mode,
+      status: ord.status,
+      createdAt: ord.created_at,
+      completedAt: ord.approved_at,
+      settlementStatus,
+      settledAmount: settlement?.settled_amount ?? null,
+      settledAt: settlement?.settled_at ?? null,
+      settlementNote: settlement?.settlement_note ?? null,
+    };
+  });
 
   const tabParam = readParam(rawParams, "tab");
   const opsBadgeCount =
@@ -459,9 +502,9 @@ async function SellerDashboardContent({
     pendingProductApprovalCount +
     rejectedProductCount;
   const resolvedInitialTab =
-    tabParam === "ops" || tabParam === "analytics"
+    tabParam === "ops" || tabParam === "analytics" || tabParam === "settlements"
       ? tabParam
-      : pendingManualCount > 0 || stockAlerts.length > 0
+      : pendingManualCount > 0 || stockAlerts.length > 0 || rejectedProductCount > 0
         ? "ops"
         : "analytics";
 
@@ -829,28 +872,61 @@ async function SellerDashboardContent({
       )}
 
       {(pendingProductApprovalCount > 0 || rejectedProductCount > 0) && (
-        <section className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-amber-200 bg-amber-500/10 px-4 py-3 text-xs text-amber-800">
-          <div>
-            <p className="font-semibold text-slate-900">
-              Quy trình duyệt sản phẩm Seller lên Cửa hàng
-            </p>
-            <p className="mt-0.5 text-[11px] text-amber-800/85">
-              Hiện có{" "}
-              <strong className="font-mono text-slate-900">{pendingProductApprovalCount}</strong>{" "}
-              sản phẩm đang chờ Admin phê duyệt
-              {rejectedProductCount > 0
-                ? ` và ${rejectedProductCount} sản phẩm cần chỉnh sửa lại theo góp ý Admin`
-                : ""}
-              . Sản phẩm chỉ xuất hiện công khai sau khi Admin bấm duyệt.
-            </p>
+        <section className="space-y-3 rounded-2xl border border-amber-200 bg-amber-500/10 p-4 text-xs text-amber-800">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div>
+              <p className="font-semibold text-slate-900">
+                Trạng thái kiểm duyệt sản phẩm Seller lên Cửa hàng
+              </p>
+              <p className="mt-0.5 text-[11px] text-amber-800/85">
+                Hiện có{" "}
+                <strong className="font-mono text-slate-900">{pendingProductApprovalCount}</strong>{" "}
+                sản phẩm đang chờ Admin phê duyệt
+                {rejectedProductCount > 0
+                  ? ` và ${rejectedProductCount} sản phẩm cần chỉnh sửa lại theo góp ý Admin`
+                  : ""}
+                . Sản phẩm chỉ xuất hiện công khai sau khi Admin bấm duyệt.
+              </p>
+            </div>
+            <Link
+              href={withSellerScope("/seller/products")}
+              className="inline-flex min-h-8 items-center gap-1 rounded-lg border border-amber-200 bg-white px-3 py-1.5 font-semibold text-amber-800 hover:text-slate-900"
+            >
+              <span>Kiểm tra &amp; Xem trước SP</span>
+              <ArrowRight className="h-3.5 w-3.5" />
+            </Link>
           </div>
-          <Link
-            href={withSellerScope("/seller/products")}
-            className="inline-flex min-h-8 items-center gap-1 rounded-lg border border-amber-200 bg-slate-50 px-3 py-1.5 font-semibold text-amber-800 hover:text-slate-900"
-          >
-            <span>Kiểm tra &amp; Xem trước SP</span>
-            <ArrowRight className="h-3.5 w-3.5" />
-          </Link>
+
+          {rejectedProducts.length > 0 && (
+            <div className="space-y-2 border-t border-amber-200/70 pt-2.5">
+              <p className="text-[11px] font-semibold text-rose-700">
+                Cần chỉnh sửa &amp; gửi duyệt lại ({rejectedProducts.length}):
+              </p>
+              <div className="grid gap-2 sm:grid-cols-2">
+                {rejectedProducts.slice(0, 6).map(({ prod, approval }) => (
+                  <div
+                    key={`rej-${prod.id}`}
+                    className="flex items-start justify-between gap-2 rounded-xl border border-rose-200 bg-white p-3"
+                  >
+                    <div className="min-w-0">
+                      <p className="truncate font-semibold text-slate-900">{prod.name}</p>
+                      <p className="mt-0.5 text-[11px] text-rose-700">
+                        Lý do Admin: {approval.rejectionReason || "Vui lòng cập nhật lại nội dung & ảnh minh họa."}
+                      </p>
+                    </div>
+                    <Link
+                      href={withSellerScope(
+                        `/seller/products?mode=seller_rejected&q=${encodeURIComponent(prod.slug)}`
+                      )}
+                      className="shrink-0 rounded-lg border border-rose-200 bg-rose-500/10 px-2.5 py-1 text-[11px] font-semibold text-rose-700 hover:bg-rose-500/20"
+                    >
+                      Sửa ngay
+                    </Link>
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
         </section>
       )}
 
@@ -1104,6 +1180,22 @@ async function SellerDashboardContent({
     </>
   );
 
+  const settlementsTabContent = (
+    <SellerSettlementsPanel
+      orders={settlementOrderItems}
+      totalCompletedRevenue={totalCompletedRevenue}
+      settledPayoutTotal={settledPayoutTotal}
+      pendingSettlementTotal={pendingSettlementTotal}
+      settledCount={settledCount}
+      pendingSettlementCount={pendingSettlementCount}
+      settlementRatio={settlementRatio}
+      walletBalance={walletBalance}
+      withdrawableCash={withdrawableCash}
+      isOwnerInspecting={isOwnerAdmin}
+      sellerOrdersBaseHref={withSellerScope("/seller/orders")}
+    />
+  );
+
   const sellerTabs: DashboardTabItem[] = [
     {
       id: "analytics",
@@ -1112,10 +1204,17 @@ async function SellerDashboardContent({
     },
     {
       id: "ops",
-      label: "Vận hành & Đối soát",
+      label: "Vận hành & Đơn cần giao",
       badge: opsBadgeCount,
-      badgeTone: outOfStockCount > 0 ? "rose" : "amber",
+      badgeTone: outOfStockCount > 0 || rejectedProductCount > 0 ? "rose" : "amber",
       content: opsTabContent,
+    },
+    {
+      id: "settlements",
+      label: "Đối soát & Thu nhập",
+      badge: pendingSettlementCount,
+      badgeTone: "amber",
+      content: settlementsTabContent,
     },
   ];
 
@@ -1176,13 +1275,48 @@ async function SellerDashboardContent({
           </Link>
           <Link
             href={withSellerScope("/seller/products")}
-            className="inline-flex min-h-9 items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3.5 py-2 font-medium text-slate-800 hover:border-slate-200"
+            className="inline-flex min-h-9 items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3.5 py-2 font-medium text-slate-800 hover:border-blue-300"
           >
-            <Package className="h-4 w-4 text-slate-500" />
-            <span>Kho sản phẩm</span>
+            <Plus className="h-4 w-4 text-[#1447E6]" />
+            <span>Đăng SP / Nạp kho</span>
           </Link>
+          {!isOwnerAdmin && (
+            <Link
+              href="/deposit?tab=withdraw"
+              className="inline-flex min-h-9 items-center gap-1.5 rounded-xl border border-emerald-200 bg-emerald-500/10 px-3.5 py-2 font-semibold text-emerald-700 hover:bg-emerald-500/20"
+            >
+              <ArrowDownToLine className="h-4 w-4" />
+              <span>Rút tiền</span>
+            </Link>
+          )}
         </div>
       </div>
+
+      {!isOwnerAdmin && (
+        <details className="rounded-2xl border border-slate-200 bg-white px-4 py-3 text-xs">
+          <summary className="cursor-pointer font-semibold text-slate-800 hover:text-[#1447E6]">
+            Hướng dẫn nhanh quy trình bán hàng &amp; nhận tiền cho Đối tác Seller (4 bước)
+          </summary>
+          <ol className="mt-2.5 grid gap-2 border-t border-slate-200 pt-2.5 sm:grid-cols-2 lg:grid-cols-4 text-[11px] text-slate-600">
+            <li className="rounded-xl border border-slate-200 bg-slate-50 p-2.5">
+              <strong className="text-slate-900">1. Đăng SP &amp; Nạp kho</strong>
+              <p className="mt-0.5">Tạo sản phẩm Tự động (nạp kho) hoặc Thủ công tại mục Sản phẩm.</p>
+            </li>
+            <li className="rounded-xl border border-slate-200 bg-slate-50 p-2.5">
+              <strong className="text-slate-900">2. Chờ Admin duyệt</strong>
+              <p className="mt-0.5">Admin xem trước &amp; phê duyệt trước khi hiển thị công khai trên shop.</p>
+            </li>
+            <li className="rounded-xl border border-slate-200 bg-slate-50 p-2.5">
+              <strong className="text-slate-900">3. Giao đơn cho khách</strong>
+              <p className="mt-0.5">Đơn tự động giao tức thì; đơn thủ công bạn xử lý tại mục Đơn hàng.</p>
+            </li>
+            <li className="rounded-xl border border-slate-200 bg-slate-50 p-2.5">
+              <strong className="text-slate-900">4. Nhận tiền &amp; Rút về NH</strong>
+              <p className="mt-0.5">Admin đối soát cộng vào ví Seller → bạn tạo lệnh rút về ngân hàng.</p>
+            </li>
+          </ol>
+        </details>
+      )}
 
       {/* Unified 4-Card KPI Overview (Replaces redundant 8-card dual strip) */}
       <section

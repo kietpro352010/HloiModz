@@ -373,7 +373,7 @@ export function AdminNav({
       {/* Mobile Top Header & Collapsible Drawer */}
       <header
         ref={mobileHeaderRef}
-        className="sticky top-0 z-30 border-b border-slate-200 bg-slate-50 backdrop-blur-md lg:hidden"
+        className="sticky top-0 z-30 border-b border-slate-200 bg-slate-50 lg:hidden"
       >
         <div className="flex h-14 items-center justify-between gap-3 px-4">
           <div className="flex items-center gap-2.5">
@@ -416,7 +416,7 @@ export function AdminNav({
         {mobileOpen && (
           <div
             id="admin-mobile-drawer"
-            className="max-h-[calc(100dvh-3.5rem)] overflow-y-auto overscroll-contain border-t border-slate-200 bg-slate-50"
+            className="ket-drawer-in max-h-[calc(100dvh-3.5rem)] overflow-y-auto overscroll-contain border-t border-slate-200 bg-slate-50"
           >
             {renderNavItems()}
             {renderFooter()}

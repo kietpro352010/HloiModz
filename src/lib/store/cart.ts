@@ -10,7 +10,7 @@ import {
   parseServiceFields,
   parseVolumeTiers,
 } from "@/lib/utils/credential-format";
-import { MAX_PURCHASE_QUANTITY } from "@/lib/validation/order";
+import { MAX_PURCHASE_QUANTITY } from "@/lib/constants/order";
 import { isSensitiveServiceField } from "@/lib/validation/service-inputs";
 
 export { isSensitiveServiceField };

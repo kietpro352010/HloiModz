@@ -1,5 +1,16 @@
+import {
+  ALLOWED_HERO_VIDEO_OR_LOTTIE_MIME_TYPES,
+  ALLOWED_IMAGE_MIME_TYPES,
+  MAX_HERO_MEDIA_BYTES,
+  MAX_MUSIC_AUDIO_BYTES,
+  MAX_PRODUCT_IMAGE_BYTES,
+  measureStructuredDeliveryBudget,
+  validateProductImageFile,
+  type UploadValidationFile,
+  type UploadValidationResult,
+} from "@/lib/constants/admin-upload";
 import { isSafePublicMediaUrl } from "@/lib/utils/public-media-url";
-import { MAX_PURCHASE_QUANTITY } from "@/lib/validation/order";
+import { MAX_PURCHASE_QUANTITY } from "@/lib/constants/order";
 import { z } from "@/lib/validation/zod-config";
 import {
   STAFF_PERMISSION_KEYS,
@@ -24,24 +35,19 @@ import {
   TopupBonusTierSchema,
 } from "@/lib/validation/settings";
 
+export {
+  ALLOWED_HERO_VIDEO_OR_LOTTIE_MIME_TYPES,
+  ALLOWED_IMAGE_MIME_TYPES,
+  MAX_HERO_MEDIA_BYTES,
+  MAX_MUSIC_AUDIO_BYTES,
+  MAX_PRODUCT_IMAGE_BYTES,
+  measureStructuredDeliveryBudget,
+  validateProductImageFile,
+  type UploadValidationFile,
+  type UploadValidationResult,
+};
+
 export const KEBAB_SLUG_REGEX = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
-
-export const MAX_PRODUCT_IMAGE_BYTES = 5 * 1024 * 1024;
-export const MAX_HERO_MEDIA_BYTES = 15 * 1024 * 1024;
-export const MAX_MUSIC_AUDIO_BYTES = 20 * 1024 * 1024;
-
-export const ALLOWED_IMAGE_MIME_TYPES = [
-  "image/jpeg",
-  "image/png",
-  "image/webp",
-  "image/gif",
-] as const;
-
-export const ALLOWED_HERO_VIDEO_OR_LOTTIE_MIME_TYPES = [
-  "video/mp4",
-  "video/webm",
-  "application/json",
-] as const;
 
 export const ALLOWED_MUSIC_AUDIO_MIME_TYPES = [
   "audio/mpeg",
@@ -821,41 +827,6 @@ export const generalSettingsSchema = z
     path: ["deposit_max_vnd"],
   });
 
-export interface UploadValidationFile {
-  name: string;
-  type: string;
-  size: number;
-}
-
-export type UploadValidationResult =
-  | {
-      ok: true;
-      contentType: string;
-      detectedKind: "image" | "video" | "lottie" | "audio";
-    }
-  | { ok: false; error: string };
-
-export function validateProductImageFile(
-  file: UploadValidationFile
-): UploadValidationResult {
-  const mime = file.type.trim().toLowerCase();
-  if (
-    !(ALLOWED_IMAGE_MIME_TYPES as readonly string[]).includes(mime)
-  ) {
-    return {
-      ok: false,
-      error: "Chỉ chấp nhận ảnh định dạng JPEG, PNG, WebP hoặc GIF.",
-    };
-  }
-  if (file.size <= 0 || file.size > MAX_PRODUCT_IMAGE_BYTES) {
-    return {
-      ok: false,
-      error: "Dung lượng ảnh sản phẩm tối đa 5 MB.",
-    };
-  }
-  return { ok: true, contentType: mime, detectedKind: "image" };
-}
-
 export function validateHeroMediaFile(
   file: UploadValidationFile
 ): UploadValidationResult {
@@ -929,7 +900,7 @@ export function validateMusicAudioFile(
   if (file.size <= 0 || file.size > MAX_MUSIC_AUDIO_BYTES) {
     return {
       ok: false,
-      error: "Dung lượng tệp nhạc tối đa 20 MB.",
+      error: "Dung lượng tệp nhạc tối đa 15 MB.",
     };
   }
   return { ok: true, contentType: mime, detectedKind: "audio" };
@@ -1229,54 +1200,3 @@ export type ConfirmSellerPayoutInput = z.input<typeof confirmSellerPayoutSchema>
 export type ResolveUnmatchedTransferInput = z.input<
   typeof resolveUnmatchedTransferSchema
 >;
-
-export function measureStructuredDeliveryBudget(input: {
-  text?: string | null;
-  images?: string[];
-  files?: Array<{ url: string; name?: string }>;
-}): {
-  usedChars: number;
-  maxTextChars: number;
-  textChars: number;
-  overBy: number;
-  ok: boolean;
-} {
-  const cleanText = (input.text ?? "").trim();
-  const cleanImages = (input.images ?? []).map((u) => u.trim()).filter(Boolean).slice(0, 6);
-  const cleanFiles = (input.files ?? [])
-    .filter((f) => Boolean(f?.url?.trim()))
-    .slice(0, 4)
-    .map((f) => ({
-      url: f.url.trim(),
-      name: (f.name ?? "").trim().slice(0, 80) || "tep-dinh-kem",
-    }));
-
-  if (cleanImages.length === 0 && cleanFiles.length === 0) {
-    const maxTextChars = 3000;
-    const overBy = Math.max(0, cleanText.length - maxTextChars);
-    return {
-      usedChars: cleanText.length,
-      maxTextChars,
-      textChars: cleanText.length,
-      overBy,
-      ok: overBy === 0,
-    };
-  }
-
-  const marker = `[[HLOI_ATTACHMENTS_V1:${JSON.stringify({
-    images: cleanImages,
-    files: cleanFiles,
-  })}]]`;
-  const maxTextChars = Math.min(3000, Math.max(0, 4000 - marker.length - 1));
-  const overBy = Math.max(0, cleanText.length - maxTextChars);
-  const usedChars =
-    cleanText.length > 0 ? cleanText.length + 1 + marker.length : marker.length;
-
-  return {
-    usedChars,
-    maxTextChars,
-    textChars: cleanText.length,
-    overBy,
-    ok: overBy === 0 && usedChars <= 4000,
-  };
-}

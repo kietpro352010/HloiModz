@@ -1,14 +1,8 @@
 "use client";
 
-import { useShouldReduceMotion } from "@animate-ui/react/utils/motion";
 import { ChevronLeft, ChevronRight, Package, Play, Video, X, ZoomIn } from "lucide-react";
-import { AnimatePresence, motion } from "motion/react";
 import Image from "next/image";
-import { useCallback, useEffect, useId, useMemo, useRef, useState } from "react";
-import {
-  GlidingPillIndicator,
-  MOTION_SPRINGS,
-} from "@/components/motion/MotionPrimitives";
+import { useCallback, useEffect, useRef, useState, useMemo } from "react";
 import { parseProductMediaItems } from "@/lib/utils/product-media";
 
 export interface ProductGalleryProps {
@@ -26,8 +20,6 @@ export function ProductGallery({
   const [selectedIndex, setSelectedIndex] = useState(0);
   const [lightboxOpen, setLightboxOpen] = useState(false);
   const lightboxRef = useRef<HTMLDialogElement | null>(null);
-  const thumbPillId = useId();
-  const shouldReduceMotion = useShouldReduceMotion();
 
   const mediaItems = useMemo(
     () => parseProductMediaItems(gallery, undefined, previewVideoUrl, 8),
@@ -94,45 +86,23 @@ export function ProductGallery({
         {activeItem ? (
           <>
             {activeItem.kind === "video" ? (
-              <AnimatePresence mode="popLayout" initial={false}>
-                <motion.div
-                  key={`vid-${safeIndex}-${activeItem.url}`}
-                  initial={
-                    shouldReduceMotion
-                      ? { opacity: 0 }
-                      : { opacity: 0, filter: "blur(5px)" }
-                  }
-                  animate={
-                    shouldReduceMotion
-                      ? { opacity: 1 }
-                      : {
-                          opacity: 1,
-                          filter: "blur(0px)",
-                          transitionEnd: { filter: "none" },
-                        }
-                  }
-                  exit={
-                    shouldReduceMotion
-                      ? { opacity: 0 }
-                      : { opacity: 0, filter: "blur(4px)" }
-                  }
-                  transition={MOTION_SPRINGS.pop}
-                  className="relative h-full w-full bg-black"
-                >
-                  <video
-                    src={activeItem.url}
-                    controls
-                    playsInline
-                    preload="metadata"
-                    aria-label={`${productName} — video xem trước`}
-                    className="h-full w-full object-contain"
-                  />
-                  <span className="pointer-events-none absolute top-3 left-3 z-10 inline-flex items-center gap-1 rounded-full border border-slate-200 bg-slate-50 px-2.5 py-0.5 text-[11px] font-semibold text-[var(--accent-text)] backdrop-blur-md">
-                    <Video className="h-3 w-3 text-[var(--accent-primary)]" aria-hidden="true" />
-                    <span>Video xem trước</span>
-                  </span>
-                </motion.div>
-              </AnimatePresence>
+              <div
+                key={`vid-${safeIndex}-${activeItem.url}`}
+                className="ket-fade-up relative h-full w-full bg-black"
+              >
+                <video
+                  src={activeItem.url}
+                  controls
+                  playsInline
+                  preload="metadata"
+                  aria-label={`${productName} — video xem trước`}
+                  className="h-full w-full object-contain"
+                />
+                <span className="pointer-events-none absolute top-3 left-3 z-10 inline-flex items-center gap-1 rounded-full border border-slate-200 bg-white/95 px-2.5 py-0.5 text-[11px] font-semibold text-[var(--accent-text)]">
+                  <Video className="h-3 w-3 text-[var(--accent-primary)]" aria-hidden="true" />
+                  <span>Video xem trước</span>
+                </span>
+              </div>
             ) : (
               <button
                 type="button"
@@ -140,47 +110,24 @@ export function ProductGallery({
                 aria-label={`Phóng to ảnh ${safeIndex + 1} của ${productName}`}
                 className="relative block h-full w-full cursor-zoom-in text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent-primary)]"
               >
-                <AnimatePresence mode="popLayout" initial={false}>
-                  <motion.div
-                    key={`img-${safeIndex}-${activeItem.url}`}
-                    initial={
-                      shouldReduceMotion
-                        ? { opacity: 0 }
-                        : { opacity: 0, filter: "blur(6px)", scale: 1.015 }
-                    }
-                    animate={
-                      shouldReduceMotion
-                        ? { opacity: 1 }
-                        : {
-                            opacity: 1,
-                            filter: "blur(0px)",
-                            scale: 1,
-                            transitionEnd: { filter: "none" },
-                          }
-                    }
-                    exit={
-                      shouldReduceMotion
-                        ? { opacity: 0 }
-                        : { opacity: 0, filter: "blur(4px)", scale: 0.99 }
-                    }
-                    transition={MOTION_SPRINGS.pop}
-                    className="relative h-full w-full"
-                  >
-                    <Image
-                      src={activeItem.url}
-                      alt={`${productName} — ảnh ${safeIndex + 1}`}
-                      fill
-                      priority={safeIndex === 0}
-                      fetchPriority={safeIndex === 0 ? "high" : undefined}
-                      sizes="(max-width: 1024px) 100vw, 50vw"
-                      className="object-cover transition-transform duration-300 group-hover:scale-[1.02] motion-reduce:transition-none motion-reduce:group-hover:scale-100"
-                    />
-                    <span
-                      aria-hidden="true"
-                      className="pointer-events-none absolute inset-x-0 bottom-0 h-16 bg-gradient-to-t from-black/55 via-transparent to-transparent"
-                    />
-                  </motion.div>
-                </AnimatePresence>
+                <div
+                  key={`img-${safeIndex}-${activeItem.url}`}
+                  className="ket-fade-up relative h-full w-full"
+                >
+                  <Image
+                    src={activeItem.url}
+                    alt={`${productName} — ảnh ${safeIndex + 1}`}
+                    fill
+                    priority={safeIndex === 0}
+                    fetchPriority={safeIndex === 0 ? "high" : undefined}
+                    sizes="(max-width: 1024px) 100vw, 50vw"
+                    className="object-cover transition-transform duration-300 group-hover:scale-[1.02] motion-reduce:transition-none motion-reduce:group-hover:scale-100"
+                  />
+                  <span
+                    aria-hidden="true"
+                    className="pointer-events-none absolute inset-x-0 bottom-0 h-16 bg-gradient-to-t from-black/55 via-transparent to-transparent"
+                  />
+                </div>
               </button>
             )}
 
@@ -193,7 +140,7 @@ export function ProductGallery({
                   : "Mở chế độ xem ảnh lớn"
               }
               title="Phóng to"
-              className="absolute top-3 right-3 z-10 inline-flex h-10 w-10 items-center justify-center rounded-lg border border-slate-200 bg-slate-50 text-slate-800 backdrop-blur-md transition hover:border-[var(--accent-primary)]/60 hover:text-slate-900 sm:h-8 sm:w-8"
+              className="absolute top-3 right-3 z-10 inline-flex h-10 w-10 items-center justify-center rounded-lg border border-slate-200 bg-white/95 text-slate-800 transition hover:border-[var(--accent-primary)]/60 hover:text-slate-900 sm:h-8 sm:w-8"
             >
               <ZoomIn className="h-4 w-4" aria-hidden="true" />
             </button>
@@ -204,7 +151,7 @@ export function ProductGallery({
                   type="button"
                   onClick={goPrev}
                   aria-label={hasVideo ? "Media trước" : "Ảnh trước"}
-                  className="absolute top-1/2 left-3 z-10 inline-flex h-10 w-10 -translate-y-1/2 items-center justify-center rounded-full border border-slate-200 bg-slate-50 text-slate-900 opacity-90 backdrop-blur-md transition hover:border-[var(--accent-primary)]/60 hover:bg-white sm:h-9 sm:w-9 sm:opacity-0 sm:group-hover:opacity-100 sm:focus-visible:opacity-100"
+                  className="absolute top-1/2 left-3 z-10 inline-flex h-10 w-10 -translate-y-1/2 items-center justify-center rounded-full border border-slate-200 bg-white/95 text-slate-900 opacity-95 transition hover:border-[var(--accent-primary)]/60 hover:bg-white sm:h-9 sm:w-9 sm:opacity-0 sm:group-hover:opacity-100 sm:focus-visible:opacity-100"
                 >
                   <ChevronLeft className="h-4 w-4" aria-hidden="true" />
                 </button>
@@ -212,11 +159,11 @@ export function ProductGallery({
                   type="button"
                   onClick={goNext}
                   aria-label={hasVideo ? "Media tiếp theo" : "Ảnh tiếp theo"}
-                  className="absolute top-1/2 right-3 z-10 inline-flex h-10 w-10 -translate-y-1/2 items-center justify-center rounded-full border border-slate-200 bg-slate-50 text-slate-900 opacity-90 backdrop-blur-md transition hover:border-[var(--accent-primary)]/60 hover:bg-white sm:h-9 sm:w-9 sm:opacity-0 sm:group-hover:opacity-100 sm:focus-visible:opacity-100"
+                  className="absolute top-1/2 right-3 z-10 inline-flex h-10 w-10 -translate-y-1/2 items-center justify-center rounded-full border border-slate-200 bg-white/95 text-slate-900 opacity-95 transition hover:border-[var(--accent-primary)]/60 hover:bg-white sm:h-9 sm:w-9 sm:opacity-0 sm:group-hover:opacity-100 sm:focus-visible:opacity-100"
                 >
                   <ChevronRight className="h-4 w-4" aria-hidden="true" />
                 </button>
-                <span className="pointer-events-none absolute bottom-3 left-3 z-10 rounded-full border border-slate-200 bg-slate-50 px-2.5 py-0.5 font-mono text-[11px] font-medium text-slate-800 backdrop-blur-md tabular-nums">
+                <span className="pointer-events-none absolute bottom-3 left-3 z-10 rounded-full border border-slate-200 bg-white/95 px-2.5 py-0.5 font-mono text-[11px] font-medium text-slate-800 tabular-nums">
                   {safeIndex + 1} / {totalItems}
                 </span>
               </>
@@ -270,16 +217,10 @@ export function ProductGallery({
                   onClick={() => setSelectedIndex(index)}
                   className={`vault-surface relative aspect-[16/10] overflow-hidden rounded-xl border bg-[var(--bg-secondary)] transition-all ${
                     isActive
-                      ? "border-[var(--accent-primary)] shadow-[0_0_16px_-6px_var(--accent-primary)]"
+                      ? "border-[var(--accent-primary)] ring-2 ring-inset ring-[var(--accent-primary)] shadow-[0_0_16px_-6px_var(--accent-primary)]"
                       : "border-slate-200 opacity-75 hover:border-slate-200 hover:opacity-100"
                   }`}
                 >
-                  {isActive && (
-                    <GlidingPillIndicator
-                      layoutId={thumbPillId}
-                      className="pointer-events-none absolute inset-0 z-10 rounded-xl ring-2 ring-inset ring-[var(--accent-primary)]"
-                    />
-                  )}
                   {item.kind === "video" ? (
                     <span className="flex h-full w-full flex-col items-center justify-center gap-1 bg-white/95 text-[var(--accent-text)]">
                       <Play className="h-4 w-4 fill-current text-[var(--accent-primary)]" aria-hidden="true" />
@@ -360,7 +301,7 @@ export function ProductGallery({
                     type="button"
                     onClick={goPrev}
                     aria-label="Media trước trong trình phóng to"
-                    className="absolute top-1/2 left-4 inline-flex h-10 w-10 -translate-y-1/2 items-center justify-center rounded-full border border-slate-200 bg-slate-50 text-slate-900 backdrop-blur transition hover:border-[var(--accent-primary)] hover:bg-white"
+                    className="absolute top-1/2 left-4 inline-flex h-10 w-10 -translate-y-1/2 items-center justify-center rounded-full border border-slate-200 bg-white/95 text-slate-900 transition hover:border-[var(--accent-primary)] hover:bg-white"
                   >
                     <ChevronLeft className="h-5 w-5" aria-hidden="true" />
                   </button>
@@ -368,7 +309,7 @@ export function ProductGallery({
                     type="button"
                     onClick={goNext}
                     aria-label="Media tiếp theo trong trình phóng to"
-                    className="absolute top-1/2 right-4 inline-flex h-10 w-10 -translate-y-1/2 items-center justify-center rounded-full border border-slate-200 bg-slate-50 text-slate-900 backdrop-blur transition hover:border-[var(--accent-primary)] hover:bg-white"
+                    className="absolute top-1/2 right-4 inline-flex h-10 w-10 -translate-y-1/2 items-center justify-center rounded-full border border-slate-200 bg-white/95 text-slate-900 transition hover:border-[var(--accent-primary)] hover:bg-white"
                   >
                     <ChevronRight className="h-5 w-5" aria-hidden="true" />
                   </button>

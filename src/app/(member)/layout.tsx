@@ -60,7 +60,7 @@ async function MemberGate({ children }: { children: ReactNode }) {
       Boolean(settings.global_announcement.title.trim()));
 
   return (
-    <div className="flex min-h-dvh flex-col bg-[var(--bg-primary)] text-[var(--text-primary)] print:block print:bg-white print:text-slate-900">
+    <div className="flex min-h-dvh flex-col bg-transparent text-[var(--text-primary)] print:block print:bg-white print:text-slate-900">
       <AnnouncementBar
         enabled={settings.announcement.enabled}
         badge={settings.announcement.badge}
@@ -143,6 +143,7 @@ async function MemberGate({ children }: { children: ReactNode }) {
           zaloUrl={settings.support.zalo_url}
           tiktokUrl={settings.support.tiktok_url}
           telegramUrl={settings.support.telegram_url}
+          communityButtons={settings.support.floating_dock_buttons}
           workingHoursStart={settings.support.working_hours_start}
           workingHoursEnd={settings.support.working_hours_end}
           antiPhishingNote={settings.support.anti_phishing_note}

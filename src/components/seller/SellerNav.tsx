@@ -1,6 +1,7 @@
 "use client";
 
 import {
+  ArrowDownToLine,
   ArrowLeft,
   ArrowUpRight,
   KeyRound,
@@ -20,6 +21,7 @@ import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useRef, useState, useTransition } from "react";
 import { logoutAction } from "@/app/(auth)/actions";
+import { LiveWalletBalance } from "@/components/shared/LiveWalletBalance";
 import { ThemeToggleButton } from "@/components/shared/ThemeToggleButton";
 import { cn } from "@/lib/utils/cn";
 
@@ -236,9 +238,10 @@ export function SellerNav({
           {!isOwnerAdmin && (
             <div className="mt-2.5 flex items-center justify-between border-t border-slate-200 pt-2 text-[11px]">
               <span className="text-slate-500">Số dư ví</span>
-              <span className="font-mono font-semibold text-emerald-700 tabular-nums">
-                {walletBalance.toLocaleString("vi-VN")} ₫
-              </span>
+              <LiveWalletBalance
+                initialBalance={walletBalance}
+                className="font-semibold text-emerald-700"
+              />
             </div>
           )}
         </>
@@ -263,17 +266,30 @@ export function SellerNav({
       )}
 
       {!isOwnerAdmin && (
-        <Link
-          href="/transactions"
-          onClick={() => setMobileMenuOpen(false)}
-          className="flex items-center justify-between rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 text-slate-600 transition-colors hover:border-slate-200 hover:text-slate-900"
-        >
-          <span className="flex items-center gap-2">
-            <Wallet className="h-3.5 w-3.5 text-emerald-400" aria-hidden="true" />
-            <span>Biến động ví</span>
-          </span>
-          <ArrowUpRight className="h-3.5 w-3.5 text-zinc-500" aria-hidden="true" />
-        </Link>
+        <div className="space-y-1.5">
+          <Link
+            href="/deposit?tab=withdraw"
+            onClick={() => setMobileMenuOpen(false)}
+            className="flex items-center justify-between rounded-lg border border-emerald-200 bg-emerald-500/10 px-3 py-2 font-medium text-emerald-700 transition-colors hover:bg-emerald-500/15 dark:border-emerald-500/30 dark:text-emerald-300"
+          >
+            <span className="flex items-center gap-2">
+              <ArrowDownToLine className="h-3.5 w-3.5" aria-hidden="true" />
+              <span>Rút tiền về Ngân hàng</span>
+            </span>
+            <ArrowUpRight className="h-3.5 w-3.5" aria-hidden="true" />
+          </Link>
+          <Link
+            href="/transactions"
+            onClick={() => setMobileMenuOpen(false)}
+            className="flex items-center justify-between rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 text-slate-600 transition-colors hover:border-slate-200 hover:text-slate-900"
+          >
+            <span className="flex items-center gap-2">
+              <Wallet className="h-3.5 w-3.5 text-emerald-500" aria-hidden="true" />
+              <span>Biến động ví</span>
+            </span>
+            <ArrowUpRight className="h-3.5 w-3.5 text-zinc-500" aria-hidden="true" />
+          </Link>
+        </div>
       )}
 
       <ThemeToggleButton showLabel className="h-9 w-full rounded-lg" />
@@ -371,7 +387,7 @@ export function SellerNav({
               </Link>
               {!isOwnerAdmin && (
                 <p className="truncate font-mono text-[10px] text-emerald-700 dark:text-emerald-400 tabular-nums">
-                  Ví: {walletBalance.toLocaleString("vi-VN")} ₫
+                  Ví: <LiveWalletBalance initialBalance={walletBalance} />
                 </p>
               )}
             </div>
@@ -389,7 +405,7 @@ export function SellerNav({
         {mobileMenuOpen && (
           <div
             id="seller-mobile-drawer"
-            className="max-h-[calc(100dvh-3.5rem)] overflow-y-auto overscroll-contain border-t border-slate-200 bg-slate-50"
+            className="ket-drawer-in max-h-[calc(100dvh-3.5rem)] overflow-y-auto overscroll-contain border-t border-slate-200 bg-slate-50"
           >
             {renderAccountCard()}
             {renderLinks()}

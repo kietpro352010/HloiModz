@@ -1,6 +1,6 @@
 import {
   AlertTriangle,
-  BellPlus,
+  ArrowRight,
   ClipboardCheck,
   Clock,
   Cpu,
@@ -8,6 +8,7 @@ import {
   Download,
   Gift,
   KeyRound,
+  LifeBuoy,
   Link2,
   ShieldCheck,
   ShoppingBag,
@@ -15,6 +16,7 @@ import {
   TicketPercent,
   Wallet,
   Wrench,
+  Zap,
 } from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
@@ -55,10 +57,7 @@ import {
   type OwnReviewSummary,
   type PublicReviewItem,
 } from "@/components/store/ReviewSection";
-import {
-  CopyProductLinkButton,
-  SaveProductButton,
-} from "@/components/store/SaveProductButton";
+import { CopyProductLinkButton } from "@/components/store/SaveProductButton";
 import { getOptionalAuthContextFast } from "@/lib/auth/optional-auth";
 import { getProductDetailBySlug } from "@/lib/catalog/store-catalog";
 import {
@@ -697,23 +696,12 @@ async function ProductDetailContent({
         />
 
         <div className="flex items-center gap-2">
-          <SaveProductButton
-            variant="pill"
-            product={{
-              id: product.id,
-              slug: product.slug,
-              name: product.name,
-              price: isFreeMode ? 0 : effectiveBasePrice,
-              product_mode: productMode,
-              badge_text: product.badge_text,
-            }}
-          />
           <CopyProductLinkButton productName={product.name} />
         </div>
       </div>
 
-      <div className="vault-card rounded-2xl border border-slate-200/90 bg-white p-5 sm:p-7">
-      <div className="grid gap-8 lg:grid-cols-12">
+      <div className="vault-card rounded-2xl border border-slate-200/90 bg-white p-3.5 sm:p-7">
+      <div className="grid gap-5 sm:gap-8 lg:grid-cols-12">
         <div className="lg:col-span-5 lg:sticky lg:top-24 lg:self-start">
           <ProductGallery
             productName={product.name}
@@ -836,11 +824,11 @@ async function ProductDetailContent({
               )}
             </div>
 
-            <h1 className="text-2xl font-bold tracking-tight text-slate-900 sm:text-3xl">
+            <h1 className="text-lg font-bold leading-snug tracking-tight text-slate-900 sm:text-3xl">
               {product.name}
             </h1>
 
-            <p className="text-sm leading-relaxed text-slate-600">
+            <p className="text-xs leading-relaxed text-slate-600 sm:text-sm">
               {product.short_description ||
                 (isFreeMode
                   ? "Gói miễn phí công khai, không yêu cầu đăng nhập tài khoản."
@@ -854,6 +842,93 @@ async function ProductDetailContent({
                         ? "Đặt trước giữ suất — hệ thống ưu tiên giao ngay khi có hàng."
                         : "Sản phẩm số, giao tự động ngay sau khi thanh toán.")}
             </p>
+
+            {/* Instant 3-tile clarity summary for first-time buyers */}
+            <dl
+              data-testid="pdp-clarity-summary"
+              className="grid gap-2.5 pt-1 sm:grid-cols-3"
+            >
+              <div className="rounded-xl border border-slate-200 bg-slate-50/80 p-3 text-xs">
+                <dt className="flex items-center gap-1.5 text-[11px] font-medium text-slate-500">
+                  {isFreeMode ? (
+                    <Gift className="h-3.5 w-3.5 text-emerald-600" aria-hidden="true" />
+                  ) : isServiceMode || isManualMode ? (
+                    <ClipboardCheck className="h-3.5 w-3.5 text-[var(--accent-primary)]" aria-hidden="true" />
+                  ) : isPreorderReady ? (
+                    <Clock className="h-3.5 w-3.5 text-amber-600" aria-hidden="true" />
+                  ) : (
+                    <Zap className="h-3.5 w-3.5 text-emerald-600" aria-hidden="true" />
+                  )}
+                  <span>Cách nhận hàng</span>
+                </dt>
+                <dd className="mt-1 font-bold text-slate-900">
+                  {isFreeLink
+                    ? "Vượt link công khai"
+                    : isFreeDirect
+                      ? "Nhận mã trực tiếp"
+                      : isServiceMode || isManualMode
+                        ? "Xử lý thủ công 1-1"
+                        : isPreorderReady
+                          ? "Đặt trước giữ suất"
+                          : "Giao tự động < 1s"}
+                </dd>
+                <p className="mt-0.5 text-[11px] text-slate-500">
+                  {isFreeMode
+                    ? "Không cần đăng nhập"
+                    : isServiceMode || isManualMode
+                      ? product.sla_label || "Giao trong mục Hóa đơn"
+                      : "Xuất ngay vào Hóa đơn"}
+                </p>
+              </div>
+
+              <div className="rounded-xl border border-slate-200 bg-slate-50/80 p-3 text-xs">
+                <dt className="flex items-center gap-1.5 text-[11px] font-medium text-slate-500">
+                  <KeyRound className="h-3.5 w-3.5 text-[var(--accent-primary)]" aria-hidden="true" />
+                  <span>Tình trạng kho</span>
+                </dt>
+                <dd className="mt-1 font-bold text-slate-900 tabular-nums">
+                  {isMaintenance
+                    ? "Đang bảo trì"
+                    : !product.is_on_sale
+                      ? "Tạm ngưng bán"
+                      : isFreeMode
+                        ? "Mở nhận công khai"
+                        : !isAvailable
+                          ? "Tạm hết hàng"
+                          : isServiceMode || isManualMode
+                            ? finiteStock !== null
+                              ? `Còn ${finiteStock} suất`
+                              : "Đang nhận đơn"
+                            : isPreorderReady
+                              ? "Mở đặt trước"
+                              : isFixedAuto
+                                ? finiteStock !== null
+                                  ? `Còn ${finiteStock} suất`
+                                  : "Sẵn sàng giao ngay"
+                                : `Sẵn kho ${product.available_keys} SP`}
+                </dd>
+                <p className="mt-0.5 text-[11px] text-slate-500">
+                  {product.sold_count > 0
+                    ? `Đã giao ${product.sold_count.toLocaleString("vi-VN")} lượt`
+                    : "Kiểm tra tồn kho thực tế"}
+                </p>
+              </div>
+
+              <div className="rounded-xl border border-slate-200 bg-slate-50/80 p-3 text-xs">
+                <dt className="flex items-center gap-1.5 text-[11px] font-medium text-slate-500">
+                  <ShieldCheck className="h-3.5 w-3.5 text-emerald-600" aria-hidden="true" />
+                  <span>Quyền lợi &amp; Thanh toán</span>
+                </dt>
+                <dd className="mt-1 truncate font-bold text-slate-900">
+                  {isFreeMode
+                    ? "Miễn phí 100%"
+                    : parsedSpecs.warranty_terms?.trim() || "Bảo hành 1-đổi-1"}
+                </dd>
+                <p className="mt-0.5 text-[11px] text-slate-500">
+                  {isFreeMode ? "Hỗ trợ qua trang Hỗ trợ" : "Thanh toán Ví · 0% phụ phí"}
+                </p>
+              </div>
+            </dl>
           </div>
 
           {variantSiblings.length > 1 && (
@@ -1065,6 +1140,32 @@ async function ProductDetailContent({
                 </div>
               )}
 
+              {serviceFields.length > 0 && (
+                <div
+                  data-testid="pdp-required-fields-preview"
+                  className="space-y-1.5 rounded-xl border border-blue-200/80 bg-blue-50/50 p-3 text-xs"
+                >
+                  <p className="font-semibold text-slate-800">
+                    Thông tin cần cung cấp khi đặt ({serviceFields.length} mục):
+                  </p>
+                  <div className="flex flex-wrap gap-1.5">
+                    {serviceFields.map((field) => (
+                      <span
+                        key={field.id}
+                        className="inline-flex items-center rounded-md border border-blue-200 bg-white px-2 py-0.5 text-[11px] font-medium text-slate-700"
+                      >
+                        {field.label}
+                        {field.required !== false && (
+                          <span className="ml-0.5 text-rose-600" aria-hidden="true">
+                            *
+                          </span>
+                        )}
+                      </span>
+                    ))}
+                  </div>
+                </div>
+              )}
+
               {ctx && (
                 <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-slate-200 bg-white px-3.5 py-2.5 text-xs">
                   <span className="inline-flex items-center gap-1.5 text-slate-600">
@@ -1142,23 +1243,19 @@ async function ProductDetailContent({
                     {!isMaintenance && product.is_on_sale && (
                       <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-slate-200 bg-white p-3 text-xs text-slate-600">
                         <span className="inline-flex items-center gap-1.5">
-                          <BellPlus
+                          <LifeBuoy
                             className="h-4 w-4 shrink-0 text-[var(--accent-primary)]"
                             aria-hidden="true"
                           />
-                          <span>Lưu sản phẩm để kiểm tra nhanh ngay khi nạp thêm kho:</span>
+                          <span>Cần đặt trước hoặc hỏi lịch nạp kho tiếp theo?</span>
                         </span>
-                        <SaveProductButton
-                          variant="pill"
-                          product={{
-                            id: product.id,
-                            slug: product.slug,
-                            name: product.name,
-                            price: effectiveBasePrice,
-                            product_mode: productMode,
-                            badge_text: product.badge_text,
-                          }}
-                        />
+                        <Link
+                          href="/support"
+                          className="inline-flex min-h-9 items-center gap-1.5 rounded-full border border-slate-200 bg-slate-50 px-3 text-xs font-semibold text-slate-700 transition hover:border-blue-300 hover:bg-blue-50 hover:text-[var(--accent-primary)]"
+                        >
+                          <span>Liên hệ hỗ trợ</span>
+                          <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
+                        </Link>
                       </div>
                     )}
                   </div>
@@ -1259,7 +1356,7 @@ async function ProductDetailContent({
                 </span>
                 <span className="inline-flex items-center gap-1.5 font-semibold text-sky-700">
                   <Wallet className="h-3.5 w-3.5 shrink-0 text-sky-600" aria-hidden="true" />
-                  <span>VietQR / Ví 0% phụ phí</span>
+                  <span>Thanh toán Ví · Nạp VietQR 0₫ phí</span>
                 </span>
               </div>
             </div>
@@ -1267,6 +1364,106 @@ async function ProductDetailContent({
         </div>
       </div>
       </div>
+
+      {/* Product-specific 3-step fulfillment guide so first-time visitors know exactly how they receive this item */}
+      <section
+        aria-labelledby="pdp-steps-heading"
+        data-testid="pdp-buying-steps"
+        className="vault-card rounded-2xl border border-slate-200/90 bg-white p-4 sm:p-6"
+      >
+        <div className="mb-3.5 flex flex-wrap items-center justify-between gap-2 border-b border-slate-200 pb-3">
+          <h2
+            id="pdp-steps-heading"
+            className="text-base font-bold text-slate-900 sm:text-lg"
+          >
+            {isFreeMode
+              ? "Cách nhận gói miễn phí (3 bước nhanh)"
+              : isServiceMode || isManualMode
+                ? "Quy trình đặt & bàn giao thủ công (3 bước)"
+                : "Quy trình mua & nhận tự động (3 bước)"}
+          </h2>
+          <span className="rounded-full border border-blue-200 bg-blue-50 px-2.5 py-0.5 font-mono text-[11px] font-semibold text-[var(--accent-primary)]">
+            {isFreeMode
+              ? "Miễn phí · Công khai"
+              : isServiceMode || isManualMode
+                ? "Hỗ trợ 1-1 · Hoàn ví nếu quá hạn"
+                : "Giao tự động < 1 giây"}
+          </span>
+        </div>
+
+        <ol className="grid gap-3 sm:grid-cols-3">
+          {(isFreeMode
+            ? [
+                {
+                  step: "01",
+                  title: "Chọn gói công khai",
+                  desc: "Không cần đăng nhập tài khoản hay nạp tiền vào ví.",
+                },
+                {
+                  step: "02",
+                  title: isFreeLink ? "Mở liên kết nhận hàng" : "Sao chép mã trực tiếp",
+                  desc: isFreeLink
+                    ? "Bấm nút Vượt link ở khung trên để đi tới trang tải / nhận mã."
+                    : "Bấm sao chép nội dung hiển thị ngay tại khung miễn phí.",
+                },
+                {
+                  step: "03",
+                  title: "Sử dụng theo hướng dẫn",
+                  desc: "Làm theo hướng dẫn đi kèm; nếu cần hỗ trợ, nhắn ngay trang Hỗ trợ.",
+                },
+              ]
+            : isServiceMode || isManualMode
+              ? [
+                  {
+                    step: "01",
+                    title: "Nạp ví & Điền thông tin",
+                    desc:
+                      serviceFields.length > 0
+                        ? `Nạp đủ số dư ví qua VietQR và điền ${serviceFields.length} mục yêu cầu khi bấm Mua ngay.`
+                        : "Nạp đủ số dư ví qua VietQR và bấm Mua ngay để tạo đơn.",
+                  },
+                  {
+                    step: "02",
+                    title: "Shop / Đối tác xử lý 1-1",
+                    desc: "Đơn được kiểm tra và thực hiện trực tiếp theo đúng yêu cầu của bạn.",
+                  },
+                  {
+                    step: "03",
+                    title: "Nhận kết quả trong Hóa đơn",
+                    desc: "Theo dõi tiến độ & nhận bàn giao tại mục Đơn hàng; quá hạn được hoàn ví 100%.",
+                  },
+                ]
+              : [
+                  {
+                    step: "01",
+                    title: "Nạp số dư ví VietQR",
+                    desc: "Quét mã QR ngân hàng tại mục Ví — hệ thống tự cộng số dư 24/7 (0₫ phụ phí).",
+                  },
+                  {
+                    step: "02",
+                    title: "Chọn số lượng & Thanh toán",
+                    desc: "Chọn gói / số lượng (tự áp giá sỉ nếu có) rồi bấm Mua ngay bằng số dư ví.",
+                  },
+                  {
+                    step: "03",
+                    title: "Nhận ngay < 1 giây & Bảo hành",
+                    desc: "Sản phẩm xuất trực tiếp vào Hóa đơn của bạn, lưu trọn đời và hỗ trợ bảo hành 1-đổi-1.",
+                  },
+                ]
+          ).map((item) => (
+            <li
+              key={item.step}
+              className="rounded-xl border border-slate-200/80 bg-slate-50/75 p-3.5 text-xs"
+            >
+              <span className="inline-flex rounded-md border border-blue-200 bg-white px-2 py-0.5 font-mono text-[10px] font-bold text-[var(--accent-primary)]">
+                BƯỚC {item.step}
+              </span>
+              <p className="mt-2 font-bold text-slate-900">{item.title}</p>
+              <p className="mt-1 leading-relaxed text-slate-600">{item.desc}</p>
+            </li>
+          ))}
+        </ol>
+      </section>
 
       {configuredSpecs.length > 0 && (
         <section
@@ -1440,7 +1637,7 @@ async function ProductDetailContent({
             </Link>
           </div>
 
-          <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
+          <div className="grid grid-cols-2 gap-2.5 sm:gap-4 lg:grid-cols-3 lg:gap-5">
             {snapshot.relatedProducts.map((related) => (
               <ProductCard
                 key={related.id}

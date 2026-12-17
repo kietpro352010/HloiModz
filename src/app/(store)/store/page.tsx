@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { SearchX, Store } from "lucide-react";
+import { ClipboardCheck, SearchX, ShieldCheck, Store, Zap } from "lucide-react";
 import { Suspense } from "react";
 import { connection } from "next/server";
 import { BreadcrumbNav } from "@/components/shared/BreadcrumbNav";
@@ -232,7 +232,6 @@ async function StoreCatalogContent({
       maxPrice !== null ||
       inStockOnly
   );
-  const filterKey = `${categorySlug}|${sort}|${inStockOnly ? "1" : "0"}|${mode}|${minPriceStr}|${maxPriceStr}`;
 
   const breadcrumbBlock = (
     <BreadcrumbNav
@@ -250,28 +249,60 @@ async function StoreCatalogContent({
     />
   );
 
+  const modeHelperText =
+    mode === "auto"
+      ? "Hàng giao tự động 24/7: thanh toán bằng Ví và nhận ngay trong mục Hóa đơn (< 1 giây)."
+      : mode === "manual" || mode === "service"
+        ? "Hàng xử lý thủ công: điền thông tin theo yêu cầu, Shop / Đối tác kiểm tra và bàn giao trực tiếp."
+        : storeSubtitle ||
+          "Tất cả sản phẩm đều có nhãn Tự động (< 1 giây) hoặc Thủ công rõ ràng trên từng thẻ.";
+
   const headerBlock = (
-    <div className="vault-card commercial-grid-bg relative overflow-hidden rounded-2xl border border-[var(--border-subtle,rgba(255,255,255,0.08))] bg-[var(--bg-secondary)] px-5 py-5 sm:px-6">
-      <div className="relative z-10 flex flex-wrap items-center justify-between gap-4">
-        <div className="flex items-center gap-3.5">
-          <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border border-[var(--accent-primary)]/35 bg-[var(--accent-primary)]/12 shadow-[inset_0_1px_0_0_rgba(255,255,255,0.12)]">
-            <Store className="h-5 w-5 text-[var(--accent-text)]" aria-hidden="true" />
+    <div className="vault-card commercial-grid-bg relative overflow-hidden rounded-2xl border border-[var(--border-subtle,rgba(255,255,255,0.08))] bg-[var(--bg-secondary)] px-3.5 py-3.5 sm:px-6 sm:py-5">
+      <div className="relative z-10 flex flex-wrap items-center justify-between gap-2.5 sm:gap-3">
+        <div className="flex items-center gap-2.5 sm:gap-3">
+          <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-[var(--accent-primary)]/35 bg-[var(--accent-primary)]/12 sm:h-11 sm:w-11">
+            <Store className="h-4 w-4 text-[var(--accent-text)] sm:h-5 sm:w-5" aria-hidden="true" />
           </div>
-          <div className="space-y-0.5">
-            <h1 className="text-2xl font-bold tracking-tight text-[var(--text-primary)]">
-              {storeTitle}
-            </h1>
-            {storeSubtitle && (
-              <p className="text-xs leading-relaxed text-slate-500">{storeSubtitle}</p>
-            )}
+          <div className="min-w-0 space-y-0.5">
+            <div className="flex flex-wrap items-center gap-1.5 sm:gap-2">
+              <h1 className="text-lg font-bold tracking-tight text-[var(--text-primary)] sm:text-2xl">
+                {storeTitle}
+              </h1>
+              {result.configured && !result.errorMessage && (
+                <span className="rounded-full border border-blue-200 bg-blue-50 px-2 py-0.5 font-mono text-[10px] font-bold text-[var(--accent-primary)] tabular-nums sm:px-2.5 sm:text-[11px]">
+                  {result.totalCount} sản phẩm
+                </span>
+              )}
+              {activeCategoryName && (
+                <span className="inline-flex items-center rounded-full border border-[var(--accent-primary)]/35 bg-[var(--accent-primary)]/12 px-2 py-0.5 font-mono text-[10px] font-semibold text-[var(--accent-text)] sm:px-2.5 sm:text-[11px]">
+                  {activeCategoryName}
+                </span>
+              )}
+            </div>
+            <p className="text-[11px] leading-relaxed text-slate-500 sm:text-xs">
+              {modeHelperText}
+            </p>
           </div>
         </div>
 
-        {activeCategoryName && (
-          <span className="inline-flex items-center rounded-full border border-[var(--accent-primary)]/35 bg-[var(--accent-primary)]/12 px-3 py-1 font-mono text-xs font-semibold text-[var(--accent-text)]">
-            {activeCategoryName}
+        <div
+          data-testid="store-mode-guide-bar"
+          className="hidden flex-wrap items-center gap-2 text-[11px] font-semibold sm:flex"
+        >
+          <span className="inline-flex items-center gap-1 rounded-full border border-emerald-200 bg-emerald-50 px-2.5 py-1 text-emerald-700">
+            <Zap className="h-3 w-3" aria-hidden="true" />
+            <span>Giao tự động (&lt; 1s)</span>
           </span>
-        )}
+          <span className="inline-flex items-center gap-1 rounded-full border border-blue-200 bg-blue-50 px-2.5 py-1 text-[var(--accent-primary)]">
+            <ClipboardCheck className="h-3 w-3" aria-hidden="true" />
+            <span>Xử lý thủ công</span>
+          </span>
+          <span className="inline-flex items-center gap-1 rounded-full border border-slate-200 bg-slate-50 px-2.5 py-1 text-slate-700">
+            <ShieldCheck className="h-3 w-3 text-emerald-600" aria-hidden="true" />
+            <span>Bảo hành 1-đổi-1</span>
+          </span>
+        </div>
       </div>
     </div>
   );
@@ -367,7 +398,6 @@ async function StoreCatalogContent({
           }}
         />
       <StoreFilterBar
-        key={filterKey}
         categories={[]}
         initialQuery={q}
         initialCategory={categorySlug}
@@ -398,7 +428,6 @@ async function StoreCatalogContent({
         {breadcrumbBlock}
         {headerBlock}
         <StoreFilterBar
-          key={filterKey}
           categories={filterCategories}
           initialQuery={q}
           initialCategory={categorySlug}
@@ -420,7 +449,6 @@ async function StoreCatalogContent({
         {breadcrumbBlock}
         {headerBlock}
         <StoreFilterBar
-          key={filterKey}
           categories={filterCategories}
           initialQuery={q}
           initialCategory={categorySlug}
@@ -454,7 +482,6 @@ async function StoreCatalogContent({
         }}
       />
       <StoreFilterBar
-        key={filterKey}
         categories={filterCategories}
         initialQuery={q}
         initialCategory={categorySlug}
@@ -524,7 +551,7 @@ export default async function StoreCatalogPage({
   const { store_title, store_subtitle } = settings.storefront_content;
 
   return (
-    <div className="mx-auto max-w-7xl space-y-6 px-4 py-8 sm:px-6">
+    <div className="mx-auto max-w-7xl space-y-4 px-3 py-5 sm:space-y-6 sm:px-6 sm:py-8">
       <Suspense
         fallback={
           <>
@@ -532,35 +559,31 @@ export default async function StoreCatalogPage({
               items={[{ label: "Trang chủ", href: "/" }, { label: "Cửa hàng" }]}
               includeJsonLd={false}
             />
-            <div className="vault-card commercial-grid-bg relative overflow-hidden rounded-2xl border border-[var(--border-subtle,rgba(255,255,255,0.08))] bg-[var(--bg-secondary)] px-5 py-5 sm:px-6">
-              <div className="relative z-10 flex flex-wrap items-center justify-between gap-4">
-                <div className="flex items-center gap-3.5">
-                  <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border border-[var(--accent-primary)]/35 bg-[var(--accent-primary)]/12 shadow-[inset_0_1px_0_0_rgba(255,255,255,0.12)]">
-                    <Store className="h-5 w-5 text-[var(--accent-text)]" aria-hidden="true" />
+            <div className="vault-card commercial-grid-bg relative overflow-hidden rounded-2xl border border-[var(--border-subtle,rgba(255,255,255,0.08))] bg-[var(--bg-secondary)] px-3.5 py-3.5 sm:px-6 sm:py-5">
+              <div className="relative z-10 flex flex-wrap items-center justify-between gap-3">
+                <div className="flex items-center gap-2.5 sm:gap-3.5">
+                  <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-[var(--accent-primary)]/35 bg-[var(--accent-primary)]/12 sm:h-11 sm:w-11">
+                    <Store className="h-4 w-4 text-[var(--accent-text)] sm:h-5 sm:w-5" aria-hidden="true" />
                   </div>
                   <div className="space-y-0.5">
-                    <h1 className="text-2xl font-bold tracking-tight text-[var(--text-primary)]">
+                    <h1 className="text-lg font-bold tracking-tight text-[var(--text-primary)] sm:text-2xl">
                       {store_title}
                     </h1>
                     {store_subtitle && (
-                      <p className="text-xs leading-relaxed text-slate-500">{store_subtitle}</p>
+                      <p className="text-[11px] leading-relaxed text-slate-500 sm:text-xs">{store_subtitle}</p>
                     )}
                   </div>
                 </div>
               </div>
             </div>
-            <div className="grid min-h-[620px] gap-6 lg:grid-cols-[260px_minmax(0,1fr)] lg:gap-8">
-              <div className="vault-card hidden h-96 animate-pulse rounded-2xl border border-[var(--border-subtle,rgba(255,255,255,0.08))] bg-[var(--bg-secondary)] lg:block" />
-              <div className="grid content-start gap-5 sm:grid-cols-2 xl:grid-cols-3">
+            <div className="min-h-[620px] space-y-4">
+              <div className="vault-card h-24 animate-pulse rounded-2xl border border-[var(--border-subtle,rgba(255,255,255,0.08))] bg-[var(--bg-secondary)]" />
+              <div className="grid grid-cols-2 content-start gap-2.5 sm:gap-4 lg:grid-cols-3 lg:gap-5">
                 {[0, 1, 2, 3, 4, 5].map((idx) => (
                   <div
                     key={idx}
-                    className={`vault-card h-80 animate-pulse rounded-2xl border border-[var(--border-subtle,rgba(255,255,255,0.08))] bg-[var(--bg-secondary)] ${
-                      idx >= 4
-                        ? "hidden xl:block"
-                        : idx >= 2
-                          ? "hidden sm:block"
-                          : ""
+                    className={`vault-card h-64 animate-pulse rounded-2xl border border-[var(--border-subtle,rgba(255,255,255,0.08))] bg-[var(--bg-secondary)] sm:h-80 ${
+                      idx >= 4 ? "hidden lg:block" : ""
                     }`}
                   />
                 ))}

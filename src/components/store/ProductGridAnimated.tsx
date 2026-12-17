@@ -15,9 +15,12 @@ export function ProductGridAnimated({
   const categoryMap = new Map<string, string>(categoryEntries);
 
   return (
-    <div className="grid gap-5 sm:grid-cols-2 xl:grid-cols-3">
+    <div
+      data-testid="store-product-grid"
+      className="grid grid-cols-2 gap-2.5 sm:gap-4 lg:grid-cols-3 lg:gap-5"
+    >
       {products.map((product, index) => (
-        <div key={product.id}>
+        <div key={product.id} className="min-w-0">
           <ProductCard
             product={product}
             priority={index < 3}

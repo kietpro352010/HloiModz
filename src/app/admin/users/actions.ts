@@ -10,7 +10,12 @@ import {
   evaluateStaffAccess,
   requirePermission,
 } from "@/lib/auth/guards";
-import { isDeletedTombstoneProfile } from "@/lib/auth/roles";
+import {
+  getProductSellerInfo,
+  isDeletedTombstoneProfile,
+  isSellerProfile,
+  parseOrderSellerSettlement,
+} from "@/lib/auth/roles";
 import {
   formatAccountHandle,
   usernameToInternalEmail,
@@ -86,6 +91,34 @@ export async function adminSetUserBanAction(
       return { ok: false, message: "Chưa cấu hình kết nối Supabase." };
     }
 
+    const adminClient = tryCreateAdminClient();
+    if (adminClient && typeof adminClient.from === "function") {
+      const { data: targetProfile } = await adminClient
+        .from("profiles")
+        .select("id, username, role, staff_permissions")
+        .eq("id", parsed.data.targetUserId)
+        .maybeSingle();
+      if (targetProfile) {
+        if (isDeletedTombstoneProfile(targetProfile)) {
+          return {
+            ok: false,
+            message:
+              "Tài khoản này đã bị xóa vĩnh viễn nên không thể khóa hoặc mở khóa lại.",
+          };
+        }
+        if (
+          (targetProfile.role === "admin" || targetProfile.role === "staff") &&
+          ctx.profile.role !== "admin"
+        ) {
+          return {
+            ok: false,
+            message:
+              "Chỉ Chủ cửa hàng (Admin) mới được phép khóa hoặc mở khóa tài khoản Nhân viên / Seller.",
+          };
+        }
+      }
+    }
+
     const rawReason = parsed.data.reason.trim();
     const rawCodepoints = Array.from(rawReason).length;
     const effectiveReason =
@@ -107,7 +140,6 @@ export async function adminSetUserBanAction(
       return { ok: false, message: mapRpcErrorToVietnamese(error) };
     }
 
-    const adminClient = tryCreateAdminClient();
     if (adminClient) {
       try {
         await adminClient.auth.admin.updateUserById(
@@ -340,6 +372,17 @@ export async function adminUpdateUserRoleAction(
       };
     }
 
+    const adminClientForDemotion = tryCreateAdminClient();
+    let wasActiveSeller = false;
+    if (adminClientForDemotion) {
+      const { data: prevProf } = await adminClientForDemotion
+        .from("profiles")
+        .select("id, role, staff_permissions")
+        .eq("id", parsed.data.targetUserId)
+        .maybeSingle();
+      wasActiveSeller = Boolean(prevProf && isSellerProfile(prevProf));
+    }
+
     const permissionsPayload: Json =
       parsed.data.role === "staff"
         ? (parsed.data.staffPermissions as unknown as Json)
@@ -356,6 +399,32 @@ export async function adminUpdateUserRoleAction(
       return { ok: false, message: mapRpcErrorToVietnamese(error) };
     }
 
+    let pausedDemotedSellerProducts = 0;
+    if (wasActiveSeller && parsed.data.role === "member" && adminClientForDemotion) {
+      const { data: sellerProds } = await adminClientForDemotion
+        .from("products")
+        .select("id, slug, product_specs")
+        .contains("product_specs", { seller_id: parsed.data.targetUserId });
+      const owned = (sellerProds ?? []).filter(
+        (p) => getProductSellerInfo(p.product_specs).sellerId === parsed.data.targetUserId
+      );
+      if (owned.length > 0) {
+        await adminClientForDemotion
+          .from("products")
+          .update({ is_visible: false, is_on_sale: false })
+          .in(
+            "id",
+            owned.map((p) => p.id)
+          );
+        pausedDemotedSellerProducts = owned.length;
+        try {
+          invalidateProductCatalogCache(owned.map((p) => p.slug));
+        } catch {
+          // Safe fallback outside Next.js cache context
+        }
+      }
+    }
+
     try {
       revalidatePath("/admin");
       revalidatePath("/admin/users");
@@ -367,13 +436,18 @@ export async function adminUpdateUserRoleAction(
       revalidatePath("/seller/orders");
       revalidatePath("/seller/products");
       revalidatePath("/seller/coupons");
+      revalidatePath("/store");
+      revalidatePath("/");
     } catch {
       // Safe fallback outside Next.js request context
     }
 
     return {
       ok: true,
-      message: "Đã cập nhật vai trò và quyền hạn thành công.",
+      message:
+        pausedDemotedSellerProducts > 0
+          ? `Đã cập nhật vai trò và tạm ẩn ${pausedDemotedSellerProducts} sản phẩm của đối tác Seller cũ.`
+          : "Đã cập nhật vai trò và quyền hạn thành công.",
     };
   } catch (err) {
     if (err instanceof AuthorizationError) {
@@ -448,27 +522,41 @@ export async function adminDeleteUserAction(
     const effectiveDeleteReason =
       parsed.data.reason.trim() || "Quản trị viên xóa tài khoản";
 
-    const [activeOrdersRes, pendingWithdrawalsRes, ledgerTxRes, sellerProductsRes] =
-      await Promise.all([
-        adminClient
-          .from("orders")
-          .select("id", { count: "exact", head: true })
-          .eq("user_id", parsed.data.targetUserId)
-          .in("status", ["pending_approval", "in_progress"]),
-        adminClient
-          .from("withdrawal_requests")
-          .select("id", { count: "exact", head: true })
-          .eq("user_id", parsed.data.targetUserId)
-          .eq("status", "pending"),
-        adminClient
-          .from("wallet_transactions")
-          .select("id", { count: "exact", head: true })
-          .eq("user_id", parsed.data.targetUserId),
-        adminClient
-          .from("products")
-          .select("id, slug, product_specs")
-          .contains("product_specs", { seller_id: parsed.data.targetUserId }),
-      ]);
+    const [
+      activeOrdersRes,
+      pendingWithdrawalsRes,
+      ledgerTxRes,
+      actorLedgerTxRes,
+      actorAuditLogRes,
+      sellerProductsRes,
+    ] = await Promise.all([
+      adminClient
+        .from("orders")
+        .select("id", { count: "exact", head: true })
+        .eq("user_id", parsed.data.targetUserId)
+        .in("status", ["pending_approval", "in_progress"]),
+      adminClient
+        .from("withdrawal_requests")
+        .select("id", { count: "exact", head: true })
+        .eq("user_id", parsed.data.targetUserId)
+        .eq("status", "pending"),
+      adminClient
+        .from("wallet_transactions")
+        .select("id", { count: "exact", head: true })
+        .eq("user_id", parsed.data.targetUserId),
+      adminClient
+        .from("wallet_transactions")
+        .select("id", { count: "exact", head: true })
+        .eq("actor_id", parsed.data.targetUserId),
+      adminClient
+        .from("admin_audit_logs")
+        .select("id", { count: "exact", head: true })
+        .eq("actor_id", parsed.data.targetUserId),
+      adminClient
+        .from("products")
+        .select("id, slug, product_specs")
+        .contains("product_specs", { seller_id: parsed.data.targetUserId }),
+    ]);
 
     if ((activeOrdersRes.count ?? 0) > 0) {
       return {
@@ -486,21 +574,60 @@ export async function adminDeleteUserAction(
       };
     }
 
-    const ownedSellerProducts = sellerProductsRes.data ?? [];
+    const ownedSellerProducts = (sellerProductsRes.data ?? []).filter(
+      (p) => getProductSellerInfo(p.product_specs).sellerId === parsed.data.targetUserId
+    );
+    let sellerProductOrderHistoryCount = 0;
+
     if (ownedSellerProducts.length > 0) {
+      const ownedProductIds = ownedSellerProducts.map((p) => p.id);
+      const { data: sellerOrders } = await adminClient
+        .from("orders")
+        .select("id, status, product_snapshot")
+        .in("product_id", ownedProductIds)
+        .limit(500);
+
+      const sellerOrderList = sellerOrders ?? [];
+      sellerProductOrderHistoryCount = sellerOrderList.length;
+
+      const hasPendingSellerOrder = sellerOrderList.some(
+        (ord) => ord.status === "pending_approval" || ord.status === "in_progress"
+      );
+      if (hasPendingSellerOrder) {
+        return {
+          ok: false,
+          message:
+            "Đối tác Seller này vẫn còn đơn hàng của khách đang chờ giao/đang xử lý. Vui lòng hoàn tất hoặc hoàn tiền đơn trước khi xóa.",
+        };
+      }
+
+      const hasUnsettledSellerOrder = sellerOrderList.some((ord) => {
+        if (ord.status !== "completed") return false;
+        const settlement = parseOrderSellerSettlement(ord.product_snapshot);
+        return settlement?.status !== "settled";
+      });
+      if (hasUnsettledSellerOrder) {
+        return {
+          ok: false,
+          message:
+            "Đối tác Seller này vẫn còn đơn hàng hoàn tất chưa quyết toán cộng tiền. Vui lòng quyết toán xong trước khi xóa tài khoản.",
+        };
+      }
+
       await adminClient
         .from("products")
         .update({ is_visible: false, is_on_sale: false })
-        .in(
-          "id",
-          ownedSellerProducts.map((p) => p.id)
-        );
+        .in("id", ownedProductIds);
     }
 
-    const ledgerCount = ledgerTxRes.count ?? 0;
+    const hasImmutableReferences =
+      (ledgerTxRes.count ?? 0) > 0 ||
+      (actorLedgerTxRes.count ?? 0) > 0 ||
+      (actorAuditLogRes.count ?? 0) > 0 ||
+      sellerProductOrderHistoryCount > 0;
 
-    if (ledgerCount === 0) {
-      // Safe complete deletion when user has zero immutable wallet_transactions
+    if (!hasImmutableReferences) {
+      // Safe complete deletion when user has zero append-only references (ledger/audit/seller orders)
       await adminClient
         .from("product_keys")
         .update({ sold_to: null, order_id: null })
@@ -526,6 +653,24 @@ export async function adminDeleteUserAction(
         .delete()
         .eq("user_id", parsed.data.targetUserId);
 
+      const { error: delProfileErr } = await adminClient
+        .from("profiles")
+        .delete()
+        .eq("id", parsed.data.targetUserId);
+
+      if (delProfileErr) {
+        return {
+          ok: false,
+          message: mapRpcErrorToVietnamese(delProfileErr),
+        };
+      }
+
+      try {
+        await adminClient.auth.admin.deleteUser(parsed.data.targetUserId);
+      } catch {
+        // Fallback when running without live GoTrue HTTP service (e.g., local PGlite tests)
+      }
+
       await writeAdminAuditLog(adminClient, {
         actorId: ctx.userId,
         action: "admin_delete_user",
@@ -541,24 +686,6 @@ export async function adminDeleteUserAction(
         newData: { deleted: true, mode: "hard_delete" },
         reason: effectiveDeleteReason,
       });
-
-      try {
-        await adminClient.auth.admin.deleteUser(parsed.data.targetUserId);
-      } catch {
-        // Fallback when running without live GoTrue HTTP service (e.g., local PGlite tests)
-      }
-
-      const { error: delProfileErr } = await adminClient
-        .from("profiles")
-        .delete()
-        .eq("id", parsed.data.targetUserId);
-
-      if (delProfileErr) {
-        return {
-          ok: false,
-          message: mapRpcErrorToVietnamese(delProfileErr),
-        };
-      }
     } else {
       // User has append-only wallet_transactions history:
       // Zero balance atomically via admin_adjust_balance (preserves wallet_integrity = 0)

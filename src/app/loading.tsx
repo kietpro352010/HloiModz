@@ -6,7 +6,7 @@ export default function Loading() {
       <div
         role="status"
         aria-live="polite"
-        className="flex flex-col items-center gap-3 rounded-2xl border border-slate-200 bg-[var(--bg-secondary)] px-8 py-6"
+        className="ket-pop-in flex flex-col items-center gap-3 rounded-2xl border border-slate-200 bg-[var(--bg-secondary)] px-8 py-6 shadow-lg shadow-slate-900/10"
       >
         <Loader2
           className="h-7 w-7 animate-spin text-[var(--accent-primary)]"

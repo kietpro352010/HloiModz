@@ -249,7 +249,11 @@ async function SellerProductsContent({
       catalogSummary={catalogSummary}
       filterSellerId={isOwnerAdmin && validSellerId ? validSellerId : ""}
       basePath="/seller/products"
-      couponsHref="/seller/coupons"
+      couponsHref={
+        isOwnerAdmin && validSellerId
+          ? `/seller/coupons?sellerId=${encodeURIComponent(validSellerId)}`
+          : "/seller/coupons"
+      }
       permissions={{
         canProducts: true,
         canKeys: true,

@@ -372,6 +372,7 @@ const FIELD_LABELS: Record<string, string> = {
   cost_price: "Giá vốn (COGS)",
   flash_sale_price: "Giá Flash Sale",
   flash_sale_ends_at: "Kết thúc Flash Sale",
+  face_value: "Mệnh giá thẻ cào",
   amount: "Số tiền",
   credited_amount: "Số tiền đã cộng",
   total_amount: "Tổng tiền",
@@ -447,6 +448,7 @@ const VND_MONEY_KEYS = new Set([
   "original_price",
   "cost_price",
   "flash_sale_price",
+  "face_value",
   "amount",
   "credited_amount",
   "total_amount",
@@ -635,6 +637,68 @@ function flattenAuditObject(
 export function getAuditActionMeta(action: string): AuditActionMeta {
   const known = ACTION_META_MAP[action];
   if (known) return known;
+
+  if (action.startsWith("admin_patch_site_settings:")) {
+    const section = action.slice("admin_patch_site_settings:".length).trim();
+    const sectionLabels: Record<string, { title: string; category: AuditCategory; categoryLabel: string; tone: AuditTone }> = {
+      appearance: {
+        title: "Cập nhật giao diện & nội dung cửa hàng",
+        category: "appearance",
+        categoryLabel: "Giao diện",
+        tone: "violet",
+      },
+      theme: {
+        title: "Cập nhật màu sắc & chủ đề cửa hàng",
+        category: "appearance",
+        categoryLabel: "Giao diện",
+        tone: "violet",
+      },
+      hero: {
+        title: "Cập nhật banner Hero trang chủ",
+        category: "appearance",
+        categoryLabel: "Giao diện",
+        tone: "violet",
+      },
+      announcement: {
+        title: "Cập nhật thanh thông báo đầu trang",
+        category: "appearance",
+        categoryLabel: "Giao diện",
+        tone: "cyan",
+      },
+      global_announcement: {
+        title: "Cập nhật thông báo nổi bật trên shop",
+        category: "appearance",
+        categoryLabel: "Giao diện",
+        tone: "cyan",
+      },
+      support: {
+        title: "Cập nhật thông tin hỗ trợ & nút cộng đồng",
+        category: "appearance",
+        categoryLabel: "Giao diện",
+        tone: "cyan",
+      },
+      bank_info: {
+        title: "Cập nhật tài khoản ngân hàng VietQR",
+        category: "system",
+        categoryLabel: "Hệ thống",
+        tone: "amber",
+      },
+      general: {
+        title: "Cập nhật cài đặt chung hệ thống",
+        category: "system",
+        categoryLabel: "Hệ thống",
+        tone: "amber",
+      },
+    };
+    return (
+      sectionLabels[section] ?? {
+        title: `Cập nhật cấu hình hệ thống (${section || "chung"})`,
+        category: "system",
+        categoryLabel: "Hệ thống",
+        tone: "amber",
+      }
+    );
+  }
 
   const normalized = action
     .replace(/^(admin|seller|member)_/, "")

@@ -84,6 +84,9 @@ async function UsersAdminContent({
     }
     if (roleFilter) {
       query = query.eq("role", roleFilter);
+      if (rawRole === "seller") {
+        query = query.contains("staff_permissions", { is_seller: true });
+      }
     }
     if (bannedFilter === "true") {
       query = query.eq("is_banned", true);

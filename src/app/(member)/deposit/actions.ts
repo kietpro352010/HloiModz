@@ -6,6 +6,7 @@ import { AuthorizationError, requireUser } from "@/lib/auth/guards";
 import { verifyRecoveryPinConstantTime } from "@/lib/auth/recovery-pin";
 import { dispatchAdminAlert } from "@/lib/notifications/admin-alerts";
 import { isBankWebhookConfigured } from "@/lib/payments/bank-webhook";
+import { resolveEffectiveBankAccount } from "@/lib/payments/vietqr";
 import { getSiteSettings } from "@/lib/settings/site-settings";
 import { tryCreateAdminClient } from "@/lib/supabase/admin";
 import { tryCreateClient } from "@/lib/supabase/server";
@@ -153,7 +154,7 @@ export async function createManualDepositAction(
     const settings = await getSiteSettings();
     const bankReady =
       settings.bank_info.enabled &&
-      (settings.bank_info.account_number.trim() !== "" ||
+      (resolveEffectiveBankAccount(settings.bank_info) !== "" ||
         (settings.bank_info.qr_image_url ?? "").trim() !== "");
     if (!bankReady) {
       return {

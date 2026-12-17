@@ -16,6 +16,7 @@ function isSafeLinkOrEmpty(value: string): boolean {
   }
   try {
     const parsed = new URL(value);
+    if (parsed.username || parsed.password) return false;
     return parsed.protocol === "https:" || parsed.protocol === "http:";
   } catch {
     return false;
@@ -459,6 +460,29 @@ export const FaqItemSchema = z.object({
     .max(1500, "Câu trả lời FAQ tối đa 1500 ký tự."),
 });
 
+export const FloatingDockButtonIconSchema = z.enum([
+  "telegram",
+  "zalo",
+  "tiktok",
+  "discord",
+  "facebook",
+  "youtube",
+  "community",
+]);
+
+export const FloatingDockButtonSchema = z.object({
+  id: z.string().trim().min(1).max(40),
+  enabled: z.boolean().default(true),
+  icon: FloatingDockButtonIconSchema.default("community"),
+  label: z.string().trim().max(60, "Tên nút tối đa 60 ký tự.").default(""),
+  description: z
+    .string()
+    .trim()
+    .max(120, "Nội dung mô tả nút tối đa 120 ký tự.")
+    .default(""),
+  url: SafeHrefSchema.default(""),
+});
+
 export const SupportSettingsSchema = z.object({
   discord_url: SafeHrefSchema,
   telegram_url: SafeHrefSchema,
@@ -466,6 +490,11 @@ export const SupportSettingsSchema = z.object({
   youtube_url: SafeHrefSchema.default(""),
   zalo_url: SafeHrefSchema.default(""),
   tiktok_url: SafeHrefSchema.default(""),
+  floating_dock_buttons: z
+    .array(FloatingDockButtonSchema)
+    .max(8, "Tối đa 8 nút cộng đồng trong popup hỗ trợ.")
+    .optional()
+    .default([]),
   email: z.string().trim().email("Email hỗ trợ không hợp lệ.").or(z.literal("")),
   content_md: z.string().max(15000),
   working_hours_start: z
@@ -588,6 +617,8 @@ export type HowItWorksStep = z.infer<typeof HowItWorksStepSchema>;
 export type StorefrontContent = z.infer<typeof StorefrontContentSchema>;
 export type FooterSettings = z.infer<typeof FooterSettingsSchema>;
 export type TopupBonusTier = z.infer<typeof TopupBonusTierSchema>;
+export type FloatingDockButtonIcon = z.infer<typeof FloatingDockButtonIconSchema>;
+export type FloatingDockButton = z.infer<typeof FloatingDockButtonSchema>;
 
 export const DEFAULT_TERMS_MD = `## 1. Phạm vi áp dụng & Phân loại sản phẩm
 Trang web **KetStore** cung cấp nền tảng phân phối sản phẩm kỹ thuật số, tài khoản, công cụ tối ưu máy tính và các gói xử lý theo yêu cầu. Khi đăng ký tài khoản hoặc tạo đơn hàng, khách hàng xác nhận đã đọc, hiểu và đồng ý tuân thủ toàn bộ điều khoản dưới đây.
@@ -769,6 +800,7 @@ export const DEFAULT_SITE_SETTINGS: SiteSettings = {
     youtube_url: "",
     zalo_url: "",
     tiktok_url: "",
+    floating_dock_buttons: [],
     email: "",
     content_md:
       "## Hỗ trợ khách hàng KetStore\n\nNếu gặp sự cố khi nạp ví hoặc sử dụng sản phẩm đã mua, vui lòng cung cấp mã đơn hàng qua kênh hỗ trợ.",

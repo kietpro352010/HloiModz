@@ -3,22 +3,23 @@
 @custom-variant dark (&:where(.dark, .dark *, [data-theme="dark"], [data-theme="dark"] *));
 
 :root {
-  --bg-primary: #EAEFF5;
+  --bg-primary: #EEF3FA;
   --bg-secondary: #FFFFFF;
   --surface-elevated: #FFFFFF;
-  --surface-inset: #F4F7FA;
-  --border-subtle: rgba(15, 23, 42, 0.28);
+  --surface-inset: #F5F8FC;
+  --border-subtle: rgba(15, 23, 42, 0.24);
   --border-strong: rgba(15, 23, 42, 0.78);
   --border-specular: #1447E6;
   --accent-primary: #1447E6;
   --accent-solid: #1447E6;
   --accent-text: #1447E6;
   --accent-secondary: #0284C7;
-  --text-primary: #09090B;
+  --text-primary: #0F172A;
   --text-muted: #52525B;
-  --grid-line: rgba(100, 116, 139, 0.22);
+  --grid-line: rgba(20, 71, 230, 0.052);
   --scrollbar-thumb: rgba(20, 71, 230, 0.34);
   --scrollbar-track: transparent;
+  --ease-spring: cubic-bezier(0.22, 1, 0.36, 1);
   color-scheme: light dark;
   accent-color: var(--accent-primary);
 
@@ -35,19 +36,19 @@ html.dark,
 html[data-theme="dark"] {
   --bg-primary: #0B111E;
   --bg-secondary: #161B26;
-  --surface-elevated: #1C2333;
-  --surface-inset: #0F1523;
-  --border-subtle: #272D3D;
-  --border-strong: #323B4F;
+  --surface-elevated: #1C2538;
+  --surface-inset: #0E1525;
+  --border-subtle: #243047;
+  --border-strong: #2F3E5B;
   --border-specular: #3B82F6;
   --accent-primary: #3B82F6;
   --accent-solid: #2563EB;
   --accent-text: #60A5FA;
   --accent-secondary: #38BDF8;
-  --text-primary: #FAFAFA;
-  --text-muted: #9F9FA9;
-  --grid-line: rgba(255, 255, 255, 0.045);
-  --scrollbar-thumb: rgba(96, 165, 250, 0.38);
+  --text-primary: #F8FAFC;
+  --text-muted: #94A3B8;
+  --grid-line: rgba(96, 165, 250, 0.055);
+  --scrollbar-thumb: rgba(96, 165, 250, 0.4);
   color-scheme: dark;
 }
 
@@ -55,16 +56,16 @@ html[data-theme="dark"] {
   html {
     --accent-solid: color-mix(in oklch, var(--accent-primary) 92%, black);
     --surface-elevated: color-mix(in oklch, var(--bg-secondary) 96%, white);
-    --surface-inset: color-mix(in oklch, var(--bg-primary) 55%, white);
-    --border-specular: color-mix(in oklch, var(--accent-primary) 68%, rgba(15, 23, 42, 0.45));
+    --surface-inset: color-mix(in oklch, var(--bg-primary) 52%, white);
+    --border-specular: color-mix(in oklch, var(--accent-primary) 72%, rgba(15, 23, 42, 0.4));
   }
 
   html.dark,
   html[data-theme="dark"] {
     --accent-solid: #2563EB;
     --surface-elevated: color-mix(in oklch, var(--bg-secondary) 94%, white);
-    --surface-inset: #0F1523;
-    --border-specular: color-mix(in oklch, var(--accent-primary) 72%, rgba(255, 255, 255, 0.16));
+    --surface-inset: #0C1324;
+    --border-specular: color-mix(in oklch, var(--accent-primary) 76%, rgba(255, 255, 255, 0.16));
   }
 }
 
@@ -93,11 +94,32 @@ body {
   scrollbar-color: var(--scrollbar-thumb) var(--scrollbar-track);
 }
 
+h1,
+h2 {
+  text-wrap: balance;
+}
+
 body {
   background-image:
+    radial-gradient(ellipse 88% 42% at 50% -4%, rgba(20, 71, 230, 0.10), transparent 64%),
+    radial-gradient(ellipse 52% 36% at 94% 10%, rgba(2, 132, 199, 0.085), transparent 60%),
+    radial-gradient(ellipse 46% 36% at 6% 80%, rgba(14, 165, 233, 0.065), transparent 64%),
     linear-gradient(to right, var(--grid-line) 1px, transparent 1px),
     linear-gradient(to bottom, var(--grid-line) 1px, transparent 1px);
-  background-size: 72px 72px;
+  background-size: 100% 100%, 100% 100%, 100% 100%, 56px 56px, 56px 56px;
+  background-repeat: no-repeat, no-repeat, no-repeat, repeat, repeat;
+}
+
+html.dark body,
+html[data-theme="dark"] body {
+  background-image:
+    radial-gradient(ellipse 90% 46% at 50% -6%, rgba(37, 99, 235, 0.24), transparent 64%),
+    radial-gradient(ellipse 54% 38% at 92% 14%, rgba(56, 189, 248, 0.12), transparent 60%),
+    radial-gradient(ellipse 56% 40% at 8% 82%, rgba(29, 78, 216, 0.14), transparent 64%),
+    linear-gradient(to right, var(--grid-line) 1px, transparent 1px),
+    linear-gradient(to bottom, var(--grid-line) 1px, transparent 1px);
+  background-size: 100% 100%, 100% 100%, 100% 100%, 56px 56px, 56px 56px;
+  background-repeat: no-repeat, no-repeat, no-repeat, repeat, repeat;
 }
 
 @supports not (scrollbar-color: auto) {
@@ -218,18 +240,18 @@ html.dark .commercial-grid-bg::before {
 html.dark .vault-card,
 html.dark .commercial-card-glow {
   border-width: 1px;
-  border-color: #272D3D;
+  border-color: #243047;
   box-shadow:
-    0 1px 2px 0 rgba(0, 0, 0, 0.32),
-    0 8px 22px -10px rgba(0, 0, 0, 0.55);
+    0 1px 2px 0 rgba(0, 0, 0, 0.36),
+    0 10px 24px -10px rgba(0, 0, 0, 0.62);
 }
 
 html.dark .vault-card:hover,
 html.dark .commercial-card-glow:hover {
-  border-color: rgba(59, 130, 246, 0.65);
+  border-color: rgba(59, 130, 246, 0.7);
   box-shadow:
-    0 2px 6px 0 rgba(0, 0, 0, 0.4),
-    0 12px 28px -8px rgba(59, 130, 246, 0.22);
+    0 2px 8px 0 rgba(0, 0, 0, 0.44),
+    0 14px 30px -8px rgba(59, 130, 246, 0.26);
 }
 
 details.vault-card[open] {
@@ -237,32 +259,51 @@ details.vault-card[open] {
 }
 
 .vault-surface {
-  box-shadow: inset 0 1px 0 0 rgba(255, 255, 255, 0.65);
+  box-shadow: inset 0 1px 0 0 rgba(255, 255, 255, 0.72);
 }
 
 html.dark .vault-surface {
-  box-shadow: inset 0 1px 0 0 rgba(255, 255, 255, 0.04);
+  box-shadow: inset 0 1px 0 0 rgba(255, 255, 255, 0.05);
 }
 
 @media (hover: hover) and (pointer: fine) {
   [data-spotlight="true"]:hover {
     background-image: radial-gradient(
-      380px circle at var(--spot-x, 50%) var(--spot-y, 0%),
-      color-mix(in srgb, var(--accent-primary) 5%, transparent),
-      transparent 70%
+      420px circle at var(--spot-x, 50%) var(--spot-y, 0%),
+      color-mix(in srgb, var(--accent-primary) 7.5%, transparent),
+      transparent 72%
+    );
+  }
+
+  html.dark [data-spotlight="true"]:hover {
+    background-image: radial-gradient(
+      420px circle at var(--spot-x, 50%) var(--spot-y, 0%),
+      rgba(59, 130, 246, 0.13),
+      transparent 72%
     );
   }
 }
 
-/* === Light Mode Crisp Bold Dark Border Sharpening === */
-html:not(.dark) .border-slate-200,
-html:not(.dark) .border-slate-200\/90,
-html:not(.dark) .border-slate-200\/80 {
+/* === Light Mode Crisp Bold Dark Border Sharpening (preserves :focus / :hover accents) === */
+html:not(.dark) .border-slate-200:not(:focus):not(:focus-visible),
+html:not(.dark) .border-slate-200\/90:not(:focus):not(:focus-visible),
+html:not(.dark) .border-slate-200\/80:not(:focus):not(:focus-visible) {
   border-color: rgba(15, 23, 42, 0.28);
 }
 
-html:not(.dark) .border-slate-100 {
+html:not(.dark) .border-slate-100:not(:focus):not(:focus-visible) {
   border-color: rgba(15, 23, 42, 0.16);
+}
+
+html:not(.dark) input.border-slate-200:focus,
+html:not(.dark) textarea.border-slate-200:focus,
+html:not(.dark) select.border-slate-200:focus {
+  border-color: #1447E6;
+}
+
+html:not(.dark) .hover\:border-\[\#1447E6\]:hover,
+html:not(.dark) .hover\:border-\[var\(--accent-primary\)\]:hover {
+  border-color: #1447E6;
 }
 
 html:not(.dark) .divide-slate-200 > :not([hidden]) ~ :not([hidden]) {
@@ -282,28 +323,39 @@ html:not(.dark) .vault-card:hover {
   background-color: #ffffff;
 }
 
-/* === Global Dark Mode Surface & Contrast Bridge (DonAI Navy #0B111E / #161B26 / #272D3D / #3B82F6) === */
-html.dark .bg-white,
-html.dark .bg-white\/95,
-html.dark .bg-white\/90 {
+/* === Global Dark Mode Surface & Contrast Bridge (DonAI Deep Cobalt Navy #0B111E / #161B26 / #243047 / #3B82F6) === */
+html.dark .bg-white {
   background-color: #161B26;
 }
 
-html.dark .hover\:bg-white:hover {
-  background-color: #1E2636;
+html.dark .bg-white\/95 {
+  background-color: rgba(22, 27, 38, 0.94);
+}
+
+html.dark .bg-white\/90 {
+  background-color: rgba(22, 27, 38, 0.88);
+}
+
+html.dark .bg-white\/80 {
+  background-color: rgba(22, 27, 38, 0.82);
+}
+
+html.dark .hover\:bg-white:hover,
+html.dark .focus\:bg-white:focus {
+  background-color: #1A253D;
 }
 
 html.dark .bg-white\/60 {
-  background-color: rgba(17, 22, 34, 0.55);
+  background-color: rgba(14, 21, 36, 0.62);
 }
 
 html.dark header.bg-white\/95,
 html.dark header.bg-white {
-  background-color: rgba(17, 22, 34, 0.95);
+  background-color: rgba(11, 17, 31, 0.92);
 }
 
 html.dark footer.bg-white {
-  background-color: #111622;
+  background-color: #0D1424;
 }
 
 html.dark .bg-slate-50,
@@ -312,11 +364,12 @@ html.dark .bg-slate-50\/75,
 html.dark .bg-slate-50\/70,
 html.dark .bg-slate-50\/60,
 html.dark .bg-slate-50\/50 {
-  background-color: #0F1523;
+  background-color: #0C1324;
 }
 
 html.dark .bg-slate-100,
-html.dark .bg-slate-100\/80 {
+html.dark .bg-slate-100\/80,
+html.dark .bg-slate-100\/70 {
   background-color: rgba(255, 255, 255, 0.06);
 }
 
@@ -326,32 +379,61 @@ html.dark .bg-slate-200 {
 
 html.dark .hover\:bg-slate-100:hover,
 html.dark .hover\:bg-slate-100\/80:hover,
+html.dark .hover\:bg-slate-200\/70:hover,
 html.dark .hover\:bg-slate-50:hover,
 html.dark .hover\:bg-slate-50\/60:hover {
   background-color: rgba(255, 255, 255, 0.09);
 }
 
 html.dark .hover\:bg-blue-50:hover,
-html.dark .hover\:bg-blue-50\/50:hover {
+html.dark .hover\:bg-blue-50\/70:hover,
+html.dark .hover\:bg-blue-50\/50:hover,
+html.dark .hover\:bg-blue-100:hover,
+html.dark .hover\:bg-blue-100\/70:hover {
   background-color: rgba(59, 130, 246, 0.18);
 }
 
-html.dark .hover\:bg-rose-50:hover {
+html.dark .hover\:bg-rose-50:hover,
+html.dark .hover\:bg-rose-50\/70:hover,
+html.dark .hover\:bg-rose-100:hover,
+html.dark .hover\:bg-red-50\/70:hover {
   background-color: rgba(244, 63, 94, 0.16);
 }
 
+html.dark .hover\:bg-sky-50\/70:hover,
 html.dark .hover\:bg-sky-100:hover {
   background-color: rgba(56, 189, 248, 0.2);
 }
 
-html.dark .border-slate-200,
-html.dark .border-slate-200\/90,
-html.dark .border-slate-200\/80,
-html.dark .border-slate-100,
-html.dark .border-slate-300,
-html.dark .border-slate-900\/25,
-html.dark .border-slate-900\/80 {
-  border-color: #272D3D;
+html.dark .hover\:bg-emerald-50\/70:hover,
+html.dark .hover\:bg-emerald-100\/70:hover {
+  background-color: rgba(16, 185, 129, 0.18);
+}
+
+html.dark .hover\:bg-amber-100\/70:hover {
+  background-color: rgba(245, 158, 11, 0.18);
+}
+
+html.dark .border-slate-200:not(:focus):not(:focus-visible),
+html.dark .border-slate-200\/90:not(:focus):not(:focus-visible),
+html.dark .border-slate-200\/80:not(:focus):not(:focus-visible),
+html.dark .border-slate-100:not(:focus):not(:focus-visible),
+html.dark .border-slate-300:not(:focus):not(:focus-visible),
+html.dark .border-slate-900\/25:not(:focus):not(:focus-visible),
+html.dark .border-slate-900\/80:not(:focus):not(:focus-visible) {
+  border-color: #243047;
+}
+
+html.dark input.border-slate-200:focus,
+html.dark textarea.border-slate-200:focus,
+html.dark select.border-slate-200:focus {
+  border-color: #3B82F6;
+}
+
+html.dark .hover\:border-\[\#1447E6\]:hover,
+html.dark .hover\:border-\[var\(--accent-primary\)\]:hover,
+html.dark .dark\:hover\:border-\[\#3B82F6\]:hover {
+  border-color: #3B82F6;
 }
 
 html.dark .divide-slate-200 > :not([hidden]) ~ :not([hidden]) {
@@ -397,11 +479,14 @@ html.dark .hover\:text-\[\#1447E6\]:hover {
 html.dark .bg-blue-50,
 html.dark .bg-blue-50\/70,
 html.dark .bg-blue-50\/60,
-html.dark .bg-blue-50\/50 {
+html.dark .bg-blue-50\/50,
+html.dark .bg-blue-50\/40,
+html.dark .bg-blue-100 {
   background-color: rgba(59, 130, 246, 0.14);
 }
 
 html.dark .border-blue-200,
+html.dark .border-blue-200\/80,
 html.dark .border-blue-200\/70,
 html.dark .border-blue-300 {
   border-color: rgba(59, 130, 246, 0.38);
@@ -426,12 +511,15 @@ html.dark .border-emerald-200\/80 {
 }
 
 html.dark .text-emerald-700,
+html.dark .text-emerald-700\/90,
+html.dark .text-emerald-700\/80,
 html.dark .text-emerald-800,
 html.dark .text-emerald-600 {
   color: #34D399;
 }
 
 html.dark .bg-amber-50,
+html.dark .bg-amber-50\/80,
 html.dark .bg-amber-50\/70,
 html.dark .bg-amber-50\/40 {
   background-color: rgba(245, 158, 11, 0.12);
@@ -469,8 +557,11 @@ html.dark .border-rose-200 {
   border-color: rgba(244, 63, 94, 0.38);
 }
 
+html.dark .text-rose-800,
 html.dark .text-rose-700,
-html.dark .text-rose-600 {
+html.dark .text-rose-600,
+html.dark .hover\:text-rose-700:hover,
+html.dark .hover\:text-rose-900:hover {
   color: #FDA4AF;
 }
 
@@ -485,7 +576,8 @@ html.dark .border-sky-200 {
 
 html.dark .text-sky-700,
 html.dark .text-sky-800,
-html.dark .text-sky-600 {
+html.dark .text-sky-600,
+html.dark .hover\:text-sky-700:hover {
   color: #7DD3FC;
 }
 
@@ -615,8 +707,42 @@ html.dark dialog:modal[open]::backdrop {
 }
 
 @media (prefers-reduced-motion: no-preference) {
+  button:not(:disabled),
+  a[class*="rounded-"] {
+    transition:
+      scale 160ms var(--ease-spring),
+      translate 200ms var(--ease-spring),
+      background-color 180ms ease,
+      border-color 180ms ease,
+      color 160ms ease,
+      box-shadow 220ms var(--ease-spring),
+      opacity 180ms ease,
+      filter 180ms ease;
+  }
+
   button:not(:disabled):active {
-    scale: 0.98;
+    scale: 0.968;
+  }
+
+  a[class*="rounded-"]:active {
+    scale: 0.982;
+  }
+
+  @media (hover: hover) and (pointer: fine) {
+    button:not(:disabled):hover:not(:active) {
+      filter: saturate(1.04);
+    }
+
+    a[class*="bg-[var(--accent-solid)]"]:hover:not(:active),
+    button[class*="bg-[var(--accent-solid)]"]:not(:disabled):hover:not(:active) {
+      translate: 0 -1px;
+      box-shadow: 0 10px 24px -10px rgba(20, 71, 230, 0.52);
+    }
+
+    html.dark a[class*="bg-[var(--accent-solid)]"]:hover:not(:active),
+    html.dark button[class*="bg-[var(--accent-solid)]"]:not(:disabled):hover:not(:active) {
+      box-shadow: 0 10px 26px -10px rgba(59, 130, 246, 0.55);
+    }
   }
 
   dialog,
@@ -725,6 +851,127 @@ html.dark dialog:modal[open]::backdrop {
         opacity: 1;
         transform: translate3d(0, 0, 0) scale(1);
       }
+    }
+  }
+
+  /* === KetStore Ultra-Light GPU Micro-Animation System (transform + opacity only, 0 KB JS) === */
+  html {
+    scroll-behavior: smooth;
+  }
+
+  .ket-pop-in {
+    animation: ketPopIn 0.19s cubic-bezier(0.22, 1, 0.36, 1) both;
+  }
+
+  .ket-fade-up {
+    animation: ketFadeUp 0.22s cubic-bezier(0.22, 1, 0.36, 1) both;
+  }
+
+  .ket-drawer-in {
+    animation: ketDrawerIn 0.2s cubic-bezier(0.22, 1, 0.36, 1) both;
+  }
+
+  .ket-toast-in {
+    animation: ketToastIn 0.24s cubic-bezier(0.22, 1, 0.36, 1) both;
+  }
+
+  .ket-icon-pop {
+    animation: ketIconPop 0.24s cubic-bezier(0.22, 1, 0.36, 1) both;
+  }
+
+  .ket-msg-in {
+    animation: ketMsgIn 0.22s cubic-bezier(0.22, 1, 0.36, 1) both;
+  }
+
+  @keyframes ketMsgIn {
+    from {
+      opacity: 0;
+      transform: translate3d(0, 6px, 0) scale(0.985);
+    }
+    to {
+      opacity: 1;
+      transform: translate3d(0, 0, 0) scale(1);
+    }
+  }
+
+  @keyframes ketPopIn {
+    from {
+      opacity: 0;
+      transform: translate3d(0, -4px, 0) scale(0.97);
+    }
+    to {
+      opacity: 1;
+      transform: translate3d(0, 0, 0) scale(1);
+    }
+  }
+
+  @keyframes ketFadeUp {
+    from {
+      opacity: 0;
+      transform: translate3d(0, 7px, 0);
+    }
+    to {
+      opacity: 1;
+      transform: translate3d(0, 0, 0);
+    }
+  }
+
+  @keyframes ketDrawerIn {
+    from {
+      opacity: 0;
+      transform: translate3d(0, -6px, 0);
+    }
+    to {
+      opacity: 1;
+      transform: translate3d(0, 0, 0);
+    }
+  }
+
+  @keyframes ketToastIn {
+    from {
+      opacity: 0;
+      transform: translate3d(0, 14px, 0) scale(0.96);
+    }
+    to {
+      opacity: 1;
+      transform: translate3d(0, 0, 0) scale(1);
+    }
+  }
+
+  @keyframes ketIconPop {
+    from {
+      opacity: 0.3;
+      transform: scale(0.75) rotate(-18deg);
+    }
+    to {
+      opacity: 1;
+      transform: scale(1) rotate(0deg);
+    }
+  }
+
+  @media (hover: hover) and (pointer: fine) {
+    .vault-card {
+      transition:
+        transform 0.24s cubic-bezier(0.22, 1, 0.36, 1),
+        translate 0.24s cubic-bezier(0.22, 1, 0.36, 1),
+        border-color 0.18s ease,
+        box-shadow 0.24s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    [data-spotlight="true"].vault-card:hover {
+      translate: 0 -2px;
+    }
+
+    html:not(.dark) .vault-card:hover {
+      box-shadow:
+        0 2px 0 0 rgba(20, 71, 230, 0.16),
+        0 14px 30px -14px rgba(20, 71, 230, 0.26);
+    }
+
+    html.dark .vault-card:hover {
+      box-shadow:
+        0 2px 6px 0 rgba(0, 0, 0, 0.45),
+        0 16px 32px -14px rgba(59, 130, 246, 0.32);
     }
   }
 }

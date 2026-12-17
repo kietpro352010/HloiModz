@@ -23,6 +23,7 @@ import {
   Trash2,
   Zap,
 } from "lucide-react";
+import Image from "next/image";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useMemo, useState, useTransition } from "react";
@@ -61,8 +62,8 @@ import {
 } from "@/lib/utils/delivery-payload";
 import { compressImageForUpload } from "@/lib/utils/image-compression";
 import { DEFAULT_PAGE_SIZE } from "@/lib/utils/pagination";
-import { measureStructuredDeliveryBudget } from "@/lib/validation/admin";
-import { parseProductSnapshot } from "@/lib/validation/order";
+import { measureStructuredDeliveryBudget } from "@/lib/constants/admin-upload";
+import { parseProductSnapshot } from "@/lib/constants/order";
 
 export interface AdminOrderListItem extends Order {
   buyerEmail: string;
@@ -613,6 +614,7 @@ export function OrdersAdminClient({
         tab: "orders",
         q: searchQuery,
         status: statusFilter,
+        sellerId: !isSeller && filterSellerId ? filterSellerId : undefined,
       });
       if (!res.ok || !res.filename || !res.headers || !res.rows) {
         setFeedback({
@@ -736,7 +738,10 @@ export function OrdersAdminClient({
               const canStartProcessing =
                 order.fulfillment_mode === "manual" &&
                 order.status === "pending_approval";
-              const canRefund = !isSeller && order.status !== "refunded";
+              const canRefund =
+                !isSeller &&
+                order.status !== "refunded" &&
+                order.sellerSettlement?.status !== "settled";
               const sellerHandle =
                 order.sellerHandle ?? order.sellerSettlement?.seller_handle ?? null;
               const hasSellerOwner = Boolean(order.sellerId || order.sellerSettlement);
@@ -816,7 +821,7 @@ export function OrdersAdminClient({
                     </div>
                     <div className="shrink-0 text-right font-mono font-semibold text-[#1447E6] tabular-nums">
                       <div>{order.total_amount.toLocaleString("vi-VN")} ₫</div>
-                      {(order.bonus_paid ?? 0) > 0 && (
+                      {!isSeller && (order.bonus_paid ?? 0) > 0 && (
                         <div className="text-[10px] font-normal text-amber-800">
                           Thưởng:{" "}
                           {(order.bonus_paid ?? 0).toLocaleString("vi-VN")} ₫
@@ -1008,7 +1013,10 @@ export function OrdersAdminClient({
                   const canStartProcessing =
                     order.fulfillment_mode === "manual" &&
                     order.status === "pending_approval";
-                  const canRefund = !isSeller && order.status !== "refunded";
+                  const canRefund =
+                !isSeller &&
+                order.status !== "refunded" &&
+                order.sellerSettlement?.status !== "settled";
                   const sellerHandle =
                     order.sellerHandle ?? order.sellerSettlement?.seller_handle ?? null;
                   const hasSellerOwner = Boolean(order.sellerId || order.sellerSettlement);
@@ -1154,7 +1162,7 @@ export function OrdersAdminClient({
 
                       <td className="py-3 pr-4 align-top font-mono font-semibold text-[#1447E6] tabular-nums">
                         <div>{order.total_amount.toLocaleString("vi-VN")} ₫</div>
-                        {(order.bonus_paid ?? 0) > 0 && (
+                        {!isSeller && (order.bonus_paid ?? 0) > 0 && (
                           <div className="mt-0.5 text-[10px] font-normal text-amber-800">
                             Thưởng: {(order.bonus_paid ?? 0).toLocaleString("vi-VN")} ₫
                           </div>
@@ -1305,10 +1313,12 @@ export function OrdersAdminClient({
                 <p className="font-mono text-sm font-bold text-[#1447E6] tabular-nums">
                   {inspectOrder.total_amount.toLocaleString("vi-VN")} ₫
                 </p>
-                <p className="font-mono text-[11px] text-slate-500 tabular-nums">
-                  Tiền nạp: {(orderDetail?.order.cash_paid ?? inspectOrder.total_amount).toLocaleString("vi-VN")} ₫ · Thưởng:{" "}
-                  {(orderDetail?.order.bonus_paid ?? 0).toLocaleString("vi-VN")} ₫
-                </p>
+                {!isSeller && (
+                  <p className="font-mono text-[11px] text-slate-500 tabular-nums">
+                    Tiền nạp: {(orderDetail?.order.cash_paid ?? inspectOrder.total_amount).toLocaleString("vi-VN")} ₫ · Thưởng:{" "}
+                    {(orderDetail?.order.bonus_paid ?? 0).toLocaleString("vi-VN")} ₫
+                  </p>
+                )}
                 {inspectOrder.coupon_code && (
                   <p className="font-mono text-[11px] text-emerald-700">
                     Mã giảm giá: {inspectOrder.coupon_code} (-{inspectOrder.discount_amount.toLocaleString("vi-VN")} ₫)
@@ -1368,11 +1378,13 @@ export function OrdersAdminClient({
                             rel="noopener noreferrer"
                             className="group relative aspect-video overflow-hidden rounded-lg border border-slate-200 bg-slate-900/45"
                           >
-                            {/* eslint-disable-next-line @next/next/no-img-element */}
-                            <img
+                            <Image
                               src={imgUrl}
                               alt={`Ảnh bàn giao ${idx + 1}`}
-                              className="h-full w-full object-cover transition group-hover:scale-105"
+                              fill
+                              unoptimized
+                              sizes="160px"
+                              className="object-cover transition group-hover:scale-105"
                             />
                           </a>
                         ))}
@@ -1846,11 +1858,13 @@ export function OrdersAdminClient({
                       key={`${imgUrl}-${idx}`}
                       className="group relative aspect-video overflow-hidden rounded-lg border border-slate-200 bg-slate-900/45"
                     >
-                      {/* eslint-disable-next-line @next/next/no-img-element */}
-                      <img
+                      <Image
                         src={previewUrls[imgUrl] ?? imgUrl}
                         alt={`Ảnh bàn giao ${idx + 1}`}
-                        className="h-full w-full object-cover"
+                        fill
+                        unoptimized
+                        sizes="160px"
+                        className="object-cover"
                       />
                       <button
                         type="button"

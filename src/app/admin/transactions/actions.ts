@@ -471,6 +471,7 @@ export async function exportAdminRecordsCsvAction(input: {
   q?: string;
   status?: string;
   type?: string;
+  sellerId?: string;
 }): Promise<ExportAdminCsvResult> {
   try {
     const ctx = await requireStaff();
@@ -580,32 +581,55 @@ export async function exportAdminRecordsCsvAction(input: {
     const dateTag = new Date().toISOString().slice(0, 10);
 
     if (input.tab === "orders") {
+      const targetSellerScopeId = isSeller
+        ? ctx.userId
+        : input.sellerId &&
+            /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(
+              input.sellerId.trim()
+            )
+          ? input.sellerId.trim()
+          : null;
+
+      const orderCsvHeaders = isSeller
+        ? [
+            "Mã đơn",
+            "Mã lô giỏ hàng",
+            "Khách hàng",
+            "Sản phẩm",
+            "Chế độ",
+            "SL",
+            "Tổng tiền (VND)",
+            "Trạng thái",
+            "Thời gian tạo",
+          ]
+        : [
+            "Mã đơn",
+            "Mã lô giỏ hàng",
+            "Khách hàng",
+            "Sản phẩm",
+            "Chế độ",
+            "SL",
+            "Tổng tiền (VND)",
+            "Tiền mặt (VND)",
+            "Tiền thưởng (VND)",
+            "Trạng thái",
+            "Thời gian tạo",
+          ];
+
       let sellerProductIds: string[] | null = null;
-      if (isSeller) {
+      if (targetSellerScopeId) {
         const { data: sellerProductsRaw } = await db
           .from("products")
           .select("id, product_specs")
-          .contains("product_specs", { seller_id: ctx.userId });
+          .contains("product_specs", { seller_id: targetSellerScopeId });
         sellerProductIds = (sellerProductsRaw ?? [])
-          .filter((p) => isProductOwnedBySeller(p, ctx.userId))
+          .filter((p) => isProductOwnedBySeller(p, targetSellerScopeId))
           .map((p) => p.id);
         if (sellerProductIds.length === 0) {
           return {
             ok: true,
             filename: `ketstore-orders-${dateTag}.csv`,
-            headers: [
-              "Mã đơn",
-              "Mã lô giỏ hàng",
-              "Khách hàng",
-              "Sản phẩm",
-              "Chế độ",
-              "SL",
-              "Tổng tiền (VND)",
-              "Tiền mặt (VND)",
-              "Tiền thưởng (VND)",
-              "Trạng thái",
-              "Thời gian tạo",
-            ],
+            headers: orderCsvHeaders,
             rows: [],
           };
         }
@@ -656,32 +680,34 @@ export async function exportAdminRecordsCsvAction(input: {
       return {
         ok: true,
         filename: `ketstore-orders-${dateTag}.csv`,
-        headers: [
-          "Mã đơn",
-          "Mã lô giỏ hàng",
-          "Khách hàng",
-          "Sản phẩm",
-          "Chế độ",
-          "SL",
-          "Tổng tiền (VND)",
-          "Tiền mặt (VND)",
-          "Tiền thưởng (VND)",
-          "Trạng thái",
-          "Thời gian tạo",
-        ],
-        rows: list.map((o) => [
-          o.order_code,
-          o.batch_code ?? "",
-          uMap.get(o.user_id) ?? o.user_id,
-          pMap.get(o.product_id) ?? o.product_id,
-          o.fulfillment_mode === "auto" ? "Tự động" : "Thủ công",
-          o.quantity,
-          o.total_amount,
-          o.cash_paid ?? o.total_amount,
-          o.bonus_paid ?? 0,
-          o.status,
-          o.created_at,
-        ]),
+        headers: orderCsvHeaders,
+        rows: list.map((o) =>
+          isSeller
+            ? [
+                o.order_code,
+                o.batch_code ?? "",
+                uMap.get(o.user_id) ?? o.user_id,
+                pMap.get(o.product_id) ?? o.product_id,
+                o.fulfillment_mode === "auto" ? "Tự động" : "Thủ công",
+                o.quantity,
+                o.total_amount,
+                o.status,
+                o.created_at,
+              ]
+            : [
+                o.order_code,
+                o.batch_code ?? "",
+                uMap.get(o.user_id) ?? o.user_id,
+                pMap.get(o.product_id) ?? o.product_id,
+                o.fulfillment_mode === "auto" ? "Tự động" : "Thủ công",
+                o.quantity,
+                o.total_amount,
+                o.cash_paid ?? o.total_amount,
+                o.bonus_paid ?? 0,
+                o.status,
+                o.created_at,
+              ]
+        ),
       };
     }
 

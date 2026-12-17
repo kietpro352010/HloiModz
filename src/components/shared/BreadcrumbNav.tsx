@@ -66,7 +66,7 @@ export function BreadcrumbNav({
             return (
               <Fragment key={`${item.label}-${index}`}>
                 {index > 0 && (
-                  <li aria-hidden="true" className="text-zinc-600 select-none">
+                  <li aria-hidden="true" className="text-slate-400 dark:text-slate-500 select-none">
                     <ChevronRight className="h-3.5 w-3.5" />
                   </li>
                 )}

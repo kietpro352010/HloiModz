@@ -98,6 +98,10 @@ const RPC_ERROR_MESSAGES: Record<string, string> = {
   APPEND_ONLY_TABLE: "Sổ cái đối soát là bất biến, không cho phép chỉnh sửa hoặc xóa lịch sử.",
   INVALID_RATE_LIMIT_KEY: "Khóa kiểm soát tần suất không hợp lệ.",
   SELLER_ORDER_ALREADY_SETTLED: "Đơn hàng này đã được Admin xác nhận quyết toán trước đó.",
+  ORDER_ALREADY_SETTLED_TO_SELLER:
+    "Đơn hàng đã được quyết toán cộng tiền cho đối tác Seller nên không thể hoàn tiền trực tiếp.",
+  DELETED_USER_IMMUTABLE:
+    "Tài khoản này đã bị xóa vĩnh viễn nên không thể khóa hoặc mở khóa lại.",
   ORDER_NOT_SELLER_PRODUCT: "Đơn hàng này không thuộc sản phẩm của đối tác Seller.",
   PAYOUT_EXCEEDS_ORDER_TOTAL: "Số tiền quyết toán không được vượt quá tổng giá trị đơn hàng.",
   CANNOT_BUY_OWN_PRODUCT: "Đối tác bán hàng không thể tự mua sản phẩm của chính mình.",

@@ -37,11 +37,10 @@ async function SellerLayoutShell({ children }: { children: React.ReactNode }) {
   );
 
   const handle = formatAccountHandle(profile);
-  const walletBalance =
-    Number(profile.balance ?? 0) + Number(profile.bonus_balance ?? 0);
+  const walletBalance = Number(profile.balance ?? 0);
 
   return (
-    <div className="min-h-dvh bg-[var(--bg-primary)] text-[var(--text-primary)]">
+    <div className="min-h-dvh bg-transparent text-[var(--text-primary)]">
       <a
         href="#main-content"
         className="visually-hidden fixed top-3 left-3 z-50 rounded-xl bg-[var(--accent-solid)] px-4 py-2 text-xs font-semibold text-white shadow-lg"
@@ -57,7 +56,7 @@ async function SellerLayoutShell({ children }: { children: React.ReactNode }) {
       />
 
       <div className="min-w-0 lg:pl-64">
-        <div className="sticky top-0 z-20 hidden h-14 items-center justify-between border-b border-slate-200 bg-[var(--bg-primary)]/95 px-8 backdrop-blur-md lg:flex">
+        <div className="sticky top-0 z-20 hidden h-14 items-center justify-between border-b border-slate-200 bg-[var(--bg-primary)] px-8 lg:flex">
           <div className="flex items-center gap-2 text-xs text-slate-500">
             <Store className="h-4 w-4 text-[var(--accent-text)]" aria-hidden="true" />
             <span>
@@ -71,7 +70,7 @@ async function SellerLayoutShell({ children }: { children: React.ReactNode }) {
             <span className="font-mono text-slate-500">@{handle}</span>
             <Link
               href="/store"
-              className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-slate-200 bg-[var(--bg-secondary)] px-3 font-medium text-slate-800 transition-colors hover:border-slate-200 hover:text-slate-900"
+              className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-slate-200 bg-[var(--bg-secondary)] px-3 font-medium text-slate-800 transition-colors hover:border-[var(--accent-primary)] hover:text-slate-900"
             >
               <span>Xem cửa hàng</span>
               <ExternalLink className="h-3.5 w-3.5 text-slate-500" aria-hidden="true" />

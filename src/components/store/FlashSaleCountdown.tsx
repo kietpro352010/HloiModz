@@ -55,32 +55,56 @@ export function FlashSaleCountdown({
   }, [flashSaleEndsAt]);
 
   useEffect(() => {
+    if (endMs === null || Number.isNaN(endMs)) {
+      return;
+    }
+
+    let interval: number | null = null;
+    const stopInterval = () => {
+      if (interval !== null) {
+        window.clearInterval(interval);
+        interval = null;
+      }
+    };
+
     const tick = () => {
+      if (typeof document !== "undefined" && document.hidden) return;
       const current = Date.now();
       setNowMs(current);
-      if (
-        endMs !== null &&
-        !Number.isNaN(endMs) &&
-        endMs <= current &&
-        !expiredNotifiedRef.current
-      ) {
-        expiredNotifiedRef.current = true;
-        onExpireRef.current?.();
-        if (typeof window !== "undefined") {
-          window.dispatchEvent(
-            new CustomEvent(FLASH_SALE_EXPIRED_EVENT, {
-              detail: { productId: productId ?? null },
-            })
-          );
+      if (endMs <= current) {
+        stopInterval();
+        if (!expiredNotifiedRef.current) {
+          expiredNotifiedRef.current = true;
+          onExpireRef.current?.();
+          if (typeof window !== "undefined") {
+            window.dispatchEvent(
+              new CustomEvent(FLASH_SALE_EXPIRED_EVENT, {
+                detail: { productId: productId ?? null },
+              })
+            );
+          }
         }
       }
     };
-    const initTimer = window.setTimeout(tick, 0);
-    const interval = window.setInterval(tick, 1000);
+
+    const initTimer = window.setTimeout(() => {
+      tick();
+      if (!expiredNotifiedRef.current) {
+        interval = window.setInterval(tick, 1000);
+      }
+    }, 0);
+
+    const onVisibility = () => {
+      if (typeof document !== "undefined" && !document.hidden) {
+        tick();
+      }
+    };
+    document.addEventListener("visibilitychange", onVisibility);
 
     return () => {
       window.clearTimeout(initTimer);
-      window.clearInterval(interval);
+      stopInterval();
+      document.removeEventListener("visibilitychange", onVisibility);
     };
   }, [endMs, productId]);
 

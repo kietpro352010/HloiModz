@@ -2,17 +2,26 @@
 
 import crypto from "node:crypto";
 import { createClient as createSupabaseClient } from "@supabase/supabase-js";
+import { cookies, headers } from "next/headers";
 import { redirect } from "next/navigation";
 import {
   createRecoveryPinMetadata,
   verifyRecoveryPinConstantTime,
 } from "@/lib/auth/recovery-pin";
+import { isSellerProfile } from "@/lib/auth/roles";
 import { verifyTurnstileToken } from "@/lib/auth/turnstile";
 import {
   RESERVED_ADMIN_USERNAME,
   usernameToInternalEmail,
 } from "@/lib/auth/username";
 import { tryCreateAdminClient } from "@/lib/supabase/admin";
+import {
+  areForwardedHeadersTrusted,
+  buildSessionModeCookieOptions,
+  resolveCookieSecureFlag,
+  SESSION_MODE_COOKIE_NAME,
+  type AuthSessionMode,
+} from "@/lib/supabase/cookie-options";
 import { tryCreateClient } from "@/lib/supabase/server";
 import { getPublicSupabaseEnv } from "@/lib/supabase/url";
 import {
@@ -35,6 +44,36 @@ import {
 const PIN_RECOVERY_LIMIT = 5;
 const PIN_RECOVERY_WINDOW_SECONDS = 30 * 60;
 
+async function syncSessionModeCookie(
+  sessionMode: AuthSessionMode
+): Promise<void> {
+  try {
+    const cookieStore = await cookies();
+    let isSecureCookie = resolveCookieSecureFlag();
+    try {
+      const headerStore = await headers();
+      const trustForwarded = areForwardedHeadersTrusted();
+      isSecureCookie = resolveCookieSecureFlag({
+        forwardedProto: trustForwarded
+          ? headerStore.get("x-forwarded-proto")
+          : null,
+        host:
+          (trustForwarded ? headerStore.get("x-forwarded-host") : null) ??
+          headerStore.get("host"),
+      });
+    } catch {
+      // Fallback when headers() is unavailable
+    }
+    cookieStore.set(
+      SESSION_MODE_COOKIE_NAME,
+      sessionMode === "session" ? "session" : "",
+      buildSessionModeCookieOptions(isSecureCookie, sessionMode)
+    );
+  } catch {
+    // Non-blocking in isolated unit tests without Next.js cookie context
+  }
+}
+
 function formatRateLimitWaitSeconds(
   resetAt: Date,
   maxSeconds = 300
@@ -48,6 +87,15 @@ async function consumePinRecoveryQuota(
   acctIdentifier: string,
   adminClient: NonNullable<ReturnType<typeof tryCreateAdminClient>>
 ): Promise<{ allowed: boolean; remaining: number; resetAt: Date }> {
+  const cachedLockout = await peekRateLimit("auth", acctIdentifier);
+  if (!cachedLockout.allowed) {
+    return {
+      allowed: false,
+      remaining: 0,
+      resetAt: cachedLockout.resetAt,
+    };
+  }
+
   const nowMs = Date.now();
   const defaultLockoutResetAt = new Date(
     nowMs + PIN_RECOVERY_WINDOW_SECONDS * 1000
@@ -461,7 +509,10 @@ async function performLogin(
     };
   }
 
-  const supabase = await tryCreateClient();
+  const sessionMode: AuthSessionMode =
+    parsed.data.rememberMe === false ? "session" : "persistent";
+
+  const supabase = await tryCreateClient({ sessionMode });
   if (!supabase) {
     return {
       ok: false,
@@ -574,21 +625,29 @@ async function performLogin(
 
   const { data: profile } = await supabase
     .from("profiles")
-    .select("role, is_banned")
+    .select("role, is_banned, staff_permissions")
     .eq("id", signInResult.data.user.id)
     .maybeSingle();
 
   if (profile?.is_banned) {
     await supabase.auth.signOut();
+    await syncSessionModeCookie("persistent");
     return {
       ok: false,
       message: "Tài khoản của bạn đã bị khóa. Vui lòng liên hệ hỗ trợ.",
     };
   }
 
+  await syncSessionModeCookie(sessionMode);
+
   if (options.redirectOnSuccess) {
+    const isSeller = Boolean(profile && isSellerProfile(profile));
     const isStaffOrAdmin = profile?.role === "admin" || profile?.role === "staff";
-    const defaultTarget = isStaffOrAdmin ? "/admin" : "/account";
+    const defaultTarget = isSeller
+      ? "/seller"
+      : isStaffOrAdmin
+        ? "/admin"
+        : "/account";
     const requestedNext = parsed.data.next?.trim();
     const nextPath = requestedNext
       ? sanitizeNextPath(requestedNext, defaultTarget)
@@ -647,7 +706,7 @@ async function performRegister(
     };
   }
 
-  const supabase = await tryCreateClient();
+  const supabase = await tryCreateClient({ sessionMode: "persistent" });
   const adminClient = tryCreateAdminClient();
   if (!supabase || !adminClient) {
     return {
@@ -710,6 +769,7 @@ async function performRegister(
   });
 
   if (!signInError) {
+    await syncSessionModeCookie("persistent");
     if (options.redirectOnSuccess) {
       const requestedNext = parsed.data.next?.trim();
       const targetPath = requestedNext
@@ -905,5 +965,6 @@ export async function logoutAction(): Promise<never> {
   if (supabase) {
     await supabase.auth.signOut();
   }
+  await syncSessionModeCookie("persistent");
   redirect("/login");
 }

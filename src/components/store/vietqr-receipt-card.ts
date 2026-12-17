@@ -77,7 +77,10 @@ export function buildNapasVietQrEmvPayload(input: {
 }): string | null {
   const resolvedCode = resolveVietQrBankId(input.bankCode, input.bankName);
   const bin = resolvedCode ? NAPAS_BANK_BIN_BY_CODE[resolvedCode] : undefined;
-  const cleanAccount = input.accountNumber.replace(/[\s-]+/g, "").trim();
+  const cleanAccount = input.accountNumber
+    .replace(/[\s-]+/g, "")
+    .trim()
+    .toUpperCase();
   if (!bin || !/^[A-Za-z0-9]{4,30}$/.test(cleanAccount)) {
     return null;
   }

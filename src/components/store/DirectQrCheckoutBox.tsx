@@ -141,7 +141,7 @@ export function DirectQrCheckoutBox({
 
   const bankReady = Boolean(
     bankInfo &&
-      (bankInfo.account_number.trim() !== "" ||
+      (resolveEffectiveBankAccount(bankInfo) !== "" ||
         (bankInfo.qr_image_url ?? "").trim() !== "")
   );
   const depositShortfallStale = Boolean(

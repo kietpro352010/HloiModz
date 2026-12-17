@@ -341,7 +341,7 @@ export function NotificationBell({
           aria-modal="true"
           aria-label="Danh sách thông báo"
           tabIndex={-1}
-          className="vault-card fixed inset-x-3 top-[4.25rem] z-50 flex max-h-[calc(100dvh-5rem)] flex-col overflow-hidden rounded-2xl border border-[var(--border-specular,rgba(255,255,255,0.16))] bg-[var(--bg-secondary)] shadow-2xl shadow-slate-900/10 outline-none overscroll-contain sm:absolute sm:inset-x-auto sm:top-auto sm:right-0 sm:mt-2 sm:w-96"
+          className="ket-pop-in vault-card fixed inset-x-3 top-[4.25rem] z-50 flex max-h-[calc(100dvh-5rem)] origin-top-right flex-col overflow-hidden rounded-2xl border border-[var(--border-specular,rgba(255,255,255,0.16))] bg-[var(--bg-secondary)] shadow-2xl shadow-slate-900/10 outline-none overscroll-contain sm:absolute sm:inset-x-auto sm:top-auto sm:right-0 sm:mt-2 sm:w-96"
         >
             <div className="flex shrink-0 items-center justify-between border-b border-slate-200 px-4 py-2.5">
               <span className="inline-flex items-center gap-1.5 text-xs font-bold text-slate-900 tabular-nums">

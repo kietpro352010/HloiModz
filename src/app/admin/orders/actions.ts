@@ -8,7 +8,11 @@ import {
   signDeliveredKeyLineForView,
 } from "@/lib/admin/private-vault";
 import { AuthorizationError, requirePermission } from "@/lib/auth/guards";
-import { isProductOwnedBySeller, isSellerProfile } from "@/lib/auth/roles";
+import {
+  isProductOwnedBySeller,
+  isSellerProfile,
+  parseOrderSellerSettlement,
+} from "@/lib/auth/roles";
 import { invalidateCatalogCache } from "@/lib/catalog/store-catalog";
 import { dispatchAdminAlert } from "@/lib/notifications/admin-alerts";
 import { notifyAdminsSellerOrderCompleted } from "@/lib/orders/seller-settlement";
@@ -412,6 +416,23 @@ export async function adminRefundOrderAction(
     const supabase = await tryCreateClient();
     if (!supabase) {
       return { ok: false, message: "Chưa cấu hình kết nối Supabase." };
+    }
+
+    const { data: orderSnapshotRow } = await supabase
+      .from("orders")
+      .select("product_snapshot")
+      .eq("id", parsed.data.orderId)
+      .maybeSingle();
+    const settlement = parseOrderSellerSettlement(
+      orderSnapshotRow?.product_snapshot
+    );
+    if (settlement?.status === "settled") {
+      return {
+        ok: false,
+        message: mapRpcErrorToVietnamese({
+          message: "ORDER_ALREADY_SETTLED_TO_SELLER",
+        }),
+      };
     }
 
     const { data, error } = await supabase.rpc("admin_refund_order", {

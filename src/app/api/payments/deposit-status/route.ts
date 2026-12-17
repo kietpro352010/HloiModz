@@ -87,7 +87,7 @@ export async function GET(request: NextRequest) {
     ) {
       const { data: expiredRow } = await admin
         .from("deposits")
-        .update({ status: "expired" })
+        .update({ status: "expired", checkout_intent: null })
         .eq("id", currentDeposit.id)
         .eq("status", "pending")
         .select(DEPOSIT_STATUS_SELECT_COLUMNS)

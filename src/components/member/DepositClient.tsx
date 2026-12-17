@@ -35,6 +35,7 @@ import { dispatchToast } from "@/components/shared/ToastProvider";
 import { TransferProgressStepper } from "@/components/shared/TransferProgressStepper";
 import { downloadVietQrReceiptPng } from "@/components/store/vietqr-receipt-card";
 import {
+  buildEffectiveTransferMemo,
   buildShopQrImageUrls,
   resolveEffectiveBankAccount,
   resolveVietQrBankId,
@@ -48,9 +49,14 @@ import type {
 import { isSafePublicMediaUrl } from "@/lib/utils/public-media-url";
 import {
   DEPOSIT_STATUS_LABELS,
+  DEPOSIT_STEP_VND,
   MAX_PENDING_DEPOSITS_PER_USER,
-  createDepositAmountSchema,
-} from "@/lib/validation/payment";
+} from "@/lib/constants/payment";
+import {
+  WALLET_BALANCE_SYNC_EVENT,
+  broadcastWalletBalanceSync as emitStoreWalletSync,
+  subscribeWalletBalanceSync,
+} from "@/lib/events/store-sync";
 import type { BankInfoSettings } from "@/lib/validation/settings";
 
 export interface DepositClientProps {
@@ -103,7 +109,7 @@ const DEPOSIT_FAST_POLL_INTERVAL_MS = 3_000;
 const DEPOSIT_FAST_POLL_WINDOW_MS = 45_000;
 const DEPOSIT_AUTO_SEPAY_POLL_INTERVAL_MS = 3_500;
 const DEPOSIT_POLL_INTERVAL_MS = 15_000;
-export const WALLET_BALANCE_SYNC_EVENT = "hloi:wallet-balance-sync";
+export { WALLET_BALANCE_SYNC_EVENT };
 
 function sanitizeAmountDigits(raw: string): string {
   return raw
@@ -122,21 +128,12 @@ function broadcastWalletBalanceSync(
   nextBalance: number,
   nextBonusBalance?: number
 ): void {
-  if (typeof window === "undefined") return;
-  try {
-    window.dispatchEvent(
-      new CustomEvent(WALLET_BALANCE_SYNC_EVENT, {
-        detail: {
-          balance: nextBalance,
-          ...(typeof nextBonusBalance === "number"
-            ? { bonusBalance: nextBonusBalance }
-            : {}),
-        },
-      })
-    );
-  } catch {
-    // Ignore outside browser environments
-  }
+  emitStoreWalletSync({
+    balance: nextBalance,
+    ...(typeof nextBonusBalance === "number"
+      ? { bonusBalance: nextBonusBalance }
+      : {}),
+  });
 }
 
 const VN_SHORT_DTF = new Intl.DateTimeFormat("vi-VN", {
@@ -406,27 +403,16 @@ export function DepositClient({
   const clockOffsetRef = useRef(0);
   const fastPollUntilRef = useRef(0);
 
-  // Sync wallet balance across Header, Sidebar, Deposit & Withdrawal tabs in <16ms
+  // Sync wallet balance across Header, Sidebar, Deposit, Cart & other open tabs in <16ms
   useEffect(() => {
-    const handleWalletSync = (event: Event) => {
-      const custom = event as CustomEvent<{
-        balance?: unknown;
-        bonusBalance?: unknown;
-      }>;
-      const detail = custom.detail;
-      if (detail && typeof detail === "object") {
-        if (typeof detail.balance === "number") {
-          setBalance(detail.balance);
-        }
-        if (typeof detail.bonusBalance === "number") {
-          setBonusBalance(detail.bonusBalance);
-        }
+    return subscribeWalletBalanceSync((detail) => {
+      if (typeof detail.balance === "number") {
+        setBalance(detail.balance);
       }
-    };
-    window.addEventListener(WALLET_BALANCE_SYNC_EVENT, handleWalletSync);
-    return () => {
-      window.removeEventListener(WALLET_BALANCE_SYNC_EVENT, handleWalletSync);
-    };
+      if (typeof detail.bonusBalance === "number") {
+        setBonusBalance(detail.bonusBalance);
+      }
+    });
   }, []);
 
   const hasPendingDeposits = useMemo(
@@ -898,6 +884,13 @@ export function DepositClient({
     resolvedBankInfo.bank_name
   );
   const cleanBankAccountNumber = resolveEffectiveBankAccount(resolvedBankInfo);
+  const usingOfficialVa = Boolean(resolvedBankInfo.va_account_number?.trim());
+  const pendingEffectiveTransferMemo = pendingManualDeposit
+    ? buildEffectiveTransferMemo(
+        pendingManualDeposit.transfer_note || pendingManualDeposit.app_trans_id,
+        resolvedBankInfo
+      )
+    : "";
   const depositProgressStep: 1 | 2 | 3 = !activeDeposit
     ? 1
     : activeDeposit.status === "paid" || Boolean(activeDeposit.user_confirmed_at)
@@ -943,7 +936,7 @@ export function DepositClient({
     resolvedBankInfo.enabled &&
     Boolean(
       resolvedBankInfo.bank_name.trim() ||
-        resolvedBankInfo.account_number.trim() ||
+        cleanBankAccountNumber ||
         resolvedBankInfo.account_holder.trim() ||
         safeBankQrUrl
     );
@@ -986,18 +979,18 @@ export function DepositClient({
     const cleanDigits = sanitizeAmountDigits(amountInput);
     const numericAmount =
       cleanDigits === "" ? Number.NaN : Number(cleanDigits);
-    const validator = createDepositAmountSchema(minAmount, maxAmount);
-    const parsed = validator.safeParse(numericAmount);
-    if (!parsed.success) {
-      const msg =
-        liveAmountError ??
-        parsed.error.issues[0]?.message ??
-        "Số tiền không hợp lệ.";
+    const isValidAmount =
+      Number.isInteger(numericAmount) &&
+      numericAmount >= effectiveMinAmount &&
+      numericAmount <= effectiveMaxAmount &&
+      numericAmount % DEPOSIT_STEP_VND === 0;
+    if (!isValidAmount) {
+      const msg = liveAmountError ?? "Số tiền không hợp lệ.";
       setFormError(msg);
       inputRef?.current?.focus();
       return null;
     }
-    return parsed.data;
+    return numericAmount;
   }
 
   async function handleDownloadVietQrPngCard(
@@ -1247,9 +1240,15 @@ export function DepositClient({
                     thanh toán.
                   </span>
                 </div>
-              ) : typeof requestedAmountRoundedFrom === "number" &&
+              ) : (typeof requestedAmountRoundedFrom === "number" ||
+                  (effectiveShortfallAmount !== null &&
+                    typeof initialRequestedAmount === "number" &&
+                    effectiveShortfallAmount < initialRequestedAmount)) &&
                 typeof initialRequestedAmount === "number" ? (
-                <div className="mt-4 flex items-start gap-2.5 rounded-xl border border-sky-200 bg-cyan-500/10 p-3 text-xs text-sky-700">
+                <div
+                  data-testid="deposit-rounded-shortfall-notice"
+                  className="mt-4 flex items-start gap-2.5 rounded-xl border border-sky-200 bg-cyan-500/10 p-3 text-xs text-sky-700"
+                >
                   <CheckCircle2
                     className="mt-0.5 h-4 w-4 shrink-0 text-sky-700"
                     aria-hidden="true"
@@ -1257,7 +1256,10 @@ export function DepositClient({
                   <span>
                     Số tiền cần nạp{" "}
                     <strong>
-                      {requestedAmountRoundedFrom.toLocaleString("vi-VN")} ₫
+                      {(
+                        requestedAmountRoundedFrom ?? effectiveShortfallAmount ?? 0
+                      ).toLocaleString("vi-VN")}{" "}
+                      ₫
                     </strong>{" "}
                     đã được làm tròn lên mệnh giá chẵn{" "}
                     <strong>
@@ -1358,12 +1360,23 @@ export function DepositClient({
                         </div>
                       )}
 
-                      {resolvedBankInfo.account_number.trim() && (
+                      {cleanBankAccountNumber && (
                         <div className="sm:col-span-2">
-                          <p className="text-slate-500">Số tài khoản</p>
+                          <div className="flex flex-wrap items-center gap-1.5">
+                            <p className="text-slate-500">
+                              {usingOfficialVa
+                                ? "Số tài khoản ảo (VA SePay)"
+                                : "Số tài khoản"}
+                            </p>
+                            {usingOfficialVa && (
+                              <span className="rounded bg-emerald-500/15 px-1.5 py-0.5 font-mono text-[10px] font-semibold text-emerald-700 dark:text-emerald-300">
+                                VA
+                              </span>
+                            )}
+                          </div>
                           <div className="mt-0.5 flex flex-wrap items-center gap-2">
                             <span className="font-mono text-sm font-bold text-[var(--accent-text,var(--accent-primary))]">
-                              {resolvedBankInfo.account_number}
+                              {cleanBankAccountNumber}
                             </span>
                             <button
                               type="button"
@@ -1472,15 +1485,13 @@ export function DepositClient({
                           data-testid="manual-transfer-note"
                           className="font-mono text-base font-bold tracking-wide text-amber-800"
                         >
-                          {pendingManualDeposit.transfer_note ||
-                            pendingManualDeposit.app_trans_id}
+                          {pendingEffectiveTransferMemo}
                         </span>
                         <button
                           type="button"
                           onClick={() =>
                             void copyValue(
-                              pendingManualDeposit.transfer_note ||
-                                pendingManualDeposit.app_trans_id,
+                              pendingEffectiveTransferMemo,
                               `manual-note-banner-${pendingManualDeposit.id}`,
                               "Đã chép mã nội dung chuyển khoản!"
                             )
@@ -1917,7 +1928,9 @@ export function DepositClient({
                           <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-200 pb-2.5 text-xs">
                             <div className="min-w-0">
                               <span className="block text-[11px] text-slate-500">
-                                Số tài khoản nhận
+                                {usingOfficialVa
+                                  ? "Số tài khoản ảo nhận (VA SePay)"
+                                  : "Số tài khoản nhận"}
                               </span>
                               <span className="mt-0.5 block font-mono text-sm font-bold text-[var(--text-primary)]">
                                 {resolvedBankInfo.bank_name ||

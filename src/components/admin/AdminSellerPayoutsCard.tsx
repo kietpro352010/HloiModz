@@ -1,15 +1,17 @@
 "use client";
 
-import { BadgeCheck, Coins, ExternalLink } from "lucide-react";
+import { BadgeCheck, Coins, ExternalLink, Layers, Search } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useState, useTransition } from "react";
+import { useMemo, useState, useTransition } from "react";
 import { adminConfirmSellerOrderPayoutAction } from "@/app/admin/orders/actions";
+import { adminBatchConfirmSellerPayoutAction } from "@/app/admin/sellers/actions";
 import { AdminDialog } from "@/components/admin/AdminDialog";
 import {
   AdminFeedbackBanner,
   type AdminFeedbackState,
 } from "@/components/admin/AdminFeedbackBanner";
+import { dispatchToast } from "@/components/shared/ToastProvider";
 
 export interface AdminSellerPayoutRow {
   orderId: string;
@@ -33,6 +35,8 @@ interface AdminSellerPayoutsCardProps {
   settledRows: AdminSellerPayoutRow[];
 }
 
+const PAYOUT_SHARE_PRESETS = [100, 95, 90, 85, 80] as const;
+
 function formatShortVnTime(iso: string | null | undefined): string {
   if (!iso) return "—";
   const d = new Date(iso);
@@ -51,12 +55,66 @@ export function AdminSellerPayoutsCard({
   const router = useRouter();
   const [isPending, startTransition] = useTransition();
   const [feedback, setFeedback] = useState<AdminFeedbackState | null>(null);
+  const [sellerFilter, setSellerFilter] = useState<string>("all");
+  const [searchQuery, setSearchQuery] = useState("");
+
+  // Single-order payout modal
   const [selectedRow, setSelectedRow] = useState<AdminSellerPayoutRow | null>(
     null
   );
   const [payoutAmountInput, setPayoutAmountInput] = useState("");
   const [isBonus, setIsBonus] = useState(false);
   const [note, setNote] = useState("");
+
+  // Batch payout by Seller modal
+  const [batchModalOpen, setBatchModalOpen] = useState(false);
+  const [batchSellerId, setBatchSellerId] = useState("");
+  const [batchPercent, setBatchPercent] = useState(100);
+  const [batchIsBonus, setBatchIsBonus] = useState(false);
+  const [batchNote, setBatchNote] = useState("");
+
+  const sellerPendingGroups = useMemo(() => {
+    const map = new Map<
+      string,
+      {
+        sellerId: string;
+        sellerHandle: string;
+        rows: AdminSellerPayoutRow[];
+        grossTotal: number;
+      }
+    >();
+    for (const row of pendingRows) {
+      const existing = map.get(row.sellerId);
+      if (existing) {
+        existing.rows.push(row);
+        existing.grossTotal += row.totalAmount;
+      } else {
+        map.set(row.sellerId, {
+          sellerId: row.sellerId,
+          sellerHandle: row.sellerHandle,
+          rows: [row],
+          grossTotal: row.totalAmount,
+        });
+      }
+    }
+    return Array.from(map.values()).sort((a, b) => b.grossTotal - a.grossTotal);
+  }, [pendingRows]);
+
+  const filteredPendingRows = useMemo(() => {
+    const q = searchQuery.trim().toLowerCase();
+    return pendingRows.filter((row) => {
+      if (sellerFilter !== "all" && row.sellerId !== sellerFilter) {
+        return false;
+      }
+      if (!q) return true;
+      return (
+        row.orderCode.toLowerCase().includes(q) ||
+        row.productName.toLowerCase().includes(q) ||
+        row.sellerHandle.toLowerCase().includes(q) ||
+        row.buyerHandle.toLowerCase().includes(q)
+      );
+    });
+  }, [pendingRows, sellerFilter, searchQuery]);
 
   if (pendingRows.length === 0 && settledRows.length === 0) {
     return null;
@@ -69,6 +127,37 @@ export function AdminSellerPayoutsCard({
     setIsBonus(false);
     setNote(`Xác nhận cộng tiền đơn Seller ${row.orderCode}`);
   };
+
+  const openBatchModal = (preselectSellerId?: string) => {
+    const targetId =
+      preselectSellerId ||
+      (sellerFilter !== "all" ? sellerFilter : sellerPendingGroups[0]?.sellerId) ||
+      "";
+    const group = sellerPendingGroups.find((g) => g.sellerId === targetId);
+    setFeedback(null);
+    setBatchSellerId(targetId);
+    setBatchPercent(100);
+    setBatchIsBonus(false);
+    setBatchNote(
+      group
+        ? `Quyết toán gộp ${group.rows.length} đơn hoàn tất của Seller @${group.sellerHandle}`
+        : "Quyết toán gộp các đơn Seller hoàn tất"
+    );
+    setBatchModalOpen(true);
+  };
+
+  const activeBatchGroup =
+    sellerPendingGroups.find((g) => g.sellerId === batchSellerId) ?? null;
+  const batchEligibleRows = activeBatchGroup ? activeBatchGroup.rows.slice(0, 50) : [];
+  const batchGrossTotal = batchEligibleRows.reduce(
+    (sum, r) => sum + r.totalAmount,
+    0
+  );
+  const batchNetTotal = batchEligibleRows.reduce(
+    (sum, r) => sum + Math.round((r.totalAmount * batchPercent) / 100),
+    0
+  );
+  const batchPlatformFee = Math.max(0, batchGrossTotal - batchNetTotal);
 
   const handleConfirmPayout = (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();
@@ -87,6 +176,36 @@ export function AdminSellerPayoutsCard({
         setSelectedRow(null);
         setPayoutAmountInput("");
         setNote("");
+        dispatchToast({
+          title: "Đã cộng tiền vào ví Seller",
+          description: res.message,
+          tone: "success",
+        });
+        router.refresh();
+      }
+    });
+  };
+
+  const handleConfirmBatchPayout = (e: React.FormEvent<HTMLFormElement>) => {
+    e.preventDefault();
+    if (!activeBatchGroup || batchEligibleRows.length === 0) return;
+    setFeedback(null);
+    startTransition(async () => {
+      const res = await adminBatchConfirmSellerPayoutAction({
+        sellerId: activeBatchGroup.sellerId,
+        orderIds: batchEligibleRows.map((r) => r.orderId),
+        payoutPercent: batchPercent,
+        isBonus: batchIsBonus,
+        note: batchNote,
+      });
+      setFeedback({ type: res.ok ? "success" : "error", text: res.message });
+      if (res.ok) {
+        setBatchModalOpen(false);
+        dispatchToast({
+          title: "Quyết toán gộp Seller thành công",
+          description: res.message,
+          tone: "success",
+        });
         router.refresh();
       }
     });
@@ -99,8 +218,8 @@ export function AdminSellerPayoutsCard({
     >
       <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-200 pb-3">
         <div>
-          <h2 className="flex items-center gap-2 text-base font-bold text-slate-900">
-            <Coins className="h-4 w-4 text-emerald-400" />
+          <h2 className="flex flex-wrap items-center gap-2 text-base font-bold text-slate-900">
+            <Coins className="h-4 w-4 text-emerald-500" />
             <span>Đối soát &amp; Cộng tiền Seller (Đối tác)</span>
             {pendingRows.length > 0 && (
               <span className="inline-flex items-center rounded-full border border-amber-200 bg-amber-500/15 px-2 py-0.5 font-mono text-[11px] font-semibold text-amber-800 tabular-nums">
@@ -109,16 +228,29 @@ export function AdminSellerPayoutsCard({
             )}
           </h2>
           <p className="mt-0.5 text-xs text-slate-500">
-            Seller tự giao đơn thủ công hoặc bán qua kho tự động của họ. Khi đơn hoàn tất, Admin kiểm tra và bấm xác nhận cộng tiền thủ công vào ví Seller.
+            Seller tự giao đơn thủ công hoặc bán qua kho tự động của họ. Admin có thể cộng từng đơn hoặc quyết toán gộp toàn bộ đơn theo Seller kèm chiết khấu sàn (%).
           </p>
         </div>
-        <Link
-          href="/admin/transactions?tab=orders"
-          className="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-slate-50 px-3 py-1.5 text-xs font-medium text-slate-800 hover:border-slate-200"
-        >
-          <span>Xem tất cả đơn hàng</span>
-          <ExternalLink className="h-3.5 w-3.5" />
-        </Link>
+        <div className="flex flex-wrap items-center gap-2 text-xs">
+          {sellerPendingGroups.length > 0 && (
+            <button
+              type="button"
+              disabled={isPending}
+              onClick={() => openBatchModal()}
+              className="inline-flex min-h-8 items-center gap-1.5 rounded-lg bg-emerald-600 px-3 py-1.5 font-semibold text-white transition hover:bg-emerald-500 disabled:opacity-50"
+            >
+              <Layers className="h-3.5 w-3.5" aria-hidden="true" />
+              <span>Cộng gộp theo Seller</span>
+            </button>
+          )}
+          <Link
+            href="/admin/transactions?tab=orders"
+            className="inline-flex min-h-8 items-center gap-1 rounded-lg border border-slate-200 bg-slate-50 px-3 py-1.5 font-medium text-slate-800 hover:border-blue-300"
+          >
+            <span>Xem tất cả đơn hàng</span>
+            <ExternalLink className="h-3.5 w-3.5" />
+          </Link>
+        </div>
       </div>
 
       <AdminFeedbackBanner
@@ -126,14 +258,54 @@ export function AdminSellerPayoutsCard({
         onDismiss={() => setFeedback(null)}
       />
 
+      {pendingRows.length > 0 && (
+        <div className="flex flex-wrap items-center gap-2 text-xs">
+          <select
+            aria-label="Lọc đơn chờ cộng tiền theo Seller"
+            value={sellerFilter}
+            onChange={(e) => setSellerFilter(e.target.value)}
+            className="rounded-xl border border-slate-200 bg-slate-50 px-3 py-1.5 text-slate-800"
+          >
+            <option value="all">
+              Tất cả Seller ({pendingRows.length} đơn)
+            </option>
+            {sellerPendingGroups.map((g) => (
+              <option key={g.sellerId} value={g.sellerId}>
+                @{g.sellerHandle} ({g.rows.length} đơn ·{" "}
+                {g.grossTotal.toLocaleString("vi-VN")} ₫)
+              </option>
+            ))}
+          </select>
+
+          <div className="relative min-w-[180px] flex-1 max-w-xs">
+            <Search
+              className="pointer-events-none absolute top-1/2 left-3 h-3.5 w-3.5 -translate-y-1/2 text-slate-500"
+              aria-hidden="true"
+            />
+            <input
+              type="search"
+              aria-label="Tìm mã đơn hoặc sản phẩm chờ cộng tiền"
+              value={searchQuery}
+              onChange={(e) => setSearchQuery(e.target.value)}
+              placeholder="Tìm mã đơn, sản phẩm..."
+              className="w-full rounded-xl border border-slate-200 bg-slate-50 py-1.5 pr-3 pl-8 text-slate-900 placeholder:text-slate-500"
+            />
+          </div>
+        </div>
+      )}
+
       {pendingRows.length === 0 ? (
         <div className="rounded-xl border border-slate-200 bg-slate-50 px-4 py-4 text-center text-xs text-slate-500">
           Không có đơn Seller nào đang chờ xác nhận cộng tiền.
         </div>
+      ) : filteredPendingRows.length === 0 ? (
+        <div className="rounded-xl border border-slate-200 bg-slate-50 px-4 py-4 text-center text-xs text-slate-500">
+          Không có đơn chờ cộng tiền nào khớp bộ lọc.
+        </div>
       ) : (
         <div className="space-y-2.5">
           <div className="grid gap-2.5 md:hidden">
-            {pendingRows.map((row) => (
+            {filteredPendingRows.map((row) => (
               <div
                 key={`mob-payout-${row.orderId}`}
                 className="space-y-2 rounded-xl border border-amber-200 bg-slate-50 p-3.5 text-xs"
@@ -200,7 +372,7 @@ export function AdminSellerPayoutsCard({
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-200">
-                {pendingRows.map((row) => (
+                {filteredPendingRows.map((row) => (
                   <tr key={row.orderId} className="text-slate-800">
                     <td className="py-2.5 pr-4 font-mono font-semibold text-slate-900">
                       {row.orderCode}
@@ -217,7 +389,7 @@ export function AdminSellerPayoutsCard({
                       <p className="text-[11px] text-slate-500">
                         Khách: @{row.buyerHandle} ·{" "}
                         {row.fulfillmentMode === "auto"
-                          ? "Kho key tự động"
+                          ? "Kho tự động"
                           : "Giao thủ công"}
                       </p>
                     </td>
@@ -262,7 +434,7 @@ export function AdminSellerPayoutsCard({
                   <span className="font-mono font-semibold text-slate-900">
                     {row.orderCode}
                   </span>
-                  <span className="font-mono font-semibold text-emerald-400 tabular-nums">
+                  <span className="font-mono font-semibold text-emerald-600 dark:text-emerald-400 tabular-nums">
                     +{(row.payoutAmount ?? row.totalAmount).toLocaleString("vi-VN")} ₫
                   </span>
                 </div>
@@ -278,6 +450,7 @@ export function AdminSellerPayoutsCard({
         </div>
       )}
 
+      {/* Single-Order Payout Modal */}
       <AdminDialog
         open={Boolean(selectedRow)}
         onClose={() => {
@@ -313,10 +486,27 @@ export function AdminSellerPayoutsCard({
               </p>
             </div>
 
-            <div>
-              <label className="mb-1 block text-slate-600">
-                Số tiền cộng vào ví Seller (VND)
-              </label>
+            <div className="space-y-1.5">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <label className="text-slate-600">
+                  Số tiền cộng vào ví Seller (VND)
+                </label>
+                <div className="flex flex-wrap items-center gap-1">
+                  {PAYOUT_SHARE_PRESETS.map((pct) => {
+                    const computed = Math.round((selectedRow.totalAmount * pct) / 100);
+                    return (
+                      <button
+                        key={pct}
+                        type="button"
+                        onClick={() => setPayoutAmountInput(String(computed))}
+                        className="rounded-md border border-slate-200 bg-slate-50 px-2 py-0.5 font-mono text-[10px] font-semibold text-slate-700 hover:border-blue-300 hover:text-[#1447E6]"
+                      >
+                        {pct}%
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
               <input
                 type="number"
                 min={0}
@@ -373,6 +563,150 @@ export function AdminSellerPayoutsCard({
             </div>
           </form>
         )}
+      </AdminDialog>
+
+      {/* Batch Payout by Seller Modal */}
+      <AdminDialog
+        open={batchModalOpen}
+        onClose={() => setBatchModalOpen(false)}
+        disableBackdropClose={isPending}
+        title="Quyết toán & Cộng gộp theo Seller"
+        subtitle="Tự động cộng tiền hàng loạt toàn bộ đơn hoàn tất chưa quyết toán của 1 Seller (tối đa 50 đơn/đợt)."
+      >
+        <form onSubmit={handleConfirmBatchPayout} className="space-y-3.5 text-xs">
+          <div className="space-y-1">
+            <label className="block font-medium text-slate-700">
+              Chọn Đối tác Seller
+            </label>
+            <select
+              value={batchSellerId}
+              onChange={(e) => {
+                const nextId = e.target.value;
+                setBatchSellerId(nextId);
+                const g = sellerPendingGroups.find((item) => item.sellerId === nextId);
+                if (g) {
+                  setBatchNote(
+                    `Quyết toán gộp ${Math.min(50, g.rows.length)} đơn hoàn tất của Seller @${g.sellerHandle}`
+                  );
+                }
+              }}
+              className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-slate-900"
+            >
+              {sellerPendingGroups.map((g) => (
+                <option key={g.sellerId} value={g.sellerId}>
+                  @{g.sellerHandle} — {g.rows.length} đơn chờ (
+                  {g.grossTotal.toLocaleString("vi-VN")} ₫)
+                </option>
+              ))}
+            </select>
+          </div>
+
+          <div className="space-y-1.5">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <label className="font-medium text-slate-700">
+                Tỷ lệ Seller nhận (%)
+              </label>
+              <div className="flex flex-wrap items-center gap-1">
+                {PAYOUT_SHARE_PRESETS.map((pct) => (
+                  <button
+                    key={`batch-${pct}`}
+                    type="button"
+                    onClick={() => setBatchPercent(pct)}
+                    className={`rounded-md border px-2 py-0.5 font-mono text-[10px] font-semibold transition ${
+                      batchPercent === pct
+                        ? "border-[#1447E6] bg-blue-50 text-[#1447E6]"
+                        : "border-slate-200 bg-slate-50 text-slate-700 hover:border-blue-300"
+                    }`}
+                  >
+                    {pct}%
+                  </button>
+                ))}
+              </div>
+            </div>
+            <input
+              type="number"
+              min={0}
+              max={100}
+              step={1}
+              required
+              value={batchPercent}
+              onChange={(e) => {
+                const parsed = Number.parseInt(e.target.value, 10);
+                setBatchPercent(
+                  Number.isFinite(parsed) ? Math.min(100, Math.max(0, parsed)) : 0
+                );
+              }}
+              className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 font-mono text-slate-900"
+            />
+          </div>
+
+          {activeBatchGroup && (
+            <div className="grid grid-cols-3 gap-2 rounded-xl border border-emerald-200 bg-emerald-500/10 p-3 text-[11px]">
+              <div>
+                <p className="text-slate-600">Tổng {batchEligibleRows.length} đơn</p>
+                <p className="mt-0.5 font-mono font-bold text-slate-900 tabular-nums">
+                  {batchGrossTotal.toLocaleString("vi-VN")} ₫
+                </p>
+              </div>
+              <div>
+                <p className="text-slate-600">Phí sàn ({100 - batchPercent}%)</p>
+                <p className="mt-0.5 font-mono font-bold text-slate-700 tabular-nums">
+                  {batchPlatformFee.toLocaleString("vi-VN")} ₫
+                </p>
+              </div>
+              <div>
+                <p className="text-emerald-800 dark:text-emerald-300">Thực cộng ví</p>
+                <p className="mt-0.5 font-mono font-bold text-emerald-700 dark:text-emerald-300 tabular-nums">
+                  +{batchNetTotal.toLocaleString("vi-VN")} ₫
+                </p>
+              </div>
+            </div>
+          )}
+
+          <label className="flex items-center gap-2 text-slate-800">
+            <input
+              type="checkbox"
+              checked={batchIsBonus}
+              onChange={(e) => setBatchIsBonus(e.target.checked)}
+            />
+            <span>Cộng vào ví Khuyến mãi (bỏ chọn = Ví Tiền thật)</span>
+          </label>
+
+          <div className="space-y-1">
+            <label className="block text-slate-600">
+              Ghi chú đối soát (tối thiểu 5 ký tự)
+            </label>
+            <input
+              type="text"
+              required
+              minLength={5}
+              maxLength={400}
+              value={batchNote}
+              onChange={(e) => setBatchNote(e.target.value)}
+              className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-slate-900"
+            />
+          </div>
+
+          <div className="flex justify-end gap-2 pt-2">
+            <button
+              type="button"
+              disabled={isPending}
+              onClick={() => setBatchModalOpen(false)}
+              className="rounded-xl border border-slate-200 px-4 py-2 text-slate-600"
+            >
+              Hủy
+            </button>
+            <button
+              type="submit"
+              disabled={isPending || batchEligibleRows.length === 0}
+              className="rounded-xl bg-emerald-600 px-4 py-2 font-semibold text-white hover:bg-emerald-500 disabled:opacity-50"
+            >
+              {isPending
+                ? "Đang quyết toán..."
+                : `Xác nhận cộng gộp (${batchEligibleRows.length} đơn)`}
+            </button>
+          </div>
+        </form>
       </AdminDialog>
     </section>
   );

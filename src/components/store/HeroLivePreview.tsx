@@ -44,11 +44,11 @@ const DEFAULT_HERO_CAROUSEL_SLIDES: readonly HeroCarouselSlide[] = [
   },
   {
     src: "",
-    alt: "Bước 2: Thanh toán bằng số dư ví hoặc quét mã VietQR",
+    alt: "Bước 2: Nạp ví VietQR tự động và thanh toán ngay bằng số dư ví",
     stepBadge: "02 · Thanh toán",
-    title: "Thanh toán Ví hoặc VietQR tức thì",
+    title: "Nạp ví VietQR & Thanh toán tức thì",
     description:
-      "Quét mã QR ngân hàng kèm mã đơn tự động, 0₫ phụ phí giao dịch.",
+      "Nạp ví tự động 24/7 qua QR ngân hàng hoặc thẻ cào, thanh toán ví 0₫ phụ phí.",
   },
   {
     src: "",
@@ -138,26 +138,29 @@ function CleanOceanSlideGraphic({
         </div>
 
         <div className="grid grid-cols-2 gap-2.5">
-          <div className="rounded-xl border-2 border-[#1447E6] bg-blue-50/70 p-3 shadow-xs dark:border-[#3B82F6] dark:bg-[#3B82F6]/15">
+          <div className="rounded-xl border-2 border-[#1447E6] bg-blue-50 p-3 shadow-xs dark:border-[#3B82F6] dark:bg-[#3B82F6]/15">
             <div className="flex items-center justify-between gap-1">
               <span className="truncate text-[11px] font-bold text-slate-900 dark:text-white">Gói Tự Động</span>
               <span className="flex h-4 w-4 shrink-0 items-center justify-center rounded-full bg-[#1447E6] text-[9px] font-bold text-white dark:bg-[#3B82F6]">
                 ✓
               </span>
             </div>
-            <p className="mt-1 font-mono text-sm font-bold text-[#1447E6] dark:text-[#60A5FA]">49.000 ₫</p>
-            <p className="mt-0.5 text-[10px] text-slate-600 dark:text-[#9F9FA9]">Giao tức thì &lt; 1 giây</p>
+            <p className="mt-1 font-mono text-sm font-bold text-[#1447E6] tabular-nums dark:text-[#60A5FA]">49.000 ₫</p>
+            <p className="mt-1 inline-flex items-center gap-1 text-[10px] font-semibold text-emerald-700 dark:text-emerald-300">
+              <span className="h-1.5 w-1.5 rounded-full bg-emerald-500" aria-hidden="true" />
+              <span>Sẵn kho · Giao &lt; 1s</span>
+            </p>
           </div>
 
           <div className="rounded-xl border border-slate-900/25 bg-white p-3 dark:border-[#272D3D] dark:bg-[#161B26]">
-            <span className="text-[11px] font-semibold text-slate-800 dark:text-slate-200">Gói Thủ Công</span>
-            <p className="mt-1 font-mono text-sm font-bold text-slate-900 dark:text-white">99.000 ₫</p>
-            <p className="mt-0.5 text-[10px] text-slate-600 dark:text-[#9F9FA9]">Hỗ trợ trực tiếp 1-1</p>
+            <span className="text-[11px] font-bold text-slate-800 dark:text-slate-200">Gói Thủ Công</span>
+            <p className="mt-1 font-mono text-sm font-bold text-slate-900 tabular-nums dark:text-white">99.000 ₫</p>
+            <p className="mt-1 text-[10px] font-medium text-slate-600 dark:text-[#9F9FA9]">Xử lý trực tiếp 1-1</p>
           </div>
         </div>
 
         <div className="flex items-center justify-between gap-2 rounded-xl border border-slate-900/25 bg-white px-3 py-2 text-[11px] dark:border-[#272D3D] dark:bg-[#161B26]">
-          <span className="truncate font-medium text-slate-700 dark:text-slate-300">Kiểm tra tồn kho &amp; giá rõ ràng</span>
+          <span className="truncate font-medium text-slate-700 dark:text-slate-300">Tồn kho thực · Giá sỉ rõ ràng</span>
           <span className="shrink-0 rounded-lg bg-[#1447E6] px-2.5 py-1 font-semibold text-white dark:bg-[#2563EB]">
             Mua ngay
           </span>
@@ -196,11 +199,11 @@ function CleanOceanSlideGraphic({
         </div>
 
         <div className="grid grid-cols-2 gap-2 text-[11px]">
-          <div className="rounded-lg border border-slate-900/25 bg-white px-3 py-1.5 font-medium text-slate-800 dark:border-[#272D3D] dark:bg-[#161B26] dark:text-slate-200">
-            Ví thành viên
+          <div className="rounded-lg border border-slate-900/25 bg-white px-3 py-1.5 font-mono font-semibold text-slate-800 tabular-nums dark:border-[#272D3D] dark:bg-[#161B26] dark:text-slate-200">
+            Ví: 250.000 ₫
           </div>
-          <div className="rounded-lg border border-blue-600/35 bg-blue-50 px-3 py-1.5 font-semibold text-[#1447E6] dark:border-[#3B82F6]/40 dark:bg-[#3B82F6]/15 dark:text-[#60A5FA]">
-            Chuyển khoản QR 24/7
+          <div className="rounded-lg border border-blue-600/35 bg-blue-50 px-3 py-1.5 font-mono font-semibold text-[#1447E6] dark:border-[#3B82F6]/40 dark:bg-[#3B82F6]/15 dark:text-[#60A5FA]">
+            Mã: HLM908123456
           </div>
         </div>
       </div>
@@ -221,14 +224,17 @@ function CleanOceanSlideGraphic({
 
       <div className="space-y-2 rounded-xl border border-emerald-600/35 bg-white p-3.5 shadow-xs dark:border-emerald-500/35 dark:bg-[#161B26]">
         <div className="flex items-center justify-between text-xs">
-          <span className="font-bold text-slate-900 dark:text-white">Đơn hàng đã sẵn sàng</span>
+          <span className="font-mono font-bold text-slate-900 dark:text-white">Hóa đơn #HLOI-2412</span>
           <span className="inline-flex items-center gap-1 rounded-full bg-emerald-50 px-2 py-0.5 text-[10px] font-semibold text-emerald-700 dark:bg-emerald-500/15 dark:text-emerald-300">
             <CheckCircle2 className="h-3 w-3" aria-hidden="true" />
-            <span>Thành công</span>
+            <span>Đã giao (&lt; 1s)</span>
           </span>
         </div>
-        <div className="rounded-lg border border-slate-900/20 bg-slate-50 px-3 py-2 font-mono text-[11px] text-slate-700 dark:border-[#272D3D] dark:bg-[#0B111E] dark:text-slate-300">
-          Lưu an toàn trong mục Đơn hàng &amp; Hóa đơn
+        <div className="flex items-center justify-between gap-2 rounded-lg border border-slate-900/20 bg-slate-50 px-3 py-2 font-mono text-[11px] text-slate-700 dark:border-[#272D3D] dark:bg-[#0B111E] dark:text-slate-300">
+          <span className="truncate">Lưu trọn đời trong mục Đơn hàng</span>
+          <span className="shrink-0 rounded bg-blue-50 px-1.5 py-0.5 text-[10px] font-semibold text-[#1447E6] dark:bg-[#3B82F6]/20 dark:text-[#60A5FA]">
+            Sao chép
+          </span>
         </div>
       </div>
 

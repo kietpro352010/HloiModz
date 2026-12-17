@@ -483,8 +483,8 @@ async function AdminSellersContent() {
 
       {isOwnerAdmin && (
         <AdminSellerPayoutsCard
-          pendingRows={pendingPayoutRows.slice(0, 20)}
-          settledRows={settledPayoutRows.slice(0, 10)}
+          pendingRows={pendingPayoutRows.slice(0, 100)}
+          settledRows={settledPayoutRows.slice(0, 20)}
         />
       )}
 

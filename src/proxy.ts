@@ -1,16 +1,19 @@
 import { createServerClient } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
-import { isSellerProfile } from "@/lib/auth/roles";
+import { isDeletedTombstoneProfile, isSellerProfile } from "@/lib/auth/roles";
 import { isBypassedProxyPath, isProtectedProxyPath } from "@/lib/auth/routes";
 import {
   hardenSupabaseCookieOptions,
+  resolveAuthSessionMode,
   resolveCookieSecureFlag,
+  SESSION_MODE_COOKIE_NAME,
 } from "@/lib/supabase/cookie-options";
 import type { Database, StaffPermissionKey } from "@/lib/supabase/types";
 import {
   getPublicSupabaseEnv,
   hasSupabaseAuthCookie,
 } from "@/lib/supabase/url";
+import { sanitizeNextPath } from "@/lib/utils/redirect";
 
 const HSTS_HEADER_VALUE = "max-age=63072000; includeSubDomains; preload";
 const SENSITIVE_NO_STORE_CACHE_CONTROL =
@@ -250,7 +253,11 @@ function applySensitiveRouteHeaders(
 }
 
 function isSupabaseAuthCookieName(name: string): boolean {
-  return name.startsWith("sb-") || name.includes("-auth-token");
+  return (
+    name.startsWith("sb-") ||
+    name.includes("-auth-token") ||
+    name === SESSION_MODE_COOKIE_NAME
+  );
 }
 
 function isBannedAuthError(authError: unknown): boolean {
@@ -426,10 +433,11 @@ export async function proxy(request: NextRequest): Promise<NextResponse> {
 
   const env = getPublicSupabaseEnv();
   const incomingCookies = request.cookies.getAll();
+  const sessionMode = resolveAuthSessionMode(incomingCookies);
   const hasAuthCookie = hasSupabaseAuthCookie(incomingCookies);
 
   if (
-    pathname === "/login" &&
+    (pathname === "/login" || pathname === "/register") &&
     request.nextUrl.searchParams.get("error") === "account_banned" &&
     incomingCookies.some((c) => isSupabaseAuthCookieName(c.name))
   ) {
@@ -470,7 +478,7 @@ export async function proxy(request: NextRequest): Promise<NextResponse> {
             supabaseResponse.cookies.set(
               name,
               value,
-              hardenSupabaseCookieOptions(options, isSecureCookie)
+              hardenSupabaseCookieOptions(options, isSecureCookie, sessionMode)
             );
           }
         },
@@ -480,6 +488,15 @@ export async function proxy(request: NextRequest): Promise<NextResponse> {
     const { data, error } = await supabase.auth.getClaims();
     if (isBannedAuthError(error)) {
       isBannedSession = true;
+      for (const cookie of incomingCookies) {
+        if (
+          isSupabaseAuthCookieName(cookie.name) &&
+          typeof request.cookies.delete === "function"
+        ) {
+          request.cookies.delete(cookie.name);
+        }
+      }
+      supabaseResponse = NextResponse.next({ request });
       expireSupabaseAuthCookies(
         incomingCookies,
         request,
@@ -490,6 +507,70 @@ export async function proxy(request: NextRequest): Promise<NextResponse> {
       isAuthenticated = true;
 
       if (
+        (pathname === "/login" || pathname === "/register") &&
+        !request.nextUrl.searchParams.get("error")
+      ) {
+        let shouldEvictSession = false;
+        if (typeof supabase.from === "function") {
+          try {
+            const { data: authProf } = await supabase
+              .from("profiles")
+              .select("is_banned, username, staff_permissions")
+              .eq("id", data.claims.sub)
+              .maybeSingle();
+            if (
+              authProf?.is_banned ||
+              (authProf && isDeletedTombstoneProfile(authProf))
+            ) {
+              shouldEvictSession = true;
+            }
+          } catch {
+            // Fall through on transient lookup errors
+          }
+        }
+
+        if (shouldEvictSession) {
+          isAuthenticated = false;
+          isBannedSession = true;
+          for (const cookie of incomingCookies) {
+            if (
+              isSupabaseAuthCookieName(cookie.name) &&
+              typeof request.cookies.delete === "function"
+            ) {
+              request.cookies.delete(cookie.name);
+            }
+          }
+          supabaseResponse = NextResponse.next({ request });
+          expireSupabaseAuthCookies(
+            incomingCookies,
+            request,
+            supabaseResponse,
+            isSecureCookie
+          );
+        } else {
+          const nextTarget = sanitizeNextPath(
+            request.nextUrl.searchParams.get("next"),
+            "/account"
+          );
+          const alreadySignedInRedirect = NextResponse.redirect(
+            new URL(nextTarget, request.url)
+          );
+          for (const cookie of supabaseResponse.cookies.getAll()) {
+            alreadySignedInRedirect.cookies.set(
+              cookie.name,
+              cookie.value,
+              hardenSupabaseCookieOptions(cookie, isSecureCookie, sessionMode)
+            );
+          }
+          return applyRuntimeHttpsSecurityHeaders(
+            request,
+            applySensitiveRouteHeaders(pathname, alreadySignedInRedirect)
+          );
+        }
+      }
+
+      if (
+        isAuthenticated &&
         (isAdminProxyPath(pathname) || isSellerProxyPath(pathname)) &&
         typeof supabase.from === "function"
       ) {
@@ -515,7 +596,7 @@ export async function proxy(request: NextRequest): Promise<NextResponse> {
                 redirectRes.cookies.set(
                   cookie.name,
                   cookie.value,
-                  hardenSupabaseCookieOptions(cookie, isSecureCookie)
+                  hardenSupabaseCookieOptions(cookie, isSecureCookie, sessionMode)
                 );
               }
               return applyRuntimeHttpsSecurityHeaders(
@@ -539,7 +620,7 @@ export async function proxy(request: NextRequest): Promise<NextResponse> {
               sellerForbiddenRes.cookies.set(
                 cookie.name,
                 cookie.value,
-                hardenSupabaseCookieOptions(cookie, isSecureCookie)
+                hardenSupabaseCookieOptions(cookie, isSecureCookie, sessionMode)
               );
             }
             return applyRuntimeHttpsSecurityHeaders(request, sellerForbiddenRes);
@@ -584,7 +665,7 @@ export async function proxy(request: NextRequest): Promise<NextResponse> {
                 forbiddenResponse.cookies.set(
                   cookie.name,
                   cookie.value,
-                  hardenSupabaseCookieOptions(cookie, isSecureCookie)
+                  hardenSupabaseCookieOptions(cookie, isSecureCookie, sessionMode)
                 );
               }
             }
@@ -594,6 +675,24 @@ export async function proxy(request: NextRequest): Promise<NextResponse> {
           // Fall through to Server Component RBAC guard on transient PostgREST errors
         }
       }
+    } else if (!error && supabaseResponse.cookies.getAll().length === 0) {
+      // Purge corrupted or incomplete chunked sb-* auth cookies so subsequent
+      // anonymous requests skip unnecessary Supabase SSR client creation.
+      for (const cookie of incomingCookies) {
+        if (
+          isSupabaseAuthCookieName(cookie.name) &&
+          typeof request.cookies.delete === "function"
+        ) {
+          request.cookies.delete(cookie.name);
+        }
+      }
+      supabaseResponse = NextResponse.next({ request });
+      expireSupabaseAuthCookies(
+        incomingCookies,
+        request,
+        supabaseResponse,
+        isSecureCookie
+      );
     }
   }
 
@@ -618,7 +717,7 @@ export async function proxy(request: NextRequest): Promise<NextResponse> {
         redirectResponse.cookies.set(
           cookie.name,
           cookie.value,
-          hardenSupabaseCookieOptions(cookie, isSecureCookie)
+          hardenSupabaseCookieOptions(cookie, isSecureCookie, sessionMode)
         );
       }
     }

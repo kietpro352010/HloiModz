@@ -210,10 +210,28 @@ async function handleReconcile(request: NextRequest) {
   const admin = tryCreateAdminClient();
   if (admin && typeof admin.rpc === "function") {
     if (typeof (admin as { from?: unknown }).from === "function") {
+      // Run SePay API v2 reconciliation BEFORE expiring pending deposits so valid transfers
+      // made just before `expires_at` are credited instead of shunted to unmatched transfers.
+      try {
+        const sync = await reconcileSePayApiTransactions(admin, {
+          maxPages: 3,
+          lookbackHours: 24,
+        });
+        if (sync.configured) {
+          sepayReconciled = {
+            configured: true,
+            fetched: sync.fetched,
+            credited: sync.credited,
+          };
+        }
+      } catch {
+        // Non-fatal SePay API v2 safety-net reconciliation
+      }
+
       try {
         const { data: expiredRows } = await admin
           .from("deposits")
-          .update({ status: "expired" })
+          .update({ status: "expired", checkout_intent: null })
           .eq("status", "pending")
           .lt("expires_at", new Date().toISOString())
           .select("id, provider");
@@ -231,22 +249,6 @@ async function handleReconcile(request: NextRequest) {
         }
       } catch {
         // Non-fatal stale deposit expiry sweep
-      }
-
-      try {
-        const sync = await reconcileSePayApiTransactions(admin, {
-          maxPages: 3,
-          lookbackHours: 24,
-        });
-        if (sync.configured) {
-          sepayReconciled = {
-            configured: true,
-            fetched: sync.fetched,
-            credited: sync.credited,
-          };
-        }
-      } catch {
-        // Non-fatal SePay API v2 safety-net reconciliation
       }
     }
 

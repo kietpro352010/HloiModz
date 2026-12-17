@@ -56,6 +56,7 @@ const ALLOWED_AUDIO_MIMES = new Set([
   "audio/mp4",
   "audio/x-m4a",
   "audio/aac",
+  "audio/webm",
 ]);
 
 const CANONICAL_EXT_BY_CONTENT_TYPE: Record<string, string> = {
@@ -73,6 +74,7 @@ const CANONICAL_EXT_BY_CONTENT_TYPE: Record<string, string> = {
   "audio/mp4": "m4a",
   "audio/x-m4a": "m4a",
   "audio/aac": "aac",
+  "audio/webm": "webm",
   "application/json": "json",
 };
 
@@ -222,7 +224,7 @@ export async function createAdminPublicMediaSignedUploadAction(
       if (!ALLOWED_AUDIO_MIMES.has(contentType)) {
         return {
           ok: false,
-          error: "Chỉ hỗ trợ định dạng âm thanh MP3, OGG, WAV hoặc M4A.",
+          error: "Chỉ hỗ trợ định dạng âm thanh MP3, OGG, WAV, M4A, AAC hoặc WebM.",
         };
       }
       if (fileSize > MAX_VIDEO_AUDIO_BYTES) {

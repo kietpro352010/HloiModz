@@ -14,10 +14,9 @@ import { usePathname } from "next/navigation";
 import { useEffect, useId, useState } from "react";
 import { logoutAction } from "@/app/(auth)/actions";
 import { GlidingPillIndicator } from "@/components/motion/MotionPrimitives";
+import { subscribeWalletBalanceSync } from "@/lib/events/store-sync";
 import type { UserRole } from "@/lib/supabase/types";
 import { cn } from "@/lib/utils/cn";
-
-const WALLET_BALANCE_SYNC_EVENT = "hloi:wallet-balance-sync";
 
 export interface MemberSidebarProps {
   username: string;
@@ -75,43 +74,32 @@ export function MemberSidebar({
       : bonusBalance;
 
   useEffect(() => {
-    const handleWalletSync = (event: Event) => {
-      const custom = event as CustomEvent<{
-        balance?: unknown;
-        bonusBalance?: unknown;
-      }>;
-      const detail = custom.detail;
-      if (detail && typeof detail === "object") {
-        setWalletOverride((prev) => {
-          const currentBal =
-            prev &&
-            prev.baseBalance === balance &&
-            prev.baseBonus === bonusBalance
-              ? prev.balance
-              : balance;
-          const currentBonus =
-            prev &&
-            prev.baseBalance === balance &&
-            prev.baseBonus === bonusBalance
-              ? prev.bonusBalance
-              : bonusBalance;
-          return {
-            baseBalance: balance,
-            baseBonus: bonusBalance,
-            balance:
-              typeof detail.balance === "number" ? detail.balance : currentBal,
-            bonusBalance:
-              typeof detail.bonusBalance === "number"
-                ? detail.bonusBalance
-                : currentBonus,
-          };
-        });
-      }
-    };
-    window.addEventListener(WALLET_BALANCE_SYNC_EVENT, handleWalletSync);
-    return () => {
-      window.removeEventListener(WALLET_BALANCE_SYNC_EVENT, handleWalletSync);
-    };
+    return subscribeWalletBalanceSync((detail) => {
+      setWalletOverride((prev) => {
+        const currentBal =
+          prev &&
+          prev.baseBalance === balance &&
+          prev.baseBonus === bonusBalance
+            ? prev.balance
+            : balance;
+        const currentBonus =
+          prev &&
+          prev.baseBalance === balance &&
+          prev.baseBonus === bonusBalance
+            ? prev.bonusBalance
+            : bonusBalance;
+        return {
+          baseBalance: balance,
+          baseBonus: bonusBalance,
+          balance:
+            typeof detail.balance === "number" ? detail.balance : currentBal,
+          bonusBalance:
+            typeof detail.bonusBalance === "number"
+              ? detail.bonusBalance
+              : currentBonus,
+        };
+      });
+    });
   }, [balance, bonusBalance]);
 
   return (

@@ -27,6 +27,7 @@ import {
   buildPublicSubpageMetadata,
   resolveRuntimeSiteBaseUrl,
 } from "@/lib/seo/site-url";
+import { resolveEffectiveBankAccount } from "@/lib/payments/vietqr";
 import { getSiteSettings } from "@/lib/settings/site-settings";
 
 export async function generateMetadata(): Promise<Metadata> {
@@ -111,6 +112,8 @@ export default async function SupportPage() {
     content_md,
   } = settings.support;
   const bankInfo = settings.bank_info;
+  const effectiveBankAccount = resolveEffectiveBankAccount(bankInfo);
+  const usingOfficialVa = Boolean(bankInfo.va_account_number?.trim());
 
   const hoursStart = working_hours_start?.trim() || "08:00";
   const hoursEnd = working_hours_end?.trim() || "23:00";
@@ -417,14 +420,16 @@ export default async function SupportPage() {
                   </dd>
                 </div>
                 <div>
-                  <dt className="text-slate-500">Số tài khoản</dt>
+                  <dt className="text-slate-500">
+                    {usingOfficialVa ? "Số tài khoản (VA)" : "Số tài khoản"}
+                  </dt>
                   <dd className="mt-1">
                     <span className="block select-all font-mono font-semibold text-[var(--accent-primary)] tabular-nums">
-                      {bankInfo.account_number || "Chưa cập nhật"}
+                      {effectiveBankAccount || "Chưa cập nhật"}
                     </span>
-                    {bankInfo.account_number && (
+                    {effectiveBankAccount && (
                       <SupportBankCopyButton
-                        accountNumber={bankInfo.account_number}
+                        accountNumber={effectiveBankAccount}
                       />
                     )}
                   </dd>

@@ -1,11 +1,6 @@
 "use client";
 
-import {
-  motionTokens,
-  useShouldReduceMotion,
-} from "@animate-ui/react/utils/motion";
 import { AlertCircle, CheckCircle2, Info, X } from "lucide-react";
-import { AnimatePresence, motion } from "motion/react";
 import Link from "next/link";
 import type { ToastItem } from "./ToastProvider";
 
@@ -15,13 +10,14 @@ export interface ToastStackAnimatedProps {
   onPause: (paused: boolean) => void;
 }
 
+/**
+ * Pure GPU CSS toast stack (zero `motion/react`, zero `filter: blur()` software repaints).
+ */
 export default function ToastStackAnimated({
   items,
   onDismiss,
   onPause,
 }: ToastStackAnimatedProps) {
-  const reduce = useShouldReduceMotion();
-
   return (
     <div
       onMouseEnter={() => onPause(true)}
@@ -35,99 +31,59 @@ export default function ToastStackAnimated({
       className="pointer-events-none fixed right-4 bottom-20 z-[85] flex w-[min(22rem,calc(100vw-2rem))] flex-col gap-2 sm:bottom-6"
     >
       <ol aria-live="polite" aria-atomic="false" className="flex flex-col gap-2">
-        <AnimatePresence initial={false} mode="popLayout">
-          {items.map((item) => {
-            const toneStyles =
-              item.tone === "error"
-                ? "border-rose-200 bg-slate-50 text-rose-700"
-                : item.tone === "info"
-                  ? "border-sky-200 bg-slate-50 text-slate-900"
-                  : "border-emerald-200 bg-slate-50 text-slate-900";
+        {items.map((item) => {
+          const toneStyles =
+            item.tone === "error"
+              ? "border-rose-300 bg-white text-rose-700 dark:border-rose-500/40 dark:bg-[#161B26]"
+              : item.tone === "info"
+                ? "border-sky-300 bg-white text-slate-900 dark:border-sky-500/40 dark:bg-[#161B26]"
+                : "border-emerald-300 bg-white text-slate-900 dark:border-emerald-500/40 dark:bg-[#161B26]";
 
-            return (
-              <motion.li
-                key={item.id}
-                role={item.tone === "error" ? "alert" : "status"}
-                layout={reduce ? false : "position"}
-                initial={
-                  reduce
-                    ? { opacity: 0 }
-                    : {
-                        opacity: 0,
-                        y: 24,
-                        scale: motionTokens.scale.toast,
-                        filter: motionTokens.blur.surface,
-                      }
-                }
-                animate={
-                  reduce
-                    ? { opacity: 1 }
-                    : {
-                        opacity: 1,
-                        y: 0,
-                        scale: 1,
-                        filter: "blur(0px)",
-                        transitionEnd: { filter: "none" },
-                      }
-                }
-                exit={
-                  reduce
-                    ? { opacity: 0, transition: motionTokens.transition.dismiss }
-                    : {
-                        opacity: 0,
-                        y: 16,
-                        scale: motionTokens.scale.toast,
-                        filter: motionTokens.blur.surface,
-                        transition: motionTokens.transition.dismiss,
-                      }
-                }
-                transition={
-                  reduce
-                    ? motionTokens.transition.fade
-                    : motionTokens.spring.toast
-                }
-                className={`pointer-events-auto flex items-start gap-2.5 rounded-xl border p-3 shadow-[0_16px_38px_-14px_rgba(0,0,0,0.85)] backdrop-blur-md ${toneStyles}`}
-              >
-                <span className="mt-0.5 shrink-0">
-                  {item.tone === "error" ? (
-                    <AlertCircle className="h-4 w-4 text-red-400" aria-hidden="true" />
-                  ) : item.tone === "info" ? (
-                    <Info className="h-4 w-4 text-sky-400" aria-hidden="true" />
-                  ) : (
-                    <CheckCircle2 className="h-4 w-4 text-emerald-400" aria-hidden="true" />
-                  )}
-                </span>
-                <div className="min-w-0 flex-1 space-y-1 text-xs">
-                  <p className="font-medium leading-snug text-slate-900">
-                    {item.title}
+          return (
+            <li
+              key={item.id}
+              role={item.tone === "error" ? "alert" : "status"}
+              className={`ket-toast-in pointer-events-auto flex items-start gap-2.5 rounded-xl border p-3 shadow-xl shadow-slate-900/15 dark:shadow-black/45 ${toneStyles}`}
+            >
+              <span className="mt-0.5 shrink-0">
+                {item.tone === "error" ? (
+                  <AlertCircle className="h-4 w-4 text-rose-500" aria-hidden="true" />
+                ) : item.tone === "info" ? (
+                  <Info className="h-4 w-4 text-sky-500" aria-hidden="true" />
+                ) : (
+                  <CheckCircle2 className="h-4 w-4 text-emerald-500" aria-hidden="true" />
+                )}
+              </span>
+              <div className="min-w-0 flex-1 space-y-1 text-xs">
+                <p className="font-semibold leading-snug text-slate-900">
+                  {item.title}
+                </p>
+                {item.description ? (
+                  <p className="leading-relaxed text-slate-600">
+                    {item.description}
                   </p>
-                  {item.description ? (
-                    <p className="leading-relaxed text-slate-600">
-                      {item.description}
-                    </p>
-                  ) : null}
-                  {item.actionHref && item.actionLabel ? (
-                    <Link
-                      href={item.actionHref}
-                      onClick={() => onDismiss(item.id)}
-                      className="inline-flex items-center gap-1 pt-0.5 font-semibold text-[var(--accent-text,#c4b5fd)] underline-offset-4 hover:underline"
-                    >
-                      {item.actionLabel}
-                    </Link>
-                  ) : null}
-                </div>
-                <button
-                  type="button"
-                  onClick={() => onDismiss(item.id)}
-                  aria-label="Đóng thông báo"
-                  className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-lg text-slate-500 transition-colors hover:bg-slate-50 hover:text-slate-900 sm:h-7 sm:w-7"
-                >
-                  <X className="h-3.5 w-3.5" aria-hidden="true" />
-                </button>
-              </motion.li>
-            );
-          })}
-        </AnimatePresence>
+                ) : null}
+                {item.actionHref && item.actionLabel ? (
+                  <Link
+                    href={item.actionHref}
+                    onClick={() => onDismiss(item.id)}
+                    className="inline-flex items-center gap-1 pt-0.5 font-semibold text-[var(--accent-text)] underline-offset-4 hover:underline"
+                  >
+                    {item.actionLabel}
+                  </Link>
+                ) : null}
+              </div>
+              <button
+                type="button"
+                onClick={() => onDismiss(item.id)}
+                aria-label="Đóng thông báo"
+                className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-lg text-slate-500 transition-colors hover:bg-slate-100 hover:text-slate-900 sm:h-7 sm:w-7"
+              >
+                <X className="h-3.5 w-3.5" aria-hidden="true" />
+              </button>
+            </li>
+          );
+        })}
       </ol>
     </div>
   );

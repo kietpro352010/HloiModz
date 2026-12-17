@@ -9,7 +9,7 @@ import { RecentlyViewedSection } from "@/components/store/RecentlyViewedSection"
 export const metadata: Metadata = {
   title: "Giỏ hàng",
   description:
-    "Thanh toán nhiều sản phẩm kỹ thuật số & dịch vụ cùng lúc bằng số dư ví hoặc VietQR 1 bước.",
+    "Thanh toán nhiều sản phẩm kỹ thuật số & dịch vụ cùng lúc bằng số dư ví KetStore (tự động chuyển nạp VietQR / Thẻ cào khi thiếu số dư).",
   robots: {
     index: false,
     follow: false,

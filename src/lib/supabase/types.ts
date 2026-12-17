@@ -107,6 +107,12 @@ export interface ProductSpecsConfig {
   custom_specs?: ProductCustomSpecItem[];
   seller_id?: string | null;
   seller_handle?: string | null;
+  seller_approval_status?: "pending" | "approved" | "rejected";
+  seller_submitted_at?: string | null;
+  seller_reviewed_at?: string | null;
+  seller_reviewed_by?: string | null;
+  seller_rejection_reason?: string | null;
+  admin_hidden?: boolean;
   key_type?: string;
   duration_label?: string;
   device_limit?: string;
@@ -1827,7 +1833,7 @@ export type Database = {
           p_app_trans_id: string;
           p_bank_ref: string;
           p_amount: number;
-          p_raw_webhook: Json;
+          p_raw_webhook?: Json | null;
         };
         Returns: Json;
       };
@@ -2038,17 +2044,6 @@ export type Database = {
       confirm_manual_deposit_transferred: {
         Args: {
           p_deposit_id: string;
-        };
-        Returns: Json;
-      };
-      create_zalopay_deposit_request: {
-        Args: {
-          p_user_id: string;
-          p_amount: number;
-          p_app_trans_id: string;
-          p_ttl_seconds?: number;
-          p_grace_seconds?: number;
-          p_checkout_intent?: Json | null;
         };
         Returns: Json;
       };

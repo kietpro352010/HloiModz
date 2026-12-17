@@ -18,9 +18,9 @@ import {
 } from "@/app/(member)/deposit/actions";
 import { VIETQR_SUPPORTED_BANKS } from "@/lib/payments/vietqr";
 import type { WithdrawalRequest, WithdrawalStatus } from "@/lib/supabase/types";
-import { WITHDRAWAL_STATUS_LABELS } from "@/lib/validation/payment";
+import { WITHDRAWAL_STATUS_LABELS } from "@/lib/constants/payment";
+import { broadcastWalletBalanceSync } from "@/lib/events/store-sync";
 
-const WALLET_BALANCE_SYNC_EVENT = "hloi:wallet-balance-sync";
 const LAST_WITHDRAWAL_BANK_STORAGE_KEY = "hloi_last_withdrawal_bank_v1";
 
 function sanitizeWithdrawalAmountDigits(raw: string): string {
@@ -40,16 +40,7 @@ function dispatchWithdrawalWalletSync(
   nextBalance: number,
   bonusBalance: number
 ): void {
-  if (typeof window === "undefined") return;
-  try {
-    window.dispatchEvent(
-      new CustomEvent(WALLET_BALANCE_SYNC_EVENT, {
-        detail: { balance: nextBalance, bonusBalance },
-      })
-    );
-  } catch {
-    // Ignore outside browser environments
-  }
+  broadcastWalletBalanceSync({ balance: nextBalance, bonusBalance });
 }
 
 export interface WithdrawalTabSectionProps {

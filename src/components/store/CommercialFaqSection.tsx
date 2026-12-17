@@ -114,7 +114,7 @@ export function CommercialFaqSection({
                   href={discordUrl}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="vault-surface inline-flex min-h-11 shrink-0 whitespace-nowrap items-center rounded-xl border border-slate-200 bg-[var(--bg-primary)] px-4 text-xs font-medium text-slate-800 transition-colors hover:border-slate-200 hover:text-slate-900"
+                  className="vault-surface inline-flex min-h-11 shrink-0 whitespace-nowrap items-center rounded-xl border border-slate-200 bg-[var(--bg-primary)] px-4 text-xs font-medium text-slate-800 transition-colors hover:border-[var(--accent-primary)] hover:text-slate-900"
                 >
                   Tham gia Discord
                 </a>

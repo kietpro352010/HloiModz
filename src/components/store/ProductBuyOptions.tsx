@@ -3,7 +3,7 @@
 import { Minus, Plus } from "lucide-react";
 import { useEffect, useId, useState } from "react";
 import { PDP_QUANTITY_CHANGE_EVENT } from "@/components/store/PurchaseModal";
-import { MAX_PURCHASE_QUANTITY } from "@/lib/validation/order";
+import { MAX_PURCHASE_QUANTITY } from "@/lib/constants/order";
 
 export interface ProductBuyOptionsProps {
   productId: string;

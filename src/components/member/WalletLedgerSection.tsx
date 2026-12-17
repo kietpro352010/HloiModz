@@ -6,7 +6,7 @@ import type { WalletTransaction, WalletTransactionType } from "@/lib/supabase/ty
 import {
   WALLET_TRANSACTION_TYPES,
   WALLET_TRANSACTION_TYPE_LABELS,
-} from "@/lib/validation/payment";
+} from "@/lib/constants/payment";
 
 const VN_LEDGER_DTF = new Intl.DateTimeFormat("vi-VN", {
   dateStyle: "short",

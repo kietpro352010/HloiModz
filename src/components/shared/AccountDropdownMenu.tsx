@@ -2,15 +2,19 @@
 
 import {
   ChevronDown,
+  HelpCircle,
   LayoutDashboard,
   LifeBuoy,
   LogOut,
   PackageCheck,
+  ShoppingCart,
   User,
   Wallet,
 } from "lucide-react";
 import Link from "next/link";
 import { useEffect, useId, useRef, useState } from "react";
+import { subscribeWalletBalanceSync } from "@/lib/events/store-sync";
+import { useCartItemCount } from "@/lib/store/cart";
 
 export interface AccountDropdownMenuProps {
   username: string;
@@ -20,13 +24,13 @@ export interface AccountDropdownMenuProps {
   logoutAction?: () => Promise<void>;
 }
 
-const WALLET_BALANCE_SYNC_EVENT = "hloi:wallet-balance-sync";
-
 const ACCOUNT_MENU_LINKS = [
   { href: "/account", label: "Tài khoản", icon: User },
+  { href: "/cart", label: "Giỏ hàng", icon: ShoppingCart },
   { href: "/orders", label: "Đơn hàng", icon: PackageCheck },
   { href: "/deposit", label: "Ví & Nạp tiền", icon: Wallet },
   { href: "/tickets", label: "Chat hỗ trợ", icon: LifeBuoy },
+  { href: "/support", label: "Trung tâm hỗ trợ", icon: HelpCircle },
 ] as const;
 
 export function AccountDropdownMenu({
@@ -49,19 +53,14 @@ export function AccountDropdownMenu({
   const containerRef = useRef<HTMLDivElement>(null);
   const triggerRef = useRef<HTMLButtonElement>(null);
   const menuRef = useRef<HTMLDivElement>(null);
+  const cartCount = useCartItemCount();
 
   useEffect(() => {
-    const handleWalletSync = (event: Event) => {
-      const custom = event as CustomEvent<{ balance?: unknown }>;
-      if (custom.detail && typeof custom.detail.balance === "number") {
-        const nextVal = custom.detail.balance;
-        setBalanceOverride({ propSnapshot: balance, value: nextVal });
+    return subscribeWalletBalanceSync((detail) => {
+      if (typeof detail.balance === "number") {
+        setBalanceOverride({ propSnapshot: balance, value: detail.balance });
       }
-    };
-    window.addEventListener(WALLET_BALANCE_SYNC_EVENT, handleWalletSync);
-    return () => {
-      window.removeEventListener(WALLET_BALANCE_SYNC_EVENT, handleWalletSync);
-    };
+    });
   }, [balance]);
 
   function getMenuItems(): HTMLElement[] {
@@ -176,8 +175,8 @@ export function AccountDropdownMenu({
         role="menu"
         data-testid="account-dropdown-menu"
         hidden={!open}
-        className={`absolute right-0 top-full z-50 mt-2 w-60 max-w-[calc(100vw-1.5rem)] rounded-2xl border border-slate-200 bg-[var(--bg-secondary)] p-2 shadow-2xl ${
-          open ? "block" : "hidden"
+        className={`absolute right-0 top-full z-50 mt-2 w-60 max-w-[calc(100vw-1.5rem)] origin-top-right rounded-2xl border border-slate-200 bg-[var(--bg-secondary)] p-2 shadow-2xl ${
+          open ? "ket-pop-in block" : "hidden"
         }`}
       >
         <div className="mb-1.5 rounded-xl border border-slate-200 bg-[var(--bg-primary)] px-3 py-2">
@@ -203,10 +202,17 @@ export function AccountDropdownMenu({
               href={item.href}
               role="menuitem"
               onClick={() => setOpen(false)}
-              className="flex min-h-10 items-center gap-2.5 rounded-xl px-3 py-2 text-xs font-medium text-slate-800 transition-colors hover:bg-slate-50 hover:text-slate-900"
+              className="flex min-h-10 items-center justify-between gap-2.5 rounded-xl px-3 py-2 text-xs font-medium text-slate-800 transition-colors hover:bg-slate-50 hover:text-slate-900"
             >
-              <item.icon className="h-4 w-4 shrink-0 text-[var(--accent-text)]" aria-hidden="true" />
-              <span>{item.label}</span>
+              <span className="inline-flex items-center gap-2.5">
+                <item.icon className="h-4 w-4 shrink-0 text-[var(--accent-text)]" aria-hidden="true" />
+                <span>{item.label}</span>
+              </span>
+              {item.href === "/cart" && cartCount > 0 && (
+                <span className="rounded-full bg-[var(--accent-solid)] px-1.5 py-0.5 font-mono text-[10px] font-bold text-white tabular-nums">
+                  {cartCount > 99 ? "99+" : cartCount}
+                </span>
+              )}
             </Link>
           ))}
 
@@ -218,7 +224,7 @@ export function AccountDropdownMenu({
               className="flex min-h-10 items-center gap-2.5 rounded-xl px-3 py-2 text-xs font-semibold text-[var(--accent-text)] transition-colors hover:bg-[var(--accent-primary)]/15 hover:text-slate-900"
             >
               <LayoutDashboard className="h-4 w-4 shrink-0 text-[var(--accent-primary)]" aria-hidden="true" />
-              <span>{isSeller ? "Kênh Seller" : "Quản trị hệ thống"}</span>
+              <span>{isSeller ? "Kênh Seller" : "Trang quản trị"}</span>
             </Link>
           )}
         </div>

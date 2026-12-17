@@ -49,7 +49,7 @@ export interface WebhookProcessItemResult {
 
 const TX_CREATED_SKEW_GRACE_MS = 2 * 60 * 1000; // 2 minutes clock skew tolerance
 
-function isMissingRpcError(err: unknown, fnName: string): boolean {
+function isMissingRpcError(err: unknown): boolean {
   if (!err || typeof err !== "object") return false;
   const record = err as Record<string, unknown>;
   const code = String(record.code ?? "");
@@ -57,7 +57,6 @@ function isMissingRpcError(err: unknown, fnName: string): boolean {
   return (
     code === "PGRST202" ||
     code === "42883" ||
-    message.includes(fnName) ||
     message.includes("Unsupported RPC")
   );
 }
@@ -251,7 +250,7 @@ async function tryClaimWebhookEvent(
     });
 
     if (res.error) {
-      if (isMissingRpcError(res.error, "claim_bank_webhook_event")) {
+      if (isMissingRpcError(res.error)) {
         return { supported: false, claimed: true };
       }
       return { supported: false, claimed: true };
@@ -714,25 +713,12 @@ export async function processNormalizedBankTransfers(
     }
 
     // Guard 8: Atomic row-locked wallet credit & optional Direct-QR order auto-fulfillment
-    let rpcRes = await admin.rpc("credit_wallet_from_bank_webhook", {
+    const rpcRes = await admin.rpc("credit_wallet_from_bank_webhook", {
       p_app_trans_id: pendingDeposit.app_trans_id,
       p_bank_ref: event.bankRef,
       p_amount: event.amount,
       p_raw_webhook: event.raw as Json,
     });
-
-    // Zero-migration fallback for databases still on v4.2 schema (0001..0008)
-    if (
-      rpcRes.error &&
-      isMissingRpcError(rpcRes.error, "credit_wallet_from_bank_webhook")
-    ) {
-      rpcRes = await admin.rpc("credit_wallet_from_zalopay", {
-        p_app_trans_id: pendingDeposit.app_trans_id,
-        p_zp_trans_id: event.bankRef,
-        p_amount: event.amount,
-        p_raw_callback: event.raw as Json,
-      });
-    }
 
     if (rpcRes.error) {
       const msg = `${rpcRes.error.message ?? ""} ${rpcRes.error.details ?? ""}`;

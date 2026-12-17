@@ -28,7 +28,7 @@ import type {
   SupportTicket,
   TicketCategory,
 } from "@/lib/supabase/types";
-import { ORDER_STATUS_LABELS } from "@/lib/validation/order";
+import { ORDER_STATUS_LABELS } from "@/lib/constants/order";
 import {
   TICKET_CATEGORY_LABELS,
   TICKET_CATEGORY_VALUES,
@@ -279,43 +279,44 @@ export function MemberTicketsClient({
     isWarrantyIntent;
 
   return (
-    <div className="space-y-6">
-      <div className="vault-card flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-[var(--border-subtle,rgba(255,255,255,0.1))] bg-[var(--bg-secondary)] p-5">
-        <div className="space-y-1">
-          <h1 className="flex items-center gap-2 text-xl font-bold text-[var(--text-primary)]">
-            <LifeBuoy
-              className="h-5 w-5 text-[var(--accent-text,var(--accent-primary))]"
-              aria-hidden="true"
-            />
+    <div className="space-y-4 sm:space-y-5">
+      <div className="vault-card flex flex-wrap items-center justify-between gap-3 rounded-2xl bg-[var(--bg-secondary)] p-4 sm:p-5">
+        <div className="min-w-0 space-y-1">
+          <h1 className="flex items-center gap-2 text-base font-bold text-[var(--text-primary)] sm:text-xl">
+            <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-blue-50 text-[var(--accent-primary)]">
+              <LifeBuoy className="h-4 w-4 sm:h-5 sm:w-5" aria-hidden="true" />
+            </span>
             <span>Chat hỗ trợ trực tiếp</span>
           </h1>
-          <p className="text-xs text-slate-500">
-            Mở phòng chat 2 chiều với Admin — hỗ trợ bảo hành từng Key, đối soát nạp ví và dán ảnh trực tiếp vào két bảo mật.
+          <p className="text-[11px] text-slate-500 sm:text-xs">
+            Nhắn tin 2 chiều với Admin — đổi bảo hành, đối soát nạp ví và gửi ảnh màn hình nhanh chóng.
           </p>
         </div>
 
         <button
           type="button"
           onClick={() => setShowCreateForm((v) => !v)}
-          className="inline-flex min-h-11 items-center gap-2 rounded-xl bg-[var(--accent-solid,var(--accent-primary))] px-4 py-2.5 text-xs font-semibold text-white transition hover:brightness-110 sm:min-h-10"
+          className="inline-flex min-h-10 items-center gap-1.5 rounded-xl bg-[var(--accent-solid,var(--accent-primary))] px-3.5 py-2 text-xs font-semibold text-white transition hover:brightness-110 sm:px-4"
         >
           <Plus className="h-4 w-4" aria-hidden="true" />
-          <span>{showCreateForm ? "Ẩn biểu mẫu" : "Mở chat hỗ trợ mới"}</span>
+          <span>{showCreateForm ? "Ẩn biểu mẫu" : "Tạo chat mới"}</span>
         </button>
       </div>
 
       {showCreateForm && (
         <form
           onSubmit={handleSubmit}
-          className="vault-card space-y-4 rounded-2xl border border-[var(--accent-primary)]/35 bg-[var(--bg-secondary)] p-5 sm:p-6"
+          className="vault-card ket-fade-up space-y-4 rounded-2xl border border-[var(--accent-primary)]/40 bg-[var(--bg-secondary)] p-4 sm:p-5"
         >
-          <div className="border-b border-slate-200 pb-3">
-            <h2 className="text-sm font-bold text-[var(--text-primary)]">
-              Mở cuộc trò chuyện hỗ trợ mới
-            </h2>
-            <p className="mt-1 text-xs text-slate-500">
-              Hệ thống cho phép tối đa 5 cuộc trò chuyện đang mở cùng lúc để Admin phản hồi nhanh nhất.
-            </p>
+          <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-200 pb-3">
+            <div>
+              <h2 className="text-sm font-bold text-[var(--text-primary)]">
+                Mở cuộc trò chuyện mới
+              </h2>
+              <p className="mt-0.5 text-[11px] text-slate-500">
+                Tối đa 5 phòng chat đang mở cùng lúc để Admin hỗ trợ nhanh nhất.
+              </p>
+            </div>
           </div>
 
           <div className="grid gap-4 sm:grid-cols-2">
@@ -501,55 +502,94 @@ export function MemberTicketsClient({
         </form>
       )}
 
-      <section className="space-y-3">
-        <h2 className="text-sm font-semibold uppercase tracking-wider text-slate-600">
-          Phòng chat hỗ trợ của bạn ({displayCount})
-        </h2>
+      <section className="space-y-2.5">
+        <div className="flex items-center justify-between gap-2 px-0.5">
+          <h2 className="text-xs font-semibold uppercase tracking-wider text-slate-600 sm:text-sm">
+            Hộp thư hỗ trợ ({displayCount})
+          </h2>
+          {tickets.length > 0 && (
+            <span className="text-[11px] text-slate-500">
+              Bấm vào dòng để vào đoạn chat
+            </span>
+          )}
+        </div>
 
         {tickets.length === 0 ? (
-          <div className="rounded-2xl border border-slate-200 bg-[var(--bg-secondary)] p-8 text-center text-xs text-slate-500">
-            Bạn chưa có cuộc trò chuyện hỗ trợ nào. Hãy mở chat ở khung phía trên và gửi kèm chữ, số hoặc hình ảnh minh họa.
+          <div className="vault-card rounded-2xl bg-[var(--bg-secondary)] p-7 text-center text-xs text-slate-500">
+            Bạn chưa có cuộc trò chuyện hỗ trợ nào. Bấm{" "}
+            <strong className="text-slate-800">Tạo chat mới</strong> ở trên để nhắn trực tiếp với Admin.
           </div>
         ) : (
-          <div className="space-y-3">
-            {tickets.map((ticket) => (
-              <Link
-                key={ticket.id}
-                href={`/tickets/${ticket.id}`}
-                className="group block rounded-2xl border border-slate-200 bg-[var(--bg-secondary)] p-4 transition hover:border-[var(--accent-primary)]/50"
-              >
-                <div className="flex flex-wrap items-start justify-between gap-3">
-                  <div className="min-w-0 space-y-1.5">
-                    <div className="flex flex-wrap items-center gap-2">
-                      <span className="font-mono text-xs font-bold text-sky-700">
-                        {ticket.ticket_code}
-                      </span>
-                      <TicketStatusBadge status={ticket.status} />
-                      <TicketCategoryBadge category={ticket.category} />
-                      <TicketPriorityBadge priority={ticket.priority} />
-                      {ticket.orderCode && (
-                        <span className="rounded border border-slate-200 bg-[var(--bg-primary)] px-2 py-0.5 font-mono text-[11px] text-slate-600">
-                          Đơn: {ticket.orderCode}
+          <div className="vault-card divide-y divide-slate-200 overflow-hidden rounded-2xl bg-[var(--bg-secondary)]">
+            {tickets.map((ticket) => {
+              const hasStaffReply = ticket.status === "staff_replied";
+              const isWaiting =
+                ticket.status === "open" || ticket.status === "member_replied";
+              const isDone =
+                ticket.status === "resolved" || ticket.status === "closed";
+
+              return (
+                <Link
+                  key={ticket.id}
+                  href={`/tickets/${ticket.id}`}
+                  className={`group flex items-center justify-between gap-3 px-3.5 py-3 transition-colors hover:bg-blue-50/50 sm:px-4 sm:py-3.5 ${
+                    hasStaffReply ? "bg-blue-50/40" : ""
+                  }`}
+                >
+                  <div className="flex min-w-0 flex-1 items-start gap-3">
+                    <span
+                      aria-hidden="true"
+                      className={`mt-1.5 h-2.5 w-2.5 shrink-0 rounded-full ${
+                        hasStaffReply
+                          ? "bg-[var(--accent-primary)] ring-4 ring-blue-500/15"
+                          : isWaiting
+                            ? "bg-amber-500"
+                            : isDone
+                              ? "bg-emerald-500"
+                              : "bg-slate-400"
+                      }`}
+                    />
+                    <div className="min-w-0 flex-1 space-y-1">
+                      <div className="flex flex-wrap items-center gap-1.5">
+                        <span className="font-mono text-[11px] font-bold text-[var(--accent-primary)] sm:text-xs">
+                          {ticket.ticket_code}
                         </span>
-                      )}
+                        <TicketStatusBadge status={ticket.status} />
+                        <span className="hidden sm:inline-flex">
+                          <TicketCategoryBadge category={ticket.category} />
+                        </span>
+                        <span className="hidden sm:inline-flex">
+                          <TicketPriorityBadge priority={ticket.priority} />
+                        </span>
+                        {ticket.orderCode && (
+                          <span className="rounded-md border border-slate-200 bg-[var(--surface-inset)] px-1.5 py-0.5 font-mono text-[10px] text-slate-600 sm:text-[11px]">
+                            #{ticket.orderCode}
+                          </span>
+                        )}
+                      </div>
+
+                      <h3 className="truncate text-xs font-semibold text-[var(--text-primary)] group-hover:text-[var(--accent-text,var(--accent-primary))] sm:text-sm">
+                        {ticket.subject}
+                      </h3>
+
+                      <p className="text-[10.5px] text-slate-500 sm:hidden">
+                        Cập nhật {formatTicketDateTime(ticket.last_message_at)}
+                      </p>
                     </div>
-                    <h3 className="truncate text-sm font-semibold text-[var(--text-primary)] group-hover:text-[var(--accent-text,var(--accent-primary))]">
-                      {ticket.subject}
-                    </h3>
                   </div>
 
-                  <div className="flex items-center gap-2 text-xs text-slate-500">
-                    <span>
-                      Cập nhật {formatTicketDateTime(ticket.last_message_at)}
+                  <div className="flex shrink-0 items-center gap-2 text-[11px] text-slate-500 sm:text-xs">
+                    <span className="hidden whitespace-nowrap sm:inline">
+                      {formatTicketDateTime(ticket.last_message_at)}
                     </span>
                     <ArrowRight
-                      className="h-4 w-4 text-slate-500 group-hover:text-slate-900"
+                      className="h-4 w-4 text-slate-400 transition-transform group-hover:translate-x-0.5 group-hover:text-[var(--accent-primary)]"
                       aria-hidden="true"
                     />
                   </div>
-                </div>
-              </Link>
-            ))}
+                </Link>
+              );
+            })}
           </div>
         )}
       </section>

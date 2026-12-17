@@ -105,6 +105,13 @@ async function DepositContent({
     Number.isFinite(parsedShortfall) && parsedShortfall > 0
       ? parsedShortfall
       : undefined;
+  const effectiveRoundedFrom =
+    roundedFromRaw ??
+    (shortfallVnd !== undefined &&
+    roundedAmount !== undefined &&
+    shortfallVnd < roundedAmount
+      ? shortfallVnd
+      : undefined);
   const returnToHref = sanitizeInternalReturnPath(sp.returnTo);
   const bankWebhookOn = isBankWebhookConfigured();
   const withdrawalsEnabled =
@@ -212,7 +219,7 @@ async function DepositContent({
         withdrawalsEnabled={withdrawalsEnabled}
         initialWalletSection={initialWalletSection}
         initialRequestedAmount={roundedAmount}
-        requestedAmountRoundedFrom={roundedFromRaw}
+        requestedAmountRoundedFrom={effectiveRoundedFrom}
         shortfallAmount={shortfallVnd}
         returnToHref={returnToHref}
         hasRecoveryPin={hasRecoveryPin}

@@ -239,9 +239,11 @@ export interface SePayBankQrConfigLike {
 export function resolveEffectiveBankAccount(
   bankInfo: Pick<SePayBankQrConfigLike, "account_number" | "va_account_number">
 ): string {
-  const va = bankInfo.va_account_number?.replace(/[\s-]+/g, "").trim() ?? "";
+  const va =
+    bankInfo.va_account_number?.replace(/[\s-]+/g, "").trim().toUpperCase() ??
+    "";
   if (va) return va;
-  return bankInfo.account_number.replace(/[\s-]+/g, "").trim();
+  return bankInfo.account_number.replace(/[\s-]+/g, "").trim().toUpperCase();
 }
 
 /**
@@ -303,7 +305,10 @@ export function buildVietQrImageUrl(input: BuildVietQrInput): string | null {
   const bankId = resolveVietQrBankId(input.bankCode, input.bankName);
   if (!bankId) return null;
 
-  const cleanAccount = input.accountNumber.replace(/[\s-]+/g, "").trim();
+  const cleanAccount = input.accountNumber
+    .replace(/[\s-]+/g, "")
+    .trim()
+    .toUpperCase();
   if (!/^[A-Za-z0-9]{4,30}$/.test(cleanAccount)) {
     return null;
   }
@@ -342,7 +347,10 @@ export function buildSePayQrImageUrl(input: BuildVietQrInput): string | null {
   const bankShortName = resolveSePayBankShortName(input.bankCode, input.bankName);
   if (!bankShortName) return null;
 
-  const cleanAccount = input.accountNumber.replace(/[\s-]+/g, "").trim();
+  const cleanAccount = input.accountNumber
+    .replace(/[\s-]+/g, "")
+    .trim()
+    .toUpperCase();
   if (!/^[A-Za-z0-9]{4,30}$/.test(cleanAccount)) {
     return null;
   }
@@ -407,7 +415,12 @@ export function buildShopQrImageUrls(options: {
   const effectiveMemo = buildEffectiveTransferMemo(transferCode, bankInfo);
   const useSePayPrimary =
     bankInfo.qr_provider === "sepay"
-      ? Boolean(preferSePay || bankInfo.va_account_number?.trim() || bankInfo.content_va_code?.trim() || bankInfo.require_sevqr_prefix)
+      ? Boolean(
+          preferSePay ||
+            bankInfo.va_account_number?.trim() ||
+            bankInfo.content_va_code?.trim() ||
+            bankInfo.require_sevqr_prefix
+        )
       : bankInfo.qr_provider !== "vietqr" && Boolean(preferSePay);
 
   const qrInput: BuildVietQrInput = {

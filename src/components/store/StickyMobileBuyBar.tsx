@@ -1,13 +1,13 @@
 "use client";
 
-import { ShoppingBag } from "lucide-react";
+import { LifeBuoy, ShoppingBag } from "lucide-react";
+import Link from "next/link";
 import { useEffect, useState } from "react";
 import { FLASH_SALE_EXPIRED_EVENT } from "@/components/store/FlashSaleCountdown";
 import {
   PDP_QUANTITY_CHANGE_EVENT,
   PURCHASE_MODAL_OPEN_EVENT,
 } from "@/components/store/PurchaseModal";
-import { SaveProductButton } from "@/components/store/SaveProductButton";
 import type { ProductMode, VolumeTierConfig } from "@/lib/supabase/types";
 import { resolveEffectiveUnitPriceClient } from "@/lib/utils/credential-format";
 
@@ -30,15 +30,12 @@ export interface StickyMobileBuyBarProps {
 export function StickyMobileBuyBar({
   targetElementId,
   productId,
-  productSlug,
   productName,
   displayPrice,
   basePrice,
   flashSalePrice = null,
   flashSaleEndsAt = null,
   volumeTiers = [],
-  productMode,
-  badgeText,
   isAvailable,
   ctaLabel,
 }: StickyMobileBuyBarProps) {
@@ -180,17 +177,13 @@ export function StickyMobileBuyBar({
             <span>{buttonLabel}</span>
           </button>
         ) : (
-          <SaveProductButton
-            variant="pill"
-            product={{
-              id: productId,
-              slug: productSlug,
-              name: productName,
-              price: effectiveUnitPrice,
-              product_mode: productMode,
-              badge_text: badgeText,
-            }}
-          />
+          <Link
+            href="/support"
+            className="inline-flex min-h-11 shrink-0 items-center justify-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3.5 text-xs font-semibold text-slate-700 transition hover:border-blue-300 hover:bg-blue-50 hover:text-[var(--accent-primary)]"
+          >
+            <LifeBuoy className="h-3.5 w-3.5" aria-hidden="true" />
+            <span>Liên hệ hỗ trợ</span>
+          </Link>
         )}
       </div>
     </div>

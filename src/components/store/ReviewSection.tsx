@@ -175,7 +175,7 @@ export function ReviewSection({
                     className={`h-4 w-4 ${
                       star <= rating
                         ? "fill-amber-400 text-amber-400"
-                        : "text-zinc-600"
+                        : "text-slate-300 dark:text-slate-600"
                     }`}
                     aria-hidden="true"
                   />
@@ -222,7 +222,7 @@ export function ReviewSection({
             <p
               id="review-comment-error"
               role="alert"
-              className="text-xs font-medium text-rose-400"
+              className="text-xs font-medium text-rose-700 dark:text-rose-300"
             >
               {errorMsg}
             </p>
@@ -276,7 +276,7 @@ export function ReviewSection({
                     className={`h-3.5 w-3.5 ${
                       idx < ownReview.rating
                         ? "fill-amber-400 text-amber-400"
-                        : "text-zinc-700"
+                        : "text-slate-300 dark:text-slate-600"
                     }`}
                     aria-hidden="true"
                   />

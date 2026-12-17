@@ -111,7 +111,7 @@ interface RootLayoutProps {
   params?: Promise<Record<string, string | string[] | undefined>>;
 }
 
-const THEME_INIT_SCRIPT = `(function(){try{var s=localStorage.getItem("color-scheme");var m=document.querySelector('meta[name="color-scheme"]');if(!m){m=document.createElement("meta");m.name="color-scheme";document.head.appendChild(m);}if(s==="dark"||s==="light"){m.content=s;document.documentElement.classList.toggle("dark",s==="dark");document.documentElement.dataset.theme=s;}else{m.content="light dark";var d=window.matchMedia&&window.matchMedia("(prefers-color-scheme: dark)").matches;document.documentElement.classList.toggle("dark",d);document.documentElement.dataset.theme=d?"dark":"light";}}catch(e){}})();`;
+const THEME_INIT_SCRIPT = `(function(){try{var s=localStorage.getItem("color-scheme");var m=document.querySelector('meta[name="color-scheme"]');if(!m){m=document.createElement("meta");m.name="color-scheme";document.head.appendChild(m);}if(s==="dark"||s==="light"){m.content=s;document.documentElement.classList.toggle("dark",s==="dark");document.documentElement.dataset.theme=s;}else{m.content="light dark";var d=window.matchMedia&&window.matchMedia("(prefers-color-scheme: dark)").matches;document.documentElement.classList.toggle("dark",d);document.documentElement.dataset.theme=d?"dark":"light";}}catch(e){void e;}})();`;
 
 export default async function RootLayout({
   children,
@@ -137,7 +137,7 @@ export default async function RootLayout({
         </Suspense>
         <AppMotionProvider>
           {children}
-          {settings.music_widget_enabled && (
+          {settings.music_widget_enabled && musicTracks.length > 0 && (
             <Suspense fallback={null}>
               <MusicWidget
                 tracks={musicTracks}

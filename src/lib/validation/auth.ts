@@ -71,6 +71,7 @@ export const loginSchema = z.object({
     .refine((val) => val.trim().length > 0, {
       message: "Vui lòng nhập mật khẩu.",
     }),
+  rememberMe: z.boolean().optional(),
   turnstileToken: z.string().trim().optional(),
   next: z.string().trim().optional(),
 });

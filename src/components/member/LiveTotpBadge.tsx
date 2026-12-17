@@ -104,7 +104,7 @@ export const LiveTotpBadge = memo(function LiveTotpBadge({
           className={`rounded px-1.5 py-0.5 font-mono text-[10px] font-semibold tabular-nums ${
             isExpiringSoon
               ? "bg-amber-500/25 text-amber-800 dark:text-amber-300"
-              : "bg-black/30 text-sky-700 dark:text-sky-300"
+              : "bg-sky-500/15 text-sky-800 dark:bg-sky-500/20 dark:text-sky-300"
           }`}
         >
           {snapshot.remainingSec}s

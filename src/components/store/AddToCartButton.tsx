@@ -6,7 +6,7 @@ import { TactileCopyIcon } from "@/components/motion/MotionPrimitives";
 import { dispatchToast } from "@/components/shared/ToastProvider";
 import { PDP_QUANTITY_CHANGE_EVENT } from "@/components/store/PurchaseModal";
 import { addToCart, type AddToCartInput } from "@/lib/store/cart";
-import { MAX_PURCHASE_QUANTITY } from "@/lib/validation/order";
+import { MAX_PURCHASE_QUANTITY } from "@/lib/constants/order";
 
 export interface AddToCartButtonProps {
   item: Omit<AddToCartInput, "quantity">;

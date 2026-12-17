@@ -41,7 +41,7 @@ import { DEFAULT_PAGE_SIZE } from "@/lib/utils/pagination";
 import {
   DEPOSIT_STATUS_LABELS,
   WALLET_TRANSACTION_TYPE_LABELS,
-} from "@/lib/validation/payment";
+} from "@/lib/constants/payment";
 
 function getRoleBadgeClassName(profile: Pick<Profile, "role" | "staff_permissions">): string {
   if (profile.role === "admin") {
@@ -1568,7 +1568,9 @@ export function UsersAdminClient({
                             <p className="text-[11px] text-slate-500">
                               {d.provider === "manual_bank"
                                 ? "VietQR Ngân hàng"
-                                : "Cổng QR cũ"}
+                                : d.provider === "scratch_card"
+                                  ? "Thẻ cào (75%)"
+                                  : "Cổng nạp khác"}
                             </p>
                           </div>
                           <div className="text-right">

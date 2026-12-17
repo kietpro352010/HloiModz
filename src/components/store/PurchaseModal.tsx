@@ -11,7 +11,7 @@ import type {
   VolumeTierConfig,
 } from "@/lib/supabase/types";
 import { resolveEffectiveUnitPriceClient } from "@/lib/utils/credential-format";
-import { MAX_PURCHASE_QUANTITY } from "@/lib/validation/order";
+import { MAX_PURCHASE_QUANTITY } from "@/lib/constants/order";
 
 export interface PurchaseModalProps {
   productId: string;

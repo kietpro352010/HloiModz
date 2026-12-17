@@ -448,12 +448,22 @@ export async function upsertProductAction(
           const materialChanged =
             oldRow.name !== fields.name ||
             oldRow.slug !== fields.slug ||
+            (oldRow.category_id ?? null) !== (fields.category_id ?? null) ||
             oldRow.short_description !== fields.short_description ||
             oldRow.description !== fields.description ||
             oldRow.price !== fields.price ||
             (oldRow.original_price ?? null) !== (fields.original_price ?? null) ||
             (oldRow.flash_sale_price ?? null) !== (fields.flash_sale_price ?? null) ||
+            (oldRow.flash_sale_ends_at ?? null) !== (fields.flash_sale_ends_at ?? null) ||
             oldRow.product_mode !== fields.product_mode ||
+            (oldRow.badge_text ?? null) !== (fields.badge_text ?? null) ||
+            (oldRow.pre_purchase_note ?? null) !== (fields.pre_purchase_note ?? null) ||
+            (oldRow.warranty_label ?? null) !== (fields.warranty_label ?? null) ||
+            (oldRow.sla_label ?? null) !== (fields.sla_label ?? null) ||
+            (oldRow.sla_hours ?? null) !== (fields.sla_hours ?? null) ||
+            (oldRow.version_label ?? null) !== (fields.version_label ?? null) ||
+            (oldRow.variant_label ?? null) !== (fields.variant_label ?? null) ||
+            (oldRow.variant_group ?? null) !== (fields.variant_group ?? null) ||
             (oldRow.bypass_url ?? null) !== (fields.bypass_url ?? null) ||
             (oldRow.free_instruction ?? "") !== (fields.free_instruction ?? "") ||
             (oldRow.thumbnail_url ?? null) !== (fields.thumbnail_url ?? null) ||
@@ -503,12 +513,16 @@ export async function upsertProductAction(
           syncedSpecs.seller_reviewed_at = nowIso;
           syncedSpecs.seller_reviewed_by = ctx.username || ctx.userId;
           syncedSpecs.seller_rejection_reason = null;
+          syncedSpecs.admin_hidden = false;
         } else {
           syncedSpecs.seller_approval_status = oldApproval.status;
           syncedSpecs.seller_submitted_at = oldApproval.submittedAt;
           syncedSpecs.seller_reviewed_at = oldApproval.reviewedAt;
           syncedSpecs.seller_reviewed_by = oldApproval.reviewedBy;
           syncedSpecs.seller_rejection_reason = oldApproval.rejectionReason;
+          syncedSpecs.admin_hidden = fields.is_visible
+            ? false
+            : oldApproval.status === "approved" || oldSpecs.admin_hidden === true;
         }
       }
       fields.product_specs = syncedSpecs as unknown as Json;
@@ -1755,6 +1769,7 @@ export async function toggleProductQuickFlagAction(input: {
       [parsed.data.field]: parsed.data.value,
     };
 
+    let quickApprovedSeller = false;
     if (
       !isSeller &&
       parsed.data.field === "is_visible" &&
@@ -1766,10 +1781,15 @@ export async function toggleProductQuickFlagAction(input: {
           admin_hidden: true,
         } as unknown as Json;
       } else {
+        const approvingNow = oldApproval.status !== "approved";
+        if (approvingNow) {
+          patch.is_on_sale = true;
+          quickApprovedSeller = true;
+        }
         patch.product_specs = {
           ...oldSpecs,
           admin_hidden: false,
-          ...(oldApproval.status !== "approved"
+          ...(approvingNow
             ? {
                 seller_approval_status: "approved",
                 seller_reviewed_at: new Date().toISOString(),
@@ -1790,6 +1810,25 @@ export async function toggleProductQuickFlagAction(input: {
 
     if (updateErr || !updated) {
       return { ok: false, message: "Không thể cập nhật trạng thái sản phẩm." };
+    }
+
+    const sellerOwnerId =
+      typeof oldSpecs.seller_id === "string" && oldSpecs.seller_id.trim()
+        ? oldSpecs.seller_id.trim()
+        : null;
+    if (quickApprovedSeller && sellerOwnerId) {
+      try {
+        const notifyDb = tryCreateAdminClient() ?? db;
+        await notifyDb.from("user_notifications").insert({
+          user_id: sellerOwnerId,
+          kind: "system",
+          title: `Sản phẩm "${updated.name}" đã được Admin duyệt mở bán`,
+          body: "Sản phẩm của bạn đã hiển thị và mở bán trên cửa hàng KetStore.",
+          href: `/store/${updated.slug}`,
+        });
+      } catch {
+        // Non-blocking seller notification
+      }
     }
 
     const { oldDiff, newDiff } = computeAuditJsonDiff(
