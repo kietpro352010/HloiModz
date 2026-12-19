@@ -652,7 +652,7 @@ export default async function HomePage() {
 
       {/* 1. Ocean-White (Bold Dark Border) & DonAI Navy Dark Hero Stage */}
       {sections.show_hero && (
-        <section className="commercial-grid-bg relative overflow-hidden border-b-[1.5px] border-slate-900/75 bg-white/25 dark:border-b dark:border-[#272D3D] dark:bg-[#111622]/55">
+        <section className="commercial-grid-bg relative overflow-hidden border-b-[1.5px] border-slate-900/75 bg-white/55 dark:border-b dark:border-[#272D3D] dark:bg-[#111622]/55">
           {/* Lightweight static gradient wash (zero blur-3xl GPU layer / zero 45fps canvas RAF) */}
           <div
             aria-hidden="true"
