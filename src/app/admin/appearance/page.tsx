@@ -5,7 +5,7 @@ import { PageSectionSkeleton } from "@/components/shared/PageSectionSkeleton";
 import { AppearanceAdminClient } from "@/components/admin/AppearanceAdminClient";
 import { ErrorState } from "@/components/shared/ErrorState";
 import { evaluateStaffAccess, getAdminPageAccessOrRedirect } from "@/lib/auth/guards";
-import { getSiteSettings } from "@/lib/settings/site-settings";
+import { getLiveSiteSettings } from "@/lib/settings/site-settings";
 import { tryCreateClient } from "@/lib/supabase/server";
 
 export const metadata: Metadata = {
@@ -15,7 +15,7 @@ export const metadata: Metadata = {
 async function AppearanceAdminContent() {
   const [access, settings, supabase] = await Promise.all([
     getAdminPageAccessOrRedirect(),
-    getSiteSettings(),
+    getLiveSiteSettings(),
     tryCreateClient(),
   ]);
   if (!access.allowed) {

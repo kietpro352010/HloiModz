@@ -653,12 +653,15 @@ export function OrdersAdminClient({
           {[
             { value: "", label: "Tất cả" },
             { value: "actionable", label: "Hàng thủ công chờ giao" },
-            { value: "pending_approval", label: "Chờ tiếp nhận" },
-            { value: "in_progress", label: "Đang xử lý" },
             { value: "completed", label: "Hoàn tất" },
             { value: "refunded", label: "Đã hoàn tiền" },
           ].map((pill) => {
-            const active = statusFilter === pill.value;
+            const active =
+              pill.value === "actionable"
+                ? statusFilter === "actionable" ||
+                  statusFilter === "pending_approval" ||
+                  statusFilter === "in_progress"
+                : statusFilter === pill.value;
             return (
               <button
                 key={pill.value || "all"}
@@ -1701,112 +1704,43 @@ export function OrdersAdminClient({
               )}
             </div>
 
-            {canManageKeys ? (
-              <div className="space-y-1.5">
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                  <label className="font-medium text-slate-800">
-                    Key / Chữ / Link / Dữ liệu riêng (mỗi dòng 1 mục — tùy chọn)
-                  </label>
-                  <div className="flex items-center gap-1.5">
-                    <label className="inline-flex cursor-pointer items-center gap-1 rounded-lg border border-slate-200 bg-slate-50 px-2 py-1 text-[11px] text-slate-600 hover:border-[#1447E6]/50">
-                      <ImagePlus className="h-3 w-3 text-sky-700" />
-                      <span>+ Ảnh</span>
-                      <input
-                        type="file"
-                        accept="image/*"
-                        disabled={uploadingDeliveryAsset}
-                        onChange={(e) => {
-                          void handleUploadKeyLineAsset(e.target.files, "image");
-                          e.target.value = "";
-                        }}
-                        className="sr-only"
-                      />
-                    </label>
-                    <label className="inline-flex cursor-pointer items-center gap-1 rounded-lg border border-slate-200 bg-slate-50 px-2 py-1 text-[11px] text-slate-600 hover:border-[#1447E6]/50">
-                      <Paperclip className="h-3 w-3 text-emerald-700" />
-                      <span>+ Tệp</span>
-                      <input
-                        type="file"
-                        disabled={uploadingDeliveryAsset}
-                        onChange={(e) => {
-                          void handleUploadKeyLineAsset(e.target.files, "file");
-                          e.target.value = "";
-                        }}
-                        className="sr-only"
-                      />
-                    </label>
-                  </div>
-                </div>
-                <textarea
-                  rows={2}
-                  value={approveRawKeys}
-                  onChange={(e) => setApproveRawKeys(e.target.value)}
-                  placeholder="Dán Key, chữ, số, link hoặc nhấn + Ảnh / + Tệp..."
-                  className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 font-mono text-slate-900"
-                />
-              </div>
-            ) : (
-              <p className="rounded-xl border border-sky-200 bg-cyan-500/10 px-3 py-2 text-[11px] text-sky-700">
-                Tài khoản xử lý đơn không kiêm quyền Kho Key: vui lòng nhập trực tiếp thông tin bàn giao hoặc đính kèm ảnh &amp; tệp vào ô Kết quả / Ghi chú bàn giao bên dưới.
-              </p>
-            )}
-
-            <div className="space-y-1.5">
+            <div className="space-y-2">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <label className="block font-medium text-slate-800">
-                  Kết quả / Lời nhắn trả khách
+                  Nội dung bàn giao cho khách
                 </label>
-                <div className="flex items-center gap-2">
-                  <button
-                    type="button"
-                    disabled={!approveDeliveryNote.trim()}
-                    onClick={handleSaveCurrentSnippet}
-                    className="inline-flex items-center gap-1 rounded border border-slate-200 bg-slate-50 px-2 py-0.5 text-[10px] text-[#1447E6] hover:border-blue-200 disabled:opacity-40"
-                  >
-                    <BookmarkPlus className="h-3 w-3" />
-                    <span>Lưu mẫu này</span>
-                  </button>
-                  <span
-                    className={`font-mono text-[11px] tabular-nums ${
-                      deliveryBudget.ok ? "text-slate-400" : "font-bold text-rose-400"
-                    }`}
-                  >
-                    {deliveryBudget.textChars}/{deliveryBudget.maxTextChars} ký tự
-                  </span>
+                <span
+                  className={`font-mono text-[11px] tabular-nums ${
+                    deliveryBudget.ok ? "text-slate-400" : "font-bold text-rose-400"
+                  }`}
+                >
+                  {deliveryBudget.textChars}/{deliveryBudget.maxTextChars} ký tự
+                </span>
+              </div>
+
+              {savedSnippets.length > 0 && (
+                <div className="flex flex-wrap gap-1.5">
+                  {savedSnippets.slice(0, 3).map((tpl) => (
+                    <button
+                      key={tpl}
+                      type="button"
+                      onClick={() => setApproveDeliveryNote(tpl)}
+                      className="rounded-full border border-slate-200 bg-slate-50 px-2.5 py-1 text-[11px] text-slate-600 hover:border-[#1447E6]/50 hover:text-[#1447E6]"
+                    >
+                      + {tpl.slice(0, 34)}
+                      {tpl.length > 34 ? "..." : ""}
+                    </button>
+                  ))}
                 </div>
-              </div>
-              <div className="flex flex-wrap gap-1.5">
-                {savedSnippets.map((tpl) => (
-                  <button
-                    key={tpl}
-                    type="button"
-                    onClick={() => setApproveDeliveryNote(tpl)}
-                    className="rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-1 text-[11px] text-slate-600 hover:border-[#1447E6]/50"
-                  >
-                    + {tpl.slice(0, 36)}
-                    {tpl.length > 36 ? "..." : ""}
-                  </button>
-                ))}
-              </div>
+              )}
+
               <textarea
                 rows={3}
                 value={approveDeliveryNote}
                 onChange={(e) => setApproveDeliveryNote(e.target.value)}
-                placeholder="Nhập chữ, số, tài khoản hoặc hướng dẫn bàn giao..."
+                placeholder="Nhập tài khoản, mã kích hoạt, link hoặc hướng dẫn bàn giao cho khách..."
                 className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-slate-900"
               />
-            </div>
-
-            {/* Attach Images & Files to delivery output */}
-            <div className="space-y-2.5 rounded-xl border border-slate-200 bg-slate-50 p-3">
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <span className="font-medium text-slate-800">
-                  Đính kèm Ảnh &amp; Tệp bàn giao (lưu kho riêng tư private-vault)
-                </span>
-                <span className="text-[11px] text-slate-500">
-                  Ảnh tự nén WebP · Tệp ≤ 4MB
-                </span>
-              </div>
 
               {deliveryUploadError && (
                 <p role="alert" className="text-[11px] text-rose-700">
@@ -1814,13 +1748,13 @@ export function OrdersAdminClient({
                 </p>
               )}
 
-              <div className="flex flex-wrap gap-2">
-                <label className="inline-flex cursor-pointer items-center gap-1.5 rounded-lg border border-sky-200 bg-cyan-500/10 px-3 py-1.5 text-[11px] font-medium text-sky-700 hover:bg-cyan-500/20">
+              <div className="flex flex-wrap items-center gap-2">
+                <label className="inline-flex cursor-pointer items-center gap-1.5 rounded-lg border border-sky-200 bg-cyan-500/10 px-2.5 py-1.5 text-[11px] font-medium text-sky-700 hover:bg-cyan-500/20">
                   <ImagePlus className="h-3.5 w-3.5" />
                   <span>
                     {uploadingDeliveryAsset
                       ? "Đang tải..."
-                      : `Tải ảnh kết quả (${approveImages.length}/6)`}
+                      : `+ Ảnh (${approveImages.length}/6)`}
                   </span>
                   <input
                     type="file"
@@ -1835,9 +1769,9 @@ export function OrdersAdminClient({
                   />
                 </label>
 
-                <label className="inline-flex cursor-pointer items-center gap-1.5 rounded-lg border border-emerald-200 bg-emerald-500/10 px-3 py-1.5 text-[11px] font-medium text-emerald-700 hover:bg-emerald-500/20">
+                <label className="inline-flex cursor-pointer items-center gap-1.5 rounded-lg border border-emerald-200 bg-emerald-500/10 px-2.5 py-1.5 text-[11px] font-medium text-emerald-700 hover:bg-emerald-500/20">
                   <Paperclip className="h-3.5 w-3.5" />
-                  <span>Tải tệp ≤ 4MB ({approveFiles.length}/4)</span>
+                  <span>+ Tệp ≤4MB ({approveFiles.length}/4)</span>
                   <input
                     type="file"
                     multiple
@@ -1920,32 +1854,108 @@ export function OrdersAdminClient({
                   ))}
                 </div>
               )}
-
-              <div className="grid gap-1.5 pt-1 sm:grid-cols-[1fr_140px_auto]">
-                <input
-                  type="url"
-                  value={approveExternalFileUrl}
-                  onChange={(e) => setApproveExternalFileUrl(e.target.value)}
-                  placeholder="Hoặc dán link Drive / Mega cho tệp lớn (>4MB)..."
-                  className="rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-[11px] text-slate-900"
-                />
-                <input
-                  type="text"
-                  value={approveExternalFileName}
-                  onChange={(e) => setApproveExternalFileName(e.target.value)}
-                  placeholder="Tên tệp (tuỳ chọn)"
-                  className="rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-[11px] text-slate-900"
-                />
-                <button
-                  type="button"
-                  onClick={handleAddExternalDeliveryFile}
-                  disabled={approveFiles.length >= 4}
-                  className="rounded-lg border border-slate-200 bg-slate-100/80 px-2.5 py-1.5 text-[11px] font-medium text-slate-800 hover:bg-slate-100/80 disabled:opacity-50"
-                >
-                  + Link
-                </button>
-              </div>
             </div>
+
+            <details
+              open={Boolean(approveRawKeys.trim())}
+              className="rounded-xl border border-slate-200 bg-slate-50 px-3 py-2.5"
+            >
+              <summary className="cursor-pointer font-medium text-slate-700 select-none">
+                Tùy chọn thêm (Key riêng từng dòng / Link ngoài / Lưu mẫu)
+              </summary>
+              <div className="mt-3 space-y-3 border-t border-slate-200 pt-3">
+                {canManageKeys && (
+                  <div className="space-y-1.5">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <label className="font-medium text-slate-800">
+                        Key / Mã riêng từng dòng (khách bấm Copy từng dòng)
+                      </label>
+                      <div className="flex items-center gap-1.5">
+                        <label className="inline-flex cursor-pointer items-center gap-1 rounded-lg border border-slate-200 bg-white px-2 py-1 text-[11px] text-slate-600 hover:border-[#1447E6]/50">
+                          <ImagePlus className="h-3 w-3 text-sky-700" />
+                          <span>+ Ảnh</span>
+                          <input
+                            type="file"
+                            accept="image/*"
+                            disabled={uploadingDeliveryAsset}
+                            onChange={(e) => {
+                              void handleUploadKeyLineAsset(e.target.files, "image");
+                              e.target.value = "";
+                            }}
+                            className="sr-only"
+                          />
+                        </label>
+                        <label className="inline-flex cursor-pointer items-center gap-1 rounded-lg border border-slate-200 bg-white px-2 py-1 text-[11px] text-slate-600 hover:border-[#1447E6]/50">
+                          <Paperclip className="h-3 w-3 text-emerald-700" />
+                          <span>+ Tệp</span>
+                          <input
+                            type="file"
+                            disabled={uploadingDeliveryAsset}
+                            onChange={(e) => {
+                              void handleUploadKeyLineAsset(e.target.files, "file");
+                              e.target.value = "";
+                            }}
+                            className="sr-only"
+                          />
+                        </label>
+                      </div>
+                    </div>
+                    <textarea
+                      rows={2}
+                      value={approveRawKeys}
+                      onChange={(e) => setApproveRawKeys(e.target.value)}
+                      placeholder="Mỗi dòng 1 key / tài khoản (tùy chọn)..."
+                      className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 font-mono text-slate-900"
+                    />
+                  </div>
+                )}
+
+                <div className="space-y-1.5">
+                  <span className="block font-medium text-slate-800">
+                    Đính kèm Link tải ngoài (Google Drive / Mega &gt;4MB)
+                  </span>
+                  <div className="grid gap-1.5 sm:grid-cols-[1fr_130px_auto]">
+                    <input
+                      type="url"
+                      value={approveExternalFileUrl}
+                      onChange={(e) => setApproveExternalFileUrl(e.target.value)}
+                      placeholder="Dán link Drive / Mega..."
+                      className="rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-[11px] text-slate-900"
+                    />
+                    <input
+                      type="text"
+                      value={approveExternalFileName}
+                      onChange={(e) => setApproveExternalFileName(e.target.value)}
+                      placeholder="Tên tệp (tuỳ chọn)"
+                      className="rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-[11px] text-slate-900"
+                    />
+                    <button
+                      type="button"
+                      onClick={handleAddExternalDeliveryFile}
+                      disabled={approveFiles.length >= 4}
+                      className="rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-[11px] font-medium text-slate-800 hover:border-slate-300 disabled:opacity-50"
+                    >
+                      + Link
+                    </button>
+                  </div>
+                </div>
+
+                <div className="flex items-center justify-between border-t border-slate-200 pt-2">
+                  <span className="text-[11px] text-slate-500">
+                    Lưu nội dung bàn giao hiện tại thành mẫu dùng lại
+                  </span>
+                  <button
+                    type="button"
+                    disabled={!approveDeliveryNote.trim()}
+                    onClick={handleSaveCurrentSnippet}
+                    className="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-white px-2.5 py-1 text-[11px] font-medium text-[#1447E6] hover:border-blue-200 disabled:opacity-40"
+                  >
+                    <BookmarkPlus className="h-3 w-3" />
+                    <span>Lưu mẫu này</span>
+                  </button>
+                </div>
+              </div>
+            </details>
 
             <div className="flex justify-end gap-2 pt-2">
               <button

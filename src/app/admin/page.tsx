@@ -1309,14 +1309,14 @@ async function AdminDashboardContent({
   const opsQueueCount =
     pendingManualOrdersCount +
     pendingDepositsCount +
-    pendingWithdrawalsCount +
     unmatchedTransfersCount +
     openTicketsCount +
     pendingSellerProducts.length +
     sellerPayoutQueues.pendingRows.length;
   const totalOpsBadgeCount = opsQueueCount + analytics30d.lowStockAlerts.length;
   const pendingWalletQueue =
-    pendingDepositsCount + pendingWithdrawalsCount + unmatchedTransfersCount;
+    pendingDepositsCount + unmatchedTransfersCount;
+  void pendingWithdrawalsCount;
   const hasStockAlert = outOfStockProductsCount > 0 || lowStockProductsCount > 0;
   const grossMarginDisplay = systemStats?.grossMarginPercent ?? null;
 
@@ -1338,7 +1338,7 @@ async function AdminDashboardContent({
         totalPendingOrdersCount={pendingManualOrdersCount}
         totalPendingDepositsCount={pendingDepositsCount}
         totalOpenTicketsCount={openTicketsCount}
-        pendingWithdrawalsCount={pendingWithdrawalsCount}
+        pendingWithdrawalsCount={0}
         unmatchedTransfersCount={unmatchedTransfersCount}
         initialApproveDepositId={approveDepositParam || undefined}
         initialDeliverOrderId={deliverOrderParam || undefined}
@@ -1924,8 +1924,8 @@ async function AdminDashboardContent({
                 }`}
               >
                 {pendingWalletQueue > 0
-                  ? `Chờ nạp: ${pendingDepositsCount} · Chờ rút: ${pendingWithdrawalsCount}${unmatchedTransfersCount > 0 ? ` · Treo: ${unmatchedTransfersCount}` : ""}`
-                  : "Không có lệnh nạp / rút tồn đọng"}
+                  ? `Chờ nạp: ${pendingDepositsCount}${unmatchedTransfersCount > 0 ? ` · Lệch mã: ${unmatchedTransfersCount}` : ""}`
+                  : "Không có lệnh nạp tồn đọng"}
               </p>
             </div>
           </>
@@ -1946,7 +1946,7 @@ async function AdminDashboardContent({
 
             <div className="vault-card rounded-2xl p-4">
               <div className="flex items-center justify-between text-xs text-slate-500">
-                <span>Hàng đợi nạp / rút ví</span>
+                <span>Hàng đợi nạp ví</span>
                 <Wallet className="h-4 w-4 text-slate-500" />
               </div>
               <p className="mt-2 font-mono text-xl font-bold text-[var(--text-primary)] tabular-nums">
@@ -1957,8 +1957,8 @@ async function AdminDashboardContent({
                   pendingWalletQueue > 0 ? "text-amber-800 dark:text-amber-300" : "text-zinc-400"
                 }`}
               >
-                Nạp: {pendingDepositsCount} · Rút: {pendingWithdrawalsCount}
-                {unmatchedTransfersCount > 0 ? ` · Treo: ${unmatchedTransfersCount}` : ""}
+                Chờ nạp: {pendingDepositsCount}
+                {unmatchedTransfersCount > 0 ? ` · Lệch mã: ${unmatchedTransfersCount}` : ""}
               </p>
             </div>
           </>

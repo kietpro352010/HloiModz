@@ -95,7 +95,7 @@ async function AccountContent() {
               className="mt-2 inline-flex items-center gap-1.5 text-xs font-medium text-sky-700 hover:text-sky-700"
             >
               <Wallet className="h-3.5 w-3.5" aria-hidden="true" />
-              <span>Ví, Nạp &amp; Rút tiền</span>
+              <span>Ví &amp; Nạp tiền</span>
             </Link>
           </div>
 

@@ -1,7 +1,6 @@
 "use client";
 
 import {
-  ArrowDownToLine,
   ArrowRight,
   BadgeCheck,
   Clock,
@@ -210,7 +209,7 @@ export function SellerSettlementsPanel({
         <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-200 pb-3.5">
           <div>
             <h2 className="text-sm font-bold text-slate-900">
-              Tổng quan Thu nhập &amp; Rút tiền Seller
+              Tổng quan Thu nhập &amp; Quyết toán Seller
             </h2>
             <p className="mt-0.5 text-[11px] text-slate-500">
               Tiến độ quyết toán từ Admin:{" "}
@@ -223,13 +222,6 @@ export function SellerSettlementsPanel({
 
           {!isOwnerInspecting && (
             <div className="flex flex-wrap items-center gap-2 text-xs">
-              <Link
-                href="/deposit?tab=withdraw"
-                className="inline-flex min-h-9 items-center gap-1.5 rounded-xl bg-emerald-600 px-3.5 py-2 font-semibold text-white transition hover:bg-emerald-500"
-              >
-                <ArrowDownToLine className="h-3.5 w-3.5" aria-hidden="true" />
-                <span>Rút tiền về Ngân hàng</span>
-              </Link>
               <Link
                 href="/transactions"
                 className="inline-flex min-h-9 items-center gap-1.5 rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 font-medium text-slate-800 hover:border-blue-300"
@@ -266,13 +258,13 @@ export function SellerSettlementsPanel({
           </div>
           <div className="rounded-xl border border-blue-200 bg-blue-50/70 p-3.5 dark:border-blue-500/30 dark:bg-blue-950/25">
             <p className="text-[11px] text-[#1447E6] dark:text-blue-300">
-              Khả dụng rút về Ngân hàng
+              Số dư ví khả dụng
             </p>
             <p className="mt-1 font-mono text-base font-bold text-[#1447E6] dark:text-blue-300 tabular-nums">
-              {withdrawableCash.toLocaleString("vi-VN")} ₫
+              {walletBalance.toLocaleString("vi-VN")} ₫
             </p>
             <p className="mt-0.5 font-mono text-[10px] text-slate-500 tabular-nums">
-              Tổng số dư ví: {walletBalance.toLocaleString("vi-VN")} ₫
+              Tiền nạp/quyết toán: {withdrawableCash.toLocaleString("vi-VN")} ₫
             </p>
           </div>
         </div>

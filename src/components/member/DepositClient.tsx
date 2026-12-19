@@ -2,7 +2,6 @@
 
 import {
   AlertCircle,
-  ArrowDownToLine,
   ArrowRight,
   Ban,
   Building2,
@@ -29,7 +28,6 @@ import {
   createManualDepositAction,
 } from "@/app/(member)/deposit/actions";
 import { ScratchCardDepositSection } from "@/components/member/ScratchCardDepositSection";
-import { WithdrawalTabSection } from "@/components/member/WithdrawalTabSection";
 import { TactileCopyIcon } from "@/components/motion/MotionPrimitives";
 import { dispatchToast } from "@/components/shared/ToastProvider";
 import { TransferProgressStepper } from "@/components/shared/TransferProgressStepper";
@@ -80,14 +78,12 @@ export interface DepositClientProps {
 }
 
 const PRESET_AMOUNTS = [
-  10_000,
   20_000,
   50_000,
   100_000,
   200_000,
   500_000,
   1_000_000,
-  2_000_000,
 ];
 function resolveInitialDepositReferenceNowMs(serverNowMs?: number): number {
   if (typeof serverNowMs === "number" && Number.isFinite(serverNowMs)) {
@@ -214,8 +210,7 @@ function formatVnShortDateTime(iso: string): string {
 function buildDepositServerSyncSignature(
   bal: number,
   bonus: number,
-  deps: Deposit[],
-  wds: WithdrawalRequest[]
+  deps: Deposit[]
 ): string {
   const depSig = deps
     .map(
@@ -223,10 +218,7 @@ function buildDepositServerSyncSignature(
         `${d.id}:${d.status}:${d.user_confirmed_at ?? ""}:${d.fulfilled_order_id ?? ""}:${d.fulfilled_batch_code ?? ""}:${d.error_note ?? ""}`
     )
     .join(",");
-  const wdSig = wds
-    .map((w) => `${w.id}:${w.status}:${w.admin_note ?? ""}`)
-    .join(",");
-  return `${bal}|${bonus}|${depSig}|${wdSig}`;
+  return `${bal}|${bonus}|${depSig}`;
 }
 
 function resolveFulfilledOrderHref(dep: Deposit): string | null {
@@ -299,14 +291,11 @@ export function DepositClient({
   storeName = "KetStore",
   serverNowMs,
   initialDeposits,
-  initialWithdrawals = [],
-  withdrawalsEnabled = true,
   initialWalletSection = "deposit",
   initialRequestedAmount,
   requestedAmountRoundedFrom,
   shortfallAmount,
   returnToHref,
-  hasRecoveryPin = false,
 }: DepositClientProps) {
   const router = useRouter();
   const resolvedBankInfo = useMemo<BankInfoSettings>(
@@ -318,56 +307,42 @@ export function DepositClient({
   );
 
   const effectiveMinAmount = Math.max(
-    10_000,
-    Math.ceil(minAmount / 10_000) * 10_000
+    DEPOSIT_STEP_VND,
+    Math.ceil(minAmount / DEPOSIT_STEP_VND) * DEPOSIT_STEP_VND
   );
   const effectiveMaxAmount = Math.max(
     effectiveMinAmount,
-    Math.floor(maxAmount / 10_000) * 10_000
+    Math.floor(maxAmount / DEPOSIT_STEP_VND) * DEPOSIT_STEP_VND
   );
 
-  const [walletTab, setWalletTab] = useState<"deposit" | "card" | "withdraw">(
-    withdrawalsEnabled && initialWalletSection === "withdraw"
-      ? "withdraw"
-      : initialWalletSection === "card"
-        ? "card"
-        : "deposit"
+  const [walletTab, setWalletTab] = useState<"deposit" | "card">(
+    initialWalletSection === "card" ? "card" : "deposit"
   );
   const [balance, setBalance] = useState(initialBalance);
   const [bonusBalance, setBonusBalance] = useState(initialBonusBalance);
   const [deposits, setDeposits] = useState<Deposit[]>(initialDeposits);
-  const [withdrawals, setWithdrawals] =
-    useState<WithdrawalRequest[]>(initialWithdrawals);
 
   // Sync local state when server props refresh via router.refresh()
   const prevServerSigRef = useRef(
     buildDepositServerSyncSignature(
       initialBalance,
       initialBonusBalance,
-      initialDeposits,
-      initialWithdrawals
+      initialDeposits
     )
   );
   useEffect(() => {
     const nextSig = buildDepositServerSyncSignature(
       initialBalance,
       initialBonusBalance,
-      initialDeposits,
-      initialWithdrawals
+      initialDeposits
     );
     if (prevServerSigRef.current !== nextSig) {
       prevServerSigRef.current = nextSig;
       setBalance(initialBalance);
       setBonusBalance(initialBonusBalance);
       setDeposits(initialDeposits);
-      setWithdrawals(initialWithdrawals);
     }
-  }, [
-    initialBalance,
-    initialBonusBalance,
-    initialDeposits,
-    initialWithdrawals,
-  ]);
+  }, [initialBalance, initialBonusBalance, initialDeposits]);
 
   const [amountInput, setAmountInput] = useState<string>(() => {
     if (
@@ -375,7 +350,8 @@ export function DepositClient({
       Number.isFinite(initialRequestedAmount) &&
       initialRequestedAmount > 0
     ) {
-      const rounded = Math.ceil(initialRequestedAmount / 10_000) * 10_000;
+      const rounded =
+        Math.ceil(initialRequestedAmount / DEPOSIT_STEP_VND) * DEPOSIT_STEP_VND;
       return String(
         Math.min(effectiveMaxAmount, Math.max(effectiveMinAmount, rounded))
       );
@@ -967,8 +943,8 @@ export function DepositClient({
     if (numeric > effectiveMaxAmount) {
       return `Số tiền nạp tối đa mỗi giao dịch là ${effectiveMaxAmount.toLocaleString("vi-VN")} ₫.`;
     }
-    if (numeric % 10_000 !== 0) {
-      return "Mệnh giá nạp vào ví phải chẵn hàng chục nghìn (10k, 20k, 50k, 100k...).";
+    if (numeric % DEPOSIT_STEP_VND !== 0) {
+      return "Số tiền nạp vào ví phải là bội số của 1.000 ₫ (ví dụ: 10.000 ₫, 15.000 ₫, 20.000 ₫...).";
     }
     return null;
   }, [amountInput, effectiveMinAmount, effectiveMaxAmount]);
@@ -1091,13 +1067,13 @@ export function DepositClient({
     }
   }
 
-  const withdrawableCash = Math.max(0, balance - bonusBalance);
+  const cashBalance = Math.max(0, balance - bonusBalance);
 
   return (
     <div className="space-y-6">
       <div
         role="tablist"
-        aria-label="Chọn kênh nạp và rút tiền"
+        aria-label="Chọn kênh nạp tiền"
         className="inline-flex flex-wrap items-center gap-2 rounded-2xl border border-slate-200 bg-[var(--bg-secondary)] p-1.5"
       >
         <button
@@ -1128,22 +1104,6 @@ export function DepositClient({
           <CreditCard className="h-4 w-4" aria-hidden="true" />
           <span>Nạp Thẻ Cào (75%)</span>
         </button>
-        {withdrawalsEnabled && (
-          <button
-            type="button"
-            role="tab"
-            aria-selected={walletTab === "withdraw"}
-            onClick={() => setWalletTab("withdraw")}
-            className={`inline-flex min-h-10 items-center gap-2 rounded-xl px-4 py-2 text-xs font-semibold transition ${
-              walletTab === "withdraw"
-                ? "bg-[var(--accent-solid,var(--accent-primary))] text-white"
-                : "text-slate-600 hover:bg-slate-50 hover:text-slate-900"
-            }`}
-          >
-            <ArrowDownToLine className="h-4 w-4" aria-hidden="true" />
-            <span>Rút tiền về Ngân hàng</span>
-          </button>
-        )}
       </div>
 
       {returnToHref && (
@@ -1161,35 +1121,21 @@ export function DepositClient({
         </div>
       )}
 
-      {withdrawalsEnabled && walletTab === "withdraw" ? (
-        <WithdrawalTabSection
+      {walletTab === "card" ? (
+        <ScratchCardDepositSection
           balance={balance}
           bonusBalance={bonusBalance}
-          withdrawals={withdrawals}
-          hasRecoveryPin={hasRecoveryPin}
-          onBalanceChange={(nextBal) => {
-            setBalance(nextBal);
-            broadcastWalletBalanceSync(nextBal, bonusBalance);
+          pendingCount={pendingCount}
+          shortfallAmount={effectiveShortfallAmount ?? undefined}
+          initialSuggestedAmount={
+            effectiveShortfallAmount ?? initialRequestedAmount
+          }
+          onSubmitted={(createdDeposit) => {
+            upsertDeposit(createdDeposit);
           }}
-          onWithdrawalsChange={setWithdrawals}
         />
       ) : (
-        <>
-          {walletTab === "card" ? (
-            <ScratchCardDepositSection
-              balance={balance}
-              bonusBalance={bonusBalance}
-              pendingCount={pendingCount}
-              shortfallAmount={effectiveShortfallAmount ?? undefined}
-              initialSuggestedAmount={
-                effectiveShortfallAmount ?? initialRequestedAmount
-              }
-              onSubmitted={(createdDeposit) => {
-                upsertDeposit(createdDeposit);
-              }}
-            />
-          ) : (
-          <div className="grid gap-6 lg:grid-cols-12">
+        <div className="grid gap-6 lg:grid-cols-12">
             {/* Left column: Bank Account & DB-First Deposit Creation Form */}
             <section className="vault-card min-w-0 rounded-2xl border border-[var(--border-subtle,rgba(255,255,255,0.1))] bg-[var(--bg-secondary)] p-4 sm:p-6 lg:col-span-6">
               <div className="flex items-start justify-between gap-4 border-b border-slate-200 pb-4">
@@ -1205,7 +1151,7 @@ export function DepositClient({
                   </p>
                   {bonusBalance > 0 && (
                     <p className="mt-1 text-[11px] text-slate-500 tabular-nums">
-                      Tiền nạp rút được: {withdrawableCash.toLocaleString("vi-VN")} ₫ · Thưởng mua hàng:{" "}
+                      Số dư nạp: {cashBalance.toLocaleString("vi-VN")} ₫ · Thưởng mua hàng:{" "}
                       <span className="text-emerald-700">
                         {bonusBalance.toLocaleString("vi-VN")} ₫
                       </span>
@@ -1599,7 +1545,7 @@ export function DepositClient({
                           inputMode="numeric"
                           min={effectiveMinAmount}
                           max={effectiveMaxAmount}
-                          step={10_000}
+                          step={DEPOSIT_STEP_VND}
                           value={formatDigitsWithVnDots(amountInput)}
                           aria-invalid={Boolean(
                             (amountTouched || Boolean(liveAmountError)) &&
@@ -1628,7 +1574,7 @@ export function DepositClient({
                         ) : (
                           <p className="text-xs text-slate-500">
                             Hạn mức: {effectiveMinAmount.toLocaleString("vi-VN")} ₫ –{" "}
-                            {effectiveMaxAmount.toLocaleString("vi-VN")} ₫ (mệnh giá chẵn 10k, 20k, 50k, 100k...)
+                            {effectiveMaxAmount.toLocaleString("vi-VN")} ₫ (bội số 1.000 ₫)
                           </p>
                         )}
                       </div>
@@ -1636,9 +1582,9 @@ export function DepositClient({
                       {presetOptions.length > 0 && (
                         <div className="space-y-1.5">
                           <p className="text-xs font-medium text-slate-600">
-                            Chọn nhanh mệnh giá chẵn
+                            Chọn nhanh mệnh giá gợi ý
                           </p>
-                          <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+                          <div className="grid grid-cols-3 gap-2">
                             {presetOptions.map((preset) => {
                               const selected =
                                 Number(sanitizeAmountDigits(amountInput)) ===
@@ -1652,10 +1598,10 @@ export function DepositClient({
                                     setAmountTouched(true);
                                     if (formError) setFormError(null);
                                   }}
-                                  className={`min-h-11 rounded-xl border px-2.5 py-2 font-mono text-xs font-medium tabular-nums transition disabled:cursor-not-allowed ${
+                                  className={`min-h-11 whitespace-nowrap rounded-xl border px-2 py-2 font-mono text-[11px] font-medium tabular-nums transition disabled:cursor-not-allowed sm:px-2.5 sm:text-xs ${
                                     selected
                                       ? "border-[var(--accent-primary)] bg-[var(--accent-primary)]/20 text-[var(--accent-primary)] font-semibold"
-                                      : "border-slate-200 bg-[var(--bg-primary)] text-slate-600 hover:border-slate-200"
+                                      : "border-slate-200 bg-[var(--bg-primary)] text-slate-600 hover:border-slate-300"
                                   }`}
                                 >
                                   {preset.toLocaleString("vi-VN")} ₫
@@ -2703,8 +2649,6 @@ export function DepositClient({
               </>
             )}
           </section>
-        </>
-      )}
     </div>
   );
 }

@@ -65,7 +65,6 @@ const getCachedAdminPendingCountsInner = cache(
     const [
       ordersCountRes,
       depositsCountRes,
-      withdrawalsCountRes,
       unmatchedCountRes,
       ticketsCountRes,
       sellerPendingProductsRes,
@@ -80,12 +79,6 @@ const getCachedAdminPendingCountsInner = cache(
       canDeposits
         ? supabase
             .from("deposits")
-            .select("id", { count: "exact", head: true })
-            .eq("status", "pending")
-        : Promise.resolve({ count: 0, error: null }),
-      canDeposits
-        ? supabase
-            .from("withdrawal_requests")
             .select("id", { count: "exact", head: true })
             .eq("status", "pending")
         : Promise.resolve({ count: 0, error: null }),
@@ -113,9 +106,7 @@ const getCachedAdminPendingCountsInner = cache(
     counts.deposits = !depositsCountRes.error
       ? (depositsCountRes.count ?? 0)
       : 0;
-    counts.withdrawals = !withdrawalsCountRes.error
-      ? (withdrawalsCountRes.count ?? 0)
-      : 0;
+    counts.withdrawals = 0;
     counts.unmatchedTransfers = !unmatchedCountRes.error
       ? (unmatchedCountRes.count ?? 0)
       : 0;

@@ -45,7 +45,7 @@ function resolveLedgerPoolAnnotation(tx: WalletTransaction): {
         };
       }
       return {
-        label: "Tiền nạp (Rút được)",
+        label: "Tiền nạp ví",
         className: "border-emerald-200 bg-emerald-500/10 text-emerald-700",
       };
     case "withdrawal":
@@ -62,7 +62,7 @@ function resolveLedgerPoolAnnotation(tx: WalletTransaction): {
               className: "border-amber-200 bg-amber-500/15 text-amber-800",
             }
           : {
-              label: "Tiền mặt cộng ví (Rút được)",
+              label: "Tiền mặt cộng ví",
               className:
                 "border-emerald-200 bg-emerald-500/10 text-emerald-700",
             };
@@ -74,7 +74,7 @@ function resolveLedgerPoolAnnotation(tx: WalletTransaction): {
         };
       }
       return {
-        label: "Tiền mặt cộng ví (Rút được)",
+        label: "Tiền mặt cộng ví",
         className: "border-emerald-200 bg-emerald-500/10 text-emerald-700",
       };
     case "admin_debit":
@@ -117,7 +117,7 @@ function resolveLedgerPoolAnnotation(tx: WalletTransaction): {
         };
       }
       return {
-        label: "Tiền nạp (Rút được)",
+        label: "Tiền nạp ví",
         className: "border-emerald-200 bg-emerald-500/10 text-emerald-700",
       };
   }
@@ -134,6 +134,24 @@ export function WalletLedgerSection({
 }) {
   const [activeType, setActiveType] = useState<WalletTransactionType | null>(
     null
+  );
+
+  const hasHistoricalWithdrawals = useMemo(
+    () =>
+      transactions.some(
+        (tx) => tx.type === "withdrawal" || tx.type === "withdrawal_refund"
+      ),
+    [transactions]
+  );
+
+  const visibleTxTypes = useMemo(
+    () =>
+      WALLET_TRANSACTION_TYPES.filter(
+        (txType) =>
+          hasHistoricalWithdrawals ||
+          (txType !== "withdrawal" && txType !== "withdrawal_refund")
+      ),
+    [hasHistoricalWithdrawals]
   );
 
   const filteredTransactions = useMemo(() => {
@@ -176,7 +194,7 @@ export function WalletLedgerSection({
           >
             Tất cả
           </button>
-          {WALLET_TRANSACTION_TYPES.map((txType) => (
+          {visibleTxTypes.map((txType) => (
             <button
               key={txType}
               type="button"
@@ -195,14 +213,14 @@ export function WalletLedgerSection({
 
       <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-slate-200 bg-[var(--bg-primary)] px-3.5 py-2.5 text-xs text-slate-600">
         <p className="leading-relaxed">
-          <strong className="text-emerald-700">Tiền nạp thực</strong> rút về ngân hàng 100%;{" "}
-          <strong className="text-amber-800">Tiền thưởng KM</strong> dùng mua hàng (khi thanh toán hệ thống tự ưu tiên trừ Ví thưởng trước).
+          <strong className="text-emerald-700">Số dư nạp</strong> &amp;{" "}
+          <strong className="text-amber-800">Tiền thưởng KM</strong> dùng thanh toán mọi đơn hàng trên shop (hệ thống tự ưu tiên trừ Ví thưởng trước).
         </p>
         {typeof balance === "number" && (
           <p className="font-mono text-[11px] text-slate-600 tabular-nums">
-            Trần rút hiện tại:{" "}
+            Số dư khả dụng:{" "}
             <strong className="text-emerald-700">
-              {Math.max(0, balance - bonusBalance).toLocaleString("vi-VN")} ₫
+              {balance.toLocaleString("vi-VN")} ₫
             </strong>
             {bonusBalance > 0 && (
               <>

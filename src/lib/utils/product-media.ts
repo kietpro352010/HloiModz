@@ -119,13 +119,13 @@ export function safeRandomUUID(): string {
 }
 
 /**
- * Làm tròn số tiền thiếu lên bội số mệnh giá nạp (mặc định 10.000 ₫)
+ * Làm tròn số tiền thiếu lên bội số mệnh giá nạp (mặc định 1.000 ₫)
  * để khớp quy tắc mệnh giá nạp tối thiểu / chẵn bước của hệ thống Ví.
  */
 export function roundUpToDepositStep(
   shortfallAmount: number,
-  minVnd = 10_000,
-  step = 10_000
+  minVnd = 1_000,
+  step = 1_000
 ): number {
   const safeStep = Math.max(1, Math.floor(step));
   const safeMin = Math.max(safeStep, Math.ceil(minVnd / safeStep) * safeStep);

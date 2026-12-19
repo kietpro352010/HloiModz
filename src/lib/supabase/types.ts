@@ -278,6 +278,7 @@ export type Database = {
           low_stock_threshold: number;
           cost_price: number;
           stock_limit?: number | null;
+          key_pool_id?: string | null;
           product_specs?: Json;
           created_at: string;
           updated_at: string;
@@ -324,6 +325,7 @@ export type Database = {
           low_stock_threshold?: number;
           cost_price?: number;
           stock_limit?: number | null;
+          key_pool_id?: string | null;
           product_specs?: Json;
           created_at?: string;
           updated_at?: string;
@@ -370,6 +372,7 @@ export type Database = {
           low_stock_threshold?: number;
           cost_price?: number;
           stock_limit?: number | null;
+          key_pool_id?: string | null;
           product_specs?: Json;
           created_at?: string;
           updated_at?: string;
@@ -382,13 +385,69 @@ export type Database = {
             referencedRelation: "categories";
             referencedColumns: ["id"];
           },
+          {
+            foreignKeyName: "products_key_pool_id_fkey";
+            columns: ["key_pool_id"];
+            isOneToOne: false;
+            referencedRelation: "key_pools";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
+      key_pools: {
+        Row: {
+          id: string;
+          name: string;
+          description: string;
+          owner_id: string | null;
+          is_active: boolean;
+          created_by: string | null;
+          created_at: string;
+          updated_at: string;
+        };
+        Insert: {
+          id?: string;
+          name: string;
+          description?: string;
+          owner_id?: string | null;
+          is_active?: boolean;
+          created_by?: string | null;
+          created_at?: string;
+          updated_at?: string;
+        };
+        Update: {
+          id?: string;
+          name?: string;
+          description?: string;
+          owner_id?: string | null;
+          is_active?: boolean;
+          created_by?: string | null;
+          created_at?: string;
+          updated_at?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "key_pools_owner_id_fkey";
+            columns: ["owner_id"];
+            isOneToOne: false;
+            referencedRelation: "profiles";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "key_pools_created_by_fkey";
+            columns: ["created_by"];
+            isOneToOne: false;
+            referencedRelation: "profiles";
+            referencedColumns: ["id"];
+          },
         ];
       };
       product_keys: {
         Row: {
           id: string;
           seq?: number;
-          product_id: string;
+          product_id: string | null;
+          pool_id?: string | null;
           key_value: string;
           status: ProductKeyStatus;
           order_id: string | null;
@@ -405,7 +464,8 @@ export type Database = {
         };
         Insert: {
           id?: string;
-          product_id: string;
+          product_id?: string | null;
+          pool_id?: string | null;
           key_value: string;
           status?: ProductKeyStatus;
           order_id?: string | null;
@@ -422,7 +482,8 @@ export type Database = {
         };
         Update: {
           id?: string;
-          product_id?: string;
+          product_id?: string | null;
+          pool_id?: string | null;
           key_value?: string;
           status?: ProductKeyStatus;
           order_id?: string | null;
@@ -443,6 +504,13 @@ export type Database = {
             columns: ["product_id"];
             isOneToOne: false;
             referencedRelation: "products";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "product_keys_pool_id_fkey";
+            columns: ["pool_id"];
+            isOneToOne: false;
+            referencedRelation: "key_pools";
             referencedColumns: ["id"];
           },
           {
@@ -1975,6 +2043,24 @@ export type Database = {
         };
         Returns: Json;
       };
+      admin_import_pool_keys: {
+        Args: {
+          p_pool_id: string;
+          p_keys: string[];
+        };
+        Returns: Json;
+      };
+      get_key_pool_counts: {
+        Args: {
+          p_pool_ids: string[];
+        };
+        Returns: {
+          pool_id: string;
+          available_count: number;
+          sold_count: number;
+          revoked_count: number;
+        }[];
+      };
       get_product_rating_summary: {
         Args: { p_product_id: string };
         Returns: {
@@ -2223,6 +2309,7 @@ export type Profile = Database["public"]["Tables"]["profiles"]["Row"];
 export type Category = Database["public"]["Tables"]["categories"]["Row"];
 export type Product = Database["public"]["Tables"]["products"]["Row"];
 export type ProductPublic = Database["public"]["Views"]["products_public"]["Row"];
+export type KeyPool = Database["public"]["Tables"]["key_pools"]["Row"];
 export type ProductKey = Database["public"]["Tables"]["product_keys"]["Row"];
 export type Order = Database["public"]["Tables"]["orders"]["Row"];
 export type Coupon = Database["public"]["Tables"]["coupons"]["Row"];

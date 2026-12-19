@@ -1,6 +1,5 @@
 import {
   AlertTriangle,
-  ArrowDownToLine,
   ArrowRight,
   BadgeCheck,
   Clock,
@@ -1280,15 +1279,6 @@ async function SellerDashboardContent({
             <Plus className="h-4 w-4 text-[#1447E6]" />
             <span>Đăng SP / Nạp kho</span>
           </Link>
-          {!isOwnerAdmin && (
-            <Link
-              href="/deposit?tab=withdraw"
-              className="inline-flex min-h-9 items-center gap-1.5 rounded-xl border border-emerald-200 bg-emerald-500/10 px-3.5 py-2 font-semibold text-emerald-700 hover:bg-emerald-500/20"
-            >
-              <ArrowDownToLine className="h-4 w-4" />
-              <span>Rút tiền</span>
-            </Link>
-          )}
         </div>
       </div>
 
@@ -1311,8 +1301,8 @@ async function SellerDashboardContent({
               <p className="mt-0.5">Đơn tự động giao tức thì; đơn thủ công bạn xử lý tại mục Đơn hàng.</p>
             </li>
             <li className="rounded-xl border border-slate-200 bg-slate-50 p-2.5">
-              <strong className="text-slate-900">4. Nhận tiền &amp; Rút về NH</strong>
-              <p className="mt-0.5">Admin đối soát cộng vào ví Seller → bạn tạo lệnh rút về ngân hàng.</p>
+              <strong className="text-slate-900">4. Đối soát &amp; Nhận tiền</strong>
+              <p className="mt-0.5">Admin đối soát đơn hoàn tất và quyết toán cộng thu nhập vào ví Seller.</p>
             </li>
           </ol>
         </details>

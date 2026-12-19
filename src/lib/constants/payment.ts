@@ -50,7 +50,7 @@ export const DEPOSIT_STATUS_LABELS: Record<DepositStatus, string> = {
   cancelled: "Đã hủy",
 };
 
-export const DEPOSIT_STEP_VND = 10_000;
+export const DEPOSIT_STEP_VND = 1_000;
 
 export const SCRATCH_CARD_CREDIT_PERCENT = 75;
 
@@ -58,11 +58,7 @@ export const SCRATCH_CARD_TELCOS = [
   { value: "VIETTEL", label: "Viettel" },
   { value: "MOBIFONE", label: "Mobifone" },
   { value: "VINAPHONE", label: "Vinaphone" },
-  { value: "VIETNAMOBILE", label: "Vietnamobile" },
-  { value: "ZING", label: "Zing" },
   { value: "GARENA", label: "Garena" },
-  { value: "GATE", label: "Gate" },
-  { value: "VCOIN", label: "Vcoin" },
 ] as const;
 
 export type ScratchCardTelco = (typeof SCRATCH_CARD_TELCOS)[number]["value"];
@@ -72,7 +68,6 @@ export const SCRATCH_CARD_TELCO_VALUES = SCRATCH_CARD_TELCOS.map(
 ) as readonly ScratchCardTelco[];
 
 export const SCRATCH_CARD_VALUES = [
-  10_000,
   20_000,
   30_000,
   50_000,
@@ -80,7 +75,6 @@ export const SCRATCH_CARD_VALUES = [
   200_000,
   300_000,
   500_000,
-  1_000_000,
 ] as const;
 
 export function calculateScratchCardCreditVnd(cardValue: number): number {
@@ -89,10 +83,10 @@ export function calculateScratchCardCreditVnd(cardValue: number): number {
 }
 
 /**
- * Rounds a wallet shortfall `y` UP to the nearest multiple of 10,000 VND (min 10,000 VND).
- * Example: 1 -> 10,000; 10,000 -> 10,000; 12,500 -> 20,000; 25,000 -> 30,000.
+ * Rounds a wallet shortfall `y` UP to the nearest multiple of `DEPOSIT_STEP_VND` (1,000 VND, min 1,000 VND).
+ * Example: 1 -> 1,000; 1,000 -> 1,000; 12,500 -> 13,000; 29,000 -> 29,000.
  */
-export function roundUpShortfallToTenThousand(shortfallVnd: number): number {
+export function roundUpShortfallToDepositStep(shortfallVnd: number): number {
   if (!Number.isFinite(shortfallVnd) || shortfallVnd <= 0) {
     return DEPOSIT_STEP_VND;
   }
@@ -101,3 +95,6 @@ export function roundUpShortfallToTenThousand(shortfallVnd: number): number {
     Math.ceil(shortfallVnd / DEPOSIT_STEP_VND) * DEPOSIT_STEP_VND
   );
 }
+
+/** Backward-compatible alias preserved for existing callers. */
+export const roundUpShortfallToTenThousand = roundUpShortfallToDepositStep;

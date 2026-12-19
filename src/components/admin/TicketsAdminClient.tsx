@@ -26,7 +26,6 @@ import {
   deleteDraftTicketImageAction,
   uploadTicketImageAction,
 } from "@/app/(member)/tickets/upload-action";
-import { AdminConfirmDialog } from "@/components/admin/AdminDialog";
 import { AdminFeedbackBanner } from "@/components/admin/AdminFeedbackBanner";
 import {
   TicketAttachmentBubble,
@@ -34,8 +33,6 @@ import {
 } from "@/components/member/TicketImageAttachmentControl";
 import { PaginationBar } from "@/components/shared/PaginationBar";
 import {
-  TicketCategoryBadge,
-  TicketPriorityBadge,
   TicketStatusBadge,
   formatTicketDateTime,
 } from "@/components/shared/TicketBadges";
@@ -119,8 +116,6 @@ export function TicketsAdminClient({
     text: string;
   } | null>(null);
   const [revealedKeyIds, setRevealedKeyIds] = useState<Record<string, boolean>>({});
-  const [replaceKeyTarget, setReplaceKeyTarget] = useState<OrderKeyRow | null>(null);
-  const [replaceKeyReason, setReplaceKeyReason] = useState("");
   const [isPending, startTransition] = useTransition();
   const previousSelectedIdRef = useRef<string | null>(selectedTicket?.id ?? null);
 
@@ -211,36 +206,6 @@ export function TicketsAdminClient({
     });
   };
 
-  const handleConfirmWarrantyKeyReplace = () => {
-    if (!linkedOrder || !replaceKeyTarget) return;
-    const reasonText = replaceKeyReason.trim();
-    if (reasonText.length < 3) {
-      setFeedback({
-        type: "error",
-        text: "Vui lòng nhập lý do bảo hành tối thiểu 3 ký tự.",
-      });
-      return;
-    }
-    const targetKey = replaceKeyTarget;
-    setFeedback(null);
-    startTransition(async () => {
-      const res = await replaceOrderKeyWarrantyAction({
-        orderId: linkedOrder.id,
-        oldKeyId: targetKey.key_id,
-        reason: reasonText,
-      });
-      setFeedback({ type: res.ok ? "success" : "error", text: res.message });
-      if (res.ok) {
-        setReplaceKeyTarget(null);
-        setReplaceKeyReason("");
-        setReplyText(
-          `Đã thu hồi key lỗi và cấp mới 1 key bảo hành tự động trong chi tiết đơn ${linkedOrder.order_code}. Bạn vào Lịch sử mua hàng → Mở đơn để nhận key mới nhé!`
-        );
-        router.refresh();
-      }
-    });
-  };
-
   const handleOneClickWarrantyKeyReplace = (
     targetKey: OrderKeyRow,
     keyNumber: number
@@ -288,17 +253,17 @@ export function TicketsAdminClient({
 
   return (
     <div className="space-y-6">
-      <div className="flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-slate-200 bg-white p-5">
+      <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-slate-200 bg-white p-4 sm:p-5">
         <div className="flex items-center gap-3">
-          <div className="flex h-10 w-10 items-center justify-center rounded-xl border border-sky-200 bg-cyan-500/15">
-            <MessageSquare className="h-5 w-5 text-sky-700" aria-hidden="true" />
+          <div className="flex h-9 w-9 items-center justify-center rounded-xl border border-sky-200 bg-cyan-500/15">
+            <MessageSquare className="h-4 w-4 text-sky-700" aria-hidden="true" />
           </div>
           <div>
-            <h1 className="text-xl font-bold text-slate-900">
-              Hỗ trợ khách hàng
+            <h1 className="text-lg font-bold text-slate-900 sm:text-xl">
+              Chat hỗ trợ khách hàng
             </h1>
             <p className="text-xs text-slate-500">
-              Đoạn chat trực tiếp với từng khách hàng (chữ, số mã đơn và hình ảnh). Hoàn tiền đơn thực hiện ở mục Đơn &amp; Dòng tiền → Đơn hàng.
+              Trả lời trực tiếp và đổi bảo hành ngay tại phòng chat.
             </p>
           </div>
         </div>
@@ -318,13 +283,13 @@ export function TicketsAdminClient({
               spellCheck={false}
               value={searchInput}
               onChange={(e) => setSearchInput(e.target.value)}
-              placeholder="Tìm mã TCK-, tiêu đề..."
+              placeholder="Tìm tên khách, tiêu đề..."
               className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-xs text-slate-900 placeholder:text-slate-500"
             />
           </div>
           <button
             type="submit"
-            className="shrink-0 rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-xs font-medium text-slate-800 hover:border-slate-200"
+            className="shrink-0 rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-xs font-medium text-slate-800 hover:border-slate-300"
           >
             Tìm
           </button>
@@ -335,13 +300,16 @@ export function TicketsAdminClient({
 
       <div className="flex flex-wrap gap-1.5">
         {[
-          { key: "", label: "Tất cả" },
           { key: "pending", label: "Cần xử lý" },
-          { key: "staff_replied", label: "Đã phản hồi" },
-          { key: "resolved", label: "Đã giải quyết" },
-          { key: "closed", label: "Đã đóng" },
+          { key: "", label: "Tất cả" },
+          { key: "done", label: "Đã xong" },
         ].map((tab) => {
-          const active = statusFilter === tab.key;
+          const active =
+            tab.key === "done"
+              ? statusFilter === "done" ||
+                statusFilter === "resolved" ||
+                statusFilter === "closed"
+              : statusFilter === tab.key;
           return (
             <button
               key={tab.key || "all"}
@@ -352,7 +320,7 @@ export function TicketsAdminClient({
               className={`rounded-xl border px-3 py-1.5 text-xs font-semibold transition ${
                 active
                   ? "border-[var(--accent-primary)] bg-[var(--accent-primary)]/20 text-[var(--accent-primary)] font-semibold"
-                  : "border-slate-200 bg-white text-slate-600 hover:border-slate-200"
+                  : "border-slate-200 bg-white text-slate-600 hover:border-slate-300"
               }`}
             >
               {tab.label}
@@ -444,28 +412,24 @@ export function TicketsAdminClient({
             </div>
           ) : (
             <div className="space-y-4 rounded-2xl border border-slate-200 bg-white p-5">
-              <div className="flex flex-wrap items-start justify-between gap-3 border-b border-slate-200 pb-4">
-                <div className="space-y-1.5">
-                  <div className="flex flex-wrap items-center gap-2">
-                    <span className="font-mono text-xs font-bold text-sky-700">
+              <div className="flex flex-wrap items-start justify-between gap-3 border-b border-slate-200 pb-3.5">
+                <div className="min-w-0 space-y-1">
+                  <div className="flex flex-wrap items-center gap-1.5">
+                    <TicketStatusBadge status={selectedTicket.status} />
+                    <span className="font-mono text-[11px] text-slate-500">
                       {selectedTicket.ticket_code}
                     </span>
-                    <TicketStatusBadge status={selectedTicket.status} />
-                    <TicketCategoryBadge category={selectedTicket.category} />
-                    <TicketPriorityBadge priority={selectedTicket.priority} />
-                  </div>
-                  <h2 className="text-base font-bold text-slate-900">
-                    {selectedTicket.subject}
-                  </h2>
-                  <p className="text-xs text-slate-500">
-                    Khách hàng:{" "}
-                    <span className="font-medium text-slate-800">
+                    <span className="text-[11px] text-slate-400">·</span>
+                    <span className="text-xs font-semibold text-slate-800">
                       {selectedTicket.memberLabel}
                     </span>
-                  </p>
+                  </div>
+                  <h2 className="text-sm font-bold text-slate-900 sm:text-base">
+                    {selectedTicket.subject}
+                  </h2>
                 </div>
 
-                <div className="flex flex-col items-end gap-2">
+                <div className="flex flex-wrap items-center gap-2">
                   <select
                     aria-label="Cập nhật trạng thái ticket"
                     disabled={isPending}
@@ -473,7 +437,7 @@ export function TicketsAdminClient({
                     onChange={(e) =>
                       handleChangeStatus(e.target.value as TicketStatus)
                     }
-                    className="rounded-xl border border-slate-200 bg-slate-50 px-3 py-1.5 text-xs font-semibold text-slate-900"
+                    className="rounded-xl border border-slate-200 bg-slate-50 px-2.5 py-1.5 text-xs font-semibold text-slate-900"
                   >
                     {TICKET_STATUS_VALUES.map((st) => (
                       <option key={st} value={st}>
@@ -487,40 +451,42 @@ export function TicketsAdminClient({
                       href={`/admin/transactions?tab=orders&q=${encodeURIComponent(
                         selectedTicket.orderCode
                       )}`}
-                      className="inline-flex items-center gap-1.5 rounded-xl border border-emerald-200 bg-emerald-500/15 px-3 py-1.5 text-[11px] font-semibold text-emerald-700 transition hover:bg-emerald-500/25"
+                      className="inline-flex items-center gap-1.5 rounded-xl border border-emerald-200 bg-emerald-500/15 px-2.5 py-1.5 text-[11px] font-semibold text-emerald-700 transition hover:bg-emerald-500/25"
                     >
                       <ShoppingBag className="h-3.5 w-3.5" aria-hidden="true" />
-                      <span>
-                        Mở đơn {selectedTicket.orderCode}
-                      </span>
+                      <span>Đơn {selectedTicket.orderCode}</span>
                     </Link>
                   )}
                 </div>
               </div>
 
-              {/* Embedded Linked Order & 3-Second Warranty Key Replacement Card */}
+              {/* Embedded Linked Order & 1-Click Warranty Key Replacement */}
               {linkedOrder && (
-                <div className="space-y-2.5 rounded-xl border border-emerald-200 bg-emerald-500/5 p-3.5 text-xs">
-                  <div className="flex flex-wrap items-center justify-between gap-2">
-                    <div className="flex flex-wrap items-center gap-2">
-                      <KeyRound className="h-4 w-4 text-emerald-700" />
-                      <span className="font-semibold text-slate-900">
-                        Đơn liên kết:{" "}
-                        <span className="font-mono text-emerald-700">
-                          {linkedOrder.order_code}
-                        </span>
+                <details
+                  open={
+                    reportedKeyNumbers.size > 0 ||
+                    selectedTicket.category === "warranty" ||
+                    selectedTicket.category === "key_issue"
+                  }
+                  className="rounded-xl border border-emerald-200 bg-emerald-500/5 px-3.5 py-2.5 text-xs"
+                >
+                  <summary className="flex cursor-pointer flex-wrap items-center justify-between gap-2 select-none">
+                    <span className="inline-flex flex-wrap items-center gap-1.5 font-semibold text-slate-900">
+                      <KeyRound className="h-3.5 w-3.5 text-emerald-700" />
+                      <span className="font-mono text-emerald-700">
+                        {linkedOrder.order_code}
                       </span>
-                      <span className="text-slate-600">
+                      <span className="font-normal text-slate-600">
                         · {linkedOrder.productName} (x{linkedOrder.quantity})
                       </span>
-                    </div>
+                    </span>
                     <span className="font-mono font-semibold text-[#1447E6] tabular-nums">
                       {linkedOrder.total_amount.toLocaleString("vi-VN")} ₫
                     </span>
-                  </div>
+                  </summary>
 
                   {linkedOrder.deliveredKeys.length > 0 && (
-                    <div className="space-y-1.5">
+                    <div className="mt-2.5 space-y-1.5 border-t border-emerald-200/70 pt-2.5">
                       {linkedOrder.deliveredKeys.map((k, idx) => {
                         const revealed = Boolean(revealedKeyIds[k.key_id]);
                         const keyNumber = idx + 1;
@@ -529,7 +495,7 @@ export function TicketsAdminClient({
                           <div
                             key={k.key_id}
                             data-reported-key={isReportedKey ? "true" : undefined}
-                            className={`flex flex-wrap items-center justify-between gap-2 rounded-lg border px-3 py-2 transition ${
+                            className={`flex flex-wrap items-center justify-between gap-2 rounded-lg border px-2.5 py-2 transition ${
                               isReportedKey
                                 ? "border-amber-400/55 bg-amber-500/10 ring-1 ring-amber-400/30"
                                 : "border-slate-200 bg-slate-50"
@@ -608,36 +574,19 @@ export function TicketsAdminClient({
                                 <Copy className="h-3.5 w-3.5 shrink-0" />
                               </button>
                               {linkedOrder.canReplaceFifoKey && k.status === "sold" && (
-                                <>
-                                  <button
-                                    type="button"
-                                    disabled={isPending}
-                                    onClick={() =>
-                                      handleOneClickWarrantyKeyReplace(k, keyNumber)
-                                    }
-                                    className="inline-flex items-center gap-1 rounded-lg bg-[var(--accent-solid,#193CB8)] px-2.5 py-1 text-[11px] font-semibold text-white hover:brightness-110 disabled:opacity-50"
-                                  >
-                                    <RefreshCw className="h-3 w-3 shrink-0" />
-                                    <span>
-                                      Đổi mã bảo hành mới &amp; Nhắn khách
-                                    </span>
-                                  </button>
-                                  <button
-                                    type="button"
-                                    disabled={isPending}
-                                    onClick={() => {
-                                      setFeedback(null);
-                                      setReplaceKeyTarget(k);
-                                      setReplaceKeyReason(
-                                        `Bảo hành đổi key tại Ticket ${selectedTicket.ticket_code}`
-                                      );
-                                    }}
-                                    className="inline-flex items-center gap-1 rounded-lg border border-amber-200 bg-amber-500/15 px-2.5 py-1 text-[11px] font-semibold text-amber-800 hover:bg-amber-500/25 disabled:opacity-50"
-                                  >
-                                    <RefreshCw className="h-3 w-3 shrink-0" />
-                                    <span>Đổi mã bảo hành</span>
-                                  </button>
-                                </>
+                                <button
+                                  type="button"
+                                  disabled={isPending}
+                                  onClick={() =>
+                                    handleOneClickWarrantyKeyReplace(k, keyNumber)
+                                  }
+                                  className="inline-flex items-center gap-1 rounded-lg bg-[var(--accent-solid,#193CB8)] px-2.5 py-1 text-[11px] font-semibold text-white hover:brightness-110 disabled:opacity-50"
+                                >
+                                  <RefreshCw className="h-3 w-3 shrink-0" />
+                                  <span>
+                                    Đổi mã bảo hành mới &amp; Nhắn khách
+                                  </span>
+                                </button>
                               )}
                             </div>
                           </div>
@@ -645,7 +594,7 @@ export function TicketsAdminClient({
                       })}
                     </div>
                   )}
-                </div>
+                </details>
               )}
 
               {/* 2-Sided Split Messenger Thread: Customer LEFT · Admin/Staff RIGHT (Ocean Blue) */}
@@ -745,23 +694,15 @@ export function TicketsAdminClient({
                     {[
                       {
                         short: "Đang kiểm tra",
-                        body: "Đã tiếp nhận yêu cầu của bạn và đang kiểm tra chi tiết.",
+                        body: "Đã tiếp nhận và đang kiểm tra giúp bạn.",
                       },
                       {
-                        short: "Đã đổi key bảo hành",
-                        body: "Đã đổi mới 1 key bảo hành trong chi tiết đơn hàng của bạn, vui lòng kiểm tra lại nhé!",
+                        short: "Đã đổi key mới",
+                        body: "Đã đổi key bảo hành mới trong chi tiết đơn hàng của bạn, vui lòng kiểm tra lại nhé!",
                       },
                       {
-                        short: "Đã cập nhật nạp ví",
-                        body: "Đã kiểm tra sao kê và hỗ trợ cập nhật giao dịch nạp ví của bạn.",
-                      },
-                      {
-                        short: "Đã xử lý xong đơn",
-                        body: "Đã kiểm tra và xử lý xong đơn hàng, bạn vui lòng kiểm tra lại nhé.",
-                      },
-                      {
-                        short: "Hoàn tất hỗ trợ",
-                        body: "Vấn đề đã được hỗ trợ hoàn tất, cần thêm gì bạn cứ nhắn tại đây.",
+                        short: "Đã xong",
+                        body: "Đã xử lý xong, cần hỗ trợ thêm bạn cứ nhắn tại đây nhé.",
                       },
                     ].map((tpl) => (
                       <button
@@ -841,21 +782,8 @@ export function TicketsAdminClient({
                         }
                       }
                     }}
-                    placeholder="Nhập tin nhắn trả lời khách... (Ctrl+Enter gửi nhanh · Ctrl+V dán ảnh)"
+                    placeholder="Nhập tin nhắn trả lời khách... (Ctrl+Enter gửi · Ctrl+V dán ảnh)"
                     className="w-full rounded-xl border border-slate-200 bg-[var(--surface-inset)] px-3.5 py-2.5 text-xs text-slate-900 placeholder:text-slate-500 focus:border-[var(--accent-primary)] focus:bg-[var(--bg-secondary)] focus:outline-none focus:ring-2 focus:ring-[var(--accent-primary)]/20"
-                  />
-                  <TicketImageAttachmentControl
-                    url={attachmentUrl}
-                    previewUrl={attachmentPreviewUrl}
-                    onChangeAttachment={(nextUrl, nextPreview) => {
-                      setAttachmentUrl(nextUrl);
-                      setAttachmentPreviewUrl(nextPreview ?? null);
-                    }}
-                    externalUploading={uploadingAttachment}
-                    onUploadingChange={setUploadingAttachment}
-                    disabled={isPending}
-                    onError={setErrorMsg}
-                    inputId="admin-ticket-attachment"
                   />
 
                   {errorMsg && (
@@ -868,39 +796,57 @@ export function TicketsAdminClient({
                     </div>
                   )}
 
-                  <div className="flex flex-wrap items-center justify-end gap-2">
-                    {selectedTicket.status !== "resolved" && (
-                      <button
-                        type="button"
+                  <div className="flex flex-wrap items-start justify-between gap-2">
+                    <div className="min-w-0 flex-1">
+                      <TicketImageAttachmentControl
+                        compact
+                        url={attachmentUrl}
+                        previewUrl={attachmentPreviewUrl}
+                        onChangeAttachment={(nextUrl, nextPreview) => {
+                          setAttachmentUrl(nextUrl);
+                          setAttachmentPreviewUrl(nextPreview ?? null);
+                        }}
+                        externalUploading={uploadingAttachment}
+                        onUploadingChange={setUploadingAttachment}
                         disabled={isPending}
-                        onClick={() => handleChangeStatus("resolved")}
-                        className="inline-flex items-center gap-1.5 rounded-xl border border-emerald-200 bg-emerald-500/15 px-3.5 py-2 font-semibold text-emerald-700 transition hover:bg-emerald-500/25 disabled:opacity-50"
-                      >
-                        <span>Đánh dấu Đã giải quyết</span>
-                      </button>
-                    )}
-                    <button
-                      type="submit"
-                      disabled={isPending || uploadingAttachment || !replyText.trim()}
-                      className="inline-flex items-center gap-2 rounded-xl bg-[var(--accent-solid,#193CB8)] px-4 py-2 font-semibold text-white transition hover:brightness-110 active:scale-[0.98] disabled:opacity-50"
-                    >
-                      {isPending ? (
-                        <>
-                          <Loader2 className="h-4 w-4 animate-spin" />
-                          <span>Đang gửi...</span>
-                        </>
-                      ) : uploadingAttachment ? (
-                        <>
-                          <Loader2 className="h-4 w-4 animate-spin" />
-                          <span>Đang tải ảnh...</span>
-                        </>
-                      ) : (
-                        <>
-                          <Send className="h-4 w-4" />
-                          <span>Gửi phản hồi khách</span>
-                        </>
+                        onError={setErrorMsg}
+                        inputId="admin-ticket-attachment"
+                      />
+                    </div>
+                    <div className="flex shrink-0 items-center gap-2">
+                      {selectedTicket.status !== "resolved" && (
+                        <button
+                          type="button"
+                          disabled={isPending}
+                          onClick={() => handleChangeStatus("resolved")}
+                          className="inline-flex min-h-9 items-center gap-1.5 rounded-xl border border-emerald-200 bg-emerald-500/15 px-3 py-1.5 font-semibold text-emerald-700 transition hover:bg-emerald-500/25 disabled:opacity-50"
+                        >
+                          <span>Đã xong</span>
+                        </button>
                       )}
-                    </button>
+                      <button
+                        type="submit"
+                        disabled={isPending || uploadingAttachment || !replyText.trim()}
+                        className="inline-flex min-h-9 items-center gap-1.5 rounded-xl bg-[var(--accent-solid,#193CB8)] px-4 py-1.5 font-semibold text-white transition hover:brightness-110 active:scale-[0.98] disabled:opacity-50"
+                      >
+                        {isPending ? (
+                          <>
+                            <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                            <span>Đang gửi...</span>
+                          </>
+                        ) : uploadingAttachment ? (
+                          <>
+                            <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                            <span>Đang tải...</span>
+                          </>
+                        ) : (
+                          <>
+                            <Send className="h-3.5 w-3.5" />
+                            <span>Gửi</span>
+                          </>
+                        )}
+                      </button>
+                    </div>
                   </div>
                 </form>
               )}
@@ -908,48 +854,6 @@ export function TicketsAdminClient({
           )}
         </section>
       </div>
-
-      <AdminConfirmDialog
-        open={Boolean(replaceKeyTarget)}
-        onClose={() => {
-          setReplaceKeyTarget(null);
-          if (feedback?.type === "error") {
-            setFeedback(null);
-          }
-        }}
-        onConfirm={handleConfirmWarrantyKeyReplace}
-        title="Đổi mã bảo hành tự động"
-        feedback={feedback?.type === "error" ? feedback : null}
-        onDismissFeedback={() => setFeedback(null)}
-        description={
-          linkedOrder ? (
-            <p>
-              Hệ thống sẽ thu hồi mã lỗi và cấp ngay <strong>1 mã mới chưa bán</strong> từ kho của sản phẩm{" "}
-              <strong className="text-slate-900">{linkedOrder.productName}</strong> cho đơn{" "}
-              <strong className="font-mono text-emerald-700">{linkedOrder.order_code}</strong>.
-            </p>
-          ) : null
-        }
-        confirmLabel="Thu hồi & Cấp key mới"
-        tone="warning"
-        isPending={isPending}
-      >
-        <div className="space-y-1 text-xs">
-          <label className="block font-medium text-slate-800">
-            Lý do bảo hành (ghi vào kiểm toán)
-          </label>
-          <input
-            type="text"
-            required
-            minLength={3}
-            maxLength={500}
-            value={replaceKeyReason}
-            onChange={(e) => setReplaceKeyReason(e.target.value)}
-            placeholder="VD: Key báo sai mật khẩu / khóa HWID lỗi..."
-            className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-slate-900"
-          />
-        </div>
-      </AdminConfirmDialog>
     </div>
   );
 }

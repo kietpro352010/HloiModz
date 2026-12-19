@@ -594,11 +594,11 @@ export async function processNormalizedBankTransfers(
       continue;
     }
 
-    // Guard 7: Exact integer VND amount match & denomination bounds (blocks underpay/overpay spoofing)
+    // Guard 7: Exact integer VND amount match & denomination bounds (1,000 VND step)
     if (
-      event.amount < 10_000 ||
+      event.amount < 1_000 ||
       event.amount > 500_000_000 ||
-      event.amount % 10_000 !== 0
+      event.amount % 1_000 !== 0
     ) {
       await recordUnmatchedTransferAndAlert(
         admin,

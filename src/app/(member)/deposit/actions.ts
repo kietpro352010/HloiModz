@@ -3,12 +3,10 @@
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { AuthorizationError, requireUser } from "@/lib/auth/guards";
-import { verifyRecoveryPinConstantTime } from "@/lib/auth/recovery-pin";
 import { dispatchAdminAlert } from "@/lib/notifications/admin-alerts";
 import { isBankWebhookConfigured } from "@/lib/payments/bank-webhook";
 import { resolveEffectiveBankAccount } from "@/lib/payments/vietqr";
-import { getSiteSettings } from "@/lib/settings/site-settings";
-import { tryCreateAdminClient } from "@/lib/supabase/admin";
+import { getLiveSiteSettings } from "@/lib/settings/site-settings";
 import { tryCreateClient } from "@/lib/supabase/server";
 import type {
   Database,
@@ -21,8 +19,7 @@ import type {
 import { runAfterResponse } from "@/lib/utils/after-response";
 import { mapRpcErrorToVietnamese } from "@/lib/utils/errors";
 import { checkRateLimit } from "@/lib/utils/rate-limit";
-import { RECOVERY_PIN_REGEX } from "@/lib/validation/auth";
-import { withdrawalRequestSchema } from "@/lib/validation/order";
+import type { withdrawalRequestSchema } from "@/lib/validation/order";
 import {
   calculateScratchCardCreditVnd,
   createDepositAmountSchema,
@@ -151,7 +148,7 @@ export async function createManualDepositAction(
       };
     }
 
-    const settings = await getSiteSettings();
+    const settings = await getLiveSiteSettings();
     const bankReady =
       settings.bank_info.enabled &&
       (resolveEffectiveBankAccount(settings.bank_info) !== "" ||
@@ -626,153 +623,14 @@ export interface WithdrawalActionResult {
 }
 
 export async function createWithdrawalRequestAction(
-  input: z.input<typeof withdrawalRequestSchema>
+  _input: z.input<typeof withdrawalRequestSchema>
 ): Promise<WithdrawalActionResult> {
   try {
-    const ctx = await requireUser();
-
-    const rl = await checkRateLimit("deposit", `withdraw:${ctx.userId}`);
-    if (!rl.allowed) {
-      return {
-        ok: false,
-        message:
-          "Bạn gửi yêu cầu rút tiền quá nhanh. Vui lòng thử lại sau ít phút.",
-      };
-    }
-
-    const parsed = withdrawalRequestSchema.safeParse(input);
-    if (!parsed.success) {
-      return {
-        ok: false,
-        message:
-          parsed.error.issues[0]?.message ??
-          "Thông tin yêu cầu rút tiền không hợp lệ.",
-      };
-    }
-
-    const supabase = await tryCreateClient();
-    if (!supabase) {
-      return {
-        ok: false,
-        message: "Chưa cấu hình kết nối Supabase.",
-      };
-    }
-
-    // Require 6-digit recovery PIN confirmation if the user has configured one (fail-closed)
-    const adminClient = tryCreateAdminClient();
-    if (
-      !adminClient ||
-      typeof adminClient.auth?.admin?.getUserById !== "function"
-    ) {
-      return {
-        ok: false,
-        message:
-          "Hệ thống xác minh Mã PIN bảo mật tạm thời không khả dụng. Vui lòng thử lại sau.",
-      };
-    }
-
-    try {
-      const { data: userRes, error: userErr } =
-        await adminClient.auth.admin.getUserById(ctx.userId);
-      if (userErr || !userRes?.user) {
-        return {
-          ok: false,
-          message:
-            "Không thể xác minh Mã PIN bảo mật lúc này. Vui lòng thử lại sau.",
-        };
-      }
-      const pinRecord = userRes.user.user_metadata?.recovery_pin_v1;
-      if (pinRecord && typeof pinRecord === "object") {
-        const pinRl = await checkRateLimit(
-          "withdraw_pin",
-          `withdraw-pin:${ctx.userId}`
-        );
-        if (!pinRl.allowed) {
-          return {
-            ok: false,
-            message:
-              "Bạn nhập sai Mã PIN rút tiền quá nhiều lần. Vui lòng thử lại sau 30 phút.",
-          };
-        }
-        const candidatePin = (parsed.data.withdrawalPin ?? "").trim();
-        if (
-          !RECOVERY_PIN_REGEX.test(candidatePin) ||
-          !verifyRecoveryPinConstantTime(candidatePin, pinRecord)
-        ) {
-          return {
-            ok: false,
-            message:
-              "Vui lòng nhập đúng Mã PIN bảo mật 6 số để xác nhận rút tiền.",
-          };
-        }
-      }
-    } catch {
-      return {
-        ok: false,
-        message:
-          "Không thể xác minh Mã PIN bảo mật lúc này. Vui lòng thử lại sau.",
-      };
-    }
-
-    const { data, error } = await supabase.rpc("create_withdrawal_request", {
-      p_amount: parsed.data.amount,
-      p_bank_name: parsed.data.bankName,
-      p_account_number: parsed.data.accountNumber,
-      p_account_holder: parsed.data.accountHolder,
-      p_user_note: parsed.data.userNote,
-    });
-
-    if (error) {
-      return { ok: false, message: mapRpcErrorToVietnamese(error) };
-    }
-
-    const rec =
-      data && typeof data === "object" && !Array.isArray(data)
-        ? (data as Record<string, unknown>)
-        : {};
-    const reqId = typeof rec.withdrawal_id === "string" ? rec.withdrawal_id : "";
-    const requestCode =
-      typeof rec.request_code === "string" ? rec.request_code : "";
-    const balanceAfter =
-      typeof rec.balance_after === "number" ? rec.balance_after : undefined;
-
-    let fetchedRow: WithdrawalRequest | undefined;
-    if (reqId) {
-      const { data: row } = await supabase
-        .from("withdrawal_requests")
-        .select("*")
-        .eq("id", reqId)
-        .maybeSingle();
-      if (row) fetchedRow = row;
-    }
-
-    runAfterResponse(() =>
-      dispatchAdminAlert({
-        kind: "withdrawal",
-        title: `Yêu cầu rút tiền mới ${requestCode}`,
-        lines: [
-          `Thành viên: @${ctx.username || "member"}`,
-          `Số tiền: ${parsed.data.amount.toLocaleString("vi-VN")} ₫`,
-          `Ngân hàng: ${parsed.data.bankName} — ${parsed.data.accountNumber} (${parsed.data.accountHolder})`,
-        ],
-      })
-    );
-
-    try {
-      revalidatePath("/deposit");
-      revalidatePath("/transactions");
-      revalidatePath("/account");
-      revalidatePath("/admin");
-      revalidatePath("/admin/transactions");
-    } catch {
-      // Ignore outside request context
-    }
-
+    await requireUser();
+    void _input;
     return {
-      ok: true,
-      message: `Đã tạo yêu cầu rút tiền ${requestCode}. Số dư đã được tạm giữ an toàn chờ Admin chuyển khoản.`,
-      balanceAfter,
-      withdrawal: fetchedRow,
+      ok: false,
+      message: "Tính năng rút tiền hiện đã ngừng hỗ trợ trên hệ thống.",
     };
   } catch (err) {
     if (err instanceof AuthorizationError) {
@@ -780,7 +638,7 @@ export async function createWithdrawalRequestAction(
     }
     return {
       ok: false,
-      message: "Đã xảy ra lỗi hệ thống khi tạo yêu cầu rút tiền.",
+      message: "Tính năng rút tiền hiện đã ngừng hỗ trợ trên hệ thống.",
     };
   }
 }

@@ -92,7 +92,7 @@ export function DirectQrCheckoutBox({
   const [bankInfo, setBankInfo] = useState<BankInfoSettings | null>(null);
   const [bankWebhookOn, setBankWebhookOn] = useState(false);
   const [loadedConfig, setLoadedConfig] = useState(false);
-  const [minVnd, setMinVnd] = useState(10_000);
+  const [minVnd, setMinVnd] = useState(1_000);
   const [creating, setCreating] = useState(false);
   const [cancelling, setCancelling] = useState(false);
   const [confirmingTransferred, setConfirmingTransferred] = useState(false);
@@ -136,7 +136,7 @@ export function DirectQrCheckoutBox({
   }, [onWalletBalanceSync]);
 
   const safeShortfall = Math.max(0, Math.ceil(shortfallAmount));
-  const recommendedAmount = roundUpToDepositStep(safeShortfall, minVnd, 10_000);
+  const recommendedAmount = roundUpToDepositStep(safeShortfall, minVnd, 1_000);
   const surplusAmount = Math.max(0, recommendedAmount - safeShortfall);
 
   const bankReady = Boolean(
@@ -610,7 +610,7 @@ export function DirectQrCheckoutBox({
         <p className="text-[11px] leading-relaxed text-slate-600">
           {surplusAmount > 0 ? (
             <>
-              Mệnh giá nạp chẵn 10k:{" "}
+              Mệnh giá nạp bội số 1.000 ₫:{" "}
               <strong className="font-mono text-emerald-700 tabular-nums">
                 {recommendedAmount.toLocaleString("vi-VN")} ₫
               </strong>{" "}

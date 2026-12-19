@@ -1,7 +1,6 @@
 "use client";
 
 import {
-  ArrowDownToLine,
   ArrowLeft,
   ArrowUpRight,
   KeyRound,
@@ -267,17 +266,6 @@ export function SellerNav({
 
       {!isOwnerAdmin && (
         <div className="space-y-1.5">
-          <Link
-            href="/deposit?tab=withdraw"
-            onClick={() => setMobileMenuOpen(false)}
-            className="flex items-center justify-between rounded-lg border border-emerald-200 bg-emerald-500/10 px-3 py-2 font-medium text-emerald-700 transition-colors hover:bg-emerald-500/15 dark:border-emerald-500/30 dark:text-emerald-300"
-          >
-            <span className="flex items-center gap-2">
-              <ArrowDownToLine className="h-3.5 w-3.5" aria-hidden="true" />
-              <span>Rút tiền về Ngân hàng</span>
-            </span>
-            <ArrowUpRight className="h-3.5 w-3.5" aria-hidden="true" />
-          </Link>
           <Link
             href="/transactions"
             onClick={() => setMobileMenuOpen(false)}

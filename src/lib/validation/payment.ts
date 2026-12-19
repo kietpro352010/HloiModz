@@ -20,6 +20,7 @@ export {
   WALLET_TRANSACTION_TYPE_LABELS,
   WITHDRAWAL_STATUS_LABELS,
   calculateScratchCardCreditVnd,
+  roundUpShortfallToDepositStep,
   roundUpShortfallToTenThousand,
   type ScratchCardTelco,
 } from "@/lib/constants/payment";
@@ -88,7 +89,7 @@ export function createDepositAmountSchema(minVnd: number, maxVnd: number) {
     )
     .refine(
       (value) => value % DEPOSIT_STEP_VND === 0,
-      "Mệnh giá nạp vào ví phải chẵn hàng chục nghìn (10k, 20k, 50k, 100k...)."
+      "Số tiền nạp vào ví phải là bội số của 1.000 ₫ (ví dụ: 10.000 ₫, 20.000 ₫, 25.000 ₫...)."
     );
 }
 

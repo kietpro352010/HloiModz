@@ -10,7 +10,6 @@ import {
   type AdminDepositItem,
   type AdminLedgerItem,
   type AdminUnmatchedTransferItem,
-  type AdminWithdrawalItem,
   type TransactionsAdminTab,
 } from "@/components/admin/TransactionsAdminClient";
 import { ErrorState } from "@/components/shared/ErrorState";
@@ -37,7 +36,7 @@ import { escapeIlikePattern } from "@/lib/utils/store-search";
 import { WALLET_TRANSACTION_TYPES } from "@/lib/validation/payment";
 
 export const metadata: Metadata = {
-  title: "Dòng tiền, Nạp rút & Nhật ký | Admin",
+  title: "Dòng tiền, Nạp ví & Nhật ký | Admin",
 };
 
 type RawSearchParams = Record<string, string | string[] | undefined>;
@@ -56,13 +55,6 @@ const VALID_DEPOSIT_STATUSES: readonly DepositStatus[] = [
   "failed",
   "cancelled",
 ];
-
-const VALID_WITHDRAWAL_STATUSES = [
-  "pending",
-  "completed",
-  "rejected",
-  "cancelled",
-] as const;
 
 const VALID_UNMATCHED_STATUSES = [
   "unmatched",
@@ -128,25 +120,23 @@ async function TransactionsAdminContent({
   const activeTab: TransactionsAdminTab =
     rawTab === "orders" && canOrders
       ? "orders"
-      : rawTab === "deposits" && canDeposits
+      : (rawTab === "deposits" || rawTab === "withdrawals") && canDeposits
         ? "deposits"
-        : rawTab === "withdrawals" && canDeposits
-          ? "withdrawals"
-          : rawTab === "unmatched" && canDeposits
-            ? "unmatched"
-            : rawTab === "ledger" && canLedger
-              ? "ledger"
-              : rawTab === "audit" && canAudit
-                ? "audit"
-                : approveDepositParam && canDeposits
-                  ? "deposits"
-                  : canOrders
-                    ? "orders"
-                    : canDeposits
-                      ? "deposits"
-                      : canLedger
-                        ? "ledger"
-                        : "audit";
+        : rawTab === "unmatched" && canDeposits
+          ? "unmatched"
+          : rawTab === "ledger" && canLedger
+            ? "ledger"
+            : rawTab === "audit" && canAudit
+              ? "audit"
+              : approveDepositParam && canDeposits
+                ? "deposits"
+                : canOrders
+                  ? "orders"
+                  : canDeposits
+                    ? "deposits"
+                    : canLedger
+                      ? "ledger"
+                      : "audit";
 
   if (!supabase) {
     return (
@@ -189,15 +179,11 @@ async function TransactionsAdminContent({
         ? (VALID_DEPOSIT_STATUSES as readonly string[]).includes(rawStatus)
           ? rawStatus
           : ""
-        : activeTab === "withdrawals"
-          ? (VALID_WITHDRAWAL_STATUSES as readonly string[]).includes(rawStatus)
+        : activeTab === "unmatched"
+          ? (VALID_UNMATCHED_STATUSES as readonly string[]).includes(rawStatus)
             ? rawStatus
             : ""
-          : activeTab === "unmatched"
-            ? (VALID_UNMATCHED_STATUSES as readonly string[]).includes(rawStatus)
-              ? rawStatus
-              : ""
-            : "";
+          : "";
 
   const rawType = readParam(params, "type");
   const txTypeFilter: WalletTransactionType | "" = (
@@ -259,7 +245,6 @@ async function TransactionsAdminContent({
 
   let orders: AdminOrderListItem[] = [];
   let deposits: AdminDepositItem[] = [];
-  let withdrawals: AdminWithdrawalItem[] = [];
   let unmatchedTransfers: AdminUnmatchedTransferItem[] = [];
   let ledger: AdminLedgerItem[] = [];
   let auditLogs: AdminAuditItem[] = [];
@@ -449,62 +434,6 @@ async function TransactionsAdminContent({
       ...row,
       userEmail: emailMap.get(row.user_id) ?? row.user_id,
       scratchCard: cardSecretMap.get(row.id) ?? null,
-    }));
-  } else if (activeTab === "withdrawals") {
-    const buildWithdrawalsQuery = (withCount: boolean) => {
-      let query = supabase
-        .from("withdrawal_requests")
-        .select("*", withCount ? { count: "exact" } : undefined)
-        .order("created_at", { ascending: false });
-
-      if (q) {
-        const escaped = `"%${escapeIlikePattern(q)}%"`;
-        const orParts = [
-          `bank_name.ilike.${escaped}`,
-          `account_number.ilike.${escaped}`,
-          `account_holder.ilike.${escaped}`,
-          `user_note.ilike.${escaped}`,
-        ];
-        if (matchedUserIds.length > 0) {
-          orParts.push(`user_id.in.(${matchedUserIds.join(",")})`);
-        }
-        query = query.or(orParts.join(","));
-      }
-      if (statusFilter) {
-        query = query.eq(
-          "status",
-          statusFilter as "pending" | "completed" | "rejected" | "cancelled"
-        );
-      }
-      return query;
-    };
-
-    const { data, count } = await buildWithdrawalsQuery(true).range(
-      initialPage.from,
-      initialPage.to
-    );
-    let rows = data ?? [];
-    totalCount = count ?? 0;
-    const clampedPage = getPaginationRange(pageParam, DEFAULT_PAGE_SIZE, totalCount);
-    if (totalCount > 0 && clampedPage.page < initialPage.page) {
-      const { data: clampedRows } = await buildWithdrawalsQuery(false).range(
-        clampedPage.from,
-        clampedPage.to
-      );
-      if (clampedRows) rows = clampedRows;
-    }
-
-    const userIds = Array.from(new Set(rows.map((r) => r.user_id)));
-    const { data: profs } =
-      userIds.length > 0
-        ? await supabase.from("profiles").select("id, username, email").in("id", userIds)
-        : { data: [] };
-    const emailMap = new Map(
-      (profs ?? []).map((p) => [p.id, `@${formatAccountHandle(p)}`])
-    );
-    withdrawals = rows.map((row) => ({
-      ...row,
-      userEmail: emailMap.get(row.user_id) ?? row.user_id,
     }));
   } else if (activeTab === "unmatched") {
     const buildUnmatchedQuery = (withCount: boolean) => {
@@ -744,7 +673,7 @@ async function TransactionsAdminContent({
       bankWebhookConfigured={bankWebhookStatus.configured}
       orders={orders}
       deposits={deposits}
-      withdrawals={withdrawals}
+      withdrawals={[]}
       unmatchedTransfers={unmatchedTransfers}
       ledger={ledger}
       auditLogs={auditLogs}

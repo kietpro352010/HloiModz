@@ -946,8 +946,8 @@ export function UsersAdminClient({
                         </span>
                         <span className="mt-0.5 block text-[11px] text-slate-600">
                           {isSubtracting
-                            ? "Ưu tiên trừ Ví KM trước, giữ nguyên tiền mặt rút được của khách."
-                            : "Dùng mua hàng bình thường, không cho rút về ngân hàng."}
+                            ? "Ưu tiên trừ Ví KM trước, giữ nguyên số dư nạp chính của khách."
+                            : "Cộng vào ngăn thưởng khuyến mãi dùng mua hàng trên shop."}
                         </span>
                       </button>
 

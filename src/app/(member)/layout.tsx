@@ -15,7 +15,7 @@ import { StoreHeader } from "@/components/shared/StoreHeader";
 import { evaluateStaffAccess, requireUserOrRedirect } from "@/lib/auth/guards";
 import { isSellerProfile } from "@/lib/auth/roles";
 import { getActiveMusicTracks } from "@/lib/catalog/music-tracks";
-import { getSiteSettings } from "@/lib/settings/site-settings";
+import { getLiveSiteSettings } from "@/lib/settings/site-settings";
 import { tryCreateClient } from "@/lib/supabase/server";
 import type { UserNotification } from "@/lib/supabase/types";
 
@@ -38,7 +38,7 @@ async function fetchInitialMemberNotifications(): Promise<UserNotification[]> {
 }
 
 async function MemberGate({ children }: { children: ReactNode }) {
-  const settingsPromise = getSiteSettings();
+  const settingsPromise = getLiveSiteSettings();
   const [ctx, settings, activeTracks, notifications] = await Promise.all([
     requireUserOrRedirect("/account"),
     settingsPromise,
@@ -143,6 +143,8 @@ async function MemberGate({ children }: { children: ReactNode }) {
           zaloUrl={settings.support.zalo_url}
           tiktokUrl={settings.support.tiktok_url}
           telegramUrl={settings.support.telegram_url}
+          facebookUrl={settings.support.facebook_url}
+          youtubeUrl={settings.support.youtube_url}
           communityButtons={settings.support.floating_dock_buttons}
           workingHoursStart={settings.support.working_hours_start}
           workingHoursEnd={settings.support.working_hours_end}

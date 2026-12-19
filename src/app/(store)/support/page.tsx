@@ -137,7 +137,7 @@ export default async function SupportPage() {
     {
       href: "/deposit",
       title: "Ví & Nạp tiền",
-      description: `Vào Ví tạo đơn nạp mệnh giá chẵn 10k & quét VietQR kèm mã đối soát HLM+9 số (${hoursStart}–${hoursEnd}).`,
+      description: `Vào Ví nạp tiền bội số 1.000 ₫ qua VietQR tự động hoặc thẻ cào 75% (${hoursStart}–${hoursEnd}).`,
       icon: Wallet,
       accentClass: "text-emerald-700 border-emerald-200 bg-emerald-500/12",
     },

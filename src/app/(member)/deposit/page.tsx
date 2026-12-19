@@ -7,7 +7,7 @@ import { PageSectionSkeleton } from "@/components/shared/PageSectionSkeleton";
 import { PaginationBar } from "@/components/shared/PaginationBar";
 import { requireUserOrRedirect } from "@/lib/auth/guards";
 import { isBankWebhookConfigured } from "@/lib/payments/bank-webhook";
-import { getSiteSettings } from "@/lib/settings/site-settings";
+import { getLiveSiteSettings } from "@/lib/settings/site-settings";
 import { tryCreateClient } from "@/lib/supabase/server";
 import type { Deposit } from "@/lib/supabase/types";
 import { getPaginationRange } from "@/lib/utils/pagination";
@@ -15,9 +15,9 @@ import { sanitizeNextPath } from "@/lib/utils/redirect";
 import { DEPOSIT_STEP_VND } from "@/lib/validation/payment";
 
 export const metadata: Metadata = {
-  title: "Ví, Nạp & Rút tiền",
+  title: "Ví & Nạp tiền",
   description:
-    "Quản lý số dư ví, nạp tiền mệnh giá chẵn 10k qua VietQR kèm mã đối soát HLM + 9 số, rút tiền về ngân hàng và theo dõi lịch sử biến động.",
+    "Quản lý số dư ví, nạp tiền qua VietQR tự động (bội số 1.000 ₫) hoặc thẻ cào 75% và theo dõi lịch sử biến động.",
 };
 
 const LEDGER_PAGE_SIZE = 20;
@@ -87,7 +87,7 @@ async function DepositContent({
 }) {
   const [ctx, settings, supabase, sp] = await Promise.all([
     requireUserOrRedirect("/deposit"),
-    getSiteSettings(),
+    getLiveSiteSettings(),
     tryCreateClient(),
     searchParamsPromise,
   ]);
@@ -114,14 +114,8 @@ async function DepositContent({
       : undefined);
   const returnToHref = sanitizeInternalReturnPath(sp.returnTo);
   const bankWebhookOn = isBankWebhookConfigured();
-  const withdrawalsEnabled =
-    (settings as Record<string, unknown>).withdrawals_enabled !== false;
-  const initialWalletSection: "deposit" | "card" | "withdraw" =
-    sp.tab === "withdraw" && withdrawalsEnabled
-      ? "withdraw"
-      : sp.tab === "card"
-        ? "card"
-        : "deposit";
+  const initialWalletSection: "deposit" | "card" =
+    sp.tab === "card" ? "card" : "deposit";
 
   if (!supabase) {
     return (
@@ -137,7 +131,7 @@ async function DepositContent({
   const rawLedgerPage = sp.page ?? sp.txPage;
   const initialTxRange = getPaginationRange(rawLedgerPage, LEDGER_PAGE_SIZE);
 
-  const [depositsRes, ledgerRes, withdrawalsRes] = await Promise.all([
+  const [depositsRes, ledgerRes] = await Promise.all([
     supabase
       .from("deposits")
       .select(SAFE_DEPOSIT_SELECT_COLUMNS)
@@ -150,17 +144,7 @@ async function DepositContent({
       .eq("user_id", ctx.userId)
       .order("seq", { ascending: false })
       .range(initialTxRange.from, initialTxRange.to),
-    withdrawalsEnabled
-      ? supabase
-          .from("withdrawal_requests")
-          .select("*")
-          .eq("user_id", ctx.userId)
-          .order("created_at", { ascending: false })
-          .limit(20)
-      : Promise.resolve({ data: [], error: null }),
   ]);
-
-  const hasRecoveryPin = Boolean(ctx.hasRecoveryPin);
 
   if (depositsRes.error) {
     return (
@@ -194,7 +178,7 @@ async function DepositContent({
             Ví &amp; Nạp tiền
           </h1>
           <p className="mt-1 text-sm text-slate-500">
-            Nạp tiền vào ví qua VietQR tự động (bội số 10.000 ₫) hoặc Thẻ cào (duyệt tay nhận 75%), rút số dư và xem lịch sử giao dịch.
+            Nạp tiền vào ví qua VietQR tự động (bội số 1.000 ₫) hoặc Thẻ cào (duyệt tay nhận 75%) và xem lịch sử giao dịch.
           </p>
         </div>
         <a
@@ -215,14 +199,11 @@ async function DepositContent({
         storeName={settings.store_name}
         serverNowMs={serverNowMs}
         initialDeposits={safeDeposits}
-        initialWithdrawals={withdrawalsRes.data ?? []}
-        withdrawalsEnabled={withdrawalsEnabled}
         initialWalletSection={initialWalletSection}
         initialRequestedAmount={roundedAmount}
         requestedAmountRoundedFrom={effectiveRoundedFrom}
         shortfallAmount={shortfallVnd}
         returnToHref={returnToHref}
-        hasRecoveryPin={hasRecoveryPin}
       />
 
       <WalletLedgerSection

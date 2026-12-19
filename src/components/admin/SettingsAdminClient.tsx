@@ -1272,7 +1272,7 @@ export function SettingsAdminClient({
                   </div>
                 </div>
                 <p className="text-[11px] text-slate-500">
-                  Mặc định 10.000 ₫ – 50.000.000 ₫. Chỉ Chủ shop mới thay đổi được hạn mức này.
+                  Mặc định 1.000 ₫ – 50.000.000 ₫ (bội số 1.000 ₫). Chỉ Chủ shop mới thay đổi được hạn mức này.
                 </p>
               </div>
           <div className="space-y-3 rounded-xl border border-blue-200/80 bg-blue-50/50 p-4 dark:border-blue-500/25 dark:bg-blue-950/20">
@@ -1688,7 +1688,7 @@ export function SettingsAdminClient({
               <div className="mt-4 space-y-4 border-t border-slate-200 pt-4">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <p className="text-[11px] text-slate-500">
-                  Tiền thưởng nạp cộng vào Ví thưởng (dùng mua hàng trên shop, không rút tiền mặt).
+                  Tiền thưởng nạp cộng vào Ví thưởng (dùng để mua hàng trên shop).
                 </p>
                 <button
                   type="button"
@@ -2253,14 +2253,10 @@ export function SettingsAdminClient({
               <p className="font-semibold text-slate-800">
                 Loại sự kiện gửi cảnh báo về Bot
               </p>
-              <div className="grid gap-2 sm:grid-cols-3 lg:grid-cols-5">
+              <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-4">
                 {[
                   { key: "notify_on_order" as const, label: "Đơn hàng mới" },
                   { key: "notify_on_deposit" as const, label: "Nạp ví thành công" },
-                  {
-                    key: "notify_on_withdrawal" as const,
-                    label: "Yêu cầu rút ví",
-                  },
                   { key: "notify_on_ticket" as const, label: "Ticket hỗ trợ" },
                   {
                     key: "notify_on_low_stock" as const,

@@ -37,7 +37,7 @@ import { getOptionalAuthContextFast } from "@/lib/auth/optional-auth";
 import { isSellerProfile } from "@/lib/auth/roles";
 import { getActiveMusicTracks } from "@/lib/catalog/music-tracks";
 import { getCachedRecentAnonymizedSales } from "@/lib/catalog/store-catalog";
-import { getSiteSettings } from "@/lib/settings/site-settings";
+import { getLiveSiteSettings, getSiteSettings } from "@/lib/settings/site-settings";
 import { tryCreateClient } from "@/lib/supabase/server";
 import type { RecentAnonymizedSale, UserNotification } from "@/lib/supabase/types";
 import type { SiteSettings } from "@/lib/validation/settings";
@@ -214,12 +214,18 @@ async function StoreDynamicWidgets({
 }: {
   showRecentSalesToast: boolean;
 }) {
-  const ctx = await getOptionalAuthContextFast();
+  const [ctx, liveSettings] = await Promise.all([
+    getOptionalAuthContextFast(),
+    getLiveSiteSettings(),
+  ]);
   const isStaff = ctx ? evaluateStaffAccess(ctx.profile).ok : false;
   const isSeller = ctx ? isSellerProfile(ctx.profile) : false;
+  const effectiveShowRecentSales = Boolean(
+    liveSettings.homepage_sections.show_recent_sales_toast ?? showRecentSalesToast
+  );
   let recentSales: RecentAnonymizedSale[] = [];
 
-  if (showRecentSalesToast) {
+  if (effectiveShowRecentSales) {
     recentSales = await getCachedRecentAnonymizedSales(8);
   }
 
@@ -243,11 +249,25 @@ async function StoreDynamicWidgets({
           }
         />
       )}
-      {showRecentSalesToast && (
+      {effectiveShowRecentSales && (
         <RecentSalesToast
           sales={recentSales}
-          enabled={showRecentSalesToast}
+          enabled={effectiveShowRecentSales}
           offsetForAdminBar={isStaff}
+        />
+      )}
+      {liveSettings.homepage_sections.show_floating_social_dock && (
+        <FloatingSocialDock
+          discordUrl={liveSettings.support.discord_url}
+          zaloUrl={liveSettings.support.zalo_url}
+          tiktokUrl={liveSettings.support.tiktok_url}
+          telegramUrl={liveSettings.support.telegram_url}
+          facebookUrl={liveSettings.support.facebook_url}
+          youtubeUrl={liveSettings.support.youtube_url}
+          communityButtons={liveSettings.support.floating_dock_buttons}
+          workingHoursStart={liveSettings.support.working_hours_start}
+          workingHoursEnd={liveSettings.support.working_hours_end}
+          antiPhishingNote={liveSettings.support.anti_phishing_note}
         />
       )}
     </>
@@ -345,19 +365,6 @@ function StoreChromeShell({
         announcement={settings.global_announcement}
         renderedContent={renderedBroadcastContent}
       />
-
-      {settings.homepage_sections.show_floating_social_dock && (
-        <FloatingSocialDock
-          discordUrl={settings.support.discord_url}
-          zaloUrl={settings.support.zalo_url}
-          tiktokUrl={settings.support.tiktok_url}
-          telegramUrl={settings.support.telegram_url}
-          communityButtons={settings.support.floating_dock_buttons}
-          workingHoursStart={settings.support.working_hours_start}
-          workingHoursEnd={settings.support.working_hours_end}
-          antiPhishingNote={settings.support.anti_phishing_note}
-        />
-      )}
     </div>
   );
 }

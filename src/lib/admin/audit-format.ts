@@ -114,6 +114,42 @@ const ACTION_META_MAP: Record<string, AuditActionMeta> = {
     categoryLabel: "Kho hàng",
     tone: "emerald",
   },
+  admin_create_key_pool: {
+    title: "Tạo kho key tạo sẵn",
+    category: "product",
+    categoryLabel: "Kho hàng",
+    tone: "emerald",
+  },
+  admin_update_key_pool: {
+    title: "Cập nhật kho key tạo sẵn",
+    category: "product",
+    categoryLabel: "Kho hàng",
+    tone: "violet",
+  },
+  admin_delete_key_pool: {
+    title: "Xóa kho key tạo sẵn",
+    category: "product",
+    categoryLabel: "Kho hàng",
+    tone: "rose",
+  },
+  admin_import_pool_keys: {
+    title: "Nạp key vào kho tạo sẵn",
+    category: "product",
+    categoryLabel: "Kho hàng",
+    tone: "emerald",
+  },
+  admin_clear_pool_keys: {
+    title: "Dọn key chưa bán trong kho tạo sẵn",
+    category: "product",
+    categoryLabel: "Kho hàng",
+    tone: "rose",
+  },
+  admin_link_product_key_pool: {
+    title: "Gắn / gỡ kho key cho sản phẩm",
+    category: "product",
+    categoryLabel: "Kho hàng",
+    tone: "cyan",
+  },
   admin_delete_available_key: {
     title: "Xóa key chưa bán khỏi kho",
     category: "product",

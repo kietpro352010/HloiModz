@@ -26,6 +26,8 @@ export interface FloatingSocialDockProps {
   zaloUrl: string;
   tiktokUrl: string;
   telegramUrl?: string;
+  facebookUrl?: string;
+  youtubeUrl?: string;
   communityButtons?: readonly FloatingDockButton[];
   workingHoursStart?: string;
   workingHoursEnd?: string;
@@ -49,16 +51,38 @@ const HIDDEN_ON_PREFIXES = [
   "/reset-password",
 ] as const;
 
-function isSafeExternalHref(value: string | null | undefined): boolean {
-  if (typeof value !== "string") return false;
+const BARE_DOMAIN_URL_REGEX =
+  /^[a-z0-9](?:[a-z0-9-]*[a-z0-9])?(?:\.[a-z0-9](?:[a-z0-9-]*[a-z0-9])?)+(?:[/?#].*)?$/i;
+
+export function normalizeSafeExternalHref(
+  value: string | null | undefined
+): string | null {
+  if (typeof value !== "string") return null;
   const trimmed = value.trim();
-  if (!trimmed || /[\u0000-\u001F\u007F\\]/.test(trimmed)) return false;
+  if (!trimmed || /[\u0000-\u001F\u007F\\\s]/.test(trimmed)) return null;
+
+  let candidate = trimmed;
+  if (!/^https?:\/\//i.test(candidate)) {
+    if (
+      candidate.includes(":") ||
+      candidate.startsWith("/") ||
+      candidate.split(/[/?#]/, 1)[0]?.includes("@") ||
+      !BARE_DOMAIN_URL_REGEX.test(candidate)
+    ) {
+      return null;
+    }
+    candidate = `https://${candidate}`;
+  }
+
   try {
-    const parsed = new URL(trimmed);
-    if (parsed.username || parsed.password) return false;
-    return parsed.protocol === "https:" || parsed.protocol === "http:";
+    const parsed = new URL(candidate);
+    if (parsed.username || parsed.password) return null;
+    if (parsed.protocol !== "https:" && parsed.protocol !== "http:") {
+      return null;
+    }
+    return parsed.toString();
   } catch {
-    return false;
+    return null;
   }
 }
 
@@ -219,69 +243,105 @@ export function resolveDockCommunityLinks({
   zaloUrl = "",
   tiktokUrl = "",
   discordUrl = "",
+  facebookUrl = "",
+  youtubeUrl = "",
 }: {
   communityButtons?: readonly FloatingDockButton[];
   telegramUrl?: string;
   zaloUrl?: string;
   tiktokUrl?: string;
   discordUrl?: string;
+  facebookUrl?: string;
+  youtubeUrl?: string;
 }): ResolvedCommunityLink[] {
   const configured: readonly FloatingDockButton[] = Array.isArray(
     communityButtons
   )
     ? communityButtons
     : [];
-  if (configured.length > 0) {
-    return configured
-      .filter((btn) => btn.enabled && isSafeExternalHref(btn.url))
-      .map((btn) => ({
-        id: btn.id,
-        icon: btn.icon,
-        label: btn.label.trim() || CHANNEL_STYLES[btn.icon].defaultLabel,
-        description: btn.description.trim(),
-        href: btn.url.trim(),
-      }));
-  }
 
-  // Backward-compatible fallback when admin hasn't customized floating_dock_buttons yet
-  const fallback: ResolvedCommunityLink[] = [];
-  if (isSafeExternalHref(telegramUrl)) {
-    fallback.push({
-      id: "legacy-telegram",
+  const standardChannelMeta: ReadonlyArray<{
+    icon: FloatingDockButtonIcon;
+    url: string;
+    label: string;
+    description: string;
+  }> = [
+    {
       icon: "telegram",
+      url: telegramUrl,
       label: "Telegram Cộng đồng",
       description: "Thông báo hàng mới & hỗ trợ nhanh",
-      href: telegramUrl.trim(),
-    });
-  }
-  if (isSafeExternalHref(zaloUrl)) {
-    fallback.push({
-      id: "legacy-zalo",
+    },
+    {
       icon: "zalo",
+      url: zaloUrl,
       label: "Nhóm Zalo",
       description: "Cập nhật ưu đãi & giải đáp trực tiếp",
-      href: zaloUrl.trim(),
-    });
-  }
-  if (isSafeExternalHref(tiktokUrl)) {
-    fallback.push({
-      id: "legacy-tiktok",
+    },
+    {
       icon: "tiktok",
+      url: tiktokUrl,
       label: "Kênh TikTok",
       description: "Video hướng dẫn & tin tức mới nhất",
-      href: tiktokUrl.trim(),
-    });
-  }
-  if (isSafeExternalHref(discordUrl)) {
-    fallback.push({
-      id: "legacy-discord",
+    },
+    {
       icon: "discord",
+      url: discordUrl,
       label: "Discord Cộng đồng",
       description: "Giao lưu thành viên & nhận thông báo",
-      href: discordUrl.trim(),
+    },
+    {
+      icon: "facebook",
+      url: facebookUrl,
+      label: "Fanpage Facebook",
+      description: "Theo dõi tin tức & ưu đãi mới nhất",
+    },
+    {
+      icon: "youtube",
+      url: youtubeUrl,
+      label: "Kênh YouTube",
+      description: "Video hướng dẫn & giới thiệu sản phẩm",
+    },
+  ];
+
+  const fallbackUrlByIcon = new Map<FloatingDockButtonIcon, string>(
+    standardChannelMeta.map((ch) => [ch.icon, ch.url])
+  );
+
+  const configuredIcons = new Set<FloatingDockButtonIcon>();
+  const resolved: ResolvedCommunityLink[] = [];
+
+  for (const btn of configured) {
+    configuredIcons.add(btn.icon);
+    if (!btn.enabled) continue;
+    const effectiveHref =
+      normalizeSafeExternalHref(btn.url) ??
+      normalizeSafeExternalHref(fallbackUrlByIcon.get(btn.icon));
+    if (!effectiveHref) continue;
+    resolved.push({
+      id: btn.id,
+      icon: btn.icon,
+      label: (btn.label ?? "").trim() || CHANNEL_STYLES[btn.icon].defaultLabel,
+      description: (btn.description ?? "").trim(),
+      href: effectiveHref,
     });
   }
-  return fallback;
+
+  // Also include any standard support channel URLs not explicitly configured (enabled or disabled) in communityButtons
+  for (const ch of standardChannelMeta) {
+    if (configuredIcons.has(ch.icon)) continue;
+    const safeHref = normalizeSafeExternalHref(ch.url);
+    if (!safeHref) continue;
+    resolved.push({
+      id: `legacy-${ch.icon}`,
+      icon: ch.icon,
+      label: ch.label,
+      description: ch.description,
+      href: safeHref,
+    });
+  }
+
+  return resolved;
 }
 
 export function FloatingSocialDock({
@@ -289,6 +349,8 @@ export function FloatingSocialDock({
   zaloUrl,
   tiktokUrl,
   telegramUrl = "",
+  facebookUrl = "",
+  youtubeUrl = "",
   communityButtons,
   workingHoursStart = "08:00",
   workingHoursEnd = "23:00",
@@ -368,6 +430,8 @@ export function FloatingSocialDock({
     zaloUrl,
     tiktokUrl,
     discordUrl,
+    facebookUrl,
+    youtubeUrl,
   });
 
   const isProductDetailRoute = Boolean(

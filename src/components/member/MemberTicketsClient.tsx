@@ -18,8 +18,6 @@ import {
   prepareAndUploadTicketImageFile,
 } from "@/components/member/TicketImageAttachmentControl";
 import {
-  TicketCategoryBadge,
-  TicketPriorityBadge,
   TicketStatusBadge,
   formatTicketDateTime,
 } from "@/components/shared/TicketBadges";
@@ -246,10 +244,16 @@ export function MemberTicketsClient({
       return;
     }
 
+    const resolvedSubject =
+      subject.trim().length >= 3
+        ? subject.trim()
+        : actualDescription.split(/\r?\n/)[0]?.trim().slice(0, 80) ||
+          "Yêu cầu hỗ trợ";
+
     startTransition(async () => {
       const res = await createTicketAction({
         category,
-        subject,
+        subject: resolvedSubject,
         message,
         orderId: orderId || null,
         attachmentUrl: attachmentUrl.trim(),
@@ -281,7 +285,7 @@ export function MemberTicketsClient({
   return (
     <div className="space-y-4 sm:space-y-5">
       <div className="vault-card flex flex-wrap items-center justify-between gap-3 rounded-2xl bg-[var(--bg-secondary)] p-4 sm:p-5">
-        <div className="min-w-0 space-y-1">
+        <div className="min-w-0 space-y-0.5">
           <h1 className="flex items-center gap-2 text-base font-bold text-[var(--text-primary)] sm:text-xl">
             <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-blue-50 text-[var(--accent-primary)]">
               <LifeBuoy className="h-4 w-4 sm:h-5 sm:w-5" aria-hidden="true" />
@@ -289,7 +293,7 @@ export function MemberTicketsClient({
             <span>Chat hỗ trợ trực tiếp</span>
           </h1>
           <p className="text-[11px] text-slate-500 sm:text-xs">
-            Nhắn tin 2 chiều với Admin — đổi bảo hành, đối soát nạp ví và gửi ảnh màn hình nhanh chóng.
+            Nhắn trực tiếp với Admin để được hỗ trợ đơn hàng, bảo hành và nạp ví.
           </p>
         </div>
 
@@ -299,93 +303,31 @@ export function MemberTicketsClient({
           className="inline-flex min-h-10 items-center gap-1.5 rounded-xl bg-[var(--accent-solid,var(--accent-primary))] px-3.5 py-2 text-xs font-semibold text-white transition hover:brightness-110 sm:px-4"
         >
           <Plus className="h-4 w-4" aria-hidden="true" />
-          <span>{showCreateForm ? "Ẩn biểu mẫu" : "Tạo chat mới"}</span>
+          <span>{showCreateForm ? "Đóng" : "Nhắn hỗ trợ"}</span>
         </button>
       </div>
 
       {showCreateForm && (
         <form
           onSubmit={handleSubmit}
-          className="vault-card ket-fade-up space-y-4 rounded-2xl border border-[var(--accent-primary)]/40 bg-[var(--bg-secondary)] p-4 sm:p-5"
+          className="vault-card ket-fade-up space-y-3.5 rounded-2xl border border-[var(--accent-primary)]/40 bg-[var(--bg-secondary)] p-4 sm:p-5"
         >
-          <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-200 pb-3">
-            <div>
-              <h2 className="text-sm font-bold text-[var(--text-primary)]">
-                Mở cuộc trò chuyện mới
-              </h2>
-              <p className="mt-0.5 text-[11px] text-slate-500">
-                Tối đa 5 phòng chat đang mở cùng lúc để Admin hỗ trợ nhanh nhất.
-              </p>
-            </div>
-          </div>
-
-          <div className="grid gap-4 sm:grid-cols-2">
-            <div className="space-y-1.5">
-              <label
-                htmlFor="ticket-category"
-                className="block text-xs font-medium text-slate-800"
-              >
-                Loại yêu cầu
-              </label>
-              <select
-                id="ticket-category"
-                value={category}
-                disabled={isPending}
-                onChange={(e) => setCategory(e.target.value as TicketCategory)}
-                className="w-full rounded-xl border border-slate-200 bg-[var(--bg-primary)] px-3 py-2.5 text-xs text-[var(--text-primary)]"
-              >
-                {TICKET_CATEGORY_VALUES.map((cat) => (
-                  <option key={cat} value={cat}>
-                    {TICKET_CATEGORY_LABELS[cat]}
-                  </option>
-                ))}
-              </select>
-            </div>
-
-            <div className="space-y-1.5">
-              <label
-                htmlFor="ticket-order"
-                className="block text-xs font-medium text-slate-800"
-              >
-                Đơn hàng liên quan (nếu có)
-              </label>
-              <select
-                id="ticket-order"
-                value={orderId}
-                disabled={isPending}
-                onChange={(e) => handleSelectOrderChange(e.target.value)}
-                className="w-full rounded-xl border border-slate-200 bg-[var(--bg-primary)] px-3 py-2.5 text-xs text-[var(--text-primary)]"
-              >
-                <option value="">-- Không gắn đơn hàng cụ thể --</option>
-                {orders.map((order) => (
-                  <option key={order.id} value={order.id}>
-                    {order.order_code} · {order.productName} (
-                    {order.total_amount.toLocaleString("vi-VN")} ₫)
-                    {order.status ? ` — ${ORDER_STATUS_LABELS[order.status]}` : ""}
-                  </option>
-                ))}
-              </select>
-            </div>
-          </div>
-
           <div className="space-y-1.5">
             <label
               htmlFor="ticket-subject"
               className="block text-xs font-medium text-slate-800"
             >
-              Tiêu đề tóm tắt
+              Tiêu đề <span className="font-normal text-slate-500">(có thể để trống, tự lấy theo tin nhắn)</span>
             </label>
             <input
               id="ticket-subject"
               type="text"
-              required
-              minLength={3}
               maxLength={160}
               disabled={isPending}
               value={subject}
               onChange={(e) => setSubject(e.target.value)}
-              placeholder="Ví dụ: Key báo lỗi HWID / Chưa nhận được tiền nạp VietQR..."
-              className="w-full rounded-xl border border-slate-200 bg-[var(--bg-primary)] px-3.5 py-2.5 text-xs text-[var(--text-primary)] placeholder:text-slate-500"
+              placeholder="Ví dụ: Hỗ trợ đơn hàng / Chưa nhận tiền nạp..."
+              className="w-full rounded-xl border border-slate-200 bg-[var(--bg-primary)] px-3.5 py-2 text-xs text-[var(--text-primary)] placeholder:text-slate-500"
             />
           </div>
 
@@ -394,34 +336,29 @@ export function MemberTicketsClient({
               htmlFor="ticket-message"
               className="block text-xs font-medium text-slate-800"
             >
-              Mô tả chi tiết vấn đề
+              Nội dung cần hỗ trợ <span className="text-rose-500">*</span>
             </label>
 
             {showWarrantySymptomChips && (
-              <div className="space-y-1.5">
-                <p className="text-[11px] text-slate-500">
-                  Chọn nhanh triệu chứng gặp phải (1 chạm):
-                </p>
-                <div className="flex flex-wrap gap-1.5">
-                  {WARRANTY_SYMPTOM_CHIPS.map((chip) => {
-                    const selected = message.includes(chip);
-                    return (
-                      <button
-                        key={chip}
-                        type="button"
-                        disabled={isPending}
-                        onClick={() => handleAppendSymptomChip(chip)}
-                        className={`min-h-10 rounded-lg border px-2.5 py-1 text-[11px] font-medium transition sm:min-h-8 ${
-                          selected
-                            ? "border-amber-400/50 bg-amber-500/20 text-amber-800 dark:text-amber-300"
-                            : "vault-surface border-slate-200 bg-[var(--bg-primary)] text-slate-600 hover:border-amber-400/40 hover:text-slate-900"
-                        }`}
-                      >
-                        + {chip}
-                      </button>
-                    );
-                  })}
-                </div>
+              <div className="flex flex-wrap gap-1.5">
+                {WARRANTY_SYMPTOM_CHIPS.map((chip) => {
+                  const selected = message.includes(chip);
+                  return (
+                    <button
+                      key={chip}
+                      type="button"
+                      disabled={isPending}
+                      onClick={() => handleAppendSymptomChip(chip)}
+                      className={`min-h-8 rounded-lg border px-2.5 py-1 text-[11px] font-medium transition ${
+                        selected
+                          ? "border-amber-400/50 bg-amber-500/20 text-amber-800 dark:text-amber-300"
+                          : "vault-surface border-slate-200 bg-[var(--bg-primary)] text-slate-600 hover:border-amber-400/40 hover:text-slate-900"
+                      }`}
+                    >
+                      + {chip}
+                    </button>
+                  );
+                })}
               </div>
             )}
 
@@ -431,35 +368,76 @@ export function MemberTicketsClient({
               required
               minLength={5}
               maxLength={4000}
-              rows={4}
+              rows={3}
               disabled={isPending}
               value={message}
               aria-invalid={Boolean(errorMsg)}
               aria-describedby={errorMsg ? "ticket-form-error" : undefined}
               onChange={(e) => setMessage(e.target.value)}
               onPaste={(e) => void handlePasteImage(e)}
-              placeholder={
-                isReportIssueIntent || isWarrantyIntent
-                  ? "Mô tả rõ lỗi gặp phải (sai key, lỗi kích hoạt, sai mật khẩu...) hoặc dán ảnh màn hình (Ctrl+V) để Admin đổi bảo hành nhanh..."
-                  : "Nhập nội dung hỗ trợ (chữ, số mã đơn/giao dịch hoặc Ctrl+V dán ảnh trực tiếp) để Admin kiểm tra nhanh..."
-              }
+              placeholder="Nhập câu hỏi hoặc vấn đề cần hỗ trợ (có thể Ctrl+V dán ảnh trực tiếp)..."
               className="vault-surface w-full rounded-xl border border-slate-200 bg-[var(--bg-primary)] px-3.5 py-2.5 text-xs text-[var(--text-primary)] placeholder:text-slate-500"
             />
           </div>
 
-          <TicketImageAttachmentControl
-            url={attachmentUrl}
-            previewUrl={attachmentPreviewUrl}
-            onChangeAttachment={(nextUrl, nextPreview) => {
-              setAttachmentUrl(nextUrl);
-              setAttachmentPreviewUrl(nextPreview ?? null);
-            }}
-            disabled={isPending}
-            externalUploading={isUploadingImage}
-            onUploadingChange={setIsUploadingImage}
-            onError={setErrorMsg}
-            inputId="ticket-attachment"
-          />
+          <details
+            open={Boolean(
+              matchedInitialOrder || isReportIssueIntent || isWarrantyIntent
+            )}
+            className="rounded-xl border border-slate-200 bg-[var(--surface-inset)] px-3 py-2 text-xs"
+          >
+            <summary className="cursor-pointer font-medium text-slate-700 select-none">
+              Gắn đơn hàng / Phân loại (tùy chọn)
+            </summary>
+            <div className="mt-3 grid gap-3 sm:grid-cols-2">
+              <div className="space-y-1">
+                <label
+                  htmlFor="ticket-category"
+                  className="block text-[11px] font-medium text-slate-700"
+                >
+                  Loại yêu cầu
+                </label>
+                <select
+                  id="ticket-category"
+                  value={category}
+                  disabled={isPending}
+                  onChange={(e) => setCategory(e.target.value as TicketCategory)}
+                  className="w-full rounded-xl border border-slate-200 bg-[var(--bg-primary)] px-3 py-2 text-xs text-[var(--text-primary)]"
+                >
+                  {TICKET_CATEGORY_VALUES.map((cat) => (
+                    <option key={cat} value={cat}>
+                      {TICKET_CATEGORY_LABELS[cat]}
+                    </option>
+                  ))}
+                </select>
+              </div>
+
+              <div className="space-y-1">
+                <label
+                  htmlFor="ticket-order"
+                  className="block text-[11px] font-medium text-slate-700"
+                >
+                  Đơn hàng liên quan
+                </label>
+                <select
+                  id="ticket-order"
+                  value={orderId}
+                  disabled={isPending}
+                  onChange={(e) => handleSelectOrderChange(e.target.value)}
+                  className="w-full rounded-xl border border-slate-200 bg-[var(--bg-primary)] px-3 py-2 text-xs text-[var(--text-primary)]"
+                >
+                  <option value="">-- Không chọn đơn hàng --</option>
+                  {orders.map((order) => (
+                    <option key={order.id} value={order.id}>
+                      {order.order_code} · {order.productName} (
+                      {order.total_amount.toLocaleString("vi-VN")} ₫)
+                      {order.status ? ` — ${ORDER_STATUS_LABELS[order.status]}` : ""}
+                    </option>
+                  ))}
+                </select>
+              </div>
+            </div>
+          </details>
 
           {errorMsg && (
             <div
@@ -475,26 +453,43 @@ export function MemberTicketsClient({
             </div>
           )}
 
-          <div className="flex justify-end gap-2">
+          <div className="flex flex-wrap items-start justify-between gap-2 pt-1">
+            <div className="min-w-0 flex-1">
+              <TicketImageAttachmentControl
+                compact
+                url={attachmentUrl}
+                previewUrl={attachmentPreviewUrl}
+                onChangeAttachment={(nextUrl, nextPreview) => {
+                  setAttachmentUrl(nextUrl);
+                  setAttachmentPreviewUrl(nextPreview ?? null);
+                }}
+                disabled={isPending}
+                externalUploading={isUploadingImage}
+                onUploadingChange={setIsUploadingImage}
+                onError={setErrorMsg}
+                inputId="ticket-attachment"
+              />
+            </div>
+
             <button
               type="submit"
               disabled={isPending || isUploadingImage}
-              className="inline-flex min-h-11 items-center gap-2 rounded-xl bg-[var(--accent-solid,var(--accent-primary))] px-4 py-2.5 text-xs font-semibold text-white transition hover:brightness-110 disabled:opacity-50 sm:min-h-10"
+              className="inline-flex min-h-9 shrink-0 items-center gap-2 rounded-xl bg-[var(--accent-solid,var(--accent-primary))] px-4 py-2 text-xs font-semibold text-white transition hover:brightness-110 disabled:opacity-50"
             >
               {isUploadingImage ? (
                 <>
-                  <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
-                  <span>Đang tải ảnh đính kèm...</span>
+                  <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden="true" />
+                  <span>Đang tải ảnh...</span>
                 </>
               ) : isPending ? (
                 <>
-                  <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
+                  <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden="true" />
                   <span>Đang gửi...</span>
                 </>
               ) : (
                 <>
-                  <Send className="h-4 w-4" aria-hidden="true" />
-                  <span>Bắt đầu chat hỗ trợ</span>
+                  <Send className="h-3.5 w-3.5" aria-hidden="true" />
+                  <span>Gửi tin nhắn</span>
                 </>
               )}
             </button>
@@ -505,19 +500,14 @@ export function MemberTicketsClient({
       <section className="space-y-2.5">
         <div className="flex items-center justify-between gap-2 px-0.5">
           <h2 className="text-xs font-semibold uppercase tracking-wider text-slate-600 sm:text-sm">
-            Hộp thư hỗ trợ ({displayCount})
+            Cuộc trò chuyện ({displayCount})
           </h2>
-          {tickets.length > 0 && (
-            <span className="text-[11px] text-slate-500">
-              Bấm vào dòng để vào đoạn chat
-            </span>
-          )}
         </div>
 
         {tickets.length === 0 ? (
           <div className="vault-card rounded-2xl bg-[var(--bg-secondary)] p-7 text-center text-xs text-slate-500">
-            Bạn chưa có cuộc trò chuyện hỗ trợ nào. Bấm{" "}
-            <strong className="text-slate-800">Tạo chat mới</strong> ở trên để nhắn trực tiếp với Admin.
+            Chưa có cuộc trò chuyện nào. Bấm{" "}
+            <strong className="text-slate-800">Nhắn hỗ trợ</strong> để bắt đầu.
           </div>
         ) : (
           <div className="vault-card divide-y divide-slate-200 overflow-hidden rounded-2xl bg-[var(--bg-secondary)]">
@@ -536,7 +526,7 @@ export function MemberTicketsClient({
                     hasStaffReply ? "bg-blue-50/40" : ""
                   }`}
                 >
-                  <div className="flex min-w-0 flex-1 items-start gap-3">
+                  <div className="flex min-w-0 flex-1 items-start gap-2.5">
                     <span
                       aria-hidden="true"
                       className={`mt-1.5 h-2.5 w-2.5 shrink-0 rounded-full ${
@@ -550,35 +540,25 @@ export function MemberTicketsClient({
                       }`}
                     />
                     <div className="min-w-0 flex-1 space-y-1">
-                      <div className="flex flex-wrap items-center gap-1.5">
-                        <span className="font-mono text-[11px] font-bold text-[var(--accent-primary)] sm:text-xs">
-                          {ticket.ticket_code}
-                        </span>
-                        <TicketStatusBadge status={ticket.status} />
-                        <span className="hidden sm:inline-flex">
-                          <TicketCategoryBadge category={ticket.category} />
-                        </span>
-                        <span className="hidden sm:inline-flex">
-                          <TicketPriorityBadge priority={ticket.priority} />
-                        </span>
-                        {ticket.orderCode && (
-                          <span className="rounded-md border border-slate-200 bg-[var(--surface-inset)] px-1.5 py-0.5 font-mono text-[10px] text-slate-600 sm:text-[11px]">
-                            #{ticket.orderCode}
-                          </span>
-                        )}
-                      </div>
-
                       <h3 className="truncate text-xs font-semibold text-[var(--text-primary)] group-hover:text-[var(--accent-text,var(--accent-primary))] sm:text-sm">
                         {ticket.subject}
                       </h3>
 
-                      <p className="text-[10.5px] text-slate-500 sm:hidden">
-                        Cập nhật {formatTicketDateTime(ticket.last_message_at)}
-                      </p>
+                      <div className="flex flex-wrap items-center gap-1.5">
+                        <TicketStatusBadge status={ticket.status} />
+                        {ticket.orderCode && (
+                          <span className="rounded-md border border-slate-200 bg-[var(--surface-inset)] px-1.5 py-0.5 font-mono text-[10px] text-slate-600">
+                            #{ticket.orderCode}
+                          </span>
+                        )}
+                        <span className="text-[10.5px] text-slate-500 sm:hidden">
+                          · {formatTicketDateTime(ticket.last_message_at)}
+                        </span>
+                      </div>
                     </div>
                   </div>
 
-                  <div className="flex shrink-0 items-center gap-2 text-[11px] text-slate-500 sm:text-xs">
+                  <div className="flex shrink-0 items-center gap-2 text-[11px] text-slate-500">
                     <span className="hidden whitespace-nowrap sm:inline">
                       {formatTicketDateTime(ticket.last_message_at)}
                     </span>

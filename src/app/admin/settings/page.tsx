@@ -9,7 +9,7 @@ import {
 import { getMaskedBankWebhookStatus } from "@/lib/admin/audit";
 import { getAdminPageAccessOrRedirect } from "@/lib/auth/guards";
 import { resolveRuntimeSiteBaseUrl } from "@/lib/seo/site-url";
-import { getSiteSettings } from "@/lib/settings/site-settings";
+import { getLiveSiteSettings } from "@/lib/settings/site-settings";
 import { tryCreateClient } from "@/lib/supabase/server";
 
 export const metadata: Metadata = {
@@ -81,7 +81,7 @@ function parseMaskedPrivateAlertView(raw: unknown): MaskedPrivateAlertView {
 async function SettingsAdminContent() {
   const [access, settings, supabase, runtimeBaseUrl] = await Promise.all([
     getAdminPageAccessOrRedirect("manage_settings"),
-    getSiteSettings(),
+    getLiveSiteSettings(),
     tryCreateClient(),
     resolveRuntimeSiteBaseUrl(),
   ]);

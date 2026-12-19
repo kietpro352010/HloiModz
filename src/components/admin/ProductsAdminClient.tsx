@@ -12,6 +12,8 @@ import {
   FolderTree,
   ImagePlus,
   KeyRound,
+  Layers,
+  Link2,
   Package,
   Pencil,
   Plus,
@@ -22,6 +24,7 @@ import {
   Star,
   TicketPercent,
   Trash2,
+  Unlink,
   XCircle,
   Zap,
 } from "lucide-react";
@@ -30,20 +33,26 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useCallback, useMemo, useState, useTransition } from "react";
 import {
+  clearAvailablePoolKeysAction,
   clearAvailableProductKeysAction,
   deleteAvailableKeyAction,
   deleteCategoryAction,
+  deleteKeyPoolAction,
   deleteProductAction,
   deleteReviewAction,
   getAdminProductPrivateFieldsAction,
+  importPoolKeysAction,
   importProductKeysAction,
+  linkProductKeyPoolAction,
   reorderCategoryAction,
   reviewSellerProductApprovalAction,
   toggleProductQuickFlagAction,
   toggleReviewVisibilityAction,
   upsertCategoryAction,
+  upsertKeyPoolAction,
   upsertProductAction,
 } from "@/app/admin/products/actions";
+import type { AdminKeyPoolSummary } from "@/lib/admin/key-pools-loader";
 import {
   deleteAdminDraftDeliveryAssetsAction,
   uploadAdminDeliveryAssetAction,
@@ -103,9 +112,11 @@ import {
 } from "@/lib/validation/admin";
 
 export type ProductsAdminTab = "products" | "categories" | "keys" | "reviews";
+export type { AdminKeyPoolSummary };
 
 export interface AdminKeyListItem extends ProductKey {
   productName: string;
+  poolName?: string | null;
 }
 
 export interface AdminReviewListItem extends Review {
@@ -119,6 +130,8 @@ interface ProductsAdminClientProps {
   searchQuery: string;
   modeFilter?: string;
   selectedProductId: string;
+  selectedPoolId?: string;
+  keyStatusFilter?: string;
   currentPage: number;
   totalPages: number;
   totalItems: number;
@@ -144,6 +157,8 @@ interface ProductsAdminClientProps {
     product_mode?: ProductMode;
     is_fixed_auto?: boolean;
   }[];
+  keyPools?: AdminKeyPoolSummary[];
+  productPoolMap?: Record<string, string | null>;
   keys: AdminKeyListItem[];
   reviews: AdminReviewListItem[];
 }
@@ -158,6 +173,7 @@ interface ProductFormState {
   description: string;
   product_mode: ProductMode;
   auto_delivery_kind: "key_pool" | "fixed";
+  key_pool_id: string;
   bypass_url: string;
   free_instruction: string;
   free_direct_code: string;
@@ -278,6 +294,7 @@ function createEmptyProductForm(defaultCategoryId: string): ProductFormState {
     description: "",
     product_mode: "paid_auto",
     auto_delivery_kind: "key_pool",
+    key_pool_id: "",
     bypass_url: "",
     free_instruction: "",
     free_direct_code: "",
@@ -405,6 +422,8 @@ export function ProductsAdminClient({
   searchQuery,
   modeFilter = "",
   selectedProductId,
+  selectedPoolId = "",
+  keyStatusFilter = "",
   currentPage,
   totalPages,
   totalItems,
@@ -421,6 +440,8 @@ export function ProductsAdminClient({
   categoryProductCounts = {},
   products,
   productOptions,
+  keyPools = [],
+  productPoolMap = {},
   keys,
   reviews,
 }: ProductsAdminClientProps) {
@@ -468,7 +489,20 @@ export function ProductsAdminClient({
   const [categoryModalOpen, setCategoryModalOpen] = useState(false);
   const [categoryForm, setCategoryForm] = useState<CategoryFormState>(EMPTY_CATEGORY_FORM);
 
-  // Keys Tab Import State
+  // Keys Tab Import & Standalone Pool State
+  const [poolCreateOpen, setPoolCreateOpen] = useState(false);
+  const [newPoolName, setNewPoolName] = useState("");
+  const [newPoolDesc, setNewPoolDesc] = useState("");
+  const [confirmDeletePoolId, setConfirmDeletePoolId] = useState<string | null>(null);
+  const [editingPoolId, setEditingPoolId] = useState<string | null>(null);
+  const [editPoolName, setEditPoolName] = useState("");
+  const [editPoolDesc, setEditPoolDesc] = useState("");
+
+  const poolNameMap = useMemo(
+    () => new Map(keyPools.map((pool) => [pool.id, pool.name])),
+    [keyPools]
+  );
+
   const autoProductOptions = useMemo(
     () =>
       productOptions.filter(
@@ -478,14 +512,20 @@ export function ProductsAdminClient({
       ),
     [productOptions]
   );
-  const [importProductId, setImportProductId] = useState(() => {
+  const [importTargetValue, setImportTargetValue] = useState(() => {
+    if (selectedPoolId && keyPools.some((pool) => pool.id === selectedPoolId)) {
+      return `pool:${selectedPoolId}`;
+    }
     if (
       selectedProductId &&
       autoProductOptions.some((opt) => opt.id === selectedProductId)
     ) {
-      return selectedProductId;
+      return `product:${selectedProductId}`;
     }
-    return autoProductOptions[0]?.id || "";
+    if (keyPools[0]?.id) {
+      return `pool:${keyPools[0].id}`;
+    }
+    return autoProductOptions[0]?.id ? `product:${autoProductOptions[0].id}` : "";
   });
   const [rawKeysText, setRawKeysText] = useState("");
 
@@ -502,18 +542,24 @@ export function ProductsAdminClient({
     q?: string;
     mode?: string;
     productId?: string;
+    poolId?: string;
+    keyStatus?: string;
   }) => {
     const params = new URLSearchParams();
     const tabVal = overrides?.tab ?? activeTab;
     const qVal = (overrides?.q ?? searchInput).trim();
     const modeVal = overrides?.mode ?? modeFilter;
     const prodVal = overrides?.productId ?? selectedProductId;
+    const poolVal = overrides?.poolId ?? selectedPoolId;
+    const keyStatusVal = overrides?.keyStatus ?? keyStatusFilter;
 
     params.set("tab", tabVal);
     if (filterSellerId) params.set("sellerId", filterSellerId);
     if (qVal) params.set("q", qVal);
     if (tabVal === "products" && modeVal) params.set("mode", modeVal);
-    if (tabVal === "keys" && prodVal) params.set("productId", prodVal);
+    if (tabVal === "keys" && poolVal) params.set("poolId", poolVal);
+    else if (tabVal === "keys" && prodVal) params.set("productId", prodVal);
+    if (tabVal === "keys" && keyStatusVal) params.set("keyStatus", keyStatusVal);
 
     startTransition(() => {
       router.push(`${basePath}?${params.toString()}`, { scroll: false });
@@ -645,6 +691,7 @@ export function ProductsAdminClient({
       description: product.description,
       product_mode: normalizedMode,
       auto_delivery_kind: parsedSpecs.auto_delivery_kind === "fixed" ? "fixed" : "key_pool",
+      key_pool_id: productPoolMap[product.id] ?? "",
       bypass_url: product.bypass_url ?? "",
       free_instruction: product.free_instruction ?? "",
       free_direct_code: "",
@@ -1059,6 +1106,8 @@ export function ProductsAdminClient({
         low_stock_threshold: Number.isFinite(parsedLowStock) ? parsedLowStock : 3,
         cost_price: Number.isFinite(parsedCostPrice) ? parsedCostPrice : 0,
         stock_limit: parsedStockLimit,
+        key_pool_id:
+          isAutoOrder && !isFixedAuto ? productForm.key_pool_id || null : null,
         product_specs: {
           auto_delivery_kind: isAutoOrder ? productForm.auto_delivery_kind : "key_pool",
           stock_limit: parsedStockLimit,
@@ -1276,13 +1325,20 @@ export function ProductsAdminClient({
 
   const handleImportKeysTabSubmit = (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();
-    if (!importProductId || !rawKeysText.trim()) return;
+    if (!importTargetValue || !rawKeysText.trim()) return;
     setFeedback(null);
     startTransition(async () => {
-      const res = await importProductKeysAction({
-        productId: importProductId,
-        rawKeys: rawKeysText,
-      });
+      const res = importTargetValue.startsWith("pool:")
+        ? await importPoolKeysAction({
+            poolId: importTargetValue.slice("pool:".length),
+            rawKeys: rawKeysText,
+          })
+        : await importProductKeysAction({
+            productId: importTargetValue.startsWith("product:")
+              ? importTargetValue.slice("product:".length)
+              : importTargetValue,
+            rawKeys: rawKeysText,
+          });
       setFeedback({ type: res.ok ? "success" : "error", text: res.message });
       if (res.ok) {
         setRawKeysText("");
@@ -1291,10 +1347,98 @@ export function ProductsAdminClient({
     });
   };
 
-  const handleClearAvailableKeys = (productId: string) => {
+  const handleCreateKeyPool = (e: React.FormEvent<HTMLFormElement>) => {
+    e.preventDefault();
+    if (!newPoolName.trim()) return;
     setFeedback(null);
     startTransition(async () => {
-      const res = await clearAvailableProductKeysAction(productId);
+      const res = await upsertKeyPoolAction({
+        name: newPoolName.trim(),
+        description: newPoolDesc.trim(),
+        is_active: true,
+      });
+      setFeedback({ type: res.ok ? "success" : "error", text: res.message });
+      if (res.ok) {
+        setNewPoolName("");
+        setNewPoolDesc("");
+        setPoolCreateOpen(false);
+        if (res.poolId) {
+          setImportTargetValue(`pool:${res.poolId}`);
+        }
+        router.refresh();
+      }
+    });
+  };
+
+  const handleSavePoolEdit = (pool: AdminKeyPoolSummary) => {
+    if (!editPoolName.trim()) return;
+    setFeedback(null);
+    startTransition(async () => {
+      const res = await upsertKeyPoolAction({
+        id: pool.id,
+        name: editPoolName.trim(),
+        description: editPoolDesc.trim(),
+        is_active: pool.is_active,
+      });
+      setFeedback({ type: res.ok ? "success" : "error", text: res.message });
+      if (res.ok) {
+        setEditingPoolId(null);
+        router.refresh();
+      }
+    });
+  };
+
+  const handleTogglePoolActive = (pool: AdminKeyPoolSummary) => {
+    setFeedback(null);
+    startTransition(async () => {
+      const res = await upsertKeyPoolAction({
+        id: pool.id,
+        name: pool.name,
+        description: pool.description,
+        is_active: !pool.is_active,
+      });
+      setFeedback({ type: res.ok ? "success" : "error", text: res.message });
+      if (res.ok) router.refresh();
+    });
+  };
+
+  const handleDeleteKeyPool = (poolId: string) => {
+    setFeedback(null);
+    startTransition(async () => {
+      const res = await deleteKeyPoolAction(poolId);
+      setFeedback({ type: res.ok ? "success" : "error", text: res.message });
+      setConfirmDeletePoolId(null);
+      if (res.ok) {
+        if (importTargetValue === `pool:${poolId}`) {
+          setImportTargetValue("");
+        }
+        if (selectedPoolId === poolId) {
+          pushFilters({ tab: "keys", poolId: "", productId: "" });
+        } else {
+          router.refresh();
+        }
+      }
+    });
+  };
+
+  const handleLinkProductToPool = (productId: string, keyPoolId: string | null) => {
+    if (!productId) return;
+    setFeedback(null);
+    startTransition(async () => {
+      const res = await linkProductKeyPoolAction({ productId, keyPoolId });
+      setFeedback({ type: res.ok ? "success" : "error", text: res.message });
+      if (res.ok) router.refresh();
+    });
+  };
+
+  const handleClearAvailableKeys = (target: { productId?: string; poolId?: string }) => {
+    setFeedback(null);
+    startTransition(async () => {
+      const res = target.poolId
+        ? await clearAvailablePoolKeysAction(target.poolId)
+        : target.productId
+          ? await clearAvailableProductKeysAction(target.productId)
+          : { ok: false, message: "Chưa chọn kho cần dọn." };
       setFeedback({ type: res.ok ? "success" : "error", text: res.message });
       setConfirmClearKeys(false);
       if (res.ok) router.refresh();
@@ -1489,28 +1633,102 @@ export function ProductsAdminClient({
         ) : activeTab === "keys" ? (
           <div className="flex flex-wrap items-center gap-2">
             <select
-              aria-label="Lọc kho key theo sản phẩm"
-              value={selectedProductId}
-              onChange={(e) => pushFilters({ tab: "keys", productId: e.target.value })}
-              className="rounded-lg border border-slate-200 bg-slate-50 px-3 py-1.5 text-slate-900"
+              aria-label="Lọc kho key theo kho hoặc sản phẩm"
+              value={
+                selectedPoolId
+                  ? `pool:${selectedPoolId}`
+                  : selectedProductId
+                    ? `product:${selectedProductId}`
+                    : ""
+              }
+              onChange={(e) => {
+                const val = e.target.value;
+                if (val.startsWith("pool:")) {
+                  pushFilters({
+                    tab: "keys",
+                    poolId: val.slice("pool:".length),
+                    productId: "",
+                  });
+                } else if (val.startsWith("product:")) {
+                  pushFilters({
+                    tab: "keys",
+                    poolId: "",
+                    productId: val.slice("product:".length),
+                  });
+                } else {
+                  pushFilters({ tab: "keys", poolId: "", productId: "" });
+                }
+              }}
+              className="w-full min-w-0 max-w-full rounded-lg border border-slate-200 bg-slate-50 px-3 py-1.5 text-slate-900 sm:w-auto"
             >
-              <option value="">Tất cả sản phẩm</option>
-              {productOptions.map((opt) => (
-                <option key={opt.id} value={opt.id}>
-                  {opt.name}
-                </option>
-              ))}
+              <option value="">Tất cả kho &amp; sản phẩm</option>
+              {keyPools.length > 0 && (
+                <optgroup label="Kho key tạo sẵn">
+                  {keyPools.map((pool) => (
+                    <option key={pool.id} value={`pool:${pool.id}`}>
+                      [Kho] {pool.name} ({pool.availableCount} còn)
+                    </option>
+                  ))}
+                </optgroup>
+              )}
+              {productOptions.length > 0 && (
+                <optgroup label="Theo sản phẩm">
+                  {productOptions.map((opt) => (
+                    <option key={opt.id} value={`product:${opt.id}`}>
+                      {opt.name}
+                    </option>
+                  ))}
+                </optgroup>
+              )}
             </select>
-            {selectedProductId && (
+            <div className="inline-flex flex-wrap items-center gap-1">
+              {[
+                { value: "", label: "Tất cả" },
+                { value: "available", label: "Chưa bán" },
+                { value: "sold", label: "Đã bán" },
+              ].map((st) => {
+                const active = keyStatusFilter === st.value;
+                return (
+                  <button
+                    key={st.value || "all"}
+                    type="button"
+                    onClick={() => pushFilters({ tab: "keys", keyStatus: st.value })}
+                    className={`rounded-lg border px-2.5 py-1.5 font-medium transition ${
+                      active
+                        ? "border-[#1447E6] bg-blue-50 text-[#1447E6]"
+                        : "border-slate-200 bg-slate-50 text-slate-600 hover:border-slate-300"
+                    }`}
+                  >
+                    {st.label}
+                  </button>
+                );
+              })}
+            </div>
+            {(selectedPoolId || selectedProductId) && (
               confirmClearKeys ? (
-                <button
-                  type="button"
-                  disabled={isPending}
-                  onClick={() => handleClearAvailableKeys(selectedProductId)}
-                  className="rounded-lg bg-red-600 px-3 py-1.5 font-semibold text-white hover:bg-red-500"
-                >
-                  Xác nhận xóa hết key chưa bán?
-                </button>
+                <div className="inline-flex items-center gap-1.5">
+                  <button
+                    type="button"
+                    disabled={isPending}
+                    onClick={() =>
+                      handleClearAvailableKeys(
+                        selectedPoolId
+                          ? { poolId: selectedPoolId }
+                          : { productId: selectedProductId }
+                      )
+                    }
+                    className="rounded-lg bg-red-600 px-3 py-1.5 font-semibold text-white hover:bg-red-500"
+                  >
+                    Xác nhận xóa hết?
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setConfirmClearKeys(false)}
+                    className="rounded-lg border border-slate-200 px-2.5 py-1.5 text-slate-600"
+                  >
+                    Hủy
+                  </button>
+                </div>
               ) : (
                 <button
                   type="button"
@@ -1699,6 +1917,17 @@ export function ProductsAdminClient({
                                 <span>Kho: {p.available_keys}</span>
                               </span>
                             ))}
+                          {isAuto &&
+                            !isFixedAuto &&
+                            productPoolMap[p.id] &&
+                            poolNameMap.get(productPoolMap[p.id]!) && (
+                              <span className="inline-flex items-center gap-1 rounded-lg border border-blue-200 bg-blue-50 px-2 py-0.5 text-[10.5px] font-medium text-[#1447E6]">
+                                <Link2 className="h-3 w-3" />
+                                <span>
+                                  {poolNameMap.get(productPoolMap[p.id]!)}
+                                </span>
+                              </span>
+                            )}
                           {isManualLike && finiteStock !== null && (
                             <span
                               className={`inline-flex rounded-lg border px-2 py-0.5 font-mono text-[11px] ${
@@ -1975,6 +2204,17 @@ export function ProductsAdminClient({
                                   </span>
                                 )
                               )}
+                              {isAuto &&
+                                !isFixedAuto &&
+                                productPoolMap[p.id] &&
+                                poolNameMap.get(productPoolMap[p.id]!) && (
+                                  <span className="inline-flex items-center gap-1 rounded-lg border border-blue-200 bg-blue-50 px-2 py-0.5 text-[10.5px] font-medium text-[#1447E6]">
+                                    <Link2 className="h-3 w-3" />
+                                    <span>
+                                      Kho chung: {poolNameMap.get(productPoolMap[p.id]!)}
+                                    </span>
+                                  </span>
+                                )}
                               {isManualLike && finiteStock !== null && (
                                 <span
                                   className={`inline-flex rounded-lg border px-2 py-0.5 font-mono text-[11px] ${
@@ -2149,7 +2389,352 @@ export function ProductsAdminClient({
         )}
 
         {activeTab === "keys" && (
-          <div className="space-y-5 text-xs">
+          <div className="space-y-4 text-xs">
+            {/* Standalone Pre-Created Key Pools Section */}
+            <div
+              data-testid="standalone-key-pools-section"
+              className="space-y-3 rounded-xl border border-slate-200 bg-slate-50/70 p-4"
+            >
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div className="flex items-start gap-2">
+                  <Layers className="mt-0.5 h-4 w-4 shrink-0 text-[#1447E6]" />
+                  <div>
+                    <p className="font-semibold text-slate-900">
+                      Kho key tạo sẵn ({keyPools.length})
+                    </p>
+                    <p className="text-[11px] text-slate-500">
+                      Tạo kho và nạp sẵn key trước, rồi gắn vào 1 hoặc nhiều sản phẩm sau. Phân phối FIFO chặt chẽ, chống trùng key.
+                    </p>
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setPoolCreateOpen((prev) => !prev)}
+                  className="inline-flex items-center gap-1.5 rounded-xl bg-[var(--accent-solid,#193CB8)] px-3.5 py-2 font-semibold text-white transition hover:brightness-110"
+                >
+                  <Plus className="h-3.5 w-3.5" />
+                  <span>{poolCreateOpen ? "Đóng form" : "Tạo kho mới"}</span>
+                </button>
+              </div>
+
+              {poolCreateOpen && (
+                <form
+                  onSubmit={handleCreateKeyPool}
+                  className="grid gap-2.5 rounded-xl border border-slate-200 bg-white p-3 sm:grid-cols-3 sm:items-end"
+                >
+                  <div className="space-y-1">
+                    <label
+                      htmlFor="new-key-pool-name"
+                      className="block text-[11px] font-medium text-slate-700"
+                    >
+                      Tên kho key *
+                    </label>
+                    <input
+                      id="new-key-pool-name"
+                      type="text"
+                      required
+                      maxLength={120}
+                      value={newPoolName}
+                      onChange={(e) => setNewPoolName(e.target.value)}
+                      placeholder="VD: Kho Key VIP 30 Ngày · Đợt T12"
+                      className="min-h-10 w-full rounded-lg border border-slate-200 bg-slate-50 px-3 py-1.5 text-slate-900"
+                    />
+                  </div>
+                  <div className="space-y-1">
+                    <label
+                      htmlFor="new-key-pool-desc"
+                      className="block text-[11px] font-medium text-slate-700"
+                    >
+                      Ghi chú (tùy chọn)
+                    </label>
+                    <input
+                      id="new-key-pool-desc"
+                      type="text"
+                      maxLength={500}
+                      value={newPoolDesc}
+                      onChange={(e) => setNewPoolDesc(e.target.value)}
+                      placeholder="VD: Nguồn đối tác A, dùng chung gói 1 tháng"
+                      className="min-h-10 w-full rounded-lg border border-slate-200 bg-slate-50 px-3 py-1.5 text-slate-900"
+                    />
+                  </div>
+                  <div className="flex items-center gap-2">
+                    <button
+                      type="submit"
+                      disabled={isPending || !newPoolName.trim()}
+                      className="min-h-10 flex-1 rounded-lg bg-[var(--accent-solid,#193CB8)] px-3.5 py-2 font-semibold text-white hover:brightness-110 disabled:opacity-50"
+                    >
+                      {isPending ? "Đang tạo..." : "Lưu kho mới"}
+                    </button>
+                  </div>
+                </form>
+              )}
+
+              {keyPools.length === 0 ? (
+                <p className="rounded-xl border border-dashed border-slate-200 bg-white px-3 py-4 text-center text-[11px] text-slate-500">
+                  Chưa có kho key tạo sẵn nào. Bấm <strong>Tạo kho mới</strong> để nạp sẵn key ngay cả khi chưa tạo sản phẩm.
+                </p>
+              ) : (
+                <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+                  {keyPools.map((pool) => {
+                    const isEditing = editingPoolId === pool.id;
+                    const isConfirmingPoolDelete = confirmDeletePoolId === pool.id;
+                    const canDeletePool =
+                      pool.linkedProducts.length === 0 &&
+                      pool.soldCount === 0 &&
+                      pool.revokedCount === 0;
+                    const linkableProducts = autoProductOptions.filter(
+                      (opt) => productPoolMap[opt.id] !== pool.id
+                    );
+                    const isSelectedPool = selectedPoolId === pool.id;
+
+                    return (
+                      <div
+                        key={pool.id}
+                        className={`flex flex-col justify-between gap-2.5 rounded-xl border bg-white p-3.5 transition ${
+                          isSelectedPool
+                            ? "border-[#1447E6] ring-1 ring-[#1447E6]/30"
+                            : "border-slate-200"
+                        }`}
+                      >
+                        <div className="space-y-2">
+                          {isEditing ? (
+                            <div className="space-y-2">
+                              <input
+                                type="text"
+                                maxLength={120}
+                                value={editPoolName}
+                                onChange={(e) => setEditPoolName(e.target.value)}
+                                className="w-full rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-1.5 text-xs font-semibold text-slate-900"
+                              />
+                              <input
+                                type="text"
+                                maxLength={500}
+                                value={editPoolDesc}
+                                onChange={(e) => setEditPoolDesc(e.target.value)}
+                                placeholder="Ghi chú ngắn..."
+                                className="w-full rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-1.5 text-[11px] text-slate-700"
+                              />
+                              <div className="flex items-center gap-1.5">
+                                <button
+                                  type="button"
+                                  disabled={isPending || !editPoolName.trim()}
+                                  onClick={() => handleSavePoolEdit(pool)}
+                                  className="rounded-lg bg-[var(--accent-solid,#193CB8)] px-2.5 py-1 text-[11px] font-semibold text-white"
+                                >
+                                  Lưu
+                                </button>
+                                <button
+                                  type="button"
+                                  onClick={() => setEditingPoolId(null)}
+                                  className="rounded-lg border border-slate-200 px-2.5 py-1 text-[11px] text-slate-600"
+                                >
+                                  Hủy
+                                </button>
+                              </div>
+                            </div>
+                          ) : (
+                            <div className="flex items-start justify-between gap-2">
+                              <div className="min-w-0">
+                                <p className="truncate font-semibold text-slate-900">
+                                  {pool.name}
+                                </p>
+                                {pool.description && (
+                                  <p className="mt-0.5 line-clamp-2 text-[11px] text-slate-500">
+                                    {pool.description}
+                                  </p>
+                                )}
+                              </div>
+                              <button
+                                type="button"
+                                disabled={isPending}
+                                onClick={() => handleTogglePoolActive(pool)}
+                                title={
+                                  pool.is_active
+                                    ? "Bấm để tạm dừng phát key từ kho này"
+                                    : "Bấm để mở lại phân phối key từ kho này"
+                                }
+                                className={`shrink-0 rounded-full border px-2 py-0.5 text-[10.5px] font-semibold transition ${
+                                  pool.is_active
+                                    ? "border-emerald-500/35 bg-emerald-500/10 text-emerald-700"
+                                    : "border-slate-300 bg-slate-100 text-slate-600"
+                                }`}
+                              >
+                                {pool.is_active ? "Đang mở" : "Tạm tắt"}
+                              </button>
+                            </div>
+                          )}
+
+                          <div className="flex flex-wrap items-center gap-1.5 font-mono text-[11px]">
+                            <span
+                              className={`rounded-md border px-2 py-0.5 font-semibold ${
+                                pool.availableCount > 0 && pool.is_active
+                                  ? "border-emerald-500/30 bg-emerald-500/10 text-emerald-700"
+                                  : "border-rose-500/30 bg-rose-500/10 text-rose-700"
+                              }`}
+                            >
+                              Còn {pool.availableCount}
+                            </span>
+                            <span className="rounded-md border border-slate-200 bg-slate-50 px-2 py-0.5 text-slate-600">
+                              Đã bán {pool.soldCount}
+                            </span>
+                            {pool.revokedCount > 0 && (
+                              <span className="rounded-md border border-amber-200 bg-amber-500/10 px-2 py-0.5 text-amber-800">
+                                Thu hồi {pool.revokedCount}
+                              </span>
+                            )}
+                          </div>
+
+                          {/* Linked products list + quick link selector */}
+                          <div className="space-y-1.5 border-t border-slate-100 pt-2">
+                            {pool.linkedProducts.length > 0 ? (
+                              <div className="flex flex-wrap gap-1">
+                                {pool.linkedProducts.map((lp) => (
+                                  <span
+                                    key={lp.id}
+                                    className="inline-flex max-w-full items-center gap-1 rounded-md border border-blue-200 bg-blue-50 px-2 py-0.5 text-[10.5px] font-medium text-[#1447E6]"
+                                  >
+                                    <Link2 className="h-3 w-3 shrink-0" />
+                                    <span className="truncate">{lp.name}</span>
+                                    {permissions.canProducts && (
+                                      <button
+                                        type="button"
+                                        disabled={isPending}
+                                        aria-label={`Gỡ sản phẩm ${lp.name} khỏi kho ${pool.name}`}
+                                        title="Gỡ liên kết sản phẩm này"
+                                        onClick={() =>
+                                          handleLinkProductToPool(lp.id, null)
+                                        }
+                                        className="ml-0.5 rounded p-0.5 text-slate-500 hover:bg-blue-100 hover:text-rose-700"
+                                      >
+                                        <Unlink className="h-3 w-3" />
+                                      </button>
+                                    )}
+                                  </span>
+                                ))}
+                              </div>
+                            ) : (
+                              <p className="text-[11px] text-slate-500">
+                                Chưa gắn sản phẩm nào (có thể nạp key trước).
+                              </p>
+                            )}
+
+                            {permissions.canProducts && linkableProducts.length > 0 && (
+                              <select
+                                aria-label={`Gắn sản phẩm vào kho ${pool.name}`}
+                                defaultValue=""
+                                disabled={isPending}
+                                onChange={(e) => {
+                                  const nextProductId = e.target.value;
+                                  if (!nextProductId) return;
+                                  e.target.value = "";
+                                  handleLinkProductToPool(nextProductId, pool.id);
+                                }}
+                                className="w-full rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-1.5 text-[11px] text-slate-700"
+                              >
+                                <option value="">+ Gắn vào sản phẩm tự động...</option>
+                                {linkableProducts.map((opt) => (
+                                  <option key={opt.id} value={opt.id}>
+                                    {opt.name}
+                                    {productPoolMap[opt.id] ? " (đổi kho)" : ""}
+                                  </option>
+                                ))}
+                              </select>
+                            )}
+                          </div>
+                        </div>
+
+                        <div className="flex flex-wrap items-center justify-between gap-1.5 border-t border-slate-100 pt-2">
+                          <div className="flex flex-wrap items-center gap-1">
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setImportTargetValue(`pool:${pool.id}`);
+                                const el = document.getElementById("quick-import-keys-textarea");
+                                el?.focus();
+                              }}
+                              className="inline-flex items-center gap-1 rounded-lg border border-emerald-200 bg-emerald-500/10 px-2.5 py-1 text-[11px] font-semibold text-emerald-700 hover:bg-emerald-500/20"
+                            >
+                              <KeyRound className="h-3 w-3" />
+                              <span>Nạp key</span>
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() =>
+                                pushFilters({
+                                  tab: "keys",
+                                  poolId: isSelectedPool ? "" : pool.id,
+                                  productId: "",
+                                })
+                              }
+                              className={`inline-flex items-center gap-1 rounded-lg border px-2.5 py-1 text-[11px] font-medium ${
+                                isSelectedPool
+                                  ? "border-[#1447E6] bg-blue-50 text-[#1447E6]"
+                                  : "border-slate-200 bg-slate-50 text-slate-700 hover:border-slate-300"
+                              }`}
+                            >
+                              <Eye className="h-3 w-3" />
+                              <span>{isSelectedPool ? "Đang xem" : "Xem key"}</span>
+                            </button>
+                            {!isEditing && (
+                              <button
+                                type="button"
+                                aria-label={`Sửa tên kho ${pool.name}`}
+                                onClick={() => {
+                                  setEditingPoolId(pool.id);
+                                  setEditPoolName(pool.name);
+                                  setEditPoolDesc(pool.description);
+                                }}
+                                className="rounded-lg border border-slate-200 bg-slate-50 p-1 text-slate-600 hover:text-slate-900"
+                              >
+                                <Pencil className="h-3 w-3" />
+                              </button>
+                            )}
+                          </div>
+
+                          {isConfirmingPoolDelete ? (
+                            <div className="inline-flex items-center gap-1">
+                              <button
+                                type="button"
+                                disabled={isPending}
+                                onClick={() => handleDeleteKeyPool(pool.id)}
+                                className="rounded-lg bg-red-600 px-2 py-1 text-[11px] font-semibold text-white"
+                              >
+                                Xóa?
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => setConfirmDeletePoolId(null)}
+                                className="rounded-lg border border-slate-200 px-2 py-1 text-[11px] text-slate-600"
+                              >
+                                Hủy
+                              </button>
+                            </div>
+                          ) : (
+                            <button
+                              type="button"
+                              disabled={isPending || !canDeletePool}
+                              title={
+                                pool.linkedProducts.length > 0
+                                  ? "Hãy gỡ liên kết sản phẩm trước khi xóa kho"
+                                  : pool.soldCount > 0 || pool.revokedCount > 0
+                                    ? "Kho đã có key lịch sử đã bán, hãy bấm Tạm tắt thay vì xóa"
+                                    : "Xóa kho key trống / chưa bán"
+                              }
+                              onClick={() => setConfirmDeletePoolId(pool.id)}
+                              className="inline-flex items-center gap-1 rounded-lg border border-rose-200 bg-red-500/10 px-2 py-1 text-[11px] text-rose-700 hover:bg-red-500/20 disabled:cursor-not-allowed disabled:opacity-40"
+                            >
+                              <Trash2 className="h-3 w-3" />
+                              <span>Xóa</span>
+                            </button>
+                          )}
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+              )}
+            </div>
+
             <form
               onSubmit={handleImportKeysTabSubmit}
               className="space-y-3 rounded-xl border border-slate-200 bg-slate-50 p-4"
@@ -2157,52 +2742,89 @@ export function ProductsAdminClient({
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <div>
                   <p className="font-semibold text-slate-900">
-                    Nạp nhanh vào kho giao tự động (Xuất tuần tự từ trên xuống dưới, tự lọc trùng)
+                    Nạp nhanh vào kho tự động (mỗi dòng 1 key / tài khoản)
                   </p>
                   <p className="text-[11px] text-slate-500">
-                    Hỗ trợ mã kích hoạt, tài khoản <span className="font-mono">user|pass</span> hoặc link dùng một lần (mỗi dòng 1 mục).
+                    Xuất lần lượt từ trên xuống dưới (FIFO), tự bỏ qua dòng trùng. Chọn kho tạo sẵn hoặc sản phẩm cụ thể.
                   </p>
                 </div>
                 {rawKeysText.trim() && (
-                  <span className="font-mono text-[11px] text-emerald-700">
-                    {keyStats.validUniqueKeys.length} mục hợp lệ · {keyStats.duplicateCount} trùng
-                  </span>
+                  <div className="flex items-center gap-2">
+                    <span className="font-mono text-[11px] text-emerald-700">
+                      {keyStats.validUniqueKeys.length} hợp lệ
+                      {keyStats.duplicateCount > 0
+                        ? ` · ${keyStats.duplicateCount} trùng`
+                        : ""}
+                    </span>
+                    {keyStats.duplicateCount > 0 && (
+                      <button
+                        type="button"
+                        onClick={() =>
+                          setRawKeysText(keyStats.validUniqueKeys.join("\n"))
+                        }
+                        className="rounded-lg border border-amber-200 bg-amber-500/10 px-2 py-1 text-[11px] font-semibold text-amber-800 hover:bg-amber-500/20"
+                      >
+                        Lọc trùng
+                      </button>
+                    )}
+                  </div>
                 )}
               </div>
-              <div className="grid gap-3 md:grid-cols-3">
+              <div className="grid grid-cols-1 gap-3 md:grid-cols-3 md:items-start">
                 <select
-                  aria-label="Chọn sản phẩm nạp key"
-                  value={importProductId}
-                  onChange={(e) => setImportProductId(e.target.value)}
-                  className="rounded-xl border border-slate-200 bg-white px-3 py-2 text-slate-900"
+                  aria-label="Chọn kho hoặc sản phẩm nạp key"
+                  value={importTargetValue}
+                  onChange={(e) => setImportTargetValue(e.target.value)}
+                  className="min-h-11 w-full min-w-0 max-w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-slate-900"
                 >
-                  {autoProductOptions.length === 0 ? (
+                  {keyPools.length === 0 && autoProductOptions.length === 0 ? (
                     <option value="">
-                      Chưa có sản phẩm giao từ kho tự động
+                      Hãy tạo kho key mới hoặc tạo sản phẩm tự động trước
                     </option>
                   ) : (
-                    autoProductOptions.map((opt) => (
-                      <option key={opt.id} value={opt.id}>
-                        {opt.name}
-                      </option>
-                    ))
+                    <>
+                      {keyPools.length > 0 && (
+                        <optgroup label="Kho key tạo sẵn">
+                          {keyPools.map((pool) => (
+                            <option key={pool.id} value={`pool:${pool.id}`}>
+                              [Kho] {pool.name} ({pool.availableCount} còn)
+                            </option>
+                          ))}
+                        </optgroup>
+                      )}
+                      {autoProductOptions.length > 0 && (
+                        <optgroup label="Theo sản phẩm tự động">
+                          {autoProductOptions.map((opt) => {
+                            const linkedPoolId = productPoolMap[opt.id];
+                            const linkedPoolName = linkedPoolId
+                              ? poolNameMap.get(linkedPoolId)
+                              : null;
+                            return (
+                              <option key={opt.id} value={`product:${opt.id}`}>
+                                {opt.name}
+                                {linkedPoolName ? ` → Kho: ${linkedPoolName}` : ""}
+                              </option>
+                            );
+                          })}
+                        </optgroup>
+                      )}
+                    </>
                   )}
                 </select>
-                <div className="md:col-span-2 space-y-2">
+                <div className="min-w-0 space-y-2 md:col-span-2">
                   <textarea
+                    id="quick-import-keys-textarea"
                     rows={3}
                     value={rawKeysText}
                     onChange={(e) => setRawKeysText(e.target.value)}
-                    placeholder="Dán danh sách chữ / số / tk|mk / link ảnh / link tệp (mỗi dòng 1 món)..."
-                    className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 font-mono text-slate-900"
+                    placeholder="Dán mỗi dòng 1 key, tài khoản (user|pass) hoặc link..."
+                    className="w-full min-w-0 rounded-xl border border-slate-200 bg-white px-3 py-2 font-mono text-slate-900"
                   />
                   <div className="flex flex-wrap items-center justify-between gap-2">
-                    <label className="inline-flex cursor-pointer items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-[11px] font-medium text-slate-800 hover:border-slate-200">
+                    <label className="inline-flex cursor-pointer items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-[11px] font-medium text-slate-800 hover:border-slate-300">
                       <FileUp className="h-3.5 w-3.5 text-sky-700" />
                       <span>
-                        {uploadingKeyAsset
-                          ? "Đang tải..."
-                          : "+ Đính kèm ảnh / tệp vào 1 dòng kho (≤4MB)"}
+                        {uploadingKeyAsset ? "Đang tải..." : "+ Ảnh / Tệp (≤4MB)"}
                       </span>
                       <input
                         type="file"
@@ -2216,7 +2838,7 @@ export function ProductsAdminClient({
                     </label>
                     <button
                       type="submit"
-                      disabled={isPending || !importProductId || !rawKeysText.trim()}
+                      disabled={isPending || !importTargetValue || !rawKeysText.trim()}
                       className="shrink-0 rounded-xl bg-[var(--accent-solid,#193CB8)] px-4 py-2 font-semibold text-white hover:brightness-110 disabled:opacity-50"
                     >
                       Nạp kho
@@ -2231,134 +2853,272 @@ export function ProductsAdminClient({
                 Chưa có key nào trong bộ lọc này.
               </p>
             ) : (
-              <div className="overflow-x-auto">
-                <table className="w-full border-collapse text-left">
-                  <thead>
-                    <tr className="border-b border-slate-200 uppercase text-slate-500">
-                      <th scope="col" className="py-2 pr-3 font-medium">Thứ tự</th>
-                      <th scope="col" className="py-2 pr-4 font-medium">Sản phẩm</th>
-                      <th scope="col" className="py-2 pr-4 font-medium">Nội dung bàn giao</th>
-                      <th scope="col" className="py-2 pr-4 font-medium">Trạng thái</th>
-                      <th scope="col" className="py-2 text-right font-medium">Thao tác</th>
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y divide-slate-200">
-                    {keys.map((k, idx) => {
-                      const isRevealed = Boolean(revealedKeyIds[k.id]);
-                      const isConfirmingKeyDelete = confirmDeleteKeyId === k.id;
-                      return (
-                        <tr key={k.id} className="text-slate-800">
-                          <td className="py-2.5 pr-3 font-mono text-[11px] text-slate-500">
-                            #{(currentPage - 1) * DEFAULT_PAGE_SIZE + idx + 1}
-                          </td>
-                          <td className="py-2.5 pr-4">{k.productName}</td>
-                          <td className="py-2.5 pr-4 font-mono text-emerald-700">
-                            <div className="flex flex-wrap items-center gap-1.5">
-                              <span className="max-w-md break-all">
-                                {isRevealed ? k.key_value : maskKeyForTable(k.key_value)}
-                              </span>
-                              <button
-                                type="button"
-                                aria-label={isRevealed ? "Ẩn nội dung key" : "Hiện nội dung key"}
-                                onClick={() =>
-                                  setRevealedKeyIds((prev) => ({
-                                    ...prev,
-                                    [k.id]: !prev[k.id],
-                                  }))
-                                }
-                                className="rounded border border-slate-200 bg-slate-50 p-1 text-slate-600 hover:border-slate-200 hover:text-slate-900"
-                              >
-                                {isRevealed ? (
-                                  <EyeOff className="h-3 w-3" />
-                                ) : (
-                                  <Eye className="h-3 w-3" />
-                                )}
-                              </button>
-                              <button
-                                type="button"
-                                aria-label="Sao chép key"
-                                onClick={() => {
-                                  if (navigator.clipboard?.writeText) {
-                                    void navigator.clipboard.writeText(k.key_value);
-                                    setFeedback({
-                                      type: "success",
-                                      text: "Đã sao chép dòng kho vào bộ nhớ tạm.",
-                                    });
-                                  }
-                                }}
-                                className="rounded border border-slate-200 bg-slate-50 p-1 text-slate-600 hover:border-slate-200 hover:text-slate-900"
-                              >
-                                <Copy className="h-3 w-3" />
-                              </button>
-                            </div>
-                          </td>
-                          <td className="py-2.5 pr-4">
-                            <span
-                              className={`rounded-full border px-2 py-0.5 text-[11px] ${
-                                k.status === "available"
-                                  ? "border-emerald-500/30 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300"
-                                  : k.status === "sold"
-                                    ? "border-slate-200 bg-slate-100/80 text-slate-600"
-                                    : "border-red-500/30 bg-red-500/10 text-red-700 dark:text-red-300"
-                              }`}
-                            >
-                              {k.status === "available"
-                                ? "Chưa bán"
-                                : k.status === "sold"
-                                  ? "Đã bán"
-                                  : "Đã thu hồi"}
+              <>
+                {/* Mobile Key Cards (<768px) */}
+                <div className="space-y-2.5 md:hidden">
+                  {keys.map((k, idx) => {
+                    const isRevealed = Boolean(revealedKeyIds[k.id]);
+                    const isConfirmingKeyDelete = confirmDeleteKeyId === k.id;
+                    return (
+                      <div
+                        key={k.id}
+                        className="space-y-2 rounded-xl border border-slate-200 bg-slate-50 p-3"
+                      >
+                        <div className="flex items-center justify-between gap-2">
+                          <span className="truncate font-semibold text-slate-900">
+                            <span className="mr-1.5 font-mono text-[11px] text-slate-500">
+                              #{(currentPage - 1) * DEFAULT_PAGE_SIZE + idx + 1}
                             </span>
-                          </td>
-                          <td className="py-2.5 text-right">
-                            {k.status === "available" && (
-                              isConfirmingKeyDelete ? (
-                                <div className="inline-flex items-center gap-1">
-                                  <button
-                                    type="button"
-                                    disabled={isPending}
-                                    onClick={() => {
-                                      setFeedback(null);
-                                      startTransition(async () => {
-                                        const res = await deleteAvailableKeyAction(k.id);
-                                        setFeedback({
-                                          type: res.ok ? "success" : "error",
-                                          text: res.message,
-                                        });
-                                        setConfirmDeleteKeyId(null);
-                                        if (res.ok) router.refresh();
-                                      });
-                                    }}
-                                    className="rounded-lg bg-red-600 px-2.5 py-1 font-semibold text-white hover:bg-red-500"
-                                  >
-                                    Xác nhận xóa
-                                  </button>
-                                  <button
-                                    type="button"
-                                    onClick={() => setConfirmDeleteKeyId(null)}
-                                    className="rounded-lg border border-slate-200 px-2 py-1 text-slate-600"
-                                  >
-                                    Hủy
-                                  </button>
-                                </div>
+                            {k.productName}
+                            {k.poolName && k.product_id && (
+                              <span className="ml-1.5 inline-flex rounded border border-blue-200 bg-blue-50 px-1.5 py-0.2 text-[10px] font-medium text-[#1447E6]">
+                                {k.poolName}
+                              </span>
+                            )}
+                          </span>
+                          <span
+                            className={`shrink-0 rounded-full border px-2 py-0.5 text-[10.5px] font-medium ${
+                              k.status === "available"
+                                ? "border-emerald-500/30 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300"
+                                : k.status === "sold"
+                                  ? "border-slate-200 bg-slate-100/80 text-slate-600"
+                                  : "border-red-500/30 bg-red-500/10 text-red-700 dark:text-red-300"
+                            }`}
+                          >
+                            {k.status === "available"
+                              ? "Chưa bán"
+                              : k.status === "sold"
+                                ? "Đã bán"
+                                : "Đã thu hồi"}
+                          </span>
+                        </div>
+                        <p className="break-all rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 font-mono text-[11px] text-emerald-700">
+                          {isRevealed ? k.key_value : maskKeyForTable(k.key_value)}
+                        </p>
+                        <div className="flex flex-wrap items-center justify-between gap-2">
+                          <div className="inline-flex items-center gap-1.5">
+                            <button
+                              type="button"
+                              aria-label={isRevealed ? "Ẩn nội dung key" : "Hiện nội dung key"}
+                              onClick={() =>
+                                setRevealedKeyIds((prev) => ({
+                                  ...prev,
+                                  [k.id]: !prev[k.id],
+                                }))
+                              }
+                              className="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-white px-2 py-1 text-[11px] text-slate-700"
+                            >
+                              {isRevealed ? (
+                                <EyeOff className="h-3 w-3" />
                               ) : (
+                                <Eye className="h-3 w-3" />
+                              )}
+                              <span>{isRevealed ? "Ẩn" : "Xem"}</span>
+                            </button>
+                            <button
+                              type="button"
+                              aria-label="Sao chép key"
+                              onClick={() => {
+                                if (navigator.clipboard?.writeText) {
+                                  void navigator.clipboard.writeText(k.key_value);
+                                  setFeedback({
+                                    type: "success",
+                                    text: "Đã sao chép dòng kho vào bộ nhớ tạm.",
+                                  });
+                                }
+                              }}
+                              className="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-white px-2 py-1 text-[11px] text-slate-700"
+                            >
+                              <Copy className="h-3 w-3" />
+                              <span>Copy</span>
+                            </button>
+                          </div>
+                          {k.status === "available" &&
+                            (isConfirmingKeyDelete ? (
+                              <div className="inline-flex items-center gap-1">
                                 <button
                                   type="button"
                                   disabled={isPending}
-                                  onClick={() => setConfirmDeleteKeyId(k.id)}
-                                  className="inline-flex items-center gap-1 rounded-lg border border-rose-200 bg-red-500/10 px-2.5 py-1 text-rose-700 hover:bg-red-500/20"
+                                  onClick={() => {
+                                    setFeedback(null);
+                                    startTransition(async () => {
+                                      const res = await deleteAvailableKeyAction(k.id);
+                                      setFeedback({
+                                        type: res.ok ? "success" : "error",
+                                        text: res.message,
+                                      });
+                                      setConfirmDeleteKeyId(null);
+                                      if (res.ok) router.refresh();
+                                    });
+                                  }}
+                                  className="rounded-lg bg-red-600 px-2.5 py-1 text-[11px] font-semibold text-white"
                                 >
-                                  <Trash2 className="h-3 w-3" />
-                                  <span>Xóa</span>
+                                  Xóa
                                 </button>
-                              )
-                            )}
-                          </td>
-                        </tr>
-                      );
-                    })}
-                  </tbody>
-                </table>
-              </div>
+                                <button
+                                  type="button"
+                                  onClick={() => setConfirmDeleteKeyId(null)}
+                                  className="rounded-lg border border-slate-200 px-2 py-1 text-[11px] text-slate-600"
+                                >
+                                  Hủy
+                                </button>
+                              </div>
+                            ) : (
+                              <button
+                                type="button"
+                                disabled={isPending}
+                                onClick={() => setConfirmDeleteKeyId(k.id)}
+                                className="inline-flex items-center gap-1 rounded-lg border border-rose-200 bg-red-500/10 px-2 py-1 text-[11px] text-rose-700"
+                              >
+                                <Trash2 className="h-3 w-3" />
+                                <span>Xóa</span>
+                              </button>
+                            ))}
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+
+                {/* Desktop Key Table */}
+                <div className="hidden overflow-x-auto md:block">
+                  <table className="w-full border-collapse text-left">
+                    <thead>
+                      <tr className="border-b border-slate-200 uppercase text-slate-500">
+                        <th scope="col" className="py-2 pr-3 font-medium">Thứ tự</th>
+                        <th scope="col" className="py-2 pr-4 font-medium">Kho / Sản phẩm</th>
+                        <th scope="col" className="py-2 pr-4 font-medium">Nội dung bàn giao</th>
+                        <th scope="col" className="py-2 pr-4 font-medium">Trạng thái</th>
+                        <th scope="col" className="py-2 text-right font-medium">Thao tác</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-slate-200">
+                      {keys.map((k, idx) => {
+                        const isRevealed = Boolean(revealedKeyIds[k.id]);
+                        const isConfirmingKeyDelete = confirmDeleteKeyId === k.id;
+                        return (
+                          <tr key={k.id} className="text-slate-800">
+                            <td className="py-2.5 pr-3 font-mono text-[11px] text-slate-500">
+                              #{(currentPage - 1) * DEFAULT_PAGE_SIZE + idx + 1}
+                            </td>
+                            <td className="py-2.5 pr-4">
+                              <div className="flex flex-wrap items-center gap-1.5">
+                                <span>{k.productName}</span>
+                                {k.poolName && k.product_id && (
+                                  <span className="inline-flex rounded border border-blue-200 bg-blue-50 px-1.5 py-0.5 text-[10px] font-medium text-[#1447E6]">
+                                    Kho: {k.poolName}
+                                  </span>
+                                )}
+                              </div>
+                            </td>
+                            <td className="py-2.5 pr-4 font-mono text-emerald-700">
+                              <div className="flex flex-wrap items-center gap-1.5">
+                                <span className="max-w-md break-all">
+                                  {isRevealed ? k.key_value : maskKeyForTable(k.key_value)}
+                                </span>
+                                <button
+                                  type="button"
+                                  aria-label={isRevealed ? "Ẩn nội dung key" : "Hiện nội dung key"}
+                                  onClick={() =>
+                                    setRevealedKeyIds((prev) => ({
+                                      ...prev,
+                                      [k.id]: !prev[k.id],
+                                    }))
+                                  }
+                                  className="rounded border border-slate-200 bg-slate-50 p-1 text-slate-600 hover:border-slate-200 hover:text-slate-900"
+                                >
+                                  {isRevealed ? (
+                                    <EyeOff className="h-3 w-3" />
+                                  ) : (
+                                    <Eye className="h-3 w-3" />
+                                  )}
+                                </button>
+                                <button
+                                  type="button"
+                                  aria-label="Sao chép key"
+                                  onClick={() => {
+                                    if (navigator.clipboard?.writeText) {
+                                      void navigator.clipboard.writeText(k.key_value);
+                                      setFeedback({
+                                        type: "success",
+                                        text: "Đã sao chép dòng kho vào bộ nhớ tạm.",
+                                      });
+                                    }
+                                  }}
+                                  className="rounded border border-slate-200 bg-slate-50 p-1 text-slate-600 hover:border-slate-200 hover:text-slate-900"
+                                >
+                                  <Copy className="h-3 w-3" />
+                                </button>
+                              </div>
+                            </td>
+                            <td className="py-2.5 pr-4">
+                              <span
+                                className={`rounded-full border px-2 py-0.5 text-[11px] ${
+                                  k.status === "available"
+                                    ? "border-emerald-500/30 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300"
+                                    : k.status === "sold"
+                                      ? "border-slate-200 bg-slate-100/80 text-slate-600"
+                                      : "border-red-500/30 bg-red-500/10 text-red-700 dark:text-red-300"
+                                }`}
+                              >
+                                {k.status === "available"
+                                  ? "Chưa bán"
+                                  : k.status === "sold"
+                                    ? "Đã bán"
+                                    : "Đã thu hồi"}
+                              </span>
+                            </td>
+                            <td className="py-2.5 text-right">
+                              {k.status === "available" && (
+                                isConfirmingKeyDelete ? (
+                                  <div className="inline-flex items-center gap-1">
+                                    <button
+                                      type="button"
+                                      disabled={isPending}
+                                      onClick={() => {
+                                        setFeedback(null);
+                                        startTransition(async () => {
+                                          const res = await deleteAvailableKeyAction(k.id);
+                                          setFeedback({
+                                            type: res.ok ? "success" : "error",
+                                            text: res.message,
+                                          });
+                                          setConfirmDeleteKeyId(null);
+                                          if (res.ok) router.refresh();
+                                        });
+                                      }}
+                                      className="rounded-lg bg-red-600 px-2.5 py-1 font-semibold text-white hover:bg-red-500"
+                                    >
+                                      Xác nhận xóa
+                                    </button>
+                                    <button
+                                      type="button"
+                                      onClick={() => setConfirmDeleteKeyId(null)}
+                                      className="rounded-lg border border-slate-200 px-2 py-1 text-slate-600"
+                                    >
+                                      Hủy
+                                    </button>
+                                  </div>
+                                ) : (
+                                  <button
+                                    type="button"
+                                    disabled={isPending}
+                                    onClick={() => setConfirmDeleteKeyId(k.id)}
+                                    className="inline-flex items-center gap-1 rounded-lg border border-rose-200 bg-red-500/10 px-2.5 py-1 text-rose-700 hover:bg-red-500/20"
+                                  >
+                                    <Trash2 className="h-3 w-3" />
+                                    <span>Xóa</span>
+                                  </button>
+                                )
+                              )}
+                            </td>
+                          </tr>
+                        );
+                      })}
+                    </tbody>
+                  </table>
+                </div>
+              </>
             )}
           </div>
         )}
@@ -2632,6 +3392,8 @@ export function ProductsAdminClient({
             mode: activeTab === "products" && modeFilter ? modeFilter : undefined,
             productId:
               activeTab === "keys" && selectedProductId ? selectedProductId : undefined,
+            keyStatus:
+              activeTab === "keys" && keyStatusFilter ? keyStatusFilter : undefined,
           }}
         />
       </section>
@@ -3071,8 +3833,8 @@ export function ProductsAdminClient({
                           }
                           className={`rounded-lg border p-2.5 text-left transition ${
                             productForm.auto_delivery_kind === "fixed"
-                              ? "border-cyan-400 bg-cyan-500/20 text-white"
-                              : "border-slate-200 bg-slate-50 text-slate-600 hover:border-slate-200"
+                              ? "border-sky-400 bg-sky-500/15 text-sky-800 dark:text-sky-200"
+                              : "border-slate-200 bg-slate-50 text-slate-600 hover:border-slate-300"
                           }`}
                         >
                           <span className="block font-semibold">
@@ -3332,31 +4094,52 @@ export function ProductsAdminClient({
                         </div>
                       </div>
                     ) : (
-                        <div className="space-y-2 border-t border-slate-200 pt-2.5">
-                          <label className="inline-flex items-center gap-2 text-emerald-700">
-                            <input
-                              type="checkbox"
-                              checked={productForm.allow_preorder}
+                        <div className="space-y-3 border-t border-slate-200 pt-2.5">
+                          <div className="space-y-1">
+                            <label
+                              htmlFor="product-key-pool-select"
+                              className="block font-medium text-slate-800"
+                            >
+                              Nguồn kho key tự động
+                            </label>
+                            <select
+                              id="product-key-pool-select"
+                              value={productForm.key_pool_id}
                               onChange={(e) =>
                                 setProductForm((prev) => ({
                                   ...prev,
-                                  allow_preorder: e.target.checked,
+                                  key_pool_id: e.target.value,
                                 }))
                               }
-                            />
-                            <span>
-                              Cho phép đặt trước khi tạm hết hàng
-                            </span>
-                          </label>
+                              className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-slate-900"
+                            >
+                              <option value="">
+                                Kho riêng của sản phẩm này (mặc định)
+                              </option>
+                              {keyPools.map((pool) => (
+                                <option key={pool.id} value={pool.id}>
+                                  Kho tạo sẵn: {pool.name} (còn {pool.availableCount} key
+                                  {pool.is_active ? "" : " · Tạm tắt"})
+                                </option>
+                              ))}
+                            </select>
+                            <p className="text-[11px] text-slate-500">
+                              {keyPools.length > 0
+                                ? "Gắn kho tạo sẵn để dùng ngay số key đã nạp sẵn (có thể gắn chung cho nhiều sản phẩm, không lo trùng key)."
+                                : "Mẹo: Bạn có thể tạo sẵn kho key ở tab Kho hàng tự động trước, rồi quay lại gắn vào sản phẩm sau."}
+                            </p>
+                          </div>
                           {permissions.canKeys && (
-                            <>
+                            <div className="space-y-2">
                               <div className="flex flex-wrap items-center justify-between gap-2">
                                 <label className="block font-medium text-emerald-700">
-                                  Nạp sẵn vào kho (chữ, số, tk|mk, link ảnh, tệp — mỗi dòng 1 món)
+                                  {productForm.key_pool_id
+                                    ? "Nạp thêm key vào kho tạo sẵn đang chọn (mỗi dòng 1 key)"
+                                    : "Nạp sẵn vào kho (mỗi dòng 1 key / tài khoản)"}
                                 </label>
                                 <label className="inline-flex cursor-pointer items-center gap-1 rounded-lg border border-emerald-200 bg-emerald-500/15 px-2.5 py-1 text-[11px] font-medium text-emerald-700 hover:bg-emerald-500/25">
                                   <FileUp className="h-3.5 w-3.5" />
-                                  <span>{uploadingKeyAsset ? "Đang tải..." : "+ Đính kèm ảnh / tệp"}</span>
+                                  <span>{uploadingKeyAsset ? "Đang tải..." : "+ Ảnh / Tệp"}</span>
                                   <input
                                     type="file"
                                     disabled={uploadingKeyAsset}
@@ -3377,54 +4160,102 @@ export function ProductsAdminClient({
                                     rawInitialKeys: e.target.value,
                                   }))
                                 }
-                                placeholder="DONG-01&#10;SO-123456&#10;user|pass&#10;https://.../anh.webp"
-                                className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 font-mono text-slate-900"
+                                placeholder="DONG-01&#10;user|pass&#10;https://.../anh.webp"
+                                className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 font-mono text-slate-900"
                               />
-                              {productForm.rawInitialKeys.trim() && (
-                                <p className="font-mono text-[11px] text-emerald-700">
-                                  {analyzeRawKeyBatch(productForm.rawInitialKeys).validUniqueKeys.length} mục hợp lệ theo thứ tự ·{" "}
-                                  {analyzeRawKeyBatch(productForm.rawInitialKeys).duplicateCount} trùng sẽ bỏ qua
-                                </p>
-                              )}
-                            </>
+                              {productForm.rawInitialKeys.trim() && (() => {
+                                const initialStats = analyzeRawKeyBatch(productForm.rawInitialKeys);
+                                return (
+                                  <div className="flex flex-wrap items-center justify-between gap-2">
+                                    <p className="font-mono text-[11px] text-emerald-700">
+                                      {initialStats.validUniqueKeys.length} mục hợp lệ
+                                      {initialStats.duplicateCount > 0
+                                        ? ` · ${initialStats.duplicateCount} trùng sẽ bỏ qua`
+                                        : ""}
+                                    </p>
+                                    {initialStats.duplicateCount > 0 && (
+                                      <button
+                                        type="button"
+                                        onClick={() =>
+                                          setProductForm((prev) => ({
+                                            ...prev,
+                                            rawInitialKeys: initialStats.validUniqueKeys.join("\n"),
+                                          }))
+                                        }
+                                        className="rounded-lg border border-amber-200 bg-amber-500/10 px-2 py-0.5 text-[11px] font-semibold text-amber-800 hover:bg-amber-500/20"
+                                      >
+                                        Lọc trùng
+                                      </button>
+                                    )}
+                                  </div>
+                                );
+                              })()}
+                            </div>
                           )}
-                          <div className="grid gap-2 sm:grid-cols-2">
-                            <div className="space-y-1">
-                              <label className="block text-[11px] text-slate-600">
-                                Link tải Loader / Tài liệu đi kèm (tùy chọn)
+
+                          <details
+                            open={Boolean(
+                              productForm.allow_preorder ||
+                                productForm.download_url.trim()
+                            )}
+                            className="rounded-xl border border-slate-200 bg-white px-3 py-2"
+                          >
+                            <summary className="cursor-pointer font-medium text-slate-700 select-none">
+                              Tùy chọn thêm (Đặt trước khi hết kho / Link tải kèm)
+                            </summary>
+                            <div className="mt-2.5 space-y-2.5 border-t border-slate-200 pt-2.5">
+                              <label className="inline-flex items-center gap-2 text-emerald-700">
+                                <input
+                                  type="checkbox"
+                                  checked={productForm.allow_preorder}
+                                  onChange={(e) =>
+                                    setProductForm((prev) => ({
+                                      ...prev,
+                                      allow_preorder: e.target.checked,
+                                    }))
+                                  }
+                                />
+                                <span>Cho phép đặt trước khi tạm hết hàng</span>
                               </label>
-                              <input
-                                type="text"
-                                value={productForm.download_url}
-                                onChange={(e) =>
-                                  setProductForm((prev) => ({
-                                    ...prev,
-                                    download_url: e.target.value,
-                                  }))
-                                }
-                                placeholder="https://... (tùy chọn)"
-                                className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 font-mono text-slate-900"
-                              />
+                              <div className="grid gap-2 sm:grid-cols-2">
+                                <div className="space-y-1">
+                                  <label className="block text-[11px] text-slate-600">
+                                    Link tải Loader / Tài liệu (tùy chọn)
+                                  </label>
+                                  <input
+                                    type="text"
+                                    value={productForm.download_url}
+                                    onChange={(e) =>
+                                      setProductForm((prev) => ({
+                                        ...prev,
+                                        download_url: e.target.value,
+                                      }))
+                                    }
+                                    placeholder="https://... (tùy chọn)"
+                                    className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 font-mono text-slate-900"
+                                  />
+                                </div>
+                                <div className="space-y-1">
+                                  <label className="block text-[11px] text-slate-600">
+                                    Quyền xem link tải
+                                  </label>
+                                  <select
+                                    value={productForm.download_visibility}
+                                    onChange={(e) =>
+                                      setProductForm((prev) => ({
+                                        ...prev,
+                                        download_visibility: e.target.value as DownloadVisibility,
+                                      }))
+                                    }
+                                    className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-slate-900"
+                                  >
+                                    <option value="buyers_only">Chỉ hiện sau khi mua</option>
+                                    <option value="public">Hiện công khai trên trang SP</option>
+                                  </select>
+                                </div>
+                              </div>
                             </div>
-                            <div className="space-y-1">
-                              <label className="block text-[11px] text-slate-600">
-                                Quyền xem link tải Loader
-                              </label>
-                              <select
-                                value={productForm.download_visibility}
-                                onChange={(e) =>
-                                  setProductForm((prev) => ({
-                                    ...prev,
-                                    download_visibility: e.target.value as DownloadVisibility,
-                                  }))
-                                }
-                                className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-slate-900"
-                              >
-                                <option value="buyers_only">Chỉ hiện sau khi mua</option>
-                                <option value="public">Hiện công khai trên trang SP</option>
-                              </select>
-                            </div>
-                          </div>
+                          </details>
                         </div>
                     )}
                   </div>
@@ -3451,21 +4282,29 @@ export function ProductsAdminClient({
                         className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 font-mono text-slate-900"
                       />
                     </div>
-                    <label className="inline-flex items-center gap-2 text-amber-800">
-                      <input
-                        type="checkbox"
-                        checked={productForm.allow_preorder}
-                        onChange={(e) =>
-                          setProductForm((prev) => ({
-                            ...prev,
-                            allow_preorder: e.target.checked,
-                          }))
-                        }
-                      />
-                      <span>
-                        Cho phép khách đặt trước (nhận đơn chờ xử lý ngay cả khi suất nhận tạm về 0)
-                      </span>
-                    </label>
+                    <details
+                      open={productForm.allow_preorder}
+                      className="rounded-xl border border-amber-200/70 bg-white px-3 py-2"
+                    >
+                      <summary className="cursor-pointer font-medium text-amber-800 select-none">
+                        Tùy chọn thêm (Đặt trước khi hết suất)
+                      </summary>
+                      <label className="mt-2 inline-flex items-center gap-2 text-amber-800">
+                        <input
+                          type="checkbox"
+                          checked={productForm.allow_preorder}
+                          onChange={(e) =>
+                            setProductForm((prev) => ({
+                              ...prev,
+                              allow_preorder: e.target.checked,
+                            }))
+                          }
+                        />
+                        <span>
+                          Cho phép khách đặt trước khi số lượng nhận đơn tạm về 0
+                        </span>
+                      </label>
+                    </details>
                     <div className="flex flex-wrap items-center justify-between gap-2">
                       <div>
                         <span className="font-medium text-amber-800">
@@ -3707,7 +4546,7 @@ export function ProductsAdminClient({
                   <div className="grid gap-3 sm:grid-cols-3">
                     <div className="space-y-1">
                       <label className="block font-medium text-slate-800">
-                        Nhãn Badge nổi bật (badge_text)
+                        Nhãn nổi bật
                       </label>
                       <input
                         type="text"
@@ -3725,7 +4564,7 @@ export function ProductsAdminClient({
                     </div>
                     <div className="space-y-1">
                       <label className="block font-medium text-slate-800">
-                        Phiên bản (version_label)
+                        Phiên bản
                       </label>
                       <input
                         type="text"
@@ -3743,7 +4582,7 @@ export function ProductsAdminClient({
                     </div>
                     <div className="space-y-1">
                       <label className="block font-medium text-slate-800">
-                        Nhãn bảo hành (warranty_label)
+                        Nhãn bảo hành
                       </label>
                       <input
                         type="text"
@@ -3804,7 +4643,7 @@ export function ProductsAdminClient({
 
                   <div className="space-y-1">
                     <label className="block font-medium text-slate-800">
-                      Lưu ý bắt buộc trước khi mua (pre_purchase_note)
+                      Lưu ý trước khi mua
                     </label>
                     <textarea
                       rows={2}
@@ -4358,9 +5197,25 @@ export function ProductsAdminClient({
               className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 font-mono text-slate-900"
             />
             {quickRawKeys.trim() && (
-              <p className="font-mono text-[11px] text-emerald-700">
-                {quickKeyStats.validUniqueKeys.length} key hợp lệ · {quickKeyStats.duplicateCount} key trùng
-              </p>
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <p className="font-mono text-[11px] text-emerald-700">
+                  {quickKeyStats.validUniqueKeys.length} key hợp lệ
+                  {quickKeyStats.duplicateCount > 0
+                    ? ` · ${quickKeyStats.duplicateCount} key trùng`
+                    : ""}
+                </p>
+                {quickKeyStats.duplicateCount > 0 && (
+                  <button
+                    type="button"
+                    onClick={() =>
+                      setQuickRawKeys(quickKeyStats.validUniqueKeys.join("\n"))
+                    }
+                    className="rounded-lg border border-amber-200 bg-amber-500/10 px-2 py-0.5 text-[11px] font-semibold text-amber-800 hover:bg-amber-500/20"
+                  >
+                    Lọc trùng
+                  </button>
+                )}
+              </div>
             )}
             <div className="flex flex-wrap items-center justify-between gap-2 pt-2">
               <Link

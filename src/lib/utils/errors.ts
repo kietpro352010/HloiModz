@@ -20,7 +20,9 @@ const RPC_ERROR_MESSAGES: Record<string, string> = {
   AMOUNT_MISMATCH: "Số tiền thanh toán không khớp với giao dịch.",
   INVALID_AMOUNT: "Số tiền không hợp lệ.",
   INVALID_AMOUNT_DENOMINATION:
-    "Mệnh giá nạp tiền phải là số chẵn bội số 10.000 ₫ (10k, 20k, 50k, 100k...).",
+    "Số tiền nạp phải là bội số của 1.000 ₫ (ví dụ: 10.000 ₫, 20.000 ₫, 25.000 ₫...).",
+  WITHDRAWALS_DISABLED:
+    "Tính năng rút tiền hiện đã ngừng hỗ trợ trên hệ thống.",
   INVALID_PRODUCT: "Sản phẩm không tồn tại.",
   INVALID_KEYS: "Danh sách license key không hợp lệ hoặc trống.",
   USER_NOT_FOUND: "Không tìm thấy tài khoản người dùng.",
@@ -111,6 +113,10 @@ const RPC_ERROR_MESSAGES: Record<string, string> = {
   INVALID_CARD_PIN: "Mã thẻ cào không hợp lệ (8–24 ký tự).",
   CARD_ALREADY_SUBMITTED: "Thẻ cào này đã được gửi trước đó. Vui lòng không gửi trùng thẻ.",
   SCRATCH_CARD_NOT_CANCELLABLE: "Thẻ cào đã gửi đang chờ Admin kiểm tra nên không thể tự hủy.",
+  INVALID_KEY_POOL: "Kho key không tồn tại hoặc đã bị xóa.",
+  KEY_POOL_OWNER_MISMATCH: "Kho key này thuộc chủ sở hữu khác, không thể gắn vào sản phẩm này.",
+  POOL_LINKED_TO_PRODUCTS: "Kho key đang được gắn với sản phẩm. Hãy gỡ liên kết trước khi xóa kho.",
+  POOL_HAS_SOLD_KEYS: "Kho key đã có lịch sử key đã bán nên không thể xóa vĩnh viễn (hãy tạm tắt kho).",
 };
 
 const SORTED_RPC_ERROR_ENTRIES = Object.entries(RPC_ERROR_MESSAGES).sort(

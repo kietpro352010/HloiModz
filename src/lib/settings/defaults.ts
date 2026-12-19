@@ -58,7 +58,7 @@ export const DEFAULT_GLOBAL_ANNOUNCEMENT_SETTINGS = {
   enabled: false,
   title: "Thông báo hằng ngày",
   content_md:
-    "- Khung giờ trực duyệt đơn & nạp ví VietQR: **08:00 – 23:00 (GMT+7)** hằng ngày.\n- Nạp ví mệnh giá chẵn **10.000 ₫, 20.000 ₫, 50.000 ₫...** kèm mã số đơn 9 chữ số tự động.\n- Cần hỗ trợ đơn hàng, mở **Chat hỗ trợ trực tiếp** gửi kèm chữ, số mã đơn và hình ảnh.",
+    "- Khung giờ trực duyệt đơn & nạp ví VietQR: **08:00 – 23:00 (GMT+7)** hằng ngày.\n- Nạp ví bội số **1.000 ₫** (gợi ý **20.000 ₫, 50.000 ₫, 100.000 ₫...**) kèm mã đối soát tự động.\n- Cần hỗ trợ đơn hàng, mở **Chat hỗ trợ trực tiếp** gửi kèm chữ, mã đơn và hình ảnh.",
   level: "info" as const,
   frequency: "daily" as const,
   show_date_badge: true,

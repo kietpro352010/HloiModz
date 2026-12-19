@@ -29,9 +29,15 @@ import { mapRpcErrorToVietnamese } from "@/lib/utils/errors";
 import {
   categoryUpsertSchema,
   importKeysSchema,
+  importPoolKeysSchema,
+  keyPoolUpsertSchema,
+  linkProductKeyPoolSchema,
   productUpsertSchema,
   type CategoryUpsertInput,
   type ImportKeysInput,
+  type ImportPoolKeysInput,
+  type KeyPoolUpsertInput,
+  type LinkProductKeyPoolInput,
   type ProductUpsertInput,
 } from "@/lib/validation/admin";
 
@@ -39,6 +45,7 @@ export interface AdminProductActionResult {
   ok: boolean;
   message: string;
   productId?: string;
+  poolId?: string;
   summary?: {
     submitted: number;
     inserted: number;
@@ -47,6 +54,9 @@ export interface AdminProductActionResult {
 }
 
 const PRODUCT_ADMIN_SELECT =
+  "id, category_id, name, slug, short_description, description, price, original_price, thumbnail_url, gallery_urls, badge_text, is_featured, is_visible, is_on_sale, is_demo, sort_order, sold_count, created_at, updated_at, product_mode, bypass_url, free_instruction, operational_status, version_label, download_visibility, warranty_label, pre_purchase_note, variant_group, variant_label, variant_sort_order, hide_from_store_grid, service_fields, sla_hours, sla_label, volume_tiers, allow_preorder, flash_sale_price, flash_sale_ends_at, low_stock_threshold, stock_limit, key_pool_id, product_specs" as const;
+
+const PRODUCT_ADMIN_SELECT_NO_KEY_POOL =
   "id, category_id, name, slug, short_description, description, price, original_price, thumbnail_url, gallery_urls, badge_text, is_featured, is_visible, is_on_sale, is_demo, sort_order, sold_count, created_at, updated_at, product_mode, bypass_url, free_instruction, operational_status, version_label, download_visibility, warranty_label, pre_purchase_note, variant_group, variant_label, variant_sort_order, hide_from_store_grid, service_fields, sla_hours, sla_label, volume_tiers, allow_preorder, flash_sale_price, flash_sale_ends_at, low_stock_threshold, stock_limit, product_specs" as const;
 
 export interface AdminProductPrivateFieldsResult {
@@ -297,6 +307,8 @@ export async function upsertProductAction(
     const isFixedAuto =
       effectiveMode === "paid_auto" &&
       rawFields.product_specs?.auto_delivery_kind === "fixed";
+    const supportsKeyPool = effectiveMode === "paid_auto" && !isFixedAuto;
+    const resolvedKeyPoolId = supportsKeyPool ? (rawFields.key_pool_id ?? null) : null;
     const supportsSla =
       effectiveMode === "service" || effectiveMode === "paid_manual";
     const resolvedStockLimit =
@@ -373,11 +385,38 @@ export async function upsertProductAction(
       flash_sale_ends_at: isFreeMode ? null : rawFields.flash_sale_ends_at,
       low_stock_threshold: rawFields.low_stock_threshold,
       stock_limit: resolvedStockLimit,
+      key_pool_id: resolvedKeyPoolId,
       product_specs: syncedSpecs as unknown as Json,
       gallery_urls: rawFields.gallery_urls as unknown as Json,
     };
 
-    const SELECT_WITHOUT_STOCK_LIMIT = PRODUCT_ADMIN_SELECT.replace(", stock_limit", "");
+    const SELECT_WITHOUT_KEY_POOL = PRODUCT_ADMIN_SELECT.replace(", key_pool_id", "");
+    const SELECT_WITHOUT_STOCK_LIMIT = SELECT_WITHOUT_KEY_POOL.replace(", stock_limit", "");
+
+    const verifyKeyPoolOwnership = async (
+      poolIdToCheck: string | null,
+      expectedOwnerId: string | null
+    ): Promise<string | null> => {
+      if (!poolIdToCheck) return null;
+      const { data: poolRow, error: poolErr } = await db
+        .from("key_pools")
+        .select("id, owner_id")
+        .eq("id", poolIdToCheck)
+        .maybeSingle();
+      if (poolErr) {
+        if (isMissingProductColumnError(poolErr, "key_pools")) {
+          return null;
+        }
+        return mapRpcErrorToVietnamese(poolErr);
+      }
+      if (!poolRow) {
+        return mapRpcErrorToVietnamese("INVALID_KEY_POOL");
+      }
+      if ((poolRow.owner_id ?? null) !== (expectedOwnerId ?? null)) {
+        return mapRpcErrorToVietnamese("KEY_POOL_OWNER_MISMATCH");
+      }
+      return null;
+    };
 
     if (id) {
       let oldRes = await db
@@ -385,6 +424,14 @@ export async function upsertProductAction(
         .select(PRODUCT_ADMIN_SELECT)
         .eq("id", id)
         .maybeSingle();
+
+      if (oldRes.error && isMissingProductColumnError(oldRes.error, "key_pool_id")) {
+        oldRes = await db
+          .from("products")
+          .select(SELECT_WITHOUT_KEY_POOL as unknown as typeof PRODUCT_ADMIN_SELECT)
+          .eq("id", id)
+          .maybeSingle();
+      }
 
       if (oldRes.error && isMissingProductColumnError(oldRes.error, "stock_limit")) {
         oldRes = await db
@@ -416,6 +463,13 @@ export async function upsertProductAction(
 
       const oldApproval = getProductSellerApproval(oldRow);
       const oldSeller = getProductSellerInfo(oldRow);
+      const poolOwnerError = await verifyKeyPoolOwnership(
+        resolvedKeyPoolId,
+        isSeller ? ctx.userId : (oldSeller.sellerId ?? null)
+      );
+      if (poolOwnerError) {
+        return { ok: false, message: poolOwnerError };
+      }
       const oldSpecs =
         oldRow.product_specs &&
         typeof oldRow.product_specs === "object" &&
@@ -538,12 +592,24 @@ export async function upsertProductAction(
         .select(PRODUCT_ADMIN_SELECT)
         .single();
 
+      if (updateRes.error && isMissingProductColumnError(updateRes.error, "key_pool_id")) {
+        const noPoolFields = { ...fields };
+        delete (noPoolFields as { key_pool_id?: unknown }).key_pool_id;
+        updateRes = await db
+          .from("products")
+          .update(noPoolFields)
+          .eq("id", id)
+          .select(SELECT_WITHOUT_KEY_POOL as unknown as typeof PRODUCT_ADMIN_SELECT)
+          .single();
+      }
+
       if (updateRes.error && isMissingProductColumnError(updateRes.error, "stock_limit")) {
         const noStockFields = {
           ...fields,
           product_specs: buildSpecsPayload(syncedSpecs, resolvedStockLimit) as unknown as Json,
         };
         delete (noStockFields as { stock_limit?: unknown }).stock_limit;
+        delete (noStockFields as { key_pool_id?: unknown }).key_pool_id;
         updateRes = await db
           .from("products")
           .update(noStockFields)
@@ -555,6 +621,7 @@ export async function upsertProductAction(
       if (updateRes.error && isMissingProductColumnError(updateRes.error, "product_specs")) {
         const legacyFields = { ...fields };
         delete (legacyFields as { stock_limit?: unknown }).stock_limit;
+        delete (legacyFields as { key_pool_id?: unknown }).key_pool_id;
         delete (legacyFields as { product_specs?: unknown }).product_specs;
         updateRes = await db
           .from("products")
@@ -573,7 +640,9 @@ export async function upsertProductAction(
         }
         return {
           ok: false,
-          message: "Không thể cập nhật sản phẩm. Vui lòng thử lại.",
+          message: updateRes.error
+            ? mapRpcErrorToVietnamese(updateRes.error)
+            : "Không thể cập nhật sản phẩm. Vui lòng thử lại.",
         };
       }
       const updated = updateRes.data;
@@ -645,11 +714,29 @@ export async function upsertProductAction(
       };
     }
 
+    const createPoolError = await verifyKeyPoolOwnership(
+      resolvedKeyPoolId,
+      isSeller ? ctx.userId : null
+    );
+    if (createPoolError) {
+      return { ok: false, message: createPoolError };
+    }
+
     let insertRes = await db
       .from("products")
       .insert(fields)
       .select(PRODUCT_ADMIN_SELECT)
       .single();
+
+    if (insertRes.error && isMissingProductColumnError(insertRes.error, "key_pool_id")) {
+      const noPoolFields = { ...fields };
+      delete (noPoolFields as { key_pool_id?: unknown }).key_pool_id;
+      insertRes = await db
+        .from("products")
+        .insert(noPoolFields)
+        .select(SELECT_WITHOUT_KEY_POOL as unknown as typeof PRODUCT_ADMIN_SELECT)
+        .single();
+    }
 
     if (insertRes.error && isMissingProductColumnError(insertRes.error, "stock_limit")) {
       const noStockFields = {
@@ -657,6 +744,7 @@ export async function upsertProductAction(
         product_specs: buildSpecsPayload(syncedSpecs, resolvedStockLimit) as unknown as Json,
       };
       delete (noStockFields as { stock_limit?: unknown }).stock_limit;
+      delete (noStockFields as { key_pool_id?: unknown }).key_pool_id;
       insertRes = await db
         .from("products")
         .insert(noStockFields)
@@ -667,6 +755,7 @@ export async function upsertProductAction(
     if (insertRes.error && isMissingProductColumnError(insertRes.error, "product_specs")) {
       const legacyFields = { ...fields };
       delete (legacyFields as { stock_limit?: unknown }).stock_limit;
+      delete (legacyFields as { key_pool_id?: unknown }).key_pool_id;
       delete (legacyFields as { product_specs?: unknown }).product_specs;
       insertRes = await db
         .from("products")
@@ -684,7 +773,9 @@ export async function upsertProductAction(
       }
       return {
         ok: false,
-        message: "Không thể tạo sản phẩm mới. Vui lòng thử lại.",
+        message: insertRes.error
+          ? mapRpcErrorToVietnamese(insertRes.error)
+          : "Không thể tạo sản phẩm mới. Vui lòng thử lại.",
       };
     }
     const inserted = insertRes.data;
@@ -772,7 +863,7 @@ export async function deleteProductAction(
       return { ok: false, message: "Chưa cấu hình đầy đủ quyền dịch vụ máy chủ." };
     }
 
-    const { data: oldRow } = isSeller
+    let oldRes = isSeller
       ? await db
           .from("products")
           .select(PRODUCT_ADMIN_SELECT)
@@ -780,9 +871,18 @@ export async function deleteProductAction(
           .maybeSingle()
       : await db
           .from("products")
-          .select(LEGACY_PRODUCT_ADMIN_SELECT)
+          .select(LEGACY_PRODUCT_ADMIN_SELECT as unknown as typeof PRODUCT_ADMIN_SELECT)
           .eq("id", validId.data)
           .maybeSingle();
+
+    if (isSeller && oldRes.error && isMissingProductColumnError(oldRes.error, "key_pool_id")) {
+      oldRes = await db
+        .from("products")
+        .select(PRODUCT_ADMIN_SELECT_NO_KEY_POOL as unknown as typeof PRODUCT_ADMIN_SELECT)
+        .eq("id", validId.data)
+        .maybeSingle();
+    }
+    const oldRow = oldRes.data;
 
     if (!oldRow) {
       return { ok: false, message: "Không tìm thấy sản phẩm." };
@@ -1140,6 +1240,617 @@ export async function deleteCategoryAction(
   }
 }
 
+async function revalidateProductsLinkedToPool(
+  db: NonNullable<Awaited<ReturnType<typeof tryCreateClient>>>,
+  poolId: string
+): Promise<void> {
+  try {
+    const { data } = await db
+      .from("products")
+      .select("slug")
+      .eq("key_pool_id", poolId)
+      .limit(50);
+    for (const row of data ?? []) {
+      if (row.slug) {
+        revalidatePath(`/store/${row.slug}`);
+      }
+    }
+  } catch {
+    // Best-effort revalidation for linked product pages
+  }
+}
+
+export async function upsertKeyPoolAction(
+  input: KeyPoolUpsertInput
+): Promise<AdminProductActionResult> {
+  try {
+    const ctx = await requirePermission("manage_keys");
+    const parsed = keyPoolUpsertSchema.safeParse(input);
+    if (!parsed.success) {
+      return {
+        ok: false,
+        message:
+          parsed.error.issues[0]?.message ?? "Thông tin kho key không hợp lệ.",
+      };
+    }
+
+    const supabase = await tryCreateClient();
+    if (!supabase) {
+      return { ok: false, message: "Chưa cấu hình kết nối Supabase." };
+    }
+
+    const isOwnerAdmin = ctx.profile.role === "admin";
+    const isSeller = isSellerProfile(ctx.profile);
+    const db = isSeller ? tryCreateAdminClient() : supabase;
+    if (!db) {
+      return {
+        ok: false,
+        message: "Chưa cấu hình đầy đủ quyền dịch vụ máy chủ.",
+      };
+    }
+
+    const { id, name, description, is_active } = parsed.data;
+
+    if (id) {
+      const { data: oldRow } = await db
+        .from("key_pools")
+        .select("*")
+        .eq("id", id)
+        .maybeSingle();
+
+      if (!oldRow) {
+        return { ok: false, message: mapRpcErrorToVietnamese("INVALID_KEY_POOL") };
+      }
+
+      if (isSeller && oldRow.owner_id !== ctx.userId) {
+        return {
+          ok: false,
+          message: "Bạn chỉ có quyền chỉnh sửa kho key do chính bạn tạo.",
+        };
+      }
+      if (!isOwnerAdmin && !isSeller && oldRow.owner_id !== null) {
+        return {
+          ok: false,
+          message: "Bạn chỉ có quyền quản lý kho key của cửa hàng chính.",
+        };
+      }
+
+      const { data: updated, error } = await db
+        .from("key_pools")
+        .update({ name, description, is_active })
+        .eq("id", id)
+        .select("*")
+        .single();
+
+      if (error || !updated) {
+        return {
+          ok: false,
+          message: error
+            ? mapRpcErrorToVietnamese(error)
+            : "Không thể cập nhật kho key.",
+        };
+      }
+
+      await writeAdminAuditLog(db, {
+        actorId: ctx.userId,
+        action: "admin_update_key_pool",
+        targetType: "key_pool",
+        targetId: updated.id,
+        oldData: {
+          name: oldRow.name,
+          description: oldRow.description,
+          is_active: oldRow.is_active,
+        } as Json,
+        newData: {
+          name: updated.name,
+          description: updated.description,
+          is_active: updated.is_active,
+        } as Json,
+      });
+
+      invalidateCatalogCache();
+      revalidatePath("/admin/products");
+      revalidatePath("/seller/products");
+      revalidatePath("/admin");
+      revalidatePath("/seller");
+      revalidatePath("/store");
+      revalidatePath("/");
+      await revalidateProductsLinkedToPool(db, updated.id);
+
+      return {
+        ok: true,
+        poolId: updated.id,
+        message: "Đã cập nhật kho key tạo sẵn.",
+      };
+    }
+
+    const { data: inserted, error } = await db
+      .from("key_pools")
+      .insert({
+        name,
+        description,
+        is_active,
+        owner_id: isSeller ? ctx.userId : null,
+        created_by: ctx.userId,
+      })
+      .select("*")
+      .single();
+
+    if (error || !inserted) {
+      if (
+        error?.code === "42P01" ||
+        error?.code === "PGRST205" ||
+        error?.message?.includes("key_pools")
+      ) {
+        return {
+          ok: false,
+          message:
+            "Vui lòng chạy SQL Migration 0035 trên Supabase trước khi tạo kho key tạo sẵn.",
+        };
+      }
+      return {
+        ok: false,
+        message: error
+          ? mapRpcErrorToVietnamese(error)
+          : "Không thể tạo kho key mới.",
+      };
+    }
+
+    await writeAdminAuditLog(db, {
+      actorId: ctx.userId,
+      action: "admin_create_key_pool",
+      targetType: "key_pool",
+      targetId: inserted.id,
+      oldData: null,
+      newData: {
+        name: inserted.name,
+        description: inserted.description,
+        is_active: inserted.is_active,
+        owner_id: inserted.owner_id,
+      } as Json,
+    });
+
+    invalidateCatalogCache();
+    revalidatePath("/admin/products");
+    revalidatePath("/seller/products");
+
+    return {
+      ok: true,
+      poolId: inserted.id,
+      message: `Đã tạo kho key "${inserted.name}". Bạn có thể nạp key ngay và gắn sản phẩm sau.`,
+    };
+  } catch (err) {
+    if (err instanceof AuthorizationError) {
+      return { ok: false, message: err.message };
+    }
+    return { ok: false, message: "Lỗi hệ thống khi lưu kho key." };
+  }
+}
+
+export async function deleteKeyPoolAction(
+  poolId: string
+): Promise<AdminProductActionResult> {
+  try {
+    const ctx = await requirePermission("manage_keys");
+    const validId = z.string().uuid("Mã kho key không hợp lệ.").safeParse(poolId);
+    if (!validId.success) {
+      return { ok: false, message: "Mã kho key không hợp lệ." };
+    }
+
+    const supabase = await tryCreateClient();
+    if (!supabase) {
+      return { ok: false, message: "Chưa cấu hình kết nối Supabase." };
+    }
+
+    const isOwnerAdmin = ctx.profile.role === "admin";
+    const isSeller = isSellerProfile(ctx.profile);
+    const db = isSeller ? tryCreateAdminClient() : supabase;
+    if (!db) {
+      return {
+        ok: false,
+        message: "Chưa cấu hình đầy đủ quyền dịch vụ máy chủ.",
+      };
+    }
+
+    const { data: oldRow } = await db
+      .from("key_pools")
+      .select("*")
+      .eq("id", validId.data)
+      .maybeSingle();
+
+    if (!oldRow) {
+      return { ok: false, message: mapRpcErrorToVietnamese("INVALID_KEY_POOL") };
+    }
+
+    if (isSeller && oldRow.owner_id !== ctx.userId) {
+      return {
+        ok: false,
+        message: "Bạn chỉ có quyền xóa kho key do chính bạn tạo.",
+      };
+    }
+    if (!isOwnerAdmin && !isSeller && oldRow.owner_id !== null) {
+      return {
+        ok: false,
+        message: "Bạn chỉ có quyền quản lý kho key của cửa hàng chính.",
+      };
+    }
+
+    const [{ count: linkedProductsCount }, { count: nonAvailableKeysCount }] =
+      await Promise.all([
+        db
+          .from("products")
+          .select("id", { count: "exact", head: true })
+          .eq("key_pool_id", validId.data),
+        db
+          .from("product_keys")
+          .select("id", { count: "exact", head: true })
+          .eq("pool_id", validId.data)
+          .neq("status", "available"),
+      ]);
+
+    if ((linkedProductsCount ?? 0) > 0) {
+      return {
+        ok: false,
+        message: mapRpcErrorToVietnamese("POOL_LINKED_TO_PRODUCTS"),
+      };
+    }
+    if ((nonAvailableKeysCount ?? 0) > 0) {
+      return {
+        ok: false,
+        message: mapRpcErrorToVietnamese("POOL_HAS_SOLD_KEYS"),
+      };
+    }
+
+    await db
+      .from("product_keys")
+      .delete()
+      .eq("pool_id", validId.data)
+      .eq("status", "available");
+
+    const { error } = await db.from("key_pools").delete().eq("id", validId.data);
+    if (error) {
+      if (error.code === "23503") {
+        return {
+          ok: false,
+          message: mapRpcErrorToVietnamese("POOL_HAS_SOLD_KEYS"),
+        };
+      }
+      return { ok: false, message: "Không thể xóa kho key." };
+    }
+
+    await writeAdminAuditLog(db, {
+      actorId: ctx.userId,
+      action: "admin_delete_key_pool",
+      targetType: "key_pool",
+      targetId: validId.data,
+      oldData: {
+        name: oldRow.name,
+        owner_id: oldRow.owner_id,
+      } as Json,
+      newData: null,
+    });
+
+    invalidateCatalogCache();
+    revalidatePath("/admin/products");
+    revalidatePath("/seller/products");
+
+    return { ok: true, message: `Đã xóa kho key "${oldRow.name}".` };
+  } catch (err) {
+    if (err instanceof AuthorizationError) {
+      return { ok: false, message: err.message };
+    }
+    return { ok: false, message: "Lỗi hệ thống khi xóa kho key." };
+  }
+}
+
+export async function importPoolKeysAction(
+  input: ImportPoolKeysInput
+): Promise<AdminProductActionResult> {
+  try {
+    const ctx = await requirePermission("manage_keys");
+    const parsed = importPoolKeysSchema.safeParse(input);
+    if (!parsed.success) {
+      return {
+        ok: false,
+        message:
+          parsed.error.issues[0]?.message ?? "Dữ liệu nạp kho key không hợp lệ.",
+      };
+    }
+
+    const batch = analyzeRawKeyBatch(parsed.data.rawKeys);
+    const submitted = batch.totalNonEmptyLines;
+    if (submitted === 0 || batch.validUniqueKeys.length === 0) {
+      return {
+        ok: false,
+        message: "Danh sách mã / tài khoản không được để trống.",
+      };
+    }
+    if (submitted > 5000) {
+      return {
+        ok: false,
+        message: "Mỗi lần nhập tối đa 5.000 mục.",
+      };
+    }
+
+    const supabase = await tryCreateClient();
+    if (!supabase) {
+      return { ok: false, message: "Chưa cấu hình kết nối Supabase." };
+    }
+
+    const { data, error } = await supabase.rpc("admin_import_pool_keys", {
+      p_pool_id: parsed.data.poolId,
+      p_keys: batch.validUniqueKeys,
+    });
+
+    if (error) {
+      return { ok: false, message: mapRpcErrorToVietnamese(error) };
+    }
+
+    const payload = (data ?? {}) as {
+      submitted?: number;
+      inserted?: number;
+      skipped?: number;
+    };
+    const inserted = Number(payload.inserted ?? 0);
+    const skipped = Math.max(0, submitted - inserted);
+
+    const db = isSellerProfile(ctx.profile)
+      ? (tryCreateAdminClient() ?? supabase)
+      : supabase;
+    invalidateCatalogCache();
+    revalidatePath("/admin/products");
+    revalidatePath("/seller");
+    revalidatePath("/seller/products");
+    revalidatePath("/admin");
+    revalidatePath("/store");
+    revalidatePath("/");
+    await revalidateProductsLinkedToPool(db, parsed.data.poolId);
+
+    return {
+      ok: true,
+      poolId: parsed.data.poolId,
+      message: `Đã nạp ${inserted}/${submitted} mục vào kho tạo sẵn theo đúng thứ tự FIFO (bỏ qua ${skipped} mục trùng).`,
+      summary: { submitted, inserted, skipped },
+    };
+  } catch (err) {
+    if (err instanceof AuthorizationError) {
+      return { ok: false, message: err.message };
+    }
+    return { ok: false, message: "Lỗi hệ thống khi nạp kho key tạo sẵn." };
+  }
+}
+
+export async function clearAvailablePoolKeysAction(
+  poolId: string
+): Promise<AdminProductActionResult> {
+  try {
+    const ctx = await requirePermission("manage_keys");
+    const validId = z.string().uuid("Mã kho key không hợp lệ.").safeParse(poolId);
+    if (!validId.success) {
+      return { ok: false, message: "Mã kho key không hợp lệ." };
+    }
+
+    const supabase = await tryCreateClient();
+    if (!supabase) {
+      return { ok: false, message: "Chưa cấu hình kết nối Supabase." };
+    }
+
+    const isOwnerAdmin = ctx.profile.role === "admin";
+    const isSeller = isSellerProfile(ctx.profile);
+    const db = isSeller ? tryCreateAdminClient() : supabase;
+    if (!db) {
+      return {
+        ok: false,
+        message: "Chưa cấu hình đầy đủ quyền dịch vụ máy chủ.",
+      };
+    }
+
+    const { data: poolRow } = await db
+      .from("key_pools")
+      .select("id, name, owner_id")
+      .eq("id", validId.data)
+      .maybeSingle();
+
+    if (!poolRow) {
+      return { ok: false, message: mapRpcErrorToVietnamese("INVALID_KEY_POOL") };
+    }
+
+    if (isSeller && poolRow.owner_id !== ctx.userId) {
+      return {
+        ok: false,
+        message: "Bạn chỉ có quyền dọn kho key do chính bạn tạo.",
+      };
+    }
+    if (!isOwnerAdmin && !isSeller && poolRow.owner_id !== null) {
+      return {
+        ok: false,
+        message: "Bạn chỉ có quyền quản lý kho key của cửa hàng chính.",
+      };
+    }
+
+    const {
+      data: deletedRows,
+      count,
+      error,
+    } = await db
+      .from("product_keys")
+      .delete({ count: "exact" })
+      .eq("pool_id", validId.data)
+      .eq("status", "available")
+      .select("id");
+
+    if (error) {
+      return { ok: false, message: "Không thể xóa danh sách key chưa bán trong kho." };
+    }
+
+    const deletedCount =
+      typeof count === "number" ? count : (deletedRows?.length ?? 0);
+
+    await writeAdminAuditLog(db, {
+      actorId: ctx.userId,
+      action: "admin_clear_pool_keys",
+      targetType: "key_pool",
+      targetId: validId.data,
+      oldData: {
+        pool_name: poolRow.name,
+        deleted_available_count: deletedCount,
+      } as Json,
+      newData: null,
+    });
+
+    invalidateCatalogCache();
+    revalidatePath("/admin/products");
+    revalidatePath("/seller");
+    revalidatePath("/seller/products");
+    revalidatePath("/store");
+    revalidatePath("/");
+    await revalidateProductsLinkedToPool(db, validId.data);
+
+    return {
+      ok: true,
+      message:
+        deletedCount > 0
+          ? `Đã xóa ${deletedCount} key chưa bán trong kho "${poolRow.name}".`
+          : "Kho này không còn key chưa bán nào để xóa.",
+    };
+  } catch (err) {
+    if (err instanceof AuthorizationError) {
+      return { ok: false, message: err.message };
+    }
+    return { ok: false, message: "Lỗi hệ thống khi dọn kho key tạo sẵn." };
+  }
+}
+
+export async function linkProductKeyPoolAction(
+  input: LinkProductKeyPoolInput
+): Promise<AdminProductActionResult> {
+  try {
+    const ctx = await requirePermission("manage_products");
+    const parsed = linkProductKeyPoolSchema.safeParse(input);
+    if (!parsed.success) {
+      return {
+        ok: false,
+        message:
+          parsed.error.issues[0]?.message ?? "Thông tin liên kết kho key không hợp lệ.",
+      };
+    }
+
+    const supabase = await tryCreateClient();
+    if (!supabase) {
+      return { ok: false, message: "Chưa cấu hình kết nối Supabase." };
+    }
+
+    const isSeller = isSellerProfile(ctx.profile);
+    const db = isSeller ? tryCreateAdminClient() : supabase;
+    if (!db) {
+      return {
+        ok: false,
+        message: "Chưa cấu hình đầy đủ quyền dịch vụ máy chủ.",
+      };
+    }
+
+    const { data: prodRow } = await db
+      .from("products")
+      .select("id, name, slug, product_mode, product_specs, key_pool_id")
+      .eq("id", parsed.data.productId)
+      .maybeSingle();
+
+    if (!prodRow) {
+      return { ok: false, message: "Không tìm thấy sản phẩm." };
+    }
+
+    if (isSeller && !isProductOwnedBySeller(prodRow, ctx.userId)) {
+      return {
+        ok: false,
+        message: "Bạn chỉ có quyền gắn kho key cho sản phẩm do chính bạn đăng bán.",
+      };
+    }
+
+    const specs =
+      prodRow.product_specs &&
+      typeof prodRow.product_specs === "object" &&
+      !Array.isArray(prodRow.product_specs)
+        ? (prodRow.product_specs as Record<string, unknown>)
+        : {};
+    if (prodRow.product_mode !== "paid_auto" || specs.auto_delivery_kind === "fixed") {
+      return {
+        ok: false,
+        message: "Chỉ sản phẩm Hàng tự động (giao từ kho key) mới có thể gắn kho key tạo sẵn.",
+      };
+    }
+
+    let poolName: string | null = null;
+    if (parsed.data.keyPoolId) {
+      const { data: poolRow } = await db
+        .from("key_pools")
+        .select("id, name, owner_id")
+        .eq("id", parsed.data.keyPoolId)
+        .maybeSingle();
+
+      if (!poolRow) {
+        return { ok: false, message: mapRpcErrorToVietnamese("INVALID_KEY_POOL") };
+      }
+
+      const expectedOwnerId = getProductSellerInfo(prodRow).sellerId ?? null;
+      if ((poolRow.owner_id ?? null) !== expectedOwnerId) {
+        return {
+          ok: false,
+          message: mapRpcErrorToVietnamese("KEY_POOL_OWNER_MISMATCH"),
+        };
+      }
+      poolName = poolRow.name;
+    }
+
+    const { error: updErr } = await db
+      .from("products")
+      .update({ key_pool_id: parsed.data.keyPoolId })
+      .eq("id", prodRow.id);
+
+    if (updErr) {
+      return { ok: false, message: mapRpcErrorToVietnamese(updErr) };
+    }
+
+    await writeAdminAuditLog(db, {
+      actorId: ctx.userId,
+      action: "admin_link_product_key_pool",
+      targetType: "product",
+      targetId: prodRow.id,
+      oldData: {
+        name: prodRow.name,
+        key_pool_id: prodRow.key_pool_id ?? null,
+      } as Json,
+      newData: {
+        name: prodRow.name,
+        key_pool_id: parsed.data.keyPoolId,
+        pool_name: poolName,
+      } as Json,
+    });
+
+    invalidateCatalogCache();
+    revalidatePath("/admin/products");
+    revalidatePath("/seller");
+    revalidatePath("/seller/products");
+    revalidatePath("/admin");
+    revalidatePath("/store");
+    revalidatePath("/");
+    revalidatePath(`/store/${prodRow.slug}`);
+
+    return {
+      ok: true,
+      productId: prodRow.id,
+      poolId: parsed.data.keyPoolId ?? undefined,
+      message: poolName
+        ? `Đã gắn sản phẩm "${prodRow.name}" vào kho "${poolName}".`
+        : `Đã gỡ liên kết kho tạo sẵn của sản phẩm "${prodRow.name}" (dùng kho riêng).`,
+    };
+  } catch (err) {
+    if (err instanceof AuthorizationError) {
+      return { ok: false, message: err.message };
+    }
+    return { ok: false, message: "Lỗi hệ thống khi liên kết kho key." };
+  }
+}
+
 export async function importProductKeysAction(
   input: ImportKeysInput
 ): Promise<AdminProductActionResult> {
@@ -1173,117 +1884,6 @@ export async function importProductKeysAction(
       return { ok: false, message: "Chưa cấu hình kết nối Supabase." };
     }
 
-    if (isSellerProfile(ctx.profile)) {
-      const adminClient = tryCreateAdminClient();
-      if (!adminClient) {
-        return { ok: false, message: "Chưa cấu hình đầy đủ quyền dịch vụ máy chủ." };
-      }
-
-      const { data: prodRow } = await adminClient
-        .from("products")
-        .select("id, slug, product_specs")
-        .eq("id", parsed.data.productId)
-        .maybeSingle();
-
-      if (!prodRow || !isProductOwnedBySeller(prodRow, ctx.userId)) {
-        return {
-          ok: false,
-          message: "Bạn chỉ có quyền nạp kho cho sản phẩm do chính bạn đăng bán.",
-        };
-      }
-
-      const existingSet = new Set<string>();
-      const LOOKUP_CHUNK_SIZE = 200;
-      for (let i = 0; i < batch.validUniqueKeys.length; i += LOOKUP_CHUNK_SIZE) {
-        const chunk = batch.validUniqueKeys.slice(i, i + LOOKUP_CHUNK_SIZE);
-        const { data: existingKeyRows, error: existingErr } = await adminClient
-          .from("product_keys")
-          .select("key_value")
-          .eq("product_id", parsed.data.productId)
-          .in("key_value", chunk);
-
-        if (existingErr) {
-          return { ok: false, message: "Không thể kiểm tra danh sách kho hiện có." };
-        }
-        for (const row of existingKeyRows ?? []) {
-          existingSet.add(row.key_value);
-        }
-      }
-
-      const toInsert = batch.validUniqueKeys.filter((k) => !existingSet.has(k));
-      let inserted = 0;
-
-      if (toInsert.length > 0) {
-        const { data: latestRow } = await adminClient
-          .from("product_keys")
-          .select("created_at")
-          .eq("product_id", parsed.data.productId)
-          .order("created_at", { ascending: false })
-          .limit(1)
-          .maybeSingle();
-
-        const latestMs = latestRow?.created_at
-          ? new Date(latestRow.created_at).getTime()
-          : 0;
-        const baseMs = Math.max(Date.now(), Number.isFinite(latestMs) ? latestMs + 1 : 0);
-
-        const rowsToInsert = toInsert.map((keyVal, idx) => ({
-          product_id: parsed.data.productId,
-          key_value: keyVal,
-          status: "available" as const,
-          created_by: ctx.userId,
-          created_at: new Date(baseMs + idx).toISOString(),
-        }));
-
-        const INSERT_CHUNK_SIZE = 500;
-        for (let i = 0; i < rowsToInsert.length; i += INSERT_CHUNK_SIZE) {
-          const chunk = rowsToInsert.slice(i, i + INSERT_CHUNK_SIZE);
-          const { data: insertedRows, error: insertKeysErr } = await adminClient
-            .from("product_keys")
-            .upsert(chunk, {
-              onConflict: "product_id,key_value",
-              ignoreDuplicates: true,
-            })
-            .select("id");
-
-          if (insertKeysErr) {
-            return { ok: false, message: mapRpcErrorToVietnamese(insertKeysErr) };
-          }
-          inserted += insertedRows?.length ?? 0;
-        }
-      }
-
-      const skipped = Math.max(0, submitted - inserted);
-      await writeAdminAuditLog(adminClient, {
-        actorId: ctx.userId,
-        action: "admin_import_keys",
-        targetType: "product",
-        targetId: parsed.data.productId,
-        oldData: null,
-        newData: {
-          submitted,
-          inserted,
-          skipped,
-          fifo_ordered: true,
-        },
-      });
-
-      invalidateCatalogCache();
-      revalidatePath("/admin/products");
-      revalidatePath("/seller");
-      revalidatePath("/seller/products");
-      revalidatePath("/admin");
-      revalidatePath("/store");
-      revalidatePath("/");
-      revalidatePath(`/store/${prodRow.slug}`);
-
-      return {
-        ok: true,
-        message: `Đã nạp ${inserted}/${submitted} mục theo đúng thứ tự (bỏ qua ${skipped} mục trùng).`,
-        summary: { submitted, inserted, skipped },
-      };
-    }
-
     const { data, error } = await supabase.rpc("admin_import_keys", {
       p_product_id: parsed.data.productId,
       p_keys: batch.validUniqueKeys,
@@ -1297,23 +1897,14 @@ export async function importProductKeysAction(
       submitted?: number;
       inserted?: number;
       skipped?: number;
+      pool_id?: string | null;
     };
     const inserted = Number(payload.inserted ?? 0);
     const skipped = Math.max(0, submitted - inserted);
 
-    await writeAdminAuditLog(supabase, {
-      actorId: ctx.userId,
-      action: "admin_import_keys",
-      targetType: "product",
-      targetId: parsed.data.productId,
-      oldData: null,
-      newData: {
-        submitted,
-        inserted,
-        skipped,
-        fifo_ordered: true,
-      },
-    });
+    const db = isSellerProfile(ctx.profile)
+      ? (tryCreateAdminClient() ?? supabase)
+      : supabase;
 
     invalidateCatalogCache();
     revalidatePath("/admin/products");
@@ -1322,7 +1913,10 @@ export async function importProductKeysAction(
     revalidatePath("/admin");
     revalidatePath("/store");
     revalidatePath("/");
-    await revalidateProductSlugById(supabase, parsed.data.productId);
+    await revalidateProductSlugById(db, parsed.data.productId);
+    if (typeof payload.pool_id === "string" && payload.pool_id) {
+      await revalidateProductsLinkedToPool(db, payload.pool_id);
+    }
 
     return {
       ok: true,
@@ -1352,32 +1946,74 @@ export async function deleteAvailableKeyAction(
       return { ok: false, message: "Chưa cấu hình kết nối Supabase." };
     }
 
+    const isOwnerAdmin = ctx.profile.role === "admin";
     const isSeller = isSellerProfile(ctx.profile);
     const db = isSeller ? tryCreateAdminClient() : supabase;
     if (!db) {
       return { ok: false, message: "Chưa cấu hình đầy đủ quyền dịch vụ máy chủ." };
     }
 
-    const { data: existing } = await db
+    let existingRes = await db
       .from("product_keys")
-      .select("id, product_id, key_value, status")
+      .select("id, product_id, pool_id, key_value, status")
       .eq("id", validId.data)
       .maybeSingle();
+
+    if (existingRes.error && isMissingProductColumnError(existingRes.error, "pool_id")) {
+      const legacyKeyRes = await db
+        .from("product_keys")
+        .select("id, product_id, key_value, status")
+        .eq("id", validId.data)
+        .maybeSingle();
+      existingRes = {
+        ...legacyKeyRes,
+        data: legacyKeyRes.data ? { ...legacyKeyRes.data, pool_id: null } : null,
+      } as typeof existingRes;
+    }
+    const existing = existingRes.data;
 
     if (!existing) {
       return { ok: false, message: "Không tìm thấy license key." };
     }
 
     if (isSeller) {
-      const { data: prodRow } = await db
-        .from("products")
-        .select("id, product_specs")
-        .eq("id", existing.product_id)
+      if (existing.pool_id) {
+        const { data: poolRow } = await db
+          .from("key_pools")
+          .select("id, owner_id")
+          .eq("id", existing.pool_id)
+          .maybeSingle();
+        if (!poolRow || poolRow.owner_id !== ctx.userId) {
+          return {
+            ok: false,
+            message: "Bạn chỉ có quyền xóa key trong kho do chính bạn tạo.",
+          };
+        }
+      } else if (existing.product_id) {
+        const { data: prodRow } = await db
+          .from("products")
+          .select("id, product_specs")
+          .eq("id", existing.product_id)
+          .maybeSingle();
+        if (!prodRow || !isProductOwnedBySeller(prodRow, ctx.userId)) {
+          return {
+            ok: false,
+            message: "Bạn chỉ có quyền xóa key thuộc sản phẩm của chính bạn.",
+          };
+        }
+      } else {
+        return { ok: false, message: "Bạn không có quyền xóa key này." };
+      }
+    } else if (!isOwnerAdmin && existing.pool_id) {
+      const { data: poolRow } = await db
+        .from("key_pools")
+        .select("id, owner_id")
+        .eq("id", existing.pool_id)
         .maybeSingle();
-      if (!prodRow || !isProductOwnedBySeller(prodRow, ctx.userId)) {
+      if (!poolRow || poolRow.owner_id !== null) {
         return {
           ok: false,
-          message: "Bạn chỉ có quyền xóa key thuộc sản phẩm của chính bạn.",
+          message: "Bạn chỉ có quyền quản lý kho key của cửa hàng chính.",
         };
       }
     }
@@ -1413,6 +2049,7 @@ export async function deleteAvailableKeyAction(
       targetId: validId.data,
       oldData: {
         product_id: existing.product_id,
+        pool_id: existing.pool_id ?? null,
         status: existing.status,
         masked_key: maskKeyForAudit(existing.key_value),
       },
@@ -1426,6 +2063,9 @@ export async function deleteAvailableKeyAction(
     revalidatePath("/store");
     revalidatePath("/");
     await revalidateProductSlugById(db, existing.product_id);
+    if (existing.pool_id) {
+      await revalidateProductsLinkedToPool(db, existing.pool_id);
+    }
 
     return { ok: true, message: "Đã xóa license key khỏi kho." };
   } catch (err) {
@@ -1457,30 +2097,55 @@ export async function clearAvailableProductKeysAction(
       return { ok: false, message: "Chưa cấu hình đầy đủ quyền dịch vụ máy chủ." };
     }
 
-    if (isSeller) {
-      const { data: prodRow } = await db
+    let prodRes = await db
+      .from("products")
+      .select("id, product_specs, key_pool_id")
+      .eq("id", validId.data)
+      .maybeSingle();
+
+    let hasKeyPoolSchema = true;
+    if (prodRes.error && isMissingProductColumnError(prodRes.error, "key_pool_id")) {
+      hasKeyPoolSchema = false;
+      const legacyProdRes = await db
         .from("products")
         .select("id, product_specs")
         .eq("id", validId.data)
         .maybeSingle();
-      if (!prodRow || !isProductOwnedBySeller(prodRow, ctx.userId)) {
-        return {
-          ok: false,
-          message: "Bạn chỉ có quyền dọn kho key cho sản phẩm của chính bạn.",
-        };
-      }
+      prodRes = {
+        ...legacyProdRes,
+        data: legacyProdRes.data ? { ...legacyProdRes.data, key_pool_id: null } : null,
+      } as typeof prodRes;
+    }
+    const prodRow = prodRes.data;
+
+    if (isSeller && (!prodRow || !isProductOwnedBySeller(prodRow, ctx.userId))) {
+      return {
+        ok: false,
+        message: "Bạn chỉ có quyền dọn kho key cho sản phẩm của chính bạn.",
+      };
     }
 
+    if (prodRow?.key_pool_id) {
+      return {
+        ok: false,
+        message:
+          "Sản phẩm đang dùng kho key tạo sẵn dùng chung. Hãy chọn đúng kho key đó để dọn key chưa bán.",
+      };
+    }
+
+    let deleteQuery = db
+      .from("product_keys")
+      .delete({ count: "exact" })
+      .eq("product_id", validId.data)
+      .eq("status", "available");
+    if (hasKeyPoolSchema) {
+      deleteQuery = deleteQuery.is("pool_id", null);
+    }
     const {
       data: deletedRows,
       count,
       error,
-    } = await db
-      .from("product_keys")
-      .delete({ count: "exact" })
-      .eq("product_id", validId.data)
-      .eq("status", "available")
-      .select("id");
+    } = await deleteQuery.select("id");
 
     if (error) {
       return { ok: false, message: "Không thể xóa danh sách key khả dụng." };
@@ -1801,12 +2466,23 @@ export async function toggleProductQuickFlagAction(input: {
       }
     }
 
-    const { data: updated, error: updateErr } = await db
+    let updQuickRes = await db
       .from("products")
       .update(patch)
       .eq("id", parsed.data.id)
       .select(PRODUCT_ADMIN_SELECT)
       .single();
+
+    if (updQuickRes.error && isMissingProductColumnError(updQuickRes.error, "key_pool_id")) {
+      updQuickRes = await db
+        .from("products")
+        .update(patch)
+        .eq("id", parsed.data.id)
+        .select(PRODUCT_ADMIN_SELECT_NO_KEY_POOL as unknown as typeof PRODUCT_ADMIN_SELECT)
+        .single();
+    }
+
+    const { data: updated, error: updateErr } = updQuickRes;
 
     if (updateErr || !updated) {
       return { ok: false, message: "Không thể cập nhật trạng thái sản phẩm." };
@@ -2014,11 +2690,24 @@ export async function reviewSellerProductApprovalAction(input: {
     }
     const db = tryCreateAdminClient() ?? supabase;
 
-    const { data: oldRow, error: findErr } = await db
+    let findApprovalRes = await db
       .from("products")
       .select(PRODUCT_ADMIN_SELECT)
       .eq("id", parsed.data.productId)
       .maybeSingle();
+
+    if (
+      findApprovalRes.error &&
+      isMissingProductColumnError(findApprovalRes.error, "key_pool_id")
+    ) {
+      findApprovalRes = await db
+        .from("products")
+        .select(PRODUCT_ADMIN_SELECT_NO_KEY_POOL as unknown as typeof PRODUCT_ADMIN_SELECT)
+        .eq("id", parsed.data.productId)
+        .maybeSingle();
+    }
+
+    const { data: oldRow, error: findErr } = findApprovalRes;
 
     if (findErr || !oldRow) {
       return { ok: false, message: "Không tìm thấy sản phẩm cần xét duyệt." };
@@ -2059,12 +2748,26 @@ export async function reviewSellerProductApprovalAction(input: {
       product_specs: nextSpecs as unknown as Json,
     };
 
-    const { data: updated, error: updErr } = await db
+    let updApprovalRes = await db
       .from("products")
       .update(updatePayload)
       .eq("id", oldRow.id)
       .select(PRODUCT_ADMIN_SELECT)
       .single();
+
+    if (
+      updApprovalRes.error &&
+      isMissingProductColumnError(updApprovalRes.error, "key_pool_id")
+    ) {
+      updApprovalRes = await db
+        .from("products")
+        .update(updatePayload)
+        .eq("id", oldRow.id)
+        .select(PRODUCT_ADMIN_SELECT_NO_KEY_POOL as unknown as typeof PRODUCT_ADMIN_SELECT)
+        .single();
+    }
+
+    const { data: updated, error: updErr } = updApprovalRes;
 
     if (updErr || !updated) {
       return {

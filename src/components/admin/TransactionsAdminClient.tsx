@@ -2,7 +2,6 @@
 
 import {
   AlertTriangle,
-  ArrowDownToLine,
   Ban,
   Building2,
   Check,
@@ -480,14 +479,6 @@ export function TransactionsAdminClient({
       badgeClassName: "border-emerald-200 bg-emerald-500/20 text-emerald-700",
     },
     {
-      id: "withdrawals",
-      label: "Rút ví",
-      icon: ArrowDownToLine,
-      allowed: permissions.canDeposits,
-      badgeCount: pendingCounts?.withdrawals ?? 0,
-      badgeClassName: "border-amber-200 bg-amber-500/20 text-amber-800",
-    },
-    {
       id: "unmatched",
       label: "Đối soát lệch",
       icon: AlertTriangle,
@@ -528,12 +519,12 @@ export function TransactionsAdminClient({
         <h1 className="text-2xl font-bold text-slate-900">
           {isSeller
             ? "Đơn hàng sản phẩm của tôi"
-            : "Đơn hàng, Nạp / Rút ví & Đối soát"}
+            : "Đơn hàng, Nạp ví & Đối soát"}
         </h1>
         <p className="text-xs text-slate-500">
           {isSeller
             ? "Xem đơn hàng và bàn giao đơn thủ công cho các sản phẩm do bạn đăng bán. Mọi dòng tiền & hoàn tiền ví do Admin quản lý."
-            : "Quản lý đơn hàng, duyệt nạp/rút ví, xử lý chuyển khoản lệch mã và lịch sử biến động."}
+            : "Quản lý đơn hàng, duyệt nạp ví, xử lý chuyển khoản lệch mã và lịch sử biến động."}
         </p>
       </div>
 

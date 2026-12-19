@@ -246,9 +246,10 @@ export function AdminQuickApprovalHub({
   const totalActionable =
     (permissions.canOrders ? totalPendingOrdersCount : 0) +
     (permissions.canDeposits
-      ? totalPendingDepositsCount + pendingWithdrawalsCount + unmatchedTransfersCount
+      ? totalPendingDepositsCount + unmatchedTransfersCount
       : 0) +
     (permissions.canTickets ? totalOpenTicketsCount : 0);
+  void pendingWithdrawalsCount;
 
   const handleCopy = (token: string, value: string) => {
     void navigator.clipboard?.writeText(value);
@@ -523,40 +524,23 @@ export function AdminQuickApprovalHub({
         onDismiss={() => setFeedback(null)}
       />
 
-      {/* Alert Banners for Pending Withdrawals & Unmatched Bank Transfers */}
-      {permissions.canDeposits &&
-        (pendingWithdrawalsCount > 0 || unmatchedTransfersCount > 0) && (
-          <div className="grid gap-2 sm:grid-cols-2">
-            {pendingWithdrawalsCount > 0 && (
-              <Link
-                href="/admin/transactions?tab=withdrawals&status=pending"
-                className="flex items-center justify-between gap-3 rounded-xl border border-amber-200 bg-amber-500/10 px-3.5 py-2.5 text-xs text-amber-800 transition hover:border-amber-400/60"
-              >
-                <span className="flex items-center gap-2 font-medium">
-                  <Wallet className="h-4 w-4 shrink-0 text-amber-800" />
-                  <span>
-                    Có <strong>{pendingWithdrawalsCount}</strong> yêu cầu rút tiền về ngân hàng đang chờ duyệt
-                  </span>
-                </span>
-                <ArrowUpRight className="h-4 w-4 shrink-0 text-amber-800" />
-              </Link>
-            )}
-            {unmatchedTransfersCount > 0 && (
-              <Link
-                href="/admin/transactions?tab=unmatched&status=unmatched"
-                className="flex items-center justify-between gap-3 rounded-xl border border-rose-200 bg-rose-500/10 px-3.5 py-2.5 text-xs text-rose-700 transition hover:border-rose-400/60"
-              >
-                <span className="flex items-center gap-2 font-medium">
-                  <AlertTriangle className="h-4 w-4 shrink-0 text-rose-700" />
-                  <span>
-                    Có <strong>{unmatchedTransfersCount}</strong> giao dịch ngân hàng lệch mã / lệch tiền chờ đối soát
-                  </span>
-                </span>
-                <ArrowUpRight className="h-4 w-4 shrink-0 text-rose-700" />
-              </Link>
-            )}
-          </div>
-        )}
+      {/* Alert Banner for Unmatched Bank Transfers */}
+      {permissions.canDeposits && unmatchedTransfersCount > 0 && (
+        <div className="grid gap-2">
+          <Link
+            href="/admin/transactions?tab=unmatched&status=unmatched"
+            className="flex items-center justify-between gap-3 rounded-xl border border-rose-200 bg-rose-500/10 px-3.5 py-2.5 text-xs text-rose-700 transition hover:border-rose-400/60"
+          >
+            <span className="flex items-center gap-2 font-medium">
+              <AlertTriangle className="h-4 w-4 shrink-0 text-rose-700" />
+              <span>
+                Có <strong>{unmatchedTransfersCount}</strong> giao dịch ngân hàng lệch mã / lệch tiền chờ đối soát
+              </span>
+            </span>
+            <ArrowUpRight className="h-4 w-4 shrink-0 text-rose-700" />
+          </Link>
+        </div>
+      )}
 
       {/* Filter Pills */}
       <div className="flex flex-wrap items-center gap-1.5 text-xs">

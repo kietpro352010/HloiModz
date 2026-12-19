@@ -13,6 +13,7 @@ import {
   classifyProductStockHealth,
   computeProductCatalogSummary,
 } from "@/lib/admin/product-analytics";
+import { loadAdminKeyPoolsContext } from "@/lib/admin/key-pools-loader";
 import {
   getProductSellerApproval,
   getProductSellerInfo,
@@ -31,6 +32,9 @@ export const metadata: Metadata = {
 };
 
 const SAFE_ADMIN_PRODUCT_KEY_SELECT =
+  "id, seq, product_id, pool_id, key_value, status, order_id, sold_to, sold_at, revoked_at, hwid_bound_at, hwid_reset_count, hwid_last_reset_at, created_by, created_at, updated_at" as const;
+
+const LEGACY_ADMIN_PRODUCT_KEY_SELECT =
   "id, seq, product_id, key_value, status, order_id, sold_to, sold_at, revoked_at, hwid_bound_at, hwid_reset_count, hwid_last_reset_at, created_by, created_at, updated_at" as const;
 
 type RawSearchParams = Record<string, string | string[] | undefined>;
@@ -76,6 +80,19 @@ async function SellerProductsContent({
   );
   const modeFilter = readParam(rawParams, "mode");
   const selectedProductId = readParam(rawParams, "productId");
+  const rawPoolId = readParam(rawParams, "poolId");
+  const selectedPoolId = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(
+    rawPoolId
+  )
+    ? rawPoolId
+    : "";
+  const rawKeyStatus = readParam(rawParams, "keyStatus");
+  const keyStatusFilter =
+    rawKeyStatus === "available" ||
+    rawKeyStatus === "sold" ||
+    rawKeyStatus === "revoked"
+      ? rawKeyStatus
+      : "";
   const rawSellerId = isOwnerAdmin ? readParam(rawParams, "sellerId") : "";
   const validSellerId = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(
     rawSellerId
@@ -96,9 +113,15 @@ async function SellerProductsContent({
     });
   }
 
-  const [categoriesRes, publicProductsRes] = await Promise.all([
+  const [categoriesRes, publicProductsRes, keyPoolsCtx] = await Promise.all([
     db.from("categories").select("*").order("sort_order", { ascending: true }),
     publicProductsQuery,
+    loadAdminKeyPoolsContext(db, {
+      isOwnerAdmin,
+      isSeller,
+      sellerScopeId: scopedSellerId,
+      onlySellerOwned: isOwnerAdmin && !scopedSellerId,
+    }),
   ]);
 
   const allCategories = categoriesRes.data ?? [];
@@ -186,34 +209,96 @@ async function SellerProductsContent({
     currentPage = clamped.page;
     totalPages = clamped.totalPages ?? 1;
     pagedProducts = filtered.slice(clamped.from, clamped.to + 1);
-  } else if (ownedProductIds.length > 0) {
+  } else if (ownedProductIds.length > 0 || keyPoolsCtx.scopedPoolIds.length > 0) {
     const validSelectedProductId =
       selectedProductId && ownedProductMap.has(selectedProductId)
         ? selectedProductId
         : "";
+    const validSelectedPoolId =
+      selectedPoolId && keyPoolsCtx.scopedPoolIds.includes(selectedPoolId)
+        ? selectedPoolId
+        : "";
     const initialRange = getPaginationRange(pageParam, DEFAULT_PAGE_SIZE);
 
-    const buildKeyQuery = (withCount: boolean) => {
+    const runKeyQuery = async (
+      selectCols: string,
+      withCount: boolean,
+      from: number,
+      to: number
+    ) => {
       let keyQuery = db
         .from("product_keys")
         .select(
-          SAFE_ADMIN_PRODUCT_KEY_SELECT,
+          selectCols as unknown as typeof SAFE_ADMIN_PRODUCT_KEY_SELECT,
           withCount ? { count: "exact" } : undefined
         )
-        .in("product_id", ownedProductIds)
         .order("created_at", { ascending: false });
 
-      if (validSelectedProductId) {
-        keyQuery = keyQuery.eq("product_id", validSelectedProductId);
+      if (validSelectedPoolId && selectCols === SAFE_ADMIN_PRODUCT_KEY_SELECT) {
+        keyQuery = keyQuery.eq("pool_id", validSelectedPoolId);
+      } else if (validSelectedProductId) {
+        const linkedPoolId = keyPoolsCtx.productPoolMap[validSelectedProductId];
+        if (linkedPoolId && selectCols === SAFE_ADMIN_PRODUCT_KEY_SELECT) {
+          keyQuery = keyQuery.or(
+            `pool_id.eq.${linkedPoolId},product_id.eq.${validSelectedProductId}`
+          );
+        } else {
+          keyQuery = keyQuery.eq("product_id", validSelectedProductId);
+        }
+      } else if (
+        keyPoolsCtx.scopedPoolIds.length > 0 &&
+        ownedProductIds.length > 0 &&
+        selectCols === SAFE_ADMIN_PRODUCT_KEY_SELECT
+      ) {
+        keyQuery = keyQuery.or(
+          `pool_id.in.(${keyPoolsCtx.scopedPoolIds.join(",")}),product_id.in.(${ownedProductIds.join(",")})`
+        );
+      } else if (
+        keyPoolsCtx.scopedPoolIds.length > 0 &&
+        selectCols === SAFE_ADMIN_PRODUCT_KEY_SELECT
+      ) {
+        keyQuery = keyQuery.in("pool_id", keyPoolsCtx.scopedPoolIds);
+      } else {
+        keyQuery = keyQuery.in("product_id", ownedProductIds);
+      }
+
+      if (keyStatusFilter) {
+        keyQuery = keyQuery.eq("status", keyStatusFilter);
       }
       if (searchQuery) {
         const escaped = escapeIlikePattern(searchQuery);
         keyQuery = keyQuery.ilike("key_value", `%${escaped}%`);
       }
-      return keyQuery;
+      return keyQuery.range(from, to);
     };
 
-    const initialKeysRes = await buildKeyQuery(true).range(
+    const runWithFallback = async (
+      withCount: boolean,
+      from: number,
+      to: number
+    ) => {
+      const res = await runKeyQuery(
+        SAFE_ADMIN_PRODUCT_KEY_SELECT,
+        withCount,
+        from,
+        to
+      );
+      if (
+        res.error &&
+        (res.error.code === "42703" ||
+          res.error.code === "PGRST204" ||
+          res.error.message?.includes("pool_id"))
+      ) {
+        if (ownedProductIds.length === 0) {
+          return { data: [], count: 0, error: null };
+        }
+        return runKeyQuery(LEGACY_ADMIN_PRODUCT_KEY_SELECT, withCount, from, to);
+      }
+      return res;
+    };
+
+    const initialKeysRes = await runWithFallback(
+      true,
       initialRange.from,
       initialRange.to
     );
@@ -224,22 +309,35 @@ async function SellerProductsContent({
 
     const finalKeysRes =
       totalItems > 0 && clamped.page < initialRange.page
-        ? await buildKeyQuery(false).range(clamped.from, clamped.to)
+        ? await runWithFallback(false, clamped.from, clamped.to)
         : initialKeysRes;
 
-    keys = ((finalKeysRes.data ?? []) as ProductKey[]).map((row) => ({
-      ...row,
-      productName: ownedProductMap.get(row.product_id)?.name ?? row.product_id,
-    }));
+    keys = ((finalKeysRes.data ?? []) as ProductKey[]).map((row) => {
+      const poolName = row.pool_id
+        ? keyPoolsCtx.poolNameMap.get(row.pool_id) ?? "Kho tạo sẵn"
+        : null;
+      const productName = row.product_id
+        ? ownedProductMap.get(row.product_id)?.name ?? row.product_id
+        : poolName
+          ? `Kho: ${poolName}`
+          : "Kho tạo sẵn";
+      return {
+        ...row,
+        poolName,
+        productName,
+      };
+    });
   }
 
   return (
     <ProductsAdminClient
-      key={`${activeTab}|${searchQuery}|${modeFilter}|${selectedProductId}|${validSellerId}|${currentPage}`}
+      key={`${activeTab}|${searchQuery}|${modeFilter}|${selectedProductId}|${selectedPoolId}|${keyStatusFilter}|${validSellerId}|${currentPage}`}
       activeTab={activeTab}
       searchQuery={searchQuery}
       modeFilter={modeFilter}
       selectedProductId={selectedProductId}
+      selectedPoolId={selectedPoolId}
+      keyStatusFilter={keyStatusFilter}
       currentPage={currentPage}
       totalPages={totalPages}
       totalItems={totalItems}
@@ -264,6 +362,8 @@ async function SellerProductsContent({
       categoryProductCounts={categoryProductCounts}
       products={pagedProducts}
       productOptions={productOptions}
+      keyPools={keyPoolsCtx.keyPools}
+      productPoolMap={keyPoolsCtx.productPoolMap}
       keys={keys}
       reviews={[]}
     />

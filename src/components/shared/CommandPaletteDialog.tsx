@@ -437,7 +437,7 @@ export default function CommandPaletteDialog({
         id: "deposit",
         label: "Ví & Nạp tiền",
         description:
-          "Xem số dư, lịch sử ví & nạp tiền chẵn 10k qua VietQR kèm mã đơn tự động",
+          "Xem số dư, lịch sử ví & nạp tiền bội số 1.000 ₫ qua VietQR hoặc thẻ cào",
         href: "/deposit",
         icon: Wallet,
         keywords:

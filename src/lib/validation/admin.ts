@@ -449,6 +449,10 @@ export const productUpsertSchema = z
       .nullable()
       .optional()
       .default(null),
+    key_pool_id: z
+      .union([z.string().uuid("Mã kho key không hợp lệ."), z.literal(""), z.null()])
+      .optional()
+      .transform((v) => (!v || v === "" ? null : v)),
     product_specs: productSpecsSchema,
     price: z
       .number({ error: "Giá bán phải là số nguyên VND." })
@@ -554,6 +558,38 @@ export const importKeysSchema = z.object({
     .trim()
     .min(1, "Vui lòng nhập danh sách license key (mỗi dòng 1 key).")
     .max(200_000, "Nội dung key quá lớn."),
+});
+
+export const keyPoolUpsertSchema = z.object({
+  id: z.string().uuid("Mã kho key không hợp lệ.").optional(),
+  name: z
+    .string()
+    .trim()
+    .min(1, "Tên kho key không được để trống.")
+    .max(120, "Tên kho key tối đa 120 ký tự."),
+  description: z
+    .string()
+    .trim()
+    .max(500, "Ghi chú kho key tối đa 500 ký tự.")
+    .optional()
+    .default(""),
+  is_active: z.boolean().optional().default(true),
+});
+
+export const importPoolKeysSchema = z.object({
+  poolId: z.string().uuid("Mã kho key không hợp lệ."),
+  rawKeys: z
+    .string()
+    .trim()
+    .min(1, "Vui lòng nhập danh sách key / tài khoản (mỗi dòng 1 mục).")
+    .max(200_000, "Nội dung key quá lớn."),
+});
+
+export const linkProductKeyPoolSchema = z.object({
+  productId: z.string().uuid("Mã sản phẩm không hợp lệ."),
+  keyPoolId: z
+    .union([z.string().uuid("Mã kho key không hợp lệ."), z.literal(""), z.null()])
+    .transform((v) => (!v || v === "" ? null : v)),
 });
 
 export function parseRawKeysList(rawKeys: string): string[] {
@@ -1181,6 +1217,9 @@ export type CategoryUpsertInput = z.input<typeof categoryUpsertSchema>;
 export type ProductUpsertInput = z.input<typeof productUpsertSchema>;
 export type CouponUpsertInput = z.input<typeof couponUpsertSchema>;
 export type ImportKeysInput = z.input<typeof importKeysSchema>;
+export type KeyPoolUpsertInput = z.input<typeof keyPoolUpsertSchema>;
+export type ImportPoolKeysInput = z.input<typeof importPoolKeysSchema>;
+export type LinkProductKeyPoolInput = z.input<typeof linkProductKeyPoolSchema>;
 export type RefundOrderInput = z.input<typeof refundOrderSchema>;
 export type ApproveManualOrderInput = z.input<typeof approveManualOrderSchema>;
 export type ApproveManualDepositInput = z.input<typeof approveManualDepositSchema>;

@@ -1,6 +1,6 @@
 "use client";
 
-import { ExternalLink, ImagePlus, Loader2, Trash2 } from "lucide-react";
+import { ExternalLink, ImagePlus, Link2, Loader2, Trash2 } from "lucide-react";
 import Image from "next/image";
 import { useRef, useState } from "react";
 import {
@@ -146,6 +146,7 @@ export interface TicketImageAttachmentControlProps {
   onUploadingChange?: (uploading: boolean) => void;
   onError?: (message: string | null) => void;
   inputId?: string;
+  compact?: boolean;
 }
 
 export function TicketImageAttachmentControl({
@@ -158,6 +159,7 @@ export function TicketImageAttachmentControl({
   onUploadingChange,
   onError,
   inputId = "ticket-attachment",
+  compact = false,
 }: TicketImageAttachmentControlProps) {
   const emitAttachmentChange = (
     nextUrl: string,
@@ -168,6 +170,7 @@ export function TicketImageAttachmentControl({
   };
   const fileInputRef = useRef<HTMLInputElement | null>(null);
   const [internalUploading, setInternalUploading] = useState(false);
+  const [showLinkInput, setShowLinkInput] = useState(false);
   const isUploading = internalUploading || externalUploading;
   const trimmedUrl = url.trim();
   const displayImgSrc = (previewUrl?.trim() || trimmedUrl).trim();
@@ -201,6 +204,7 @@ export function TicketImageAttachmentControl({
       }
       onChangeUrl?.(res.url);
       onChangeAttachment?.(res.url, res.previewUrl);
+      setShowLinkInput(false);
     } catch {
       onError?.("Không thể tải ảnh lên lúc này. Vui lòng thử lại.");
     } finally {
@@ -217,6 +221,104 @@ export function TicketImageAttachmentControl({
       void cleanupPreviousDraftIfOwned(trimmedUrl);
     }
     emitAttachmentChange("", null);
+  }
+
+  if (compact) {
+    return (
+      <div className="space-y-2">
+        <div className="flex flex-wrap items-center gap-1.5">
+          <input
+            ref={fileInputRef}
+            type="file"
+            accept="image/png,image/jpeg,image/webp,image/gif"
+            disabled={disabled || isUploading}
+            aria-label="Chọn ảnh tải lên khung chat hỗ trợ"
+            onChange={(e) => void handleFileUpload(e.target.files?.[0])}
+            className="hidden"
+          />
+          <button
+            type="button"
+            disabled={disabled || isUploading}
+            onClick={() => fileInputRef.current?.click()}
+            className="inline-flex min-h-9 items-center gap-1.5 rounded-xl border border-slate-200 bg-[var(--surface-inset)] px-3 py-1.5 text-xs font-medium text-slate-700 transition hover:border-[var(--accent-primary)] hover:text-[var(--accent-primary)] disabled:opacity-50"
+          >
+            {isUploading ? (
+              <>
+                <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden="true" />
+                <span>Đang tải...</span>
+              </>
+            ) : (
+              <>
+                <ImagePlus className="h-3.5 w-3.5" aria-hidden="true" />
+                <span>Ảnh</span>
+              </>
+            )}
+          </button>
+
+          <button
+            type="button"
+            disabled={disabled || isUploading}
+            onClick={() => setShowLinkInput((prev) => !prev)}
+            aria-expanded={showLinkInput}
+            className={`inline-flex min-h-9 items-center gap-1 rounded-xl border px-2.5 py-1.5 text-xs font-medium transition disabled:opacity-50 ${
+              showLinkInput
+                ? "border-[var(--accent-primary)] bg-blue-50 text-[var(--accent-primary)]"
+                : "border-slate-200 bg-[var(--surface-inset)] text-slate-600 hover:border-slate-300"
+            }`}
+          >
+            <Link2 className="h-3.5 w-3.5" aria-hidden="true" />
+            <span>Link</span>
+          </button>
+        </div>
+
+        {showLinkInput && (
+          <input
+            id={inputId}
+            type="url"
+            maxLength={500}
+            disabled={disabled || isUploading}
+            value={url}
+            onChange={(e) => emitAttachmentChange(e.target.value, null)}
+            placeholder="Dán link ảnh HTTPS..."
+            className="w-full rounded-xl border border-slate-200 bg-[var(--bg-secondary)] px-3 py-1.5 font-mono text-[11px] text-[var(--text-primary)] placeholder:font-sans placeholder:text-slate-500 sm:text-xs"
+          />
+        )}
+
+        {trimmedUrl && (
+          <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-slate-200 bg-[var(--surface-inset)] px-2.5 py-2">
+            {canRenderPreview ? (
+              <div className="flex min-w-0 items-center gap-2">
+                <Image
+                  unoptimized
+                  src={displayImgSrc}
+                  alt="Xem trước ảnh sắp gửi"
+                  width={40}
+                  height={40}
+                  referrerPolicy="no-referrer"
+                  className="h-10 w-10 shrink-0 rounded-lg border border-slate-200 object-cover"
+                />
+                <span className="truncate text-[11px] font-medium text-emerald-700">
+                  Ảnh đã sẵn sàng gửi
+                </span>
+              </div>
+            ) : (
+              <span className="max-w-xs truncate font-mono text-[11px] text-slate-600">
+                {trimmedUrl}
+              </span>
+            )}
+            <button
+              type="button"
+              disabled={disabled || isUploading}
+              onClick={handleRemoveAttachment}
+              className="inline-flex min-h-8 items-center gap-1 rounded-lg border border-slate-200 px-2 py-1 text-[11px] text-rose-700 hover:bg-rose-500/15"
+            >
+              <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
+              <span>Gỡ</span>
+            </button>
+          </div>
+        )}
+      </div>
+    );
   }
 
   return (

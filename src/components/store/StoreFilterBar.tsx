@@ -825,23 +825,23 @@ export function StoreFilterBar({
         </dialog>
       )}
 
-      {/* Sticky Unified Top Search & Filter Bar — stays flush beneath StoreHeader (h-16) while products scroll underneath */}
+      {/* Sticky Unified Top Search & Filter Bar — clean 2-tier hierarchy: Search/Sort/Mode on top, Categories & Price/Stock separated below */}
       <search
         ref={filterBarRef}
         aria-label="Thanh lọc danh mục và giá"
         data-testid="store-top-filter-bar"
-        className="vault-card sticky top-16 z-30 overflow-hidden rounded-2xl border border-[var(--border-subtle,rgba(255,255,255,0.08))] bg-white/95 p-2.5 shadow-sm backdrop-blur-md transition-shadow sm:p-3.5"
+        className="vault-card sticky top-16 z-30 rounded-2xl border border-[var(--border-subtle,rgba(255,255,255,0.08))] bg-[var(--bg-secondary)]/95 p-2.5 shadow-sm backdrop-blur-md transition-shadow sm:p-3.5"
       >
         {isPending && (
           <div
             aria-hidden="true"
-            className="pointer-events-none absolute inset-x-0 top-0 h-0.5 animate-pulse bg-[var(--accent-primary)]"
+            className="pointer-events-none absolute inset-x-0 top-0 h-0.5 animate-pulse rounded-t-2xl bg-[var(--accent-primary)]"
           />
         )}
 
         <div className="space-y-2 sm:space-y-2.5">
-          {/* Row 1: Search + Sort + Mobile Filter Trigger */}
-          <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between sm:gap-2.5">
+          {/* Tier 1: Search + Result Count + Sort + Mobile Drawer Trigger */}
+          <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:gap-2.5">
             <div className="relative min-w-0 flex-1">
               <label htmlFor="store-search-q" className="visually-hidden">
                 Tìm kiếm sản phẩm
@@ -894,15 +894,6 @@ export function StoreFilterBar({
             </div>
 
             <div className="flex items-center gap-2 sm:shrink-0">
-              {typeof totalCount === "number" && (
-                <span className="hidden shrink-0 whitespace-nowrap px-1 text-xs text-slate-500 tabular-nums sm:inline">
-                  <strong className="font-semibold text-slate-800">
-                    {totalCount}
-                  </strong>{" "}
-                  sản phẩm
-                </span>
-              )}
-
               <label htmlFor="store-filter-sort" className="visually-hidden">
                 Sắp xếp
               </label>
@@ -931,6 +922,15 @@ export function StoreFilterBar({
                 <option value="price_asc">Giá tăng dần</option>
                 <option value="price_desc">Giá giảm dần</option>
               </select>
+
+              {typeof totalCount === "number" && (
+                <span className="hidden shrink-0 whitespace-nowrap rounded-lg border border-slate-200 bg-[var(--bg-primary)] px-2.5 py-2 text-xs text-slate-600 tabular-nums lg:inline-flex lg:items-center lg:gap-1">
+                  <strong className="font-semibold text-[var(--text-primary)]">
+                    {totalCount}
+                  </strong>
+                  <span>SP</span>
+                </span>
+              )}
 
               <button
                 type="button"
@@ -963,12 +963,12 @@ export function StoreFilterBar({
             </div>
           </div>
 
-          {/* Row 2: Quick Mode & Category Pills right on top (compact horizontal scroll on Mobile, clean wrap on PC) */}
-          <div className="flex flex-col gap-1.5 border-t border-slate-200/80 pt-2 dark:border-[#243047] sm:gap-2 sm:pt-2.5 md:flex-row md:flex-wrap md:items-center md:justify-between">
+          {/* Tier 2: Mode Segmented Control (Left) + Desktop Price/Stock Quick Filters (Right) — cleanly separated from Categories */}
+          <div className="flex flex-wrap items-center justify-between gap-2 border-t border-slate-200/80 pt-2 dark:border-[#243047]">
             <div
               role="group"
               aria-label="Phân loại sản phẩm"
-              className="flex items-center gap-1.5 overflow-x-auto pb-0.5 md:flex-wrap md:overflow-visible md:pb-0"
+              className="grid w-full grid-cols-3 gap-1 rounded-xl border border-slate-200 bg-[var(--bg-primary)] p-1 md:inline-flex md:w-auto md:items-center"
             >
               {MODE_OPTIONS.map((option) => {
                 const isSelected =
@@ -997,121 +997,71 @@ export function StoreFilterBar({
                         maxPrice: nextMax,
                       });
                     }}
-                    className={`inline-flex h-7 shrink-0 whitespace-nowrap items-center rounded-full border px-2.5 text-[11px] font-semibold transition-colors sm:h-8 sm:px-3 sm:text-xs ${
+                    className={`inline-flex min-h-8 items-center justify-center whitespace-nowrap rounded-lg px-2 text-[11px] font-semibold transition-colors sm:px-3 sm:text-xs ${
                       isSelected
-                        ? "border-slate-900/75 bg-[var(--accent-solid)] text-white shadow-xs dark:border-blue-500/40"
-                        : "border-slate-200 bg-[var(--bg-primary)] text-slate-700 hover:border-[#1447E6] hover:text-[var(--accent-primary)]"
+                        ? "bg-[var(--accent-solid)] text-white shadow-xs"
+                        : "text-slate-600 hover:bg-[var(--bg-secondary)] hover:text-[var(--accent-primary)]"
                     }`}
                   >
-                    {option.label}
+                    <span className="truncate">{option.label}</span>
                   </button>
                 );
               })}
-
-              {categories.length > 0 && (
-                <>
-                  <span
-                    aria-hidden="true"
-                    className="mx-1 hidden h-4 w-px bg-slate-200 md:inline-block"
-                  />
-                  <button
-                    type="button"
-                    aria-pressed={category === ""}
-                    onClick={() => {
-                      setCategory("");
-                      navigateWithFilters({
-                        q: query,
-                        category: "",
-                        sort,
-                        inStock,
-                        mode,
-                        minPrice,
-                        maxPrice,
-                      });
-                    }}
-                    className={`inline-flex h-7 shrink-0 whitespace-nowrap items-center rounded-full border px-2.5 text-[11px] font-medium transition-colors sm:h-8 sm:px-3 sm:text-xs ${
-                      category === ""
-                        ? "border-blue-300 bg-blue-50 font-semibold text-[var(--accent-primary)]"
-                        : "border-slate-200 bg-white text-slate-600 hover:border-blue-300 hover:text-[var(--accent-primary)]"
-                    }`}
-                  >
-                    Tất cả danh mục
-                  </button>
-                  {categories.map((cat) => {
-                    const isSelected = category === cat.slug;
-                    return (
-                      <button
-                        key={cat.id}
-                        type="button"
-                        aria-pressed={isSelected}
-                        onClick={() => {
-                          setCategory(cat.slug);
-                          navigateWithFilters({
-                            q: query,
-                            category: cat.slug,
-                            sort,
-                            inStock,
-                            mode,
-                            minPrice,
-                            maxPrice,
-                          });
-                        }}
-                        className={`inline-flex h-7 shrink-0 whitespace-nowrap items-center rounded-full border px-2.5 text-[11px] font-medium transition-colors sm:h-8 sm:px-3 sm:text-xs ${
-                          isSelected
-                            ? "border-blue-300 bg-blue-50 font-semibold text-[var(--accent-primary)]"
-                            : "border-slate-200 bg-white text-slate-600 hover:border-blue-300 hover:text-[var(--accent-primary)]"
-                        }`}
-                      >
-                        {cat.name}
-                      </button>
-                    );
-                  })}
-                </>
-              )}
             </div>
 
-            {/* Desktop compact Price Presets + In-Stock + Reset */}
+            {/* Desktop Price Presets + In-Stock + Reset grouped neatly on the right */}
             <div className="hidden flex-wrap items-center gap-1.5 md:flex">
-              {PRICE_PRESETS.map((preset) => {
-                const isSelected =
-                  cleanMin === preset.min && cleanMax === preset.max;
-                return (
-                  <button
-                    key={preset.label}
-                    type="button"
-                    aria-pressed={isSelected}
-                    onClick={() => {
-                      const nextMin = isSelected ? "" : preset.min;
-                      const nextMax = isSelected ? "" : preset.max;
-                      const nextMode: StorePricingMode =
-                        (nextMin || nextMax) && mode === "free" ? "all" : mode;
-                      setMinPrice(nextMin);
-                      setMaxPrice(nextMax);
-                      if (nextMode !== mode) {
-                        setMode(nextMode);
-                      }
-                      navigateWithFilters({
-                        q: query,
-                        category,
-                        sort,
-                        inStock,
-                        mode: nextMode,
-                        minPrice: nextMin,
-                        maxPrice: nextMax,
-                      });
-                    }}
-                    className={`h-8 rounded-full border px-2.5 text-[11px] font-medium transition-colors ${
-                      isSelected
-                        ? "border-[var(--accent-solid)] bg-[var(--accent-solid)] text-white"
-                        : "border-slate-200 bg-[var(--bg-primary)] text-slate-600 hover:border-[#1447E6] hover:text-slate-900"
-                    }`}
-                  >
-                    {preset.label}
-                  </button>
-                );
-              })}
+              <div
+                role="group"
+                aria-label="Lọc nhanh theo giá"
+                className="inline-flex items-center gap-1"
+              >
+                {PRICE_PRESETS.map((preset) => {
+                  const isSelected =
+                    cleanMin === preset.min && cleanMax === preset.max;
+                  return (
+                    <button
+                      key={preset.label}
+                      type="button"
+                      aria-pressed={isSelected}
+                      onClick={() => {
+                        const nextMin = isSelected ? "" : preset.min;
+                        const nextMax = isSelected ? "" : preset.max;
+                        const nextMode: StorePricingMode =
+                          (nextMin || nextMax) && mode === "free" ? "all" : mode;
+                        setMinPrice(nextMin);
+                        setMaxPrice(nextMax);
+                        if (nextMode !== mode) {
+                          setMode(nextMode);
+                        }
+                        navigateWithFilters({
+                          q: query,
+                          category,
+                          sort,
+                          inStock,
+                          mode: nextMode,
+                          minPrice: nextMin,
+                          maxPrice: nextMax,
+                        });
+                      }}
+                      className={`h-8 whitespace-nowrap rounded-lg border px-2.5 text-[11px] font-medium transition-colors ${
+                        isSelected
+                          ? "border-[var(--accent-solid)] bg-[var(--accent-solid)] text-white"
+                          : "border-slate-200 bg-[var(--bg-primary)] text-slate-600 hover:border-[#1447E6] hover:text-slate-900"
+                      }`}
+                    >
+                      {preset.label}
+                    </button>
+                  );
+                })}
+              </div>
 
-              <label className="inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-full border border-slate-200 bg-[var(--bg-primary)] px-2.5 text-[11px] font-medium text-slate-700 hover:border-[#1447E6]">
+              <span
+                aria-hidden="true"
+                className="mx-0.5 h-4 w-px bg-slate-200 dark:bg-[#243047]"
+              />
+
+              <label className="inline-flex h-8 cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-lg border border-slate-200 bg-[var(--bg-primary)] px-2.5 text-[11px] font-medium text-slate-700 hover:border-[#1447E6]">
                 <input
                   type="checkbox"
                   checked={inStock}
@@ -1137,7 +1087,7 @@ export function StoreFilterBar({
                 <button
                   type="button"
                   onClick={handleReset}
-                  className="inline-flex h-8 items-center gap-1 rounded-full border border-slate-200 bg-white px-2.5 text-[11px] font-medium text-slate-600 transition hover:border-rose-300 hover:text-rose-700"
+                  className="inline-flex h-8 items-center gap-1 whitespace-nowrap rounded-lg border border-slate-200 bg-[var(--bg-secondary)] px-2.5 text-[11px] font-medium text-slate-600 transition hover:border-rose-300 hover:text-rose-700"
                 >
                   <RotateCcw className="h-3 w-3" aria-hidden="true" />
                   <span>Đặt lại</span>
@@ -1145,6 +1095,72 @@ export function StoreFilterBar({
               )}
             </div>
           </div>
+
+          {/* Tier 3: Dedicated Category Strip (only rendered when shop has categories; never mixed with Mode toggles) */}
+          {categories.length > 0 && (
+            <div
+              role="group"
+              aria-label="Danh mục sản phẩm"
+              className="flex items-center gap-1.5 overflow-x-auto border-t border-slate-200/70 pt-2 pb-0.5 dark:border-[#243047] md:flex-wrap md:overflow-visible md:pb-0"
+            >
+              <span className="hidden shrink-0 items-center gap-1 pr-1 text-[11px] font-semibold text-slate-500 sm:inline-flex">
+                <Layers className="h-3 w-3 text-[var(--accent-text)]" aria-hidden="true" />
+                <span>Danh mục:</span>
+              </span>
+              <button
+                type="button"
+                aria-pressed={category === ""}
+                onClick={() => {
+                  setCategory("");
+                  navigateWithFilters({
+                    q: query,
+                    category: "",
+                    sort,
+                    inStock,
+                    mode,
+                    minPrice,
+                    maxPrice,
+                  });
+                }}
+                className={`inline-flex h-7 shrink-0 whitespace-nowrap items-center rounded-full border px-2.5 text-[11px] font-medium transition-colors sm:h-7.5 sm:px-3 ${
+                  category === ""
+                    ? "border-blue-300 bg-blue-50 font-semibold text-[var(--accent-primary)] dark:border-blue-400/50 dark:bg-blue-500/15"
+                    : "border-slate-200 bg-[var(--bg-primary)] text-slate-600 hover:border-blue-300 hover:text-[var(--accent-primary)]"
+                }`}
+              >
+                Tất cả danh mục
+              </button>
+              {categories.map((cat) => {
+                const isSelected = category === cat.slug;
+                return (
+                  <button
+                    key={cat.id}
+                    type="button"
+                    aria-pressed={isSelected}
+                    onClick={() => {
+                      setCategory(cat.slug);
+                      navigateWithFilters({
+                        q: query,
+                        category: cat.slug,
+                        sort,
+                        inStock,
+                        mode,
+                        minPrice,
+                        maxPrice,
+                      });
+                    }}
+                    className={`inline-flex h-7 shrink-0 whitespace-nowrap items-center rounded-full border px-2.5 text-[11px] font-medium transition-colors sm:h-7.5 sm:px-3 ${
+                      isSelected
+                        ? "border-blue-300 bg-blue-50 font-semibold text-[var(--accent-primary)] dark:border-blue-400/50 dark:bg-blue-500/15"
+                        : "border-slate-200 bg-[var(--bg-primary)] text-slate-600 hover:border-blue-300 hover:text-[var(--accent-primary)]"
+                    }`}
+                  >
+                    {cat.name}
+                  </button>
+                );
+              })}
+            </div>
+          )}
 
           {hasActiveFilters && (
             <div className="flex flex-wrap items-center gap-2 border-t border-slate-200 pt-2.5">

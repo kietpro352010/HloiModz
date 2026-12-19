@@ -136,8 +136,8 @@ export function HomeLoopMarquee({
     },
     {
       id: "hl-vietqr",
-      badge: "VÍ 10K",
-      label: "Nạp ví mệnh giá chẵn 10k qua VietQR kèm mã số ngẫu nhiên",
+      badge: "VIETQR",
+      label: "Nạp ví tự động 24/7 bội số 1.000 ₫ qua VietQR hoặc Thẻ cào 75%",
       href: "/deposit",
     },
     {

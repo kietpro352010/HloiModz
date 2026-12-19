@@ -42,6 +42,10 @@ import { AdminFeedbackBanner } from "@/components/admin/AdminFeedbackBanner";
 import type { MusicTrack } from "@/lib/supabase/types";
 import { uploadFileViaSignedToken } from "@/lib/supabase/browser-signed-upload";
 import { getPublicSupabaseEnv } from "@/lib/supabase/url";
+import {
+  normalizeSafeExternalHref,
+  resolveDockCommunityLinks,
+} from "@/components/shared/FloatingSocialDock";
 import { optimizeImageForUpload } from "@/lib/utils/client-image";
 import { isSafePublicMediaUrl } from "@/lib/utils/public-media-url";
 import {
@@ -2240,20 +2244,60 @@ export function AppearanceAdminClient({
     [sections, musicWidgetEnabled]
   );
 
+  const resolvedDockPreviewLinks = useMemo(
+    () =>
+      resolveDockCommunityLinks({
+        communityButtons: support.floating_dock_buttons,
+        telegramUrl: support.telegram_url,
+        zaloUrl: support.zalo_url,
+        tiktokUrl: support.tiktok_url,
+        discordUrl: support.discord_url,
+        facebookUrl: support.facebook_url,
+        youtubeUrl: support.youtube_url,
+      }),
+    [support]
+  );
+
   const socialSupportSection = useMemo(
     () => (
           <section
             id="social-support"
             className="scroll-mt-24 space-y-5 rounded-2xl border border-slate-200 bg-white p-5 sm:p-6 text-xs"
           >
-            <div className="border-b border-slate-200 pb-3">
-              <h2 className="text-base font-bold text-slate-900">
-                Popup Hỗ trợ góc phải, Kênh cộng đồng &amp; FAQ
-              </h2>
-              <p className="mt-0.5 text-[11px] text-slate-500">
-                Nút nổi góc phải luôn có sẵn nút gộp <strong>Hỗ trợ &amp; Gửi Ticket</strong> dẫn tới trang <code>/support</code>. Bên dưới là nơi bật/tắt và thêm các nút cộng đồng mở tab mới.
-              </p>
+            <div className="flex flex-wrap items-start justify-between gap-3 border-b border-slate-200 pb-3">
+              <div>
+                <h2 className="text-base font-bold text-slate-900">
+                  Popup Hỗ trợ góc phải, Kênh cộng đồng &amp; FAQ
+                </h2>
+                <p className="mt-0.5 text-[11px] text-slate-500">
+                  Nút nổi góc phải luôn có sẵn nút gộp <strong>Hỗ trợ &amp; Gửi Ticket</strong> dẫn tới trang <code>/support</code>. Bật công tắc và điền link để hiện Zalo, TikTok, Telegram, Discord ngay trong popup.
+                </p>
+              </div>
+              <label className="inline-flex cursor-pointer items-center gap-2 rounded-xl border border-blue-200 bg-blue-50/70 px-3 py-2 text-[11px] font-semibold text-slate-900">
+                <input
+                  type="checkbox"
+                  checked={sections.show_floating_social_dock}
+                  onChange={(e) =>
+                    setSections((prev) => ({
+                      ...prev,
+                      show_floating_social_dock: e.target.checked,
+                    }))
+                  }
+                  className="h-4 w-4 rounded accent-[#1447E6]"
+                />
+                <span>
+                  {sections.show_floating_social_dock
+                    ? "Đang bật Popup góc phải"
+                    : "Đang tắt Popup góc phải"}
+                </span>
+              </label>
             </div>
+
+            {!sections.show_floating_social_dock && (
+              <div className="rounded-xl border border-amber-200 bg-amber-50 px-3.5 py-2.5 text-[11px] text-amber-800">
+                Popup Hỗ trợ góc phải hiện đang tắt — bật lại công tắc ở góc trên phải rồi bấm <strong>Lưu cấu hình giao diện</strong> để khách hàng nhìn thấy các nút cộng đồng.
+              </div>
+            )}
 
             {/* Configurable Floating Popup Community Buttons */}
             <div
@@ -2267,10 +2311,29 @@ export function AppearanceAdminClient({
                     {(support.floating_dock_buttons ?? []).length}/8)
                   </h3>
                   <p className="mt-0.5 text-[11px] text-slate-600">
-                    Bấm thêm nhanh Telegram, Zalo, TikTok... rồi điền tên nút, dòng nội dung mô tả và link — khách bấm sẽ mở tab mới. Bật hoặc tắt từng nút bất cứ lúc nào.
+                    Bấm thêm nhanh Telegram, Zalo, TikTok, Discord... rồi điền link (có thể dán thẳng <code>zalo.me/...</code>, <code>t.me/...</code> hoặc <code>https://...</code>) và bấm Lưu.
                   </p>
                 </div>
+                <span className="rounded-full border border-emerald-200 bg-emerald-50 px-2.5 py-1 text-[11px] font-semibold text-emerald-700">
+                  Sẽ hiển thị: {resolvedDockPreviewLinks.length} nút
+                </span>
               </div>
+
+              {resolvedDockPreviewLinks.length > 0 && (
+                <div className="flex flex-wrap items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3 py-2">
+                  <span className="text-[11px] font-semibold text-slate-500">
+                    Xem trước popup:
+                  </span>
+                  {resolvedDockPreviewLinks.map((item) => (
+                    <span
+                      key={item.id}
+                      className="inline-flex items-center gap-1 rounded-full border border-blue-200 bg-blue-50 px-2.5 py-0.5 text-[11px] font-semibold text-[#1447E6]"
+                    >
+                      <span>{item.label}</span>
+                    </span>
+                  ))}
+                </div>
+              )}
 
               <div className="flex flex-wrap gap-1.5">
                 {DOCK_BUTTON_PRESETS.map((preset) => (
@@ -2353,9 +2416,30 @@ export function AppearanceAdminClient({
                         </label>
 
                         <div className="flex items-center gap-2">
-                          {isSafeHttpUrl(btn.url) && (
+                          {btn.enabled &&
+                            !normalizeSafeExternalHref(btn.url) &&
+                            !normalizeSafeExternalHref(
+                              btn.icon === "telegram"
+                                ? support.telegram_url
+                                : btn.icon === "zalo"
+                                  ? support.zalo_url
+                                  : btn.icon === "tiktok"
+                                    ? support.tiktok_url
+                                    : btn.icon === "discord"
+                                      ? support.discord_url
+                                      : btn.icon === "facebook"
+                                        ? support.facebook_url
+                                        : btn.icon === "youtube"
+                                          ? support.youtube_url
+                                          : ""
+                            ) && (
+                              <span className="rounded-md border border-amber-200 bg-amber-50 px-2 py-0.5 text-[10.5px] font-semibold text-amber-800">
+                                Cần điền link
+                              </span>
+                            )}
+                          {normalizeSafeExternalHref(btn.url) && (
                             <a
-                              href={btn.url.trim()}
+                              href={normalizeSafeExternalHref(btn.url) ?? "#"}
                               target="_blank"
                               rel="noopener noreferrer"
                               className="inline-flex items-center gap-1 rounded-lg border border-blue-200 bg-blue-50 px-2 py-1 text-[11px] font-medium text-[#1447E6] hover:underline"
@@ -2466,7 +2550,8 @@ export function AppearanceAdminClient({
                             Liên kết mở tab mới (HTTPS)
                           </label>
                           <input
-                            type="url"
+                            type="text"
+                            inputMode="url"
                             maxLength={500}
                             value={btn.url}
                             onChange={(e) => {
@@ -2480,7 +2565,22 @@ export function AppearanceAdminClient({
                                 ),
                               }));
                             }}
-                            placeholder="https://t.me/... hoặc https://zalo.me/..."
+                            onBlur={(e) => {
+                              const normalized = normalizeSafeExternalHref(
+                                e.target.value
+                              );
+                              if (normalized && normalized !== e.target.value) {
+                                setSupport((prev) => ({
+                                  ...prev,
+                                  floating_dock_buttons: (
+                                    prev.floating_dock_buttons ?? []
+                                  ).map((row, i) =>
+                                    i === idx ? { ...row, url: normalized } : row
+                                  ),
+                                }));
+                              }
+                            }}
+                            placeholder="https://t.me/... hoặc zalo.me/..."
                             className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 font-mono text-slate-900"
                           />
                         </div>
@@ -2850,7 +2950,7 @@ export function AppearanceAdminClient({
             </div>
           </section>
     ),
-    [support, faqItems, isPending]
+    [support, faqItems, isPending, sections.show_floating_social_dock, resolvedDockPreviewLinks]
   );
 
   const storefrontCopySection = useMemo(

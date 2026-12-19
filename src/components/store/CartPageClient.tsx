@@ -463,7 +463,7 @@ export function CartPageClient({
   const remainingBalance = liveBalance - totalAmount;
   const insufficientBalance = liveAuth && remainingBalance < 0;
   const shortfallAbs = Math.max(0, Math.abs(remainingBalance));
-  const roundedDepositAmount = roundUpToDepositStep(shortfallAbs, 10_000, 10_000);
+  const roundedDepositAmount = roundUpToDepositStep(shortfallAbs, 1_000, 1_000);
 
   const hasUnavailableItems = items.some((item) => item.isAvailable === false);
   const serviceValidationByProductId = useMemo(() => {
@@ -682,7 +682,7 @@ export function CartPageClient({
               ? viewer.balance
               : liveBalance;
           const actualShortfall = Math.max(1, totalAmount - actualBalance);
-          const nextRounded = roundUpToDepositStep(actualShortfall, 10_000, 10_000);
+          const nextRounded = roundUpToDepositStep(actualShortfall, 1_000, 1_000);
           router.push(
             `/deposit?amount=${nextRounded}&shortfall=${actualShortfall}&returnTo=${encodeURIComponent("/cart")}`
           );
@@ -1687,7 +1687,7 @@ export function CartPageClient({
                         <strong className="font-mono">
                           {roundedDepositAmount.toLocaleString("vi-VN")} ₫
                         </strong>{" "}
-                        (bội số 10.000 ₫ gần nhất — hỗ trợ VietQR tự động hoặc Thẻ cào 75%).
+                        (bội số 1.000 ₫ gần nhất — hỗ trợ VietQR tự động hoặc Thẻ cào 75%).
                       </p>
                     </div>
                   </div>

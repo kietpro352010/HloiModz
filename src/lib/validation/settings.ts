@@ -8,6 +8,22 @@ export const HexColorSchema = z
   .trim()
   .regex(HEX_COLOR_REGEX, "Mã màu phải theo định dạng #RRGGBB.");
 
+const BARE_EXTERNAL_DOMAIN_REGEX =
+  /^[a-z0-9](?:[a-z0-9-]*[a-z0-9])?(?:\.[a-z0-9](?:[a-z0-9-]*[a-z0-9])?)+(?:[/?#].*)?$/i;
+
+export function normalizeSafeLinkOrEmpty(value: string): string {
+  const trimmed = value.trim();
+  if (trimmed === "") return "";
+  if (/[\u0000-\u001F\u007F\\\s]/.test(trimmed)) return trimmed;
+  if (trimmed.startsWith("/")) return trimmed;
+  if (/^https?:\/\//i.test(trimmed)) return trimmed;
+  if (trimmed.includes(":")) return trimmed;
+  if (BARE_EXTERNAL_DOMAIN_REGEX.test(trimmed) && !trimmed.split(/[/?#]/, 1)[0]?.includes("@")) {
+    return `https://${trimmed}`;
+  }
+  return trimmed;
+}
+
 function isSafeLinkOrEmpty(value: string): boolean {
   if (value === "") return true;
   if (/[\u0000-\u001F\u007F\\]/.test(value)) return false;
@@ -31,8 +47,13 @@ function isSafeMediaUrlOrNull(value: string | null): boolean {
 export const SafeHrefSchema = z
   .string()
   .trim()
-  .max(500, "Đường dẫn tối đa 500 ký tự.")
-  .refine(isSafeLinkOrEmpty, "Đường dẫn không hợp lệ hoặc không an toàn.");
+  .transform(normalizeSafeLinkOrEmpty)
+  .pipe(
+    z
+      .string()
+      .max(500, "Đường dẫn tối đa 500 ký tự.")
+      .refine(isSafeLinkOrEmpty, "Đường dẫn không hợp lệ hoặc không an toàn.")
+  );
 
 export const SafeMediaUrlSchema = z
   .string()
@@ -438,7 +459,7 @@ export const GlobalAnnouncementSchema = z.object({
     .string()
     .max(5000)
     .default(
-      "- Khung giờ trực duyệt đơn & nạp ví VietQR: **08:00 – 23:00 (GMT+7)** hằng ngày.\n- Nạp ví mệnh giá chẵn **10.000 ₫, 20.000 ₫, 50.000 ₫...** kèm mã số đơn 9 chữ số tự động.\n- Cần hỗ trợ đơn hàng, mở **Chat hỗ trợ trực tiếp** gửi kèm chữ, số mã đơn và hình ảnh."
+      "- Khung giờ trực duyệt đơn & nạp ví VietQR: **08:00 – 23:00 (GMT+7)** hằng ngày.\n- Nạp ví bội số **1.000 ₫** (gợi ý **20.000 ₫, 50.000 ₫, 100.000 ₫...**) kèm mã đối soát tự động.\n- Cần hỗ trợ đơn hàng, mở **Chat hỗ trợ trực tiếp** gửi kèm chữ, mã đơn và hình ảnh."
     ),
   level: z.enum(["info", "promo", "warning"]).default("info"),
   frequency: z.enum(["daily", "once", "every_visit"]).default("daily"),
@@ -555,7 +576,7 @@ export const TopupBonusTierSchema = z.object({
   min_amount: z
     .number({ error: "Mức nạp tối thiểu phải là số nguyên VND." })
     .int("Mức nạp tối thiểu phải là số nguyên VND.")
-    .min(10_000, "Mức nạp tối thiểu từ 10.000 ₫.")
+    .min(1_000, "Mức nạp tối thiểu từ 1.000 ₫.")
     .max(100_000_000, "Mức nạp tối đa 100.000.000 ₫."),
   bonus_percent: z
     .number({ error: "Phần trăm thưởng nạp phải là số nguyên." })
@@ -710,7 +731,7 @@ export const DEFAULT_SITE_SETTINGS: SiteSettings = {
   maintenance_mode: false,
   maintenance_message:
     "Hệ thống đang bảo trì định kỳ. Vui lòng quay lại sau ít phút.",
-  deposit_min_vnd: 10000,
+  deposit_min_vnd: 1000,
   deposit_max_vnd: 10000000,
   topup_bonus_tiers: [],
   vip_tiers_enabled: false,

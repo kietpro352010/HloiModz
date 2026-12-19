@@ -100,6 +100,8 @@ async function TicketsAdminContent({
 
     if (statusFilter === "pending") {
       query = query.in("status", ["open", "member_replied"]);
+    } else if (statusFilter === "done") {
+      query = query.in("status", ["resolved", "closed"]);
     } else if (
       statusFilter === "staff_replied" ||
       statusFilter === "resolved" ||

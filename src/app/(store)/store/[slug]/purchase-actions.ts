@@ -5,7 +5,7 @@ import { AuthorizationError, requireUser } from "@/lib/auth/guards";
 import { getOptionalAuthContextFast } from "@/lib/auth/optional-auth";
 import { finalizeCheckoutSideEffects } from "@/lib/orders/post-checkout";
 import { isBankWebhookConfigured } from "@/lib/payments/bank-webhook";
-import { getSiteSettings } from "@/lib/settings/site-settings";
+import { getLiveSiteSettings } from "@/lib/settings/site-settings";
 import { tryCreateClient } from "@/lib/supabase/server";
 import type { Json } from "@/lib/supabase/types";
 import { parseServiceFields } from "@/lib/utils/credential-format";
@@ -284,7 +284,7 @@ export async function pollCheckoutWalletStatusAction(
 ): Promise<CheckoutWalletPollResult> {
   const [ctx, settings] = await Promise.all([
     getOptionalAuthContextFast(),
-    getSiteSettings(),
+    getLiveSiteSettings(),
   ]);
 
   const rlKey = ctx

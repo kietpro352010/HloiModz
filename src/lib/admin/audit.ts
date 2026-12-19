@@ -383,6 +383,7 @@ export async function updateSiteSettingsSection(
     revalidatePath("/admin");
     revalidatePath("/admin/appearance");
   } else {
+    revalidatePath("/", "layout");
     revalidatePath("/");
     revalidatePath("/store");
     revalidatePath("/support");

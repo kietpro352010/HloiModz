@@ -9,14 +9,13 @@ import {
 
 export const SITE_SETTINGS_CACHE_TAG = "site-settings";
 
-async function getSiteSettingsCached(): Promise<SiteSettings> {
-  "use cache";
-  cacheTag(SITE_SETTINGS_CACHE_TAG);
-  cacheLife("days");
-
+async function fetchSiteSettingsFromDb(): Promise<{
+  settings: SiteSettings;
+  live: boolean;
+}> {
   const supabase = tryCreatePublicAnonClient();
   if (!supabase) {
-    return DEFAULT_SITE_SETTINGS;
+    return { settings: DEFAULT_SITE_SETTINGS, live: false };
   }
 
   try {
@@ -27,19 +26,50 @@ async function getSiteSettingsCached(): Promise<SiteSettings> {
       .maybeSingle();
 
     if (error || !data) {
-      return DEFAULT_SITE_SETTINGS;
+      return { settings: DEFAULT_SITE_SETTINGS, live: false };
     }
 
-    return parseSiteSettingsWithFallback(data.data);
+    return {
+      settings: parseSiteSettingsWithFallback(data.data),
+      live: true,
+    };
   } catch {
-    return DEFAULT_SITE_SETTINGS;
+    return { settings: DEFAULT_SITE_SETTINGS, live: false };
   }
 }
 
+async function getSiteSettingsCached(): Promise<SiteSettings> {
+  "use cache";
+  cacheTag(SITE_SETTINGS_CACHE_TAG);
+
+  const { settings, live } = await fetchSiteSettingsFromDb();
+  if (live) {
+    cacheLife("minutes");
+  } else {
+    // Prevent Docker build-time or transient-error fallback defaults from freezing into PPR caches for 24h
+    cacheLife({ stale: 300, revalidate: 1, expire: 300 });
+  }
+  return settings;
+}
+
 const getSiteSettingsDeduped = cache(getSiteSettingsCached);
+const getLiveSiteSettingsDeduped = cache(async (): Promise<SiteSettings> => {
+  const { settings } = await fetchSiteSettingsFromDb();
+  return settings;
+});
 
 export async function getSiteSettings(): Promise<SiteSettings> {
   return getSiteSettingsDeduped();
+}
+
+/**
+ * Direct live read of `site_settings` (request-deduped via React `cache()`).
+ * Use inside dynamic authenticated routes/actions (`/deposit`, `/admin/settings`,
+ * `/admin/appearance`, checkout actions) so Docker build-time PPR defaults never
+ * mask live bank/payment config after a cold start or deploy.
+ */
+export async function getLiveSiteSettings(): Promise<SiteSettings> {
+  return getLiveSiteSettingsDeduped();
 }
 
 export function invalidateSiteSettings(): void {
