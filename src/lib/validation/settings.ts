@@ -195,9 +195,9 @@ export const BottomCtaSchema = z.object({
     .default(
       "Nạp số dư ví qua VietQR kèm mã đơn, thanh toán an toàn và được Admin kiểm duyệt bàn giao rõ ràng."
     ),
-  primary_cta_label: z.string().trim().min(1).max(60).default("Khám phá cửa hàng"),
+  primary_cta_label: z.string().trim().min(1).max(60).default("Xem cửa hàng"),
   primary_cta_href: SafeHrefSchema.default("/store"),
-  secondary_cta_label: z.string().trim().min(1).max(60).default("Nạp số dư ví"),
+  secondary_cta_label: z.string().trim().min(1).max(60).default("Nạp ví"),
   secondary_cta_href: SafeHrefSchema.default("/deposit"),
 });
 
@@ -247,9 +247,9 @@ export const DEFAULT_BOTTOM_CTA: z.infer<typeof BottomCtaSchema> = {
   title: "Chọn Gói Sản Phẩm Phù Hợp & Theo Dõi Tiến Độ Tại Hóa Đơn",
   description:
     "Nạp số dư ví qua VietQR kèm mã đơn, thanh toán an toàn và nhận sản phẩm ngay tại hóa đơn.",
-  primary_cta_label: "Khám phá cửa hàng",
+  primary_cta_label: "Xem cửa hàng",
   primary_cta_href: "/store",
-  secondary_cta_label: "Nạp số dư ví",
+  secondary_cta_label: "Nạp ví",
   secondary_cta_href: "/deposit",
 };
 
@@ -749,9 +749,9 @@ export const DEFAULT_SITE_SETTINGS: SiteSettings = {
     title: "Sản Phẩm Số Chính Hãng, Giao Nhanh Tự Động",
     subtitle:
       "Thanh toán nhanh bằng số dư ví hoặc VietQR, nhận sản phẩm tức thì 24/7 và bảo hành rõ ràng ngay tại hóa đơn.",
-    primary_cta_label: "Khám phá cửa hàng",
+    primary_cta_label: "Xem cửa hàng",
     primary_cta_href: "/store",
-    secondary_cta_label: "Nạp số dư ví",
+    secondary_cta_label: "Nạp ví",
     secondary_cta_href: "/deposit",
     highlights: DEFAULT_HERO_HIGHLIGHTS,
     right_panel_mode: "live_preview",
@@ -899,7 +899,8 @@ const LEGACY_SEED_VALUES = {
     "Thanh toán bằng số dư ví hoặc quét VietQR tự động nhận License Key tức thì 24/7; gói dịch vụ kỹ thuật & bảo hành trực tiếp 08:00–23:00 (GMT+7).",
     "Thanh toán an toàn bằng số dư ví; quản trị viên trực duyệt nạp ví VietQR và bàn giao từng đơn hàng khung 08:00–23:00 (GMT+7).",
   ]),
-  heroSecondaryCta: new Set(["Nạp ví ngay"]),
+  heroPrimaryCta: new Set(["Khám phá cửa hàng"]),
+  heroSecondaryCta: new Set(["Nạp ví ngay", "Nạp số dư ví"]),
   slotGojoLabel: new Set(["Bộ sưu tập nổi bật 01", "License Key & Bản Quyền Số"]),
   slotGojoSubtitle: new Set([
     "Tối ưu hiệu năng & Trải nghiệm",
@@ -1013,6 +1014,12 @@ export function upgradeLegacyDefaultSettings(
   }
   if (LEGACY_SEED_VALUES.heroSubtitle.has(next.hero.subtitle.trim())) {
     next.hero.subtitle = DEFAULT_SITE_SETTINGS.hero.subtitle;
+  }
+  if (
+    LEGACY_SEED_VALUES.heroPrimaryCta.has(next.hero.primary_cta_label.trim())
+  ) {
+    next.hero.primary_cta_label =
+      DEFAULT_SITE_SETTINGS.hero.primary_cta_label;
   }
   if (
     LEGACY_SEED_VALUES.heroSecondaryCta.has(next.hero.secondary_cta_label.trim())

@@ -695,18 +695,10 @@ export default async function HomePage() {
 
               <div className="flex flex-wrap items-center gap-2.5 pt-0.5 sm:gap-3">
                 <Link
-                  href={
-                    isCatalogEmpty
-                      ? "/support"
-                      : settings.hero.primary_cta_href || "/store"
-                  }
+                  href={settings.hero.primary_cta_href || "/store"}
                   className="group/cta inline-flex h-10 shrink-0 whitespace-nowrap items-center gap-1.5 rounded-xl bg-[var(--accent-solid)] px-4 text-xs font-semibold text-white shadow-[0_8px_20px_-6px_rgba(20,71,230,0.45)] transition hover:opacity-95 sm:h-11 sm:gap-2 sm:px-5 sm:text-sm"
                 >
-                  <span>
-                    {isCatalogEmpty
-                      ? "Liên hệ tư vấn mở bán"
-                      : settings.hero.primary_cta_label}
-                  </span>
+                  <span>{settings.hero.primary_cta_label || "Xem cửa hàng"}</span>
                   <ArrowRight
                     className="h-3.5 w-3.5 transition-transform duration-200 group-hover/cta:translate-x-0.5 sm:h-4 sm:w-4"
                     aria-hidden="true"
@@ -714,29 +706,14 @@ export default async function HomePage() {
                 </Link>
 
                 <Link
-                  href={
-                    isCatalogEmpty
-                      ? "/store"
-                      : settings.hero.secondary_cta_href || "/deposit"
-                  }
+                  href={settings.hero.secondary_cta_href || "/deposit"}
                   className="vault-card inline-flex h-10 shrink-0 whitespace-nowrap items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-4 text-xs font-semibold text-slate-800 transition-colors hover:border-[var(--accent-primary)]/40 hover:text-[var(--accent-primary)] sm:h-11 sm:gap-2 sm:px-5 sm:text-sm"
                 >
-                  {isCatalogEmpty ? (
-                    <Store
-                      className="h-4 w-4 text-[var(--accent-primary)]"
-                      aria-hidden="true"
-                    />
-                  ) : (
-                    <Wallet
-                      className="h-4 w-4 text-[var(--accent-primary)]"
-                      aria-hidden="true"
-                    />
-                  )}
-                  <span>
-                    {isCatalogEmpty
-                      ? "Xem trạng thái cửa hàng"
-                      : settings.hero.secondary_cta_label}
-                  </span>
+                  <Wallet
+                    className="h-4 w-4 text-[var(--accent-primary)]"
+                    aria-hidden="true"
+                  />
+                  <span>{settings.hero.secondary_cta_label || "Nạp ví"}</span>
                 </Link>
               </div>
 

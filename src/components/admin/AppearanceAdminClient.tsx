@@ -143,9 +143,9 @@ const HOME_STYLE_PRESETS = [
     title: "Sản Phẩm Số Chính Hãng, Giao Nhanh Tự Động",
     subtitle:
       "Thanh toán nhanh bằng số dư ví, nạp VietQR tự động 24/7, nhận hàng trong 1 giây và bảo hành rõ ràng ngay tại hóa đơn.",
-    primaryLabel: "Khám phá cửa hàng",
+    primaryLabel: "Xem cửa hàng",
     primaryHref: "/store",
-    secondaryLabel: "Nạp ví VietQR",
+    secondaryLabel: "Nạp ví",
     secondaryHref: "/deposit",
   },
   {
@@ -1294,10 +1294,10 @@ export function AppearanceAdminClient({
                 </div>
                 <div className="flex flex-wrap items-center gap-2">
                   <span className="rounded-lg bg-[var(--accent-solid,#1447E6)] px-3 py-1.5 text-[11px] font-semibold text-white">
-                    {hero.primary_cta_label || "Khám phá cửa hàng"}
+                    {hero.primary_cta_label || "Xem cửa hàng"}
                   </span>
                   <span className="rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-[11px] font-semibold text-slate-700">
-                    {hero.secondary_cta_label || "Nạp tiền vào ví"}
+                    {hero.secondary_cta_label || "Nạp ví"}
                   </span>
                 </div>
                 <div className="grid gap-2 border-t border-slate-100 pt-2.5 sm:grid-cols-2">
