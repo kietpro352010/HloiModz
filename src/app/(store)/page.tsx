@@ -652,15 +652,11 @@ export default async function HomePage() {
 
       {/* 1. Ocean-White (Bold Dark Border) & DonAI Navy Dark Hero Stage */}
       {sections.show_hero && (
-        <section className="commercial-grid-bg relative overflow-hidden border-b-[1.5px] border-slate-900/75 bg-white/60 dark:border-b dark:border-[#272D3D] dark:bg-[#111622]/55">
+        <section className="commercial-grid-bg relative overflow-hidden border-b-[1.5px] border-slate-900/75 bg-white/25 dark:border-b dark:border-[#272D3D] dark:bg-[#111622]/55">
           {/* Lightweight static gradient wash (zero blur-3xl GPU layer / zero 45fps canvas RAF) */}
           <div
             aria-hidden="true"
-            className="pointer-events-none absolute inset-0"
-            style={{
-              backgroundImage:
-                "radial-gradient(640px 360px at 92% 0%, rgba(20, 71, 230, 0.08), transparent 70%), radial-gradient(520px 300px at 8% 100%, rgba(2, 132, 199, 0.06), transparent 70%)",
-            }}
+            className="hero-neon-wash pointer-events-none absolute inset-0"
           />
 
           <div className="relative z-10 mx-auto grid max-w-7xl items-center gap-6 px-3.5 py-6 sm:gap-10 sm:px-6 sm:py-13 lg:grid-cols-12 lg:py-16">
