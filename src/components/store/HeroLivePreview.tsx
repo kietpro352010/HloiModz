@@ -127,21 +127,21 @@ function CleanOceanSlideGraphic({
     return (
       <div className="flex h-full w-full flex-col justify-between bg-gradient-to-br from-[#F4F8FF] via-white to-[#EAF2FF] py-2.5 px-11 dark:from-[#0F1523] dark:via-[#121928] dark:to-[#0B111E] sm:py-5 sm:px-12">
         <div className="flex items-center justify-between gap-2">
-          <span className="inline-flex items-center gap-1.5 rounded-full border border-slate-900/25 bg-white px-2.5 py-1 text-[11px] font-semibold text-[#1447E6] shadow-2xs dark:border-[#272D3D] dark:bg-[#161B26] dark:text-[#60A5FA]">
-            <Gamepad2 className="h-3.5 w-3.5" aria-hidden="true" />
-            <span>KetStore · Blox Fruits</span>
+          <span className="inline-flex shrink-0 whitespace-nowrap items-center gap-1.5 rounded-full border border-slate-900/20 bg-white px-2.5 py-0.5 text-[10.5px] font-semibold text-[#1447E6] shadow-2xs dark:border-[#272D3D] dark:bg-[#161B26] dark:text-[#60A5FA] sm:py-1 sm:text-[11px]">
+            <Gamepad2 className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+            <span>KetStore</span>
           </span>
-          <span className="inline-flex items-center gap-1 rounded-full border border-emerald-600/35 bg-emerald-50 px-2.5 py-0.5 text-[10px] font-semibold text-emerald-700 dark:border-emerald-500/35 dark:bg-emerald-500/15 dark:text-emerald-300">
-            <Zap className="h-3 w-3" aria-hidden="true" />
-            <span>Combo 70K · Từ 2K</span>
+          <span className="inline-flex shrink-0 whitespace-nowrap items-center gap-1 rounded-full border border-emerald-600/30 bg-emerald-50 px-2.5 py-0.5 text-[10px] font-semibold text-emerald-700 dark:border-emerald-500/35 dark:bg-emerald-500/15 dark:text-emerald-300">
+            <Zap className="h-3 w-3 shrink-0" aria-hidden="true" />
+            <span>10 nhóm · Từ 2K</span>
           </span>
         </div>
 
         <div className="grid grid-cols-2 gap-2.5">
-          <div className="rounded-xl border-2 border-[#1447E6] bg-blue-50 p-3 shadow-xs dark:border-[#3B82F6] dark:bg-[#3B82F6]/15">
+          <div className="rounded-xl border-2 border-[#1447E6] bg-blue-50/75 p-2.5 shadow-2xs dark:border-[#3B82F6] dark:bg-[#3B82F6]/15 sm:p-3">
             <div className="flex items-center justify-between gap-1">
-              <span className="truncate font-mono text-[10.5px] font-bold text-[#1447E6] dark:text-[#60A5FA]">
-                COMBO HOT
+              <span className="truncate font-mono text-[10px] font-bold text-[#1447E6] dark:text-[#60A5FA] sm:text-[10.5px]">
+                COMBO 70K
               </span>
               <span className="flex h-4 w-4 shrink-0 items-center justify-center rounded-full bg-[#1447E6] text-[9px] font-bold text-white dark:bg-[#3B82F6]">
                 ✓
@@ -153,23 +153,22 @@ function CleanOceanSlideGraphic({
             <p className="mt-1 font-mono text-sm font-bold text-[#1447E6] tabular-nums dark:text-[#60A5FA]">
               70.000 ₫
             </p>
-            <p className="mt-1 inline-flex items-center gap-1 text-[10px] font-semibold text-emerald-700 dark:text-emerald-300">
-              <span className="h-1.5 w-1.5 rounded-full bg-emerald-500" aria-hidden="true" />
-              <span>CDK · Godhuman · V4</span>
+            <p className="mt-1 truncate text-[10px] font-medium text-emerald-700 dark:text-emerald-300">
+              Gửi ảnh bàn giao
             </p>
           </div>
 
-          <div className="rounded-xl border border-slate-900/25 bg-white p-3 dark:border-[#272D3D] dark:bg-[#161B26]">
+          <div className="rounded-xl border border-slate-900/20 bg-white p-2.5 dark:border-[#272D3D] dark:bg-[#161B26] sm:p-3">
             <span className="inline-block rounded bg-slate-100 px-1.5 py-0.5 font-mono text-[9.5px] font-semibold text-slate-700 dark:bg-[#242C40] dark:text-slate-200">
-              #BF-1042
+              DRACO · V4
             </span>
             <p className="mt-1 truncate text-[11px] font-bold text-slate-800 dark:text-slate-100">
-              Tộc Draco &amp; V4 Gear
+              Tộc Draco &amp; 8 Đai
             </p>
             <p className="mt-1 font-mono text-sm font-bold text-slate-900 tabular-nums dark:text-white">
               Từ 10.000 ₫
             </p>
-            <p className="mt-1 text-[10px] font-medium text-slate-600 dark:text-[#9F9FA9]">
+            <p className="mt-1 truncate text-[10px] font-medium text-slate-600 dark:text-[#9F9FA9]">
               Theo dõi tiến độ
             </p>
           </div>

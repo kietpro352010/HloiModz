@@ -770,7 +770,7 @@ async function ProductDetailContent({
                   <span>{gameServiceMeta.label}</span>
                 </span>
               )}
-              {product.badge_text && (
+              {product.badge_text && gallery.length > 0 && (
                 <span className="rounded-full border border-blue-200 bg-blue-50 px-2.5 py-0.5 font-mono text-xs font-semibold uppercase text-[var(--accent-primary)]">
                   {product.badge_text}
                 </span>

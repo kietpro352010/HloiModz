@@ -123,9 +123,9 @@ export interface AdminQuickApprovalHubProps {
 type HubFilterTab = "all" | "orders" | "deposits" | "tickets";
 
 const QUICK_ORDER_DELIVERY_TEMPLATES = [
-  "Đã kiểm tra và bàn giao đầy đủ thông tin kích hoạt, cảm ơn bạn đã ủng hộ!",
-  "Đã hoàn tất xử lý gói dịch vụ theo thông tin bạn cung cấp.",
-  "Đã cấp License Key chính hãng, vui lòng xem hướng dẫn sử dụng kèm theo.",
+  "Đã hoàn thành gói cày thuê đúng yêu cầu. Mời bạn kiểm tra ảnh bàn giao và đổi mật khẩu tài khoản Roblox nhé.",
+  "Đã gift vật phẩm / Gamepass thành công vào đúng tài khoản game bạn cung cấp.",
+  "Đã kiểm tra và bàn giao đầy đủ thông tin đơn hàng. Cần hỗ trợ thêm hãy nhắn qua mục Chat hỗ trợ.",
 ];
 
 const QUICK_REFUND_REASONS = [

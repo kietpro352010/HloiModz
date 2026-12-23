@@ -328,8 +328,8 @@ export function ProductCard({
             >
               <div className="h-4 sm:h-5" aria-hidden="true" />
 
-              <div className="my-auto flex flex-col items-center justify-center gap-1 text-center sm:gap-1.5">
-                <span className="flex h-8 w-8 items-center justify-center rounded-xl border border-blue-200/80 bg-white/95 text-[var(--accent-primary)] shadow-xs dark:border-[#2C3A57] dark:bg-[#161F33] dark:text-[#60A5FA] sm:h-10 sm:w-10">
+              <div className="my-auto flex flex-col items-center justify-center gap-1.5 text-center">
+                <span className="flex h-8 w-8 items-center justify-center rounded-xl border border-blue-200/70 bg-white/95 text-[var(--accent-primary)] shadow-2xs dark:border-[#2C3A57] dark:bg-[#161F33] dark:text-[#60A5FA] sm:h-10 sm:w-10">
                   {isFreeMode ? (
                     <Gift className="h-4 w-4 text-emerald-600 sm:h-5 sm:w-5" aria-hidden="true" />
                   ) : isBoostingProduct ? (
@@ -342,16 +342,16 @@ export function ProductCard({
                     <Package className="h-4 w-4 text-[var(--accent-primary)] sm:h-5 sm:w-5" aria-hidden="true" />
                   )}
                 </span>
-                <span className="line-clamp-1 max-w-full rounded-full border border-slate-900/15 bg-white/90 px-2 py-0.5 font-mono text-[8.5px] font-bold uppercase tracking-wider text-slate-700 dark:border-white/15 dark:bg-[#161F33]/90 dark:text-slate-200 sm:text-[9.5px]">
+                <span className="line-clamp-1 max-w-full font-mono text-[9.5px] font-semibold tracking-wide text-slate-600 dark:text-slate-300 sm:text-[10.5px]">
                   {isFreeMode
-                    ? "MIỄN PHÍ"
+                    ? "Miễn phí"
                     : isBoostingProduct
-                      ? product.sla_label?.trim() || "CÀY THUÊ BLOX FRUITS"
+                      ? product.sla_label?.trim() || "Cày thuê Blox Fruits"
                       : isItemProduct
-                        ? "GIFT QUA UID"
+                        ? "Gift qua UID"
                         : isServiceMode || isManualMode
-                          ? "THỦ CÔNG"
-                          : "TỰ ĐỘNG 24/7"}
+                          ? "Xử lý thủ công"
+                          : "Giao tự động 24/7"}
                 </span>
               </div>
 
@@ -515,17 +515,17 @@ export function ProductCard({
             </Link>
           </h3>
 
-          {/* Highlight game specs (2 on mobile, up to 4 on desktop — only shown when configured) */}
+          {/* Highlight game specs (1 crisp row on mobile, up to 3 on desktop) */}
           {highlightSpecs.length > 0 && (
             <ul
               data-testid="product-card-game-specs"
               className="flex flex-wrap items-center gap-1"
             >
-              {highlightSpecs.map((spec, idx) => (
+              {highlightSpecs.slice(0, 3).map((spec, idx) => (
                 <li
                   key={`${spec.label}-${spec.value}-${idx}`}
-                  className={`max-w-full truncate rounded-md border border-slate-200/90 bg-slate-50 px-1.5 py-0.5 text-[9.5px] font-medium text-slate-700 dark:border-[#272D3D] dark:bg-[#111622] dark:text-slate-200 sm:text-[10.5px] ${
-                    idx >= 2 ? "hidden sm:inline-flex" : "inline-flex"
+                  className={`max-w-full truncate rounded-md bg-slate-100/85 px-1.5 py-0.5 text-[9.5px] font-medium text-slate-600 dark:bg-[#1A2234] dark:text-slate-300 sm:text-[10.5px] ${
+                    idx >= 1 ? "hidden sm:inline-flex" : "inline-flex"
                   }`}
                 >
                   <span className="truncate">
@@ -543,26 +543,26 @@ export function ProductCard({
             </p>
           )}
 
-          {/* Compact clarity tag — keeps cards airy & scannable on 2-col mobile & 3-col PC */}
+          {/* Quiet inline clarity metadata — eliminates redundant stacked pill clutter */}
           <div
             data-testid="product-card-clarity-strip"
-            className="flex flex-wrap items-center gap-1 text-[9.5px] sm:gap-1.5 sm:text-[11px]"
+            className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[10px] text-slate-500 sm:text-[11px]"
           >
             <span
-              className={`inline-flex items-center gap-1 rounded-md border px-1.5 py-0.5 font-medium sm:px-2 ${
+              className={`inline-flex items-center gap-1 font-medium ${
                 isFreeMode
-                  ? "border-emerald-200 bg-emerald-50 text-emerald-700"
+                  ? "text-emerald-700"
                   : isBoostingProduct
-                    ? "border-sky-200 bg-sky-50 text-sky-700"
+                    ? "text-sky-700"
                     : isItemProduct
-                      ? "border-blue-200 bg-blue-50 text-[var(--accent-primary)]"
+                      ? "text-[var(--accent-primary)]"
                       : isPreorderReady
-                        ? "border-amber-200 bg-amber-50 text-amber-800"
+                        ? "text-amber-800"
                         : isAccProduct
-                          ? "border-emerald-200 bg-emerald-50 text-emerald-700"
+                          ? "text-emerald-700"
                           : isServiceMode || isManualMode
-                            ? "border-blue-200 bg-blue-50 text-[var(--accent-primary)]"
-                            : "border-emerald-200 bg-emerald-50 text-emerald-700"
+                            ? "text-[var(--accent-primary)]"
+                            : "text-emerald-700"
               }`}
             >
               {isFreeMode ? (
@@ -594,16 +594,19 @@ export function ProductCard({
             </span>
 
             {lowestTierPrice !== null && lowestTierPrice < displayPrice ? (
-              <span className="hidden items-center gap-1 rounded-md border border-blue-200 bg-blue-50 px-2 py-0.5 font-mono font-semibold text-[var(--accent-primary)] tabular-nums sm:inline-flex">
+              <span className="hidden items-center gap-1 font-mono font-medium text-[var(--accent-primary)] tabular-nums sm:inline-flex">
+                <span aria-hidden="true" className="text-slate-300">·</span>
                 <Tag className="h-3 w-3 shrink-0" aria-hidden="true" />
                 <span>Sỉ từ {lowestTierPrice.toLocaleString("vi-VN")} ₫</span>
               </span>
             ) : serviceFields.length > 0 && !isFreeMode ? (
-              <span className="hidden items-center gap-1 rounded-md border border-slate-200 bg-slate-50 px-2 py-0.5 font-medium text-slate-600 sm:inline-flex">
+              <span className="hidden items-center gap-1 text-slate-500 sm:inline-flex">
+                <span aria-hidden="true" className="text-slate-300">·</span>
                 <span>Điền {serviceFields.length} thông tin</span>
               </span>
             ) : !isFreeMode && product.warranty_label?.trim() ? (
-              <span className="hidden items-center gap-1 rounded-md border border-slate-200 bg-slate-50 px-2 py-0.5 font-medium text-slate-600 sm:inline-flex">
+              <span className="hidden items-center gap-1 text-slate-500 sm:inline-flex">
+                <span aria-hidden="true" className="text-slate-300">·</span>
                 <ShieldCheck className="h-3 w-3 shrink-0 text-[var(--accent-primary)]" aria-hidden="true" />
                 <span className="max-w-[11rem] truncate">{product.warranty_label.trim()}</span>
               </span>

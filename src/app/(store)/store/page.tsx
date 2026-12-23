@@ -299,56 +299,56 @@ async function StoreCatalogContent({
                 "Chọn nhanh theo tựa game, Bán Acc / Vật phẩm / Cày thuê, tìm theo mã #MS và khoảng giá.";
 
   const headerBlock = (
-    <div className="vault-card commercial-grid-bg relative overflow-hidden rounded-xl border border-[var(--border-subtle,rgba(255,255,255,0.08))] bg-[var(--bg-secondary)] px-3 py-2.5 sm:rounded-2xl sm:px-6 sm:py-5">
-      <div className="relative z-10 flex flex-wrap items-center justify-between gap-2 sm:gap-3">
-        <div className="flex items-center gap-2 sm:gap-3">
-          <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-[var(--accent-primary)]/35 bg-[var(--accent-primary)]/12 sm:h-11 sm:w-11 sm:rounded-xl">
-            <Store className="h-4 w-4 text-[var(--accent-text)] sm:h-5 sm:w-5" aria-hidden="true" />
-          </div>
-          <div className="min-w-0 space-y-0.5">
-            <div className="flex flex-wrap items-center gap-1.5 sm:gap-2">
-              <h1 className="text-base font-bold tracking-tight text-[var(--text-primary)] sm:text-2xl">
-                {storeTitle}
-              </h1>
-              {result.configured && !result.errorMessage && (
-                <span className="rounded-full border border-blue-200 bg-blue-50 px-2 py-0.5 font-mono text-[10px] font-bold text-[var(--accent-primary)] tabular-nums sm:px-2.5 sm:text-[11px]">
-                  {result.totalCount} sản phẩm
-                </span>
-              )}
-              {activeCategoryName && (
-                <span className="inline-flex items-center rounded-full border border-[var(--accent-primary)]/35 bg-[var(--accent-primary)]/12 px-2 py-0.5 font-mono text-[10px] font-semibold text-[var(--accent-text)] sm:px-2.5 sm:text-[11px]">
-                  {activeCategoryName}
-                </span>
-              )}
-              {activeServiceLabel && (
-                <span className="inline-flex items-center rounded-full border border-emerald-200 bg-emerald-50 px-2 py-0.5 font-mono text-[10px] font-semibold text-emerald-700 sm:px-2.5 sm:text-[11px]">
-                  {activeServiceLabel}
-                </span>
-              )}
-            </div>
-            <p className="hidden text-xs leading-relaxed text-slate-500 sm:block">
-              {modeHelperText}
-            </p>
-          </div>
+    <div className="flex flex-wrap items-center justify-between gap-2 px-0.5 sm:rounded-2xl sm:border sm:border-slate-200/90 sm:bg-[var(--bg-secondary)] sm:px-6 sm:py-4 dark:sm:border-[#272D3D]">
+      <div className="flex min-w-0 items-center gap-2.5 sm:gap-3">
+        <div className="hidden h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-[var(--accent-primary)]/25 bg-[var(--accent-primary)]/10 sm:flex">
+          <Store className="h-5 w-5 text-[var(--accent-text)]" aria-hidden="true" />
         </div>
+        <div className="min-w-0 space-y-0.5">
+          <div className="flex flex-wrap items-center gap-1.5 sm:gap-2">
+            <h1 className="text-lg font-bold tracking-tight text-[var(--text-primary)] sm:text-2xl">
+              {storeTitle}
+            </h1>
+            {result.configured && !result.errorMessage && (
+              <span className="rounded-full border border-slate-200 bg-white px-2 py-0.5 font-mono text-[10.5px] font-semibold text-slate-600 tabular-nums dark:border-[#272D3D] dark:bg-[#161B26] dark:text-slate-300 sm:px-2.5 sm:text-[11px]">
+                {result.totalCount} sản phẩm
+              </span>
+            )}
+            {activeCategoryName && (
+              <span className="inline-flex items-center rounded-full border border-blue-200 bg-blue-50 px-2 py-0.5 font-mono text-[10.5px] font-semibold text-[var(--accent-text)] sm:px-2.5 sm:text-[11px]">
+                {activeCategoryName}
+              </span>
+            )}
+            {activeServiceLabel && (
+              <span className="inline-flex items-center rounded-full border border-emerald-200 bg-emerald-50 px-2 py-0.5 font-mono text-[10.5px] font-semibold text-emerald-700 sm:px-2.5 sm:text-[11px]">
+                {activeServiceLabel}
+              </span>
+            )}
+          </div>
+          <p className="hidden text-xs leading-relaxed text-slate-500 sm:block">
+            {modeHelperText}
+          </p>
+        </div>
+      </div>
 
-        <div
-          data-testid="store-mode-guide-bar"
-          className="hidden flex-wrap items-center gap-2 text-[11px] font-semibold sm:flex"
-        >
-          <span className="inline-flex items-center gap-1 rounded-full border border-blue-200 bg-blue-50 px-2.5 py-1 text-[var(--accent-primary)]">
-            <Swords className="h-3 w-3" aria-hidden="true" />
-            <span>Cày thuê Blox Fruits</span>
-          </span>
-          <span className="inline-flex items-center gap-1 rounded-full border border-emerald-200 bg-emerald-50 px-2.5 py-1 text-emerald-700">
-            <KeyRound className="h-3 w-3" aria-hidden="true" />
-            <span>Bán Acc 24/7</span>
-          </span>
-          <span className="inline-flex items-center gap-1 rounded-full border border-sky-200 bg-sky-50 px-2.5 py-1 text-sky-700">
-            <Gift className="h-3 w-3" aria-hidden="true" />
-            <span>Vật phẩm</span>
-          </span>
-        </div>
+      <div
+        data-testid="store-mode-guide-bar"
+        className="hidden items-center gap-3 text-[11px] font-medium text-slate-500 lg:flex"
+      >
+        <span className="inline-flex items-center gap-1 text-[var(--accent-primary)]">
+          <Swords className="h-3.5 w-3.5" aria-hidden="true" />
+          <span>Cày thuê Blox Fruits</span>
+        </span>
+        <span aria-hidden="true" className="text-slate-300 dark:text-slate-600">·</span>
+        <span className="inline-flex items-center gap-1 text-emerald-700 dark:text-emerald-400">
+          <KeyRound className="h-3.5 w-3.5" aria-hidden="true" />
+          <span>Bán Acc 24/7</span>
+        </span>
+        <span aria-hidden="true" className="text-slate-300 dark:text-slate-600">·</span>
+        <span className="inline-flex items-center gap-1 text-sky-700 dark:text-sky-400">
+          <Gift className="h-3.5 w-3.5" aria-hidden="true" />
+          <span>Vật phẩm</span>
+        </span>
       </div>
     </div>
   );

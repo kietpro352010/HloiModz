@@ -1628,7 +1628,7 @@ export function ProductsAdminClient({
             Sản phẩm &amp; Kho hàng
           </h1>
           <p className="text-xs text-slate-500">
-            Thêm, xóa, setup chế độ đơn (Hàng tự động · Hàng thủ công) gọn gàng.
+            Quản lý gói cày thuê Blox Fruits, kho Acc tự động, danh mục và đánh giá khách hàng.
           </p>
         </div>
 

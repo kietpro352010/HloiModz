@@ -48,10 +48,17 @@ interface AdminNavItem {
   label: string;
   icon: typeof LayoutDashboard;
   exact: boolean;
+  group: "ops" | "catalog" | "system";
   matchPrefixes?: readonly string[];
   badgeKey?: "history" | "tickets" | "sellers";
   requiredAnyPermissions?: readonly StaffPermissionKey[];
 }
+
+const ADMIN_NAV_GROUP_LABELS: Record<AdminNavItem["group"], string> = {
+  ops: "Vận hành",
+  catalog: "Cửa hàng",
+  system: "Cấu hình",
+};
 
 const ADMIN_NAV_ITEMS: readonly AdminNavItem[] = [
   {
@@ -59,12 +66,14 @@ const ADMIN_NAV_ITEMS: readonly AdminNavItem[] = [
     label: "Tổng quan",
     icon: LayoutDashboard,
     exact: true,
+    group: "ops",
   },
   {
     href: "/admin/transactions",
     label: "Đơn & Dòng tiền",
     icon: History,
     exact: false,
+    group: "ops",
     matchPrefixes: ["/admin/transactions", "/admin/orders"],
     badgeKey: "history",
     requiredAnyPermissions: ["manage_orders", "manage_deposits", "manage_users"],
@@ -74,6 +83,7 @@ const ADMIN_NAV_ITEMS: readonly AdminNavItem[] = [
     label: "Hỗ trợ",
     icon: MessageSquare,
     exact: false,
+    group: "ops",
     badgeKey: "tickets",
     requiredAnyPermissions: ["manage_orders"],
   },
@@ -82,6 +92,7 @@ const ADMIN_NAV_ITEMS: readonly AdminNavItem[] = [
     label: "Sản phẩm",
     icon: Package,
     exact: false,
+    group: "catalog",
     matchPrefixes: ["/admin/products", "/admin/coupons"],
     requiredAnyPermissions: ["manage_products", "manage_keys", "manage_reviews"],
   },
@@ -90,6 +101,7 @@ const ADMIN_NAV_ITEMS: readonly AdminNavItem[] = [
     label: "Khách hàng",
     icon: Users,
     exact: false,
+    group: "catalog",
     requiredAnyPermissions: ["manage_users"],
   },
   {
@@ -97,6 +109,7 @@ const ADMIN_NAV_ITEMS: readonly AdminNavItem[] = [
     label: "Đối tác",
     icon: Store,
     exact: false,
+    group: "catalog",
     badgeKey: "sellers",
     requiredAnyPermissions: ["manage_products", "manage_orders", "manage_users"],
   },
@@ -105,6 +118,7 @@ const ADMIN_NAV_ITEMS: readonly AdminNavItem[] = [
     label: "Giao diện",
     icon: Palette,
     exact: false,
+    group: "system",
     requiredAnyPermissions: ["manage_theme", "manage_music"],
   },
   {
@@ -112,6 +126,7 @@ const ADMIN_NAV_ITEMS: readonly AdminNavItem[] = [
     label: "Cài đặt",
     icon: Settings,
     exact: false,
+    group: "system",
     requiredAnyPermissions: ["manage_settings"],
   },
 ] as const;
@@ -214,7 +229,7 @@ export function AdminNav({
   const roleBadgeLabel = effectiveIsSeller ? "SELLER" : role;
   const brandLabel = effectiveIsSeller ? "KetStore Partner" : "KetStore Admin";
 
-  const visibleNavItems =
+  const visibleNavItems: readonly AdminNavItem[] =
     role === "admin"
       ? ADMIN_NAV_ITEMS
       : effectiveIsSeller
@@ -224,12 +239,14 @@ export function AdminNav({
               label: "Tổng quan Seller",
               icon: LayoutDashboard,
               exact: true,
+              group: "ops",
             },
             {
               href: "/seller/orders",
               label: "Đơn hàng của tôi",
               icon: History,
               exact: false,
+              group: "ops",
               badgeKey: "history" as const,
             },
             {
@@ -237,6 +254,7 @@ export function AdminNav({
               label: "Sản phẩm & Kho hàng",
               icon: Package,
               exact: false,
+              group: "catalog",
             },
           ]
         : ADMIN_NAV_ITEMS.filter(
@@ -245,63 +263,78 @@ export function AdminNav({
               item.requiredAnyPermissions.some((perm) => Boolean(safePerms[perm]))
           );
 
+  const navGroups = (["ops", "catalog", "system"] as const)
+    .map((groupKey) => ({
+      key: groupKey,
+      title: ADMIN_NAV_GROUP_LABELS[groupKey],
+      items: visibleNavItems.filter((item) => item.group === groupKey),
+    }))
+    .filter((group) => group.items.length > 0);
+
   const renderNavItems = () => (
     <nav
       aria-label="Điều hướng quản trị"
       aria-busy={isPending}
-      className="flex-1 space-y-1 overflow-y-auto px-3 py-4"
+      className="flex-1 space-y-4 overflow-y-auto px-3 py-4"
     >
-      {visibleNavItems.map((item) => {
-        const isActive = isItemActive(item);
-        const isLoadingTab = isPending && optimisticHref === item.href;
-        const Icon = item.icon;
-        const badgeCount = resolveBadgeCount(item.badgeKey);
+      {navGroups.map((group) => (
+        <div key={group.key} className="space-y-1">
+          <p className="px-3 pb-0.5 text-[10px] font-semibold uppercase tracking-wider text-slate-400">
+            {group.title}
+          </p>
+          {group.items.map((item) => {
+            const isActive = isItemActive(item);
+            const isLoadingTab = isPending && optimisticHref === item.href;
+            const Icon = item.icon;
+            const badgeCount = resolveBadgeCount(item.badgeKey);
 
-        return (
-          <Link
-            key={item.href}
-            href={item.href}
-            aria-current={isActive ? "page" : undefined}
-            onClick={(e) => handleNavigate(e, item.href)}
-            className={cn(
-              "flex items-center justify-between gap-2 rounded-lg px-3 py-2.5 text-xs font-medium transition-colors",
-              isActive
-                ? "bg-[#1447E6]/15 text-slate-900 ring-1 ring-inset ring-[#1447E6]/35"
-                : "text-slate-500 hover:bg-slate-50 hover:text-slate-900"
-            )}
-          >
-            <span className="flex min-w-0 items-center gap-2.5">
-              {isLoadingTab ? (
-                <Loader2
-                  className="h-4 w-4 shrink-0 animate-spin text-[#1447E6]"
-                  aria-hidden="true"
-                />
-              ) : (
-                <Icon
-                  className={cn(
-                    "h-4 w-4 shrink-0",
-                    isActive ? "text-[#1447E6]" : "text-slate-500"
-                  )}
-                  aria-hidden="true"
-                />
-              )}
-              <span className="truncate">{item.label}</span>
-            </span>
-            {badgeCount > 0 && (
-              <span
+            return (
+              <Link
+                key={item.href}
+                href={item.href}
+                aria-current={isActive ? "page" : undefined}
+                onClick={(e) => handleNavigate(e, item.href)}
                 className={cn(
-                  "inline-flex min-w-5 shrink-0 items-center justify-center rounded-full border px-1.5 py-0.5 font-mono text-[10px] font-bold tabular-nums",
-                  item.badgeKey === "tickets"
-                    ? "border-sky-200 bg-cyan-500/20 text-sky-700"
-                    : "border-amber-200 bg-amber-500/20 text-amber-800"
+                  "flex items-center justify-between gap-2 rounded-lg px-3 py-2 text-xs font-medium transition-colors",
+                  isActive
+                    ? "bg-[#1447E6]/12 font-semibold text-[#1447E6] ring-1 ring-inset ring-[#1447E6]/25 dark:bg-[#3B82F6]/15 dark:text-[#93C5FD]"
+                    : "text-slate-600 hover:bg-slate-100/80 hover:text-slate-900 dark:text-slate-400 dark:hover:bg-white/5 dark:hover:text-white"
                 )}
               >
-                {badgeCount > 99 ? "99+" : badgeCount}
-              </span>
-            )}
-          </Link>
-        );
-      })}
+                <span className="flex min-w-0 items-center gap-2.5">
+                  {isLoadingTab ? (
+                    <Loader2
+                      className="h-4 w-4 shrink-0 animate-spin text-[#1447E6]"
+                      aria-hidden="true"
+                    />
+                  ) : (
+                    <Icon
+                      className={cn(
+                        "h-4 w-4 shrink-0",
+                        isActive ? "text-[#1447E6] dark:text-[#60A5FA]" : "text-slate-400"
+                      )}
+                      aria-hidden="true"
+                    />
+                  )}
+                  <span className="truncate">{item.label}</span>
+                </span>
+                {badgeCount > 0 && (
+                  <span
+                    className={cn(
+                      "inline-flex min-w-5 shrink-0 items-center justify-center rounded-full border px-1.5 py-0.5 font-mono text-[10px] font-bold tabular-nums",
+                      item.badgeKey === "tickets"
+                        ? "border-sky-200 bg-cyan-500/20 text-sky-700"
+                        : "border-amber-200 bg-amber-500/20 text-amber-800"
+                    )}
+                  >
+                    {badgeCount > 99 ? "99+" : badgeCount}
+                  </span>
+                )}
+              </Link>
+            );
+          })}
+        </div>
+      ))}
     </nav>
   );
 

@@ -137,12 +137,12 @@ interface AppearanceAdminClientProps {
 const HOME_STYLE_PRESETS = [
   {
     id: "digital-247",
-    label: "Shop Sản Phẩm Số 24/7",
-    hint: "Chuẩn KetStore",
-    badge: "Giao tự động 24/7 · Hỗ trợ 08:00–23:00",
-    title: "Mua Nhanh, Nhận Hàng Tự Động 24/7",
+    label: "Cày Thuê Blox Fruits",
+    hint: "Mặc định KetStore",
+    badge: "Cày Thuê Blox Fruits · Hỗ trợ 08:00–23:00",
+    title: "Cày Thuê Blox Fruits & Dịch Vụ Game",
     subtitle:
-      "Nạp ví bằng VietQR hoặc thẻ cào, thanh toán gọn nhẹ và nhận hàng ngay trong mục Đơn hàng.",
+      "Đủ gói từ 2K: Level, Mastery, CDK, Tộc V4, Draco và Combo 70K. Nạp ví VietQR hoặc thẻ cào, theo dõi tiến độ trực tiếp tại Đơn hàng.",
     primaryLabel: "Xem cửa hàng",
     primaryHref: "/store",
     secondaryLabel: "Nạp ví",
@@ -150,12 +150,12 @@ const HOME_STYLE_PRESETS = [
   },
   {
     id: "tools-hub",
-    label: "Kho Công Cụ & Tiện Ích",
-    hint: "Nhấn mạnh tốc độ",
-    badge: "Kho sẵn hàng · Giao tự động 24/7",
-    title: "Kho Công Cụ & Tiện Ích Số — Nhận Ngay Sau Khi Mua",
+    label: "Shop Game Tổng Hợp",
+    hint: "Cày thuê · Acc · Vật phẩm",
+    badge: "Roblox · Free Fire · Liên Quân",
+    title: "Cày Thuê, Bán Acc & Vật Phẩm Ingame",
     subtitle:
-      "Phân rõ hàng giao tự động và hàng xử lý thủ công. Giá niêm yết rõ ràng, mua số lượng có giá tốt.",
+      "Phân rõ dịch vụ Cày thuê theo mốc, Bán Acc giao tự động 24/7 và Gift vật phẩm qua UID không cần mật khẩu.",
     primaryLabel: "Xem cửa hàng",
     primaryHref: "/store",
     secondaryLabel: "Nạp ví",
@@ -163,12 +163,12 @@ const HOME_STYLE_PRESETS = [
   },
   {
     id: "service-account",
-    label: "Tài Khoản & Xử Lý Thủ Công",
-    hint: "Đơn giản, dễ hiểu",
-    badge: "Giao tự động & Shop xử lý trực tiếp",
-    title: "Tài Khoản & Gói Theo Yêu Cầu — Đặt Đơn Nhanh Gọn",
+    label: "Bán Acc & Hỗ Trợ Trực Tiếp",
+    hint: "Tối giản, rõ ràng",
+    badge: "Acc tự động 24/7 · Hỗ trợ 08:00–23:00",
+    title: "Kho Acc Game & Dịch Vụ Theo Yêu Cầu",
     subtitle:
-      "Đặt đơn đơn giản, theo dõi trạng thái ngay trong mục Đơn hàng. Hàng tự động giao ngay, hàng thủ công shop làm theo thông tin bạn gửi.",
+      "Đặt đơn gọn nhẹ, theo dõi trạng thái ngay trong mục Đơn hàng. Acc tự động trả TK|MK ngay, đơn dịch vụ gửi ảnh bàn giao khi hoàn tất.",
     primaryLabel: "Xem cửa hàng",
     primaryHref: "/store",
     secondaryLabel: "Liên hệ hỗ trợ",

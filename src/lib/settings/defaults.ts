@@ -35,8 +35,8 @@ export const DEFAULT_HERO_HIGHLIGHTS: string[] = [
 
 export const DEFAULT_ANNOUNCEMENT_SETTINGS = {
   enabled: true,
-  badge: "CÀY THUÊ BLOX FRUITS",
-  text: "Chuyên Cày Thuê Blox Fruits từ 2K (Level, Mastery, CDK, Tộc V4, Draco, Combo 70K) · Nạp ví VietQR tự động 24/7",
+  badge: "BLOX FRUITS",
+  text: "Cày Thuê Blox Fruits từ 2K (Level, Mastery, CDK, Tộc V4, Draco, Combo 70K) · Nạp ví VietQR tự động 24/7",
   href: "/store",
 };
 

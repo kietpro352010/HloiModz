@@ -107,9 +107,9 @@ export function MemberSidebar({
       aria-label="Khu vực thành viên"
       className="min-w-0 max-w-full space-y-4 lg:sticky lg:top-20 print:hidden"
     >
-      {/* Mobile compact single-strip header & tabs */}
-      <div className="min-w-0 max-w-full space-y-2 lg:hidden">
-        <div className="vault-card flex min-w-0 max-w-full items-center justify-between gap-2 rounded-xl border border-[var(--border-subtle,rgba(255,255,255,0.08))] bg-[var(--bg-secondary)] px-3 py-2">
+      {/* Mobile single-strip account summary (primary tabs live in MobileBottomNav to avoid duplicate navbars) */}
+      <div className="min-w-0 max-w-full lg:hidden">
+        <div className="vault-card flex min-w-0 max-w-full items-center justify-between gap-2 rounded-xl border border-slate-200 bg-[var(--bg-secondary)] px-3 py-2 dark:border-[#272D3D]">
           <div className="min-w-0 flex-1">
             <div className="flex items-center gap-1.5">
               <p className="truncate font-mono text-xs font-bold text-[var(--text-primary)]">
@@ -125,12 +125,27 @@ export function MemberSidebar({
             </p>
           </div>
           <div className="flex shrink-0 items-center gap-1.5">
+            {isStaff && (
+              <Link
+                href={isSeller ? "/seller" : "/admin"}
+                className="inline-flex h-8.5 shrink-0 whitespace-nowrap items-center gap-1 rounded-lg border border-blue-200 bg-blue-50 px-2.5 text-[11px] font-semibold text-[#1447E6] dark:border-blue-500/35 dark:bg-blue-500/15 dark:text-blue-300"
+              >
+                <LayoutDashboard className="h-3.5 w-3.5" aria-hidden="true" />
+                <span>{isSeller ? "Seller" : "Admin"}</span>
+              </Link>
+            )}
             <Link
-              href="/deposit"
-              className="inline-flex h-8.5 shrink-0 whitespace-nowrap items-center gap-1 rounded-lg bg-[var(--accent-solid,var(--accent-primary))] px-2.5 text-[11px] font-semibold text-white transition hover:brightness-110"
+              href="/tickets"
+              aria-current={pathname === "/tickets" || pathname.startsWith("/tickets/") ? "page" : undefined}
+              className={cn(
+                "inline-flex h-8.5 shrink-0 whitespace-nowrap items-center gap-1 rounded-lg border px-2.5 text-[11px] font-semibold transition",
+                pathname === "/tickets" || pathname.startsWith("/tickets/")
+                  ? "border-[var(--accent-primary)] bg-blue-50 text-[var(--accent-primary)] dark:bg-blue-500/15"
+                  : "border-slate-200 bg-[var(--bg-primary)] text-slate-700 hover:border-[#1447E6]/40 dark:border-[#272D3D] dark:text-slate-200"
+              )}
             >
-              <Plus className="h-3.5 w-3.5" aria-hidden="true" />
-              <span>Nạp ví</span>
+              <LifeBuoy className="h-3.5 w-3.5 text-[var(--accent-primary)]" aria-hidden="true" />
+              <span>Hỗ trợ</span>
             </Link>
             <form action={logoutAction}>
               <button
@@ -144,58 +159,6 @@ export function MemberSidebar({
             </form>
           </div>
         </div>
-
-        <nav
-          aria-label="Điều hướng thành viên di động"
-          className={cn(
-            "max-w-full pb-0.5 sm:flex sm:items-center sm:gap-1.5 sm:overflow-x-auto",
-            isStaff
-              ? "flex snap-x snap-proximity items-center gap-1 overflow-x-auto overscroll-x-contain"
-              : "grid grid-cols-4 gap-1"
-          )}
-        >
-          {MEMBER_NAV_ITEMS.map((item) => {
-            const isActive = item.exact
-              ? pathname === item.href
-              : pathname === item.href || pathname.startsWith(`${item.href}/`);
-            const Icon = item.icon;
-            return (
-              <Link
-                key={item.href}
-                href={item.href}
-                aria-current={isActive ? "page" : undefined}
-                className={cn(
-                  "relative inline-flex h-8.5 min-w-0 shrink-0 snap-start items-center justify-center gap-1 overflow-hidden whitespace-nowrap rounded-lg border px-1.5 text-[11px] font-medium transition-colors sm:min-h-10 sm:gap-1.5 sm:rounded-xl sm:px-3.5 sm:text-xs",
-                  isActive
-                    ? "border-transparent text-slate-900"
-                    : "vault-card border-[var(--border-subtle,rgba(255,255,255,0.08))] bg-[var(--bg-secondary)] text-slate-600 hover:border-slate-200"
-                )}
-              >
-                {isActive && (
-                  <GlidingPillIndicator
-                    layoutId={`${navInstanceId}-member-mobile-pill`}
-                    className="pointer-events-none absolute inset-0 rounded-lg border border-[var(--accent-primary)]/50 bg-[var(--accent-primary)]/16 shadow-[inset_0_1px_0_0_rgba(255,255,255,0.1)] sm:rounded-xl"
-                  />
-                )}
-                <Icon
-                  className="relative z-10 h-3.5 w-3.5 shrink-0 text-[var(--accent-text,var(--accent-primary))]"
-                  aria-hidden="true"
-                />
-                <span className="relative z-10 truncate sm:hidden">{item.mobileLabel}</span>
-                <span className="relative z-10 hidden sm:inline">{item.label}</span>
-              </Link>
-            );
-          })}
-          {isStaff && (
-            <Link
-              href={isSeller ? "/seller" : "/admin"}
-              className="inline-flex h-8.5 shrink-0 snap-start whitespace-nowrap items-center gap-1.5 rounded-lg border border-[var(--accent-primary)]/35 bg-[var(--accent-primary)]/12 px-2.5 text-[11.5px] font-semibold text-slate-900 sm:min-h-10 sm:rounded-xl sm:px-3.5 sm:text-xs"
-            >
-              <LayoutDashboard className="h-3.5 w-3.5" aria-hidden="true" />
-              <span>{isSeller ? "Kênh Seller" : "Quản trị"}</span>
-            </Link>
-          )}
-        </nav>
       </div>
 
       {/* Desktop sticky sidebar */}

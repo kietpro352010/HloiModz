@@ -93,8 +93,8 @@ interface OrdersAdminClientProps {
 const SAVED_SNIPPETS_STORAGE_KEY = "hloi_admin_delivery_snippets_v1";
 
 const DEFAULT_DELIVERY_SNIPPETS = [
-  "Đã xử lý xong đơn hàng, kiểm tra kết quả bên dưới nhé!",
-  "Đã hoàn tất bàn giao tài nguyên & hướng dẫn sử dụng.",
+  "Đã hoàn thành gói cày thuê, mời bạn kiểm tra ảnh bàn giao bên dưới và đổi mật khẩu nhé.",
+  "Đã gift vật phẩm / bàn giao đầy đủ thông tin đơn hàng.",
 ];
 
 const ORDER_STATUS_META: Record<

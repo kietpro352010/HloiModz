@@ -774,9 +774,7 @@ export function OrderInvoiceClient({
             <span>Tải hóa đơn (.HTML)</span>
           </button>
           {isCompleted &&
-            (activeSoldKeys.length > 0 ||
-              Boolean(completedDownloadUrl) ||
-              Boolean(adminDeliveryNote)) &&
+            (activeSoldKeys.length > 0 || Boolean(completedDownloadUrl)) &&
             !keysError && (
               <button
                 type="button"
@@ -1457,6 +1455,12 @@ export function OrderInvoiceClient({
                 </section>
               )}
 
+            {!(
+              activeSoldKeys.length === 0 &&
+              !keysError &&
+              !completedDownloadUrl &&
+              Boolean(adminDeliveryNote)
+            ) && (
             <section
               aria-labelledby="delivered-keys-heading"
               className="space-y-3"
@@ -2077,6 +2081,7 @@ export function OrderInvoiceClient({
                 </div>
               )}
             </section>
+            )}
             {/* Post-Purchase Warranty & Support Action Hub */}
             <section
               data-testid="order-warranty-action-hub"

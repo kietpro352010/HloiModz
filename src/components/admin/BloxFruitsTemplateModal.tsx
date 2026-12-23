@@ -96,16 +96,16 @@ export function BloxFruitsTemplateModal({
         data-testid="blox-fruits-template-modal"
         className="space-y-4 text-xs"
       >
-        <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-blue-200 bg-blue-50/70 p-3.5">
+        <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-slate-200 bg-slate-50/90 p-3.5 dark:border-[#272D3D] dark:bg-[#111622]">
           <div className="space-y-1">
-            <p className="inline-flex items-center gap-1.5 font-bold text-[#1447E6]">
-              <Wand2 className="h-4 w-4" aria-hidden="true" />
+            <p className="inline-flex items-center gap-1.5 font-bold text-slate-900 dark:text-white">
+              <Wand2 className="h-4 w-4 text-[#1447E6]" aria-hidden="true" />
               <span>
-                Setup sẵn dùng ngay · Đã cài {totalInstalled}/{totalTemplates} gói (Đang mở bán {totalActive})
+                Đã cài {totalInstalled}/{totalTemplates} gói · Đang mở bán {totalActive}
               </span>
             </p>
-            <p className="text-[11px] leading-relaxed text-slate-600">
-              Mỗi nhóm gom gọn thành <strong>1 thẻ trên Cửa hàng</strong> kèm bộ chọn đầy đủ các gói con bên trong. Bạn có thể bật/tắt từng nhóm hoặc bấm <strong>Sửa</strong> trên từng gói để tùy chỉnh giá, thời gian cày và ô nhập bất cứ lúc nào.
+            <p className="text-[11px] leading-relaxed text-slate-600 dark:text-slate-300">
+              Mỗi nhóm gom gọn thành <strong>1 thẻ trên Cửa hàng</strong> kèm danh sách gói con chuẩn điều kiện game Blox Fruits (Level 2800/3000, CDK, V4, Draco, 8 Đai Dojo). Bấm <strong>Sửa từng gói</strong> để tùy chỉnh giá hoặc nội dung riêng.
             </p>
           </div>
 

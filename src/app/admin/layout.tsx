@@ -5,6 +5,7 @@ import { forbidden } from "next/navigation";
 import { Suspense, type ReactNode } from "react";
 import Loading from "@/app/loading";
 import { AdminNav } from "@/components/admin/AdminNav";
+import { ThemeToggleButton } from "@/components/shared/ThemeToggleButton";
 import { getCachedAdminPendingCounts } from "@/lib/admin/pending-counts";
 import { evaluateStaffAccess, getAdminPageAccessOrRedirect } from "@/lib/auth/guards";
 import { isSellerProfile } from "@/lib/auth/roles";
@@ -78,6 +79,7 @@ async function AdminGate({ children }: { children: ReactNode }) {
             <span className="font-mono text-slate-500">
               @{access.ctx.username}
             </span>
+            <ThemeToggleButton className="h-8 w-8 rounded-lg" />
             <Link
               href="/"
               className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-slate-200 bg-[var(--bg-secondary)] px-3 font-medium text-slate-800 transition-colors hover:border-[var(--accent-primary)] hover:text-slate-900"

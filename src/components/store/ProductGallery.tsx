@@ -208,19 +208,10 @@ export function ProductGallery({
         ) : (
           <div
             data-testid="pdp-branded-visual-card"
-            className="relative flex h-full min-h-[212px] w-full flex-col justify-between gap-2.5 overflow-hidden bg-gradient-to-br from-[#EEF5FF] via-white to-[#E2EEFF] p-3.5 dark:from-[#0C1324] dark:via-[#111A2E] dark:to-[#09101F] sm:min-h-0 sm:gap-3 sm:p-5"
+            className="relative flex h-full min-h-[204px] w-full flex-col justify-between gap-2.5 overflow-hidden bg-gradient-to-br from-[#F2F7FF] via-white to-[#E6F0FF] p-4 dark:from-[#0C1324] dark:via-[#111A2E] dark:to-[#09101F] sm:min-h-0 sm:gap-3 sm:p-5"
           >
-            <span
-              aria-hidden="true"
-              className="pointer-events-none absolute -top-12 -right-12 h-40 w-40 rounded-full bg-[#1447E6]/12 blur-2xl dark:bg-[#3B82F6]/20"
-            />
-            <span
-              aria-hidden="true"
-              className="pointer-events-none absolute -bottom-14 -left-10 h-36 w-36 rounded-full bg-sky-500/12 blur-2xl dark:bg-sky-400/15"
-            />
-
             <div className="relative z-[1] flex flex-wrap items-center justify-between gap-2">
-              <span className="inline-flex items-center gap-1.5 rounded-full border border-slate-900/15 bg-white/95 px-2.5 py-1 text-[10.5px] font-bold text-[#1447E6] shadow-2xs dark:border-white/15 dark:bg-[#161F33] dark:text-[#60A5FA]">
+              <span className="inline-flex items-center gap-1.5 rounded-lg border border-slate-900/15 bg-white/95 px-2.5 py-1 text-[10.5px] font-semibold text-[#1447E6] dark:border-white/15 dark:bg-[#161F33] dark:text-[#60A5FA]">
                 {gameServiceType === "boosting" ? (
                   <Swords className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
                 ) : gameServiceType === "item" ? (
@@ -239,28 +230,25 @@ export function ProductGallery({
                 </span>
               </span>
 
-              <div className="flex flex-wrap items-center gap-1.5">
-                {packageCount > 1 && (
-                  <span className="inline-flex items-center gap-1 rounded-full border border-blue-200 bg-blue-50/95 px-2.5 py-0.5 font-mono text-[10px] font-bold text-[#1447E6] dark:border-blue-500/35 dark:bg-blue-500/15 dark:text-blue-300">
-                    <Layers className="h-3 w-3" aria-hidden="true" />
-                    <span>{packageCount} gói tùy chọn</span>
-                  </span>
-                )}
-                {badgeText?.trim() && (
-                  <span className="rounded-full border border-sky-300/80 bg-sky-50 px-2.5 py-0.5 font-mono text-[10px] font-bold uppercase text-sky-700 dark:border-sky-500/40 dark:bg-sky-500/15 dark:text-sky-300">
-                    {badgeText.trim()}
-                  </span>
-                )}
-              </div>
+              {packageCount > 1 ? (
+                <span className="inline-flex items-center gap-1 rounded-lg border border-blue-200 bg-blue-50/90 px-2.5 py-0.5 font-mono text-[10px] font-semibold text-[#1447E6] dark:border-blue-500/35 dark:bg-blue-500/15 dark:text-blue-300">
+                  <Layers className="h-3 w-3" aria-hidden="true" />
+                  <span>{packageCount} gói tùy chọn</span>
+                </span>
+              ) : badgeText?.trim() ? (
+                <span className="rounded-lg border border-slate-200 bg-white/90 px-2.5 py-0.5 font-mono text-[10px] font-semibold uppercase text-slate-700 dark:border-white/15 dark:bg-[#161F33] dark:text-slate-200">
+                  {badgeText.trim()}
+                </span>
+              ) : null}
             </div>
 
             <div className="relative z-[1] my-auto space-y-2 py-2 sm:space-y-3">
               {variantLabel?.trim() && (
-                <span className="inline-flex items-center rounded-lg border border-[#1447E6]/30 bg-[#1447E6]/10 px-2.5 py-0.5 text-[11px] font-bold text-[#1447E6] dark:border-[#60A5FA]/35 dark:bg-[#3B82F6]/20 dark:text-[#93C5FD]">
+                <span className="inline-flex items-center rounded-md bg-[#1447E6]/10 px-2 py-0.5 text-[11px] font-semibold text-[#1447E6] dark:bg-[#3B82F6]/20 dark:text-[#93C5FD]">
                   Gói đang xem: {variantLabel.trim()}
                 </span>
               )}
-              <p className="line-clamp-2 text-base font-extrabold leading-snug tracking-tight text-slate-900 dark:text-white sm:text-xl">
+              <p className="line-clamp-2 text-base font-bold leading-snug tracking-tight text-slate-900 dark:text-white sm:text-xl">
                 {productName}
               </p>
 
@@ -269,7 +257,7 @@ export function ProductGallery({
                   {highlightSpecs.slice(0, 3).map((spec, idx) => (
                     <span
                       key={`${spec.label}-${spec.value}-${idx}`}
-                      className="inline-flex max-w-full items-center truncate rounded-lg border border-slate-900/15 bg-white/90 px-2 py-1 text-[10.5px] font-semibold text-slate-700 shadow-2xs dark:border-white/15 dark:bg-[#161F33]/90 dark:text-slate-200"
+                      className="inline-flex max-w-full items-center truncate rounded-md border border-slate-900/10 bg-white/90 px-2 py-0.5 text-[10.5px] font-medium text-slate-700 dark:border-white/10 dark:bg-[#161F33]/90 dark:text-slate-200"
                     >
                       <span className="truncate">
                         {spec.label ? `${spec.label}: ${spec.value}` : spec.value}
@@ -281,7 +269,7 @@ export function ProductGallery({
             </div>
 
             <div className="relative z-[1] flex flex-wrap items-center justify-between gap-2 border-t border-slate-900/10 pt-2.5 text-[11px] dark:border-white/10">
-              <span className="inline-flex items-center gap-1.5 font-semibold text-slate-700 dark:text-slate-300">
+              <span className="inline-flex items-center gap-1.5 font-medium text-slate-700 dark:text-slate-300">
                 {slaLabel?.trim() ? (
                   <>
                     <Clock
@@ -296,7 +284,7 @@ export function ProductGallery({
                       className="h-3.5 w-3.5 shrink-0 text-emerald-600 dark:text-emerald-400"
                       aria-hidden="true"
                     />
-                    <span>Cày tay an toàn · KetStore</span>
+                    <span>Cập nhật tiến độ &amp; ảnh bàn giao</span>
                   </>
                 )}
               </span>
@@ -307,7 +295,7 @@ export function ProductGallery({
                 </span>
               ) : (
                 <span className="font-mono text-[10.5px] font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">
-                  KetStore Service
+                  KetStore
                 </span>
               )}
             </div>

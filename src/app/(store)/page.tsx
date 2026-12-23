@@ -12,7 +12,6 @@ import {
   Swords,
   Trophy,
   Wallet,
-  Zap,
 } from "lucide-react";
 import type { Metadata } from "next";
 import Image from "next/image";
@@ -220,34 +219,20 @@ async function HomeCatalogSections({
               data-testid="home-trending-section"
               className="mx-auto max-w-7xl px-3 py-6 sm:px-6 sm:py-9"
             >
-              <div className="vault-card commercial-grid-bg relative overflow-hidden rounded-2xl bg-white p-2.5 sm:rounded-3xl sm:p-6">
-                <div
-                  aria-hidden="true"
-                  className="pointer-events-none absolute inset-0"
-                  style={{
-                    backgroundImage:
-                      "radial-gradient(560px 240px at 0% 0%, rgba(245, 158, 11, 0.12), transparent 68%), radial-gradient(620px 260px at 100% 0%, rgba(20, 71, 230, 0.11), transparent 70%)",
-                  }}
-                />
-                <div
-                  aria-hidden="true"
-                  className="pointer-events-none absolute inset-x-0 top-0 h-[3px] bg-gradient-to-r from-amber-500 via-[#1447E6] to-sky-500"
-                />
-
+              <div className="vault-card relative overflow-hidden rounded-2xl bg-white p-3 sm:rounded-3xl sm:p-6">
                 <div className="relative z-10 space-y-4 sm:space-y-5">
-                  <div className="flex flex-wrap items-end justify-between gap-3 border-b border-slate-200/80 pb-3.5 sm:pb-4">
+                  <div className="flex flex-wrap items-end justify-between gap-3 border-b border-slate-200/80 pb-3 sm:pb-4">
                     <div className="min-w-0 space-y-1">
                       <div className="flex flex-wrap items-center gap-1.5 sm:gap-2">
-                        <span className="inline-flex items-center gap-1 rounded-full border border-amber-300 bg-amber-50 px-2.5 py-0.5 text-[10px] font-bold uppercase tracking-wider text-amber-800 sm:text-[11px]">
+                        <span className="inline-flex items-center gap-1 rounded-full border border-blue-200 bg-blue-50 px-2.5 py-0.5 text-[10px] font-semibold uppercase tracking-wider text-[var(--accent-primary)] sm:text-[11px]">
                           <Flame
-                            className="h-3 w-3 fill-amber-500 text-amber-600"
+                            className="h-3 w-3 text-[var(--accent-primary)]"
                             aria-hidden="true"
                           />
-                          <span>TOP BÁN CHẠY</span>
+                          <span>CHỌN NHIỀU</span>
                         </span>
                         {totalTrendingSold > 0 && (
-                          <span className="inline-flex items-center gap-1 rounded-full border border-blue-200 bg-blue-50 px-2.5 py-0.5 font-mono text-[10px] font-semibold text-[var(--accent-primary)] tabular-nums sm:text-[11px]">
-                            <Zap className="h-3 w-3 shrink-0" aria-hidden="true" />
+                          <span className="inline-flex items-center gap-1 font-mono text-[10.5px] font-medium text-slate-500 tabular-nums sm:text-[11px]">
                             <span>
                               {totalTrendingSold.toLocaleString("vi-VN")}+ lượt đã giao
                             </span>
@@ -261,16 +246,16 @@ async function HomeCatalogSections({
                       >
                         Sản phẩm thịnh hành
                       </h2>
-                      <p className="text-[11px] text-slate-600 sm:text-xs">
-                        Các sản phẩm được nhiều khách chọn mua gần đây.
+                      <p className="text-[11px] text-slate-500 sm:text-xs">
+                        Các gói cày thuê và sản phẩm được đặt nhiều gần đây.
                       </p>
                     </div>
 
                     <Link
                       href="/store?sort=best_selling"
-                      className="group/link inline-flex h-8 shrink-0 whitespace-nowrap items-center gap-1.5 rounded-full bg-[var(--accent-solid)] px-3.5 text-[11px] font-semibold text-white shadow-xs transition hover:brightness-110 sm:h-9 sm:px-4 sm:text-xs"
+                      className="group/link inline-flex h-8 shrink-0 whitespace-nowrap items-center gap-1.5 rounded-xl bg-[var(--accent-solid)] px-3.5 text-[11px] font-semibold text-white transition hover:brightness-110 sm:h-9 sm:px-4 sm:text-xs"
                     >
-                      <span>Xem bán chạy nhất</span>
+                      <span>Xem tất cả</span>
                       <ArrowRight
                         className="h-3.5 w-3.5 transition-transform duration-200 group-hover/link:translate-x-0.5"
                         aria-hidden="true"
@@ -283,33 +268,33 @@ async function HomeCatalogSections({
                       const rankMeta =
                         idx === 0
                           ? {
-                              label: "TOP #1",
-                              sub: "Bán chạy nhất",
+                              label: "#1",
+                              sub: "Phổ biến nhất",
                               barCls:
-                                "border-amber-300 bg-amber-50 text-amber-900 dark:border-amber-400/40 dark:bg-amber-500/15 dark:text-amber-200",
-                              pillCls: "bg-amber-500 text-white",
+                                "border-slate-200 bg-slate-50/90 text-slate-800 dark:border-[#272D3D] dark:bg-[#111622] dark:text-slate-200",
+                              pillCls: "bg-[#1447E6] text-white",
                             }
                           : idx === 1
                             ? {
-                                label: "TOP #2",
-                                sub: "Xu hướng",
+                                label: "#2",
+                                sub: "Đặt nhiều",
                                 barCls:
-                                  "border-blue-200 bg-blue-50 text-blue-900 dark:border-blue-400/35 dark:bg-blue-500/15 dark:text-blue-200",
-                                pillCls: "bg-[#1447E6] text-white",
+                                  "border-slate-200 bg-slate-50/90 text-slate-800 dark:border-[#272D3D] dark:bg-[#111622] dark:text-slate-200",
+                                pillCls: "bg-slate-800 text-white dark:bg-[#242C40]",
                               }
                             : idx === 2
                               ? {
-                                  label: "TOP #3",
-                                  sub: "Tin dùng",
+                                  label: "#3",
+                                  sub: "Đặt nhiều",
                                   barCls:
-                                    "border-sky-200 bg-sky-50 text-sky-900 dark:border-sky-400/35 dark:bg-sky-500/15 dark:text-sky-200",
-                                  pillCls: "bg-sky-600 text-white",
+                                    "border-slate-200 bg-slate-50/90 text-slate-800 dark:border-[#272D3D] dark:bg-[#111622] dark:text-slate-200",
+                                  pillCls: "bg-slate-700 text-white dark:bg-[#242C40]",
                                 }
                               : {
                                   label: `#${idx + 1}`,
-                                  sub: "Thịnh hành",
+                                  sub: "Phổ biến",
                                   barCls:
-                                    "border-slate-200 bg-slate-50 text-slate-700 dark:border-[#272D3D] dark:bg-[#111622] dark:text-[#9F9FA9]",
+                                    "border-slate-200 bg-slate-50/70 text-slate-700 dark:border-[#272D3D] dark:bg-[#111622] dark:text-[#9F9FA9]",
                                   pillCls:
                                     "bg-slate-200 text-slate-700 dark:bg-[#242C40] dark:text-slate-200",
                                 };
@@ -318,21 +303,18 @@ async function HomeCatalogSections({
                         <div key={`trending-${product.id}`} className="flex flex-col gap-1.5">
                           <div
                             data-testid={idx < 3 ? `hot-rank-badge-${idx + 1}` : undefined}
-                            className={`flex items-center justify-between gap-1.5 rounded-xl border px-2 py-1 text-[10px] font-semibold sm:px-2.5 sm:py-1.5 sm:text-[11px] ${rankMeta.barCls}`}
+                            className={`flex items-center justify-between gap-1.5 rounded-lg border px-2 py-1 text-[10px] font-medium sm:px-2.5 sm:text-[11px] ${rankMeta.barCls}`}
                           >
                             <span className="inline-flex min-w-0 items-center gap-1.5">
                               <span
-                                className={`inline-flex shrink-0 items-center gap-0.5 rounded-full px-1.5 py-0.5 font-mono text-[9px] font-bold tracking-wide sm:px-2 sm:text-[10px] ${rankMeta.pillCls}`}
+                                className={`inline-flex shrink-0 items-center gap-0.5 rounded-md px-1.5 py-0.5 font-mono text-[9.5px] font-bold sm:text-[10px] ${rankMeta.pillCls}`}
                               >
-                                {idx === 0 && (
-                                  <Crown className="h-2.5 w-2.5 sm:h-3 sm:w-3" aria-hidden="true" />
-                                )}
                                 {rankMeta.label}
                               </span>
-                              <span className="truncate font-semibold">{rankMeta.sub}</span>
+                              <span className="truncate font-medium">{rankMeta.sub}</span>
                             </span>
                             {(product.sold_count ?? 0) > 0 && (
-                              <span className="hidden shrink-0 font-mono text-[10px] tabular-nums opacity-85 sm:inline">
+                              <span className="hidden shrink-0 font-mono text-[10px] text-slate-500 tabular-nums sm:inline">
                                 {(product.sold_count ?? 0).toLocaleString("vi-VN")} đã giao
                               </span>
                             )}
@@ -735,7 +717,7 @@ export default async function HomePage() {
                   </div>
                   <p className="mt-0.5 truncate text-[10.5px] font-medium text-slate-500 sm:text-[11px]">
                     <span className="sm:hidden">Cày Blox Fruits</span>
-                    <span className="hidden sm:inline">Cày tay Blox Fruits</span>
+                    <span className="hidden sm:inline">10 nhóm Blox Fruits</span>
                   </p>
                 </div>
 
@@ -870,7 +852,7 @@ export default async function HomePage() {
                       Blox Fruits từ 2K
                     </p>
                     <p className="mt-1 hidden text-xs leading-relaxed text-slate-600 sm:block">
-                      Level, Mastery, CDK, Tộc V4, Draco &amp; Combo 70K — cày tay 100%, gửi ảnh chụp bàn giao.
+                      Level, Mastery, CDK, Tộc V4, Draco và Combo 70K — xử lý theo mốc yêu cầu, gửi ảnh bàn giao tại Đơn hàng.
                     </p>
                   </div>
                 </div>

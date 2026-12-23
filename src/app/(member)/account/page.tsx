@@ -131,22 +131,11 @@ async function AccountContent() {
                 </>
               )}
             </div>
-            <div className="mt-1.5 flex flex-wrap gap-2 text-[11px] sm:mt-2 sm:gap-3 sm:text-xs">
-              <Link
-                href="/orders"
-                className="inline-flex items-center gap-1 text-slate-600 hover:text-slate-900"
-              >
-                <ShoppingBag className="h-3.5 w-3.5" aria-hidden="true" />
-                <span>Đơn hàng</span>
-              </Link>
-              <Link
-                href="/tickets"
-                className="inline-flex items-center gap-1 text-slate-600 hover:text-slate-900"
-              >
-                <MessageSquare className="h-3.5 w-3.5" aria-hidden="true" />
-                <span>Chat hỗ trợ</span>
-              </Link>
-            </div>
+            <p className="mt-1 text-[10.5px] text-slate-500 sm:mt-2 sm:text-xs">
+              {ctx.profile.is_banned
+                ? "Liên hệ hỗ trợ nếu cần kiểm tra"
+                : "Bảo mật & thanh toán sẵn sàng"}
+            </p>
           </div>
         </div>
 
@@ -200,14 +189,14 @@ async function AccountContent() {
 
       <section
         id="profile-info"
-        className="scroll-mt-8 rounded-2xl border border-slate-200 bg-[var(--bg-secondary)] p-6 sm:p-8"
+        className="scroll-mt-8 rounded-2xl border border-slate-200 bg-[var(--bg-secondary)] p-4 sm:p-6"
       >
-        <div className="mb-5">
-          <h2 className="text-lg font-bold text-[var(--text-primary)]">
+        <div className="mb-4">
+          <h2 className="text-base font-bold text-[var(--text-primary)] sm:text-lg">
             Thông tin hồ sơ hiển thị
           </h2>
           <p className="mt-1 text-xs text-slate-500">
-            Cập nhật họ tên hiển thị và ảnh đại diện cá nhân trên cổng thành viên.
+            Cập nhật họ tên hiển thị và ảnh đại diện cá nhân.
           </p>
         </div>
 
@@ -219,14 +208,14 @@ async function AccountContent() {
 
       <section
         id="change-password"
-        className="scroll-mt-8 rounded-2xl border border-slate-200 bg-[var(--bg-secondary)] p-6 sm:p-8"
+        className="scroll-mt-8 rounded-2xl border border-slate-200 bg-[var(--bg-secondary)] p-4 sm:p-6"
       >
-        <div className="mb-5">
-          <h2 className="text-lg font-bold text-[var(--text-primary)]">
+        <div className="mb-4">
+          <h2 className="text-base font-bold text-[var(--text-primary)] sm:text-lg">
             Đổi mật khẩu tài khoản
           </h2>
           <p className="mt-1 text-xs text-slate-500">
-            Mật khẩu mới trên 6 ký tự, gồm ít nhất 1 chữ cái và 1 chữ số. Khi đổi mật khẩu thành công, các phiên đăng nhập trên thiết bị khác sẽ tự động được đăng xuất để bảo vệ tài khoản.
+            Mật khẩu trên 6 ký tự, gồm chữ cái và chữ số. Các thiết bị khác sẽ tự động đăng xuất khi bạn đổi mật khẩu.
           </p>
         </div>
 
@@ -235,14 +224,14 @@ async function AccountContent() {
 
       <section
         id="recovery-pin"
-        className="scroll-mt-8 rounded-2xl border border-slate-200 bg-[var(--bg-secondary)] p-6 sm:p-8"
+        className="scroll-mt-8 rounded-2xl border border-slate-200 bg-[var(--bg-secondary)] p-4 sm:p-6"
       >
-        <div className="mb-5">
-          <h2 className="text-lg font-bold text-[var(--text-primary)]">
-            Mã PIN khôi phục mật khẩu (6 chữ số)
+        <div className="mb-4">
+          <h2 className="text-base font-bold text-[var(--text-primary)] sm:text-lg">
+            Mã PIN khôi phục mật khẩu (6 số)
           </h2>
           <p className="mt-1 text-xs text-slate-500">
-            Mã PIN 6 số được băm bảo mật một chiều (scrypt) giúp bạn tự đặt lại mật khẩu tức thì tại trang Quên mật khẩu mà không cần liên kết email hay chờ Admin xử lý thủ công.
+            Dùng để tự đặt lại mật khẩu tại trang Quên mật khẩu mà không cần chờ hỗ trợ thủ công.
           </p>
         </div>
 

@@ -155,7 +155,7 @@ export const ADMIN_GAME_PRODUCT_PRESETS: readonly AdminGameProductPreset[] = [
     prePurchaseNote:
       "Sau khi nhận TK|MK tự động trong mục Đơn hàng, vui lòng đổi mật khẩu, gắn Email/SĐT chính chủ và bật 2FA ngay.",
     customSpecs: [
-      { label: "Level", value: "Max 2600" },
+      { label: "Level", value: "Max 2800" },
       { label: "Tộc", value: "Human / Shark V4" },
       { label: "Trái / Võ", value: "Godhuman · Trái trong rương" },
       { label: "Thông tin", value: "Trắng thông tin" },
@@ -221,10 +221,10 @@ export const ADMIN_GAME_PRODUCT_PRESETS: readonly AdminGameProductPreset[] = [
     slaHours: null,
     servicePrerequisite: "",
     prePurchaseNote:
-      "Hệ thống rút ngẫu nhiên 100% từ kho acc tự động. Vui lòng quay video mở acc và đổi mật khẩu ngay khi nhận.",
+      "Hệ thống rút ngẫu nhiên từ kho acc tự động. Vui lòng quay video mở acc và đổi mật khẩu sau khi nhận.",
     customSpecs: [
-      { label: "Hình thức", value: "Acc Random giao tức thì" },
-      { label: "Đảm bảo", value: "Đúng tài khoản mật khẩu 100%" },
+      { label: "Hình thức", value: "Acc Random giao tự động" },
+      { label: "Kho hàng", value: "Xuất theo thứ tự từ kho FIFO" },
     ],
     serviceFields: [],
   },
@@ -276,7 +276,7 @@ export const ADMIN_GAME_PRODUCT_PRESETS: readonly AdminGameProductPreset[] = [
     prePurchaseNote:
       "Nếu tài khoản bật 2FA, hãy tạo sẵn Mã dự phòng (Backup Code) để thợ cày đăng nhập nhanh. Tuyệt đối không vào game khi trạng thái đang là Đang xử lý.",
     customSpecs: [
-      { label: "Hình thức", value: "Cày tay an toàn, theo dõi tiến độ tại Đơn hàng" },
+      { label: "Hình thức", value: "Cập nhật tiến độ trực tiếp tại Đơn hàng" },
       { label: "Bàn giao", value: "Gửi ảnh chụp kết quả khi hoàn tất" },
     ],
     serviceFields: [

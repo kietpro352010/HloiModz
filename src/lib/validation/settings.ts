@@ -736,7 +736,7 @@ Vì sản phẩm số được giao ngay nội dung sau khi thanh toán, đơn h
 export const DEFAULT_SITE_SETTINGS: SiteSettings = {
   store_name: "KetStore",
   store_tagline:
-    "Chuyên Cày Thuê Blox Fruits Uy Tín — Level, Mastery, Vũ Khí, Tộc V4, Draco & Combo 70K",
+    "Cày Thuê Blox Fruits — Level, Mastery, Vũ Khí, Tộc V4, Draco & Combo 70K",
   logo_url: null,
   favicon_url: null,
   og_image_url: null,
@@ -757,10 +757,10 @@ export const DEFAULT_SITE_SETTINGS: SiteSettings = {
   announcement: DEFAULT_ANNOUNCEMENT_SETTINGS,
   global_announcement: DEFAULT_GLOBAL_ANNOUNCEMENT_SETTINGS,
   hero: {
-    badge: "Chuyên Cày Thuê Blox Fruits · Hỗ Trợ 08:00–23:00",
-    title: "Cày Thuê Blox Fruits Uy Tín, Giá Tốt & An Toàn",
+    badge: "Cày Thuê Blox Fruits · Hỗ trợ 08:00–23:00",
+    title: "Cày Thuê Blox Fruits & Dịch Vụ Game",
     subtitle:
-      "Đủ gói từ 2K: Cày Level 1→Max, Mastery, CDK, Tộc V4, Draco & Combo 70K — nạp ví VietQR / thẻ cào và theo dõi tiến độ trực tiếp.",
+      "Đủ gói từ 2K: Level, Mastery, CDK, Tộc V4, Draco và Combo 70K. Nạp ví VietQR hoặc thẻ cào, theo dõi tiến độ và ảnh bàn giao trực tiếp tại Đơn hàng.",
     primary_cta_label: "Xem cửa hàng",
     primary_cta_href: "/store",
     secondary_cta_label: "Nạp ví",
@@ -858,6 +858,7 @@ const LEGACY_SEED_VALUES = {
     "Sản Phẩm Số Chính Hãng · Giao Tự Động 24/7",
     "Sản phẩm số giao tự động 24/7 & xử lý thủ công",
     "Shop Acc Game, Vật Phẩm Ingame & Cày Thuê — Roblox, Blox Fruits, Free Fire, Liên Quân",
+    "Chuyên Cày Thuê Blox Fruits Uy Tín — Level, Mastery, Vũ Khí, Tộc V4, Draco & Combo 70K",
   ]),
   announcementBadge: new Set([
     "TỰ ĐỘNG 24/7 · DỊCH VỤ 08:00–23:00",
@@ -865,6 +866,7 @@ const LEGACY_SEED_VALUES = {
     "DUYỆT ĐƠN 08:00–23:00",
     "TỰ ĐỘNG 24/7",
     "SHOP GAME 24/7",
+    "CÀY THUÊ BLOX FRUITS",
   ]),
   globalAnnouncementContentMd: new Set([
     DEFAULT_GLOBAL_ANNOUNCEMENT_SETTINGS.content_md.trim(),
@@ -880,6 +882,7 @@ const LEGACY_SEED_VALUES = {
     "Giao sản phẩm Tự Động 24/7 (< 1 Giây) · Nạp ví VietQR tự động & xử lý đơn thủ công 08:00–23:00",
     "Hàng tự động giao ngay 24/7 · Nạp ví VietQR tự động · Hỗ trợ 08:00–23:00",
     "Bán Acc tự động 24/7 · Vật phẩm Ingame & Cày thuê Roblox, Free Fire, Liên Quân · Hỗ trợ 08:00–23:00",
+    "Chuyên Cày Thuê Blox Fruits từ 2K (Level, Mastery, CDK, Tộc V4, Draco, Combo 70K) · Nạp ví VietQR tự động 24/7",
   ]),
   trust1Title: new Set(["Giao Key Trong 1 Giây", "Giao Key Tự Động 24/7", "Kiểm Duyệt & Bàn Giao Kỹ", "Giao Tự Động 24/7"]),
   trust1Desc: new Set([
@@ -931,12 +934,14 @@ const LEGACY_SEED_VALUES = {
     "Giao Tự Động 24/7 · Hỗ Trợ 08:00–23:00",
     "Giao tự động 24/7 · Hỗ trợ 08:00–23:00",
     "Acc tự động 24/7 · Cày thuê & Vật phẩm 08:00–23:00",
+    "Chuyên Cày Thuê Blox Fruits · Hỗ Trợ 08:00–23:00",
   ]),
   heroTitle: new Set([
     "Nền Tảng License Key & Công Cụ Số Cao Cấp",
     "Sản Phẩm Số Chính Hãng, Giao Nhanh Tự Động",
     "Mua Nhanh, Nhận Hàng Tự Động 24/7",
     "Shop Acc Game, Vật Phẩm & Cày Thuê Uy Tín",
+    "Cày Thuê Blox Fruits Uy Tín, Giá Tốt & An Toàn",
   ]),
   heroSubtitle: new Set([
     "Nạp ví nhanh chóng qua QR Ngân hàng hoặc ZaloPay, thanh toán bằng số dư ví và nhận key ngay sau 1 giây.",
@@ -946,6 +951,7 @@ const LEGACY_SEED_VALUES = {
     "Thanh toán nhanh bằng số dư ví hoặc VietQR, nhận sản phẩm tức thì 24/7 và bảo hành rõ ràng ngay tại hóa đơn.",
     "Nạp ví bằng VietQR hoặc thẻ cào, thanh toán gọn nhẹ và nhận hàng ngay trong mục Đơn hàng.",
     "Acc giao tự động 24/7, nạp ví VietQR / thẻ cào nhanh gọn — Blox Fruits, Roblox, Free Fire, Liên Quân.",
+    "Đủ gói từ 2K: Cày Level 1→Max, Mastery, CDK, Tộc V4, Draco & Combo 70K — nạp ví VietQR / thẻ cào và theo dõi tiến độ trực tiếp.",
   ]),
   heroPrimaryCta: new Set(["Khám phá cửa hàng"]),
   heroSecondaryCta: new Set(["Nạp ví ngay", "Nạp số dư ví"]),
