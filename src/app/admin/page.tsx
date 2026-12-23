@@ -3,8 +3,12 @@ import {
   Bell,
   CheckCircle2,
   KeyRound,
+  Package,
+  Settings,
   ShieldCheck,
   ShoppingBag,
+  Store,
+  TicketPercent,
   TrendingUp,
   Users,
   Wallet,
@@ -858,31 +862,7 @@ async function fetchAdminSystemTelemetry(
       return { realTotal, bonusTotal };
     };
 
-    const aggregateWithdrawals = async () => {
-      let completedTotal = 0;
-      let pendingTotal = 0;
-      for (let page = 0; page < TELEMETRY_MAX_PAGES; page += 1) {
-        const from = page * TELEMETRY_PAGE_SIZE;
-        const to = from + TELEMETRY_PAGE_SIZE - 1;
-        const { data } = await adminDb
-          .from("withdrawal_requests")
-          .select("amount, status")
-          .in("status", ["completed", "pending"])
-          .range(from, to);
-        const rows = data ?? [];
-        for (const req of rows) {
-          if (req.status === "completed") {
-            completedTotal += toSafeInt(req.amount);
-          } else if (req.status === "pending") {
-            pendingTotal += toSafeInt(req.amount);
-          }
-        }
-        if (rows.length < TELEMETRY_PAGE_SIZE) break;
-      }
-      return { completedTotal, pendingTotal };
-    };
-
-    const [staffRes, walletBalances, withdrawalTotals, fetchedAlertSettings] =
+    const [staffRes, walletBalances, fetchedAlertSettings] =
       await Promise.all([
         adminDb
           .from("profiles")
@@ -890,14 +870,13 @@ async function fetchAdminSystemTelemetry(
           .eq("role", "staff")
           .limit(TELEMETRY_PAGE_SIZE),
         aggregatePositiveBalances(),
-        aggregateWithdrawals(),
         getCachedPrivateAlertSettings(),
       ]);
 
     walletRealTotal = walletBalances.realTotal;
     walletBonusTotal = walletBalances.bonusTotal;
-    withdrawnCompleted = withdrawalTotals.completedTotal;
-    withdrawalPending = withdrawalTotals.pendingTotal;
+    withdrawnCompleted = 0;
+    withdrawalPending = 0;
     alertSettings = fetchedAlertSettings;
 
     for (const prof of staffRes.data ?? []) {
@@ -1170,17 +1149,38 @@ async function AdminDashboardContent({
           settledRows: AdminSellerPayoutRow[];
         }> => {
           const payoutDb = tryCreateAdminClient() ?? supabase;
-          const { data: completedRows } = await payoutDb
-            .from("orders")
-            .select(
-              "id, order_code, user_id, product_id, quantity, total_amount, fulfillment_mode, approved_at, created_at, product_snapshot"
+          const CHUNK_SIZE = 100;
+          const sellerIdChunks: string[][] = [];
+          for (
+            let i = 0;
+            i < analytics30d.sellerProductIds.length;
+            i += CHUNK_SIZE
+          ) {
+            sellerIdChunks.push(
+              analytics30d.sellerProductIds.slice(i, i + CHUNK_SIZE)
+            );
+          }
+          const completedChunkResults = await Promise.all(
+            sellerIdChunks.map((chunk) =>
+              payoutDb
+                .from("orders")
+                .select(
+                  "id, order_code, user_id, product_id, quantity, total_amount, fulfillment_mode, approved_at, created_at, product_snapshot"
+                )
+                .eq("status", "completed")
+                .in("product_id", chunk)
+                .order("approved_at", { ascending: false, nullsFirst: false })
+                .limit(200)
             )
-            .eq("status", "completed")
-            .in("product_id", analytics30d.sellerProductIds)
-            .order("approved_at", { ascending: false, nullsFirst: false })
-            .limit(200);
-
-          const ordersList = completedRows ?? [];
+          );
+          const ordersList = completedChunkResults
+            .flatMap((r) => r.data ?? [])
+            .sort((a, b) =>
+              String(b.approved_at ?? b.created_at).localeCompare(
+                String(a.approved_at ?? a.created_at)
+              )
+            )
+            .slice(0, 200);
           if (ordersList.length === 0) {
             return { pendingRows: [], settledRows: [] };
           }
@@ -1812,7 +1812,7 @@ async function AdminDashboardContent({
           {canTheme && (
             <Link
               href="/admin/appearance"
-              className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-slate-200 bg-[var(--bg-secondary)] px-2.5 text-[11px] font-medium text-slate-800 transition hover:border-slate-200 hover:text-slate-900 sm:h-9 sm:px-3 sm:text-xs"
+              className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-slate-200 bg-[var(--bg-secondary)] px-2.5 text-[11px] font-medium text-slate-800 transition hover:border-[var(--accent-primary)]/45 hover:text-[var(--accent-primary)] sm:h-9 sm:px-3 sm:text-xs"
             >
               <Bell className="h-3.5 w-3.5 text-[#1447E6]" />
               <span>Thông báo Popup</span>
@@ -1821,7 +1821,7 @@ async function AdminDashboardContent({
           {isOwnerAdmin && (
             <Link
               href="/admin/transactions?tab=audit"
-              className="inline-flex h-8 items-center rounded-lg border border-slate-200 bg-[var(--bg-secondary)] px-2.5 text-[11px] font-medium text-slate-800 transition hover:border-slate-200 hover:text-slate-900 sm:h-9 sm:px-3.5 sm:text-xs"
+              className="inline-flex h-8 items-center rounded-lg border border-slate-200 bg-[var(--bg-secondary)] px-2.5 text-[11px] font-medium text-slate-800 transition hover:border-[var(--accent-primary)]/45 hover:text-[var(--accent-primary)] sm:h-9 sm:px-3.5 sm:text-xs"
             >
               Nhật ký hệ thống
             </Link>
@@ -2011,6 +2011,64 @@ async function AdminDashboardContent({
           </p>
         </div>
       </section>
+
+      {/* 1B. Quick Management Action Strip */}
+      <nav
+        aria-label="Lối tắt quản trị nhanh"
+        data-testid="admin-dashboard-quick-actions"
+        className="-mx-1 flex items-center gap-1.5 overflow-x-auto px-1 py-0.5 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+      >
+        {(isOwnerAdmin || canProducts) && (
+          <Link
+            href="/admin/products"
+            className="inline-flex min-h-9 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-xl border border-slate-200 bg-[var(--bg-secondary)] px-3 text-xs font-semibold text-slate-800 transition hover:border-[var(--accent-primary)]/50 hover:text-[var(--accent-primary)] dark:border-[#272D3D] dark:text-slate-100"
+          >
+            <Package className="h-3.5 w-3.5 text-[var(--accent-primary)]" aria-hidden="true" />
+            <span>Sản phẩm &amp; Kho</span>
+          </Link>
+        )}
+        {(isOwnerAdmin || canOrders || canDeposits) && (
+          <Link
+            href="/admin/transactions"
+            className="inline-flex min-h-9 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-xl border border-slate-200 bg-[var(--bg-secondary)] px-3 text-xs font-semibold text-slate-800 transition hover:border-[var(--accent-primary)]/50 hover:text-[var(--accent-primary)] dark:border-[#272D3D] dark:text-slate-100"
+          >
+            <ShoppingBag className="h-3.5 w-3.5 text-[var(--accent-primary)]" aria-hidden="true" />
+            <span>Đơn &amp; Nạp ví</span>
+          </Link>
+        )}
+        {(isOwnerAdmin || canProducts || canOrders) && (
+          <Link
+            href="/admin/sellers"
+            className="inline-flex min-h-9 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-xl border border-slate-200 bg-[var(--bg-secondary)] px-3 text-xs font-semibold text-slate-800 transition hover:border-[var(--accent-primary)]/50 hover:text-[var(--accent-primary)] dark:border-[#272D3D] dark:text-slate-100"
+          >
+            <Store className="h-3.5 w-3.5 text-[var(--accent-primary)]" aria-hidden="true" />
+            <span>Đối tác Seller</span>
+            {pendingSellerProducts.length + sellerPayoutQueues.pendingRows.length > 0 && (
+              <span className="rounded-full bg-amber-500/20 px-1.5 py-0.5 font-mono text-[10px] font-bold text-amber-800 tabular-nums dark:text-amber-300">
+                {pendingSellerProducts.length + sellerPayoutQueues.pendingRows.length}
+              </span>
+            )}
+          </Link>
+        )}
+        {(isOwnerAdmin || canProducts) && (
+          <Link
+            href="/admin/coupons"
+            className="inline-flex min-h-9 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-xl border border-slate-200 bg-[var(--bg-secondary)] px-3 text-xs font-semibold text-slate-800 transition hover:border-[var(--accent-primary)]/50 hover:text-[var(--accent-primary)] dark:border-[#272D3D] dark:text-slate-100"
+          >
+            <TicketPercent className="h-3.5 w-3.5 text-[var(--accent-primary)]" aria-hidden="true" />
+            <span>Mã giảm giá</span>
+          </Link>
+        )}
+        {isOwnerAdmin && (
+          <Link
+            href="/admin/settings"
+            className="inline-flex min-h-9 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-xl border border-slate-200 bg-[var(--bg-secondary)] px-3 text-xs font-semibold text-slate-800 transition hover:border-[var(--accent-primary)]/50 hover:text-[var(--accent-primary)] dark:border-[#272D3D] dark:text-slate-100"
+          >
+            <Settings className="h-3.5 w-3.5 text-[var(--accent-primary)]" aria-hidden="true" />
+            <span>VietQR &amp; Cài đặt</span>
+          </Link>
+        )}
+      </nav>
 
       {/* 2. Organized 3-Tab Dashboard Body */}
       <DashboardViewTabs

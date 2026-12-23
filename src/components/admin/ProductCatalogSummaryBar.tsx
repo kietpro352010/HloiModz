@@ -14,6 +14,7 @@ interface ProductCatalogSummaryBarProps {
   isSeller: boolean;
   activeModeFilter: string;
   onSelectMode: (mode: string) => void;
+  onOpenKeysTab?: () => void;
 }
 
 export function ProductCatalogSummaryBar({
@@ -21,6 +22,7 @@ export function ProductCatalogSummaryBar({
   isSeller,
   activeModeFilter,
   onSelectMode,
+  onOpenKeysTab,
 }: ProductCatalogSummaryBarProps) {
   const hasStockAlert = summary.stockAlertCount > 0;
   const thirdCardTargetMode = isSeller
@@ -48,7 +50,7 @@ export function ProductCatalogSummaryBar({
         className={`rounded-2xl border p-3.5 text-left transition ${
           activeModeFilter === ""
             ? "border-blue-300 bg-white"
-            : "border-slate-200 bg-white hover:border-slate-200"
+            : "border-slate-200 bg-white hover:border-[var(--accent-primary)]/45"
         }`}
       >
         <div className="flex items-center justify-between text-xs text-slate-500">
@@ -79,7 +81,7 @@ export function ProductCatalogSummaryBar({
               ? "border-rose-500/35 bg-white hover:border-rose-400/60"
               : hasStockAlert
                 ? "border-amber-500/35 bg-white hover:border-amber-400/60"
-                : "border-slate-200 bg-white hover:border-slate-200"
+                : "border-slate-200 bg-white hover:border-[var(--accent-primary)]/45"
         }`}
       >
         <div className="flex items-center justify-between text-xs text-slate-500">
@@ -128,7 +130,7 @@ export function ProductCatalogSummaryBar({
         className={`rounded-2xl border p-3.5 text-left transition ${
           thirdCardActive
             ? "border-amber-400/60 bg-amber-500/10"
-            : "border-slate-200 bg-white hover:border-slate-200"
+            : "border-slate-200 bg-white hover:border-[var(--accent-primary)]/45"
         }`}
       >
         <div className="flex items-center justify-between text-xs text-slate-500">
@@ -176,26 +178,53 @@ export function ProductCatalogSummaryBar({
       </button>
 
       {/* Card 4: Auto Stock Pool & Cumulative Units Sold */}
-      <div className="rounded-2xl border border-slate-200 bg-white p-3.5">
-        <div className="flex items-center justify-between text-xs text-slate-500">
-          <span>Kho tự động &amp; Lượt bán</span>
-          <TrendingUp className="h-4 w-4 text-slate-500" />
+      {onOpenKeysTab ? (
+        <button
+          type="button"
+          onClick={onOpenKeysTab}
+          className="rounded-2xl border border-slate-200 bg-white p-3.5 text-left transition hover:border-[var(--accent-primary)]/45"
+        >
+          <div className="flex items-center justify-between text-xs text-slate-500">
+            <span>Kho tự động &amp; Lượt bán</span>
+            <TrendingUp className="h-4 w-4 text-slate-500" />
+          </div>
+          <p className="mt-1.5 font-mono text-xl font-bold text-slate-900 tabular-nums">
+            {summary.totalAvailableKeys.toLocaleString("vi-VN")}
+            <span className="ml-1.5 text-xs font-normal text-slate-500">mục sẵn</span>
+          </p>
+          <p className="mt-1 flex items-center gap-1 text-[11px] text-slate-500 tabular-nums">
+            <Layers className="h-3 w-3 text-slate-500" />
+            <span>
+              Đã bán tích lũy:{" "}
+              <strong className="text-slate-900">
+                {summary.totalUnitsSold.toLocaleString("vi-VN")}
+              </strong>{" "}
+              lượt
+            </span>
+          </p>
+        </button>
+      ) : (
+        <div className="rounded-2xl border border-slate-200 bg-white p-3.5">
+          <div className="flex items-center justify-between text-xs text-slate-500">
+            <span>Kho tự động &amp; Lượt bán</span>
+            <TrendingUp className="h-4 w-4 text-slate-500" />
+          </div>
+          <p className="mt-1.5 font-mono text-xl font-bold text-slate-900 tabular-nums">
+            {summary.totalAvailableKeys.toLocaleString("vi-VN")}
+            <span className="ml-1.5 text-xs font-normal text-slate-500">mục sẵn</span>
+          </p>
+          <p className="mt-1 flex items-center gap-1 text-[11px] text-slate-500 tabular-nums">
+            <Layers className="h-3 w-3 text-slate-500" />
+            <span>
+              Đã bán tích lũy:{" "}
+              <strong className="text-slate-900">
+                {summary.totalUnitsSold.toLocaleString("vi-VN")}
+              </strong>{" "}
+              lượt
+            </span>
+          </p>
         </div>
-        <p className="mt-1.5 font-mono text-xl font-bold text-slate-900 tabular-nums">
-          {summary.totalAvailableKeys.toLocaleString("vi-VN")}
-          <span className="ml-1.5 text-xs font-normal text-slate-500">mục sẵn</span>
-        </p>
-        <p className="mt-1 flex items-center gap-1 text-[11px] text-slate-500 tabular-nums">
-          <Layers className="h-3 w-3 text-slate-500" />
-          <span>
-            Đã bán tích lũy:{" "}
-            <strong className="text-slate-900">
-              {summary.totalUnitsSold.toLocaleString("vi-VN")}
-            </strong>{" "}
-            lượt
-          </span>
-        </p>
-      </div>
+      )}
     </section>
   );
 }

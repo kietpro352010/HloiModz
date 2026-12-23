@@ -122,7 +122,7 @@ export function AdminSystemStatsPanel({
         <div className="flex flex-wrap items-center gap-2 text-xs">
           <Link
             href="/admin/settings"
-            className="inline-flex min-h-8 items-center gap-1 rounded-lg border border-slate-200 bg-slate-50 px-3 py-1.5 font-medium text-slate-800 transition hover:border-slate-200 hover:text-slate-900"
+            className="inline-flex min-h-8 items-center gap-1 rounded-lg border border-slate-200 bg-slate-50 px-3 py-1.5 font-medium text-slate-800 transition hover:border-[var(--accent-primary)]/45 hover:text-[var(--accent-primary)]"
           >
             <span>Cấu hình tích hợp</span>
             <ArrowRight className="h-3.5 w-3.5" />
@@ -184,7 +184,7 @@ export function AdminSystemStatsPanel({
 
         <div className="rounded-xl border border-slate-200 bg-slate-50 p-4">
           <div className="flex items-center justify-between text-xs text-slate-500">
-            <span>Chênh lệch Nạp / Rút</span>
+            <span>Dòng tiền ròng ví</span>
             <Landmark className="h-4 w-4 text-slate-500" />
           </div>
           <p
@@ -196,10 +196,7 @@ export function AdminSystemStatsPanel({
             {data.netCashFlow.toLocaleString("vi-VN")} ₫
           </p>
           <p className="mt-1 text-[11px] text-slate-500 tabular-nums">
-            Đã rút: {data.totalWithdrawnCompleted.toLocaleString("vi-VN")} ₫
-            {data.pendingWithdrawalAmount > 0
-              ? ` · Chờ duyệt: ${data.pendingWithdrawalAmount.toLocaleString("vi-VN")} ₫`
-              : ""}
+            Tổng nạp ví: {data.totalDepositsPaid.toLocaleString("vi-VN")} ₫
           </p>
         </div>
       </div>

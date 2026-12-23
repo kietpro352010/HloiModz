@@ -24,6 +24,7 @@ import { useRouter } from "next/navigation";
 import { useMemo, useState, useTransition } from "react";
 import { reviewSellerProductApprovalAction } from "@/app/admin/products/actions";
 import {
+  adminBatchConfirmSellerPayoutAction,
   getAdminSellerDetailAction,
   searchMembersForSellerAction,
   type AdminSellerDetailPayload,
@@ -85,15 +86,17 @@ type SellerSortMode =
 
 type DetailTab = "overview" | "products" | "orders" | "coupons";
 
+const SHORT_VN_TIME_FMT = new Intl.DateTimeFormat("vi-VN", {
+  dateStyle: "short",
+  timeStyle: "short",
+  timeZone: "Asia/Ho_Chi_Minh",
+});
+
 function formatShortVnTime(iso: string | null | undefined): string {
   if (!iso) return "—";
   const d = new Date(iso);
   if (Number.isNaN(d.getTime())) return "—";
-  return new Intl.DateTimeFormat("vi-VN", {
-    dateStyle: "short",
-    timeStyle: "short",
-    timeZone: "Asia/Ho_Chi_Minh",
-  }).format(d);
+  return SHORT_VN_TIME_FMT.format(d);
 }
 
 export function AdminSellersClient({
@@ -134,6 +137,37 @@ export function AdminSellersClient({
   const [confirmRevokeSeller, setConfirmRevokeSeller] = useState(false);
   const [rejectProductId, setRejectProductId] = useState<string | null>(null);
   const [rejectProductReason, setRejectProductReason] = useState("");
+  const [inlinePayoutPercent, setInlinePayoutPercent] = useState<number>(100);
+
+  const handleInlineSettleOrders = (orderIds: string[]) => {
+    if (!isOwnerAdmin || !detailTarget || orderIds.length === 0) return;
+    setDetailFeedback(null);
+    startTransition(async () => {
+      const res = await adminBatchConfirmSellerPayoutAction({
+        sellerId: detailTarget.id,
+        orderIds,
+        payoutPercent: inlinePayoutPercent,
+        isBonus: false,
+        note: `Quyết toán nhanh từ Hồ sơ 360° @${detailTarget.handle}`,
+      });
+      setDetailFeedback({
+        type: res.ok ? "success" : "error",
+        text: res.message,
+      });
+      if (res.ok) {
+        dispatchToast({
+          title: "Đã cộng tiền Seller",
+          description: res.message,
+          tone: "success",
+        });
+        const fresh = await getAdminSellerDetailAction(detailTarget.id);
+        if (fresh.ok && fresh.data) {
+          setDetailData(fresh.data);
+        }
+        router.refresh();
+      }
+    });
+  };
 
   const filtered = useMemo(() => {
     const q = search.trim().replace(/^@+/, "").toLowerCase();
@@ -1283,14 +1317,67 @@ export function AdminSellersClient({
                 )}
 
                 {/* Tab 3: Seller Orders */}
-                {detailTab === "orders" && (
+                {detailTab === "orders" && (() => {
+                  const unsettledOrderIds = isOwnerAdmin
+                    ? detailData.orders
+                        .filter(
+                          (ord) =>
+                            ord.status === "completed" &&
+                            ord.settlementStatus === "pending_admin_review"
+                        )
+                        .map((ord) => ord.id)
+                    : [];
+
+                  return (
                   <div className="max-h-96 space-y-2 overflow-y-auto pr-1">
+                    {isOwnerAdmin && unsettledOrderIds.length > 0 && (
+                      <div
+                        data-testid="seller-360-inline-payout-bar"
+                        className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-amber-200 bg-amber-50/80 p-3 dark:border-amber-500/35 dark:bg-amber-500/15"
+                      >
+                        <div className="flex flex-wrap items-center gap-1.5">
+                          <span className="font-semibold text-amber-900 dark:text-amber-200">
+                            {unsettledOrderIds.length} đơn chưa quyết toán
+                          </span>
+                          {[100, 90, 85, 80].map((pct) => (
+                            <button
+                              key={pct}
+                              type="button"
+                              aria-pressed={inlinePayoutPercent === pct}
+                              onClick={() => setInlinePayoutPercent(pct)}
+                              className={`rounded-md border px-2 py-0.5 font-mono text-[10.5px] font-semibold ${
+                                inlinePayoutPercent === pct
+                                  ? "border-[#1447E6] bg-[#1447E6] text-white"
+                                  : "border-amber-200 bg-white text-slate-700"
+                              }`}
+                            >
+                              {pct}%
+                            </button>
+                          ))}
+                        </div>
+                        <button
+                          type="button"
+                          disabled={isPending}
+                          onClick={() => handleInlineSettleOrders(unsettledOrderIds)}
+                          className="inline-flex min-h-8 items-center gap-1 rounded-lg bg-emerald-600 px-3 py-1 font-semibold text-white hover:bg-emerald-500 disabled:opacity-50"
+                        >
+                          <Coins className="h-3.5 w-3.5" aria-hidden="true" />
+                          <span>Quyết toán tất cả ({inlinePayoutPercent}%)</span>
+                        </button>
+                      </div>
+                    )}
+
                     {detailData.orders.length === 0 ? (
                       <p className="rounded-xl border border-slate-200 bg-slate-50 py-6 text-center text-slate-500">
                         Chưa có đơn hàng nào phát sinh cho Seller này.
                       </p>
                     ) : (
-                      detailData.orders.map((ord) => (
+                      detailData.orders.map((ord) => {
+                        const canSettleThis =
+                          isOwnerAdmin &&
+                          ord.status === "completed" &&
+                          ord.settlementStatus === "pending_admin_review";
+                        return (
                         <div
                           key={ord.id}
                           className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-slate-200 bg-slate-50 p-3"
@@ -1304,29 +1391,44 @@ export function AdminSellersClient({
                               {formatShortVnTime(ord.completedAt ?? ord.createdAt)}
                             </p>
                           </div>
-                          <div className="text-right">
-                            {isOwnerAdmin && (
-                              <p className="font-mono font-semibold text-[#1447E6] tabular-nums">
-                                {ord.totalAmount.toLocaleString("vi-VN")} ₫
+                          <div className="flex items-center gap-2.5 text-right">
+                            <div>
+                              {isOwnerAdmin && (
+                                <p className="font-mono font-semibold text-[#1447E6] tabular-nums">
+                                  {ord.totalAmount.toLocaleString("vi-VN")} ₫
+                                </p>
+                              )}
+                              <p className="text-[10px] text-slate-500">
+                                {ord.status === "completed"
+                                  ? isOwnerAdmin
+                                    ? ord.settlementStatus === "settled"
+                                      ? `Đã cộng +${(ord.settledAmount ?? ord.totalAmount).toLocaleString("vi-VN")} ₫`
+                                      : "Chờ Admin cộng tiền"
+                                    : "Hoàn tất"
+                                  : ord.status === "refunded"
+                                    ? "Đã hoàn tiền"
+                                    : "Đang xử lý / Chờ giao"}
                               </p>
+                            </div>
+                            {canSettleThis && (
+                              <button
+                                type="button"
+                                disabled={isPending}
+                                onClick={() => handleInlineSettleOrders([ord.id])}
+                                className="inline-flex min-h-8 shrink-0 items-center gap-1 rounded-lg bg-emerald-600 px-2.5 py-1 text-[11px] font-semibold text-white hover:bg-emerald-500 disabled:opacity-50"
+                              >
+                                <Check className="h-3 w-3" aria-hidden="true" />
+                                <span>Cộng tiền</span>
+                              </button>
                             )}
-                            <p className="text-[10px] text-slate-500">
-                              {ord.status === "completed"
-                                ? isOwnerAdmin
-                                  ? ord.settlementStatus === "settled"
-                                    ? `Đã cộng +${(ord.settledAmount ?? ord.totalAmount).toLocaleString("vi-VN")} ₫`
-                                    : "Chờ Admin cộng tiền"
-                                  : "Hoàn tất"
-                                : ord.status === "refunded"
-                                  ? "Đã hoàn tiền"
-                                  : "Đang xử lý / Chờ giao"}
-                            </p>
                           </div>
                         </div>
-                      ))
+                        );
+                      })
                     )}
                   </div>
-                )}
+                  );
+                })()}
 
                 {/* Tab 4: Seller Coupons */}
                 {detailTab === "coupons" && (

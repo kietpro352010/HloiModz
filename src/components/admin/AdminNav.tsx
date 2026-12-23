@@ -21,6 +21,7 @@ import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useRef, useState, useTransition } from "react";
 import { logoutAction } from "@/app/(auth)/actions";
+import { AdminQuickCommandBar } from "@/components/admin/AdminQuickCommandBar";
 import { ThemeToggleButton } from "@/components/shared/ThemeToggleButton";
 import { isSellerProfile } from "@/lib/auth/roles";
 import type { StaffPermissionKey, UserRole } from "@/lib/supabase/types";
@@ -437,13 +438,22 @@ export function AdminNav({
             </Link>
           </div>
 
-          <Link
-            href="/store"
-            className="inline-flex min-h-10 min-w-10 items-center justify-center gap-1 rounded-lg border border-slate-200 bg-white px-3 text-xs font-medium text-slate-800"
-          >
-            <ArrowLeft className="h-3.5 w-3.5 text-[#1447E6]" aria-hidden="true" />
-            <span>Cửa hàng</span>
-          </Link>
+          <div className="flex items-center gap-1.5">
+            <AdminQuickCommandBar
+              role={role}
+              staffPermissions={staffPermissions}
+              isSeller={effectiveIsSeller}
+              pendingCounts={pendingCounts}
+              compactTrigger
+            />
+            <Link
+              href="/store"
+              className="inline-flex min-h-10 min-w-10 items-center justify-center gap-1 rounded-lg border border-slate-200 bg-white px-2.5 text-xs font-medium text-slate-800 dark:border-[#272D3D] dark:bg-[#161F33] dark:text-slate-100"
+            >
+              <ArrowLeft className="h-3.5 w-3.5 text-[#1447E6]" aria-hidden="true" />
+              <span>Cửa hàng</span>
+            </Link>
+          </div>
         </div>
 
         {mobileOpen && (

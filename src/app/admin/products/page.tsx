@@ -131,6 +131,23 @@ async function ProductsAdminContent({
     rawMode === "seller_rejected"
       ? rawMode
       : "";
+  const rawCategoryId = readParam(params, "category");
+  const categoryFilter = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(
+    rawCategoryId
+  )
+    ? rawCategoryId
+    : "";
+  const rawGrid = readParam(params, "grid");
+  const gridFilter =
+    rawGrid === "primary" || rawGrid === "variant" ? rawGrid : "";
+  const rawSort = readParam(params, "sort");
+  const sortFilter =
+    rawSort === "price_asc" ||
+    rawSort === "price_desc" ||
+    rawSort === "best_selling" ||
+    rawSort === "newest"
+      ? rawSort
+      : "default";
   const pageParam = readParam(params, "page");
   const selectedProductId = readParam(params, "productId");
   const rawPoolId = readParam(params, "poolId");
@@ -167,6 +184,9 @@ async function ProductsAdminContent({
     });
   }
 
+  const needsKeyPools =
+    canKeys && (activeTab === "products" || activeTab === "keys");
+
   const [allCategoriesRes, productOptionsRes, sellerProfileRes, keyPoolsCtx] =
     await Promise.all([
       categoriesQuery,
@@ -178,11 +198,18 @@ async function ProductsAdminContent({
             .eq("id", filterSellerId)
             .maybeSingle()
         : Promise.resolve({ data: null }),
-      loadAdminKeyPoolsContext(db, {
-        isOwnerAdmin,
-        isSeller,
-        sellerScopeId: effectiveSellerScopeId || null,
-      }),
+      needsKeyPools
+        ? loadAdminKeyPoolsContext(db, {
+            isOwnerAdmin,
+            isSeller,
+            sellerScopeId: effectiveSellerScopeId || null,
+          })
+        : Promise.resolve({
+            keyPools: [],
+            productPoolMap: {} as Record<string, string | null>,
+            scopedPoolIds: [] as string[],
+            poolNameMap: new Map<string, string>(),
+          }),
     ]);
 
   const allCategories = allCategoriesRes.data ?? [];
@@ -207,14 +234,38 @@ async function ProductsAdminContent({
   ) => {
     const countOpt = withCount ? ({ count: "exact" } as const) : undefined;
     if (activeTab === "products") {
-      let query = db
-        .from("products_public")
-        .select("*", countOpt)
-        .order("sort_order", { ascending: true })
-        .order("created_at", { ascending: false });
+      let query = db.from("products_public").select("*", countOpt);
+
+      if (sortFilter === "price_asc") {
+        query = query
+          .order("price", { ascending: true })
+          .order("created_at", { ascending: false });
+      } else if (sortFilter === "price_desc") {
+        query = query
+          .order("price", { ascending: false })
+          .order("created_at", { ascending: false });
+      } else if (sortFilter === "best_selling") {
+        query = query
+          .order("sold_count", { ascending: false })
+          .order("created_at", { ascending: false });
+      } else if (sortFilter === "newest") {
+        query = query.order("created_at", { ascending: false });
+      } else {
+        query = query
+          .order("sort_order", { ascending: true })
+          .order("created_at", { ascending: false });
+      }
 
       if (effectiveSellerScopeId) {
         query = query.contains("product_specs", { seller_id: effectiveSellerScopeId });
+      }
+      if (categoryFilter) {
+        query = query.eq("category_id", categoryFilter);
+      }
+      if (gridFilter === "primary") {
+        query = query.eq("hide_from_store_grid", false);
+      } else if (gridFilter === "variant") {
+        query = query.eq("hide_from_store_grid", true);
       }
 
       const orFilter = buildStoreSearchOrFilter(q, {
@@ -224,12 +275,17 @@ async function ProductsAdminContent({
       if (orFilter) {
         query = query.or(orFilter);
       }
-      if (
-        modeFilter === "seller_pending" ||
-        modeFilter === "seller_rejected" ||
-        modeFilter === "stock_alert" ||
-        modeFilter === "inactive"
-      ) {
+      if (modeFilter === "seller_pending") {
+        query = query.contains("product_specs", {
+          seller_approval_status: "pending",
+        });
+      } else if (modeFilter === "seller_rejected") {
+        query = query.contains("product_specs", {
+          seller_approval_status: "rejected",
+        });
+      } else if (modeFilter === "inactive") {
+        query = query.or("is_visible.eq.false,is_on_sale.eq.false");
+      } else if (modeFilter === "stock_alert") {
         let appFilterQuery = db
           .from("products_public")
           .select("*")
@@ -239,6 +295,14 @@ async function ProductsAdminContent({
           appFilterQuery = appFilterQuery.contains("product_specs", {
             seller_id: effectiveSellerScopeId,
           });
+        }
+        if (categoryFilter) {
+          appFilterQuery = appFilterQuery.eq("category_id", categoryFilter);
+        }
+        if (gridFilter === "primary") {
+          appFilterQuery = appFilterQuery.eq("hide_from_store_grid", false);
+        } else if (gridFilter === "variant") {
+          appFilterQuery = appFilterQuery.eq("hide_from_store_grid", true);
         }
         if (orFilter) {
           appFilterQuery = appFilterQuery.or(orFilter);
@@ -256,16 +320,6 @@ async function ProductsAdminContent({
               return false;
             }
             const approval = getProductSellerApproval(row);
-            if (modeFilter === "seller_pending") {
-              return approval.isSellerProduct && approval.status === "pending";
-            }
-            if (modeFilter === "seller_rejected") {
-              return approval.isSellerProduct && approval.status === "rejected";
-            }
-            if (modeFilter === "inactive") {
-              return !row.is_visible || !row.is_on_sale;
-            }
-            // stock_alert
             if (approval.isSellerProduct && approval.status === "rejected") {
               return false;
             }
@@ -284,7 +338,7 @@ async function ProductsAdminContent({
         query = query.in("product_mode", ["paid_manual", "service"]);
       } else if (modeFilter === "free") {
         query = query.in("product_mode", ["free_link", "free_direct"]);
-      } else if (modeFilter) {
+      } else if (modeFilter === "paid_auto" || modeFilter === "service" || modeFilter === "free_link" || modeFilter === "free_direct") {
         query = query.eq("product_mode", modeFilter);
       }
       return query.range(from, to);
@@ -507,7 +561,7 @@ async function ProductsAdminContent({
     });
   }
 
-  const clientKey = `${activeTab}|${q}|${modeFilter}|${selectedProductId}|${selectedPoolId}|${keyStatusFilter}|${filterSellerId}|${clamped.page}`;
+  const clientKey = `${activeTab}|${q}|${modeFilter}|${categoryFilter}|${gridFilter}|${sortFilter}|${selectedProductId}|${selectedPoolId}|${keyStatusFilter}|${filterSellerId}|${clamped.page}`;
 
   return (
     <div className="space-y-4">
@@ -538,6 +592,9 @@ async function ProductsAdminContent({
         activeTab={activeTab}
         searchQuery={q}
         modeFilter={modeFilter}
+        categoryFilter={categoryFilter}
+        gridFilter={gridFilter}
+        sortFilter={sortFilter}
         selectedProductId={selectedProductId}
         selectedPoolId={selectedPoolId}
         keyStatusFilter={keyStatusFilter}

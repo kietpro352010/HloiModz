@@ -385,6 +385,166 @@ export async function adminStartOrderProcessingAction(
   }
 }
 
+export async function adminBatchStartOrderProcessingAction(
+  orderIds: string[]
+): Promise<{ ok: boolean; startedCount: number; message: string }> {
+  try {
+    const ctx = await requirePermission("manage_orders");
+    const rl = await checkRateLimit("purchase", `admin-orders:${ctx.userId}`);
+    if (!rl.allowed) {
+      return {
+        ok: false,
+        startedCount: 0,
+        message:
+          "Thao tác nhận đơn quá nhanh. Vui lòng đợi ít giây rồi thử lại.",
+      };
+    }
+
+    const parsedIds = z
+      .array(z.string().uuid("Mã đơn hàng không hợp lệ."))
+      .min(1, "Chưa có đơn hàng nào để nhận xử lý.")
+      .max(30, "Tối đa nhận xử lý 30 đơn hàng cùng lúc.")
+      .safeParse(orderIds);
+    if (!parsedIds.success) {
+      return {
+        ok: false,
+        startedCount: 0,
+        message: parsedIds.error.issues[0]?.message ?? "Danh sách đơn không hợp lệ.",
+      };
+    }
+
+    const uniqueIds = Array.from(new Set(parsedIds.data));
+    const supabase = await tryCreateClient();
+    if (!supabase) {
+      return {
+        ok: false,
+        startedCount: 0,
+        message: "Chưa cấu hình kết nối Supabase.",
+      };
+    }
+
+    let startedCount = 0;
+
+    if (isSellerProfile(ctx.profile)) {
+      const adminClient = tryCreateAdminClient();
+      if (!adminClient) {
+        return {
+          ok: false,
+          startedCount: 0,
+          message: "Chưa cấu hình đầy đủ quyền dịch vụ máy chủ.",
+        };
+      }
+      const { data: sellerProducts } = await adminClient
+        .from("products")
+        .select("id, product_specs")
+        .contains("product_specs", { seller_id: ctx.userId });
+      const ownedProductIds = new Set(
+        (sellerProducts ?? [])
+          .filter((p) => isProductOwnedBySeller(p, ctx.userId))
+          .map((p) => p.id)
+      );
+      if (ownedProductIds.size === 0) {
+        return {
+          ok: false,
+          startedCount: 0,
+          message: "Không có đơn hàng hợp lệ thuộc sản phẩm của bạn.",
+        };
+      }
+
+      const { data: candidateOrders } = await adminClient
+        .from("orders")
+        .select("id, order_code, user_id, product_id, status")
+        .in("id", uniqueIds)
+        .eq("status", "pending_approval")
+        .eq("fulfillment_mode", "manual");
+
+      const eligible = (candidateOrders ?? []).filter(
+        (o) => ownedProductIds.has(o.product_id) && o.user_id !== ctx.userId
+      );
+      const nowIso = new Date().toISOString();
+
+      for (const ord of eligible) {
+        const { data: updatedRows, error: updErr } = await adminClient
+          .from("orders")
+          .update({
+            status: "in_progress",
+            started_at: nowIso,
+            started_by: ctx.userId,
+          })
+          .eq("id", ord.id)
+          .eq("status", "pending_approval")
+          .select("id");
+
+        if (!updErr && updatedRows && updatedRows.length > 0) {
+          startedCount += 1;
+          await Promise.all([
+            writeAdminAuditLog(adminClient, {
+              actorId: ctx.userId,
+              action: "admin_start_order_processing",
+              targetType: "order",
+              targetId: ord.id,
+              oldData: { status: ord.status },
+              newData: {
+                status: "in_progress",
+                started_at: nowIso,
+                seller_actor: true,
+                batch: true,
+              },
+              reason: `Seller (@${ctx.username}) nhận xử lý hàng loạt đơn ${ord.order_code}`,
+            }),
+            adminClient.from("user_notifications").insert({
+              user_id: ord.user_id,
+              kind: "service",
+              title: `Đơn hàng ${ord.order_code} đang được thực hiện`,
+              body: "Người bán đã tiếp nhận và bắt đầu xử lý đơn hàng của bạn.",
+              href: `/orders/${ord.order_code}`,
+            }),
+          ]);
+        }
+      }
+    } else {
+      const results = await Promise.all(
+        uniqueIds.map((id) =>
+          supabase.rpc("admin_start_order_processing", { p_order_id: id })
+        )
+      );
+      startedCount = results.filter((r) => !r.error).length;
+    }
+
+    if (startedCount === 0) {
+      return {
+        ok: false,
+        startedCount: 0,
+        message: "Không có đơn chờ nào hợp lệ để chuyển sang Đang xử lý.",
+      };
+    }
+
+    revalidatePath("/admin/orders");
+    revalidatePath("/admin/transactions");
+    revalidatePath("/admin");
+    revalidatePath("/admin/sellers");
+    revalidatePath("/seller");
+    revalidatePath("/seller/orders");
+    revalidatePath("/orders");
+    revalidatePath("/library");
+
+    return {
+      ok: true,
+      startedCount,
+      message: `Đã nhận xử lý hàng loạt ${startedCount}/${uniqueIds.length} đơn thủ công (đã khóa quyền tự hủy SLA).`,
+    };
+  } catch (err) {
+    if (err instanceof AuthorizationError) {
+      return { ok: false, startedCount: 0, message: err.message };
+    }
+    return {
+      ok: false,
+      startedCount: 0,
+      message: "Lỗi hệ thống khi nhận xử lý hàng loạt đơn hàng.",
+    };
+  }
+}
+
 export async function adminRefundOrderAction(
   input: RefundOrderInput
 ): Promise<{ ok: boolean; message: string }> {

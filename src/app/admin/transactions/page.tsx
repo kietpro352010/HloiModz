@@ -191,14 +191,25 @@ async function TransactionsAdminContent({
   ).includes(rawType)
     ? (rawType as WalletTransactionType)
     : "";
+  const rawProvider = readParam(params, "provider");
+  const providerFilter: "" | "manual_bank" | "scratch_card" =
+    activeTab === "deposits" &&
+    (rawProvider === "manual_bank" || rawProvider === "scratch_card")
+      ? rawProvider
+      : "";
   const pageParam = readParam(params, "page");
   const initialPage = getPaginationRange(pageParam, DEFAULT_PAGE_SIZE);
 
+  const looksLikeSystemCode = /^(HLOI-|CART-|HLM|FT|SEPAY-|CARD-)/i.test(q);
   const userNeedle =
-    q && !isSeller ? (q.startsWith("@") ? q.slice(1).trim() : q) : "";
+    q && !isSeller && !looksLikeSystemCode
+      ? q.startsWith("@")
+        ? q.slice(1).trim()
+        : q
+      : "";
 
   const [sellerLookup, matchedUsersRes] = await Promise.all([
-    scopedOrderSellerId
+    activeTab === "orders" && scopedOrderSellerId
       ? Promise.all([
           db
             .from("products")
@@ -366,6 +377,9 @@ async function TransactionsAdminContent({
       }
       if (statusFilter) {
         query = query.eq("status", statusFilter as DepositStatus);
+      }
+      if (providerFilter) {
+        query = query.eq("provider", providerFilter);
       }
       return query;
     };
@@ -620,7 +634,7 @@ async function TransactionsAdminContent({
   }
 
   const clamped = getPaginationRange(pageParam, DEFAULT_PAGE_SIZE, totalCount);
-  const clientKey = `${activeTab}|${q}|${statusFilter}|${txTypeFilter}|${filterSellerId}|${clamped.page}|${approveDepositParam}`;
+  const clientKey = `${activeTab}|${q}|${statusFilter}|${providerFilter}|${txTypeFilter}|${filterSellerId}|${clamped.page}|${approveDepositParam}`;
   const bankWebhookStatus = getMaskedBankWebhookStatus();
   const pendingCounts = await pendingCountsPromise;
 
@@ -641,7 +655,7 @@ async function TransactionsAdminContent({
             </Link>
             <Link
               href="/admin/transactions?tab=orders"
-              className="rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-1 font-medium text-slate-900 hover:border-slate-200"
+              className="rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-1 font-medium text-slate-900 hover:border-slate-300"
             >
               Xem tất cả đơn
             </Link>
@@ -653,6 +667,7 @@ async function TransactionsAdminContent({
       activeTab={activeTab}
       searchQuery={q}
       statusFilter={statusFilter}
+      providerFilter={providerFilter}
       txTypeFilter={txTypeFilter}
       filterSellerId={activeTab === "orders" ? filterSellerId : ""}
       currentPage={clamped.page}

@@ -3345,3 +3345,490 @@ export async function reviewSellerProductApprovalAction(input: {
     };
   }
 }
+
+const bulkUpdateProductsSchema = z.object({
+  productIds: z.array(z.string().uuid()).min(1).max(50),
+  operation: z.enum([
+    "show",
+    "hide",
+    "enable_sale",
+    "pause_sale",
+    "adjust_price_percent",
+  ]),
+  percentDelta: z.number().int().min(-80).max(200).optional(),
+});
+
+export async function bulkUpdateProductsAction(input: {
+  productIds: string[];
+  operation:
+    | "show"
+    | "hide"
+    | "enable_sale"
+    | "pause_sale"
+    | "adjust_price_percent";
+  percentDelta?: number;
+}): Promise<AdminProductActionResult & { updatedCount?: number }> {
+  try {
+    const ctx = await requirePermission("manage_products");
+    const isSeller = isSellerProfile(ctx.profile);
+
+    const parsed = bulkUpdateProductsSchema.safeParse(input);
+    if (!parsed.success) {
+      return {
+        ok: false,
+        message:
+          parsed.error.issues[0]?.message ??
+          "Danh sách sản phẩm hoặc thao tác hàng loạt không hợp lệ.",
+      };
+    }
+
+    if (
+      parsed.data.operation === "adjust_price_percent" &&
+      (typeof parsed.data.percentDelta !== "number" ||
+        parsed.data.percentDelta === 0)
+    ) {
+      return {
+        ok: false,
+        message: "Vui lòng nhập phần trăm điều chỉnh giá khác 0 (từ -80% đến +200%).",
+      };
+    }
+
+    const supabase = await tryCreateClient();
+    if (!supabase) {
+      return { ok: false, message: "Chưa cấu hình kết nối Supabase." };
+    }
+    const db = tryCreateAdminClient() ?? supabase;
+
+    const uniqueIds = Array.from(new Set(parsed.data.productIds));
+    const { data: rows, error: fetchErr } = await db
+      .from("products")
+      .select(
+        "id, name, slug, price, is_visible, is_on_sale, product_mode, product_specs"
+      )
+      .in("id", uniqueIds);
+
+    if (fetchErr || !rows || rows.length === 0) {
+      return { ok: false, message: "Không tìm thấy sản phẩm nào để cập nhật." };
+    }
+
+    const eligibleRows = rows.filter((row) => {
+      if (isSeller && !isProductOwnedBySeller(row, ctx.userId)) return false;
+      if (isSeller) {
+        const approval = getProductSellerApproval(row);
+        if (
+          approval.status !== "approved" &&
+          (parsed.data.operation === "show" ||
+            parsed.data.operation === "enable_sale")
+        ) {
+          return false;
+        }
+      }
+      if (
+        parsed.data.operation === "adjust_price_percent" &&
+        (row.product_mode === "free_direct" || row.product_mode === "free_link")
+      ) {
+        return false;
+      }
+      return true;
+    });
+
+    if (eligibleRows.length === 0) {
+      return {
+        ok: false,
+        message: isSeller
+          ? "Không có sản phẩm hợp lệ (sản phẩm chưa duyệt chưa thể tự bật bán)."
+          : "Không có sản phẩm nào phù hợp cho thao tác này.",
+      };
+    }
+
+    let updatedCount = 0;
+    const touchedSlugs: string[] = [];
+
+    if (parsed.data.operation === "adjust_price_percent") {
+      const pct = parsed.data.percentDelta!;
+      for (const row of eligibleRows) {
+        const rawNext = Math.round((row.price * (100 + pct)) / 100);
+        const roundedNext = Math.max(1_000, Math.round(rawNext / 1_000) * 1_000);
+        if (roundedNext === row.price) continue;
+        const { error: uErr } = await db
+          .from("products")
+          .update({ price: roundedNext })
+          .eq("id", row.id);
+        if (!uErr) {
+          updatedCount += 1;
+          touchedSlugs.push(row.slug);
+        }
+      }
+    } else {
+      const patch: Database["public"]["Tables"]["products"]["Update"] =
+        parsed.data.operation === "show"
+          ? { is_visible: true }
+          : parsed.data.operation === "hide"
+            ? { is_visible: false }
+            : parsed.data.operation === "enable_sale"
+              ? { is_on_sale: true }
+              : { is_on_sale: false };
+
+      const targetIds = eligibleRows.map((r) => r.id);
+      const { error: updErr } = await db
+        .from("products")
+        .update(patch)
+        .in("id", targetIds);
+
+      if (updErr) {
+        return {
+          ok: false,
+          message: "Không thể cập nhật hàng loạt sản phẩm lúc này.",
+        };
+      }
+      updatedCount = targetIds.length;
+      touchedSlugs.push(...eligibleRows.map((r) => r.slug));
+    }
+
+    await writeAdminAuditLog(db, {
+      actorId: ctx.userId,
+      action: "admin_bulk_update_products",
+      targetType: "product",
+      targetId: eligibleRows[0]?.id ?? null,
+      reason: `Cập nhật hàng loạt (${parsed.data.operation}) cho ${updatedCount} sản phẩm`,
+      oldData: {
+        count: eligibleRows.length,
+        operation: parsed.data.operation,
+      } as Json,
+      newData: {
+        updated_count: updatedCount,
+        operation: parsed.data.operation,
+        ...(parsed.data.percentDelta !== undefined
+          ? { percent_delta: parsed.data.percentDelta }
+          : {}),
+      } as Json,
+    });
+
+    invalidateCatalogCache();
+    revalidatePath("/admin");
+    revalidatePath("/admin/products");
+    revalidatePath("/seller/products");
+    revalidatePath("/store");
+    revalidatePath("/");
+    for (const slug of touchedSlugs.slice(0, 20)) {
+      revalidatePath(`/store/${slug}`);
+    }
+
+    const opLabel =
+      parsed.data.operation === "show"
+        ? "bật hiển thị"
+        : parsed.data.operation === "hide"
+          ? "ẩn khỏi shop"
+          : parsed.data.operation === "enable_sale"
+            ? "mở bán"
+            : parsed.data.operation === "pause_sale"
+              ? "tạm ngừng bán"
+              : `điều chỉnh giá ${parsed.data.percentDelta! > 0 ? `+${parsed.data.percentDelta}` : parsed.data.percentDelta}%`;
+
+    return {
+      ok: true,
+      updatedCount,
+      message: `Đã ${opLabel} thành công cho ${updatedCount} sản phẩm.`,
+    };
+  } catch (err) {
+    if (err instanceof AuthorizationError) {
+      return { ok: false, message: err.message };
+    }
+    return {
+      ok: false,
+      message: "Lỗi hệ thống khi cập nhật hàng loạt sản phẩm.",
+    };
+  }
+}
+
+const quickPriceStockSchema = z.object({
+  productId: z.string().uuid(),
+  price: z.number().int().min(0).max(500_000_000),
+  originalPrice: z.number().int().min(0).max(500_000_000).nullable().optional(),
+  stockLimit: z.number().int().min(0).max(1_000_000).nullable().optional(),
+});
+
+export async function quickUpdateProductPriceStockAction(input: {
+  productId: string;
+  price: number;
+  originalPrice?: number | null;
+  stockLimit?: number | null;
+}): Promise<AdminProductActionResult> {
+  try {
+    const ctx = await requirePermission("manage_products");
+    const isSeller = isSellerProfile(ctx.profile);
+
+    const parsed = quickPriceStockSchema.safeParse(input);
+    if (!parsed.success) {
+      return {
+        ok: false,
+        message:
+          parsed.error.issues[0]?.message ?? "Giá bán hoặc tồn kho không hợp lệ.",
+      };
+    }
+
+    const supabase = await tryCreateClient();
+    if (!supabase) {
+      return { ok: false, message: "Chưa cấu hình kết nối Supabase." };
+    }
+    const db = tryCreateAdminClient() ?? supabase;
+
+    const { data: oldRow, error: findErr } = await db
+      .from("products")
+      .select("id, name, slug, price, original_price, stock_limit, product_specs")
+      .eq("id", parsed.data.productId)
+      .maybeSingle();
+
+    if (findErr || !oldRow) {
+      return { ok: false, message: "Không tìm thấy sản phẩm." };
+    }
+
+    if (isSeller && !isProductOwnedBySeller(oldRow, ctx.userId)) {
+      return { ok: false, message: "Bạn không có quyền sửa sản phẩm này." };
+    }
+
+    const nextOrig =
+      parsed.data.originalPrice === undefined
+        ? oldRow.original_price
+        : parsed.data.originalPrice !== null &&
+            parsed.data.originalPrice > parsed.data.price
+          ? parsed.data.originalPrice
+          : null;
+
+    const updatePayload: Database["public"]["Tables"]["products"]["Update"] = {
+      price: parsed.data.price,
+      original_price: nextOrig,
+      ...(parsed.data.stockLimit !== undefined
+        ? { stock_limit: parsed.data.stockLimit }
+        : {}),
+    };
+
+    const { error: updErr } = await db
+      .from("products")
+      .update(updatePayload)
+      .eq("id", oldRow.id);
+
+    if (updErr) {
+      return { ok: false, message: "Không thể cập nhật giá bán lúc này." };
+    }
+
+    await writeAdminAuditLog(db, {
+      actorId: ctx.userId,
+      action: "admin_quick_update_price_stock",
+      targetType: "product",
+      targetId: oldRow.id,
+      reason: `Sửa nhanh giá ${oldRow.name}: ${oldRow.price.toLocaleString("vi-VN")}₫ → ${parsed.data.price.toLocaleString("vi-VN")}₫`,
+      oldData: {
+        price: oldRow.price,
+        original_price: oldRow.original_price,
+        stock_limit: oldRow.stock_limit,
+      } as Json,
+      newData: {
+        price: parsed.data.price,
+        original_price: nextOrig,
+        ...(parsed.data.stockLimit !== undefined
+          ? { stock_limit: parsed.data.stockLimit }
+          : {}),
+      } as Json,
+    });
+
+    invalidateCatalogCache();
+    revalidatePath("/admin/products");
+    revalidatePath("/seller/products");
+    revalidatePath("/store");
+    revalidatePath(`/store/${oldRow.slug}`);
+
+    return {
+      ok: true,
+      productId: oldRow.id,
+      message: `Đã cập nhật nhanh giá "${oldRow.name}" thành ${parsed.data.price.toLocaleString("vi-VN")} ₫.`,
+    };
+  } catch (err) {
+    if (err instanceof AuthorizationError) {
+      return { ok: false, message: err.message };
+    }
+    return { ok: false, message: "Lỗi hệ thống khi cập nhật nhanh giá bán." };
+  }
+}
+
+export async function duplicateProductAction(
+  productId: string
+): Promise<AdminProductActionResult> {
+  try {
+    const ctx = await requirePermission("manage_products");
+    const isSeller = isSellerProfile(ctx.profile);
+    if (!z.string().uuid().safeParse(productId).success) {
+      return { ok: false, message: "Mã sản phẩm không hợp lệ." };
+    }
+
+    const supabase = await tryCreateClient();
+    if (!supabase) {
+      return { ok: false, message: "Chưa cấu hình kết nối Supabase." };
+    }
+    const db = tryCreateAdminClient() ?? supabase;
+
+    const { data: source, error: findErr } = await db
+      .from("products")
+      .select(
+        "category_id, name, slug, short_description, description, price, original_price, cost_price, thumbnail_url, gallery_urls, badge_text, is_featured, sort_order, product_mode, bypass_url, free_instruction, operational_status, version_label, download_visibility, warranty_label, pre_purchase_note, variant_group, variant_label, variant_sort_order, hide_from_store_grid, service_fields, sla_hours, sla_label, volume_tiers, allow_preorder, low_stock_threshold, stock_limit, product_specs"
+      )
+      .eq("id", productId)
+      .maybeSingle();
+
+    if (findErr || !source) {
+      return { ok: false, message: "Không tìm thấy sản phẩm gốc để nhân bản." };
+    }
+
+    if (isSeller && !isProductOwnedBySeller(source, ctx.userId)) {
+      return {
+        ok: false,
+        message: "Bạn chỉ có thể nhân bản sản phẩm của chính mình.",
+      };
+    }
+
+    const suffix = Math.random().toString(36).slice(2, 6);
+    const nextSlug = `${source.slug.slice(0, 90)}-copy-${suffix}`;
+    const nextName = `${source.name} (Bản sao)`.slice(0, 140);
+    const baseSpecs =
+      source.product_specs &&
+      typeof source.product_specs === "object" &&
+      !Array.isArray(source.product_specs)
+        ? { ...(source.product_specs as Record<string, unknown>) }
+        : {};
+    if (isSeller) {
+      baseSpecs.seller_id = ctx.userId;
+      baseSpecs.seller_handle = ctx.username || "seller";
+      baseSpecs.seller_approval_status = "pending";
+      baseSpecs.seller_submitted_at = new Date().toISOString();
+    } else {
+      delete baseSpecs.account_code;
+    }
+
+    const { data: inserted, error: insertErr } = await db
+      .from("products")
+      .insert({
+        category_id: source.category_id,
+        name: nextName,
+        slug: nextSlug,
+        short_description: source.short_description,
+        description: source.description,
+        price: source.price,
+        original_price: source.original_price,
+        cost_price: source.cost_price,
+        thumbnail_url: source.thumbnail_url,
+        gallery_urls: source.gallery_urls,
+        badge_text: source.badge_text,
+        is_featured: false,
+        is_visible: false,
+        is_on_sale: false,
+        sort_order: (source.sort_order ?? 0) + 1,
+        product_mode: source.product_mode,
+        bypass_url: source.bypass_url,
+        free_instruction: source.free_instruction,
+        operational_status: source.operational_status,
+        version_label: source.version_label,
+        download_visibility: source.download_visibility,
+        warranty_label: source.warranty_label,
+        pre_purchase_note: source.pre_purchase_note,
+        variant_group: source.variant_group,
+        variant_label: source.variant_label
+          ? `${source.variant_label} (Mới)`.slice(0, 40)
+          : "",
+        variant_sort_order: (source.variant_sort_order ?? 0) + 1,
+        hide_from_store_grid: source.hide_from_store_grid,
+        service_fields: source.service_fields,
+        sla_hours: source.sla_hours,
+        sla_label: source.sla_label,
+        volume_tiers: source.volume_tiers,
+        allow_preorder: source.allow_preorder,
+        low_stock_threshold: source.low_stock_threshold,
+        stock_limit: source.stock_limit,
+        product_specs: baseSpecs as unknown as Json,
+      })
+      .select("id, name, slug")
+      .single();
+
+    if (insertErr || !inserted) {
+      return { ok: false, message: "Không thể nhân bản sản phẩm lúc này." };
+    }
+
+    await writeAdminAuditLog(db, {
+      actorId: ctx.userId,
+      action: "admin_duplicate_product",
+      targetType: "product",
+      targetId: inserted.id,
+      reason: `Nhân bản sản phẩm từ "${source.name}"`,
+      oldData: { source_product_id: productId, source_slug: source.slug } as Json,
+      newData: { id: inserted.id, name: inserted.name, slug: inserted.slug } as Json,
+    });
+
+    invalidateCatalogCache();
+    revalidatePath("/admin/products");
+    revalidatePath("/seller/products");
+
+    return {
+      ok: true,
+      productId: inserted.id,
+      message: `Đã nhân bản "${source.name}" ở trạng thái Đang ẩn — bạn có thể sửa giá/tên và bật bán ngay.`,
+    };
+  } catch (err) {
+    if (err instanceof AuthorizationError) {
+      return { ok: false, message: err.message };
+    }
+    return { ok: false, message: "Lỗi hệ thống khi nhân bản sản phẩm." };
+  }
+}
+
+export async function bulkReviewSellerProductsAction(input: {
+  productIds: string[];
+  decision: "approve";
+}): Promise<AdminProductActionResult & { approvedCount?: number }> {
+  try {
+    const ctx = await requirePermission("manage_products");
+    if (isSellerProfile(ctx.profile)) {
+      return {
+        ok: false,
+        message: "Đối tác (Seller) không có quyền duyệt sản phẩm.",
+      };
+    }
+
+    const parsed = z
+      .object({
+        productIds: z.array(z.string().uuid()).min(1).max(30),
+        decision: z.literal("approve"),
+      })
+      .safeParse(input);
+    if (!parsed.success) {
+      return { ok: false, message: "Danh sách sản phẩm cần duyệt không hợp lệ." };
+    }
+
+    let approvedCount = 0;
+    const uniqueIds = Array.from(new Set(parsed.data.productIds));
+    for (const id of uniqueIds) {
+      const res = await reviewSellerProductApprovalAction({
+        productId: id,
+        decision: "approve",
+        reason: "Admin duyệt hàng loạt sản phẩm Seller lên shop",
+      });
+      if (res.ok) approvedCount += 1;
+    }
+
+    if (approvedCount === 0) {
+      return {
+        ok: false,
+        message: "Không có sản phẩm Seller hợp lệ nào được duyệt.",
+      };
+    }
+
+    return {
+      ok: true,
+      approvedCount,
+      message: `Đã duyệt và đưa ${approvedCount}/${uniqueIds.length} sản phẩm Seller lên cửa hàng.`,
+    };
+  } catch (err) {
+    if (err instanceof AuthorizationError) {
+      return { ok: false, message: err.message };
+    }
+    return { ok: false, message: "Lỗi hệ thống khi duyệt hàng loạt sản phẩm Seller." };
+  }
+}

@@ -268,32 +268,45 @@ export function TicketsAdminClient({
           </div>
         </div>
 
-        <form
-          onSubmit={(e) => {
-            e.preventDefault();
-            navigateWith({ q: searchInput.trim() || null, ticketId: null });
-          }}
-          className="flex w-full items-center gap-2 sm:w-auto"
-        >
-          <div className="min-w-0 flex-1 sm:w-56 sm:flex-none">
-            <input
-              type="search"
-              autoCorrect="off"
-              autoCapitalize="none"
-              spellCheck={false}
-              value={searchInput}
-              onChange={(e) => setSearchInput(e.target.value)}
-              placeholder="Tìm tên khách, tiêu đề..."
-              className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-xs text-slate-900 placeholder:text-slate-500"
-            />
-          </div>
-          <button
-            type="submit"
-            className="shrink-0 rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-xs font-medium text-slate-800 hover:border-slate-300"
+        <div className="flex w-full items-center gap-2 sm:w-auto">
+          <form
+            onSubmit={(e) => {
+              e.preventDefault();
+              navigateWith({ q: searchInput.trim() || null, ticketId: null });
+            }}
+            className="flex min-w-0 flex-1 items-center gap-2 sm:flex-none"
           >
-            Tìm
+            <div className="min-w-0 flex-1 sm:w-56 sm:flex-none">
+              <input
+                type="search"
+                autoCorrect="off"
+                autoCapitalize="none"
+                spellCheck={false}
+                value={searchInput}
+                onChange={(e) => setSearchInput(e.target.value)}
+                placeholder="Tìm tên khách, tiêu đề..."
+                className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-xs text-slate-900 placeholder:text-slate-500"
+              />
+            </div>
+            <button
+              type="submit"
+              className="shrink-0 rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-xs font-medium text-slate-800 hover:border-slate-300"
+            >
+              Tìm
+            </button>
+          </form>
+          <button
+            type="button"
+            data-testid="admin-tickets-refresh-btn"
+            disabled={isPending}
+            onClick={() => startTransition(() => router.refresh())}
+            title="Tải lại danh sách & tin nhắn mới nhất"
+            className="inline-flex shrink-0 items-center gap-1.5 rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-xs font-medium text-slate-700 transition hover:border-blue-300 hover:text-[#1447E6] disabled:opacity-50"
+          >
+            <RefreshCw className={`h-3.5 w-3.5 ${isPending ? "animate-spin" : ""}`} aria-hidden="true" />
+            <span className="hidden sm:inline">Làm mới</span>
           </button>
-        </form>
+        </div>
       </div>
 
       <AdminFeedbackBanner feedback={feedback} onDismiss={() => setFeedback(null)} />
@@ -420,9 +433,12 @@ export function TicketsAdminClient({
                       {selectedTicket.ticket_code}
                     </span>
                     <span className="text-[11px] text-slate-400">·</span>
-                    <span className="text-xs font-semibold text-slate-800">
+                    <Link
+                      href={`/admin/users?q=${encodeURIComponent(selectedTicket.memberLabel.replace(/^@/, ""))}`}
+                      className="text-xs font-semibold text-slate-800 hover:text-[#1447E6] hover:underline"
+                    >
                       {selectedTicket.memberLabel}
-                    </span>
+                    </Link>
                   </div>
                   <h2 className="text-sm font-bold text-slate-900 sm:text-base">
                     {selectedTicket.subject}
@@ -709,7 +725,16 @@ export function TicketsAdminClient({
                         key={tpl.short}
                         type="button"
                         disabled={isPending}
-                        onClick={() => setReplyText(tpl.body)}
+                        onClick={() => {
+                          setReplyText((prev) => {
+                            const trimmed = prev.trim();
+                            if (!trimmed) return tpl.body;
+                            return trimmed.includes(tpl.body)
+                              ? prev
+                              : `${trimmed}\n${tpl.body}`;
+                          });
+                          replyTextareaRef.current?.focus();
+                        }}
                         className="rounded-full border border-slate-200 bg-[var(--surface-inset)] px-2.5 py-1 text-[11px] font-medium text-slate-700 transition hover:border-[var(--accent-primary)] hover:text-[var(--accent-primary)]"
                       >
                         + {tpl.short}

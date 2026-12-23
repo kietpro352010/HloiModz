@@ -483,7 +483,6 @@ export function AppearanceAdminClient({
       });
       setFeedback({ type: res.ok ? "success" : "error", text: res.message });
       if (res.ok) {
-        setSavedSnapshotJson(currentSnapshotJson);
         router.refresh();
       }
     });
@@ -2149,11 +2148,10 @@ export function AppearanceAdminClient({
           </p>
         </div>
 
-        <div className="grid gap-2.5 sm:grid-cols-2 lg:grid-cols-3">
+        <div className="grid gap-2.5 sm:grid-cols-2 lg:grid-cols-4">
           {[
             { key: "show_hero" as const, label: "Banner Hero đầu trang" },
             { key: "show_featured_products" as const, label: "Danh mục sản phẩm trên Trang chủ" },
-            { key: "show_how_it_works" as const, label: "Quy trình mua hàng 3 bước" },
             { key: "show_recent_reviews" as const, label: "Đánh giá khách hàng đã mua" },
             { key: "show_faq" as const, label: "Câu hỏi thường gặp (FAQ)" },
           ].map((item) => (
@@ -2206,10 +2204,6 @@ export function AppearanceAdminClient({
               {
                 key: "show_character_showcase" as const,
                 label: "Hiện khu vực Trưng bày khối nổi bật (0–3 khối)",
-              },
-              {
-                key: "show_neon_particles" as const,
-                label: "Hiện hiệu ứng nền bổ trợ",
               },
             ].map((item) => (
               <label
@@ -3076,101 +3070,6 @@ export function AppearanceAdminClient({
               )}
             </div>
 
-            {/* Trust Bar Items (1..4) */}
-            <div className="space-y-3 rounded-xl border border-slate-200 bg-slate-50 p-4">
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <div>
-                  <h3 className="text-sm font-bold text-slate-900">
-                    Các thẻ Cam kết &amp; Ưu điểm Shop ({storefrontContent.trust_items.length}/4)
-                  </h3>
-                  <p className="text-[11px] text-slate-500">
-                    Hiển thị tối đa 4 thẻ ưu điểm ngay dưới khối Hero.
-                  </p>
-                </div>
-                <button
-                  type="button"
-                  disabled={storefrontContent.trust_items.length >= 4}
-                  onClick={() =>
-                    setStorefrontContent((prev) => ({
-                      ...prev,
-                      trust_items: [
-                        ...prev.trust_items,
-                        { title: "Ưu điểm mới", description: "Mô tả ngắn..." },
-                      ],
-                    }))
-                  }
-                  className="inline-flex items-center gap-1 rounded-xl border border-blue-300 bg-blue-50 px-3 py-1.5 font-semibold text-[#1447E6] hover:bg-blue-50 disabled:opacity-50"
-                >
-                  <Plus className="h-3.5 w-3.5" />
-                  <span>Thêm ưu điểm</span>
-                </button>
-              </div>
-              <div className="grid gap-3 sm:grid-cols-2">
-                {storefrontContent.trust_items.map((item, idx) => (
-                  <div
-                    key={idx}
-                    className="space-y-2 rounded-xl border border-slate-200 bg-white p-3"
-                  >
-                    <div className="flex items-center justify-between gap-2">
-                      <span className="font-mono text-[11px] font-semibold text-[#1447E6]">
-                        Thẻ #{idx + 1}
-                      </span>
-                      <button
-                        type="button"
-                        disabled={storefrontContent.trust_items.length <= 1}
-                        onClick={() =>
-                          setStorefrontContent((prev) => ({
-                            ...prev,
-                            trust_items: prev.trust_items.filter(
-                              (_, i) => i !== idx
-                            ),
-                          }))
-                        }
-                        className="inline-flex items-center gap-1 rounded-lg border border-red-500/30 bg-red-500/10 px-2 py-0.5 text-[11px] text-red-700 dark:text-red-300 hover:bg-red-500/20 disabled:opacity-40"
-                      >
-                        <Trash2 className="h-3 w-3" />
-                        <span>Xóa</span>
-                      </button>
-                    </div>
-                    <input
-                      type="text"
-                      required
-                      maxLength={80}
-                      value={item.title}
-                      onChange={(e) => {
-                        const title = e.target.value;
-                        setStorefrontContent((prev) => ({
-                          ...prev,
-                          trust_items: prev.trust_items.map((row, i) =>
-                            i === idx ? { ...row, title } : row
-                          ),
-                        }));
-                      }}
-                      placeholder="Tiêu đề ưu điểm..."
-                      className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-slate-900"
-                    />
-                    <textarea
-                      rows={2}
-                      required
-                      maxLength={220}
-                      value={item.description}
-                      onChange={(e) => {
-                        const description = e.target.value;
-                        setStorefrontContent((prev) => ({
-                          ...prev,
-                          trust_items: prev.trust_items.map((row, i) =>
-                            i === idx ? { ...row, description } : row
-                          ),
-                        }));
-                      }}
-                      placeholder="Mô tả chi tiết..."
-                      className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-slate-900"
-                    />
-                  </div>
-                ))}
-              </div>
-            </div>
-
             {/* Section Headings */}
             <div className="space-y-3 rounded-xl border border-slate-200 bg-slate-50 p-4">
               <h3 className="text-sm font-bold text-slate-900">
@@ -3197,22 +3096,10 @@ export function AppearanceAdminClient({
                     max: 240,
                   },
                   {
-                    field: "featured_eyebrow" as const,
-                    label: "Nhãn trên Sản phẩm nổi bật",
-                    required: false,
-                    max: 60,
-                  },
-                  {
                     field: "featured_title" as const,
                     label: "Tiêu đề Sản phẩm nổi bật",
                     required: true,
                     max: 120,
-                  },
-                  {
-                    field: "newest_eyebrow" as const,
-                    label: "Nhãn trên Sản phẩm mới",
-                    required: false,
-                    max: 60,
                   },
                   {
                     field: "newest_title" as const,
@@ -3283,269 +3170,6 @@ export function AppearanceAdminClient({
                     />
                   </div>
                 ))}
-              </div>
-            </div>
-
-            {/* How It Works Steps */}
-            <div className="space-y-3 rounded-xl border border-slate-200 bg-slate-50 p-4">
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <h3 className="text-sm font-bold text-slate-900">
-                  Khối Quy trình mua &amp; nhận sản phẩm ({storefrontContent.how_it_works_steps.length}/4 bước)
-                </h3>
-                <button
-                  type="button"
-                  disabled={storefrontContent.how_it_works_steps.length >= 4}
-                  onClick={() =>
-                    setStorefrontContent((prev) => ({
-                      ...prev,
-                      how_it_works_steps: [
-                        ...prev.how_it_works_steps,
-                        { title: "Bước mới", description: "Mô tả bước..." },
-                      ],
-                    }))
-                  }
-                  className="inline-flex items-center gap-1 rounded-xl border border-blue-300 bg-blue-50 px-3 py-1.5 font-semibold text-[#1447E6] hover:bg-blue-50 disabled:opacity-50"
-                >
-                  <Plus className="h-3.5 w-3.5" />
-                  <span>Thêm bước</span>
-                </button>
-              </div>
-              <div className="grid gap-3 sm:grid-cols-2">
-                <div className="space-y-1">
-                  <label className="block text-slate-600">Nhãn trên quy trình</label>
-                  <input
-                    type="text"
-                    maxLength={60}
-                    value={storefrontContent.how_it_works_eyebrow}
-                    onChange={(e) =>
-                      setStorefrontContent((prev) => ({
-                        ...prev,
-                        how_it_works_eyebrow: e.target.value,
-                      }))
-                    }
-                    className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-slate-900"
-                  />
-                </div>
-                <div className="space-y-1">
-                  <label className="block text-slate-600">Tiêu đề khối quy trình</label>
-                  <input
-                    type="text"
-                    required
-                    maxLength={120}
-                    value={storefrontContent.how_it_works_title}
-                    onChange={(e) =>
-                      setStorefrontContent((prev) => ({
-                        ...prev,
-                        how_it_works_title: e.target.value,
-                      }))
-                    }
-                    className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-slate-900"
-                  />
-                </div>
-              </div>
-              <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-                {storefrontContent.how_it_works_steps.map((step, idx) => (
-                  <div
-                    key={idx}
-                    className="space-y-2 rounded-xl border border-slate-200 bg-white p-3"
-                  >
-                    <div className="flex items-center justify-between gap-2">
-                      <span className="font-mono text-[11px] font-semibold text-[#3B82F6]">
-                        BƯỚC 0{idx + 1}
-                      </span>
-                      <button
-                        type="button"
-                        disabled={
-                          storefrontContent.how_it_works_steps.length <= 1
-                        }
-                        onClick={() =>
-                          setStorefrontContent((prev) => ({
-                            ...prev,
-                            how_it_works_steps:
-                              prev.how_it_works_steps.filter(
-                                (_, i) => i !== idx
-                              ),
-                          }))
-                        }
-                        className="inline-flex items-center gap-1 rounded-lg border border-red-500/30 bg-red-500/10 px-2 py-0.5 text-[11px] text-red-700 dark:text-red-300 hover:bg-red-500/20 disabled:opacity-40"
-                      >
-                        <Trash2 className="h-3 w-3" />
-                        <span>Xóa</span>
-                      </button>
-                    </div>
-                    <input
-                      type="text"
-                      required
-                      maxLength={100}
-                      value={step.title}
-                      onChange={(e) => {
-                        const title = e.target.value;
-                        setStorefrontContent((prev) => ({
-                          ...prev,
-                          how_it_works_steps: prev.how_it_works_steps.map(
-                            (row, i) => (i === idx ? { ...row, title } : row)
-                          ),
-                        }));
-                      }}
-                      className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-slate-900"
-                    />
-                    <textarea
-                      rows={2}
-                      required
-                      maxLength={260}
-                      value={step.description}
-                      onChange={(e) => {
-                        const description = e.target.value;
-                        setStorefrontContent((prev) => ({
-                          ...prev,
-                          how_it_works_steps: prev.how_it_works_steps.map(
-                            (row, i) =>
-                              i === idx ? { ...row, description } : row
-                          ),
-                        }));
-                      }}
-                      className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-slate-900"
-                    />
-                  </div>
-                ))}
-              </div>
-            </div>
-
-            {/* Bottom CTA Banner */}
-            <div className="space-y-3 rounded-xl border border-slate-200 bg-slate-50 p-4">
-              <h3 className="text-sm font-bold text-slate-900">
-                Khung kêu gọi hành động cuối Trang chủ
-              </h3>
-              <div className="grid gap-3 sm:grid-cols-2">
-                <div className="space-y-1">
-                  <label className="block text-slate-600">Dòng nhãn nhỏ phía trên</label>
-                  <input
-                    type="text"
-                    maxLength={60}
-                    value={storefrontContent.bottom_cta.eyebrow}
-                    onChange={(e) =>
-                      setStorefrontContent((prev) => ({
-                        ...prev,
-                        bottom_cta: {
-                          ...prev.bottom_cta,
-                          eyebrow: e.target.value,
-                        },
-                      }))
-                    }
-                    className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-slate-900"
-                  />
-                </div>
-                <div className="space-y-1">
-                  <label className="block text-slate-600">Tiêu đề chính CTA cuối</label>
-                  <input
-                    type="text"
-                    required
-                    maxLength={160}
-                    value={storefrontContent.bottom_cta.title}
-                    onChange={(e) =>
-                      setStorefrontContent((prev) => ({
-                        ...prev,
-                        bottom_cta: {
-                          ...prev.bottom_cta,
-                          title: e.target.value,
-                        },
-                      }))
-                    }
-                    className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-slate-900"
-                  />
-                </div>
-              </div>
-              <div className="space-y-1">
-                <label className="block text-slate-600">Mô tả CTA cuối</label>
-                <textarea
-                  rows={2}
-                  maxLength={320}
-                  value={storefrontContent.bottom_cta.description}
-                  onChange={(e) =>
-                    setStorefrontContent((prev) => ({
-                      ...prev,
-                      bottom_cta: {
-                        ...prev.bottom_cta,
-                        description: e.target.value,
-                      },
-                    }))
-                  }
-                  className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-slate-900"
-                />
-              </div>
-              <div className="grid gap-3 sm:grid-cols-2">
-                <div className="grid gap-2">
-                  <label className="font-semibold text-slate-600">
-                    Nút chính (nhãn + đường dẫn)
-                  </label>
-                  <input
-                    type="text"
-                    required
-                    maxLength={60}
-                    value={storefrontContent.bottom_cta.primary_cta_label}
-                    onChange={(e) =>
-                      setStorefrontContent((prev) => ({
-                        ...prev,
-                        bottom_cta: {
-                          ...prev.bottom_cta,
-                          primary_cta_label: e.target.value,
-                        },
-                      }))
-                    }
-                    className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-slate-900"
-                  />
-                  <input
-                    type="text"
-                    maxLength={500}
-                    value={storefrontContent.bottom_cta.primary_cta_href}
-                    onChange={(e) =>
-                      setStorefrontContent((prev) => ({
-                        ...prev,
-                        bottom_cta: {
-                          ...prev.bottom_cta,
-                          primary_cta_href: e.target.value,
-                        },
-                      }))
-                    }
-                    className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 font-mono text-slate-900"
-                  />
-                </div>
-                <div className="grid gap-2">
-                  <label className="font-semibold text-slate-600">
-                    Nút phụ (nhãn + đường dẫn)
-                  </label>
-                  <input
-                    type="text"
-                    required
-                    maxLength={60}
-                    value={storefrontContent.bottom_cta.secondary_cta_label}
-                    onChange={(e) =>
-                      setStorefrontContent((prev) => ({
-                        ...prev,
-                        bottom_cta: {
-                          ...prev.bottom_cta,
-                          secondary_cta_label: e.target.value,
-                        },
-                      }))
-                    }
-                    className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-slate-900"
-                  />
-                  <input
-                    type="text"
-                    maxLength={500}
-                    value={storefrontContent.bottom_cta.secondary_cta_href}
-                    onChange={(e) =>
-                      setStorefrontContent((prev) => ({
-                        ...prev,
-                        bottom_cta: {
-                          ...prev.bottom_cta,
-                          secondary_cta_href: e.target.value,
-                        },
-                      }))
-                    }
-                    className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 font-mono text-slate-900"
-                  />
-                </div>
               </div>
             </div>
 
@@ -3680,7 +3304,6 @@ export function AppearanceAdminClient({
       });
       setFeedback({ type: res.ok ? "success" : "error", text: res.message });
       if (res.ok) {
-        setSavedSnapshotJson(currentSnapshotJson);
         router.refresh();
       }
     });
@@ -3865,7 +3488,7 @@ export function AppearanceAdminClient({
               {socialSupportSection}
               <details className="rounded-2xl border border-slate-200 bg-white p-4 sm:p-5 text-xs">
                 <summary className="cursor-pointer font-bold text-slate-800 hover:text-[#1447E6]">
-                  Tùy chỉnh nâng cao: Tiêu đề từng mục, Menu Header riêng &amp; Băng rôn CTA cuối trang
+                  Tùy chỉnh nâng cao: Tiêu đề từng mục &amp; Menu Header riêng
                 </summary>
                 <div className="mt-4">{storefrontCopySection}</div>
               </details>
@@ -3944,7 +3567,10 @@ export function AppearanceAdminClient({
                       type: res.ok ? "success" : "error",
                       text: res.message,
                     });
-                    if (res.ok) router.refresh();
+                    if (res.ok) {
+                      setSavedSnapshotJson(currentSnapshotJson);
+                      router.refresh();
+                    }
                   });
                 }}
                 className="inline-flex items-center gap-1.5 rounded-lg border border-violet-500/40 bg-violet-500/15 px-3 py-1.5 font-semibold text-[#1447E6] hover:bg-violet-500/25 disabled:opacity-50"
@@ -4018,7 +3644,7 @@ export function AppearanceAdminClient({
                       type="button"
                       disabled={isPending}
                       onClick={() => handleToggleTrackActive(track)}
-                      className="rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-slate-800 hover:border-slate-200"
+                      className="rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-slate-800 hover:border-slate-300"
                     >
                       {track.is_active ? "Tắt" : "Bật"}
                     </button>
@@ -4037,7 +3663,7 @@ export function AppearanceAdminClient({
                         });
                         setTrackModalOpen(true);
                       }}
-                      className="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-slate-800 hover:border-slate-200"
+                      className="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-slate-800 hover:border-slate-300"
                     >
                       <Pencil className="h-3.5 w-3.5" />
                       <span>Sửa</span>

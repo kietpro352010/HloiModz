@@ -474,7 +474,7 @@ export function UsersAdminClient({
                       {canOrders && (
                         <Link
                           href={`/admin/transactions?tab=orders&q=${encodeURIComponent(handle)}`}
-                          className="rounded-lg border border-slate-200 bg-white px-2.5 py-1 text-slate-800 hover:border-slate-200"
+                          className="rounded-lg border border-slate-200 bg-white px-2.5 py-1 text-slate-800 hover:border-slate-300"
                         >
                           Đơn hàng
                         </Link>
@@ -482,7 +482,7 @@ export function UsersAdminClient({
                       {canLedger && (
                         <Link
                           href={`/admin/transactions?tab=ledger&q=${encodeURIComponent(handle)}`}
-                          className="rounded-lg border border-slate-200 bg-white px-2.5 py-1 text-slate-800 hover:border-slate-200"
+                          className="rounded-lg border border-slate-200 bg-white px-2.5 py-1 text-slate-800 hover:border-slate-300"
                         >
                           Giao dịch
                         </Link>
@@ -846,7 +846,7 @@ export function UsersAdminClient({
                   {balanceTarget.balance.toLocaleString("vi-VN")} ₫
                 </span>{" "}
                 <span className="text-[11px] text-amber-800">
-                  (Ví KM: {(balanceTarget.bonus_balance ?? 0).toLocaleString("vi-VN")} ₫ · Rút được:{" "}
+                  (Ví KM: {(balanceTarget.bonus_balance ?? 0).toLocaleString("vi-VN")} ₫ · Tiền nạp thật:{" "}
                   {Math.max(
                     0,
                     balanceTarget.balance - (balanceTarget.bonus_balance ?? 0)
@@ -938,7 +938,7 @@ export function UsersAdminClient({
                         className={`rounded-xl border p-2.5 text-left transition ${
                           balanceIsBonus
                             ? "border-amber-400/60 bg-amber-500/15 text-amber-800 dark:text-amber-300"
-                            : "border-slate-200 bg-slate-50 text-slate-600 hover:border-slate-200"
+                            : "border-slate-200 bg-slate-50 text-slate-600 hover:border-slate-300"
                         }`}
                       >
                         <span className="block font-semibold text-amber-800">
@@ -958,7 +958,7 @@ export function UsersAdminClient({
                         className={`rounded-xl border p-2.5 text-left transition ${
                           !balanceIsBonus
                             ? "border-emerald-400/60 bg-emerald-500/15 text-emerald-700 dark:text-emerald-300"
-                            : "border-slate-200 bg-slate-50 text-slate-600 hover:border-slate-200"
+                            : "border-slate-200 bg-slate-50 text-slate-600 hover:border-slate-300"
                         }`}
                       >
                         <span className="block font-semibold text-emerald-700">
@@ -967,7 +967,7 @@ export function UsersAdminClient({
                         <span className="mt-0.5 block text-[11px] text-slate-600">
                           {isSubtracting
                             ? "Ưu tiên trừ tiền nạp thực trước (thu hồi nạp nhầm / hoàn NH)."
-                            : "Bù tiền nạp thật — khách mua hàng hoặc rút ngân hàng 100%."}
+                            : "Bù tiền nạp thật — dùng thanh toán mọi sản phẩm trên shop."}
                         </span>
                       </button>
                     </div>
@@ -1003,7 +1003,7 @@ export function UsersAdminClient({
                           </div>
                           <div>
                             <span className="block font-sans text-[10px] text-slate-500">
-                              Rút được
+                              Tiền nạp thật
                             </span>
                             <span className="font-bold text-emerald-700">
                               {nextCash.toLocaleString("vi-VN")} ₫
@@ -1102,7 +1102,7 @@ export function UsersAdminClient({
                     {
                       id: "seller",
                       title: "Seller (Đối tác bán hàng)",
-                      desc: "Đăng bán & quản lý sản phẩm của riêng mình, nạp kho tự động, tạo mã giảm giá riêng cho sản phẩm và giao đơn thủ công của sản phẩm đó. Mọi dòng tiền, nạp/rút ví, ngân hàng & cài đặt đi qua Admin.",
+                      desc: "Đăng bán & quản lý sản phẩm của riêng mình, nạp kho tự động, tạo mã giảm giá riêng cho sản phẩm và giao đơn thủ công của sản phẩm đó. Mọi dòng tiền, nạp ví, ngân hàng & cài đặt đi qua Admin.",
                       ring: "border-sky-200 bg-cyan-500/10",
                     },
                     {
@@ -1120,7 +1120,7 @@ export function UsersAdminClient({
                       className={`flex cursor-pointer items-start gap-2.5 rounded-xl border p-3 transition ${
                         selected
                           ? option.ring
-                          : "border-slate-200 bg-slate-50 hover:border-slate-200"
+                          : "border-slate-200 bg-slate-50 hover:border-slate-300"
                       }`}
                     >
                       <input
@@ -1666,7 +1666,7 @@ export function UsersAdminClient({
                         href={`/admin/transactions?tab=orders&q=${encodeURIComponent(
                           formatAccountHandle(profileTarget)
                         )}`}
-                        className="rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-slate-800 hover:border-slate-200"
+                        className="rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-slate-800 hover:border-slate-300"
                       >
                         Mở lịch sử đơn hàng
                       </Link>
@@ -1676,7 +1676,7 @@ export function UsersAdminClient({
                         href={`/admin/transactions?tab=deposits&q=${encodeURIComponent(
                           formatAccountHandle(profileTarget)
                         )}`}
-                        className="rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-slate-800 hover:border-slate-200"
+                        className="rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-slate-800 hover:border-slate-300"
                       >
                         Mở lịch sử nạp &amp; ví
                       </Link>
@@ -1686,11 +1686,34 @@ export function UsersAdminClient({
                           href={`/admin/transactions?tab=ledger&q=${encodeURIComponent(
                             formatAccountHandle(profileTarget)
                           )}`}
-                          className="rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-slate-800 hover:border-slate-200"
+                          className="rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-slate-800 hover:border-slate-300"
                         >
                           Xem lịch sử ví
                         </Link>
                       )
+                    )}
+                    {resolveAdminUiRole(profileTarget) === "seller" && (
+                      <Link
+                        href="/admin/sellers"
+                        className="rounded-xl border border-sky-200 bg-sky-500/10 px-3 py-2 font-medium text-sky-700 hover:bg-sky-500/20"
+                      >
+                        Hồ sơ Seller →
+                      </Link>
+                    )}
+                    {profileTarget.id !== currentUserId && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          const target = profileTarget;
+                          setFeedback(null);
+                          setProfileTarget(null);
+                          setBanTarget(target);
+                          setBanReason("");
+                        }}
+                        className="rounded-xl border border-slate-200 bg-white px-3 py-2 font-medium text-slate-800 hover:border-slate-300"
+                      >
+                        {profileTarget.is_banned ? "Mở khóa" : "Khóa"}
+                      </button>
                     )}
                     {isAdmin && (
                       <>
@@ -1709,6 +1732,36 @@ export function UsersAdminClient({
                         >
                           +/- Số dư ví
                         </button>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            const target = profileTarget;
+                            setFeedback(null);
+                            setProfileTarget(null);
+                            setPwTarget(target);
+                            setPwNewValue("");
+                            setPwReason("");
+                          }}
+                          className="rounded-xl border border-amber-200 bg-amber-500/10 px-3 py-2 font-medium text-amber-800 hover:bg-amber-500/20"
+                        >
+                          Đổi MK
+                        </button>
+                        {profileTarget.id !== currentUserId && (
+                          <button
+                            type="button"
+                            onClick={() => {
+                              const target = profileTarget;
+                              setFeedback(null);
+                              setProfileTarget(null);
+                              setRoleTarget(target);
+                              setNextRole(resolveAdminUiRole(target));
+                              setRoleReason("");
+                            }}
+                            className="rounded-xl border border-[#1447E6]/30 bg-[#1447E6]/10 px-3 py-2 font-medium text-[#1447E6] hover:bg-[#1447E6]/20"
+                          >
+                            Phân quyền
+                          </button>
+                        )}
                         {profileTarget.id !== currentUserId &&
                           profileTarget.role !== "admin" && (
                             <button
@@ -1732,7 +1785,7 @@ export function UsersAdminClient({
                   <button
                     type="button"
                     onClick={() => setProfileTarget(null)}
-                    className="rounded-xl border border-slate-200 px-4 py-2 text-slate-600 hover:border-slate-200"
+                    className="rounded-xl border border-slate-200 px-4 py-2 text-slate-600 hover:border-slate-300"
                   >
                     Đóng
                   </button>

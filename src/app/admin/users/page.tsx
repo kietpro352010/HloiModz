@@ -153,11 +153,15 @@ async function UsersAdminContent({
         supabase
           .from("orders")
           .select("user_id, total_amount, status")
-          .in("user_id", userIds),
+          .in("user_id", userIds)
+          .order("created_at", { ascending: false })
+          .limit(500),
         supabase
           .from("deposits")
           .select("user_id, amount, status")
-          .in("user_id", userIds),
+          .in("user_id", userIds)
+          .order("created_at", { ascending: false })
+          .limit(500),
       ]);
 
       for (const ord of ordersRes.data ?? []) {

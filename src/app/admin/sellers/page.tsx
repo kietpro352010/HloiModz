@@ -39,6 +39,7 @@ import {
 import { formatAccountHandle } from "@/lib/auth/username";
 import { tryCreateAdminClient } from "@/lib/supabase/admin";
 import { tryCreateClient } from "@/lib/supabase/server";
+import type { Json } from "@/lib/supabase/types";
 import { parseServiceFields, parseVolumeTiers } from "@/lib/utils/credential-format";
 import {
   getRemainingStockLimit,
@@ -232,32 +233,77 @@ async function AdminSellersContent() {
   }
 
   const sellerProductIds = Array.from(sellerProductOwnerMap.keys());
-  const { data: sellerOrdersRaw } =
-    (isOwnerAdmin || canOrders) && sellerProductIds.length > 0
-      ? await db
+  const CHUNK_SIZE = 100;
+  let sellerOrdersRaw: Array<{
+    id: string;
+    order_code: string;
+    user_id: string;
+    product_id: string;
+    quantity: number;
+    total_amount: number;
+    fulfillment_mode: "auto" | "manual";
+    status: string;
+    created_at: string;
+    approved_at: string | null;
+    product_snapshot: Json;
+  }> = [];
+
+  if ((isOwnerAdmin || canOrders) && sellerProductIds.length > 0) {
+    const prodChunks: string[][] = [];
+    for (let i = 0; i < sellerProductIds.length; i += CHUNK_SIZE) {
+      prodChunks.push(sellerProductIds.slice(i, i + CHUNK_SIZE));
+    }
+    const orderChunkRes = await Promise.all(
+      prodChunks.map((chunk) =>
+        db
           .from("orders")
           .select(
             "id, order_code, user_id, product_id, quantity, total_amount, fulfillment_mode, status, created_at, approved_at, product_snapshot"
           )
-          .in("product_id", sellerProductIds)
+          .in("product_id", chunk)
           .order("created_at", { ascending: false })
           .limit(500)
-      : { data: [] };
+      )
+    );
+    sellerOrdersRaw = orderChunkRes
+      .flatMap((r) => r.data ?? [])
+      .sort((a, b) => String(b.created_at).localeCompare(String(a.created_at)))
+      .slice(0, 500);
+  }
 
   const buyerIds = isOwnerAdmin
     ? Array.from(
-        new Set((sellerOrdersRaw ?? []).map((o) => o.user_id).filter(Boolean))
+        new Set(
+          sellerOrdersRaw
+            .map((o) => o.user_id)
+            .filter((id): id is string => Boolean(id && !profileMap.has(id)))
+        )
       )
     : [];
-  const { data: buyerProfiles } =
-    isOwnerAdmin && buyerIds.length > 0 && !buyerIds.every((id) => profileMap.has(id))
-      ? await db
+  const buyerProfiles: Array<{
+    id: string;
+    username: string | null;
+    email: string | null;
+  }> = [];
+  if (isOwnerAdmin && buyerIds.length > 0) {
+    const buyerChunks: string[][] = [];
+    for (let i = 0; i < buyerIds.length; i += CHUNK_SIZE) {
+      buyerChunks.push(buyerIds.slice(i, i + CHUNK_SIZE));
+    }
+    const buyerRes = await Promise.all(
+      buyerChunks.map((chunk) =>
+        db
           .from("profiles")
           .select("id, username, email")
-          .in("id", buyerIds)
-      : { data: [] };
+          .in("id", chunk)
+      )
+    );
+    for (const r of buyerRes) {
+      for (const row of r.data ?? []) buyerProfiles.push(row);
+    }
+  }
   const buyerHandleMap = new Map(allProfiles.map((p) => [p.id, formatAccountHandle(p)]));
-  for (const bp of buyerProfiles ?? []) {
+  for (const bp of buyerProfiles) {
     buyerHandleMap.set(bp.id, formatAccountHandle(bp));
   }
 
@@ -364,14 +410,6 @@ async function AdminSellersContent() {
         </div>
 
         <div className="flex flex-wrap items-center gap-2 text-xs">
-          {canUsers && (
-            <Link
-              href="/admin/users"
-              className="inline-flex min-h-9 items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3.5 py-2 font-medium text-slate-800 hover:border-slate-200"
-            >
-              <span>Cấp quyền Seller mới</span>
-            </Link>
-          )}
           {canProducts && (
             <Link
               href="/admin/products?mode=seller_pending"

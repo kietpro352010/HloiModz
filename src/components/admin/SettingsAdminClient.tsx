@@ -2064,19 +2064,10 @@ export function SettingsAdminClient({
                     Thông báo qua Telegram &amp; Discord (Chỉ Chủ shop)
                   </h2>
                   <p className="text-[11px] text-slate-500">
-                    Khóa kết nối được bảo mật riêng trên máy chủ. Để trống ô nhập nếu muốn giữ nguyên cấu hình cũ.
+                    Khóa kết nối được bảo mật riêng trên máy chủ. Để trống ô nhập nếu muốn giữ nguyên cấu hình cũ, rồi bấm &ldquo;Lưu Bot cảnh báo&rdquo; ở thanh trên.
                   </p>
                 </div>
               </div>
-              <button
-                type="button"
-                disabled={isPending}
-                onClick={handleSaveAlerts}
-                className="inline-flex items-center gap-1.5 rounded-lg bg-[var(--accent-solid,#193CB8)] px-4 py-2 font-semibold text-white hover:brightness-110 disabled:opacity-50"
-              >
-                <Save className="h-3.5 w-3.5" />
-                <span>Lưu cấu hình Bot</span>
-              </button>
             </div>
 
             <div className="grid gap-4 lg:grid-cols-2">
@@ -2192,7 +2183,7 @@ export function SettingsAdminClient({
                     type="button"
                     disabled={isPending}
                     onClick={() => handleTestAlert("discord")}
-                    className="inline-flex items-center gap-1 rounded-lg border border-blue-200 bg-blue-50 px-2.5 py-1 text-[11px] font-medium text-[#1447E6] hover:bg-blue-50 disabled:opacity-50"
+                    className="inline-flex items-center gap-1 rounded-lg border border-blue-200 bg-blue-50 px-2.5 py-1 text-[11px] font-medium text-[#1447E6] hover:bg-blue-100 disabled:opacity-50"
                   >
                     <Send className="h-3 w-3" />
                     <span>Gửi thử Discord</span>

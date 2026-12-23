@@ -11,7 +11,10 @@ import {
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
-import { reviewSellerProductApprovalAction } from "@/app/admin/products/actions";
+import {
+  bulkReviewSellerProductsAction,
+  reviewSellerProductApprovalAction,
+} from "@/app/admin/products/actions";
 import { AdminDialog } from "@/components/admin/AdminDialog";
 import {
   ProductLivePreview,
@@ -35,14 +38,16 @@ interface AdminSellerProductApprovalsCardProps {
   pendingProducts: PendingSellerProductItem[];
 }
 
+const SHORT_VN_TIME_FMT = new Intl.DateTimeFormat("vi-VN", {
+  dateStyle: "short",
+  timeStyle: "short",
+  timeZone: "Asia/Ho_Chi_Minh",
+});
+
 function formatShortVnTime(iso: string): string {
   const d = new Date(iso);
   if (Number.isNaN(d.getTime())) return "—";
-  return new Intl.DateTimeFormat("vi-VN", {
-    dateStyle: "short",
-    timeStyle: "short",
-    timeZone: "Asia/Ho_Chi_Minh",
-  }).format(d);
+  return SHORT_VN_TIME_FMT.format(d);
 }
 
 export function AdminSellerProductApprovalsCard({
@@ -89,6 +94,33 @@ export function AdminSellerProductApprovalsCard({
         setFeedback({
           ok: false,
           text: "Lỗi kết nối khi duyệt sản phẩm. Vui lòng thử lại.",
+        });
+      }
+    });
+  };
+
+  const handleBulkApproveAll = () => {
+    if (pendingProducts.length === 0) return;
+    setFeedback(null);
+    startTransition(async () => {
+      try {
+        const res = await bulkReviewSellerProductsAction({
+          productIds: pendingProducts.map((p) => p.id),
+          decision: "approve",
+        });
+        setFeedback({ ok: res.ok, text: res.message });
+        if (res.ok) {
+          dispatchToast({
+            title: "Đã duyệt hàng loạt sản phẩm Seller",
+            description: res.message,
+            tone: "success",
+          });
+          router.refresh();
+        }
+      } catch {
+        setFeedback({
+          ok: false,
+          text: "Lỗi kết nối khi duyệt hàng loạt sản phẩm.",
         });
       }
     });
@@ -145,12 +177,26 @@ export function AdminSellerProductApprovalsCard({
             </p>
           </div>
         </div>
-        <Link
-          href="/admin/products?mode=seller_pending"
-          className="text-xs font-medium text-sky-700 hover:underline"
-        >
-          Mở danh sách chờ duyệt →
-        </Link>
+        <div className="flex flex-wrap items-center gap-2">
+          {pendingProducts.length >= 2 && (
+            <button
+              type="button"
+              data-testid="bulk-approve-seller-products-btn"
+              disabled={isPending}
+              onClick={handleBulkApproveAll}
+              className="inline-flex min-h-8 items-center gap-1 rounded-lg bg-emerald-600 px-3 py-1.5 text-xs font-semibold text-white transition hover:bg-emerald-500 disabled:opacity-50"
+            >
+              <Check className="h-3.5 w-3.5" aria-hidden="true" />
+              <span>Duyệt tất cả ({pendingProducts.length})</span>
+            </button>
+          )}
+          <Link
+            href="/admin/products?mode=seller_pending"
+            className="text-xs font-medium text-sky-700 hover:underline"
+          >
+            Mở danh sách chờ duyệt →
+          </Link>
+        </div>
       </div>
 
       {feedback && (

@@ -43,7 +43,6 @@ import { PaginationBar } from "@/components/shared/PaginationBar";
 import type {
   AdminAuditLog,
   Deposit,
-  DepositStatus,
   UnmatchedBankTransfer,
   WalletTransaction,
   WalletTransactionType,
@@ -108,6 +107,7 @@ interface TransactionsAdminClientProps {
   activeTab: TransactionsAdminTab;
   searchQuery: string;
   statusFilter: string;
+  providerFilter?: string;
   txTypeFilter: string;
   currentPage: number;
   totalPages: number;
@@ -140,13 +140,17 @@ interface TransactionsAdminClientProps {
   auditLogs: AdminAuditItem[];
 }
 
-const DEPOSIT_STATUSES: readonly DepositStatus[] = [
-  "pending",
-  "paid",
-  "expired",
-  "failed",
-  "cancelled",
-];
+const VN_SHORT_DATETIME_FMT = new Intl.DateTimeFormat("vi-VN", {
+  dateStyle: "short",
+  timeStyle: "short",
+  timeZone: "Asia/Ho_Chi_Minh",
+});
+
+function formatShortVnDateTime(iso: string): string {
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return "—";
+  return VN_SHORT_DATETIME_FMT.format(d);
+}
 
 const WITHDRAWAL_STATUS_LABELS: Record<
   WithdrawalRequest["status"],
@@ -220,6 +224,7 @@ export function TransactionsAdminClient({
   activeTab,
   searchQuery,
   statusFilter,
+  providerFilter = "",
   txTypeFilter,
   currentPage,
   totalPages,
@@ -242,6 +247,7 @@ export function TransactionsAdminClient({
   const [isPending, startTransition] = useTransition();
   const [searchInput, setSearchInput] = useState(searchQuery);
   const [statusSelect, setStatusSelect] = useState(statusFilter);
+  const [providerSelect, setProviderSelect] = useState(providerFilter);
   const [typeSelect, setTypeSelect] = useState(txTypeFilter);
   const [copiedTransferCode, setCopiedTransferCode] = useState<string | null>(
     null
@@ -305,12 +311,14 @@ export function TransactionsAdminClient({
     tab?: TransactionsAdminTab;
     q?: string;
     status?: string;
+    provider?: string;
     type?: string;
   }) => {
     const params = new URLSearchParams();
     const tabVal = overrides?.tab ?? activeTab;
     const qVal = (overrides?.q ?? searchInput).trim();
     const statusVal = overrides?.status ?? statusSelect;
+    const providerVal = overrides?.provider ?? providerSelect;
     const typeVal = overrides?.type ?? typeSelect;
 
     params.set("tab", tabVal);
@@ -322,6 +330,9 @@ export function TransactionsAdminClient({
       statusVal
     ) {
       params.set("status", statusVal);
+    }
+    if (tabVal === "deposits" && providerVal) {
+      params.set("provider", providerVal);
     }
     if (tabVal === "ledger" && typeVal) params.set("type", typeVal);
     startTransition(() => {
@@ -441,6 +452,7 @@ export function TransactionsAdminClient({
         tab,
         q: searchQuery,
         status: statusFilter,
+        provider: tab === "deposits" ? providerFilter : undefined,
         type: txTypeFilter,
       });
       if (!res.ok || !res.filename || !res.headers || !res.rows) {
@@ -510,6 +522,7 @@ export function TransactionsAdminClient({
       statusFilter
         ? statusFilter
         : undefined,
+    provider: activeTab === "deposits" && providerFilter ? providerFilter : undefined,
     type: activeTab === "ledger" && txTypeFilter ? txTypeFilter : undefined,
   };
 
@@ -541,7 +554,7 @@ export function TransactionsAdminClient({
                 className={`inline-flex items-center gap-1.5 rounded-xl border px-3.5 py-2 text-xs font-medium transition ${
                   isActive
                     ? "border-[#1447E6] bg-blue-50 text-[#1447E6]"
-                    : "border-slate-200 bg-white text-slate-600 hover:border-slate-200"
+                    : "border-slate-200 bg-white text-slate-600 hover:border-slate-300"
                 }`}
               >
                 <Icon className="h-3.5 w-3.5" />
@@ -588,7 +601,7 @@ export function TransactionsAdminClient({
                 className={`rounded-xl border px-3 py-1.5 text-xs font-medium transition ${
                   active
                     ? "border-[#1447E6] bg-blue-50 text-[#1447E6]"
-                    : "border-slate-200 bg-white text-slate-600 hover:border-slate-200"
+                    : "border-slate-200 bg-white text-slate-600 hover:border-slate-300"
                 }`}
               >
                 {pill.label}
@@ -619,7 +632,7 @@ export function TransactionsAdminClient({
                 className={`rounded-xl border px-3 py-1.5 text-xs font-medium transition ${
                   active
                     ? "border-[#1447E6] bg-blue-50 text-[#1447E6]"
-                    : "border-slate-200 bg-white text-slate-600 hover:border-slate-200"
+                    : "border-slate-200 bg-white text-slate-600 hover:border-slate-300"
                 }`}
               >
                 {pill.label}
@@ -649,7 +662,7 @@ export function TransactionsAdminClient({
                 className={`rounded-xl border px-3 py-1.5 text-xs font-medium transition ${
                   active
                     ? "border-[#1447E6] bg-blue-50 text-[#1447E6]"
-                    : "border-slate-200 bg-white text-slate-600 hover:border-slate-200"
+                    : "border-slate-200 bg-white text-slate-600 hover:border-slate-300"
                 }`}
               >
                 {pill.label}
@@ -711,20 +724,17 @@ export function TransactionsAdminClient({
 
             {activeTab === "deposits" && (
               <select
-                aria-label="Lọc trạng thái nạp ví"
-                value={statusSelect}
+                aria-label="Lọc kênh nạp ví"
+                value={providerSelect}
                 onChange={(e) => {
-                  setStatusSelect(e.target.value);
-                  pushFilters({ status: e.target.value });
+                  setProviderSelect(e.target.value);
+                  pushFilters({ provider: e.target.value });
                 }}
                 className="rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-xs text-slate-900"
               >
-                <option value="">Tất cả trạng thái</option>
-                {DEPOSIT_STATUSES.map((st) => (
-                  <option key={st} value={st}>
-                    {DEPOSIT_STATUS_LABELS[st]}
-                  </option>
-                ))}
+                <option value="">Tất cả kênh nạp</option>
+                <option value="manual_bank">VietQR Ngân hàng</option>
+                <option value="scratch_card">Thẻ cào (75%)</option>
               </select>
             )}
 
@@ -754,12 +764,13 @@ export function TransactionsAdminClient({
               Lọc
             </button>
 
-            {(searchQuery || statusFilter || txTypeFilter) && (
+            {(searchQuery || statusFilter || providerFilter || txTypeFilter) && (
               <Link
                 href={`/admin/transactions?tab=${activeTab}`}
                 onClick={() => {
                   setSearchInput("");
                   setStatusSelect("");
+                  setProviderSelect("");
                   setTypeSelect("");
                 }}
                 className="rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-xs text-slate-600"
@@ -776,7 +787,7 @@ export function TransactionsAdminClient({
                 type="button"
                 disabled={isPending || totalItems === 0}
                 onClick={() => handleServerExportCsv(activeTab)}
-                className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-xs font-medium text-slate-800 transition hover:border-slate-200 disabled:cursor-not-allowed disabled:opacity-45"
+                className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-xs font-medium text-slate-800 transition hover:border-slate-300 disabled:cursor-not-allowed disabled:opacity-45"
               >
                 <Download className="h-3.5 w-3.5 text-emerald-400" aria-hidden="true" />
                 <span>Xuất CSV ({totalItems > 2000 ? "2.000" : totalItems})</span>
@@ -815,7 +826,16 @@ export function TransactionsAdminClient({
                                   {dep.app_trans_id}
                                 </p>
                                 <p className="mt-0.5 truncate font-mono text-[11px] text-slate-600">
-                                  {dep.userEmail}
+                                  {permissions.canUsers ? (
+                                    <Link
+                                      href={`/admin/users?q=${encodeURIComponent(dep.userEmail.replace(/^@/, ""))}`}
+                                      className="hover:text-[#1447E6] hover:underline"
+                                    >
+                                      {dep.userEmail}
+                                    </Link>
+                                  ) : (
+                                    dep.userEmail
+                                  )}
                                 </p>
                               </div>
                               <div className="shrink-0 text-right">
@@ -863,13 +883,7 @@ export function TransactionsAdminClient({
                                       : "Chuyển khoản QR"}
                                 </span>
                               </span>
-                              <span>
-                                {new Intl.DateTimeFormat("vi-VN", {
-                                  dateStyle: "short",
-                                  timeStyle: "short",
-                                  timeZone: "Asia/Ho_Chi_Minh",
-                                }).format(new Date(dep.created_at))}
-                              </span>
+                              <span>{formatShortVnDateTime(dep.created_at)}</span>
                             </div>
 
                             {isScratchCard && dep.scratchCard ? (
@@ -1185,7 +1199,16 @@ export function TransactionsAdminClient({
                                 </span>
                               </td>
                               <td className="py-3 pr-4 align-top font-mono text-[11px] text-slate-600">
-                                {dep.userEmail}
+                                {permissions.canUsers ? (
+                                  <Link
+                                    href={`/admin/users?q=${encodeURIComponent(dep.userEmail.replace(/^@/, ""))}`}
+                                    className="hover:text-[#1447E6] hover:underline"
+                                  >
+                                    {dep.userEmail}
+                                  </Link>
+                                ) : (
+                                  dep.userEmail
+                                )}
                               </td>
                               <td className="py-3 pr-4 align-top font-mono font-semibold text-[#1447E6] tabular-nums">
                                 <div>{dep.amount.toLocaleString("vi-VN")} ₫</div>
@@ -1212,11 +1235,7 @@ export function TransactionsAdminClient({
                                 </span>
                               </td>
                               <td className="py-3 pr-4 align-top text-slate-500">
-                                {new Intl.DateTimeFormat("vi-VN", {
-                                  dateStyle: "short",
-                                  timeStyle: "short",
-                                  timeZone: "Asia/Ho_Chi_Minh",
-                                }).format(new Date(dep.created_at))}
+                                {formatShortVnDateTime(dep.created_at)}
                               </td>
                               <td className="py-3 text-right align-top">
                                 {dep.status === "pending" && isManual ? (
@@ -1303,11 +1322,7 @@ export function TransactionsAdminClient({
                                   {w.userEmail}
                                 </p>
                                 <p className="mt-0.5 text-[11px] text-slate-500">
-                                  {new Intl.DateTimeFormat("vi-VN", {
-                                    dateStyle: "short",
-                                    timeStyle: "short",
-                                    timeZone: "Asia/Ho_Chi_Minh",
-                                  }).format(new Date(w.created_at))}
+                                  {formatShortVnDateTime(w.created_at)}
                                 </p>
                               </div>
                               <div className="shrink-0 text-right">
@@ -1452,11 +1467,7 @@ export function TransactionsAdminClient({
                                 </span>
                               </td>
                               <td className="py-3 pr-4 align-top text-slate-500">
-                                {new Intl.DateTimeFormat("vi-VN", {
-                                  dateStyle: "short",
-                                  timeStyle: "short",
-                                  timeZone: "Asia/Ho_Chi_Minh",
-                                }).format(new Date(w.created_at))}
+                                {formatShortVnDateTime(w.created_at)}
                               </td>
                               <td className="py-3 text-right align-top">
                                 {w.status === "pending" ? (
@@ -1529,11 +1540,7 @@ export function TransactionsAdminClient({
                                 </p>
                                 <p className="mt-0.5 text-[11px] uppercase text-slate-500">
                                   Kênh: {u.provider} ·{" "}
-                                  {new Intl.DateTimeFormat("vi-VN", {
-                                    dateStyle: "short",
-                                    timeStyle: "short",
-                                    timeZone: "Asia/Ho_Chi_Minh",
-                                  }).format(new Date(u.created_at))}
+                                  {formatShortVnDateTime(u.created_at)}
                                 </p>
                               </div>
                               <div className="shrink-0 text-right">
@@ -1557,7 +1564,17 @@ export function TransactionsAdminClient({
                               </p>
                               {u.matchedUserEmail && (
                                 <p className="font-mono text-[11px] text-sky-700">
-                                  Gợi ý khách: {u.matchedUserEmail}
+                                  Gợi ý khách:{" "}
+                                  {permissions.canUsers ? (
+                                    <Link
+                                      href={`/admin/users?q=${encodeURIComponent(u.matchedUserEmail.replace(/^@/, ""))}`}
+                                      className="underline decoration-sky-400/60 hover:text-[#1447E6]"
+                                    >
+                                      {u.matchedUserEmail}
+                                    </Link>
+                                  ) : (
+                                    u.matchedUserEmail
+                                  )}
                                 </p>
                               )}
                               {u.admin_note && (
@@ -1600,7 +1617,7 @@ export function TransactionsAdminClient({
                                     setResolveUnmatched({ item: u, action: "ignore" });
                                     setUnmatchedNote("");
                                   }}
-                                  className="rounded-lg border border-slate-200 bg-white px-3 py-2 text-slate-600 hover:border-slate-200"
+                                  className="rounded-lg border border-slate-200 bg-white px-3 py-2 text-slate-600 hover:border-slate-300"
                                 >
                                   Bỏ qua
                                 </button>
@@ -1649,7 +1666,17 @@ export function TransactionsAdminClient({
                                 </p>
                                 {u.matchedUserEmail && (
                                   <p className="mt-0.5 font-mono text-[11px] text-sky-700">
-                                    Gợi ý khách: {u.matchedUserEmail}
+                                    Gợi ý khách:{" "}
+                                    {permissions.canUsers ? (
+                                      <Link
+                                        href={`/admin/users?q=${encodeURIComponent(u.matchedUserEmail.replace(/^@/, ""))}`}
+                                        className="underline decoration-sky-400/60 hover:text-[#1447E6]"
+                                      >
+                                        {u.matchedUserEmail}
+                                      </Link>
+                                    ) : (
+                                      u.matchedUserEmail
+                                    )}
                                   </p>
                                 )}
                                 {u.admin_note && (
@@ -1666,11 +1693,7 @@ export function TransactionsAdminClient({
                                 </span>
                               </td>
                               <td className="py-3 pr-4 align-top text-slate-500">
-                                {new Intl.DateTimeFormat("vi-VN", {
-                                  dateStyle: "short",
-                                  timeStyle: "short",
-                                  timeZone: "Asia/Ho_Chi_Minh",
-                                }).format(new Date(u.created_at))}
+                                {formatShortVnDateTime(u.created_at)}
                               </td>
                               <td className="py-3 text-right align-top">
                                 {u.status === "unmatched" ? (
@@ -1706,7 +1729,7 @@ export function TransactionsAdminClient({
                                         setResolveUnmatched({ item: u, action: "ignore" });
                                         setUnmatchedNote("");
                                       }}
-                                      className="rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-1.5 text-slate-600 hover:border-slate-200"
+                                      className="rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-1.5 text-slate-600 hover:border-slate-300"
                                     >
                                       Bỏ qua
                                     </button>
@@ -1749,8 +1772,22 @@ export function TransactionsAdminClient({
                                   #{tx.seq}
                                 </span>
                                 <p className="truncate font-mono text-slate-900">
-                                  {tx.userEmail}
+                                  {permissions.canUsers ? (
+                                    <Link
+                                      href={`/admin/users?q=${encodeURIComponent(tx.userEmail.replace(/^@/, ""))}`}
+                                      className="hover:text-[#1447E6] hover:underline"
+                                    >
+                                      {tx.userEmail}
+                                    </Link>
+                                  ) : (
+                                    tx.userEmail
+                                  )}
                                 </p>
+                                {tx.actorEmail && tx.actorEmail !== tx.userEmail && (
+                                  <p className="mt-0.5 font-mono text-[10px] text-slate-500">
+                                    Thực hiện: {tx.actorEmail}
+                                  </p>
+                                )}
                               </div>
                               <div className="shrink-0 text-right">
                                 <span
@@ -1771,13 +1808,7 @@ export function TransactionsAdminClient({
                                 {tx.balance_before.toLocaleString("vi-VN")} →{" "}
                                 {tx.balance_after.toLocaleString("vi-VN")} ₫
                               </span>
-                              <span>
-                                {new Intl.DateTimeFormat("vi-VN", {
-                                  dateStyle: "short",
-                                  timeStyle: "short",
-                                  timeZone: "Asia/Ho_Chi_Minh",
-                                }).format(new Date(tx.created_at))}
-                              </span>
+                              <span>{formatShortVnDateTime(tx.created_at)}</span>
                             </div>
                             {tx.note && (
                               <p className="break-words text-[11px] text-slate-600">
@@ -1812,7 +1843,23 @@ export function TransactionsAdminClient({
                                 {tx.seq}
                               </td>
                               <td className="py-3 pr-4 font-mono text-[11px]">
-                                {tx.userEmail}
+                                <div>
+                                  {permissions.canUsers ? (
+                                    <Link
+                                      href={`/admin/users?q=${encodeURIComponent(tx.userEmail.replace(/^@/, ""))}`}
+                                      className="hover:text-[#1447E6] hover:underline"
+                                    >
+                                      {tx.userEmail}
+                                    </Link>
+                                  ) : (
+                                    tx.userEmail
+                                  )}
+                                </div>
+                                {tx.actorEmail && tx.actorEmail !== tx.userEmail && (
+                                  <div className="mt-0.5 text-[10px] text-slate-500">
+                                    Bởi {tx.actorEmail}
+                                  </div>
+                                )}
                               </td>
                               <td className="py-3 pr-4">
                                 <span className="rounded-full border border-slate-200 bg-slate-100/80 px-2 py-0.5 text-[11px]">
@@ -1835,11 +1882,7 @@ export function TransactionsAdminClient({
                                 {tx.note || "—"}
                               </td>
                               <td className="py-3 text-right text-slate-500">
-                                {new Intl.DateTimeFormat("vi-VN", {
-                                  dateStyle: "short",
-                                  timeStyle: "short",
-                                  timeZone: "Asia/Ho_Chi_Minh",
-                                }).format(new Date(tx.created_at))}
+                                {formatShortVnDateTime(tx.created_at)}
                               </td>
                             </tr>
                           );

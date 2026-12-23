@@ -29,6 +29,7 @@ import { useRouter } from "next/navigation";
 import { useMemo, useState, useTransition } from "react";
 import {
   adminApproveManualOrderAction,
+  adminBatchStartOrderProcessingAction,
   adminConfirmSellerOrderPayoutAction,
   adminRefundOrderAction,
   adminReplaceOrderKeyAction,
@@ -132,15 +133,17 @@ function extractServiceInputEntries(order: Order): [string, string][] {
   );
 }
 
+const SHORT_VN_TIME_FMT = new Intl.DateTimeFormat("vi-VN", {
+  dateStyle: "short",
+  timeStyle: "short",
+  timeZone: "Asia/Ho_Chi_Minh",
+});
+
 function formatShortVnTime(iso: string | null | undefined): string {
   if (!iso) return "—";
   const d = new Date(iso);
   if (Number.isNaN(d.getTime())) return "—";
-  return new Intl.DateTimeFormat("vi-VN", {
-    dateStyle: "short",
-    timeStyle: "short",
-    timeZone: "Asia/Ho_Chi_Minh",
-  }).format(d);
+  return SHORT_VN_TIME_FMT.format(d);
 }
 
 function maskDeliveredKeyValue(value: string): string {
@@ -290,10 +293,33 @@ export function OrdersAdminClient({
     });
   };
 
+  const pendingManualOrderIds = useMemo(
+    () =>
+      orders
+        .filter(
+          (o) =>
+            o.fulfillment_mode === "manual" && o.status === "pending_approval"
+        )
+        .map((o) => o.id),
+    [orders]
+  );
+
   const handleStartProcessing = (order: AdminOrderListItem) => {
     setFeedback(null);
     startTransition(async () => {
       const res = await adminStartOrderProcessingAction(order.id);
+      setFeedback({ type: res.ok ? "success" : "error", text: res.message });
+      if (res.ok) router.refresh();
+    });
+  };
+
+  const handleBatchStartProcessing = () => {
+    if (pendingManualOrderIds.length === 0) return;
+    setFeedback(null);
+    startTransition(async () => {
+      const res = await adminBatchStartOrderProcessingAction(
+        pendingManualOrderIds.slice(0, 30)
+      );
       setFeedback({ type: res.ok ? "success" : "error", text: res.message });
       if (res.ok) router.refresh();
     });
@@ -671,13 +697,26 @@ export function OrdersAdminClient({
                 className={`rounded-lg border px-3 py-1.5 font-medium transition ${
                   active
                     ? "border-[#1447E6] bg-blue-50 text-[#1447E6]"
-                    : "border-slate-200 bg-slate-50 text-slate-600 hover:border-slate-200"
+                    : "border-slate-200 bg-slate-50 text-slate-600 hover:border-slate-300"
                 }`}
               >
                 {pill.label}
               </button>
             );
           })}
+          {pendingManualOrderIds.length >= 2 && (
+            <button
+              type="button"
+              data-testid="batch-start-orders-btn"
+              disabled={isPending}
+              onClick={handleBatchStartProcessing}
+              title="Chuyển nhanh tất cả đơn thủ công đang chờ trên trang này sang Đang xử lý"
+              className="inline-flex items-center gap-1 rounded-lg border border-sky-300 bg-cyan-500/15 px-3 py-1.5 font-semibold text-sky-700 transition hover:bg-cyan-500/25 disabled:opacity-50"
+            >
+              <Play className="h-3 w-3" aria-hidden="true" />
+              <span>Nhận xử lý tất cả ({pendingManualOrderIds.length})</span>
+            </button>
+          )}
         </div>
 
         <form
@@ -703,7 +742,7 @@ export function OrdersAdminClient({
           <button
             type="submit"
             disabled={isPending}
-            className="shrink-0 rounded-lg border border-slate-200 bg-slate-50 px-3 py-1.5 font-medium text-slate-800 hover:border-slate-200"
+            className="shrink-0 rounded-lg border border-slate-200 bg-slate-50 px-3 py-1.5 font-medium text-slate-800 hover:border-slate-300"
           >
             Lọc
           </button>
@@ -713,7 +752,7 @@ export function OrdersAdminClient({
               disabled={isPending || totalItems === 0}
               onClick={handleExportServerOrdersCsv}
               title="Xuất toàn bộ đơn hàng khớp bộ lọc hiện tại (tối đa 2.000 dòng)"
-              className="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-1.5 text-slate-600 hover:border-slate-200 disabled:opacity-40"
+              className="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-1.5 text-slate-600 hover:border-slate-300 disabled:opacity-40"
             >
               <Download className="h-3.5 w-3.5 text-emerald-400" />
               <span>Xuất CSV ({totalItems > 2000 ? "2.000" : totalItems})</span>
@@ -778,7 +817,17 @@ export function OrdersAdminClient({
                         )}
                       </button>
                       <p className="mt-0.5 font-mono text-[11px] text-slate-600">
-                        {order.buyerEmail} · {formatShortVnTime(order.created_at)}
+                        {canUsers && !isSeller ? (
+                          <Link
+                            href={`/admin/users?q=${encodeURIComponent(order.buyerEmail.replace(/^@/, ""))}`}
+                            className="hover:text-[#1447E6] hover:underline"
+                          >
+                            {order.buyerEmail}
+                          </Link>
+                        ) : (
+                          order.buyerEmail
+                        )}{" "}
+                        · {formatShortVnTime(order.created_at)}
                       </p>
                       {order.batch_code && (
                         <button
@@ -786,7 +835,7 @@ export function OrdersAdminClient({
                           onClick={() =>
                             pushFilters({ q: order.batch_code ?? "" })
                           }
-                          className="mt-1 inline-flex items-center rounded border border-sky-200 bg-cyan-500/10 px-1.5 py-0.5 font-mono text-[10px] text-sky-700 hover:border-sky-200"
+                          className="mt-1 inline-flex items-center rounded border border-sky-200 bg-cyan-500/10 px-1.5 py-0.5 font-mono text-[10px] text-sky-700 hover:border-sky-400"
                         >
                           Lô: {order.batch_code}
                         </button>
@@ -955,7 +1004,7 @@ export function OrdersAdminClient({
                     <button
                       type="button"
                       onClick={() => handleInspectOrder(order)}
-                      className="inline-flex min-h-9 items-center gap-1 rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-slate-800 hover:border-slate-200"
+                      className="inline-flex min-h-9 items-center gap-1 rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-slate-800 hover:border-slate-300"
                     >
                       <KeyRound className="h-3.5 w-3.5 text-emerald-400" />
                       <span>Chi tiết / Key</span>
@@ -1061,7 +1110,16 @@ export function OrdersAdminClient({
                       </td>
 
                       <td className="py-3 pr-4 align-top font-mono text-[11px] text-slate-600">
-                        {order.buyerEmail}
+                        {canUsers && !isSeller ? (
+                          <Link
+                            href={`/admin/users?q=${encodeURIComponent(order.buyerEmail.replace(/^@/, ""))}`}
+                            className="hover:text-[#1447E6] hover:underline"
+                          >
+                            {order.buyerEmail}
+                          </Link>
+                        ) : (
+                          order.buyerEmail
+                        )}
                       </td>
 
                       <td className="max-w-sm py-3 pr-4 align-top">
@@ -1232,7 +1290,7 @@ export function OrdersAdminClient({
                           <button
                             type="button"
                             onClick={() => handleInspectOrder(order)}
-                            className="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-1.5 text-slate-800 hover:border-slate-200"
+                            className="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-1.5 text-slate-800 hover:border-slate-300"
                           >
                             <KeyRound className="h-3.5 w-3.5 text-emerald-400" />
                             <span>Chi tiết / Key</span>

@@ -470,6 +470,7 @@ export async function exportAdminRecordsCsvAction(input: {
   tab: "orders" | "deposits" | "withdrawals" | "unmatched" | "ledger";
   q?: string;
   status?: string;
+  provider?: string;
   type?: string;
   sellerId?: string;
 }): Promise<ExportAdminCsvResult> {
@@ -562,10 +563,12 @@ export async function exportAdminRecordsCsvAction(input: {
 
     const q = (input.q ?? "").trim().slice(0, 100);
     const status = (input.status ?? "").trim();
+    const provider = (input.provider ?? "").trim();
     const txType = (input.type ?? "").trim();
 
     let matchedUserIds: string[] = [];
-    if (q && !isSeller) {
+    const looksLikeSystemCode = /^(HLOI-|CART-|HLM|FT|SEPAY-|CARD-)/i.test(q);
+    if (q && !isSeller && !looksLikeSystemCode) {
       const needle = q.startsWith("@") ? q.slice(1).trim() : q;
       if (needle) {
         const esc = `"%${escapeIlikePattern(needle)}%"`;
@@ -734,6 +737,9 @@ export async function exportAdminRecordsCsvAction(input: {
       }
       if (status) {
         query = query.eq("status", status as DepositStatus);
+      }
+      if (provider === "manual_bank" || provider === "scratch_card") {
+        query = query.eq("provider", provider);
       }
 
       const { data: rows, error } = await query;

@@ -157,16 +157,18 @@ function buildDefaultHubApproveDepositNote(dep: HubPendingDeposit): string {
     : "Đã đối soát giao dịch VietQR";
 }
 
+const VN_COMPACT_TIME_FMT = new Intl.DateTimeFormat("vi-VN", {
+  day: "2-digit",
+  month: "2-digit",
+  hour: "2-digit",
+  minute: "2-digit",
+  timeZone: "Asia/Ho_Chi_Minh",
+});
+
 function formatVnCompactTime(iso: string): string {
   const date = new Date(iso);
   if (Number.isNaN(date.getTime())) return "—";
-  return new Intl.DateTimeFormat("vi-VN", {
-    day: "2-digit",
-    month: "2-digit",
-    hour: "2-digit",
-    minute: "2-digit",
-    timeZone: "Asia/Ho_Chi_Minh",
-  }).format(date);
+  return VN_COMPACT_TIME_FMT.format(date);
 }
 
 export function AdminQuickApprovalHub({
@@ -243,12 +245,12 @@ export function AdminQuickApprovalHub({
     [approveOrderNote, approveOrderImages, approveOrderFiles]
   );
 
-  const totalActionable =
+  const inHubQueueCount =
     (permissions.canOrders ? totalPendingOrdersCount : 0) +
-    (permissions.canDeposits
-      ? totalPendingDepositsCount + unmatchedTransfersCount
-      : 0) +
+    (permissions.canDeposits ? totalPendingDepositsCount : 0) +
     (permissions.canTickets ? totalOpenTicketsCount : 0);
+  const totalActionable =
+    inHubQueueCount + (permissions.canDeposits ? unmatchedTransfersCount : 0);
   void pendingWithdrawalsCount;
 
   const handleCopy = (token: string, value: string) => {
@@ -512,7 +514,7 @@ export function AdminQuickApprovalHub({
           type="button"
           disabled={isPending}
           onClick={() => router.refresh()}
-          className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-slate-200 bg-slate-50 px-3 text-xs font-medium text-slate-800 transition hover:border-slate-200 disabled:opacity-50"
+          className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-slate-200 bg-slate-50 px-3 text-xs font-medium text-slate-800 transition hover:border-[var(--accent-primary)]/45 hover:text-[var(--accent-primary)] disabled:opacity-50"
         >
           <RefreshCw className={`h-3.5 w-3.5 ${isPending ? "animate-spin" : ""}`} />
           <span>Làm mới</span>
@@ -548,7 +550,7 @@ export function AdminQuickApprovalHub({
           [
             {
               key: "all" as const,
-              label: `Tất cả (${totalActionable})`,
+              label: `Tất cả (${inHubQueueCount})`,
               show: true,
             },
             {
@@ -579,7 +581,7 @@ export function AdminQuickApprovalHub({
                 className={`rounded-xl border px-3 py-1.5 font-medium transition ${
                   active
                     ? "border-[#1447E6] bg-blue-50 text-[#1447E6]"
-                    : "border-slate-200 bg-slate-50 text-slate-600 hover:border-slate-200"
+                    : "border-slate-200 bg-slate-50 text-slate-600 hover:border-[var(--accent-primary)]/45 hover:text-slate-900"
                 }`}
               >
                 {tab.label}
@@ -592,7 +594,9 @@ export function AdminQuickApprovalHub({
         <div className="flex flex-col items-center justify-center gap-1.5 rounded-xl border border-slate-200 bg-slate-50 px-4 py-7 text-center text-xs">
           <CheckCircle2 className="h-7 w-7 text-emerald-400" aria-hidden="true" />
           <p className="font-semibold text-slate-900">
-            Tuyệt vời! Hiện không có yêu cầu nào đang chờ duyệt trong bộ lọc này.
+            {permissions.canDeposits && unmatchedTransfersCount > 0 && activeTab === "all"
+              ? `Hàng đợi đơn & nạp ví đã sạch — còn ${unmatchedTransfersCount} chuyển khoản lệch cần đối soát ở khung đỏ phía trên.`
+              : "Tuyệt vời! Hiện không có yêu cầu nào đang chờ duyệt trong bộ lọc này."}
           </p>
           <p className="text-slate-500">
             Khi khách tạo lệnh nạp ví (VietQR / Thẻ cào), đặt hàng hoặc gửi Ticket mới, mục cần duyệt sẽ hiện ngay tại đây.
