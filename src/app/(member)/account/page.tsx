@@ -1,9 +1,11 @@
 import {
+  ArrowRight,
   LogOut,
   MessageSquare,
   ShieldAlert,
   ShieldCheck,
   ShoppingBag,
+  Swords,
   UserCheck,
   Wallet,
 } from "lucide-react";
@@ -146,6 +148,53 @@ async function AccountContent() {
               </Link>
             </div>
           </div>
+        </div>
+
+        {/* 1-Tap Member Quick Shortcuts */}
+        <div
+          data-testid="account-quick-actions"
+          className="mt-3.5 grid grid-cols-2 gap-2 border-t border-slate-200 pt-3.5 sm:mt-5 sm:grid-cols-4 sm:gap-3 sm:pt-5"
+        >
+          <Link
+            href="/store?service=boosting"
+            className="group flex items-center justify-between gap-2 rounded-xl border border-blue-200 bg-blue-50/70 px-3 py-2.5 text-xs font-semibold text-[#1447E6] transition hover:border-[#1447E6] hover:bg-blue-50 dark:border-blue-500/35 dark:bg-blue-500/15 dark:text-blue-300"
+          >
+            <span className="inline-flex min-w-0 items-center gap-2">
+              <Swords className="h-4 w-4 shrink-0" aria-hidden="true" />
+              <span className="truncate">Đặt gói cày</span>
+            </span>
+            <ArrowRight className="h-3.5 w-3.5 shrink-0 transition-transform group-hover:translate-x-0.5" aria-hidden="true" />
+          </Link>
+          <Link
+            href="/deposit"
+            className="group flex items-center justify-between gap-2 rounded-xl border border-emerald-200 bg-emerald-50/70 px-3 py-2.5 text-xs font-semibold text-emerald-700 transition hover:border-emerald-400 hover:bg-emerald-50 dark:border-emerald-500/35 dark:bg-emerald-500/15 dark:text-emerald-300"
+          >
+            <span className="inline-flex min-w-0 items-center gap-2">
+              <Wallet className="h-4 w-4 shrink-0" aria-hidden="true" />
+              <span className="truncate">Nạp ví VietQR</span>
+            </span>
+            <ArrowRight className="h-3.5 w-3.5 shrink-0 transition-transform group-hover:translate-x-0.5" aria-hidden="true" />
+          </Link>
+          <Link
+            href="/orders"
+            className="group flex items-center justify-between gap-2 rounded-xl border border-slate-200 bg-[var(--bg-primary)] px-3 py-2.5 text-xs font-semibold text-slate-800 transition hover:border-[#1447E6]/45 hover:text-[#1447E6]"
+          >
+            <span className="inline-flex min-w-0 items-center gap-2">
+              <ShoppingBag className="h-4 w-4 shrink-0 text-[var(--accent-primary)]" aria-hidden="true" />
+              <span className="truncate">Theo dõi đơn</span>
+            </span>
+            <ArrowRight className="h-3.5 w-3.5 shrink-0 transition-transform group-hover:translate-x-0.5" aria-hidden="true" />
+          </Link>
+          <Link
+            href="/tickets"
+            className="group flex items-center justify-between gap-2 rounded-xl border border-slate-200 bg-[var(--bg-primary)] px-3 py-2.5 text-xs font-semibold text-slate-800 transition hover:border-[#1447E6]/45 hover:text-[#1447E6]"
+          >
+            <span className="inline-flex min-w-0 items-center gap-2">
+              <MessageSquare className="h-4 w-4 shrink-0 text-sky-600" aria-hidden="true" />
+              <span className="truncate">Chat hỗ trợ</span>
+            </span>
+            <ArrowRight className="h-3.5 w-3.5 shrink-0 transition-transform group-hover:translate-x-0.5" aria-hidden="true" />
+          </Link>
         </div>
       </section>
 

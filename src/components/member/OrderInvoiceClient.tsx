@@ -694,6 +694,10 @@ export function OrderInvoiceClient({
     });
   }
 
+  const isBoostingOrder =
+    snapshot.game_service_type === "boosting" ||
+    (snapshot.product_mode === "service" && serviceInputEntries.length > 0);
+
   const trackingSteps = [
     {
       label: "1. Đã thanh toán ví",
@@ -701,7 +705,7 @@ export function OrderInvoiceClient({
       hint: formatVnDateTime(order.created_at),
     },
     {
-      label: "2. Đang xử lý",
+      label: isBoostingOrder ? "2. Thợ đang cày" : "2. Đang xử lý",
       state:
         isCompleted || isRefunded
           ? ("done" as const)
@@ -709,11 +713,13 @@ export function OrderInvoiceClient({
             ? ("active" as const)
             : ("waiting" as const),
       hint: isCompleted
-        ? "Đã hoàn tất xử lý"
+        ? "Đã hoàn tất thực hiện"
         : isRefunded
           ? "Đã đóng xử lý"
           : isInProgress
-            ? "Shop đang cày / thực hiện đơn"
+            ? isBoostingOrder
+              ? "Đang cày — không đăng nhập game"
+              : "Shop đang thực hiện đơn"
             : "Đang chờ Shop tiếp nhận",
     },
     {
@@ -721,7 +727,9 @@ export function OrderInvoiceClient({
         ? "3. Đã hoàn tiền"
         : activeSoldKeys.length > 0
           ? "3. Đã giao key"
-          : "3. Đã bàn giao",
+          : isBoostingOrder
+            ? "3. Xong & Ảnh bàn giao"
+            : "3. Đã bàn giao",
       state: isCompleted
         ? ("done" as const)
         : isRefunded
@@ -730,7 +738,9 @@ export function OrderInvoiceClient({
       hint: isCompleted
         ? activeSoldKeys.length > 0
           ? `Đã bàn giao ${activeSoldKeys.length} mục`
-          : "Đã hoàn tất bàn giao"
+          : isBoostingOrder
+            ? "Kiểm tra ảnh & đổi mật khẩu ngay"
+            : "Đã hoàn tất bàn giao"
         : isRefunded
           ? "Số dư đã hoàn lại về ví"
           : "Chờ hoàn tất bàn giao",
@@ -749,6 +759,12 @@ export function OrderInvoiceClient({
         </Link>
 
         <div className="flex flex-wrap items-center gap-1.5 sm:gap-2">
+          <Link
+            href="/store"
+            className="inline-flex min-h-9 items-center gap-1.5 rounded-xl border border-blue-200 bg-blue-50 px-3 py-1.5 text-xs font-semibold text-[#1447E6] transition hover:bg-blue-100/70 dark:border-blue-500/35 dark:bg-blue-500/15 dark:text-blue-300"
+          >
+            <span>Đặt thêm gói</span>
+          </Link>
           <button
             type="button"
             onClick={handleDownloadInvoiceFile}
@@ -854,7 +870,7 @@ export function OrderInvoiceClient({
         <section
           data-testid="order-tracking-stepper"
           aria-label="Theo dõi trạng thái đơn hàng"
-          className="grid grid-cols-3 gap-1.5 sm:gap-2.5 print:hidden"
+          className="flex flex-wrap gap-1.5 sm:grid sm:grid-cols-3 sm:gap-2.5 print:hidden"
         >
           {trackingSteps.map((step) => {
             const cardClass =
@@ -870,9 +886,9 @@ export function OrderInvoiceClient({
             return (
               <div
                 key={step.label}
-                className={`min-w-0 rounded-xl border px-2 py-2 sm:px-3.5 sm:py-2.5 ${cardClass}`}
+                className={`min-w-0 flex-1 basis-[calc(50%-0.25rem)] rounded-xl border px-2.5 py-2 sm:basis-auto sm:px-3.5 sm:py-2.5 ${cardClass}`}
               >
-                <p className="truncate text-[10.5px] font-bold sm:text-xs">{step.label}</p>
+                <p className="text-[11px] font-bold leading-snug sm:text-xs">{step.label}</p>
                 <p className="mt-0.5 hidden text-[11px] opacity-85 sm:block">{step.hint}</p>
               </div>
             );
@@ -1320,6 +1336,21 @@ export function OrderInvoiceClient({
           </section>
         ) : (
           <div className="space-y-5">
+            {isCompleted && isBoostingOrder && (
+              <div
+                data-testid="order-boosting-done-reminder"
+                className="flex items-start gap-2.5 rounded-xl border border-emerald-200 bg-emerald-50/80 p-3.5 text-xs leading-relaxed text-emerald-900 dark:border-emerald-500/35 dark:bg-emerald-500/10 dark:text-emerald-100 print:hidden"
+              >
+                <ShieldCheck className="mt-0.5 h-4 w-4 shrink-0 text-emerald-600 dark:text-emerald-400" aria-hidden="true" />
+                <div>
+                  <p className="font-bold">Đơn cày thuê đã hoàn tất!</p>
+                  <p className="mt-0.5 opacity-90">
+                    Vui lòng đăng nhập game kiểm tra kết quả / ảnh bàn giao bên dưới, sau đó <strong>đổi mật khẩu Roblox ngay</strong> để bảo vệ tài khoản của bạn.
+                  </p>
+                </div>
+              </div>
+            )}
+
             {adminDeliveryNote &&
               (Boolean(parsedDeliveryNote.text) ||
                 parsedDeliveryNote.images.length > 0 ||
@@ -2120,10 +2151,10 @@ export function OrderInvoiceClient({
                   id="order-review-heading"
                   className="text-sm font-bold text-slate-900"
                 >
-                  Đánh giá &amp; ghi chú kích hoạt sau khi nhận hàng
+                  Đánh giá sau khi nhận đơn
                 </h2>
                 <p className="text-[11px] text-slate-500">
-                  Đánh giá gắn nhãn “Đã mua” giúp khách sau nắm rõ trải nghiệm kích hoạt thực tế.
+                  Đánh giá gắn nhãn “Đã mua” giúp khách sau nắm rõ tốc độ cày thuê &amp; chất lượng bàn giao thực tế.
                 </p>
               </div>
               <VerifiedBuyerBadge />
@@ -2228,7 +2259,7 @@ export function OrderInvoiceClient({
 
                 <div>
                   <label htmlFor="order-review-comment" className="sr-only">
-                    Nội dung đánh giá kích hoạt
+                    Nội dung đánh giá đơn hàng
                   </label>
                   <textarea
                     id="order-review-comment"
@@ -2238,7 +2269,7 @@ export function OrderInvoiceClient({
                     maxLength={1000}
                     value={reviewComment}
                     onChange={(e) => setReviewComment(e.target.value)}
-                    placeholder="Ghi chú nhanh quá trình kích hoạt, thiết bị sử dụng hoặc chất lượng hỗ trợ..."
+                    placeholder="Ví dụ: Cày nhanh đúng hẹn, có ảnh bàn giao rõ ràng hoặc nhận acc ngay..."
                     className="w-full rounded-xl border border-slate-200 bg-[var(--bg-secondary)] px-3 py-2 text-xs text-[var(--text-primary)] placeholder:text-slate-500"
                   />
                 </div>

@@ -367,18 +367,26 @@ export function StoreHeader({
                 </button>
               </li>
             )}
-            {mobilePrimaryNavLinks.map((item) => (
-              <li key={item.href}>
-                <Link
-                  href={item.href}
-                  onClick={() => setMobileMenuOpen(false)}
-                  className="flex min-h-11 items-center gap-2.5 rounded-xl px-3 py-2 text-sm font-medium text-slate-700 transition-colors hover:bg-slate-100 hover:text-slate-900"
-                >
-                  <item.icon className="h-4 w-4 shrink-0 text-[var(--accent-primary)]" aria-hidden="true" />
-                  <span>{item.label}</span>
-                </Link>
-              </li>
-            ))}
+            {mobilePrimaryNavLinks.map((item) => {
+              const isActive = isNavItemActive(item.href);
+              return (
+                <li key={item.href}>
+                  <Link
+                    href={item.href}
+                    aria-current={isActive ? "page" : undefined}
+                    onClick={() => setMobileMenuOpen(false)}
+                    className={`flex min-h-11 items-center gap-2.5 rounded-xl px-3 py-2 text-sm transition-colors ${
+                      isActive
+                        ? "border border-[#1447E6]/25 bg-[#1447E6]/[0.08] font-semibold text-[var(--accent-primary)]"
+                        : "font-medium text-slate-700 hover:bg-slate-100 hover:text-slate-900"
+                    }`}
+                  >
+                    <item.icon className="h-4 w-4 shrink-0 text-[var(--accent-primary)]" aria-hidden="true" />
+                    <span>{item.label}</span>
+                  </Link>
+                </li>
+              );
+            })}
             {customNavLinks.map((item, idx) => (
               <li key={`mobile-${item.href}-${idx}`}>
                 {isExternalNavHref(item.href) ? (

@@ -56,6 +56,13 @@ interface MemberTicketsClientProps {
   initialKeyIndex?: string;
 }
 
+const BOOSTING_QUICK_CHIPS = [
+  "Hỏi tiến độ đơn cày thuê đang xử lý",
+  "Cập nhật lại mật khẩu / Mã 2FA cho đơn",
+  "Chuyển khoản nạp ví / thẻ cào chưa cộng",
+  "Tư vấn chọn gói / đặt Combo Blox Fruits",
+] as const;
+
 const WARRANTY_SYMPTOM_CHIPS = [
   "Key báo không hợp lệ / đã được sử dụng",
   "Cần gỡ khóa thiết bị (HWID) khẩn cấp",
@@ -339,7 +346,7 @@ export function MemberTicketsClient({
               Nội dung cần hỗ trợ <span className="text-rose-500">*</span>
             </label>
 
-            {showWarrantySymptomChips && (
+            {showWarrantySymptomChips ? (
               <div className="flex flex-wrap gap-1.5">
                 {WARRANTY_SYMPTOM_CHIPS.map((chip) => {
                   const selected = message.includes(chip);
@@ -353,6 +360,30 @@ export function MemberTicketsClient({
                         selected
                           ? "border-amber-400/50 bg-amber-500/20 text-amber-800 dark:text-amber-300"
                           : "vault-surface border-slate-200 bg-[var(--bg-primary)] text-slate-600 hover:border-amber-400/40 hover:text-slate-900"
+                      }`}
+                    >
+                      + {chip}
+                    </button>
+                  );
+                })}
+              </div>
+            ) : (
+              <div
+                data-testid="ticket-boosting-quick-chips"
+                className="flex flex-wrap gap-1.5"
+              >
+                {BOOSTING_QUICK_CHIPS.map((chip) => {
+                  const selected = message.includes(chip);
+                  return (
+                    <button
+                      key={chip}
+                      type="button"
+                      disabled={isPending}
+                      onClick={() => handleAppendSymptomChip(chip)}
+                      className={`min-h-8 rounded-lg border px-2.5 py-1 text-[11px] font-medium transition ${
+                        selected
+                          ? "border-blue-400/60 bg-blue-500/15 text-[#1447E6] dark:text-blue-300"
+                          : "vault-surface border-slate-200 bg-[var(--bg-primary)] text-slate-600 hover:border-blue-300 hover:text-[#1447E6]"
                       }`}
                     >
                       + {chip}

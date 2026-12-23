@@ -27,6 +27,7 @@ import {
 } from "@/components/shared/LiveWalletBalance";
 import { MaintenanceView } from "@/components/shared/MaintenanceView";
 import { MarkdownContent } from "@/components/shared/MarkdownContent";
+import { MobileBottomNav } from "@/components/shared/MobileBottomNav";
 import { NotificationBell } from "@/components/shared/NotificationBell";
 import { StoreFooter } from "@/components/shared/StoreFooter";
 import { StoreHeader } from "@/components/shared/StoreHeader";
@@ -352,6 +353,7 @@ function StoreChromeShell({
       />
 
       <CommandPalette storeName={settings.store_name} />
+      <MobileBottomNav />
 
       <Suspense fallback={null}>
         <StoreDynamicWidgets

@@ -3,15 +3,15 @@ import { Gift, KeyRound, ShieldCheck, Swords } from "lucide-react";
 const SAFETY_STEPS = [
   {
     step: "01",
-    title: "Mua Acc Game",
-    badge: "Đổi MK & bật 2FA",
+    title: "Đặt Cày thuê",
+    badge: "Không vào lúc đang cày",
     description:
-      "Nhận TK | MK tự động ngay tại Đơn hàng. Đăng nhập xong hãy đổi mật khẩu, gắn Email/SĐT chính chủ và bật 2FA ngay.",
-    mobileHint: "Nhận TK | MK < 1s — đổi mật khẩu & bật 2FA ngay sau khi vào acc.",
-    icon: KeyRound,
+      "Chuẩn bị Mã dự phòng (Backup Code) nếu bật 2FA, không đăng nhập game khi đơn đang Đang cày và đổi mật khẩu lại sau khi nhận ảnh bàn giao.",
+    mobileHint: "Điền Mã 2FA nếu bật & không vào game khi đơn Đang cày.",
+    icon: Swords,
     accentClass:
-      "border-emerald-200 bg-emerald-50 text-emerald-700 dark:border-emerald-500/30 dark:bg-emerald-500/15 dark:text-emerald-300",
-    topBarClass: "bg-emerald-500",
+      "border-blue-200 bg-blue-50 text-[var(--accent-primary)] dark:border-blue-500/30 dark:bg-blue-500/15 dark:text-blue-300",
+    topBarClass: "bg-[#1447E6] dark:bg-[#3B82F6]",
   },
   {
     step: "02",
@@ -22,20 +22,20 @@ const SAFETY_STEPS = [
     mobileHint: "Chỉ điền đúng Username / UID — không bao giờ cần gửi mật khẩu.",
     icon: Gift,
     accentClass:
-      "border-blue-200 bg-blue-50 text-[var(--accent-primary)] dark:border-blue-500/30 dark:bg-blue-500/15 dark:text-blue-300",
-    topBarClass: "bg-[#1447E6] dark:bg-[#3B82F6]",
+      "border-sky-200 bg-sky-50 text-sky-700 dark:border-sky-500/30 dark:bg-sky-500/15 dark:text-sky-300",
+    topBarClass: "bg-sky-500",
   },
   {
     step: "03",
-    title: "Đặt Cày thuê",
-    badge: "Không vào lúc đang cày",
+    title: "Mua Acc Game",
+    badge: "Đổi MK & bật 2FA",
     description:
-      "Chuẩn bị Mã dự phòng (Backup Code) nếu bật 2FA và không đăng nhập game trong lúc đơn đang ở trạng thái Đang cày.",
-    mobileHint: "Điền Mã dự phòng nếu bật 2FA & không vào game khi đơn Đang cày.",
-    icon: Swords,
+      "Nhận TK | MK tự động ngay tại Đơn hàng. Đăng nhập xong hãy đổi mật khẩu, gắn Email/SĐT chính chủ và bật 2FA ngay.",
+    mobileHint: "Nhận TK | MK < 1s — đổi mật khẩu & bật 2FA ngay sau khi vào acc.",
+    icon: KeyRound,
     accentClass:
-      "border-sky-200 bg-sky-50 text-sky-700 dark:border-sky-500/30 dark:bg-sky-500/15 dark:text-sky-300",
-    topBarClass: "bg-sky-500",
+      "border-emerald-200 bg-emerald-50 text-emerald-700 dark:border-emerald-500/30 dark:bg-emerald-500/15 dark:text-emerald-300",
+    topBarClass: "bg-emerald-500",
   },
 ] as const;
 

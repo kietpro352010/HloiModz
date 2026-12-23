@@ -729,19 +729,19 @@ export default async function HomePage() {
               {/* Compact 3-metric factual strip */}
               <div className="grid max-w-xl grid-cols-3 divide-x divide-slate-900/20 rounded-xl border-[1.5px] border-slate-900/75 bg-white shadow-xs dark:divide-[#272D3D] dark:border dark:border-[#272D3D] dark:bg-[#161B26] sm:rounded-2xl">
                 <div className="min-w-0 px-2 py-2 sm:px-3.5 sm:py-3">
-                  <div className="flex items-center gap-1 font-mono text-[11.5px] font-bold text-emerald-700 tabular-nums sm:text-sm">
-                    <Zap className="h-3.5 w-3.5 shrink-0 text-emerald-600" aria-hidden="true" />
-                    <span>24/7</span>
+                  <div className="flex items-center gap-1 font-mono text-[11.5px] font-bold text-[var(--accent-primary)] tabular-nums sm:text-sm">
+                    <Swords className="h-3.5 w-3.5 shrink-0 text-[var(--accent-primary)]" aria-hidden="true" />
+                    <span>Từ 2K</span>
                   </div>
                   <p className="mt-0.5 truncate text-[10.5px] font-medium text-slate-500 sm:text-[11px]">
-                    <span className="sm:hidden">Giao tự động</span>
-                    <span className="hidden sm:inline">Nhận hàng tự động</span>
+                    <span className="sm:hidden">Cày Blox Fruits</span>
+                    <span className="hidden sm:inline">Cày tay Blox Fruits</span>
                   </p>
                 </div>
 
                 <div className="min-w-0 px-2 py-2 sm:px-3.5 sm:py-3">
-                  <div className="flex items-center gap-1 font-mono text-[11.5px] font-bold text-[var(--accent-primary)] tabular-nums sm:text-sm">
-                    <QrCode className="h-3.5 w-3.5 shrink-0 text-[var(--accent-primary)]" aria-hidden="true" />
+                  <div className="flex items-center gap-1 font-mono text-[11.5px] font-bold text-emerald-700 tabular-nums sm:text-sm">
+                    <QrCode className="h-3.5 w-3.5 shrink-0 text-emerald-600" aria-hidden="true" />
                     <span>VietQR</span>
                   </div>
                   <p className="mt-0.5 truncate text-[10.5px] font-medium text-slate-500 sm:text-[11px]">
@@ -843,8 +843,44 @@ export default async function HomePage() {
             )}
           </div>
 
-          {/* Row 1: 3 Game Service Pillars (compact 3-col row on mobile 375px & desktop) */}
+          {/* Row 1: 3 Game Service Pillars — Cày thuê spotlighted first */}
           <div className="grid grid-cols-3 gap-2 sm:gap-4">
+            <Link href="/store?service=boosting" className="group block focus:outline-none">
+              <article className="vault-card commercial-card-glow relative flex h-full flex-col justify-between gap-2 overflow-hidden rounded-xl bg-white p-2.5 pt-3 ring-1 ring-[#1447E6]/25 sm:gap-3.5 sm:rounded-2xl sm:p-5 sm:pt-5.5">
+                <span
+                  aria-hidden="true"
+                  className="pointer-events-none absolute inset-x-0 top-0 h-[3px] bg-[#1447E6] dark:bg-[#3B82F6]"
+                />
+                <div className="space-y-1.5 sm:space-y-2.5">
+                  <div className="flex items-center justify-between gap-1.5">
+                    <span className="flex h-7.5 w-7.5 shrink-0 items-center justify-center rounded-lg border border-blue-200 bg-blue-50 text-[var(--accent-primary)] sm:h-10 sm:w-10 sm:rounded-xl">
+                      <Swords className="h-3.5 w-3.5 sm:h-5 sm:w-5" aria-hidden="true" />
+                    </span>
+                    <span className="hidden rounded-full border border-blue-200 bg-blue-50 px-2 py-0.5 font-mono text-[10px] font-bold text-[var(--accent-primary)] sm:inline-flex">
+                      {homeSnapshot.serviceTypeCounts.boosting > 0
+                        ? `${homeSnapshot.serviceTypeCounts.boosting} NHÓM · CHÍNH`
+                        : "CHỦ LỰC"}
+                    </span>
+                  </div>
+                  <div className="min-w-0">
+                    <h3 className="text-[11.5px] font-bold leading-snug text-slate-900 transition-colors group-hover:text-[var(--accent-primary)] sm:text-base">
+                      Cày thuê
+                    </h3>
+                    <p className="mt-0.5 truncate text-[10px] leading-tight text-slate-600 sm:hidden">
+                      Blox Fruits từ 2K
+                    </p>
+                    <p className="mt-1 hidden text-xs leading-relaxed text-slate-600 sm:block">
+                      Level, Mastery, CDK, Tộc V4, Draco &amp; Combo 70K — cày tay 100%, gửi ảnh chụp bàn giao.
+                    </p>
+                  </div>
+                </div>
+                <div className="hidden items-center justify-between border-t border-slate-100 pt-2.5 text-xs font-semibold text-[var(--accent-primary)] sm:flex">
+                  <span>Xem bảng giá cày</span>
+                  <ArrowRight className="h-3.5 w-3.5 transition-transform group-hover:translate-x-0.5" aria-hidden="true" />
+                </div>
+              </article>
+            </Link>
+
             <Link href="/store?service=acc" className="group block focus:outline-none">
               <article className="vault-card commercial-card-glow relative flex h-full flex-col justify-between gap-2 overflow-hidden rounded-xl bg-white p-2.5 pt-3 sm:gap-3.5 sm:rounded-2xl sm:p-5 sm:pt-5.5">
                 <span
@@ -885,14 +921,14 @@ export default async function HomePage() {
               <article className="vault-card commercial-card-glow relative flex h-full flex-col justify-between gap-2 overflow-hidden rounded-xl bg-white p-2.5 pt-3 sm:gap-3.5 sm:rounded-2xl sm:p-5 sm:pt-5.5">
                 <span
                   aria-hidden="true"
-                  className="pointer-events-none absolute inset-x-0 top-0 h-[3px] bg-[#1447E6] dark:bg-[#3B82F6]"
+                  className="pointer-events-none absolute inset-x-0 top-0 h-[3px] bg-sky-500"
                 />
                 <div className="space-y-1.5 sm:space-y-2.5">
                   <div className="flex items-center justify-between gap-1.5">
-                    <span className="flex h-7.5 w-7.5 shrink-0 items-center justify-center rounded-lg border border-blue-200 bg-blue-50 text-[var(--accent-primary)] sm:h-10 sm:w-10 sm:rounded-xl">
+                    <span className="flex h-7.5 w-7.5 shrink-0 items-center justify-center rounded-lg border border-sky-200 bg-sky-50 text-sky-700 sm:h-10 sm:w-10 sm:rounded-xl">
                       <Gift className="h-3.5 w-3.5 sm:h-5 sm:w-5" aria-hidden="true" />
                     </span>
-                    <span className="hidden rounded-full border border-blue-200 bg-blue-50 px-2 py-0.5 font-mono text-[10px] font-bold text-[var(--accent-primary)] sm:inline-flex">
+                    <span className="hidden rounded-full border border-sky-200 bg-sky-50 px-2 py-0.5 font-mono text-[10px] font-bold text-sky-700 sm:inline-flex">
                       {homeSnapshot.serviceTypeCounts.item > 0
                         ? `${homeSnapshot.serviceTypeCounts.item} SP · CHỈ CẦN UID`
                         : "CHỈ CẦN UID"}
@@ -910,49 +946,52 @@ export default async function HomePage() {
                     </p>
                   </div>
                 </div>
-                <div className="hidden items-center justify-between border-t border-slate-100 pt-2.5 text-xs font-semibold text-[var(--accent-primary)] sm:flex">
+                <div className="hidden items-center justify-between border-t border-slate-100 pt-2.5 text-xs font-semibold text-sky-700 sm:flex">
                   <span>Xem vật phẩm</span>
                   <ArrowRight className="h-3.5 w-3.5 transition-transform group-hover:translate-x-0.5" aria-hidden="true" />
                 </div>
               </article>
             </Link>
-
-            <Link href="/store?service=boosting" className="group block focus:outline-none">
-              <article className="vault-card commercial-card-glow relative flex h-full flex-col justify-between gap-2 overflow-hidden rounded-xl bg-white p-2.5 pt-3 sm:gap-3.5 sm:rounded-2xl sm:p-5 sm:pt-5.5">
-                <span
-                  aria-hidden="true"
-                  className="pointer-events-none absolute inset-x-0 top-0 h-[3px] bg-sky-500"
-                />
-                <div className="space-y-1.5 sm:space-y-2.5">
-                  <div className="flex items-center justify-between gap-1.5">
-                    <span className="flex h-7.5 w-7.5 shrink-0 items-center justify-center rounded-lg border border-sky-200 bg-sky-50 text-sky-700 sm:h-10 sm:w-10 sm:rounded-xl">
-                      <Swords className="h-3.5 w-3.5 sm:h-5 sm:w-5" aria-hidden="true" />
-                    </span>
-                    <span className="hidden rounded-full border border-sky-200 bg-sky-50 px-2 py-0.5 font-mono text-[10px] font-bold text-sky-700 sm:inline-flex">
-                      {homeSnapshot.serviceTypeCounts.boosting > 0
-                        ? `${homeSnapshot.serviceTypeCounts.boosting} GÓI`
-                        : "THEO DÕI TIẾN ĐỘ"}
-                    </span>
-                  </div>
-                  <div className="min-w-0">
-                    <h3 className="text-[11.5px] font-bold leading-snug text-slate-900 transition-colors group-hover:text-[var(--accent-primary)] sm:text-base">
-                      Cày thuê
-                    </h3>
-                    <p className="mt-0.5 truncate text-[10px] leading-tight text-slate-600 sm:hidden">
-                      Cày tay 100%
-                    </p>
-                    <p className="mt-1 hidden text-xs leading-relaxed text-slate-600 sm:block">
-                      Cày level, tộc V4, leo rank với khung nhập bảo mật và cập nhật tiến độ + ảnh chụp bàn giao.
-                    </p>
-                  </div>
-                </div>
-                <div className="hidden items-center justify-between border-t border-slate-100 pt-2.5 text-xs font-semibold text-sky-700 sm:flex">
-                  <span>Xem gói cày thuê</span>
-                  <ArrowRight className="h-3.5 w-3.5 transition-transform group-hover:translate-x-0.5" aria-hidden="true" />
-                </div>
-              </article>
-            </Link>
           </div>
+
+          {/* Row 1.5: 1-Tap Blox Fruits Quick-Access Strip (mobile swipe + desktop wrap) */}
+          <nav
+            aria-label="Chọn nhanh nhóm Cày Thuê Blox Fruits"
+            data-testid="home-bf-quick-pills"
+            className="flex items-center gap-1.5 overflow-x-auto pb-0.5 sm:flex-wrap sm:gap-2 sm:overflow-visible sm:pb-0"
+          >
+            <span className="hidden shrink-0 items-center gap-1 text-xs font-semibold text-slate-600 sm:inline-flex">
+              <Flame className="h-3.5 w-3.5 text-amber-500" aria-hidden="true" />
+              <span>Gói Blox Fruits nhanh:</span>
+            </span>
+            {[
+              { label: "Combo 70K", q: "Combo", hot: true },
+              { label: "Cày Level", q: "Level", hot: false },
+              { label: "Mastery", q: "Mastery", hot: false },
+              { label: "Beli & Frag", q: "Beli", hot: false },
+              { label: "CDK / Đảo Cáo", q: "CDK", hot: false },
+              { label: "Tộc V1–V3", q: "Tộc V1", hot: false },
+              { label: "Tộc V4 – Gear", q: "V4", hot: false },
+              { label: "Raid Trái", q: "Raid", hot: false },
+              { label: "Godhuman / Tim", q: "Godhuman", hot: false },
+              { label: "Tộc Draco", q: "Draco", hot: false },
+            ].map((pill) => (
+              <Link
+                key={pill.label}
+                href={`/store?q=${encodeURIComponent(pill.q)}`}
+                className={`inline-flex h-8 shrink-0 whitespace-nowrap items-center gap-1 rounded-full border px-3 text-[11px] font-semibold transition sm:h-8.5 sm:px-3.5 sm:text-xs ${
+                  pill.hot
+                    ? "border-amber-300 bg-amber-50 text-amber-800 hover:border-amber-400 hover:bg-amber-100/80 dark:border-amber-500/40 dark:bg-amber-500/15 dark:text-amber-200"
+                    : "border-slate-900/25 bg-white text-slate-700 hover:border-[var(--accent-primary)] hover:bg-blue-50/70 hover:text-[var(--accent-primary)] dark:border-[#272D3D] dark:bg-[#161B26] dark:text-slate-200 dark:hover:border-[#3B82F6]"
+                }`}
+              >
+                {pill.hot && (
+                  <Flame className="h-3 w-3 shrink-0 fill-amber-500 text-amber-600" aria-hidden="true" />
+                )}
+                <span>{pill.label}</span>
+              </Link>
+            ))}
+          </nav>
 
           {/* Row 2: Live Game Categories Hub */}
           {homeSnapshot.categories.length > 0 && (

@@ -103,7 +103,7 @@ export function StoreFooter({
 
   return (
     <footer className="border-t-[1.5px] border-slate-900/80 bg-white text-slate-600 dark:border-t dark:border-[#272D3D] dark:bg-[#111622] dark:text-[#9F9FA9] print:hidden">
-      <div className="mx-auto max-w-7xl px-3.5 pt-6 pb-14 sm:px-6 sm:pt-10 sm:pb-20">
+      <div className="mx-auto max-w-7xl px-3.5 pt-6 pb-24 sm:px-6 sm:pt-10 lg:pb-14">
         <div className="grid grid-cols-2 gap-x-4 gap-y-5 lg:grid-cols-4 lg:gap-8">
           <div className="col-span-2 space-y-2.5 lg:col-span-1 lg:space-y-3">
             <Link
@@ -130,7 +130,7 @@ export function StoreFooter({
             <p className="text-xs leading-relaxed text-slate-500">{storeTagline}</p>
             <div className="inline-flex items-center gap-1.5 rounded-full border border-emerald-200 bg-emerald-50 px-3 py-1 text-[11px] font-semibold text-emerald-700">
               <span className="h-1.5 w-1.5 rounded-full bg-emerald-500" aria-hidden="true" />
-              <span>Giao tự động 24/7</span>
+              <span>Cày thuê Blox Fruits · Nạp ví 24/7</span>
             </div>
             {musicWidgetEnabled && hasActiveMusicTracks && (
               <button
@@ -150,6 +150,11 @@ export function StoreFooter({
             </h2>
             <ul className="space-y-0.5 text-xs text-slate-500">
               <li>
+                <Link href="/store?service=boosting" className="inline-flex min-h-11 items-center py-1.5 font-medium text-slate-700 transition-colors hover:text-[var(--accent-primary)] dark:text-slate-200 sm:min-h-9 sm:py-1">
+                  Cày thuê Blox Fruits
+                </Link>
+              </li>
+              <li>
                 <Link href="/store?service=acc" className="inline-flex min-h-11 items-center py-1.5 transition-colors hover:text-[var(--accent-primary)] sm:min-h-9 sm:py-1">
                   Bán Acc Game (24/7)
                 </Link>
@@ -157,11 +162,6 @@ export function StoreFooter({
               <li>
                 <Link href="/store?service=item" className="inline-flex min-h-11 items-center py-1.5 transition-colors hover:text-[var(--accent-primary)] sm:min-h-9 sm:py-1">
                   Vật phẩm Ingame / Gamepass
-                </Link>
-              </li>
-              <li>
-                <Link href="/store?service=boosting" className="inline-flex min-h-11 items-center py-1.5 transition-colors hover:text-[var(--accent-primary)] sm:min-h-9 sm:py-1">
-                  Dịch vụ Cày thuê
                 </Link>
               </li>
               {effectiveAuthenticated ? (

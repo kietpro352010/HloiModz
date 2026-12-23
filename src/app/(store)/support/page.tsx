@@ -300,7 +300,7 @@ export default async function SupportPage() {
                 Trung tâm hỗ trợ
               </h1>
               <p className="mt-1 max-w-2xl text-[11.5px] leading-snug text-slate-500 sm:mt-1.5 sm:text-sm sm:leading-relaxed">
-                Hỗ trợ đơn Acc Game, Vật phẩm Ingame, Cày thuê và tra cứu lịch sử nạp ví tại {settings.store_name}.
+                Hỗ trợ đơn Cày thuê Blox Fruits, theo dõi tiến độ, tra cứu đơn hàng và nạp ví VietQR / thẻ cào tại {settings.store_name}.
               </p>
             </div>
           </div>
@@ -532,8 +532,7 @@ export default async function SupportPage() {
             <p className="font-semibold text-slate-800">Mẹo nhận phản hồi nhanh</p>
             <p className="mt-1">
               Khi nhắn hỗ trợ, vui lòng đính kèm{" "}
-              <span className="font-mono text-slate-800">Mã đơn hàng</span> hoặc{" "}
-              <span className="font-mono text-slate-800">Mã Acc (#MS)</span>. Lưu ý: Gift vật phẩm không bao giờ hỏi mật khẩu; đơn Cày thuê chỉ gửi Mã dự phòng trong khung đơn hàng trên web.
+              <span className="font-mono text-slate-800">Mã đơn hàng</span> hoặc ảnh biên lai chuyển khoản. Với đơn Cày thuê Blox Fruits, tuyệt đối không đăng nhập game khi đơn đang chạy và chỉ gửi Mã dự phòng 2FA trong khung đơn hàng trên web.
             </p>
           </div>
         </aside>

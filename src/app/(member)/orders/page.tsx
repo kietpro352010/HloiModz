@@ -246,7 +246,7 @@ async function OrdersContent({ searchParams }: OrdersPageProps) {
             Đơn hàng
           </h1>
           <p className="mt-0.5 hidden text-xs text-slate-500 sm:mt-1 sm:block sm:text-sm">
-            Bấm vào đơn hàng để xem chi tiết và thông tin nhận hàng.
+            Theo dõi tiến độ cày thuê, xem ảnh bàn giao hoặc TK|MK trực tiếp trong từng đơn hàng.
           </p>
         </div>
         <Link
@@ -455,10 +455,21 @@ async function OrdersContent({ searchParams }: OrdersPageProps) {
                           #MS:{snapshot.account_code}
                         </span>
                       )}
+                      {snapshot.variant_label && (
+                        <span className="rounded-md border border-blue-200 bg-blue-50 px-1.5 py-0.5 text-[10px] font-bold text-[#1447E6] dark:border-blue-500/35 dark:bg-blue-500/15 dark:text-blue-300">
+                          Gói: {snapshot.variant_label}
+                        </span>
+                      )}
                       <p className="text-sm font-semibold text-[var(--text-primary)]">
                         {snapshot.name}
                       </p>
                     </div>
+
+                    {order.status === "in_progress" && (
+                      <p className="rounded-lg border border-sky-200 bg-sky-50/80 px-2.5 py-1 text-[11px] font-medium text-sky-800 dark:border-sky-500/35 dark:bg-sky-500/10 dark:text-sky-200">
+                        Đang thực hiện — không đăng nhập game trong lúc thợ đang cày.
+                      </p>
+                    )}
 
                     {order.sla_deadline_at &&
                       (order.status === "pending_approval" ||
@@ -535,7 +546,7 @@ async function OrdersContent({ searchParams }: OrdersPageProps) {
                         <td className="max-w-xs py-3 pr-4">
                           <Link
                             href={detailHref}
-                            className="flex items-center gap-1.5 font-medium text-[var(--text-primary)] hover:text-[var(--accent-primary)]"
+                            className="flex flex-wrap items-center gap-1.5 font-medium text-[var(--text-primary)] hover:text-[var(--accent-primary)]"
                           >
                             {snapshot.account_code && (
                               <span className="shrink-0 rounded bg-[#0F172A] px-1.5 py-0.5 font-mono text-[10px] font-bold text-white dark:bg-[#1E293B]">
@@ -543,6 +554,11 @@ async function OrdersContent({ searchParams }: OrdersPageProps) {
                               </span>
                             )}
                             <span className="truncate">{snapshot.name}</span>
+                            {snapshot.variant_label && (
+                              <span className="shrink-0 rounded-md border border-blue-200 bg-blue-50 px-1.5 py-0.5 text-[10px] font-bold text-[#1447E6] dark:border-blue-500/35 dark:bg-blue-500/15 dark:text-blue-300">
+                                {snapshot.variant_label}
+                              </span>
+                            )}
                           </Link>
                         </td>
                         <td className="py-3 pr-4 font-mono text-xs tabular-nums">

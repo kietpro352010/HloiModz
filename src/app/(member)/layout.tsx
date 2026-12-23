@@ -9,6 +9,7 @@ import { FloatingSocialDock } from "@/components/shared/FloatingSocialDock";
 import { GlobalBroadcastModal } from "@/components/shared/GlobalBroadcastModal";
 import { MaintenanceView } from "@/components/shared/MaintenanceView";
 import { MarkdownContent } from "@/components/shared/MarkdownContent";
+import { MobileBottomNav } from "@/components/shared/MobileBottomNav";
 import { NotificationBell } from "@/components/shared/NotificationBell";
 import { StoreFooter } from "@/components/shared/StoreFooter";
 import { StoreHeader } from "@/components/shared/StoreHeader";
@@ -125,6 +126,7 @@ async function MemberGate({ children }: { children: ReactNode }) {
         isAuthenticated
         isStaff={isStaff}
       />
+      <MobileBottomNav />
 
       <GlobalBroadcastModal
         announcement={settings.global_announcement}

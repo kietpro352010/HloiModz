@@ -444,8 +444,8 @@ export function FloatingSocialDock({
       aria-label="Trung tâm hỗ trợ nhanh & Cộng đồng"
       data-testid="floating-social-dock"
       className={`fixed right-3 ${
-        isProductDetailRoute ? "bottom-[4.75rem]" : "bottom-3"
-      } z-40 flex max-h-[calc(100dvh-1.5rem)] flex-col items-end gap-2 pb-[env(safe-area-inset-bottom)] sm:right-5 sm:bottom-5 print:hidden`}
+        isProductDetailRoute ? "bottom-[4.75rem]" : "bottom-[4.35rem]"
+      } z-40 flex max-h-[calc(100dvh-5.5rem)] flex-col items-end gap-2 pb-[env(safe-area-inset-bottom)] lg:right-5 lg:bottom-5 lg:max-h-[calc(100dvh-1.5rem)] print:hidden`}
     >
       {launcherOpen && (
         <div
@@ -454,11 +454,7 @@ export function FloatingSocialDock({
           role="dialog"
           data-testid="floating-support-dialog"
           aria-label="Hỗ trợ khách hàng & Cộng đồng"
-          className={`ket-pop-in vault-card scroll-panel ${
-            isProductDetailRoute
-              ? "max-h-[calc(100dvh-10.5rem)]"
-              : "max-h-[calc(100dvh-6.5rem)]"
-          } w-[min(19.5rem,calc(100vw-1.5rem))] origin-bottom-right overflow-y-auto overscroll-contain rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-secondary)] p-3.5 text-xs shadow-xl sm:max-h-[calc(100dvh-6.5rem)] sm:p-4`}
+          className="ket-pop-in vault-card scroll-panel max-h-[calc(100dvh-10.5rem)] w-[min(19.5rem,calc(100vw-1.5rem))] origin-bottom-right overflow-y-auto overscroll-contain rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-secondary)] p-3.5 text-xs shadow-xl sm:p-4 lg:max-h-[calc(100dvh-6.5rem)]"
         >
           <div className="flex items-start justify-between gap-2 border-b border-[var(--border-subtle)] pb-2.5">
             <div>

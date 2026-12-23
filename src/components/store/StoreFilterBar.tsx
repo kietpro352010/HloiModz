@@ -56,9 +56,9 @@ const SERVICE_TYPE_OPTIONS: readonly {
   shortLabel: string;
 }[] = [
   { value: "all", label: "Tất cả dịch vụ", shortLabel: "Tất cả" },
+  { value: "boosting", label: "Cày thuê", shortLabel: "Cày thuê" },
   { value: "acc", label: "Bán Acc", shortLabel: "Bán Acc" },
   { value: "item", label: "Vật phẩm", shortLabel: "Vật phẩm" },
-  { value: "boosting", label: "Cày thuê", shortLabel: "Cày thuê" },
 ] as const;
 
 const MODE_OPTIONS: readonly {
@@ -80,10 +80,22 @@ const SORT_LABELS: Record<string, string> = {
 };
 
 const PRICE_PRESETS = [
+  { label: "Dưới 20k", min: "", max: "20000" },
   { label: "Dưới 50k", min: "", max: "50000" },
   { label: "50k – 200k", min: "50000", max: "200000" },
-  { label: "200k – 500k", min: "200000", max: "500000" },
-  { label: "Trên 500k", min: "500000", max: "" },
+  { label: "Trên 200k", min: "200000", max: "" },
+] as const;
+
+const STORE_QUICK_KEYWORDS = [
+  { label: "Combo 70K", q: "Combo" },
+  { label: "Level", q: "Level" },
+  { label: "Mastery", q: "Mastery" },
+  { label: "Beli / Frag", q: "Beli" },
+  { label: "CDK", q: "CDK" },
+  { label: "Tộc V4", q: "V4" },
+  { label: "Raid", q: "Raid" },
+  { label: "Godhuman", q: "Godhuman" },
+  { label: "Draco", q: "Draco" },
 ] as const;
 
 function normalizePriceValue(raw: string): string {
@@ -945,7 +957,7 @@ export function StoreFilterBar({
                 type="search"
                 value={query}
                 onChange={(e) => setQuery(e.target.value)}
-                placeholder="Tìm mã #MS, tên acc, gói cày..."
+                placeholder="Tìm gói cày (CDK, V4, Draco...), mã #MS..."
                 className={`vault-surface h-8.5 w-full rounded-xl border border-slate-200 bg-[var(--bg-primary)] sm:h-10 ${
                   query.length > 0 ? "pr-8 sm:pr-9" : "pr-2.5 sm:pr-9"
                 } pl-8 text-xs text-[var(--text-primary)] placeholder:text-slate-500 sm:pl-9 sm:text-sm [&::-webkit-search-cancel-button]:hidden`}
@@ -1183,7 +1195,51 @@ export function StoreFilterBar({
             </div>
           </div>
 
-          {/* Tier 3: Dedicated Game Categories Strip */}
+          {/* Tier 3: Quick Blox Fruits Keyword Chips & Game Categories */}
+          <div
+            role="group"
+            aria-label="Tìm nhanh theo nhóm gói Blox Fruits"
+            data-testid="store-bf-quick-chips"
+            className="flex items-center gap-1.5 overflow-x-auto border-t border-slate-200/70 pt-1.5 pb-0.5 dark:border-[#243047] sm:pt-2 md:flex-wrap md:overflow-visible md:pb-0"
+          >
+            <span className="hidden shrink-0 items-center gap-1 pr-1 text-[11px] font-semibold text-slate-500 sm:inline-flex">
+              <span>Tìm nhanh:</span>
+            </span>
+            {STORE_QUICK_KEYWORDS.map((chip) => {
+              const isSelected =
+                query.trim().toLowerCase() === chip.q.toLowerCase();
+              return (
+                <button
+                  key={chip.label}
+                  type="button"
+                  aria-pressed={isSelected}
+                  onClick={() => {
+                    const nextQ = isSelected ? "" : chip.q;
+                    lastCommittedQueryRef.current = nextQ;
+                    setQuery(nextQ);
+                    navigateWithFilters({
+                      q: nextQ,
+                      category,
+                      sort,
+                      inStock,
+                      mode,
+                      serviceType,
+                      minPrice,
+                      maxPrice,
+                    });
+                  }}
+                  className={`inline-flex h-7 shrink-0 whitespace-nowrap items-center rounded-full border px-2.5 text-[10.5px] font-semibold transition-colors sm:h-7.5 sm:px-3 sm:text-[11px] ${
+                    isSelected
+                      ? "border-[var(--accent-solid)] bg-[var(--accent-solid)] text-white shadow-xs"
+                      : "border-slate-200 bg-[var(--bg-primary)] text-slate-700 hover:border-[#1447E6] hover:text-[var(--accent-primary)] dark:border-[#272D3D] dark:text-slate-200"
+                  }`}
+                >
+                  {chip.label}
+                </button>
+              );
+            })}
+          </div>
+
           {categories.length > 0 && (
             <div
               role="group"

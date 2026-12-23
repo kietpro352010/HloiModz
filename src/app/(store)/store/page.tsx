@@ -336,17 +336,17 @@ async function StoreCatalogContent({
           data-testid="store-mode-guide-bar"
           className="hidden flex-wrap items-center gap-2 text-[11px] font-semibold sm:flex"
         >
+          <span className="inline-flex items-center gap-1 rounded-full border border-blue-200 bg-blue-50 px-2.5 py-1 text-[var(--accent-primary)]">
+            <Swords className="h-3 w-3" aria-hidden="true" />
+            <span>Cày thuê Blox Fruits</span>
+          </span>
           <span className="inline-flex items-center gap-1 rounded-full border border-emerald-200 bg-emerald-50 px-2.5 py-1 text-emerald-700">
             <KeyRound className="h-3 w-3" aria-hidden="true" />
             <span>Bán Acc 24/7</span>
           </span>
-          <span className="inline-flex items-center gap-1 rounded-full border border-blue-200 bg-blue-50 px-2.5 py-1 text-[var(--accent-primary)]">
+          <span className="inline-flex items-center gap-1 rounded-full border border-sky-200 bg-sky-50 px-2.5 py-1 text-sky-700">
             <Gift className="h-3 w-3" aria-hidden="true" />
             <span>Vật phẩm</span>
-          </span>
-          <span className="inline-flex items-center gap-1 rounded-full border border-sky-200 bg-sky-50 px-2.5 py-1 text-sky-700">
-            <Swords className="h-3 w-3" aria-hidden="true" />
-            <span>Cày thuê</span>
           </span>
         </div>
       </div>

@@ -8,9 +8,9 @@ import { VerifiedBuyerBadge } from "@/components/shared/VerifiedBuyerBadge";
 export { VerifiedBuyerBadge };
 
 export const ACTIVATION_REVIEW_CHIPS = [
+  "Cày nhanh & đúng hẹn",
+  "Có ảnh bàn giao rõ ràng",
   "Nhận Acc TK|MK tức thì",
-  "Đúng mô tả & ảnh thật",
-  "Gift vật phẩm / cày thuê nhanh",
   "Shop hỗ trợ nhiệt tình",
 ] as const;
 

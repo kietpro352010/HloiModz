@@ -114,7 +114,7 @@ export function StatusBoardClient({
               type="search"
               value={search}
               onChange={(e) => setSearch(e.target.value)}
-              placeholder="Tìm tên mod, phiên bản..."
+              placeholder="Tìm gói cày thuê, dịch vụ..."
               className="w-full rounded-xl border border-slate-200 bg-[var(--bg-primary)] py-2 pr-3 pl-8 text-xs text-[var(--text-primary)] placeholder:text-slate-500"
             />
           </div>
