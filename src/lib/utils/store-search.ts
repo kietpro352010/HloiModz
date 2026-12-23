@@ -22,6 +22,7 @@ export function escapePostgrestQuotedIlikePattern(input: string): string {
 
 export interface BuildStoreSearchFilterOptions {
   includeAccountCode?: boolean;
+  includeVariantGroup?: boolean;
 }
 
 /**
@@ -41,13 +42,21 @@ export function buildStoreSearchOrFilter(
 
   const escaped = escapePostgrestQuotedIlikePattern(trimmed);
   const quotedPattern = `"%${escaped}%"`;
-  const baseClauses = `name.ilike.${quotedPattern},slug.ilike.${quotedPattern},short_description.ilike.${quotedPattern}`;
+  const clauses = [
+    `name.ilike.${quotedPattern}`,
+    `slug.ilike.${quotedPattern}`,
+    `short_description.ilike.${quotedPattern}`,
+  ];
 
-  if (!options?.includeAccountCode) {
-    return baseClauses;
+  if (options?.includeAccountCode) {
+    const strippedCode = stripAccountCodePrefix(trimmed);
+    const codePattern = `"%${escapePostgrestQuotedIlikePattern(strippedCode || trimmed)}%"`;
+    clauses.push(`product_specs->>account_code.ilike.${codePattern}`);
   }
 
-  const strippedCode = stripAccountCodePrefix(trimmed);
-  const codePattern = `"%${escapePostgrestQuotedIlikePattern(strippedCode || trimmed)}%"`;
-  return `${baseClauses},product_specs->>account_code.ilike.${codePattern}`;
+  if (options?.includeVariantGroup) {
+    clauses.push(`variant_group.ilike.${quotedPattern}`);
+  }
+
+  return clauses.join(",");
 }

@@ -36,11 +36,11 @@ const AUTO_SCROLL_MS = 4500;
 const DEFAULT_HERO_CAROUSEL_SLIDES: readonly HeroCarouselSlide[] = [
   {
     src: "",
-    alt: "Bước 1: Chọn Acc Game, Vật phẩm Ingame hoặc Gói Cày thuê",
+    alt: "Bước 1: Chọn gói Cày Thuê Blox Fruits hoặc Acc Game",
     stepBadge: "01 · Chọn dịch vụ",
-    title: "Chọn Acc, Vật phẩm hoặc Cày thuê",
+    title: "Chọn gói Cày Thuê Blox Fruits & Acc",
     description:
-      "Lọc theo Blox Fruits, Free Fire, Liên Quân; tìm nhanh theo mã #MS và chỉ số.",
+      "Đủ 10 nhóm từ 2K: Cày Level, Mastery, CDK, Tộc V4, Draco & Combo 70K.",
   },
   {
     src: "",
@@ -52,11 +52,11 @@ const DEFAULT_HERO_CAROUSEL_SLIDES: readonly HeroCarouselSlide[] = [
   },
   {
     src: "",
-    alt: "Bước 3: Nhận TK|MK tự động hoặc theo dõi tiến độ cày ngay tại Đơn hàng",
-    stepBadge: "03 · Nhận Acc / Đơn",
+    alt: "Bước 3: Theo dõi tiến độ cày và nhận ảnh bàn giao tại Đơn hàng",
+    stepBadge: "03 · Bàn giao đơn",
     title: "Nhận TK|MK hoặc Tiến độ tại Đơn hàng",
     description:
-      "Acc giao tự động < 1 giây; đơn vật phẩm & cày thuê cập nhật trạng thái và ảnh bàn giao.",
+      "Đơn cày thuê cập nhật tiến độ & ảnh bàn giao; đơn Acc tự động trả TK|MK < 1 giây.",
   },
 ] as const;
 
@@ -129,11 +129,11 @@ function CleanOceanSlideGraphic({
         <div className="flex items-center justify-between gap-2">
           <span className="inline-flex items-center gap-1.5 rounded-full border border-slate-900/25 bg-white px-2.5 py-1 text-[11px] font-semibold text-[#1447E6] shadow-2xs dark:border-[#272D3D] dark:bg-[#161B26] dark:text-[#60A5FA]">
             <Gamepad2 className="h-3.5 w-3.5" aria-hidden="true" />
-            <span>KetStore Game</span>
+            <span>KetStore · Blox Fruits</span>
           </span>
           <span className="inline-flex items-center gap-1 rounded-full border border-emerald-600/35 bg-emerald-50 px-2.5 py-0.5 text-[10px] font-semibold text-emerald-700 dark:border-emerald-500/35 dark:bg-emerald-500/15 dark:text-emerald-300">
             <Zap className="h-3 w-3" aria-hidden="true" />
-            <span>Acc Tự Động 24/7</span>
+            <span>Combo 70K · Từ 2K</span>
           </span>
         </div>
 
@@ -141,33 +141,33 @@ function CleanOceanSlideGraphic({
           <div className="rounded-xl border-2 border-[#1447E6] bg-blue-50 p-3 shadow-xs dark:border-[#3B82F6] dark:bg-[#3B82F6]/15">
             <div className="flex items-center justify-between gap-1">
               <span className="truncate font-mono text-[10.5px] font-bold text-[#1447E6] dark:text-[#60A5FA]">
-                #BF-1042
+                COMBO HOT
               </span>
               <span className="flex h-4 w-4 shrink-0 items-center justify-center rounded-full bg-[#1447E6] text-[9px] font-bold text-white dark:bg-[#3B82F6]">
                 ✓
               </span>
             </div>
             <p className="mt-0.5 truncate text-[11px] font-bold text-slate-900 dark:text-white">
-              Acc Blox Fruits
+              Cày Max Level + V4
             </p>
             <p className="mt-1 font-mono text-sm font-bold text-[#1447E6] tabular-nums dark:text-[#60A5FA]">
-              150.000 ₫
+              70.000 ₫
             </p>
             <p className="mt-1 inline-flex items-center gap-1 text-[10px] font-semibold text-emerald-700 dark:text-emerald-300">
               <span className="h-1.5 w-1.5 rounded-full bg-emerald-500" aria-hidden="true" />
-              <span>Trả TK|MK &lt; 1s</span>
+              <span>CDK · Godhuman · V4</span>
             </p>
           </div>
 
           <div className="rounded-xl border border-slate-900/25 bg-white p-3 dark:border-[#272D3D] dark:bg-[#161B26]">
-            <span className="inline-block rounded bg-slate-100 px-1.5 py-0.5 text-[9.5px] font-semibold text-slate-700 dark:bg-[#242C40] dark:text-slate-200">
-              Gamepass / Cày thuê
+            <span className="inline-block rounded bg-slate-100 px-1.5 py-0.5 font-mono text-[9.5px] font-semibold text-slate-700 dark:bg-[#242C40] dark:text-slate-200">
+              #BF-1042
             </span>
             <p className="mt-1 truncate text-[11px] font-bold text-slate-800 dark:text-slate-100">
-              Cày Max Level
+              Tộc Draco &amp; V4 Gear
             </p>
             <p className="mt-1 font-mono text-sm font-bold text-slate-900 tabular-nums dark:text-white">
-              60.000 ₫
+              Từ 10.000 ₫
             </p>
             <p className="mt-1 text-[10px] font-medium text-slate-600 dark:text-[#9F9FA9]">
               Theo dõi tiến độ
@@ -177,10 +177,10 @@ function CleanOceanSlideGraphic({
 
         <div className="flex items-center justify-between gap-2 rounded-xl border border-slate-900/25 bg-white px-3 py-2 text-[11px] dark:border-[#272D3D] dark:bg-[#161B26]">
           <span className="truncate font-medium text-slate-700 dark:text-slate-300">
-            Roblox · Free Fire · Liên Quân
+            Level · Mastery · Vũ khí · Tộc V4 · Draco
           </span>
           <span className="shrink-0 rounded-lg bg-[#1447E6] px-2.5 py-1 font-semibold text-white dark:bg-[#2563EB]">
-            Xem ngay
+            Xem bảng giá
           </span>
         </div>
       </div>

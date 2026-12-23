@@ -1,8 +1,24 @@
 "use client";
 
-import { ChevronLeft, ChevronRight, Package, Play, Video, X, ZoomIn } from "lucide-react";
+import {
+  ChevronLeft,
+  ChevronRight,
+  Clock,
+  Gift,
+  KeyRound,
+  Layers,
+  Package,
+  Play,
+  ShieldCheck,
+  Swords,
+  Video,
+  X,
+  ZoomIn,
+} from "lucide-react";
 import Image from "next/image";
 import { useCallback, useEffect, useRef, useState, useMemo } from "react";
+import { GAME_SERVICE_TYPE_META } from "@/lib/game/presets";
+import type { GameServiceType } from "@/lib/supabase/types";
 import { parseProductMediaItems } from "@/lib/utils/product-media";
 
 export interface ProductGalleryProps {
@@ -10,12 +26,28 @@ export interface ProductGalleryProps {
   gallery: string[];
   previewVideoUrl?: string | null;
   slug?: string;
+  categoryName?: string | null;
+  gameServiceType?: GameServiceType | null;
+  variantLabel?: string | null;
+  slaLabel?: string | null;
+  badgeText?: string | null;
+  highlightSpecs?: Array<{ label: string; value: string }>;
+  packageCount?: number;
+  displayPrice?: number | null;
 }
 
 export function ProductGallery({
   productName,
   gallery,
   previewVideoUrl = null,
+  categoryName = null,
+  gameServiceType = null,
+  variantLabel = null,
+  slaLabel = null,
+  badgeText = null,
+  highlightSpecs = [],
+  packageCount = 0,
+  displayPrice = null,
 }: ProductGalleryProps) {
   const [selectedIndex, setSelectedIndex] = useState(0);
   const [lightboxOpen, setLightboxOpen] = useState(false);
@@ -82,7 +114,11 @@ export function ProductGallery({
 
   return (
     <div className="space-y-2 sm:space-y-3">
-      <div className="vault-card group relative aspect-[16/9] w-full overflow-hidden rounded-xl border border-[var(--border-subtle,rgba(255,255,255,0.1))] bg-[var(--bg-secondary)] sm:aspect-[16/10] sm:rounded-2xl">
+      <div
+        className={`vault-card group relative w-full overflow-hidden rounded-xl border border-[var(--border-subtle,rgba(255,255,255,0.1))] bg-[var(--bg-secondary)] sm:aspect-[16/10] sm:rounded-2xl ${
+          activeItem ? "aspect-[16/9]" : "min-h-[212px]"
+        }`}
+      >
         {activeItem ? (
           <>
             {activeItem.kind === "video" ? (
@@ -170,14 +206,111 @@ export function ProductGallery({
             )}
           </>
         ) : (
-          <div className="flex h-full w-full flex-col items-center justify-center gap-3 bg-[radial-gradient(circle_at_top,rgba(20,71,230,0.16),transparent_65%),radial-gradient(circle_at_bottom_right,rgba(2,132,199,0.14),transparent_60%)]">
-            <Package
-              className="h-14 w-14 text-[var(--accent-primary)]/80"
+          <div
+            data-testid="pdp-branded-visual-card"
+            className="relative flex h-full min-h-[212px] w-full flex-col justify-between gap-2.5 overflow-hidden bg-gradient-to-br from-[#EEF5FF] via-white to-[#E2EEFF] p-3.5 dark:from-[#0C1324] dark:via-[#111A2E] dark:to-[#09101F] sm:min-h-0 sm:gap-3 sm:p-5"
+          >
+            <span
               aria-hidden="true"
+              className="pointer-events-none absolute -top-12 -right-12 h-40 w-40 rounded-full bg-[#1447E6]/12 blur-2xl dark:bg-[#3B82F6]/20"
             />
-            <span className="text-xs text-slate-500">
-              Chưa có ảnh hoặc video xem trước
-            </span>
+            <span
+              aria-hidden="true"
+              className="pointer-events-none absolute -bottom-14 -left-10 h-36 w-36 rounded-full bg-sky-500/12 blur-2xl dark:bg-sky-400/15"
+            />
+
+            <div className="relative z-[1] flex flex-wrap items-center justify-between gap-2">
+              <span className="inline-flex items-center gap-1.5 rounded-full border border-slate-900/15 bg-white/95 px-2.5 py-1 text-[10.5px] font-bold text-[#1447E6] shadow-2xs dark:border-white/15 dark:bg-[#161F33] dark:text-[#60A5FA]">
+                {gameServiceType === "boosting" ? (
+                  <Swords className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                ) : gameServiceType === "item" ? (
+                  <Gift className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                ) : gameServiceType === "account" ||
+                  gameServiceType === "account_random" ? (
+                  <KeyRound className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                ) : (
+                  <Package className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                )}
+                <span>
+                  {categoryName?.trim() ||
+                    (gameServiceType && gameServiceType !== "other"
+                      ? GAME_SERVICE_TYPE_META[gameServiceType].label
+                      : "KetStore")}
+                </span>
+              </span>
+
+              <div className="flex flex-wrap items-center gap-1.5">
+                {packageCount > 1 && (
+                  <span className="inline-flex items-center gap-1 rounded-full border border-blue-200 bg-blue-50/95 px-2.5 py-0.5 font-mono text-[10px] font-bold text-[#1447E6] dark:border-blue-500/35 dark:bg-blue-500/15 dark:text-blue-300">
+                    <Layers className="h-3 w-3" aria-hidden="true" />
+                    <span>{packageCount} gói tùy chọn</span>
+                  </span>
+                )}
+                {badgeText?.trim() && (
+                  <span className="rounded-full border border-sky-300/80 bg-sky-50 px-2.5 py-0.5 font-mono text-[10px] font-bold uppercase text-sky-700 dark:border-sky-500/40 dark:bg-sky-500/15 dark:text-sky-300">
+                    {badgeText.trim()}
+                  </span>
+                )}
+              </div>
+            </div>
+
+            <div className="relative z-[1] my-auto space-y-2 py-2 sm:space-y-3">
+              {variantLabel?.trim() && (
+                <span className="inline-flex items-center rounded-lg border border-[#1447E6]/30 bg-[#1447E6]/10 px-2.5 py-0.5 text-[11px] font-bold text-[#1447E6] dark:border-[#60A5FA]/35 dark:bg-[#3B82F6]/20 dark:text-[#93C5FD]">
+                  Gói đang xem: {variantLabel.trim()}
+                </span>
+              )}
+              <p className="line-clamp-2 text-base font-extrabold leading-snug tracking-tight text-slate-900 dark:text-white sm:text-xl">
+                {productName}
+              </p>
+
+              {highlightSpecs.length > 0 && (
+                <div className="hidden flex-wrap gap-1.5 sm:flex">
+                  {highlightSpecs.slice(0, 3).map((spec, idx) => (
+                    <span
+                      key={`${spec.label}-${spec.value}-${idx}`}
+                      className="inline-flex max-w-full items-center truncate rounded-lg border border-slate-900/15 bg-white/90 px-2 py-1 text-[10.5px] font-semibold text-slate-700 shadow-2xs dark:border-white/15 dark:bg-[#161F33]/90 dark:text-slate-200"
+                    >
+                      <span className="truncate">
+                        {spec.label ? `${spec.label}: ${spec.value}` : spec.value}
+                      </span>
+                    </span>
+                  ))}
+                </div>
+              )}
+            </div>
+
+            <div className="relative z-[1] flex flex-wrap items-center justify-between gap-2 border-t border-slate-900/10 pt-2.5 text-[11px] dark:border-white/10">
+              <span className="inline-flex items-center gap-1.5 font-semibold text-slate-700 dark:text-slate-300">
+                {slaLabel?.trim() ? (
+                  <>
+                    <Clock
+                      className="h-3.5 w-3.5 shrink-0 text-[#1447E6] dark:text-[#60A5FA]"
+                      aria-hidden="true"
+                    />
+                    <span className="truncate">{slaLabel.trim()}</span>
+                  </>
+                ) : (
+                  <>
+                    <ShieldCheck
+                      className="h-3.5 w-3.5 shrink-0 text-emerald-600 dark:text-emerald-400"
+                      aria-hidden="true"
+                    />
+                    <span>Cày tay an toàn · KetStore</span>
+                  </>
+                )}
+              </span>
+
+              {typeof displayPrice === "number" && displayPrice > 0 ? (
+                <span className="rounded-lg bg-[#1447E6] px-2.5 py-0.5 font-mono text-xs font-bold text-white tabular-nums dark:bg-[#2563EB]">
+                  {displayPrice.toLocaleString("vi-VN")} ₫
+                </span>
+              ) : (
+                <span className="font-mono text-[10.5px] font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">
+                  KetStore Service
+                </span>
+              )}
+            </div>
           </div>
         )}
       </div>

@@ -35,6 +35,7 @@ export interface PurchaseModalProps {
   flashSalePrice?: number | null;
   flashSaleEndsAt?: string | null;
   gameServiceType?: GameServiceType;
+  variantLabel?: string | null;
   servicePrerequisite?: string | null;
   triggerLabel?: string;
   triggerClassName?: string;

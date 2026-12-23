@@ -13,6 +13,7 @@ import {
   Flame,
   KeyRound,
   Loader2,
+  Lock,
   Minus,
   Package,
   Plus,
@@ -20,6 +21,7 @@ import {
   ShoppingBag,
   ShoppingCart,
   Sparkles,
+  Swords,
   TicketPercent,
   Trash2,
   Wallet,
@@ -51,8 +53,10 @@ import {
   subscribeWalletBalanceSync,
 } from "@/lib/events/store-sync";
 import {
+  applySharedBoostingCredentialsToCart,
   clearCart,
   getCartItemMaxQuantity,
+  isBoostingAccountFieldMatch,
   isSensitiveServiceField,
   removeFromCart,
   syncCartCatalogProducts,
@@ -288,6 +292,14 @@ export function CartPageClient({
     Record<string, boolean>
   >({});
   const [serviceConfirmChecked, setServiceConfirmChecked] = useState(false);
+  const [sharedUsername, setSharedUsername] = useState("");
+  const [sharedPassword, setSharedPassword] = useState("");
+  const [sharedBackupCode, setSharedBackupCode] = useState("");
+  const [showSharedPassword, setShowSharedPassword] = useState(false);
+  const [showSharedBackup, setShowSharedBackup] = useState(false);
+  const [sharedAppliedCount, setSharedAppliedCount] = useState<number | null>(
+    null
+  );
   const [celebrateTrigger, setCelebrateTrigger] = useState(0);
   const [isPending, startTransition] = useTransition();
   const syncedProductIdsRef = useRef<Set<string>>(new Set());
@@ -484,10 +496,18 @@ export function CartPageClient({
   }, [items]);
 
   let firstServiceValidationError: string | null = null;
-  for (const summary of serviceValidationByProductId.values()) {
-    if (!summary.ok && summary.firstError) {
+  let firstInvalidFieldDomId: string | null = null;
+  let missingServiceFieldCount = 0;
+  for (const item of items) {
+    const summary = serviceValidationByProductId.get(item.productId);
+    if (!summary || summary.ok) continue;
+    const errorEntries = Object.entries(summary.fieldErrors);
+    missingServiceFieldCount += errorEntries.length;
+    if (!firstServiceValidationError && summary.firstError) {
       firstServiceValidationError = summary.firstError;
-      break;
+    }
+    if (!firstInvalidFieldDomId && errorEntries[0]) {
+      firstInvalidFieldDomId = `${formIdPrefix}-sf-${item.productId}-${errorEntries[0][0]}`;
     }
   }
   const missingRequiredService = firstServiceValidationError !== null;
@@ -497,6 +517,45 @@ export function CartPageClient({
       item.productMode === "service" &&
       item.serviceFields.length > 0
   );
+  const sharedAccountEligibleItems = useMemo(
+    () =>
+      items.filter(
+        (item) =>
+          item.isAvailable !== false &&
+          item.productMode === "service" &&
+          item.serviceFields.some(
+            (field) =>
+              isBoostingAccountFieldMatch(field, "username") ||
+              isBoostingAccountFieldMatch(field, "password")
+          )
+      ),
+    [items]
+  );
+
+  const handleApplySharedAccount = () => {
+    const count = applySharedBoostingCredentialsToCart({
+      gameUsername: sharedUsername,
+      gamePassword: sharedPassword,
+      backupCode: sharedBackupCode,
+    });
+    if (count > 0) {
+      setSharedAppliedCount(count);
+      setServiceConfirmChecked(false);
+      setErrorMsg(null);
+      dispatchToast({
+        title: `Đã đồng bộ tài khoản cho ${count} gói cày thuê`,
+        description:
+          "Mật khẩu & Mã dự phòng chỉ giữ tạm trên RAM, không lưu trình duyệt.",
+        tone: "success",
+      });
+    } else {
+      dispatchToast({
+        title: "Chưa có thông tin để điền",
+        description: "Hãy nhập ít nhất Tên tài khoản hoặc Mật khẩu Roblox trước.",
+        tone: "info",
+      });
+    }
+  };
 
   const applyCoupon = useCallback(
     async (rawCode: string, overrideItems?: CartItem[]) => {
@@ -644,9 +703,20 @@ export function CartPageClient({
     if (missingRequiredService) {
       setShowValidationErrors(true);
       setErrorMsg(
-        firstServiceValidationError ??
-          "Vui lòng điền đầy đủ thông tin bắt buộc (*) cho các dịch vụ trong giỏ."
+        missingServiceFieldCount > 1
+          ? `Còn ${missingServiceFieldCount} mục thông tin dịch vụ cần điền hoặc kiểm tra lại — ${firstServiceValidationError ?? "vui lòng xem các ô viền đỏ."}`
+          : (firstServiceValidationError ??
+              "Vui lòng điền đầy đủ thông tin bắt buộc (*) cho các dịch vụ trong giỏ.")
       );
+      if (firstInvalidFieldDomId && typeof document !== "undefined") {
+        window.requestAnimationFrame(() => {
+          const el = document.getElementById(firstInvalidFieldDomId);
+          if (el) {
+            el.scrollIntoView({ behavior: "smooth", block: "center" });
+            el.focus({ preventScroll: true });
+          }
+        });
+      }
       return;
     }
     if (hasActiveServiceFields && !serviceConfirmChecked) {
@@ -708,6 +778,8 @@ export function CartPageClient({
     items,
     hasUnavailableItems,
     missingRequiredService,
+    missingServiceFieldCount,
+    firstInvalidFieldDomId,
     firstServiceValidationError,
     hasActiveServiceFields,
     serviceConfirmChecked,
@@ -1055,6 +1127,179 @@ export function CartPageClient({
                 <span>Xóa toàn bộ giỏ</span>
               </button>
             </div>
+            {sharedAccountEligibleItems.length >= 2 && (
+              <div
+                data-testid="cart-shared-account-sync"
+                className="vault-card space-y-3 rounded-2xl border border-sky-300/80 bg-sky-50/75 p-3.5 text-xs dark:border-sky-500/35 dark:bg-sky-500/10 sm:p-4"
+              >
+                <div className="flex flex-wrap items-start justify-between gap-2">
+                  <div className="space-y-0.5">
+                    <p className="inline-flex items-center gap-1.5 font-bold text-slate-900 dark:text-white">
+                      <Swords
+                        className="h-4 w-4 shrink-0 text-[#1447E6] dark:text-[#60A5FA]"
+                        aria-hidden="true"
+                      />
+                      <span>
+                        Điền nhanh tài khoản Roblox cho toàn bộ{" "}
+                        {sharedAccountEligibleItems.length} gói cày
+                      </span>
+                    </p>
+                    <p className="text-[11px] leading-relaxed text-slate-600 dark:text-slate-300">
+                      Nhập 1 lần rồi bấm Áp dụng để tự điền vào tất cả các gói cày thuê trong giỏ. Mật khẩu &amp; Mã dự phòng chỉ giữ trên RAM (không lưu trình duyệt).
+                    </p>
+                  </div>
+                  <span className="inline-flex items-center gap-1 rounded-full border border-sky-200 bg-white px-2 py-0.5 text-[10px] font-semibold text-sky-700 dark:border-sky-500/35 dark:bg-[#111A2E] dark:text-sky-300">
+                    <Lock className="h-2.5 w-2.5" aria-hidden="true" />
+                    <span>Chỉ lưu RAM</span>
+                  </span>
+                </div>
+
+                <div className="grid gap-2 sm:grid-cols-3">
+                  <div>
+                    <label
+                      htmlFor={`${formIdPrefix}-shared-user`}
+                      className="mb-1 block text-[11px] font-medium text-slate-700 dark:text-slate-200"
+                    >
+                      Tài khoản Roblox
+                    </label>
+                    <input
+                      id={`${formIdPrefix}-shared-user`}
+                      type="text"
+                      maxLength={120}
+                      disabled={isPending}
+                      autoComplete="off"
+                      autoCorrect="off"
+                      autoCapitalize="none"
+                      spellCheck={false}
+                      value={sharedUsername}
+                      onChange={(e) => {
+                        setSharedUsername(e.target.value);
+                        setSharedAppliedCount(null);
+                      }}
+                      placeholder="VD: KetGamerVN"
+                      className="w-full rounded-lg border border-slate-200 bg-white px-2.5 py-2 text-xs text-slate-900 placeholder:text-slate-400 dark:border-[#272D3D] dark:bg-[#0D1321] dark:text-white"
+                    />
+                  </div>
+
+                  <div>
+                    <label
+                      htmlFor={`${formIdPrefix}-shared-pass`}
+                      className="mb-1 block text-[11px] font-medium text-slate-700 dark:text-slate-200"
+                    >
+                      Mật khẩu Roblox
+                    </label>
+                    <div className="relative flex items-center">
+                      <input
+                        id={`${formIdPrefix}-shared-pass`}
+                        type={showSharedPassword ? "text" : "password"}
+                        maxLength={200}
+                        disabled={isPending}
+                        autoComplete="new-password"
+                        autoCorrect="off"
+                        autoCapitalize="none"
+                        spellCheck={false}
+                        value={sharedPassword}
+                        onChange={(e) => {
+                          setSharedPassword(e.target.value);
+                          setSharedAppliedCount(null);
+                        }}
+                        placeholder="Nhập mật khẩu..."
+                        className="w-full rounded-lg border border-slate-200 bg-white py-2 pr-9 pl-2.5 text-xs text-slate-900 placeholder:text-slate-400 dark:border-[#272D3D] dark:bg-[#0D1321] dark:text-white"
+                      />
+                      <button
+                        type="button"
+                        aria-label={
+                          showSharedPassword
+                            ? "Ẩn mật khẩu dùng chung"
+                            : "Hiện mật khẩu dùng chung"
+                        }
+                        onClick={() => setShowSharedPassword((v) => !v)}
+                        className="absolute right-1 inline-flex h-7 w-7 items-center justify-center rounded text-slate-500 hover:text-slate-900"
+                      >
+                        {showSharedPassword ? (
+                          <EyeOff className="h-3.5 w-3.5" aria-hidden="true" />
+                        ) : (
+                          <Eye className="h-3.5 w-3.5" aria-hidden="true" />
+                        )}
+                      </button>
+                    </div>
+                  </div>
+
+                  <div>
+                    <label
+                      htmlFor={`${formIdPrefix}-shared-2fa`}
+                      className="mb-1 block text-[11px] font-medium text-slate-700 dark:text-slate-200"
+                    >
+                      Mã dự phòng 2FA (nếu bật)
+                    </label>
+                    <div className="relative flex items-center">
+                      <input
+                        id={`${formIdPrefix}-shared-2fa`}
+                        type={showSharedBackup ? "text" : "password"}
+                        maxLength={200}
+                        disabled={isPending}
+                        autoComplete="new-password"
+                        autoCorrect="off"
+                        autoCapitalize="none"
+                        spellCheck={false}
+                        value={sharedBackupCode}
+                        onChange={(e) => {
+                          setSharedBackupCode(e.target.value);
+                          setSharedAppliedCount(null);
+                        }}
+                        placeholder="Không bắt buộc"
+                        className="w-full rounded-lg border border-slate-200 bg-white py-2 pr-9 pl-2.5 text-xs text-slate-900 placeholder:text-slate-400 dark:border-[#272D3D] dark:bg-[#0D1321] dark:text-white"
+                      />
+                      <button
+                        type="button"
+                        aria-label={
+                          showSharedBackup
+                            ? "Ẩn mã dự phòng dùng chung"
+                            : "Hiện mã dự phòng dùng chung"
+                        }
+                        onClick={() => setShowSharedBackup((v) => !v)}
+                        className="absolute right-1 inline-flex h-7 w-7 items-center justify-center rounded text-slate-500 hover:text-slate-900"
+                      >
+                        {showSharedBackup ? (
+                          <EyeOff className="h-3.5 w-3.5" aria-hidden="true" />
+                        ) : (
+                          <Eye className="h-3.5 w-3.5" aria-hidden="true" />
+                        )}
+                      </button>
+                    </div>
+                  </div>
+                </div>
+
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <button
+                    type="button"
+                    data-testid="cart-apply-shared-account-btn"
+                    disabled={
+                      isPending ||
+                      (!sharedUsername.trim() &&
+                        !sharedPassword &&
+                        !sharedBackupCode.trim())
+                    }
+                    onClick={handleApplySharedAccount}
+                    className="inline-flex min-h-9 items-center gap-1.5 rounded-xl bg-[#1447E6] px-3.5 py-1.5 text-xs font-semibold text-white transition hover:brightness-110 active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-45"
+                  >
+                    <Check className="h-3.5 w-3.5" aria-hidden="true" />
+                    <span>
+                      Áp dụng cho {sharedAccountEligibleItems.length} gói cày
+                    </span>
+                  </button>
+                  {sharedAppliedCount !== null && (
+                    <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-emerald-700 dark:text-emerald-300">
+                      <CheckCircle2 className="h-3.5 w-3.5" aria-hidden="true" />
+                      <span>
+                        Đã điền tự động cho {sharedAppliedCount} gói bên dưới
+                      </span>
+                    </span>
+                  )}
+                </div>
+              </div>
+            )}
+
             {smartCouponUpsell && (
               <div className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-[var(--accent-primary)]/35 bg-[var(--accent-primary)]/10 px-4 py-3 text-xs text-slate-900">
                 <span className="inline-flex items-center gap-2">
@@ -1160,6 +1405,11 @@ export function CartPageClient({
                         >
                           {item.name}
                         </Link>
+                        {item.variantLabel && (
+                          <span className="inline-flex items-center rounded-md border border-blue-200 bg-blue-50 px-1.5 py-0.5 text-[10px] font-bold text-[#1447E6] dark:border-blue-500/35 dark:bg-blue-500/15 dark:text-blue-300">
+                            Gói: {item.variantLabel}
+                          </span>
+                        )}
                         {isItemUnavailable && (
                           <span className="inline-flex items-center gap-1 rounded bg-rose-500/20 px-1.5 py-0.5 text-[10px] font-bold text-rose-700">
                             Ngừng bán / Hết hàng
@@ -1673,24 +1923,37 @@ export function CartPageClient({
                   </span>
                 </div>
                 {liveAuth && (
-                  <div className="flex justify-between text-slate-500">
-                    <span className="inline-flex items-center gap-1">
-                      <Wallet
-                        className="h-3.5 w-3.5 text-[var(--accent-primary)]"
-                        aria-hidden="true"
-                      />
-                      <span>Số dư ví hiện tại</span>
-                    </span>
-                    <span
-                      className={`font-mono font-semibold tabular-nums ${
-                        insufficientBalance
-                          ? "text-rose-700"
-                          : "text-emerald-700 dark:text-emerald-300"
-                      }`}
-                    >
-                      {liveBalance.toLocaleString("vi-VN")} ₫
-                    </span>
-                  </div>
+                  <>
+                    <div className="flex justify-between text-slate-500">
+                      <span className="inline-flex items-center gap-1">
+                        <Wallet
+                          className="h-3.5 w-3.5 text-[var(--accent-primary)]"
+                          aria-hidden="true"
+                        />
+                        <span>Số dư ví hiện tại</span>
+                      </span>
+                      <span
+                        className={`font-mono font-semibold tabular-nums ${
+                          insufficientBalance
+                            ? "text-rose-700"
+                            : "text-emerald-700 dark:text-emerald-300"
+                        }`}
+                      >
+                        {liveBalance.toLocaleString("vi-VN")} ₫
+                      </span>
+                    </div>
+                    {!insufficientBalance && (
+                      <div
+                        data-testid="cart-balance-after"
+                        className="flex justify-between text-slate-500"
+                      >
+                        <span>Số dư còn lại sau mua</span>
+                        <span className="font-mono font-semibold text-emerald-700 tabular-nums dark:text-emerald-300">
+                          {remainingBalance.toLocaleString("vi-VN")} ₫
+                        </span>
+                      </div>
+                    )}
+                  </>
                 )}
               </div>
 

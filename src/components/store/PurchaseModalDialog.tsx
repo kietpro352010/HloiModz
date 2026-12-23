@@ -14,6 +14,7 @@ import {
   EyeOff,
   Flame,
   Loader2,
+  Lock,
   Minus,
   Plus,
   ShieldCheck,
@@ -109,6 +110,7 @@ export default function PurchaseModalDialog({
   flashSalePrice = null,
   flashSaleEndsAt = null,
   gameServiceType,
+  variantLabel = null,
   servicePrerequisite = null,
 }: PurchaseModalDialogProps) {
   const router = useRouter();
@@ -530,6 +532,16 @@ export default function PurchaseModalDialog({
         serviceValidation.firstError ??
           "Vui lòng điền đầy đủ các trường thông tin dịch vụ bắt buộc (*)."
       );
+      const firstErrKey = Object.keys(serviceValidation.fieldErrors)[0];
+      if (firstErrKey && typeof document !== "undefined") {
+        window.requestAnimationFrame(() => {
+          const el = document.getElementById(`${baseId}-sf-${firstErrKey}`);
+          if (el) {
+            el.scrollIntoView({ behavior: "smooth", block: "center" });
+            el.focus({ preventScroll: true });
+          }
+        });
+      }
       return;
     }
     if (needsServiceStep2Confirm && !serviceConfirmChecked) {
@@ -604,6 +616,8 @@ export default function PurchaseModalDialog({
     needsServiceStep2Confirm,
     serviceConfirmChecked,
     serviceValidation.firstError,
+    serviceValidation.fieldErrors,
+    baseId,
     idempotencyKey,
     customerNote,
     productId,
@@ -632,6 +646,16 @@ export default function PurchaseModalDialog({
         serviceValidation.firstError ??
           "Vui lòng điền đầy đủ các trường thông tin dịch vụ bắt buộc (*)."
       );
+      const firstErrKey = Object.keys(serviceValidation.fieldErrors)[0];
+      if (firstErrKey && typeof document !== "undefined") {
+        window.requestAnimationFrame(() => {
+          const el = document.getElementById(`${baseId}-sf-${firstErrKey}`);
+          if (el) {
+            el.scrollIntoView({ behavior: "smooth", block: "center" });
+            el.focus({ preventScroll: true });
+          }
+        });
+      }
       return;
     }
     if (needsServiceStep2Confirm && !serviceConfirmChecked) {
@@ -834,9 +858,16 @@ export default function PurchaseModalDialog({
               )}
 
               <div className="vault-surface space-y-2 rounded-xl border border-slate-200 bg-[var(--bg-primary)] p-3.5">
-                <p className="text-sm font-semibold text-[var(--text-primary)]">
-                  {productName}
-                </p>
+                <div className="flex flex-wrap items-center gap-1.5">
+                  <p className="text-sm font-semibold text-[var(--text-primary)]">
+                    {productName}
+                  </p>
+                  {variantLabel?.trim() && (
+                    <span className="inline-flex items-center rounded-md border border-blue-200 bg-blue-50 px-1.5 py-0.5 text-[10px] font-bold text-[#1447E6] dark:border-blue-500/35 dark:bg-blue-500/15 dark:text-blue-300">
+                      Gói: {variantLabel.trim()}
+                    </span>
+                  )}
+                </div>
                 <div className="flex items-center justify-between text-xs text-slate-500">
                   <span className="inline-flex items-center gap-1.5">
                     <span>Đơn giá áp dụng</span>
@@ -1206,6 +1237,12 @@ export default function PurchaseModalDialog({
                             </button>
                           )}
                         </div>
+                        {inputAttrs.isSensitive && !showErr && (
+                          <p className="inline-flex items-center gap-1 text-[10.5px] text-sky-700 dark:text-sky-300">
+                            <Lock className="h-2.5 w-2.5 shrink-0" aria-hidden="true" />
+                            <span>Che bảo mật · Không lưu trên trình duyệt</span>
+                          </p>
+                        )}
                         {showErr && validationErr && (
                           <div id={fieldErrId} className="space-y-1">
                             <p role="alert" className="text-[11px] text-rose-700">

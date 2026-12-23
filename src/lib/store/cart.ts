@@ -35,6 +35,7 @@ export interface CartItem {
   hasFiniteStock?: boolean;
   gameServiceType?: GameServiceType | null;
   accountCode?: string | null;
+  variantLabel?: string | null;
   servicePrerequisite?: string | null;
   quantity: number;
   customerNote: string;
@@ -221,6 +222,10 @@ function sanitizeCartItems(raw: unknown): CartItem[] {
       accountCode:
         typeof obj.accountCode === "string" && obj.accountCode.trim()
           ? obj.accountCode.trim().slice(0, 32)
+          : null,
+      variantLabel:
+        typeof obj.variantLabel === "string" && obj.variantLabel.trim()
+          ? obj.variantLabel.trim().slice(0, 60)
           : null,
       servicePrerequisite:
         typeof obj.servicePrerequisite === "string" &&
@@ -443,6 +448,7 @@ export function addToCart(input: AddToCartInput): AddToCartResult {
             hasFiniteStock: input.hasFiniteStock ?? entry.hasFiniteStock,
             gameServiceType: input.gameServiceType ?? entry.gameServiceType ?? null,
             accountCode: input.accountCode ?? entry.accountCode ?? null,
+            variantLabel: input.variantLabel ?? entry.variantLabel ?? null,
             servicePrerequisite:
               input.servicePrerequisite ?? entry.servicePrerequisite ?? null,
             isAvailable: true,
@@ -520,6 +526,7 @@ export interface CartCatalogSyncSnapshot {
   hasFiniteStock?: boolean;
   gameServiceType?: GameServiceType | null;
   accountCode?: string | null;
+  variantLabel?: string | null;
   servicePrerequisite?: string | null;
   isAvailable: boolean;
   unavailableReason: string | null;
@@ -594,6 +601,9 @@ export function syncCartCatalogProducts(
       accountCode: isRedactedHidden
         ? entry.accountCode
         : (snap.accountCode ?? entry.accountCode ?? null),
+      variantLabel: isRedactedHidden
+        ? entry.variantLabel
+        : (snap.variantLabel ?? entry.variantLabel ?? null),
       servicePrerequisite: isRedactedHidden
         ? entry.servicePrerequisite
         : (snap.servicePrerequisite ?? entry.servicePrerequisite ?? null),
@@ -620,4 +630,98 @@ export function removeFromCart(productId: string): void {
 
 export function clearCart(): void {
   writeCartItems([]);
+}
+
+export interface SharedBoostingAccountInput {
+  gameUsername?: string;
+  gamePassword?: string;
+  backupCode?: string;
+}
+
+export function isBoostingAccountFieldMatch(
+  field: Pick<ServiceFieldConfig, "id" | "label">,
+  slot: "username" | "password" | "backup"
+): boolean {
+  const id = field.id.trim().toLowerCase();
+  const label = field.label.trim().toLowerCase();
+  if (slot === "username") {
+    return (
+      id === "game_username" ||
+      id === "roblox_username" ||
+      (id.includes("username") && !id.includes("pass")) ||
+      label.includes("tài khoản roblox") ||
+      label.includes("tên đăng nhập roblox")
+    );
+  }
+  if (slot === "password") {
+    return (
+      id === "game_password" ||
+      id === "roblox_password" ||
+      id.includes("password") ||
+      label.includes("mật khẩu")
+    );
+  }
+  return (
+    id === "backup_code" ||
+    id === "ma_du_phong" ||
+    id.includes("backup") ||
+    id.includes("2fa") ||
+    label.includes("mã dự phòng") ||
+    label.includes("2fa")
+  );
+}
+
+/**
+ * Syncs a buyer's Roblox account credentials once across all eligible boosting items in the cart.
+ * Sensitive values (password / backup code) are automatically kept RAM-only by writeCartItems().
+ */
+export function applySharedBoostingCredentialsToCart(
+  input: SharedBoostingAccountInput
+): number {
+  const current = readCartSnapshot();
+  if (current.length === 0) return 0;
+
+  const username = input.gameUsername?.trim() ?? "";
+  const password = input.gamePassword ?? "";
+  const backup = input.backupCode?.trim() ?? "";
+  if (!username && !password && !backup) return 0;
+
+  let updatedCount = 0;
+  const next = current.map((entry) => {
+    if (
+      entry.isAvailable === false ||
+      entry.productMode !== "service" ||
+      entry.serviceFields.length === 0
+    ) {
+      return entry;
+    }
+
+    const nextInputs = { ...entry.serviceInputs };
+    let matchedItem = false;
+
+    for (const field of entry.serviceFields) {
+      if (username && isBoostingAccountFieldMatch(field, "username")) {
+        nextInputs[field.id] = username;
+        matchedItem = true;
+      } else if (password && isBoostingAccountFieldMatch(field, "password")) {
+        nextInputs[field.id] = password;
+        matchedItem = true;
+      } else if (backup && isBoostingAccountFieldMatch(field, "backup")) {
+        nextInputs[field.id] = backup;
+        matchedItem = true;
+      }
+    }
+
+    if (!matchedItem) return entry;
+    updatedCount += 1;
+    return {
+      ...entry,
+      serviceInputs: nextInputs,
+    };
+  });
+
+  if (updatedCount > 0) {
+    writeCartItems(next);
+  }
+  return updatedCount;
 }

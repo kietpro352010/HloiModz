@@ -10,6 +10,7 @@ import {
   KeyRound,
   LifeBuoy,
   Link2,
+  Lock,
   ShieldCheck,
   ShoppingBag,
   Star,
@@ -35,12 +36,14 @@ import { FreeProductClaimBox } from "@/components/store/FreeProductClaimBox";
 import { ProductBuyOptions } from "@/components/store/ProductBuyOptions";
 import { ProductCard } from "@/components/store/ProductCard";
 import {
+  getProductCardHighlightSpecs,
   getRemainingStockLimit,
   isFixedAutoProduct,
   isSafeProductImageUrl,
   parseProductSpecs,
   resolveConfiguredProductSpecs,
 } from "@/lib/utils/product-media";
+import { isSensitiveServiceField } from "@/lib/validation/service-inputs";
 import { MAX_PURCHASE_QUANTITY } from "@/lib/validation/order";
 import { ProductGallery } from "@/components/store/ProductGallery";
 import {
@@ -334,6 +337,7 @@ async function ProductDetailContent({
     product.warranty_label?.trim() || parsedSpecs.warranty_terms?.trim() || "";
   const previewVideoUrl = parsedSpecs.preview_video_url ?? null;
   const configuredSpecs = resolveConfiguredProductSpecs(product);
+  const galleryHighlightSpecs = getProductCardHighlightSpecs(product, 3);
   const finiteStock = getRemainingStockLimit(product);
   const effectiveStock =
     finiteStock !== null ? finiteStock : product.available_keys;
@@ -730,6 +734,14 @@ async function ProductDetailContent({
             gallery={gallery}
             previewVideoUrl={previewVideoUrl}
             slug={product.slug}
+            categoryName={category?.name ?? null}
+            gameServiceType={gameServiceType}
+            variantLabel={product.variant_label?.trim() || null}
+            slaLabel={product.sla_label?.trim() || null}
+            badgeText={product.badge_text?.trim() || null}
+            highlightSpecs={galleryHighlightSpecs}
+            packageCount={variantSiblings.length}
+            displayPrice={isFreeMode ? 0 : effectiveBasePrice}
           />
         </div>
 
@@ -1066,13 +1078,22 @@ async function ProductDetailContent({
           </div>
 
           {variantSiblings.length > 1 && (
-            <div className="space-y-2 rounded-2xl border border-slate-200 bg-slate-50/70 p-3 sm:space-y-2.5 sm:p-4">
-              <div className="flex items-center justify-between gap-2">
+            <div
+              data-testid="pdp-variant-selector"
+              className="space-y-2 rounded-2xl border border-slate-200 bg-slate-50/70 p-3 sm:space-y-2.5 sm:p-4"
+            >
+              <div className="flex flex-wrap items-center justify-between gap-2">
                 <p className="text-[11px] font-bold uppercase tracking-wider text-slate-600 sm:text-xs">
-                  Chọn gói / Thời hạn
+                  {isBoostingProduct || isItemProduct
+                    ? "Chọn gói dịch vụ"
+                    : "Chọn gói / Thời hạn"}
                 </p>
-                <span className="font-mono text-[11px] text-slate-500 tabular-nums">
-                  {variantSiblings.length} tùy chọn
+                <span className="font-mono text-[11px] font-semibold text-slate-500 tabular-nums">
+                  {variantSiblings.length} gói
+                  {siblingEffectivePrices.length > 0 &&
+                  Math.min(...siblingEffectivePrices) > 0
+                    ? ` · Từ ${Math.min(...siblingEffectivePrices).toLocaleString("vi-VN")} ₫`
+                    : ""}
                 </span>
               </div>
               <div className="grid grid-cols-2 gap-1.5 sm:gap-2.5">
@@ -1116,7 +1137,7 @@ async function ProductDetailContent({
                       key={sibling.id}
                       href={`/store/${sibling.slug}`}
                       aria-current={isActive ? "page" : undefined}
-                      className={`relative flex flex-col items-start justify-between gap-1 overflow-hidden rounded-xl border px-3 py-2.5 text-xs transition sm:flex-row sm:items-center sm:gap-2 sm:px-3.5 sm:py-3 ${
+                      className={`relative flex flex-col items-start justify-between gap-1 overflow-hidden rounded-xl border px-2.5 py-2 text-xs transition sm:flex-row sm:items-center sm:gap-2 sm:px-3.5 sm:py-2.5 ${
                         isActive
                           ? "border-2 border-[var(--accent-primary)] bg-blue-50/70 text-slate-900 shadow-xs"
                           : "border-slate-200 bg-white text-slate-700 hover:border-[#1447E6]/45 hover:text-slate-900"
@@ -1130,8 +1151,10 @@ async function ProductDetailContent({
                           ✓
                         </span>
                       )}
-                      <span className="flex min-w-0 items-center gap-1.5 pr-4">
-                        <span className="truncate font-semibold">{label}</span>
+                      <span className="flex min-w-0 items-start gap-1.5 pr-4">
+                        <span className="line-clamp-2 font-semibold leading-snug">
+                          {label}
+                        </span>
                         {siblingSavePercent > 0 && (
                           <span className="shrink-0 rounded bg-emerald-100 px-1.5 py-0.5 font-mono text-[10px] font-bold text-emerald-700 tabular-nums">
                             -{siblingSavePercent}%
@@ -1184,7 +1207,7 @@ async function ProductDetailContent({
                       className="inline-flex items-center gap-1.5 rounded-xl border border-sky-200 bg-sky-50 px-3 py-2 font-semibold text-sky-700 transition hover:bg-sky-100"
                     >
                       <Download className="h-3.5 w-3.5" aria-hidden="true" />
-                      <span>Tải Loader / Tài nguyên công khai</span>
+                      <span>Tải tệp / Hướng dẫn</span>
                     </a>
                   ) : (
                     <Link
@@ -1192,7 +1215,7 @@ async function ProductDetailContent({
                       className="inline-flex items-center gap-1.5 rounded-xl border border-sky-200 bg-sky-50 px-3 py-2 font-semibold text-sky-700 transition hover:bg-sky-100"
                     >
                       <Download className="h-3.5 w-3.5" aria-hidden="true" />
-                      <span>Tải Loader / Tài nguyên công khai</span>
+                      <span>Tải tệp / Hướng dẫn</span>
                     </Link>
                   )}
 
@@ -1277,26 +1300,60 @@ async function ProductDetailContent({
               {serviceFields.length > 0 && (
                 <div
                   data-testid="pdp-required-fields-preview"
-                  className="space-y-1.5 rounded-xl border border-blue-200/80 bg-blue-50/50 p-3 text-xs"
+                  className="space-y-2 rounded-xl border border-blue-200/80 bg-blue-50/50 p-3 text-xs dark:border-blue-500/30 dark:bg-blue-500/10"
                 >
-                  <p className="font-semibold text-slate-800">
-                    Thông tin cần cung cấp khi đặt ({serviceFields.length} mục):
-                  </p>
-                  <div className="flex flex-wrap gap-1.5">
-                    {serviceFields.map((field) => (
-                      <span
-                        key={field.id}
-                        className="inline-flex items-center rounded-md border border-blue-200 bg-white px-2 py-0.5 text-[11px] font-medium text-slate-700"
-                      >
-                        {field.label}
-                        {field.required !== false && (
-                          <span className="ml-0.5 text-rose-600" aria-hidden="true">
-                            *
-                          </span>
-                        )}
+                  <div className="flex flex-wrap items-center justify-between gap-1.5">
+                    <p className="font-semibold text-slate-800 dark:text-slate-100">
+                      Chuẩn bị sẵn {serviceFields.length} thông tin khi đặt:
+                    </p>
+                    {serviceFields.some((f) =>
+                      isSensitiveServiceField(f.id, f.label)
+                    ) && (
+                      <span className="inline-flex items-center gap-1 rounded-full border border-sky-200 bg-white px-2 py-0.5 text-[10px] font-semibold text-sky-700 dark:border-sky-500/35 dark:bg-[#111A2E] dark:text-sky-300">
+                        <Lock className="h-2.5 w-2.5" aria-hidden="true" />
+                        <span>Che bảo mật · Không lưu trình duyệt</span>
                       </span>
-                    ))}
+                    )}
                   </div>
+                  <div className="flex flex-wrap gap-1.5">
+                    {serviceFields.map((field) => {
+                      const sensitive = isSensitiveServiceField(
+                        field.id,
+                        field.label
+                      );
+                      return (
+                        <span
+                          key={field.id}
+                          className={`inline-flex items-center gap-1 rounded-md border px-2 py-0.5 text-[11px] font-medium ${
+                            sensitive
+                              ? "border-sky-200 bg-sky-50/90 text-sky-800 dark:border-sky-500/35 dark:bg-sky-500/15 dark:text-sky-200"
+                              : "border-blue-200 bg-white text-slate-700 dark:border-slate-700 dark:bg-[#161F33] dark:text-slate-200"
+                          }`}
+                        >
+                          {sensitive && (
+                            <Lock
+                              className="h-2.5 w-2.5 shrink-0"
+                              aria-hidden="true"
+                            />
+                          )}
+                          <span>{field.label}</span>
+                          {field.required !== false && (
+                            <span
+                              className="text-rose-600"
+                              aria-hidden="true"
+                            >
+                              *
+                            </span>
+                          )}
+                        </span>
+                      );
+                    })}
+                  </div>
+                  {isBoostingProduct && (
+                    <p className="text-[11px] leading-relaxed text-slate-600 dark:text-slate-300">
+                      Cày thủ công 100% · Hỗ trợ gộp nhiều gói vào Giỏ hàng và điền tài khoản Roblox 1 lần duy nhất.
+                    </p>
+                  )}
                 </div>
               )}
 
@@ -1458,6 +1515,7 @@ async function ProductDetailContent({
                         flashSalePrice={product.flash_sale_price}
                         flashSaleEndsAt={product.flash_sale_ends_at}
                         gameServiceType={gameServiceType}
+                        variantLabel={product.variant_label?.trim() || null}
                         servicePrerequisite={servicePrerequisite}
                       />
                       <AddToCartButton
@@ -1486,6 +1544,7 @@ async function ProductDetailContent({
                           hasFiniteStock: finiteStock !== null,
                           gameServiceType,
                           accountCode,
+                          variantLabel: product.variant_label?.trim() || null,
                           servicePrerequisite,
                         }}
                       />

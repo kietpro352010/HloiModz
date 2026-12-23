@@ -644,6 +644,7 @@ export interface SyncCartProductSnapshot {
   hasFiniteStock?: boolean;
   gameServiceType?: GameServiceType | null;
   accountCode?: string | null;
+  variantLabel?: string | null;
   servicePrerequisite?: string | null;
   isAvailable: boolean;
   unavailableReason: string | null;
@@ -698,6 +699,7 @@ export async function syncCartProductsAction(
     service_fields: Json;
     sla_hours: number | null;
     sla_label: string | null;
+    variant_label?: string | null;
     allow_preorder: boolean;
     product_specs?: Json;
   }> | null = null;
@@ -705,7 +707,7 @@ export async function syncCartProductsAction(
   const primaryRes = await client
     .from("products_public")
     .select(
-      "id, slug, name, thumbnail_url, product_mode, operational_status, is_visible, is_on_sale, available_keys, stock_limit, price, flash_sale_price, flash_sale_ends_at, volume_tiers, service_fields, sla_hours, sla_label, allow_preorder, product_specs"
+      "id, slug, name, thumbnail_url, product_mode, operational_status, is_visible, is_on_sale, available_keys, stock_limit, price, flash_sale_price, flash_sale_ends_at, volume_tiers, service_fields, sla_hours, sla_label, variant_label, allow_preorder, product_specs"
     )
     .in("id", uniqueIds);
 
@@ -832,6 +834,10 @@ export async function syncCartProductsAction(
       hasFiniteStock: finiteStock !== null,
       gameServiceType: extractExplicitGameServiceType(row),
       accountCode: extractAccountCode(row),
+      variantLabel:
+        typeof row.variant_label === "string" && row.variant_label.trim()
+          ? row.variant_label.trim()
+          : null,
       servicePrerequisite:
         parseProductSpecs(row.product_specs).service_prerequisite ?? null,
       isAvailable,

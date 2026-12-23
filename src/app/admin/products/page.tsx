@@ -15,6 +15,7 @@ import {
   classifyProductStockHealth,
   computeProductCatalogSummary,
 } from "@/lib/admin/product-analytics";
+import { computeBloxFruitsTemplateStatuses } from "@/lib/game/blox-fruits-catalog";
 import { loadAdminKeyPoolsContext } from "@/lib/admin/key-pools-loader";
 import {
   getProductSellerApproval,
@@ -189,6 +190,8 @@ async function ProductsAdminContent({
     (p) => !effectiveSellerScopeId || isProductOwnedBySeller(p, effectiveSellerScopeId)
   );
   const catalogSummary = computeProductCatalogSummary(rawProductOptions);
+  const bloxFruitsTemplateStatuses =
+    computeBloxFruitsTemplateStatuses(rawProductOptions);
   const sellerOwnedProductIds = rawProductOptions.map((p) => p.id);
   const filterSellerHandle = sellerProfileRes.data
     ? formatAccountHandle(sellerProfileRes.data)
@@ -216,6 +219,7 @@ async function ProductsAdminContent({
 
       const orFilter = buildStoreSearchOrFilter(q, {
         includeAccountCode: true,
+        includeVariantGroup: true,
       });
       if (orFilter) {
         query = query.or(orFilter);
@@ -544,6 +548,7 @@ async function ProductsAdminContent({
         isSeller={isSeller}
         pendingSellerProductsCount={pendingSellerProductsCount}
         catalogSummary={catalogSummary}
+        bloxFruitsTemplateStatuses={bloxFruitsTemplateStatuses}
         filterSellerId={filterSellerId}
         permissions={{ canProducts, canKeys, canReviews }}
         categories={categories}

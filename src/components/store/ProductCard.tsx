@@ -8,6 +8,7 @@ import {
   Gift,
   Images,
   KeyRound,
+  Layers,
   Link2,
   Package,
   ShieldCheck,
@@ -315,30 +316,53 @@ export function ProductCard({
             />
           ) : (
             <div
-              className={`flex h-full w-full flex-col items-center justify-center gap-1.5 px-2 text-center ${
+              className={`relative flex h-full w-full flex-col justify-between overflow-hidden p-2.5 sm:p-3.5 ${
                 isFreeMode
-                  ? "bg-[radial-gradient(circle_at_top,rgba(16,185,129,0.16),transparent_72%)]"
-                  : isServiceMode || isManualMode
-                    ? "bg-[radial-gradient(circle_at_top,rgba(2,132,199,0.15),transparent_72%)]"
-                    : "bg-[radial-gradient(circle_at_top,rgba(20,71,230,0.15),transparent_72%)]"
+                  ? "bg-gradient-to-br from-emerald-50 via-white to-teal-50 dark:from-[#0B1E1A] dark:via-[#101C22] dark:to-[#0A171C]"
+                  : isBoostingProduct
+                    ? "bg-gradient-to-br from-[#EAF2FF] via-white to-[#DCEBFF] dark:from-[#0C1426] dark:via-[#121D33] dark:to-[#0A101E]"
+                    : isServiceMode || isManualMode
+                      ? "bg-gradient-to-br from-sky-50 via-white to-blue-50 dark:from-[#0D1626] dark:via-[#121C2E] dark:to-[#0A111D]"
+                      : "bg-gradient-to-br from-blue-50/90 via-white to-slate-100/80 dark:from-[#0E1525] dark:via-[#141B2B] dark:to-[#0B101C]"
               }`}
             >
-              <span className="flex h-9 w-9 items-center justify-center rounded-xl border border-blue-200/80 bg-white/90 text-[var(--accent-primary)] shadow-2xs sm:h-11 sm:w-11">
-                {isFreeMode ? (
-                  <Gift className="h-4 w-4 text-emerald-600 sm:h-5 sm:w-5" aria-hidden="true" />
-                ) : isServiceMode || isManualMode ? (
-                  <ClipboardCheck className="h-4 w-4 text-[var(--accent-primary)] sm:h-5 sm:w-5" aria-hidden="true" />
-                ) : (
-                  <Package className="h-4 w-4 text-[var(--accent-primary)] sm:h-5 sm:w-5" aria-hidden="true" />
+              <div className="h-4 sm:h-5" aria-hidden="true" />
+
+              <div className="my-auto flex flex-col items-center justify-center gap-1 text-center sm:gap-1.5">
+                <span className="flex h-8 w-8 items-center justify-center rounded-xl border border-blue-200/80 bg-white/95 text-[var(--accent-primary)] shadow-xs dark:border-[#2C3A57] dark:bg-[#161F33] dark:text-[#60A5FA] sm:h-10 sm:w-10">
+                  {isFreeMode ? (
+                    <Gift className="h-4 w-4 text-emerald-600 sm:h-5 sm:w-5" aria-hidden="true" />
+                  ) : isBoostingProduct ? (
+                    <Swords className="h-4 w-4 text-[var(--accent-primary)] sm:h-5 sm:w-5" aria-hidden="true" />
+                  ) : isItemProduct ? (
+                    <Gift className="h-4 w-4 text-[var(--accent-primary)] sm:h-5 sm:w-5" aria-hidden="true" />
+                  ) : isServiceMode || isManualMode ? (
+                    <ClipboardCheck className="h-4 w-4 text-[var(--accent-primary)] sm:h-5 sm:w-5" aria-hidden="true" />
+                  ) : (
+                    <Package className="h-4 w-4 text-[var(--accent-primary)] sm:h-5 sm:w-5" aria-hidden="true" />
+                  )}
+                </span>
+                <span className="line-clamp-1 max-w-full rounded-full border border-slate-900/15 bg-white/90 px-2 py-0.5 font-mono text-[8.5px] font-bold uppercase tracking-wider text-slate-700 dark:border-white/15 dark:bg-[#161F33]/90 dark:text-slate-200 sm:text-[9.5px]">
+                  {isFreeMode
+                    ? "MIỄN PHÍ"
+                    : isBoostingProduct
+                      ? product.sla_label?.trim() || "CÀY THUÊ BLOX FRUITS"
+                      : isItemProduct
+                        ? "GIFT QUA UID"
+                        : isServiceMode || isManualMode
+                          ? "THỦ CÔNG"
+                          : "TỰ ĐỘNG 24/7"}
+                </span>
+              </div>
+
+              <div className="flex min-h-4 items-center justify-end gap-1 sm:min-h-5">
+                {hasVariantGroup && (
+                  <span className="inline-flex items-center gap-1 rounded-full border border-blue-200 bg-white/95 px-1.5 py-0.5 font-mono text-[9px] font-bold text-[#1447E6] shadow-2xs dark:border-blue-500/40 dark:bg-[#161F33] dark:text-[#60A5FA] sm:px-2 sm:text-[10px]">
+                    <Layers className="h-2.5 w-2.5 shrink-0" aria-hidden="true" />
+                    <span>Nhiều gói</span>
+                  </span>
                 )}
-              </span>
-              <span className="hidden rounded-full border border-slate-200 bg-white/90 px-2 py-0.5 font-mono text-[9px] font-bold uppercase tracking-wider text-slate-600 sm:inline-block">
-                {isFreeMode
-                  ? "MIỄN PHÍ"
-                  : isServiceMode || isManualMode
-                    ? "THỦ CÔNG"
-                    : "TỰ ĐỘNG 24/7"}
-              </span>
+              </div>
             </div>
           )}
 
@@ -661,6 +685,10 @@ export function ProductCard({
                     availableKeys: effectiveStock,
                     autoDeliveryKind: isFixedAuto ? "fixed" : "key_pool",
                     hasFiniteStock: finiteStock !== null,
+                    gameServiceType,
+                    accountCode,
+                    variantLabel: product.variant_label?.trim() || null,
+                    servicePrerequisite: parsedSpecs.service_prerequisite ?? null,
                   }}
                 />
               </div>

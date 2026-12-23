@@ -50,6 +50,8 @@ import {
   reorderCategoryAction,
   reviewSellerProductApprovalAction,
   seedDefaultGameCategoriesAction,
+  syncBloxFruitsTemplatePackAction,
+  toggleBloxFruitsTemplateGroupAction,
   toggleProductQuickFlagAction,
   toggleReviewVisibilityAction,
   upsertCategoryAction,
@@ -64,6 +66,7 @@ import {
 import { createAdminPublicMediaSignedUploadAction } from "@/app/admin/upload-public-media-action";
 import { AdminDialog } from "@/components/admin/AdminDialog";
 import { AdminFeedbackBanner } from "@/components/admin/AdminFeedbackBanner";
+import { BloxFruitsTemplateModal } from "@/components/admin/BloxFruitsTemplateModal";
 import { ProductCatalogSummaryBar } from "@/components/admin/ProductCatalogSummaryBar";
 import {
   ProductLivePreview,
@@ -79,6 +82,15 @@ import {
   getProductSellerInfo,
   type SellerProductApprovalStatus,
 } from "@/lib/auth/roles";
+import {
+  BLOX_FRUITS_ALL_PACKAGES,
+  BLOX_FRUITS_BASE_ACCOUNT_FIELDS,
+  BLOX_FRUITS_CATEGORY_SLUG,
+  BLOX_FRUITS_MASTERY_FIELDS,
+  BLOX_FRUITS_RACE_FIELDS,
+  BLOX_FRUITS_RAID_FIELDS,
+  type BloxFruitsGroupInstalledStatus,
+} from "@/lib/game/blox-fruits-catalog";
 import {
   ADMIN_GAME_PRODUCT_PRESETS,
   extractAccountCode,
@@ -155,6 +167,7 @@ interface ProductsAdminClientProps {
   isSeller?: boolean;
   pendingSellerProductsCount?: number;
   catalogSummary?: ProductCatalogSummary;
+  bloxFruitsTemplateStatuses?: Record<string, BloxFruitsGroupInstalledStatus>;
   filterSellerId?: string;
   basePath?: string;
   couponsHref?: string;
@@ -347,7 +360,7 @@ function createEmptyProductForm(defaultCategoryId: string): ProductFormState {
     slug: "",
     short_description: "",
     description: "",
-    product_mode: "paid_auto",
+    product_mode: "paid_manual",
     auto_delivery_kind: "key_pool",
     key_pool_id: "",
     bypass_url: "",
@@ -363,14 +376,15 @@ function createEmptyProductForm(defaultCategoryId: string): ProductFormState {
     download_url: "",
     download_visibility: "buyers_only",
     warranty_label: "",
-    pre_purchase_note: "",
+    pre_purchase_note:
+      "Không đăng nhập vào game trong lúc đơn đang ở trạng thái Đang xử lý. Sau khi nhận ảnh bàn giao tại mục Đơn hàng, hãy đổi mật khẩu ngay.",
     variant_group: "",
     variant_label: "",
     variant_sort_order: "0",
     hide_from_store_grid: false,
-    service_fields: [],
-    sla_hours: "",
-    sla_label: "",
+    service_fields: BLOX_FRUITS_BASE_ACCOUNT_FIELDS.map((f) => ({ ...f })),
+    sla_hours: "12",
+    sla_label: "2 – 12 giờ",
     volume_tiers: [],
     flash_sale_price: "",
     flash_sale_ends_at: "",
@@ -380,10 +394,13 @@ function createEmptyProductForm(defaultCategoryId: string): ProductFormState {
       preview_video_url: "",
       hwid_lock: false,
       require_hwid: false,
-      game_service_type: "account",
+      game_service_type: "boosting",
       account_code: "",
-      service_prerequisite: "",
-      custom_specs: [],
+      service_prerequisite: "Tài khoản mở khóa Sea yêu cầu · Đã tạo Mã dự phòng nếu bật 2FA",
+      custom_specs: [
+        { label: "Hình thức", value: "Cày tay an toàn · Giữ nguyên kho đồ" },
+        { label: "Bàn giao", value: "Gửi ảnh chụp kết quả tại Hóa đơn" },
+      ],
     },
     price: "",
     original_price: "",
@@ -489,6 +506,7 @@ export function ProductsAdminClient({
   isSeller = false,
   pendingSellerProductsCount = 0,
   catalogSummary,
+  bloxFruitsTemplateStatuses = {},
   filterSellerId = "",
   basePath = "/admin/products",
   couponsHref = "/admin/coupons",
@@ -521,6 +539,7 @@ export function ProductsAdminClient({
 
   // Add/Edit Product Modal
   const [productModalOpen, setProductModalOpen] = useState(false);
+  const [bfTemplateModalOpen, setBfTemplateModalOpen] = useState(false);
   const [advancedSpecsOpen, setAdvancedSpecsOpen] = useState(false);
   const [productModalTab, setProductModalTab] = useState<"edit" | "preview">("edit");
   const [previewTarget, setPreviewTarget] = useState<ProductPublic | null>(null);
@@ -696,8 +715,12 @@ export function ProductsAdminClient({
     setFixedImageLinkInput("");
     setFixedFileNameInput("");
     setFixedFileUrlInput("");
+    const defaultBfCategory =
+      allCategories.find((c) => c.slug === BLOX_FRUITS_CATEGORY_SLUG)?.id ??
+      allCategories[0]?.id ??
+      "";
     setProductForm({
-      ...createEmptyProductForm(allCategories[0]?.id ?? ""),
+      ...createEmptyProductForm(defaultBfCategory),
       ...(isSeller
         ? {
             is_visible: false,
@@ -708,6 +731,34 @@ export function ProductsAdminClient({
         : {}),
     });
     setProductModalOpen(true);
+  };
+
+  const handleInstallBloxFruitsTemplates = (opts: {
+    groupIds?: string[];
+    resetExisting?: boolean;
+    activateImmediately?: boolean;
+  }) => {
+    setFeedback(null);
+    startTransition(async () => {
+      const res = await syncBloxFruitsTemplatePackAction(opts);
+      setFeedback({ type: res.ok ? "success" : "error", text: res.message });
+      if (res.ok) router.refresh();
+    });
+  };
+
+  const handleToggleBloxFruitsGroups = (
+    groupIds: string[],
+    enabled: boolean
+  ) => {
+    setFeedback(null);
+    startTransition(async () => {
+      const res = await toggleBloxFruitsTemplateGroupAction({
+        groupIds,
+        enabled,
+      });
+      setFeedback({ type: res.ok ? "success" : "error", text: res.message });
+      if (res.ok) router.refresh();
+    });
   };
 
   const openEditProduct = (product: ProductPublic) => {
@@ -1584,6 +1635,24 @@ export function ProductsAdminClient({
         <div className="flex flex-wrap items-center gap-2 text-xs">
           {permissions.canProducts && (
             <>
+              {!isSeller && (
+                <button
+                  type="button"
+                  data-testid="open-bf-template-studio-btn"
+                  onClick={() => setBfTemplateModalOpen(true)}
+                  className="inline-flex items-center gap-1.5 rounded-xl border border-blue-200 bg-blue-50 px-3.5 py-2 font-semibold text-[#1447E6] transition hover:border-[#1447E6] hover:bg-blue-100/70"
+                >
+                  <Wand2 className="h-4 w-4" aria-hidden="true" />
+                  <span>
+                    Bộ mẫu Blox Fruits (
+                    {Object.values(bloxFruitsTemplateStatuses).reduce(
+                      (sum, s) => sum + s.activeCount,
+                      0
+                    )}
+                    /{BLOX_FRUITS_ALL_PACKAGES.length})
+                  </span>
+                </button>
+              )}
               <button
                 type="button"
                 onClick={openCreateProduct}
@@ -1928,6 +1997,20 @@ export function ProductsAdminClient({
                                 : "Chưa phân loại"}{" "}
                               · <span className="font-mono">/{p.slug}</span>
                             </p>
+                            {(p.variant_label?.trim() || p.variant_group?.trim()) && (
+                              <div className="mt-1 flex flex-wrap items-center gap-1">
+                                {p.variant_label?.trim() && (
+                                  <span className="inline-flex items-center rounded-md border border-blue-200 bg-blue-50 px-1.5 py-0.5 text-[10px] font-semibold text-[#1447E6]">
+                                    Gói: {p.variant_label.trim()}
+                                  </span>
+                                )}
+                                {p.variant_group?.trim() && (
+                                  <span className="inline-flex items-center rounded-md border border-slate-200 bg-white px-1.5 py-0.5 font-mono text-[9.5px] text-slate-600">
+                                    #{p.variant_group.trim()}
+                                  </span>
+                                )}
+                              </div>
+                            )}
                             {isOwnerAdmin && sellerInfo.sellerId && (
                               <span className="mt-1 inline-flex rounded-full border border-sky-200 bg-cyan-500/15 px-2 py-0.5 font-mono text-[10px] text-sky-700">
                                 Đối tác: @{sellerInfo.sellerHandle ?? "seller"}
@@ -2200,6 +2283,21 @@ export function ProductsAdminClient({
                                     : "Chưa phân loại"}{" "}
                                   · <span className="font-mono">/{p.slug}</span>
                                 </p>
+                                {(p.variant_group || p.variant_label) && (
+                                  <div className="mt-1 flex flex-wrap items-center gap-1">
+                                    {p.variant_label && (
+                                      <span className="inline-flex rounded-md border border-blue-200 bg-blue-50 px-1.5 py-0.5 text-[10px] font-semibold text-[#1447E6]">
+                                        Gói: {p.variant_label}
+                                      </span>
+                                    )}
+                                    {p.variant_group && (
+                                      <span className="inline-flex rounded-md border border-slate-200 bg-slate-50 px-1.5 py-0.5 font-mono text-[10px] text-slate-600">
+                                        Nhóm: {p.variant_group}
+                                        {p.hide_from_store_grid ? " (gói phụ)" : " (thẻ chính)"}
+                                      </span>
+                                    )}
+                                  </div>
+                                )}
                                 {isOwnerAdmin && sellerInfo.sellerId && (
                                   <span className="mt-1 inline-flex rounded-full border border-sky-200 bg-cyan-500/15 px-2 py-0.5 font-mono text-[10px] text-sky-700">
                                     Đối tác: @{sellerInfo.sellerHandle ?? "seller"}
@@ -4662,10 +4760,10 @@ export function ProductsAdminClient({
                     <div className="flex flex-wrap items-center justify-between gap-2">
                       <div>
                         <span className="font-medium text-amber-800">
-                          Ô nhập thông tin khách khi đặt (tùy chọn)
+                          Ô nhập thông tin khách khi đặt ({productForm.service_fields.length}/6)
                         </span>
                         <p className="text-[11px] text-slate-500">
-                          Khi mua khách luôn có ô nhập dữ liệu/ghi chú gửi Admin. Thêm ô riêng ở đây nếu cần nhiều mục (UID, tài khoản, link...).
+                          Ô chứa &ldquo;Mật khẩu / Mã dự phòng / 2FA&rdquo; tự động che kín bảo mật (không lưu trình duyệt). Bấm mẫu nhanh bên dưới để lắp sẵn.
                         </p>
                       </div>
                       <button
@@ -4691,6 +4789,68 @@ export function ProductsAdminClient({
                       </button>
                     </div>
 
+                    <div className="flex flex-wrap items-center gap-1.5">
+                      <span className="text-[10.5px] font-semibold text-slate-500">
+                        Lắp nhanh ô Cày Thuê:
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() =>
+                          setProductForm((prev) => ({
+                            ...prev,
+                            service_fields: BLOX_FRUITS_BASE_ACCOUNT_FIELDS.map(
+                              (f) => ({ ...f })
+                            ),
+                          }))
+                        }
+                        className="rounded-md border border-blue-200 bg-white px-2 py-0.5 text-[10.5px] font-semibold text-[#1447E6] hover:bg-blue-50"
+                      >
+                        TK / MK / 2FA Roblox
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() =>
+                          setProductForm((prev) => ({
+                            ...prev,
+                            service_fields: BLOX_FRUITS_MASTERY_FIELDS.map(
+                              (f) => ({ ...f })
+                            ),
+                          }))
+                        }
+                        className="rounded-md border border-indigo-200 bg-white px-2 py-0.5 text-[10.5px] font-semibold text-indigo-700 hover:bg-indigo-50"
+                      >
+                        + Ô Vũ khí / Trái (Mastery)
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() =>
+                          setProductForm((prev) => ({
+                            ...prev,
+                            service_fields: BLOX_FRUITS_RACE_FIELDS.map((f) => ({
+                              ...f,
+                            })),
+                          }))
+                        }
+                        className="rounded-md border border-sky-200 bg-white px-2 py-0.5 text-[10.5px] font-semibold text-sky-700 hover:bg-sky-50"
+                      >
+                        + Ô Tộc &amp; Gear hiện tại
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() =>
+                          setProductForm((prev) => ({
+                            ...prev,
+                            service_fields: BLOX_FRUITS_RAID_FIELDS.map((f) => ({
+                              ...f,
+                            })),
+                          }))
+                        }
+                        className="rounded-md border border-emerald-200 bg-white px-2 py-0.5 text-[10.5px] font-semibold text-emerald-700 hover:bg-emerald-50"
+                      >
+                        + Ô Tên Trái cần Raid
+                      </button>
+                    </div>
+
                     {productForm.service_fields.map((field, idx) => (
                       <div key={idx} className="flex flex-wrap items-center gap-2">
                         <input
@@ -4713,9 +4873,14 @@ export function ProductsAdminClient({
                               }),
                             }));
                           }}
-                          placeholder="Tên ô (vd: UID Game / Tên nhân vật)"
+                          placeholder="Tên ô (vd: Tài khoản Roblox / Tên Vũ khí)"
                           className="min-w-[160px] flex-1 rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-1.5 text-slate-900"
                         />
+                        {isSensitiveServiceField(field.id, field.label) && (
+                          <span className="rounded-md border border-sky-200 bg-sky-50 px-1.5 py-0.5 text-[10px] font-semibold text-sky-700">
+                            Che bảo mật
+                          </span>
+                        )}
                         <input
                           type="text"
                           value={field.placeholder ?? ""}
@@ -4761,6 +4926,99 @@ export function ProductsAdminClient({
                         </button>
                       </div>
                     ))}
+                    {/* Contextual Boosting / Service Delivery SLA & Group Pack setup */}
+                    <div className="grid gap-2.5 border-t border-amber-200/70 pt-3 sm:grid-cols-2">
+                      <div className="space-y-1">
+                        <label className="block text-[11px] font-medium text-slate-800">
+                          Thời gian hoàn thành dự kiến (hiển thị trên SP)
+                        </label>
+                        <input
+                          type="text"
+                          maxLength={100}
+                          value={productForm.sla_label}
+                          onChange={(e) =>
+                            setProductForm((prev) => ({
+                              ...prev,
+                              sla_label: e.target.value,
+                            }))
+                          }
+                          placeholder="VD: 2 – 12 giờ"
+                          className="w-full rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-slate-900"
+                        />
+                      </div>
+                      <div className="space-y-1">
+                        <label className="block text-[11px] font-medium text-slate-800">
+                          Hạn SLA (giờ · tự mở hủy nếu trễ hẹn)
+                        </label>
+                        <input
+                          type="number"
+                          min={1}
+                          max={720}
+                          value={productForm.sla_hours}
+                          onChange={(e) =>
+                            setProductForm((prev) => ({
+                              ...prev,
+                              sla_hours: e.target.value,
+                            }))
+                          }
+                          placeholder="VD: 12"
+                          className="w-full rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 font-mono text-slate-900"
+                        />
+                      </div>
+                    </div>
+
+                    <div className="grid gap-2.5 sm:grid-cols-3">
+                      <div className="space-y-1">
+                        <label className="block text-[11px] font-medium text-slate-800">
+                          Nhóm gói (gom chung 1 trang SP)
+                        </label>
+                        <input
+                          type="text"
+                          value={productForm.variant_group}
+                          onChange={(e) =>
+                            setProductForm((prev) => ({
+                              ...prev,
+                              variant_group: toKebabSlug(e.target.value),
+                            }))
+                          }
+                          placeholder="VD: bf-cay-level"
+                          className="w-full rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 font-mono text-slate-900"
+                        />
+                      </div>
+                      <div className="space-y-1">
+                        <label className="block text-[11px] font-medium text-slate-800">
+                          Tên nút gói con (hiển thị khi chọn)
+                        </label>
+                        <input
+                          type="text"
+                          maxLength={40}
+                          value={productForm.variant_label}
+                          onChange={(e) =>
+                            setProductForm((prev) => ({
+                              ...prev,
+                              variant_label: e.target.value,
+                            }))
+                          }
+                          placeholder="VD: Lv 1 → Max"
+                          className="w-full rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-slate-900"
+                        />
+                      </div>
+                      <div className="flex items-end pb-1">
+                        <label className="inline-flex items-center gap-1.5 text-[11px] font-medium text-slate-700">
+                          <input
+                            type="checkbox"
+                            checked={productForm.hide_from_store_grid}
+                            onChange={(e) =>
+                              setProductForm((prev) => ({
+                                ...prev,
+                                hide_from_store_grid: e.target.checked,
+                              }))
+                            }
+                          />
+                          <span>Ẩn gói phụ khỏi lưới /store</span>
+                        </label>
+                      </div>
+                    </div>
                   </div>
                 )}
 
@@ -5828,6 +6086,20 @@ export function ProductsAdminClient({
           </form>
         )}
       </AdminDialog>
+      {!isSeller && (
+        <BloxFruitsTemplateModal
+          open={bfTemplateModalOpen}
+          onClose={() => setBfTemplateModalOpen(false)}
+          isPending={isPending}
+          statuses={bloxFruitsTemplateStatuses}
+          onInstallGroups={handleInstallBloxFruitsTemplates}
+          onToggleGroups={handleToggleBloxFruitsGroups}
+          onInspectGroup={(groupQuery) => {
+            setSearchInput(groupQuery);
+            pushFilters({ tab: "products", q: groupQuery, mode: "" });
+          }}
+        />
+      )}
     </div>
   );
 }

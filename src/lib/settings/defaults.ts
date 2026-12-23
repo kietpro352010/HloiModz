@@ -28,15 +28,15 @@ export function countActiveCharacterSlots(slots: {
 }
 
 export const DEFAULT_HERO_HIGHLIGHTS: string[] = [
-  "Bán Acc tự động 24/7",
-  "Vật phẩm & Cày thuê uy tín",
+  "Cày Thuê Blox Fruits từ 2K",
+  "Combo 70K · Tộc V4 · Draco",
   "Nạp ví VietQR · Thẻ cào 75%",
 ];
 
 export const DEFAULT_ANNOUNCEMENT_SETTINGS = {
   enabled: true,
-  badge: "SHOP GAME 24/7",
-  text: "Bán Acc tự động 24/7 · Vật phẩm Ingame & Cày thuê Roblox, Free Fire, Liên Quân · Hỗ trợ 08:00–23:00",
+  badge: "CÀY THUÊ BLOX FRUITS",
+  text: "Chuyên Cày Thuê Blox Fruits từ 2K (Level, Mastery, CDK, Tộc V4, Draco, Combo 70K) · Nạp ví VietQR tự động 24/7",
   href: "/store",
 };
 

@@ -19,6 +19,11 @@ import {
   isSellerProfile,
 } from "@/lib/auth/roles";
 import { invalidateCatalogCache } from "@/lib/catalog/store-catalog";
+import {
+  BLOX_FRUITS_ALL_PACKAGES,
+  BLOX_FRUITS_CATEGORY_SLUG,
+  BLOX_FRUITS_TEMPLATE_GROUPS,
+} from "@/lib/game/blox-fruits-catalog";
 import { DEFAULT_GAME_CATEGORIES } from "@/lib/game/presets";
 import { dispatchAdminAlert } from "@/lib/notifications/admin-alerts";
 import { tryCreateAdminClient } from "@/lib/supabase/admin";
@@ -1091,6 +1096,352 @@ export async function seedDefaultGameCategoriesAction(): Promise<AdminProductAct
     return {
       ok: false,
       message: "Lỗi hệ thống khi tạo nhanh danh mục Game.",
+    };
+  }
+}
+
+const syncBloxFruitsTemplateSchema = z.object({
+  groupIds: z.array(z.string().trim().min(1).max(60)).max(20).optional(),
+  resetExisting: z.boolean().optional().default(false),
+  activateImmediately: z.boolean().optional().default(true),
+});
+
+export async function syncBloxFruitsTemplatePackAction(input?: {
+  groupIds?: string[];
+  resetExisting?: boolean;
+  activateImmediately?: boolean;
+}): Promise<
+  AdminProductActionResult & {
+    stats?: { inserted: number; updated: number; skipped: number };
+  }
+> {
+  try {
+    const ctx = await requirePermission("manage_products");
+    if (isSellerProfile(ctx.profile)) {
+      return {
+        ok: false,
+        message: "Chỉ Quản trị viên mới có quyền cài đặt bộ mẫu cửa hàng.",
+      };
+    }
+
+    const parsed = syncBloxFruitsTemplateSchema.safeParse(input ?? {});
+    if (!parsed.success) {
+      return {
+        ok: false,
+        message: "Tham số cài đặt mẫu Blox Fruits không hợp lệ.",
+      };
+    }
+
+    const supabase = await tryCreateClient();
+    if (!supabase) {
+      return { ok: false, message: "Chưa cấu hình kết nối Supabase." };
+    }
+    const db = tryCreateAdminClient() ?? supabase;
+
+    const requestedGroupSet =
+      parsed.data.groupIds && parsed.data.groupIds.length > 0
+        ? new Set(parsed.data.groupIds)
+        : null;
+    const targetPackages = BLOX_FRUITS_ALL_PACKAGES.filter(
+      (pkg) => !requestedGroupSet || requestedGroupSet.has(pkg.groupId)
+    );
+    if (targetPackages.length === 0) {
+      return {
+        ok: false,
+        message: "Không tìm thấy nhóm mẫu Blox Fruits tương ứng.",
+      };
+    }
+
+    const bfCatSeed =
+      DEFAULT_GAME_CATEGORIES.find(
+        (c) => c.slug === BLOX_FRUITS_CATEGORY_SLUG
+      ) ?? DEFAULT_GAME_CATEGORIES[0]!;
+
+    await db.from("categories").upsert(
+      [
+        {
+          name: bfCatSeed.name,
+          slug: bfCatSeed.slug,
+          description: bfCatSeed.description,
+          sort_order: bfCatSeed.sort_order,
+          is_visible: true,
+        },
+      ],
+      { onConflict: "slug", ignoreDuplicates: true }
+    );
+
+    const { data: catRow, error: catErr } = await db
+      .from("categories")
+      .select("id")
+      .eq("slug", bfCatSeed.slug)
+      .maybeSingle();
+
+    if (catErr || !catRow?.id) {
+      return {
+        ok: false,
+        message: "Không thể khởi tạo danh mục Roblox / Blox Fruits.",
+      };
+    }
+
+    const targetSlugs = targetPackages.map((p) => p.slug);
+    const { data: existingRows, error: fetchErr } = await db
+      .from("products")
+      .select("id, slug")
+      .in("slug", targetSlugs);
+
+    if (fetchErr) {
+      return {
+        ok: false,
+        message: "Không thể kiểm tra danh sách gói mẫu hiện có.",
+      };
+    }
+
+    const existingIdBySlug = new Map<string, string>();
+    for (const row of existingRows ?? []) {
+      existingIdBySlug.set(String(row.slug).toLowerCase(), row.id);
+    }
+
+    const activate = parsed.data.activateImmediately;
+    const toPayload = (
+      pkg: (typeof targetPackages)[number]
+    ): Database["public"]["Tables"]["products"]["Insert"] => ({
+      category_id: catRow.id,
+      name: pkg.name,
+      slug: pkg.slug,
+      short_description: pkg.shortDescription,
+      description: pkg.description,
+      price: pkg.price,
+      original_price: pkg.originalPrice ?? null,
+      cost_price: 0,
+      product_mode: "service",
+      operational_status: "working",
+      badge_text: pkg.badgeText ?? null,
+      is_featured: Boolean(pkg.isFeatured),
+      is_visible: activate,
+      is_on_sale: activate,
+      is_demo: false,
+      sort_order: pkg.sortOrder,
+      variant_group: pkg.variantGroup,
+      variant_label: pkg.variantLabel,
+      variant_sort_order: pkg.variantSortOrder,
+      hide_from_store_grid: !pkg.isPrimaryCard,
+      service_fields: pkg.serviceFields.map((f) => ({
+        id: f.id,
+        label: f.label,
+        placeholder: f.placeholder ?? "",
+        required: f.required !== false,
+      })) as unknown as Json,
+      sla_hours: pkg.slaHours,
+      sla_label: pkg.slaLabel,
+      pre_purchase_note: pkg.prePurchaseNote,
+      warranty_label: "",
+      version_label: "",
+      download_visibility: "buyers_only",
+      allow_preorder: false,
+      low_stock_threshold: 0,
+      volume_tiers: [] as unknown as Json,
+      gallery_urls: [] as unknown as Json,
+      product_specs: {
+        auto_delivery_kind: "key_pool",
+        game_service_type: "boosting",
+        service_prerequisite: pkg.servicePrerequisite,
+        custom_specs: pkg.customSpecs.map((s) => ({
+          label: s.label,
+          value: s.value,
+        })),
+      } as unknown as Json,
+    });
+
+    const missingPayloads = targetPackages
+      .filter((pkg) => !existingIdBySlug.has(pkg.slug.toLowerCase()))
+      .map(toPayload);
+
+    let inserted = 0;
+    let updated = 0;
+    let skipped = 0;
+
+    if (missingPayloads.length > 0) {
+      const { data: insRows, error: insErr } = await db
+        .from("products")
+        .insert(missingPayloads)
+        .select("id");
+      if (insErr) {
+        return {
+          ok: false,
+          message: mapRpcErrorToVietnamese(insErr),
+        };
+      }
+      inserted = Array.isArray(insRows) ? insRows.length : missingPayloads.length;
+    }
+
+    const existingTargets = targetPackages.filter((pkg) =>
+      existingIdBySlug.has(pkg.slug.toLowerCase())
+    );
+    if (parsed.data.resetExisting && existingTargets.length > 0) {
+      for (const pkg of existingTargets) {
+        const existingId = existingIdBySlug.get(pkg.slug.toLowerCase())!;
+        const payload = toPayload(pkg);
+        const { error: updErr } = await db
+          .from("products")
+          .update(payload)
+          .eq("id", existingId);
+        if (updErr) {
+          return {
+            ok: false,
+            message: mapRpcErrorToVietnamese(updErr),
+          };
+        }
+        updated += 1;
+      }
+    } else {
+      skipped = existingTargets.length;
+    }
+
+    await writeAdminAuditLog(db, {
+      actorId: ctx.userId,
+      action: "admin_sync_blox_fruits_templates",
+      targetType: "product",
+      targetId: null,
+      oldData: null,
+      newData: {
+        group_ids: parsed.data.groupIds ?? ["all"],
+        inserted,
+        updated,
+        skipped,
+        reset_existing: parsed.data.resetExisting,
+        activate_immediately: activate,
+      } as unknown as Json,
+    });
+
+    invalidateCatalogCache();
+    revalidatePath("/admin/products");
+    revalidatePath("/admin");
+    revalidatePath("/store");
+    revalidatePath("/");
+
+    const parts: string[] = [];
+    if (inserted > 0) parts.push(`tạo mới ${inserted} gói`);
+    if (updated > 0) parts.push(`khôi phục ${updated} gói`);
+    if (skipped > 0) parts.push(`giữ nguyên ${skipped} gói đã có`);
+
+    return {
+      ok: true,
+      message:
+        parts.length > 0
+          ? `Đã đồng bộ bộ mẫu Cày Thuê Blox Fruits: ${parts.join(", ")}.`
+          : "Toàn bộ gói mẫu Blox Fruits đã được cài đặt sẵn.",
+      stats: { inserted, updated, skipped },
+    };
+  } catch (err) {
+    if (err instanceof AuthorizationError) {
+      return { ok: false, message: err.message };
+    }
+    return {
+      ok: false,
+      message: "Lỗi hệ thống khi cài đặt bộ mẫu Cày Thuê Blox Fruits.",
+    };
+  }
+}
+
+const toggleBloxFruitsGroupSchema = z.object({
+  groupIds: z.array(z.string().trim().min(1).max(60)).min(1).max(20),
+  enabled: z.boolean(),
+});
+
+export async function toggleBloxFruitsTemplateGroupAction(input: {
+  groupIds: string[];
+  enabled: boolean;
+}): Promise<AdminProductActionResult> {
+  try {
+    const ctx = await requirePermission("manage_products");
+    if (isSellerProfile(ctx.profile)) {
+      return {
+        ok: false,
+        message: "Chỉ Quản trị viên mới có quyền bật/tắt nhóm dịch vụ mẫu.",
+      };
+    }
+
+    const parsed = toggleBloxFruitsGroupSchema.safeParse(input);
+    if (!parsed.success) {
+      return {
+        ok: false,
+        message: "Thông tin bật/tắt nhóm dịch vụ không hợp lệ.",
+      };
+    }
+
+    const supabase = await tryCreateClient();
+    if (!supabase) {
+      return { ok: false, message: "Chưa cấu hình kết nối Supabase." };
+    }
+    const db = tryCreateAdminClient() ?? supabase;
+
+    const groupSet = new Set(parsed.data.groupIds);
+    const matchedGroups = BLOX_FRUITS_TEMPLATE_GROUPS.filter((g) =>
+      groupSet.has(g.id)
+    );
+    const targetSlugs = matchedGroups.flatMap((g) =>
+      g.packages.map((p) => p.slug)
+    );
+
+    if (targetSlugs.length === 0) {
+      return { ok: false, message: "Không tìm thấy nhóm mẫu hợp lệ." };
+    }
+
+    const { data: updatedRows, error: updErr } = await db
+      .from("products")
+      .update({
+        is_visible: parsed.data.enabled,
+        is_on_sale: parsed.data.enabled,
+      })
+      .in("slug", targetSlugs)
+      .select("id");
+
+    if (updErr) {
+      return { ok: false, message: mapRpcErrorToVietnamese(updErr) };
+    }
+
+    const affected = Array.isArray(updatedRows) ? updatedRows.length : 0;
+    if (affected === 0) {
+      return {
+        ok: false,
+        message: "Chưa có gói nào của nhóm này trong cửa hàng — hãy bấm Cài mẫu trước.",
+      };
+    }
+
+    await writeAdminAuditLog(db, {
+      actorId: ctx.userId,
+      action: parsed.data.enabled
+        ? "admin_enable_blox_fruits_group"
+        : "admin_disable_blox_fruits_group",
+      targetType: "product",
+      targetId: null,
+      oldData: null,
+      newData: {
+        group_ids: parsed.data.groupIds,
+        enabled: parsed.data.enabled,
+        affected_count: affected,
+      } as unknown as Json,
+    });
+
+    invalidateCatalogCache();
+    revalidatePath("/admin/products");
+    revalidatePath("/admin");
+    revalidatePath("/store");
+    revalidatePath("/");
+
+    return {
+      ok: true,
+      message: parsed.data.enabled
+        ? `Đã bật hiển thị & mở bán ${affected} gói cày thuê Blox Fruits.`
+        : `Đã tạm ẩn & ngừng bán ${affected} gói cày thuê Blox Fruits.`,
+    };
+  } catch (err) {
+    if (err instanceof AuthorizationError) {
+      return { ok: false, message: err.message };
+    }
+    return {
+      ok: false,
+      message: "Lỗi hệ thống khi thay đổi trạng thái nhóm dịch vụ.",
     };
   }
 }
